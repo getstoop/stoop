@@ -19,9 +19,11 @@ import { ClipSeek } from "./ClipSeek";
 // total, and the speed. It drives a hidden audio element that fetches
 // only the header until played. One plays at a time and all share a
 // speed (stores/clipPlayback.ts). The timeline's sent clip and the
-// composer's pending one both draw this. Clicks and keys end here: where
-// the player sits inside something that is itself pressed (a search
-// result), playing a clip is not pressing that.
+// composer's pending one both draw this. Clicks end here: where the
+// player sits inside something that is itself pressed (a search result),
+// playing a clip is not pressing that. Keys are left to travel on: the
+// window's listeners (push to talk, shortcuts) need them, and a key that
+// presses a control arrives as a click.
 export function ClipPlayer({
   src,
   durationMs,
@@ -81,13 +83,9 @@ export function ClipPlayer({
   };
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: nothing is pressed here; it keeps the controls' events from whatever holds the player
-    <span
-      className="clip-player"
-      onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
-      onKeyUp={(event) => event.stopPropagation()}
-    >
+    // biome-ignore lint/a11y/noStaticElementInteractions: nothing is pressed here; it keeps the controls' clicks from whatever holds the player
+    // biome-ignore lint/a11y/useKeyWithClickEvents: as above; the controls inside take the keys
+    <span className="clip-player" onClick={(event) => event.stopPropagation()}>
       <button
         type="button"
         className="icon-button clip-player-play"

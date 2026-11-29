@@ -371,8 +371,9 @@ element is in `web/src/core/clipPlayer.ts`, shared with the phone.
   to assistive tech it is a slider in seconds ("15 seconds of 42") whose
   arrow keys move five seconds and Home and End jump to either end.
   Until the length is known it seeks nowhere. The player keeps its
-  clicks and keys to itself, so playing a clip inside a search result
-  does not open the result.
+  clicks to itself, so playing a clip inside a search result does not
+  open the result; key presses still reach the window (push to talk,
+  shortcuts).
 - **The speed is 1x, 1.5x or 2x, one for every player**, kept in
   `stores/clipPlayback.ts` and remembered on the device
   (`stoop.clipSpeed`).
