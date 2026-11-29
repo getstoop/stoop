@@ -63,12 +63,16 @@ export interface CameraRecorder {
 
 export const CAMERA_TICK_MS = 100;
 
-// 720p at 30 frames a second, where the camera has it.
+// 720p at 30 frames a second where the camera has it, and never more:
+// the H.264 level the clip is recorded at holds no bigger picture.
 const PICTURE: MediaTrackConstraints = {
-  width: { ideal: 1280 },
-  height: { ideal: 720 },
-  frameRate: { ideal: 30 },
+  width: { ideal: 1280, max: 1280 },
+  height: { ideal: 720, max: 720 },
+  frameRate: { ideal: 30, max: 30 },
 };
+
+// How long a kept recording waits for the recorder's last bytes.
+const COLLECT_MS = 2000;
 
 // Which device could not be opened, with the browser's own error.
 export class InputError extends Error {
@@ -146,6 +150,8 @@ export async function openCameraRecorder(
   let take: {
     recorder: MediaRecorder;
     parts: Blob[];
+    // Settles when the recorder has handed over its last bytes.
+    stopped: Promise<void>;
     startedAt: number;
     startedOn: Date;
     limitMs: number;
@@ -168,42 +174,46 @@ export async function openCameraRecorder(
     }
   };
 
-  // Ends it all: collects the recording when there is one to keep, and
-  // lets the devices go whatever happens.
+  // Ends it all. The recorder is told to stop and the devices are let
+  // go at once, whatever happens next; a recording to keep is then put
+  // together from what the recorder hands over. A recorder that failed
+  // has stopped already and hands over what it had.
   const end = async (keep: boolean) => {
     if (closed) return;
     closed = true;
     clearInterval(timer);
     unwatch();
     const running = take;
-    let recorded: Recorded | null = null;
+    const elapsedMs = running ? performance.now() - running.startedAt : 0;
     try {
       if (running && running.recorder.state !== "inactive") {
-        const elapsedMs = performance.now() - running.startedAt;
-        await new Promise<void>((resolve) => {
-          running.recorder.onstop = () => resolve();
-          running.recorder.stop();
-        });
-        const blob = new Blob(running.parts, { type: "video/mp4" });
-        if (keep && blob.size > 0 && elapsedMs > 0) {
-          const name = clipFileName(
-            "camera",
-            running.startedOn,
-            clipExtension("camera", format),
-          );
-          recorded = {
-            file: new File([blob], name, { type: blob.type }),
-            durationMs: Math.max(1, Math.round(elapsedMs)),
-          };
-        }
+        running.recorder.stop();
       }
     } catch {
-      // Nothing to keep: it ends as a close does.
-    } finally {
-      stopTracks(picture);
-      stopTracks(sound);
-      source.disconnect();
-      context.close().catch(() => {});
+      // Stopped already.
+    }
+    stopTracks(picture);
+    stopTracks(sound);
+    source.disconnect();
+    context.close().catch(() => {});
+    let recorded: Recorded | null = null;
+    if (running && keep) {
+      await Promise.race([
+        running.stopped,
+        new Promise<void>((resolve) => setTimeout(resolve, COLLECT_MS)),
+      ]);
+      const blob = new Blob(running.parts, { type: "video/mp4" });
+      if (blob.size > 0 && elapsedMs > 0) {
+        const name = clipFileName(
+          "camera",
+          running.startedOn,
+          clipExtension("camera", format),
+        );
+        recorded = {
+          file: new File([blob], name, { type: blob.type }),
+          durationMs: Math.max(1, Math.round(elapsedMs)),
+        };
+      }
     }
     settle(recorded);
   };
@@ -295,7 +305,11 @@ export async function openCameraRecorder(
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) parts.push(event.data);
       };
-      // The encoder gave up: keep what it wrote.
+      const stopped = new Promise<void>((resolve) => {
+        recorder.onstop = () => resolve();
+      });
+      // The encoder gave up: keep what it wrote, which arrives before
+      // its stop.
       recorder.onerror = () => {
         end(true);
       };
@@ -305,6 +319,7 @@ export async function openCameraRecorder(
       take = {
         recorder,
         parts,
+        stopped,
         startedAt: performance.now(),
         startedOn: new Date(),
         limitMs,

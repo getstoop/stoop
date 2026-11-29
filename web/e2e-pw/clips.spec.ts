@@ -327,10 +327,15 @@ test("clips: recording a camera clip in its dialog and sending it", async ({
   await camera.click();
   const dialog = A.getByRole("dialog", { name: "Camera clip" });
   await expect(dialog).toBeVisible();
-  await expect(
-    dialog.locator("video.camera-clip-live"),
-    "the camera's picture shows before recording",
-  ).toBeVisible();
+  await expect
+    .poll(
+      () =>
+        dialog
+          .locator("video.camera-clip-live")
+          .evaluate((element: HTMLVideoElement) => element.videoWidth),
+      { message: "the camera's picture shows before recording" },
+    )
+    .toBeGreaterThan(0);
   await expect(
     dialog.getByLabel("Camera", { exact: true }),
     "a camera is listed",
@@ -347,7 +352,8 @@ test("clips: recording a camera clip in its dialog and sending it", async ({
   // --- record
   const start = dialog.getByRole("button", { name: "Start recording" });
   await expect(start).not.toHaveAttribute("aria-disabled", "true");
-  await start.click();
+  // A double click: its second press must not land on Stop.
+  await start.dblclick();
   const badge = dialog.locator(".camera-clip-badge");
   await expect(badge, "the badge shows the limit").toContainText("of 3:00");
   await expect(
@@ -361,7 +367,8 @@ test("clips: recording a camera clip in its dialog and sending it", async ({
   ).toHaveText(/^0:0[2-9]$/);
 
   // --- stop: the clip to look at, then into the message
-  await dialog.getByRole("button", { name: "Stop" }).click();
+  // Twice again: the second press must not land on Add to message.
+  await dialog.getByRole("button", { name: "Stop" }).dblclick();
   await expect(
     dialog.locator("video.camera-clip-recorded"),
     "the recorded clip takes the picture's place",
@@ -373,8 +380,16 @@ test("clips: recording a camera clip in its dialog and sending it", async ({
     A.locator(".attachment-strip"),
     "nothing is attached before Add to message",
   ).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Add to message" }).click();
-  await expect(dialog, "the dialog closes").toHaveCount(0);
+  // A button that has just changed ignores presses for a moment, so a
+  // press made the instant it reads Add may need making again.
+  await expect(async () => {
+    await dialog
+      .getByRole("button", { name: "Add to message" })
+      .click({ timeout: 1000 });
+    await expect(dialog, "the dialog closes").toHaveCount(0, {
+      timeout: 1000,
+    });
+  }).toPass();
   await expect(camera, "focus goes back to the camera button").toBeFocused();
   const pending = A.locator(".attachment-strip .pending-clip.pictured");
   await expect(pending, "the pending clip is named").toContainText(
@@ -467,7 +482,10 @@ test("clips: closing the camera dialog while recording attaches nothing", async 
 
   await camera.click();
   const dialog = page.getByRole("dialog", { name: "Camera clip" });
-  await dialog.getByRole("button", { name: "Start recording" }).click();
+  const start = dialog.getByRole("button", { name: "Start recording" });
+  // Dimmed until the camera is open; a press before that does nothing.
+  await expect(start).not.toHaveAttribute("aria-disabled", "true");
+  await start.click();
   await expect(dialog.getByRole("timer")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog, "Escape closes the dialog").toHaveCount(0);
@@ -481,7 +499,15 @@ test("clips: closing the camera dialog while recording attaches nothing", async 
   ).not.toHaveAttribute("aria-disabled", "true");
   // The camera is free again: the dialog opens on its picture.
   await camera.click();
-  await expect(dialog.locator("video.camera-clip-live")).toBeVisible();
+  await expect
+    .poll(
+      () =>
+        dialog
+          .locator("video.camera-clip-live")
+          .evaluate((element: HTMLVideoElement) => element.videoWidth),
+      { message: "the camera's picture shows again" },
+    )
+    .toBeGreaterThan(0);
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".attachment-strip")).toHaveCount(0);
@@ -492,16 +518,26 @@ test("clips: a refused camera says so in the dialog, which stays open", async ({
 }) => {
   const { tokens } = await seed({ channels: ["general"] });
   const context = await browser.newContext();
+  // Nothing is recorded here, so no encoder is needed: the browser is
+  // made to say it has one, and this runs where the recording cases skip.
+  let asked = 0;
+  await context.exposeFunction("countAsk", () => {
+    asked++;
+  });
   await context.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = () =>
-      Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
+    MediaRecorder.isTypeSupported = () => true;
+    navigator.mediaDevices.getUserMedia = () => {
+      (window as unknown as { countAsk: () => void }).countAsk();
+      return Promise.reject(
+        new DOMException("Permission denied", "NotAllowedError"),
+      );
+    };
   });
   const page = await context.newPage();
   await signIn(page, tokens.ada);
   await expect(page.locator(COMPOSER)).toBeVisible();
-  const camera = await cameraButton(page);
 
-  await camera.click();
+  await page.getByRole("button", { name: "Record a camera clip" }).click();
   const dialog = page.getByRole("dialog", { name: "Camera clip" });
   await expect(
     dialog.getByRole("alert"),
@@ -511,6 +547,13 @@ test("clips: a refused camera says so in the dialog, which stays open", async ({
     dialog.getByRole("button", { name: "Try again" }),
     "with no camera open, the main button asks again",
   ).toBeVisible();
+  await expect(
+    dialog.locator("video"),
+    "no picture is drawn with no camera",
+  ).toHaveCount(0);
+  // Not polled: it is a check that nothing more was asked.
+  await page.waitForTimeout(1000);
+  expect(asked, "listing the devices asks for nothing more").toBe(1);
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
 });

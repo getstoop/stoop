@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
   addReviewedClip,
   discardRecording,
@@ -12,6 +13,11 @@ import { CameraPreview } from "./CameraPreview";
 import { CameraReview } from "./CameraReview";
 
 type Action = { label: string; press: () => void; waiting?: boolean };
+
+// How long a button ignores presses after it has changed what it does:
+// longer than a double click, so its second press does not land on the
+// next stage's action.
+const SETTLE_MS = 500;
 
 // The dialog's two buttons at each stage. The main one is the same
 // element throughout, so focus stays on it from Start to Stop to Add.
@@ -56,22 +62,38 @@ function actions(
 // the two device pickers, then the recording with its time, then the
 // finished clip to look at and add to the message or record again.
 // Closing it at any stage discards what there is and lets the camera and
-// the microphone go. Drawn by the composer the clip is for; the stages
+// the microphone go. A button that has just changed its meaning ignores
+// presses for a moment (SETTLE_MS). Drawn by the composer the clip is for; the stages
 // are spoken through the announcer.
 export function CameraClipDialog() {
   const state = useRecorderStore((s) => s.recording?.state);
   const open = useRecorderStore((s) => !!s.recording?.preview);
   const error = useRecorderStore((s) => s.recording?.error);
   const clip = useRecorderStore((s) => s.recording?.clip);
+  // What the buttons last said, and when that changed.
+  const labels = useRef({ shown: "", at: Number.NEGATIVE_INFINITY });
   if (!state) return null;
   const { main, other } = actions(state, open);
+  const shown = `${main.label}/${other.label}`;
+  if (labels.current.shown !== shown) {
+    // The first labels are met by a press made after they were drawn.
+    const at = labels.current.shown
+      ? performance.now()
+      : Number.NEGATIVE_INFINITY;
+    labels.current = { shown, at };
+  }
+  const press = (action: Action) => () => {
+    if (action.waiting) return;
+    if (performance.now() - labels.current.at < SETTLE_MS) return;
+    action.press();
+  };
   return (
     <Modal
       title="Camera clip"
       onClose={discardRecording}
       footer={
         <>
-          <button type="button" className="chip" onClick={other.press}>
+          <button type="button" className="chip" onClick={press(other)}>
             {other.label}
           </button>
           <button
@@ -79,9 +101,7 @@ export function CameraClipDialog() {
             className="primary camera-clip-main"
             data-first-focus
             aria-disabled={main.waiting || undefined}
-            onClick={() => {
-              if (!main.waiting) main.press();
-            }}
+            onClick={press(main)}
           >
             {main.label}
           </button>

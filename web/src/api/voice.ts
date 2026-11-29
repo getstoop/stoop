@@ -599,11 +599,15 @@ export async function resumeAudio() {
 
 export type DeviceKind = "audioinput" | "videoinput";
 
+// The devices of a kind. Where the browser has not yet given their
+// names it is asked for permission first, unless ask is false: then the
+// list comes as the browser has it, and never raises a prompt.
 export async function listDevices(
   kind: DeviceKind,
+  ask = true,
 ): Promise<MediaDeviceInfo[]> {
   const { Room } = await livekit();
-  return Room.getLocalDevices(kind);
+  return Room.getLocalDevices(kind, ask);
 }
 
 // The device the room publishes from, as LiveKit knows it.

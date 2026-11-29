@@ -19,16 +19,16 @@ export function CameraPreview() {
   const recording = state === "recording" || state === "stopping";
   return (
     <div className="camera-clip-stage">
-      <video
-        ref={video}
-        className="camera-clip-live"
-        aria-label="Camera preview"
-        hidden={!stream}
-        muted
-        autoPlay
-        playsInline
-      />
-      {!stream && (
+      {stream ? (
+        <video
+          ref={video}
+          className="camera-clip-live"
+          aria-label="Camera preview"
+          muted
+          autoPlay
+          playsInline
+        />
+      ) : (
         <span className="camera-clip-waiting">
           {state === "starting" ? "Waiting for the camera…" : "Camera off"}
         </span>

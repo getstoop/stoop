@@ -6,18 +6,18 @@ import { Select } from "../Select";
 
 // The camera clip dialog's two pickers. A pick changes the picture or
 // the sound at once and is remembered; while it records they are
-// disabled, since a camera clip does not change devices midway. The
-// lists wait for the browser to be done asking, so that listing them
-// does not ask a second time, and are read again once a device is open:
-// only then does the browser give their names.
+// disabled, since a camera clip does not change devices midway.
+// Listing them never asks for permission (useInputDevices), so a
+// refused camera raises no second prompt; the lists are read again once
+// a device is open, when the browser first gives their names, and
+// without permission they are empty.
 export function CameraDevices() {
   const state = useRecorderStore((s) => s.recording?.state);
   const stream = useRecorderStore((s) => s.recording?.preview);
   const cameraId = useRecorderStore((s) => s.recording?.cameraId);
   const microphoneId = useRecorderStore((s) => s.recording?.deviceId);
-  const asked = state !== undefined && state !== "starting";
-  const cameras = useInputDevices("videoinput", asked, stream);
-  const microphones = useInputDevices("audioinput", asked, stream);
+  const cameras = useInputDevices("videoinput", true, stream);
+  const microphones = useInputDevices("audioinput", true, stream);
   return (
     <div className="camera-clip-devices">
       <DevicePick

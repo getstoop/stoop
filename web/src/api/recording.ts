@@ -278,8 +278,14 @@ async function openCamera(
     return;
   }
   camera = opened;
-  if (picks.cameraId) remember(CLIP_CAMERA_STORAGE_KEY, picks.cameraId);
-  if (picks.microphoneId) remember(CLIP_MIC_STORAGE_KEY, picks.microphoneId);
+  // A pick is remembered only when it is the device that opened, not
+  // the default one standing in for it.
+  if (picks.cameraId && opened.cameraId() === picks.cameraId) {
+    remember(CLIP_CAMERA_STORAGE_KEY, picks.cameraId);
+  }
+  if (picks.microphoneId && opened.microphoneId() === picks.microphoneId) {
+    remember(CLIP_MIC_STORAGE_KEY, picks.microphoneId);
+  }
   patch({
     state: "preview",
     preview: opened.preview(),
@@ -372,10 +378,14 @@ export async function pickCameraDevice(
     return;
   }
   if (camera !== opened) return;
-  remember(
-    what === "Camera" ? CLIP_CAMERA_STORAGE_KEY : CLIP_MIC_STORAGE_KEY,
-    deviceId,
-  );
+  // Remembered only when it took: a pick that came too late was dropped.
+  const inUse = what === "Camera" ? opened.cameraId() : opened.microphoneId();
+  if (inUse === deviceId) {
+    remember(
+      what === "Camera" ? CLIP_CAMERA_STORAGE_KEY : CLIP_MIC_STORAGE_KEY,
+      deviceId,
+    );
+  }
   patch({
     preview: opened.preview(),
     cameraId: opened.cameraId(),

@@ -359,8 +359,10 @@ recorded yet.
   `core/clips.ts`), and there is no fallback: where the browser's
   `MediaRecorder` does not write it, `canRecordCamera()` is false and
   the button is not drawn. The camera is asked for 720p at 30 frames a
-  second and encoded at 2.5 Mbit/s; the sound is the voice clip's, one
-  channel at 48 kbit/s.
+  second, and for no more than that, since the level named in the type
+  holds no bigger picture; it is encoded at 2.5 Mbit/s, and the sound is
+  the voice clip's, one channel at 48 kbit/s. `clipLimitMs` counts both
+  when it fits the limit to the server's cap.
 - **The dialog is the recording, from open to close.** Pressing the
   camera puts a recording of kind `camera` in `stores/recorder.ts`, so
   while the dialog is open no other recording can start, whether or not
@@ -376,15 +378,21 @@ recorded yet.
   destination), and the `MediaRecorder` is given the camera's video
   track beside that destination's audio track, again with no timeslice.
   One opening makes at most one clip: when the recording ends, however
-  it ends, every track is stopped and the context closed, so the camera
-  is off while the clip is looked at. Record again opens them afresh.
+  it ends, the recorder is told to stop and every track is stopped and
+  the context closed at once, before the file is put together, so the
+  camera is off while the clip is looked at. A recorder that fails
+  hands over what it had, and that is kept. Record again opens the
+  devices afresh.
 - **Preview:** the camera's picture, mirrored as your own tile is in a
   voice room (the recorded clip is not), with the microphone's level
   over it, and a picker each for the camera and the microphone. A pick
   changes the picture or the sound at once and is remembered on the
   device (`stoop.clipCamera`; the microphone shares `stoop.clipMic`
-  with voice clips); a remembered device that is gone gives way to the
-  default one. A refused, missing or busy device is one line in the
+  with voice clips) once it is the device in use; a remembered device
+  that is gone gives way to the default one. The lists are read without
+  asking for permission (`hooks/useInputDevices.ts`), so only the
+  recorder ever raises the browser's prompt, and before permission is
+  given they are empty. A refused, missing or busy device is one line in the
   dialog, in the words voice rooms use, and the dialog stays: another
   device can be picked, or Try again asks once more. A device unplugged
   before recording says so the same way.
@@ -405,7 +413,10 @@ recorded yet.
   any stage; a finished clip closed away is lost without a question.
   Leaving the conversation does the same. Focus is the modal frame's:
   inside on open, on the one main button through Start, Stop and Add,
-  and back on the camera button on close. Each stage is spoken through
+  and back on the camera button on close. Because the buttons stay
+  where they are while their meaning changes, each ignores presses for
+  half a second after it changes, so a double click on Start does not
+  also Stop. Each stage is spoken through
   the announcer.
 - **The pending file** is a still of the clip's first frame under a
   play mark, "Camera clip" and its length, with remove, and the same

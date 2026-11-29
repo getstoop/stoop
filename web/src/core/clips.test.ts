@@ -66,8 +66,11 @@ describe("clipLimitMs", () => {
   it("shortens to what fits the cap at the bitrate", () => {
     // 1 MB less a tenth, at 6,000 bytes a second.
     expect(clipLimitMs("voice", MB)).toBe(157_000);
-    // 10 MB less a tenth, at 312,500 bytes a second.
-    expect(clipLimitMs("camera", 10 * MB)).toBe(30_000);
+    // 10 MB less a tenth, at 318,500 bytes a second: the picture's
+    // 2.5 Mbit/s and the sound's 48 kbit/s.
+    expect(clipLimitMs("camera", 10 * MB)).toBe(29_000);
+    // The same at 193,500 bytes a second.
+    expect(clipLimitMs("screen", 10 * MB)).toBe(48_000);
     // WAV is exact: 32,000 bytes a second after the header.
     expect(clipLimitMs("voice", MB, true)).toBe(32_000);
   });

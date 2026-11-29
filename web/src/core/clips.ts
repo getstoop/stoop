@@ -67,7 +67,9 @@ export const CLIP_LIMIT_MS: Record<ClipKindName, number> = {
   screen: 5 * MINUTE_MS,
 };
 
-// What the recorder is asked for, in bits per second.
+// What the recorder is asked for, in bits per second: a voice clip's
+// sound, and the picture of the other two, whose sound is a voice
+// clip's again.
 export const CLIP_BITS_PER_SECOND: Record<ClipKindName, number> = {
   voice: 48_000,
   camera: 2_500_000,
@@ -83,6 +85,13 @@ export const WAV_HEADER_BYTES = 44;
 // bytes: a tenth of the cap is left for both. WAV's size is exact.
 const ENCODED_HEADROOM = 0.9;
 
+// Everything a kind's file holds, in bits per second: a clip with a
+// picture carries a voice clip's sound beside it.
+function clipBitsPerSecond(kind: ClipKindName): number {
+  const picture = CLIP_BITS_PER_SECOND[kind];
+  return kind === "voice" ? picture : picture + CLIP_BITS_PER_SECOND.voice;
+}
+
 // How long a clip may run: the kind's limit, or less where a file that
 // long would not fit the server's cap on one upload. Whole seconds.
 export function clipLimitMs(
@@ -92,7 +101,7 @@ export function clipLimitMs(
 ): number {
   const seconds = wav
     ? (maxUploadBytes - WAV_HEADER_BYTES) / WAV_BYTES_PER_SECOND
-    : (maxUploadBytes * ENCODED_HEADROOM) / (CLIP_BITS_PER_SECOND[kind] / 8);
+    : (maxUploadBytes * ENCODED_HEADROOM) / (clipBitsPerSecond(kind) / 8);
   const fits = Math.max(0, Math.floor(seconds)) * 1000;
   return Math.min(CLIP_LIMIT_MS[kind], fits);
 }
