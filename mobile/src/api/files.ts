@@ -29,8 +29,10 @@ import { fetchWithoutCookies, uploadWithoutCookies } from "./fetch";
 // after a dropped connection. The loop is given the two functions below:
 // one reads a part from the file's uri into a byte array (readPart), the
 // other makes a request with Expo's fetch, which takes such an array as
-// its body (uploadRequests). So one part is held in JS at a time,
-// whatever the file's size.
+// its body (uploadRequests). The server's part size picks the path, but
+// a request here carries REQUEST_BYTES at most: the server takes any
+// length up to its part size at the offset it is at, and a part in
+// flight is held several times over (below, releaseSentParts).
 
 // Where a file is fetched from, GET /files/<id>, with the session as a
 // bearer token: one place, so expo-image's cache key and a download's
@@ -63,19 +65,30 @@ export type UploadOptions = {
   partBytes?: number;
   // An upload that failed earlier, to carry on with.
   resumeId?: string;
+  // The file is going in parts, said before it waits for its slot: one
+  // that fails from here on can be tried again.
+  onParts?: () => void;
   onStarted?: (uploadId: string) => void;
   // How much of the file the server holds, from 0 to 1.
   onProgress?: (fraction: number) => void;
   onReconnecting?: () => void;
 };
 
+// The most one request of a chunked upload carries from this app,
+// whatever the server's part size allows. On Android a part in flight
+// is on the Java heap about twice (the request's body, and the bytes as
+// they were read), three uploads run at once, and the heap stops at
+// 256 MB: at the server's 16 MiB that is some 96 MiB in flight before
+// anything a sent request still holds.
+export const REQUEST_BYTES = 4 * 1024 * 1024;
+
 // A part has this long to go up and be answered. Expo's fetch reports
 // no upload progress, so there is no telling a stalled part from a slow
-// one as the multipart request's idle watchdog does: 16 MiB in five
-// minutes is an uplink of about 450 kbit/s. A part that misses it is a
-// network failure to the loop, which asks the server what it kept and
-// carries on. The requests around the parts are small JSON.
-export const PART_DEADLINE_MS = 5 * 60_000;
+// one as the multipart request's idle watchdog does: 4 MiB takes about
+// 75 s on an uplink of 450 kbit/s. A part that misses it is a network
+// failure to the loop, which asks the server what it kept and carries
+// on. The requests around the parts are small JSON.
+export const PART_DEADLINE_MS = 90_000;
 export const REQUEST_DEADLINE_MS = 30_000;
 
 // The file's size when no picker measured it, or nothing when it can't
@@ -115,13 +128,28 @@ const UNREADABLE = "The file could not be read";
 
 // Expo's fetch keeps a request's body in native memory until the JS
 // object behind the request is garbage collected, and the engine, which
-// sees only that small object, is in no hurry to: without this the parts
+// sees only that small object, is in no hurry to: left alone, the parts
 // already sent pile up there, on Android in a Java heap of 256 MB, where
-// after some hundreds of megabytes a part fails to be read. So Hermes is
-// asked to collect before each part is read, when nothing holds the part
-// before it any more. An engine without `gc` just carries on.
+// after some hundreds of megabytes the app ran out of memory. So Hermes
+// is asked to collect, which blocks the JS thread while it does: once
+// for every COLLECT_BYTES read, and once more when the upload has
+// settled, for the last parts. An engine without `gc` just carries on.
 function releaseSentParts() {
   (globalThis as { gc?: () => void }).gc?.();
+}
+
+const COLLECT_BYTES = 16 * 1024 * 1024;
+
+// What the loop says of an upload it gave up on, as a person is told
+// it; anything else is the server's words or the platform's.
+const FAILURES: Record<string, string> = {
+  "upload failed": "Upload failed",
+  "upload not found": "The upload expired; try again",
+};
+
+function worded(err: unknown): unknown {
+  const words = err instanceof Error ? FAILURES[err.message] : undefined;
+  return words ? new Error(words) : err;
 }
 
 // The loop's requests to one server: any answer resolves with its
@@ -167,16 +195,19 @@ export function cancelUpload(origin: string, token: string, uploadId: string): P
 
 // One queue for the app: the server's allowance is per account, and a
 // thread's composer and the channel's upload as the same person. An
-// upload stopped (signal) while it waits for a slot never starts: it
-// still waits its turn, then gives the slot straight back. One stopped
-// while running gives its slot back as it ends.
+// upload stopped (signal) while it waits for a slot never starts: the
+// single request still waits its turn, then gives the slot straight
+// back, and one in parts leaves the queue at once. One stopped while
+// running gives its slot back as it ends.
 const withUploadSlot = uploadSlots();
 
 // Uploads one file for a channel, by whichever path its size and the
 // server's part size call for. Either way it holds one upload slot
-// throughout. The loop needs the size before it starts, so one no picker
-// gave is read from the file; a file that can't be measured goes as the
-// single request, for the server to judge.
+// throughout. The loop needs the size before it starts, and sends
+// exactly that many bytes: it is measured from the file, which is what
+// will be read, and the picker's number stands in only when the file
+// can't be measured. A file with neither goes as the single request,
+// for the server to judge.
 export async function uploadAttachment(
   origin: string,
   token: string,
@@ -185,28 +216,41 @@ export async function uploadAttachment(
   options: UploadOptions = {},
 ): Promise<UploadedFile> {
   const { signal, partBytes = 0 } = options;
-  const size = partBytes > 0 ? (file.size ?? measuredSize(file.uri)) : undefined;
+  const size = partBytes > 0 ? (measuredSize(file.uri) ?? file.size) : undefined;
   if (size !== undefined && size > partBytes) {
-    return withUploadSlot(() =>
-      chunkedUpload({
-        channelId,
-        // In the JSON, where a name arrives as it is.
-        name: file.name,
-        size,
-        clip: file.clip,
-        partBytes,
-        read: (start, end) => {
-          releaseSentParts();
-          return readPart(file.uri, start, end);
-        },
-        send: uploadRequests(origin, token),
-        signal,
-        resumeId: options.resumeId,
-        onStarted: options.onStarted,
-        onProgress: (received) => options.onProgress?.(received / size),
-        onReconnecting: options.onReconnecting,
-      }),
-    );
+    options.onParts?.();
+    // Bytes read since the engine was last asked to collect.
+    let unreleased = 0;
+    return withUploadSlot(async () => {
+      try {
+        return await chunkedUpload({
+          channelId,
+          // In the JSON, where a name arrives as it is.
+          name: file.name,
+          size,
+          clip: file.clip,
+          partBytes: Math.min(partBytes, REQUEST_BYTES),
+          read: (start, end) => {
+            if (unreleased >= COLLECT_BYTES) {
+              releaseSentParts();
+              unreleased = 0;
+            }
+            unreleased += end - start;
+            return readPart(file.uri, start, end);
+          },
+          send: uploadRequests(origin, token),
+          signal,
+          resumeId: options.resumeId,
+          onStarted: options.onStarted,
+          onProgress: (received) => options.onProgress?.(received / size),
+          onReconnecting: options.onReconnecting,
+        });
+      } catch (err) {
+        throw worded(err);
+      } finally {
+        releaseSentParts();
+      }
+    }, signal);
   }
   const form = new FormData();
   form.append("channel_id", channelId);

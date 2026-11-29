@@ -1,5 +1,5 @@
 import type { CommandName } from "@stoop/core/commands";
-import { formatBytes, MAX_ATTACHMENTS, restoreFiles, type UploadedFile } from "@stoop/core/attachments";
+import { capText, MAX_ATTACHMENTS, restoreFiles, type UploadedFile } from "@stoop/core/attachments";
 import type { ClipFields } from "@stoop/core/clips";
 import { useEffect, useRef, useState } from "react";
 import { Keyboard } from "react-native";
@@ -34,9 +34,11 @@ import { deleteRecording, deleteRecordings, recordingSize } from "./recordingFil
 // (api/files uploadAttachment), and its item says so as it goes: how far
 // it is (`progress`), that the connection dropped and the upload is
 // waiting to carry on (`reconnecting`), and the upload the server holds
-// for it (`uploadId`). One that failed keeps that id, so it too can be
-// tried again, carrying on from the bytes the server kept, and stays in
-// the composer through a send as a failed clip does. Stopping one in
+// for it (`uploadId`). One that failed (`parts`) can be tried again as a
+// clip can, and stays in the composer through a send as a failed clip
+// does: with the id it carries on from the bytes the server kept, and
+// without one (the request that starts the upload was lost) it starts
+// afresh. Stopping one in
 // flight removes it from the server (the loop's own doing); a failed one
 // is removed there when its item goes or the composer does. Nothing here
 // watches the app going to the background: a part cut off by it fails
@@ -76,9 +78,10 @@ export type PendingFile = {
   clip?: ClipFields;
   // Failed before any upload (too big, empty): trying again can't help.
   refused?: boolean;
-  // A file sent in parts: the upload the server holds for it, how much
-  // of it the server has (0 to 1), and whether it is waiting out a
-  // dropped connection.
+  // A file sent in parts (`parts`): the upload the server holds for it,
+  // how much of it the server has (0 to 1), and whether it is waiting
+  // out a dropped connection.
+  parts?: boolean;
   uploadId?: string;
   progress?: number;
   reconnecting?: boolean;
@@ -159,6 +162,7 @@ export function useAttachments(
             signal: controller.signal,
             partBytes,
             resumeId,
+            onParts: () => during({ parts: true }),
             onStarted: (uploadId) => during({ uploadId }),
             onProgress: (progress) => during({ progress, reconnecting: false }),
             onReconnecting: () => during({ reconnecting: true }),
@@ -338,11 +342,6 @@ export function useAttachments(
     restore,
     delivered,
   };
-}
-
-// "100 MB" for a cap in whole megabytes, as the server words it.
-function capText(bytes: number) {
-  return bytes % (1024 * 1024) === 0 ? `${bytes / (1024 * 1024)} MB` : formatBytes(bytes);
 }
 
 const isSource = (choice: AttachChoice): choice is AttachSource =>

@@ -300,21 +300,31 @@ import a screen; the screens themselves live in `src/screens`, so
   `File.open()`), sets the handle's offset, reads one part into a byte
   array and closes the handle; `uploadRequests` sends it with the global
   `fetch`, which takes a byte array as a body, under the bearer token
-  with no cookies. So one part is held in JS at a time, whatever the
-  file's size, where the single request on iOS holds the whole body.
-  Expo's `fetch` keeps a request's body in native memory until the JS
-  object behind the request is garbage collected, which Hermes is slow
-  to do for so small an object: on the Pixel the parts sent piled up in
-  the Java heap (256 MB at most) until a part could not be read, after a
-  few hundred megabytes. So Hermes is asked to collect before each part
-  is read (`releaseSentParts`). The
-  loop needs the size before it starts: one no picker gave is read from
-  the file, and the name goes in the JSON that starts the upload, as it
-  is. Expo's `fetch` reports no upload progress, so the idle watchdog
-  can't be used here: each part has five minutes to be answered (an
-  uplink of about 450 kbit/s for 16 MiB) and the small requests around
-  it thirty seconds, and one that runs over is a network failure to the
-  loop, which asks the server what it kept and carries on. The item
+  with no cookies. The server's part size only picks the path: a request
+  from this app carries 4 MiB at most (`REQUEST_BYTES`), which the
+  server takes as it takes any length up to its part size. That is for
+  memory. What an upload holds is not one part but several copies of the
+  part in flight (the bytes in JS, and on Android about two more on the
+  Java heap: the request's body and the bytes as they were read), times
+  the three uploads that run at once, and then every body already sent
+  that has not been let go: Expo's `fetch` keeps a request's body in
+  native memory until the JS object behind the request is garbage
+  collected, which Hermes is slow to do for so small an object. On the
+  Pixel, with 16 MiB requests and nothing done about it, the sent parts
+  piled up in the Java heap (256 MB at most) and the app ran out of
+  memory about 400 MB into a run of uploads. So Hermes is asked to
+  collect once for every 16 MiB read and once more when the upload has
+  settled (`releaseSentParts`; `globalThis.gc`, which a Hermes release
+  build has, and without which nothing is asked). The
+  loop needs the size before it starts and sends exactly that many
+  bytes, so it is measured from the file, the picker's number standing
+  in only when the file can't be measured; the name goes in the JSON
+  that starts the upload, as it is. Expo's `fetch` reports no upload
+  progress, so the idle watchdog can't be used here: each part has 90
+  seconds to be answered (4 MiB takes about 75 on an uplink of
+  450 kbit/s) and the small requests around it thirty, and one that
+  runs over is a network failure to the loop, which asks the server
+  what it kept and carries on. The item
   shows how far it is: on a thumbnail the percentage in the spinner's
   place, on a chip "Uploading… 42%", and a thin bar along the bottom
   edge of either (`UploadBar.tsx`), with the percentage as the item's
@@ -322,18 +332,22 @@ import a screen; the screens themselves live in `src/screens`, so
   the bar keeps its place and turns muted and the chip reads
   "Reconnecting…". Nothing watches the app going to the background: the
   system suspends it mid-part, the part fails or times out, and the loop
-  carries on when the app is back (an upload the server has not heard
-  from for an hour is removed there, and starts again from nothing). A
+  carries on when the app is back. An upload the server has not heard
+  from for an hour is removed there: the loop then ends, the item fails
+  with "The upload expired; try again", and Retry starts it again from
+  nothing. A
   file over
   the server's cap (`GetInstanceStatus` `max_upload_bytes`, read as the
   screen opens), or an empty one, fails before uploading; a failure
   turns the item into a red chip with the reason ("Too big — 500 MB
-  max", or the server's words), removed by hand. A file in parts that
-  failed once the server held an upload for it also has a round retry
-  button (`recording.ts` `canRetry`): it carries on from the bytes the
-  server kept (the item keeps the upload's id, which the loop is handed
-  as `resumeId`), and a send leaves it in the composer as it does a
-  failed clip. Any other failed file has no retry. Send
+  max", or the server's words; an upload the loop gave up on reads
+  "Upload failed"), removed by hand. A file in parts that failed also
+  has a round retry button (`recording.ts` `canRetry`): it carries on
+  from the bytes the server kept (the item keeps the upload's id, which
+  the loop is handed as `resumeId`), or starts afresh when the server
+  holds no upload for it, as when the request that starts one was lost;
+  and a send leaves it in the composer as it does a failed clip. A
+  failed file that went as the single request has no retry. Send
   waits, dimmed and labelled "Send, waiting for uploads", while any
   uploads; failed ones are left out, and a message may be files alone.
   With the keyboard down the pill shows a paperclip and the count before
@@ -2266,7 +2280,8 @@ words), `Attachments/bars.ts` (the bars a phone draws of a clip's 64),
 `api/files.ts` (the upload's form, a clip's fields among it; which
 path a file takes by its size and the server's part size; a part's
 read and its request against a file and a server faked in memory, the
-deadline, and a failed upload carried on), `useAttachments.ts` (what a
+size of a request, the deadline, when the engine is asked to collect,
+and a failed upload carried on), `useAttachments.ts` (what a
 file in parts leaves on its item, what a retry asks for, and what is
 stopped and removed as an item or the composer goes), the
 composer's `cardKeyboard.ts` (which of a keyboard's goings close the

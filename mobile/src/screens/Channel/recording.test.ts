@@ -197,9 +197,9 @@ describe("the files a send takes", () => {
     expect(kept.map((item) => item.key)).toEqual(["failed-clip"]);
   });
 
-  it("keeps a file sent in parts whose upload failed, which the server holds some of", () => {
-    const failedParts = { key: "parts", uri: "file:///picker/big.mov", error: "upload failed", uploadId: "up-1" };
-    const partsDone = { key: "done", uri: "file:///picker/done.mov", fileId: "4", uploadId: "up-2" };
+  it("keeps a file sent in parts whose upload failed, to try again", () => {
+    const failedParts = { key: "parts", uri: "file:///picker/big.mov", error: "Upload failed", parts: true };
+    const partsDone = { key: "done", uri: "file:///picker/done.mov", fileId: "4", parts: true };
     expect(canRetry(failedParts)).toBe(true);
     expect(canRetry(partsDone)).toBe(false);
     expect(isRecording(failedParts)).toBe(false);

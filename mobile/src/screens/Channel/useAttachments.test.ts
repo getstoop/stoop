@@ -116,12 +116,13 @@ describe("useAttachments, a file sent in parts", () => {
   it("tries a failed one again with the upload the server holds", async () => {
     await hold();
     await act(() => {
+      started[0].options.onParts?.();
       started[0].options.onStarted?.("up-1");
       started[0].options.onProgress?.(0.4);
       started[0].options.onReconnecting?.();
     });
-    await act(async () => started[0].fail(new Error("upload failed")));
-    expect(item()).toMatchObject({ error: "upload failed", uploadId: "up-1", reconnecting: false });
+    await act(async () => started[0].fail(new Error("Upload failed")));
+    expect(item()).toMatchObject({ error: "Upload failed", uploadId: "up-1", reconnecting: false });
     await act(async () => hook.retry(item().key));
     expect(item().error).toBeUndefined();
     expect(started).toHaveLength(2);
@@ -133,17 +134,52 @@ describe("useAttachments, a file sent in parts", () => {
     expect(cancelled).toEqual([]);
   });
 
-  it("has no retry for a file that failed with nothing on the server", async () => {
+  it("tries again from nothing when the request that starts the upload was lost", async () => {
+    await hold();
+    await act(() => started[0].options.onParts?.());
+    await act(async () => started[0].fail(new Error("Upload failed")));
+    expect(item().uploadId).toBeUndefined();
+    await act(async () => hook.retry(item().key));
+    expect(started).toHaveLength(2);
+    expect(started[1].options.resumeId).toBeUndefined();
+    expect(item().error).toBeUndefined();
+  });
+
+  it("has no retry for a file that went as the single request", async () => {
     await hold();
     await act(async () => started[0].fail(new Error("Upload failed (502)")));
-    await act(() => hook.retry(item().key));
+    await act(async () => hook.retry(item().key));
     expect(started).toHaveLength(1);
     expect(item().error).toBe("Upload failed (502)");
   });
 
+  it("stops a retry whose item is removed before it starts, and removes the upload", async () => {
+    await hold();
+    await act(() => {
+      started[0].options.onParts?.();
+      started[0].options.onStarted?.("up-1");
+    });
+    await act(async () => started[0].fail(new Error("Upload failed")));
+    // Removed in the same turn as the retry, before the upload is asked for.
+    await act(async () => {
+      hook.retry(item().key);
+      hook.remove(item().key);
+    });
+    expect(hook.files).toEqual([]);
+    expect(started).toHaveLength(2);
+    expect(started[1].options.signal?.aborted).toBe(true);
+    expect(cancelled).toContain("up-1");
+    // Its ending writes nothing.
+    await act(async () => started[1].fail(new Error("stopped")));
+    expect(hook.files).toEqual([]);
+  });
+
   it("keeps a failed one through a send, to try again", async () => {
     await hold();
-    await act(() => started[0].options.onStarted?.("up-1"));
+    await act(() => {
+      started[0].options.onParts?.();
+      started[0].options.onStarted?.("up-1");
+    });
     await act(async () => started[0].fail(new Error("upload failed")));
     let sent: unknown[] = [];
     await act(() => {
