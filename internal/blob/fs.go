@@ -134,6 +134,12 @@ func (s *FS) WriteAt(_ context.Context, key string, offset int64, source io.Read
 	// Sync whatever arrived, so a short write is as durable as a whole one.
 	syncErr := file.Sync()
 	closeErr := file.Close()
+	if offset == 0 && syncErr == nil {
+		// The write that may have created the file, and its directory
+		// with it: sync the names too, or a crash could lose a blob whose
+		// bytes were synced.
+		syncErr = errors.Join(syncDir(filepath.Dir(filePath)), syncDir(s.root))
+	}
 	switch {
 	case copyErr != nil:
 		return fmt.Errorf("blob: write: %w", copyErr)
@@ -145,6 +151,17 @@ func (s *FS) WriteAt(_ context.Context, key string, offset int64, source io.Read
 		return ErrSizeMismatch
 	}
 	return nil
+}
+
+// syncDir flushes a directory's entries, so a file just created in it
+// survives a crash.
+func syncDir(dir string) error {
+	handle, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	err = handle.Sync()
+	return errors.Join(err, handle.Close())
 }
 
 func (s *FS) Open(_ context.Context, key string) (io.ReadCloser, Stat, error) {
