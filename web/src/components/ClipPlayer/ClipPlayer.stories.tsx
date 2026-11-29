@@ -46,6 +46,16 @@ export const UnknownLength: StoryObj = {
   render: () => <Clip durationMs={0} />,
 };
 
+// As a thread's panel or a small window leaves it: the bars on their own
+// line, the rest under them.
+export const Narrow: StoryObj = {
+  render: () => (
+    <div style={{ width: 300 }}>
+      <Clip />
+    </div>
+  ),
+};
+
 export const TwoClips: StoryObj = {
   render: () => (
     <div className="attachments">
