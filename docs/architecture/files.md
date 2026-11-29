@@ -64,6 +64,11 @@ it carries.
 Uploads that are never claimed — a draft abandoned after picking a file —
 are simply left. The sweep collects them.
 
+A file is named by its part's filename, or by an optional `name` form
+field when one is sent, cleaned the same way (the phone sends it: React
+Native percent-encodes the part's filename, and the server never decodes
+one, since a real name may hold a literal `%20`).
+
 ## Content types are sniffed, never trusted
 
 The client's declared type and the filename extension are both ignored. The

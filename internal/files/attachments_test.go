@@ -111,6 +111,36 @@ func TestUploadAttachmentStoresAsSent(t *testing.T) {
 	}
 }
 
+func TestUploadAttachmentTakesTheNameField(t *testing.T) {
+	fixture := setup(t)
+	channelID := fixture.spaces.channelID
+	text := []byte("hello\n")
+	cases := []struct {
+		name     string
+		filename string
+		fields   map[string]string
+		want     string
+	}{
+		{"the name in place of an encoded filename", "Voice%20clip%202026-11-29%2000.36.m4a",
+			map[string]string{"name": "Voice clip 2026-11-29 00.36.m4a"}, "Voice clip 2026-11-29 00.36.m4a"},
+		{"cleaned as a filename is", "a.txt", map[string]string{"name": "../../se\x00cret\\notes.txt "}, "notes.txt"},
+		{"capped as a filename is", "a.txt", map[string]string{"name": strings.Repeat("é", 400)}, strings.Repeat("é", 200)},
+		{"an empty name leaves the filename", "kept.txt", map[string]string{"name": "  "}, "kept.txt"},
+		{"no name leaves the filename, undecoded", "100%20done.txt", nil, "100%20done.txt"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			status, body := fixture.uploadWith(t, "member", channelID, tc.filename, text, tc.fields)
+			if status != http.StatusCreated {
+				t.Fatalf("status %d: %v", status, body)
+			}
+			if body["name"] != tc.want {
+				t.Errorf("name = %q, want %q", body["name"], tc.want)
+			}
+		})
+	}
+}
+
 func TestUploadAttachmentSniffsImagesAndSVG(t *testing.T) {
 	f := setup(t)
 	ch := f.spaces.channelID

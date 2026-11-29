@@ -372,6 +372,23 @@ export default forwardRef<
     setWriting(true);
   };
   useImperativeHandle(ref, () => ({ open: openCard }), [writing]);
+  // The card back after a recording, once the keyboard that went as the
+  // recording began has finished going. Opened sooner (a Stop within a
+  // moment of the start), the field would take the focus while that
+  // keyboard is still on its way down, and its hiding would then blur
+  // the new field (Android, below) and close the card again, taking
+  // what the card had to say with it.
+  const openCardLatest = useRef(openCard);
+  openCardLatest.current = openCard;
+  const cardWait = useRef<(() => void) | null>(null);
+  const openCardAfterKeyboard = () => {
+    cardWait.current?.();
+    cardWait.current = afterKeyboard(() => {
+      cardWait.current = null;
+      openCardLatest.current();
+    });
+  };
+  useEffect(() => () => cardWait.current?.(), []);
   useEffect(() => {
     if (!writing || !focusWanted.current) return;
     focusWanted.current = false;
@@ -407,13 +424,13 @@ export default forwardRef<
       AccessibilityInfo.announceForAccessibility(`Voice clip recorded, ${clipLength(clip.clip.durationMs)}`);
       // Stop opens the card itself; taken by a call, a covered screen or
       // the background, the clip waits in the pill.
-      if (end === "limit") openCard();
+      if (end === "limit") openCardAfterKeyboard();
     },
     onProblem: (problem, end) => {
       setMicNotice({ text: PROBLEMS[problem], settings: problem === "refused" });
       // Said in the card, which a recording taken from here leaves down:
       // the screen may be covered.
-      if (end !== "taken") openCard();
+      if (end !== "taken") openCardAfterKeyboard();
     },
   });
   const recording = recorder.phase === "recording";
@@ -447,13 +464,13 @@ export default forwardRef<
   const stopRecording = () => {
     recordingNow.current = false;
     void recorder.stop();
-    openCard();
+    openCardAfterKeyboard();
   };
   const discardRecording = () => {
     recordingNow.current = false;
     void recorder.discard();
     AccessibilityInfo.announceForAccessibility("Recording discarded");
-    openCard();
+    openCardAfterKeyboard();
   };
 
   const placeholder = editing ? "Edit message" : inThread ? "Reply in thread" : `Message ${place}`;

@@ -3,7 +3,8 @@ import { type ClipFields, clipFormFields } from "@stoop/core/clips";
 import { uploadWithoutCookies } from "./fetch";
 
 // A message's files, uploaded as they are picked: POST /files/upload, a
-// multipart form with the channel and one file part, under the session's
+// multipart form with the channel, the file's name and one file part,
+// under the session's
 // bearer token (docs/architecture/files.md → Two upload paths). A clip
 // recorded in the composer says so in the form's clip fields
 // (core/clips clipFormFields). The
@@ -49,6 +50,9 @@ export async function uploadAttachment(
 ): Promise<UploadedFile> {
   const form = new FormData();
   form.append("channel_id", channelId);
+  // React Native writes the part's filename percent-encoded, and the
+  // server stores a filename as given: the name goes as a field too.
+  form.append("name", file.name);
   if (file.clip) {
     for (const [name, value] of Object.entries(clipFormFields(file.clip))) form.append(name, value);
   }

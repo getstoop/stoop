@@ -29,6 +29,9 @@ describe("uploadAttachment", () => {
     expect(sent[0].url).toBe("https://stoop.example/files/upload");
     expect(sent[0].headers).toEqual({ Authorization: "Bearer token" });
     expect(sent[0].form.get("channel_id")).toBe("channel-1");
+    // The name as it is, for the server to use in place of the part's
+    // filename, which React Native percent-encodes.
+    expect(sent[0].form.get("name")).toBe("a.m4a");
     expect(sent[0].form.has("file")).toBe(true);
   });
 
@@ -48,6 +51,12 @@ describe("uploadAttachment", () => {
     expect(sent[0].form.get("clip")).toBe("voice");
     expect(sent[0].form.get("duration_ms")).toBe("4235");
     expect(sent[0].form.get("waveform")).toBe(base64(waveform));
+  });
+
+  it("names a file with spaces and other letters as it is", async () => {
+    const name = "Voice clip 2026-11-29 00.36 – café 100%.m4a";
+    await uploadAttachment("https://stoop.example", "token", "channel-1", { ...file, name });
+    expect(sent[0].form.get("name")).toBe(name);
   });
 
   it("fails in the server's words", async () => {
