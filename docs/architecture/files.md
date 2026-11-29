@@ -79,6 +79,15 @@ brand walk gets `.mov`, `.m4v` and `.m4a` right. Pre-`ftyp` QuickTime files
 (roughly 2005 and earlier) are not recognised; they begin straight at a
 `moov` atom, which is too little to distinguish from other formats.
 
+One declared thing narrows the answer, and only one way. A sound-only
+recording in an MP4 container carries the same brands as a video, so a
+[voice clip](#clips) whose bytes sniff as `video/mp4` is stored as
+`audio/mp4` (`clipFields.contentType`). Any other sniffed type is kept whatever the clip field
+says: an image uploaded as a voice clip is still an image, so the field
+cannot relabel a file as something its bytes are not. `audio/webm` is
+not a type the server stores or plays inline; a WebM recording sniffs
+as `video/webm` and stays that.
+
 **Nothing is transcoded.** Whether a given clip actually plays is the
 browser's business — an HEVC file plays in Safari and not in Firefox — and
 the web app falls back to a download card when playback fails. Transcoding

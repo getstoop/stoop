@@ -110,3 +110,45 @@ func TestUploadClipFieldsAreRefused(t *testing.T) {
 		t.Errorf("refused uploads stored %d files", stored)
 	}
 }
+
+// A voice clip in an MP4 container is stored and served as audio/mp4,
+// and that is the only type the clip field changes.
+func TestUploadVoiceClipNarrowsMP4ToAudio(t *testing.T) {
+	fixture := setup(t)
+	channelID := fixture.spaces.channelID
+	mov := append([]byte("\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00qt  "), bytes.Repeat([]byte{1}, 100)...)
+	webm := append([]byte("\x1a\x45\xdf\xa3"), bytes.Repeat([]byte{1}, 100)...)
+	cases := []struct {
+		name string
+		clip string
+		body []byte
+		want string
+	}{
+		{"voice clip, mp4", "voice", fakeMP4(256), "audio/mp4"},
+		{"camera clip, mp4", "camera", fakeMP4(256), "video/mp4"},
+		{"screen recording, mp4", "screen", fakeMP4(256), "video/mp4"},
+		{"not a clip, mp4", "", fakeMP4(256), "video/mp4"},
+		{"voice clip that is an image", "voice", pngBytes(t, 8, 8), "image/png"},
+		{"voice clip that is a mov", "voice", mov, "video/quicktime"},
+		{"voice clip, webm", "voice", webm, "video/webm"},
+		{"voice clip that is text", "voice", []byte("just some words\n"), "text/plain; charset=utf-8"},
+	}
+	for _, testCase := range cases {
+		var fields map[string]string
+		if testCase.clip != "" {
+			fields = map[string]string{"clip": testCase.clip, "duration_ms": "5000"}
+		}
+		status, body := fixture.uploadWith(t, "member", channelID, "clip.bin", testCase.body, fields)
+		if status != http.StatusCreated {
+			t.Errorf("%s: status %d: %v", testCase.name, status, body)
+			continue
+		}
+		if body["contentType"] != testCase.want {
+			t.Errorf("%s: stored as %v, want %s", testCase.name, body["contentType"], testCase.want)
+		}
+		id, _ := body["id"].(string)
+		if served := fixture.get(t, id, "member").Header.Get("Content-Type"); served != testCase.want {
+			t.Errorf("%s: served as %q, want %s", testCase.name, served, testCase.want)
+		}
+	}
+}

@@ -199,8 +199,8 @@ func writeStorageFull(writer http.ResponseWriter, err error) bool {
 	return true
 }
 
-// storeAttachment sniffs the first bytes for the content type, measures
-// an image from its header, then streams the whole part into the blob
+// storeAttachment sniffs the first bytes for the content type (a voice
+// clip's MP4 is audio, clip.go), measures an image from its header, then streams the whole part into the blob
 // store while hashing it. An image that won't measure is stored all the
 // same, with no size; one worth a thumbnail has the job queued.
 func (s *Service) storeAttachment(request *http.Request, ownerID, spaceID, privateChannelID string, part io.ReadSeeker, size int64, filename string, clip clipFields) (Info, error) {
@@ -210,7 +210,7 @@ func (s *Service) storeAttachment(request *http.Request, ownerID, spaceID, priva
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
 		return Info{}, fmt.Errorf("read head: %w", err)
 	}
-	contentType := sniffContentType(head[:headLength])
+	contentType := clip.contentType(sniffContentType(head[:headLength]))
 	var width, height *int32
 	if measuredWidth, measuredHeight, ok := measureImage(part, contentType); ok {
 		width, height = &measuredWidth, &measuredHeight

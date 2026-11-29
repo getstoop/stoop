@@ -73,3 +73,15 @@ func (fields clipFields) columns() (clip *string, durationMs *int32, waveform []
 	}
 	return &fields.kind, durationMs, fields.waveform
 }
+
+// contentType is the type to store for a clip whose bytes sniffed as
+// sniffed. A recording of sound alone in an MP4 container carries the
+// same brands as a video, so a voice clip that sniffed as video/mp4 is
+// audio/mp4. Every other pair is left as sniffed: the field never makes
+// a file something its bytes are not.
+func (fields clipFields) contentType(sniffed string) string {
+	if fields.kind == ClipVoice && sniffed == "video/mp4" {
+		return "audio/mp4"
+	}
+	return sniffed
+}
