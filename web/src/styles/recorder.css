@@ -36,6 +36,17 @@
   display: flex;
 }
 
+/* The microphone with its chevron: wider than the strip's square
+   buttons. ChevronIcon points right. */
+.recorder-strip .recorder-mic {
+  width: auto;
+  gap: 2px;
+}
+
+.recorder-mic > svg:last-child {
+  rotate: 90deg;
+}
+
 /* The inputs, opening above the button and growing to the right. */
 .recorder-mic-menu {
   position: absolute;
