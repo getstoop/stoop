@@ -1,12 +1,9 @@
 import { discardRecording, stopRecording } from "../../api/recording";
-import { clock } from "../../core/clips";
+import { clipProgress, clock } from "../../core/clips";
 import { useRecorderStore } from "../../stores/recorder";
 import { StopIcon } from "../Icons";
 import { MicMenu } from "./MicMenu";
 import { RecordingLevel } from "./RecordingLevel";
-
-// The limit's last stretch, counted down.
-const COUNTDOWN_MS = 30_000;
 
 // The strip above the composer's words while a clip is being recorded
 // there: the microphone menu, a dot, the time so far, the live level,
@@ -27,12 +24,11 @@ export function RecordingStrip({
   const deviceId = useRecorderStore((s) => s.recording?.deviceId);
   const limitMs = useRecorderStore((s) => s.recording?.limitMs ?? 0);
   // Whole seconds, so the strip renders once a second and not per sample.
-  const elapsed = useRecorderStore((s) =>
+  const seconds = useRecorderStore((s) =>
     Math.floor((s.recording?.elapsedMs ?? 0) / 1000),
   );
   if (!state) return null;
-  const left = Math.max(0, Math.ceil(limitMs / 1000) - elapsed);
-  const closing = state !== "starting" && left * 1000 <= COUNTDOWN_MS;
+  const { elapsed, left, closing } = clipProgress(seconds * 1000, limitMs);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of controls inside the composer's form, not a fieldset of fields
     <div className="recorder-strip" role="group" aria-label="Voice clip">

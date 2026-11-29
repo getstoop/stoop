@@ -1,10 +1,16 @@
+import { clipLength, clipName } from "../../core/clips";
 import type { PendingAttachment } from "../AttachmentStrip";
 import { ClipPlayer } from "../ClipPlayer";
+import { PlayIcon } from "../Icons";
 
-// A recorded voice clip the composer is holding, in place of the file
-// chip: the clip player, and remove. It plays from the recording still
-// in memory (previewUrl), so it can be heard before it is sent and while
-// it uploads. A clip whose upload failed says why and offers to try
+const NO_BARS = new Uint8Array(0);
+
+// A recorded clip the composer is holding, in place of the file chip,
+// with remove. A voice clip is the clip player, playing from the
+// recording still in memory (previewUrl), so it can be heard before it
+// is sent and while it uploads. A camera clip is a still of its first
+// frame with a play mark, its name and its length; it was looked at in
+// its dialog. A clip whose upload failed says why and offers to try
 // again with the same file.
 export function PendingClip({
   item,
@@ -18,16 +24,36 @@ export function PendingClip({
   const clip = item.clip;
   if (!clip) return null;
   const status = item.error ? "failed" : item.fileId ? "ready" : "uploading";
+  const name = clipName(clip.kind);
   return (
     <div
-      className={`pending pending-clip ${status}`}
+      className={`pending pending-clip ${clip.kind === "voice" ? "" : "pictured"} ${status}`}
       title={item.error ? undefined : item.name}
     >
-      <ClipPlayer
-        src={item.previewUrl}
-        durationMs={clip.durationMs}
-        waveform={clip.waveform}
-      />
+      {clip.kind === "voice" ? (
+        <ClipPlayer
+          src={item.previewUrl}
+          durationMs={clip.durationMs}
+          waveform={clip.waveform ?? NO_BARS}
+        />
+      ) : (
+        <>
+          <span className="pending-clip-still">
+            <video
+              src={item.previewUrl}
+              preload="metadata"
+              muted
+              playsInline
+              tabIndex={-1}
+            />
+            <span className="pending-clip-play" aria-hidden="true">
+              <PlayIcon />
+            </span>
+          </span>
+          <span className="pending-name">{name}</span>
+          <span className="pending-meta">{clipLength(clip.durationMs)}</span>
+        </>
+      )}
       {status === "uploading" && (
         <span className="visually-hidden">Uploading</span>
       )}
@@ -35,7 +61,7 @@ export function PendingClip({
         type="button"
         className="icon-button pending-remove"
         onClick={() => onRemove(item.key)}
-        aria-label="Remove voice clip"
+        aria-label={`Remove ${name.toLowerCase()}`}
         title="Remove"
       >
         ✕

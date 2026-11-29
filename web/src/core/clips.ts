@@ -67,7 +67,9 @@ export const CLIP_LIMIT_MS: Record<ClipKindName, number> = {
   screen: 5 * MINUTE_MS,
 };
 
-// What the recorder is asked for, in bits per second.
+// What the recorder is asked for, in bits per second: a voice clip's
+// sound, and the picture of the other two, whose sound is a voice
+// clip's again.
 export const CLIP_BITS_PER_SECOND: Record<ClipKindName, number> = {
   voice: 48_000,
   camera: 2_500_000,
@@ -83,6 +85,13 @@ export const WAV_HEADER_BYTES = 44;
 // bytes: a tenth of the cap is left for both. WAV's size is exact.
 const ENCODED_HEADROOM = 0.9;
 
+// Everything a kind's file holds, in bits per second: a clip with a
+// picture carries a voice clip's sound beside it.
+function clipBitsPerSecond(kind: ClipKindName): number {
+  const picture = CLIP_BITS_PER_SECOND[kind];
+  return kind === "voice" ? picture : picture + CLIP_BITS_PER_SECOND.voice;
+}
+
 // How long a clip may run: the kind's limit, or less where a file that
 // long would not fit the server's cap on one upload. Whole seconds.
 export function clipLimitMs(
@@ -92,9 +101,24 @@ export function clipLimitMs(
 ): number {
   const seconds = wav
     ? (maxUploadBytes - WAV_HEADER_BYTES) / WAV_BYTES_PER_SECOND
-    : (maxUploadBytes * ENCODED_HEADROOM) / (CLIP_BITS_PER_SECOND[kind] / 8);
+    : (maxUploadBytes * ENCODED_HEADROOM) / (clipBitsPerSecond(kind) / 8);
   const fits = Math.max(0, Math.floor(seconds)) * 1000;
   return Math.min(CLIP_LIMIT_MS[kind], fits);
+}
+
+// The limit's last stretch, counted down.
+export const CLIP_COUNTDOWN_MS = 30_000;
+
+// What a running recording shows of its time, in whole seconds: how
+// long so far, how long is left, and whether the limit is close enough
+// to count down.
+export function clipProgress(
+  elapsedMs: number,
+  limitMs: number,
+): { elapsed: number; left: number; closing: boolean } {
+  const elapsed = Math.floor(Math.max(0, elapsedMs) / 1000);
+  const left = Math.max(0, Math.ceil(limitMs / 1000) - elapsed);
+  return { elapsed, left, closing: left * 1000 <= CLIP_COUNTDOWN_MS };
 }
 
 // ---- Waveform ----
@@ -211,6 +235,11 @@ const CLIP_WORDS: Record<ClipKindName, string> = {
   camera: "Camera clip",
   screen: "Screen recording",
 };
+
+// A kind in words, as a label names it: "Camera clip".
+export function clipName(kind: ClipKindName): string {
+  return CLIP_WORDS[kind];
+}
 
 // The file extension a recording takes: sound alone in MP4 is .m4a.
 export function clipExtension(kind: ClipKindName, format: ClipFormat): string {

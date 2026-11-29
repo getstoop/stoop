@@ -11,6 +11,8 @@ import {
   clipLabel,
   clipLength,
   clipLimitMs,
+  clipName,
+  clipProgress,
   clock,
   reduceWaveform,
   WAVEFORM_BARS,
@@ -64,8 +66,11 @@ describe("clipLimitMs", () => {
   it("shortens to what fits the cap at the bitrate", () => {
     // 1 MB less a tenth, at 6,000 bytes a second.
     expect(clipLimitMs("voice", MB)).toBe(157_000);
-    // 10 MB less a tenth, at 312,500 bytes a second.
-    expect(clipLimitMs("camera", 10 * MB)).toBe(30_000);
+    // 10 MB less a tenth, at 318,500 bytes a second: the picture's
+    // 2.5 Mbit/s and the sound's 48 kbit/s.
+    expect(clipLimitMs("camera", 10 * MB)).toBe(29_000);
+    // The same at 193,500 bytes a second.
+    expect(clipLimitMs("screen", 10 * MB)).toBe(48_000);
     // WAV is exact: 32,000 bytes a second after the header.
     expect(clipLimitMs("voice", MB, true)).toBe(32_000);
   });
@@ -76,6 +81,42 @@ describe("clipLimitMs", () => {
     );
     expect(clipLimitMs("voice", 0)).toBe(0);
     expect(clipLimitMs("voice", 10, true)).toBe(0);
+  });
+});
+
+describe("clipProgress", () => {
+  it("counts whole seconds up, and what is left down", () => {
+    expect(clipProgress(0, 180_000)).toEqual({
+      elapsed: 0,
+      left: 180,
+      closing: false,
+    });
+    expect(clipProgress(23_900, 180_000)).toEqual({
+      elapsed: 23,
+      left: 157,
+      closing: false,
+    });
+  });
+
+  it("is closing for the last thirty seconds", () => {
+    expect(clipProgress(149_999, 180_000).closing).toBe(false);
+    expect(clipProgress(150_000, 180_000)).toEqual({
+      elapsed: 150,
+      left: 30,
+      closing: true,
+    });
+  });
+
+  it("stops at nothing left when the stop comes late", () => {
+    expect(clipProgress(181_200, 180_000)).toEqual({
+      elapsed: 181,
+      left: 0,
+      closing: true,
+    });
+  });
+
+  it("is closing from the start under a limit of thirty seconds", () => {
+    expect(clipProgress(0, 30_000).closing).toBe(true);
   });
 });
 
@@ -279,6 +320,14 @@ describe("clipLength and clock", () => {
   it("is empty for an unknown length", () => {
     expect(clipLength(0)).toBe("");
     expect(clipLength(42_400)).toBe("0:42");
+  });
+});
+
+describe("clipName", () => {
+  it("names each kind in words", () => {
+    expect(clipName("voice")).toBe("Voice clip");
+    expect(clipName("camera")).toBe("Camera clip");
+    expect(clipName("screen")).toBe("Screen recording");
   });
 });
 

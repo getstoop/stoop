@@ -1,5 +1,9 @@
 import { useEffect, useRef } from "react";
-import { leaveRecording, startRecording } from "../../api/recording";
+import {
+  leaveRecording,
+  type RecordableKind,
+  startRecording,
+} from "../../api/recording";
 import {
   type FinishedClip,
   recordingAt,
@@ -9,7 +13,7 @@ import {
 import { useVoiceStore } from "../../stores/voice";
 
 // A composer's side of clip recording (api/recording.ts runs the one
-// recording the app allows): whether one is running here, why one cannot
+// recording the app allows): which kind is running here, why one cannot
 // start, and the press that starts it. A finished clip and a start that
 // failed come back through onClip and onError. Leaving the conversation
 // discards a recording made in it, as it drops the files picked there.
@@ -26,8 +30,10 @@ export function useClipRecording({
   onClip: (clip: FinishedClip) => void;
   onError: (message: string) => void;
 }) {
-  const recording = useRecorderStore((s) =>
-    recordingAt(s, { channelId, threadRootId }),
+  const kind = useRecorderStore((s) =>
+    recordingAt(s, { channelId, threadRootId })
+      ? (s.recording?.kind ?? null)
+      : null,
   );
   const busy = useRecorderStore((s) => s.recording !== null);
   // The call has the microphone, and a clip would record over it.
@@ -57,12 +63,16 @@ export function useClipRecording({
   );
 
   return {
-    recording,
+    // Whether a recording belongs to this composer, and its kind: a
+    // voice clip's strip, or a camera clip's dialog.
+    recording: kind !== null,
+    kind,
     blocked: inCall
       ? "Leave the call to record"
       : busy
         ? "Already recording"
         : undefined,
-    record: () => startRecording({ channelId, threadRootId }, maxUploadBytes),
+    record: (wanted: RecordableKind) =>
+      startRecording(wanted, { channelId, threadRootId }, maxUploadBytes),
   };
 }

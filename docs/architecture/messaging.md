@@ -291,7 +291,8 @@ name and a preview's wording.
 - **One recording at a time, for the whole app.** `stores/recorder.ts`
   holds it (kind, the composer it belongs to, state, time, levels);
   `api/recording.ts` starts and ends it, and `api/recorder.ts` owns the
-  microphone. The button is not drawn where the browser cannot record,
+  microphone. A [camera clip](#recording-a-camera-clip) is the same one
+  recording. The button is not drawn where the browser cannot record,
   and is dimmed, saying why, during a call ("Leave the call to record":
   the call has the microphone) and while another recording runs.
   Joining a voice room while recording stops the recording and keeps
@@ -344,7 +345,86 @@ name and a preview's wording.
   files picked there. While one runs, closing or reloading the tab
   meets the browser's own leave-site prompt.
 
-Camera and screen clips are not recorded yet.
+#### Recording a camera clip
+
+The camera after the microphone records a short clip of the camera with
+the microphone's sound. It is made in a dialog
+(`components/Recorder/CameraClipDialog.tsx`), drawn by the composer it
+is for, and it shares the voice clip's store, its one-at-a-time rule and
+its pending file; what differs is below. Screen recordings are not
+recorded yet.
+
+- **H.264 and AAC in MP4, or no button.** The one type asked for is
+  `video/mp4;codecs=avc1.42E01F,mp4a.40.2` (`CLIP_TYPES` in
+  `core/clips.ts`), and there is no fallback: where the browser's
+  `MediaRecorder` does not write it, `canRecordCamera()` is false and
+  the button is not drawn. The camera is asked for 720p at 30 frames a
+  second, and for no more than that, since the level named in the type
+  holds no bigger picture; it is encoded at 2.5 Mbit/s, and the sound is
+  the voice clip's, one channel at 48 kbit/s. `clipLimitMs` counts both
+  when it fits the limit to the server's cap.
+- **The dialog is the recording, from open to close.** Pressing the
+  camera puts a recording of kind `camera` in `stores/recorder.ts`, so
+  while the dialog is open no other recording can start, whether or not
+  it is recording yet. Its states are the voice clip's and two more:
+  `starting` (the browser is asking), `preview` (the devices are open
+  and shown, or the reason they are not), `recording`, `stopping`, and
+  `review` (the finished clip, held in the store until it is added or
+  thrown away). `api/recording.ts` moves between them.
+- **`api/cameraRecorder.ts` owns the devices.** It asks for the camera,
+  then the microphone, so a failure names the right one, and holds them
+  open before it records. The microphone runs through an audio context
+  as a voice clip's does (analyser for the level, a one-channel
+  destination), and the `MediaRecorder` is given the camera's video
+  track beside that destination's audio track, again with no timeslice.
+  One opening makes at most one clip: when the recording ends, however
+  it ends, the recorder is told to stop and every track is stopped and
+  the context closed at once, before the file is put together, so the
+  camera is off while the clip is looked at. A recorder that fails
+  hands over what it had, and that is kept. Record again opens the
+  devices afresh.
+- **Preview:** the camera's picture, mirrored as your own tile is in a
+  voice room (the recorded clip is not), with the microphone's level
+  over it, and a picker each for the camera and the microphone. A pick
+  changes the picture or the sound at once and is remembered on the
+  device (`stoop.clipCamera`; the microphone shares `stoop.clipMic`
+  with voice clips) once it is the device in use; a remembered device
+  that is gone gives way to the default one. The lists are read without
+  asking for permission (`hooks/useInputDevices.ts`), so only the
+  recorder ever raises the browser's prompt, and before permission is
+  given they are empty. A refused, missing or busy device is one line in the
+  dialog, in the words voice rooms use, and the dialog stays: another
+  device can be picked, or Try again asks once more. A device unplugged
+  before recording says so the same way.
+- **Recording:** a badge over the picture with a dot and "0:23 of
+  3:00", the pickers disabled (a camera clip does not change devices
+  midway), Discard and Stop. The limit is three minutes, or what fits
+  the server's cap on one file, and its last thirty seconds are counted
+  down in the accent colour; at the limit it stops and keeps the clip,
+  as it does when a device is unplugged or a voice room is joined.
+  Joining one before the recording has started closes the dialog.
+- **Review:** the browser's own player on the recording in memory, its
+  length, Record again and Add to message. Add hands the clip to the
+  composer through the store's `finished`, as a voice clip's stop does,
+  and closes the dialog; nothing is uploaded before that, and nothing
+  is sent until Send.
+- **Closing discards.** The close button, Escape, the scrim, Cancel and
+  Discard all end in `discardRecording()`, which lets the devices go at
+  any stage; a finished clip closed away is lost without a question.
+  Leaving the conversation does the same. Focus is the modal frame's:
+  inside on open, on the one main button through Start, Stop and Add,
+  and back on the camera button on close. Because the buttons stay
+  where they are while their meaning changes, each ignores presses for
+  half a second after it changes, so a double click on Start does not
+  also Stop. Each stage is spoken through
+  the announcer.
+- **The pending file** is a still of the clip's first frame under a
+  play mark, "Camera clip" and its length, with remove, and the same
+  failed state and "Try again" as a voice clip
+  (`components/Recorder/PendingClip.tsx` draws both). It uploads with
+  `clip=camera` and `duration_ms`, and no bars. Sent, it is an ordinary
+  video attachment wearing its length
+  ([Playing a clip](#playing-a-clip)).
 
 #### Playing a clip
 

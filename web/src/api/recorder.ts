@@ -2,6 +2,7 @@ import {
   CLIP_BITS_PER_SECOND,
   CLIP_TYPES,
   type ClipFormat,
+  type ClipKindName,
   clipExtension,
   clipFileName,
   clipFormat,
@@ -23,13 +24,14 @@ import workletUrl from "./recorderWorklet.js?url&no-inline";
 // browser can, and otherwise a worklet collecting PCM for a WAV file
 // written here (core/clips.ts picks; docs/architecture/messaging.md →
 // The composer). stores/recorder.ts is what the UI reads; api/recording.ts
-// runs the one recording the app allows.
+// runs the one recording the app allows. A camera clip is
+// api/cameraRecorder.ts, which opens its devices through openInput.
 
 export type Recorded = {
   file: File;
   durationMs: number;
-  // 64 loudness bytes, one per bar.
-  waveform: Uint8Array;
+  // A voice clip's 64 loudness bytes, one per bar.
+  waveform?: Uint8Array;
 };
 
 export type RecorderOptions = {
@@ -71,16 +73,20 @@ export function canRecordVoice(): boolean {
   );
 }
 
-// What this browser records a voice clip as.
-export function voiceFormat(): ClipFormat {
+// What this browser records a kind of clip as.
+export function recorderFormat(kind: ClipKindName): ClipFormat {
   const supported =
     typeof MediaRecorder === "undefined"
       ? []
-      : CLIP_TYPES.voice.filter((type) => MediaRecorder.isTypeSupported(type));
-  return clipFormat("voice", supported);
+      : CLIP_TYPES[kind].filter((type) => MediaRecorder.isTypeSupported(type));
+  return clipFormat(kind, supported);
 }
 
-const stopTracks = (stream: MediaStream) => {
+export function voiceFormat(): ClipFormat {
+  return recorderFormat("voice");
+}
+
+export const stopTracks = (stream: MediaStream) => {
   for (const track of stream.getTracks()) track.stop();
 };
 
@@ -91,16 +97,21 @@ const PROCESSING = {
   autoGainControl: true,
 };
 
-async function openMicrophone(
+// One input of a kind, as asked for: the device with this id, or the
+// default one when none is given, or when orDefault and that device is
+// gone.
+export async function openInput(
+  kind: "audio" | "video",
+  asked: MediaTrackConstraints,
   deviceId: string | undefined,
   orDefault: boolean,
 ): Promise<MediaStream> {
   if (!deviceId) {
-    return navigator.mediaDevices.getUserMedia({ audio: PROCESSING });
+    return navigator.mediaDevices.getUserMedia({ [kind]: asked });
   }
   try {
     return await navigator.mediaDevices.getUserMedia({
-      audio: { ...PROCESSING, deviceId: { exact: deviceId } },
+      [kind]: { ...asked, deviceId: { exact: deviceId } },
     });
   } catch (err) {
     const name = err instanceof Error ? err.name : "";
@@ -109,10 +120,17 @@ async function openMicrophone(
       orDefault &&
       (name === "OverconstrainedError" || name === "NotFoundError")
     ) {
-      return openMicrophone(undefined, false);
+      return openInput(kind, asked, undefined, false);
     }
     throw err;
   }
+}
+
+export function openMicrophone(
+  deviceId: string | undefined,
+  orDefault: boolean,
+): Promise<MediaStream> {
+  return openInput("audio", PROCESSING, deviceId, orDefault);
 }
 
 type Graph = {

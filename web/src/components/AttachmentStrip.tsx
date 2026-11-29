@@ -5,8 +5,8 @@ import { PendingClip } from "./Recorder/PendingClip";
 // A file the composer is holding: uploading, ready (has a fileId), or
 // failed. previewUrl is an object URL, revoked by the owner: an image's
 // thumbnail, or a clip's recording for its player. A clip recorded in
-// the composer carries its length and bars, and the file itself so a
-// failed upload can be tried again.
+// the composer carries its kind, its length and a voice clip's bars, and
+// the file itself so a failed upload can be tried again.
 export type PendingAttachment = {
   key: string;
   name: string;
@@ -15,7 +15,7 @@ export type PendingAttachment = {
   previewUrl?: string;
   fileId?: string;
   error?: string;
-  clip?: ClipFields & { waveform: Uint8Array };
+  clip?: ClipFields;
   file?: File;
 };
 
@@ -35,7 +35,7 @@ export function AttachmentStrip({
   return (
     <div className="attachment-strip">
       {items.map((p) =>
-        p.clip?.kind === "voice" ? (
+        p.clip ? (
           <PendingClip
             key={p.key}
             item={p}

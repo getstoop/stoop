@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { switchRecordingMic } from "../../api/recording";
-import { listDevices } from "../../api/voice";
+import { useInputDevices } from "../../hooks/useInputDevices";
 import { CheckIcon } from "../Icons";
 import { Tooltip } from "../Tooltip";
 import { MicIcon } from "../VoiceIcons";
@@ -12,27 +12,10 @@ import { MicIcon } from "../VoiceIcons";
 // devices plugged in or unplugged. Closed by Escape, a press outside it,
 // or a pick, as the composer's plus menu is.
 export function MicMenu({ deviceId }: { deviceId?: string }) {
-  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const devices = useInputDevices("audioinput");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const refresh = () => {
-      listDevices("audioinput")
-        .then((list) => {
-          if (!cancelled) setDevices(list);
-        })
-        .catch(() => {});
-    };
-    refresh();
-    navigator.mediaDevices?.addEventListener("devicechange", refresh);
-    return () => {
-      cancelled = true;
-      navigator.mediaDevices?.removeEventListener("devicechange", refresh);
-    };
-  }, []);
 
   useEffect(() => {
     if (!open) return;
