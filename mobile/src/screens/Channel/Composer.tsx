@@ -52,6 +52,7 @@ import AlsoSendRow from "./AlsoSendRow";
 import AttachmentCount from "./AttachmentCount";
 import AttachmentStrip from "./AttachmentStrip";
 import AttachSheet from "./AttachSheet";
+import { KEYBOARD_ASKS, keyboardWasPutAway } from "./cardKeyboard";
 import { useComposerAbove } from "./composerAbove";
 import ComposerFrame from "./ComposerFrame";
 import FormatRow from "./FormatRow";
@@ -373,11 +374,9 @@ export default forwardRef<
   };
   useImperativeHandle(ref, () => ({ open: openCard }), [writing]);
   // The card back after a recording, once the keyboard that went as the
-  // recording began has finished going. Opened sooner (a Stop within a
-  // moment of the start), the field would take the focus while that
-  // keyboard is still on its way down, and its hiding would then blur
-  // the new field (Android, below) and close the card again, taking
-  // what the card had to say with it.
+  // recording began says it has gone. On Android that is said as it
+  // starts to go, so the card may be back while it still is: the
+  // keyboard's rule below is what keeps the card up then.
   const openCardLatest = useRef(openCard);
   openCardLatest.current = openCard;
   const cardWait = useRef<(() => void) | null>(null);
@@ -396,12 +395,46 @@ export default forwardRef<
     return () => cancelAnimationFrame(frame);
   }, [writing]);
 
+  // When the keyboard last came up for the card as it now stands: not
+  // yet as the card opens. While none has, the field asks for it a few
+  // more times, since a keyboard asked for while the last is still
+  // going may never come.
+  const shownAt = useRef(0);
+  const openedAt = useRef(0);
+  useEffect(() => {
+    shownAt.current = 0;
+    if (!writing) return;
+    openedAt.current = Date.now();
+    const asks = KEYBOARD_ASKS.map((after) =>
+      setTimeout(() => {
+        if (shownAt.current === 0 && !linking.current) input.current?.focus();
+      }, after),
+    );
+    return () => asks.forEach(clearTimeout);
+  }, [writing]);
+  useEffect(() => {
+    const sub = Keyboard.addListener("keyboardDidShow", () => {
+      shownAt.current = Date.now();
+    });
+    return () => sub.remove();
+  }, []);
+
   // Android hides the keyboard (the back gesture) without blurring the
-  // field; iOS blurs it, so the field's own onBlur covers it there.
+  // field; iOS blurs it, so the field's own onBlur covers it there. Only
+  // a keyboard the member put away closes the card (cardKeyboard.ts):
+  // the going of the one before this card's, said late, is ignored, and
+  // the field asks for its keyboard again.
   useEffect(() => {
     if (Platform.OS !== "android") return;
     const sub = Keyboard.addListener("keyboardDidHide", () => {
-      if (!linking.current) input.current?.blur();
+      if (linking.current) return;
+      const now = Date.now();
+      if (keyboardWasPutAway(now - openedAt.current, shownAt.current ? now - shownAt.current : null)) {
+        input.current?.blur();
+        return;
+      }
+      shownAt.current = 0;
+      input.current?.focus();
     });
     return () => sub.remove();
   }, []);

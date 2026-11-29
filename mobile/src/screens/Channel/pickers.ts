@@ -15,10 +15,12 @@ import type { PendingFile } from "./useAttachments";
 // browser). What the phone puts in the file (where a photo was taken
 // among it) is sent as it gives it.
 //
-// The camera takes one photo or video. It asks for the camera first and
-// says plainly when that is refused; the microphone is the system's to
-// ask for as a video starts recording. A photo comes as a JPEG and a
-// video as it was recorded, with no export preset.
+// The camera takes one photo or, on an iPhone, one video (on Android
+// expo-image-picker, asked for both kinds, opens the system camera for
+// a picture only). It asks for the camera first and says plainly when
+// that is refused; the microphone is the system's to ask for as a
+// video starts recording. A photo comes as a JPEG and a video as it
+// was recorded, with no export preset.
 //
 // Files is the system's document picker, several at once (it has no
 // limit of its own, so the composer keeps the first that fit), each

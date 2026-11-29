@@ -221,7 +221,15 @@ import a screen; the screens themselves live in `src/screens`, so
   Scrolling the list leaves
   the keyboard and the card in place; on iOS a drag down into the
   keyboard puts it away, the card riding down on it, and on Android the
-  back gesture does. The card rides the keyboard frame by frame, off the
+  back gesture does: the keyboard's going closes the card there, when
+  it is a keyboard that had come up for the card and stayed a moment
+  (`cardKeyboard.ts`). Android says a keyboard has gone as it starts to
+  go, says the next has come as soon as it is asked for, and may say
+  "gone" once more as the first finishes, the second never having
+  shown; a card opened while the last keyboard is still going (a Stop
+  within half a second of a recording's start) meets that. Such a
+  going is ignored and the field asks for its keyboard again, and a
+  few more times while none has shown. The card rides the keyboard frame by frame, off the
   JavaScript thread (`react-native-keyboard-controller`'s avoiding view
   in `ComposerDock.tsx`, under a `KeyboardProvider` at the app's root;
   a native module, so a build on the phone needs `make mobile-ios`
@@ -255,9 +263,13 @@ import a screen; the screens themselves live in `src/screens`, so
   nothing is stripped from either (where a photo was taken goes if the
   phone puts it in). Camera asks for the camera first and, refused, says
   "Stoop doesn't have permission to use the camera." in the card,
-  nothing more; the microphone is the system's to ask for as a video
-  starts recording. It takes one photo, as a JPEG, or one video, as
-  recorded (no export preset). The simulator's camera opens but takes
+  nothing more. On an iPhone it takes one photo, as a JPEG, or one
+  video, as recorded (no export preset), the microphone being the
+  system's to ask for as a video starts recording. On Android it takes
+  a photo only: asked for both kinds, `expo-image-picker` opens the
+  system camera to take a picture (`ACTION_IMAGE_CAPTURE`; it asks for
+  a video only when videos alone are named), and that camera offers no
+  switch to video. The simulator's camera opens but takes
   nothing, so only the refusal is tested there. Files is the system's
   document picker, several at once (the first that fit are kept, as the
   library's room is), each copied to the app's cache for the upload to
@@ -2123,7 +2135,8 @@ The app's pure logic that needs no React Native (`MessageBody/native.ts`,
 `MessageBody/blocks.ts`, `LinkPreviews/layout.ts`,
 `Attachments/layout.ts`, `Viewer/items.ts`, `api/fileNames.ts`,
 `api/files.ts` (the upload's form, a clip's fields among it), the
-composer's `recording.ts` (a voice clip's level, bars, time and limit,
+composer's `cardKeyboard.ts` (which of a keyboard's goings close the
+card on Android) and `recording.ts` (a voice clip's level, bars, time and limit,
 why the microphone can't record, what is kept of a recording and what a
 send takes of the files held) and `useVoiceRecorder.ts` (over a recorder
 faked in memory: Stop, Discard, the limit, a call joined, a covered
