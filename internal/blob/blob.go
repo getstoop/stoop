@@ -1,5 +1,5 @@
 // Package blob is the storage abstraction behind file uploads: a Store puts,
-// opens, stats, and deletes opaque blobs by key. It is the only package
+// appends to, opens, stats, and deletes opaque blobs by key. It is the only package
 // that touches storage; everything else goes through the interface. The filesystem implementation
 // is the only one; an object-storage backend would be a second Store
 // behind this port, and is not built until someone needs it (STOOP-221).
@@ -24,6 +24,9 @@ var (
 	// ErrSizeMismatch is returned by Put when the reader yields a different
 	// number of bytes than the declared size.
 	ErrSizeMismatch = errors.New("blob: size mismatch")
+	// ErrOffset is returned by WriteAt when offset is not the blob's
+	// current size. Nothing was written.
+	ErrOffset = errors.New("blob: offset is not the blob's size")
 )
 
 // Stat describes a stored blob. ContentType is only populated by stores
@@ -44,6 +47,23 @@ type Store interface {
 	// an error and nothing is left behind. Writes are atomic: a
 	// concurrent Open sees either the old blob or the complete new one.
 	Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) error
+	// WriteAt appends to a blob that is still being built, in place under
+	// its final key. It is only for blobs nothing serves yet: unlike Put
+	// it is not atomic, so a reader would see the blob half written.
+	//
+	// offset must be the blob's current size. A missing blob has size 0
+	// and is created by a write at offset 0. Any other offset is
+	// ErrOffset and nothing is written.
+	//
+	// It reads at most size bytes from r. If r ends or fails before
+	// that, the bytes that did arrive stay in the blob and an error is
+	// returned (ErrSizeMismatch when r simply ended early); the caller
+	// learns how far it got from Stat and carries on from there. The
+	// blob is synced before WriteAt returns, on success and on a short
+	// write, so the size Stat reports survives a crash.
+	//
+	// The caller lets one WriteAt run per key at a time.
+	WriteAt(ctx context.Context, key string, offset int64, r io.Reader, size int64) error
 	// Open returns the blob's bytes and its Stat. The caller closes it.
 	Open(ctx context.Context, key string) (io.ReadCloser, Stat, error)
 	// OpenRange is Open for a window of the blob: length bytes starting at

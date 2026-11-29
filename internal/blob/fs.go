@@ -13,9 +13,10 @@ import (
 )
 
 // FS stores blobs as files under a root directory: key "{kind}/{id}"
-// becomes "{root}/{kind}/{id}". Writes go to a temp file in the same
-// directory and are renamed into place, so a reader never sees a partial
+// becomes "{root}/{kind}/{id}". Put writes to a temp file in the same
+// directory and renames it into place, so a reader never sees a partial
 // blob and a crash mid-write leaves only a stray ".put-*" temp file.
+// WriteAt is the exception: it grows the file at its final path.
 type FS struct {
 	root string
 }
@@ -94,6 +95,58 @@ func (s *FS) Put(_ context.Context, key string, r io.Reader, size int64, _ strin
 	return nil
 }
 
+// WriteAt appends to the file at the key's own path, with no temp file:
+// the bytes of an interrupted write are meant to stay. A write at offset
+// 0 may create the file; any other offset needs it to exist.
+func (s *FS) WriteAt(_ context.Context, key string, offset int64, source io.Reader, size int64) error {
+	filePath, err := s.path(key)
+	if err != nil {
+		return err
+	}
+	if offset < 0 || size < 0 {
+		return fmt.Errorf("blob: negative offset %d or size %d", offset, size)
+	}
+	flags := os.O_WRONLY | os.O_APPEND
+	if offset == 0 {
+		dir := filepath.Dir(filePath)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("blob: create %q: %w", dir, err)
+		}
+		flags |= os.O_CREATE
+	}
+	file, err := os.OpenFile(filePath, flags, 0o644)
+	if errors.Is(err, fs.ErrNotExist) {
+		return ErrOffset // a missing blob has size 0, and offset is not 0
+	}
+	if err != nil {
+		return fmt.Errorf("blob: open for append: %w", err)
+	}
+	info, err := file.Stat()
+	if err != nil {
+		_ = file.Close()
+		return fmt.Errorf("blob: stat: %w", err)
+	}
+	if info.Size() != offset {
+		_ = file.Close()
+		return ErrOffset
+	}
+	written, copyErr := io.Copy(file, io.LimitReader(source, size))
+	// Sync whatever arrived, so a short write is as durable as a whole one.
+	syncErr := file.Sync()
+	closeErr := file.Close()
+	switch {
+	case copyErr != nil:
+		return fmt.Errorf("blob: write: %w", copyErr)
+	case syncErr != nil:
+		return fmt.Errorf("blob: sync: %w", syncErr)
+	case closeErr != nil:
+		return fmt.Errorf("blob: close: %w", closeErr)
+	case written != size:
+		return ErrSizeMismatch
+	}
+	return nil
+}
+
 func (s *FS) Open(_ context.Context, key string) (io.ReadCloser, Stat, error) {
 	p, err := s.path(key)
 	if err != nil {
@@ -164,6 +217,8 @@ func (s *FS) Delete(_ context.Context, key string) error {
 // Walk visits every blob under the root as "{kind}/{id}". Temp files left
 // by a crashed Put (".put-*") are not blobs: ones older than an hour are
 // removed on the way past, younger ones skipped (a Put may be mid-write).
+// A blob WriteAt is still building sits at its own key, so it is visited
+// as a blob like any other and never taken for a temp file.
 func (s *FS) Walk(ctx context.Context, fn func(key string, st Stat) error) error {
 	return filepath.WalkDir(s.root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
