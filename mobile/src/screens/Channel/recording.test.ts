@@ -3,10 +3,13 @@ import { CLIP_LIMIT_MS, type ClipFields, WAVEFORM_BARS } from "@stoop/core/clips
 import { describe, expect, it } from "vitest";
 import {
   atLimit,
+  canRetry,
   COUNTDOWN_MS,
   FLOOR_DB,
   FULL,
   fewerBars,
+  keepable,
+  MIN_CLIP_MS,
   fillLevels,
   LEVEL_BARS,
   levelFromDb,
@@ -129,6 +132,16 @@ describe("the microphone button", () => {
     expect(micBlocked(true, MAX_ATTACHMENTS)).toBe("Leave the call to record");
   });
 
+  it("is the call's until a call left has closed, which the caller counts as in one", () => {
+    // callHasAudio (call/callBar) is true through the closing.
+    expect(micBlocked(true, 0, true)).toBe("Leave the call to record");
+  });
+
+  it("waits while another composer records", () => {
+    expect(micBlocked(false, 0, true)).toBe("Already recording");
+    expect(micBlocked(false, MAX_ATTACHMENTS, true)).toBe("Already recording");
+  });
+
   it("has no room once the message is full", () => {
     expect(micBlocked(false, MAX_ATTACHMENTS)).toBe(FULL);
     expect(FULL).toBe("At most 10 files per message");
@@ -149,6 +162,23 @@ describe("a recorded clip", () => {
   });
 });
 
+describe("what is kept of a recording", () => {
+  it("keeps one of half a second or more whose file holds something", () => {
+    expect(keepable(MIN_CLIP_MS, 4000)).toBe("keep");
+    expect(keepable(600_000, 1)).toBe("keep");
+  });
+
+  it("drops one under half a second, whatever its file", () => {
+    expect(keepable(MIN_CLIP_MS - 1, 4000)).toBe("short");
+    expect(keepable(0, undefined)).toBe("short");
+  });
+
+  it("drops one whose file is empty or missing", () => {
+    expect(keepable(5000, 0)).toBe("unsaved");
+    expect(keepable(5000, undefined)).toBe("unsaved");
+  });
+});
+
 describe("the files a send takes", () => {
   const voice: ClipFields = { kind: "voice", durationMs: 1000 };
   const photo = { key: "photo", uri: "file:///photo.jpg", fileId: "1" };
@@ -159,6 +189,17 @@ describe("the files a send takes", () => {
   it("takes everything but a clip whose upload failed, which stays to try again", () => {
     const { sent, kept } = splitPending([photo, failedPhoto, clip, failedClip]);
     expect(sent.map((item) => item.key)).toEqual(["photo", "failed-photo", "clip"]);
+    expect(kept.map((item) => item.key)).toEqual(["failed-clip"]);
+  });
+
+  it("takes a clip refused before any upload, which trying again can't mend", () => {
+    const tooBig = { key: "big", uri: "file:///big.m4a", error: "Too big", refused: true, clip: voice };
+    expect(canRetry(tooBig)).toBe(false);
+    expect(canRetry(failedClip)).toBe(true);
+    expect(canRetry(clip)).toBe(false);
+    expect(canRetry(failedPhoto)).toBe(false);
+    const { sent, kept } = splitPending([tooBig, failedClip]);
+    expect(sent.map((item) => item.key)).toEqual(["big"]);
     expect(kept.map((item) => item.key)).toEqual(["failed-clip"]);
   });
 

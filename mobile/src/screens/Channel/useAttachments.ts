@@ -7,7 +7,7 @@ import { errorText } from "../../api/errors";
 import type { LocalFile } from "../../api/files";
 import type { AttachChoice, AttachSource } from "./AttachSheet";
 import { type Picked, type PickResult, pickFrom } from "./pickers";
-import { FULL, recordingUris, splitPending } from "./recording";
+import { canRetry, FULL, recordingUris, splitPending } from "./recording";
 import { deleteRecording, deleteRecordings, recordingSize } from "./recordingFiles";
 
 // The files a composer holds for its next message, as web's composer
@@ -55,6 +55,8 @@ export type PendingFile = {
   // A clip recorded here: its kind, length and bars. `uri` is then the
   // recording, the app's own file.
   clip?: ClipFields;
+  // Failed before any upload (too big, empty): trying again can't help.
+  refused?: boolean;
 };
 
 let made = 0;
@@ -118,6 +120,7 @@ export function useAttachments(
       // Without a size from the picker, the server judges.
       if (file.size === 0) item.error = "The file is empty";
       else if (file.size !== undefined && file.size > maxBytes) item.error = `Too big — ${capText(maxBytes)} max`;
+      if (item.error) item.refused = true;
       change((list) => [...list, item]);
       if (!item.error) start(item);
     }
@@ -126,14 +129,21 @@ export function useAttachments(
   // A recording just made, uploading at once like a picked file. One
   // made as the composer went is dropped.
   const addClip = (clip: Picked) => {
-    if (!mounted.current) deleteRecording(clip.uri);
-    else add([{ ...clip, size: recordingSize(clip.uri) }]);
+    if (!mounted.current) {
+      deleteRecording(clip.uri);
+    } else if (latest.current.length >= MAX_ATTACHMENTS) {
+      // No room after all: nothing would hold the recording.
+      deleteRecording(clip.uri);
+      setNotice(FULL);
+    } else {
+      add([{ ...clip, size: recordingSize(clip.uri) }]);
+    }
   };
 
   // A clip whose upload failed, uploaded again from the same recording.
   const retry = (key: string) => {
     const item = latest.current.find((file) => file.key === key);
-    if (!item?.clip || !item.error || running.current.has(key)) return;
+    if (!item || !canRetry(item) || running.current.has(key)) return;
     const again = { ...item, error: undefined };
     patch(key, { error: undefined });
     start(again);

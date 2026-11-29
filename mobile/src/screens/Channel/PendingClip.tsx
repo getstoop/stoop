@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } 
 import { type AudioPlayback, useAudioFile } from "../../components/Attachments/audio";
 import { PauseIcon, PlayIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
-import { fewerBars } from "./recording";
+import { canRetry, fewerBars } from "./recording";
 import type { PendingFile } from "./useAttachments";
 
 // A recorded voice clip the composer holds, in the strip of its files:
@@ -13,7 +13,8 @@ import type { PendingFile } from "./useAttachments";
 // length's place while it uploads. It plays from the recording still on
 // the phone, on the screen's one audio player (audio.ts toggleLocal), so
 // it can be heard before it is sent. One whose upload failed says why
-// over Try again, which uploads the same recording once more. The strip
+// over Try again, which uploads the same recording once more (none for
+// one refused before uploading, as too big). The strip
 // draws the remove × over its corner, as on any file.
 export default function PendingClip({
   file,
@@ -38,17 +39,19 @@ export default function PendingClip({
         <Text numberOfLines={2} style={styles.reason} accessibilityRole="alert">
           {file.error}
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Try again"
-          accessibilityHint="Uploads the voice clip again"
-          onPress={() => onRetry(file.key)}
-          // A line of text; a 44 touch target.
-          hitSlop={{ top: 14, bottom: 12, left: 10, right: 10 }}
-          testID="clip-retry"
-        >
-          <Text style={styles.retry}>Try again</Text>
-        </Pressable>
+        {canRetry(file) && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Try again"
+            accessibilityHint="Uploads the voice clip again"
+            onPress={() => onRetry(file.key)}
+            // A line of text; a 44 touch target.
+            hitSlop={{ top: 14, bottom: 12, left: 10, right: 10 }}
+            testID="clip-retry"
+          >
+            <Text style={styles.retry}>Try again</Text>
+          </Pressable>
+        )}
       </View>
     );
   }

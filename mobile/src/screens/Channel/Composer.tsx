@@ -33,7 +33,7 @@ import { authorName } from "../../api/authors";
 import type { DraftAddress } from "../../api/drafts";
 import { errorText } from "../../api/errors";
 import type { LocalFile } from "../../api/files";
-import { useCallBarShown } from "../../call/CallProvider";
+import { useCallHasAudio } from "../../call/CallProvider";
 import type { AudioPlayback } from "../../components/Attachments/audio";
 import {
   CheckIcon,
@@ -56,7 +56,7 @@ import { useComposerAbove } from "./composerAbove";
 import ComposerFrame from "./ComposerFrame";
 import FormatRow from "./FormatRow";
 import LinkDialog from "./LinkDialog";
-import { MIC_REFUSED, micBlocked, TOO_SMALL, voiceLimitMs } from "./recording";
+import { MIC_REFUSED, micBlocked, NOT_STARTED, TOO_SHORT, TOO_SMALL, UNSAVED, voiceLimitMs } from "./recording";
 import RecordingStrip from "./RecordingStrip";
 import RichField, { type RichFieldHandle } from "./RichField";
 import { useAttachments } from "./useAttachments";
@@ -64,7 +64,7 @@ import { useCommandQuery } from "./useCommandQuery";
 import type { ComposerMentions } from "./useMentionNames";
 import { useMentionQuery } from "./useMentionQuery";
 import { restoredDraft, useSavedDraft } from "./useSavedDraft";
-import { useVoiceRecorder } from "./useVoiceRecorder";
+import { type RecorderProblem, useVoiceRecorder } from "./useVoiceRecorder";
 
 // Where a message is written: one control in two states. At rest it is a
 // pill floating over the list, Attach and "Message #channel"; tapped, it
@@ -107,11 +107,16 @@ import { useVoiceRecorder } from "./useVoiceRecorder";
 // Stop), so nothing is sent meanwhile. Stop, or the limit, brings the
 // card back with the clip among its files, uploading like any of them
 // and playing from the phone (PendingClip); Discard brings it back
-// without. A recording a call or the background ended is kept the same
-// way, the pill counting it. In a call the button is dimmed and a press
-// says "Leave the call to record"; with ten files held it says there is
-// no room; a microphone refused says so over Open Settings. Each is a
-// line in the card. It is dimmed during an edit and while a send is out.
+// without. A recording a call, a covered screen (`focused`) or the
+// background ended is kept the same way, the pill counting it, the card
+// left down. One under half a second, or with no file to send, is
+// dropped, and the card says so. In a call, and until one left has
+// closed, the button is dimmed and a press says "Leave the call to
+// record"; while another composer records, "Already recording"; with
+// ten files held it says there is no room; a microphone refused says so
+// over Open Settings. Each is a line in the card, gone when the card
+// closes or a message is sent. It is dimmed during an edit and while a
+// send is out.
 //
 // A message being quoted (`replyTo`, the screen's to hold) is the card's
 // first line, the reply strip: "Replying to NAME · the first words", and
@@ -214,6 +219,9 @@ export default forwardRef<
     // The screen's audio player: a recording pauses it, and a recorded
     // clip plays on it.
     playback: AudioPlayback;
+    // The screen is the one in front, nothing over it: a recording
+    // stops, its clip kept, when it is not.
+    focused: boolean;
     edit: (messageId: string, content: string) => Promise<void>;
     // The message being quoted, if any.
     replyTo: Message | null;
@@ -239,6 +247,7 @@ export default forwardRef<
     upload,
     maxUploadBytes,
     playback,
+    focused,
     edit,
     replyTo,
     onCancelReply,
@@ -380,31 +389,31 @@ export default forwardRef<
     return () => sub.remove();
   }, []);
 
-  // The voice recorder. A call has the microphone, so none starts in
-  // one, and joining one ends a recording with its clip kept.
-  const inCall = useCallBarShown();
+  // The voice recorder. A call has the microphone, until one left has
+  // closed, so none starts then, and joining one ends a recording with
+  // its clip kept.
+  const inCall = useCallHasAudio();
   // Why the microphone did not record, said in the card; with the way
   // to the system's settings when it was refused there.
   const [micNotice, setMicNotice] = useState<{ text: string; settings?: boolean } | null>(null);
   const recorder = useVoiceRecorder({
     maxUploadBytes,
     inCall,
+    focused,
     // What plays would be recorded.
     onStart: () => playback.pause(),
     onClip: (clip, end) => {
       attachments.addClip(clip);
       AccessibilityInfo.announceForAccessibility(`Voice clip recorded, ${clipLength(clip.clip.durationMs)}`);
-      // Stop opens the card itself; taken by a call or the background,
-      // the clip waits in the pill.
+      // Stop opens the card itself; taken by a call, a covered screen or
+      // the background, the clip waits in the pill.
       if (end === "limit") openCard();
     },
-    onProblem: (problem) => {
-      setMicNotice(
-        problem === "refused"
-          ? { text: MIC_REFUSED, settings: true }
-          : { text: problem === "small" ? TOO_SMALL : "Couldn't start recording." },
-      );
-      openCard();
+    onProblem: (problem, end) => {
+      setMicNotice({ text: PROBLEMS[problem], settings: problem === "refused" });
+      // Said in the card, which a recording taken from here leaves down:
+      // the screen may be covered.
+      if (end !== "taken") openCard();
     },
   });
   const recording = recorder.phase === "recording";
@@ -422,9 +431,13 @@ export default forwardRef<
     return afterKeyboard(() => setWriting(false));
   }, [recording]);
   const heldCount = attachments.files.length;
-  const micReason = micBlocked(inCall, heldCount);
-  // A reason no longer true is not left standing.
-  useEffect(() => setMicNotice(null), [inCall, heldCount]);
+  const micReason = micBlocked(inCall, heldCount, recorder.elsewhere);
+  // A reason no longer true is not left standing, nor one the card
+  // closed on.
+  useEffect(() => setMicNotice(null), [inCall, heldCount, recorder.elsewhere]);
+  useEffect(() => {
+    if (!writing) setMicNotice(null);
+  }, [writing]);
   const pressMic = () => {
     setMicNotice(micReason ? { text: micReason } : null);
     if (micReason) return;
@@ -568,6 +581,7 @@ export default forwardRef<
     const quoted = replyTo;
     const also = alsoSend;
     const held = attachments.take();
+    setMicNotice(null);
     const attachmentIds = held.flatMap((file) => (file.fileId ? [file.fileId] : []));
     putDraft("");
     setError(null);
@@ -921,6 +935,15 @@ export default forwardRef<
     </>
   );
 });
+
+// Why there is no clip, as the card says it.
+const PROBLEMS: Record<RecorderProblem, string> = {
+  refused: MIC_REFUSED,
+  small: TOO_SMALL,
+  failed: NOT_STARTED,
+  short: TOO_SHORT,
+  unsaved: UNSAVED,
+};
 
 const FORMAT_LABELS: Record<Format, string> = {
   bold: "Bold",

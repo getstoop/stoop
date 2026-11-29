@@ -21,14 +21,18 @@ const { app, mic, files } = vi.hoisted(() => ({
     answer: null as ((granted: boolean) => void) | null,
     held: false,
     prepareFails: false,
+    // Fails once its file is made.
+    prepareFailsLate: false,
     recording: false,
     durationMillis: 0,
     metering: -160 as number | undefined,
     made: 0,
     stops: 0,
     modes: [] as { allowsRecording?: boolean }[],
+    listeners: new Set<(status: { hasError: boolean }) => void>(),
   },
-  files: { deleted: [] as string[] },
+  // What a recording's file holds, in bytes; nothing when it is missing.
+  files: { deleted: [] as string[], size: 9000 as number | undefined },
 }));
 vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
@@ -55,12 +59,18 @@ vi.mock("expo-audio", () => ({
 }));
 vi.mock("./recordingFiles", () => ({
   deleteRecording: (uri: string) => files.deleted.push(uri),
+  recordingSize: () => files.size,
 }));
 const recorder = {
   uri: null as string | null,
+  addListener: (_name: string, listener: (status: { hasError: boolean }) => void) => {
+    mic.listeners.add(listener);
+    return { remove: () => mic.listeners.delete(listener) };
+  },
   prepareToRecordAsync: async () => {
     if (mic.prepareFails) throw new Error("no recorder");
     recorder.uri = `file:///cache/recording-${++mic.made}.m4a`;
+    if (mic.prepareFailsLate) throw new Error("no encoder");
   },
   record: () => {
     mic.recording = true;
@@ -94,21 +104,53 @@ const MB = 1024 * 1024;
 describe("useVoiceRecorder", () => {
   let root: Root;
   let hook: ReturnType<typeof useVoiceRecorder>;
+  // A second composer's recorder (a thread over the channel).
+  let other: ReturnType<typeof useVoiceRecorder>;
   const clips: { clip: RecordedClip; end: RecorderEnd }[] = [];
   const problems: RecorderProblem[] = [];
+  const problemEnds: (RecorderEnd | undefined)[] = [];
   let paused = 0;
-  function Harness({ inCall, maxUploadBytes }: { inCall: boolean; maxUploadBytes: number }) {
-    hook = useVoiceRecorder({
-      maxUploadBytes,
-      inCall,
-      onStart: () => paused++,
-      onClip: (clip, end) => clips.push({ clip, end }),
-      onProblem: (problem) => problems.push(problem),
+  function Other() {
+    other = useVoiceRecorder({
+      maxUploadBytes: 100 * MB,
+      inCall: false,
+      focused: true,
+      onStart: ignore,
+      onClip: ignore,
+      onProblem: ignore,
     });
     return null;
   }
-  const show = (inCall = false, maxUploadBytes = 100 * MB) =>
-    act(() => root.render(createElement(Harness, { inCall, maxUploadBytes })));
+  function Harness({
+    inCall,
+    maxUploadBytes,
+    focused,
+    second,
+  }: {
+    inCall: boolean;
+    maxUploadBytes: number;
+    focused: boolean;
+    second: boolean;
+  }) {
+    hook = useVoiceRecorder({
+      maxUploadBytes,
+      inCall,
+      focused,
+      onStart: () => paused++,
+      onClip: (clip, end) => clips.push({ clip, end }),
+      onProblem: (problem, end) => {
+        problems.push(problem);
+        problemEnds.push(end);
+      },
+    });
+    return second ? createElement(Other) : null;
+  }
+  const show = (inCall = false, maxUploadBytes = 100 * MB, focused = true, second = false) =>
+    act(() => root.render(createElement(Harness, { inCall, maxUploadBytes, focused, second })));
+  const recorderFails = () =>
+    act(async () => {
+      for (const listener of mic.listeners) listener({ hasError: true });
+    });
   const phase = (): RecorderPhase => hook.phase;
   const start = () => act(() => hook.start());
   // A start left waiting at the permission prompt (mic.held).
@@ -137,6 +179,7 @@ describe("useVoiceRecorder", () => {
       answer: null,
       held: false,
       prepareFails: false,
+      prepareFailsLate: false,
       recording: false,
       durationMillis: 0,
       metering: -160,
@@ -146,8 +189,10 @@ describe("useVoiceRecorder", () => {
     });
     recorder.uri = null;
     files.deleted = [];
+    files.size = 9000;
     clips.length = 0;
     problems.length = 0;
+    problemEnds.length = 0;
     paused = 0;
     root = createRoot(container);
     await show();
@@ -303,6 +348,142 @@ describe("useVoiceRecorder", () => {
     expect(files.deleted).toEqual(["file:///cache/recording-1.m4a"]);
     root = createRoot(container);
     await show();
+  });
+
+  it("stops and keeps the clip when its screen is covered, saying nothing that would open the card", async () => {
+    await start();
+    await records(1500);
+    await show(false, 100 * MB, false);
+    expect(phase()).toBe("idle");
+    expect(clips.map((kept) => kept.end)).toEqual(["taken"]);
+    expect(mic.recording).toBe(false);
+    expect(problems).toEqual([]);
+  });
+
+  it("starts nothing on a screen that is covered while the microphone is asked for", async () => {
+    mic.held = true;
+    await startAsking();
+    await show(false, 100 * MB, false);
+    expect(phase()).toBe("idle");
+    await act(async () => mic.answer?.(true));
+    expect(mic.recording).toBe(false);
+    expect(clips).toEqual([]);
+  });
+
+  it("lets one composer record at a time, the other saying so until the first has stopped", async () => {
+    await show(false, 100 * MB, true, true);
+    expect(other.elsewhere).toBe(false);
+    await start();
+    expect(hook.elsewhere).toBe(false);
+    expect(other.elsewhere).toBe(true);
+    await act(() => other.start());
+    expect(other.phase).toBe("idle");
+    expect(mic.made).toBe(1);
+    await records(1000);
+    await act(() => hook.stop());
+    expect(other.elsewhere).toBe(false);
+    expect(clips).toHaveLength(1);
+    // And the other way round.
+    mic.durationMillis = 0;
+    await act(() => other.start());
+    expect(other.phase).toBe("recording");
+    expect(hook.elsewhere).toBe(true);
+    await start();
+    expect(phase()).toBe("idle");
+    await act(() => other.stop());
+    expect(hook.elsewhere).toBe(false);
+  });
+
+  it("frees the one recording when the microphone is refused, the recorder fails or the composer goes", async () => {
+    await show(false, 100 * MB, true, true);
+    mic.granted = false;
+    await start();
+    expect(other.elsewhere).toBe(false);
+    mic.granted = true;
+    mic.prepareFails = true;
+    await start();
+    expect(other.elsewhere).toBe(false);
+    mic.prepareFails = false;
+    await act(() => other.start());
+    expect(hook.elsewhere).toBe(true);
+    // The thread is left while it records.
+    await show(false, 100 * MB, true, false);
+    expect(hook.elsewhere).toBe(false);
+  });
+
+  it("drops a recording under half a second, and says it was too short", async () => {
+    await start();
+    await records(400);
+    await act(() => hook.stop());
+    expect(clips).toEqual([]);
+    expect(files.deleted).toEqual(["file:///cache/recording-1.m4a"]);
+    expect(problems).toEqual(["short"]);
+    expect(problemEnds).toEqual(["stop"]);
+  });
+
+  it("says nothing of a short recording that was discarded", async () => {
+    await start();
+    await records(200);
+    await act(() => hook.discard());
+    expect(problems).toEqual([]);
+    expect(files.deleted).toEqual(["file:///cache/recording-1.m4a"]);
+  });
+
+  it("drops a recording whose file is empty or missing, and says it was not saved", async () => {
+    await start();
+    await records(2000);
+    files.size = 0;
+    await act(() => hook.stop());
+    mic.durationMillis = 0;
+    await start();
+    await records(2000);
+    files.size = undefined;
+    await act(() => hook.stop());
+    expect(clips).toEqual([]);
+    expect(problems).toEqual(["unsaved", "unsaved"]);
+    expect(files.deleted).toEqual(["file:///cache/recording-1.m4a", "file:///cache/recording-2.m4a"]);
+  });
+
+  it("ends when the recorder says it failed, keeping a clip that can be kept", async () => {
+    await start();
+    await records(3000);
+    await recorderFails();
+    expect(phase()).toBe("idle");
+    expect(clips.map((kept) => kept.end)).toEqual(["taken"]);
+    expect(problems).toEqual([]);
+  });
+
+  it("says a failed recording with nothing to keep was not saved", async () => {
+    await start();
+    await records(300);
+    await recorderFails();
+    expect(phase()).toBe("idle");
+    expect(clips).toEqual([]);
+    expect(problems).toEqual(["unsaved"]);
+    expect(problemEnds).toEqual(["taken"]);
+    expect(files.deleted).toEqual(["file:///cache/recording-1.m4a"]);
+  });
+
+  it("ignores what the recorder says while nothing is recorded", async () => {
+    await recorderFails();
+    expect(problems).toEqual([]);
+    expect(phase()).toBe("idle");
+  });
+
+  it("deletes the file a recorder made before it failed to start, and no clip's", async () => {
+    await start();
+    await records(1000);
+    await act(() => hook.stop());
+    // The recorder still names the clip's file: a failure before a new
+    // one is made deletes nothing.
+    mic.prepareFails = true;
+    await start();
+    expect(files.deleted).toEqual([]);
+    mic.prepareFails = false;
+    mic.prepareFailsLate = true;
+    await start();
+    expect(problems).toEqual(["failed", "failed"]);
+    expect(files.deleted).toEqual(["file:///cache/recording-2.m4a"]);
   });
 
   it("makes a new recording each time", async () => {

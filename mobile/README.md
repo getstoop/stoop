@@ -316,7 +316,9 @@ import a screen; the screens themselves live in `src/screens`, so
   heard together, and it stops when the card goes back to the pill. An
   upload that failed says why over Try again, which uploads the same
   recording once more; a send leaves that clip in the composer and goes
-  without it, as on web (`core/attachments` `splitForSend`). The
+  without it, as on web (`core/attachments` `splitForSend`). One refused
+  before any upload (over the cap) has no Try again and goes with the
+  send, as a picked file does. The
   recording is AAC in an `.m4a`, one channel at 48 kbit/s and 44.1 kHz
   (`useVoiceRecorder.ts`, over `expo-audio`'s high quality preset),
   written to the app's cache and deleted when its clip is removed, when
@@ -330,21 +332,52 @@ import a screen; the screens themselves live in `src/screens`, so
   - **A call has the microphone.** In a call, or on the way into one,
     the button is dimmed and a press says "Leave the call to record" in
     the card. A call joined while a clip is recorded stops the recording
-    and keeps the clip.
+    and keeps the clip. The button stays so after a call is left until
+    its connection has closed and its sound is given back (`closing` on
+    the call's holder, `callHasAudio` in `call/callBar.ts`): the call is
+    gone from the screen before that, and a recording begun in between
+    would lose the audio session as the call let go of it.
+  - **One recording at a time, in the whole app** (the guard at the top
+    of `useVoiceRecorder.ts`): while a composer records, or is still
+    stopping, another's button (a thread opened over its channel) is
+    dimmed and a press says "Already recording".
+  - **A recording does not run behind a covered screen.** A screen
+    pushed over the composer's (a thread, the search), the viewer
+    opening over it, or leaving it for another tab stops the recording
+    and keeps the clip, which waits in the pill's count: the card is
+    not opened and the field takes no focus on a screen that is not in
+    front.
+  - **Under half a second is not a clip.** A recording stopped that
+    soon is deleted and the card says "That was too short to keep."; one
+    whose file is missing or empty, or that the recorder says failed
+    with nothing worth keeping, is deleted with "The recording could
+    not be saved." (`recording.ts` `keepable`). No clip is held that
+    could only fail to upload. A recorder that fails mid-way
+    (`recordingStatusUpdate` with an error: Android's media server
+    dying, an encoder error) ends the recording, and what it had is
+    kept when it passes the same test.
   - **Starting a recording pauses what plays**, in the timeline or in
     the strip, since it would be recorded. Nothing stops a file being
     played while the recording runs: it is heard, and recorded.
   - **Nothing records in the background.** The app leaving the front
-    stops the recording and keeps what it has, as the system taking the
-    microphone does (a phone call); the clip waits in the pill's count.
-    No background mode is added.
+    stops the recording and keeps what it has; the clip waits in the
+    pill's count. No background mode is added. On iOS the system taking
+    the microphone (a phone call ringing, an alarm) does the same:
+    `expo-audio` pauses its recorder at the audio session's
+    interruption, and the recorder reading as paused ends the
+    recording with its clip kept. That is read from `expo-audio`'s
+    source and not yet tried on a phone. On Android nothing pauses the
+    recorder for a phone call and what it does then is not known (it
+    may go on, record silence, or fail, which the rule above ends):
+    try it on a phone.
   - **Leaving the channel or the thread drops a held clip**, as it drops
     any file, and deletes its recording; leaving while one is recorded
     discards it.
   - **A recording takes one of the ten files** as it starts: with ten
     held the button is dimmed and a press says there is no room, and
     nothing can be picked while one runs. It is dimmed too during an
-    edit, and while a send is out.
+    edit, and while a send is out. What the button says is a line in
+    the card, gone when the card closes or a message is sent.
   - **A cap too small for a second of sound** says "This server's file
     size limit is too small for a clip.", in web's words.
   - **On iOS the audio session is put in the recording category** as a
@@ -2088,9 +2121,11 @@ The app's pure logic that needs no React Native (`MessageBody/native.ts`,
 `Attachments/layout.ts`, `Viewer/items.ts`, `api/fileNames.ts`,
 `api/files.ts` (the upload's form, a clip's fields among it), the
 composer's `recording.ts` (a voice clip's level, bars, time and limit,
-and what a send takes of the files held) and `useVoiceRecorder.ts` (over
-a recorder faked in memory: Stop, Discard, the limit, a call joined, the
-background, a refusal),
+why the microphone can't record, what is kept of a recording and what a
+send takes of the files held) and `useVoiceRecorder.ts` (over a recorder
+faked in memory: Stop, Discard, the limit, a call joined, a covered
+screen, the background, a refusal, one recording at a time, a recording
+too short or with no file, a recorder that fails),
 `alerts/loader.ts`, `alerts/store.ts`, `call/call.ts`, `call/callBar.ts`,
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,

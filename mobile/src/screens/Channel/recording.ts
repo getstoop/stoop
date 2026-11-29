@@ -96,15 +96,34 @@ export const atLimit = (elapsedMs: number, limitMs: number) => elapsedMs >= limi
 export const FULL = `At most ${MAX_ATTACHMENTS} files per message`;
 
 // Why the microphone can't record now, or null: a call has the
-// microphone, or the message has no room for another file (a recording
-// takes one of the ten as it starts, and nothing can be picked while it
-// runs).
-export function micBlocked(inCall: boolean, held: number): string | null {
-  if (inCall) return "Leave the call to record";
+// microphone (one just left still has it until its connection has
+// closed, call/callBar callHasAudio), another composer is recording
+// (the app records one clip at a time), or the message has no room for
+// another file (a recording takes one of the ten as it starts, and
+// nothing can be picked while it runs).
+export function micBlocked(callHasAudio: boolean, held: number, elsewhere = false): string | null {
+  if (callHasAudio) return "Leave the call to record";
+  if (elsewhere) return "Already recording";
   return held >= MAX_ATTACHMENTS ? FULL : null;
 }
 
 export const MIC_REFUSED = "Allow the microphone to record.";
+export const TOO_SHORT = "That was too short to keep.";
+export const UNSAVED = "The recording could not be saved.";
+export const NOT_STARTED = "Couldn't start recording.";
+
+// ---- What is kept ----
+
+// Under this a recording is a slip of the finger, not a clip.
+export const MIN_CLIP_MS = 500;
+
+// Whether a recording that ended is a clip to hold: long enough, with a
+// file that has something in it (`size`, nothing when it can't be
+// read). A clip that could only fail to upload is never held.
+export function keepable(durationMs: number, size: number | undefined): "keep" | "short" | "unsaved" {
+  if (durationMs < MIN_CLIP_MS) return "short";
+  return size ? "keep" : "unsaved";
+}
 
 // ---- The clip ----
 
@@ -127,7 +146,12 @@ export function recordedClip(
 
 // ---- Files held ----
 
-type Held = { uri: string; error?: string; clip?: ClipFields };
+type Held = { uri: string; error?: string; clip?: ClipFields; refused?: boolean };
+
+// Whether a clip that failed can be uploaded again from its recording:
+// not one refused before any upload (too big, empty), which would only
+// fail the same way.
+export const canRetry = (item: Held) => !!item.clip && !!item.error && !item.refused;
 
 // What a send takes and what it leaves, by web's rule (core/attachments
 // splitForSend): a failed file goes with the send, to be dropped, but a
@@ -135,7 +159,7 @@ type Held = { uri: string; error?: string; clip?: ClipFields };
 // phone to try again.
 export function splitPending<Item extends Held>(items: Item[]): { sent: Item[]; kept: Item[] } {
   const { sent, kept } = splitForSend(
-    items.map((item) => ({ item, error: item.error, file: item.clip ? item.uri : undefined })),
+    items.map((item) => ({ item, error: item.error, file: canRetry(item) ? item.uri : undefined })),
   );
   return { sent: sent.map((entry) => entry.item), kept: kept.map((entry) => entry.item) };
 }

@@ -6,7 +6,7 @@ import { useServers } from "../servers";
 import { sessionKey } from "../servers/sessionKey";
 import { type Call, type CallHolder, type CallRoom, type Connection, createCall, leavesCall } from "./call";
 import CallPlaceProvider from "./CallPlaceProvider";
-import { callBarShown, hereChannelId } from "./callBar";
+import { callBarShown, callHasAudio, hereChannelId } from "./callBar";
 import { openConnection } from "./livekit";
 
 const CallContext = createContext<CallHolder | null>(null);
@@ -126,6 +126,14 @@ export function useCall(): Call | null {
 export function useCallBarShown(): boolean {
   const holder = useHolder();
   return useSyncExternalStore(holder.subscribe, () => callBarShown(holder.get()));
+}
+
+// Whether a call has the sound and the microphone (callBar.ts
+// callHasAudio): from a join starting until the connection it leaves
+// has closed. Re-renders the caller only when that changes.
+export function useCallHasAudio(): boolean {
+  const holder = useHolder();
+  return useSyncExternalStore(holder.subscribe, () => callHasAudio(holder.get(), holder.closing()));
 }
 
 // The room on a server this account is in a call in (callBar.ts

@@ -379,6 +379,7 @@ export default function Thread({
               upload={engine.upload}
               maxUploadBytes={status.maxUploadBytes}
               playback={audio}
+              focused={focused && !viewer.viewing}
               edit={edit}
               replyTo={actions.replyTo}
               onCancelReply={actions.cancelReply}
