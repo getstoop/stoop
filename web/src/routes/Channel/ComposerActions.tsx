@@ -22,16 +22,16 @@ const ICONS: Record<CommandName, ReactNode> = {
 
 // The row along the bottom of the composer's box: a plus that opens a
 // menu of the commands offered here (each also reachable by typing its
-// name), the paperclip, the microphone that records a voice clip, the
+// name), the paperclip, then after a divider what helps with the words:
+// the switch for the formatting row and an @ that opens the mention
+// list. After a second divider come the clips: the microphone that records a voice clip, the
 // camera that opens a camera clip's dialog and the screen that records
-// what the member shares, then what helps with the
-// words: the switch for the formatting row and
-// an @ that opens the mention list. Where no
-// command is offered (a thread) the plus is not drawn. The two that act
-// on the words keep the editor focused (mousedown is cancelled), so the
-// caret stays where it was. At the far end is Send, the form's submit:
-// dimmed while there is nothing to send, but never disabled, so a press
-// on it then still leaves the caret (and a phone's keyboard) alone.
+// what the member shares. Where no command is offered (a thread) the
+// plus is not drawn. The two that act on the words keep the editor
+// focused (mousedown is cancelled), so the caret stays where it was. At
+// the far end is Send, the form's submit: dimmed while there is nothing
+// to send, but never disabled, so a press on it then still leaves the
+// caret (and a phone's keyboard) alone.
 export function ComposerActions({
   commands,
   onCommand,
@@ -87,22 +87,6 @@ export function ComposerActions({
         }}
         aria-label="Attach files"
       />
-      <RecordButton
-        kind="voice"
-        buttonRef={recordRef}
-        blocked={recordBlocked}
-        onRecord={() => onRecord("voice")}
-      />
-      <RecordButton
-        kind="camera"
-        blocked={recordBlocked}
-        onRecord={() => onRecord("camera")}
-      />
-      <RecordButton
-        kind="screen"
-        blocked={recordBlocked}
-        onRecord={() => onRecord("screen")}
-      />
       <span className="composer-actions-divider" aria-hidden="true" />
       <Tooltip text={formatting ? "Hide formatting" : "Show formatting"}>
         <button
@@ -128,6 +112,26 @@ export function ComposerActions({
           @
         </button>
       </Tooltip>
+      <span
+        className="composer-actions-divider composer-clips-divider"
+        aria-hidden="true"
+      />
+      <RecordButton
+        kind="voice"
+        buttonRef={recordRef}
+        blocked={recordBlocked}
+        onRecord={() => onRecord("voice")}
+      />
+      <RecordButton
+        kind="camera"
+        blocked={recordBlocked}
+        onRecord={() => onRecord("camera")}
+      />
+      <RecordButton
+        kind="screen"
+        blocked={recordBlocked}
+        onRecord={() => onRecord("screen")}
+      />
       <Tooltip text="Send" describes={false}>
         <button
           type="submit"

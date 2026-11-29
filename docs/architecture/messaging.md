@@ -282,8 +282,8 @@ document, and Markdown is what it sends and what it loads to edit.
 
 #### Recording a voice clip
 
-The microphone beside the paperclip records a voice clip and sends it as
-an ordinary attachment ([files.md](files.md#clips)); a thread's composer
+The microphone in the composer's row of buttons records a voice clip and
+sends it as an ordinary attachment ([files.md](files.md#clips)); a thread's composer
 has it too. The rules a clip follows are in `web/src/core/clips.ts`,
 shared with the phone: the format, the limits, the 64 bars, the file
 name and a preview's wording.
