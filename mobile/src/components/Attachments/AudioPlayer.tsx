@@ -108,7 +108,7 @@ export default function AudioPlayer({
           onStartShouldSetResponder={() => seekable}
           onResponderGrant={seekTo}
           onResponderMove={seekTo}
-          style={styles.track}
+          style={[styles.track, voiceClip && styles.clipTrack]}
         >
           {bars.length > 0 ? (
             <ClipBars bars={bars} played={playedBars(progress, bars.length)} height={BARS} />
@@ -118,7 +118,11 @@ export default function AudioPlayer({
             </View>
           )}
         </View>
-        <Text style={styles.time} testID="attachment-audio-time">
+        <Text
+          style={[styles.time, voiceClip && styles.clipTime]}
+          numberOfLines={voiceClip ? 1 : undefined}
+          testID="attachment-audio-time"
+        >
           {failed && !state
             ? "Couldn't play · tap to retry"
             : voiceClip
@@ -230,6 +234,14 @@ function makeStyles(theme: Theme) {
       color: theme.textMuted,
       fontSize: tokens.textSm,
       fontVariant: ["tabular-nums"],
+    },
+    // At a large text size the time gives way, cut short, before the
+    // bars lose the room a finger needs or the speed leaves the frame.
+    clipTrack: {
+      minWidth: BUTTON,
+    },
+    clipTime: {
+      flexShrink: 1,
     },
     // The speed button is the row's end, with its own room for the finger.
     clipControls: {

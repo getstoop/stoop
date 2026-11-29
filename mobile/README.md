@@ -593,6 +593,8 @@ import a screen; the screens themselves live in `src/screens`, so
   again. To a screen reader: "Play voice
   clip" or "Pause voice clip", the bars an adjustable "Position in
   voice clip" with "15 seconds of 42", and "Playback speed, 1.5 times".
+  At a large text size on a narrow phone the time is cut short before
+  the bars lose a finger's width or the speed button leaves the frame.
   The screen plays one
   file at a time on one `expo-video` player with no view (playing needs
   no audio module: AVPlayer and ExoPlayer play audio files too, and
