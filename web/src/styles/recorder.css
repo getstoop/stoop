@@ -155,13 +155,18 @@
 }
 
 /* A voice clip among the composer's files: its player (clips.css) in
-   place of a file's chip, as wide as a sent clip's, the bars giving way
-   when there is no room. */
+   place of a file's chip, as wide as a sent clip's. */
 .attachment-strip .pending.pending-clip {
   box-sizing: border-box;
   flex-wrap: wrap;
   width: var(--md-attachment-voice-width);
   max-width: 100%;
+}
+
+/* The voice clip's player lays itself out by this chip's width
+   (clips.css). Not the pictured one, which is as wide as what it holds. */
+.attachment-strip .pending.pending-clip:not(.pictured) {
+  container-type: inline-size;
 }
 
 /* A clip with a picture: a still of its first frame under a play mark,
