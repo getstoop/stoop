@@ -1,0 +1,251 @@
+// Clips: recordings made in the composer and sent as ordinary
+// attachments (docs/architecture/files.md → Clips). The rules both apps
+// share: which format to record, how long a clip may run, the 64 bars a
+// voice clip carries, a WAV file's bytes, a clip's file name, and how a
+// preview words one.
+
+import { ClipKind } from "../gen/stoop/chat/v1/message_pb";
+
+// The kinds as the upload form's `clip` field names them.
+export type ClipKindName = "voice" | "camera" | "screen";
+
+export const CLIP_KIND_NAMES: readonly ClipKindName[] = [
+  "voice",
+  "camera",
+  "screen",
+];
+
+// A wire kind as its name; null for a file that is not a clip.
+export function clipKindName(kind: ClipKind): ClipKindName | null {
+  switch (kind) {
+    case ClipKind.VOICE:
+      return "voice";
+    case ClipKind.CAMERA:
+      return "camera";
+    case ClipKind.SCREEN:
+      return "screen";
+    default:
+      return null;
+  }
+}
+
+// ---- Format ----
+
+const VIDEO_TYPES = ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/mp4"];
+
+// The recorder types each kind asks for, best first.
+export const CLIP_TYPES: Record<ClipKindName, readonly string[]> = {
+  voice: ["audio/mp4;codecs=mp4a.40.2", "audio/mp4"],
+  camera: VIDEO_TYPES,
+  screen: VIDEO_TYPES,
+};
+
+// What a kind is recorded as: the first of its types the device
+// supports; failing that, WAV for a voice clip (written in code, so it
+// needs no encoder) and nothing for video.
+export type ClipFormat = { mimeType: string } | "wav" | null;
+
+export function clipFormat(
+  kind: ClipKindName,
+  supported: readonly string[],
+): ClipFormat {
+  const mimeType = CLIP_TYPES[kind].find((type) => supported.includes(type));
+  if (mimeType) return { mimeType };
+  return kind === "voice" ? "wav" : null;
+}
+
+// ---- Limits ----
+
+const MINUTE_MS = 60_000;
+
+export const CLIP_LIMIT_MS: Record<ClipKindName, number> = {
+  voice: 10 * MINUTE_MS,
+  camera: 3 * MINUTE_MS,
+  screen: 5 * MINUTE_MS,
+};
+
+// What the recorder is asked for, in bits per second.
+export const CLIP_BITS_PER_SECOND: Record<ClipKindName, number> = {
+  voice: 48_000,
+  camera: 2_500_000,
+  screen: 1_500_000,
+};
+
+// The WAV fallback: 16 kHz, mono, 16 bits.
+export const WAV_SAMPLE_RATE = 16_000;
+export const WAV_BYTES_PER_SECOND = WAV_SAMPLE_RATE * 2;
+export const WAV_HEADER_BYTES = 44;
+
+// An encoder's bitrate is a target, and the container adds its own
+// bytes: a tenth of the cap is left for both. WAV's size is exact.
+const ENCODED_HEADROOM = 0.9;
+
+// How long a clip may run: the kind's limit, or less where a file that
+// long would not fit the server's cap on one upload. Whole seconds.
+export function clipLimitMs(
+  kind: ClipKindName,
+  maxUploadBytes: number,
+  wav = false,
+): number {
+  const seconds = wav
+    ? (maxUploadBytes - WAV_HEADER_BYTES) / WAV_BYTES_PER_SECOND
+    : (maxUploadBytes * ENCODED_HEADROOM) / (CLIP_BITS_PER_SECOND[kind] / 8);
+  const fits = Math.max(0, Math.floor(seconds)) * 1000;
+  return Math.min(CLIP_LIMIT_MS[kind], fits);
+}
+
+// ---- Waveform ----
+
+export const WAVEFORM_BARS = 64;
+
+// Level samples (0..1, evenly spaced over the recording) as the bars a
+// voice clip carries: each bar is the loudest sample of its share, as a
+// byte. Fewer samples than bars are stretched; none is silence.
+export function reduceWaveform(levels: ArrayLike<number>): Uint8Array {
+  const bars = new Uint8Array(WAVEFORM_BARS);
+  const count = levels.length;
+  if (count === 0) return bars;
+  for (let bar = 0; bar < WAVEFORM_BARS; bar++) {
+    const from = Math.floor((bar * count) / WAVEFORM_BARS);
+    const to = Math.max(
+      from + 1,
+      Math.floor(((bar + 1) * count) / WAVEFORM_BARS),
+    );
+    let peak = 0;
+    for (let index = from; index < to && index < count; index++) {
+      const level = levels[index];
+      if (level > peak) peak = level;
+    }
+    bars[bar] = Math.round(Math.min(1, Math.max(0, peak)) * 255);
+  }
+  return bars;
+}
+
+const BASE64 =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+// Standard base64, padded: what the upload's `waveform` field takes.
+// Written out because the phone has no btoa to lean on.
+export function base64(bytes: Uint8Array): string {
+  let out = "";
+  for (let index = 0; index < bytes.length; index += 3) {
+    const first = bytes[index];
+    const second = bytes[index + 1];
+    const third = bytes[index + 2];
+    out += BASE64[first >> 2];
+    out += BASE64[((first & 3) << 4) | ((second ?? 0) >> 4)];
+    out +=
+      second === undefined
+        ? "="
+        : BASE64[((second & 15) << 2) | ((third ?? 0) >> 6)];
+    out += third === undefined ? "=" : BASE64[third & 63];
+  }
+  return out;
+}
+
+// What marks an upload as a clip.
+export type ClipFields = {
+  kind: ClipKindName;
+  durationMs: number;
+  // A voice clip's bars, from reduceWaveform.
+  waveform?: Uint8Array;
+};
+
+// The longest length the server takes: an hour.
+const MAX_DURATION_MS = 3_600_000;
+
+// A clip as the upload form's fields beside the file (`clip`,
+// `duration_ms`, `waveform`): a whole length within the server's bounds,
+// and the bars only for a voice clip that has all of them.
+export function clipFormFields(clip: ClipFields): Record<string, string> {
+  const durationMs = Math.round(clip.durationMs);
+  const fields: Record<string, string> = { clip: clip.kind };
+  if (durationMs >= 1) {
+    fields.duration_ms = String(Math.min(durationMs, MAX_DURATION_MS));
+  }
+  if (clip.kind === "voice" && clip.waveform?.length === WAVEFORM_BARS) {
+    fields.waveform = base64(clip.waveform);
+  }
+  return fields;
+}
+
+// ---- WAV ----
+
+// A WAV file of mono 16-bit PCM: the 44-byte header, then the samples,
+// little-endian.
+export function wavBytes(samples: Int16Array, sampleRate: number): Uint8Array {
+  const dataBytes = samples.length * 2;
+  const buffer = new ArrayBuffer(WAV_HEADER_BYTES + dataBytes);
+  const view = new DataView(buffer);
+  const ascii = (offset: number, text: string) => {
+    for (let index = 0; index < text.length; index++) {
+      view.setUint8(offset + index, text.charCodeAt(index));
+    }
+  };
+  ascii(0, "RIFF");
+  view.setUint32(4, 36 + dataBytes, true);
+  ascii(8, "WAVE");
+  ascii(12, "fmt ");
+  view.setUint32(16, 16, true); // the fmt chunk's size
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true); // bytes per second
+  view.setUint16(32, 2, true); // bytes per frame
+  view.setUint16(34, 16, true); // bits per sample
+  ascii(36, "data");
+  view.setUint32(40, dataBytes, true);
+  for (let index = 0; index < samples.length; index++) {
+    view.setInt16(WAV_HEADER_BYTES + index * 2, samples[index], true);
+  }
+  return new Uint8Array(buffer);
+}
+
+// ---- Names and wording ----
+
+const CLIP_WORDS: Record<ClipKindName, string> = {
+  voice: "Voice clip",
+  camera: "Camera clip",
+  screen: "Screen recording",
+};
+
+// The file extension a recording takes: sound alone in MP4 is .m4a.
+export function clipExtension(kind: ClipKindName, format: ClipFormat): string {
+  if (format === "wav") return "wav";
+  return kind === "voice" ? "m4a" : "mp4";
+}
+
+// "Voice clip 2026-11-28 14.05.m4a", in the device's own time. A dot in
+// the time, because a colon is not allowed in a file name everywhere.
+export function clipFileName(
+  kind: ClipKindName,
+  at: Date,
+  extension: string,
+): string {
+  const two = (value: number) => String(value).padStart(2, "0");
+  const day = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+  const time = `${two(at.getHours())}.${two(at.getMinutes())}`;
+  return `${CLIP_WORDS[kind]} ${day} ${time}.${extension}`;
+}
+
+// Whole seconds as m:ss.
+export function clock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+// A clip's length as m:ss: to the nearest second, and never 0:00 for a
+// clip that has a length. "" when the length is unknown.
+export function clipLength(durationMs: number): string {
+  if (durationMs <= 0) return "";
+  return clock(Math.max(Math.floor((durationMs + 500) / 1000), 1));
+}
+
+// How a preview names a clip: its kind and, when known, its length
+// ("Voice clip, 0:42"), as clipLabel in internal/chat/clips.go words it.
+// "" for a file that is not a clip.
+export function clipLabel(kind: ClipKind, durationMs: number): string {
+  const name = clipKindName(kind);
+  if (!name) return "";
+  const length = clipLength(durationMs);
+  return length ? `${CLIP_WORDS[name]}, ${length}` : CLIP_WORDS[name];
+}
