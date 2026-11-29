@@ -51,8 +51,10 @@ const LEVEL_MS = 100;
 
 // The voice recorder while it records.
 let active: Recorder | null = null;
-// The camera dialog's devices while they are open.
+// The camera dialog's devices while they are open, and before that the
+// way to call off the asking for them.
 let camera: CameraRecorder | null = null;
+let opening: AbortController | null = null;
 // Counts starts and discards, so an answer that comes after its
 // recording was thrown away is known to be late.
 let session = 0;
@@ -244,10 +246,13 @@ async function openCamera(
     error: undefined,
   });
   let opened: CameraRecorder;
+  const asking = new AbortController();
+  opening = asking;
   try {
     opened = await openCameraRecorder({
       cameraId: picks.cameraId ?? saved(CLIP_CAMERA_STORAGE_KEY),
       microphoneId: picks.microphoneId ?? saved(CLIP_MIC_STORAGE_KEY),
+      signal: asking.signal,
       onTick: ({ level, elapsedMs }) => {
         if (mine === session) patchLevel(level, elapsedMs);
       },
@@ -433,6 +438,9 @@ export function discardRecording() {
   if (!recording) return;
   session++;
   active?.discard();
+  // The camera may be open already while the microphone is asked for.
+  opening?.abort();
+  opening = null;
   camera?.close();
   camera = null;
   useRecorderStore.setState({ recording: null, finished: null });

@@ -34,6 +34,9 @@ export type CameraOptions = {
   // The saved devices; the default ones when they are gone or not given.
   cameraId?: string;
   microphoneId?: string;
+  // Aborted when the opening is no longer wanted: a device already open
+  // is let go at once, and no other is asked for.
+  signal?: AbortSignal;
   // Every CAMERA_TICK_MS while open.
   onTick: (tick: CameraTick) => void;
 };
@@ -96,7 +99,8 @@ function openCamera(
 }
 
 // Asks for the camera, then the microphone, and holds them open. Rejects
-// with an InputError when one is refused, missing or busy.
+// with an InputError when one is refused, missing or busy, and with the
+// signal's reason when it was aborted on the way.
 export async function openCameraRecorder(
   options: CameraOptions,
 ): Promise<CameraRecorder> {
@@ -107,21 +111,39 @@ export async function openCameraRecorder(
   // Made before the devices are asked for, while the press that opened
   // this still counts (api/recorder.ts says why).
   const context = new AudioContext();
+  const { signal } = options;
   let picture: MediaStream;
   let sound: MediaStream;
+  // The camera, while the microphone is still being asked for: the
+  // browser's question can stay unanswered for as long as it likes.
+  let held: MediaStream | null = null;
+  const onAbort = () => {
+    if (held) stopTracks(held);
+  };
+  signal?.addEventListener("abort", onAbort);
   try {
     picture = await openCamera(options.cameraId, true).catch((err) => {
       throw new InputError("Camera", err);
     });
+    held = picture;
     try {
-      sound = await openMicrophone(options.microphoneId, true);
+      signal?.throwIfAborted();
+      sound = await openMicrophone(options.microphoneId, true).catch((err) => {
+        throw new InputError("Microphone", err);
+      });
+      if (signal?.aborted) {
+        stopTracks(sound);
+        signal.throwIfAborted();
+      }
     } catch (err) {
       stopTracks(picture);
-      throw new InputError("Microphone", err);
+      throw err;
     }
   } catch (err) {
     context.close().catch(() => {});
     throw err;
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
   }
   let source: MediaStreamAudioSourceNode;
   let mixed: MediaStreamAudioDestinationNode;

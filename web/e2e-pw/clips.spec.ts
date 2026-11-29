@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { BASE } from "../e2e/seed.mjs";
-import { COMPOSER, expect, seed, signIn, test } from "./lib";
+import { COMPOSER, expect, rowByText, seed, signIn, test } from "./lib";
 
 // Voice clips (STOOP-566, STOOP-567): record one in the composer from
 // Chrome's fake microphone (the launch args are in playwright.config.ts),
@@ -511,6 +511,40 @@ test("clips: closing the camera dialog while recording attaches nothing", async 
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".attachment-strip")).toHaveCount(0);
+});
+
+test("clips: Escape in a thread's camera dialog leaves the thread open", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general"] });
+  const context = await browser.newContext();
+  // No encoder is needed to open and close the dialog.
+  await context.addInitScript(() => {
+    MediaRecorder.isTypeSupported = () => true;
+  });
+  const page = await context.newPage();
+  await signIn(page, tokens.ada);
+  await page.locator(COMPOSER).click();
+  await page.keyboard.type("a root for a thread");
+  await page.keyboard.press("Enter");
+  const root = rowByText(page, "a root for a thread");
+  await root.hover();
+  await root.locator('.message-action[aria-label="Reply in thread"]').click();
+  const panel = page.locator(".side-panel");
+  await expect(panel.locator(".composer .rich-editor-content")).toBeVisible();
+
+  await panel.getByRole("button", { name: "Record a camera clip" }).click();
+  const dialog = page.getByRole("dialog", { name: "Camera clip" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog, "Escape closes the dialog").toHaveCount(0);
+  // Not polled: it is a check that the panel did not go too.
+  await page.waitForTimeout(500);
+  await expect(panel, "the thread stays open").toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Record a camera clip" }),
+    "focus goes back to the thread's camera button",
+  ).toBeFocused();
 });
 
 test("clips: a refused camera says so in the dialog, which stays open", async ({

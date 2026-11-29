@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type KeyboardEvent, useRef } from "react";
 import {
   addReviewedClip,
   discardRecording,
@@ -87,43 +87,52 @@ export function CameraClipDialog() {
     if (performance.now() - labels.current.at < SETTLE_MS) return;
     action.press();
   };
+  // Escape closes the dialog (the modal frame hears it on the window)
+  // and is marked spent on its way there, so that a thread's panel, when
+  // the dialog was opened from one, does not close with it.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") event.preventDefault();
+  };
   return (
-    <Modal
-      title="Camera clip"
-      onClose={discardRecording}
-      footer={
-        <>
-          <button type="button" className="chip" onClick={press(other)}>
-            {other.label}
-          </button>
-          <button
-            type="button"
-            className="primary camera-clip-main"
-            data-first-focus
-            aria-disabled={main.waiting || undefined}
-            onClick={press(main)}
-          >
-            {main.label}
-          </button>
-        </>
-      }
-    >
-      <div className="camera-clip">
-        {state === "review" && clip ? (
-          <CameraReview file={clip.file} durationMs={clip.durationMs} />
-        ) : (
-          <CameraPreview />
-        )}
-        {error && (
-          <p className="error camera-clip-error" role="alert">
-            {error}
+    // biome-ignore lint/a11y/noStaticElementInteractions: marks a key for the panel outside; the controls are the dialog's own
+    <div onKeyDown={onKeyDown}>
+      <Modal
+        title="Camera clip"
+        onClose={discardRecording}
+        footer={
+          <>
+            <button type="button" className="chip" onClick={press(other)}>
+              {other.label}
+            </button>
+            <button
+              type="button"
+              className="primary camera-clip-main"
+              data-first-focus
+              aria-disabled={main.waiting || undefined}
+              onClick={press(main)}
+            >
+              {main.label}
+            </button>
+          </>
+        }
+      >
+        <div className="camera-clip">
+          {state === "review" && clip ? (
+            <CameraReview file={clip.file} durationMs={clip.durationMs} />
+          ) : (
+            <CameraPreview />
+          )}
+          {error && (
+            <p className="error camera-clip-error" role="alert">
+              {error}
+            </p>
+          )}
+          {state !== "review" && <CameraDevices />}
+          <p className="hint">
+            Nothing is sent until you press Send in the message.
           </p>
-        )}
-        {state !== "review" && <CameraDevices />}
-        <p className="hint">
-          Nothing is sent until you press Send in the message.
-        </p>
-      </div>
-    </Modal>
+        </div>
+      </Modal>
+    </div>
   );
 }
