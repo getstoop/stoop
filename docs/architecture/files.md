@@ -36,6 +36,9 @@ inflate 100 MB by a third and buffer all of it in memory. The multipart
 parser keeps 1 MB in RAM and spools the rest to a temp file, so a large
 upload does not become a large allocation.
 
+A file too large for one request takes the same path in parts:
+[Chunked uploads](#chunked-uploads), below.
+
 The handler authenticates and takes one of the account's three upload
 slots before it reads the body. The operator's per-file cap wraps the
 body in a `MaxBytesReader` (plus a little room for the multipart
@@ -68,6 +71,125 @@ A file is named by its part's filename, or by an optional `name` form
 field when one is sent, cleaned the same way (the phone sends it: React
 Native percent-encodes the part's filename, and the server never decodes
 one, since a real name may hold a literal `%20`).
+
+### Chunked uploads
+
+A file can also arrive as a run of parts into one unfinished file
+(`uploads.go`), each part its own request, so a dropped connection costs
+one part and no single request is larger than a part. The path is for
+files bigger than one part; `POST /files/upload` stays as it is for the
+rest and for clients that know nothing of this.
+
+| Request | Does | Answers |
+| ------- | ---- | ------- |
+| `POST /files/uploads`, JSON `{channelId, name, size, clip?, durationMs?, waveform?}` | Starts an upload and reserves `size` against the quota. | `201 {id, received: 0}` |
+| `PUT /files/uploads/{id}?offset=N`, the raw bytes | Appends a part at `N`. The part that completes the file finishes it. | `200 {received}`, or `201` with the multipart upload's answer |
+| `GET /files/uploads/{id}` | Reports progress, or the finished file. | `200 {received, size, file?}` |
+| `DELETE /files/uploads/{id}` | Cancels an unfinished upload: row and bytes go at once. | `204` |
+
+Errors are the multipart upload's: `{"error": "…"}` with `400`, `401`,
+`403`, `404`, `408`, `413`, `429`, `507`. One status is new, `409`,
+which also carries `received`: the `offset` was not the count the server
+holds, another request is writing the upload, or the upload has already
+finished (`received` is then its size, and `GET` has the file). The
+client reads `received` and carries on from there.
+
+**An unfinished upload is a pending `attachment` row and a partial
+blob**, with no table of its own. Starting one inserts the row
+(`CreatePendingUpload`) through the quota's lock with the declared size,
+the cleaned name, the space, the private channel and the
+[clip](#clips) columns, `application/octet-stream` for a type and an
+empty hash. Its storage key is the final one, `attachment/{id}`, so
+nothing is copied or renamed at the end. A pending file is never served
+and cannot be claimed by a message. What the server needs to know about
+it is read from what is there, and nothing is written to Postgres per
+part:
+
+- **Bytes received** is the blob's size (`Stat`); no blob yet is 0.
+- **Last activity** is the blob's modified time, or the row's
+  `created_at` before the first byte.
+
+**Starting** checks, in order: the credential; permission to post in
+the channel and the credential's grant, exactly as the multipart upload
+does (`channelToPostIn`); the size, from 1 byte to the per-file cap
+(`413` with the same words); at most ten unfinished uploads for the
+account (`429`), the number of files one message carries; then the
+quota (`507`). A clip's fields are validated as the form's are, with
+`durationMs` a number.
+
+**A part** is checked before a byte of it is read. The upload must be an
+unfinished attachment of the caller's: anything else, another account's
+included, is the same `404`, since the id is not a capability and every
+request is authorised by itself. It takes one of the account's three
+upload slots, the same ones the multipart upload uses. It needs a
+`Content-Length` from 1 byte to the part size, 16 MiB
+(`UploadPartBytes`, published as `GetInstanceStatus.upload_part_bytes`
+so no client holds the number; 0 or absent means a server without this
+path), and `offset + length` no more than the declared size. Then it
+takes the upload's lock without waiting, reads the count, and answers
+`409` unless `offset` is that count. The body streams straight into the
+blob through `blob.Store.WriteAt`, under a `MaxBytesReader` and the
+30-second idle limit: no temp file, each byte written once. The answer's
+`received` is read back from the store, never assumed.
+
+A part that breaks mid-body keeps the bytes that reached the disk, and
+the client resumes from there and not from the part's start. Parts may
+be any size up to the limit; a client that resumes mid-part simply sends
+a shorter one.
+
+**The part that brings the blob to the declared size finishes the
+file**, in the same request (`upload_finish.go`): the content type is
+sniffed from the first 512 bytes, the voice-clip rule applied and an
+image measured from its header, by the code the multipart upload runs
+(`inspectAttachment`), reading the blob through the store's port; the
+row is readied with its type, hash and image size (`FinishUpload`); and
+the thumbnail job is queued when the image wants one. From there it is
+the unclaimed attachment any upload makes. Finishing is not tied to the
+request's context, so a client that leaves at that moment does not
+strand a whole file as pending. If the server stops between the last
+byte and the row, `GET` finds a pending upload whose blob is whole and
+finishes it there. A client that reads `received` equal to `size` with
+no `file` asks again: the part that is finishing it holds the lock.
+
+**In memory, per unfinished upload** (`upload_state.go`): a lock and the
+running SHA-256 with the count of bytes it has consumed. They are all
+the server process keeps, and both can be lost.
+
+- The lock admits one request at a time: a part, a cancel (which waits
+  up to ten seconds for a part its client has just abandoned), a
+  finishing `GET`, or the reap job. A request re-reads the row once it
+  holds the lock, so a part cannot write into an upload that was
+  cancelled a moment before.
+- The hash is fed the same bytes the blob is, so finishing a large file
+  does not read it again. It must describe exactly the bytes in the
+  blob: before every part its count is compared with the blob's size,
+  and when they differ (a write that failed part-way) or there is no
+  hash (a restart), it is rebuilt by reading the blob once. The rebuild
+  is not tied to the request: if the client or a proxy gives up, it
+  carries on, and the next part waits for it and takes its result. A
+  body that fails to arrive is told apart from a store that fails to
+  write, and only the second is logged as an error.
+- An entry goes when its upload finishes, is cancelled or is reaped,
+  and one nobody has locked for an hour is forgotten when the next
+  upload starts, which costs a rebuild at most.
+
+**The `reap_uploads` job** (`upload_reap.go`,
+[runtime.md](runtime.md#background-work)) runs every 15 minutes. It
+lists the pending attachment rows and removes, row then blob, those
+whose last activity is over an hour old, logging each with its owner,
+the bytes it had reached and its age. It takes the upload's lock without
+waiting and skips one that is held. Pending avatars and icons are not
+its business. With the job dispatcher in another process
+(`STOOP_JOBS=child` or `external`) the lock is not shared, and the hour
+of silence is the guard: a part resets the blob's modified time as it
+writes, and a part whose row has gone finds that out when it re-reads
+the row or finishes, and answers `404`.
+
+[The sweep](#the-sweep) is the backstop. It knows nothing of the lock:
+a pending upload older than its 24-hour grace is an unreferenced file
+like any other and goes with its blob, in flight or not, so **one upload
+has 24 hours from its start to finish**. The part in flight then ends
+with `404` and the client starts again.
 
 ## Content types are sniffed, never trusted
 
@@ -432,7 +554,8 @@ a rename, so a concurrent `Open` sees either the old blob or the complete
 new one, never a partial write.
 
 **`WriteAt` is the one write that is not atomic**, and it is only for a
-blob nothing serves yet: a file that arrives in parts, whose row is still
+blob nothing serves yet: a file that arrives in parts
+([Chunked uploads](#chunked-uploads)), whose row is still
 pending. It appends in place under the blob's final key, so finishing
 needs no copy or rename. `offset` must be the blob's current size (a
 missing blob has size 0 and a write at 0 creates it); any other offset is
@@ -470,6 +593,7 @@ A self-hosted disk fills quietly. Things that stop being referenced:
 - attachments of a deleted message, channel or space,
 - a replaced avatar or icon whose delete was interrupted,
 - an avatar or icon upload whose job never ran,
+- a chunked upload that outlived the [reap job](#chunked-uploads),
 - preview images no preview points at,
 - a blob whose row insert failed.
 

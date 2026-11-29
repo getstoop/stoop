@@ -110,3 +110,31 @@ FROM expiring;
 -- name: ExpireFiles :exec
 UPDATE files SET expired_at = now(), name = '', clip = NULL, duration_ms = NULL, waveform = NULL
 WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- Chunked uploads (internal/files/uploads.go). An upload still arriving
+-- is a pending attachment row: its size is the declared one, and its
+-- type, hash and image size are unknown until FinishUpload.
+
+-- name: CreatePendingUpload :one
+INSERT INTO files (id, kind, owner_id, space_id, content_type, size, sha256, storage_key, name, private_channel_id, clip, duration_ms, waveform, pending)
+VALUES (sqlc.arg(id), 'attachment', sqlc.arg(owner_id), sqlc.narg(space_id), 'application/octet-stream', sqlc.arg(size), '\x'::bytea, sqlc.arg(storage_key), sqlc.arg(name), sqlc.narg(private_channel_id), sqlc.narg(clip), sqlc.narg(duration_ms), sqlc.narg(waveform), true)
+RETURNING *;
+
+-- name: CountPendingUploads :one
+SELECT count(*)::bigint FROM files WHERE owner_id = sqlc.arg(owner_id) AND kind = 'attachment' AND pending;
+
+-- FinishUpload makes a pending upload an ordinary attachment; no row
+-- comes back when it is gone or already finished.
+-- name: FinishUpload :one
+UPDATE files SET pending = false, content_type = sqlc.arg(content_type), sha256 = sqlc.arg(sha256),
+  width = sqlc.narg(width), height = sqlc.narg(height)
+WHERE id = sqlc.arg(id) AND kind = 'attachment' AND pending
+RETURNING *;
+
+-- DeletePendingUpload removes an upload that never finished; a finished
+-- file is left alone.
+-- name: DeletePendingUpload :one
+DELETE FROM files WHERE id = sqlc.arg(id) AND kind = 'attachment' AND pending RETURNING *;
+
+-- name: ListPendingUploads :many
+SELECT * FROM files WHERE kind = 'attachment' AND pending ORDER BY created_at;

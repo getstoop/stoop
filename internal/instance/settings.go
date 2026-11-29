@@ -144,6 +144,7 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 		SpaceCreation: spaceCreations.toProto(sc), StorageQuotaBytes: quota,
 		LoginProviders: summaries, PasswordSignIn: passwordSignIns.toProto(PasswordSignIn(pw)),
 		MaxUploadBytes: maxUpload, InstanceName: name,
+		UploadPartBytes:   s.uploadPartBytes,
 		PersonalTokens:    personalTokenSettings.toProto(TokenSetting(tokens)),
 		WebhooksAvailable: s.webhooksEnv, WebhooksIncoming: incoming, WebhooksOutgoing: outgoing,
 		WebhooksAllowPrivateTargets: private, SelfDeletion: selfDeletion,

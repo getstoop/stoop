@@ -1,6 +1,7 @@
 package files
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -98,29 +99,8 @@ func (s *Service) UploadHandler() http.Handler {
 			writeError(writer, http.StatusBadRequest, err.Error())
 			return
 		}
-		// Membership, the credential's bounds and an announcement channel
-		// are chat's answer; the
-		// grant is checked here, since the handler isn't a Connect call.
-		spaceID, private, err := s.spaces.ChannelSpaceToPostIn(ctx, identity.UserID, channelID)
-		if err != nil {
-			var cerr *connect.Error
-			switch {
-			case connect.CodeOf(err) == connect.CodeNotFound:
-				writeError(writer, http.StatusNotFound, "channel not found")
-			case errors.As(err, &cerr) && cerr.Code() == connect.CodePermissionDenied:
-				writeError(writer, http.StatusForbidden, cerr.Message())
-			default:
-				s.log.Error("resolve channel", "channel_id", channelID, "err", err)
-				writeError(writer, http.StatusInternalServerError, "internal error")
-			}
-			return
-		}
-		action := authctx.MessagesPost
-		if spaceID == "" {
-			action = authctx.DMsPost
-		}
-		if !authctx.CoversChannel(ctx, action, spaceID, channelID) {
-			writeError(writer, http.StatusForbidden, authctx.Refusal(ctx, action).Error())
+		spaceID, private, ok := s.channelToPostIn(ctx, writer, identity, channelID)
+		if !ok {
 			return
 		}
 
@@ -174,6 +154,38 @@ func (s *Service) UploadHandler() http.Handler {
 	})
 }
 
+// channelToPostIn answers where an upload for the channel belongs: its
+// space ("" for a direct message) and whether it is private. When the
+// caller may not post there it writes the refusal and reports false.
+func (s *Service) channelToPostIn(ctx context.Context, writer http.ResponseWriter, identity authctx.Identity, channelID string) (spaceID string, private, ok bool) {
+	// Membership, the credential's bounds and an announcement channel
+	// are chat's answer; the
+	// grant is checked here, since the handler isn't a Connect call.
+	spaceID, private, err := s.spaces.ChannelSpaceToPostIn(ctx, identity.UserID, channelID)
+	if err != nil {
+		var cerr *connect.Error
+		switch {
+		case connect.CodeOf(err) == connect.CodeNotFound:
+			writeError(writer, http.StatusNotFound, "channel not found")
+		case errors.As(err, &cerr) && cerr.Code() == connect.CodePermissionDenied:
+			writeError(writer, http.StatusForbidden, cerr.Message())
+		default:
+			s.log.Error("resolve channel", "channel_id", channelID, "err", err)
+			writeError(writer, http.StatusInternalServerError, "internal error")
+		}
+		return "", false, false
+	}
+	action := authctx.MessagesPost
+	if spaceID == "" {
+		action = authctx.DMsPost
+	}
+	if !authctx.CoversChannel(ctx, action, spaceID, channelID) {
+		writeError(writer, http.StatusForbidden, authctx.Refusal(ctx, action).Error())
+		return "", false, false
+	}
+	return spaceID, private, true
+}
+
 type uploadResponse struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -211,16 +223,11 @@ func writeStorageFull(writer http.ResponseWriter, err error) bool {
 // same, with no size; one worth a thumbnail has the job queued.
 func (s *Service) storeAttachment(request *http.Request, ownerID, spaceID, privateChannelID string, part io.ReadSeeker, size int64, filename string, clip clipFields) (Info, error) {
 	ctx := request.Context()
-	head := make([]byte, 512)
-	headLength, err := io.ReadFull(part, head)
-	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return Info{}, fmt.Errorf("read head: %w", err)
+	shape, err := inspectAttachment(part, clip)
+	if err != nil {
+		return Info{}, err
 	}
-	contentType := clip.contentType(sniffContentType(head[:headLength]))
-	var width, height *int32
-	if measuredWidth, measuredHeight, ok := measureImage(part, contentType); ok {
-		width, height = &measuredWidth, &measuredHeight
-	}
+	contentType, width, height := shape.contentType, shape.width, shape.height
 	if _, err := part.Seek(0, io.SeekStart); err != nil {
 		return Info{}, fmt.Errorf("rewind: %w", err)
 	}
@@ -249,10 +256,41 @@ func (s *Service) storeAttachment(request *http.Request, ownerID, spaceID, priva
 	if err != nil {
 		return Info{}, err
 	}
-	if width != nil && wantsThumbnail(contentType, head[:headLength], int(*width), int(*height)) {
+	if shape.thumbnail {
 		s.queueThumbnail(ctx, file.ID)
 	}
 	return toInfo(file), nil
+}
+
+// attachmentShape is what an attachment's bytes say about it.
+type attachmentShape struct {
+	contentType string
+	// width and height are nil for anything but an image that measured.
+	width, height *int32
+	// thumbnail: the image is worth the thumbnail_attachment job.
+	thumbnail bool
+}
+
+// inspectAttachment sniffs the first 512 bytes of file for the content
+// type (a voice clip's MP4 is audio, clip.go) and measures an image from
+// its header. It reads from the start of file and leaves the offset
+// wherever it stopped.
+func inspectAttachment(file io.ReadSeeker, clip clipFields) (attachmentShape, error) {
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return attachmentShape{}, fmt.Errorf("rewind: %w", err)
+	}
+	head := make([]byte, 512)
+	headLength, err := io.ReadFull(file, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return attachmentShape{}, fmt.Errorf("read head: %w", err)
+	}
+	head = head[:headLength]
+	shape := attachmentShape{contentType: clip.contentType(sniffContentType(head))}
+	if width, height, ok := measureImage(file, shape.contentType); ok {
+		shape.width, shape.height = &width, &height
+		shape.thumbnail = wantsThumbnail(shape.contentType, head, int(width), int(height))
+	}
+	return shape, nil
 }
 
 // sanitizeFilename keeps a display name that is safe to render and to

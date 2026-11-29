@@ -106,7 +106,10 @@ type Service struct {
 	// uploadCeiling is the files module's own hard per-file cap, wired in
 	// internal/app. It bounds the max_upload_bytes setting (storage_limits.go).
 	uploadCeiling int64
-	build         BuildInfo
+	// uploadPartBytes is the files module's part size for a chunked
+	// upload, wired in internal/app; 0 when there is none.
+	uploadPartBytes int64
+	build           BuildInfo
 	// updates is the release index (update.go); nil when the check is off.
 	updates UpdateChecker
 	// health is the Diagnostics tab's check list (health.go); startedAt

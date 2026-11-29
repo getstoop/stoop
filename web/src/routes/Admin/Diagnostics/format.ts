@@ -37,6 +37,7 @@ export function formatDuration(us: number): string {
 const JOB_LABELS: Record<string, string> = {
   sweep_files: "File sweep",
   sweep_attachments: "Attachment retention",
+  reap_uploads: "Stalled uploads",
   sweep_messages: "Message retention",
   sweep_activity: "Activity retention",
   sweep_credentials: "Credential sweep",
