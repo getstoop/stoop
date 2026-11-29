@@ -643,10 +643,13 @@ function standInRecorder() {
 }
 
 // A press on one of the review's buttons, which ignore presses for a
-// moment after the dialog appears.
+// moment after the dialog appears. A press that took may close the
+// dialog only after this try has given up, and Add changes its words
+// meanwhile, so each try first looks whether the dialog has gone.
 async function pressUntilClosed(page: Page, name: string) {
   const dialog = page.getByRole("dialog", { name: "Screen recording" });
   await expect(async () => {
+    if ((await dialog.count()) === 0) return;
     await dialog.getByRole("button", { name }).click({ timeout: 1000 });
     await expect(dialog).toHaveCount(0, { timeout: 1000 });
   }).toPass();
@@ -851,15 +854,15 @@ test("clips: a screen recording follows the member and comes back to its compose
     screenButton(page),
     "a clip under review is still the app's one recording",
   ).toHaveAttribute("aria-disabled", "true");
+  await expect(
+    dialog.getByRole("button", { name: "Close" }),
+    "the review has no close button",
+  ).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await dialog.getByRole("button", { name: "Close" }).click();
   await page.mouse.click(5, 5);
   // Not polled: it is a check that the dialog did not close.
   await page.waitForTimeout(700);
-  await expect(
-    dialog,
-    "Escape, the close button and the scrim keep the review",
-  ).toBeVisible();
+  await expect(dialog, "Escape and the scrim keep the review").toBeVisible();
   await expect(page.locator(".attachment-strip")).toHaveCount(0);
 
   // --- add: back to where it began, into that composer
@@ -927,7 +930,11 @@ test("clips: a thread's screen recording goes back to the thread, not the channe
   ).toHaveCount(0);
 });
 
-test("clips: Escape in a thread's screen review leaves the thread open", async ({
+// The review is not dismissable, and focus is inside it, which is what
+// keeps Escape from the thread's panel: the panel closes on Escape only
+// while focus is in the panel. This shows the two together as a member
+// meets them; it does not show the panel declining a key it was sent.
+test("clips: Escape over a thread's screen review closes neither", async ({
   browser,
 }) => {
   const { tokens } = await seed({ channels: ["general"] });
@@ -989,6 +996,37 @@ test("clips: dismissing the screen picker does nothing", async ({
     page.locator(".composer .attachment-error"),
     "a dismissed picker is not an error",
   ).toHaveCount(0);
+});
+
+test("clips: a system that blocks screen recording says so once", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general"] });
+  const context = await browser.newContext();
+  await context.addInitScript(standInRecorder);
+  // What Chrome answers when the operating system has not let it
+  // capture the screen.
+  await context.addInitScript(() => {
+    navigator.mediaDevices.getDisplayMedia = () =>
+      Promise.reject(
+        new DOMException("Permission denied by system", "NotAllowedError"),
+      );
+  });
+  const page = await context.newPage();
+  await signIn(page, tokens.ada);
+  await expect(page.locator(COMPOSER)).toBeVisible();
+
+  await screenButton(page).click();
+  const notice = page.locator('.modal[data-dialog="notice"]');
+  await expect(notice).toContainText(
+    "Your system is blocking screen recording for this browser. Allow it in system settings, then try again.",
+  );
+  await acceptDialog(page);
+  await expect(notice).toHaveCount(0);
+  await expect(
+    screenButton(page),
+    "nothing is being recorded: the button is free again",
+  ).not.toHaveAttribute("aria-disabled", "true");
 });
 
 // The shared screen, kept where a spec can reach it: to end it as the

@@ -18,6 +18,7 @@ import {
   clipSizeWords,
   clock,
   reduceWaveform,
+  sentenceStart,
   WAVEFORM_BARS,
   wavBytes,
 } from "./clips";
@@ -113,6 +114,24 @@ describe("clipPlace", () => {
     expect(clipPlace({ name: "Bea", conversation: true, thread: true })).toBe(
       "a thread in your conversation with Bea",
     );
+  });
+
+  it("is nothing for a place with no name yet", () => {
+    expect(clipPlace({ name: "" })).toBe("");
+    expect(clipPlace({ name: " ", conversation: true })).toBe("");
+    expect(clipPlace({ name: "", thread: true })).toBe("");
+    expect(clipPlace({ name: "", conversation: true, notes: true })).toBe(
+      "your notes",
+    );
+  });
+});
+
+describe("sentenceStart", () => {
+  it("capitalises a place that starts a sentence", () => {
+    expect(sentenceStart("your notes")).toBe("Your notes");
+    expect(sentenceStart("a thread in #general")).toBe("A thread in #general");
+    expect(sentenceStart("#general")).toBe("#general");
+    expect(sentenceStart("")).toBe("");
   });
 });
 

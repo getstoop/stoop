@@ -296,19 +296,27 @@ export function clipSizeWords(bytes: number): string {
 // Where a clip is for, as a line shown away from there names it: a
 // channel by its name as given ("#game-night"), a conversation by who
 // is in it, the reader's own notes as that, and a thread as one in any
-// of those.
+// of those. "" when the place has no name yet (its record has not
+// loaded), for the caller to leave the place out.
 export function clipPlace(place: {
   name: string;
   conversation?: boolean;
   notes?: boolean;
   thread?: boolean;
 }): string {
+  if (!place.notes && !place.name.trim()) return "";
   const where = place.notes
     ? "your notes"
     : place.conversation
       ? `your conversation with ${place.name}`
       : place.name;
   return place.thread ? `a thread in ${where}` : where;
+}
+
+// Words that begin a sentence: "your notes" as "Your notes". A name
+// that starts with a mark ("#general") is left as it is.
+export function sentenceStart(words: string): string {
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 // How a preview names a clip: its kind and, when known, its length

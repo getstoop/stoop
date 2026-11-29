@@ -4,6 +4,7 @@ import {
   clipLimitMs,
   clipName,
   clock,
+  sentenceStart,
 } from "../core/clips";
 import { announce } from "../stores/announcer";
 import { pausePlayback } from "../stores/clipPlayback";
@@ -33,7 +34,11 @@ import {
   TICK_MS,
   voiceFormat,
 } from "./recorder";
-import { type ScreenRecorder, startScreenRecorder } from "./screenRecorder";
+import {
+  ScreenBlockedError,
+  type ScreenRecorder,
+  startScreenRecorder,
+} from "./screenRecorder";
 import { describeMediaError } from "./voice";
 
 // The one recording the app allows at a time: started from a composer,
@@ -371,18 +376,24 @@ async function recordScreen(origin: RecordingOrigin, limitMs: number) {
     });
   } catch (err) {
     if (mine !== session) return;
-    useRecorderStore.setState({
-      recording: null,
-      error: {
-        origin,
-        message:
-          err instanceof InputError
-            ? describeMediaError(err.reason, err.what)
-            : err instanceof Error
-              ? err.message
-              : String(err),
-      },
-    });
+    const message =
+      err instanceof InputError
+        ? describeMediaError(err.reason, err.what)
+        : err instanceof Error
+          ? err.message
+          : String(err);
+    // One line in the composer it was asked in, while that is on
+    // screen; a dialog when it is not, and for a system that forbids
+    // the capture, which needs doing something about.
+    if (err instanceof ScreenBlockedError || !composerPresent(origin)) {
+      useRecorderStore.setState({ recording: null });
+      notice({ title: "The screen could not be recorded", body: message });
+    } else {
+      useRecorderStore.setState({
+        recording: null,
+        error: { origin, message },
+      });
+    }
     return;
   }
   // Discarded while the picker was open.
@@ -451,7 +462,7 @@ export function addScreenClip() {
   clearTimeout(handingOver);
   handingOver = setTimeout(() => {
     failScreenClip(
-      `${recording.place?.label ?? "The conversation"} could not be opened.`,
+      `${sentenceStart(recording.place?.label || "the conversation")} could not be opened.`,
     );
   }, HAND_OVER_MS);
 }
@@ -613,6 +624,28 @@ export function discardRecording() {
   if (recording.kind === "voice" || holdsClip(recording)) {
     announce("Recording discarded");
   }
+}
+
+// The composers on screen, counted by where they are, so that a line
+// meant for one is not left waiting for a composer that is not there.
+const composers = new Map<string, number>();
+
+const originKey = (origin: RecordingOrigin) =>
+  `${origin.channelId}/${origin.threadRootId ?? ""}`;
+
+// A composer is on screen at origin; the answer takes it off again.
+export function enterComposer(origin: RecordingOrigin): () => void {
+  const key = originKey(origin);
+  composers.set(key, (composers.get(key) ?? 0) + 1);
+  return () => {
+    const left = (composers.get(key) ?? 1) - 1;
+    if (left > 0) composers.set(key, left);
+    else composers.delete(key);
+  };
+}
+
+function composerPresent(origin: RecordingOrigin): boolean {
+  return composers.has(originKey(origin));
 }
 
 // Leaving a conversation discards what was being recorded there, and a

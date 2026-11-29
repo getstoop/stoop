@@ -145,7 +145,9 @@ still declares a border, a fill and a radius, it has not adopted the part.
   irreversible actions.
 - **`.modal`** is only ever rendered by `<Modal>`, which supplies the
   scrim, the header, Escape, scrim-click and focus handling. `small` is
-  the one-question size. Content taller than the panel scrolls between the
+  the one-question size. `dismissable={false}` draws no close button
+  and ignores Escape and the scrim, for a dialog that only its own
+  actions may end (a finished screen recording's review). Content taller than the panel scrolls between the
   header and the actions, which stay in view.
 - **`.popover`** is the look of anything that floats: border, `--panel`,
   `--radius-md`, shadow. The adopter keeps its own position, `z-index` and

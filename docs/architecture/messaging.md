@@ -455,7 +455,13 @@ for it: words can be sent from there while it runs.
   of at most 1920×1080 at 15 frames a second and for the shared thing's
   own sound with the constraints a voice room's share uses
   ([voice.md](voice.md#a-shares-own-audio)). Dismissing the picker ends
-  it without a word; any other failure is one line in the composer.
+  it without a word. A system that forbids the capture is a notice
+  dialog saying to allow it in system settings: it arrives as the same
+  `NotAllowedError` a dismissal does, and `api/screenRefusal.ts` tells
+  them apart by the message where a browser gives one (Chrome's
+  "Permission denied by system"); a refusal that cannot be told apart
+  stays silent. Any other failure is one line in the composer, or a
+  notice when that composer is no longer on screen.
   There is no preview: the recording starts when something is picked.
   It is encoded at 1.5 Mbit/s with the voice clip's sound, one file at
   the stop, and limited to five minutes or what fits the server's cap.
@@ -493,11 +499,15 @@ for it: words can be sent from there while it runs.
   recording in memory, "2 minutes 31 seconds, 27 MB", a Download link
   for the file, "Nothing is sent until you press Send in the message.",
   Discard and "Add to message in #general". It closes on Discard or Add
-  and on nothing else: Escape, the close button and the scrim do
-  nothing (Escape is marked spent, so a thread's panel behind it stays
-  too), since minutes of work should not go on a stray key. Its buttons
-  ignore presses for half a second after it appears, because it can
-  open under the pointer.
+  and on nothing else: the modal frame is drawn not dismissable
+  (`dismissable={false}`), so there is no close button and Escape and
+  the scrim do nothing, since minutes of work should not go on a stray
+  key. A thread's panel behind it stays too, because focus is in the
+  dialog and the panel closes on Escape only while focus is inside the
+  panel. Its buttons ignore presses for half a second after it appears,
+  because it can open under the pointer. A recording bigger than the
+  server's cap on one file is not offered to the composer: Add says so
+  and the file can still be downloaded.
 - **Add goes back to where the recording began** and hands the clip to
   that composer, and to no other. The review offers the clip in the
   store's `finished` and marks itself `adding`; the dialog opens the
@@ -512,7 +522,11 @@ for it: words can be sent from there while it runs.
   could not be opened, still holding the clip to download or discard; a
   conversation already known to be gone says so at once. The three
   moves are pure functions beside the store (`handOver`,
-  `takeFinished`, `handOverFailed`).
+  `takeFinished`, `handOverFailed`). The recording holds one of its
+  composer's ten places from its start to the end of its review, so
+  files added meanwhile cannot make it an eleventh; a composer that is
+  full all the same does not take the clip, and the review says to
+  remove a file first.
 - **The pending file and the sent message** are the camera clip's,
   named "Screen recording": it uploads with `clip=screen` and
   `duration_ms`.

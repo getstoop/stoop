@@ -354,6 +354,8 @@ export function Composer({
       }),
     },
     maxUploadBytes: maxAttachmentBytes,
+    // The clip arriving is the one its place was held for.
+    hasRoom: () => pendingRef.current.length < MAX_ATTACHMENTS,
     onClip: addClip,
     onError: setAttachError,
   });
@@ -361,11 +363,14 @@ export function Composer({
   const recordRef = useRef<HTMLButtonElement>(null);
   const recordingRef = useRef(recorder.recording);
   recordingRef.current = recorder.recording;
-  // A recording under way holds a place among the files for its clip.
+  const holdingRef = useRef(recorder.holding);
+  holdingRef.current = recorder.holding;
+  // A recording under way holds a place among the files for its clip,
+  // and so does a screen recording made here, until its review ends.
   const filesRoom = () =>
     MAX_ATTACHMENTS -
     pendingRef.current.length -
-    (recordingRef.current ? 1 : 0);
+    (recordingRef.current || holdingRef.current ? 1 : 0);
   const record = (kind: RecordableKind) => {
     setAttachError(null);
     if (filesRoom() < 1) {

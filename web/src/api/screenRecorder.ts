@@ -16,6 +16,7 @@ import {
   type MixInput,
   type RecorderMix,
 } from "./recorderMix";
+import { screenRefusal } from "./screenRefusal";
 import { canShareScreen, SCREEN_AUDIO } from "./voice";
 
 // Records the screen, a window or a tab, as H.264 and AAC in MP4, and
@@ -66,8 +67,19 @@ const PICTURE: MediaTrackConstraints = {
   frameRate: { ideal: 15, max: 15 },
 };
 
-// How long a kept recording waits for the recorder's last bytes.
-const COLLECT_MS = 2000;
+// How long a kept recording waits for the recorder's last bytes: minutes
+// of picture can take a while to be put together, and giving up loses
+// them all. A discard does not wait.
+const COLLECT_MS = 15_000;
+
+// The operating system does not let this browser capture the screen.
+export class ScreenBlockedError extends Error {
+  constructor() {
+    super(
+      "Your system is blocking screen recording for this browser. Allow it in system settings, then try again.",
+    );
+  }
+}
 
 export function canRecordScreen(): boolean {
   return (
@@ -76,8 +88,9 @@ export function canRecordScreen(): boolean {
 }
 
 // Asks what to share and starts recording it. Resolves with null when
-// the picker was dismissed; rejects with an InputError when the screen
-// could not be captured.
+// the picker was dismissed; rejects with a ScreenBlockedError when the
+// system forbids the capture (api/screenRefusal.ts tells the two apart)
+// and with an InputError when the screen could not be captured.
 export async function startScreenRecorder(
   options: ScreenOptions,
 ): Promise<ScreenRecorder | null> {
@@ -96,8 +109,10 @@ export async function startScreenRecorder(
     });
   } catch (err) {
     context.close().catch(() => {});
-    // Dismissing the picker is a NotAllowedError: not an error to show.
-    if (err instanceof Error && err.name === "NotAllowedError") return null;
+    const refusal = screenRefusal(err);
+    // Dismissing the picker is not an error to show.
+    if (refusal === "dismissed") return null;
+    if (refusal === "system") throw new ScreenBlockedError();
     throw new InputError("Screen", err);
   }
   const picture = display.getVideoTracks()[0];
