@@ -3,6 +3,7 @@ import {
   type UploadedFile,
   uploadSlots,
 } from "../core/attachments";
+import { type ClipFields, clipFormFields } from "../core/clips";
 import { filesClient } from "./clients";
 import { serverUrl } from "./origin";
 
@@ -56,11 +57,15 @@ export {
 
 const withUploadSlot = uploadSlots();
 
-// Uploads one file for a channel as a multipart form
+// Uploads one file for a channel as a multipart form. A recording made
+// in the composer says so in the form's clip fields. Aborting the
+// signal ends the upload, in flight or still waiting its turn, and
+// rejects with the fetch's own AbortError.
 export async function uploadAttachment(
   channelId: string,
   file: File,
   maxBytes: number = MAX_ATTACHMENT_BYTES,
+  { clip, signal }: { clip?: ClipFields; signal?: AbortSignal } = {},
 ): Promise<UploadedFile> {
   if (file.size > maxBytes) {
     throw new Error(`File must be ${maxBytes >> 20} MB or smaller`);
@@ -70,12 +75,18 @@ export async function uploadAttachment(
   }
   const form = new FormData();
   form.append("channel_id", channelId);
+  if (clip) {
+    for (const [name, value] of Object.entries(clipFormFields(clip))) {
+      form.append(name, value);
+    }
+  }
   form.append("file", file, file.name);
   const res = await withUploadSlot(() =>
     fetch(serverUrl("/files/upload"), {
       method: "POST",
       body: form,
       credentials: "include",
+      signal,
     }),
   );
   if (!res.ok) {

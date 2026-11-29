@@ -1,0 +1,197 @@
+/* ---- Clips: recording one in the composer (components/Recorder/), and
+   the recorded clip among the composer's files. ---- */
+
+/* The microphone in the composer's row: dimmed while a recording cannot
+   start, with the reason in its tooltip. */
+.composer-actions .composer-record[aria-disabled="true"] {
+  opacity: var(--disabled);
+  cursor: default;
+}
+
+.composer-actions .composer-record[aria-disabled="true"]:hover {
+  background: none;
+  color: var(--text-muted);
+}
+
+/* The strip over the words while recording: the top of the composer's
+   box, ruled off from the editor under it. */
+.recorder-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-ui);
+  cursor: default;
+}
+
+.recorder-strip .icon-button {
+  width: 28px;
+  height: 28px;
+}
+
+.recorder-mic-anchor {
+  position: relative;
+  display: flex;
+}
+
+/* The inputs, opening above the button and growing to the right. */
+.recorder-mic-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  max-width: min(320px, 80vw);
+  padding: 4px;
+}
+
+.recorder-mic-tick {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  color: var(--accent);
+}
+
+.recorder-mic-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recorder-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.recorder-dot.live {
+  background: var(--danger);
+}
+
+.recorder-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.recorder-waiting {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-muted);
+}
+
+/* The level: bars that grow from the middle, newest at the right. It
+   gives way first when the strip is narrow. */
+.recorder-level {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  height: 20px;
+  overflow: hidden;
+}
+
+.recorder-level > span {
+  flex: none;
+  width: 2px;
+  height: calc(2px + var(--level) * 18px);
+  /* off-scale: a 2px bar; the smallest radius token would make it a pill. */
+  border-radius: 1px;
+  background: var(--text-muted);
+}
+
+.recorder-limit {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.recorder-limit.closing {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.recorder-strip .chip,
+.recorder-strip button.recorder-stop {
+  flex: none;
+}
+
+.recorder-strip button.recorder-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+}
+
+/* A voice clip among the composer's files: wider than a file's chip, to
+   hold its bars, which give way when there is no room. */
+.attachment-strip .pending.pending-clip {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.pending-clip .pending-clip-play {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.pending-clip .pending-clip-play:hover {
+  background: var(--border);
+}
+
+.pending-clip .pending-meta {
+  font-variant-numeric: tabular-nums;
+}
+
+.pending-clip.failed .pending-meta {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.pending-clip-error {
+  min-width: 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.pending-clip button.link {
+  flex: none;
+  font-size: var(--text-sm);
+}
+
+/* A clip's 64 bars, each as tall as its loudness, about the middle. */
+.waveform-bars {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  /* off-scale: 64 bars of 2px a hair apart, 191px in all. */
+  gap: 1px;
+  min-width: 0;
+  height: 24px;
+  overflow: hidden;
+}
+
+.waveform-bars > span {
+  flex: none;
+  width: 2px;
+  height: calc(2px + var(--level) * 22px);
+  /* off-scale: a 2px bar; the smallest radius token would make it a pill. */
+  border-radius: 1px;
+  background: var(--text-muted);
+}

@@ -7,6 +7,7 @@ import {
   PollIcon,
   SendIcon,
 } from "../../components/Icons";
+import { RecordButton } from "../../components/Recorder/RecordButton";
 import { Tooltip } from "../../components/Tooltip";
 import type { Command, CommandName } from "../../core/commands";
 
@@ -20,8 +21,9 @@ const ICONS: Record<CommandName, ReactNode> = {
 
 // The row along the bottom of the composer's box: a plus that opens a
 // menu of the commands offered here (each also reachable by typing its
-// name), the paperclip, then what helps with the words: the switch for
-// the formatting row and an @ that opens the mention list. Where no
+// name), the paperclip and the microphone that records a voice clip,
+// then what helps with the words: the switch for the formatting row and
+// an @ that opens the mention list. Where no
 // command is offered (a thread) the plus is not drawn. The two that act
 // on the words keep the editor focused (mousedown is cancelled), so the
 // caret stays where it was. At the far end is Send, the form's submit:
@@ -31,6 +33,8 @@ export function ComposerActions({
   commands,
   onCommand,
   onFiles,
+  onRecord,
+  recordBlocked,
   formatting,
   formattingId,
   onFormatting,
@@ -40,6 +44,9 @@ export function ComposerActions({
   commands: Command[];
   onCommand: (name: CommandName) => void;
   onFiles: (files: FileList) => void;
+  // Starts a voice clip; recordBlocked is why one cannot start now.
+  onRecord: () => void;
+  recordBlocked?: string;
   // Whether the formatting row is shown, and the row's id.
   formatting: boolean;
   formattingId: string;
@@ -75,6 +82,7 @@ export function ComposerActions({
         }}
         aria-label="Attach files"
       />
+      <RecordButton blocked={recordBlocked} onRecord={onRecord} />
       <span className="composer-actions-divider" aria-hidden="true" />
       <Tooltip text={formatting ? "Hide formatting" : "Show formatting"}>
         <button

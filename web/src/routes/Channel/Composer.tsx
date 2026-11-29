@@ -41,8 +41,10 @@ import { DeletedMark } from "../../components/DeletedMark";
 import { EmojiSuggest } from "../../components/EmojiSuggest";
 import { FormatToolbar } from "../../components/FormatToolbar";
 import { MentionPicker } from "../../components/MentionPicker";
+import { RecordingStrip } from "../../components/Recorder/RecordingStrip";
 import { RichEditor, type RichField } from "../../components/RichEditor";
 import { restoreFiles } from "../../core/attachments";
+import type { ClipFields } from "../../core/clips";
 import {
   type Command,
   type CommandName,
@@ -73,6 +75,7 @@ import { restoreDraft } from "../../core/unsent";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { useTouchKeyboard } from "../../hooks/useTouchKeyboard";
 import { notice } from "../../stores/dialogs";
+import type { FinishedClip } from "../../stores/recorder";
 import { ComposerActions } from "./ComposerActions";
 import { PollForm } from "./PollForm";
 import { TimePollForm } from "./PollForm/TimePollForm";
@@ -81,6 +84,7 @@ import {
   ReminderNotice,
   type ShownReminder,
 } from "./ReminderForm/ReminderNotice";
+import { useClipRecording } from "./useClipRecording";
 import { useSavedDraft } from "./useSavedDraft";
 
 export function Composer({
@@ -247,8 +251,19 @@ export function Composer({
   }, [formOpen]);
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
+  // The uploads in flight, by their item's key, so that an item taken
+  // away ends its upload too.
+  const uploads = useRef(new Map<string, AbortController>());
+  const abortUploads = () => {
+    for (const upload of uploads.current.values()) upload.abort();
+    uploads.current.clear();
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on leaving the screen only
+  useEffect(() => abortUploads, []);
   // Object URLs for thumbnails are released when the item goes away.
   const dropPending = (key: string) => {
+    uploads.current.get(key)?.abort();
+    uploads.current.delete(key);
     setPending((list) => {
       const gone = list.find((p) => p.key === key);
       if (gone?.previewUrl) URL.revokeObjectURL(gone.previewUrl);
@@ -259,9 +274,84 @@ export function Composer({
     setPending((list) =>
       list.map((p) => (p.key === key ? { ...p, ...patch } : p)),
     );
+  // Uploads an item's file, and writes the answer on the item. An
+  // upload ended because its item went away leaves nothing to write.
+  const upload = (key: string, file: File, clip?: ClipFields) => {
+    const abort = new AbortController();
+    uploads.current.set(key, abort);
+    uploadAttachment(channelId, file, maxAttachmentBytes, {
+      clip,
+      signal: abort.signal,
+    })
+      .then(
+        (up) =>
+          patchPending(key, {
+            fileId: up.id,
+            name: up.name,
+            contentType: up.contentType,
+            size: up.size,
+          }),
+        (err) => {
+          if (abort.signal.aborted) return;
+          patchPending(key, {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        },
+      )
+      .finally(() => {
+        if (uploads.current.get(key) === abort) uploads.current.delete(key);
+      });
+  };
+  // A clip just recorded here joins the files and uploads at once.
+  const addClip = ({ kind, file, durationMs, waveform }: FinishedClip) => {
+    setAttachError(null);
+    const key = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const clip = { kind, durationMs, waveform };
+    setPending((list) => [
+      ...list,
+      {
+        key,
+        name: file.name,
+        size: file.size,
+        contentType: file.type,
+        previewUrl: URL.createObjectURL(file),
+        clip,
+        file,
+      },
+    ]);
+    upload(key, file, clip);
+  };
+  const retryUpload = (key: string) => {
+    const item = pendingRef.current.find((p) => p.key === key);
+    if (!item?.file || !item.error) return;
+    patchPending(key, { error: undefined });
+    upload(key, item.file, item.clip);
+  };
+  const recorder = useClipRecording({
+    channelId,
+    threadRootId,
+    maxUploadBytes: maxAttachmentBytes,
+    onClip: addClip,
+    onError: setAttachError,
+  });
+  const recordingRef = useRef(recorder.recording);
+  recordingRef.current = recorder.recording;
+  // A recording under way holds a place among the files for its clip.
+  const filesRoom = () =>
+    MAX_ATTACHMENTS -
+    pendingRef.current.length -
+    (recordingRef.current ? 1 : 0);
+  const record = () => {
+    setAttachError(null);
+    if (filesRoom() < 1) {
+      setAttachError(`At most ${MAX_ATTACHMENTS} files per message`);
+      return;
+    }
+    recorder.record();
+  };
   const addFiles = (files: Iterable<File>) => {
     setAttachError(null);
-    const room = MAX_ATTACHMENTS - pendingRef.current.length;
+    const room = filesRoom();
     const picked = [...files];
     if (picked.length > room) {
       setAttachError(`At most ${MAX_ATTACHMENTS} files per message`);
@@ -284,19 +374,7 @@ export function Composer({
         continue;
       }
       setPending((list) => [...list, item]);
-      uploadAttachment(channelId, file, maxAttachmentBytes).then(
-        (up) =>
-          patchPending(key, {
-            fileId: up.id,
-            name: up.name,
-            contentType: up.contentType,
-            size: up.size,
-          }),
-        (err) =>
-          patchPending(key, {
-            error: err instanceof Error ? err.message : String(err),
-          }),
-      );
+      upload(key, file);
     }
   };
   const onDrop = (e: DragEvent) => {
@@ -310,12 +388,13 @@ export function Composer({
     e.preventDefault();
     addFiles(files);
   };
-  // Switching channels drops the pickers and the files; the words are
-  // saved and restored by useSavedDraft.
+  // Switching channels drops the pickers and the files, ending their
+  // uploads; the words are saved and restored by useSavedDraft.
   // biome-ignore lint/correctness/useExhaustiveDependencies: start without pickers or files when switching channels
   useEffect(() => {
     setMention(null);
     setShortcode(null);
+    abortUploads();
     setPending((list) => {
       for (const p of list) if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
       return [];
@@ -439,13 +518,14 @@ export function Composer({
   };
 
   // Whether a send would do anything: open a command's form, or post
-  // words or a finished file once no upload is still on its way (send
-  // waits for those).
+  // words or a finished file once no upload is still on its way and no
+  // clip is still being recorded (send waits for those).
   const words = replaceShortcodes(draft);
   const blank = isBlankMessage(words);
   const canSend =
     (!blank && parseCommand(words.trim(), place) !== null) ||
-    (!pending.some((p) => !p.fileId && !p.error) &&
+    (!recorder.recording &&
+      !pending.some((p) => !p.fileId && !p.error) &&
       (!blank || pending.some((p) => p.fileId)));
 
   const pickCommand = (command: Command) =>
@@ -540,7 +620,9 @@ export function Composer({
       return;
     }
     const files = pendingRef.current;
-    // Wait for uploads in flight; failed ones are dropped, not sent.
+    // Wait for a recording under way and for uploads in flight; failed
+    // ones are dropped, not sent.
+    if (recordingRef.current) return;
     if (files.some((p) => !p.fileId && !p.error)) return;
     const attachmentIds = files.flatMap((p) => (p.fileId ? [p.fileId] : []));
     if (!content && attachmentIds.length === 0) return;
@@ -669,6 +751,7 @@ export function Composer({
           items={pending}
           error={attachError}
           onRemove={dropPending}
+          onRetry={retryUpload}
         />
         <div className="composer-row">
           {/* A press on the box's own ground, between or beside its
@@ -683,6 +766,9 @@ export function Composer({
               inputRef.current?.focus();
             }}
           >
+            {/* A clip being recorded here, over the words, which can
+              still be typed. */}
+            {recorder.recording && <RecordingStrip />}
             {/* The formatting row, opened and shut by the Aa below. Shut,
               it is out of the Tab order and a screen reader's way. */}
             <div
@@ -738,6 +824,8 @@ export function Composer({
               commands={commandsOffered(place)}
               onCommand={(name) => openForm(name, "", false)}
               onFiles={addFiles}
+              onRecord={record}
+              recordBlocked={recorder.blocked}
               formatting={formatting}
               formattingId={formatId}
               onFormatting={setFormatting}

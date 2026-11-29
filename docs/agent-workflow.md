@@ -373,6 +373,18 @@ force-pushes, and a pull request can only merge once every CI job is green
   covered on every PR rather than opted into. Without a LiveKit the spec
   skips itself, which is what happens on a machine that has not run
   `make dev-services`.
+- **Web Audio stands still while the Mac sleeps with its display off.**
+  An `AudioContext` takes its clock from the sound output, and in the
+  machine's dark wake (idle, lid open, an agent still working) that
+  clock stops: `currentTime` stays near zero, an analyser reads
+  silence, and a clip recorded through a context comes out empty, so
+  the `clips` spec fails on a pending clip that never appears while the
+  code is right. `pmset -g log | grep DarkWake` shows it; the machine
+  awake, or CI, is where to judge.
+- **Playwright cannot read an upload's form.** `request.postData()` is
+  null for a multipart body that holds a file, so a spec cannot assert
+  on the fields sent beside one. Assert on what the server answered or
+  stored (`clips.spec.ts` reads the message back over RPC).
 - **Adding a theme is four touches plus the prose that counts them.**
   A block in `web/src/themes.css`, an entry in `THEMES` in
   `src/api/theme.ts` (biome formats it one field per line — edit it, don't

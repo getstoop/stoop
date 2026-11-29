@@ -280,6 +280,62 @@ document, and Markdown is what it sends and what it loads to edit.
   a draft whose quoted message is outside what is loaded comes back
   without the quote.
 
+#### Recording a voice clip
+
+The microphone beside the paperclip records a voice clip and sends it as
+an ordinary attachment ([files.md](files.md#clips)); a thread's composer
+has it too. The rules a clip follows are in `web/src/core/clips.ts`,
+shared with the phone: the format, the limits, the 64 bars, the file
+name and a preview's wording.
+
+- **One recording at a time, for the whole app.** `stores/recorder.ts`
+  holds it (kind, the composer it belongs to, state, time, levels);
+  `api/recording.ts` starts and ends it, and `api/recorder.ts` owns the
+  microphone. The button is not drawn where the browser cannot record,
+  and is dimmed, saying why, during a call ("Leave the call to record":
+  the call has the microphone) and while another recording runs. A
+  refused or missing microphone is one line in the composer, in the
+  words voice rooms use for a camera.
+- **The microphone is opened directly**, not through the voice room's
+  client, and runs through one audio context: source → analyser for the
+  level, → a sink that records. Swapping the input replaces the source,
+  so the recording goes on across it. The pick is remembered on the
+  device (`stoop.clipMic`) and the default input is used when that one
+  is gone. An input unplugged mid-recording ends the recording and keeps
+  what was captured.
+- **AAC in MP4 where the browser can encode it, WAV where it cannot.**
+  The first is a `MediaRecorder` on a one-channel destination at 48
+  kbit/s, started without a timeslice: one blob at the stop, whose
+  header then holds the real length (sliced, it holds zero). The
+  destination is mono because at that bitrate the encoder refuses two
+  channels. The second is an audio worklet handing PCM to the page,
+  written as 16 kHz mono 16-bit WAV: the context is asked for 16 kHz,
+  and where the browser will not join the microphone to it the samples
+  are low-passed and decimated in code (`api/recorderPcm.ts`). The
+  worklet is a file of its own in the build
+  (`api/recorderWorklet.js`), loaded from this origin, because the
+  page's policy allows no script from a `blob:`.
+- **A clip is limited to ten minutes**, or to what fits the server's cap
+  on one file at the bitrate, whichever is less; the strip shows the
+  limit and counts the last thirty seconds down. At the limit it stops
+  and keeps the clip.
+- **While recording, a strip sits over the words**: the microphone menu
+  (drawn with two inputs or more), the time, the live level, the limit,
+  Discard and Stop. The words can still be typed; nothing sends until
+  the recording ends. Its start and end are spoken through the
+  announcer, so the ticking time is not a live region.
+- **Stop makes the clip a pending file**, uploading at once with the
+  upload's clip fields, drawn as a small player (play, the bars, the
+  length, remove) from the recording still in memory. A clip whose
+  upload failed keeps its file and offers "Try again". Removing any
+  pending file ends its upload.
+- **Leaving the conversation discards a recording**, as it drops the
+  files picked there. While one runs, closing or reloading the tab
+  meets the browser's own leave-site prompt.
+
+A sent clip plays in the attachment's ordinary audio player for now;
+camera and screen clips are not recorded yet.
+
 ### The phone's field
 
 The phone's composer is a native field of our own (`mobile/modules/
