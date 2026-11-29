@@ -437,22 +437,22 @@ func TestSetUsernameFrozen(t *testing.T) {
 	}
 }
 
-// The per-file upload cap: reported as the effective number (the ceiling
-// until an operator lowers it), refused above the ceiling, and cleared
-// back to the ceiling by 0.
+// The per-file upload cap: reported as the number in force (the default
+// until an operator sets their own), accepted above the default with no
+// maximum, and cleared back to the default by 0.
 func TestMaxUploadBytes(t *testing.T) {
 	pool := dbtest.New(t)
 	svc := instance.New(pool, newFakeUsers())
-	const ceiling = 100 << 20
-	svc.UseUploadCeiling(ceiling)
+	const fallback = 500 << 20
+	svc.UseDefaultMaxUpload(fallback)
 	ctx, admin := context.Background(), as("a", authctx.RoleAdmin)
 
 	st, err := svc.GetInstanceStatus(ctx, connect.NewRequest(&instancev1.GetInstanceStatusRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Msg.MaxUploadBytes != ceiling {
-		t.Errorf("unset status = %d, want the ceiling %d", st.Msg.MaxUploadBytes, ceiling)
+	if st.Msg.MaxUploadBytes != fallback {
+		t.Errorf("unset status = %d, want the default %d", st.Msg.MaxUploadBytes, fallback)
 	}
 
 	set := func(limit int64) (*connect.Response[instancev1.UpdateSettingsResponse], error) {
@@ -469,8 +469,18 @@ func TestMaxUploadBytes(t *testing.T) {
 	if limit, _ := svc.MaxUploadBytes(ctx); limit != 8<<20 {
 		t.Errorf("port = %d, want %d", limit, 8<<20)
 	}
-	if _, err := set(ceiling + 1); code(err) != connect.CodeInvalidArgument {
-		t.Errorf("above the ceiling: %v", err)
+	// Above the default, and far above it: nothing of the server's bounds it.
+	for _, limit := range []int64{fallback + 1, 2 << 30, 64 << 30} {
+		res, err := set(limit)
+		if err != nil {
+			t.Fatalf("set %d: %v", limit, err)
+		}
+		if res.Msg.Status.MaxUploadBytes != limit {
+			t.Errorf("after setting %d: status = %d", limit, res.Msg.Status.MaxUploadBytes)
+		}
+		if port, _ := svc.MaxUploadBytes(ctx); port != limit {
+			t.Errorf("after setting %d: port = %d", limit, port)
+		}
 	}
 	// Nor above the total storage limit: a per-file cap bigger than the
 	// whole disk allowance could never be reached.
@@ -498,8 +508,8 @@ func TestMaxUploadBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.Status.MaxUploadBytes != ceiling {
-		t.Errorf("after clearing = %d, want the ceiling %d", res.Msg.Status.MaxUploadBytes, ceiling)
+	if res.Msg.Status.MaxUploadBytes != fallback {
+		t.Errorf("after clearing = %d, want the default %d", res.Msg.Status.MaxUploadBytes, fallback)
 	}
 }
 

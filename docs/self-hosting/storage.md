@@ -3,7 +3,7 @@
 ## File storage
 
 Uploaded files — avatars, space icons, and message attachments (up to
-100 MB each by default, ten per message) — are stored on the local
+500 MB each by default, ten per message) — are stored on the local
 filesystem under `STOOP_STORAGE_DIR`: `./data` for the bare binary, `/data`
 on the `stoop-data` volume in the compose file. Stoop serves them itself
 at `/files/{id}` with the same sign-in checks as everything else, so
@@ -12,6 +12,38 @@ nothing in that directory needs to be reachable by the web.
 Files attached to a message are deleted with it. Uploads that were never
 sent and attachments of deleted channels and spaces are removed by the
 sweep described under [Upload storage](#upload-storage-the-sweep-and-the-quota).
+
+### How large one file can be
+
+One attachment may be up to 500 MB unless you set your own number: the
+admin page's Storage tab, **Maximum size per file**. Yours can be lower
+or higher than 500 MB, and Stoop adds no maximum of its own. Whatever it
+is, it is enforced on every upload.
+
+Things to weigh before raising it:
+
+- **It bounds one file, not the total.** The total is bounded by the
+  **Upload storage limit** on the same tab, which is unlimited until you
+  set it. On a server with no storage limit, the size per file is the
+  only bound on what a member can put on your disk at a time.
+- **Larger files mean larger backups.** Every attachment is in the data
+  directory you [back up](backups.md), until its message is deleted or
+  it expires under [retention](#retention-deleting-old-messages-and-files).
+- **One upload has 24 hours to finish**, counted from its start. A file
+  too large for a member's connection to send in that time never
+  arrives.
+
+A file larger than 16 MB is uploaded in parts of that size, and an
+upload interrupted by a dropped connection carries on from the bytes the
+server already has. So a proxy or tunnel that refuses a large request
+body (Cloudflare Tunnel's free plan stops at 100 MB) does not bound the
+size of a file. It must pass `PUT` and `DELETE` requests to
+`/files/uploads/`.
+
+The mobile app sends a file as one request until the version that
+uploads in parts, and one request carries 100 MB at most. Until then a
+larger file sent from the mobile app is refused, and the same file
+uploads from the web app.
 
 ### Video and audio
 
@@ -22,9 +54,9 @@ with H.264 video and AAC audio, WebM with VP8/VP9/AV1, MP3, and M4A. An
 iPhone's `.mov` plays where the browser supports its codecs. A clip the
 browser can't play shows as a download card.
 
-The hard ceiling is 100 MB per file, which is also the largest request
-Cloudflare Tunnel's free plan accepts. Long videos are best shared as a
-link.
+A video is a file like any other and counts toward
+[**Maximum size per file**](#how-large-one-file-can-be). Very long videos
+are still best shared as a link.
 
 ### Recorded clips
 
@@ -47,7 +79,7 @@ About what a clip costs on disk, at the longest a recording runs:
 
 A lower **Maximum size per file** shortens these: a recording stops at
 the length that fits under it, and the recorder shows that shorter limit
-while it runs. The default of 100 MB shortens nothing. A video taken with
+while it runs. The default of 500 MB shortens nothing. A video taken with
 a phone's own camera has no length limit of Stoop's; one larger than
 **Maximum size per file** fails like any file that is too big.
 
@@ -74,7 +106,7 @@ under it. The admin page's Storage tab shows usage and sets the **Upload storage
 limit** on total upload storage (0 = unlimited); past it, uploads are
 refused with a message that says how full the server is. Next to it,
 **Maximum size per file** caps one attachment, so a single upload cannot
-take the whole quota (see [File storage](#file-storage)). **Clean up disk**
+take the whole quota (see [How large one file can be](#how-large-one-file-can-be)). **Clean up disk**
 queues the sweep now; Diagnostics → Background work shows it run.
 
 The same schedule also prunes **activity**: mention, reply and DM

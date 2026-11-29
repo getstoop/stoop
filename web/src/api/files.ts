@@ -1,5 +1,6 @@
 import {
-  MAX_ATTACHMENT_BYTES,
+  capText,
+  DEFAULT_MAX_ATTACHMENT_BYTES,
   type UploadedFile,
   uploadSlots,
 } from "../core/attachments";
@@ -50,11 +51,12 @@ export async function readImageFile(file: File): Promise<Uint8Array> {
 // The limits, the upload-slot queue and the display helpers are shared
 // with the phone app (core/attachments).
 export {
+  capText,
+  DEFAULT_MAX_ATTACHMENT_BYTES,
   formatBytes,
   isInlineImage,
   isPlayableAudio,
   isPlayableVideo,
-  MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
   MAX_PARALLEL_UPLOADS,
   type UploadedFile,
@@ -118,11 +120,11 @@ export function cancelUpload(uploadId: string): Promise<void> {
 export async function uploadAttachment(
   channelId: string,
   file: File,
-  maxBytes: number = MAX_ATTACHMENT_BYTES,
+  maxBytes: number = DEFAULT_MAX_ATTACHMENT_BYTES,
   options: UploadOptions = {},
 ): Promise<UploadedFile> {
   if (file.size > maxBytes) {
-    throw new Error(`File must be ${maxBytes >> 20} MB or smaller`);
+    throw new Error(`File must be ${capText(maxBytes)} or smaller`);
   }
   if (file.size === 0) {
     throw new Error("The file is empty");

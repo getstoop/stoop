@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { filesClient, instanceClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
-import { MAX_ATTACHMENT_BYTES } from "../../api/files";
+import { capText, DEFAULT_MAX_ATTACHMENT_BYTES } from "../../api/files";
 import { useInstanceStatus } from "../../api/queries";
 import { NumberInput } from "../../components/NumberInput";
 import { SettingRow } from "../../components/SettingRow";
@@ -10,9 +10,10 @@ import { useFieldErrors } from "../../hooks/useFieldErrors";
 import { formatBytes, GB } from "./bytes";
 
 const MB = 1024 * 1024;
-// The server's own ceiling on one file; the setting can only come down
-// from it — see "File storage" in docs/self-hosting/storage.md.
-const CEILING_MB = MAX_ATTACHMENT_BYTES / MB;
+// What one file may be until the operator sets their own number, which
+// may be lower or higher: see "How large one file can be" in
+// docs/self-hosting/storage.md.
+const DEFAULT_CAP = capText(DEFAULT_MAX_ATTACHMENT_BYTES);
 
 // The two limits on uploads, saved together: the cap on total storage
 // (past it uploads are refused; nothing is deleted — that is
@@ -48,11 +49,8 @@ export function StorageSection() {
       );
       return;
     }
-    if (!Number.isFinite(mb) || mb <= 0 || mb > CEILING_MB) {
-      form.set(
-        "maxUploadBytes",
-        `Enter a size per file in MB, between 1 and ${CEILING_MB}.`,
-      );
+    if (!Number.isFinite(mb) || mb <= 0) {
+      form.set("maxUploadBytes", "Enter a size per file in MB, more than 0.");
       return;
     }
     // A per-file cap above the whole disk allowance is a limit that can
@@ -131,11 +129,12 @@ export function StorageSection() {
         description={
           <>
             {status
-              ? `Each file may be up to ${Number(status.maxUploadBytes) / MB} MB.`
+              ? `Each file may be up to ${capText(Number(status.maxUploadBytes))}.`
               : statusError
                 ? errorText(statusError)
                 : "Loading…"}{" "}
-            The most one attachment can be, at most {CEILING_MB} MB.
+            The most one attachment can be, {DEFAULT_CAP} unless you set your
+            own. Larger files take more room on disk and in backups.
           </>
         }
       >
@@ -143,7 +142,6 @@ export function StorageSection() {
           unit="MB"
           id="max-upload"
           min="1"
-          max={CEILING_MB}
           step="1"
           value={shownMb}
           disabled={busy || !status}

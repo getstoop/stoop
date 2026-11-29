@@ -96,7 +96,7 @@ func (f *fakeSpaces) ReferencedFiles(_ context.Context, ids []string) ([]string,
 }
 
 // fakePolicy is the quota port with fixed caps: quota is the total,
-// maxUpload the per-file limit (0 = none, so the module's ceiling wins).
+// maxUpload the per-file limit (0 = none, so the module's default applies).
 type fakePolicy struct {
 	quota         int64
 	maxUpload     int64

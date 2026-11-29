@@ -289,7 +289,7 @@ import a screen; the screens themselves live in `src/screens`, so
   an abort included, so its upload slot always comes back). A file over
   the server's cap (`GetInstanceStatus` `max_upload_bytes`, read as the
   screen opens), or an empty one, fails before uploading; a failure
-  turns the item into a red chip with the reason ("Too big — 100 MB
+  turns the item into a red chip with the reason ("Too big — 500 MB
   max", or the server's words), removed by hand, with no retry. Send
   waits, dimmed and labelled "Send, waiting for uploads", while any
   uploads; failed ones are left out, and a message may be files alone.
@@ -434,7 +434,7 @@ import a screen; the screens themselves live in `src/screens`, so
   0:18" and draw its length on it. The app has no camera of its own
   (`expo-camera` is a dependency nothing imports) and puts no limit on
   the length: a clip over the server's cap fails as any file too big
-  does, "Too big — 100 MB max". The file is the system camera's, not the
+  does, "Too big — 500 MB max". The file is the system camera's, not the
   app's (`recording.ts` `isRecording` is true of a voice clip alone), so
   nothing of a voice clip's applies: it is never deleted by the app, a
   failed upload has no Try again and goes with the send to be dropped,

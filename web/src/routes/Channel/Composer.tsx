@@ -17,8 +17,9 @@ import { usePeople } from "../../api/dms";
 import { errorText } from "../../api/errors";
 import {
   cancelUpload,
+  capText,
+  DEFAULT_MAX_ATTACHMENT_BYTES,
   isInlineImage,
-  MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
   uploadAttachment,
 } from "../../api/files";
@@ -185,7 +186,7 @@ export function Composer({
   const { data: instanceStatus } = useInstanceStatus();
   const maxAttachmentBytes = instanceStatus
     ? Number(instanceStatus.maxUploadBytes)
-    : MAX_ATTACHMENT_BYTES;
+    : DEFAULT_MAX_ATTACHMENT_BYTES;
   const queryClient = useQueryClient();
   // The size above which a file goes in parts; 0 is a server that takes
   // none. Asked for, not read from the render: a file picked before the
@@ -443,7 +444,7 @@ export function Composer({
           : undefined,
       };
       if (file.size > maxAttachmentBytes) {
-        item.error = `Too big — files must be ${maxAttachmentBytes >> 20} MB or smaller`;
+        item.error = `Too big — files must be ${capText(maxAttachmentBytes)} or smaller`;
         setPending((list) => [...list, item]);
         continue;
       }

@@ -1,7 +1,7 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useChannelRecord } from "../../api/dms";
-import { MAX_ATTACHMENT_BYTES } from "../../api/files";
+import { capText, DEFAULT_MAX_ATTACHMENT_BYTES } from "../../api/files";
 import { useInstanceStatus } from "../../api/queries";
 import {
   addScreenClip,
@@ -46,7 +46,7 @@ export function ScreenReview() {
   const { data: instanceStatus } = useInstanceStatus();
   const maxUploadBytes = instanceStatus
     ? Number(instanceStatus.maxUploadBytes)
-    : MAX_ATTACHMENT_BYTES;
+    : DEFAULT_MAX_ATTACHMENT_BYTES;
   const spaceId = place?.spaceId ?? "";
   const channelId = origin?.channelId ?? "";
   // Gone once the list it would be in has loaded without it.
@@ -72,7 +72,7 @@ export function ScreenReview() {
     if (adding || !settled()) return;
     if (clip.file.size > maxUploadBytes) {
       failScreenClip(
-        `This recording is larger than this server allows (${maxUploadBytes >> 20} MB).`,
+        `This recording is larger than this server allows (${capText(maxUploadBytes)}).`,
       );
       return;
     }

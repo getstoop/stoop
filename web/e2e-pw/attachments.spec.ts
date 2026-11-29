@@ -1,5 +1,10 @@
-import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,14 +23,17 @@ const dataDir = resolve(
   process.env.STOOP_STORAGE_DIR ?? "./data",
 );
 
-// One byte over the server's cap (internal/files MaxAttachmentBytes).
-const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
+// The server's cap on one file when the operator set none, as here
+// (internal/files DefaultMaxAttachmentBytes), and its bound on a file
+// sent as one request whatever the cap (MaxMultipartBytes).
+const DEFAULT_MAX_ATTACHMENT_BYTES = 500 * 1024 * 1024;
+const MAX_MULTIPART_BYTES = 100 * 1024 * 1024;
 
 test("attachments: sending, serving, capping and deleting", async ({
   browser,
 }) => {
-  // The oversize fixture alone is 100 MB to write and hand to the
-  // browser, and the run ends with two pages' worth of uploads.
+  // The server's own check takes a 100 MB request, and the run ends with
+  // two pages' worth of uploads.
   test.setTimeout(120_000);
 
   const dir = mkdtempSync(join(tmpdir(), "stoop-attach-"));
@@ -45,7 +53,10 @@ test("attachments: sending, serving, capping and deleting", async ({
     files.svg,
     '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
   );
-  writeFileSync(files.huge, randomBytes(MAX_ATTACHMENT_BYTES + 1024));
+  // Over the cap. The composer refuses it by its size without reading
+  // it, so a file of that length with nothing written is enough.
+  writeFileSync(files.huge, "");
+  truncateSync(files.huge, DEFAULT_MAX_ATTACHMENT_BYTES + 1024);
   for (const [i, p] of files.many.entries()) writeFileSync(p, `file ${i}\n`);
 
   const { tokens, channels } = await seed({ channels: ["general"] });
@@ -234,8 +245,25 @@ test("attachments: sending, serving, capping and deleting", async ({
   await expect(
     A.locator(".pending.failed .pending-meta"),
     "oversize file rejected with a visible error",
-  ).toContainText("100 MB");
+  ).toContainText("500 MB");
   await A.locator(".pending-remove").click();
+  // The server refuses the same size when an upload in parts declares it.
+  const declaredCap = await A.evaluate(
+    async ([chId, size]: [string, number]) => {
+      const r = await fetch("/files/uploads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channelId: chId, name: "big.bin", size }),
+      });
+      return { status: r.status, body: await r.json().catch(() => ({})) };
+    },
+    [channelId, DEFAULT_MAX_ATTACHMENT_BYTES + 1] as [string, number],
+  );
+  expect(
+    declaredCap.status === 413 && declaredCap.body.error?.includes("500 MB"),
+    `server enforces the cap on an upload in parts (${declaredCap.status} ${declaredCap.body.error})`,
+  ).toBe(true);
+  // One request carries 100 MB at most, whatever the cap.
   const serverCap = await A.evaluate(
     async ([chId, max]: [string, number]) => {
       const form = new FormData();
@@ -244,11 +272,11 @@ test("attachments: sending, serving, capping and deleting", async ({
       const r = await fetch("/files/upload", { method: "POST", body: form });
       return { status: r.status, body: await r.json().catch(() => ({})) };
     },
-    [channelId, MAX_ATTACHMENT_BYTES] as [string, number],
+    [channelId, MAX_MULTIPART_BYTES] as [string, number],
   );
   expect(
     serverCap.status === 413 && serverCap.body.error?.includes("100 MB"),
-    `server enforces the cap on its own (${serverCap.status} ${serverCap.body.error})`,
+    `server bounds a single request on its own (${serverCap.status} ${serverCap.body.error})`,
   ).toBe(true);
 
   await attach(A, ...files.many);

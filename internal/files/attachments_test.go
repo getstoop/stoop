@@ -214,7 +214,7 @@ func TestUploadAttachmentRejects(t *testing.T) {
 		{"unknown channel", "member", uuid.NewString(), []byte("x"), http.StatusNotFound},
 		{"missing channel", "member", "", []byte("x"), http.StatusBadRequest},
 		{"empty file", "member", ch, nil, http.StatusBadRequest},
-		{"oversize", "member", ch, make([]byte, files.MaxAttachmentBytes+1), http.StatusRequestEntityTooLarge},
+		{"oversize", "member", ch, make([]byte, files.MaxMultipartBytes+1), http.StatusRequestEntityTooLarge},
 	}
 	for _, c := range cases {
 		status, body := f.upload(t, c.user, c.channel, "f.bin", c.file)
@@ -231,8 +231,9 @@ func TestUploadAttachmentRejects(t *testing.T) {
 	}
 }
 
-// The operator's per-file cap is enforced, reported in the message, and
-// can only lower the module's own ceiling — never raise it.
+// The operator's per-file cap is enforced and reported in the message. A
+// cap above what one request may carry does not raise that: the bigger
+// file is for the chunked path (TestUploadCap).
 func TestUploadAttachmentPerFileLimit(t *testing.T) {
 	f := setup(t)
 	ch := f.spaces.channelID
@@ -249,10 +250,12 @@ func TestUploadAttachmentPerFileLimit(t *testing.T) {
 		t.Errorf("under the limit: status %d (%v)", status, body)
 	}
 
-	// A setting past the ceiling doesn't raise it.
-	f.svc.UsePolicy(fakePolicy{maxUpload: files.MaxAttachmentBytes * 2})
-	status, body = f.upload(t, "member", ch, "huge.bin", make([]byte, files.MaxAttachmentBytes+1))
+	f.svc.UsePolicy(fakePolicy{maxUpload: 200 << 20})
+	status, body = f.upload(t, "member", ch, "huge.bin", make([]byte, files.MaxMultipartBytes+1))
 	if status != http.StatusRequestEntityTooLarge {
-		t.Errorf("past the ceiling: status %d, want %d (%v)", status, http.StatusRequestEntityTooLarge, body)
+		t.Errorf("past one request's bound: status %d, want %d (%v)", status, http.StatusRequestEntityTooLarge, body)
+	}
+	if msg, _ := body["error"].(string); msg != "file must be 100 MB or smaller" {
+		t.Errorf("past one request's bound: %q", msg)
 	}
 }

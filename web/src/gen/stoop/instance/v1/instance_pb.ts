@@ -92,8 +92,8 @@ export type GetInstanceStatusResponse = Message<"stoop.instance.v1.GetInstanceSt
 
   /**
    * The effective cap on one uploaded file, in bytes. Always set: the
-   * operator's limit when they set one, otherwise the server's own
-   * ceiling. Clients refuse a bigger file before uploading it.
+   * operator's limit when they set one, otherwise the server's
+   * default. Clients refuse a bigger file before uploading it.
    *
    * @generated from field: int64 max_upload_bytes = 8;
    */
@@ -259,7 +259,7 @@ export type UpdateSettingsRequest = Message<"stoop.instance.v1.UpdateSettingsReq
 
   /**
    * Cap on one uploaded file in bytes; 0 removes the operator's limit and
-   * falls back to the server's ceiling. Refused above that ceiling.
+   * falls back to the server's default. No upper bound of the server's.
    *
    * @generated from field: optional int64 max_upload_bytes = 5;
    */

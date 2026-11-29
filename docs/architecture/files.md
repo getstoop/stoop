@@ -15,7 +15,7 @@ knows how bytes are stored.
 | ---- | --- | --------- |
 | `avatar` | 2 MB in | Stored as sent, then re-encoded to a 256 px PNG by the `normalise_image` job. |
 | `space_icon` | 2 MB in | Stored as sent, then re-encoded to a 512 px PNG by the same job. |
-| `attachment` | 100 MB, or the operator's lower `max_upload_bytes` | Stored exactly as uploaded; an image's size is read from its header ([Attachment image sizes](#attachment-image-sizes)). |
+| `attachment` | The operator's `max_upload_bytes`, or 500 MB when they set none; 100 MB at most in one multipart request | Stored exactly as uploaded; an image's size is read from its header ([Attachment image sizes](#attachment-image-sizes)). |
 | `link_preview` | fetched, bounded at 5 MB | Re-encoded like an icon; an animated GIF frame by frame, kept as a GIF. |
 | `attachment_thumbnail` | made by the server | An image attachment scaled to fit 1024 px, by the `thumbnail_attachment` job ([Thumbnails](#thumbnails)). |
 
@@ -77,8 +77,9 @@ one, since a real name may hold a literal `%20`).
 A file can also arrive as a run of parts into one unfinished file
 (`uploads.go`), each part its own request, so a dropped connection costs
 one part and no single request is larger than a part. The path is for
-files bigger than one part; `POST /files/upload` stays as it is for the
-rest and for clients that know nothing of this.
+files bigger than one part, and the only one for a file over 100 MB
+([The quota](#the-quota)); `POST /files/upload` stays for the rest and
+for clients that know nothing of this.
 
 | Request | Does | Answers |
 | ------- | ---- | ------- |
@@ -692,5 +693,16 @@ the `files.Policy` port. An upload that would pass it is refused with HTTP
 of 5.0 GB used") rather than a bare refusal. The admin page shows current
 usage.
 
-`max_upload_bytes` caps a single file, bounded above by the built-in
-`MaxAttachmentBytes` of 100 MB.
+`max_upload_bytes` caps a single file. Unset or 0, the cap is
+`DefaultMaxAttachmentBytes`, 500 MB. That is a default and not a limit:
+the operator's number may be lower or higher, and nothing in the server
+bounds it. `GetInstanceStatus.max_upload_bytes` reports the cap in force,
+which clients measure a file against before sending it.
+
+The multipart request has a bound of its own, `MaxMultipartBytes`:
+`POST /files/upload` takes the cap or 100 MB, whichever is lower, since a
+tunnel refuses a larger request body (Cloudflare Tunnel's free plan stops
+at 100 MB). Over it the answer is `413`, "file must be 100 MB or
+smaller", which is what a client that knows nothing of
+[chunked uploads](#chunked-uploads) gets for a file the cap would allow.
+A chunked upload is measured against the cap alone.

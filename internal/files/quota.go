@@ -20,7 +20,7 @@ type Policy interface {
 	// StorageQuotaBytes is the cap on total upload storage; 0 is unlimited.
 	StorageQuotaBytes(ctx context.Context) (int64, error)
 	// MaxUploadBytes is the cap on one uploaded file; 0 means the operator
-	// set none and MaxAttachmentBytes applies.
+	// set none and DefaultMaxAttachmentBytes applies.
 	MaxUploadBytes(ctx context.Context) (int64, error)
 	// AttachmentRetentionDays is how long attachments are kept; 0 is
 	// forever (retention.go).
@@ -118,19 +118,31 @@ func (s *Service) insertUnderQuota(ctx context.Context, size int64, insert func(
 	return file, nil
 }
 
-// maxUploadBytes is the cap one attachment is measured against
+// maxUploadBytes is the cap one attachment is measured against: the
+// operator's, however large, or DefaultMaxAttachmentBytes when they set
+// none.
 func (s *Service) maxUploadBytes(ctx context.Context) (int64, error) {
 	if s.policy == nil {
-		return MaxAttachmentBytes, nil
+		return DefaultMaxAttachmentBytes, nil
 	}
 	n, err := s.policy.MaxUploadBytes(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("read upload limit: %w", err)
 	}
-	if n <= 0 || n > MaxAttachmentBytes {
-		return MaxAttachmentBytes, nil
+	if n <= 0 {
+		return DefaultMaxAttachmentBytes, nil
 	}
 	return n, nil
+}
+
+// maxMultipartBytes is the cap on a file sent as one multipart request:
+// the cap on any attachment, or MaxMultipartBytes where that is lower.
+func (s *Service) maxMultipartBytes(ctx context.Context) (int64, error) {
+	limit, err := s.maxUploadBytes(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return min(limit, MaxMultipartBytes), nil
 }
 
 // FormatBytes renders a size for people: "1.2 GB", "350 MB", "12 kB".

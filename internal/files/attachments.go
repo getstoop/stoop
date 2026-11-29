@@ -22,6 +22,12 @@ import (
 	"github.com/getstoop/stoop/internal/dbgen"
 )
 
+// MaxMultipartBytes bounds a file sent as one request to POST
+// /files/upload, whatever the operator's cap: a tunnel refuses a larger
+// request body (Cloudflare Tunnel on the free plan stops at 100 MB). A
+// bigger file goes in parts (uploads.go), which no such limit reaches.
+const MaxMultipartBytes = 100 << 20
+
 const (
 	maxNameRunes = 200
 	// Form parsing keeps this much in memory; the rest of a part spools to
@@ -60,8 +66,8 @@ func (s *Service) UploadHandler() http.Handler {
 		}
 		defer s.inflight.release(identity.UserID)
 		ctx := authctx.WithIdentity(request.Context(), identity)
-		// The operator's per-file cap
-		limit, err := s.maxUploadBytes(ctx)
+		// The operator's per-file cap, or this request's own where lower.
+		limit, err := s.maxMultipartBytes(ctx)
 		if err != nil {
 			s.log.Error("read upload limit", "err", err)
 			writeError(writer, http.StatusInternalServerError, "internal error")
@@ -194,7 +200,16 @@ type uploadResponse struct {
 }
 
 func tooLargeMessage(limit int64) string {
-	return fmt.Sprintf("file must be %d MB or smaller", limit>>20)
+	return fmt.Sprintf("file must be %s or smaller", capText(limit))
+}
+
+// capText words a per-file cap: "100 MB", or "2 GB" for whole gigabytes,
+// in the binary units the admin page sets it in.
+func capText(limit int64) string {
+	if limit >= 1<<30 && limit%(1<<30) == 0 {
+		return fmt.Sprintf("%d GB", limit>>30)
+	}
+	return fmt.Sprintf("%d MB", limit>>20)
 }
 
 // unverifiedMessage answers a request whose credential could not be
