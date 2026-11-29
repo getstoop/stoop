@@ -49,17 +49,6 @@ export function recentLevels(levels: readonly number[], count = LEVEL_BARS): num
   return [...new Array<number>(count - recent.length).fill(0), ...recent];
 }
 
-// Bars as fewer bars, each the tallest of its share: the pending clip
-// draws half of the 64 a clip carries.
-export function fewerBars(bars: readonly number[], count: number): number[] {
-  if (bars.length <= count) return [...bars];
-  return Array.from({ length: count }, (_, bar) => {
-    const from = Math.floor((bar * bars.length) / count);
-    const to = Math.max(from + 1, Math.floor(((bar + 1) * bars.length) / count));
-    return Math.max(...bars.slice(from, to));
-  });
-}
-
 // ---- Time ----
 
 // How long a voice clip made now may run, for this server's cap on one
@@ -148,15 +137,20 @@ export function recordedClip(
 
 type Held = { uri: string; error?: string; clip?: ClipFields; refused?: boolean };
 
+// Whether the item is a recording made here, its file the app's own: a
+// voice clip. A camera clip's file is the system camera's, held as any
+// picked file is (cameraClip.ts).
+export const isRecording = (item: Held) => item.clip?.kind === "voice";
+
 // Whether a clip that failed can be uploaded again from its recording:
 // not one refused before any upload (too big, empty), which would only
 // fail the same way.
-export const canRetry = (item: Held) => !!item.clip && !!item.error && !item.refused;
+export const canRetry = (item: Held) => isRecording(item) && !!item.error && !item.refused;
 
 // What a send takes and what it leaves, by web's rule (core/attachments
 // splitForSend): a failed file goes with the send, to be dropped, but a
 // clip whose upload failed stays, since its recording is still on the
-// phone to try again.
+// phone to try again. A camera clip goes as a picked file does.
 export function splitPending<Item extends Held>(items: Item[]): { sent: Item[]; kept: Item[] } {
   const { sent, kept } = splitForSend(
     items.map((item) => ({ item, error: item.error, file: canRetry(item) ? item.uri : undefined })),
@@ -167,4 +161,4 @@ export function splitPending<Item extends Held>(items: Item[]): { sent: Item[]; 
 // The recordings among them: files of the app's own making, deleted
 // when their item goes.
 export const recordingUris = (items: readonly Held[]): string[] =>
-  items.flatMap((item) => (item.clip ? [item.uri] : []));
+  items.flatMap((item) => (isRecording(item) ? [item.uri] : []));

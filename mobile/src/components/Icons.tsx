@@ -569,6 +569,17 @@ export function PauseIcon({ color, size = 22 }: IconProps) {
   );
 }
 
+// A screen on its stand, as web's ScreenIcon (VoiceIcons.tsx): a screen
+// recording's mark on its length.
+export function ScreenIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Rect x={2} y={4} width={20} height={13} rx={2} />
+      <Path d="M8 21h8M12 17v4" />
+    </Stroke>
+  );
+}
+
 // A filled square: stops a recording.
 export function StopIcon({ color, size = 22 }: IconProps) {
   return (

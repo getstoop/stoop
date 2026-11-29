@@ -341,6 +341,9 @@ export function useVoiceRecorder(options: {
 
   return {
     phase,
+    // Not idle, as of now and not of the last render: a press in the
+    // same moment as Start's.
+    busy: () => live.current !== "idle",
     // Another composer is recording, or still stopping.
     elsewhere,
     meter: meter as MeterStore,

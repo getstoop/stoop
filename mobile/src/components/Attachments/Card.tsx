@@ -5,12 +5,15 @@ import { markdown, type Theme, tokens, useTheme } from "../../theme";
 // Web's file card, the frame a file that isn't drawn inline gets: its
 // icon, its name and, in the size's slot, its size or what is happening
 // to it, on the panel behind a 1px border, at least a finger tall.
+// `note` is a second, muted line under the name, as web's card of a
+// clip that can't be played has.
 // `progress` (0 to 1) draws a thin accent line along its foot while it
 // downloads. Without `onPress` it is words only, as the expired
 // placeholder is (`dashed`, in the muted colour).
 export default function Card({
   icon,
   name,
+  note,
   meta,
   label,
   hint,
@@ -22,6 +25,7 @@ export default function Card({
 }: {
   icon: ReactNode;
   name?: string;
+  note?: string;
   meta: string;
   label: string;
   hint?: string;
@@ -35,10 +39,18 @@ export default function Card({
   const content = (
     <>
       {icon}
-      {name !== undefined && (
+      {name !== undefined && note === undefined && (
         <Text style={styles.name} numberOfLines={1}>
           {name}
         </Text>
+      )}
+      {name !== undefined && note !== undefined && (
+        <View style={styles.words}>
+          <Text style={styles.name} numberOfLines={1}>
+            {name}
+          </Text>
+          <Text style={styles.note}>{note}</Text>
+        </View>
       )}
       <Text style={dashed ? styles.expired : styles.meta} numberOfLines={1}>
         {meta}
@@ -104,6 +116,14 @@ function makeStyles(theme: Theme) {
       color: theme.text,
       fontSize: tokens.textUi,
       fontWeight: "600",
+    },
+    words: {
+      flexShrink: 1,
+      gap: 2,
+    },
+    note: {
+      color: theme.textMuted,
+      fontSize: tokens.textSm,
     },
     meta: {
       flexShrink: 0,

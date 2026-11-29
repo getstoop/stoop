@@ -1,6 +1,7 @@
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import type { AttachSource } from "./AttachSheet";
+import { asCameraClip } from "./cameraClip";
 import type { PendingFile } from "./useAttachments";
 
 // The system's pickers behind the attach sheet's three items, each
@@ -22,15 +23,25 @@ import type { PendingFile } from "./useAttachments";
 // video starts recording. A photo comes as a JPEG and a video as it
 // was recorded, with no export preset.
 //
+// The Camera button in the composer's card (`cameraClip`) is the same
+// camera asked for a video alone, which on Android too opens it to
+// record one, with the same request and the same refusal, and what it
+// takes is marked a camera clip (cameraClip.ts).
+// There is no limit of ours on its length: one over the server's cap
+// fails as any file too big does.
+//
 // Files is the system's document picker, several at once (it has no
 // limit of its own, so the composer keeps the first that fit), each
 // copied to the app's cache so the upload can read it.
 
 export type Picked = Omit<PendingFile, "key">;
 export type PickResult = { picked: Picked[] } | { refused: string } | null;
+// The attach sheet's three, and the card's Camera button.
+export type PickSource = AttachSource | "cameraClip";
 
-export async function pickFrom(source: AttachSource, room: number): Promise<PickResult> {
-  if (source === "camera") return camera();
+export async function pickFrom(source: PickSource, room: number): Promise<PickResult> {
+  if (source === "camera") return camera(["images", "videos"]);
+  if (source === "cameraClip") return cameraClip();
   if (source === "files") return files();
   return library(room);
 }
@@ -46,11 +57,16 @@ async function library(room: number): Promise<PickResult> {
   return result.canceled || result.assets.length === 0 ? null : { picked: result.assets.map(fromAsset) };
 }
 
-async function camera(): Promise<PickResult> {
+async function camera(mediaTypes: ImagePicker.MediaType[]): Promise<PickResult> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) return { refused: "Stoop doesn't have permission to use the camera." };
-  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images", "videos"] });
+  const result = await ImagePicker.launchCameraAsync({ mediaTypes });
   return result.canceled || result.assets.length === 0 ? null : { picked: result.assets.map(fromAsset) };
+}
+
+async function cameraClip(): Promise<PickResult> {
+  const result = await camera(["videos"]);
+  return result && "picked" in result ? { picked: result.picked.map(asCameraClip) } : result;
 }
 
 async function files(): Promise<PickResult> {

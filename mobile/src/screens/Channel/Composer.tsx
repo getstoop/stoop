@@ -36,6 +36,7 @@ import type { LocalFile } from "../../api/files";
 import { useCallHasAudio } from "../../call/CallProvider";
 import type { AudioPlayback } from "../../components/Attachments/audio";
 import {
+  CameraIcon,
   CheckIcon,
   CloseIcon,
   ExternalIcon,
@@ -52,6 +53,7 @@ import AlsoSendRow from "./AlsoSendRow";
 import AttachmentCount from "./AttachmentCount";
 import AttachmentStrip from "./AttachmentStrip";
 import AttachSheet from "./AttachSheet";
+import { cameraBlocked, captureOff } from "./cameraClip";
 import { KEYBOARD_ASKS, keyboardWasPutAway } from "./cardKeyboard";
 import { useComposerAbove } from "./composerAbove";
 import ComposerFrame from "./ComposerFrame";
@@ -70,7 +72,8 @@ import { type RecorderProblem, useVoiceRecorder } from "./useVoiceRecorder";
 // Where a message is written: one control in two states. At rest it is a
 // pill floating over the list, Attach and "Message #channel"; tapped, it
 // becomes a card above the keyboard, the text on top and under it
-// Attach, Aa (which opens the formatting row) and Send. Losing focus
+// Attach, Aa (which opens the formatting row), @, the microphone, the
+// camera and Send. Losing focus
 // returns it to the pill, the draft kept. The surface grows from the
 // one's height to the other's, Attach where it was (ComposerFrame). The
 // text is the native rich text field (RichField), which shows a draft
@@ -116,8 +119,19 @@ import { type RecorderProblem, useVoiceRecorder } from "./useVoiceRecorder";
 // record"; while another composer records, "Already recording"; with
 // ten files held it says there is no room; a microphone refused says so
 // over Open Settings. Each is a line in the card, gone when the card
-// closes or a message is sent. It is dimmed during an edit and while a
+// closes or a message is sent. It is disabled during an edit and while a
 // send is out.
+//
+// The camera beside it opens the system camera for a video
+// (useAttachments recordCamera), which comes back among the files as a
+// camera clip, held and sent as a picked video is. There is no camera
+// of the app's own and no limit on the clip's length but the server's
+// cap on a file. What plays is paused first, as for a recording. The
+// microphone's reasons are its own: in a call, while another composer
+// records and with ten files held it is dimmed and a press says why.
+// Both buttons are disabled during an edit, while a send is out, and
+// from the press of either until it is done with, so a recording and
+// the camera never run together (cameraClip.ts captureOff).
 //
 // A message being quoted (`replyTo`, the screen's to hold) is the card's
 // first line, the reply strip: "Replying to NAME · the first words", and
@@ -373,8 +387,8 @@ export default forwardRef<
     setWriting(true);
   };
   useImperativeHandle(ref, () => ({ open: openCard }), [writing]);
-  // The card back after a recording, once the keyboard that went as the
-  // recording began says it has gone. On Android that is said as it
+  // The card back after a recording, or after the Camera button's
+  // camera, once the keyboard that went as it began says it has gone. On Android that is said as it
   // starts to go, so the card may be back while it still is: the
   // keyboard's rule below is what keeps the card up then.
   const openCardLatest = useRef(openCard);
@@ -489,10 +503,30 @@ export default forwardRef<
     if (!writing) setMicNotice(null);
   }, [writing]);
   const pressMic = () => {
+    // The camera is on its way up.
+    if (attachments.filmingNow()) return;
     setMicNotice(micReason ? { text: micReason } : null);
     if (micReason) return;
     dropCommand();
     void recorder.start();
+  };
+  // The Camera button: a camera clip, from the system camera. What
+  // keeps the microphone from recording keeps it from this too, said
+  // on the same line.
+  const cameraReason = cameraBlocked(inCall, heldCount, recorder.elsewhere);
+  const pressCamera = () => {
+    // The recorder is starting.
+    if (recorder.busy()) return;
+    setMicNotice(cameraReason ? { text: cameraReason } : null);
+    if (cameraReason) return;
+    dropCommand();
+    // What plays would be recorded.
+    playback.pause();
+    // The card back as after a recording: the camera may answer at
+    // once (refused), while the keyboard is still going.
+    void attachments.recordCamera().then((keyboardWent) => {
+      if (keyboardWent) openCardAfterKeyboard();
+    });
   };
   const stopRecording = () => {
     recordingNow.current = false;
@@ -715,6 +749,12 @@ export default forwardRef<
     frameHeight.current = height;
   };
   const raised = glass ? styles.glassRaised : styles.raised;
+  const captureDisabled = captureOff({
+    editing: !!editing,
+    sending,
+    recorderIdle: recorder.phase === "idle",
+    filming: attachments.filming,
+  });
   const waiting = attachments.uploading && !editing && !commandAhead;
   const openAttach = () => {
     dropCommand();
@@ -959,10 +999,19 @@ export default forwardRef<
             label="Record a voice clip"
             hint={micReason ?? undefined}
             dimmed={!!micReason}
-            disabled={!!editing || sending || recorder.phase !== "idle"}
+            disabled={captureDisabled}
             onPress={pressMic}
           >
             <MicIcon color={theme.text} size={22} />
+          </Round>
+          <Round
+            label="Record a camera clip"
+            hint={cameraReason ?? undefined}
+            dimmed={!!cameraReason}
+            disabled={captureDisabled}
+            onPress={pressCamera}
+          >
+            <CameraIcon color={theme.text} size={22} />
           </Round>
           <View style={styles.spacer} />
           {editing ? (

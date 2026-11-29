@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { AttachmentSchema, MessageAuthorSchema, MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
+import { AttachmentSchema, ClipKind, MessageAuthorSchema, MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { describe, expect, it } from "vitest";
 import { pageLabel, positionText, viewerItems } from "./items";
 
@@ -52,6 +52,18 @@ describe("pageLabel", () => {
   it("says the day for an older one", () => {
     const [item] = viewerItems([message("a", [file("old.jpg", "image/jpeg")], new Date(2026, 9, 20, 9, 31))]);
     expect(pageLabel(item, 0, 1, NOW)).toMatch(/^old\.jpg, image 1 of 1, from Theo Kim, .+ at 9:31\sAM$/);
+  });
+
+  it("names a clip by its kind and length", () => {
+    const clip = create(AttachmentSchema, {
+      fileId: "clip",
+      name: "Camera clip 2026-10-26 09.31.mp4",
+      contentType: "video/mp4",
+      clip: ClipKind.CAMERA,
+      durationMs: 18_000,
+    });
+    const [item] = viewerItems([message("a", [clip], new Date(2026, 9, 26, 9, 31))]);
+    expect(pageLabel(item, 0, 2, NOW)).toMatch(/^Camera clip, 0:18, video 1 of 2, from Theo Kim, 9:31\sAM$/);
   });
 
   it("says a video is one", () => {

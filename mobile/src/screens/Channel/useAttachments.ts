@@ -6,7 +6,7 @@ import { Keyboard } from "react-native";
 import { errorText } from "../../api/errors";
 import type { LocalFile } from "../../api/files";
 import type { AttachChoice, AttachSource } from "./AttachSheet";
-import { type Picked, type PickResult, pickFrom } from "./pickers";
+import { type Picked, type PickResult, type PickSource, pickFrom } from "./pickers";
 import { canRetry, FULL, recordingUris, splitPending } from "./recording";
 import { deleteRecording, deleteRecordings, recordingSize } from "./recordingFiles";
 
@@ -30,6 +30,12 @@ import { deleteRecording, deleteRecordings, recordingSize } from "./recordingFil
 // and the file is deleted when its item is removed, when its message
 // is sent, and when the composer goes.
 //
+// A camera clip (the card's Camera button, `recordCamera`) is a video
+// the system camera took, marked a clip (cameraClip.ts) so its upload
+// says so. Its file is the camera's, not the app's: it is held, sent,
+// dropped on a failure and left on the phone exactly as a picked video
+// is, and drawn as one.
+//
 // It also runs the attach sheet for the composer: Attach puts the
 // keyboard away and raises it (`attaching`, the composer's to draw);
 // once it has gone, the item picked opens its system picker (pickers.ts:
@@ -52,8 +58,9 @@ export type PendingFile = {
   duration?: number;
   fileId?: string;
   error?: string;
-  // A clip recorded here: its kind, length and bars. `uri` is then the
-  // recording, the app's own file.
+  // A clip: its kind, length and bars. For a voice clip, recorded
+  // here, `uri` is the recording, the app's own file; a camera clip's
+  // is the system camera's.
   clip?: ClipFields;
   // Failed before any upload (too big, empty): trying again can't help.
   refused?: boolean;
@@ -150,7 +157,7 @@ export function useAttachments(
   };
 
   // Whether it left anything to show: files picked, or why none were.
-  const pick = async (source: AttachSource): Promise<boolean> => {
+  const pick = async (source: PickSource): Promise<boolean> => {
     const room = MAX_ATTACHMENTS - latest.current.length;
     if (room <= 0) {
       setNotice(FULL);
@@ -178,6 +185,34 @@ export function useAttachments(
     setNotice(null);
     deleteRecordings(recordingUris(latest.current.filter((file) => file.key === key)));
     change((list) => list.filter((file) => file.key !== key));
+  };
+
+  // The card's Camera button: the keyboard goes and the system camera
+  // takes a video, held as a clip, or says why there is none. It
+  // answers whether the keyboard went, for the composer to bring the
+  // card back as it does after a recording. One at a time: a second
+  // press while the camera is on its way up is dropped. `filming` is
+  // that, from the press until the camera has answered, for the
+  // composer to keep the microphone off meanwhile; `filmingNow` is the
+  // same as of this moment.
+  const filmingRef = useRef(false);
+  const [filming, setFilming] = useState(false);
+  const recordCamera = async (): Promise<boolean> => {
+    if (filmingRef.current) return false;
+    if (latest.current.length >= MAX_ATTACHMENTS) {
+      setNotice(FULL);
+      return false;
+    }
+    filmingRef.current = true;
+    setFilming(true);
+    Keyboard.dismiss();
+    try {
+      await pick("cameraClip");
+    } finally {
+      filmingRef.current = false;
+      if (mounted.current) setFilming(false);
+    }
+    return mounted.current;
   };
 
   // A send's files, cleared from the composer as it goes (a clip that
@@ -228,6 +263,9 @@ export function useAttachments(
     openSheet,
     sheetClosed,
     remove,
+    recordCamera,
+    filming,
+    filmingNow: () => filmingRef.current,
     addClip,
     retry,
     take,

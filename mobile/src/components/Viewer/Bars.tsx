@@ -1,4 +1,4 @@
-import { formatBytes } from "@stoop/core/attachments";
+import { attachmentLabel, formatBytes } from "@stoop/core/attachments";
 import { useRef } from "react";
 import { ActivityIndicator, type LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -13,7 +13,7 @@ export type BarHeights = { top: number; bottom: number };
 // The viewer's bars over the picture, as "8d · Viewer, photo" draws
 // them: at the top Close (iOS ×, Android's ← as its back), who sent the
 // picture and when (they change as the reader pages into another
-// message's), and Share; at the foot its name and size and "2 of 4".
+// message's), and Share; at the foot its name (a clip's kind and length) and size and "2 of 4".
 // While Share fetches the original a spinner takes its place, and a
 // failure says "Couldn't download" in the size's place until the next.
 // `passThrough` (over a playing video) lets every touch but Close's and
@@ -94,7 +94,7 @@ export default function Bars({
       >
         <View style={styles.file} pointerEvents={words}>
           <Text style={styles.name} numberOfLines={1}>
-            {item.attachment.name}
+            {attachmentLabel(item.attachment)}
           </Text>
           <Text style={styles.muted} numberOfLines={1}>
             {size}

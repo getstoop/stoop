@@ -41,7 +41,8 @@ asks first), picks the theme, turns on do not disturb, lists the phone's
 servers and signs out.
 A channel or a conversation is read and written in: messages with their
 Markdown, reactions, replies, threads, files and pins, a composer that
-formats, mentions, attaches, records a voice clip and keeps its draft,
+formats, mentions, attaches, records a voice or a camera clip and keeps
+its draft,
 and a search of the space. While the app is in front, a mention, a reply or a direct message
 on any saved server rings as a system notification, and tapping it
 opens the message, and the app's icon carries what waits on all of
@@ -143,7 +144,8 @@ import a screen; the screens themselves live in `src/screens`, so
 - The composer (`src/screens/Channel/Composer.tsx`) is one control in
   two states: at rest a pill floating over the list, which scrolls under
   it; tapped, a card above the keyboard with the field, Attach, Aa (the
-  formatting row), @, the microphone (a voice clip, below) and Send.
+  formatting row), @, the microphone and the camera (a voice clip and a
+  camera clip, below) and Send.
   Losing focus returns it to the pill with the
   draft kept. The draft is also kept on the device
   (`src/api/drafts.ts`, a file per server and account under the
@@ -323,7 +325,9 @@ import a screen; the screens themselves live in `src/screens`, so
   `core/clips` `clipFormFields`); Discard brings it back without, the
   recording deleted. The clip's chip (`PendingClip.tsx`) has Play or
   Pause, its bars (`core/clipPlayer` `normaliseBars`, those played in
-  the accent) and its length, a spinner in the length's place while it
+  the accent; `Attachments/ClipBars.tsx`, which the timeline's player
+  draws them with too) and its length, a spinner in the length's place
+  while it
   uploads, and the remove × every file has. It plays from the recording
   still on the phone, on the screen's one audio player (the audio item
   below; `toggleLocal`), so it and a file in the timeline are never
@@ -390,8 +394,9 @@ import a screen; the screens themselves live in `src/screens`, so
     discards it.
   - **A recording takes one of the ten files** as it starts: with ten
     held the button is dimmed and a press says there is no room, and
-    nothing can be picked while one runs. It is dimmed too during an
-    edit, and while a send is out. What the button says is a line in
+    nothing can be picked while one runs. It is disabled during an
+    edit, while a send is out and while the camera button's camera is
+    coming up or open. What the button says is a line in
     the card, gone when the card closes or a message is sent.
   - **A cap too small for a second of sound** says "This server's file
     size limit is too small for a clip.", in web's words.
@@ -409,9 +414,45 @@ import a screen; the screens themselves live in `src/screens`, so
   clip, 10:00 at most", "Voice clip recorded, 0:42", "Recording
   discarded"); the ticking time is not. The iPhone simulator has no
   microphone to record from, so recording is checked on a phone. Not
-  yet: a camera clip, a clip's bars and speed in the timeline (a sent
-  clip plays there as any audio file, the next item), and choosing
-  among microphones.
+  yet: choosing among microphones.
+- The camera in the card's buttons, after the microphone, takes a
+  camera clip: a video from the system's own camera, opened for video
+  alone (`pickers.ts`, `launchCameraAsync` asked for `videos`, which on
+  Android is what makes `expo-image-picker` open the camera to record:
+  `ACTION_VIDEO_CAPTURE`; the attach sheet's Camera, which takes a photo
+  or, on an iPhone, a video and marks neither, is unchanged, so on
+  Android this button is the app's only way to record a video). It asks
+  for the camera as that row does and, refused, says the same "Stoop
+  doesn't have permission to use the camera." in the card. The keyboard
+  goes, the camera comes up, and the card comes back as it does after a
+  recording (once that keyboard says it has gone, and kept up on
+  Android by `cardKeyboard.ts`) with the video among its files, drawn as any picked
+  video (a play mark with its length) and uploading at once, marked a
+  camera clip (`cameraClip.ts` `asCameraClip`): the upload says
+  `clip=camera` and `duration_ms`, the length the camera gave (none is
+  sent when it gave none), so the timeline and web word it "Camera clip,
+  0:18" and draw its length on it. The app has no camera of its own
+  (`expo-camera` is a dependency nothing imports) and puts no limit on
+  the length: a clip over the server's cap fails as any file too big
+  does, "Too big — 100 MB max". The file is the system camera's, not the
+  app's (`recording.ts` `isRecording` is true of a voice clip alone), so
+  nothing of a voice clip's applies: it is never deleted by the app, a
+  failed upload has no Try again and goes with the send to be dropped,
+  and it does not play in the strip. What plays is paused as the camera
+  is opened. Nothing is recorded in a call, of any kind, so the button
+  follows the microphone's rules (`cameraBlocked` is `micBlocked`): in a
+  call, and until one left has closed, it is dimmed and a press says
+  "Leave the call to record"; while another composer records, "Already
+  recording"; with ten files held, that there is no room. A press that
+  only says why pauses nothing. The attach sheet's Camera has none of
+  these rules but the ten files. The microphone and the camera are both
+  disabled during an edit, while a send is out, and from the press of
+  either until it is done with (the recorder starting, recording or
+  stopping; the camera on its way up or open), so the two never run
+  together (`captureOff`). It says "Record a camera clip"
+  to a screen reader, and the held clip reads "Camera clip, 0:18"
+  (`pendingName`). The simulator's camera takes nothing, so this is
+  checked on a phone.
 - A draft of `/` and letters lists the commands offered over the card,
   as the mention list is (`useCommandQuery`, `CommandList.tsx`;
   [messaging.md](../docs/architecture/messaging.md#slash-commands)):
@@ -435,7 +476,9 @@ import a screen; the screens themselves live in `src/screens`, so
   the panel; one the server has no size for in a fixed 4:3 box with
   the image fitted inside; one video as web's frame, 280 by 158 on
   black with its round play badge and its name and size in a bar over
-  its foot, over the video's first frame once the phone has read it
+  its foot (a clip's kind and length for its name, "Camera clip, 0:18",
+  `core/attachments` `attachmentLabel`), over the video's first frame
+  once the phone has read it
   (the server makes no still, so `src/api/posters.ts` asks the system's
   player for one from `/files`, two at a time, keeps it as a JPEG in
   the app's cache and clears it on sign-out; `expo-video-thumbnails`,
@@ -447,7 +490,11 @@ import a screen; the screens themselves live in `src/screens`, so
   filling the tile under the badge, and the other files after them; an audio file as web's player, its name and
   size over a player of the app's own (below); any other file as
   web's card; an expired file as web's dashed placeholder, which
-  fetches nothing. An image loads from
+  fetches nothing. A video whose length the server knows (`duration_ms`,
+  which a clip carries) wears it as m:ss at the lower left of its tile,
+  alone or in a grid, over the name's bar: white on a dark pill whatever
+  the theme, as web's, with a small screen before it on a screen
+  recording (`ScreenIcon`, web's path). An image loads from
   `/files` with the session through `expo-image` (a native module, so
   a build on the phone needs `make mobile-ios` again), decoded at the
   size it is drawn and cached on disk, over a faint image glyph until
@@ -464,7 +511,11 @@ import a screen; the screens themselves live in `src/screens`, so
   and downloaded file, for every server. Each file is its own
   element for a screen reader, named by its kind and name ("Image 2 of
   4, IMG_2111.jpg", "Video, IMG_2042.mov, 18.6 MB. Plays full
-  screen"). A long press on any of them is the row's, and the
+  screen"), a clip by its kind and length wherever a name would be
+  ("Camera clip, 0:18, 4.1 MB. Plays full screen", "Video 3 of 4, Screen
+  recording, 2:31"; `Attachments/words.ts`): on the tile's bar, the
+  menu's card, the viewer's foot and page, the search's rows and the
+  share card. A long press on any of them is the row's, and the
   menu's card draws the files small, in the composer strip's look. A
   tap on an image or a video opens it full screen (`src/components/Viewer`, a
   modal over the channel or the thread, as the message menu is): on
@@ -522,7 +573,33 @@ import a screen; the screens themselves live in `src/screens`, so
   once it has been played and "0:27 / 1:12" once started; nothing plays
   until Play is tapped, which says "Play NAME" or "Pause NAME" to a
   screen reader, and once it has started a tap or a drag along the
-  track, or a screen reader's adjusting, moves it. The screen plays one
+  track, or a screen reader's adjusting, moves it. A voice clip
+  (`clip` on the attachment) is web's clip player in the same frame
+  instead, with no name over it: Play, its bars in the track's place
+  (`core/clipPlayer` `normaliseBars`, the 64 drawn as the 16 to 64 that
+  fit beside the controls, `Attachments/bars.ts`; those played in the
+  accent), the time against the length the clip carries ("0:15 / 0:42",
+  `clipTimes`, before the player has read the file too), and a speed
+  button. A tap or a drag across the bars seeks as on the track, once
+  it has started. The speed cycles 1x, 1.5x, 2x (`nextSpeed`) for every
+  voice clip, with the pitch kept on both platforms (`preservesPitch`
+  is set on a voice clip's player: `expo-video` keeps the pitch by
+  default on iOS only, and on Android a rate would otherwise raise it),
+  and is kept for as long as the app runs
+  (`Attachments/clipSpeed.ts`; web keeps its own in the browser); an
+  ordinary audio file always plays at 1x on its plain track, and so
+  does the composer's pending clip. The rate is set only on a player
+  that is to play, since on iOS `expo-video` sets AVPlayer's rate with
+  it and that starts a paused one: a speed picked while a clip is
+  paused reaches it as it resumes. A clip with no bars keeps the plain
+  track, with the time and the speed. One that couldn't play says so in
+  the time's place with no speed button beside it, until Play is tapped
+  again. To a screen reader: "Play voice
+  clip" or "Pause voice clip", the bars an adjustable "Position in
+  voice clip" with "15 seconds of 42", and "Playback speed, 1.5 times".
+  At a large text size on a narrow phone the time is cut short before
+  the bars lose a finger's width or the speed button leaves the frame.
+  The screen plays one
   file at a time on one `expo-video` player with no view (playing needs
   no audio module: AVPlayer and ExoPlayer play audio files too, and
   `expo-audio` is in for recording alone),
@@ -534,7 +611,10 @@ import a screen; the screens themselves live in `src/screens`, so
   `expo-video`'s audio session, so on an iPhone it is heard with the
   silent switch on and stops other apps' sound, as a video does. A file
   the phone can't decode (Ogg on an iPhone) becomes the card, which a
-  tap shares, as an unplayable video does; told apart from a failure a
+  tap shares, as an unplayable video does (a clip's card reads "Voice
+  clip, 1:04", "Camera clip, 0:18" or "Screen recording, 2:31" in its
+  name's place over "This phone can't play it. Tap to share or save.");
+  told apart from a failure a
   retry may mend (offline, a session ended, a dropped connection) by
   asking the server for the file's first byte (`fileAnswers`, as the
   viewer's video does); one it can mend says "Couldn't play · tap to retry" in the
@@ -549,7 +629,8 @@ import a screen; the screens themselves live in `src/screens`, so
   uploading in pieces (a file over the cap just fails). On the server:
   thumbnails for images uploaded before thumbnails were made, and a
   video's size and length read at upload, which is why a lone video is
-  a fixed frame with no length on it. Web doesn't yet reserve an image's
+  a fixed frame, with no length on it unless it is a clip, whose
+  recorder said. Web doesn't yet reserve an image's
   space from the sizes the server measures.
 - A long press on a message opens its menu
   (`src/screens/Channel/MessageMenu.tsx`): the channel under a scrim, the
@@ -2133,12 +2214,18 @@ tested with the rest of the app's pure logic, below.
 
 The app's pure logic that needs no React Native (`MessageBody/native.ts`,
 `MessageBody/blocks.ts`, `LinkPreviews/layout.ts`,
-`Attachments/layout.ts`, `Viewer/items.ts`, `api/fileNames.ts`,
+`Attachments/layout.ts`, `Attachments/words.ts` (a file's and a clip's
+words), `Attachments/bars.ts` (the bars a phone draws of a clip's 64),
+`Attachments/clipSpeed.ts` (the speed voice clips play at),
+`Viewer/items.ts`, `api/fileNames.ts`,
 `api/files.ts` (the upload's form, a clip's fields among it), the
 composer's `cardKeyboard.ts` (which of a keyboard's goings close the
 card on Android) and `recording.ts` (a voice clip's level, bars, time and limit,
 why the microphone can't record, what is kept of a recording and what a
-send takes of the files held) and `useVoiceRecorder.ts` (over a recorder
+send takes of the files held), `cameraClip.ts` (a camera's video marked
+a clip, what its upload says, why the button can't take one and when
+it and the microphone are off) and
+`useVoiceRecorder.ts` (over a recorder
 faked in memory: Stop, Discard, the limit, a call joined, a covered
 screen, the background, a refusal, one recording at a time, a recording
 too short or with no file, a recorder that fails),

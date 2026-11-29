@@ -3,7 +3,9 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View
 import type { AudioPlayback } from "../../components/Attachments/audio";
 import { CloseIcon, FileIcon, PlayIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
+import { pendingName } from "./cameraClip";
 import PendingClip from "./PendingClip";
+import { isRecording } from "./recording";
 import type { PendingFile } from "./useAttachments";
 
 // The files the composer holds, along the top of its card, as the
@@ -14,8 +16,10 @@ import type { PendingFile } from "./useAttachments";
 // while it uploads, and a chip says so in its size's place. One that
 // failed is drawn as a chip in the danger colours with the reason there,
 // until it is removed. A voice clip recorded here is a chip of its own,
-// which plays (PendingClip). Scrolls sideways when the files outrun the
-// card, taps landing without putting the keyboard away.
+// which plays (PendingClip); a camera clip is the video the camera
+// took, drawn as any video and read as "Camera clip, 0:18". Scrolls
+// sideways when the files outrun the card, taps landing without putting
+// the keyboard away.
 
 export default function AttachmentStrip({
   files,
@@ -48,17 +52,15 @@ export default function AttachmentStrip({
       {files.map((file) => {
         const uploading = !file.fileId && !file.error;
         const media = (file.kind === "image" || file.kind === "video") && !file.error;
-        const label = file.error
-          ? `${file.name}, ${file.error}`
-          : uploading
-            ? `${file.name}, uploading`
-            : file.name;
+        const voiceClip = isRecording(file);
+        const name = pendingName(file);
+        const label = file.error ? `${name}, ${file.error}` : uploading ? `${name}, uploading` : name;
         return (
           <View
             key={file.key}
-            style={file.clip ? null : media ? styles.thumb : [styles.chip, raised, file.error ? styles.failed : null]}
+            style={voiceClip ? null : media ? styles.thumb : [styles.chip, raised, file.error ? styles.failed : null]}
           >
-            {file.clip ? (
+            {voiceClip ? (
               <PendingClip file={file} raised={raised} playback={playback} onRetry={onRetry} />
             ) : media ? (
               <View accessible accessibilityLabel={label} style={styles.media}>
@@ -80,7 +82,7 @@ export default function AttachmentStrip({
                 )}
                 <View style={styles.words}>
                   <Text numberOfLines={1} style={styles.name}>
-                    {file.name}
+                    {name}
                   </Text>
                   <Text numberOfLines={1} style={file.error ? styles.reason : styles.meta}>
                     {file.error ?? (uploading ? "Uploading…" : file.size !== undefined ? formatBytes(file.size) : "")}
@@ -95,7 +97,7 @@ export default function AttachmentStrip({
             )}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={file.clip ? "Remove voice clip" : `Remove ${file.name}`}
+              accessibilityLabel={voiceClip ? "Remove voice clip" : `Remove ${name}`}
               onPress={() => onRemove(file.key)}
               // Drawn at 24; a 40 touch target.
               hitSlop={8}

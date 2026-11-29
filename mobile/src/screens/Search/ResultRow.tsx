@@ -1,4 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { attachmentLabel } from "@stoop/core/attachments";
 import { sameDay } from "@stoop/core/dates";
 import { previewText } from "@stoop/core/markdown/text";
 import { pollPreview } from "@stoop/core/polls";
@@ -49,7 +50,7 @@ export default memo(function ResultRow({
   const name = authorName(author);
   const created = message.createdAt ? timestampDate(message.createdAt) : undefined;
   const date = created ? when(created) : "";
-  const files = message.attachments.map((attachment) => attachment.name);
+  const files = message.attachments.map((attachment) => attachmentLabel(attachment));
   // Read aloud: the words with a spoiler covered, as the body draws it,
   // then the files' names, or those alone when there are no words.
   const poll = pollPreview(message);
