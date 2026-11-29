@@ -31,16 +31,15 @@ export function clipKindName(kind: ClipKind): ClipKindName | null {
 
 // ---- Format ----
 
-const VIDEO_TYPES = ["video/mp4;codecs=avc1.42E01F,mp4a.40.2"];
-
 // The recorder types each kind asks for, best first. Each names its
 // codecs: a bare "audio/mp4" or "video/mp4" leaves the browser to pick
 // what goes inside, and what every device plays is AAC, and H.264 with
-// AAC.
+// AAC. The H.264 level is the one that holds the kind's picture: 3.1
+// (42E01F) for a camera's 720p, 4.0 (640028) for a screen's 1080p.
 export const CLIP_TYPES: Record<ClipKindName, readonly string[]> = {
   voice: ["audio/mp4;codecs=mp4a.40.2"],
-  camera: VIDEO_TYPES,
-  screen: VIDEO_TYPES,
+  camera: ["video/mp4;codecs=avc1.42E01F,mp4a.40.2"],
+  screen: ["video/mp4;codecs=avc1.640028,mp4a.40.2"],
 };
 
 // What a kind is recorded as: the first of its types the device
@@ -270,6 +269,46 @@ export function clock(seconds: number): string {
 export function clipLength(durationMs: number): string {
   if (durationMs <= 0) return "";
   return clock(Math.max(Math.floor((durationMs + 500) / 1000), 1));
+}
+
+const counted = (count: number, unit: string) =>
+  `${count} ${unit}${count === 1 ? "" : "s"}`;
+
+// A clip's length in words, to the nearest second and never nothing:
+// "2 minutes 31 seconds", "1 minute", "45 seconds".
+export function clipLengthWords(durationMs: number): string {
+  const total = Math.max(Math.floor((Math.max(0, durationMs) + 500) / 1000), 1);
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  if (minutes === 0) return counted(seconds, "second");
+  if (seconds === 0) return counted(minutes, "minute");
+  return `${counted(minutes, "minute")} ${counted(seconds, "second")}`;
+}
+
+// A clip's size in words: whole megabytes ("27 MB"), and kilobytes
+// under one ("640 KB").
+export function clipSizeWords(bytes: number): string {
+  const megabyte = 1024 * 1024;
+  if (bytes >= megabyte) return `${Math.round(bytes / megabyte)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+// Where a clip is for, as a line shown away from there names it: a
+// channel by its name as given ("#game-night"), a conversation by who
+// is in it, the reader's own notes as that, and a thread as one in any
+// of those.
+export function clipPlace(place: {
+  name: string;
+  conversation?: boolean;
+  notes?: boolean;
+  thread?: boolean;
+}): string {
+  const where = place.notes
+    ? "your notes"
+    : place.conversation
+      ? `your conversation with ${place.name}`
+      : place.name;
+  return place.thread ? `a thread in ${where}` : where;
 }
 
 // How a preview names a clip: its kind and, when known, its length

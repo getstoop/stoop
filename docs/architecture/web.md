@@ -161,7 +161,7 @@ The stores, and what each is for:
 | `layout` | `drawerOpen`. That is the entire mobile navigation state. |
 | `sidePanel` | What the side panel shows, or nothing, saved per tab ([The side panel](#the-side-panel)). |
 | `dialogs` | The promise-shaped `confirm` / `prompt` / `notice` queue. |
-| `recorder` | The one clip being recorded for a composer (a voice clip in its strip, or a camera clip's dialog from open to close), a finished one waiting for that composer to take it, and why the last attempt did not start ([messaging.md](messaging.md#recording-a-voice-clip)). |
+| `recorder` | The one clip being recorded for a composer (a voice clip in its strip, a camera clip's dialog from open to close, or a screen recording from the press until its review ends, drawn by `components/Recorder/ScreenRecordingHost.tsx` in `AppShell` so it follows the member across pages), a finished one waiting for that composer to take it, and why the last attempt did not start ([messaging.md](messaging.md#recording-a-voice-clip)). |
 | `clipPlayback` | The speed voice clips play at, and beside the store which player has the turn, so one plays at a time ([messaging.md](messaging.md#playing-a-clip)). |
 | `announcer` | The sentence a screen reader is told about a change that only shows on screen; `announce()` sets it and `components/Announcer.tsx` is the hidden live region that speaks it. |
 
@@ -779,8 +779,9 @@ window" is what the view's range holds.
   (`routes/Channel/ComposerActions.tsx`). That row holds a plus whose
   menu lists the commands offered here (`commandsOffered` in
   `core/commands.ts`), each with its icon, its words and what to type
-  for it; the paperclip; the microphone and the camera, which record
-  clips ([messaging.md](messaging.md#recording-a-voice-clip)); then Aa,
+  for it; the paperclip; the microphone, the camera and the screen,
+  which record clips
+  ([messaging.md](messaging.md#recording-a-voice-clip)); then Aa,
   which opens and shuts the formatting
   row, and an @ that types an "@" at the caret (`atReplace`, shared with
   mobile) so the mention list opens. The formatting row starts shut and

@@ -3,9 +3,11 @@ import {
   leaveRecording,
   type RecordableKind,
   startRecording,
+  takeClip,
 } from "../../api/recording";
 import {
   type FinishedClip,
+  type RecordingPlace,
   recordingAt,
   sameOrigin,
   useRecorderStore,
@@ -16,22 +18,29 @@ import { useVoiceStore } from "../../stores/voice";
 // recording the app allows): which kind is running here, why one cannot
 // start, and the press that starts it. A finished clip and a start that
 // failed come back through onClip and onError. Leaving the conversation
-// discards a recording made in it, as it drops the files picked there.
+// discards a voice or camera clip being made in it, as it drops the
+// files picked there. A screen recording is not this composer's to draw
+// or to end: it is shown at the root of the app, and only its finished
+// clip comes here, however long after and from wherever it was added.
 export function useClipRecording({
   channelId,
   threadRootId,
+  place,
   maxUploadBytes,
   onClip,
   onError,
 }: {
   channelId: string;
   threadRootId?: string;
+  // Where this composer is, for a recording drawn away from it.
+  place: RecordingPlace;
   maxUploadBytes: number;
   onClip: (clip: FinishedClip) => void;
   onError: (message: string) => void;
 }) {
   const kind = useRecorderStore((s) =>
-    recordingAt(s, { channelId, threadRootId })
+    recordingAt(s, { channelId, threadRootId }) &&
+    s.recording?.kind !== "screen"
       ? (s.recording?.kind ?? null)
       : null,
   );
@@ -43,11 +52,17 @@ export function useClipRecording({
   const handlers = useRef({ onClip, onError });
   handlers.current = { onClip, onError };
 
+  // Taken a moment after the composer has settled where it is, not in
+  // the effect itself: a composer that has just arrived there for a
+  // waiting screen recording first empties its files, and in development
+  // mounts twice.
   useEffect(() => {
-    if (!finished || !sameOrigin(finished.origin, { channelId, threadRootId }))
-      return;
-    useRecorderStore.setState({ finished: null });
-    handlers.current.onClip(finished);
+    if (!finished) return;
+    const settled = setTimeout(() => {
+      const clip = takeClip({ channelId, threadRootId });
+      if (clip) handlers.current.onClip(clip);
+    }, 0);
+    return () => clearTimeout(settled);
   }, [finished, channelId, threadRootId]);
 
   useEffect(() => {
@@ -63,7 +78,7 @@ export function useClipRecording({
   );
 
   return {
-    // Whether a recording belongs to this composer, and its kind: a
+    // Whether a recording is drawn by this composer, and its kind: a
     // voice clip's strip, or a camera clip's dialog.
     recording: kind !== null,
     kind,
@@ -73,6 +88,11 @@ export function useClipRecording({
         ? "Already recording"
         : undefined,
     record: (wanted: RecordableKind) =>
-      startRecording(wanted, { channelId, threadRootId }, maxUploadBytes),
+      startRecording(
+        wanted,
+        { channelId, threadRootId },
+        maxUploadBytes,
+        place,
+      ),
   };
 }

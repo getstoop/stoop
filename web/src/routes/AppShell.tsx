@@ -37,6 +37,7 @@ import {
 import { LiveIndicator } from "../components/LiveIndicator";
 import { closeDrawerOnLink } from "../components/MenuButton";
 import { NavBackdrop } from "../components/NavBackdrop";
+import { ScreenRecordingHost } from "../components/Recorder/ScreenRecordingHost";
 import { SidePanel } from "../components/SidePanel";
 import { SpaceIcon } from "../components/SpaceIcon";
 import { Tooltip } from "../components/Tooltip";
@@ -128,6 +129,7 @@ export function AppShell() {
       <NavBackdrop />
       <Outlet />
       <SidePanel />
+      <ScreenRecordingHost />
       <Announcer />
     </div>
   );

@@ -1,0 +1,94 @@
+/* ---- A screen recording under way (components/Recorder/ScreenPill):
+   the pill that floats over the app wherever the member goes. Its
+   review dialog wears the camera clip's frame (camera-clip.css); the
+   composer's side of recording is recorder.css. ---- */
+
+/* Centred along the top, under the desktop shell's title bar, over
+   whatever page is shown and under any dialog. No scrim: the app under
+   it stays usable. */
+.screen-pill {
+  position: fixed;
+  top: calc(env(titlebar-area-height, 0px) + 8px);
+  left: 50%;
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  padding: 6px 8px 6px 16px;
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-size: var(--text-ui);
+  line-height: var(--leading-tight);
+  transform: translateX(-50%);
+}
+
+/* What is recorded, over where it is for; the place gives way first. */
+.screen-pill-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.screen-pill-words strong {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.screen-pill-place {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.screen-pill-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.screen-pill-closing {
+  color: var(--accent);
+}
+
+.screen-pill .screen-pill-mic {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+}
+
+/* No microphone to switch: dimmed, with the reason in its tooltip. */
+.screen-pill .screen-pill-mic[aria-disabled="true"] {
+  opacity: var(--disabled);
+  cursor: default;
+}
+
+.screen-pill .screen-pill-mic[aria-disabled="true"]:hover {
+  background: none;
+  color: var(--text-muted);
+}
+
+.screen-pill button.screen-pill-stop {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 16px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+}
+
+/* The file is being put together: dimmed, and a press does nothing. */
+.screen-pill button.screen-pill-stop[aria-disabled="true"] {
+  opacity: var(--disabled);
+  cursor: default;
+}
+
+.screen-pill button.screen-pill-stop[aria-disabled="true"]:hover {
+  background: var(--accent);
+}

@@ -46,7 +46,7 @@ import { CameraClipDialog } from "../../components/Recorder/CameraClipDialog";
 import { RecordingStrip } from "../../components/Recorder/RecordingStrip";
 import { RichEditor, type RichField } from "../../components/RichEditor";
 import { restoreFiles, splitForSend } from "../../core/attachments";
-import type { ClipFields } from "../../core/clips";
+import { type ClipFields, clipPlace } from "../../core/clips";
 import {
   type Command,
   type CommandName,
@@ -330,6 +330,10 @@ export function Composer({
       },
     ]);
     upload(key, file, clip);
+    // A screen recording arrives from its review, which may have opened
+    // anywhere: the words take focus once that dialog has gone and given
+    // focus back to whatever had it.
+    if (kind === "screen") setTimeout(() => inputRef.current?.focus(), 0);
   };
   const retryUpload = (key: string) => {
     const item = pendingRef.current.find((p) => p.key === key);
@@ -340,6 +344,15 @@ export function Composer({
   const recorder = useClipRecording({
     channelId,
     threadRootId,
+    place: {
+      spaceId,
+      label: clipPlace({
+        name: channelName ?? "",
+        conversation: dm,
+        notes,
+        thread: !!threadRootId,
+      }),
+    },
     maxUploadBytes: maxAttachmentBytes,
     onClip: addClip,
     onError: setAttachError,

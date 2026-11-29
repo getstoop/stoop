@@ -161,7 +161,9 @@ app does not special-case them:
   over plain HTTP, so `desktopPermission()` answers `granted` inside the
   shell without the HTTPS check.
 - **Screen share.** `getDisplayMedia` reaches the shell's own picker
-  through `setDisplayMediaRequestHandler`.
+  through `setDisplayMediaRequestHandler`. A screen recording made in
+  the composer asks the same way
+  ([messaging.md](messaging.md#recording-the-screen)).
 - **External links.** Anything that opens a new window goes to the
   system browser through `setWindowOpenHandler`; navigation off the
   server's origin is refused and opened outside.
