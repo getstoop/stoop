@@ -23,6 +23,7 @@ import {
 import { type Format, shortcutFormat } from "../../api/formatting";
 import { useChannelGroups } from "../../api/groups";
 import { useInstanceStatus, useMe, useSpaces } from "../../api/queries";
+import type { RecordableKind } from "../../api/recording";
 import type { SetReminder } from "../../api/reminders";
 import {
   replaceShortcodes,
@@ -41,6 +42,7 @@ import { DeletedMark } from "../../components/DeletedMark";
 import { EmojiSuggest } from "../../components/EmojiSuggest";
 import { FormatToolbar } from "../../components/FormatToolbar";
 import { MentionPicker } from "../../components/MentionPicker";
+import { CameraClipDialog } from "../../components/Recorder/CameraClipDialog";
 import { RecordingStrip } from "../../components/Recorder/RecordingStrip";
 import { RichEditor, type RichField } from "../../components/RichEditor";
 import { restoreFiles, splitForSend } from "../../core/attachments";
@@ -314,7 +316,7 @@ export function Composer({
   const addClip = ({ kind, file, durationMs, waveform }: FinishedClip) => {
     setAttachError(null);
     const key = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const clip = { kind, durationMs, waveform };
+    const clip: ClipFields = { kind, durationMs, waveform };
     setPending((list) => [
       ...list,
       {
@@ -351,13 +353,13 @@ export function Composer({
     MAX_ATTACHMENTS -
     pendingRef.current.length -
     (recordingRef.current ? 1 : 0);
-  const record = () => {
+  const record = (kind: RecordableKind) => {
     setAttachError(null);
     if (filesRoom() < 1) {
       setAttachError(`At most ${MAX_ATTACHMENTS} files per message`);
       return;
     }
-    recorder.record();
+    recorder.record(kind);
   };
   const addFiles = (files: Iterable<File>) => {
     setAttachError(null);
@@ -780,7 +782,7 @@ export function Composer({
           >
             {/* A clip being recorded here, over the words, which can
               still be typed. */}
-            {recorder.recording && (
+            {recorder.kind === "voice" && (
               <RecordingStrip
                 onStop={() => inputRef.current?.focus()}
                 onDiscard={() => recordRef.current?.focus()}
@@ -877,6 +879,8 @@ export function Composer({
           returnFocus={() => inputRef.current?.focus()}
         />
       </form>
+      {/* A camera clip being made for this composer: its dialog. */}
+      {recorder.kind === "camera" && <CameraClipDialog />}
       {/* Beside the composer's form, not in it: a form in a form would
         send the message on the poll's submit. */}
       {pollIn && (

@@ -97,6 +97,21 @@ export function clipLimitMs(
   return Math.min(CLIP_LIMIT_MS[kind], fits);
 }
 
+// The limit's last stretch, counted down.
+export const CLIP_COUNTDOWN_MS = 30_000;
+
+// What a running recording shows of its time, in whole seconds: how
+// long so far, how long is left, and whether the limit is close enough
+// to count down.
+export function clipProgress(
+  elapsedMs: number,
+  limitMs: number,
+): { elapsed: number; left: number; closing: boolean } {
+  const elapsed = Math.floor(Math.max(0, elapsedMs) / 1000);
+  const left = Math.max(0, Math.ceil(limitMs / 1000) - elapsed);
+  return { elapsed, left, closing: left * 1000 <= CLIP_COUNTDOWN_MS };
+}
+
 // ---- Waveform ----
 
 export const WAVEFORM_BARS = 64;
@@ -211,6 +226,11 @@ const CLIP_WORDS: Record<ClipKindName, string> = {
   camera: "Camera clip",
   screen: "Screen recording",
 };
+
+// A kind in words, as a label names it: "Camera clip".
+export function clipName(kind: ClipKindName): string {
+  return CLIP_WORDS[kind];
+}
 
 // The file extension a recording takes: sound alone in MP4 is .m4a.
 export function clipExtension(kind: ClipKindName, format: ClipFormat): string {

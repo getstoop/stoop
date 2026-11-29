@@ -8,8 +8,8 @@ import {
 } from "../ClipPlayer/storyClip";
 import { PendingClip } from "./PendingClip";
 
-// A recorded voice clip among the composer's files, in each of its
-// states.
+// A recorded clip among the composer's files, in each of its states: a
+// voice clip, then a camera clip.
 
 function Clip({ change }: { change: Partial<PendingAttachment> }) {
   const [previewUrl] = useState(() => URL.createObjectURL(storyClipSound()));
@@ -56,6 +56,37 @@ export const Failed: StoryObj = {
         fileId: undefined,
         error: "upload failed (502)",
         file: new File([], "clip.m4a"),
+      }}
+    />
+  ),
+};
+
+// A camera clip: a still, its name and its length. The story has no
+// recording to show, so the still is dark.
+const camera: Partial<PendingAttachment> = {
+  name: "Camera clip 2026-11-28 14.05.mp4",
+  size: 4_200_000,
+  contentType: "video/mp4",
+  previewUrl: undefined,
+  clip: { kind: "camera", durationMs: 23_000 },
+};
+
+export const CameraReady: StoryObj = {
+  render: () => <Clip change={camera} />,
+};
+
+export const CameraUploading: StoryObj = {
+  render: () => <Clip change={{ ...camera, fileId: undefined }} />,
+};
+
+export const CameraFailed: StoryObj = {
+  render: () => (
+    <Clip
+      change={{
+        ...camera,
+        fileId: undefined,
+        error: "upload failed (502)",
+        file: new File([], "clip.mp4"),
       }}
     />
   ),

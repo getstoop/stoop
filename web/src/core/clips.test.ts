@@ -11,6 +11,8 @@ import {
   clipLabel,
   clipLength,
   clipLimitMs,
+  clipName,
+  clipProgress,
   clock,
   reduceWaveform,
   WAVEFORM_BARS,
@@ -76,6 +78,42 @@ describe("clipLimitMs", () => {
     );
     expect(clipLimitMs("voice", 0)).toBe(0);
     expect(clipLimitMs("voice", 10, true)).toBe(0);
+  });
+});
+
+describe("clipProgress", () => {
+  it("counts whole seconds up, and what is left down", () => {
+    expect(clipProgress(0, 180_000)).toEqual({
+      elapsed: 0,
+      left: 180,
+      closing: false,
+    });
+    expect(clipProgress(23_900, 180_000)).toEqual({
+      elapsed: 23,
+      left: 157,
+      closing: false,
+    });
+  });
+
+  it("is closing for the last thirty seconds", () => {
+    expect(clipProgress(149_999, 180_000).closing).toBe(false);
+    expect(clipProgress(150_000, 180_000)).toEqual({
+      elapsed: 150,
+      left: 30,
+      closing: true,
+    });
+  });
+
+  it("stops at nothing left when the stop comes late", () => {
+    expect(clipProgress(181_200, 180_000)).toEqual({
+      elapsed: 181,
+      left: 0,
+      closing: true,
+    });
+  });
+
+  it("is closing from the start under a limit of thirty seconds", () => {
+    expect(clipProgress(0, 30_000).closing).toBe(true);
   });
 });
 
@@ -279,6 +317,14 @@ describe("clipLength and clock", () => {
   it("is empty for an unknown length", () => {
     expect(clipLength(0)).toBe("");
     expect(clipLength(42_400)).toBe("0:42");
+  });
+});
+
+describe("clipName", () => {
+  it("names each kind in words", () => {
+    expect(clipName("voice")).toBe("Voice clip");
+    expect(clipName("camera")).toBe("Camera clip");
+    expect(clipName("screen")).toBe("Screen recording");
   });
 });
 

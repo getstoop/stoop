@@ -492,6 +492,11 @@
     padding: 16px;
   }
 
+  /* The camera clip's pickers, one above the other. */
+  .camera-clip-devices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .user-card,
   .emoji-picker {
     max-width: calc(100vw - 16px);

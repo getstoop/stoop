@@ -2,8 +2,8 @@
    the recorded clip among the composer's files. Playing one is
    clips.css. ---- */
 
-/* The microphone in the composer's row: dimmed while a recording cannot
-   start, with the reason in its tooltip. */
+/* The microphone and the camera in the composer's row: dimmed while a
+   recording cannot start, with the reason in its tooltip. */
 .composer-actions .composer-record[aria-disabled="true"] {
   opacity: var(--disabled);
   cursor: default;
@@ -144,6 +144,56 @@
   flex-wrap: wrap;
   width: var(--md-attachment-voice-width);
   max-width: 100%;
+}
+
+/* A clip with a picture: a still of its first frame under a play mark,
+   then its name and length, as wide as they are. */
+.attachment-strip .pending.pending-clip.pictured {
+  width: auto;
+}
+
+.pending-clip-still {
+  position: relative;
+  display: flex;
+  flex: none;
+  /* off-scale: 16:9 at the file chip's 32px thumbnail height, rounded up */
+  width: 58px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  /* off-scale: black behind video is right in every theme */
+  background: #000;
+}
+
+.pending-clip-still video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The play mark, on a dark disc so it shows on any picture. */
+.pending-clip-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--on-video-fill);
+  color: var(--on-video-text);
+  transform: translate(-50%, -50%);
+}
+
+.pending-clip-play svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* The length stays a length when the upload failed: the reason is on
+   the line under it. */
+.pending.pending-clip.failed .pending-meta {
+  flex: none;
+  color: var(--text-muted);
 }
 
 /* Why the upload failed and Try again, on a line of their own. */

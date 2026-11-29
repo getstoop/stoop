@@ -2,6 +2,7 @@ import {
   type ClipKindName,
   clipLength,
   clipLimitMs,
+  clipName,
   clock,
 } from "../core/clips";
 import { announce } from "../stores/announcer";
@@ -10,10 +11,16 @@ import {
   LEVEL_BARS,
   type Recording,
   type RecordingOrigin,
+  type RecordingState,
   sameOrigin,
   useRecorderStore,
 } from "../stores/recorder";
 import { useVoiceStore } from "../stores/voice";
+import {
+  type CameraRecorder,
+  InputError,
+  openCameraRecorder,
+} from "./cameraRecorder";
 import {
   type Recorder,
   startVoiceRecorder,
@@ -23,33 +30,78 @@ import {
 import { describeMediaError } from "./voice";
 
 // The one recording the app allows at a time: started from a composer,
-// ended by its Stop or Discard, by the limit, by a lost microphone, by
-// joining a voice room, or by leaving the conversation. The state the UI
-// draws is in stores/recorder.ts; the microphone is api/recorder.ts.
+// ended by its Stop or Discard, by the limit, by a lost device, by
+// joining a voice room, or by leaving the conversation. A voice clip
+// records from the press and lands in its composer at the stop. A camera
+// clip is made in a dialog, which is the recording from open to close:
+// the devices open for a look first (preview), then record, then the
+// clip is looked at (review) and added to the composer or thrown away.
+// The state the UI draws is in stores/recorder.ts; the devices are
+// api/recorder.ts and api/cameraRecorder.ts.
 
-// The input picked in the recording strip, used again next time.
+// The kinds that can be recorded here.
+export type RecordableKind = "voice" | "camera";
+
+// The devices picked while recording, used again next time.
 export const CLIP_MIC_STORAGE_KEY = "stoop.clipMic";
+export const CLIP_CAMERA_STORAGE_KEY = "stoop.clipCamera";
 
 // The strip's level bars move this often.
 const LEVEL_MS = 100;
 
+// The voice recorder while it records.
 let active: Recorder | null = null;
+// The camera dialog's devices while they are open.
+let camera: CameraRecorder | null = null;
 // Counts starts and discards, so an answer that comes after its
 // recording was thrown away is known to be late.
 let session = 0;
 
-function savedMic(): string | undefined {
+function saved(key: string): string | undefined {
   try {
-    return localStorage.getItem(CLIP_MIC_STORAGE_KEY) ?? undefined;
+    return localStorage.getItem(key) ?? undefined;
   } catch {
     return undefined;
   }
+}
+
+function remember(key: string, deviceId: string) {
+  try {
+    localStorage.setItem(key, deviceId);
+  } catch {
+    // Private mode or storage disabled: the pick lasts for this clip.
+  }
+}
+
+function current(): Recording | null {
+  return useRecorderStore.getState().recording;
 }
 
 function patch(change: Partial<Recording>) {
   useRecorderStore.setState((state) =>
     state.recording ? { recording: { ...state.recording, ...change } } : {},
   );
+}
+
+// One more level on the strip, and the time when it is running.
+function patchLevel(level: number, elapsedMs?: number) {
+  const recording = current();
+  if (!recording) return;
+  patch({
+    levels: [...recording.levels, level].slice(-LEVEL_BARS),
+    ...(elapsedMs === undefined ? {} : { elapsedMs }),
+  });
+}
+
+// The states with something recorded that closing the tab would lose.
+const HOLDS_A_CLIP: readonly RecordingState[] = [
+  "recording",
+  "stopping",
+  "review",
+];
+
+function holdsClip(recording: Recording | null): boolean {
+  return !!recording && HOLDS_A_CLIP.includes(recording.state);
 }
 
 // Closing or reloading the tab would lose the recording: the browser
@@ -59,22 +111,34 @@ function warnBeforeLeaving(event: BeforeUnloadEvent) {
   event.returnValue = "";
 }
 
+let warning = false;
+useRecorderStore.subscribe((state) => {
+  const warn = holdsClip(state.recording);
+  if (warn === warning) return;
+  warning = warn;
+  if (warn) window.addEventListener("beforeunload", warnBeforeLeaving);
+  else window.removeEventListener("beforeunload", warnBeforeLeaving);
+});
+
 // How long a clip made now may run, for this server's cap on one file.
 export function recordingLimitMs(
   kind: ClipKindName,
   maxUploadBytes: number,
 ): number {
-  return clipLimitMs(kind, maxUploadBytes, voiceFormat() === "wav");
+  const wav = kind === "voice" && voiceFormat() === "wav";
+  return clipLimitMs(kind, maxUploadBytes, wav);
 }
 
-// Asks for the microphone and starts a voice clip for the composer at
-// origin. Does nothing while another recording is running.
+// Starts a clip for the composer at origin: asks for the microphone and
+// records a voice clip, or opens the camera clip's dialog. Does nothing
+// while another recording is running.
 export async function startRecording(
+  kind: RecordableKind,
   origin: RecordingOrigin,
   maxUploadBytes: number,
 ) {
-  if (useRecorderStore.getState().recording) return;
-  const limitMs = recordingLimitMs("voice", maxUploadBytes);
+  if (current()) return;
+  const limitMs = recordingLimitMs(kind, maxUploadBytes);
   if (limitMs < 1000) {
     useRecorderStore.setState({
       error: {
@@ -86,10 +150,9 @@ export async function startRecording(
   }
   // A clip playing through the speakers would be recorded.
   pausePlayback();
-  const mine = ++session;
   useRecorderStore.setState({
     recording: {
-      kind: "voice",
+      kind,
       origin,
       state: "starting",
       elapsedMs: 0,
@@ -99,20 +162,21 @@ export async function startRecording(
     finished: null,
     error: null,
   });
+  if (kind === "voice") await recordVoice(origin, limitMs);
+  else await openCamera();
+}
+
+async function recordVoice(origin: RecordingOrigin, limitMs: number) {
+  const mine = ++session;
   let ticks = 0;
   let recorder: Recorder;
   try {
     recorder = await startVoiceRecorder({
-      deviceId: savedMic(),
+      deviceId: saved(CLIP_MIC_STORAGE_KEY),
       limitMs,
       onTick: ({ elapsedMs, level }) => {
         if (mine !== session || ticks++ % (LEVEL_MS / TICK_MS) !== 0) return;
-        const recording = useRecorderStore.getState().recording;
-        if (!recording) return;
-        patch({
-          elapsedMs,
-          levels: [...recording.levels, level].slice(-LEVEL_BARS),
-        });
+        patchLevel(level, elapsedMs);
       },
     });
   } catch (err) {
@@ -137,7 +201,6 @@ export async function startRecording(
   }
   active = recorder;
   patch({ state: "recording", deviceId: recorder.deviceId() });
-  window.addEventListener("beforeunload", warnBeforeLeaving);
   announce(`Recording a voice clip, ${clock(limitMs / 1000)} at most`);
   // Joining a voice room ends the recording and keeps it, as the limit
   // does. Watched from here, off the voice store, so the voice client
@@ -148,10 +211,7 @@ export async function startRecording(
 
   const recorded = await recorder.finished;
   unwatchCalls();
-  if (active === recorder) {
-    active = null;
-    window.removeEventListener("beforeunload", warnBeforeLeaving);
-  }
+  if (active === recorder) active = null;
   if (mine !== session) return;
   // Not discarded, and nothing to keep: the recorder failed.
   if (!recorded) {
@@ -168,13 +228,186 @@ export async function startRecording(
   announce(`Voice clip recorded, ${clipLength(recorded.durationMs)}`);
 }
 
-// Ends the recording and keeps it: the clip lands in the store's
-// `finished` for its composer.
-export function stopRecording() {
-  if (!active || useRecorderStore.getState().recording?.state === "stopping")
+// Asks for the camera and the microphone for the dialog that is open,
+// and follows them until they are let go. With picks, those devices in
+// place of the remembered ones.
+async function openCamera(
+  picks: { cameraId?: string; microphoneId?: string } = {},
+) {
+  const mine = ++session;
+  patch({
+    state: "starting",
+    elapsedMs: 0,
+    levels: [],
+    preview: undefined,
+    clip: undefined,
+    error: undefined,
+  });
+  let opened: CameraRecorder;
+  try {
+    opened = await openCameraRecorder({
+      cameraId: picks.cameraId ?? saved(CLIP_CAMERA_STORAGE_KEY),
+      microphoneId: picks.microphoneId ?? saved(CLIP_MIC_STORAGE_KEY),
+      onTick: ({ level, elapsedMs }) => {
+        if (mine === session) patchLevel(level, elapsedMs);
+      },
+    });
+  } catch (err) {
+    if (mine !== session) return;
+    // The dialog stays, saying why: another device can be picked there.
+    patch({
+      state: "preview",
+      error:
+        err instanceof InputError
+          ? describeMediaError(err.reason, err.what)
+          : err instanceof Error
+            ? err.message
+            : String(err),
+    });
     return;
+  }
+  // Closed while the browser was asking.
+  if (mine !== session) {
+    opened.close();
+    return;
+  }
+  // A call was joined while the browser was asking.
+  if (inCall()) {
+    opened.close();
+    useRecorderStore.setState({ recording: null });
+    return;
+  }
+  camera = opened;
+  if (picks.cameraId) remember(CLIP_CAMERA_STORAGE_KEY, picks.cameraId);
+  if (picks.microphoneId) remember(CLIP_MIC_STORAGE_KEY, picks.microphoneId);
+  patch({
+    state: "preview",
+    preview: opened.preview(),
+    cameraId: opened.cameraId(),
+    deviceId: opened.microphoneId(),
+  });
+  // Joining a voice room stops a recording and keeps it; before one has
+  // started there is nothing to keep, and the dialog closes.
+  const unwatchCalls = useVoiceStore.subscribe(() => {
+    if (!inCall()) return;
+    if (current()?.state === "preview") discardRecording();
+    else stopRecording();
+  });
+
+  const recorded = await opened.finished;
+  unwatchCalls();
+  if (camera === opened) camera = null;
+  if (mine !== session) return;
+  if (recorded) {
+    patch({ state: "review", clip: recorded, preview: undefined });
+    announce(`Camera clip recorded, ${clipLength(recorded.durationMs)}`);
+    return;
+  }
+  // Not closed from here, and nothing to keep: a device went before the
+  // recording started, or the recorder failed.
+  patch({
+    state: "preview",
+    preview: undefined,
+    error:
+      current()?.state === "preview"
+        ? "The camera or microphone was disconnected."
+        : "The recording could not be saved.",
+  });
+}
+
+// The camera dialog's Start: records from the devices that are open.
+export function startCameraRecording() {
+  const recording = current();
+  if (!camera || recording?.state !== "preview") return;
+  try {
+    camera.start(recording.limitMs);
+  } catch {
+    patch({ error: "The recording could not start." });
+    return;
+  }
+  patch({ state: "recording", elapsedMs: 0, error: undefined });
+  announce(
+    `Recording a camera clip, ${clock(recording.limitMs / 1000)} at most`,
+  );
+}
+
+// Opens the camera dialog's devices again: after a clip was looked at
+// and not wanted (Record again), or when they could not be opened or
+// were lost (Try again).
+export function reopenCamera() {
+  const recording = current();
+  if (recording?.kind !== "camera") return;
+  const idle = recording.state === "preview" && !camera;
+  if (recording.state !== "review" && !idle) return;
+  if (inCall()) {
+    patch({ error: "Leave the call to record" });
+    return;
+  }
+  if (recording.state === "review") announce("Recording discarded");
+  openCamera();
+}
+
+// Shows and records another camera or microphone in the camera dialog,
+// before it records, and remembers the pick. One that cannot be opened
+// leaves the old one in use and remembered, and says why in the dialog.
+export async function pickCameraDevice(
+  what: "Camera" | "Microphone",
+  deviceId: string,
+) {
+  const recording = current();
+  if (recording?.kind !== "camera" || recording.state !== "preview") return;
+  const opened = camera;
+  // Nothing is open: the pick is another try at opening.
+  if (!opened) {
+    await openCamera(
+      what === "Camera" ? { cameraId: deviceId } : { microphoneId: deviceId },
+    );
+    return;
+  }
+  try {
+    if (what === "Camera") await opened.switchCamera(deviceId);
+    else await opened.switchMicrophone(deviceId);
+  } catch (err) {
+    if (camera === opened) patch({ error: describeMediaError(err, what) });
+    return;
+  }
+  if (camera !== opened) return;
+  remember(
+    what === "Camera" ? CLIP_CAMERA_STORAGE_KEY : CLIP_MIC_STORAGE_KEY,
+    deviceId,
+  );
+  patch({
+    preview: opened.preview(),
+    cameraId: opened.cameraId(),
+    deviceId: opened.microphoneId(),
+    error: undefined,
+  });
+}
+
+// Hands the clip under review to the composer it was made for: it lands
+// in the store's `finished`, and the dialog closes.
+export function addReviewedClip() {
+  const recording = current();
+  if (recording?.state !== "review" || !recording.clip) return;
+  session++;
+  useRecorderStore.setState({
+    recording: null,
+    finished: {
+      kind: recording.kind,
+      origin: recording.origin,
+      ...recording.clip,
+    },
+  });
+  announce(`${clipName(recording.kind)} added to the message`);
+}
+
+// Ends the recording and keeps it: a voice clip lands in the store's
+// `finished` for its composer, a camera clip goes to review.
+export function stopRecording() {
+  const running = active ?? camera;
+  if (!running || current()?.state !== "recording") return;
   patch({ state: "stopping" });
-  active.stop();
+  running.stop();
 }
 
 // In a voice room, or on the way into one.
@@ -183,13 +416,20 @@ function inCall(): boolean {
   return voice.connection !== null || voice.switching;
 }
 
-// Ends the recording, or the wait for the microphone, and keeps nothing.
+// Ends the recording, the wait for the devices or the camera dialog, and
+// keeps nothing.
 export function discardRecording() {
-  if (!useRecorderStore.getState().recording) return;
+  const recording = current();
+  if (!recording) return;
   session++;
   active?.discard();
+  camera?.close();
+  camera = null;
   useRecorderStore.setState({ recording: null, finished: null });
-  announce("Recording discarded");
+  // A camera dialog shut before it recorded had nothing to discard.
+  if (recording.kind === "voice" || holdsClip(recording)) {
+    announce("Recording discarded");
+  }
 }
 
 // Leaving a conversation discards what was being recorded there, and a
@@ -205,13 +445,14 @@ export function leaveRecording(origin: RecordingOrigin) {
   }
 }
 
-// Records from another input from now on, without stopping, and
-// remembers the pick. One that cannot be opened leaves the old one in
-// use and remembered, and says why in the composer. A pick made while
-// the recording is being put together comes too late and is ignored.
+// Records a voice clip from another input from now on, without
+// stopping, and remembers the pick. One that cannot be opened leaves the
+// old one in use and remembered, and says why in the composer. A pick
+// made while the recording is being put together comes too late and is
+// ignored.
 export async function switchRecordingMic(deviceId: string) {
   const recorder = active;
-  const recording = useRecorderStore.getState().recording;
+  const recording = current();
   if (!recorder || recording?.state !== "recording") return;
   try {
     await recorder.switchDevice(deviceId);
@@ -226,10 +467,6 @@ export async function switchRecordingMic(deviceId: string) {
     }
     return;
   }
-  try {
-    localStorage.setItem(CLIP_MIC_STORAGE_KEY, deviceId);
-  } catch {
-    // Private mode or storage disabled: the pick lasts for this clip.
-  }
+  remember(CLIP_MIC_STORAGE_KEY, deviceId);
   if (active === recorder) patch({ deviceId: recorder.deviceId() });
 }

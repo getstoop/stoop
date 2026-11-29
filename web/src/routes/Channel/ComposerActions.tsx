@@ -1,4 +1,5 @@
 import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
+import type { RecordableKind } from "../../api/recording";
 import {
   BellIcon,
   CalendarIcon,
@@ -21,8 +22,9 @@ const ICONS: Record<CommandName, ReactNode> = {
 
 // The row along the bottom of the composer's box: a plus that opens a
 // menu of the commands offered here (each also reachable by typing its
-// name), the paperclip and the microphone that records a voice clip,
-// then what helps with the words: the switch for the formatting row and
+// name), the paperclip, the microphone that records a voice clip and the
+// camera that opens a camera clip's dialog, then what helps with the
+// words: the switch for the formatting row and
 // an @ that opens the mention list. Where no
 // command is offered (a thread) the plus is not drawn. The two that act
 // on the words keep the editor focused (mousedown is cancelled), so the
@@ -45,8 +47,8 @@ export function ComposerActions({
   commands: Command[];
   onCommand: (name: CommandName) => void;
   onFiles: (files: FileList) => void;
-  // Starts a voice clip; recordBlocked is why one cannot start now.
-  onRecord: () => void;
+  // Starts a clip of a kind; recordBlocked is why one cannot start now.
+  onRecord: (kind: RecordableKind) => void;
   recordBlocked?: string;
   recordRef?: Ref<HTMLButtonElement>;
   // Whether the formatting row is shown, and the row's id.
@@ -85,9 +87,15 @@ export function ComposerActions({
         aria-label="Attach files"
       />
       <RecordButton
+        kind="voice"
         buttonRef={recordRef}
         blocked={recordBlocked}
-        onRecord={onRecord}
+        onRecord={() => onRecord("voice")}
+      />
+      <RecordButton
+        kind="camera"
+        blocked={recordBlocked}
+        onRecord={() => onRecord("camera")}
       />
       <span className="composer-actions-divider" aria-hidden="true" />
       <Tooltip text={formatting ? "Hide formatting" : "Show formatting"}>
