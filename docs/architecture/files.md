@@ -191,6 +191,28 @@ like any other and goes with its blob, in flight or not, so **one upload
 has 24 hours from its start to finish**. The part in flight then ends
 with `404` and the client starts again.
 
+**The client's side is one loop** (`web/src/core/chunkedUpload.ts`),
+shared with the phone app, which is given two functions: read a range of
+the file, and make a request. It starts the upload, sends parts in order
+and reports the count after each answer. A request that got no answer, a
+`408` or a proxy's `5xx` makes it wait (1 s, doubling, 30 s at most),
+ask `GET` for the count and carry on; five failures in a row with no
+byte gained end it. A `409` that names a count realigns it without a
+`GET`; one that could not be read is treated as a failure, since an
+early refusal is answered without the body being read and may reach the
+client as a reset. Any other refusal ends it with the server's words.
+Aborting it sends `DELETE`. A failed upload keeps its id, and a retry
+starts with `GET` on it, so it carries on from the bytes the server
+kept and starts afresh only on `404`.
+
+The web app's `uploadAttachment` (`web/src/api/files.ts`) picks the
+path: a file no larger than one part, or a server that reports no part
+size, is the multipart request; anything larger is the loop, reading
+parts with `file.slice()`. Both hold one of the app's three upload slots
+for the whole file. The composer's item shows a bar and a percentage for
+a file sent in parts, "reconnecting…" while the loop waits, and Retry on
+any failed file it still holds.
+
 ## Content types are sniffed, never trusted
 
 The client's declared type and the filename extension are both ignored. The

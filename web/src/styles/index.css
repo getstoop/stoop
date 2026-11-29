@@ -39,6 +39,7 @@
 @import "./markdown.css";
 @import "./images.css";
 @import "./attachments.css";
+@import "./attachment-strip.css";
 @import "./voice.css";
 @import "./voice-bar.css";
 @import "./learn-more.css";
