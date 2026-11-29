@@ -14,12 +14,14 @@ import { serverOrigin } from "./origin";
 // apply realtime events, so keep them in sync with src/api/ws.ts.
 
 // Public: whether the instance still needs first-run setup (no users yet).
+export const instanceStatusQuery = queryOptions({
+  queryKey: ["instance-status"],
+  queryFn: async () => instanceClient.getInstanceStatus({}),
+  staleTime: Number.POSITIVE_INFINITY,
+});
+
 export function useInstanceStatus() {
-  return useQuery({
-    queryKey: ["instance-status"],
-    queryFn: async () => instanceClient.getInstanceStatus({}),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
+  return useQuery(instanceStatusQuery);
 }
 
 // The origins a link to this server may carry: the one this tab is on,

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
   type DragEvent,
@@ -23,7 +24,12 @@ import {
 } from "../../api/files";
 import { type Format, shortcutFormat } from "../../api/formatting";
 import { useChannelGroups } from "../../api/groups";
-import { useInstanceStatus, useMe, useSpaces } from "../../api/queries";
+import {
+  instanceStatusQuery,
+  useInstanceStatus,
+  useMe,
+  useSpaces,
+} from "../../api/queries";
 import type { RecordableKind } from "../../api/recording";
 import type { SetReminder } from "../../api/reminders";
 import {
@@ -180,8 +186,15 @@ export function Composer({
   const maxAttachmentBytes = instanceStatus
     ? Number(instanceStatus.maxUploadBytes)
     : MAX_ATTACHMENT_BYTES;
-  // The size above which a file goes in parts; 0 until the server says.
-  const uploadPartBytes = Number(instanceStatus?.uploadPartBytes ?? 0);
+  const queryClient = useQueryClient();
+  // The size above which a file goes in parts; 0 is a server that takes
+  // none. Asked for, not read from the render: a file picked before the
+  // status has loaded must not go the wrong way.
+  const uploadPartBytes = () =>
+    queryClient.ensureQueryData(instanceStatusQuery).then(
+      (status) => Number(status.uploadPartBytes),
+      () => 0,
+    );
   const [dragging, setDragging] = useState(false);
   // The command form open (from the plus's menu or the typed command),
   // the channel it was opened in and the words it starts with. Not
@@ -263,12 +276,11 @@ export function Composer({
     for (const upload of uploads.current.values()) upload.abort();
     uploads.current.clear();
   };
-  // A failed upload in parts leaves its bytes on the server for a
-  // retry; an item going away without one takes them with it.
-  const cancelFailed = (item: PendingAttachment | undefined) => {
-    if (item?.uploadId && item.error && !item.fileId) {
-      void cancelUpload(item.uploadId);
-    }
+  // An unfinished upload in parts has bytes on the server: kept there
+  // for a retry after a failure, and taken away with the item. One in
+  // flight cancels itself when aborted; asking twice does no harm.
+  const cancelUnfinished = (item: PendingAttachment | undefined) => {
+    if (item?.uploadId && !item.fileId) void cancelUpload(item.uploadId);
   };
   // Leaving the screen ends the uploads and releases the previews.
   // biome-ignore lint/correctness/useExhaustiveDependencies: on leaving the screen only
@@ -276,7 +288,7 @@ export function Composer({
     () => () => {
       abortUploads();
       for (const p of pendingRef.current) {
-        cancelFailed(p);
+        cancelUnfinished(p);
         if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
       }
     },
@@ -287,7 +299,7 @@ export function Composer({
   const dropPending = (key: string) => {
     uploads.current.get(key)?.abort();
     uploads.current.delete(key);
-    cancelFailed(pendingRef.current.find((p) => p.key === key));
+    cancelUnfinished(pendingRef.current.find((p) => p.key === key));
     setPending((list) => {
       const gone = list.find((p) => p.key === key);
       if (gone?.previewUrl) URL.revokeObjectURL(gone.previewUrl);
@@ -313,16 +325,19 @@ export function Composer({
     const patch = (change: Partial<PendingAttachment>) => {
       if (!abort.signal.aborted) patchPending(key, change);
     };
-    uploadAttachment(channelId, file, maxAttachmentBytes, {
-      clip,
-      signal: abort.signal,
-      partBytes: uploadPartBytes,
-      resumeId,
-      onStarted: (uploadId) => patch({ uploadId }),
-      onProgress: (received) =>
-        patch({ progress: received / file.size, reconnecting: false }),
-      onReconnecting: () => patch({ reconnecting: true }),
-    })
+    uploadPartBytes()
+      .then((partBytes) =>
+        uploadAttachment(channelId, file, maxAttachmentBytes, {
+          clip,
+          signal: abort.signal,
+          partBytes,
+          resumeId,
+          onStarted: (uploadId) => patch({ uploadId }),
+          onProgress: (received) =>
+            patch({ progress: received / file.size, reconnecting: false }),
+          onReconnecting: () => patch({ reconnecting: true }),
+        }),
+      )
       .then(
         (up) =>
           patchPending(key, {
@@ -456,6 +471,7 @@ export function Composer({
     setMention(null);
     setShortcode(null);
     abortUploads();
+    for (const p of pendingRef.current) cancelUnfinished(p);
     setPending((list) => {
       for (const p of list) if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
       return [];

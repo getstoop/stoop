@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   type ChunkedUpload,
   chunkedUpload,
+  MAX_BUSY_WAIT_MS,
   MAX_FINISHING_ASKS,
   type UploadAnswer,
   type UploadRequest,
@@ -28,6 +29,8 @@ class FakeServer {
   faults: Fault[] = [];
   // Every byte is in, but the row is not readied for this many asks.
   finishingAsks = 0;
+  // Milliseconds the client has spent waiting.
+  clock = 0;
   private ids = 0;
 
   send = async (request: UploadRequest<string>): Promise<UploadAnswer> => {
@@ -106,6 +109,7 @@ function harness(overrides: Partial<ChunkedUpload<string>> = {}) {
     onReconnecting: () => progress.push("reconnecting"),
     sleep: async (ms) => {
       waits.push(ms);
+      server.clock += ms;
     },
     ...overrides,
   };
@@ -329,6 +333,86 @@ describe("chunkedUpload", () => {
     expect(server.stored).toBe(CONTENT);
   });
 
+  // A part whose connection died holds the upload's lock until the
+  // server's 30 s idle limit ends it.
+  const heldUntil =
+    (releasedAt: number, answer: UploadAnswer): Fault =>
+    (request, fake) =>
+      request.method === "PUT" && fake.clock < releasedAt ? answer : undefined;
+  const lockHeld: UploadAnswer = {
+    status: 409,
+    body: { error: "another request is writing this upload", received: 4 },
+  };
+  const slotsTaken: UploadAnswer = {
+    status: 429,
+    body: { error: "too many uploads in progress" },
+  };
+
+  it.each([
+    ["a lock held by a dropped part", lockHeld],
+    ["upload slots held by dropped parts", slotsTaken],
+  ])("outlasts %s for thirty seconds", async (_name, answer) => {
+    const { server, progress, upload } = harness();
+    const held = heldUntil(30_000, answer);
+    // The first part lands, the second is dropped, and the server keeps
+    // refusing the resend until it lets go of the dropped one.
+    server.faults = [() => undefined, () => undefined, drop];
+    const sending = { ...upload };
+    sending.send = async (request) => {
+      if (server.faults.length === 0) server.faults.push(held);
+      return server.send(request);
+    };
+    const file = await chunkedUpload(sending);
+    expect(file.id).toBe("up1");
+    expect(server.stored).toBe(CONTENT);
+    expect(server.clock).toBeGreaterThanOrEqual(30_000);
+    expect(progress).toContain("reconnecting");
+  });
+
+  it.each([
+    ["a lock", lockHeld],
+    ["upload slots", slotsTaken],
+  ])(
+    "gives up on %s never released, in bounded time",
+    async (_name, answer) => {
+      const { server, upload } = harness();
+      const held = heldUntil(Number.POSITIVE_INFINITY, answer);
+      server.faults = [() => undefined, () => undefined];
+      const sending = { ...upload };
+      sending.send = async (request) => {
+        if (server.faults.length === 0) server.faults.push(held);
+        return server.send(request);
+      };
+      await expect(chunkedUpload(sending)).rejects.toThrow("upload failed");
+      expect(server.clock).toBeGreaterThanOrEqual(MAX_BUSY_WAIT_MS);
+      expect(server.clock).toBeLessThan(2 * MAX_BUSY_WAIT_MS);
+      expect(server.stored).toBe("abcd");
+    },
+  );
+
+  it("refuses a 429 when starting the upload", async () => {
+    const { server, waits, upload } = harness();
+    server.faults = [
+      () => ({ status: 429, body: { error: "at most 10 unfinished uploads" } }),
+    ];
+    await expect(chunkedUpload(upload)).rejects.toThrow("at most 10");
+    expect(waits).toEqual([]);
+  });
+
+  it("starts again when a resume finds the upload gone after a failed ask", async () => {
+    const { server, waits, started, upload } = harness({ resumeId: "old" });
+    server.faults = [drop];
+    const file = await chunkedUpload(upload);
+    expect(file.id).toBe("up1");
+    expect(server.log.slice(0, 3)).toEqual([
+      "GET /files/uploads/old",
+      "GET /files/uploads/old",
+      "POST /files/uploads",
+    ]);
+    expect(waits).toEqual([1000]);
+    expect(started).toEqual(["up1"]);
+  });
+
   it("asks again while the server is finishing the file", async () => {
     const { server, waits, upload } = harness({ partBytes: 10 });
     server.finishingAsks = 3;
@@ -367,7 +451,6 @@ describe("chunkedUpload", () => {
   it.each([
     [404, "upload not found"],
     [413, "file must be 100 MB or smaller"],
-    [429, "too many uploads"],
     [507, "the server's storage is full"],
     [403, "you cannot post here"],
   ])("stops on %i with the server's words", async (status, words) => {
@@ -436,7 +519,7 @@ describe("chunkedUpload", () => {
     expect(server.log.at(-1)).toBe("DELETE /files/uploads/up1");
   });
 
-  it("tries a refused cancel once more", async () => {
+  it("tries a cancel refused for a part still being written once more", async () => {
     const abort = new AbortController();
     const { server, waits, upload } = harness({ signal: abort.signal });
     const busy: Fault = () => ({ status: 409, body: { error: "writing" } });
@@ -451,12 +534,64 @@ describe("chunkedUpload", () => {
     await expect(chunkedUpload(upload)).rejects.toMatchObject({
       name: "AbortError",
     });
+    // The cancel is not waited for.
+    await vi.waitFor(() => expect(server.uploadId).toBeUndefined());
     expect(server.log.slice(2)).toEqual([
       "DELETE /files/uploads/up1",
+      "GET /files/uploads/up1",
       "DELETE /files/uploads/up1",
     ]);
     expect(waits).toEqual([1000]);
-    expect(server.uploadId).toBeUndefined();
+  });
+
+  it("leaves alone a cancel refused because the file finished", async () => {
+    const abort = new AbortController();
+    const { server, waits, upload } = harness({
+      signal: abort.signal,
+      partBytes: 10,
+    });
+    server.faults = [
+      () => undefined,
+      // The last part lands as the item is removed.
+      (request, fake) => {
+        fake.answer(request);
+        abort.abort();
+        return "drop";
+      },
+      () => ({ status: 409, body: { error: "the upload has finished" } }),
+    ];
+    await expect(chunkedUpload(upload)).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    await vi.waitFor(() =>
+      expect(server.log.slice(2)).toEqual([
+        "DELETE /files/uploads/up1",
+        "GET /files/uploads/up1",
+      ]),
+    );
+    await Promise.resolve();
+    expect(server.log).toHaveLength(4);
+    expect(waits).toEqual([]);
+  });
+
+  it("does not wait for the cancel before it rejects", async () => {
+    const abort = new AbortController();
+    const { server, upload } = harness({ signal: abort.signal });
+    const failing = { ...upload };
+    failing.send = async (request) => {
+      if (request.method === "DELETE") return new Promise(() => {});
+      return server.send(request);
+    };
+    server.faults = [
+      () => undefined,
+      () => {
+        abort.abort();
+        return "drop";
+      },
+    ];
+    await expect(chunkedUpload(failing)).rejects.toMatchObject({
+      name: "AbortError",
+    });
   });
 
   it("makes no request when aborted before it starts", async () => {

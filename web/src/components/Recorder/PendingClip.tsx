@@ -54,7 +54,11 @@ export function PendingClip({
             </span>
           </span>
           <span className="pending-name">{name}</span>
-          <span className="pending-meta">{clipLength(clip.durationMs)}</span>
+          <span className="pending-meta">
+            {measured && item.reconnecting
+              ? "reconnecting…"
+              : clipLength(clip.durationMs)}
+          </span>
         </>
       )}
       {status === "uploading" && (

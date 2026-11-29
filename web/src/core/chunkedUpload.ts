@@ -66,6 +66,11 @@ export type ChunkedUpload<Bytes> = {
 
 // Failures in a row, with no byte gained, before the upload gives up.
 export const MAX_UPLOAD_FAILURES = 5;
+// A part the server will not take yet (another request holds the upload
+// or the account's upload slots) is waited out for at least this long
+// with no byte gained. A part whose connection died holds both until
+// the server's 30 s idle limit ends it, so this must outlast that.
+export const MAX_BUSY_WAIT_MS = 40_000;
 // The wait before trying again: 1 s, doubling, to this at most.
 const MAX_BACKOFF_MS = 30_000;
 // A whole file the server has not readied yet is asked about again this
@@ -136,8 +141,9 @@ function passing(status: number): boolean {
 }
 
 // Removes an unfinished upload from the server. Best effort: one the
-// server refuses to cancel (a part still being written) is tried once
-// more, and whatever is left is the server's hourly cleanup's.
+// server refuses to cancel because a part is still being written is
+// tried once more, one refused because it has finished is left alone,
+// and whatever is left is the server's cleanup's. Never rejects.
 export async function cancelChunkedUpload<Bytes>(
   send: SendUploadRequest<Bytes>,
   uploadId: string,
@@ -150,6 +156,9 @@ export async function cancelChunkedUpload<Bytes>(
   try {
     const answer = await send(request);
     if (answer.status !== 409) return;
+    // 409 is also a file that finished: the status says which.
+    const status = await send({ method: "GET", path: uploadPath(uploadId) });
+    if (field(status.body, "file")) return;
     await sleep(CANCEL_RETRY_MS);
     await send(request);
   } catch {
@@ -171,6 +180,10 @@ export async function chunkedUpload<Bytes>(
   let received = 0;
   let best = 0;
   let failures = 0;
+  // Waits spent on a part the server would not take yet, and how long
+  // they came to, since a byte was last gained.
+  let busyWaits = 0;
+  let busyWaited = 0;
 
   // An answer, or null when the request is worth making again.
   const ask = async (
@@ -194,6 +207,8 @@ export async function chunkedUpload<Bytes>(
     if (count > best) {
       best = count;
       failures = 0;
+      busyWaits = 0;
+      busyWaited = 0;
     }
     received = count;
     upload.onProgress?.(count);
@@ -219,16 +234,33 @@ export async function chunkedUpload<Bytes>(
     progressed(count);
     return undefined;
   };
-  // After a failure: wait, longer each time, then ask where the server
-  // is. Returns the file when the upload turns out to be finished.
-  const reconnect = async (id: string): Promise<UploadedFile | undefined> => {
-    for (;;) {
+  // The wait before another try, longer each time. A failure counts
+  // towards giving up; a busy server is given its own, longer, time.
+  const pause = async (busy: boolean) => {
+    let ms: number;
+    if (busy) {
+      if (busyWaited >= MAX_BUSY_WAIT_MS) throw new Error(FAILED);
+      ms = uploadBackoffMs(++busyWaits);
+      busyWaited += ms;
+    } else {
       failed();
-      upload.onReconnecting?.();
-      await sleep(uploadBackoffMs(failures), signal);
+      ms = uploadBackoffMs(failures);
+    }
+    upload.onReconnecting?.();
+    await sleep(ms, signal);
+  };
+  // After a failure, or a part the server would not take yet (busy):
+  // wait, then ask where the server is. Returns the file when the upload
+  // turns out to be finished, "gone" when the server no longer has it.
+  const reconnect = async (
+    id: string,
+    busy = false,
+  ): Promise<UploadedFile | "gone" | undefined> => {
+    for (let waitingOnServer = busy; ; waitingOnServer = false) {
+      await pause(waitingOnServer);
       const answer = await status(id);
       if (answer === null) continue;
-      if (answer === "gone") throw new Error("upload not found");
+      if (answer === "gone") return "gone";
       return settle(answer);
     }
   };
@@ -250,13 +282,14 @@ export async function chunkedUpload<Bytes>(
     if (signal?.aborted) throw abortReason(signal);
     if (uploadId) {
       const answer = await status(uploadId);
-      if (answer === "gone") {
-        uploadId = undefined;
-      } else {
-        const file =
-          answer === null ? await reconnect(uploadId) : settle(answer);
-        if (file) return file;
-      }
+      const found =
+        answer === null
+          ? await reconnect(uploadId)
+          : answer === "gone"
+            ? answer
+            : settle(answer);
+      if (found === "gone") uploadId = undefined;
+      else if (found) return found;
     }
     if (!uploadId) {
       const clip = upload.clip ? clipFormFields(upload.clip) : undefined;
@@ -305,18 +338,24 @@ export async function chunkedUpload<Bytes>(
         progressed(count);
         continue;
       }
-      // 409 names the count the server holds. One that is ours means
-      // another request still holds the upload: wait as for a failure.
+      // 409 names the count the server holds: carry on from there.
       if (answer?.status === 409 && count !== undefined && count !== received) {
         if (count <= best) failed();
         progressed(count);
         continue;
       }
+      // The server will not take the part yet: a 409 with our own count
+      // is another request still holding the upload, and 429 is the
+      // account's upload slots all taken. Both clear by themselves.
+      const busy =
+        answer?.status === 429 ||
+        (answer?.status === 409 && count === received);
       // An early refusal is answered without the body being read, so a
       // 409 may arrive as a reset, or with nothing readable in it.
-      if (answer === null || answer.status === 409 || answer.status === 200) {
-        const file = await reconnect(uploadId);
-        if (file) return file;
+      if (busy || answer === null || [200, 409].includes(answer.status)) {
+        const found = await reconnect(uploadId, busy);
+        if (found === "gone") throw new Error("upload not found");
+        if (found) return found;
         continue;
       }
       throw refusal(answer);
@@ -326,8 +365,9 @@ export async function chunkedUpload<Bytes>(
   try {
     return await run();
   } catch (err) {
+    // Not waited for: the caller has let go of the file already.
     if (signal?.aborted && uploadId) {
-      await cancelChunkedUpload(send, uploadId, sleep);
+      void cancelChunkedUpload(send, uploadId, (ms) => sleep(ms));
     }
     throw err;
   }

@@ -200,8 +200,12 @@ ask `GET` for the count and carry on; five failures in a row with no
 byte gained end it. A `409` that names a count realigns it without a
 `GET`; one that could not be read is treated as a failure, since an
 early refusal is answered without the body being read and may reach the
-client as a reset. Any other refusal ends it with the server's words.
-Aborting it sends `DELETE`. A failed upload keeps its id, and a retry
+client as a reset. A part the server will not take yet, a `409` with the
+client's own count (another request holds the upload) or a `429` (the
+account's upload slots are taken), is waited out for at least 40 s with
+no byte gained, since a part whose connection died holds both until the
+30-second idle limit ends it. Any other refusal ends it with the
+server's words. Aborting it sends `DELETE`, without waiting on it. A failed upload keeps its id, and a retry
 starts with `GET` on it, so it carries on from the bytes the server
 kept and starts afresh only on `404`.
 
