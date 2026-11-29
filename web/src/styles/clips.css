@@ -106,6 +106,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.clip-player .attachment-download {
+  flex: none;
+}
+
 /* A video's length, at the lower left of its still: dark whatever the
    theme, like everything drawn over video. */
 .attachment-video-length {

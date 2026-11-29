@@ -7,7 +7,7 @@ import { CLIP_SPEEDS, nextSpeed } from "../core/clipPlayer";
 // The speed picked on any player, used again next time.
 export const CLIP_SPEED_STORAGE_KEY = "stoop.clipSpeed";
 
-function savedSpeed(): number {
+export function savedSpeed(): number {
   try {
     const saved = Number(localStorage.getItem(CLIP_SPEED_STORAGE_KEY));
     return CLIP_SPEEDS.includes(saved) ? saved : 1;
@@ -44,6 +44,13 @@ let playing: Player | null = null;
 export function claimPlayback(player: Player) {
   if (playing && playing !== player) playing.pause();
   playing = player;
+}
+
+// Stops whatever clip is playing: a recording is about to start, and
+// would record it.
+export function pausePlayback() {
+  playing?.pause();
+  playing = null;
 }
 
 // A player that paused, ended or went away is no longer the one.

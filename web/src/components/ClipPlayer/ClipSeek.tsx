@@ -30,6 +30,8 @@ export function ClipSeek({
   const played = playedBars(progress, bars.length);
 
   const seekTo = (event: PointerEvent<HTMLDivElement>) => {
+    // Nowhere to seek to until the length is known.
+    if (total <= 0) return;
     const box = event.currentTarget.getBoundingClientRect();
     onSeek(seekShare(event.clientX, box.left, box.width) * total);
   };
@@ -57,6 +59,8 @@ export function ClipSeek({
         }
       }}
       onKeyDown={(event) => {
+        // With a modifier it is the browser's shortcut (Alt+Left: back).
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
         const to = seekByKey(event.key, current, total);
         if (to === null) return;
         event.preventDefault();

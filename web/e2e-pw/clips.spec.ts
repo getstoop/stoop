@@ -147,10 +147,16 @@ test("clips: recording a voice clip and sending it", async ({ browser }) => {
   await expect(
     player.getByRole("button", { name: "Playback speed, 1.5 times" }),
   ).toBeVisible();
-  expect(
-    await audio.evaluate((element: HTMLAudioElement) => element.playbackRate),
-    "the speed button changes the playing clip's rate",
-  ).toBe(1.5);
+  await expect
+    .poll(
+      () => audio.evaluate((element: HTMLAudioElement) => element.playbackRate),
+      { message: "the speed button changes the playing clip's rate" },
+    )
+    .toBe(1.5);
+  await expect(
+    player.getByRole("link", { name: "Download voice clip" }),
+    "a sent clip can be downloaded",
+  ).toHaveAttribute("download", /^Voice clip /);
   await player.getByRole("button", { name: "Pause voice clip" }).click();
   await expect(
     player.getByRole("button", { name: "Play voice clip" }),

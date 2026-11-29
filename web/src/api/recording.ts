@@ -5,6 +5,7 @@ import {
   clock,
 } from "../core/clips";
 import { announce } from "../stores/announcer";
+import { pausePlayback } from "../stores/clipPlayback";
 import {
   LEVEL_BARS,
   type Recording,
@@ -83,6 +84,8 @@ export async function startRecording(
     });
     return;
   }
+  // A clip playing through the speakers would be recorded.
+  pausePlayback();
   const mine = ++session;
   useRecorderStore.setState({
     recording: {

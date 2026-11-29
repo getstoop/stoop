@@ -117,6 +117,12 @@ describe("seeking", () => {
     expect(seekByKey("End", 10, 42)).toBe(42);
   });
 
+  it("does nothing while the length is unknown", () => {
+    expect(seekByKey("Home", 3, 0)).toBeNull();
+    expect(seekByKey("End", 3, 0)).toBeNull();
+    expect(seekByKey("ArrowRight", 3, 0)).toBeNull();
+  });
+
   it("leaves other keys alone", () => {
     expect(seekByKey("Tab", 10, 42)).toBeNull();
     expect(seekByKey(" ", 10, 42)).toBeNull();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   clipSeconds,
   clipTimes,
@@ -19,12 +19,15 @@ import { ClipSeek } from "./ClipSeek";
 // total, and the speed. It drives a hidden audio element that fetches
 // only the header until played. One plays at a time and all share a
 // speed (stores/clipPlayback.ts). The timeline's sent clip and the
-// composer's pending one both draw this.
+// composer's pending one both draw this. Clicks and keys end here: where
+// the player sits inside something that is itself pressed (a search
+// result), playing a clip is not pressing that.
 export function ClipPlayer({
   src,
   durationMs,
   waveform,
   onError,
+  children,
 }: {
   src: string | undefined;
   // 0 when unknown: the length then comes from the file once loaded.
@@ -33,6 +36,8 @@ export function ClipPlayer({
   waveform: Uint8Array;
   // The browser cannot play the file.
   onError?: () => void;
+  // Drawn after the speed: a sent clip's download.
+  children?: ReactNode;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -76,7 +81,13 @@ export function ClipPlayer({
   };
 
   return (
-    <span className="clip-player">
+    // biome-ignore lint/a11y/noStaticElementInteractions: nothing is pressed here; it keeps the controls' events from whatever holds the player
+    <span
+      className="clip-player"
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
+      onKeyUp={(event) => event.stopPropagation()}
+    >
       <button
         type="button"
         className="icon-button clip-player-play"
@@ -106,6 +117,8 @@ export function ClipPlayer({
           setPlaying(false);
         }}
         onEnded={(event) => {
+          releasePlayback(event.currentTarget);
+          setPlaying(false);
           // Back to the start, ready to play again.
           event.currentTarget.currentTime = 0;
           setCurrent(0);
@@ -131,6 +144,7 @@ export function ClipPlayer({
       >
         {speedLabel(speed)}
       </button>
+      {children}
     </span>
   );
 }

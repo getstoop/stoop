@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   claimPlayback,
   cycleClipSpeed,
+  pausePlayback,
   releasePlayback,
+  savedSpeed,
   useClipPlaybackStore,
 } from "./clipPlayback";
 
@@ -55,6 +57,52 @@ describe("one clip plays at a time", () => {
     claimPlayback(third);
     expect(second.pauses).toBe(1);
     releasePlayback(third);
+  });
+});
+
+describe("pausing for a recording", () => {
+  it("pauses the player that has the turn, once", () => {
+    const only = player();
+    claimPlayback(only);
+    pausePlayback();
+    pausePlayback();
+    expect(only.pauses).toBe(1);
+  });
+
+  it("does nothing when no clip is playing", () => {
+    expect(() => pausePlayback()).not.toThrow();
+  });
+});
+
+describe("the saved speed", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const stored = (value: string | null) =>
+    vi.stubGlobal("localStorage", { getItem: () => value });
+
+  it("is the one stored", () => {
+    stored("1.5");
+    expect(savedSpeed()).toBe(1.5);
+  });
+
+  it("is 1 when the stored value is not a speed", () => {
+    stored("3");
+    expect(savedSpeed()).toBe(1);
+    stored("fast");
+    expect(savedSpeed()).toBe(1);
+  });
+
+  it("is 1 when nothing is stored", () => {
+    stored(null);
+    expect(savedSpeed()).toBe(1);
+  });
+
+  it("is 1 where there is no storage to read", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+    });
+    expect(savedSpeed()).toBe(1);
   });
 });
 

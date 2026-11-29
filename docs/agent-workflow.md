@@ -381,6 +381,14 @@ force-pushes, and a pull request can only merge once every CI job is green
   the `clips` spec fails on a pending clip that never appears while the
   code is right. `pmset -g log | grep DarkWake` shows it; the machine
   awake, or CI, is where to judge.
+- **Vitest's transform cache remembers a tree without the phone app's
+  packages.** Written by a `pnpm test` run before `mobile/node_modules`
+  exists (a fresh worktree), `web/node_modules/.vitest-cache` makes four
+  mobile test files (`RealtimeProvider`, `channelEngine`, `pendingVotes`,
+  `useSavedDraft`) fail on "Flow is not supported" at
+  `react-native/index.js` once `make lint` has installed mobile, while
+  the source is unchanged. `cd web && pnpm exec vitest --clearCache`,
+  then `make test` again.
 - **Playwright cannot read an upload's form.** `request.postData()` is
   null for a multipart body that holds a file, so a spec cannot assert
   on the fields sent beside one. Assert on what the server answered or

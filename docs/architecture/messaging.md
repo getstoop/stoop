@@ -356,8 +356,8 @@ The player itself is `components/ClipPlayer/`, which the composer's
 pending clip draws too; what it works out without touching an audio
 element is in `web/src/core/clipPlayer.ts`, shared with the phone.
 
-- **The player is a play button, the bars, "0:15 / 0:42" and a speed
-  button**, driving a hidden `<audio preload="metadata">` on the file,
+- **The player is a play button, the bars, "0:15 / 0:42", a speed
+  button and, on a sent clip, a download**, driving a hidden `<audio preload="metadata">` on the file,
   so a channel of clips fetches headers only. The length shown is the
   attachment's `duration_ms`; without one it is the file's own once
   loaded, and a length the browser reports as unknown or unbounded is
@@ -370,13 +370,17 @@ element is in `web/src/core/clipPlayer.ts`, shared with the phone.
 - **The bars are the seek control**: a press or a drag seeks there, and
   to assistive tech it is a slider in seconds ("15 seconds of 42") whose
   arrow keys move five seconds and Home and End jump to either end.
+  Until the length is known it seeks nowhere. The player keeps its
+  clicks and keys to itself, so playing a clip inside a search result
+  does not open the result.
 - **The speed is 1x, 1.5x or 2x, one for every player**, kept in
   `stores/clipPlayback.ts` and remembered on the device
   (`stoop.clipSpeed`).
 - **One clip plays at a time.** A player that starts takes the turn in
   the same store and the one before is paused. A player taken off the
   page (its row scrolled out of the virtual list, the conversation
-  left) stops. This does not reach the browser's player on an ordinary
+  left) stops, and starting a recording pauses the clip that is
+  playing (`api/recording.ts`). This does not reach the browser's player on an ordinary
   audio file, a video in the preview, or a voice room.
 - **A clip that cannot be played is a download card** worded as a clip:
   its kind and length ("Voice clip, 1:04") in place of the file name,

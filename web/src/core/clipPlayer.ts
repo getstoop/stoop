@@ -80,12 +80,13 @@ export function seekShare(x: number, left: number, width: number): number {
 export const SEEK_STEP_SECONDS = 5;
 
 // Where a key pressed on the slider seeks to, in seconds; null for a key
-// that is not the slider's.
+// that is not the slider's, and for any key while the length is unknown.
 export function seekByKey(
   key: string,
   current: number,
   total: number,
 ): number | null {
+  if (total <= 0) return null;
   const clamp = (seconds: number) => Math.min(total, Math.max(0, seconds));
   switch (key) {
     case "ArrowLeft":
