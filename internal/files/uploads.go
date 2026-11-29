@@ -146,11 +146,22 @@ func (s *Service) CreateUploadHandler() http.Handler {
 			return
 		}
 		ctx := authctx.WithIdentity(request.Context(), identity)
+		// The same idle limit as a part: a body that stops arriving ends.
+		control := http.NewResponseController(writer)
+		source := request.Body
+		if s.uploadIdle > 0 {
+			source = idleBody{ReadCloser: request.Body, control: control, idle: s.uploadIdle}
+		}
 		var body createUploadRequest
-		if err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, createUploadBytes)).Decode(&body); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(writer, source, createUploadBytes)).Decode(&body); err != nil {
+			if errors.Is(err, os.ErrDeadlineExceeded) {
+				writeError(writer, http.StatusRequestTimeout, "the upload stopped arriving; try again")
+				return
+			}
 			writeError(writer, http.StatusBadRequest, "expected a JSON body")
 			return
 		}
+		_ = control.SetReadDeadline(time.Time{})
 		if _, err := uuid.Parse(body.ChannelID); err != nil {
 			writeError(writer, http.StatusBadRequest, "channelId is required")
 			return
@@ -509,7 +520,7 @@ func (s *Service) CancelUploadHandler() http.Handler {
 			return
 		}
 		if !file.Pending {
-			writeError(writer, http.StatusConflict, "the upload has finished")
+			writeJSON(writer, http.StatusConflict, uploadProgress{Error: "the upload has finished", Received: file.Size})
 			return
 		}
 		// The part the client just abandoned may still hold the lock.
@@ -517,7 +528,7 @@ func (s *Service) CancelUploadHandler() http.Handler {
 		defer stop()
 		state, err := s.uploads.acquire(waitCtx, file.ID)
 		if err != nil {
-			writeError(writer, http.StatusConflict, "another request is writing this upload")
+			s.writeUploadConflict(request.Context(), writer, file, "another request is writing this upload")
 			return
 		}
 		// A client that leaves right after asking still has it removed.
@@ -533,7 +544,7 @@ func (s *Service) CancelUploadHandler() http.Handler {
 				writeError(writer, http.StatusNotFound, "upload not found")
 				return
 			}
-			writeError(writer, http.StatusConflict, "the upload has finished")
+			writeJSON(writer, http.StatusConflict, uploadProgress{Error: "the upload has finished", Received: file.Size})
 		default:
 			writer.WriteHeader(http.StatusNoContent)
 		}

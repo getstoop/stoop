@@ -440,8 +440,9 @@ func TestChunkedUploadCancel(t *testing.T) {
 	if status, body := fixture.sendInParts(t, finished, data, len(data)); status != http.StatusCreated {
 		t.Fatalf("upload: %d %v", status, body)
 	}
-	if status, _ := fixture.uploadsAs(http.MethodDelete, "/files/uploads/"+finished, "member", nil); status != http.StatusConflict {
-		t.Errorf("cancel of a finished upload: %d, want 409", status)
+	if status, body := fixture.uploadsAs(http.MethodDelete, "/files/uploads/"+finished, "member", nil); status != http.StatusConflict ||
+		body["received"] != float64(len(data)) || body["error"] == nil {
+		t.Errorf("cancel of a finished upload: %d %v, want 409 with the count", status, body)
 	}
 	if !fixture.rowExists(t, finished) || !fixture.blobExists(t, "attachment/"+finished) {
 		t.Error("cancel removed a finished file")
@@ -1013,5 +1014,35 @@ func TestChunkedUploadStatusOfAnUploadThatJustChanged(t *testing.T) {
 	}
 	if row := fixture.attachmentRow(t, finished); !bytes.Equal(row.Sha256, []byte{1}) {
 		t.Error("a finished upload was finished again")
+	}
+}
+
+// The request that starts an upload is ended when its body stops
+// arriving, as a part is.
+func TestChunkedUploadStalledCreateIsEnded(t *testing.T) {
+	fixture := setup(t)
+	fixture.svc.UseUploadIdle(100 * time.Millisecond)
+	mux := http.NewServeMux()
+	mux.Handle("POST /files/uploads", fixture.svc.CreateUploadHandler())
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	conn, err := net.Dial("tcp", server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	head := "POST /files/uploads HTTP/1.1\r\nHost: stoop\r\nX-Test-User: member\r\nContent-Length: 200\r\n\r\n{\"channelId\":"
+	if _, err := io.WriteString(conn, head); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+	res, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatalf("a stalled create was never answered: %v", err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusRequestTimeout {
+		t.Errorf("status = %d, want 408", res.StatusCode)
 	}
 }
