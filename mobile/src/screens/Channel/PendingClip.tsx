@@ -2,14 +2,17 @@ import { clipProgress, normaliseBars, playedBars } from "@stoop/core/clipPlayer"
 import { clipLength } from "@stoop/core/clips";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { type AudioPlayback, useAudioFile } from "../../components/Attachments/audio";
+import { fewerBars } from "../../components/Attachments/bars";
+import ClipBars from "../../components/Attachments/ClipBars";
 import { PauseIcon, PlayIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
-import { canRetry, fewerBars } from "./recording";
+import { canRetry } from "./recording";
 import type { PendingFile } from "./useAttachments";
 
 // A recorded voice clip the composer holds, in the strip of its files:
 // Play or Pause, its bars (core/clipPlayer normaliseBars, half of the 64
-// drawn, those played in the accent) and its length, a spinner in the
+// drawn, those played in the accent; ClipBars, as the timeline's player
+// draws them) and its length, a spinner in the
 // length's place while it uploads. It plays from the recording still on
 // the phone, on the screen's one audio player (audio.ts toggleLocal), so
 // it can be heard before it is sent. One whose upload failed says why
@@ -73,14 +76,8 @@ export default function PendingClip({
           <Icon color={theme.onAccent} size={14} />
         </View>
       </Pressable>
-      <View style={styles.bars} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        {bars.map((height, index) => (
-          <View
-            // biome-ignore lint/suspicious/noArrayIndexKey: a bar is its place in the clip
-            key={index}
-            style={[styles.bar, { height: height * BAR_HEIGHT }, index < played && styles.played]}
-          />
-        ))}
+      <View style={styles.bars}>
+        <ClipBars bars={bars} played={played} height={BAR_HEIGHT} />
       </View>
       {uploading ? (
         <ActivityIndicator color={theme.textMuted} size="small" />
@@ -128,18 +125,6 @@ function makeStyles(theme: Theme) {
     },
     bars: {
       flex: 1,
-      height: BAR_HEIGHT,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    bar: {
-      width: 2,
-      borderRadius: tokens.radiusPill,
-      backgroundColor: theme.textMuted,
-    },
-    played: {
-      backgroundColor: theme.accent,
     },
     length: {
       minWidth: 30,

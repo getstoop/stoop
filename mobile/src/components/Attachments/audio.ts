@@ -2,7 +2,9 @@ import type { Attachment } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { createVideoPlayer, type VideoPlayer, type VideoSource } from "expo-video";
 import { createContext, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { fileSource } from "../../api/files";
+import { clipSpeed, cycleClipSpeed, rateFor, subscribeClipSpeed } from "./clipSpeed";
 import { markUnplayable, whyFailed } from "./unplayable";
+import { isVoiceClip } from "./words";
 
 // The audio a screen of messages plays: one file at a time, on one
 // expo-video player with no view (AVPlayer, ExoPlayer play audio files
@@ -25,6 +27,15 @@ import { markUnplayable, whyFailed } from "./unplayable";
 // The composer's pending voice clip plays on the same player, from the
 // recording still on the phone (toggleLocal, under its item's key), so
 // it and a file in the timeline are never heard together.
+//
+// A voice clip in the timeline plays at the speed picked on any clip's
+// player (clipSpeed.ts: 1x, 1.5x, 2x, kept while the app runs), its
+// pitch kept (expo-video's default). Every other file, and the
+// composer's pending clip, plays at 1x and its player's rate is never
+// touched. The rate is only ever set on a player that is to play: on
+// iOS expo-video sets AVPlayer's rate with it, which starts a paused
+// one, so a speed picked while a clip is paused reaches it as it
+// resumes.
 
 // What the file being played is doing; null for every other file.
 export type AudioState = { fileId: string; playing: boolean; position: number; duration: number };
@@ -57,6 +68,8 @@ export class AudioPlayback {
   private mounted = new Map<string, number>();
   // Each try at a file, so a late answer about an earlier one is dropped.
   private attempt = 0;
+  // The file on the player is a voice clip, which plays at the speed.
+  private voiceClip = false;
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -74,25 +87,41 @@ export class AudioPlayback {
   // Play or Pause on a file's player.
   toggle(origin: string, token: string, attachment: Attachment) {
     const { fileId } = attachment;
-    this.toggleSource(fileId, fileSource(origin, token, fileId), (loaded) => whyFailed(origin, token, fileId, loaded));
+    this.toggleSource(
+      fileId,
+      fileSource(origin, token, fileId),
+      (loaded) => whyFailed(origin, token, fileId, loaded),
+      isVoiceClip(attachment),
+    );
   }
 
   // The same for a file on the phone, known by `key`: a failure there is
   // one Play may mend.
   toggleLocal(key: string, uri: string) {
-    this.toggleSource(key, { uri }, async () => "unloaded");
+    this.toggleSource(key, { uri }, async () => "unloaded", false);
   }
 
-  private toggleSource(fileId: string, source: VideoSource, why: Why) {
+  private toggleSource(fileId: string, source: VideoSource, why: Why, voiceClip: boolean) {
     const { player, state } = this;
     if (player && state?.fileId === fileId) {
       if (state.playing) player.pause();
-      else player.play();
+      else {
+        // The speed may have changed while it was paused.
+        if (this.voiceClip) player.playbackRate = clipSpeed();
+        player.play();
+      }
       this.update({ playing: !state.playing });
       return;
     }
     this.release();
+    this.voiceClip = voiceClip;
     this.start(fileId, source, why);
+  }
+
+  // The next speed, for every voice clip; the one playing takes it now.
+  cycleSpeed() {
+    const speed = cycleClipSpeed();
+    if (this.player && this.voiceClip && this.state?.playing) this.player.playbackRate = speed;
   }
 
   // Moves the playing file to `seconds`, playing or not.
@@ -117,6 +146,7 @@ export class AudioPlayback {
     this.clearTimer();
     this.player?.release();
     this.player = null;
+    this.voiceClip = false;
     if (this.state) this.set(null);
   }
 
@@ -189,6 +219,8 @@ export class AudioPlayback {
     ];
     this.player = player;
     this.set({ fileId, playing: true, position: 0, duration: this.durationOf(fileId) });
+    const rate = rateFor(this.voiceClip);
+    if (rate !== 1) player.playbackRate = rate;
     player.play();
   }
 
@@ -247,3 +279,6 @@ export function useAudioFile(playback: AudioPlayback, fileId: string) {
   useEffect(() => playback.mount(fileId), [playback, fileId]);
   return { state, duration: state?.duration || duration, failed };
 }
+
+// The speed voice clips play at, for a player's speed button.
+export const useClipSpeed = () => useSyncExternalStore(subscribeClipSpeed, clipSpeed);

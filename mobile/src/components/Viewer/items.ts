@@ -1,5 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { attachmentKind, galleryMedia } from "@stoop/core/attachments";
+import { attachmentKind, attachmentLabel, galleryMedia } from "@stoop/core/attachments";
 import { dayAndTime, sameDay } from "@stoop/core/dates";
 import type { Attachment, Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { authorName } from "../../api/authors";
@@ -35,9 +35,10 @@ export function sentAt(item: ViewerItem, now: Date = new Date()): string {
 export const positionText = (index: number, count: number) => `${index + 1} of ${count}`;
 
 // The page as a screen reader reads it: "IMG_2041.jpg, image 2 of 4,
-// from Theo Kim, 9:31 AM", or "…, video 3 of 4, …".
+// from Theo Kim, 9:31 AM", or "…, video 3 of 4, …"; a clip by its kind
+// and length, "Camera clip, 0:18, video 3 of 4, …".
 export function pageLabel(item: ViewerItem, index: number, count: number, now: Date = new Date()): string {
   const time = sentAt(item, now);
   const kind = isVideo(item) ? "video" : "image";
-  return `${item.attachment.name}, ${kind} ${positionText(index, count)}, from ${senderName(item)}${time ? `, ${time}` : ""}`;
+  return `${attachmentLabel(item.attachment)}, ${kind} ${positionText(index, count)}, from ${senderName(item)}${time ? `, ${time}` : ""}`;
 }

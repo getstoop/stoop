@@ -1,4 +1,4 @@
-import { formatBytes } from "@stoop/core/attachments";
+import { attachmentLabel, formatBytes } from "@stoop/core/attachments";
 import { useEvent, useEventListener } from "expo";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { type ComponentRef, type RefObject, useCallback, useEffect, useRef, useState } from "react";
@@ -231,7 +231,7 @@ function CantPlay({ item, onShare }: { item: ViewerItem; onShare: () => void }) 
       <View>
         <Card
           icon={<FileIcon color={theme[markdown.attachmentIconColor]} size={20} />}
-          name={attachment.name}
+          name={attachmentLabel(attachment)}
           meta={formatBytes(attachment.size)}
           label={cardLabel(attachment)}
           hint="Opens the share sheet"

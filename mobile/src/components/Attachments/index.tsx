@@ -20,7 +20,8 @@ import { expiredLabel, expiredText, imageLabel, tileLabel, videoLabel } from "./
 // where a phone can (layout.ts says where it can't): an image inline,
 // a video as a tile with its first frame that plays full screen, two or
 // more of them in a grid, audio as a player (the screen's, AudioContext; without one, the
-// card), any other file as a card that a tap shares, an expired one as
+// card), any other file as a card that a tap shares (a clip there is
+// one the phone can't play, and its card says so), an expired one as
 // its placeholder, which nothing fetches. The same in a
 // channel's rows and a thread's; on the message menu's card (`compact`)
 // a strip of thumbnails and chips. A long press anywhere is the row's.
@@ -112,7 +113,7 @@ export default function Attachments({
               <FileCard key={part.attachment.fileId} attachment={part.attachment} {...shared} />
             );
           case "card":
-            return <FileCard key={part.attachment.fileId} attachment={part.attachment} {...shared} />;
+            return <FileCard key={part.attachment.fileId} attachment={part.attachment} cantPlay {...shared} />;
           case "expired":
             return (
               <Card

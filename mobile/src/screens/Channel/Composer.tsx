@@ -36,6 +36,7 @@ import type { LocalFile } from "../../api/files";
 import { useCallHasAudio } from "../../call/CallProvider";
 import type { AudioPlayback } from "../../components/Attachments/audio";
 import {
+  CameraIcon,
   CheckIcon,
   CloseIcon,
   ExternalIcon,
@@ -52,6 +53,7 @@ import AlsoSendRow from "./AlsoSendRow";
 import AttachmentCount from "./AttachmentCount";
 import AttachmentStrip from "./AttachmentStrip";
 import AttachSheet from "./AttachSheet";
+import { cameraBlocked } from "./cameraClip";
 import { KEYBOARD_ASKS, keyboardWasPutAway } from "./cardKeyboard";
 import { useComposerAbove } from "./composerAbove";
 import ComposerFrame from "./ComposerFrame";
@@ -70,7 +72,8 @@ import { type RecorderProblem, useVoiceRecorder } from "./useVoiceRecorder";
 // Where a message is written: one control in two states. At rest it is a
 // pill floating over the list, Attach and "Message #channel"; tapped, it
 // becomes a card above the keyboard, the text on top and under it
-// Attach, Aa (which opens the formatting row) and Send. Losing focus
+// Attach, Aa (which opens the formatting row), @, the microphone, the
+// camera and Send. Losing focus
 // returns it to the pill, the draft kept. The surface grows from the
 // one's height to the other's, Attach where it was (ComposerFrame). The
 // text is the native rich text field (RichField), which shows a draft
@@ -118,6 +121,15 @@ import { type RecorderProblem, useVoiceRecorder } from "./useVoiceRecorder";
 // over Open Settings. Each is a line in the card, gone when the card
 // closes or a message is sent. It is dimmed during an edit and while a
 // send is out.
+//
+// The camera beside it opens the system camera for a video
+// (useAttachments recordCamera), which comes back among the files as a
+// camera clip, held and sent as a picked video is. There is no camera
+// of the app's own and no limit on the clip's length but the server's
+// cap on a file. What plays is paused first, as for a recording. With
+// ten files held it is dimmed and a press says there is no room; it is
+// dimmed during an edit, while a send is out and while a voice clip is
+// recorded.
 //
 // A message being quoted (`replyTo`, the screen's to hold) is the card's
 // first line, the reply strip: "Replying to NAME · the first words", and
@@ -493,6 +505,15 @@ export default forwardRef<
     if (micReason) return;
     dropCommand();
     void recorder.start();
+  };
+  // The Camera button: a camera clip, from the system camera.
+  const cameraReason = cameraBlocked(heldCount);
+  const pressCamera = () => {
+    setMicNotice(null);
+    dropCommand();
+    // What plays would be recorded.
+    playback.pause();
+    void attachments.recordCamera();
   };
   const stopRecording = () => {
     recordingNow.current = false;
@@ -963,6 +984,15 @@ export default forwardRef<
             onPress={pressMic}
           >
             <MicIcon color={theme.text} size={22} />
+          </Round>
+          <Round
+            label="Record a camera clip"
+            hint={cameraReason ?? undefined}
+            dimmed={!!cameraReason}
+            disabled={!!editing || sending || recorder.phase !== "idle"}
+            onPress={pressCamera}
+          >
+            <CameraIcon color={theme.text} size={22} />
           </Round>
           <View style={styles.spacer} />
           {editing ? (

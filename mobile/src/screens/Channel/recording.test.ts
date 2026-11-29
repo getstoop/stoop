@@ -7,7 +7,7 @@ import {
   COUNTDOWN_MS,
   FLOOR_DB,
   FULL,
-  fewerBars,
+  isRecording,
   keepable,
   MIN_CLIP_MS,
   fillLevels,
@@ -80,12 +80,6 @@ describe("a recording's levels", () => {
     expect(clip.waveform?.[WAVEFORM_BARS - 1]).toBe(255);
   });
 
-  it("draws fewer bars as the tallest of each share", () => {
-    expect(fewerBars([0.1, 0.9, 0.4, 0.2], 2)).toEqual([0.9, 0.4]);
-    expect(fewerBars([0.1, 0.2], 4)).toEqual([0.1, 0.2]);
-    expect(fewerBars([], 32)).toEqual([]);
-    expect(fewerBars(new Array(WAVEFORM_BARS).fill(0.5), 32)).toHaveLength(32);
-  });
 });
 
 describe("a recording's time", () => {
@@ -210,5 +204,28 @@ describe("the files a send takes", () => {
   it("names the recordings among them, which are the app's to delete", () => {
     expect(recordingUris([photo, failedPhoto, clip, failedClip])).toEqual(["file:///clip.m4a", "file:///again.m4a"]);
     expect(recordingUris([photo])).toEqual([]);
+  });
+
+  // The system camera's file, marked a camera clip: held as a picked
+  // file is.
+  const camera: ClipFields = { kind: "camera", durationMs: 18_000 };
+  const cameraClip = { key: "camera", uri: "file:///picker/video.mov", fileId: "3", clip: camera };
+  const failedCamera = { key: "failed-camera", uri: "file:///picker/other.mov", error: "Network request failed", clip: camera };
+
+  it("counts only a voice clip as a recording of the app's own", () => {
+    expect(isRecording(clip)).toBe(true);
+    expect(isRecording(cameraClip)).toBe(false);
+    expect(isRecording(photo)).toBe(false);
+  });
+
+  it("takes a camera clip whose upload failed, as a picked file's, with no trying again", () => {
+    expect(canRetry(failedCamera)).toBe(false);
+    const { sent, kept } = splitPending([cameraClip, failedCamera, failedClip]);
+    expect(sent.map((item) => item.key)).toEqual(["camera", "failed-camera"]);
+    expect(kept.map((item) => item.key)).toEqual(["failed-clip"]);
+  });
+
+  it("never names a camera clip's file for deleting", () => {
+    expect(recordingUris([cameraClip, failedCamera, clip])).toEqual(["file:///clip.m4a"]);
   });
 });

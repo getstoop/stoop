@@ -1,16 +1,17 @@
-import { attachmentKind, formatBytes } from "@stoop/core/attachments";
+import { attachmentKind, attachmentLabel, formatBytes } from "@stoop/core/attachments";
 import type { Attachment } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 import { fileSource } from "../../api/files";
 import { markdown, type Theme, tokens, useTheme } from "../../theme";
 import { FileIcon, PlayIcon } from "../Icons";
-import { cardLabel, expiredLabel, imageLabel } from "./words";
+import { cardLabel, expiredLabel, imageLabel, videoLabel } from "./words";
 
 // A message's files on the message menu's card, small, in the look of
 // the composer's strip (screens/Channel/AttachmentStrip): an image as a
 // 64pt thumbnail (the server's when there is one), a video as a play
-// mark, anything else as a chip with its name and size, an expired file
+// mark, anything else as a chip with its name (a clip's kind and
+// length) and size, an expired file
 // as a dashed chip. A full-size photo
 // would push the menu off the screen. The card takes no touches, so
 // they wrap rather than scroll.
@@ -34,7 +35,7 @@ export default function Strip({
             <View
               key={attachment.fileId}
               accessible
-              accessibilityLabel={kind === "image" ? imageLabel(attachment) : `Video, ${attachment.name}`}
+              accessibilityLabel={kind === "image" ? imageLabel(attachment) : videoLabel(attachment)}
               style={styles.thumb}
             >
               {kind === "image" ? (
@@ -61,7 +62,7 @@ export default function Strip({
             <FileIcon color={expired ? theme.textMuted : theme[markdown.attachmentIconColor]} />
             <View style={styles.words}>
               <Text numberOfLines={1} style={expired ? styles.meta : styles.name}>
-                {expired ? "Expired attachment" : attachment.name}
+                {expired ? "Expired attachment" : attachmentLabel(attachment)}
               </Text>
               <Text numberOfLines={1} style={styles.meta}>
                 {formatBytes(attachment.size)}
