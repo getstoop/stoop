@@ -14,6 +14,13 @@
   color: var(--text-muted);
 }
 
+/* The clips' icons are the voice room's, drawn there at their own
+   sizes: in this row they take the paperclip's. */
+.composer-actions .composer-record svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* The strip over the words while recording: the top of the composer's
    box, ruled off from the editor under it. */
 .recorder-strip {
