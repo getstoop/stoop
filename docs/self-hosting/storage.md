@@ -30,30 +30,32 @@ link.
 
 Members can record a voice clip, a camera clip or their screen in the
 message box and send it. A clip is an ordinary attachment: it counts
-toward the per-file limit and the storage quota, is deleted with its
-message, and expires with [retention](#retention-deleting-old-messages-and-files)
-like any other file. The server stores what the member's device
-recorded and converts nothing.
+toward **Maximum size per file** and the storage quota, is deleted with
+its message, and expires with
+[retention](#retention-deleting-old-messages-and-files) like any other
+file. The server stores what the member's device recorded and converts
+nothing.
 
-What a clip costs on disk, at the lengths the apps allow:
+About what a clip costs on disk, at the longest a recording runs:
 
-| Clip | Longest | Roughly |
+| Clip | Longest | About |
 | --- | --- | --- |
-| Voice | 10 minutes | 0.4 MB a minute (4 MB at most) |
-| Voice from a browser that cannot record AAC | 10 minutes | 1.9 MB a minute (19 MB at most) |
-| Camera, recorded in the web app | 3 minutes | 19 MB a minute (58 MB at most) |
-| Screen, recorded in the web app | 5 minutes | 12 MB a minute (58 MB at most) |
+| Voice | 10 minutes | 0.3 MB a minute (3.4 MB) |
+| Voice from a browser that cannot record MP4 | 10 minutes | 1.8 MB a minute (18 MB) |
+| Camera, recorded in the web app | 3 minutes | 18 MB a minute (55 MB) |
+| Screen, recorded in the web app | 5 minutes | 11 MB a minute (55 MB) |
 
-A lower upload size limit shortens these: the apps stop a recording at
-the length that fits under it, and show the shorter limit before
-recording starts. A camera clip taken with a phone's own camera has no
-length limit of Stoop's; one larger than the upload limit fails like any
-file that is too big.
+A lower **Maximum size per file** shortens these: a recording stops at
+the length that fits under it, and the recorder shows that shorter limit
+while it runs. The default of 100 MB shortens nothing. A video taken with
+a phone's own camera has no length limit of Stoop's; one larger than
+**Maximum size per file** fails like any file that is too big.
 
-Web clips are MP4 (H.264 video, AAC audio). A browser that cannot record
-AAC records voice as WAV instead, and is not offered camera or screen
-recording. A recording that is made but never sent is an unsent upload,
-removed by the sweep described under
+Clips recorded in the web app are MP4: AAC audio for a voice clip (an
+`.m4a` file), H.264 video with AAC audio for camera and screen. A browser
+that cannot record MP4 records voice as WAV instead, and is not offered
+camera or screen recording. A recording that is made but never sent is
+an unsent upload, removed by the sweep described under
 [Upload storage](#upload-storage-the-sweep-and-the-quota).
 
 There is no object-storage option: `fs` is the only value `STOOP_STORAGE`
