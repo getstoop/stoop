@@ -119,6 +119,15 @@ type Info struct {
 	// ThumbnailFileID: the attachment's thumbnail, once the job has made
 	// one; "" otherwise.
 	ThumbnailFileID string
+	// Clip: ClipVoice, ClipCamera or ClipScreen for an attachment
+	// recorded in the composer; "" otherwise. With DurationMs and
+	// Waveform it is the sender's device's word, never checked.
+	Clip string
+	// DurationMs: a clip's length; 0 when unknown.
+	DurationMs int32
+	// Waveform: a voice clip's loudness, WaveformBars bytes; nil when
+	// it has none.
+	Waveform []byte
 }
 
 // SessionVerifier authenticates the download handler's plain HTTP requests
@@ -203,6 +212,12 @@ func toInfo(f dbgen.File) Info {
 	}
 	if f.Width != nil && f.Height != nil {
 		info.Width, info.Height = *f.Width, *f.Height
+	}
+	if f.Clip != nil {
+		info.Clip, info.Waveform = *f.Clip, f.Waveform
+		if f.DurationMs != nil {
+			info.DurationMs = *f.DurationMs
+		}
 	}
 	return info
 }

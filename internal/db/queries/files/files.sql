@@ -2,8 +2,8 @@
 -- Only internal/files may use these queries.
 
 -- name: CreateFile :one
-INSERT INTO files (id, kind, owner_id, space_id, content_type, size, sha256, storage_key, name, private_channel_id, width, height)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, sqlc.narg(private_channel_id), sqlc.narg(width), sqlc.narg(height))
+INSERT INTO files (id, kind, owner_id, space_id, content_type, size, sha256, storage_key, name, private_channel_id, width, height, clip, duration_ms, waveform)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, sqlc.narg(private_channel_id), sqlc.narg(width), sqlc.narg(height), sqlc.narg(clip), sqlc.narg(duration_ms), sqlc.narg(waveform))
 RETURNING *;
 
 -- CreatePendingFile stores an avatar or icon upload as sent; the

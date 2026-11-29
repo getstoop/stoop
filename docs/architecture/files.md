@@ -30,7 +30,8 @@ request refuses what is cheap to refuse and stores the rest as a *pending*
 file for the `normalise_image` job to finish ([Images](#images)).
 
 **Attachments go through `POST /files/upload`**, a multipart form with a
-`channel_id` and one file part. Base64 inside a JSON Connect body would
+`channel_id` and one file part, plus a clip's optional fields
+([Clips](#clips)). Base64 inside a JSON Connect body would
 inflate 100 MB by a third and buffer all of it in memory. The multipart
 parser keeps 1 MB in RAM and spools the rest to a temp file, so a large
 upload does not become a large allocation.
@@ -83,6 +84,41 @@ browser's business — an HEVC file plays in Safari and not in Firefox — and
 the web app falls back to a download card when playback fails. Transcoding
 would mean shipping ffmpeg, which is not something a single static binary
 does.
+
+## Clips
+
+A clip is a voice clip, a camera clip or a screen recording made in the
+composer. To the server it is an ordinary attachment: recorded and
+encoded on the sender's device, uploaded through the same form, stored
+as sent, claimed by a message like any file. There is no clip kind of
+file, no job and no RPC. **Nothing is transcoded** here either.
+
+What marks it is three optional form fields beside `channel_id` and
+`file`, parsed in `clip.go`:
+
+| Field | Value | Stored in |
+| ----- | ----- | --------- |
+| `clip` | `voice`, `camera` or `screen` | `files.clip` |
+| `duration_ms` | whole milliseconds, 1 to 3,600,000 | `files.duration_ms` |
+| `waveform` | standard base64 of exactly 64 bytes, one loudness value per bar; only with `clip=voice` | `files.waveform` |
+
+A value outside those is a `400` with the handler's usual JSON error,
+before anything is stored. Without `clip` the other two are ignored,
+whatever they hold. Each column is NULL when its field was not sent.
+
+**They are display hints, and the sender's device's word.** The server
+does not open the media to check that a voice clip holds sound or runs
+as long as it says; a client draws the length and the bars before the
+file loads and must cope with a file that disagrees. They decide
+nothing about who may download a file or how it is served.
+
+They reach other modules on `files.Info` and a message as
+`Attachment.clip` (`ClipKind`), `Attachment.duration_ms` (0 when
+unknown) and `Attachment.waveform` (empty or 64 bytes). Chat words a
+clip's preview from them ([messaging.md](messaging.md#edits-deletions-reactions-replies)): where
+a message with no text is named by its first file, a clip reads as its
+kind and length ("Voice clip, 0:42", "Screen recording" when the length
+is unknown) and not as its file name.
 
 ## Images
 

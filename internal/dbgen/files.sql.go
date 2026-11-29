@@ -46,9 +46,9 @@ func (q *Queries) CountExpiringAttachments(ctx context.Context, arg CountExpirin
 
 const createFile = `-- name: CreateFile :one
 
-INSERT INTO files (id, kind, owner_id, space_id, content_type, size, sha256, storage_key, name, private_channel_id, width, height)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of
+INSERT INTO files (id, kind, owner_id, space_id, content_type, size, sha256, storage_key, name, private_channel_id, width, height, clip, duration_ms, waveform)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of, clip, duration_ms, waveform
 `
 
 type CreateFileParams struct {
@@ -64,6 +64,9 @@ type CreateFileParams struct {
 	PrivateChannelID *string
 	Width            *int32
 	Height           *int32
+	Clip             *string
+	DurationMs       *int32
+	Waveform         []byte
 }
 
 // Stored file metadata. Owned by the files module.
@@ -82,6 +85,9 @@ func (q *Queries) CreateFile(ctx context.Context, arg CreateFileParams) (File, e
 		arg.PrivateChannelID,
 		arg.Width,
 		arg.Height,
+		arg.Clip,
+		arg.DurationMs,
+		arg.Waveform,
 	)
 	var i File
 	err := row.Scan(
@@ -101,6 +107,9 @@ func (q *Queries) CreateFile(ctx context.Context, arg CreateFileParams) (File, e
 		&i.Width,
 		&i.Height,
 		&i.ThumbnailOf,
+		&i.Clip,
+		&i.DurationMs,
+		&i.Waveform,
 	)
 	return i, err
 }
@@ -108,7 +117,7 @@ func (q *Queries) CreateFile(ctx context.Context, arg CreateFileParams) (File, e
 const createPendingFile = `-- name: CreatePendingFile :one
 INSERT INTO files (id, kind, owner_id, space_id, content_type, size, sha256, storage_key, name, pending)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, '', true)
-RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of
+RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of, clip, duration_ms, waveform
 `
 
 type CreatePendingFileParams struct {
@@ -153,6 +162,9 @@ func (q *Queries) CreatePendingFile(ctx context.Context, arg CreatePendingFilePa
 		&i.Width,
 		&i.Height,
 		&i.ThumbnailOf,
+		&i.Clip,
+		&i.DurationMs,
+		&i.Waveform,
 	)
 	return i, err
 }
@@ -161,7 +173,7 @@ const createThumbnail = `-- name: CreateThumbnail :one
 INSERT INTO files (id, kind, owner_id, space_id, content_type, size, sha256, storage_key, name, thumbnail_of, width, height)
 VALUES ($1, 'attachment_thumbnail', $2, $3, $4, $5, $6, $7, '', $8::uuid, $9::integer, $10::integer)
 ON CONFLICT (thumbnail_of) WHERE thumbnail_of IS NOT NULL DO NOTHING
-RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of
+RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of, clip, duration_ms, waveform
 `
 
 type CreateThumbnailParams struct {
@@ -211,12 +223,15 @@ func (q *Queries) CreateThumbnail(ctx context.Context, arg CreateThumbnailParams
 		&i.Width,
 		&i.Height,
 		&i.ThumbnailOf,
+		&i.Clip,
+		&i.DurationMs,
+		&i.Waveform,
 	)
 	return i, err
 }
 
 const deleteFile = `-- name: DeleteFile :one
-DELETE FROM files WHERE id = $1 RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of
+DELETE FROM files WHERE id = $1 RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of, clip, duration_ms, waveform
 `
 
 func (q *Queries) DeleteFile(ctx context.Context, id string) (File, error) {
@@ -239,12 +254,15 @@ func (q *Queries) DeleteFile(ctx context.Context, id string) (File, error) {
 		&i.Width,
 		&i.Height,
 		&i.ThumbnailOf,
+		&i.Clip,
+		&i.DurationMs,
+		&i.Waveform,
 	)
 	return i, err
 }
 
 const deleteFilesByIDs = `-- name: DeleteFilesByIDs :many
-DELETE FROM files WHERE id = ANY($1::uuid[]) OR thumbnail_of = ANY($1::uuid[]) RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of
+DELETE FROM files WHERE id = ANY($1::uuid[]) OR thumbnail_of = ANY($1::uuid[]) RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of, clip, duration_ms, waveform
 `
 
 // DeleteFilesByIDs takes the files' thumbnails too, returned with them
@@ -275,6 +293,9 @@ func (q *Queries) DeleteFilesByIDs(ctx context.Context, dollar_1 []string) ([]Fi
 			&i.Width,
 			&i.Height,
 			&i.ThumbnailOf,
+			&i.Clip,
+			&i.DurationMs,
+			&i.Waveform,
 		); err != nil {
 			return nil, err
 		}
@@ -324,7 +345,7 @@ func (q *Queries) ExpireFiles(ctx context.Context, ids []string) error {
 }
 
 const getFile = `-- name: GetFile :one
-SELECT id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of FROM files WHERE id = $1
+SELECT id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of, clip, duration_ms, waveform FROM files WHERE id = $1
 `
 
 func (q *Queries) GetFile(ctx context.Context, id string) (File, error) {
@@ -347,12 +368,15 @@ func (q *Queries) GetFile(ctx context.Context, id string) (File, error) {
 		&i.Width,
 		&i.Height,
 		&i.ThumbnailOf,
+		&i.Clip,
+		&i.DurationMs,
+		&i.Waveform,
 	)
 	return i, err
 }
 
 const getFilesByIDs = `-- name: GetFilesByIDs :many
-SELECT id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of FROM files WHERE id = ANY($1::uuid[])
+SELECT id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of, clip, duration_ms, waveform FROM files WHERE id = ANY($1::uuid[])
 `
 
 func (q *Queries) GetFilesByIDs(ctx context.Context, dollar_1 []string) ([]File, error) {
@@ -381,6 +405,9 @@ func (q *Queries) GetFilesByIDs(ctx context.Context, dollar_1 []string) ([]File,
 			&i.Width,
 			&i.Height,
 			&i.ThumbnailOf,
+			&i.Clip,
+			&i.DurationMs,
+			&i.Waveform,
 		); err != nil {
 			return nil, err
 		}
@@ -436,7 +463,7 @@ func (q *Queries) ListExpiringAttachments(ctx context.Context, arg ListExpiringA
 }
 
 const listFilesOlderThan = `-- name: ListFilesOlderThan :many
-SELECT id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of FROM files
+SELECT id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of, clip, duration_ms, waveform FROM files
 WHERE files.created_at < $1 AND files.id > $2
   AND NOT EXISTS (
     SELECT 1 FROM files original
@@ -481,6 +508,9 @@ func (q *Queries) ListFilesOlderThan(ctx context.Context, arg ListFilesOlderThan
 			&i.Width,
 			&i.Height,
 			&i.ThumbnailOf,
+			&i.Clip,
+			&i.DurationMs,
+			&i.Waveform,
 		); err != nil {
 			return nil, err
 		}
@@ -560,7 +590,7 @@ func (q *Queries) LockStorageQuota(ctx context.Context) error {
 const readyPendingFile = `-- name: ReadyPendingFile :one
 UPDATE files SET pending = false, content_type = $1, size = $2, sha256 = $3
 WHERE id = $4 AND pending
-RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of
+RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of, clip, duration_ms, waveform
 `
 
 type ReadyPendingFileParams struct {
@@ -597,6 +627,9 @@ func (q *Queries) ReadyPendingFile(ctx context.Context, arg ReadyPendingFilePara
 		&i.Width,
 		&i.Height,
 		&i.ThumbnailOf,
+		&i.Clip,
+		&i.DurationMs,
+		&i.Waveform,
 	)
 	return i, err
 }

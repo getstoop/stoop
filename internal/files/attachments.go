@@ -32,8 +32,9 @@ const (
 )
 
 // UploadHandler serves POST /files/upload: a multipart form with a
-// channel_id field and one file part. See docs/architecture/files.md →
-// Two upload paths, for one reason.
+// channel_id field, one file part and, for a clip, its optional fields
+// (clip.go). See docs/architecture/files.md → Two upload paths, for one
+// reason.
 func (s *Service) UploadHandler() http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost {
@@ -92,6 +93,11 @@ func (s *Service) UploadHandler() http.Handler {
 			writeError(writer, http.StatusBadRequest, "channel_id is required")
 			return
 		}
+		clip, err := parseClipFields(request.FormValue)
+		if err != nil {
+			writeError(writer, http.StatusBadRequest, err.Error())
+			return
+		}
 		// Membership, the credential's bounds and an announcement channel
 		// are chat's answer; the
 		// grant is checked here, since the handler isn't a Connect call.
@@ -145,7 +151,7 @@ func (s *Service) UploadHandler() http.Handler {
 		if private {
 			privateChannelID = channelID
 		}
-		info, err := s.storeAttachment(request, identity.UserID, spaceID, privateChannelID, part, header.Size, header.Filename)
+		info, err := s.storeAttachment(request, identity.UserID, spaceID, privateChannelID, part, header.Size, header.Filename, clip)
 		if err != nil {
 			if writeStorageFull(writer, err) {
 				return
@@ -197,7 +203,7 @@ func writeStorageFull(writer http.ResponseWriter, err error) bool {
 // an image from its header, then streams the whole part into the blob
 // store while hashing it. An image that won't measure is stored all the
 // same, with no size; one worth a thumbnail has the job queued.
-func (s *Service) storeAttachment(request *http.Request, ownerID, spaceID, privateChannelID string, part io.ReadSeeker, size int64, filename string) (Info, error) {
+func (s *Service) storeAttachment(request *http.Request, ownerID, spaceID, privateChannelID string, part io.ReadSeeker, size int64, filename string, clip clipFields) (Info, error) {
 	ctx := request.Context()
 	head := make([]byte, 512)
 	headLength, err := io.ReadFull(part, head)
@@ -223,6 +229,7 @@ func (s *Service) storeAttachment(request *http.Request, ownerID, spaceID, priva
 	if privateChannelID != "" {
 		privateChannel = &privateChannelID
 	}
+	clipKind, durationMs, waveform := clip.columns()
 	hasher := sha256.New()
 	file, err := s.storeFile(ctx, KindAttachment, io.TeeReader(part, hasher), size, contentType, func(id, key string) (dbgen.File, error) {
 		return s.recordFile(ctx, dbgen.CreateFileParams{
@@ -230,6 +237,7 @@ func (s *Service) storeAttachment(request *http.Request, ownerID, spaceID, priva
 			ContentType: contentType, Size: size, Sha256: hasher.Sum(nil), StorageKey: key,
 			Name: sanitizeFilename(filename), PrivateChannelID: privateChannel,
 			Width: width, Height: height,
+			Clip: clipKind, DurationMs: durationMs, Waveform: waveform,
 		})
 	})
 	if err != nil {

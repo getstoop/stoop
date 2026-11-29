@@ -345,7 +345,9 @@ See [runtime.md](runtime.md).
 `link_preview` | `attachment_thumbnail`), `owner_id`, optional `space_id`,
 `name`, `content_type`, `size`, `sha256`, `storage_key UNIQUE`,
 `expired_at` (set by attachment retention), optional `width` and
-`height` (an image attachment's size, read at upload), and
+`height` (an image attachment's size, read at upload), optional
+`clip` (`voice` | `camera` | `screen`), `duration_ms` and `waveform` (a
+recording made in the composer, as its sender's device described it), and
 `thumbnail_of` (a thumbnail's original, `ON DELETE CASCADE`, unique). The bytes live in the blob store
 under `storage_key`; this table is the record of truth for everything
 *about* them, including the content type used to serve them. See

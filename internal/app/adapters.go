@@ -144,6 +144,7 @@ func (d fileDirectory) GetFiles(ctx context.Context, ids []string) ([]chat.FileR
 			ID: f.ID, Kind: string(f.Kind), OwnerID: f.OwnerID, SpaceID: f.SpaceID, PrivateChannelID: f.PrivateChannelID,
 			Name: f.Name, ContentType: f.ContentType, Size: f.Size, Expired: f.Expired,
 			Width: f.Width, Height: f.Height, ThumbnailFileID: f.ThumbnailFileID,
+			Clip: f.Clip, DurationMs: f.DurationMs, Waveform: f.Waveform,
 		}
 	}
 	return out, nil

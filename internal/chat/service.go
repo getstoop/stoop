@@ -81,12 +81,24 @@ type FileRecord struct {
 	Width, Height int32
 	// ThumbnailFileID: the image's smaller copy; "" when it has none.
 	ThumbnailFileID string
+	// Clip: "voice", "camera" or "screen" for a recording made in the
+	// composer; "" for any other file.
+	Clip string
+	// DurationMs: a clip's length; 0 when unknown.
+	DurationMs int32
+	// Waveform: a voice clip's loudness, one byte per bar; nil when it
+	// has none.
+	Waveform []byte
 }
 
-// label is how a preview names the file.
+// label is how a preview names the file: a clip by its kind and length,
+// anything else by its name.
 func (r FileRecord) label() string {
 	if r.Expired {
 		return "Expired attachment"
+	}
+	if clip := clipLabel(r.Clip, r.DurationMs); clip != "" {
+		return clip
 	}
 	return r.Name
 }

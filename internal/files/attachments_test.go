@@ -22,10 +22,19 @@ import (
 // status and decoded JSON body.
 func (f *fixture) upload(t *testing.T, user, channelID, filename string, body []byte) (int, map[string]any) {
 	t.Helper()
+	return f.uploadWith(t, user, channelID, filename, body, nil)
+}
+
+// uploadWith is upload with more form fields beside the file.
+func (f *fixture) uploadWith(t *testing.T, user, channelID, filename string, body []byte, fields map[string]string) (int, map[string]any) {
+	t.Helper()
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
 	if channelID != "" {
 		_ = w.WriteField("channel_id", channelID)
+	}
+	for name, value := range fields {
+		_ = w.WriteField(name, value)
 	}
 	part, err := w.CreateFormFile("file", filename)
 	if err != nil {
