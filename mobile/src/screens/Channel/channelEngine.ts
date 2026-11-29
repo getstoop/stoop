@@ -21,7 +21,7 @@ import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { AppState } from "react-native";
 import { setChannelMuted } from "../../api/channels";
-import { type LocalFile, uploadAttachment } from "../../api/files";
+import { cancelUpload, type LocalFile, type UploadOptions, uploadAttachment } from "../../api/files";
 import {
   ChannelGone,
   deleteMessage,
@@ -1010,10 +1010,16 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     },
 
     // A file picked in the composer, uploaded for this channel (api/files)
-    // for a send to claim by id, stopped by the signal. Nothing reaches the
-    // log; a refusal is the composer's to show on the file.
-    upload(file: LocalFile, signal?: AbortSignal): Promise<UploadedFile> {
-      return uploadAttachment(server.origin, state.token, channelId, file, signal);
+    // for a send to claim by id, stopped by the options' signal. Nothing
+    // reaches the log; a refusal is the composer's to show on the file.
+    upload(file: LocalFile, options?: UploadOptions): Promise<UploadedFile> {
+      return uploadAttachment(server.origin, state.token, channelId, file, options);
+    },
+
+    // An upload in parts that failed and will not be tried again, removed
+    // from the server.
+    cancelUpload(uploadId: string): void {
+      void cancelUpload(server.origin, state.token, uploadId);
     },
   };
   return self;

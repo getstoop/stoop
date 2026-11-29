@@ -218,6 +218,25 @@ for the whole file. The composer's item shows a bar and a percentage for
 a file sent in parts, "reconnecting…" while the loop waits, and Retry on
 any failed file it still holds.
 
+The phone app's `uploadAttachment` (`mobile/src/api/files.ts`) picks the
+same way, per server: it reads `upload_part_bytes` from each server's
+`GetInstanceStatus`, and one that reports none, a server from before
+chunked uploads, gets the multipart request for every file. For the loop
+it reads a part from the file's local uri into a byte array (a file
+handle, its offset set, closed after each part) and sends it with
+`fetch`, so it holds one part in memory where the multipart request on
+iOS holds the whole body. The size comes from the picker, or from the
+file when the picker gave none. That `fetch` reports no upload progress,
+so in place of an idle watchdog each part has a deadline of five
+minutes, which a 16 MiB part meets on an uplink of about 450 kbit/s; a
+part that misses it is a failure like any other, and the loop asks for
+the count and carries on. The same happens to a part the system cut off
+by suspending the app: nothing uploads in the background, and the upload
+carries on when the app is back, unless the hour has passed and the
+server has removed it. The item shows a bar and a percentage,
+"Reconnecting…" while the loop waits, and a retry button on a failed
+file the server still holds an upload for.
+
 ## Content types are sniffed, never trusted
 
 The client's declared type and the filename extension are both ignored. The

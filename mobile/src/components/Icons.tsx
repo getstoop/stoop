@@ -606,6 +606,26 @@ export function PaperclipIcon({ color, size = 14 }: IconProps) {
   );
 }
 
+// Try again, on a file whose upload failed: an arrow most of the way
+// round, as the upload states mockup draws it.
+export function RetryIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 18 18"
+      fill="none"
+      stroke={color}
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <Path d="M15 9a6 6 0 1 1-1.8-4.3" />
+      <Path d="M15 2.5v3.5h-3.5" />
+    </Svg>
+  );
+}
+
 // The channel header's Search where it isn't a bar button item, and the
 // search screen's field: web's magnifier at its 2.2 stroke.
 export function SearchIcon({ color, size = 20 }: IconProps) {

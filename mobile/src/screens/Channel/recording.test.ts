@@ -197,6 +197,19 @@ describe("the files a send takes", () => {
     expect(kept.map((item) => item.key)).toEqual(["failed-clip"]);
   });
 
+  it("keeps a file sent in parts whose upload failed, which the server holds some of", () => {
+    const failedParts = { key: "parts", uri: "file:///picker/big.mov", error: "upload failed", uploadId: "up-1" };
+    const partsDone = { key: "done", uri: "file:///picker/done.mov", fileId: "4", uploadId: "up-2" };
+    expect(canRetry(failedParts)).toBe(true);
+    expect(canRetry(partsDone)).toBe(false);
+    expect(isRecording(failedParts)).toBe(false);
+    const { sent, kept } = splitPending([photo, failedPhoto, failedParts, partsDone]);
+    expect(sent.map((item) => item.key)).toEqual(["photo", "failed-photo", "done"]);
+    expect(kept.map((item) => item.key)).toEqual(["parts"]);
+    // Never the app's to delete.
+    expect(recordingUris([failedParts])).toEqual([]);
+  });
+
   it("takes nothing from an empty composer", () => {
     expect(splitPending([])).toEqual({ sent: [], kept: [] });
   });
