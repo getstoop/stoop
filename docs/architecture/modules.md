@@ -49,6 +49,13 @@ cap and every entry a ttl. `internal/app` opens the backend and hands it
 to the modules; today that is the in-process one, and a shared one would
 be another backend wired in the same place.
 
+Locks are the exception. A store may evict or expire an entry, and a lock
+that vanishes while it is held lets a second holder in. The files module
+keeps the lock and running hash of each unfinished upload in a map of its
+own (`internal/files/upload_state.go`), bounded by the unfinished uploads
+an account may have and pruned when one ends
+([files.md](files.md#chunked-uploads)).
+
 `internal/app` is neither. It is the composition root, and it is allowed to
 know everything.
 
