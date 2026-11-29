@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Keyboard } from "react-native";
 import { errorText } from "../../api/errors";
 import type { LocalFile } from "../../api/files";
+import { afterKeyboard } from "./afterKeyboard";
 import type { AttachChoice, AttachSource } from "./AttachSheet";
 import { type Picked, type PickResult, type PickSource, pickFrom } from "./pickers";
 import { canRetry, FULL, recordingUris, splitPending } from "./recording";
@@ -190,22 +191,32 @@ export function useAttachments(
   // The card's Camera button: the keyboard goes, the system camera
   // takes a video, and the card comes back, with the clip or with why
   // there is none. One at a time: a second press while the camera is
-  // on its way up is dropped.
-  const filming = useRef(false);
+  // on its way up is dropped. `filming` is that, from the press until
+  // the camera has answered, for the composer to keep the microphone
+  // off meanwhile; `filmingNow` is the same as of this moment.
+  const filmingRef = useRef(false);
+  const [filming, setFilming] = useState(false);
   const recordCamera = async () => {
-    if (filming.current) return;
+    if (filmingRef.current) return;
     if (latest.current.length >= MAX_ATTACHMENTS) {
       setNotice(FULL);
       return;
     }
-    filming.current = true;
+    filmingRef.current = true;
+    setFilming(true);
     Keyboard.dismiss();
     try {
       await pick("cameraClip");
     } finally {
-      filming.current = false;
+      filmingRef.current = false;
+      if (mounted.current) setFilming(false);
     }
-    if (mounted.current) reopenLatest.current();
+    // Once the keyboard put away above has gone: an answer that comes
+    // at once (the camera refused) would otherwise open the card under
+    // a keyboard still hiding, which closes it again on Android.
+    afterKeyboard(() => {
+      if (mounted.current) reopenLatest.current();
+    });
   };
 
   // A send's files, cleared from the composer as it goes (a clip that
@@ -257,6 +268,8 @@ export function useAttachments(
     sheetClosed,
     remove,
     recordCamera,
+    filming,
+    filmingNow: () => filmingRef.current,
     addClip,
     retry,
     take,

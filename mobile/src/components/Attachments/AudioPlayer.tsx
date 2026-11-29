@@ -33,7 +33,8 @@ import { audioLabel, audioTime, isVoiceClip, positionLabel, positionWords, voice
 // sought on as the track is, the time against the length the clip
 // carries ("0:15 / 0:42", before the player has read the file too), and
 // a speed button, 1x, 1.5x, 2x, for every voice clip (audio.ts). One
-// with no bars keeps the plain track.
+// with no bars keeps the plain track. A try that failed has no speed
+// button, its words taking the room.
 export default function AudioPlayer({
   attachment,
   width,
@@ -124,7 +125,8 @@ export default function AudioPlayer({
               ? voiceClipTime(position, total)
               : audioTime(!!state, position, duration)}
         </Text>
-        {voiceClip && (
+        {/* Not beside "Couldn't play": the words need its room. */}
+        {voiceClip && !(failed && !state) && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={speedWords(speed)}
@@ -134,7 +136,9 @@ export default function AudioPlayer({
             style={({ pressed }) => [styles.speed, pressed && styles.down]}
           >
             <View style={styles.speedChip}>
-              <Text style={styles.speedText}>{speedLabel(speed)}</Text>
+              <Text style={styles.speedText} numberOfLines={1}>
+                {speedLabel(speed)}
+              </Text>
             </View>
           </Pressable>
         )}
@@ -232,6 +236,7 @@ function makeStyles(theme: Theme) {
       paddingRight: 4,
     },
     speed: {
+      flexShrink: 0,
       width: SPEED,
       height: BUTTON,
       alignItems: "center",

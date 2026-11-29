@@ -123,9 +123,6 @@ function makeStyles(theme: Theme) {
       borderColor: theme.border,
       backgroundColor: theme.raised,
     },
-    // Web's .attachment-bar, over the foot. Its background is the canvas
-    // at 85% (a color-mix in attachments.css, which the generator can't
-    // carry): the hex's alpha byte.
     // The length over the bar, along the tile's foot.
     foot: {
       position: "absolute",
@@ -150,6 +147,9 @@ function makeStyles(theme: Theme) {
       fontWeight: "600",
       fontVariant: ["tabular-nums"],
     },
+    // Web's .attachment-bar, over the foot. Its background is the canvas
+    // at 85% (a color-mix in attachments.css, which the generator can't
+    // carry): the hex's alpha byte.
     bar: {
       flexDirection: "row",
       alignItems: "center",

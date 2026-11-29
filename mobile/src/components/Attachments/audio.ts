@@ -30,7 +30,9 @@ import { isVoiceClip } from "./words";
 //
 // A voice clip in the timeline plays at the speed picked on any clip's
 // player (clipSpeed.ts: 1x, 1.5x, 2x, kept while the app runs), its
-// pitch kept (expo-video's default). Every other file, and the
+// pitch kept: `preservesPitch` is set on its player, since expo-video
+// keeps the pitch by default on iOS only, and on Android a rate would
+// otherwise raise it. Every other file, and the
 // composer's pending clip, plays at 1x and its player's rate is never
 // touched. The rate is only ever set on a player that is to play: on
 // iOS expo-video sets AVPlayer's rate with it, which starts a paused
@@ -219,6 +221,9 @@ export class AudioPlayback {
     ];
     this.player = player;
     this.set({ fileId, playing: true, position: 0, duration: this.durationOf(fileId) });
+    // Before any rate: Android works its pitch out from this as the
+    // rate is set.
+    if (this.voiceClip) player.preservesPitch = true;
     const rate = rateFor(this.voiceClip);
     if (rate !== 1) player.playbackRate = rate;
     player.play();

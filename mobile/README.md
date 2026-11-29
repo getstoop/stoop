@@ -394,8 +394,9 @@ import a screen; the screens themselves live in `src/screens`, so
     discards it.
   - **A recording takes one of the ten files** as it starts: with ten
     held the button is dimmed and a press says there is no room, and
-    nothing can be picked while one runs. It is dimmed too during an
-    edit, and while a send is out. What the button says is a line in
+    nothing can be picked while one runs. It is disabled during an
+    edit, while a send is out and while the camera button's camera is
+    coming up or open. What the button says is a line in
     the card, gone when the card closes or a message is sent.
   - **A cap too small for a second of sound** says "This server's file
     size limit is too small for a clip.", in web's words.
@@ -433,10 +434,18 @@ import a screen; the screens themselves live in `src/screens`, so
   app's (`recording.ts` `isRecording` is true of a voice clip alone), so
   nothing of a voice clip's applies: it is never deleted by the app, a
   failed upload has no Try again and goes with the send to be dropped,
-  and it does not play in the strip. What plays is paused as the button
-  is pressed. With ten files held the button is dimmed and a press says
-  there is no room; it is dimmed too during an edit, while a send is
-  out and while a voice clip is recorded. It says "Record a camera clip"
+  and it does not play in the strip. What plays is paused as the camera
+  is opened. Nothing is recorded in a call, of any kind, so the button
+  follows the microphone's rules (`cameraBlocked` is `micBlocked`): in a
+  call, and until one left has closed, it is dimmed and a press says
+  "Leave the call to record"; while another composer records, "Already
+  recording"; with ten files held, that there is no room. A press that
+  only says why pauses nothing. The attach sheet's Camera has none of
+  these rules but the ten files. The microphone and the camera are both
+  disabled during an edit, while a send is out, and from the press of
+  either until it is done with (the recorder starting, recording or
+  stopping; the camera on its way up or open), so the two never run
+  together (`captureOff`). It says "Record a camera clip"
   to a screen reader, and the held clip reads "Camera clip, 0:18"
   (`pendingName`). The simulator's camera takes nothing, so this is
   checked on a phone.
@@ -569,14 +578,19 @@ import a screen; the screens themselves live in `src/screens`, so
   `clipTimes`, before the player has read the file too), and a speed
   button. A tap or a drag across the bars seeks as on the track, once
   it has started. The speed cycles 1x, 1.5x, 2x (`nextSpeed`) for every
-  voice clip, pitch kept, and is kept for as long as the app runs
+  voice clip, with the pitch kept on both platforms (`preservesPitch`
+  is set on a voice clip's player: `expo-video` keeps the pitch by
+  default on iOS only, and on Android a rate would otherwise raise it),
+  and is kept for as long as the app runs
   (`Attachments/clipSpeed.ts`; web keeps its own in the browser); an
   ordinary audio file always plays at 1x on its plain track, and so
   does the composer's pending clip. The rate is set only on a player
   that is to play, since on iOS `expo-video` sets AVPlayer's rate with
   it and that starts a paused one: a speed picked while a clip is
   paused reaches it as it resumes. A clip with no bars keeps the plain
-  track, with the time and the speed. To a screen reader: "Play voice
+  track, with the time and the speed. One that couldn't play says so in
+  the time's place with no speed button beside it, until Play is tapped
+  again. To a screen reader: "Play voice
   clip" or "Pause voice clip", the bars an adjustable "Position in
   voice clip" with "15 seconds of 42", and "Playback speed, 1.5 times".
   The screen plays one
@@ -2203,7 +2217,8 @@ composer's `cardKeyboard.ts` (which of a keyboard's goings close the
 card on Android) and `recording.ts` (a voice clip's level, bars, time and limit,
 why the microphone can't record, what is kept of a recording and what a
 send takes of the files held), `cameraClip.ts` (a camera's video marked
-a clip, what its upload says, when the button has no room) and
+a clip, what its upload says, why the button can't take one and when
+it and the microphone are off) and
 `useVoiceRecorder.ts` (over a recorder
 faked in memory: Stop, Discard, the limit, a call joined, a covered
 screen, the background, a refusal, one recording at a time, a recording
