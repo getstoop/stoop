@@ -1,37 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
-import { reduceWaveform, wavBytes } from "../../core/clips";
 import type { PendingAttachment } from "../AttachmentStrip";
+import {
+  STORY_CLIP_SECONDS,
+  storyClipSound,
+  storyClipWaveform,
+} from "../ClipPlayer/storyClip";
 import { PendingClip } from "./PendingClip";
 
 // A recorded voice clip among the composer's files, in each of its
-// states. The sound is a tone written here, so play works with no
-// microphone.
-
-const SECONDS = 3;
-const RATE = 16_000;
-
-function tone(): Blob {
-  const samples = Int16Array.from({ length: SECONDS * RATE }, (_, index) => {
-    // A beep each half second.
-    const loud = (index / RATE) % 0.5 < 0.2 ? 0.4 : 0;
-    return Math.round(
-      loud * 32767 * Math.sin((2 * Math.PI * 440 * index) / RATE),
-    );
-  });
-  return new Blob([wavBytes(samples, RATE).buffer as ArrayBuffer], {
-    type: "audio/wav",
-  });
-}
-
-const waveform = reduceWaveform(
-  Array.from({ length: 300 }, (_, index) =>
-    (index / 100) % 0.5 < 0.2 ? 0.5 + 0.4 * Math.sin(index) ** 2 : 0.04,
-  ),
-);
+// states.
 
 function Clip({ change }: { change: Partial<PendingAttachment> }) {
-  const [previewUrl] = useState(() => URL.createObjectURL(tone()));
+  const [previewUrl] = useState(() => URL.createObjectURL(storyClipSound()));
   useEffect(() => () => URL.revokeObjectURL(previewUrl), [previewUrl]);
   const item: PendingAttachment = {
     key: "clip",
@@ -40,7 +21,11 @@ function Clip({ change }: { change: Partial<PendingAttachment> }) {
     contentType: "audio/mp4",
     previewUrl,
     fileId: "file",
-    clip: { kind: "voice", durationMs: SECONDS * 1000, waveform },
+    clip: {
+      kind: "voice",
+      durationMs: STORY_CLIP_SECONDS * 1000,
+      waveform: storyClipWaveform,
+    },
     ...change,
   };
   return (

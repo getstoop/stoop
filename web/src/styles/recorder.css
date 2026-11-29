@@ -1,5 +1,6 @@
 /* ---- Clips: recording one in the composer (components/Recorder/), and
-   the recorded clip among the composer's files. ---- */
+   the recorded clip among the composer's files. Playing one is
+   clips.css. ---- */
 
 /* The microphone in the composer's row: dimmed while a recording cannot
    start, with the reason in its tooltip. */
@@ -135,63 +136,31 @@
   font-size: var(--text-sm);
 }
 
-/* A voice clip among the composer's files: wider than a file's chip, to
-   hold its bars, which give way when there is no room. */
+/* A voice clip among the composer's files: its player (clips.css) in
+   place of a file's chip, as wide as a sent clip's, the bars giving way
+   when there is no room. */
 .attachment-strip .pending.pending-clip {
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  width: var(--md-attachment-voice-width);
   max-width: 100%;
+}
+
+/* Why the upload failed and Try again, on a line of their own. */
+.pending-clip-failure {
+  display: flex;
+  flex-basis: 100%;
+  align-items: baseline;
+  gap: 8px;
   min-width: 0;
-}
-
-.pending-clip .pending-clip-play {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-pill);
-  background: var(--raised);
-  color: var(--text);
-}
-
-.pending-clip .pending-clip-play:hover {
-  background: var(--border);
-}
-
-.pending-clip .pending-meta {
-  font-variant-numeric: tabular-nums;
-}
-
-.pending-clip.failed .pending-meta {
-  flex: none;
-  color: var(--text-muted);
+  font-size: var(--text-sm);
 }
 
 .pending-clip-error {
   min-width: 0;
   color: var(--danger);
-  font-size: var(--text-sm);
 }
 
-.pending-clip button.link {
+.pending-clip-failure button.link {
   flex: none;
-  font-size: var(--text-sm);
-}
-
-/* A clip's 64 bars, each as tall as its loudness, about the middle. */
-.waveform-bars {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  /* off-scale: 64 bars of 2px a hair apart, 191px in all. */
-  gap: 1px;
-  min-width: 0;
-  height: 24px;
-  overflow: hidden;
-}
-
-.waveform-bars > span {
-  flex: none;
-  width: 2px;
-  height: calc(2px + var(--level) * 22px);
-  /* off-scale: a 2px bar; the smallest radius token would make it a pill. */
-  border-radius: 1px;
-  background: var(--text-muted);
 }

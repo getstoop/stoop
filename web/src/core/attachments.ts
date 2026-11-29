@@ -4,6 +4,7 @@
 // shown, and how a received file is drawn.
 
 import type { Attachment, Message } from "../gen/stoop/chat/v1/message_pb";
+import { clipLabel } from "./clips";
 
 // The server's own cap on one file when the operator sets none
 // (GetInstanceStatus max_upload_bytes is the one in force).
@@ -129,6 +130,12 @@ export function attachmentKind(attachment: Attachment): AttachmentKind {
   if (isPlayableAudio(attachment.contentType)) return "audio";
   if (isInlineImage(attachment.contentType)) return "image";
   return "file";
+}
+
+// What a file is called where it is drawn: a clip by its kind and length
+// ("Voice clip, 1:04"), anything else by its name.
+export function attachmentLabel(attachment: Attachment): string {
+  return clipLabel(attachment.clip, attachment.durationMs) || attachment.name;
 }
 
 // What a preview steps through: the images and videos of a message
