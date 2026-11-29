@@ -10,11 +10,15 @@ import {
   clipKindName,
   clipLabel,
   clipLength,
+  clipLengthWords,
   clipLimitMs,
   clipName,
+  clipPlace,
   clipProgress,
+  clipSizeWords,
   clock,
   reduceWaveform,
+  sentenceStart,
   WAVEFORM_BARS,
   wavBytes,
 } from "./clips";
@@ -45,11 +49,89 @@ describe("clipFormat", () => {
       ]),
     ).toEqual({ mimeType: "video/mp4;codecs=avc1.42E01F,mp4a.40.2" });
     expect(
-      clipFormat("screen", ["video/mp4;codecs=avc1.42E01F,mp4a.40.2"]),
-    ).toEqual({ mimeType: "video/mp4;codecs=avc1.42E01F,mp4a.40.2" });
+      clipFormat("screen", ["video/mp4;codecs=avc1.640028,mp4a.40.2"]),
+    ).toEqual({ mimeType: "video/mp4;codecs=avc1.640028,mp4a.40.2" });
     expect(clipFormat("screen", ["video/mp4"])).toBeNull();
     expect(clipFormat("camera", ["video/webm"])).toBeNull();
     expect(clipFormat("screen", [])).toBeNull();
+  });
+
+  it("asks each picture for the level that holds it", () => {
+    // A camera's 720p type does not make a screen recordable, nor the
+    // other way round.
+    expect(
+      clipFormat("screen", ["video/mp4;codecs=avc1.42E01F,mp4a.40.2"]),
+    ).toBeNull();
+    expect(
+      clipFormat("camera", ["video/mp4;codecs=avc1.640028,mp4a.40.2"]),
+    ).toBeNull();
+  });
+});
+
+describe("clipLengthWords", () => {
+  it("says minutes and seconds, each singular when one", () => {
+    expect(clipLengthWords(151_000)).toBe("2 minutes 31 seconds");
+    expect(clipLengthWords(61_000)).toBe("1 minute 1 second");
+    expect(clipLengthWords(60_000)).toBe("1 minute");
+    expect(clipLengthWords(300_000)).toBe("5 minutes");
+    expect(clipLengthWords(45_000)).toBe("45 seconds");
+  });
+
+  it("rounds to the nearest second and is never nothing", () => {
+    expect(clipLengthWords(59_600)).toBe("1 minute");
+    expect(clipLengthWords(1_499)).toBe("1 second");
+    expect(clipLengthWords(200)).toBe("1 second");
+    expect(clipLengthWords(0)).toBe("1 second");
+  });
+});
+
+describe("clipSizeWords", () => {
+  const MB = 1024 * 1024;
+
+  it("says whole megabytes, and kilobytes under one", () => {
+    expect(clipSizeWords(27.4 * MB)).toBe("27 MB");
+    expect(clipSizeWords(MB)).toBe("1 MB");
+    expect(clipSizeWords(640 * 1024)).toBe("640 KB");
+    expect(clipSizeWords(10)).toBe("1 KB");
+  });
+});
+
+describe("clipPlace", () => {
+  it("names a channel as given, a conversation by who is in it", () => {
+    expect(clipPlace({ name: "#general" })).toBe("#general");
+    expect(clipPlace({ name: "Bea", conversation: true })).toBe(
+      "your conversation with Bea",
+    );
+    expect(
+      clipPlace({ name: "Ada (you)", conversation: true, notes: true }),
+    ).toBe("your notes");
+  });
+
+  it("names a thread as one in its conversation", () => {
+    expect(clipPlace({ name: "#general", thread: true })).toBe(
+      "a thread in #general",
+    );
+    expect(clipPlace({ name: "Bea", conversation: true, thread: true })).toBe(
+      "a thread in your conversation with Bea",
+    );
+  });
+
+  it("is nothing for a place with no name yet", () => {
+    expect(clipPlace({ name: "" })).toBe("");
+    expect(clipPlace({ name: " ", conversation: true })).toBe("");
+    expect(clipPlace({ name: "", thread: true })).toBe("");
+    expect(clipPlace({ name: "", conversation: true, notes: true })).toBe(
+      "your notes",
+    );
+  });
+});
+
+describe("sentenceStart", () => {
+  it("capitalises a place that starts a sentence", () => {
+    expect(sentenceStart("your notes")).toBe("Your notes");
+    expect(sentenceStart("a thread in #general")).toBe("A thread in #general");
+    expect(sentenceStart("#general")).toBe("#general");
+    expect(sentenceStart("")).toBe("");
   });
 });
 

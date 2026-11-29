@@ -7,6 +7,9 @@ const openModals: symbol[] = [];
 // and an optional footer of actions. Escape and a click on the scrim
 // close it; focus moves inside on open and back to where it was on
 // close. Content decides its own layout (a form, a list, a paragraph).
+// With dismissable false there is no close button and Escape and the
+// scrim do nothing: the dialog goes only when one of its own actions
+// ends it, for content too costly to lose to a stray key.
 export function Modal({
   title,
   onClose,
@@ -14,9 +17,12 @@ export function Modal({
   footer,
   small,
   kind,
+  dismissable = true,
 }: {
   title: string;
+  // Not called while dismissable is false.
   onClose: () => void;
+  dismissable?: boolean;
   children: ReactNode;
   footer?: ReactNode;
   // A narrower panel for a question with one answer.
@@ -30,7 +36,7 @@ export function Modal({
   // Escape closes the topmost modal only: a notice over a dialog that
   // shows a secret once must not take that dialog with it.
   const close = useRef(onClose);
-  close.current = onClose;
+  close.current = dismissable ? onClose : () => {};
   useEffect(() => {
     const id = Symbol();
     openModals.push(id);
@@ -68,7 +74,7 @@ export function Modal({
     <div
       className="modal-backdrop"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) close.current();
       }}
     >
       <div
@@ -82,14 +88,16 @@ export function Modal({
       >
         <header className="modal-header">
           <h2 id={titleId}>{title}</h2>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            ✕
-          </button>
+          {dismissable && (
+            <button
+              type="button"
+              className="icon-button"
+              onClick={onClose}
+              aria-label="Close"
+            >
+              ✕
+            </button>
+          )}
         </header>
         {children}
         {footer && <footer className="modal-actions">{footer}</footer>}

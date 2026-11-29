@@ -1,6 +1,16 @@
 import type { Page } from "@playwright/test";
 import { BASE } from "../e2e/seed.mjs";
-import { COMPOSER, expect, rowByText, seed, signIn, test } from "./lib";
+import {
+  acceptDialog,
+  COMPOSER,
+  channelLink,
+  expect,
+  hasVoice,
+  rowByText,
+  seed,
+  signIn,
+  test,
+} from "./lib";
 
 // Voice clips (STOOP-566, STOOP-567): record one in the composer from
 // Chrome's fake microphone (the launch args are in playwright.config.ts),
@@ -590,4 +600,590 @@ test("clips: a refused camera says so in the dialog, which stays open", async ({
   expect(asked, "listing the devices asks for nothing more").toBe(1);
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
+});
+
+// Screen recordings (STOOP-569) are H.264 and AAC in MP4 or nothing, as
+// camera clips are, at the level a 1080p picture needs. The screen is
+// Chrome's fake one, handed over without a picker (playwright.config.ts).
+// The case that encodes skips where the browser cannot; the cases after
+// it put a stand-in where the encoder would be, so that everything
+// around the recording runs everywhere.
+const SCREEN_TYPE = "video/mp4;codecs=avc1.640028,mp4a.40.2";
+
+const screenButton = (page: Page) =>
+  page.getByRole("button", { name: "Record your screen" });
+
+// The browser says it can record anything, and its recorder writes a
+// few bytes at the stop: no encoder is needed for what happens around a
+// recording.
+function standInRecorder() {
+  class StandIn {
+    state = "inactive";
+    ondataavailable: ((event: { data: Blob }) => void) | null = null;
+    onstop: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    static isTypeSupported() {
+      return true;
+    }
+    start() {
+      this.state = "recording";
+    }
+    stop() {
+      if (this.state === "inactive") return;
+      this.state = "inactive";
+      setTimeout(() => {
+        this.ondataavailable?.({
+          data: new Blob(["not a real recording"], { type: "video/mp4" }),
+        });
+        this.onstop?.();
+      }, 0);
+    }
+  }
+  (window as unknown as { MediaRecorder: unknown }).MediaRecorder = StandIn;
+}
+
+// A press on one of the review's buttons, which ignore presses for a
+// moment after the dialog appears. A press that took may close the
+// dialog only after this try has given up, and Add changes its words
+// meanwhile, so each try first looks whether the dialog has gone.
+async function pressUntilClosed(page: Page, name: string) {
+  const dialog = page.getByRole("dialog", { name: "Screen recording" });
+  await expect(async () => {
+    if ((await dialog.count()) === 0) return;
+    await dialog.getByRole("button", { name }).click({ timeout: 1000 });
+    await expect(dialog).toHaveCount(0, { timeout: 1000 });
+  }).toPass();
+}
+
+test("clips: recording the screen and sending it", async ({ browser }) => {
+  const { tokens, channels } = await seed({ channels: ["general"] });
+
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada);
+  await expect(A.locator(COMPOSER)).toBeVisible();
+  const can = await A.evaluate(
+    (type) => MediaRecorder.isTypeSupported(type),
+    SCREEN_TYPE,
+  );
+  if (!can) {
+    await expect(
+      screenButton(A),
+      "no screen button where the recording cannot be made",
+    ).toHaveCount(0);
+  }
+  test.skip(!can, "this browser cannot record H.264 and AAC in MP4");
+  const B = await (await browser.newContext()).newPage();
+  await signIn(B, tokens.bea);
+  await expect(B.locator(COMPOSER)).toBeVisible();
+
+  const upload = A.waitForResponse((response) =>
+    response.url().endsWith("/files/upload"),
+  );
+
+  // --- record: no dialog first, the pill at once
+  await screenButton(A).click();
+  const pill = A.getByRole("region", { name: "Screen recording" });
+  await expect(pill).toContainText("Recording your screen");
+  await expect(pill, "the pill names where it is for").toContainText(
+    "for #general",
+  );
+  await expect(pill, "the pill shows the limit").toContainText("of 5:00");
+  await expect(
+    pill.getByRole("button", { name: "Mute microphone" }),
+    "the microphone joins the recording",
+  ).toBeVisible();
+  // At least two seconds: a probe can miss the second it first shows.
+  await expect(
+    pill.getByRole("timer"),
+    "the time counts up past two seconds",
+  ).toHaveText(/^0:0[2-9]$/);
+
+  // --- stop: the clip to look at, then into the message
+  await pill.getByRole("button", { name: "Stop" }).click();
+  const dialog = A.getByRole("dialog", { name: "Screen recording" });
+  await expect(dialog).toBeVisible();
+  await expect(pill, "the pill goes when the recording ends").toHaveCount(0);
+  await expect(dialog.locator(".camera-clip-length")).toHaveText(
+    /^[2-9] seconds, \d+ (KB|MB) · Download$/,
+  );
+  await expect(
+    dialog.getByRole("link", { name: "Download" }),
+    "the recording can be saved from the review",
+  ).toHaveAttribute("download", /^Screen recording .*\.mp4$/);
+  await expect(dialog).toContainText(
+    "Nothing is sent until you press Send in the message.",
+  );
+  await expect
+    .poll(
+      () =>
+        dialog
+          .locator("video")
+          .evaluate((element: HTMLVideoElement) => element.duration),
+      { message: "the review plays the recording, which has a length" },
+    )
+    .toBeGreaterThan(1.5);
+  await expect(
+    A.locator(".attachment-strip"),
+    "nothing is attached before Add",
+  ).toHaveCount(0);
+  await pressUntilClosed(A, "Add to message in #general");
+  const pending = A.locator(".attachment-strip .pending-clip.pictured");
+  await expect(pending, "the pending clip is named").toContainText(
+    "Screen recording",
+  );
+  await expect(pending.locator(".pending-meta")).toHaveText(/^0:0[2-9]$/);
+  await expect(
+    A.locator(".attachment-strip .pending-clip.pictured.ready"),
+    "the clip uploads at once",
+  ).toBeVisible();
+
+  const uploaded = (await (await upload).json()) as {
+    name: string;
+    contentType: string;
+  };
+  expect(uploaded.name, "the file is named as a screen recording").toMatch(
+    /^Screen recording \d{4}-\d\d-\d\d \d\d\.\d\d\.mp4$/,
+  );
+  expect(uploaded.contentType, "the clip is stored as MP4 video").toBe(
+    "video/mp4",
+  );
+
+  // --- send
+  await A.locator(COMPOSER).click();
+  await A.keyboard.type("watch this");
+  await A.locator(".composer").getByRole("button", { name: "Send" }).click();
+  await expect(
+    A.locator(".attachment-strip"),
+    "the pending strip clears after send",
+  ).toHaveCount(0);
+  for (const page of [A, B]) {
+    const row = page.locator(".message", {
+      has: page.locator(".message-content", { hasText: "watch this" }),
+    });
+    const video = row.locator(".attachment-video");
+    await expect(
+      video.getByRole("button", { name: /^Play / }),
+      "the message has the recording as a video",
+    ).toBeVisible();
+    await expect(
+      video.locator(".attachment-video-length"),
+      "the video wears the recording's length",
+    ).toHaveText(/^0:0[2-9]$/);
+    await expect
+      .poll(
+        () =>
+          video
+            .locator("video")
+            .evaluate((element: HTMLVideoElement) => element.duration),
+        { message: "the sent recording's file has a length" },
+      )
+      .toBeGreaterThan(1.5);
+  }
+
+  const listed = await fetch(`${BASE}/stoop.chat.v1.ChatService/ListMessages`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${tokens.bea}`,
+    },
+    body: JSON.stringify({ channelId: channels.general }),
+  });
+  const { messages } = (await listed.json()) as {
+    messages: { attachments?: { clip?: string; durationMs?: number }[] }[];
+  };
+  const clip = messages.flatMap((message) => message.attachments ?? [])[0];
+  expect(clip?.clip, "the attachment is a screen recording").toBe(
+    "CLIP_KIND_SCREEN",
+  );
+  expect(
+    (clip?.durationMs ?? 0) >= 2000 && (clip?.durationMs ?? 0) < 10_000,
+    `the attachment carries the recording's length (${clip?.durationMs})`,
+  ).toBe(true);
+});
+
+test("clips: a screen recording follows the member and comes back to its composer", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general", "random"] });
+  const context = await browser.newContext();
+  await context.addInitScript(standInRecorder);
+  const page = await context.newPage();
+  await signIn(page, tokens.ada);
+  await channelLink(page, "general").click();
+  await expect(page).toHaveURL(/\/c\//);
+  await expect(page.locator(COMPOSER)).toBeVisible();
+  const origin = page.url();
+
+  await screenButton(page).click();
+  const pill = page.getByRole("region", { name: "Screen recording" });
+  await expect(pill).toContainText("for #general");
+  for (const name of ["Record a voice clip", "Record a camera clip"]) {
+    await expect(
+      page.getByRole("button", { name }),
+      "the screen recording is the app's one recording",
+    ).toHaveAttribute("aria-disabled", "true");
+  }
+  // The words are not held up by a recording that may run for minutes.
+  await page.locator(COMPOSER).click();
+  await page.keyboard.type("sent while recording");
+  await page.keyboard.press("Enter");
+  await expect(rowByText(page, "sent while recording")).toBeVisible();
+
+  // --- the microphone's switch
+  await pill.getByRole("button", { name: "Mute microphone" }).click();
+  await expect(
+    pill.getByRole("button", { name: "Unmute microphone" }),
+  ).toBeVisible();
+
+  // --- elsewhere: the pill stays, still counting, still the one recording
+  await channelLink(page, "random").click();
+  await expect(page).not.toHaveURL(origin);
+  await expect(page.locator(COMPOSER)).toBeVisible();
+  await expect(pill, "the pill survives a channel switch").toContainText(
+    "for #general",
+  );
+  await expect(pill.getByRole("timer")).toHaveText(/^0:(0[2-9]|[1-5]\d)$/);
+  await expect(screenButton(page)).toHaveAttribute("aria-disabled", "true");
+
+  // --- stop, away from where it began: the review opens here
+  await pill.getByRole("button", { name: "Stop" }).click();
+  const dialog = page.getByRole("dialog", { name: "Screen recording" });
+  await expect(dialog).toBeVisible();
+  await expect(pill).toHaveCount(0);
+  await expect(
+    screenButton(page),
+    "a clip under review is still the app's one recording",
+  ).toHaveAttribute("aria-disabled", "true");
+  await expect(
+    dialog.getByRole("button", { name: "Close" }),
+    "the review has no close button",
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.mouse.click(5, 5);
+  // Not polled: it is a check that the dialog did not close.
+  await page.waitForTimeout(700);
+  await expect(dialog, "Escape and the scrim keep the review").toBeVisible();
+  await expect(page.locator(".attachment-strip")).toHaveCount(0);
+
+  // --- add: back to where it began, into that composer
+  await pressUntilClosed(page, "Add to message in #general");
+  await expect(page, "Add goes back to the conversation").toHaveURL(origin);
+  await expect(
+    page.locator(".attachment-strip .pending-clip.pictured"),
+    "the clip is among that composer's files",
+  ).toContainText("Screen recording");
+  await expect(
+    page.locator(COMPOSER),
+    "focus goes to the words the clip was added to",
+  ).toBeFocused();
+  await expect(
+    screenButton(page),
+    "the recording is over: another can start",
+  ).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("clips: a thread's screen recording goes back to the thread, not the channel", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general", "random"] });
+  const context = await browser.newContext();
+  await context.addInitScript(standInRecorder);
+  const page = await context.newPage();
+  await signIn(page, tokens.ada);
+  await channelLink(page, "general").click();
+  await expect(page).toHaveURL(/\/c\//);
+  const origin = page.url();
+  await page.locator(COMPOSER).click();
+  await page.keyboard.type("a root for a thread");
+  await page.keyboard.press("Enter");
+  const root = rowByText(page, "a root for a thread");
+  await root.hover();
+  await root.locator('.message-action[aria-label="Reply in thread"]').click();
+  const panel = page.locator(".side-panel");
+  await expect(panel.locator(".composer .rich-editor-content")).toBeVisible();
+
+  await panel.getByRole("button", { name: "Record your screen" }).click();
+  const pill = page.getByRole("region", { name: "Screen recording" });
+  await expect(pill).toContainText("for a thread in #general");
+
+  // --- away from the thread and its channel: it goes on
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel.locator(".composer")).toHaveCount(0);
+  await channelLink(page, "random").click();
+  await expect(page).not.toHaveURL(origin);
+  await expect(pill.getByRole("timer")).toBeVisible();
+
+  await pill.getByRole("button", { name: "Stop" }).click();
+  const dialog = page.getByRole("dialog", { name: "Screen recording" });
+  await expect(dialog).toBeVisible();
+
+  // --- add: the channel again, and the thread in its panel
+  await pressUntilClosed(page, "Add to message in a thread in #general");
+  await expect(page).toHaveURL(origin);
+  await expect(
+    panel.locator(".attachment-strip .pending-clip.pictured"),
+    "the thread's composer has the clip",
+  ).toContainText("Screen recording");
+  await expect(
+    page.locator("main .attachment-strip"),
+    "the channel's composer does not",
+  ).toHaveCount(0);
+});
+
+// In a narrow window the side panel is a screen of its own: the page
+// behind it is inert, and leaving a page closes it.
+test("clips: in a narrow window the pill works over a thread, and Add reopens the thread", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general", "random"] });
+  const context = await browser.newContext({
+    viewport: { width: 600, height: 800 },
+  });
+  await context.addInitScript(standInRecorder);
+  const page = await context.newPage();
+  await signIn(page, tokens.ada);
+  await expect(page.locator(COMPOSER)).toBeVisible();
+  const origin = page.url();
+  await page.locator(COMPOSER).click();
+  await page.keyboard.type("a root for a thread");
+  await page.keyboard.press("Enter");
+  const root = rowByText(page, "a root for a thread");
+  await root.hover();
+  await root.locator('.message-action[aria-label="Reply in thread"]').click();
+  const panel = page.locator(".side-panel");
+  await expect(panel.locator(".composer .rich-editor-content")).toBeVisible();
+
+  await panel.getByRole("button", { name: "Record your screen" }).click();
+  const pill = page.getByRole("region", { name: "Screen recording" });
+  await pill.getByRole("button", { name: "Mute microphone" }).click();
+  await expect(
+    pill.getByRole("button", { name: "Unmute microphone" }),
+    "the pill's buttons work while the panel covers the page",
+  ).toBeVisible();
+
+  // --- back out of the thread, and on to another channel
+  await panel.getByRole("button", { name: "Back" }).click();
+  await expect(panel.locator(".composer")).toHaveCount(0);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await channelLink(page, "random").click();
+  await expect(page).not.toHaveURL(origin);
+
+  await pill.getByRole("button", { name: "Stop" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Screen recording" }),
+  ).toBeVisible();
+  await pressUntilClosed(page, "Add to message in a thread in #general");
+  await expect(page).toHaveURL(new URL(origin).pathname);
+  await expect(
+    panel.locator(".attachment-strip .pending-clip.pictured"),
+    "the thread is open again, with the clip in its composer",
+  ).toContainText("Screen recording");
+});
+
+// The review is not dismissable, and focus is inside it, which is what
+// keeps Escape from the thread's panel: the panel closes on Escape only
+// while focus is in the panel. This shows the two together as a member
+// meets them; it does not show the panel declining a key it was sent.
+test("clips: Escape over a thread's screen review closes neither", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general"] });
+  const context = await browser.newContext();
+  await context.addInitScript(standInRecorder);
+  const page = await context.newPage();
+  await signIn(page, tokens.ada);
+  await page.locator(COMPOSER).click();
+  await page.keyboard.type("a root for a thread");
+  await page.keyboard.press("Enter");
+  const root = rowByText(page, "a root for a thread");
+  await root.hover();
+  await root.locator('.message-action[aria-label="Reply in thread"]').click();
+  const panel = page.locator(".side-panel");
+  await expect(panel.locator(".composer .rich-editor-content")).toBeVisible();
+
+  await panel.getByRole("button", { name: "Record your screen" }).click();
+  const pill = page.getByRole("region", { name: "Screen recording" });
+  await pill.getByRole("button", { name: "Stop" }).click();
+  const dialog = page.getByRole("dialog", { name: "Screen recording" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Not polled: it is a check that neither closed.
+  await page.waitForTimeout(500);
+  await expect(dialog, "Escape keeps the review").toBeVisible();
+  await expect(panel, "and the thread behind it").toBeVisible();
+  await pressUntilClosed(page, "Discard");
+  await expect(panel.locator(".attachment-strip")).toHaveCount(0);
+});
+
+test("clips: dismissing the screen picker does nothing", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general"] });
+  const context = await browser.newContext();
+  await context.addInitScript(standInRecorder);
+  // The fake screen is handed over without a picker, so the dismissal is
+  // put in the browser's place.
+  await context.addInitScript(() => {
+    navigator.mediaDevices.getDisplayMedia = () =>
+      Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
+  });
+  const page = await context.newPage();
+  await signIn(page, tokens.ada);
+  await expect(page.locator(COMPOSER)).toBeVisible();
+
+  await screenButton(page).click();
+  await expect(
+    screenButton(page),
+    "nothing is being recorded: the button is free again",
+  ).not.toHaveAttribute("aria-disabled", "true");
+  // Not polled: it is a check that nothing appeared.
+  await page.waitForTimeout(500);
+  await expect(
+    page.getByRole("region", { name: "Screen recording" }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    page.locator(".composer .attachment-error"),
+    "a dismissed picker is not an error",
+  ).toHaveCount(0);
+});
+
+test("clips: a system that blocks screen recording says so once", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general"] });
+  const context = await browser.newContext();
+  await context.addInitScript(standInRecorder);
+  // What Chrome answers when the operating system has not let it
+  // capture the screen.
+  await context.addInitScript(() => {
+    navigator.mediaDevices.getDisplayMedia = () =>
+      Promise.reject(
+        new DOMException("Permission denied by system", "NotAllowedError"),
+      );
+  });
+  const page = await context.newPage();
+  await signIn(page, tokens.ada);
+  await expect(page.locator(COMPOSER)).toBeVisible();
+
+  await screenButton(page).click();
+  const notice = page.locator('.modal[data-dialog="notice"]');
+  await expect(notice).toContainText(
+    "Your system is blocking screen recording for this browser. Allow it in system settings, then try again.",
+  );
+  await acceptDialog(page);
+  await expect(notice).toHaveCount(0);
+  await expect(
+    screenButton(page),
+    "nothing is being recorded: the button is free again",
+  ).not.toHaveAttribute("aria-disabled", "true");
+});
+
+// The shared screen, kept where a spec can reach it: to end it as the
+// browser's "Stop sharing" does, and to see that it was let go.
+function keepShared() {
+  const share = navigator.mediaDevices.getDisplayMedia.bind(
+    navigator.mediaDevices,
+  );
+  navigator.mediaDevices.getDisplayMedia = async (options) => {
+    const stream = await share(options);
+    (window as unknown as { shared: MediaStream }).shared = stream;
+    return stream;
+  };
+}
+
+const sharedLetGo = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { shared: MediaStream }).shared
+      .getTracks()
+      .every((track) => track.readyState === "ended"),
+  );
+
+test("clips: joining a voice room ends a screen recording and keeps it", async ({
+  browser,
+  request,
+}) => {
+  test.skip(
+    !(await hasVoice(request)),
+    "no LiveKit on this instance (make dev-services)",
+  );
+  const { tokens } = await seed({ channels: ["general"] });
+  const context = await browser.newContext();
+  await context.addInitScript(standInRecorder);
+  const page = await context.newPage();
+  await signIn(page, tokens.ada);
+  await page.locator(".channel-add.voice").click();
+  await page.getByLabel("Voice channel name").fill("lounge");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.locator(".voice-channel .channel-name")).toHaveText(
+    "lounge",
+  );
+
+  await screenButton(page).click();
+  const pill = page.getByRole("region", { name: "Screen recording" });
+  await expect(pill.getByRole("timer")).toBeVisible();
+  await page.locator(".voice-channel .channel-name").click();
+  const dialog = page.getByRole("dialog", { name: "Screen recording" });
+  await expect(dialog, "the recording is kept, for review").toBeVisible();
+  await expect(pill).toHaveCount(0);
+  await pressUntilClosed(page, "Discard");
+});
+
+test("clips: signing out lets a screen recording go", async ({ browser }) => {
+  const { tokens } = await seed({ channels: ["general"] });
+  const context = await browser.newContext();
+  await context.addInitScript(standInRecorder);
+  await context.addInitScript(keepShared);
+  const page = await context.newPage();
+  await signIn(page, tokens.ada);
+  await expect(page.locator(COMPOSER)).toBeVisible();
+
+  await screenButton(page).click();
+  const pill = page.getByRole("region", { name: "Screen recording" });
+  await expect(pill.getByRole("timer")).toBeVisible();
+  await page.locator('.space-rail a[href="/profile"]').click();
+  await expect(pill, "the pill follows to the account pages").toBeVisible();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await acceptDialog(page);
+  await expect(page).toHaveURL(/\/login/);
+  await expect(pill).toHaveCount(0);
+  await expect
+    .poll(() => sharedLetGo(page), {
+      message: "the screen is let go on signing out",
+    })
+    .toBe(true);
+});
+
+test("clips: stopping the share from the browser keeps the recording, and Discard lets it go", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general"] });
+  const context = await browser.newContext();
+  await context.addInitScript(standInRecorder);
+  await context.addInitScript(keepShared);
+  const page = await context.newPage();
+  await signIn(page, tokens.ada);
+  await expect(page.locator(COMPOSER)).toBeVisible();
+
+  await screenButton(page).click();
+  const pill = page.getByRole("region", { name: "Screen recording" });
+  await expect(pill.getByRole("timer")).toBeVisible();
+  await page.evaluate(() => {
+    const { shared } = window as unknown as { shared: MediaStream };
+    shared.getVideoTracks()[0].dispatchEvent(new Event("ended"));
+  });
+  const dialog = page.getByRole("dialog", { name: "Screen recording" });
+  await expect(dialog, "the recording is kept, for review").toBeVisible();
+  await expect
+    .poll(() => sharedLetGo(page), {
+      message: "the screen is let go when the recording ends",
+    })
+    .toBe(true);
+
+  await pressUntilClosed(page, "Discard");
+  await expect(page.locator(".attachment-strip")).toHaveCount(0);
+  await expect(
+    screenButton(page),
+    "the recording is over: another can start",
+  ).not.toHaveAttribute("aria-disabled", "true");
 });

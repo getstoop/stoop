@@ -4,15 +4,22 @@ import {
   clipLimitMs,
   clipName,
   clock,
+  sentenceStart,
 } from "../core/clips";
 import { announce } from "../stores/announcer";
 import { pausePlayback } from "../stores/clipPlayback";
+import { notice } from "../stores/dialogs";
 import {
+  type FinishedClip,
+  handOver,
+  handOverFailed,
   LEVEL_BARS,
   type Recording,
   type RecordingOrigin,
+  type RecordingPlace,
   type RecordingState,
   sameOrigin,
+  takeFinished,
   useRecorderStore,
 } from "../stores/recorder";
 import { useVoiceStore } from "../stores/voice";
@@ -27,6 +34,11 @@ import {
   TICK_MS,
   voiceFormat,
 } from "./recorder";
+import {
+  ScreenBlockedError,
+  type ScreenRecorder,
+  startScreenRecorder,
+} from "./screenRecorder";
 import { describeMediaError } from "./voice";
 
 // The one recording the app allows at a time: started from a composer,
@@ -36,11 +48,14 @@ import { describeMediaError } from "./voice";
 // clip is made in a dialog, which is the recording from open to close:
 // the devices open for a look first (preview), then record, then the
 // clip is looked at (review) and added to the composer or thrown away.
-// The state the UI draws is in stores/recorder.ts; the devices are
-// api/recorder.ts and api/cameraRecorder.ts.
+// A screen recording starts when the browser's picker is answered and
+// is not tied to the conversation on screen: it goes on wherever the
+// member goes, ends in a review, and is handed back to the composer it
+// began in. The state the UI draws is in stores/recorder.ts; the devices
+// are api/recorder.ts, api/cameraRecorder.ts and api/screenRecorder.ts.
 
 // The kinds that can be recorded here.
-export type RecordableKind = "voice" | "camera";
+export type RecordableKind = "voice" | "camera" | "screen";
 
 // The devices picked while recording, used again next time.
 export const CLIP_MIC_STORAGE_KEY = "stoop.clipMic";
@@ -55,6 +70,10 @@ let active: Recorder | null = null;
 // way to call off the asking for them.
 let camera: CameraRecorder | null = null;
 let opening: AbortController | null = null;
+// The screen recorder while it records.
+let screen: ScreenRecorder | null = null;
+// The wait for a composer to take a reviewed screen recording.
+let handingOver: ReturnType<typeof setTimeout> | undefined;
 // Counts starts and discards, so an answer that comes after its
 // recording was thrown away is known to be late.
 let session = 0;
@@ -131,13 +150,36 @@ export function recordingLimitMs(
   return clipLimitMs(kind, maxUploadBytes, wav);
 }
 
+// Joining a voice room ends a recording and keeps it, as the limit
+// does; a camera open and not yet recording has nothing to keep, and its
+// dialog closes. Watched from here, off the voice store, so the voice
+// client knows nothing of clips.
+useVoiceStore.subscribe(() => {
+  if (!inCall()) return;
+  const recording = current();
+  if (recording?.state === "recording") stopRecording();
+  else if (recording?.state === "preview" && camera) discardRecording();
+});
+
+// The tab is going: let the devices go with it. A finished clip under
+// review holds none, and stays in case the page comes back.
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => {
+    const recording = current();
+    if (recording && recording.state !== "review") discardRecording();
+  });
+}
+
 // Starts a clip for the composer at origin: asks for the microphone and
-// records a voice clip, or opens the camera clip's dialog. Does nothing
-// while another recording is running.
+// records a voice clip, opens the camera clip's dialog, or asks what to
+// share and records the screen. Does nothing while another recording is
+// running. place is where that composer is, for a recording that is
+// drawn away from it.
 export async function startRecording(
   kind: RecordableKind,
   origin: RecordingOrigin,
   maxUploadBytes: number,
+  place?: RecordingPlace,
 ) {
   if (current()) return;
   const limitMs = recordingLimitMs(kind, maxUploadBytes);
@@ -156,6 +198,7 @@ export async function startRecording(
     recording: {
       kind,
       origin,
+      place,
       state: "starting",
       elapsedMs: 0,
       limitMs,
@@ -165,7 +208,8 @@ export async function startRecording(
     error: null,
   });
   if (kind === "voice") await recordVoice(origin, limitMs);
-  else await openCamera();
+  else if (kind === "camera") await openCamera();
+  else await recordScreen(origin, limitMs);
 }
 
 async function recordVoice(origin: RecordingOrigin, limitMs: number) {
@@ -204,15 +248,8 @@ async function recordVoice(origin: RecordingOrigin, limitMs: number) {
   active = recorder;
   patch({ state: "recording", deviceId: recorder.deviceId() });
   announce(`Recording a voice clip, ${clock(limitMs / 1000)} at most`);
-  // Joining a voice room ends the recording and keeps it, as the limit
-  // does. Watched from here, off the voice store, so the voice client
-  // knows nothing of clips.
-  const unwatchCalls = useVoiceStore.subscribe(() => {
-    if (inCall()) stopRecording();
-  });
 
   const recorded = await recorder.finished;
-  unwatchCalls();
   if (active === recorder) active = null;
   if (mine !== session) return;
   // Not discarded, and nothing to keep: the recorder failed.
@@ -297,16 +334,8 @@ async function openCamera(
     cameraId: opened.cameraId(),
     deviceId: opened.microphoneId(),
   });
-  // Joining a voice room stops a recording and keeps it; before one has
-  // started there is nothing to keep, and the dialog closes.
-  const unwatchCalls = useVoiceStore.subscribe(() => {
-    if (!inCall()) return;
-    if (current()?.state === "preview") discardRecording();
-    else stopRecording();
-  });
 
   const recorded = await opened.finished;
-  unwatchCalls();
   if (camera === opened) camera = null;
   if (mine !== session) return;
   if (recorded) {
@@ -324,6 +353,147 @@ async function openCamera(
         ? "The camera or microphone was disconnected."
         : "The recording could not be saved.",
   });
+}
+
+// Asks what to share and records it from the moment it is picked, with
+// the remembered microphone when the browser gives it. A dismissed
+// picker ends it without a word.
+async function recordScreen(origin: RecordingOrigin, limitMs: number) {
+  const mine = ++session;
+  let recorder: ScreenRecorder | null;
+  try {
+    recorder = await startScreenRecorder({
+      microphoneId: saved(CLIP_MIC_STORAGE_KEY),
+      limitMs,
+      onTick: (elapsedMs) => {
+        if (mine === session) patch({ elapsedMs });
+      },
+      onMicrophone: (open) => {
+        if (mine !== session) return;
+        const muted = current()?.microphone === "muted";
+        patch({ microphone: open ? (muted ? "muted" : "on") : "none" });
+      },
+    });
+  } catch (err) {
+    if (mine !== session) return;
+    const message =
+      err instanceof InputError
+        ? describeMediaError(err.reason, err.what)
+        : err instanceof Error
+          ? err.message
+          : String(err);
+    // One line in the composer it was asked in, while that is on
+    // screen; a dialog when it is not, and for a system that forbids
+    // the capture, which needs doing something about.
+    if (err instanceof ScreenBlockedError || !composerPresent(origin)) {
+      useRecorderStore.setState({ recording: null });
+      notice({ title: "The screen could not be recorded", body: message });
+    } else {
+      useRecorderStore.setState({
+        recording: null,
+        error: { origin, message },
+      });
+    }
+    return;
+  }
+  // Discarded while the picker was open.
+  if (mine !== session) {
+    recorder?.discard();
+    return;
+  }
+  // The picker was dismissed, or a call was joined while it was open.
+  if (!recorder || inCall()) {
+    recorder?.discard();
+    useRecorderStore.setState({ recording: null });
+    return;
+  }
+  screen = recorder;
+  // The microphone may have joined already.
+  patch({
+    state: "recording",
+    elapsedMs: 0,
+    microphone: current()?.microphone ?? "none",
+  });
+  announce(`Recording your screen, ${clock(limitMs / 1000)} at most`);
+
+  const recorded = await recorder.finished;
+  if (screen === recorder) screen = null;
+  if (mine !== session) return;
+  if (recorded) {
+    patch({ state: "review", clip: recorded });
+    announce(`Screen recording finished, ${clipLength(recorded.durationMs)}`);
+    return;
+  }
+  // Not discarded, and nothing to keep: the recorder failed. Said in a
+  // dialog, since the composer it began in may not be on screen.
+  useRecorderStore.setState({ recording: null });
+  notice({
+    title: "The screen recording could not be saved",
+    body: "The browser's recorder stopped without writing anything.",
+  });
+}
+
+// The pill's microphone switch: silences the microphone in a running
+// screen recording, or lets it through again. The microphone stays open.
+export function setScreenMicrophone(on: boolean) {
+  const recording = current();
+  if (!screen || recording?.state !== "recording") return;
+  if (!recording.microphone || recording.microphone === "none") return;
+  screen.setMicrophoneMuted(!on);
+  patch({ microphone: on ? "on" : "muted" });
+  announce(on ? "Microphone on" : "Microphone muted");
+}
+
+// How long a reviewed screen recording waits for its composer to take
+// it before the review says it could not be added.
+const HAND_OVER_MS = 8000;
+
+// The screen review's Add: offers the clip to the composer it was made
+// for, through the store's `finished`, and waits. The review stays, with
+// the clip, until that composer takes it (takeClip); the caller brings
+// the composer on screen. If none takes it in time the review says so,
+// and still holds the clip.
+export function addScreenClip() {
+  const recording = current();
+  if (recording?.kind !== "screen") return;
+  const next = handOver(useRecorderStore.getState());
+  if (!next.finished) return;
+  useRecorderStore.setState(next);
+  clearTimeout(handingOver);
+  handingOver = setTimeout(() => {
+    failScreenClip(
+      `${sentenceStart(recording.place?.label || "the conversation")} could not be opened.`,
+    );
+  }, HAND_OVER_MS);
+}
+
+// The clip under review cannot be added: the review stays and says why.
+export function failScreenClip(message: string) {
+  clearTimeout(handingOver);
+  const state = useRecorderStore.getState();
+  if (state.recording?.kind !== "screen" || state.recording.state !== "review")
+    return;
+  // Not on its way yet: the reason alone.
+  if (!state.recording.adding) {
+    patch({ error: message });
+    return;
+  }
+  useRecorderStore.setState(handOverFailed(state, message));
+}
+
+// A composer takes the finished clip made for it, if there is one.
+export function takeClip(origin: RecordingOrigin): FinishedClip | null {
+  const state = useRecorderStore.getState();
+  const { clip, next } = takeFinished(state, origin);
+  if (!clip) return null;
+  // A reviewed clip handed over: its review ends here.
+  if (state.recording?.adding) {
+    clearTimeout(handingOver);
+    session++;
+    announce(`${clipName(clip.kind)} added to the message`);
+  }
+  useRecorderStore.setState(next);
+  return clip;
 }
 
 // The camera dialog's Start: records from the devices that are open.
@@ -399,11 +569,13 @@ export async function pickCameraDevice(
   });
 }
 
-// Hands the clip under review to the composer it was made for: it lands
-// in the store's `finished`, and the dialog closes.
+// Hands the camera clip under review to the composer it was made for,
+// which draws its dialog and so is there to take it: it lands in the
+// store's `finished`, and the dialog closes.
 export function addReviewedClip() {
   const recording = current();
-  if (recording?.state !== "review" || !recording.clip) return;
+  if (recording?.kind !== "camera") return;
+  if (recording.state !== "review" || !recording.clip) return;
   session++;
   useRecorderStore.setState({
     recording: null,
@@ -417,9 +589,10 @@ export function addReviewedClip() {
 }
 
 // Ends the recording and keeps it: a voice clip lands in the store's
-// `finished` for its composer, a camera clip goes to review.
+// `finished` for its composer, a camera clip or a screen recording goes
+// to review.
 export function stopRecording() {
-  const running = active ?? camera;
+  const running = active ?? camera ?? screen;
   if (!running || current()?.state !== "recording") return;
   patch({ state: "stopping" });
   running.stop();
@@ -431,8 +604,8 @@ function inCall(): boolean {
   return voice.connection !== null || voice.switching;
 }
 
-// Ends the recording, the wait for the devices or the camera dialog, and
-// keeps nothing.
+// Ends the recording, the wait for the devices, the camera dialog or a
+// review, and keeps nothing.
 export function discardRecording() {
   const recording = current();
   if (!recording) return;
@@ -443,6 +616,9 @@ export function discardRecording() {
   opening = null;
   camera?.close();
   camera = null;
+  screen?.discard();
+  screen = null;
+  clearTimeout(handingOver);
   useRecorderStore.setState({ recording: null, finished: null });
   // A camera dialog shut before it recorded had nothing to discard.
   if (recording.kind === "voice" || holdsClip(recording)) {
@@ -450,12 +626,46 @@ export function discardRecording() {
   }
 }
 
+// The composers on screen, counted by where they are, so that a line
+// meant for one is not left waiting for a composer that is not there.
+const composers = new Map<string, number>();
+
+const originKey = (origin: RecordingOrigin) =>
+  `${origin.channelId}/${origin.threadRootId ?? ""}`;
+
+// A composer is on screen at origin; the answer takes it off again.
+export function enterComposer(origin: RecordingOrigin): () => void {
+  const key = originKey(origin);
+  composers.set(key, (composers.get(key) ?? 0) + 1);
+  return () => {
+    const left = (composers.get(key) ?? 1) - 1;
+    if (left > 0) composers.set(key, left);
+    else composers.delete(key);
+  };
+}
+
+function composerPresent(origin: RecordingOrigin): boolean {
+  return composers.has(originKey(origin));
+}
+
 // Leaving a conversation discards what was being recorded there, and a
-// clip that finished with nobody left to take it.
+// clip that finished with nobody left to take it. Not a screen
+// recording, which goes on wherever the member goes and whose finished
+// clip waits for its composer to come back.
 export function leaveRecording(origin: RecordingOrigin) {
   const { recording, finished, error } = useRecorderStore.getState();
-  if (recording && sameOrigin(recording.origin, origin)) discardRecording();
-  if (finished && sameOrigin(finished.origin, origin)) {
+  if (
+    recording &&
+    recording.kind !== "screen" &&
+    sameOrigin(recording.origin, origin)
+  ) {
+    discardRecording();
+  }
+  if (
+    finished &&
+    finished.kind !== "screen" &&
+    sameOrigin(finished.origin, origin)
+  ) {
     useRecorderStore.setState({ finished: null });
   }
   if (error && sameOrigin(error.origin, origin)) {

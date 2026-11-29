@@ -1,7 +1,9 @@
 /* ---- The camera clip's dialog (components/Recorder/CameraClipDialog):
    the camera's picture or the finished clip in one frame, the two
-   device pickers, and what is drawn over the picture. The composer's
-   side of recording is recorder.css. ---- */
+   device pickers, and what is drawn over the picture. A screen
+   recording's review (ScreenReview) wears the same frame, length line
+   and main button. The composer's side of recording is recorder.css.
+   ---- */
 
 .camera-clip {
   display: flex;

@@ -22,8 +22,9 @@ const ICONS: Record<CommandName, ReactNode> = {
 
 // The row along the bottom of the composer's box: a plus that opens a
 // menu of the commands offered here (each also reachable by typing its
-// name), the paperclip, the microphone that records a voice clip and the
-// camera that opens a camera clip's dialog, then what helps with the
+// name), the paperclip, the microphone that records a voice clip, the
+// camera that opens a camera clip's dialog and the screen that records
+// what the member shares, then what helps with the
 // words: the switch for the formatting row and
 // an @ that opens the mention list. Where no
 // command is offered (a thread) the plus is not drawn. The two that act
@@ -96,6 +97,11 @@ export function ComposerActions({
         kind="camera"
         blocked={recordBlocked}
         onRecord={() => onRecord("camera")}
+      />
+      <RecordButton
+        kind="screen"
+        blocked={recordBlocked}
+        onRecord={() => onRecord("screen")}
       />
       <span className="composer-actions-divider" aria-hidden="true" />
       <Tooltip text={formatting ? "Hide formatting" : "Show formatting"}>

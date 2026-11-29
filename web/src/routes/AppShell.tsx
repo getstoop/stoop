@@ -37,6 +37,7 @@ import {
 import { LiveIndicator } from "../components/LiveIndicator";
 import { closeDrawerOnLink } from "../components/MenuButton";
 import { NavBackdrop } from "../components/NavBackdrop";
+import { ScreenRecordingHost } from "../components/Recorder/ScreenRecordingHost";
 import { SidePanel } from "../components/SidePanel";
 import { SpaceIcon } from "../components/SpaceIcon";
 import { Tooltip } from "../components/Tooltip";
@@ -123,13 +124,19 @@ export function AppShell() {
   }
 
   return (
-    <div className={`app-shell ${drawerOpen ? "drawer-open" : ""}`}>
-      <SpaceRail />
-      <NavBackdrop />
-      <Outlet />
-      <SidePanel />
-      <Announcer />
-    </div>
+    <>
+      <div className={`app-shell ${drawerOpen ? "drawer-open" : ""}`}>
+        <SpaceRail />
+        <NavBackdrop />
+        <Outlet />
+        <SidePanel />
+        <Announcer />
+      </div>
+      {/* Beside the shell, not in it: on a narrow screen an open side
+          panel makes the shell's other children inert, and a recording's
+          Stop must still work. */}
+      <ScreenRecordingHost />
+    </>
   );
 }
 

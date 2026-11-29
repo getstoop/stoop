@@ -291,12 +291,14 @@ name and a preview's wording.
 - **One recording at a time, for the whole app.** `stores/recorder.ts`
   holds it (kind, the composer it belongs to, state, time, levels);
   `api/recording.ts` starts and ends it, and `api/recorder.ts` owns the
-  microphone. A [camera clip](#recording-a-camera-clip) is the same one
+  microphone. A [camera clip](#recording-a-camera-clip) and a
+  [screen recording](#recording-the-screen) are the same one
   recording. The button is not drawn where the browser cannot record,
   and is dimmed, saying why, during a call ("Leave the call to record":
   the call has the microphone) and while another recording runs.
   Joining a voice room while recording stops the recording and keeps
-  the clip: `api/recording.ts` watches the voice store for it, so the
+  the clip: `api/recording.ts` watches the voice store for it, once
+  for every kind, so the
   voice client knows nothing of clips. A refused or missing microphone
   is one line in the composer, in the words voice rooms use for a
   camera.
@@ -342,8 +344,10 @@ name and a preview's wording.
   other kind is dropped by the send, as before). Removing any pending
   file ends its upload.
 - **Leaving the conversation discards a recording**, as it drops the
-  files picked there. While one runs, closing or reloading the tab
-  meets the browser's own leave-site prompt.
+  files picked there (a screen recording is the exception, below).
+  While one runs, closing or reloading the tab meets the browser's own
+  leave-site prompt, and a tab that goes anyway lets the devices go
+  (`pagehide`).
 
 #### Recording a camera clip
 
@@ -351,8 +355,7 @@ The camera after the microphone records a short clip of the camera with
 the microphone's sound. It is made in a dialog
 (`components/Recorder/CameraClipDialog.tsx`), drawn by the composer it
 is for, and it shares the voice clip's store, its one-at-a-time rule and
-its pending file; what differs is below. Screen recordings are not
-recorded yet.
+its pending file; what differs is below.
 
 - **H.264 and AAC in MP4, or no button.** The one type asked for is
   `video/mp4;codecs=avc1.42E01F,mp4a.40.2` (`CLIP_TYPES` in
@@ -375,7 +378,8 @@ recorded yet.
   then the microphone, so a failure names the right one, and holds them
   open before it records. The microphone runs through an audio context
   as a voice clip's does (analyser for the level, a one-channel
-  destination), and the `MediaRecorder` is given the camera's video
+  destination; the graph is `api/recorderMix.ts`, which a screen
+  recording shares), and the `MediaRecorder` is given the camera's video
   track beside that destination's audio track, again with no timeslice.
   One opening makes at most one clip: when the recording ends, however
   it ends, the recorder is told to stop and every track is stopped and
@@ -425,6 +429,110 @@ recorded yet.
   `clip=camera` and `duration_ms`, and no bars. Sent, it is an ordinary
   video attachment wearing its length
   ([Playing a clip](#playing-a-clip)).
+
+#### Recording the screen
+
+The screen after the camera records the screen, a window or a tab, with
+the microphone talking over it. It is the same one recording, in the
+same store, but it is not tied to the conversation on screen: the
+member will be looking at something else while it runs. So it is drawn
+at the root of the signed-in app
+(`components/Recorder/ScreenRecordingHost.tsx`, in `AppShell`), not by
+the composer it began in, and that composer neither shows it nor waits
+for it: words can be sent from there while it runs.
+
+- **Where a screen can be shared and the clip can be written.** The
+  button is drawn when `canShareScreen()` is true (no phone browser has
+  `getDisplayMedia`) and the browser's `MediaRecorder` writes
+  `video/mp4;codecs=avc1.640028,mp4a.40.2`, the camera's type at the
+  H.264 level a 1080p picture needs. Each kind has its own type in
+  `CLIP_TYPES`, so one being recordable says nothing of the other. The
+  type is what is asked and checked for; the level written in the file
+  is the encoder's to choose (Chrome on macOS marks a 1080p recording
+  High 4.2).
+- **The press brings the browser's picker** (the desktop shell's own,
+  [desktop.md](desktop.md#what-needs-no-bridge)), asking for a picture
+  of at most 1920×1080 at 15 frames a second and for the shared thing's
+  own sound with the constraints a voice room's share uses
+  ([voice.md](voice.md#a-shares-own-audio)). Dismissing the picker ends
+  it without a word. A system that forbids the capture is a notice
+  dialog saying to allow it in system settings: it arrives as the same
+  `NotAllowedError` a dismissal does, and `api/screenRefusal.ts` tells
+  them apart by the message where a browser gives one (Chrome's
+  "Permission denied by system"); a refusal that cannot be told apart
+  stays silent. Any other failure is one line in the composer, or a
+  notice when that composer is no longer on screen.
+  There is no preview: the recording starts when something is picked.
+  It is encoded at 1.5 Mbit/s with the voice clip's sound, one file at
+  the stop, and limited to five minutes or what fits the server's cap.
+- **`api/screenRecorder.ts` owns the capture.** The sound is one mix in
+  one audio context (`api/recorderMix.ts`): the shared thing's sound,
+  where the browser handed any over, and the microphone, each through a
+  gain of its own into a one-channel destination. That destination's
+  track is recorded beside the picture whether or not anything feeds
+  it, so a recording with no sound at all is the same file with
+  silence, and the type asked for never changes. The microphone
+  (`stoop.clipMic`, or the default one) is asked for after the
+  recording has started, so the recording never waits on the browser's
+  question, and joins the mix when it is given; refused, missing or
+  unplugged, the recording goes on without it. Every way it ends stops
+  the screen's tracks and the microphone's and closes the context, and
+  a microphone given after the end is let go at once.
+- **While it records, a pill floats over the app**
+  (`components/Recorder/ScreenPill.tsx`), centred along the top under
+  the shell's title bar, with no scrim: a dot, "Recording your screen",
+  "for #general" (the place as `clipPlace` in `core/clips.ts` words it:
+  a channel's name, "your conversation with Bea", "your notes", "a
+  thread in" any of those), "1:07 of 5:00" with the last thirty seconds
+  counted down in the accent colour, the microphone's switch and Stop.
+  The switch sets the microphone's gain to nothing or back; the track
+  stays open. With no microphone it is dimmed and says so. In a narrow
+  window the pill keeps only the dot, the time and the buttons. It
+  stays through every move inside the app: another channel, a thread,
+  the account pages. `leaveRecording` leaves a screen recording alone.
+- **It ends three ways, and each keeps the clip:** Stop, the browser's
+  own "Stop sharing" (the picture's track ending), and the limit;
+  joining a voice room is a fourth. An encoder that fails keeps what
+  it wrote. The clip then goes to review.
+- **The review is a dialog wherever the member is**
+  (`components/Recorder/ScreenReview.tsx`): the browser's player on the
+  recording in memory, "2 minutes 31 seconds, 27 MB", a Download link
+  for the file, "Nothing is sent until you press Send in the message.",
+  Discard and "Add to message in #general". It closes on Discard or Add
+  and on nothing else: the modal frame is drawn not dismissable
+  (`dismissable={false}`), so there is no close button and Escape and
+  the scrim do nothing, since minutes of work should not go on a stray
+  key. A thread's panel behind it stays too, because focus is in the
+  dialog and the panel closes on Escape only while focus is inside the
+  panel. Its buttons ignore presses for half a second after it appears,
+  because it can open under the pointer. A recording bigger than the
+  server's cap on one file is not offered to the composer: Add says so
+  and the file can still be downloaded.
+- **Add goes back to where the recording began** and hands the clip to
+  that composer, and to no other. The review offers the clip in the
+  store's `finished` and marks itself `adding`; the dialog opens the
+  conversation (and its thread, in the side panel) when that is not
+  what is on screen; the composer there takes the clip
+  (`takeClip`, which gives a clip only to the origin it was made for),
+  and only that ends the review. A composer reads `finished` a moment
+  after it has settled, so one that has just arrived, and emptied its
+  files as every arrival does, keeps the clip. If no composer takes it
+  within eight seconds (the channel was deleted or left, posting there
+  was closed) the offer is taken back and the review says the place
+  could not be opened, still holding the clip to download or discard; a
+  conversation already known to be gone says so at once. The three
+  moves are pure functions beside the store (`handOver`,
+  `takeFinished`, `handOverFailed`). The recording holds one of its
+  composer's ten places from its start to the end of its review, so
+  files added meanwhile cannot make it an eleventh; a composer that is
+  full all the same does not take the clip, and the review says to
+  remove a file first.
+- **The pending file and the sent message** are the camera clip's,
+  named "Screen recording": it uploads with `clip=screen` and
+  `duration_ms`.
+- **Signing out discards it**, at any stage: the host leaves the page
+  with the rest of the signed-in app and lets everything go. The
+  leave-site prompt covers a recording, its stopping and its review.
 
 #### Playing a clip
 

@@ -3,7 +3,6 @@ import {
   clipExtension,
   clipFileName,
 } from "../core/clips";
-import { loudness, rmsOf } from "./micLevel";
 import {
   canRecordVoice,
   openInput,
@@ -12,14 +11,20 @@ import {
   recorderFormat,
   stopTracks,
 } from "./recorder";
+import {
+  createRecorderMix,
+  type MixInput,
+  type RecorderMix,
+} from "./recorderMix";
 
 // Records a camera clip: the camera's picture with the microphone's
 // sound, as H.264 and AAC in MP4, and nothing else; a browser that
 // cannot write that records no camera clips. It is opened before it
 // records, so that the picture can be looked at and the devices changed
 // first. The microphone runs through an AudioContext as a voice clip's
-// does (api/recorder.ts): source → analyser for the level, → a
-// one-channel destination whose track is recorded beside the camera's.
+// does (api/recorder.ts), in the mix a screen recording shares
+// (api/recorderMix.ts): its level is read there, and the mix's one
+// track is recorded beside the camera's.
 // One opening makes at most one clip: when the recording ends, however
 // it ends, the camera and the microphone are let go.
 
@@ -80,7 +85,7 @@ const COLLECT_MS = 2000;
 // Which device could not be opened, with the browser's own error.
 export class InputError extends Error {
   constructor(
-    readonly what: "Camera" | "Microphone",
+    readonly what: "Camera" | "Microphone" | "Screen",
     readonly reason: unknown,
   ) {
     super(`${what} could not be opened`);
@@ -145,29 +150,19 @@ export async function openCameraRecorder(
   } finally {
     signal?.removeEventListener("abort", onAbort);
   }
-  let source: MediaStreamAudioSourceNode;
-  let mixed: MediaStreamAudioDestinationNode;
-  let analyser: AnalyserNode;
+  let mix: RecorderMix;
+  let source: MixInput;
   try {
-    analyser = context.createAnalyser();
-    analyser.fftSize = 2048;
-    // One channel, as a voice clip has, for the same encoder.
-    mixed = new MediaStreamAudioDestinationNode(context, {
-      channelCount: 1,
-      channelCountMode: "explicit",
-    });
-    source = context.createMediaStreamSource(sound);
-    source.connect(analyser);
-    source.connect(mixed);
+    mix = createRecorderMix(context);
+    source = mix.add(sound, true);
   } catch (err) {
     stopTracks(picture);
     stopTracks(sound);
     context.close().catch(() => {});
     throw err;
   }
-  context.resume().catch(() => {});
+  mix.resume();
 
-  const samples = new Float32Array(analyser.fftSize);
   // The recording, once started.
   let take: {
     recorder: MediaRecorder;
@@ -216,8 +211,7 @@ export async function openCameraRecorder(
     }
     stopTracks(picture);
     stopTracks(sound);
-    source.disconnect();
-    context.close().catch(() => {});
+    mix.close();
     let recorded: Recorded | null = null;
     if (running && keep) {
       await Promise.race([
@@ -247,8 +241,7 @@ export async function openCameraRecorder(
   watch();
 
   const timer = setInterval(() => {
-    analyser.getFloatTimeDomainData(samples);
-    const level = loudness(rmsOf(samples));
+    const level = mix.level();
     if (!take) {
       options.onTick({ level });
       return;
@@ -291,18 +284,15 @@ export async function openCameraRecorder(
         if (closed || take) return;
         const next = await openMicrophone(deviceId, false);
         if (tooLate(next)) return;
-        let nextSource: MediaStreamAudioSourceNode | null = null;
+        let nextSource: MixInput;
         try {
-          nextSource = context.createMediaStreamSource(next);
-          nextSource.connect(analyser);
-          nextSource.connect(mixed);
+          nextSource = mix.add(next, true);
         } catch (err) {
-          nextSource?.disconnect();
           stopTracks(next);
           throw err;
         }
         unwatch();
-        source.disconnect();
+        source.remove();
         stopTracks(sound);
         sound = next;
         source = nextSource;
@@ -311,12 +301,9 @@ export async function openCameraRecorder(
     start: (limitMs) => {
       if (closed || take) return;
       // The press that starts it wakes a context that opened asleep.
-      context.resume().catch(() => {});
+      mix.resume();
       const recorder = new MediaRecorder(
-        new MediaStream([
-          ...picture.getVideoTracks(),
-          ...mixed.stream.getAudioTracks(),
-        ]),
+        new MediaStream([...picture.getVideoTracks(), mix.track()]),
         {
           mimeType: format.mimeType,
           videoBitsPerSecond: CLIP_BITS_PER_SECOND.camera,

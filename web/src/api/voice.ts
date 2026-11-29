@@ -690,8 +690,9 @@ export async function toggleCamera() {
 // the one that matters: without it the capture includes our own output,
 // so sharing inside a call publishes the call back into itself. The rest
 // turn off processing meant for a microphone, not for whatever is
-// playing. LiveKit passes these through to getDisplayMedia untouched.
-const SCREEN_AUDIO = {
+// playing. LiveKit passes these through to getDisplayMedia untouched; a
+// screen recording asks with the same ones (api/screenRecorder.ts).
+export const SCREEN_AUDIO = {
   restrictOwnAudio: true,
   echoCancellation: false,
   noiseSuppression: false,

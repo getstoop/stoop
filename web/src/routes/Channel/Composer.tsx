@@ -46,7 +46,7 @@ import { CameraClipDialog } from "../../components/Recorder/CameraClipDialog";
 import { RecordingStrip } from "../../components/Recorder/RecordingStrip";
 import { RichEditor, type RichField } from "../../components/RichEditor";
 import { restoreFiles, splitForSend } from "../../core/attachments";
-import type { ClipFields } from "../../core/clips";
+import { type ClipFields, clipPlace } from "../../core/clips";
 import {
   type Command,
   type CommandName,
@@ -330,6 +330,10 @@ export function Composer({
       },
     ]);
     upload(key, file, clip);
+    // A screen recording arrives from its review, which may have opened
+    // anywhere: the words take focus once that dialog has gone and given
+    // focus back to whatever had it.
+    if (kind === "screen") setTimeout(() => inputRef.current?.focus(), 0);
   };
   const retryUpload = (key: string) => {
     const item = pendingRef.current.find((p) => p.key === key);
@@ -340,7 +344,18 @@ export function Composer({
   const recorder = useClipRecording({
     channelId,
     threadRootId,
+    place: {
+      spaceId,
+      label: clipPlace({
+        name: channelName ?? "",
+        conversation: dm,
+        notes,
+        thread: !!threadRootId,
+      }),
+    },
     maxUploadBytes: maxAttachmentBytes,
+    // The clip arriving is the one its place was held for.
+    hasRoom: () => pendingRef.current.length < MAX_ATTACHMENTS,
     onClip: addClip,
     onError: setAttachError,
   });
@@ -348,11 +363,14 @@ export function Composer({
   const recordRef = useRef<HTMLButtonElement>(null);
   const recordingRef = useRef(recorder.recording);
   recordingRef.current = recorder.recording;
-  // A recording under way holds a place among the files for its clip.
+  const holdingRef = useRef(recorder.holding);
+  holdingRef.current = recorder.holding;
+  // A recording under way holds a place among the files for its clip,
+  // and so does a screen recording made here, until its review ends.
   const filesRoom = () =>
     MAX_ATTACHMENTS -
     pendingRef.current.length -
-    (recordingRef.current ? 1 : 0);
+    (recordingRef.current || holdingRef.current ? 1 : 0);
   const record = (kind: RecordableKind) => {
     setAttachError(null);
     if (filesRoom() < 1) {
