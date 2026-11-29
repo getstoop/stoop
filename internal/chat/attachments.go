@@ -136,6 +136,7 @@ func toProtoAttachment(r FileRecord) *chatv1.Attachment {
 	return &chatv1.Attachment{
 		FileId: r.ID, Name: r.Name, ContentType: r.ContentType, Size: r.Size, Expired: r.Expired,
 		Width: r.Width, Height: r.Height, ThumbnailFileId: r.ThumbnailFileID,
+		Clip: clipKind(r.Clip), DurationMs: r.DurationMs, Waveform: r.Waveform,
 	}
 }
 
@@ -148,8 +149,8 @@ func toProtoAttachments(records []FileRecord) []*chatv1.Attachment {
 }
 
 // previewText is the one-line form of a message for reply quotes and
-// activity previews: its text, or the first attachment's name when it has no
-// text.
+// activity previews: its text, or the first attachment's label
+// (FileRecord.label) when it has no text.
 func previewText(content string, firstAttachment string) string {
 	if content == "" && firstAttachment != "" {
 		return "📎 " + firstAttachment

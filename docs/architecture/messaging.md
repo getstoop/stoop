@@ -1139,7 +1139,8 @@ quiet.
   stored as ids and sent as `MessageAuthor`, resolved when the row is
   read like any author, so a renamed or deleted account shows as it is
   now. The reference's excerpt reads mentions as current handles and
-  falls back to the first attachment's name, as a quote does, and reads
+  falls back to the first attachment's name (a clip's kind and length),
+  as a quote does, and reads
   "Poll: " and the question when the message is a poll (the view's
   `reference_kind` says so); a row
   whose message is deleted is sent its id alone (the pin rows go with
@@ -1777,7 +1778,9 @@ anyone from.
   the same channel (and the same thread or timeline, see
   [Threads](#threads)). The response carries a `ReplyRef` — the parent's
   author, a plain-text excerpt, and its first attachment's name — so the
-  quote renders without a second fetch.
+  quote renders without a second fetch. A [clip](files.md#clips) is named
+  by its kind and length ("Voice clip, 0:42") in place of its file name,
+  here and in every other preview (activity, push, thread references).
 
 ## Threads
 

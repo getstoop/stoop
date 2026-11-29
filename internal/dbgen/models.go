@@ -124,6 +124,9 @@ type File struct {
 	Width            *int32
 	Height           *int32
 	ThumbnailOf      *string
+	Clip             *string
+	DurationMs       *int32
+	Waveform         []byte
 }
 
 type Group struct {

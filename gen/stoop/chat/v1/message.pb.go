@@ -23,6 +23,62 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ClipKind is what a clip recorded.
+type ClipKind int32
+
+const (
+	ClipKind_CLIP_KIND_UNSPECIFIED ClipKind = 0
+	// The microphone alone.
+	ClipKind_CLIP_KIND_VOICE ClipKind = 1
+	// The camera, with sound.
+	ClipKind_CLIP_KIND_CAMERA ClipKind = 2
+	// The screen.
+	ClipKind_CLIP_KIND_SCREEN ClipKind = 3
+)
+
+// Enum value maps for ClipKind.
+var (
+	ClipKind_name = map[int32]string{
+		0: "CLIP_KIND_UNSPECIFIED",
+		1: "CLIP_KIND_VOICE",
+		2: "CLIP_KIND_CAMERA",
+		3: "CLIP_KIND_SCREEN",
+	}
+	ClipKind_value = map[string]int32{
+		"CLIP_KIND_UNSPECIFIED": 0,
+		"CLIP_KIND_VOICE":       1,
+		"CLIP_KIND_CAMERA":      2,
+		"CLIP_KIND_SCREEN":      3,
+	}
+)
+
+func (x ClipKind) Enum() *ClipKind {
+	p := new(ClipKind)
+	*p = x
+	return p
+}
+
+func (x ClipKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ClipKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_stoop_chat_v1_message_proto_enumTypes[0].Descriptor()
+}
+
+func (ClipKind) Type() protoreflect.EnumType {
+	return &file_stoop_chat_v1_message_proto_enumTypes[0]
+}
+
+func (x ClipKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ClipKind.Descriptor instead.
+func (ClipKind) EnumDescriptor() ([]byte, []int) {
+	return file_stoop_chat_v1_message_proto_rawDescGZIP(), []int{0}
+}
+
 // MessageAuthor is a denormalized snapshot of the author, resolved by the
 // chat module through its user-directory port so clients can render
 // messages without extra lookups.
@@ -204,8 +260,17 @@ type Attachment struct {
 	// when there is none: not a PNG, JPEG or still WebP larger than that,
 	// not made yet, or uploaded before the server made them.
 	ThumbnailFileId string `protobuf:"bytes,8,opt,name=thumbnail_file_id,json=thumbnailFileId,proto3" json:"thumbnail_file_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Set when the file was recorded in the composer. The three clip
+	// fields are the sender's device's word, for display: the server does
+	// not open the media to check them.
+	Clip ClipKind `protobuf:"varint,9,opt,name=clip,proto3,enum=stoop.chat.v1.ClipKind" json:"clip,omitempty"`
+	// A clip's length in milliseconds. 0 when unknown or not a clip.
+	DurationMs int32 `protobuf:"varint,10,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	// A voice clip's loudness, one byte per bar: 64 bytes, or empty when
+	// there is none.
+	Waveform      []byte `protobuf:"bytes,11,opt,name=waveform,proto3" json:"waveform,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Attachment) Reset() {
@@ -292,6 +357,27 @@ func (x *Attachment) GetThumbnailFileId() string {
 		return x.ThumbnailFileId
 	}
 	return ""
+}
+
+func (x *Attachment) GetClip() ClipKind {
+	if x != nil {
+		return x.Clip
+	}
+	return ClipKind_CLIP_KIND_UNSPECIFIED
+}
+
+func (x *Attachment) GetDurationMs() int32 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
+func (x *Attachment) GetWaveform() []byte {
+	if x != nil {
+		return x.Waveform
+	}
+	return nil
 }
 
 type Message struct {
@@ -1568,7 +1654,7 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x124\n" +
 	"\x06author\x18\x02 \x01(\v2\x1c.stoop.chat.v1.MessageAuthorR\x06author\x12\x18\n" +
-	"\apreview\x18\x03 \x01(\tR\apreview\"\xe4\x01\n" +
+	"\apreview\x18\x03 \x01(\tR\apreview\"\xce\x02\n" +
 	"\n" +
 	"Attachment\x12\x17\n" +
 	"\afile_id\x18\x01 \x01(\tR\x06fileId\x12\x12\n" +
@@ -1578,7 +1664,12 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\aexpired\x18\x05 \x01(\bR\aexpired\x12\x14\n" +
 	"\x05width\x18\x06 \x01(\x05R\x05width\x12\x16\n" +
 	"\x06height\x18\a \x01(\x05R\x06height\x12*\n" +
-	"\x11thumbnail_file_id\x18\b \x01(\tR\x0fthumbnailFileId\"\xff\a\n" +
+	"\x11thumbnail_file_id\x18\b \x01(\tR\x0fthumbnailFileId\x12+\n" +
+	"\x04clip\x18\t \x01(\x0e2\x17.stoop.chat.v1.ClipKindR\x04clip\x12\x1f\n" +
+	"\vduration_ms\x18\n" +
+	" \x01(\x05R\n" +
+	"durationMs\x12\x1a\n" +
+	"\bwaveform\x18\v \x01(\fR\bwaveform\"\xff\a\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1679,7 +1770,12 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\rimage_file_id\x18\x05 \x01(\tR\vimageFileId\x12\x1f\n" +
 	"\vimage_width\x18\x06 \x01(\x05R\n" +
 	"imageWidth\x12!\n" +
-	"\fimage_height\x18\a \x01(\x05R\vimageHeightB\xab\x01\n" +
+	"\fimage_height\x18\a \x01(\x05R\vimageHeight*f\n" +
+	"\bClipKind\x12\x19\n" +
+	"\x15CLIP_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fCLIP_KIND_VOICE\x10\x01\x12\x14\n" +
+	"\x10CLIP_KIND_CAMERA\x10\x02\x12\x14\n" +
+	"\x10CLIP_KIND_SCREEN\x10\x03B\xab\x01\n" +
 	"\x11com.stoop.chat.v1B\fMessageProtoP\x01Z2github.com/getstoop/stoop/gen/stoop/chat/v1;chatv1\xa2\x02\x03SCX\xaa\x02\rStoop.Chat.V1\xca\x02\rStoop\\Chat\\V1\xe2\x02\x19Stoop\\Chat\\V1\\GPBMetadata\xea\x02\x0fStoop::Chat::V1b\x06proto3"
 
 var (
@@ -1694,70 +1790,73 @@ func file_stoop_chat_v1_message_proto_rawDescGZIP() []byte {
 	return file_stoop_chat_v1_message_proto_rawDescData
 }
 
+var file_stoop_chat_v1_message_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_stoop_chat_v1_message_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_stoop_chat_v1_message_proto_goTypes = []any{
-	(*MessageAuthor)(nil),         // 0: stoop.chat.v1.MessageAuthor
-	(*ReplyRef)(nil),              // 1: stoop.chat.v1.ReplyRef
-	(*Attachment)(nil),            // 2: stoop.chat.v1.Attachment
-	(*Message)(nil),               // 3: stoop.chat.v1.Message
-	(*SystemEvent)(nil),           // 4: stoop.chat.v1.SystemEvent
-	(*MembersAdded)(nil),          // 5: stoop.chat.v1.MembersAdded
-	(*MemberLeft)(nil),            // 6: stoop.chat.v1.MemberLeft
-	(*ChannelRenamed)(nil),        // 7: stoop.chat.v1.ChannelRenamed
-	(*TopicChanged)(nil),          // 8: stoop.chat.v1.TopicChanged
-	(*PinEvent)(nil),              // 9: stoop.chat.v1.PinEvent
-	(*PostPolicyChanged)(nil),     // 10: stoop.chat.v1.PostPolicyChanged
-	(*Poll)(nil),                  // 11: stoop.chat.v1.Poll
-	(*PollOption)(nil),            // 12: stoop.chat.v1.PollOption
-	(*PollClosed)(nil),            // 13: stoop.chat.v1.PollClosed
-	(*PollWinner)(nil),            // 14: stoop.chat.v1.PollWinner
-	(*Reminder)(nil),              // 15: stoop.chat.v1.Reminder
-	(*ThreadSummary)(nil),         // 16: stoop.chat.v1.ThreadSummary
-	(*LinkPreview)(nil),           // 17: stoop.chat.v1.LinkPreview
-	(v1.IdentityKind)(0),          // 18: stoop.access.v1.IdentityKind
-	(*timestamppb.Timestamp)(nil), // 19: google.protobuf.Timestamp
-	(*Reaction)(nil),              // 20: stoop.chat.v1.Reaction
-	(ChannelPostPolicy)(0),        // 21: stoop.chat.v1.ChannelPostPolicy
+	(ClipKind)(0),                 // 0: stoop.chat.v1.ClipKind
+	(*MessageAuthor)(nil),         // 1: stoop.chat.v1.MessageAuthor
+	(*ReplyRef)(nil),              // 2: stoop.chat.v1.ReplyRef
+	(*Attachment)(nil),            // 3: stoop.chat.v1.Attachment
+	(*Message)(nil),               // 4: stoop.chat.v1.Message
+	(*SystemEvent)(nil),           // 5: stoop.chat.v1.SystemEvent
+	(*MembersAdded)(nil),          // 6: stoop.chat.v1.MembersAdded
+	(*MemberLeft)(nil),            // 7: stoop.chat.v1.MemberLeft
+	(*ChannelRenamed)(nil),        // 8: stoop.chat.v1.ChannelRenamed
+	(*TopicChanged)(nil),          // 9: stoop.chat.v1.TopicChanged
+	(*PinEvent)(nil),              // 10: stoop.chat.v1.PinEvent
+	(*PostPolicyChanged)(nil),     // 11: stoop.chat.v1.PostPolicyChanged
+	(*Poll)(nil),                  // 12: stoop.chat.v1.Poll
+	(*PollOption)(nil),            // 13: stoop.chat.v1.PollOption
+	(*PollClosed)(nil),            // 14: stoop.chat.v1.PollClosed
+	(*PollWinner)(nil),            // 15: stoop.chat.v1.PollWinner
+	(*Reminder)(nil),              // 16: stoop.chat.v1.Reminder
+	(*ThreadSummary)(nil),         // 17: stoop.chat.v1.ThreadSummary
+	(*LinkPreview)(nil),           // 18: stoop.chat.v1.LinkPreview
+	(v1.IdentityKind)(0),          // 19: stoop.access.v1.IdentityKind
+	(*timestamppb.Timestamp)(nil), // 20: google.protobuf.Timestamp
+	(*Reaction)(nil),              // 21: stoop.chat.v1.Reaction
+	(ChannelPostPolicy)(0),        // 22: stoop.chat.v1.ChannelPostPolicy
 }
 var file_stoop_chat_v1_message_proto_depIdxs = []int32{
-	18, // 0: stoop.chat.v1.MessageAuthor.kind:type_name -> stoop.access.v1.IdentityKind
-	0,  // 1: stoop.chat.v1.ReplyRef.author:type_name -> stoop.chat.v1.MessageAuthor
-	0,  // 2: stoop.chat.v1.Message.author:type_name -> stoop.chat.v1.MessageAuthor
-	19, // 3: stoop.chat.v1.Message.created_at:type_name -> google.protobuf.Timestamp
-	1,  // 4: stoop.chat.v1.Message.reply_to:type_name -> stoop.chat.v1.ReplyRef
-	19, // 5: stoop.chat.v1.Message.edited_at:type_name -> google.protobuf.Timestamp
-	20, // 6: stoop.chat.v1.Message.reactions:type_name -> stoop.chat.v1.Reaction
-	2,  // 7: stoop.chat.v1.Message.attachments:type_name -> stoop.chat.v1.Attachment
-	17, // 8: stoop.chat.v1.Message.link_previews:type_name -> stoop.chat.v1.LinkPreview
-	16, // 9: stoop.chat.v1.Message.thread:type_name -> stoop.chat.v1.ThreadSummary
-	1,  // 10: stoop.chat.v1.Message.thread_root:type_name -> stoop.chat.v1.ReplyRef
-	4,  // 11: stoop.chat.v1.Message.event:type_name -> stoop.chat.v1.SystemEvent
-	1,  // 12: stoop.chat.v1.Message.reference:type_name -> stoop.chat.v1.ReplyRef
-	5,  // 13: stoop.chat.v1.SystemEvent.members_added:type_name -> stoop.chat.v1.MembersAdded
-	6,  // 14: stoop.chat.v1.SystemEvent.member_left:type_name -> stoop.chat.v1.MemberLeft
-	7,  // 15: stoop.chat.v1.SystemEvent.channel_renamed:type_name -> stoop.chat.v1.ChannelRenamed
-	8,  // 16: stoop.chat.v1.SystemEvent.topic_changed:type_name -> stoop.chat.v1.TopicChanged
-	9,  // 17: stoop.chat.v1.SystemEvent.pin:type_name -> stoop.chat.v1.PinEvent
-	10, // 18: stoop.chat.v1.SystemEvent.post_policy_changed:type_name -> stoop.chat.v1.PostPolicyChanged
-	11, // 19: stoop.chat.v1.SystemEvent.poll:type_name -> stoop.chat.v1.Poll
-	13, // 20: stoop.chat.v1.SystemEvent.poll_closed:type_name -> stoop.chat.v1.PollClosed
-	15, // 21: stoop.chat.v1.SystemEvent.reminder:type_name -> stoop.chat.v1.Reminder
-	0,  // 22: stoop.chat.v1.MembersAdded.members:type_name -> stoop.chat.v1.MessageAuthor
-	21, // 23: stoop.chat.v1.PostPolicyChanged.post_policy:type_name -> stoop.chat.v1.ChannelPostPolicy
-	12, // 24: stoop.chat.v1.Poll.options:type_name -> stoop.chat.v1.PollOption
-	19, // 25: stoop.chat.v1.Poll.closed_at:type_name -> google.protobuf.Timestamp
-	0,  // 26: stoop.chat.v1.Poll.closed_by:type_name -> stoop.chat.v1.MessageAuthor
-	0,  // 27: stoop.chat.v1.PollOption.voters:type_name -> stoop.chat.v1.MessageAuthor
-	19, // 28: stoop.chat.v1.PollOption.at:type_name -> google.protobuf.Timestamp
-	14, // 29: stoop.chat.v1.PollClosed.winners:type_name -> stoop.chat.v1.PollWinner
-	19, // 30: stoop.chat.v1.PollWinner.at:type_name -> google.protobuf.Timestamp
-	19, // 31: stoop.chat.v1.ThreadSummary.last_reply_at:type_name -> google.protobuf.Timestamp
-	0,  // 32: stoop.chat.v1.ThreadSummary.recent_authors:type_name -> stoop.chat.v1.MessageAuthor
-	33, // [33:33] is the sub-list for method output_type
-	33, // [33:33] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	19, // 0: stoop.chat.v1.MessageAuthor.kind:type_name -> stoop.access.v1.IdentityKind
+	1,  // 1: stoop.chat.v1.ReplyRef.author:type_name -> stoop.chat.v1.MessageAuthor
+	0,  // 2: stoop.chat.v1.Attachment.clip:type_name -> stoop.chat.v1.ClipKind
+	1,  // 3: stoop.chat.v1.Message.author:type_name -> stoop.chat.v1.MessageAuthor
+	20, // 4: stoop.chat.v1.Message.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 5: stoop.chat.v1.Message.reply_to:type_name -> stoop.chat.v1.ReplyRef
+	20, // 6: stoop.chat.v1.Message.edited_at:type_name -> google.protobuf.Timestamp
+	21, // 7: stoop.chat.v1.Message.reactions:type_name -> stoop.chat.v1.Reaction
+	3,  // 8: stoop.chat.v1.Message.attachments:type_name -> stoop.chat.v1.Attachment
+	18, // 9: stoop.chat.v1.Message.link_previews:type_name -> stoop.chat.v1.LinkPreview
+	17, // 10: stoop.chat.v1.Message.thread:type_name -> stoop.chat.v1.ThreadSummary
+	2,  // 11: stoop.chat.v1.Message.thread_root:type_name -> stoop.chat.v1.ReplyRef
+	5,  // 12: stoop.chat.v1.Message.event:type_name -> stoop.chat.v1.SystemEvent
+	2,  // 13: stoop.chat.v1.Message.reference:type_name -> stoop.chat.v1.ReplyRef
+	6,  // 14: stoop.chat.v1.SystemEvent.members_added:type_name -> stoop.chat.v1.MembersAdded
+	7,  // 15: stoop.chat.v1.SystemEvent.member_left:type_name -> stoop.chat.v1.MemberLeft
+	8,  // 16: stoop.chat.v1.SystemEvent.channel_renamed:type_name -> stoop.chat.v1.ChannelRenamed
+	9,  // 17: stoop.chat.v1.SystemEvent.topic_changed:type_name -> stoop.chat.v1.TopicChanged
+	10, // 18: stoop.chat.v1.SystemEvent.pin:type_name -> stoop.chat.v1.PinEvent
+	11, // 19: stoop.chat.v1.SystemEvent.post_policy_changed:type_name -> stoop.chat.v1.PostPolicyChanged
+	12, // 20: stoop.chat.v1.SystemEvent.poll:type_name -> stoop.chat.v1.Poll
+	14, // 21: stoop.chat.v1.SystemEvent.poll_closed:type_name -> stoop.chat.v1.PollClosed
+	16, // 22: stoop.chat.v1.SystemEvent.reminder:type_name -> stoop.chat.v1.Reminder
+	1,  // 23: stoop.chat.v1.MembersAdded.members:type_name -> stoop.chat.v1.MessageAuthor
+	22, // 24: stoop.chat.v1.PostPolicyChanged.post_policy:type_name -> stoop.chat.v1.ChannelPostPolicy
+	13, // 25: stoop.chat.v1.Poll.options:type_name -> stoop.chat.v1.PollOption
+	20, // 26: stoop.chat.v1.Poll.closed_at:type_name -> google.protobuf.Timestamp
+	1,  // 27: stoop.chat.v1.Poll.closed_by:type_name -> stoop.chat.v1.MessageAuthor
+	1,  // 28: stoop.chat.v1.PollOption.voters:type_name -> stoop.chat.v1.MessageAuthor
+	20, // 29: stoop.chat.v1.PollOption.at:type_name -> google.protobuf.Timestamp
+	15, // 30: stoop.chat.v1.PollClosed.winners:type_name -> stoop.chat.v1.PollWinner
+	20, // 31: stoop.chat.v1.PollWinner.at:type_name -> google.protobuf.Timestamp
+	20, // 32: stoop.chat.v1.ThreadSummary.last_reply_at:type_name -> google.protobuf.Timestamp
+	1,  // 33: stoop.chat.v1.ThreadSummary.recent_authors:type_name -> stoop.chat.v1.MessageAuthor
+	34, // [34:34] is the sub-list for method output_type
+	34, // [34:34] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_stoop_chat_v1_message_proto_init() }
@@ -1783,13 +1882,14 @@ func file_stoop_chat_v1_message_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_chat_v1_message_proto_rawDesc), len(file_stoop_chat_v1_message_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_stoop_chat_v1_message_proto_goTypes,
 		DependencyIndexes: file_stoop_chat_v1_message_proto_depIdxs,
+		EnumInfos:         file_stoop_chat_v1_message_proto_enumTypes,
 		MessageInfos:      file_stoop_chat_v1_message_proto_msgTypes,
 	}.Build()
 	File_stoop_chat_v1_message_proto = out.File

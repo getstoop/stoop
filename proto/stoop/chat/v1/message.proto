@@ -58,6 +58,26 @@ message Attachment {
   // when there is none: not a PNG, JPEG or still WebP larger than that,
   // not made yet, or uploaded before the server made them.
   string thumbnail_file_id = 8;
+  // Set when the file was recorded in the composer. The three clip
+  // fields are the sender's device's word, for display: the server does
+  // not open the media to check them.
+  ClipKind clip = 9;
+  // A clip's length in milliseconds. 0 when unknown or not a clip.
+  int32 duration_ms = 10;
+  // A voice clip's loudness, one byte per bar: 64 bytes, or empty when
+  // there is none.
+  bytes waveform = 11;
+}
+
+// ClipKind is what a clip recorded.
+enum ClipKind {
+  CLIP_KIND_UNSPECIFIED = 0;
+  // The microphone alone.
+  CLIP_KIND_VOICE = 1;
+  // The camera, with sound.
+  CLIP_KIND_CAMERA = 2;
+  // The screen.
+  CLIP_KIND_SCREEN = 3;
 }
 
 message Message {

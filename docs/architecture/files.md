@@ -30,7 +30,8 @@ request refuses what is cheap to refuse and stores the rest as a *pending*
 file for the `normalise_image` job to finish ([Images](#images)).
 
 **Attachments go through `POST /files/upload`**, a multipart form with a
-`channel_id` and one file part. Base64 inside a JSON Connect body would
+`channel_id` and one file part, plus a clip's optional fields
+([Clips](#clips)). Base64 inside a JSON Connect body would
 inflate 100 MB by a third and buffer all of it in memory. The multipart
 parser keeps 1 MB in RAM and spools the rest to a temp file, so a large
 upload does not become a large allocation.
@@ -78,11 +79,58 @@ brand walk gets `.mov`, `.m4v` and `.m4a` right. Pre-`ftyp` QuickTime files
 (roughly 2005 and earlier) are not recognised; they begin straight at a
 `moov` atom, which is too little to distinguish from other formats.
 
+One declared thing narrows the answer, and only one way. A sound-only
+recording in an MP4 container carries the same brands as a video, so a
+[voice clip](#clips) whose bytes sniff as `video/mp4` is stored as
+`audio/mp4` (`clipFields.contentType`). Any other sniffed type is kept whatever the clip field
+says: an image uploaded as a voice clip is still an image, so the field
+cannot relabel a file as something its bytes are not. `audio/webm` is
+not a type the server stores or plays inline; a WebM recording sniffs
+as `video/webm` and stays that.
+
 **Nothing is transcoded.** Whether a given clip actually plays is the
 browser's business — an HEVC file plays in Safari and not in Firefox — and
 the web app falls back to a download card when playback fails. Transcoding
 would mean shipping ffmpeg, which is not something a single static binary
 does.
+
+## Clips
+
+A clip is a voice clip, a camera clip or a screen recording made in the
+composer. To the server it is an ordinary attachment: recorded and
+encoded on the sender's device, uploaded through the same form, stored
+as sent, claimed by a message like any file. There is no clip kind of
+file, no job and no RPC. **Nothing is transcoded** here either.
+
+What marks it is three optional form fields beside `channel_id` and
+`file`, parsed in `clip.go`:
+
+| Field | Value | Stored in |
+| ----- | ----- | --------- |
+| `clip` | `voice`, `camera` or `screen` | `files.clip` |
+| `duration_ms` | whole milliseconds, 1 to 3,600,000 | `files.duration_ms` |
+| `waveform` | standard base64 of exactly 64 bytes, one loudness value per bar; only with `clip=voice` | `files.waveform` |
+
+A value outside those is a `400` with the handler's usual JSON error,
+before anything is stored. Without `clip` the other two are ignored,
+whatever they hold. Each column is NULL when its field was not sent,
+and the table's own checks hold the same bounds: a length or a waveform
+only on a clip, a waveform of 64 bytes only on a voice clip.
+[Retention](#retention) clears all three when the file expires.
+
+**They are display hints, and the sender's device's word.** The server
+does not open the media to check that a voice clip holds sound or runs
+as long as it says; a client draws the length and the bars before the
+file loads and must cope with a file that disagrees. They decide
+nothing about who may download a file or how it is served.
+
+They reach other modules on `files.Info` and a message as
+`Attachment.clip` (`ClipKind`), `Attachment.duration_ms` (0 when
+unknown) and `Attachment.waveform` (empty or 64 bytes). Chat words a
+clip's preview from them ([messaging.md](messaging.md#edits-deletions-reactions-replies)): where
+a message with no text is named by its first file, a clip reads as its
+kind and length ("Voice clip, 0:42", "Screen recording" when the length
+is unknown) and not as its file name.
 
 ## Images
 
@@ -437,7 +485,8 @@ through `files.Policy`. `internal/files/retention.go` runs hourly and
 takes attachments older than the period, in batches of 500, less the
 files on pinned messages (asked of chat through `Spaces.PinnedFileIDs`).
 For each it deletes the blob first, then the thumbnail's row and blob,
-then sets `files.expired_at` and blanks `files.name`; a pinned file
+then sets `files.expired_at`, blanks `files.name` and clears the clip
+columns; a pinned file
 keeps its thumbnail. A thumbnail whose original expired without it is
 the sweep's. The blob goes first because a row already marked
 expired is never looked at again, so its blob would leak.
@@ -448,6 +497,9 @@ only a photo empty. An expired file:
 
 - carries `Attachment.expired` with no name, for the "Expired attachment"
   placeholder;
+- is no longer a [clip](#clips): `clip`, `duration_ms` and `waveform` go
+  NULL with the name, so nothing derived from a deleted recording stays
+  or is sent;
 - answers `410 Gone` on download, after the usual authorisation, so a
   non-member learns nothing;
 - can't be claimed by a new message;

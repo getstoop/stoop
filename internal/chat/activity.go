@@ -36,7 +36,7 @@ const (
 func (s *Service) recordActivity(ctx context.Context, msg messageRow, channel dbgen.Channel, participants []string, parent *messageRow, mentioned []string, author *chatv1.MessageAuthor, attachments []FileRecord) {
 	about := alert{msg: msg, spaceID: channel.SpaceID, author: author}
 	if len(attachments) > 0 {
-		about.firstAttachment = attachments[0].Name
+		about.firstAttachment = attachments[0].label()
 	}
 	warn := func(step string, err error) {
 		slog.Default().Warn("activity: could not record "+step, "message_id", msg.ID, "err", err)
