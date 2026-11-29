@@ -1023,3 +1023,44 @@ describe("when the server says where this account is", () => {
     expect(failureLine(holder.get(), attic)).toBe("Couldn't join. Try again.");
   });
 });
+
+describe("a call still closing", () => {
+  it("says so from the leave until the connection has closed, a call that was lost too", async () => {
+    const { holder, opened } = setup();
+    const changes: boolean[] = [];
+    holder.subscribe(() => changes.push(holder.closing()));
+    expect(holder.closing()).toBe(false);
+    const joining = holder.join(porch);
+    await settle();
+    opened[0].land();
+    await joining;
+    expect(holder.closing()).toBe(false);
+
+    let closed = () => {};
+    opened[0].close = () => new Promise<void>((resolve) => (closed = resolve));
+    const leaving = holder.leave();
+    // The call is gone at once; its sound is not yet given back.
+    expect(holder.get()).toBeNull();
+    expect(holder.closing()).toBe(true);
+    await settle();
+    expect(holder.closing()).toBe(true);
+    closed();
+    await leaving;
+    expect(holder.closing()).toBe(false);
+    // Whoever watches the call hears it end.
+    expect(changes.at(-1)).toBe(false);
+
+    const again = holder.join(porch);
+    await settle();
+    opened[1].land();
+    await again;
+    opened[1].close = () => new Promise<void>((resolve) => (closed = resolve));
+    opened[1].events.onDropped("lost");
+    expect(holder.get()).toMatchObject({ status: "failed", failure: "lost" });
+    expect(holder.closing()).toBe(true);
+    await settle();
+    closed();
+    await settle();
+    expect(holder.closing()).toBe(false);
+  });
+});

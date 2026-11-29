@@ -13,6 +13,13 @@ export function callBarShown(call: Call | null): call is Call {
   return !!call && call.status !== "failed";
 }
 
+// Whether the call has the phone's sound and microphone: in a call or
+// on the way into one, or one just left whose connection is still
+// closing (`closing`, the holder's). No voice clip is recorded then.
+export function callHasAudio(call: Call | null, closing: boolean): boolean {
+  return callBarShown(call) || closing;
+}
+
 // The room under the call pill, which is the bar under the header of a
 // channel, a conversation or a thread (screens/Channel/CallPill.tsx).
 export const CALL_PILL_UNDER = 8;

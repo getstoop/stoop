@@ -151,7 +151,13 @@ func (s *Service) UploadHandler() http.Handler {
 		if private {
 			privateChannelID = channelID
 		}
-		info, err := s.storeAttachment(request, identity.UserID, spaceID, privateChannelID, part, header.Size, header.Filename, clip)
+		// A client whose form encodes the part's filename (the phone's
+		// percent-encodes it) sends the real name beside it.
+		filename := header.Filename
+		if named := request.FormValue("name"); strings.TrimSpace(named) != "" {
+			filename = named
+		}
+		info, err := s.storeAttachment(request, identity.UserID, spaceID, privateChannelID, part, header.Size, filename, clip)
 		if err != nil {
 			if writeStorageFull(writer, err) {
 				return

@@ -8,6 +8,7 @@ import {
   knownSeconds,
   nextSpeed,
   normaliseBars,
+  PEAK_FLOOR,
   playedBars,
   seekByKey,
   seekShare,
@@ -17,7 +18,20 @@ import {
 
 describe("normaliseBars", () => {
   it("scales to the clip's own loudest bar", () => {
-    expect(normaliseBars(Uint8Array.of(20, 40, 10))).toEqual([0.5, 1, 0.25]);
+    expect(normaliseBars(Uint8Array.of(80, 160, 40))).toEqual([0.5, 1, 0.25]);
+    // Exactly at the peak's floor is still the clip's own peak.
+    expect(normaliseBars(Uint8Array.of(PEAK_FLOOR, 32))).toEqual([1, 0.5]);
+  });
+
+  it("draws a near-silent clip low, against a quarter of full scale", () => {
+    expect(normaliseBars(Uint8Array.of(16, 32, 45))).toEqual([
+      16 / PEAK_FLOOR,
+      32 / PEAK_FLOOR,
+      45 / PEAK_FLOOR,
+    ]);
+    expect(Math.max(...normaliseBars(Uint8Array.of(8, 12, 10)))).toBeLessThan(
+      0.2,
+    );
   });
 
   it("keeps a quiet bar at the floor", () => {

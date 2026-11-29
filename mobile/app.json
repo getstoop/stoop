@@ -48,7 +48,7 @@
         {
           "photosPermission": "Stoop lets you pick photos and videos to send in a message.",
           "cameraPermission": "Stoop uses the camera to take photos and videos to send in a message.",
-          "microphonePermission": "Stoop uses the microphone for voice calls and for the sound in videos you send."
+          "microphonePermission": "Stoop uses the microphone for voice calls, voice clips and the sound in videos you send."
         }
       ],
       "@livekit/react-native-expo-plugin"

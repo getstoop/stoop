@@ -87,6 +87,10 @@ export type CallDeps = {
 export type CallHolder = {
   get: () => Call | null;
   subscribe: (listener: () => void) => () => void;
+  // A connection left is still closing: the call is gone from `get`,
+  // and its sound is not yet given back (a voice clip waits for that).
+  // Subscribers hear it change.
+  closing: () => boolean;
   // Joins a room. Already in it, or on the way in: nothing. In another
   // room: leaves that one first.
   join: (room: CallRoom) => Promise<void>;
@@ -206,8 +210,16 @@ export function createCall(deps: CallDeps): CallHolder {
     clearTimeout(placing);
   };
 
+  // How many connections left are yet to finish closing.
+  let closes = 0;
   const close = (open: Connection) => {
-    closing = closing.then(() => open.close().catch(() => {}));
+    closes += 1;
+    closing = closing
+      .then(() => open.close().catch(() => {}))
+      .then(() => {
+        closes -= 1;
+        for (const listener of listeners) listener();
+      });
     return closing;
   };
 
@@ -338,6 +350,7 @@ export function createCall(deps: CallDeps): CallHolder {
 
   return {
     get: () => call,
+    closing: () => closes > 0,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

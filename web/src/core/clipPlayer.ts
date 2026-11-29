@@ -10,17 +10,21 @@ import { clipLength, clock } from "./clips";
 // still shows a line.
 export const BAR_FLOOR = 0.1;
 
+// The least a clip's loudest bar counts as, of 255: a quarter of full
+// scale. A clip quieter than that throughout is drawn low, not stretched
+// to full height as if it were loud.
+export const PEAK_FLOOR = 64;
+
 // A clip's loudness bytes as bar heights, 0..1, scaled to the clip's own
 // loudest bar: the bytes are stored as measured, so a quiet recording
-// would otherwise draw flat.
+// would otherwise draw flat. A near-silent one is scaled to PEAK_FLOOR
+// instead, so a room's noise does not draw as speech.
 export function normaliseBars(waveform: ArrayLike<number>): number[] {
-  let peak = 0;
+  let peak = PEAK_FLOOR;
   for (let bar = 0; bar < waveform.length; bar++) {
     if (waveform[bar] > peak) peak = waveform[bar];
   }
-  return Array.from(waveform, (level) =>
-    peak > 0 ? Math.max(BAR_FLOOR, level / peak) : BAR_FLOOR,
-  );
+  return Array.from(waveform, (level) => Math.max(BAR_FLOOR, level / peak));
 }
 
 // How many of the bars, from the left, are behind the playhead.

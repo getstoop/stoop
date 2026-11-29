@@ -6,6 +6,7 @@ import {
   callBarLabel,
   callBarName,
   callBarShown,
+  callHasAudio,
   callBarStatus,
   callPillClearance,
   hereChannelId,
@@ -58,6 +59,18 @@ describe("when the call bar shows", () => {
     expect(tabRow(callBarShown(null), 2)).toBe("chip");
     expect(tabRow(callBarShown(null), 1)).toBe(null);
     expect(tabRow(callBarShown(call({ status: "failed" })), 2)).toBe("chip");
+  });
+});
+
+describe("when a call has the sound and the microphone", () => {
+  it("has them while joining, in the call, and until a call left has closed", () => {
+    expect(callHasAudio(null, false)).toBe(false);
+    expect(callHasAudio(call({ status: "connecting" }), false)).toBe(true);
+    expect(callHasAudio(call({ status: "connected" }), false)).toBe(true);
+    expect(callHasAudio(null, true)).toBe(true);
+    // A failed join holds nothing, but a lost call is still closing.
+    expect(callHasAudio(call({ status: "failed", failure: "microphone" }), false)).toBe(false);
+    expect(callHasAudio(call({ status: "failed", failure: "lost" }), true)).toBe(true);
   });
 });
 

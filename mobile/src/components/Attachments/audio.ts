@@ -1,5 +1,5 @@
 import type { Attachment } from "@stoop/gen/stoop/chat/v1/message_pb";
-import { createVideoPlayer, type VideoPlayer } from "expo-video";
+import { createVideoPlayer, type VideoPlayer, type VideoSource } from "expo-video";
 import { createContext, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { fileSource } from "../../api/files";
 import { markUnplayable, whyFailed } from "./unplayable";
@@ -21,6 +21,10 @@ import { markUnplayable, whyFailed } from "./unplayable";
 // The player keeps expo-video's audio session: on iOS the playback
 // category, so a tapped Play is heard with the silent switch on, as a
 // video in the viewer is, and other apps' audio stops while it plays.
+//
+// The composer's pending voice clip plays on the same player, from the
+// recording still on the phone (toggleLocal, under its item's key), so
+// it and a file in the timeline are never heard together.
 
 // What the file being played is doing; null for every other file.
 export type AudioState = { fileId: string; playing: boolean; position: number; duration: number };
@@ -32,6 +36,10 @@ const TICK = 0.25;
 const START_GRACE_MS = 2000;
 // A seek stops this far short of the end, which would end the file.
 const END_MARGIN = 0.1;
+
+// Why a file that failed did, asked once the player has given up
+// (unplayable.ts whyFailed); `loaded` is whether it had loaded.
+type Why = (loaded: boolean) => Promise<"unplayable" | "unloaded">;
 
 export class AudioPlayback {
   private player: VideoPlayer | null = null;
@@ -65,15 +73,26 @@ export class AudioPlayback {
 
   // Play or Pause on a file's player.
   toggle(origin: string, token: string, attachment: Attachment) {
+    const { fileId } = attachment;
+    this.toggleSource(fileId, fileSource(origin, token, fileId), (loaded) => whyFailed(origin, token, fileId, loaded));
+  }
+
+  // The same for a file on the phone, known by `key`: a failure there is
+  // one Play may mend.
+  toggleLocal(key: string, uri: string) {
+    this.toggleSource(key, { uri }, async () => "unloaded");
+  }
+
+  private toggleSource(fileId: string, source: VideoSource, why: Why) {
     const { player, state } = this;
-    if (player && state?.fileId === attachment.fileId) {
+    if (player && state?.fileId === fileId) {
       if (state.playing) player.pause();
       else player.play();
       this.update({ playing: !state.playing });
       return;
     }
     this.release();
-    this.start(origin, token, attachment.fileId);
+    this.start(fileId, source, why);
   }
 
   // Moves the playing file to `seconds`, playing or not.
@@ -117,8 +136,8 @@ export class AudioPlayback {
     };
   }
 
-  private start(origin: string, token: string, fileId: string) {
-    const player = createVideoPlayer(fileSource(origin, token, fileId));
+  private start(fileId: string, source: VideoSource, why: Why) {
+    const player = createVideoPlayer(source);
     const attempt = ++this.attempt;
     player.timeUpdateEventInterval = TICK;
     if (this.failed.has(fileId)) this.failed = new Set([...this.failed].filter((id) => id !== fileId));
@@ -161,9 +180,9 @@ export class AudioPlayback {
       player.addListener("statusChange", ({ status }) => {
         if (status !== "error") return;
         this.release();
-        whyFailed(origin, token, fileId, loaded).then((why) => {
+        why(loaded).then((reason) => {
           if (this.attempt !== attempt) return;
-          if (why === "unplayable") markUnplayable(fileId);
+          if (reason === "unplayable") markUnplayable(fileId);
           else this.markFailed(fileId);
         });
       }),
