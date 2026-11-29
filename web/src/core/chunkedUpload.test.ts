@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   type ChunkedUpload,
   chunkedUpload,
-  MAX_BUSY_WAIT_MS,
   MAX_FINISHING_ASKS,
+  MIN_GIVE_UP_MS,
   type UploadAnswer,
   type UploadRequest,
   uploadBackoffMs,
@@ -243,7 +243,7 @@ describe("chunkedUpload", () => {
     ]);
   });
 
-  it("gives up after five failures in a row with no byte gained", async () => {
+  it("gives up after failures in a row with no byte gained, past the wait", async () => {
     const { server, progress, waits, upload } = harness();
     server.faults = [() => undefined, () => undefined];
     const dropping = { ...upload };
@@ -256,8 +256,10 @@ describe("chunkedUpload", () => {
       return server.send(request);
     };
     await expect(chunkedUpload(dropping)).rejects.toThrow("upload failed");
-    expect(waits).toEqual([1000, 2000, 4000, 8000]);
-    expect(server.log.filter((line) => line.startsWith("PUT"))).toHaveLength(6);
+    // More than five, because five take less than the server needs to
+    // let go of a part whose connection died.
+    expect(waits).toEqual([1000, 2000, 4000, 8000, 16000, 30000]);
+    expect(server.log.filter((line) => line.startsWith("PUT"))).toHaveLength(8);
     expect(progress.at(-1)).toBe(4);
     // Kept for a retry: nothing cancels it.
     expect(server.uploadId).toBe("up1");
@@ -336,7 +338,7 @@ describe("chunkedUpload", () => {
   // A part whose connection died holds the upload's lock until the
   // server's 30 s idle limit ends it.
   const heldUntil =
-    (releasedAt: number, answer: UploadAnswer): Fault =>
+    (releasedAt: number, answer: UploadAnswer | "drop"): Fault =>
     (request, fake) =>
       request.method === "PUT" && fake.clock < releasedAt ? answer : undefined;
   const lockHeld: UploadAnswer = {
@@ -351,6 +353,10 @@ describe("chunkedUpload", () => {
   it.each([
     ["a lock held by a dropped part", lockHeld],
     ["upload slots held by dropped parts", slotsTaken],
+    // Refused before the body was read: the client sees a reset...
+    ["refusals that arrive as resets", "drop" as const],
+    // ...or an answer with nothing readable in it.
+    ["refusals that cannot be read", { status: 409 }],
   ])("outlasts %s for thirty seconds", async (_name, answer) => {
     const { server, progress, upload } = harness();
     const held = heldUntil(30_000, answer);
@@ -384,11 +390,26 @@ describe("chunkedUpload", () => {
         return server.send(request);
       };
       await expect(chunkedUpload(sending)).rejects.toThrow("upload failed");
-      expect(server.clock).toBeGreaterThanOrEqual(MAX_BUSY_WAIT_MS);
-      expect(server.clock).toBeLessThan(2 * MAX_BUSY_WAIT_MS);
+      expect(server.clock).toBeGreaterThanOrEqual(MIN_GIVE_UP_MS);
+      expect(server.clock).toBeLessThan(2 * MIN_GIVE_UP_MS);
       expect(server.stored).toBe("abcd");
     },
   );
+
+  it("asks the status when the last part's answer could not be read", async () => {
+    const { server, progress, upload } = harness({ partBytes: 10 });
+    server.faults = [
+      () => undefined,
+      (request, fake) => {
+        fake.answer(request);
+        return { status: 201 }; // the body was lost with the connection
+      },
+    ];
+    const file = await chunkedUpload(upload);
+    expect(file.id).toBe("up1");
+    expect(server.log.at(-1)).toBe("GET /files/uploads/up1");
+    expect(progress.at(-1)).toBe(10);
+  });
 
   it("refuses a 429 when starting the upload", async () => {
     const { server, waits, upload } = harness();

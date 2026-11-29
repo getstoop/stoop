@@ -196,14 +196,14 @@ shared with the phone app, which is given two functions: read a range of
 the file, and make a request. It starts the upload, sends parts in order
 and reports the count after each answer. A request that got no answer, a
 `408` or a proxy's `5xx` makes it wait (1 s, doubling, 30 s at most),
-ask `GET` for the count and carry on; five failures in a row with no
-byte gained end it. A `409` that names a count realigns it without a
-`GET`; one that could not be read is treated as a failure, since an
-early refusal is answered without the body being read and may reach the
-client as a reset. A part the server will not take yet, a `409` with the
-client's own count (another request holds the upload) or a `429` (the
-account's upload slots are taken), is waited out for at least 40 s with
-no byte gained, since a part whose connection died holds both until the
+ask `GET` for the count and carry on. A `409` that names a different
+count realigns it without a `GET`. A part the server will not take yet
+is waited out the same way: a `409` with the client's own count (another
+request holds the upload) or a `429` (the account's upload slots are
+taken), either of which may reach the client as a reset, since an early
+refusal is answered without the body being read. It gives up after five
+failures in a row with no byte gained once the waits have come to 40 s,
+because a part whose connection died holds the lock and a slot until the
 30-second idle limit ends it. Any other refusal ends it with the
 server's words. Aborting it sends `DELETE`, without waiting on it. A failed upload keeps its id, and a retry
 starts with `GET` on it, so it carries on from the bytes the server
