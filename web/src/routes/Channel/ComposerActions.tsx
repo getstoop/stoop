@@ -22,9 +22,9 @@ const ICONS: Record<CommandName, ReactNode> = {
 
 // The row along the bottom of the composer's box: a plus that opens a
 // menu of the commands offered here (each also reachable by typing its
-// name), the paperclip, then what helps with the words: the switch for
-// the formatting row and an @ that opens the mention list. After a
-// divider come the clips: the microphone that records a voice clip, the
+// name), the paperclip, then after a divider what helps with the words:
+// the switch for the formatting row and an @ that opens the mention
+// list. After a second divider come the clips: the microphone that records a voice clip, the
 // camera that opens a camera clip's dialog and the screen that records
 // what the member shares. Where no command is offered (a thread) the
 // plus is not drawn. The two that act on the words keep the editor
@@ -87,6 +87,7 @@ export function ComposerActions({
         }}
         aria-label="Attach files"
       />
+      <span className="composer-actions-divider" aria-hidden="true" />
       <Tooltip text={formatting ? "Hide formatting" : "Show formatting"}>
         <button
           type="button"
@@ -111,7 +112,10 @@ export function ComposerActions({
           @
         </button>
       </Tooltip>
-      <span className="composer-actions-divider" aria-hidden="true" />
+      <span
+        className="composer-actions-divider composer-clips-divider"
+        aria-hidden="true"
+      />
       <RecordButton
         kind="voice"
         buttonRef={recordRef}
