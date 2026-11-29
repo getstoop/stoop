@@ -214,11 +214,18 @@
   background: var(--border);
 }
 
+/* Between the paperclip and the words' two, and the clips' buttons. */
 .composer-actions-divider {
   width: 1px;
   height: 16px;
   margin: 0 6px;
   background: var(--border);
+}
+
+/* A browser that records nothing draws no clip button: nothing to
+   divide from. */
+.composer-actions-divider:not(:has(~ .composer-record)) {
+  display: none;
 }
 
 .composer-actions .composer-format-toggle {

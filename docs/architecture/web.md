@@ -779,13 +779,12 @@ window" is what the view's range holds.
   (`routes/Channel/ComposerActions.tsx`). That row holds a plus whose
   menu lists the commands offered here (`commandsOffered` in
   `core/commands.ts`), each with its icon, its words and what to type
-  for it; the paperclip; the microphone, the camera and the screen,
-  which record clips
-  ([messaging.md](messaging.md#recording-a-voice-clip)); then Aa,
-  which opens and shuts the formatting
+  for it; the paperclip; Aa, which opens and shuts the formatting
   row, and an @ that types an "@" at the caret (`atReplace`, shared with
-  mobile) so the mention list opens. The formatting row starts shut and
-  slides open over the words; whether it is shown is a choice about the
+  mobile) so the mention list opens; then, after a divider, the
+  microphone, the camera and the screen, which record clips
+  ([messaging.md](messaging.md#recording-a-voice-clip)). The formatting
+  row starts shut and slides open over the words; whether it is shown is a choice about the
   device (`api/composerFormatting.ts`, in localStorage), the same for
   every composer, and shut it is `inert`. The formatting keys work
   either way. A thread's composer is offered no command, so it has no
