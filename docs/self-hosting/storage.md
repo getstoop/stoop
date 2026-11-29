@@ -26,6 +26,36 @@ The hard ceiling is 100 MB per file, which is also the largest request
 Cloudflare Tunnel's free plan accepts. Long videos are best shared as a
 link.
 
+### Recorded clips
+
+Members can record a voice clip, a camera clip or their screen in the
+message box and send it. A clip is an ordinary attachment: it counts
+toward the per-file limit and the storage quota, is deleted with its
+message, and expires with [retention](#retention-deleting-old-messages-and-files)
+like any other file. The server stores what the member's device
+recorded and converts nothing.
+
+What a clip costs on disk, at the lengths the apps allow:
+
+| Clip | Longest | Roughly |
+| --- | --- | --- |
+| Voice | 10 minutes | 0.4 MB a minute (4 MB at most) |
+| Voice from a browser that cannot record AAC | 10 minutes | 1.9 MB a minute (19 MB at most) |
+| Camera, recorded in the web app | 3 minutes | 19 MB a minute (58 MB at most) |
+| Screen, recorded in the web app | 5 minutes | 12 MB a minute (58 MB at most) |
+
+A lower upload size limit shortens these: the apps stop a recording at
+the length that fits under it, and show the shorter limit before
+recording starts. A camera clip taken with a phone's own camera has no
+length limit of Stoop's; one larger than the upload limit fails like any
+file that is too big.
+
+Web clips are MP4 (H.264 video, AAC audio). A browser that cannot record
+AAC records voice as WAV instead, and is not offered camera or screen
+recording. A recording that is made but never sent is an unsent upload,
+removed by the sweep described under
+[Upload storage](#upload-storage-the-sweep-and-the-quota).
+
 There is no object-storage option: `fs` is the only value `STOOP_STORAGE`
 accepts, and the server refuses to start on any other. If you need an
 S3-compatible backend, open an issue and say which provider you would
