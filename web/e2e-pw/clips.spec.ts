@@ -930,6 +930,56 @@ test("clips: a thread's screen recording goes back to the thread, not the channe
   ).toHaveCount(0);
 });
 
+// In a narrow window the side panel is a screen of its own: the page
+// behind it is inert, and leaving a page closes it.
+test("clips: in a narrow window the pill works over a thread, and Add reopens the thread", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general", "random"] });
+  const context = await browser.newContext({
+    viewport: { width: 600, height: 800 },
+  });
+  await context.addInitScript(standInRecorder);
+  const page = await context.newPage();
+  await signIn(page, tokens.ada);
+  await expect(page.locator(COMPOSER)).toBeVisible();
+  const origin = page.url();
+  await page.locator(COMPOSER).click();
+  await page.keyboard.type("a root for a thread");
+  await page.keyboard.press("Enter");
+  const root = rowByText(page, "a root for a thread");
+  await root.hover();
+  await root.locator('.message-action[aria-label="Reply in thread"]').click();
+  const panel = page.locator(".side-panel");
+  await expect(panel.locator(".composer .rich-editor-content")).toBeVisible();
+
+  await panel.getByRole("button", { name: "Record your screen" }).click();
+  const pill = page.getByRole("region", { name: "Screen recording" });
+  await pill.getByRole("button", { name: "Mute microphone" }).click();
+  await expect(
+    pill.getByRole("button", { name: "Unmute microphone" }),
+    "the pill's buttons work while the panel covers the page",
+  ).toBeVisible();
+
+  // --- back out of the thread, and on to another channel
+  await panel.getByRole("button", { name: "Back" }).click();
+  await expect(panel.locator(".composer")).toHaveCount(0);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await channelLink(page, "random").click();
+  await expect(page).not.toHaveURL(origin);
+
+  await pill.getByRole("button", { name: "Stop" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Screen recording" }),
+  ).toBeVisible();
+  await pressUntilClosed(page, "Add to message in a thread in #general");
+  await expect(page).toHaveURL(new URL(origin).pathname);
+  await expect(
+    panel.locator(".attachment-strip .pending-clip.pictured"),
+    "the thread is open again, with the clip in its composer",
+  ).toContainText("Screen recording");
+});
+
 // The review is not dismissable, and focus is inside it, which is what
 // keeps Escape from the thread's panel: the panel closes on Escape only
 // while focus is in the panel. This shows the two together as a member

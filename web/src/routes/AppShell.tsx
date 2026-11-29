@@ -124,14 +124,19 @@ export function AppShell() {
   }
 
   return (
-    <div className={`app-shell ${drawerOpen ? "drawer-open" : ""}`}>
-      <SpaceRail />
-      <NavBackdrop />
-      <Outlet />
-      <SidePanel />
+    <>
+      <div className={`app-shell ${drawerOpen ? "drawer-open" : ""}`}>
+        <SpaceRail />
+        <NavBackdrop />
+        <Outlet />
+        <SidePanel />
+        <Announcer />
+      </div>
+      {/* Beside the shell, not in it: on a narrow screen an open side
+          panel makes the shell's other children inert, and a recording's
+          Stop must still work. */}
       <ScreenRecordingHost />
-      <Announcer />
-    </div>
+    </>
   );
 }
 

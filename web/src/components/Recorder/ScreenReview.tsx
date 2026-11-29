@@ -84,28 +84,35 @@ export function ScreenReview() {
     }
     addScreenClip();
     const rootId = origin.threadRootId;
-    const panel = useSidePanelStore.getState();
-    if (rootId) {
-      const open = panel.open;
+    const openThread = () => {
+      if (!rootId) return;
+      const open = useSidePanelStore.getState().open;
       const shown =
         open?.kind === "thread" &&
         open.params.channelId === channelId &&
         open.params.rootId === rootId;
       if (!shown) openSidePanel("thread", { spaceId, channelId, rootId });
-    } else if (narrow && panel.open) {
-      // On a narrow screen the panel covers the channel's composer.
-      panel.close();
-    }
+    };
     const path = spaceId ? `/s/${spaceId}/c/${channelId}` : `/dm/${channelId}`;
-    if (router.state.location.pathname === path) return;
-    if (spaceId) {
-      navigate({
-        to: "/s/$spaceId/c/$channelId",
-        params: { spaceId, channelId },
-      });
-    } else {
-      navigate({ to: "/dm/$channelId", params: { channelId } });
+    if (router.state.location.pathname === path) {
+      const panel = useSidePanelStore.getState();
+      if (rootId) openThread();
+      // On a narrow screen the panel covers the channel's composer.
+      else if (narrow && panel.open) panel.close();
+      return;
     }
+    const arrived = spaceId
+      ? navigate({
+          to: "/s/$spaceId/c/$channelId",
+          params: { spaceId, channelId },
+        })
+      : navigate({ to: "/dm/$channelId", params: { channelId } });
+    // The thread opens once the page is its channel's: on a narrow
+    // screen leaving a page closes the panel, one opened for the
+    // destination before the move as well.
+    arrived.then(() => {
+      if (useRecorderStore.getState().recording?.adding) openThread();
+    });
   };
   const discard = () => {
     if (settled()) discardRecording();
