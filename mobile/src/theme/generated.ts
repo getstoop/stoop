@@ -857,6 +857,7 @@ export const markdown = {
   "attachmentVideoWidth": 280,
   "attachmentVideoMaxHeight": 200,
   "attachmentMediaMaxWidth": 480,
+  "attachmentVoiceWidth": 400,
   "attachmentBarPadY": 6,
   "attachmentBarPadX": 8,
   "attachmentBarPadStart": 12,

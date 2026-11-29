@@ -333,8 +333,9 @@ name and a preview's wording.
   announcer, so the ticking time is not a live region. Focus goes to
   the words after Stop and back to the microphone after Discard.
 - **Stop makes the clip a pending file**, uploading at once with the
-  upload's clip fields, drawn as a small player (play, the bars, the
-  length, remove) from the recording still in memory. A clip whose
+  upload's clip fields, drawn as the clip player
+  ([Playing a clip](#playing-a-clip)) with a remove button, playing from
+  the recording still in memory. A clip whose
   upload failed keeps its file and offers "Try again", and a send
   leaves it in the composer and goes without it (a failed file of any
   other kind is dropped by the send, as before). Removing any pending
@@ -343,8 +344,46 @@ name and a preview's wording.
   files picked there. While one runs, closing or reloading the tab
   meets the browser's own leave-site prompt.
 
-A sent clip plays in the attachment's ordinary audio player for now;
-camera and screen clips are not recorded yet.
+Camera and screen clips are not recorded yet.
+
+#### Playing a clip
+
+A sent voice clip is drawn by `components/Attachments/VoiceClip.tsx`:
+in the renderer's audio branch an attachment whose `clip` is voice gets
+it, and every other audio file keeps the browser's own player
+(`AudioAttachment.tsx`). `attachmentKind()` does not know about clips.
+The player itself is `components/ClipPlayer/`, which the composer's
+pending clip draws too; what it works out without touching an audio
+element is in `web/src/core/clipPlayer.ts`, shared with the phone.
+
+- **The player is a play button, the bars, "0:15 / 0:42" and a speed
+  button**, driving a hidden `<audio preload="metadata">` on the file,
+  so a channel of clips fetches headers only. The length shown is the
+  attachment's `duration_ms`; without one it is the file's own once
+  loaded, and a length the browser reports as unknown or unbounded is
+  never shown.
+- **The bars are scaled when drawn.** `waveform` holds loudness as
+  measured, so each bar is drawn against the clip's own loudest
+  (`normaliseBars`), with a floor so silence is still a line. The
+  played ones take the accent colour. A clip with no waveform gets a
+  plain track that fills.
+- **The bars are the seek control**: a press or a drag seeks there, and
+  to assistive tech it is a slider in seconds ("15 seconds of 42") whose
+  arrow keys move five seconds and Home and End jump to either end.
+- **The speed is 1x, 1.5x or 2x, one for every player**, kept in
+  `stores/clipPlayback.ts` and remembered on the device
+  (`stoop.clipSpeed`).
+- **One clip plays at a time.** A player that starts takes the turn in
+  the same store and the one before is paused. A player taken off the
+  page (its row scrolled out of the virtual list, the conversation
+  left) stops. This does not reach the browser's player on an ordinary
+  audio file, a video in the preview, or a voice room.
+- **A clip that cannot be played is a download card** worded as a clip:
+  its kind and length ("Voice clip, 1:04") in place of the file name,
+  and "This device can't play it here." under it. The same wording
+  names a clip on a video's caption, whose still also wears the length
+  as a badge when the attachment has one (with a screen beside it for a
+  screen recording).
 
 ### The phone's field
 

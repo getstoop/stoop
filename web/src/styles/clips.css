@@ -1,0 +1,145 @@
+/* ---- Clips as they are played: the voice clip player
+   (components/ClipPlayer/), a sent voice clip's frame, the length on a
+   video's still, and the download card of a clip that cannot be played.
+   Recording one is recorder.css. ---- */
+
+.attachment-voice {
+  display: flex;
+  box-sizing: border-box;
+  width: min(var(--md-attachment-voice-width), 100%);
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.clip-player {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.clip-player .clip-player-play {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.clip-player .clip-player-play:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+/* The slider: as wide as the player leaves it, and the first part to
+   give way. Taller than its bars, to be easy to press. */
+.clip-seek {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  /* A drag along it seeks; one across it still scrolls the page. */
+  touch-action: pan-y;
+}
+
+/* A clip's bars, each as tall as its loudness beside the clip's loudest,
+   about the middle, sharing the slider's width between them. */
+.waveform-bars {
+  display: flex;
+  align-items: center;
+  /* off-scale: 64 bars a hair apart. */
+  gap: 1px;
+  width: 100%;
+  height: 24px;
+}
+
+.waveform-bars > span {
+  flex: 1;
+  height: calc(var(--level) * 100%);
+  /* off-scale: a bar about 2px wide; the smallest radius token would
+     make it a pill. */
+  border-radius: 1px;
+  background: var(--text-muted);
+}
+
+.waveform-bars > span.played {
+  background: var(--accent);
+}
+
+/* A clip with no bars: a plain track that fills as it plays. */
+.clip-track {
+  display: block;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+}
+
+.clip-track > span {
+  display: block;
+  width: calc(var(--played) * 100%);
+  height: 100%;
+  background: var(--accent);
+}
+
+.clip-player-time {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Wide enough for "1.5x", so the row holds still as the speed changes. */
+.clip-player .clip-player-speed {
+  flex: none;
+  min-width: 44px;
+  padding: 4px 8px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A video's length, at the lower left of its still: dark whatever the
+   theme, like everything drawn over video. */
+.attachment-video-length {
+  position: absolute;
+  left: 8px;
+  /* Clear of the name bar under it: its padding, its 28px button. */
+  bottom: calc(2 * var(--md-attachment-bar-pad-y) + 28px + 8px);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--on-video-fill);
+  color: var(--on-video-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.attachment-video-length svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* The download card of a clip this browser cannot play: what it is, and
+   that under it. */
+.attachment-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.attachment-note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

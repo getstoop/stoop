@@ -82,6 +82,7 @@
   --md-attachment-video-width: 280px; /* a thumbnail's width */
   --md-attachment-video-max-height: 200px; /* caps a portrait clip's still */
   --md-attachment-media-max-width: 480px;
+  --md-attachment-voice-width: 400px; /* a voice clip's player */
   --md-attachment-bar-pad-y: 6px;
   --md-attachment-bar-pad-x: 8px;
   --md-attachment-bar-pad-start: 12px;

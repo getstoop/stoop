@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fileUrl, isPlayableVideo } from "../../api/files";
+import { attachmentLabel } from "../../core/attachments";
 import type { Attachment } from "../../gen/stoop/chat/v1/message_pb";
 import { BackIcon, CloseIcon, DownloadIcon, ForwardIcon } from "../Icons";
 import { AttachmentCard } from "./AttachmentCard";
@@ -54,7 +55,7 @@ export function MediaPreview({
       className="media-preview"
       role="dialog"
       aria-modal="true"
-      aria-label={a.name}
+      aria-label={attachmentLabel(a)}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

@@ -133,7 +133,8 @@ kind and length ("Voice clip, 0:42", "Screen recording" when the length
 is unknown) and not as its file name.
 
 The web app records voice clips in its composer and fills these fields
-in ([messaging.md](messaging.md#recording-a-voice-clip)); the rules
+in ([messaging.md](messaging.md#recording-a-voice-clip)), and plays a
+sent one from them ([messaging.md](messaging.md#playing-a-clip)); the rules
 both apps share, the fields' encoding among them, are in
 `web/src/core/clips.ts`.
 
