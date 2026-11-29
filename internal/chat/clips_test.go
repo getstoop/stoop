@@ -98,6 +98,29 @@ func TestClipAttachments(t *testing.T) {
 		t.Errorf("listed reply quote of a voice clip = %q", last.ReplyTo.GetPreview())
 	}
 
+	// Once retention has expired a clip its row holds none of it (as
+	// ExpireFiles leaves it), and neither does the attachment.
+	if _, err := pool.Exec(context.Background(),
+		`UPDATE files SET expired_at = now(), name = '', clip = NULL, duration_ms = NULL, waveform = NULL WHERE id = $1`,
+		voice.Attachments[0].FileId); err != nil {
+		t.Fatal(err)
+	}
+	listed, err = svc.ListMessages(ada, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: channelID}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, message := range listed.Msg.Messages {
+		if message.Id == voice.Id {
+			gone := message.Attachments[0]
+			if !gone.Expired || gone.Clip != chatv1.ClipKind_CLIP_KIND_UNSPECIFIED || gone.DurationMs != 0 || len(gone.Waveform) != 0 {
+				t.Errorf("expired voice clip on the wire: %+v", gone)
+			}
+		}
+		if message.Id == quoting.Id && message.ReplyTo.GetPreview() != "📎 Expired attachment" {
+			t.Errorf("quote of an expired voice clip = %q", message.ReplyTo.GetPreview())
+		}
+	}
+
 	// A clip sent as a reply reaches the activity row the same way.
 	asked, err := svc.SendMessage(ada, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: "show me?"}))
 	if err != nil {

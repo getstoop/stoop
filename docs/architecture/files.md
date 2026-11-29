@@ -113,7 +113,10 @@ What marks it is three optional form fields beside `channel_id` and
 
 A value outside those is a `400` with the handler's usual JSON error,
 before anything is stored. Without `clip` the other two are ignored,
-whatever they hold. Each column is NULL when its field was not sent.
+whatever they hold. Each column is NULL when its field was not sent,
+and the table's own checks hold the same bounds: a length or a waveform
+only on a clip, a waveform of 64 bytes only on a voice clip.
+[Retention](#retention) clears all three when the file expires.
 
 **They are display hints, and the sender's device's word.** The server
 does not open the media to check that a voice clip holds sound or runs
@@ -482,7 +485,8 @@ through `files.Policy`. `internal/files/retention.go` runs hourly and
 takes attachments older than the period, in batches of 500, less the
 files on pinned messages (asked of chat through `Spaces.PinnedFileIDs`).
 For each it deletes the blob first, then the thumbnail's row and blob,
-then sets `files.expired_at` and blanks `files.name`; a pinned file
+then sets `files.expired_at`, blanks `files.name` and clears the clip
+columns; a pinned file
 keeps its thumbnail. A thumbnail whose original expired without it is
 the sweep's. The blob goes first because a row already marked
 expired is never looked at again, so its blob would leak.
@@ -493,6 +497,9 @@ only a photo empty. An expired file:
 
 - carries `Attachment.expired` with no name, for the "Expired attachment"
   placeholder;
+- is no longer a [clip](#clips): `clip`, `duration_ms` and `waveform` go
+  NULL with the name, so nothing derived from a deleted recording stays
+  or is sent;
 - answers `410 Gone` on download, after the usual authorisation, so a
   non-member learns nothing;
 - can't be claimed by a new message;

@@ -334,11 +334,12 @@ func (q *Queries) DeleteThumbnailsOf(ctx context.Context, ids []string) ([]strin
 }
 
 const expireFiles = `-- name: ExpireFiles :exec
-UPDATE files SET expired_at = now(), name = '' WHERE id = ANY($1::uuid[])
+UPDATE files SET expired_at = now(), name = '', clip = NULL, duration_ms = NULL, waveform = NULL
+WHERE id = ANY($1::uuid[])
 `
 
-// ExpireFiles marks files expired and drops their names; the blobs are
-// already gone.
+// ExpireFiles marks files expired and drops their names and what a clip
+// said of its recording; the blobs are already gone.
 func (q *Queries) ExpireFiles(ctx context.Context, ids []string) error {
 	_, err := q.db.Exec(ctx, expireFiles, ids)
 	return err

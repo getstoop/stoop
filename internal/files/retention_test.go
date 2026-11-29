@@ -26,6 +26,13 @@ func TestAttachmentRetention(t *testing.T) {
 		return body["id"].(string)
 	}
 	old, pinned := up("old.txt"), up("pinned.txt")
+	// A voice clip, which loses what it said of its recording too.
+	status, clipBody := f.uploadWith(t, "member", f.spaces.channelID, "clip.m4a", []byte("contents of old.txt"),
+		map[string]string{"clip": "voice", "duration_ms": "42000", "waveform": waveform(64)})
+	if status != http.StatusCreated {
+		t.Fatalf("upload a voice clip: %d %v", status, clipBody)
+	}
+	clip := clipBody["id"].(string)
 	f.spaces.pinned = []string{pinned}
 	avatar, err := f.svc.UploadAvatar(as(f.member), connect.NewRequest(&filesv1.UploadAvatarRequest{Data: pngBytes(t, 64, 64)}))
 	if err != nil {
@@ -43,19 +50,23 @@ func TestAttachmentRetention(t *testing.T) {
 		t.Errorf("count today: %d %v", n, err)
 	}
 	n, bytes, err := f.svc.CountExpiringAttachments(ctx, later, 30)
-	if err != nil || n != 1 || bytes != int64(len("contents of old.txt")) {
+	if err != nil || n != 2 || bytes != 2*int64(len("contents of old.txt")) {
 		t.Errorf("count in a month: %d files, %d bytes, %v", n, bytes, err)
 	}
 
-	if n, err := f.svc.SweepAttachments(ctx, later); err != nil || n != 1 {
+	if n, err := f.svc.SweepAttachments(ctx, later); err != nil || n != 2 {
 		t.Fatalf("sweep: %d %v", n, err)
 	}
-	infos, err := f.svc.GetFiles(ctx, []string{old, pinned, avatar.Msg.FileId})
+	infos, err := f.svc.GetFiles(ctx, []string{old, pinned, clip, avatar.Msg.FileId})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, info := range infos {
 		switch info.ID {
+		case clip:
+			if !info.Expired || info.Name != "" || info.Clip != "" || info.DurationMs != 0 || info.Waveform != nil {
+				t.Errorf("voice clip after the sweep: %+v", info)
+			}
 		case old:
 			if !info.Expired || info.Name != "" || info.Size == 0 {
 				t.Errorf("old attachment after the sweep: %+v", info)

@@ -152,3 +152,42 @@ func TestUploadVoiceClipNarrowsMP4ToAudio(t *testing.T) {
 		}
 	}
 }
+
+// The table holds the handler's bounds itself, so a row written any
+// other way can't carry a length or a waveform it shouldn't.
+func TestClipColumnChecks(t *testing.T) {
+	fixture := setup(t)
+	status, body := fixture.upload(t, "member", fixture.spaces.channelID, "notes.txt", []byte("words"))
+	if status != http.StatusCreated {
+		t.Fatalf("status %d: %v", status, body)
+	}
+	bars := bytes.Repeat([]byte{7}, files.WaveformBars)
+	cases := []struct {
+		name       string
+		clip       *string
+		durationMs *int32
+		waveform   []byte
+		allowed    bool
+	}{
+		{"a voice clip with everything", pointer("voice"), pointer(int32(42_000)), bars, true},
+		{"a camera clip with a length", pointer("camera"), pointer(int32(3_600_000)), nil, true},
+		{"not a clip", nil, nil, nil, true},
+		{"an unknown kind", pointer("gif"), nil, nil, false},
+		{"a length of zero", pointer("voice"), pointer(int32(0)), nil, false},
+		{"a length over an hour", pointer("voice"), pointer(int32(3_600_001)), nil, false},
+		{"a short waveform", pointer("voice"), nil, bars[:63], false},
+		{"a waveform on a camera clip", pointer("camera"), nil, bars, false},
+		{"a length without a clip", nil, pointer(int32(42_000)), nil, false},
+		{"a waveform without a clip", nil, nil, bars, false},
+	}
+	for _, testCase := range cases {
+		_, err := fixture.pool.Exec(context.Background(),
+			`UPDATE files SET clip = $2, duration_ms = $3, waveform = $4 WHERE id = $1`,
+			body["id"], testCase.clip, testCase.durationMs, testCase.waveform)
+		if (err == nil) != testCase.allowed {
+			t.Errorf("%s: allowed = %v, err = %v", testCase.name, testCase.allowed, err)
+		}
+	}
+}
+
+func pointer[T any](value T) *T { return &value }

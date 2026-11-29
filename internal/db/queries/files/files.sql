@@ -104,7 +104,8 @@ SELECT count(*)::bigint AS files,
   ), 0))::bigint AS bytes
 FROM expiring;
 
--- ExpireFiles marks files expired and drops their names; the blobs are
--- already gone.
+-- ExpireFiles marks files expired and drops their names and what a clip
+-- said of its recording; the blobs are already gone.
 -- name: ExpireFiles :exec
-UPDATE files SET expired_at = now(), name = '' WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+UPDATE files SET expired_at = now(), name = '', clip = NULL, duration_ms = NULL, waveform = NULL
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
