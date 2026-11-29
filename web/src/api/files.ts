@@ -59,8 +59,8 @@ const withUploadSlot = uploadSlots();
 
 // Uploads one file for a channel as a multipart form. A recording made
 // in the composer says so in the form's clip fields. Aborting the
-// signal ends the upload, in flight or still waiting its turn, and
-// rejects with the fetch's own AbortError.
+// signal ends the upload at once, in flight or still waiting its turn
+// in the queue, and rejects with the signal's reason (an AbortError).
 export async function uploadAttachment(
   channelId: string,
   file: File,
@@ -81,13 +81,15 @@ export async function uploadAttachment(
     }
   }
   form.append("file", file, file.name);
-  const res = await withUploadSlot(() =>
-    fetch(serverUrl("/files/upload"), {
-      method: "POST",
-      body: form,
-      credentials: "include",
-      signal,
-    }),
+  const res = await withUploadSlot(
+    () =>
+      fetch(serverUrl("/files/upload"), {
+        method: "POST",
+        body: form,
+        credentials: "include",
+        signal,
+      }),
+    signal,
   );
   if (!res.ok) {
     let message = `upload failed (${res.status})`;

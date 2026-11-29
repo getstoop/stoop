@@ -97,6 +97,63 @@ describe("uploadSlots", () => {
     await expect(failing).rejects.toThrow("refused");
     expect(await next).toBe("ran");
   });
+
+  it("lets go of a waiting task at once when its signal aborts", async () => {
+    const withSlot = uploadSlots(1);
+    const first = held();
+    const started: string[] = [];
+    const running = withSlot(async () => {
+      started.push("first");
+      await first.done;
+    });
+    const abort = new AbortController();
+    const removed = withSlot(async () => {
+      started.push("removed");
+    }, abort.signal);
+    const last = withSlot(async () => {
+      started.push("last");
+    });
+    await settle();
+    abort.abort(new Error("removed"));
+    // Rejected while the slot is still taken, and never run.
+    await expect(removed).rejects.toThrow("removed");
+    expect(started).toEqual(["first"]);
+    first.release();
+    await running;
+    await last;
+    expect(started).toEqual(["first", "last"]);
+  });
+
+  it("does not start a task whose signal has already aborted", async () => {
+    const withSlot = uploadSlots(1);
+    const abort = new AbortController();
+    abort.abort();
+    let ran = false;
+    await expect(
+      withSlot(async () => {
+        ran = true;
+      }, abort.signal),
+    ).rejects.toBeDefined();
+    expect(ran).toBe(false);
+    // The slot was never taken.
+    expect(await withSlot(() => Promise.resolve("ran"))).toBe("ran");
+  });
+
+  it("leaves a running task and the queue's count alone on abort", async () => {
+    const withSlot = uploadSlots(1);
+    const first = held();
+    const abort = new AbortController();
+    const running = withSlot(async () => {
+      await first.done;
+      return "finished";
+    }, abort.signal);
+    const next = withSlot(() => Promise.resolve("next"));
+    await settle();
+    abort.abort();
+    first.release();
+    expect(await running).toBe("finished");
+    expect(await next).toBe("next");
+  });
 });
 
 describe("formatBytes", () => {

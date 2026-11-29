@@ -25,13 +25,35 @@ export type UploadedFile = {
 
 // A queue of upload slots: the function it returns runs its task once a
 // slot is free, and frees it when the task settles. One per app, so
-// every composer's uploads share it.
+// every composer's uploads share it. An aborted signal takes a task
+// still waiting out of the queue at once, rejecting with the signal's
+// reason, so a file removed before its turn is let go of then and not
+// when a slot opens; the task itself is never run. A task already
+// running is the task's own to end.
 export function uploadSlots(max: number = MAX_PARALLEL_UPLOADS) {
   let running = 0;
   const waiting: (() => void)[] = [];
-  return async function withUploadSlot<T>(task: () => Promise<T>): Promise<T> {
+  const aborted = (signal: AbortSignal) =>
+    signal.reason ?? new Error("The upload was cancelled");
+  return async function withUploadSlot<T>(
+    task: () => Promise<T>,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    if (signal?.aborted) throw aborted(signal);
     if (running >= max) {
-      await new Promise<void>((next) => waiting.push(next));
+      await new Promise<void>((next, leave) => {
+        const turn = () => {
+          signal?.removeEventListener("abort", onAbort);
+          next();
+        };
+        const onAbort = () => {
+          const place = waiting.indexOf(turn);
+          if (place >= 0) waiting.splice(place, 1);
+          leave(signal ? aborted(signal) : undefined);
+        };
+        waiting.push(turn);
+        signal?.addEventListener("abort", onAbort, { once: true });
+      });
     }
     running++;
     try {
