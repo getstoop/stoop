@@ -488,7 +488,7 @@ func TestMaxUploadBytes(t *testing.T) {
 	if _, err := svc.UpdateSettings(admin, connect.NewRequest(&instancev1.UpdateSettingsRequest{StorageQuotaBytes: &quota})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := set(32 << 20); code(err) != connect.CodeInvalidArgument {
+	if _, err := set(32 << 20); code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "limit of 17 MB") {
 		t.Errorf("above the storage limit: %v", err)
 	}
 	if _, err := set(12 << 20); err != nil {
@@ -562,5 +562,41 @@ func TestWebhookSwitches(t *testing.T) {
 	st, _ = svc.GetInstanceStatus(ctx, connect.NewRequest(&instancev1.GetInstanceStatusRequest{}))
 	if st.Msg.WebhooksAvailable {
 		t.Error("status should say the operator turned webhooks off")
+	}
+}
+
+// A save that carries no per-file cap leaves it as it was: unset stays
+// unset, so the default goes on applying, even with a storage limit
+// smaller than that default.
+func TestSavingTheQuotaAloneLeavesThePerFileCap(t *testing.T) {
+	pool := dbtest.New(t)
+	svc := instance.New(pool, newFakeUsers())
+	const fallback = 500 << 20
+	svc.UseDefaultMaxUpload(fallback)
+	ctx, admin := context.Background(), as("a", authctx.RoleAdmin)
+	saveQuota := func(quota int64) *instancev1.GetInstanceStatusResponse {
+		t.Helper()
+		res, err := svc.UpdateSettings(admin, connect.NewRequest(&instancev1.UpdateSettingsRequest{StorageQuotaBytes: &quota}))
+		if err != nil {
+			t.Fatalf("save a storage limit of %d alone: %v", quota, err)
+		}
+		return res.Msg.Status
+	}
+
+	// 0.5 GB as the admin page counts it, under the default of 500 MiB.
+	if status := saveQuota(500_000_000); status.MaxUploadBytes != fallback {
+		t.Errorf("status after the quota alone = %d, want the default %d", status.MaxUploadBytes, fallback)
+	}
+	if stored, err := svc.MaxUploadBytes(ctx); err != nil || stored != 0 {
+		t.Errorf("the cap was stored as %d (%v), want it left unset", stored, err)
+	}
+
+	// A cap the operator did set is left as it is, too.
+	perFile := int64(8 << 20)
+	if _, err := svc.UpdateSettings(admin, connect.NewRequest(&instancev1.UpdateSettingsRequest{MaxUploadBytes: &perFile})); err != nil {
+		t.Fatal(err)
+	}
+	if status := saveQuota(2_000_000_000); status.MaxUploadBytes != perFile {
+		t.Errorf("status after the quota alone = %d, want the operator's %d", status.MaxUploadBytes, perFile)
 	}
 }

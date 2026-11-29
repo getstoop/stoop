@@ -20,6 +20,12 @@ admin page's Storage tab, **Maximum size per file**. Yours can be lower
 or higher than 500 MB, and Stoop adds no maximum of its own. Whatever it
 is, it is enforced on every upload.
 
+Saving the Storage tab stores a size per file only when you changed that
+field. Releases that had a 100 MB default stored it on every save, so a
+server whose Storage tab was ever saved on one of them holds that 100 MB
+as your choice, and keeps it until you change **Maximum size per file**
+yourself.
+
 Things to weigh before raising it:
 
 - **It bounds one file, not the total.** The total is bounded by the
@@ -29,9 +35,9 @@ Things to weigh before raising it:
 - **Larger files mean larger backups.** Every attachment is in the data
   directory you [back up](backups.md), until its message is deleted or
   it expires under [retention](#retention-deleting-old-messages-and-files).
-- **One upload has 24 hours to finish**, counted from its start. A file
-  too large for a member's connection to send in that time never
-  arrives.
+- **One upload has `STOOP_FILE_SWEEP_GRACE` to finish**, 24 hours by
+  default, counted from its start. A file too large for a member's
+  connection to send in that time never arrives.
 
 A file larger than 16 MB is uploaded in parts of that size, and an
 upload interrupted by a dropped connection carries on from the bytes the

@@ -1,8 +1,9 @@
 // Package text holds the string shaping shared by modules: one line of
-// user text, and a cut to a rune budget.
+// user text, a cut to a rune budget, and a size in bytes.
 package text
 
 import (
+	"fmt"
 	"strings"
 	"unicode/utf8"
 )
@@ -22,4 +23,20 @@ func Truncate(s string, limit int) string {
 	}
 	runes := []rune(s)
 	return strings.TrimRight(string(runes[:limit-1]), " \n") + "…"
+}
+
+// FormatBytes renders a size for people in decimal units, the ones disk
+// and the storage quota are counted in: "1.2 GB", "350 MB", "12 kB".
+func FormatBytes(size int64) string {
+	const thousand = 1000
+	switch {
+	case size >= thousand*thousand*thousand:
+		return fmt.Sprintf("%.1f GB", float64(size)/(thousand*thousand*thousand))
+	case size >= thousand*thousand:
+		return fmt.Sprintf("%.0f MB", float64(size)/(thousand*thousand))
+	case size >= thousand:
+		return fmt.Sprintf("%.0f kB", float64(size)/thousand)
+	default:
+		return fmt.Sprintf("%d B", size)
+	}
 }

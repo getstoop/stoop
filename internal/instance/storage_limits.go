@@ -9,6 +9,7 @@ import (
 
 	instancev1 "github.com/getstoop/stoop/gen/stoop/instance/v1"
 	"github.com/getstoop/stoop/internal/apierr"
+	"github.com/getstoop/stoop/internal/text"
 )
 
 const (
@@ -79,7 +80,7 @@ func (s *Service) stageStorageLimits(ctx context.Context, msg *instancev1.Update
 		// it sets one.
 		if quota > 0 && perFile > quota {
 			return apierr.Field(connect.CodeInvalidArgument, "max_upload_bytes",
-				fmt.Errorf("the size per file is more than the upload storage limit of %d MB", quota>>20))
+				fmt.Errorf("the size per file is more than the upload storage limit of %s", text.FormatBytes(quota)))
 		}
 		save.write(keyMaxUpload, perFile)
 	}

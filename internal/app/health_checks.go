@@ -11,6 +11,7 @@ import (
 
 	"github.com/getstoop/stoop/internal/files"
 	"github.com/getstoop/stoop/internal/instance"
+	"github.com/getstoop/stoop/internal/text"
 	"github.com/getstoop/stoop/internal/voice"
 )
 
@@ -160,7 +161,7 @@ func storageState(root string, probeErr error, total, free int64, spaceErr error
 	if spaceErr != nil || total <= 0 {
 		detail += " · free space not available"
 	} else {
-		detail += fmt.Sprintf(" · %s free of %s", files.FormatBytes(free), files.FormatBytes(total))
+		detail += fmt.Sprintf(" · %s free of %s", text.FormatBytes(free), text.FormatBytes(total))
 		full := 1 - float64(free)/float64(total)
 		switch {
 		case full >= volumeDanger:
@@ -170,7 +171,7 @@ func storageState(root string, probeErr error, total, free int64, spaceErr error
 		}
 	}
 	if quota > 0 {
-		detail += fmt.Sprintf(" · %s used of %s quota", files.FormatBytes(used), files.FormatBytes(quota))
+		detail += fmt.Sprintf(" · %s used of %s quota", text.FormatBytes(used), text.FormatBytes(quota))
 		if state == instance.CheckOK && float64(used)/float64(quota) >= quotaWarn {
 			state = instance.CheckWarn
 		}

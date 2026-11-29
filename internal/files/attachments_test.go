@@ -259,3 +259,52 @@ func TestUploadAttachmentPerFileLimit(t *testing.T) {
 		t.Errorf("past one request's bound: %q", msg)
 	}
 }
+
+// A request whose declared length is over the bound is refused before
+// any of its body is read; one that declares none is cut off as it
+// arrives.
+func TestUploadAttachmentRefusesByLength(t *testing.T) {
+	fixture := setup(t)
+	fixture.svc.UsePolicy(fakePolicy{maxUpload: 1 << 20})
+	send := func(length int64) (int, map[string]any, int) {
+		var form bytes.Buffer
+		writer := multipart.NewWriter(&form)
+		_ = writer.WriteField("channel_id", fixture.spaces.channelID)
+		part, err := writer.CreateFormFile("file", "big.bin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = part.Write(make([]byte, 2<<20))
+		_ = writer.Close()
+		body := &watchedReader{data: bytes.NewReader(form.Bytes())}
+		request := httptest.NewRequest(http.MethodPost, "/files/upload", body)
+		request.ContentLength = length
+		request.Header.Set("Content-Type", writer.FormDataContentType())
+		request.Header.Set("X-Test-User", "member")
+		recorder := httptest.NewRecorder()
+		fixture.svc.UploadHandler().ServeHTTP(recorder, request)
+		var answer map[string]any
+		_ = json.Unmarshal(recorder.Body.Bytes(), &answer)
+		return recorder.Code, answer, body.reads
+	}
+
+	status, answer, reads := send(300 << 20)
+	if status != http.StatusRequestEntityTooLarge || answer["error"] != "file must be 1 MB or smaller" {
+		t.Errorf("a declared 300 MB: %d %v", status, answer)
+	}
+	if reads != 0 {
+		t.Errorf("a declared 300 MB: the body was read %d times", reads)
+	}
+	// No length given: the reader's own limit still ends it.
+	status, answer, reads = send(-1)
+	if status != http.StatusRequestEntityTooLarge || answer["error"] != "file must be 1 MB or smaller" {
+		t.Errorf("no declared length: %d %v", status, answer)
+	}
+	if reads == 0 {
+		t.Error("no declared length: the body was never read")
+	}
+	entries, _ := os.ReadDir(filepath.Join(fixture.store.Root(), "attachment"))
+	if len(entries) != 0 {
+		t.Errorf("refused uploads left %d blobs", len(entries))
+	}
+}

@@ -8,6 +8,7 @@ import { NumberInput } from "../../components/NumberInput";
 import { SettingRow } from "../../components/SettingRow";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
 import { formatBytes, GB } from "./bytes";
+import { storageSave } from "./storageLimits";
 
 const MB = 1024 * 1024;
 // What one file may be until the operator sets their own number, which
@@ -39,37 +40,16 @@ export function StorageSection() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    const gb = Number(shownGb);
-    const mb = Number(shownMb);
     form.begin();
-    if (!Number.isFinite(gb) || gb < 0) {
-      form.set(
-        "storageQuotaBytes",
-        "Enter a storage limit in GB, or 0 for no limit.",
-      );
-      return;
-    }
-    if (!Number.isFinite(mb) || mb <= 0) {
-      form.set("maxUploadBytes", "Enter a size per file in MB, more than 0.");
-      return;
-    }
-    // A per-file cap above the whole disk allowance is a limit that can
-    // never be reached. The server refuses it too; this only answers
-    // before the round trip.
-    if (gb > 0 && mb * MB > gb * GB) {
-      form.set(
-        "maxUploadBytes",
-        "The size per file is more than the storage limit. Raise the limit, or pick a smaller size.",
-      );
+    const saving = storageSave(shownGb, limitMb);
+    if ("error" in saving) {
+      form.set(saving.field, saving.error);
       return;
     }
     setBusy(true);
     setSaved(false);
     try {
-      await instanceClient.updateSettings({
-        storageQuotaBytes: BigInt(Math.round(gb * GB)),
-        maxUploadBytes: BigInt(Math.round(mb * MB)),
-      });
+      await instanceClient.updateSettings(saving.request);
       setLimitGb(null);
       setLimitMb(null);
       await queryClient.invalidateQueries({ queryKey: ["storage-usage"] });

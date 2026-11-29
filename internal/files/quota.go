@@ -10,6 +10,7 @@ import (
 
 	"github.com/getstoop/stoop/internal/db"
 	"github.com/getstoop/stoop/internal/dbgen"
+	"github.com/getstoop/stoop/internal/text"
 )
 
 // The quota refuses uploads past a cap the operator sets: checkQuota is
@@ -62,7 +63,7 @@ func (s *Service) quota(ctx context.Context) (int64, error) {
 
 func fits(used, size, quota int64) error {
 	if used+size > quota {
-		return fmt.Errorf("%w (%s of %s used)", ErrStorageFull, FormatBytes(used), FormatBytes(quota))
+		return fmt.Errorf("%w (%s of %s used)", ErrStorageFull, text.FormatBytes(used), text.FormatBytes(quota))
 	}
 	return nil
 }
@@ -143,21 +144,6 @@ func (s *Service) maxMultipartBytes(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	return min(limit, MaxMultipartBytes), nil
-}
-
-// FormatBytes renders a size for people: "1.2 GB", "350 MB", "12 kB".
-func FormatBytes(n int64) string {
-	const k = 1000
-	switch {
-	case n >= k*k*k:
-		return fmt.Sprintf("%.1f GB", float64(n)/(k*k*k))
-	case n >= k*k:
-		return fmt.Sprintf("%.0f MB", float64(n)/(k*k))
-	case n >= k:
-		return fmt.Sprintf("%.0f kB", float64(n)/k)
-	default:
-		return fmt.Sprintf("%d B", n)
-	}
 }
 
 // quotaError maps ErrStorageFull onto its Connect code; any other error

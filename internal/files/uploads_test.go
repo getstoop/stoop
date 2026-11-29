@@ -1069,6 +1069,9 @@ func TestUploadCap(t *testing.T) {
 		{"2 GB set, at it", 2048 * megabyte, 2048 * megabyte, http.StatusCreated, ""},
 		{"2 GB set, over it", 2048 * megabyte, 2048*megabyte + 1, http.StatusRequestEntityTooLarge, "file must be 2 GB or smaller"},
 		{"1.5 GB set, over it", 1536 * megabyte, 1536*megabyte + 1, http.StatusRequestEntityTooLarge, "file must be 1536 MB or smaller"},
+		{"1.5 MB set, over it", megabyte + megabyte/2, 2 * megabyte, http.StatusRequestEntityTooLarge, "file must be 1.5 MB or smaller"},
+		{"half a megabyte set, over it", megabyte / 2, megabyte, http.StatusRequestEntityTooLarge, "file must be 512 KB or smaller"},
+		{"5000 bytes set, over it", 5000, 5001, http.StatusRequestEntityTooLarge, "file must be 4.9 KB or smaller"},
 	}
 	for _, testCase := range cases {
 		fixture.svc.UsePolicy(fakePolicy{maxUpload: testCase.operator})

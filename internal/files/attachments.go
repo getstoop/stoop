@@ -73,6 +73,14 @@ func (s *Service) UploadHandler() http.Handler {
 			writeError(writer, http.StatusInternalServerError, "internal error")
 			return
 		}
+		// A request that says it is too long is refused before a byte of
+		// it is read, so a client sending a large file whole learns at
+		// once and nothing is spooled. One that gives no length is cut
+		// off by the reader below.
+		if request.ContentLength > limit+multipartOverhead {
+			writeError(writer, http.StatusRequestEntityTooLarge, tooLargeMessage(limit))
+			return
+		}
 		control := http.NewResponseController(writer)
 		body := request.Body
 		if s.uploadIdle > 0 {
@@ -203,13 +211,28 @@ func tooLargeMessage(limit int64) string {
 	return fmt.Sprintf("file must be %s or smaller", capText(limit))
 }
 
-// capText words a per-file cap: "100 MB", or "2 GB" for whole gigabytes,
-// in the binary units the admin page sets it in.
+// capText words a per-file cap in the binary units the admin page sets
+// it in: "100 MB" for whole megabytes, "2 GB" for whole gigabytes, and
+// otherwise as a file's size is shown ("1.5 MB", "512 KB"). The web app
+// words it the same way (core/attachments.ts capText).
 func capText(limit int64) string {
-	if limit >= 1<<30 && limit%(1<<30) == 0 {
-		return fmt.Sprintf("%d GB", limit>>30)
+	const kilobyte, megabyte, gigabyte = 1 << 10, 1 << 20, 1 << 30
+	switch {
+	case limit >= gigabyte && limit%gigabyte == 0:
+		return fmt.Sprintf("%d GB", limit/gigabyte)
+	case limit%megabyte == 0:
+		return fmt.Sprintf("%d MB", limit/megabyte)
+	case limit >= gigabyte:
+		return fmt.Sprintf("%.1f GB", float64(limit)/gigabyte)
+	case limit >= megabyte:
+		return fmt.Sprintf("%.1f MB", float64(limit)/megabyte)
+	case limit >= 10*kilobyte:
+		return fmt.Sprintf("%.0f KB", float64(limit)/kilobyte)
+	case limit >= kilobyte:
+		return fmt.Sprintf("%.1f KB", float64(limit)/kilobyte)
+	default:
+		return fmt.Sprintf("%d B", limit)
 	}
-	return fmt.Sprintf("%d MB", limit>>20)
 }
 
 // unverifiedMessage answers a request whose credential could not be
