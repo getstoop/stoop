@@ -563,6 +563,36 @@ export function PlayIcon() {
   );
 }
 
+// Pause: two filled bars.
+export function PauseIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M7 5h4v14H7zM13 5h4v14h-4z" />
+    </svg>
+  );
+}
+
+// Stop a recording: a filled square.
+export function StopIcon() {
+  return (
+    <svg
+      width="1em"
+      height="1em"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <rect x="6" y="6" width="12" height="12" rx="2" />
+    </svg>
+  );
+}
+
 // On to the next one: a right-pointing chevron.
 export function ForwardIcon() {
   return (

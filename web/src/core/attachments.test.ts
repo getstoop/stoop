@@ -11,6 +11,7 @@ import {
   isInlineImage,
   isPlayableVideo,
   restoreFiles,
+  splitForSend,
   uploadSlots,
 } from "./attachments";
 
@@ -28,6 +29,33 @@ describe("restoreFiles", () => {
 
   it("does not list a file twice", () => {
     expect(restoreFiles([photo], [photo])).toEqual([photo]);
+  });
+});
+
+describe("splitForSend", () => {
+  type Pending = { key: string; error?: string; file?: object };
+  const split = (items: Pending[]) => splitForSend(items);
+  const failed = { key: "big", name: "big.bin", error: "Too big" };
+  const failedClip = {
+    key: "clip",
+    name: "clip.m4a",
+    error: "upload failed (502)",
+    file: {},
+  };
+  const readyClip = { key: "ready", name: "ready.m4a", fileId: "f3", file: {} };
+
+  it("takes everything when nothing is held to try again", () => {
+    expect(split([photo, failed, readyClip])).toEqual({
+      sent: [photo, failed, readyClip],
+      kept: [],
+    });
+  });
+
+  it("leaves a failed clip, whose file is still held, in the composer", () => {
+    expect(split([photo, failedClip, notes])).toEqual({
+      sent: [photo, notes],
+      kept: [failedClip],
+    });
   });
 });
 
@@ -68,6 +96,63 @@ describe("uploadSlots", () => {
     const next = withSlot(() => Promise.resolve("ran"));
     await expect(failing).rejects.toThrow("refused");
     expect(await next).toBe("ran");
+  });
+
+  it("lets go of a waiting task at once when its signal aborts", async () => {
+    const withSlot = uploadSlots(1);
+    const first = held();
+    const started: string[] = [];
+    const running = withSlot(async () => {
+      started.push("first");
+      await first.done;
+    });
+    const abort = new AbortController();
+    const removed = withSlot(async () => {
+      started.push("removed");
+    }, abort.signal);
+    const last = withSlot(async () => {
+      started.push("last");
+    });
+    await settle();
+    abort.abort(new Error("removed"));
+    // Rejected while the slot is still taken, and never run.
+    await expect(removed).rejects.toThrow("removed");
+    expect(started).toEqual(["first"]);
+    first.release();
+    await running;
+    await last;
+    expect(started).toEqual(["first", "last"]);
+  });
+
+  it("does not start a task whose signal has already aborted", async () => {
+    const withSlot = uploadSlots(1);
+    const abort = new AbortController();
+    abort.abort();
+    let ran = false;
+    await expect(
+      withSlot(async () => {
+        ran = true;
+      }, abort.signal),
+    ).rejects.toBeDefined();
+    expect(ran).toBe(false);
+    // The slot was never taken.
+    expect(await withSlot(() => Promise.resolve("ran"))).toBe("ran");
+  });
+
+  it("leaves a running task and the queue's count alone on abort", async () => {
+    const withSlot = uploadSlots(1);
+    const first = held();
+    const abort = new AbortController();
+    const running = withSlot(async () => {
+      await first.done;
+      return "finished";
+    }, abort.signal);
+    const next = withSlot(() => Promise.resolve("next"));
+    await settle();
+    abort.abort();
+    first.release();
+    expect(await running).toBe("finished");
+    expect(await next).toBe("next");
   });
 });
 

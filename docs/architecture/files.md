@@ -132,6 +132,11 @@ a message with no text is named by its first file, a clip reads as its
 kind and length ("Voice clip, 0:42", "Screen recording" when the length
 is unknown) and not as its file name.
 
+The web app records voice clips in its composer and fills these fields
+in ([messaging.md](messaging.md#recording-a-voice-clip)); the rules
+both apps share, the fields' encoding among them, are in
+`web/src/core/clips.ts`.
+
 ## Images
 
 Avatars and icons are decoded (PNG, JPEG, GIF, WebP), centre-cropped,

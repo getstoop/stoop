@@ -656,7 +656,9 @@ export function canShareScreen(): boolean {
   );
 }
 
-function describeVideoError(err: unknown, what: string): string {
+// Why a camera, a screen share or a microphone could not be opened, in
+// words; the clip recorder says it the same way (api/recording.ts).
+export function describeMediaError(err: unknown, what: string): string {
   const name = err instanceof Error ? err.name : "";
   if (name === "NotAllowedError") return `${what} permission was refused.`;
   if (name === "NotFoundError") return `No ${what.toLowerCase()} was found.`;
@@ -675,7 +677,7 @@ export async function toggleCamera() {
     useVoiceStore.getState().setCameraOn(on);
   } catch (err) {
     useVoiceStore.getState().setCameraOn(false);
-    useVoiceStore.getState().setVideoError(describeVideoError(err, "Camera"));
+    useVoiceStore.getState().setVideoError(describeMediaError(err, "Camera"));
   }
   reportVoiceState();
 }
@@ -712,7 +714,7 @@ export async function toggleScreenShare() {
     if (!(err instanceof Error && err.name === "NotAllowedError")) {
       useVoiceStore
         .getState()
-        .setVideoError(describeVideoError(err, "Screen share"));
+        .setVideoError(describeMediaError(err, "Screen share"));
     }
   }
   reportVoiceState();

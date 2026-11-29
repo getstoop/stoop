@@ -25,13 +25,35 @@ export type UploadedFile = {
 
 // A queue of upload slots: the function it returns runs its task once a
 // slot is free, and frees it when the task settles. One per app, so
-// every composer's uploads share it.
+// every composer's uploads share it. An aborted signal takes a task
+// still waiting out of the queue at once, rejecting with the signal's
+// reason, so a file removed before its turn is let go of then and not
+// when a slot opens; the task itself is never run. A task already
+// running is the task's own to end.
 export function uploadSlots(max: number = MAX_PARALLEL_UPLOADS) {
   let running = 0;
   const waiting: (() => void)[] = [];
-  return async function withUploadSlot<T>(task: () => Promise<T>): Promise<T> {
+  const aborted = (signal: AbortSignal) =>
+    signal.reason ?? new Error("The upload was cancelled");
+  return async function withUploadSlot<T>(
+    task: () => Promise<T>,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    if (signal?.aborted) throw aborted(signal);
     if (running >= max) {
-      await new Promise<void>((next) => waiting.push(next));
+      await new Promise<void>((next, leave) => {
+        const turn = () => {
+          signal?.removeEventListener("abort", onAbort);
+          next();
+        };
+        const onAbort = () => {
+          const place = waiting.indexOf(turn);
+          if (place >= 0) waiting.splice(place, 1);
+          leave(signal ? aborted(signal) : undefined);
+        };
+        waiting.push(turn);
+        signal?.addEventListener("abort", onAbort, { once: true });
+      });
     }
     running++;
     try {
@@ -51,6 +73,19 @@ export function restoreFiles<Item extends { key: string }>(
 ): Item[] {
   const restored = new Set(sent.map((file) => file.key));
   return [...sent, ...addedSince.filter((file) => !restored.has(file.key))];
+}
+
+// What a send takes from the composer and what it leaves there. A file
+// whose upload failed goes with the send, to be dropped; one whose file
+// is still held to try again (a recorded clip) stays where it is.
+export function splitForSend<Item extends { error?: string; file?: unknown }>(
+  items: Item[],
+): { sent: Item[]; kept: Item[] } {
+  const held = (item: Item) => !!item.error && item.file !== undefined;
+  return {
+    sent: items.filter((item) => !held(item)),
+    kept: items.filter(held),
+  };
 }
 
 // Raster types the server will serve inline; everything else downloads.
