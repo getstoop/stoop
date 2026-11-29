@@ -303,7 +303,9 @@ import a screen; the screens themselves live in `src/screens`, so
   that long would not fit the server's cap (`clipLimitMs`); for its last
   thirty seconds the limit reads as what is left ("0:29 left") in the
   accent, and at the limit the recording stops itself and keeps the
-  clip. There is no Send while it runs. Stop brings the card back with
+  clip. There is no Send while it runs, nor in the moment after it
+  until the clip has reached the composer, so words typed before are
+  never sent without it. Stop brings the card back with
   the clip among its files, uploading at once with the upload's clip
   fields (`clip`, `duration_ms` and the 64 bars as `waveform`,
   `core/clips` `clipFormFields`); Discard brings it back without, the
@@ -360,7 +362,8 @@ import a screen; the screens themselves live in `src/screens`, so
     the strip, since it would be recorded. Nothing stops a file being
     played while the recording runs: it is heard, and recorded.
   - **Nothing records in the background.** The app leaving the front
-    stops the recording and keeps what it has; the clip waits in the
+    stops the recording and keeps what it has, and gives up one that
+    was still starting; the clip waits in the
     pill's count. No background mode is added. On iOS the system taking
     the microphone (a phone call ringing, an alarm) does the same:
     `expo-audio` pauses its recorder at the audio session's

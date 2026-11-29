@@ -23,6 +23,9 @@ const { app, mic, files } = vi.hoisted(() => ({
     prepareFails: false,
     // Fails once its file is made.
     prepareFailsLate: false,
+    // Lets the recorder's preparing go on when a test holds it open.
+    prepared: null as (() => void) | null,
+    prepareHeld: false,
     recording: false,
     durationMillis: 0,
     metering: -160 as number | undefined,
@@ -69,6 +72,7 @@ const recorder = {
   },
   prepareToRecordAsync: async () => {
     if (mic.prepareFails) throw new Error("no recorder");
+    if (mic.prepareHeld) await new Promise<void>((resolve) => (mic.prepared = resolve));
     recorder.uri = `file:///cache/recording-${++mic.made}.m4a`;
     if (mic.prepareFailsLate) throw new Error("no encoder");
   },
@@ -180,6 +184,8 @@ describe("useVoiceRecorder", () => {
       held: false,
       prepareFails: false,
       prepareFailsLate: false,
+      prepared: null,
+      prepareHeld: false,
       recording: false,
       durationMillis: 0,
       metering: -160,
@@ -328,6 +334,38 @@ describe("useVoiceRecorder", () => {
     expect(phase()).toBe("starting");
     await act(async () => mic.answer?.(true));
     expect(phase()).toBe("recording");
+  });
+
+  it("starts nothing when the app goes to the background while the recorder prepares", async () => {
+    mic.prepareHeld = true;
+    await startAsking();
+    expect(phase()).toBe("starting");
+    await appGoes("background");
+    expect(phase()).toBe("idle");
+    await act(async () => mic.prepared?.());
+    expect(mic.recording).toBe(false);
+    expect(clips).toEqual([]);
+    expect(files.deleted).toEqual(["file:///cache/recording-1.m4a"]);
+  });
+
+  it("is stopping, and so holds Send, from Stop until the clip is handed over", async () => {
+    await start();
+    await records(1000);
+    let stopped = () => {};
+    const stop = recorder.stop;
+    recorder.stop = () => new Promise<void>((resolve) => (stopped = resolve)).then(stop);
+    await act(async () => {
+      void hook.stop();
+    });
+    expect(phase()).toBe("stopping");
+    expect(clips).toEqual([]);
+    // A second Stop, or anything else that ends it, does nothing more.
+    await appGoes("background");
+    await act(async () => stopped());
+    recorder.stop = stop;
+    expect(phase()).toBe("idle");
+    expect(clips).toHaveLength(1);
+    expect(mic.stops).toBe(1);
   });
 
   it("keeps what it has when the system pauses the recorder", async () => {

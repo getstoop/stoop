@@ -59,7 +59,9 @@ const PLAYBACK: Partial<AudioMode> = {
   interruptionMode: "mixWithOthers",
 };
 
-export type RecorderPhase = "idle" | "starting" | "recording";
+// Stopping lasts from a recording's end until its clip has reached the
+// composer (or been dropped), so nothing is sent without it meanwhile.
+export type RecorderPhase = "idle" | "starting" | "recording" | "stopping";
 
 // What the strip draws, read as it changes (useSyncExternalStore), so
 // the composer is not drawn again ten times a second.
@@ -141,6 +143,8 @@ export function useVoiceRecorder(options: {
   // Counts starts and ends, so a start that finds it moved on gives up.
   const session = useRef(0);
   const gone = useRef(false);
+  // The system's permission prompt is up.
+  const asking = useRef(false);
   const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   // The recording being made: its file, its levels and its time so far.
   const file = useRef<string | null>(null);
@@ -176,13 +180,16 @@ export function useVoiceRecorder(options: {
   // `failed`: the recorder gave up, so what can't be kept was not saved
   // rather than too short.
   const end = async (keep: boolean, why: RecorderEnd, failed = false) => {
-    if (live.current === "idle") return;
+    if (live.current === "idle" || live.current === "stopping") return;
     const recording = live.current === "recording";
     session.current++;
     clearInterval(timer.current);
-    move("idle");
     // Given up while it was starting: the start cleans up after itself.
-    if (!recording) return;
+    if (!recording) {
+      move("idle");
+      return;
+    }
+    move("stopping");
     const uri = file.current;
     file.current = null;
     let durationMs = elapsed.current;
@@ -198,6 +205,7 @@ export function useVoiceRecorder(options: {
     }
     await restoreSession();
     release();
+    if (!gone.current) move("idle");
     if (!uri) return;
     const verdict = keep && !gone.current ? keepable(durationMs, recordingSize(uri)) : "drop";
     if (verdict === "keep") {
@@ -242,10 +250,13 @@ export function useVoiceRecorder(options: {
     move("starting");
     try {
       let granted = false;
+      asking.current = true;
       try {
         granted = (await requestRecordingPermissionsAsync()).granted;
       } catch {
         // Read as a refusal.
+      } finally {
+        asking.current = false;
       }
       if (over()) return;
       if (!granted) {
@@ -291,11 +302,13 @@ export function useVoiceRecorder(options: {
     if (inCall || !focused) void end(true, "taken");
   }, [inCall, focused]);
 
-  // No recording goes on in the background. Only one that is running is
-  // stopped: Android's permission prompt reads as the background too.
+  // No recording goes on in the background, and none begins there: one
+  // running is stopped and one still starting is given up. Not while
+  // the permission prompt is up, which on Android reads as the
+  // background too.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "background" && live.current === "recording") void end(true, "taken");
+      if (state === "background" && !asking.current) void end(true, "taken");
     });
     return () => sub.remove();
   }, []);
