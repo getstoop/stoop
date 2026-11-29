@@ -387,8 +387,8 @@ export default forwardRef<
     setWriting(true);
   };
   useImperativeHandle(ref, () => ({ open: openCard }), [writing]);
-  // The card back after a recording, once the keyboard that went as the
-  // recording began says it has gone. On Android that is said as it
+  // The card back after a recording, or after the Camera button's
+  // camera, once the keyboard that went as it began says it has gone. On Android that is said as it
   // starts to go, so the card may be back while it still is: the
   // keyboard's rule below is what keeps the card up then.
   const openCardLatest = useRef(openCard);
@@ -522,7 +522,11 @@ export default forwardRef<
     dropCommand();
     // What plays would be recorded.
     playback.pause();
-    void attachments.recordCamera();
+    // The card back as after a recording: the camera may answer at
+    // once (refused), while the keyboard is still going.
+    void attachments.recordCamera().then((keyboardWent) => {
+      if (keyboardWent) openCardAfterKeyboard();
+    });
   };
   const stopRecording = () => {
     recordingNow.current = false;

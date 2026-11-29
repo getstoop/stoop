@@ -417,12 +417,16 @@ import a screen; the screens themselves live in `src/screens`, so
   yet: choosing among microphones.
 - The camera in the card's buttons, after the microphone, takes a
   camera clip: a video from the system's own camera, opened for video
-  alone (`pickers.ts`, `launchCameraAsync` asked for `videos`; the
-  attach sheet's Camera, which takes a photo or a video and marks
-  neither, is unchanged). It asks for the camera as that row does and,
-  refused, says the same "Stoop doesn't have permission to use the
-  camera." in the card. The keyboard goes, the camera comes up, and the
-  card comes back with the video among its files, drawn as any picked
+  alone (`pickers.ts`, `launchCameraAsync` asked for `videos`, which on
+  Android is what makes `expo-image-picker` open the camera to record:
+  `ACTION_VIDEO_CAPTURE`; the attach sheet's Camera, which takes a photo
+  or, on an iPhone, a video and marks neither, is unchanged, so on
+  Android this button is the app's only way to record a video). It asks
+  for the camera as that row does and, refused, says the same "Stoop
+  doesn't have permission to use the camera." in the card. The keyboard
+  goes, the camera comes up, and the card comes back as it does after a
+  recording (once that keyboard says it has gone, and kept up on
+  Android by `cardKeyboard.ts`) with the video among its files, drawn as any picked
   video (a play mark with its length) and uploading at once, marked a
   camera clip (`cameraClip.ts` `asCameraClip`): the upload says
   `clip=camera` and `duration_ms`, the length the camera gave (none is

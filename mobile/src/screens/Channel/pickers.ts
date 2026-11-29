@@ -24,8 +24,9 @@ import type { PendingFile } from "./useAttachments";
 // was recorded, with no export preset.
 //
 // The Camera button in the composer's card (`cameraClip`) is the same
-// camera asked for a video alone, with the same request and the same
-// refusal, and what it takes is marked a camera clip (cameraClip.ts).
+// camera asked for a video alone, which on Android too opens it to
+// record one, with the same request and the same refusal, and what it
+// takes is marked a camera clip (cameraClip.ts).
 // There is no limit of ours on its length: one over the server's cap
 // fails as any file too big does.
 //

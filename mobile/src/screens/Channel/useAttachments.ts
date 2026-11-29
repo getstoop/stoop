@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { Keyboard } from "react-native";
 import { errorText } from "../../api/errors";
 import type { LocalFile } from "../../api/files";
-import { afterKeyboard } from "./afterKeyboard";
 import type { AttachChoice, AttachSource } from "./AttachSheet";
 import { type Picked, type PickResult, type PickSource, pickFrom } from "./pickers";
 import { canRetry, FULL, recordingUris, splitPending } from "./recording";
@@ -188,19 +187,21 @@ export function useAttachments(
     change((list) => list.filter((file) => file.key !== key));
   };
 
-  // The card's Camera button: the keyboard goes, the system camera
-  // takes a video, and the card comes back, with the clip or with why
-  // there is none. One at a time: a second press while the camera is
-  // on its way up is dropped. `filming` is that, from the press until
-  // the camera has answered, for the composer to keep the microphone
-  // off meanwhile; `filmingNow` is the same as of this moment.
+  // The card's Camera button: the keyboard goes and the system camera
+  // takes a video, held as a clip, or says why there is none. It
+  // answers whether the keyboard went, for the composer to bring the
+  // card back as it does after a recording. One at a time: a second
+  // press while the camera is on its way up is dropped. `filming` is
+  // that, from the press until the camera has answered, for the
+  // composer to keep the microphone off meanwhile; `filmingNow` is the
+  // same as of this moment.
   const filmingRef = useRef(false);
   const [filming, setFilming] = useState(false);
-  const recordCamera = async () => {
-    if (filmingRef.current) return;
+  const recordCamera = async (): Promise<boolean> => {
+    if (filmingRef.current) return false;
     if (latest.current.length >= MAX_ATTACHMENTS) {
       setNotice(FULL);
-      return;
+      return false;
     }
     filmingRef.current = true;
     setFilming(true);
@@ -211,12 +212,7 @@ export function useAttachments(
       filmingRef.current = false;
       if (mounted.current) setFilming(false);
     }
-    // Once the keyboard put away above has gone: an answer that comes
-    // at once (the camera refused) would otherwise open the card under
-    // a keyboard still hiding, which closes it again on Android.
-    afterKeyboard(() => {
-      if (mounted.current) reopenLatest.current();
-    });
+    return mounted.current;
   };
 
   // A send's files, cleared from the composer as it goes (a clip that
