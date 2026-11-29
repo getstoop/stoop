@@ -6,6 +6,11 @@ import { COMPOSER, expect, seed, signIn, test } from "./lib";
 // the composer's files, send it, and see both members get a message with
 // an audio attachment. The stored type and the clip fields on the
 // message are direct measurements the page does not show.
+//
+// Which file comes out depends on the browser: AAC in MP4 (.m4a) where
+// it has an AAC encoder, WAV where it has not, which a Linux CI build of
+// Chromium may not. Both are the feature working, so the checks take
+// either.
 
 test("clips: recording a voice clip and sending it", async ({ browser }) => {
   const { tokens, channels } = await seed({ channels: ["general"] });
@@ -33,14 +38,19 @@ test("clips: recording a voice clip and sending it", async ({ browser }) => {
     A.locator(".composer").getByRole("button", { name: "Send" }),
     "nothing can be sent while recording",
   ).toHaveAttribute("aria-disabled", "true");
+  // At least two seconds: a probe can miss the second it first shows.
   await expect(
     strip.getByRole("timer"),
-    "the time counts up to two seconds",
-  ).toHaveText("0:02");
+    "the time counts up past two seconds",
+  ).toHaveText(/^0:0[2-9]$/);
 
   // --- stop: a pending clip, uploaded with its clip fields
   await strip.getByRole("button", { name: "Stop" }).click();
   await expect(strip, "the strip goes on Stop").toHaveCount(0);
+  await expect(
+    A.locator(COMPOSER),
+    "focus goes to the words after Stop",
+  ).toBeFocused();
   const pending = A.locator(".attachment-strip .pending-clip");
   await expect(
     pending.locator(".waveform-bars > span"),
@@ -139,6 +149,47 @@ test("clips: a refused microphone says so in the composer", async ({
   await expect(page.locator(".recorder-strip")).toHaveCount(0);
 });
 
+test("clips: a clip whose upload failed survives a send, to try again", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general"] });
+  const page = await (await browser.newContext()).newPage();
+  await signIn(page, tokens.ada);
+  await expect(page.locator(COMPOSER)).toBeVisible();
+  // The first upload fails; the ones after reach the server.
+  await page.route(
+    "**/files/upload",
+    (route) => route.fulfill({ status: 502, body: "bad gateway" }),
+    { times: 1 },
+  );
+
+  await page.getByRole("button", { name: "Record a voice clip" }).click();
+  const strip = page.locator(".composer .recorder-strip");
+  await expect(strip.getByRole("timer")).toHaveText(/^0:0[1-9]$/);
+  await strip.getByRole("button", { name: "Stop" }).click();
+  const clip = page.locator(".attachment-strip .pending-clip");
+  await expect(clip, "the failed clip says why").toContainText(
+    "upload failed (502)",
+  );
+
+  await page.keyboard.type("words without the clip");
+  await page.keyboard.press("Enter");
+  const row = page.locator(".message", {
+    has: page.locator(".message-content", {
+      hasText: "words without the clip",
+    }),
+  });
+  await expect(row, "the message goes without the clip").toBeVisible();
+  await expect(row.locator(".attachment-audio")).toHaveCount(0);
+  await expect(clip, "the failed clip is still in the composer").toBeVisible();
+
+  await clip.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    page.locator(".attachment-strip .pending-clip.ready"),
+    "trying again uploads the same recording",
+  ).toBeVisible();
+});
+
 test("clips: discarding a recording leaves nothing behind", async ({
   browser,
 }) => {
@@ -152,6 +203,10 @@ test("clips: discarding a recording leaves nothing behind", async ({
   await expect(strip.getByRole("timer")).toBeVisible();
   await strip.getByRole("button", { name: "Discard" }).click();
   await expect(strip, "the strip goes on Discard").toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Record a voice clip" }),
+    "focus goes back to the microphone after Discard",
+  ).toBeFocused();
   await expect(
     page.locator(".attachment-strip"),
     "a discarded recording is not attached",

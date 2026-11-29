@@ -293,18 +293,24 @@ name and a preview's wording.
   `api/recording.ts` starts and ends it, and `api/recorder.ts` owns the
   microphone. The button is not drawn where the browser cannot record,
   and is dimmed, saying why, during a call ("Leave the call to record":
-  the call has the microphone) and while another recording runs. A
-  refused or missing microphone is one line in the composer, in the
-  words voice rooms use for a camera.
+  the call has the microphone) and while another recording runs.
+  Joining a voice room while recording stops the recording and keeps
+  the clip: `api/recording.ts` watches the voice store for it, so the
+  voice client knows nothing of clips. A refused or missing microphone
+  is one line in the composer, in the words voice rooms use for a
+  camera.
 - **The microphone is opened directly**, not through the voice room's
   client, and runs through one audio context: source → analyser for the
   level, → a sink that records. Swapping the input replaces the source,
   so the recording goes on across it. The pick is remembered on the
   device (`stoop.clipMic`) and the default input is used when that one
-  is gone. An input unplugged mid-recording ends the recording and keeps
+  is gone. An input that cannot be opened is one line in the composer;
+  the recording stays on the old one, which stays the remembered one. An input unplugged mid-recording ends the recording and keeps
   what was captured.
 - **AAC in MP4 where the browser can encode it, WAV where it cannot.**
-  The first is a `MediaRecorder` on a one-channel destination at 48
+  Only the type that names the codec counts (`audio/mp4;codecs=mp4a.40.2`):
+  a bare `audio/mp4` would leave the browser to choose what goes
+  inside. The first is a `MediaRecorder` on a one-channel destination at 48
   kbit/s, started without a timeslice: one blob at the stop, whose
   header then holds the real length (sliced, it holds zero). The
   destination is mono because at that bitrate the encoder refuses two
@@ -318,17 +324,21 @@ name and a preview's wording.
 - **A clip is limited to ten minutes**, or to what fits the server's cap
   on one file at the bitrate, whichever is less; the strip shows the
   limit and counts the last thirty seconds down. At the limit it stops
-  and keeps the clip.
+  and keeps the clip; a WAV is cut at the limit exactly, so it cannot
+  outgrow the cap the limit was worked out for.
 - **While recording, a strip sits over the words**: the microphone menu
   (drawn with two inputs or more), the time, the live level, the limit,
   Discard and Stop. The words can still be typed; nothing sends until
   the recording ends. Its start and end are spoken through the
-  announcer, so the ticking time is not a live region.
+  announcer, so the ticking time is not a live region. Focus goes to
+  the words after Stop and back to the microphone after Discard.
 - **Stop makes the clip a pending file**, uploading at once with the
   upload's clip fields, drawn as a small player (play, the bars, the
   length, remove) from the recording still in memory. A clip whose
-  upload failed keeps its file and offers "Try again". Removing any
-  pending file ends its upload.
+  upload failed keeps its file and offers "Try again", and a send
+  leaves it in the composer and goes without it (a failed file of any
+  other kind is dropped by the send, as before). Removing any pending
+  file ends its upload.
 - **Leaving the conversation discards a recording**, as it drops the
   files picked there. While one runs, closing or reloading the tab
   meets the browser's own leave-site prompt.

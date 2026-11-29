@@ -14,7 +14,15 @@ const COUNTDOWN_MS = 30_000;
 // accent colour, for its last thirty seconds. The composer draws it only
 // for its own recording; the start and the end are spoken through the
 // announcer (api/recording.ts), so the ticking time is not a live region.
-export function RecordingStrip() {
+// The strip goes when the recording ends, and focus inside it would go
+// with it: onStop and onDiscard let the composer put focus somewhere.
+export function RecordingStrip({
+  onStop,
+  onDiscard,
+}: {
+  onStop?: () => void;
+  onDiscard?: () => void;
+}) {
   const state = useRecorderStore((s) => s.recording?.state);
   const deviceId = useRecorderStore((s) => s.recording?.deviceId);
   const limitMs = useRecorderStore((s) => s.recording?.limitMs ?? 0);
@@ -46,7 +54,14 @@ export function RecordingStrip() {
           </span>
         </>
       )}
-      <button type="button" className="chip" onClick={discardRecording}>
+      <button
+        type="button"
+        className="chip"
+        onClick={() => {
+          discardRecording();
+          onDiscard?.();
+        }}
+      >
         Discard
       </button>
       {state !== "starting" && (
@@ -54,7 +69,10 @@ export function RecordingStrip() {
           type="button"
           className="primary recorder-stop"
           disabled={state === "stopping"}
-          onClick={stopRecording}
+          onClick={() => {
+            stopRecording();
+            onStop?.();
+          }}
         >
           <StopIcon />
           Stop

@@ -28,13 +28,9 @@ describe("clipFormat", () => {
     ).toEqual({ mimeType: "audio/mp4;codecs=mp4a.40.2" });
   });
 
-  it("takes plain MP4 audio next", () => {
-    expect(clipFormat("voice", ["audio/webm", "audio/mp4"])).toEqual({
-      mimeType: "audio/mp4",
-    });
-  });
-
-  it("falls back to WAV for a voice clip", () => {
+  it("falls back to WAV for a voice clip without an AAC encoder", () => {
+    // MP4 with whatever the browser would put in it does not count.
+    expect(clipFormat("voice", ["audio/webm", "audio/mp4"])).toBe("wav");
     expect(clipFormat("voice", ["audio/webm", "audio/ogg"])).toBe("wav");
     expect(clipFormat("voice", [])).toBe("wav");
   });
@@ -46,9 +42,10 @@ describe("clipFormat", () => {
         "video/mp4;codecs=avc1.42E01F,mp4a.40.2",
       ]),
     ).toEqual({ mimeType: "video/mp4;codecs=avc1.42E01F,mp4a.40.2" });
-    expect(clipFormat("screen", ["video/mp4"])).toEqual({
-      mimeType: "video/mp4",
-    });
+    expect(
+      clipFormat("screen", ["video/mp4;codecs=avc1.42E01F,mp4a.40.2"]),
+    ).toEqual({ mimeType: "video/mp4;codecs=avc1.42E01F,mp4a.40.2" });
+    expect(clipFormat("screen", ["video/mp4"])).toBeNull();
     expect(clipFormat("camera", ["video/webm"])).toBeNull();
     expect(clipFormat("screen", [])).toBeNull();
   });

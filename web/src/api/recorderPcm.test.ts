@@ -75,4 +75,17 @@ describe("joinPcm", () => {
       ...joinPcm([Int16Array.of(1, 2), new Int16Array(0), Int16Array.of(3)]),
     ]).toEqual([1, 2, 3]);
   });
+
+  it("cuts off at the most samples allowed", () => {
+    const chunks = [
+      Int16Array.of(1, 2, 3),
+      Int16Array.of(4, 5),
+      Int16Array.of(6),
+    ];
+    expect([...joinPcm(chunks, 4)]).toEqual([1, 2, 3, 4]);
+    expect([...joinPcm(chunks, 3)]).toEqual([1, 2, 3]);
+    expect([...joinPcm(chunks, 4.9)]).toEqual([1, 2, 3, 4]);
+    expect([...joinPcm(chunks, 0)]).toEqual([]);
+    expect([...joinPcm(chunks, 100)]).toEqual([1, 2, 3, 4, 5, 6]);
+  });
 });

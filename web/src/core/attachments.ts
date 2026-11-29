@@ -53,6 +53,19 @@ export function restoreFiles<Item extends { key: string }>(
   return [...sent, ...addedSince.filter((file) => !restored.has(file.key))];
 }
 
+// What a send takes from the composer and what it leaves there. A file
+// whose upload failed goes with the send, to be dropped; one whose file
+// is still held to try again (a recorded clip) stays where it is.
+export function splitForSend<Item extends { error?: string; file?: unknown }>(
+  items: Item[],
+): { sent: Item[]; kept: Item[] } {
+  const held = (item: Item) => !!item.error && item.file !== undefined;
+  return {
+    sent: items.filter((item) => !held(item)),
+    kept: items.filter(held),
+  };
+}
+
 // Raster types the server will serve inline; everything else downloads.
 export function isInlineImage(contentType: string): boolean {
   return ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(

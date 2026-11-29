@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import {
   BellIcon,
   CalendarIcon,
@@ -35,6 +35,7 @@ export function ComposerActions({
   onFiles,
   onRecord,
   recordBlocked,
+  recordRef,
   formatting,
   formattingId,
   onFormatting,
@@ -47,6 +48,7 @@ export function ComposerActions({
   // Starts a voice clip; recordBlocked is why one cannot start now.
   onRecord: () => void;
   recordBlocked?: string;
+  recordRef?: Ref<HTMLButtonElement>;
   // Whether the formatting row is shown, and the row's id.
   formatting: boolean;
   formattingId: string;
@@ -82,7 +84,11 @@ export function ComposerActions({
         }}
         aria-label="Attach files"
       />
-      <RecordButton blocked={recordBlocked} onRecord={onRecord} />
+      <RecordButton
+        buttonRef={recordRef}
+        blocked={recordBlocked}
+        onRecord={onRecord}
+      />
       <span className="composer-actions-divider" aria-hidden="true" />
       <Tooltip text={formatting ? "Hide formatting" : "Show formatting"}>
         <button

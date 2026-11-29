@@ -88,15 +88,22 @@ export function toPcm16(samples: Float32Array): Int16Array {
   return pcm;
 }
 
-// Chunks end to end as one array.
-export function joinPcm(chunks: Int16Array[]): Int16Array {
+// Chunks end to end as one array, cut off at maxSamples: what arrived
+// between the limit and the stop is not kept.
+export function joinPcm(
+  chunks: Int16Array[],
+  maxSamples = Number.POSITIVE_INFINITY,
+): Int16Array {
   let length = 0;
   for (const chunk of chunks) length += chunk.length;
+  length = Math.max(0, Math.min(length, Math.floor(maxSamples)));
   const joined = new Int16Array(length);
   let offset = 0;
   for (const chunk of chunks) {
-    joined.set(chunk, offset);
-    offset += chunk.length;
+    if (offset >= length) break;
+    const part = chunk.subarray(0, length - offset);
+    joined.set(part, offset);
+    offset += part.length;
   }
   return joined;
 }

@@ -11,6 +11,7 @@ import {
   isInlineImage,
   isPlayableVideo,
   restoreFiles,
+  splitForSend,
   uploadSlots,
 } from "./attachments";
 
@@ -28,6 +29,33 @@ describe("restoreFiles", () => {
 
   it("does not list a file twice", () => {
     expect(restoreFiles([photo], [photo])).toEqual([photo]);
+  });
+});
+
+describe("splitForSend", () => {
+  type Pending = { key: string; error?: string; file?: object };
+  const split = (items: Pending[]) => splitForSend(items);
+  const failed = { key: "big", name: "big.bin", error: "Too big" };
+  const failedClip = {
+    key: "clip",
+    name: "clip.m4a",
+    error: "upload failed (502)",
+    file: {},
+  };
+  const readyClip = { key: "ready", name: "ready.m4a", fileId: "f3", file: {} };
+
+  it("takes everything when nothing is held to try again", () => {
+    expect(split([photo, failed, readyClip])).toEqual({
+      sent: [photo, failed, readyClip],
+      kept: [],
+    });
+  });
+
+  it("leaves a failed clip, whose file is still held, in the composer", () => {
+    expect(split([photo, failedClip, notes])).toEqual({
+      sent: [photo, notes],
+      kept: [failedClip],
+    });
   });
 });
 

@@ -218,7 +218,9 @@ function mp4Sink(
   };
 }
 
-async function wavSink(context: AudioContext): Promise<Sink> {
+// limitMs: the file holds no more than this, whatever arrived between
+// the limit and the stop, so it fits what the limit was worked out for.
+async function wavSink(context: AudioContext, limitMs: number): Promise<Sink> {
   await context.audioWorklet.addModule(workletUrl);
   // One mono channel: the browser mixes the microphone down on the way in.
   const node = new AudioWorkletNode(context, WORKLET_NAME, {
@@ -247,7 +249,7 @@ async function wavSink(context: AudioContext): Promise<Sink> {
         setTimeout(resolve, FLUSH_MS);
         node.port.postMessage(null);
       });
-      const samples = joinPcm(chunks);
+      const samples = joinPcm(chunks, (limitMs / 1000) * rate);
       return {
         blob: new Blob([wavBytes(samples, rate).buffer as ArrayBuffer], {
           type: "audio/wav",
@@ -288,7 +290,7 @@ export async function startVoiceRecorder(
       graph.context.resume().catch(() => {});
       sink =
         format === "wav"
-          ? await wavSink(graph.context)
+          ? await wavSink(graph.context, options.limitMs)
           : mp4Sink(graph.context, format.mimeType, () => fail());
     } catch (err) {
       graph.context.close().catch(() => {});

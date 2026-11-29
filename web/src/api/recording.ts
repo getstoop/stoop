@@ -12,6 +12,7 @@ import {
   sameOrigin,
   useRecorderStore,
 } from "../stores/recorder";
+import { useVoiceStore } from "../stores/voice";
 import {
   type Recorder,
   startVoiceRecorder,
@@ -21,9 +22,9 @@ import {
 import { describeMediaError } from "./voice";
 
 // The one recording the app allows at a time: started from a composer,
-// ended by its Stop or Discard, by the limit, by a lost microphone, or by
-// leaving the conversation. The state the UI draws is in
-// stores/recorder.ts; the microphone is api/recorder.ts.
+// ended by its Stop or Discard, by the limit, by a lost microphone, by
+// joining a voice room, or by leaving the conversation. The state the UI
+// draws is in stores/recorder.ts; the microphone is api/recorder.ts.
 
 // The input picked in the recording strip, used again next time.
 export const CLIP_MIC_STORAGE_KEY = "stoop.clipMic";
@@ -124,12 +125,26 @@ export async function startRecording(
     recorder.discard();
     return;
   }
+  // A call was joined while the browser was asking: it has the
+  // microphone now.
+  if (inCall()) {
+    recorder.discard();
+    useRecorderStore.setState({ recording: null });
+    return;
+  }
   active = recorder;
   patch({ state: "recording", deviceId: recorder.deviceId() });
   window.addEventListener("beforeunload", warnBeforeLeaving);
   announce(`Recording a voice clip, ${clock(limitMs / 1000)} at most`);
+  // Joining a voice room ends the recording and keeps it, as the limit
+  // does. Watched from here, off the voice store, so the voice client
+  // knows nothing of clips.
+  const unwatchCalls = useVoiceStore.subscribe(() => {
+    if (inCall()) stopRecording();
+  });
 
   const recorded = await recorder.finished;
+  unwatchCalls();
   if (active === recorder) {
     active = null;
     window.removeEventListener("beforeunload", warnBeforeLeaving);
@@ -153,9 +168,16 @@ export async function startRecording(
 // Ends the recording and keeps it: the clip lands in the store's
 // `finished` for its composer.
 export function stopRecording() {
-  if (!active) return;
+  if (!active || useRecorderStore.getState().recording?.state === "stopping")
+    return;
   patch({ state: "stopping" });
   active.stop();
+}
+
+// In a voice room, or on the way into one.
+function inCall(): boolean {
+  const voice = useVoiceStore.getState();
+  return voice.connection !== null || voice.switching;
 }
 
 // Ends the recording, or the wait for the microphone, and keeps nothing.
@@ -182,13 +204,23 @@ export function leaveRecording(origin: RecordingOrigin) {
 
 // Records from another input from now on, without stopping, and
 // remembers the pick. One that cannot be opened leaves the old one in
-// use.
+// use and remembered, and says why in the composer. A pick made while
+// the recording is being put together comes too late and is ignored.
 export async function switchRecordingMic(deviceId: string) {
   const recorder = active;
-  if (!recorder) return;
+  const recording = useRecorderStore.getState().recording;
+  if (!recorder || recording?.state !== "recording") return;
   try {
     await recorder.switchDevice(deviceId);
-  } catch {
+  } catch (err) {
+    if (active === recorder) {
+      useRecorderStore.setState({
+        error: {
+          origin: recording.origin,
+          message: describeMediaError(err, "Microphone"),
+        },
+      });
+    }
     return;
   }
   try {

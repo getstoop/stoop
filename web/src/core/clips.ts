@@ -31,11 +31,14 @@ export function clipKindName(kind: ClipKind): ClipKindName | null {
 
 // ---- Format ----
 
-const VIDEO_TYPES = ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/mp4"];
+const VIDEO_TYPES = ["video/mp4;codecs=avc1.42E01F,mp4a.40.2"];
 
-// The recorder types each kind asks for, best first.
+// The recorder types each kind asks for, best first. Each names its
+// codecs: a bare "audio/mp4" or "video/mp4" leaves the browser to pick
+// what goes inside, and what every device plays is AAC, and H.264 with
+// AAC.
 export const CLIP_TYPES: Record<ClipKindName, readonly string[]> = {
-  voice: ["audio/mp4;codecs=mp4a.40.2", "audio/mp4"],
+  voice: ["audio/mp4;codecs=mp4a.40.2"],
   camera: VIDEO_TYPES,
   screen: VIDEO_TYPES,
 };

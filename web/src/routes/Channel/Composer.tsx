@@ -43,7 +43,7 @@ import { FormatToolbar } from "../../components/FormatToolbar";
 import { MentionPicker } from "../../components/MentionPicker";
 import { RecordingStrip } from "../../components/Recorder/RecordingStrip";
 import { RichEditor, type RichField } from "../../components/RichEditor";
-import { restoreFiles } from "../../core/attachments";
+import { restoreFiles, splitForSend } from "../../core/attachments";
 import type { ClipFields } from "../../core/clips";
 import {
   type Command,
@@ -258,8 +258,16 @@ export function Composer({
     for (const upload of uploads.current.values()) upload.abort();
     uploads.current.clear();
   };
+  // Leaving the screen ends the uploads and releases the previews.
   // biome-ignore lint/correctness/useExhaustiveDependencies: on leaving the screen only
-  useEffect(() => abortUploads, []);
+  useEffect(
+    () => () => {
+      abortUploads();
+      for (const p of pendingRef.current)
+        if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+    },
+    [],
+  );
   // Object URLs for thumbnails are released when the item goes away.
   const dropPending = (key: string) => {
     uploads.current.get(key)?.abort();
@@ -334,6 +342,8 @@ export function Composer({
     onClip: addClip,
     onError: setAttachError,
   });
+  // The microphone button, where focus returns after a discard.
+  const recordRef = useRef<HTMLButtonElement>(null);
   const recordingRef = useRef(recorder.recording);
   recordingRef.current = recorder.recording;
   // A recording under way holds a place among the files for its clip.
@@ -619,9 +629,11 @@ export function Composer({
       openCommand(command);
       return;
     }
-    const files = pendingRef.current;
+    // A clip whose upload failed stays in the composer, to be tried
+    // again; the message goes without it.
+    const { sent: files, kept } = splitForSend(pendingRef.current);
     // Wait for a recording under way and for uploads in flight; failed
-    // ones are dropped, not sent.
+    // files are dropped, not sent.
     if (recordingRef.current) return;
     if (files.some((p) => !p.fileId && !p.error)) return;
     const attachmentIds = files.flatMap((p) => (p.fileId ? [p.fileId] : []));
@@ -631,7 +643,7 @@ export function Composer({
     setShortcode(null);
     setCommandQuery(null);
     commandDismissed.current = false;
-    setPending([]);
+    setPending(kept);
     setAttachError(null);
     onCancelReply();
     setAlsoSend(false);
@@ -768,7 +780,12 @@ export function Composer({
           >
             {/* A clip being recorded here, over the words, which can
               still be typed. */}
-            {recorder.recording && <RecordingStrip />}
+            {recorder.recording && (
+              <RecordingStrip
+                onStop={() => inputRef.current?.focus()}
+                onDiscard={() => recordRef.current?.focus()}
+              />
+            )}
             {/* The formatting row, opened and shut by the Aa below. Shut,
               it is out of the Tab order and a screen reader's way. */}
             <div
@@ -826,6 +843,7 @@ export function Composer({
               onFiles={addFiles}
               onRecord={record}
               recordBlocked={recorder.blocked}
+              recordRef={recordRef}
               formatting={formatting}
               formattingId={formatId}
               onFormatting={setFormatting}
