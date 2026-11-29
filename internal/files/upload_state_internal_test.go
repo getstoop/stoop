@@ -103,3 +103,29 @@ func TestUploadStatesDropWakesWaiters(t *testing.T) {
 		t.Errorf("prune left %d entries", len(states.byID))
 	}
 }
+
+// prune forgets only what nobody has locked for a while and nobody
+// holds now.
+func TestUploadStatesPrune(t *testing.T) {
+	states := newUploadStates()
+	for _, id := range []string{"idle", "held", "recent"} {
+		state, _ := states.tryAcquire(id)
+		states.release(state)
+	}
+	long := time.Now().Add(-2 * time.Hour)
+	states.byID["idle"].touched = long
+	held, _ := states.tryAcquire("held")
+	states.byID["held"].touched = long
+
+	states.prune(time.Now().Add(-time.Hour))
+	if states.byID["idle"] != nil {
+		t.Error("an idle entry was kept")
+	}
+	if states.byID["held"] != held || held.gone {
+		t.Error("a held entry was pruned")
+	}
+	if states.byID["recent"] == nil {
+		t.Error("a recently locked entry was pruned")
+	}
+	states.release(held)
+}

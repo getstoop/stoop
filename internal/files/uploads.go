@@ -283,12 +283,12 @@ func (s *Service) UploadPartHandler() http.Handler {
 			writeError(writer, http.StatusNotFound, "upload not found")
 			return
 		}
-		file = current
 		if err != nil {
-			s.log.Error("look up upload", "file_id", request.PathValue("id"), "err", err)
+			s.log.Error("look up upload", "file_id", file.ID, "err", err)
 			writeError(writer, http.StatusInternalServerError, "internal error")
 			return
 		}
+		file = current
 		if !file.Pending {
 			finished = true
 			writeJSON(writer, http.StatusConflict, uploadProgress{Error: "the upload has finished", Received: file.Size})
@@ -439,7 +439,11 @@ func (s *Service) UploadStatusHandler() http.Handler {
 			// Every byte is here but the row is not readied: the server
 			// stopped between the two. Finish it now.
 			if received == file.Size {
-				file = s.finishStranded(ctx, file)
+				var gone bool
+				if file, gone = s.finishStranded(ctx, file); gone {
+					writeError(writer, http.StatusNotFound, "upload not found")
+					return
+				}
 			}
 		}
 		progress := uploadProgress{Received: received, Size: file.Size}
@@ -453,29 +457,42 @@ func (s *Service) UploadStatusHandler() http.Handler {
 
 // finishStranded finishes an upload whose blob is whole, unless a
 // request holds it (the part that is finishing it). It returns the row
-// as it now is; a failure is logged and leaves it pending.
-func (s *Service) finishStranded(ctx context.Context, file dbgen.File) dbgen.File {
+// as it now is, or gone when there is none any more; a failure is
+// logged and leaves it pending.
+func (s *Service) finishStranded(ctx context.Context, file dbgen.File) (current dbgen.File, gone bool) {
 	state, ok := s.uploads.tryAcquire(file.ID)
 	if !ok {
-		return file
+		return file, false
 	}
-	finished := false
-	defer func() { s.releaseUpload(file.ID, state, finished) }()
-	ready, err := s.finishUpload(ctx, file, state)
+	forget := false
+	defer func() { s.releaseUpload(file.ID, state, forget) }()
+	// Asked again under the lock: the part that held it a moment ago may
+	// have finished the file, or a cancel removed it.
+	current, err := s.q.GetFile(ctx, file.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		forget = true
+		return dbgen.File{}, true
+	}
+	if err != nil {
+		s.log.Error("look up upload", "file_id", file.ID, "err", err)
+		return file, false
+	}
+	if !current.Pending {
+		forget = true
+		return current, false
+	}
+	ready, err := s.finishUpload(ctx, current, state)
 	if errors.Is(err, errUploadGone) {
-		// Finished by the part that held the lock a moment ago.
-		if current, getErr := s.q.GetFile(ctx, file.ID); getErr == nil {
-			finished = !current.Pending
-			return current
-		}
-		return file
+		// Another process (the sweep, the reap job) took the row.
+		forget = true
+		return dbgen.File{}, true
 	}
 	if err != nil {
 		s.log.Error("finish upload", "file_id", file.ID, "err", err)
-		return file
+		return current, false
 	}
-	finished = true
-	return ready
+	forget = true
+	return ready, false
 }
 
 // CancelUploadHandler serves DELETE /files/uploads/{id}: the row and the
@@ -503,14 +520,16 @@ func (s *Service) CancelUploadHandler() http.Handler {
 			writeError(writer, http.StatusConflict, "another request is writing this upload")
 			return
 		}
-		removed, err := s.removeUpload(request.Context(), file, state)
+		// A client that leaves right after asking still has it removed.
+		ctx := context.WithoutCancel(request.Context())
+		removed, err := s.removeUpload(ctx, file, state)
 		switch {
 		case err != nil:
 			s.log.Error("cancel upload", "file_id", file.ID, "err", err)
 			writeError(writer, http.StatusInternalServerError, "internal error")
 		case !removed:
 			// Between the lookup and the lock it finished, or was removed.
-			if _, err := s.q.GetFile(request.Context(), file.ID); errors.Is(err, pgx.ErrNoRows) {
+			if _, err := s.q.GetFile(ctx, file.ID); errors.Is(err, pgx.ErrNoRows) {
 				writeError(writer, http.StatusNotFound, "upload not found")
 				return
 			}

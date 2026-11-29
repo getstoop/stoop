@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/getstoop/stoop/internal/blob"
 	"github.com/getstoop/stoop/internal/files"
 )
 
@@ -872,5 +874,144 @@ func TestChunkedUploadStalledPartIsEnded(t *testing.T) {
 	}
 	if status, body := fixture.putPart("member", id, 300, patterned(1000)[300:]); status != http.StatusCreated {
 		t.Errorf("the rest: %d %v", status, body)
+	}
+}
+
+// faultyStore is the store with failures a test switches on.
+type faultyStore struct {
+	blob.Store
+	// failWrite: the next WriteAt keeps 100 bytes, reads 50 more and fails.
+	failWrite bool
+	// failOpen: the next OpenRange fails.
+	failOpen bool
+	// onStat runs once, before the next Stat.
+	onStat func()
+}
+
+func (store *faultyStore) WriteAt(ctx context.Context, key string, offset int64, source io.Reader, size int64) error {
+	if !store.failWrite {
+		return store.Store.WriteAt(ctx, key, offset, source, size)
+	}
+	store.failWrite = false
+	if err := store.Store.WriteAt(ctx, key, offset, io.LimitReader(source, 100), 100); err != nil {
+		return err
+	}
+	_, _ = io.CopyN(io.Discard, source, 50)
+	return errors.New("blob: write: no space left on device")
+}
+
+func (store *faultyStore) OpenRange(ctx context.Context, key string, offset, length int64) (io.ReadCloser, blob.Stat, error) {
+	if store.failOpen {
+		store.failOpen = false
+		return nil, blob.Stat{}, errors.New("blob: input/output error")
+	}
+	return store.Store.OpenRange(ctx, key, offset, length)
+}
+
+func (store *faultyStore) Stat(ctx context.Context, key string) (blob.Stat, error) {
+	if hook := store.onStat; hook != nil {
+		store.onStat = nil
+		hook()
+	}
+	return store.Store.Stat(ctx, key)
+}
+
+// withFaultyStore rebuilds the fixture's service on a store that can fail.
+func (f *fixture) withFaultyStore() *faultyStore {
+	store := &faultyStore{Store: f.store}
+	f.svc = files.New(f.pool, store, f.bus, f.avatars, f.spaces, f.sess, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	f.svc.UseJobs(f.queue)
+	return store
+}
+
+// A write that fails after the hash has read past what reached the disk:
+// the hash is read back from the blob before the next part.
+func TestChunkedUploadRebuildsTheHashAfterAFailedWrite(t *testing.T) {
+	fixture := setup(t)
+	store := fixture.withFaultyStore()
+	data := patterned(2000)
+	id := fixture.startUpload(t, "a.bin", len(data))
+	if status, body := fixture.putPart("member", id, 0, data[:500]); status != http.StatusOK {
+		t.Fatalf("first part: %d %v", status, body)
+	}
+	store.failWrite = true
+	if status, body := fixture.putPart("member", id, 500, data[500:1500]); status != http.StatusInternalServerError {
+		t.Errorf("a part the store failed: %d %v", status, body)
+	}
+	status, body := fixture.uploadsAs(http.MethodGet, "/files/uploads/"+id, "member", nil)
+	if status != http.StatusOK || body["received"] != float64(600) {
+		t.Fatalf("status after a failed write: %d %v", status, body)
+	}
+	if status, body := fixture.putPart("member", id, 600, data[600:]); status != http.StatusCreated {
+		t.Fatalf("the rest: %d %v", status, body)
+	}
+	sum := sha256.Sum256(data)
+	if row := fixture.attachmentRow(t, id); !bytes.Equal(row.Sha256, sum[:]) {
+		t.Error("the hash kept bytes that never reached the blob")
+	}
+}
+
+// Finishing that fails after the last byte landed leaves the upload
+// pending and whole; the status request finishes it.
+func TestChunkedUploadStatusFinishesAFailedFinish(t *testing.T) {
+	fixture := setup(t)
+	store := fixture.withFaultyStore()
+	data := pngBytes(t, 8, 6)
+	id := fixture.startUpload(t, "a.png", len(data))
+	store.failOpen = true
+	if status, body := fixture.putPart("member", id, 0, data); status != http.StatusInternalServerError {
+		t.Fatalf("a part whose finish failed: %d %v", status, body)
+	}
+	if row := fixture.attachmentRow(t, id); !row.Pending {
+		t.Fatal("a failed finish readied the row")
+	}
+	status, body := fixture.uploadsAs(http.MethodGet, "/files/uploads/"+id, "member", nil)
+	file, _ := body["file"].(map[string]any)
+	if status != http.StatusOK || file["id"] != id || file["contentType"] != "image/png" {
+		t.Fatalf("status after a failed finish: %d %v", status, body)
+	}
+	sum := sha256.Sum256(data)
+	if row := fixture.attachmentRow(t, id); row.Pending || !bytes.Equal(row.Sha256, sum[:]) || row.Width == nil || *row.Width != 8 {
+		t.Errorf("row after the status request: %+v", row)
+	}
+}
+
+// A whole upload whose row goes between the status request's lookup and
+// its lock is not found, and one finished in that moment is the file.
+func TestChunkedUploadStatusOfAnUploadThatJustChanged(t *testing.T) {
+	fixture := setup(t)
+	store := fixture.withFaultyStore()
+	data := patterned(300)
+	whole := func() string {
+		id := fixture.startUpload(t, "a.bin", len(data))
+		if err := fixture.store.WriteAt(context.Background(), "attachment/"+id, 0, bytes.NewReader(data), int64(len(data))); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	gone := whole()
+	store.onStat = func() {
+		if _, err := fixture.pool.Exec(context.Background(), `DELETE FROM files WHERE id = $1`, gone); err != nil {
+			t.Error(err)
+		}
+	}
+	if status, body := fixture.uploadsAs(http.MethodGet, "/files/uploads/"+gone, "member", nil); status != http.StatusNotFound {
+		t.Errorf("status of an upload removed a moment ago: %d %v", status, body)
+	}
+
+	finished := whole()
+	store.onStat = func() {
+		if _, err := fixture.pool.Exec(context.Background(),
+			`UPDATE files SET pending = false, content_type = 'text/plain', sha256 = '\x01' WHERE id = $1`, finished); err != nil {
+			t.Error(err)
+		}
+	}
+	status, body := fixture.uploadsAs(http.MethodGet, "/files/uploads/"+finished, "member", nil)
+	file, _ := body["file"].(map[string]any)
+	if status != http.StatusOK || file["id"] != finished || file["contentType"] != "text/plain" {
+		t.Errorf("status of an upload finished a moment ago: %d %v", status, body)
+	}
+	if row := fixture.attachmentRow(t, finished); !bytes.Equal(row.Sha256, []byte{1}) {
+		t.Error("a finished upload was finished again")
 	}
 }

@@ -31,6 +31,9 @@ type ReapReport struct {
 // business.
 func (s *Service) ReapUploads(ctx context.Context, now time.Time) (ReapReport, error) {
 	var report ReapReport
+	// With the dispatcher in its own process nothing else prunes the
+	// entries this pass makes for the uploads it leaves alone.
+	s.uploads.prune(now.Add(-reapUploadsIdle))
 	rows, err := s.q.ListPendingUploads(ctx)
 	if err != nil {
 		return report, fmt.Errorf("list unfinished uploads: %w", err)
