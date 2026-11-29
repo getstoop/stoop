@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { switchRecordingMic } from "../../api/recording";
 import { useInputDevices } from "../../hooks/useInputDevices";
-import { CheckIcon } from "../Icons";
+import { CheckIcon, ChevronIcon } from "../Icons";
 import { Tooltip } from "../Tooltip";
 import { MicIcon } from "../VoiceIcons";
 
 // The microphone button at the left of the recording strip: a menu of
-// the inputs on offer, the one in use ticked. A pick switches at once,
+// the inputs on offer, the one in use ticked, with a small chevron
+// beside the microphone to say it opens one. A pick switches at once,
 // without stopping the recording, and is remembered. Not drawn with one
 // input or none, where there is nothing to choose. The list follows
 // devices plugged in or unplugged. Closed by Escape, a press outside it,
@@ -55,6 +56,7 @@ export function MicMenu({ deviceId }: { deviceId?: string }) {
           onClick={() => setOpen((shown) => !shown)}
         >
           <MicIcon />
+          <ChevronIcon />
         </button>
       </Tooltip>
       {open && (
