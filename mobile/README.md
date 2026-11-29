@@ -41,8 +41,8 @@ asks first), picks the theme, turns on do not disturb, lists the phone's
 servers and signs out.
 A channel or a conversation is read and written in: messages with their
 Markdown, reactions, replies, threads, files and pins, a composer that
-formats, mentions, attaches and keeps its draft, and a search of the
-space. While the app is in front, a mention, a reply or a direct message
+formats, mentions, attaches, records a voice clip and keeps its draft,
+and a search of the space. While the app is in front, a mention, a reply or a direct message
 on any saved server rings as a system notification, and tapping it
 opens the message, and the app's icon carries what waits on all of
 them (Notifications, below). Not there yet: notifications
@@ -143,7 +143,8 @@ import a screen; the screens themselves live in `src/screens`, so
 - The composer (`src/screens/Channel/Composer.tsx`) is one control in
   two states: at rest a pill floating over the list, which scrolls under
   it; tapped, a card above the keyboard with the field, Attach, Aa (the
-  formatting row) and Send. Losing focus returns it to the pill with the
+  formatting row), @, the microphone (a voice clip, below) and Send.
+  Losing focus returns it to the pill with the
   draft kept. The draft is also kept on the device
   (`src/api/drafts.ts`, a file per server and account under the
   documents folder; `src/screens/Channel/useSavedDraft.ts`), under its
@@ -286,6 +287,83 @@ import a screen; the screens themselves live in `src/screens`, so
   after that is ignored; and while a message is edited they are out of
   sight and Attach is dimmed. A sent file shows in the row as the next
   item says.
+- The microphone in the card's buttons, after @, records a voice clip
+  and holds it as one of the message's files
+  ([messaging.md](../docs/architecture/messaging.md#recording-a-voice-clip)
+  is web's side; the rules both follow are `core/clips`). A tap starts
+  and a tap stops; nothing is held down. It asks for the microphone
+  first (`expo-audio`, a native module, so a build on the phone needs
+  `make mobile-ios` again; it is used for recording alone), and refused,
+  the card says "Allow the microphone to record." beside an Open
+  Settings link, as a call's refusal does. Once the microphone is open
+  the keyboard goes and the card holds the recording strip in the
+  field's and the buttons' place (`RecordingStrip.tsx`): a dot, the time
+  so far, the level as bars, the limit ("10:00 max"), and under them
+  Discard and Stop. A clip may run ten minutes, or less where a file
+  that long would not fit the server's cap (`clipLimitMs`); for its last
+  thirty seconds the limit reads as what is left ("0:29 left") in the
+  accent, and at the limit the recording stops itself and keeps the
+  clip. There is no Send while it runs. Stop brings the card back with
+  the clip among its files, uploading at once with the upload's clip
+  fields (`clip`, `duration_ms` and the 64 bars as `waveform`,
+  `core/clips` `clipFormFields`); Discard brings it back without, the
+  recording deleted. The clip's chip (`PendingClip.tsx`) has Play or
+  Pause, its bars (`core/clipPlayer` `normaliseBars`, those played in
+  the accent) and its length, a spinner in the length's place while it
+  uploads, and the remove × every file has. It plays from the recording
+  still on the phone, on the screen's one audio player (the audio item
+  below; `toggleLocal`), so it and a file in the timeline are never
+  heard together, and it stops when the card goes back to the pill. An
+  upload that failed says why over Try again, which uploads the same
+  recording once more; a send leaves that clip in the composer and goes
+  without it, as on web (`core/attachments` `splitForSend`). The
+  recording is AAC in an `.m4a`, one channel at 48 kbit/s and 44.1 kHz
+  (`useVoiceRecorder.ts`, over `expo-audio`'s high quality preset),
+  written to the app's cache and deleted when its clip is removed, when
+  its message is sent and when the composer goes; the copies the
+  pickers make are the system's and are left to it. The level is read
+  ten times a second, in dBFS, and drawn over web's meter range, -50 to
+  -10 (`recording.ts` `levelFromDb`; an iPhone reports the average
+  power and Android the peak since the last reading, so Android's bars
+  stand a little taller), and the clip's bars are those readings through
+  `core/clips` `reduceWaveform`. The rules:
+  - **A call has the microphone.** In a call, or on the way into one,
+    the button is dimmed and a press says "Leave the call to record" in
+    the card. A call joined while a clip is recorded stops the recording
+    and keeps the clip.
+  - **Starting a recording pauses what plays**, in the timeline or in
+    the strip, since it would be recorded. Nothing stops a file being
+    played while the recording runs: it is heard, and recorded.
+  - **Nothing records in the background.** The app leaving the front
+    stops the recording and keeps what it has, as the system taking the
+    microphone does (a phone call); the clip waits in the pill's count.
+    No background mode is added.
+  - **Leaving the channel or the thread drops a held clip**, as it drops
+    any file, and deletes its recording; leaving while one is recorded
+    discards it.
+  - **A recording takes one of the ten files** as it starts: with ten
+    held the button is dimmed and a press says there is no room, and
+    nothing can be picked while one runs. It is dimmed too during an
+    edit, and while a send is out.
+  - **A cap too small for a second of sound** says "This server's file
+    size limit is too small for a clip.", in web's words.
+  - **On iOS the audio session is put in the recording category** as a
+    recording starts (play and record, to the loudspeaker, other apps'
+    sound stopped) and back in the playback one as it ends, so a file
+    played afterwards comes out of the loudspeaker and not the earpiece:
+    `expo-video` keeps a recording category it finds, and sets its own
+    options only from the playback one. The session stays active after
+    a recording, so music another app was playing does not come back on
+    its own, as after a file played. A recording that ends because a
+    call was joined leaves the session to the call. Android has no such
+    session and is told nothing.
+  The start and the end are said to a screen reader ("Recording a voice
+  clip, 10:00 at most", "Voice clip recorded, 0:42", "Recording
+  discarded"); the ticking time is not. The iPhone simulator has no
+  microphone to record from, so recording is checked on a phone. Not
+  yet: a camera clip, a clip's bars and speed in the timeline (a sent
+  clip plays there as any audio file, the next item), and choosing
+  among microphones.
 - A draft of `/` and letters lists the commands offered over the card,
   as the mention list is (`useCommandQuery`, `CommandList.tsx`;
   [messaging.md](../docs/architecture/messaging.md#slash-commands)):
@@ -397,10 +475,12 @@ import a screen; the screens themselves live in `src/screens`, so
   until Play is tapped, which says "Play NAME" or "Pause NAME" to a
   screen reader, and once it has started a tap or a drag along the
   track, or a screen reader's adjusting, moves it. The screen plays one
-  file at a time on one `expo-video` player with no view (no audio
-  module of its own: AVPlayer and ExoPlayer play audio files too),
+  file at a time on one `expo-video` player with no view (playing needs
+  no audio module: AVPlayer and ExoPlayer play audio files too, and
+  `expo-audio` is in for recording alone),
   released when another starts and with the screen
-  (`Attachments/audio.ts`, `useAudioPlayback`). It pauses when the
+  (`Attachments/audio.ts`, `useAudioPlayback`); the composer's recorded
+  clip plays on the same one. It pauses when the
   screen is covered or left, the viewer opens, or the app leaves the
   front: the system pauses a player only when it has a view. It keeps
   `expo-video`'s audio session, so on an iPhone it is heard with the
@@ -1768,8 +1848,13 @@ change to them needs a native rebuild, not only Metro.
   service that nothing starts.
 - **The microphone sentence iOS shows** is `microphonePermission` in the
   `expo-image-picker` settings in `app.json`, which wins over any other
-  place it could be set. It covers both voice calls and recording a
-  video for a message.
+  place it could be set. It covers voice calls, voice clips and
+  recording a video for a message. `expo-audio`'s config plugin is left
+  out, as `expo-video`'s is: it would set a sentence of its own, add the
+  audio background mode and, on Android, a playback service and its
+  permissions, none of which a clip recorded with the app in front
+  needs. The record audio permission it would add is already in
+  `app.json`.
 - **Don't import `@livekit/protocol` or `@livekit/components-core`
   directly.** Neither is in the bundle today (the packages the app does
   load carry their own copies). `@livekit/protocol` needs version 1 of
@@ -2001,6 +2086,11 @@ tested with the rest of the app's pure logic, below.
 The app's pure logic that needs no React Native (`MessageBody/native.ts`,
 `MessageBody/blocks.ts`, `LinkPreviews/layout.ts`,
 `Attachments/layout.ts`, `Viewer/items.ts`, `api/fileNames.ts`,
+`api/files.ts` (the upload's form, a clip's fields among it), the
+composer's `recording.ts` (a voice clip's level, bars, time and limit,
+and what a send takes of the files held) and `useVoiceRecorder.ts` (over
+a recorder faked in memory: Stop, Discard, the limit, a call joined, the
+background, a refusal),
 `alerts/loader.ts`, `alerts/store.ts`, `call/call.ts`, `call/callBar.ts`,
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,

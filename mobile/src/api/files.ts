@@ -1,9 +1,12 @@
 import { type UploadedFile, uploadSlots } from "@stoop/core/attachments";
+import { type ClipFields, clipFormFields } from "@stoop/core/clips";
 import { uploadWithoutCookies } from "./fetch";
 
 // A message's files, uploaded as they are picked: POST /files/upload, a
 // multipart form with the channel and one file part, under the session's
-// bearer token (docs/architecture/files.md → Two upload paths). The
+// bearer token (docs/architecture/files.md → Two upload paths). A clip
+// recorded in the composer says so in the form's clip fields
+// (core/clips clipFormFields). The
 // answer is an unclaimed file that SendMessage claims by id. The file
 // part is the file's local uri, read by React Native's networking
 // (api/fetch uploadWithoutCookies), so the bytes never pass through JS:
@@ -26,8 +29,9 @@ export const fileSource = (origin: string, token: string, fileId: string) => ({
   headers: fileHeaders(token),
 });
 
-// A file on the phone, as a picker hands it over.
-export type LocalFile = { uri: string; name: string; type: string };
+// A file on the phone, as a picker hands it over; a recording made in
+// the composer says what it is (`clip`).
+export type LocalFile = { uri: string; name: string; type: string; clip?: ClipFields };
 
 // One queue for the app: the server's allowance is per account, and a
 // thread's composer and the channel's upload as the same person. An
@@ -45,6 +49,9 @@ export async function uploadAttachment(
 ): Promise<UploadedFile> {
   const form = new FormData();
   form.append("channel_id", channelId);
+  if (file.clip) {
+    for (const [name, value] of Object.entries(clipFormFields(file.clip))) form.append(name, value);
+  }
   // React Native's FormData takes a file part as its uri, name and type.
   form.append("file", { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
   const { status, body } = await withUploadSlot(() =>

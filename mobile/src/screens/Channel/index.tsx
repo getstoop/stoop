@@ -742,6 +742,7 @@ export default function Channel({
               send={sendHere}
               upload={engine.upload}
               maxUploadBytes={status.maxUploadBytes}
+              playback={audio}
               edit={edit}
               replyTo={actions.replyTo}
               onCancelReply={actions.cancelReply}

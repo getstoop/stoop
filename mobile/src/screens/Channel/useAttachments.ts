@@ -1,11 +1,14 @@
 import type { CommandName } from "@stoop/core/commands";
 import { formatBytes, MAX_ATTACHMENTS, restoreFiles, type UploadedFile } from "@stoop/core/attachments";
+import type { ClipFields } from "@stoop/core/clips";
 import { useEffect, useRef, useState } from "react";
 import { Keyboard } from "react-native";
 import { errorText } from "../../api/errors";
 import type { LocalFile } from "../../api/files";
 import type { AttachChoice, AttachSource } from "./AttachSheet";
 import { type Picked, type PickResult, pickFrom } from "./pickers";
+import { FULL, recordingUris, splitPending } from "./recording";
+import { deleteRecording, deleteRecordings, recordingSize } from "./recordingFiles";
 
 // The files a composer holds for its next message, as web's composer
 // holds them: each uploads as it is picked, through the app's one queue
@@ -18,6 +21,14 @@ import { type Picked, type PickResult, pickFrom } from "./pickers";
 // drops them: its uploads still going are stopped, as is one whose item
 // is removed, so neither holds a slot, and a picker answering after
 // that is dropped.
+//
+// A voice clip recorded in the composer (useVoiceRecorder) is held the
+// same way, with what marks it a clip (`clip`), which its upload sends
+// along. Its file is the app's own recording, so two things differ: a
+// failed upload can be tried again with the same file, and a send
+// leaves it in the composer (web's rule, recording.ts splitPending);
+// and the file is deleted when its item is removed, when its message
+// is sent, and when the composer goes.
 //
 // It also runs the attach sheet for the composer: Attach puts the
 // keyboard away and raises it (`attaching`, the composer's to draw);
@@ -34,13 +45,16 @@ export type PendingFile = {
   uri: string;
   name: string;
   type: string;
-  kind: "image" | "video" | "file";
+  kind: "image" | "video" | "file" | "audio";
   // As the phone measured it, when it did; the server's once uploaded.
   size?: number;
   // A video's length, in milliseconds.
   duration?: number;
   fileId?: string;
   error?: string;
+  // A clip recorded here: its kind, length and bars. `uri` is then the
+  // recording, the app's own file.
+  clip?: ClipFields;
 };
 
 let made = 0;
@@ -76,38 +90,60 @@ export function useAttachments(
       mounted.current = false;
       for (const controller of uploads.values()) controller.abort();
       uploads.clear();
+      deleteRecordings(recordingUris(latest.current));
     };
   }, []);
 
+  const start = (item: PendingFile) => {
+    const controller = new AbortController();
+    running.current.set(item.key, controller);
+    upload({ uri: item.uri, name: item.name, type: item.type, clip: item.clip }, controller.signal)
+      .then(
+        (uploaded) =>
+          patch(item.key, { fileId: uploaded.id, name: uploaded.name, type: uploaded.contentType, size: uploaded.size }),
+        (err) => {
+          if (!controller.signal.aborted) patch(item.key, { error: errorText(err) });
+        },
+      )
+      .finally(() => {
+        if (running.current.get(item.key) === controller) running.current.delete(item.key);
+      });
+  };
+
   const add = (picked: Picked[]) => {
     const room = MAX_ATTACHMENTS - latest.current.length;
-    setNotice(picked.length > room ? `At most ${MAX_ATTACHMENTS} files per message` : null);
+    setNotice(picked.length > room ? FULL : null);
     for (const file of picked.slice(0, Math.max(0, room))) {
       const item: PendingFile = { ...file, key: `${Date.now()}-${++made}` };
       // Without a size from the picker, the server judges.
       if (file.size === 0) item.error = "The file is empty";
       else if (file.size !== undefined && file.size > maxBytes) item.error = `Too big — ${capText(maxBytes)} max`;
       change((list) => [...list, item]);
-      if (item.error) continue;
-      const controller = new AbortController();
-      running.current.set(item.key, controller);
-      upload({ uri: file.uri, name: file.name, type: file.type }, controller.signal).then(
-        (uploaded) =>
-          patch(item.key, { fileId: uploaded.id, name: uploaded.name, type: uploaded.contentType, size: uploaded.size }),
-        (err) => {
-          if (!controller.signal.aborted) patch(item.key, { error: errorText(err) });
-        },
-      ).finally(() => {
-        if (running.current.get(item.key) === controller) running.current.delete(item.key);
-      });
+      if (!item.error) start(item);
     }
+  };
+
+  // A recording just made, uploading at once like a picked file. One
+  // made as the composer went is dropped.
+  const addClip = (clip: Picked) => {
+    if (!mounted.current) deleteRecording(clip.uri);
+    else add([{ ...clip, size: recordingSize(clip.uri) }]);
+  };
+
+  // A clip whose upload failed, uploaded again from the same recording.
+  const retry = (key: string) => {
+    const item = latest.current.find((file) => file.key === key);
+    if (!item?.clip || !item.error || running.current.has(key)) return;
+    const again = { ...item, error: undefined };
+    patch(key, { error: undefined });
+    start(again);
   };
 
   // Whether it left anything to show: files picked, or why none were.
   const pick = async (source: AttachSource): Promise<boolean> => {
     const room = MAX_ATTACHMENTS - latest.current.length;
     if (room <= 0) {
-      setNotice(`At most ${MAX_ATTACHMENTS} files per message`);
+      setNotice(FULL);
       return true;
     }
     // A new pick starts clean: an earlier refusal is not this one's.
@@ -130,18 +166,24 @@ export function useAttachments(
     running.current.get(key)?.abort();
     running.current.delete(key);
     setNotice(null);
+    deleteRecordings(recordingUris(latest.current.filter((file) => file.key === key)));
     change((list) => list.filter((file) => file.key !== key));
   };
 
-  // A send's files, cleared from the composer as it goes; restore puts
-  // them back when it is refused.
+  // A send's files, cleared from the composer as it goes (a clip that
+  // failed stays, to try again); restore puts them back when it is
+  // refused, and delivered says it went, so its recordings can go.
   const take = () => {
-    const sent = latest.current;
+    const { sent, kept } = splitPending(latest.current);
     setNotice(null);
-    change(() => []);
+    change(() => kept);
     return sent;
   };
-  const restore = (sent: PendingFile[]) => change((addedSince) => restoreFiles(sent, addedSince));
+  const restore = (sent: PendingFile[]) => {
+    if (mounted.current) change((addedSince) => restoreFiles(sent, addedSince));
+    else deleteRecordings(recordingUris(sent));
+  };
+  const delivered = (sent: PendingFile[]) => deleteRecordings(recordingUris(sent));
 
   // The sheet: up over a screen with the keyboard away, so the field
   // gives the card up; `cardUp` is whether it was.
@@ -176,8 +218,11 @@ export function useAttachments(
     openSheet,
     sheetClosed,
     remove,
+    addClip,
+    retry,
     take,
     restore,
+    delivered,
   };
 }
 

@@ -569,6 +569,15 @@ export function PauseIcon({ color, size = 22 }: IconProps) {
   );
 }
 
+// A filled square: stops a recording.
+export function StopIcon({ color, size = 22 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
+      <Rect x={6} y={6} width={12} height={12} rx={2} />
+    </Svg>
+  );
+}
+
 export function PaperclipIcon({ color, size = 14 }: IconProps) {
   return (
     <Svg

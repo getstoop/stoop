@@ -1,7 +1,9 @@
 import { formatBytes } from "@stoop/core/attachments";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import type { AudioPlayback } from "../../components/Attachments/audio";
 import { CloseIcon, FileIcon, PlayIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
+import PendingClip from "./PendingClip";
 import type { PendingFile } from "./useAttachments";
 
 // The files the composer holds, along the top of its card, as the
@@ -11,18 +13,25 @@ import type { PendingFile } from "./useAttachments";
 // and each with a remove × at its corner. A spinner covers a thumbnail
 // while it uploads, and a chip says so in its size's place. One that
 // failed is drawn as a chip in the danger colours with the reason there,
-// until it is removed. Scrolls sideways when the files outrun the card,
-// taps landing without putting the keyboard away.
+// until it is removed. A voice clip recorded here is a chip of its own,
+// which plays (PendingClip). Scrolls sideways when the files outrun the
+// card, taps landing without putting the keyboard away.
 
 export default function AttachmentStrip({
   files,
   raised,
+  playback,
   onRemove,
+  onRetry,
 }: {
   files: PendingFile[];
   // The chip's fill: solid, or translucent on glass.
   raised: ViewStyle;
+  // The screen's audio player, which a recorded clip plays on.
+  playback: AudioPlayback;
   onRemove: (key: string) => void;
+  // A clip whose upload failed, to upload again.
+  onRetry: (key: string) => void;
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
@@ -45,8 +54,13 @@ export default function AttachmentStrip({
             ? `${file.name}, uploading`
             : file.name;
         return (
-          <View key={file.key} style={media ? styles.thumb : [styles.chip, raised, file.error ? styles.failed : null]}>
-            {media ? (
+          <View
+            key={file.key}
+            style={file.clip ? null : media ? styles.thumb : [styles.chip, raised, file.error ? styles.failed : null]}
+          >
+            {file.clip ? (
+              <PendingClip file={file} raised={raised} playback={playback} onRetry={onRetry} />
+            ) : media ? (
               <View accessible accessibilityLabel={label} style={styles.media}>
                 {file.kind === "image" ? (
                   <Image source={{ uri: file.uri }} style={styles.image} resizeMode="cover" />
@@ -81,7 +95,7 @@ export default function AttachmentStrip({
             )}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Remove ${file.name}`}
+              accessibilityLabel={file.clip ? "Remove voice clip" : `Remove ${file.name}`}
               onPress={() => onRemove(file.key)}
               // Drawn at 24; a 40 touch target.
               hitSlop={8}

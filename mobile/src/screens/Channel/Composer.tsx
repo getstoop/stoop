@@ -8,6 +8,7 @@ import {
   pickedText,
 } from "@stoop/core/commands";
 import type { Format } from "@stoop/core/editor/formats";
+import { clipLength, clock } from "@stoop/core/clips";
 import { fromMarkdown, toMarkdown } from "@stoop/core/editor/markdown";
 import { isBlankMessage, plainText } from "@stoop/core/markdown";
 import { MAX_MESSAGE_LENGTH, typedMentionEnding, withTypedMentions, writtenLength } from "@stoop/core/mentions";
@@ -20,6 +21,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Keyboard,
+  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -31,7 +33,18 @@ import { authorName } from "../../api/authors";
 import type { DraftAddress } from "../../api/drafts";
 import { errorText } from "../../api/errors";
 import type { LocalFile } from "../../api/files";
-import { CheckIcon, CloseIcon, PencilIcon, PlusIcon, QuoteReplyIcon, SendIcon } from "../../components/Icons";
+import { useCallBarShown } from "../../call/CallProvider";
+import type { AudioPlayback } from "../../components/Attachments/audio";
+import {
+  CheckIcon,
+  CloseIcon,
+  ExternalIcon,
+  MicIcon,
+  PencilIcon,
+  PlusIcon,
+  QuoteReplyIcon,
+  SendIcon,
+} from "../../components/Icons";
 import type { LinkDraft } from "../../../modules/stoop-rich-text";
 import { type Theme, tokens, useTheme } from "../../theme";
 import { afterKeyboard } from "./afterKeyboard";
@@ -43,12 +56,15 @@ import { useComposerAbove } from "./composerAbove";
 import ComposerFrame from "./ComposerFrame";
 import FormatRow from "./FormatRow";
 import LinkDialog from "./LinkDialog";
+import { MIC_REFUSED, micBlocked, TOO_SMALL, voiceLimitMs } from "./recording";
+import RecordingStrip from "./RecordingStrip";
 import RichField, { type RichFieldHandle } from "./RichField";
 import { useAttachments } from "./useAttachments";
 import { useCommandQuery } from "./useCommandQuery";
 import type { ComposerMentions } from "./useMentionNames";
 import { useMentionQuery } from "./useMentionQuery";
 import { restoredDraft, useSavedDraft } from "./useSavedDraft";
+import { useVoiceRecorder } from "./useVoiceRecorder";
 
 // Where a message is written: one control in two states. At rest it is a
 // pill floating over the list, Attach and "Message #channel"; tapped, it
@@ -83,6 +99,19 @@ import { restoredDraft, useSavedDraft } from "./useSavedDraft";
 // has the ones offered here under its sources (Poll, Find a time and Reminder in a
 // channel or a conversation, none in a thread), each handing over to
 // the screen once the sheet has gone, with no words.
+//
+// The microphone in the card's buttons records a voice clip
+// (useVoiceRecorder): once the microphone is open the keyboard goes and
+// the card holds the recording strip in the field's and the buttons'
+// place (RecordingStrip: the time, the level, the limit, Discard and
+// Stop), so nothing is sent meanwhile. Stop, or the limit, brings the
+// card back with the clip among its files, uploading like any of them
+// and playing from the phone (PendingClip); Discard brings it back
+// without. A recording a call or the background ended is kept the same
+// way, the pill counting it. In a call the button is dimmed and a press
+// says "Leave the call to record"; with ten files held it says there is
+// no room; a microphone refused says so over Open Settings. Each is a
+// line in the card. It is dimmed during an edit and while a send is out.
 //
 // A message being quoted (`replyTo`, the screen's to hold) is the card's
 // first line, the reply strip: "Replying to NAME · the first words", and
@@ -182,6 +211,9 @@ export default forwardRef<
     // A picked file, uploaded for this channel; and the server's cap on one.
     upload: (file: LocalFile, signal: AbortSignal) => Promise<UploadedFile>;
     maxUploadBytes: number;
+    // The screen's audio player: a recording pauses it, and a recorded
+    // clip plays on it.
+    playback: AudioPlayback;
     edit: (messageId: string, content: string) => Promise<void>;
     // The message being quoted, if any.
     replyTo: Message | null;
@@ -206,6 +238,7 @@ export default forwardRef<
     send,
     upload,
     maxUploadBytes,
+    playback,
     edit,
     replyTo,
     onCancelReply,
@@ -318,7 +351,10 @@ export default forwardRef<
   // honour autoFocus on a field mounted as a modal goes; or focused again
   // if it is already up.
   const focusWanted = useRef(false);
+  const recordingNow = useRef(false);
   const openCard = () => {
+    // The strip has the card while a clip is recorded.
+    if (recordingNow.current) return;
     if (writing) {
       input.current?.focus();
       return;
@@ -343,6 +379,69 @@ export default forwardRef<
     });
     return () => sub.remove();
   }, []);
+
+  // The voice recorder. A call has the microphone, so none starts in
+  // one, and joining one ends a recording with its clip kept.
+  const inCall = useCallBarShown();
+  // Why the microphone did not record, said in the card; with the way
+  // to the system's settings when it was refused there.
+  const [micNotice, setMicNotice] = useState<{ text: string; settings?: boolean } | null>(null);
+  const recorder = useVoiceRecorder({
+    maxUploadBytes,
+    inCall,
+    // What plays would be recorded.
+    onStart: () => playback.pause(),
+    onClip: (clip, end) => {
+      attachments.addClip(clip);
+      AccessibilityInfo.announceForAccessibility(`Voice clip recorded, ${clipLength(clip.clip.durationMs)}`);
+      // Stop opens the card itself; taken by a call or the background,
+      // the clip waits in the pill.
+      if (end === "limit") openCard();
+    },
+    onProblem: (problem) => {
+      setMicNotice(
+        problem === "refused"
+          ? { text: MIC_REFUSED, settings: true }
+          : { text: problem === "small" ? TOO_SMALL : "Couldn't start recording." },
+      );
+      openCard();
+    },
+  });
+  const recording = recorder.phase === "recording";
+  recordingNow.current = recording;
+  // The keyboard goes as the microphone opens, and the strip takes the
+  // card once the field has let go (blurred, not unmounted, as a
+  // command's form waits); should the field never say so, the card
+  // goes with the keyboard anyway.
+  useEffect(() => {
+    if (!recording) return;
+    AccessibilityInfo.announceForAccessibility(
+      `Recording a voice clip, ${clock(Math.floor(voiceLimitMs(maxUploadBytes) / 1000))} at most`,
+    );
+    input.current?.blur();
+    return afterKeyboard(() => setWriting(false));
+  }, [recording]);
+  const heldCount = attachments.files.length;
+  const micReason = micBlocked(inCall, heldCount);
+  // A reason no longer true is not left standing.
+  useEffect(() => setMicNotice(null), [inCall, heldCount]);
+  const pressMic = () => {
+    setMicNotice(micReason ? { text: micReason } : null);
+    if (micReason) return;
+    dropCommand();
+    void recorder.start();
+  };
+  const stopRecording = () => {
+    recordingNow.current = false;
+    void recorder.stop();
+    openCard();
+  };
+  const discardRecording = () => {
+    recordingNow.current = false;
+    void recorder.discard();
+    AccessibilityInfo.announceForAccessibility("Recording discarded");
+    openCard();
+  };
 
   const placeholder = editing ? "Edit message" : inThread ? "Reply in thread" : `Message ${place}`;
   const blank = isBlankMessage(draft);
@@ -448,7 +547,7 @@ export default forwardRef<
   const commandAhead = commandsOn && parseCommand(draft.trim(), commandPlace) !== null;
 
   const submit = async () => {
-    if (sendingRef.current || commandOut.current) return;
+    if (sendingRef.current || commandOut.current || recorder.phase !== "idle") return;
     if (editing) {
       await save(editing);
       return;
@@ -482,6 +581,7 @@ export default forwardRef<
     try {
       await send(content, quoted?.id ?? "", also, attachmentIds);
       ticket.finish();
+      attachments.delivered(held);
     } catch (err) {
       ticket.fail();
       setAlsoSend(also);
@@ -565,6 +665,21 @@ export default forwardRef<
     <AttachSheet key="attach-sheet" forms={sheetForms} onClose={attachments.sheetClosed} />
   );
 
+  if (recording && !writing) {
+    return (
+      <ComposerFrame
+        key="recording"
+        glass={glass}
+        margin={8}
+        from={frameHeight.current}
+        onHeight={setFrameHeight}
+        style={styles.card}
+      >
+        <RecordingStrip meter={recorder.meter} onStop={stopRecording} onDiscard={discardRecording} />
+      </ComposerFrame>
+    );
+  }
+
   if (!writing) {
     const words = plainText(draft);
     const shownText = editing ? "Editing message" : words || (replyTo ? `Replying to ${quotedName}` : placeholder);
@@ -630,11 +745,39 @@ export default forwardRef<
         onHeight={setFrameHeight}
         style={styles.card}
       >
-        {files.length > 0 && <AttachmentStrip files={files} raised={raised} onRemove={attachments.remove} />}
+        {files.length > 0 && (
+          <AttachmentStrip
+            files={files}
+            raised={raised}
+            playback={playback}
+            onRemove={attachments.remove}
+            onRetry={attachments.retry}
+          />
+        )}
         {attachments.notice && !editing && (
           <Text style={styles.error} accessibilityRole="alert">
             {attachments.notice}
           </Text>
+        )}
+        {micNotice && !editing && micNotice.text !== attachments.notice && (
+          <View style={styles.micNotice}>
+            <Text style={styles.micNoticeText} accessibilityRole="alert" testID="mic-notice">
+              {micNotice.text}
+            </Text>
+            {micNotice.settings && (
+              <Pressable
+                accessibilityRole="link"
+                onPress={openSettings}
+                // A line of text; a 44 touch target.
+                hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+                testID="mic-open-settings"
+                style={({ pressed }) => [styles.settingsLink, pressed && roundStyles.disabled]}
+              >
+                <Text style={styles.settings}>Open Settings</Text>
+                <ExternalIcon color={theme.accent} size={16} />
+              </Pressable>
+            )}
+          </View>
         )}
         {editing ? (
           <View style={styles.reply}>
@@ -748,6 +891,15 @@ export default forwardRef<
           <Round label="Mention someone" onPress={mentions.typeAt}>
             <Text style={styles.at}>@</Text>
           </Round>
+          <Round
+            label="Record a voice clip"
+            hint={micReason ?? undefined}
+            dimmed={!!micReason}
+            disabled={!!editing || sending || recorder.phase !== "idle"}
+            onPress={pressMic}
+          >
+            <MicIcon color={theme.text} size={22} />
+          </Round>
           <View style={styles.spacer} />
           {editing ? (
             <Round label="Save" disabled={sending || over > 0} onPress={submit} style={styles.send}>
@@ -756,7 +908,7 @@ export default forwardRef<
           ) : (
             <Round
               label={waiting ? "Send, waiting for uploads" : "Send"}
-              disabled={(blank && !attachments.ready) || sending || waiting || over > 0}
+              disabled={(blank && !attachments.ready) || sending || waiting || over > 0 || recorder.phase !== "idle"}
               onPress={submit}
               style={styles.send}
             >
@@ -786,19 +938,28 @@ const FORMAT_LABELS: Record<Format, string> = {
 
 const fileCount = (count: number) => (count === 1 ? "1 file" : `${count} files`);
 
-// A 40px round button.
+// The app's page in the system's settings, where the microphone is
+// allowed after a refusal.
+const openSettings = () => void Linking.openSettings().catch(() => {});
+
+// A 40px round button. One that is `dimmed` looks disabled and still
+// takes its press, to say why (`hint`).
 function Round({
   label,
+  hint,
   children,
   onPress,
   disabled,
+  dimmed,
   pressed,
   style,
 }: {
   label: string;
+  hint?: string;
   children: ReactNode;
   onPress?: () => void;
   disabled?: boolean;
+  dimmed?: boolean;
   pressed?: boolean;
   style?: ViewStyle | false;
 }) {
@@ -806,13 +967,14 @@ function Round({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={hint}
       accessibilityState={{ disabled, selected: pressed }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed: down }) => [
         roundStyles.round,
         style,
-        disabled && roundStyles.disabled,
+        (disabled || dimmed) && roundStyles.disabled,
         down && roundStyles.down,
       ]}
     >
@@ -907,6 +1069,31 @@ function makeStyles(theme: Theme) {
       color: theme.danger,
       fontSize: tokens.textUi,
       lineHeight: tokens.textUi * tokens.leadingUi,
+    },
+    micNotice: {
+      flexDirection: "row",
+      alignItems: "center",
+      flexWrap: "wrap",
+      columnGap: 12,
+      rowGap: 4,
+      marginHorizontal: 10,
+    },
+    micNoticeText: {
+      flexShrink: 1,
+      color: theme.danger,
+      fontSize: tokens.textUi,
+      lineHeight: tokens.textUi * tokens.leadingUi,
+    },
+    settingsLink: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    settings: {
+      color: theme.accent,
+      fontSize: tokens.textUi,
+      fontWeight: "600",
+      textDecorationLine: "underline",
     },
     buttons: {
       flexDirection: "row",
