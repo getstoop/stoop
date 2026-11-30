@@ -301,8 +301,8 @@ type GetInstanceStatusResponse struct {
 	// Whether the login page offers the username/password form.
 	PasswordSignIn PasswordSignIn `protobuf:"varint,7,opt,name=password_sign_in,json=passwordSignIn,proto3,enum=stoop.instance.v1.PasswordSignIn" json:"password_sign_in,omitempty"`
 	// The effective cap on one uploaded file, in bytes. Always set: the
-	// operator's limit when they set one, otherwise the server's own
-	// ceiling. Clients refuse a bigger file before uploading it.
+	// operator's limit when they set one, otherwise the server's
+	// default. Clients refuse a bigger file before uploading it.
 	MaxUploadBytes int64 `protobuf:"varint,8,opt,name=max_upload_bytes,json=maxUploadBytes,proto3" json:"max_upload_bytes,omitempty"`
 	// The name of this instance, shown in the browser tab. Always set: a
 	// random name (e.g. "Rusty Awning") until the operator picks one, so a
@@ -559,7 +559,7 @@ type UpdateSettingsRequest struct {
 	// Refused below EVERYONE unless at least one login provider exists.
 	PasswordSignIn *PasswordSignIn `protobuf:"varint,4,opt,name=password_sign_in,json=passwordSignIn,proto3,enum=stoop.instance.v1.PasswordSignIn,oneof" json:"password_sign_in,omitempty"`
 	// Cap on one uploaded file in bytes; 0 removes the operator's limit and
-	// falls back to the server's ceiling. Refused above that ceiling.
+	// falls back to the server's default. No upper bound of the server's.
 	MaxUploadBytes *int64 `protobuf:"varint,5,opt,name=max_upload_bytes,json=maxUploadBytes,proto3,oneof" json:"max_upload_bytes,omitempty"`
 	// Trimmed; must not be blank. Once set, it replaces the random default
 	// for good — there's no way to ask for a new random name.

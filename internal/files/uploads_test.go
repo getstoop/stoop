@@ -1046,3 +1046,39 @@ func TestChunkedUploadStalledCreateIsEnded(t *testing.T) {
 		t.Errorf("status = %d, want 408", res.StatusCode)
 	}
 }
+
+// The cap a chunked upload is measured against at create: the default
+// when the operator set none, and otherwise their number, below or above
+// the default, with nothing of the module's on top.
+func TestUploadCap(t *testing.T) {
+	fixture := setup(t)
+	channel := fixture.spaces.channelID
+	const megabyte = 1 << 20
+	cases := []struct {
+		name     string
+		operator int64
+		size     int64
+		want     int
+		says     string
+	}{
+		{"unset, at the default", 0, files.DefaultMaxAttachmentBytes, http.StatusCreated, ""},
+		{"unset, over the default", 0, files.DefaultMaxAttachmentBytes + 1, http.StatusRequestEntityTooLarge, "file must be 500 MB or smaller"},
+		{"200 MB set, 150 MB", 200 * megabyte, 150 * megabyte, http.StatusCreated, ""},
+		{"200 MB set, 250 MB", 200 * megabyte, 250 * megabyte, http.StatusRequestEntityTooLarge, "file must be 200 MB or smaller"},
+		{"8 MB set, 9 MB", 8 * megabyte, 9 * megabyte, http.StatusRequestEntityTooLarge, "file must be 8 MB or smaller"},
+		{"2 GB set, at it", 2048 * megabyte, 2048 * megabyte, http.StatusCreated, ""},
+		{"2 GB set, over it", 2048 * megabyte, 2048*megabyte + 1, http.StatusRequestEntityTooLarge, "file must be 2 GB or smaller"},
+		{"1.5 GB set, over it", 1536 * megabyte, 1536*megabyte + 1, http.StatusRequestEntityTooLarge, "file must be 1536 MB or smaller"},
+		{"1.5 MB set, over it", megabyte + megabyte/2, 2 * megabyte, http.StatusRequestEntityTooLarge, "file must be 1.5 MB or smaller"},
+		{"half a megabyte set, over it", megabyte / 2, megabyte, http.StatusRequestEntityTooLarge, "file must be 512 KB or smaller"},
+		{"5000 bytes set, over it", 5000, 5001, http.StatusRequestEntityTooLarge, "file must be 4.9 KB or smaller"},
+	}
+	for _, testCase := range cases {
+		fixture.svc.UsePolicy(fakePolicy{maxUpload: testCase.operator})
+		status, body := fixture.createUpload("member", map[string]any{"channelId": channel, "name": "big.bin", "size": testCase.size})
+		message, _ := body["error"].(string)
+		if status != testCase.want || message != testCase.says {
+			t.Errorf("%s: %d %v, want %d %q", testCase.name, status, body, testCase.want, testCase.says)
+		}
+	}
+}

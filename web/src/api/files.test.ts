@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_MAX_ATTACHMENT_BYTES,
   fileUrl,
   formatBytes,
   isInlineImage,
   isPlayableAudio,
   isPlayableVideo,
-  MAX_ATTACHMENT_BYTES,
   MAX_PARALLEL_UPLOADS,
   uploadAttachment,
 } from "./files";
@@ -139,20 +139,21 @@ describe("formatBytes", () => {
     expect(formatBytes(1572864)).toBe("1.5 MB");
   });
 
-  it("shows the attachment cap as 100.0 MB", () => {
-    expect(formatBytes(MAX_ATTACHMENT_BYTES)).toBe("100.0 MB");
+  it("shows the default attachment cap as 500.0 MB", () => {
+    expect(formatBytes(DEFAULT_MAX_ATTACHMENT_BYTES)).toBe("500.0 MB");
   });
 
-  // MB is the last unit: nothing above it is rendered as GB.
-  it("keeps counting in MB past a gibibyte", () => {
-    expect(formatBytes(5 * 1024 * 1024 * 1024)).toBe("5120.0 MB");
+  it("switches to GB at a gibibyte", () => {
+    expect(formatBytes(1024 * 1024 * 1024 - 1)).toBe("1024.0 MB");
+    expect(formatBytes(1024 * 1024 * 1024)).toBe("1.0 GB");
+    expect(formatBytes(5 * 1024 * 1024 * 1024)).toBe("5.0 GB");
   });
 
   it("takes a bigint, as the size field on a file row is", () => {
     expect(formatBytes(0n)).toBe("0 B");
     expect(formatBytes(1023n)).toBe("1023 B");
     expect(formatBytes(1024n)).toBe("1.0 KB");
-    expect(formatBytes(BigInt(MAX_ATTACHMENT_BYTES))).toBe("100.0 MB");
+    expect(formatBytes(BigInt(DEFAULT_MAX_ATTACHMENT_BYTES))).toBe("500.0 MB");
   });
 });
 

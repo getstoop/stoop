@@ -103,9 +103,10 @@ type Service struct {
 	retention RetentionCounter
 	// webhooksEnv is STOOP_WEBHOOKS, the floor under the webhook settings.
 	webhooksEnv bool
-	// uploadCeiling is the files module's own hard per-file cap, wired in
-	// internal/app. It bounds the max_upload_bytes setting (storage_limits.go).
-	uploadCeiling int64
+	// defaultMaxUpload is the files module's per-file cap for an operator
+	// who set none, wired in internal/app. The status reports it then
+	// (storage_limits.go); it bounds nothing.
+	defaultMaxUpload int64
 	// uploadPartBytes is the files module's part size for a chunked
 	// upload, wired in internal/app; 0 when there is none.
 	uploadPartBytes int64

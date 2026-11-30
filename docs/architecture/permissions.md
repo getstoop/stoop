@@ -98,7 +98,7 @@ setting once or acts as its fallback, depending on the setting — see
 | `instance_name` | The server's name: the browser tab and the Server admin page. |
 | `registration_policy` | `invite` (default), `open`, or `closed`. |
 | `space_creation` | Whether members may create spaces, or only admins. |
-| `max_upload_bytes` | Per-file cap, bounded above by the built-in 100 MB. |
+| `max_upload_bytes` | Per-file cap. Unset, 500 MB; the operator's number may be lower or higher, with no built-in maximum. |
 | `storage_quota_bytes` | Total upload storage; 0 is unlimited. |
 | `password_sign_in` | `everyone` / `admins` / `off`. See [identity.md](identity.md). |
 | `personal_tokens` | `everyone` (default) / `admins` / `off`. Checked at every use. See [identity.md](identity.md#personal-tokens). |

@@ -6,6 +6,7 @@ import {
 } from "../gen/stoop/chat/v1/message_pb";
 import {
   attachmentKind,
+  capText,
   formatBytes,
   galleryMedia,
   isInlineImage,
@@ -162,6 +163,26 @@ describe("formatBytes", () => {
     expect(formatBytes(1536)).toBe("1.5 KB");
     expect(formatBytes(20 * 1024)).toBe("20 KB");
     expect(formatBytes(BigInt(5 * 1024 * 1024))).toBe("5.0 MB");
+  });
+
+  it("counts in GB from a gibibyte", () => {
+    const GIB = 1024 * 1024 * 1024;
+    expect(formatBytes(GIB - 1)).toBe("1024.0 MB");
+    expect(formatBytes(GIB)).toBe("1.0 GB");
+    expect(formatBytes(1.5 * GIB)).toBe("1.5 GB");
+    expect(formatBytes(BigInt(12 * GIB))).toBe("12.0 GB");
+  });
+});
+
+describe("capText", () => {
+  const MIB = 1024 * 1024;
+  it("words a cap in whole MB, and in GB when it is whole gigabytes", () => {
+    expect(capText(8 * MIB)).toBe("8 MB");
+    expect(capText(100 * MIB)).toBe("100 MB");
+    expect(capText(500 * MIB)).toBe("500 MB");
+    expect(capText(1536 * MIB)).toBe("1536 MB");
+    expect(capText(2048 * MIB)).toBe("2 GB");
+    expect(capText(MIB / 2)).toBe("512 KB");
   });
 });
 

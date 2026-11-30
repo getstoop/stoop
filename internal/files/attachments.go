@@ -22,6 +22,12 @@ import (
 	"github.com/getstoop/stoop/internal/dbgen"
 )
 
+// MaxMultipartBytes bounds a file sent as one request to POST
+// /files/upload, whatever the operator's cap: a tunnel refuses a larger
+// request body (Cloudflare Tunnel on the free plan stops at 100 MB). A
+// bigger file goes in parts (uploads.go), which no such limit reaches.
+const MaxMultipartBytes = 100 << 20
+
 const (
 	maxNameRunes = 200
 	// Form parsing keeps this much in memory; the rest of a part spools to
@@ -60,11 +66,19 @@ func (s *Service) UploadHandler() http.Handler {
 		}
 		defer s.inflight.release(identity.UserID)
 		ctx := authctx.WithIdentity(request.Context(), identity)
-		// The operator's per-file cap
-		limit, err := s.maxUploadBytes(ctx)
+		// The operator's per-file cap, or this request's own where lower.
+		limit, err := s.maxMultipartBytes(ctx)
 		if err != nil {
 			s.log.Error("read upload limit", "err", err)
 			writeError(writer, http.StatusInternalServerError, "internal error")
+			return
+		}
+		// A request that says it is too long is refused before a byte of
+		// it is read, so a client sending a large file whole learns at
+		// once and nothing is spooled. One that gives no length is cut
+		// off by the reader below.
+		if request.ContentLength > limit+multipartOverhead {
+			writeError(writer, http.StatusRequestEntityTooLarge, tooLargeMessage(limit))
 			return
 		}
 		control := http.NewResponseController(writer)
@@ -194,7 +208,31 @@ type uploadResponse struct {
 }
 
 func tooLargeMessage(limit int64) string {
-	return fmt.Sprintf("file must be %d MB or smaller", limit>>20)
+	return fmt.Sprintf("file must be %s or smaller", capText(limit))
+}
+
+// capText words a per-file cap in the binary units the admin page sets
+// it in: "100 MB" for whole megabytes, "2 GB" for whole gigabytes, and
+// otherwise as a file's size is shown ("1.5 MB", "512 KB"). The web app
+// words it the same way (core/attachments.ts capText).
+func capText(limit int64) string {
+	const kilobyte, megabyte, gigabyte = 1 << 10, 1 << 20, 1 << 30
+	switch {
+	case limit >= gigabyte && limit%gigabyte == 0:
+		return fmt.Sprintf("%d GB", limit/gigabyte)
+	case limit%megabyte == 0:
+		return fmt.Sprintf("%d MB", limit/megabyte)
+	case limit >= gigabyte:
+		return fmt.Sprintf("%.1f GB", float64(limit)/gigabyte)
+	case limit >= megabyte:
+		return fmt.Sprintf("%.1f MB", float64(limit)/megabyte)
+	case limit >= 10*kilobyte:
+		return fmt.Sprintf("%.0f KB", float64(limit)/kilobyte)
+	case limit >= kilobyte:
+		return fmt.Sprintf("%.1f KB", float64(limit)/kilobyte)
+	default:
+		return fmt.Sprintf("%d B", limit)
+	}
 }
 
 // unverifiedMessage answers a request whose credential could not be

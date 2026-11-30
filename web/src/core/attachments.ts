@@ -6,9 +6,11 @@
 import type { Attachment, Message } from "../gen/stoop/chat/v1/message_pb";
 import { clipLabel } from "./clips";
 
-// The server's own cap on one file when the operator sets none
-// (GetInstanceStatus max_upload_bytes is the one in force).
-export const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
+// The server's cap on one file when the operator sets none
+// (files.DefaultMaxAttachmentBytes). A default, not a limit: the cap in
+// force is GetInstanceStatus max_upload_bytes, which may be lower or
+// higher, and this stands in only until the server answers.
+export const DEFAULT_MAX_ATTACHMENT_BYTES = 500 * 1024 * 1024;
 // SendMessage.attachment_ids takes at most this many.
 export const MAX_ATTACHMENTS = 10;
 // The server admits this many uploads per account at once
@@ -116,7 +118,18 @@ export function formatBytes(size: number | bigint): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024)
     return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024 * 1024)
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+}
+
+// The cap on one file as the server words it: "500 MB" for whole
+// megabytes, "2 GB" for whole gigabytes.
+export function capText(bytes: number): string {
+  const MIB = 1024 * 1024;
+  if (bytes >= 1024 * MIB && bytes % (1024 * MIB) === 0)
+    return `${bytes / (1024 * MIB)} GB`;
+  return bytes % MIB === 0 ? `${bytes / MIB} MB` : formatBytes(bytes);
 }
 
 // How a received attachment is drawn, first match wins: a placeholder

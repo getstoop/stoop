@@ -167,8 +167,8 @@ message GetInstanceStatusResponse {
   // Whether the login page offers the username/password form.
   PasswordSignIn password_sign_in = 7;
   // The effective cap on one uploaded file, in bytes. Always set: the
-  // operator's limit when they set one, otherwise the server's own
-  // ceiling. Clients refuse a bigger file before uploading it.
+  // operator's limit when they set one, otherwise the server's
+  // default. Clients refuse a bigger file before uploading it.
   int64 max_upload_bytes = 8;
   // The name of this instance, shown in the browser tab. Always set: a
   // random name (e.g. "Rusty Awning") until the operator picks one, so a
@@ -224,7 +224,7 @@ message UpdateSettingsRequest {
   // Refused below EVERYONE unless at least one login provider exists.
   optional PasswordSignIn password_sign_in = 4;
   // Cap on one uploaded file in bytes; 0 removes the operator's limit and
-  // falls back to the server's ceiling. Refused above that ceiling.
+  // falls back to the server's default. No upper bound of the server's.
   optional int64 max_upload_bytes = 5;
   // Trimmed; must not be blank. Once set, it replaces the random default
   // for good — there's no way to ask for a new random name.

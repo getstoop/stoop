@@ -9,6 +9,7 @@ import (
 
 	instancev1 "github.com/getstoop/stoop/gen/stoop/instance/v1"
 	"github.com/getstoop/stoop/internal/apierr"
+	"github.com/getstoop/stoop/internal/text"
 )
 
 const (
@@ -16,7 +17,7 @@ const (
 	// unlimited. Read by the files module through its Policy port.
 	keyStorageQuota = "storage_quota_bytes"
 	// keyMaxUpload caps one uploaded file in bytes; absent or 0 means the
-	// operator set no limit
+	// operator set none and the files module's default applies.
 	keyMaxUpload = "max_upload_bytes"
 )
 
@@ -25,35 +26,32 @@ func (s *Service) StorageQuotaBytes(ctx context.Context) (int64, error) {
 	return readSettingOr(ctx, s, keyStorageQuota, int64(0))
 }
 
-// UseUploadCeiling supplies the hard per-file cap the files module
-// enforces regardless of settings. It bounds what an operator may save,
-// so the admin page refuses an impossible number instead of storing one
-// that would be silently clamped at upload time.
-func (s *Service) UseUploadCeiling(n int64) { s.uploadCeiling = n }
+// UseDefaultMaxUpload supplies the per-file cap the files module applies
+// when the operator set none, so the status can report it. It is not a
+// limit on what they may save.
+func (s *Service) UseDefaultMaxUpload(n int64) { s.defaultMaxUpload = n }
 
 // UseUploadPartBytes supplies the files module's part size for a chunked
 // upload, which the status publishes so clients need no constant.
 func (s *Service) UseUploadPartBytes(n int64) { s.uploadPartBytes = n }
 
 // MaxUploadBytes implements files.Policy: the operator's cap on one file,
-// 0 = they set none (the caller's own ceiling then applies).
+// 0 = they set none (the caller's own default then applies).
 func (s *Service) MaxUploadBytes(ctx context.Context) (int64, error) {
 	return readSettingOr(ctx, s, keyMaxUpload, int64(0))
 }
 
-// effectiveMaxUpload resolves the setting against the ceiling the way the
-// files module does, so the number on the status is the one an upload
-// will actually be measured against.
-func (s *Service) effectiveMaxUpload(ctx context.Context) (int64, error) {
+// maxUploadInForce resolves the setting the way the files module does:
+// the operator's number, or the default when they set none. It is what
+// the status reports, so clients measure a file against the cap an upload
+// will meet.
+func (s *Service) maxUploadInForce(ctx context.Context) (int64, error) {
 	n, err := s.MaxUploadBytes(ctx)
 	if err != nil {
 		return 0, err
 	}
-	if s.uploadCeiling <= 0 {
-		return n, nil
-	}
-	if n <= 0 || n > s.uploadCeiling {
-		return s.uploadCeiling, nil
+	if n <= 0 {
+		return s.defaultMaxUpload, nil
 	}
 	return n, nil
 }
@@ -75,18 +73,14 @@ func (s *Service) stageStorageLimits(ctx context.Context, msg *instancev1.Update
 	if msg.MaxUploadBytes != nil {
 		perFile := *msg.MaxUploadBytes
 		if perFile < 0 {
-			return apierr.Field(connect.CodeInvalidArgument, "max_upload_bytes", errors.New("the size per file must be 0 (no limit) or more"))
-		}
-		if s.uploadCeiling > 0 && perFile > s.uploadCeiling {
-			return apierr.Field(connect.CodeInvalidArgument, "max_upload_bytes",
-				fmt.Errorf("the size per file must be %d MB or less", s.uploadCeiling>>20))
+			return apierr.Field(connect.CodeInvalidArgument, "max_upload_bytes", errors.New("the size per file must be 0 (the default) or more"))
 		}
 		// A per-file cap above the total storage limit is a limit that can
 		// never be reached. Judged against the quota in this request when
 		// it sets one.
 		if quota > 0 && perFile > quota {
 			return apierr.Field(connect.CodeInvalidArgument, "max_upload_bytes",
-				fmt.Errorf("the size per file is more than the upload storage limit of %d MB", quota>>20))
+				fmt.Errorf("the size per file is more than the upload storage limit of %s", text.FormatBytes(quota)))
 		}
 		save.write(keyMaxUpload, perFile)
 	}

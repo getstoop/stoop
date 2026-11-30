@@ -2,17 +2,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { filesClient, instanceClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
-import { MAX_ATTACHMENT_BYTES } from "../../api/files";
+import { capText, DEFAULT_MAX_ATTACHMENT_BYTES } from "../../api/files";
 import { useInstanceStatus } from "../../api/queries";
 import { NumberInput } from "../../components/NumberInput";
 import { SettingRow } from "../../components/SettingRow";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
 import { formatBytes, GB } from "./bytes";
+import { storageSave } from "./storageLimits";
 
 const MB = 1024 * 1024;
-// The server's own ceiling on one file; the setting can only come down
-// from it — see "File storage" in docs/self-hosting/storage.md.
-const CEILING_MB = MAX_ATTACHMENT_BYTES / MB;
+// What one file may be until the operator sets their own number, which
+// may be lower or higher: see "How large one file can be" in
+// docs/self-hosting/storage.md.
+const DEFAULT_CAP = capText(DEFAULT_MAX_ATTACHMENT_BYTES);
 
 // The two limits on uploads, saved together: the cap on total storage
 // (past it uploads are refused; nothing is deleted — that is
@@ -38,40 +40,16 @@ export function StorageSection() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    const gb = Number(shownGb);
-    const mb = Number(shownMb);
     form.begin();
-    if (!Number.isFinite(gb) || gb < 0) {
-      form.set(
-        "storageQuotaBytes",
-        "Enter a storage limit in GB, or 0 for no limit.",
-      );
-      return;
-    }
-    if (!Number.isFinite(mb) || mb <= 0 || mb > CEILING_MB) {
-      form.set(
-        "maxUploadBytes",
-        `Enter a size per file in MB, between 1 and ${CEILING_MB}.`,
-      );
-      return;
-    }
-    // A per-file cap above the whole disk allowance is a limit that can
-    // never be reached. The server refuses it too; this only answers
-    // before the round trip.
-    if (gb > 0 && mb * MB > gb * GB) {
-      form.set(
-        "maxUploadBytes",
-        "The size per file is more than the storage limit. Raise the limit, or pick a smaller size.",
-      );
+    const saving = storageSave(shownGb, limitMb);
+    if ("error" in saving) {
+      form.set(saving.field, saving.error);
       return;
     }
     setBusy(true);
     setSaved(false);
     try {
-      await instanceClient.updateSettings({
-        storageQuotaBytes: BigInt(Math.round(gb * GB)),
-        maxUploadBytes: BigInt(Math.round(mb * MB)),
-      });
+      await instanceClient.updateSettings(saving.request);
       setLimitGb(null);
       setLimitMb(null);
       await queryClient.invalidateQueries({ queryKey: ["storage-usage"] });
@@ -131,11 +109,12 @@ export function StorageSection() {
         description={
           <>
             {status
-              ? `Each file may be up to ${Number(status.maxUploadBytes) / MB} MB.`
+              ? `Each file may be up to ${capText(Number(status.maxUploadBytes))}.`
               : statusError
                 ? errorText(statusError)
                 : "Loading…"}{" "}
-            The most one attachment can be, at most {CEILING_MB} MB.
+            The most one attachment can be, {DEFAULT_CAP} unless you set your
+            own. Larger files take more room on disk and in backups.
           </>
         }
       >
@@ -143,7 +122,6 @@ export function StorageSection() {
           unit="MB"
           id="max-upload"
           min="1"
-          max={CEILING_MB}
           step="1"
           value={shownMb}
           disabled={busy || !status}

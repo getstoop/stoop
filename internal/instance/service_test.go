@@ -437,22 +437,22 @@ func TestSetUsernameFrozen(t *testing.T) {
 	}
 }
 
-// The per-file upload cap: reported as the effective number (the ceiling
-// until an operator lowers it), refused above the ceiling, and cleared
-// back to the ceiling by 0.
+// The per-file upload cap: reported as the number in force (the default
+// until an operator sets their own), accepted above the default with no
+// maximum, and cleared back to the default by 0.
 func TestMaxUploadBytes(t *testing.T) {
 	pool := dbtest.New(t)
 	svc := instance.New(pool, newFakeUsers())
-	const ceiling = 100 << 20
-	svc.UseUploadCeiling(ceiling)
+	const fallback = 500 << 20
+	svc.UseDefaultMaxUpload(fallback)
 	ctx, admin := context.Background(), as("a", authctx.RoleAdmin)
 
 	st, err := svc.GetInstanceStatus(ctx, connect.NewRequest(&instancev1.GetInstanceStatusRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Msg.MaxUploadBytes != ceiling {
-		t.Errorf("unset status = %d, want the ceiling %d", st.Msg.MaxUploadBytes, ceiling)
+	if st.Msg.MaxUploadBytes != fallback {
+		t.Errorf("unset status = %d, want the default %d", st.Msg.MaxUploadBytes, fallback)
 	}
 
 	set := func(limit int64) (*connect.Response[instancev1.UpdateSettingsResponse], error) {
@@ -469,8 +469,18 @@ func TestMaxUploadBytes(t *testing.T) {
 	if limit, _ := svc.MaxUploadBytes(ctx); limit != 8<<20 {
 		t.Errorf("port = %d, want %d", limit, 8<<20)
 	}
-	if _, err := set(ceiling + 1); code(err) != connect.CodeInvalidArgument {
-		t.Errorf("above the ceiling: %v", err)
+	// Above the default, and far above it: nothing of the server's bounds it.
+	for _, limit := range []int64{fallback + 1, 2 << 30, 64 << 30} {
+		res, err := set(limit)
+		if err != nil {
+			t.Fatalf("set %d: %v", limit, err)
+		}
+		if res.Msg.Status.MaxUploadBytes != limit {
+			t.Errorf("after setting %d: status = %d", limit, res.Msg.Status.MaxUploadBytes)
+		}
+		if port, _ := svc.MaxUploadBytes(ctx); port != limit {
+			t.Errorf("after setting %d: port = %d", limit, port)
+		}
 	}
 	// Nor above the total storage limit: a per-file cap bigger than the
 	// whole disk allowance could never be reached.
@@ -478,7 +488,7 @@ func TestMaxUploadBytes(t *testing.T) {
 	if _, err := svc.UpdateSettings(admin, connect.NewRequest(&instancev1.UpdateSettingsRequest{StorageQuotaBytes: &quota})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := set(32 << 20); code(err) != connect.CodeInvalidArgument {
+	if _, err := set(32 << 20); code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "limit of 17 MB") {
 		t.Errorf("above the storage limit: %v", err)
 	}
 	if _, err := set(12 << 20); err != nil {
@@ -498,8 +508,8 @@ func TestMaxUploadBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.Status.MaxUploadBytes != ceiling {
-		t.Errorf("after clearing = %d, want the ceiling %d", res.Msg.Status.MaxUploadBytes, ceiling)
+	if res.Msg.Status.MaxUploadBytes != fallback {
+		t.Errorf("after clearing = %d, want the default %d", res.Msg.Status.MaxUploadBytes, fallback)
 	}
 }
 
@@ -552,5 +562,41 @@ func TestWebhookSwitches(t *testing.T) {
 	st, _ = svc.GetInstanceStatus(ctx, connect.NewRequest(&instancev1.GetInstanceStatusRequest{}))
 	if st.Msg.WebhooksAvailable {
 		t.Error("status should say the operator turned webhooks off")
+	}
+}
+
+// A save that carries no per-file cap leaves it as it was: unset stays
+// unset, so the default goes on applying, even with a storage limit
+// smaller than that default.
+func TestSavingTheQuotaAloneLeavesThePerFileCap(t *testing.T) {
+	pool := dbtest.New(t)
+	svc := instance.New(pool, newFakeUsers())
+	const fallback = 500 << 20
+	svc.UseDefaultMaxUpload(fallback)
+	ctx, admin := context.Background(), as("a", authctx.RoleAdmin)
+	saveQuota := func(quota int64) *instancev1.GetInstanceStatusResponse {
+		t.Helper()
+		res, err := svc.UpdateSettings(admin, connect.NewRequest(&instancev1.UpdateSettingsRequest{StorageQuotaBytes: &quota}))
+		if err != nil {
+			t.Fatalf("save a storage limit of %d alone: %v", quota, err)
+		}
+		return res.Msg.Status
+	}
+
+	// 0.5 GB as the admin page counts it, under the default of 500 MiB.
+	if status := saveQuota(500_000_000); status.MaxUploadBytes != fallback {
+		t.Errorf("status after the quota alone = %d, want the default %d", status.MaxUploadBytes, fallback)
+	}
+	if stored, err := svc.MaxUploadBytes(ctx); err != nil || stored != 0 {
+		t.Errorf("the cap was stored as %d (%v), want it left unset", stored, err)
+	}
+
+	// A cap the operator did set is left as it is, too.
+	perFile := int64(8 << 20)
+	if _, err := svc.UpdateSettings(admin, connect.NewRequest(&instancev1.UpdateSettingsRequest{MaxUploadBytes: &perFile})); err != nil {
+		t.Fatal(err)
+	}
+	if status := saveQuota(2_000_000_000); status.MaxUploadBytes != perFile {
+		t.Errorf("status after the quota alone = %d, want the operator's %d", status.MaxUploadBytes, perFile)
 	}
 }

@@ -105,3 +105,70 @@ func TestE2EChunkedUpload(t *testing.T) {
 	site.uploads(casey, http.MethodDelete, "/files/uploads/"+abandoned, nil).expectStatus(t, http.StatusNoContent)
 	site.uploads(casey, http.MethodGet, "/files/uploads/"+abandoned, nil).expectStatus(t, http.StatusNotFound)
 }
+
+// The cap on one file through the real wiring: the files module's
+// default until the operator sets a number, then that number, which may
+// be above the default's old place as a ceiling and bounds a chunked
+// upload at its start.
+func TestE2EUploadCap(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey")
+	_, general := site.space(casey, "The Stoop")
+	const megabyte = 1 << 20
+	statusCap := func() string {
+		return site.rpc("", "stoop.instance.v1.InstanceService/GetInstanceStatus", map[string]any{}).expect(t, "ok").str("maxUploadBytes")
+	}
+	declare := func(size int) reply {
+		return site.uploads(casey, http.MethodPost, "/files/uploads",
+			fmt.Appendf(nil, `{"channelId":%q,"name":"big.bin","size":%d}`, general, size))
+	}
+
+	if got := statusCap(); got != fmt.Sprint(500*megabyte) {
+		t.Errorf("unset maxUploadBytes = %q, want 500 MB", got)
+	}
+	declare(500*megabyte+1).expectStatus(t, http.StatusRequestEntityTooLarge)
+
+	site.rpc(casey, "stoop.instance.v1.InstanceService/UpdateSettings", map[string]any{
+		"maxUploadBytes": fmt.Sprint(200 * megabyte),
+	}).expect(t, "ok")
+	if got := statusCap(); got != fmt.Sprint(200*megabyte) {
+		t.Errorf("maxUploadBytes after setting 200 MB = %q", got)
+	}
+	created := declare(150*megabyte).expectStatus(t, http.StatusCreated)
+	site.uploads(casey, http.MethodDelete, "/files/uploads/"+created.str("id"), nil).expectStatus(t, http.StatusNoContent)
+	refused := declare(250*megabyte).expectStatus(t, http.StatusRequestEntityTooLarge)
+	if got := refused.str("error"); got != "file must be 200 MB or smaller" {
+		t.Errorf("over the operator's cap: %q", got)
+	}
+
+	site.rpc(casey, "stoop.instance.v1.InstanceService/UpdateSettings", map[string]any{
+		"maxUploadBytes": fmt.Sprint(2048 * megabyte),
+	}).expect(t, "ok")
+	if got := statusCap(); got != fmt.Sprint(2048*megabyte) {
+		t.Errorf("maxUploadBytes after setting 2 GB = %q", got)
+	}
+}
+
+// Saving a storage limit alone leaves the cap on one file unset, so the
+// default goes on applying, and the limit is what bounds an upload: here
+// one smaller than the default cap.
+func TestE2EStorageLimitAloneLeavesTheCapUnset(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey")
+	_, general := site.space(casey, "The Stoop")
+	declare := func(size int) reply {
+		return site.uploads(casey, http.MethodPost, "/files/uploads",
+			fmt.Appendf(nil, `{"channelId":%q,"name":"big.bin","size":%d}`, general, size))
+	}
+
+	saved := site.rpc(casey, "stoop.instance.v1.InstanceService/UpdateSettings", map[string]any{
+		"storageQuotaBytes": "500000000",
+	}).expect(t, "ok")
+	if got := saved.str("status.maxUploadBytes"); got != fmt.Sprint(500<<20) {
+		t.Errorf("maxUploadBytes after saving the limit alone = %q, want the default", got)
+	}
+	// Under the cap and over the limit: the limit refuses it.
+	declare(500_000_001).expectStatus(t, http.StatusInsufficientStorage)
+	created := declare(400_000_000).expectStatus(t, http.StatusCreated)
+	site.uploads(casey, http.MethodDelete, "/files/uploads/"+created.str("id"), nil).expectStatus(t, http.StatusNoContent)
+}

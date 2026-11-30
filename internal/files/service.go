@@ -41,11 +41,11 @@ const (
 	KindAttachmentThumbnail Kind = "attachment_thumbnail"
 )
 
-// MaxAttachmentBytes caps one message attachment. 100 MB is deliberately
-// the ceiling: Cloudflare Tunnel on the free plan rejects larger request
-// bodies, and going past it means chunked uploads, a separate piece of
-// work. See docs/self-hosting/storage.md.
-const MaxAttachmentBytes = 100 << 20
+// DefaultMaxAttachmentBytes is the cap on one message attachment when the
+// operator set none. It is a default and not a limit: their own number
+// may be lower or higher, and nothing here bounds it. A file this large
+// arrives in parts (uploads.go). See docs/self-hosting/storage.md.
+const DefaultMaxAttachmentBytes = 500 << 20
 
 // Avatars is files' port onto the auth module: the current avatar pointer.
 type Avatars interface {

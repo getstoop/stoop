@@ -69,7 +69,7 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 	if err != nil {
 		return nil, err
 	}
-	maxUpload, err := s.effectiveMaxUpload(ctx)
+	maxUpload, err := s.maxUploadInForce(ctx)
 	if err != nil {
 		return nil, err
 	}

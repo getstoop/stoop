@@ -214,7 +214,7 @@ func TestUploadAttachmentRejects(t *testing.T) {
 		{"unknown channel", "member", uuid.NewString(), []byte("x"), http.StatusNotFound},
 		{"missing channel", "member", "", []byte("x"), http.StatusBadRequest},
 		{"empty file", "member", ch, nil, http.StatusBadRequest},
-		{"oversize", "member", ch, make([]byte, files.MaxAttachmentBytes+1), http.StatusRequestEntityTooLarge},
+		{"oversize", "member", ch, make([]byte, files.MaxMultipartBytes+1), http.StatusRequestEntityTooLarge},
 	}
 	for _, c := range cases {
 		status, body := f.upload(t, c.user, c.channel, "f.bin", c.file)
@@ -231,8 +231,9 @@ func TestUploadAttachmentRejects(t *testing.T) {
 	}
 }
 
-// The operator's per-file cap is enforced, reported in the message, and
-// can only lower the module's own ceiling — never raise it.
+// The operator's per-file cap is enforced and reported in the message. A
+// cap above what one request may carry does not raise that: the bigger
+// file is for the chunked path (TestUploadCap).
 func TestUploadAttachmentPerFileLimit(t *testing.T) {
 	f := setup(t)
 	ch := f.spaces.channelID
@@ -249,10 +250,61 @@ func TestUploadAttachmentPerFileLimit(t *testing.T) {
 		t.Errorf("under the limit: status %d (%v)", status, body)
 	}
 
-	// A setting past the ceiling doesn't raise it.
-	f.svc.UsePolicy(fakePolicy{maxUpload: files.MaxAttachmentBytes * 2})
-	status, body = f.upload(t, "member", ch, "huge.bin", make([]byte, files.MaxAttachmentBytes+1))
+	f.svc.UsePolicy(fakePolicy{maxUpload: 200 << 20})
+	status, body = f.upload(t, "member", ch, "huge.bin", make([]byte, files.MaxMultipartBytes+1))
 	if status != http.StatusRequestEntityTooLarge {
-		t.Errorf("past the ceiling: status %d, want %d (%v)", status, http.StatusRequestEntityTooLarge, body)
+		t.Errorf("past one request's bound: status %d, want %d (%v)", status, http.StatusRequestEntityTooLarge, body)
+	}
+	if msg, _ := body["error"].(string); msg != "file must be 100 MB or smaller" {
+		t.Errorf("past one request's bound: %q", msg)
+	}
+}
+
+// A request whose declared length is over the bound is refused before
+// any of its body is read; one that declares none is cut off as it
+// arrives.
+func TestUploadAttachmentRefusesByLength(t *testing.T) {
+	fixture := setup(t)
+	fixture.svc.UsePolicy(fakePolicy{maxUpload: 1 << 20})
+	send := func(length int64) (int, map[string]any, int) {
+		var form bytes.Buffer
+		writer := multipart.NewWriter(&form)
+		_ = writer.WriteField("channel_id", fixture.spaces.channelID)
+		part, err := writer.CreateFormFile("file", "big.bin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = part.Write(make([]byte, 2<<20))
+		_ = writer.Close()
+		body := &watchedReader{data: bytes.NewReader(form.Bytes())}
+		request := httptest.NewRequest(http.MethodPost, "/files/upload", body)
+		request.ContentLength = length
+		request.Header.Set("Content-Type", writer.FormDataContentType())
+		request.Header.Set("X-Test-User", "member")
+		recorder := httptest.NewRecorder()
+		fixture.svc.UploadHandler().ServeHTTP(recorder, request)
+		var answer map[string]any
+		_ = json.Unmarshal(recorder.Body.Bytes(), &answer)
+		return recorder.Code, answer, body.reads
+	}
+
+	status, answer, reads := send(300 << 20)
+	if status != http.StatusRequestEntityTooLarge || answer["error"] != "file must be 1 MB or smaller" {
+		t.Errorf("a declared 300 MB: %d %v", status, answer)
+	}
+	if reads != 0 {
+		t.Errorf("a declared 300 MB: the body was read %d times", reads)
+	}
+	// No length given: the reader's own limit still ends it.
+	status, answer, reads = send(-1)
+	if status != http.StatusRequestEntityTooLarge || answer["error"] != "file must be 1 MB or smaller" {
+		t.Errorf("no declared length: %d %v", status, answer)
+	}
+	if reads == 0 {
+		t.Error("no declared length: the body was never read")
+	}
+	entries, _ := os.ReadDir(filepath.Join(fixture.store.Root(), "attachment"))
+	if len(entries) != 0 {
+		t.Errorf("refused uploads left %d blobs", len(entries))
 	}
 }
