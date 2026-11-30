@@ -1699,8 +1699,8 @@ The JavaScript is the same (`src/push`); what differs is under it, in
   below). The module says whether it was (`fcmTarget`, `PushTarget.kt`:
   the `google_app_id` string the Google services Gradle plugin makes of
   that file). A build without it logs `skipped: this build has no
-  Firebase config` once a day and asks for no token, as an iOS build
-  signed without push does.
+  Firebase config` and asks for no token, as an iOS build signed
+  without push does.
 - The keys are one file per ID, `push-keys/<ID>.key` under the app's
   no-backup files directory (`PushKeyFiles.kt`): 113 bytes, the private
   key's scalar (32), the auth secret (16), then the public key as a
