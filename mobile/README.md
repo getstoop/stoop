@@ -2284,7 +2284,9 @@ they are, under Robolectric like the composer's:
 cd mobile/android && ./gradlew :stoop-push-keys:testDebugUnitTest
 ```
 
-A case added to one side belongs in the other. The mirror's own rules
+A case added to one side belongs in the other. Like the Swift tests
+they are not part of `make test` or the pull request's CI: the hand-run
+native workflow runs them. The mirror's own rules
 (`push/mirror.ts`) are tested with the rest of the app's pure logic,
 below.
 

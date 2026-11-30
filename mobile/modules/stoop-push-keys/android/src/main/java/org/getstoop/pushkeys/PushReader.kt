@@ -20,23 +20,28 @@ internal object PushReader {
   fun read(body: String, keys: List<Candidate>): PushPayload? {
     val message = decode(body) ?: return null
     for (candidate in keys) {
-      val pair = WebPush.Keys.stored(candidate.stored) ?: continue
       try {
+        val pair = WebPush.Keys.stored(candidate.stored) ?: continue
         val plain = WebPush.open(message, pair)
         return PushPayload.parse(plain.toString(Charsets.UTF_8))?.takeIf { it.serverId == candidate.id }
       } catch (_: WebPush.NotOurs) {
         continue
-      } catch (_: WebPush.Malformed) {
+      } catch (_: Exception) {
+        // Anyone can send a push: whatever a provider or the parser
+        // throws at one, it is no notification, never a crash.
         return null
       }
     }
     return null
   }
 
+  private val standardBase64 = Regex("[A-Za-z0-9+/]*={0,2}")
+
   // Standard base64 with its padding, as the relay writes it. The
-  // platform's decoder would take it unpadded or broken over lines too.
+  // platform's decoder skips any character outside the alphabet and
+  // takes a body unpadded, so the form is checked first.
   private fun decode(body: String): ByteArray? {
-    if (body.length % 4 != 0 || body.any { it.isWhitespace() }) return null
+    if (body.length % 4 != 0 || !standardBase64.matches(body)) return null
     return try {
       Base64.decode(body, Base64.DEFAULT)
     } catch (_: IllegalArgumentException) {

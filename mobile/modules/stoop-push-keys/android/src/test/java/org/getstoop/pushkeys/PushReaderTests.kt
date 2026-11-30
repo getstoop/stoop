@@ -3,6 +3,7 @@ package org.getstoop.pushkeys
 import android.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -57,9 +58,24 @@ class PushReaderTests {
     val keys = listOf(ours.candidate("k3x9pq"))
     assertNull(PushReader.read("not base64!", keys))
     assertNull(PushReader.read(Base64.encodeToString("too short".toByteArray(), Base64.NO_WRAP), keys))
-    // Only the relay's own form: padded, on one line.
+  }
+
+  // Only the relay's own form: the standard alphabet, padded, on one
+  // line. Each of these the platform's decoder would read as the body.
+  @Test
+  fun refusesBase64InAnyOtherForm() {
+    val ours = TestSubscription()
+    val keys = listOf(ours.candidate("k3x9pq"))
     val body = ours.body(mention())
-    assertNull(PushReader.read(body.trimEnd('=').dropLast(1), keys))
+    assertTrue(body.endsWith("="))
+    assertEquals("k3x9pq", PushReader.read(body, keys)?.serverId)
+    assertNull(PushReader.read(body.trimEnd('='), keys))
     assertNull(PushReader.read(body.chunked(76).joinToString("\n"), keys))
+    for (spliced in listOf("!!!!", "-_-_", "....", "éééé", "====", "    ")) {
+      assertNull(spliced, PushReader.read(body.take(8) + spliced + body.drop(8), keys))
+      assertNull(spliced, PushReader.read(spliced + body, keys))
+    }
+    // The URL alphabet is not the relay's.
+    assertNull(PushReader.read(body.replace('+', '-').replace('/', '_'), keys))
   }
 }
