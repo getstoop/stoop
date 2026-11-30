@@ -12,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -151,6 +152,11 @@ type Service struct {
 	policy   Policy
 	grace    time.Duration
 	inflight *inflight
+	// uploads is what this process remembers of chunked uploads still
+	// arriving: a lock and a running hash each (upload_state.go).
+	uploads *uploadStates
+	// createUpload serialises starting a chunked upload (uploads.go).
+	createUpload sync.Mutex
 	// uploadIdle is how long an upload's body may send nothing.
 	uploadIdle time.Duration
 	// jobs is the queue SweepFiles and the image uploads enqueue on; nil
@@ -182,6 +188,7 @@ func New(pool *pgxpool.Pool, store blob.Store, bus events.Bus, avatars Avatars, 
 		q: dbgen.New(pool), pool: pool, store: store, bus: bus,
 		avatars: avatars, spaces: spaces, sessions: sessions, log: log,
 		grace: DefaultSweepGrace, inflight: newInflight(MaxInflightUploads),
+		uploads:    newUploadStates(),
 		uploadIdle: uploadIdle, decodeSlot: make(chan struct{}, 1),
 	}
 }

@@ -44,6 +44,17 @@ func (q *Queries) CountExpiringAttachments(ctx context.Context, arg CountExpirin
 	return i, err
 }
 
+const countPendingUploads = `-- name: CountPendingUploads :one
+SELECT count(*)::bigint FROM files WHERE owner_id = $1 AND kind = 'attachment' AND pending
+`
+
+func (q *Queries) CountPendingUploads(ctx context.Context, ownerID string) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingUploads, ownerID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createFile = `-- name: CreateFile :one
 
 INSERT INTO files (id, kind, owner_id, space_id, content_type, size, sha256, storage_key, name, private_channel_id, width, height, clip, duration_ms, waveform)
@@ -143,6 +154,67 @@ func (q *Queries) CreatePendingFile(ctx context.Context, arg CreatePendingFilePa
 		arg.Size,
 		arg.Sha256,
 		arg.StorageKey,
+	)
+	var i File
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.OwnerID,
+		&i.SpaceID,
+		&i.ContentType,
+		&i.Size,
+		&i.Sha256,
+		&i.StorageKey,
+		&i.CreatedAt,
+		&i.Name,
+		&i.ExpiredAt,
+		&i.Pending,
+		&i.PrivateChannelID,
+		&i.Width,
+		&i.Height,
+		&i.ThumbnailOf,
+		&i.Clip,
+		&i.DurationMs,
+		&i.Waveform,
+	)
+	return i, err
+}
+
+const createPendingUpload = `-- name: CreatePendingUpload :one
+
+INSERT INTO files (id, kind, owner_id, space_id, content_type, size, sha256, storage_key, name, private_channel_id, clip, duration_ms, waveform, pending)
+VALUES ($1, 'attachment', $2, $3, 'application/octet-stream', $4, '\x'::bytea, $5, $6, $7, $8, $9, $10, true)
+RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of, clip, duration_ms, waveform
+`
+
+type CreatePendingUploadParams struct {
+	ID               string
+	OwnerID          string
+	SpaceID          *string
+	Size             int64
+	StorageKey       string
+	Name             string
+	PrivateChannelID *string
+	Clip             *string
+	DurationMs       *int32
+	Waveform         []byte
+}
+
+// Chunked uploads (internal/files/uploads.go). An upload still arriving
+// is a pending attachment row: its size is the declared one, and its
+// type, hash and image size are unknown until FinishUpload.
+func (q *Queries) CreatePendingUpload(ctx context.Context, arg CreatePendingUploadParams) (File, error) {
+	row := q.db.QueryRow(ctx, createPendingUpload,
+		arg.ID,
+		arg.OwnerID,
+		arg.SpaceID,
+		arg.Size,
+		arg.StorageKey,
+		arg.Name,
+		arg.PrivateChannelID,
+		arg.Clip,
+		arg.DurationMs,
+		arg.Waveform,
 	)
 	var i File
 	err := row.Scan(
@@ -307,6 +379,39 @@ func (q *Queries) DeleteFilesByIDs(ctx context.Context, dollar_1 []string) ([]Fi
 	return items, nil
 }
 
+const deletePendingUpload = `-- name: DeletePendingUpload :one
+DELETE FROM files WHERE id = $1 AND kind = 'attachment' AND pending RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of, clip, duration_ms, waveform
+`
+
+// DeletePendingUpload removes an upload that never finished; a finished
+// file is left alone.
+func (q *Queries) DeletePendingUpload(ctx context.Context, id string) (File, error) {
+	row := q.db.QueryRow(ctx, deletePendingUpload, id)
+	var i File
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.OwnerID,
+		&i.SpaceID,
+		&i.ContentType,
+		&i.Size,
+		&i.Sha256,
+		&i.StorageKey,
+		&i.CreatedAt,
+		&i.Name,
+		&i.ExpiredAt,
+		&i.Pending,
+		&i.PrivateChannelID,
+		&i.Width,
+		&i.Height,
+		&i.ThumbnailOf,
+		&i.Clip,
+		&i.DurationMs,
+		&i.Waveform,
+	)
+	return i, err
+}
+
 const deleteThumbnailsOf = `-- name: DeleteThumbnailsOf :many
 DELETE FROM files WHERE thumbnail_of = ANY($1::uuid[]) RETURNING storage_key
 `
@@ -343,6 +448,56 @@ WHERE id = ANY($1::uuid[])
 func (q *Queries) ExpireFiles(ctx context.Context, ids []string) error {
 	_, err := q.db.Exec(ctx, expireFiles, ids)
 	return err
+}
+
+const finishUpload = `-- name: FinishUpload :one
+UPDATE files SET pending = false, content_type = $1, sha256 = $2,
+  width = $3, height = $4
+WHERE id = $5 AND kind = 'attachment' AND pending
+RETURNING id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of, clip, duration_ms, waveform
+`
+
+type FinishUploadParams struct {
+	ContentType string
+	Sha256      []byte
+	Width       *int32
+	Height      *int32
+	ID          string
+}
+
+// FinishUpload makes a pending upload an ordinary attachment; no row
+// comes back when it is gone or already finished.
+func (q *Queries) FinishUpload(ctx context.Context, arg FinishUploadParams) (File, error) {
+	row := q.db.QueryRow(ctx, finishUpload,
+		arg.ContentType,
+		arg.Sha256,
+		arg.Width,
+		arg.Height,
+		arg.ID,
+	)
+	var i File
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.OwnerID,
+		&i.SpaceID,
+		&i.ContentType,
+		&i.Size,
+		&i.Sha256,
+		&i.StorageKey,
+		&i.CreatedAt,
+		&i.Name,
+		&i.ExpiredAt,
+		&i.Pending,
+		&i.PrivateChannelID,
+		&i.Width,
+		&i.Height,
+		&i.ThumbnailOf,
+		&i.Clip,
+		&i.DurationMs,
+		&i.Waveform,
+	)
+	return i, err
 }
 
 const getFile = `-- name: GetFile :one
@@ -486,6 +641,50 @@ type ListFilesOlderThanParams struct {
 // but the original, which takes it when it goes.
 func (q *Queries) ListFilesOlderThan(ctx context.Context, arg ListFilesOlderThanParams) ([]File, error) {
 	rows, err := q.db.Query(ctx, listFilesOlderThan, arg.Before, arg.AfterID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []File
+	for rows.Next() {
+		var i File
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.OwnerID,
+			&i.SpaceID,
+			&i.ContentType,
+			&i.Size,
+			&i.Sha256,
+			&i.StorageKey,
+			&i.CreatedAt,
+			&i.Name,
+			&i.ExpiredAt,
+			&i.Pending,
+			&i.PrivateChannelID,
+			&i.Width,
+			&i.Height,
+			&i.ThumbnailOf,
+			&i.Clip,
+			&i.DurationMs,
+			&i.Waveform,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPendingUploads = `-- name: ListPendingUploads :many
+SELECT id, kind, owner_id, space_id, content_type, size, sha256, storage_key, created_at, name, expired_at, pending, private_channel_id, width, height, thumbnail_of, clip, duration_ms, waveform FROM files WHERE kind = 'attachment' AND pending ORDER BY created_at
+`
+
+func (q *Queries) ListPendingUploads(ctx context.Context) ([]File, error) {
+	rows, err := q.db.Query(ctx, listPendingUploads)
 	if err != nil {
 		return nil, err
 	}

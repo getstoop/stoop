@@ -157,6 +157,10 @@ Some things are not RPCs, each for a specific reason.
 | -------- | --------------- |
 | `GET /ws` | The realtime protocol is a long-lived bidirectional stream of binary frames, not a request/response. See [realtime.md](realtime.md). |
 | `POST /files/upload` | Multipart, up to 100 MB. Base64 inside a JSON Connect body would inflate it by a third and buffer it entirely in memory. |
+| `POST /files/uploads` | Starts a chunked upload: JSON `{channelId, name, size, clip?, durationMs?, waveform?}`, answered `201 {id, received: 0}`. Plain HTTP because its parts are. See [files.md](files.md#chunked-uploads). |
+| `PUT /files/uploads/{id}?offset=N` | One part, as the raw body, at most `GetInstanceStatus.upload_part_bytes` long, for the reason the multipart upload is not an RPC. `200 {received}`; `201` with the multipart upload's answer when the part completes the file; `409 {error, received}` when `offset` is not the count the server holds. |
+| `GET /files/uploads/{id}` | `200 {received, size, file?}`: how far the upload is, and the file once it is finished. |
+| `DELETE /files/uploads/{id}` | Cancels an unfinished upload, `204`. |
 | `POST /hooks/{token}` | Its callers are appliances with a URL field, not generated clients: the token rides in the path and the body is whatever the vendor sends (see [integrations.md](integrations.md#incoming)). |
 | `GET|HEAD /files/{id}` | Plain HTTP so the browser's `<img>`, `<video>` and download machinery work, including `Range` requests — which is what lets a video seek, and what iOS Safari requires before it will play at all. |
 | `GET /auth/oidc/{id}/start`, `GET /auth/callback/{id}` | Browser redirects to and from an identity provider. |

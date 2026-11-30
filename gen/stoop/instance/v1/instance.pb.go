@@ -342,9 +342,13 @@ type GetInstanceStatusResponse struct {
 	// How many megabytes of a linked page are read to find its preview.
 	LinkPreviewHtmlMb int32 `protobuf:"varint,22,opt,name=link_preview_html_mb,json=linkPreviewHtmlMb,proto3" json:"link_preview_html_mb,omitempty"`
 	// Whether links in messages get previews.
-	LinkPreviews  bool `protobuf:"varint,23,opt,name=link_previews,json=linkPreviews,proto3" json:"link_previews,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	LinkPreviews bool `protobuf:"varint,23,opt,name=link_previews,json=linkPreviews,proto3" json:"link_previews,omitempty"`
+	// The size of one part of a chunked upload, in bytes: a file larger
+	// than this is sent to /files/uploads in parts of at most this size.
+	// 0 means the server has no chunked uploads; use POST /files/upload.
+	UploadPartBytes int64 `protobuf:"varint,24,opt,name=upload_part_bytes,json=uploadPartBytes,proto3" json:"upload_part_bytes,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetInstanceStatusResponse) Reset() {
@@ -536,6 +540,13 @@ func (x *GetInstanceStatusResponse) GetLinkPreviews() bool {
 		return x.LinkPreviews
 	}
 	return false
+}
+
+func (x *GetInstanceStatusResponse) GetUploadPartBytes() int64 {
+	if x != nil {
+		return x.UploadPartBytes
+	}
+	return 0
 }
 
 type UpdateSettingsRequest struct {
@@ -2321,7 +2332,8 @@ var File_stoop_instance_v1_instance_proto protoreflect.FileDescriptor
 const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\n" +
 	" stoop/instance/v1/instance.proto\x12\x11stoop.instance.v1\x1a\x18stoop/auth/v1/auth.proto\x1a#stoop/instance/v1/diagnostics.proto\x1a\x1dstoop/instance/v1/email.proto\x1a!stoop/instance/v1/providers.proto\x1a$stoop/instance/v1/reachability.proto\x1a\x1cstoop/instance/v1/user.proto\"\x1a\n" +
-	"\x18GetInstanceStatusRequest\"\xe3\t\n" +
+	"\x18GetInstanceStatusRequest\"\x8f\n" +
+	"\n" +
 	"\x19GetInstanceStatusResponse\x12\x1f\n" +
 	"\vneeds_setup\x18\x01 \x01(\bR\n" +
 	"needsSetup\x12V\n" +
@@ -2348,7 +2360,8 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\remail_enabled\x18\x14 \x01(\bR\femailEnabled\x128\n" +
 	"\x18password_reset_available\x18\x15 \x01(\bR\x16passwordResetAvailable\x12/\n" +
 	"\x14link_preview_html_mb\x18\x16 \x01(\x05R\x11linkPreviewHtmlMb\x12#\n" +
-	"\rlink_previews\x18\x17 \x01(\bR\flinkPreviews\"\xa2\v\n" +
+	"\rlink_previews\x18\x17 \x01(\bR\flinkPreviews\x12*\n" +
+	"\x11upload_part_bytes\x18\x18 \x01(\x03R\x0fuploadPartBytes\"\xa2\v\n" +
 	"\x15UpdateSettingsRequest\x12[\n" +
 	"\x13registration_policy\x18\x01 \x01(\x0e2%.stoop.instance.v1.RegistrationPolicyH\x00R\x12registrationPolicy\x88\x01\x01\x12R\n" +
 	"\x0espace_creation\x18\x02 \x01(\x0e2&.stoop.instance.v1.SpaceCreationPolicyH\x01R\rspaceCreation\x88\x01\x01\x123\n" +

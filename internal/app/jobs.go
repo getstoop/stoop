@@ -15,7 +15,7 @@ import (
 	"github.com/getstoop/stoop/internal/jobs"
 )
 
-// Background jobs: the six sweeps and reminder delivery as kinds on the
+// Background jobs: the seven sweeps and reminder delivery as kinds on the
 // jobs module, their schedules, and the one list of job records the
 // Diagnostics tab, the jobs health row and a metrics scrape read.
 
@@ -33,6 +33,11 @@ func registerSweeps(registry *jobs.Registry, cfg config.Config, log *slog.Logger
 	jobs.Register(registry, files.SweepAttachmentsKind, func(ctx context.Context, job *jobs.Job, _ jobs.NoArgs) error {
 		removed, err := filesSvc.SweepAttachments(ctx, time.Now())
 		job.Record(jobs.Counters{"attachments_removed": removed})
+		return err
+	}, jobs.Options{})
+	jobs.Register(registry, files.ReapUploadsKind, func(ctx context.Context, job *jobs.Job, _ jobs.NoArgs) error {
+		report, err := filesSvc.ReapUploads(ctx, time.Now())
+		job.Record(jobs.Counters{"uploads_removed": int64(report.Uploads), "bytes_freed": report.Bytes})
 		return err
 	}, jobs.Options{})
 	jobs.Register(registry, chat.SweepActivityKind, func(ctx context.Context, job *jobs.Job, _ jobs.NoArgs) error {
@@ -94,7 +99,7 @@ func sweepHooks(ctx context.Context, job *jobs.Job, hooksSvc *integrations.Servi
 	return failed
 }
 
-// scheduleSweeps makes the six sweeps, reminder delivery and the module's
+// scheduleSweeps makes the seven sweeps, reminder delivery and the module's
 // own history sweep periodic; an interval of 0, or nothing to retain,
 // leaves the row disabled.
 func scheduleSweeps(ctx context.Context, jobsSvc *jobs.Service, cfg config.Config) error {
@@ -112,6 +117,7 @@ func scheduleSweeps(ctx context.Context, jobsSvc *jobs.Service, cfg config.Confi
 		{integrations.SweepHooksKind, cfg.FileSweepInterval},
 		{chat.SweepMessagesKind, chat.RetentionInterval},
 		{files.SweepAttachmentsKind, chat.RetentionInterval},
+		{files.ReapUploadsKind, files.ReapUploadsInterval},
 		{chat.DeliverRemindersKind, chat.DeliverRemindersInterval},
 		{jobs.SweepJobsKind, jobs.SweepJobsInterval},
 	} {

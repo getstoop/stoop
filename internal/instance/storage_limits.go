@@ -31,6 +31,10 @@ func (s *Service) StorageQuotaBytes(ctx context.Context) (int64, error) {
 // that would be silently clamped at upload time.
 func (s *Service) UseUploadCeiling(n int64) { s.uploadCeiling = n }
 
+// UseUploadPartBytes supplies the files module's part size for a chunked
+// upload, which the status publishes so clients need no constant.
+func (s *Service) UseUploadPartBytes(n int64) { s.uploadPartBytes = n }
+
 // MaxUploadBytes implements files.Policy: the operator's cap on one file,
 // 0 = they set none (the caller's own ceiling then applies).
 func (s *Service) MaxUploadBytes(ctx context.Context) (int64, error) {

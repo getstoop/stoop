@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
@@ -281,5 +282,42 @@ func TestQuotaParallelUploads(t *testing.T) {
 	}
 	if blobs != 1 {
 		t.Errorf("blobs on disk = %d, want 1 (losers must clean up)", blobs)
+	}
+}
+
+// The sweep is the backstop for a chunked upload: one still pending past
+// the grace period goes, row and partial blob, like any unsent file.
+func TestSweepRemovesAnOldPendingUpload(t *testing.T) {
+	fixture := setup(t)
+	fixture.spaces.referenced = map[string]bool{}
+	data := patterned(1000)
+	start := func() string {
+		id := fixture.startUpload(t, "a.bin", len(data))
+		if status, body := fixture.putPart("member", id, 0, data[:400]); status != http.StatusOK {
+			t.Fatalf("part: %d %v", status, body)
+		}
+		return id
+	}
+	old := start()
+	// Past the grace by its start, whatever its last part's time.
+	fixture.ageUpload(t, old, 48*time.Hour, time.Minute)
+	young := start()
+	fixture.ageUpload(t, young, 2*time.Hour, 2*time.Hour)
+
+	report, err := fixture.svc.Sweep(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Files != 1 || report.Errors != 0 {
+		t.Errorf("report: %+v", report)
+	}
+	if fixture.rowExists(t, old) || fixture.blobExists(t, "attachment/"+old) {
+		t.Error("an upload pending past the grace period was kept")
+	}
+	if !fixture.rowExists(t, young) || !fixture.blobExists(t, "attachment/"+young) {
+		t.Error("an upload inside the grace period was swept")
+	}
+	if status, _ := fixture.putPart("member", old, 400, data[400:]); status != http.StatusNotFound {
+		t.Errorf("a part for a swept upload: %d, want 404", status)
 	}
 }
