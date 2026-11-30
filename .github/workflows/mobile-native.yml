@@ -53,6 +53,11 @@ jobs:
       - name: Assemble debug
         working-directory: mobile/android
         run: ./gradlew assembleDebug -PreactNativeArchitectures=x86_64
+      # Opening and wording a push, on the JVM: no emulator
+      # (mobile/README.md → Tests).
+      - name: Push decryption tests
+        working-directory: mobile/android
+        run: ./gradlew :stoop-push-keys:testDebugUnitTest
 
   ios:
     name: iOS compile

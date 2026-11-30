@@ -10,7 +10,7 @@ internal object PushReader {
   class Candidate(
     // The local server ID the keys are kept under.
     val id: String,
-    // The stored 48 bytes (WebPush.Keys).
+    // The stored bytes (WebPush.Keys).
     val stored: ByteArray,
   )
 

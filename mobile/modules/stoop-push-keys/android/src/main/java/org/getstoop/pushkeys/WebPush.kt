@@ -34,34 +34,39 @@ internal object WebPush {
   // These keys did not open it; others might.
   class NotOurs : Failure()
 
-  // A subscription's keys as the app keeps them, the same bytes as on
-  // iOS: 48, the private key's raw scalar (32) then the auth secret (16).
+  // A subscription's keys as the app keeps them on Android: 113 bytes,
+  // the private key's raw scalar (32), the auth secret (16), then the
+  // public key as a 65-byte uncompressed point. (iOS keeps the first 48
+  // and derives the point.) The two halves are not checked against each
+  // other: a pair that does not match fails the tag, which is NotOurs.
   class Keys private constructor(
     val privateKey: PrivateKey,
-    // The public key as a 65-byte uncompressed point.
     val publicKey: ByteArray,
     val auth: ByteArray,
   ) {
     companion object {
-      const val STORED_LENGTH = 48
+      const val STORED_LENGTH = 113
 
-      // Null for another length, or a scalar that is no private key.
+      // Null for another length, a scalar that is no private key, or a
+      // public key that is no point on the curve.
       fun stored(stored: ByteArray): Keys? {
         if (stored.size != STORED_LENGTH) return null
         val scalar = BigInteger(1, stored.copyOfRange(0, SCALAR_LENGTH))
         if (scalar.signum() == 0 || scalar >= P256.spec.order) return null
+        val publicKey = stored.copyOfRange(SCALAR_LENGTH + AUTH_LENGTH, STORED_LENGTH)
+        if (P256.point(publicKey) == null) return null
         val privateKey = try {
           KeyFactory.getInstance("EC").generatePrivate(ECPrivateKeySpec(scalar, P256.spec))
         } catch (_: GeneralSecurityException) {
           return null
         }
-        val publicKey = P256.uncompressed(P256.multiply(P256.spec.generator, scalar))
-        return Keys(privateKey, publicKey, stored.copyOfRange(SCALAR_LENGTH, STORED_LENGTH))
+        return Keys(privateKey, publicKey, stored.copyOfRange(SCALAR_LENGTH, SCALAR_LENGTH + AUTH_LENGTH))
       }
     }
   }
 
   private const val SCALAR_LENGTH = 32
+  private const val AUTH_LENGTH = 16
   private const val SALT_LENGTH = 16
   private const val HEADER_LENGTH = 21
   private const val PUBLIC_KEY_LENGTH = 65
@@ -129,8 +134,7 @@ internal object WebPush {
 }
 
 // The curve P-256 (secp256r1, FIPS 186-4 D.1.2.3), written out: the
-// platform names it only from API 26, and has no call that gives a
-// private scalar's public point, which RFC 8291's key derivation takes.
+// platform names it only from API 26.
 internal object P256 {
   private val prime = BigInteger("ffffffff00000001000000000000000000000000ffffffffffffffffffffffff", 16)
   private val a = prime - BigInteger.valueOf(3)
@@ -154,39 +158,5 @@ internal object P256 {
     if (x >= prime || y >= prime) return null
     val right = (x.pow(3) + a * x + b).mod(prime)
     return if (y.pow(2).mod(prime) == right) ECPoint(x, y) else null
-  }
-
-  fun uncompressed(point: ECPoint): ByteArray =
-    byteArrayOf(4) + fixed(point.affineX) + fixed(point.affineY)
-
-  // scalar × point, by double and add. Not constant time: it is used
-  // once per stored key, on the phone, for the public half alone.
-  fun multiply(point: ECPoint, scalar: BigInteger): ECPoint {
-    var result = ECPoint.POINT_INFINITY
-    for (bit in scalar.bitLength() - 1 downTo 0) {
-      result = add(result, result)
-      if (scalar.testBit(bit)) result = add(result, point)
-    }
-    return result
-  }
-
-  private fun add(first: ECPoint, second: ECPoint): ECPoint {
-    if (first == ECPoint.POINT_INFINITY) return second
-    if (second == ECPoint.POINT_INFINITY) return first
-    val slope = if (first.affineX == second.affineX) {
-      if ((first.affineY + second.affineY).mod(prime).signum() == 0) return ECPoint.POINT_INFINITY
-      (BigInteger.valueOf(3) * first.affineX.pow(2) + a) * (BigInteger.valueOf(2) * first.affineY).modInverse(prime)
-    } else {
-      (second.affineY - first.affineY) * (second.affineX - first.affineX).mod(prime).modInverse(prime)
-    }
-    val x = (slope.pow(2) - first.affineX - second.affineX).mod(prime)
-    val y = (slope * (first.affineX - x) - first.affineY).mod(prime)
-    return ECPoint(x, y)
-  }
-
-  // 32 bytes, big-endian, zeros in front.
-  fun fixed(number: BigInteger): ByteArray {
-    val bytes = number.toByteArray()
-    return if (bytes.size >= 32) bytes.copyOfRange(bytes.size - 32, bytes.size) else ByteArray(32 - bytes.size) + bytes
   }
 }

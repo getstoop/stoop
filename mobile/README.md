@@ -2211,7 +2211,10 @@ encrypted to, in the keychain, and a small store in the app group
 (Notifications, above). Its `android/` folder holds so far only the
 Kotlin that opens and words a push, the extension's `Sources/StoopPush`
 ported file for file, with no module class: nothing in the Android app
-calls it yet, and `nativePushKeys` is still null there.
+calls it yet, and `nativePushKeys` is still null there. The keys it
+reads are 113 bytes, not iOS's 48: the private key's scalar (32), the
+auth secret (16), then the public key as a 65-byte uncompressed point,
+which Android has no call to work out from the scalar.
 
 `extensions/notification-service` is not a module but a target of its
 own in the iOS project, the notification service extension
