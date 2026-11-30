@@ -2,7 +2,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { describe, expect, it } from "vitest";
 import type { PushRecord } from "./record";
-import { RelayError } from "./relay";
+import { RelayError, type RelaySubscribe } from "./relay";
 import { DAY_MS } from "./renewal";
 import { type PushServer, pushSubscriber, type SubscriberDeps } from "./subscriber";
 
@@ -25,6 +25,8 @@ function world(change: Partial<SubscriberDeps> = {}) {
   const records = new Map<string, PushRecord>();
   const keys = new Set<string>();
   const calls: string[] = [];
+  // What the relay was asked, whole.
+  const requests: RelaySubscribe[] = [];
   const lines: string[] = [];
   const timers: { at: number; done: () => void; off: boolean }[] = [];
   const fail = new Map<string, unknown>();
@@ -54,7 +56,7 @@ function world(change: Partial<SubscriberDeps> = {}) {
       maybeFail("deviceToken");
       return state.deviceToken;
     },
-    target: async () => ({ appId: "org.getstoop.dev", environment: "sandbox" }),
+    target: async () => ({ platform: "apns", appId: "org.getstoop.dev", environment: "sandbox" }),
     ensureKeys: async (id) => {
       keys.add(id);
       return { p256dh: `p256dh-${id}`, auth: `auth-${id}` };
@@ -81,7 +83,8 @@ function world(change: Partial<SubscriberDeps> = {}) {
       maybeFail(`remove ${origin}`);
     },
     subscribe: async (_relay, request) => {
-      calls.push(`relay ${request.environment} ${request.token} ${request.vapidKey}`);
+      calls.push(`relay ${request.platform === "apns" ? request.environment : "fcm"} ${request.token} ${request.vapidKey}`);
+      requests.push(request);
       maybeFail("relay");
       state.issued++;
       return { endpoint: `https://relay.example/push/${state.issued}`, expiresAt: now + 30 * DAY_MS };
@@ -119,6 +122,7 @@ function world(change: Partial<SubscriberDeps> = {}) {
     records,
     keys,
     calls,
+    requests,
     lines,
     fail,
     state,
@@ -290,11 +294,56 @@ describe("the check", () => {
   });
 
   it("skips a build signed without push, before asking for a device token it can't have", async () => {
-    const phone = world({ target: async () => ({ appId: "org.getstoop.dev", environment: null }) });
+    const phone = world({ target: async () => ({ platform: "apns", appId: "org.getstoop.dev", environment: null }) });
     phone.fail.set("deviceToken", new Error("no aps-environment"));
     await phone.check();
     expect(phone.calls).toEqual([]);
     expect(phone.lines[0]).toBe("PUSH_SUBSCRIBE aaa111 one.example skipped: this build is not signed for push");
+    expect(phone.timers()).toEqual([]);
+  });
+
+  it("subscribes an Android phone as fcm, with its package name and no environment", async () => {
+    const phone = world({
+      target: async () => ({ platform: "fcm", appId: "org.getstoop.app", configured: true }),
+    });
+    phone.state.deviceToken = "fcm-registration-token";
+    await phone.check();
+    const request = { platform: "fcm", appId: "org.getstoop.app", token: "fcm-registration-token", vapidKey: "key-1" };
+    expect(phone.requests).toEqual([request, request]);
+    expect(phone.out()).toEqual([
+      "getConfig https://one.example",
+      "removeKeys aaa111",
+      "relay fcm fcm-registration-token key-1",
+      "register https://one.example aaa111 https://relay.example/push/1",
+      "getConfig https://two.example",
+      "removeKeys bbb222",
+      "relay fcm fcm-registration-token key-1",
+      "register https://two.example bbb222 https://relay.example/push/2",
+    ]);
+    expect(phone.records.get("aaa111")?.deviceToken).toBe("fcm-registration-token");
+    expect(phone.lines).toEqual([
+      "PUSH_SUBSCRIBE aaa111 one.example subscribed",
+      "PUSH_SUBSCRIBE bbb222 two.example subscribed",
+    ]);
+  });
+
+  it("skips an Android build without Firebase config once, and does not retry", async () => {
+    const phone = world({
+      target: async () => ({ platform: "fcm", appId: "org.getstoop.app", configured: false }),
+    });
+    phone.fail.set("deviceToken", new Error("FirebaseApp is not initialized"));
+    await phone.check();
+    expect(phone.calls).toEqual([]);
+    expect(phone.lines).toEqual([
+      "PUSH_SUBSCRIBE aaa111 one.example skipped: this build has no Firebase config",
+      "PUSH_SUBSCRIBE bbb222 two.example skipped: this build has no Firebase config",
+    ]);
+    expect(phone.timers()).toEqual([]);
+    // The day holds: a second check asks nothing and says nothing.
+    phone.lines.length = 0;
+    await phone.check();
+    expect(phone.calls).toEqual([]);
+    expect(phone.lines).toEqual([]);
     expect(phone.timers()).toEqual([]);
   });
 

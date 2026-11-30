@@ -3,12 +3,12 @@ import type { ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { PushConfig, PushRegistration } from "../api/push";
 import type { PushSubscriptionKeys } from "../../modules/stoop-push-keys";
 import { type PushRecord, sameKinds } from "./record";
-import { RelayError, type RelayEndpoint, type RelaySubscribe } from "./relay";
+import { RelayError, type RelayEndpoint, type RelaySubscribe, type RelayTarget } from "./relay";
 import { checkedWithinDay, renewReason, retryDelayMs } from "./renewal";
 
 // Each signed-in server's push subscription, kept alive: one session,
 // one subscription, its keys under the server's local ID (the ID the
-// notification extension will find them by). Everything it touches is
+// native side finds them by when a push arrives). Everything it touches is
 // passed in, so the rules can be tested without a phone.
 //
 // The check (renewal.ts for its rules) runs for every server when asked:
@@ -22,18 +22,33 @@ import { checkedWithinDay, renewReason, retryDelayMs } from "./renewal";
 
 export type PushServer = { id: string; origin: string; session: number };
 
-export type PushTargetInfo = { appId: string; environment: "sandbox" | "production" | null };
+// What this build was made for. An iOS build signed without push has
+// no environment; an Android build made without google-services.json
+// is not configured. Neither can get a device token.
+export type PushTargetInfo =
+  | { platform: "apns"; appId: string; environment: "sandbox" | "production" | null }
+  | { platform: "fcm"; appId: string; configured: boolean };
+
+// What the relay is told of the build, or why the build has no push.
+function relayTarget(build: PushTargetInfo): RelayTarget | string {
+  if (build.platform === "fcm") {
+    return build.configured ? { platform: "fcm", appId: build.appId } : "this build has no Firebase config";
+  }
+  return build.environment
+    ? { platform: "apns", appId: build.appId, environment: build.environment }
+    : "this build is not signed for push";
+}
 
 export type SubscriberDeps = {
-  // Push is on in this build: a relay is set and the platform has the
-  // native module (iOS).
+  // Push is on in this build: a relay is set and the build has the
+  // native module.
   relayUrl: string | null;
   supported: boolean;
   servers: () => PushServer[];
   sessionToken: (id: string) => Promise<string | null>;
   // The notification permission is granted.
   allowed: () => Promise<boolean>;
-  // This phone's APNs device token, hex.
+  // This phone's device token: APNs's, hex, or FCM's registration token.
   deviceToken: () => Promise<string>;
   target: () => Promise<PushTargetInfo>;
   ensureKeys: (id: string) => Promise<PushSubscriptionKeys>;
@@ -232,17 +247,19 @@ export function pushSubscriber(deps: SubscriberDeps): PushSubscriber {
         // Push off or absent on the server, or a build without it.
         if (checkedWithinDay(doneAt.get(session), deps.now())) return;
       }
-      // A build signed without push gets no device token: asked first,
-      // so it is a quiet skip and not a retry.
+      // A build without push (relayTarget) gets no device token: asked
+      // first, so it is a quiet skip and not a retry.
       target ??= deps.target();
-      const { appId, environment } = await target.catch((error) => {
-        target = null;
-        throw error;
-      });
-      if (!environment) {
+      const build = relayTarget(
+        await target.catch((error) => {
+          target = null;
+          throw error;
+        }),
+      );
+      if (typeof build === "string") {
         succeeded(serverId);
         doneAt.set(session, deps.now());
-        return line(server, "skipped: this build is not signed for push");
+        return line(server, `skipped: ${build}`);
       }
       // Asked once a pass, however many servers.
       passToken ??= deps.deviceToken();
@@ -300,7 +317,7 @@ export function pushSubscriber(deps: SubscriberDeps): PushSubscriber {
       const relay = relayUrl;
       if (!relay) return;
       const issued = await step("relay", () =>
-        deps.subscribe(relay, { token: deviceToken, appId, environment, vapidKey: config.serverKey }),
+        deps.subscribe(relay, { ...build, token: deviceToken, vapidKey: config.serverKey }),
       );
       const issuedAt = deps.now();
       await step("register", () =>

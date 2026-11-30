@@ -1,13 +1,14 @@
 import type { PushKeys } from "./keys";
 
-// What the notification service extension needs beside the keys to word
-// a push as the app words its own notifications (content.ts): whether
-// the text is hidden, each saved server's name, and how many spaces the
-// account is in there. The extension cannot ask JavaScript, so the app
-// keeps a copy in the app group's store under one key, and the
-// extension reads it (PushMirror.swift in
-// extensions/notification-service, which also says how it reads what
-// is missing).
+// What the native side that shows a push (the notification service
+// extension on iOS, the messaging service on Android) needs beside the
+// keys to word it as the app words its own notifications (content.ts):
+// whether the text is hidden, each saved server's name, and how many
+// spaces the account is in there. It cannot ask JavaScript, so the app
+// keeps a copy in the push store under one key, and it reads that
+// (PushMirror.swift in extensions/notification-service and
+// PushMirror.kt in modules/stoop-push-keys/android, which also say how
+// they read what is missing).
 
 export const MIRROR_KEY = "push-mirror";
 

@@ -3,27 +3,29 @@ import { pushKeys } from ".";
 import { PushKeysError } from "./keys";
 
 // A development build's proof that the push keys work on the phone it
-// runs on, as one PUSH_KEYS_CHECK line in Metro's log at launch. Nothing
-// in the app uses the keys yet, so this is the only way to see them. It
-// is called under __DEV__ alone (src/app/_layout.tsx), so a release
-// build has none of it.
+// runs on, as one PUSH_KEYS_CHECK line in Metro's log at launch. It is
+// called under __DEV__ alone (src/app/_layout.tsx), so a release build
+// has none of it.
 //
 // It keeps its own keys and its own stored value, both named
 // "dev-check":
 //   existed   whether the keys were there before this launch: false on
-//             the first, true ever after, also after the app is deleted
-//             and installed again (the keychain outlives the app)
+//             the first, true ever after; on iOS also after the app is
+//             deleted and installed again (the keychain outlives the
+//             app), on Android not (the keys go with it)
 //   p256dh    the public key, the same on every launch
 //   auth      the auth secret: with p256dh, what a push to these keys is
-//             encrypted to (scripts/push-apns.mjs sends one by hand).
+//             encrypted to (on iOS scripts/push-apns.mjs sends one by
+//             hand).
 //             These keys are a development build's own and no server
 //             is ever given them
 //   authBytes the auth secret's length, 16
-//   launches  a count kept in the app group's store: one more each
+//   launches  a count kept in the push store: one more each
 //             launch, starting over after a reinstall
 //
-// A second line, PUSH_DEVICE_TOKEN, says Apple's device token for this
-// build, which that script sends to.
+// A second line, PUSH_DEVICE_TOKEN, says the platform's device token
+// for this build: Apple's, which that script sends to, or the FCM
+// registration token.
 export async function logPushKeysCheck(): Promise<void> {
   const name = "dev-check";
   try {
@@ -49,15 +51,15 @@ export async function logPushKeysCheck(): Promise<void> {
   if (pushKeys.supported) console.info(`PUSH_DEVICE_TOKEN ${await deviceToken()}`);
 }
 
-// Apple's device token for this build, which a hand-made push is sent
-// to, or why there is none. Apple may never answer (no network, a
+// The device token for this build, which a hand-made push is sent to,
+// or why there is none. The platform may never answer (no network, a
 // simulator that can't register), so it is given a while and no more.
 const TOKEN_TIMEOUT_MS = 20000;
 
 async function deviceToken(): Promise<string> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<string>((resolve) => {
-    timer = setTimeout(() => resolve("none: Apple gave no device token"), TOKEN_TIMEOUT_MS);
+    timer = setTimeout(() => resolve("none: the platform gave no device token"), TOKEN_TIMEOUT_MS);
   });
   try {
     const token = Notifications.getDevicePushTokenAsync().then(({ data }) => String(data));

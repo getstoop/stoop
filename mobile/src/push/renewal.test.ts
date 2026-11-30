@@ -111,7 +111,42 @@ describe("wantedKinds", () => {
 });
 
 describe("the relay", () => {
-  const request = { token: "aabb", appId: "org.getstoop.dev", environment: "sandbox" as const, vapidKey: "key" };
+  const request = {
+    platform: "apns" as const,
+    token: "aabb",
+    appId: "org.getstoop.dev",
+    environment: "sandbox" as const,
+    vapidKey: "key",
+  };
+
+  // The request body exactly as it leaves, for one answer.
+  async function bodySent(sending: Parameters<typeof subscribeAtRelay>[2]): Promise<string> {
+    let body = "";
+    await subscribeAtRelay(
+      async (_url, init) => {
+        body = String(init.body);
+        return new Response(JSON.stringify({ endpoint: "https://relay.example/push/x", expires_at: "2026-12-17T12:00:00Z" }), {
+          status: 201,
+        });
+      },
+      "https://relay.example",
+      sending,
+      () => NOW,
+    );
+    return body;
+  }
+
+  it("sends an iPhone's subscription as apns with its environment, byte for byte", async () => {
+    expect(await bodySent(request)).toBe(
+      '{"platform":"apns","token":"aabb","app_id":"org.getstoop.dev","environment":"sandbox","vapid_key":"key"}',
+    );
+  });
+
+  it("sends an Android phone's subscription as fcm with no environment key", async () => {
+    const body = await bodySent({ platform: "fcm", token: "fcm:token_as-given", appId: "org.getstoop.app", vapidKey: "key" });
+    expect(body).toBe('{"platform":"fcm","token":"fcm:token_as-given","app_id":"org.getstoop.app","vapid_key":"key"}');
+    expect(Object.keys(JSON.parse(body))).toEqual(["platform", "token", "app_id", "vapid_key"]);
+  });
 
   it("posts the subscription and reads the endpoint and its expiry", async () => {
     let sent: { url: string; body: unknown } | null = null;
