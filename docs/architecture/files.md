@@ -405,6 +405,7 @@ video at all without it.**
 ```go
 type Store interface {
     Put(ctx, key string, r io.Reader, size int64, contentType string) error
+    WriteAt(ctx, key string, offset int64, r io.Reader, size int64) error
     Open(ctx, key string) (io.ReadCloser, Stat, error)
     OpenRange(ctx, key string, offset, length int64) (io.ReadCloser, Stat, error)
     Stat(ctx, key string) (Stat, error)
@@ -429,6 +430,18 @@ rather than a silent fallback to local disk, which is the failure mode that
 loses people's files. The fs backend writes atomically via a temp file and
 a rename, so a concurrent `Open` sees either the old blob or the complete
 new one, never a partial write.
+
+**`WriteAt` is the one write that is not atomic**, and it is only for a
+blob nothing serves yet: a file that arrives in parts, whose row is still
+pending. It appends in place under the blob's final key, so finishing
+needs no copy or rename. `offset` must be the blob's current size (a
+missing blob has size 0 and a write at 0 creates it); any other offset is
+`ErrOffset` and writes nothing. If the reader ends or fails before `size`
+bytes, the bytes that arrived stay, the call returns an error, and the
+caller reads how far it got from `Stat`. The file is synced either way,
+so that size survives a crash. The caller runs one `WriteAt` per key at a
+time. A partial blob is an ordinary blob to `Walk`, not a temp file: the
+sweep leaves it alone while its row exists.
 
 An object-storage backend, if someone asks for one, would be a second
 `blob.Store` selected by that same knob. `app.New` is the only place a
@@ -495,7 +508,8 @@ same method.
 `attachment_retention_days` is an instance setting (0 = forever), read
 through `files.Policy`. `internal/files/retention.go` runs hourly and
 takes attachments older than the period, in batches of 500, less the
-files on pinned messages (asked of chat through `Spaces.PinnedFileIDs`).
+files on pinned messages (asked of chat through `Spaces.PinnedFileIDs`)
+and less pending ones, which are not finished files yet.
 For each it deletes the blob first, then the thumbnail's row and blob,
 then sets `files.expired_at`, blanks `files.name` and clears the clip
 columns; a pinned file

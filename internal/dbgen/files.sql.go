@@ -13,7 +13,7 @@ import (
 const countExpiringAttachments = `-- name: CountExpiringAttachments :one
 WITH expiring AS (
   SELECT original.id, original.size FROM files original
-  WHERE original.kind = 'attachment' AND original.expired_at IS NULL
+  WHERE original.kind = 'attachment' AND original.expired_at IS NULL AND NOT original.pending
     AND original.created_at < $1
     AND NOT (original.id = ANY($2::uuid[]))
 )
@@ -35,8 +35,8 @@ type CountExpiringAttachmentsRow struct {
 	Bytes int64
 }
 
-// CountExpiringAttachments counts the originals, and their bytes with
-// their thumbnails'.
+// CountExpiringAttachments counts the originals ListExpiringAttachments
+// would list, and their bytes with their thumbnails'.
 func (q *Queries) CountExpiringAttachments(ctx context.Context, arg CountExpiringAttachmentsParams) (CountExpiringAttachmentsRow, error) {
 	row := q.db.QueryRow(ctx, countExpiringAttachments, arg.Before, arg.Keep)
 	var i CountExpiringAttachmentsRow
@@ -422,7 +422,7 @@ func (q *Queries) GetFilesByIDs(ctx context.Context, dollar_1 []string) ([]File,
 
 const listExpiringAttachments = `-- name: ListExpiringAttachments :many
 SELECT id, storage_key FROM files
-WHERE kind = 'attachment' AND expired_at IS NULL
+WHERE kind = 'attachment' AND expired_at IS NULL AND NOT pending
   AND created_at < $1
   AND NOT (id = ANY($2::uuid[]))
 ORDER BY created_at
@@ -442,7 +442,8 @@ type ListExpiringAttachmentsRow struct {
 
 // Attachment retention: attachments uploaded before the cutoff that
 // haven't expired, less the ones kept (pinned messages' files), oldest
-// first.
+// first. A pending attachment is an upload still arriving: it is not
+// retention's to expire (the sweep removes one that is abandoned).
 func (q *Queries) ListExpiringAttachments(ctx context.Context, arg ListExpiringAttachmentsParams) ([]ListExpiringAttachmentsRow, error) {
 	rows, err := q.db.Query(ctx, listExpiringAttachments, arg.Before, arg.Keep, arg.Limit)
 	if err != nil {

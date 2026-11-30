@@ -113,6 +113,10 @@ type Info struct {
 	Size             int64
 	// Expired: deleted by attachment retention; no bytes and no name.
 	Expired bool
+	// Pending: the file is not ready yet (an avatar or icon whose job
+	// has not run, an upload still arriving). It is never served and
+	// cannot be attached to a message.
+	Pending bool
 	// Width and Height: an image attachment's displayed size, measured at
 	// upload; 0 when unknown.
 	Width, Height int32
@@ -203,6 +207,7 @@ func toInfo(f dbgen.File) Info {
 	info := Info{
 		ID: f.ID, Kind: Kind(f.Kind), OwnerID: f.OwnerID, Name: f.Name,
 		ContentType: f.ContentType, Size: f.Size, Expired: f.ExpiredAt != nil,
+		Pending: f.Pending,
 	}
 	if f.SpaceID != nil {
 		info.SpaceID = *f.SpaceID

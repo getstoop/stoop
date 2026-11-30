@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/getstoop/stoop/internal/blob"
 )
@@ -151,6 +152,148 @@ func TestPutSizeMismatchLeavesNothing(t *testing.T) {
 	}
 }
 
+// readBlob is the blob's whole content.
+func readBlob(t *testing.T, store *blob.FS, key string) string {
+	t.Helper()
+	rc, _, err := store.Open(context.Background(), key)
+	if err != nil {
+		t.Fatalf("open %s: %v", key, err)
+	}
+	defer func() { _ = rc.Close() }()
+	got, err := io.ReadAll(rc)
+	if err != nil {
+		t.Fatalf("read %s: %v", key, err)
+	}
+	return string(got)
+}
+
+func TestWriteAtAppends(t *testing.T) {
+	ctx := context.Background()
+	store, root := newStore(t)
+	const key = "attachment/parts"
+
+	// A write at 0 creates the blob, at its final path.
+	if err := store.WriteAt(ctx, key, 0, strings.NewReader("first,"), 6); err != nil {
+		t.Fatalf("create at 0: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "attachment", "parts")); err != nil {
+		t.Fatalf("blob not at the expected path: %v", err)
+	}
+	// The next one goes at the size the blob has reached.
+	if err := store.WriteAt(ctx, key, 6, strings.NewReader("second"), 6); err != nil {
+		t.Fatalf("append at the size: %v", err)
+	}
+	if got := readBlob(t, store, key); got != "first,second" {
+		t.Fatalf("after two writes: %q", got)
+	}
+	// It reads no more than size bytes.
+	if err := store.WriteAt(ctx, key, 12, strings.NewReader(",third and more"), 6); err != nil {
+		t.Fatalf("a longer reader: %v", err)
+	}
+	if got := readBlob(t, store, key); got != "first,second,third" {
+		t.Fatalf("after a longer reader: %q", got)
+	}
+	if st, err := store.Stat(ctx, key); err != nil || st.Size != 18 {
+		t.Fatalf("stat: %+v %v", st, err)
+	}
+
+	// A partial blob is a blob to Walk, and no temp file was made for it.
+	var walked []string
+	if err := store.Walk(ctx, func(walkedKey string, _ blob.Stat) error {
+		walked = append(walked, walkedKey)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(walked) != 1 || walked[0] != key {
+		t.Errorf("Walk saw %v, want only %s", walked, key)
+	}
+	entries, _ := os.ReadDir(filepath.Join(root, "attachment"))
+	if len(entries) != 1 {
+		t.Errorf("expected one file, found %d", len(entries))
+	}
+}
+
+func TestWriteAtWrongOffsetWritesNothing(t *testing.T) {
+	ctx := context.Background()
+	store, root := newStore(t)
+	const key = "attachment/parts"
+
+	// A missing blob has size 0: any other offset is refused, and the
+	// refusal does not create it.
+	if err := store.WriteAt(ctx, key, 4, strings.NewReader("late"), 4); !errors.Is(err, blob.ErrOffset) {
+		t.Fatalf("offset 4 into a missing blob: want ErrOffset, got %v", err)
+	}
+	if _, err := store.Stat(ctx, key); !errors.Is(err, blob.ErrNotFound) {
+		t.Fatalf("a refused write created the blob: %v", err)
+	}
+	if entries, _ := os.ReadDir(filepath.Join(root, "attachment")); len(entries) != 0 {
+		t.Fatalf("a refused write left %d entries", len(entries))
+	}
+
+	if err := store.WriteAt(ctx, key, 0, strings.NewReader("0123456789"), 10); err != nil {
+		t.Fatal(err)
+	}
+	// Behind the end (an overwrite, a second start at 0) and past it.
+	for _, offset := range []int64{0, 4, 11} {
+		if err := store.WriteAt(ctx, key, offset, strings.NewReader("XXXX"), 4); !errors.Is(err, blob.ErrOffset) {
+			t.Errorf("offset %d into 10 bytes: want ErrOffset, got %v", offset, err)
+		}
+	}
+	if err := store.WriteAt(ctx, key, -1, strings.NewReader("XXXX"), 4); err == nil {
+		t.Error("negative offset: want an error")
+	}
+	if err := store.WriteAt(ctx, key, 10, strings.NewReader("XXXX"), -1); err == nil {
+		t.Error("negative size: want an error")
+	}
+	if got := readBlob(t, store, key); got != "0123456789" {
+		t.Errorf("refused writes changed the blob: %q", got)
+	}
+}
+
+func TestWriteAtShortReaderKeepsWhatArrived(t *testing.T) {
+	ctx := context.Background()
+	store, _ := newStore(t)
+	const key = "attachment/parts"
+	if err := store.WriteAt(ctx, key, 0, strings.NewReader("0123"), 4); err != nil {
+		t.Fatal(err)
+	}
+
+	// The reader ends early: an error, and its bytes are kept.
+	if err := store.WriteAt(ctx, key, 4, strings.NewReader("45"), 6); !errors.Is(err, blob.ErrSizeMismatch) {
+		t.Fatalf("short reader: want ErrSizeMismatch, got %v", err)
+	}
+	if st, err := store.Stat(ctx, key); err != nil || st.Size != 6 {
+		t.Fatalf("stat after a short reader: %+v %v", st, err)
+	}
+
+	// The reader fails part way: its error, and again the bytes are kept.
+	broken := errors.New("connection reset")
+	failing := io.MultiReader(strings.NewReader("67"), iotest.ErrReader(broken))
+	if err := store.WriteAt(ctx, key, 6, failing, 4); !errors.Is(err, broken) {
+		t.Fatalf("failing reader: want its error, got %v", err)
+	}
+	if got := readBlob(t, store, key); got != "01234567" {
+		t.Fatalf("after two short writes: %q", got)
+	}
+
+	// The caller carries on from the size Stat reports.
+	if err := store.WriteAt(ctx, key, 8, strings.NewReader("89"), 2); err != nil {
+		t.Fatalf("resume from the size: %v", err)
+	}
+	if got := readBlob(t, store, key); got != "0123456789" {
+		t.Fatalf("after resuming: %q", got)
+	}
+
+	// A first write that arrives short still leaves a blob to resume.
+	if err := store.WriteAt(ctx, "attachment/fresh", 0, strings.NewReader("ab"), 5); !errors.Is(err, blob.ErrSizeMismatch) {
+		t.Fatalf("short first write: want ErrSizeMismatch, got %v", err)
+	}
+	if got := readBlob(t, store, "attachment/fresh"); got != "ab" {
+		t.Fatalf("after a short first write: %q", got)
+	}
+}
+
 func TestKeysCannotTraverse(t *testing.T) {
 	ctx := context.Background()
 	s, root := newStore(t)
@@ -164,6 +307,9 @@ func TestKeysCannotTraverse(t *testing.T) {
 		}
 		if err := s.Put(ctx, key, strings.NewReader("x"), 1, ""); !errors.Is(err, blob.ErrInvalidKey) {
 			t.Errorf("Put(%q): want ErrInvalidKey, got %v", key, err)
+		}
+		if err := s.WriteAt(ctx, key, 0, strings.NewReader("x"), 1); !errors.Is(err, blob.ErrInvalidKey) {
+			t.Errorf("WriteAt(%q): want ErrInvalidKey, got %v", key, err)
 		}
 		if _, _, err := s.Open(ctx, key); !errors.Is(err, blob.ErrInvalidKey) {
 			t.Errorf("Open(%q): want ErrInvalidKey, got %v", key, err)

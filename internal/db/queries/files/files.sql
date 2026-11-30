@@ -79,21 +79,22 @@ SELECT pg_advisory_xact_lock(4207011);
 
 -- Attachment retention: attachments uploaded before the cutoff that
 -- haven't expired, less the ones kept (pinned messages' files), oldest
--- first.
+-- first. A pending attachment is an upload still arriving: it is not
+-- retention's to expire (the sweep removes one that is abandoned).
 -- name: ListExpiringAttachments :many
 SELECT id, storage_key FROM files
-WHERE kind = 'attachment' AND expired_at IS NULL
+WHERE kind = 'attachment' AND expired_at IS NULL AND NOT pending
   AND created_at < sqlc.arg(before)
   AND NOT (id = ANY(sqlc.arg(keep)::uuid[]))
 ORDER BY created_at
 LIMIT sqlc.arg('limit');
 
--- CountExpiringAttachments counts the originals, and their bytes with
--- their thumbnails'.
+-- CountExpiringAttachments counts the originals ListExpiringAttachments
+-- would list, and their bytes with their thumbnails'.
 -- name: CountExpiringAttachments :one
 WITH expiring AS (
   SELECT original.id, original.size FROM files original
-  WHERE original.kind = 'attachment' AND original.expired_at IS NULL
+  WHERE original.kind = 'attachment' AND original.expired_at IS NULL AND NOT original.pending
     AND original.created_at < sqlc.arg(before)
     AND NOT (original.id = ANY(sqlc.arg(keep)::uuid[]))
 )

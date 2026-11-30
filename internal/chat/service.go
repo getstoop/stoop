@@ -77,6 +77,9 @@ type FileRecord struct {
 	Size             int64
 	// Expired: deleted by attachment retention, with its name.
 	Expired bool
+	// Pending: not ready yet (its bytes are still arriving), so it
+	// cannot be attached.
+	Pending bool
 	// Width and Height: an image's displayed size; 0 when unknown.
 	Width, Height int32
 	// ThumbnailFileID: the image's smaller copy; "" when it has none.

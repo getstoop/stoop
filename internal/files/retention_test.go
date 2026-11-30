@@ -101,3 +101,42 @@ func TestAttachmentRetention(t *testing.T) {
 		t.Errorf("second sweep: %d %v", n, err)
 	}
 }
+
+// An attachment still arriving is not retention's: however old its row,
+// it is neither counted nor expired, and it is taken like any other once
+// it is finished.
+func TestAttachmentRetentionSkipsPending(t *testing.T) {
+	fixture := setup(t)
+	ctx := context.Background()
+	status, body := fixture.upload(t, "member", fixture.spaces.channelID, "arriving.bin", []byte("half of it"))
+	if status != http.StatusCreated {
+		t.Fatalf("upload: %d %v", status, body)
+	}
+	id := body["id"].(string)
+	if _, err := fixture.pool.Exec(ctx, `UPDATE files SET pending = true WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	fixture.svc.UsePolicy(fakePolicy{retentionDays: 30})
+	later := time.Now().Add(31 * 24 * time.Hour)
+
+	if n, bytes, err := fixture.svc.CountExpiringAttachments(ctx, later, 30); err != nil || n != 0 || bytes != 0 {
+		t.Errorf("count with a pending attachment: %d files, %d bytes, %v", n, bytes, err)
+	}
+	if n, err := fixture.svc.SweepAttachments(ctx, later); err != nil || n != 0 {
+		t.Fatalf("sweep with a pending attachment: %d %v", n, err)
+	}
+	infos, err := fixture.svc.GetFiles(ctx, []string{id})
+	if err != nil || len(infos) != 1 || infos[0].Expired || !infos[0].Pending {
+		t.Fatalf("pending attachment after the sweep: %+v %v", infos, err)
+	}
+	if !fixture.blobExists(t, "attachment/"+id) {
+		t.Error("the sweep deleted a pending attachment's bytes")
+	}
+
+	if _, err := fixture.pool.Exec(ctx, `UPDATE files SET pending = false WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := fixture.svc.SweepAttachments(ctx, later); err != nil || n != 1 {
+		t.Errorf("sweep once it is finished: %d %v", n, err)
+	}
+}

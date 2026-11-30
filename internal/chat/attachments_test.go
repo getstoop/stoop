@@ -26,7 +26,7 @@ type dbFiles struct {
 
 func (d *dbFiles) GetFiles(ctx context.Context, ids []string) ([]chat.FileRecord, error) {
 	rows, err := d.pool.Query(ctx,
-		`SELECT id, kind, owner_id, COALESCE(space_id::text, ''), COALESCE(private_channel_id::text, ''), name, content_type, size, expired_at IS NOT NULL, COALESCE(width, 0), COALESCE(height, 0),
+		`SELECT id, kind, owner_id, COALESCE(space_id::text, ''), COALESCE(private_channel_id::text, ''), name, content_type, size, expired_at IS NOT NULL, pending, COALESCE(width, 0), COALESCE(height, 0),
 			COALESCE((SELECT thumbnail.id::text FROM files thumbnail WHERE thumbnail.thumbnail_of = files.id), ''),
 			COALESCE(clip, ''), COALESCE(duration_ms, 0), waveform
 		 FROM files WHERE id = ANY($1::uuid[])`, ids)
@@ -37,7 +37,7 @@ func (d *dbFiles) GetFiles(ctx context.Context, ids []string) ([]chat.FileRecord
 	var out []chat.FileRecord
 	for rows.Next() {
 		var record chat.FileRecord
-		if err := rows.Scan(&record.ID, &record.Kind, &record.OwnerID, &record.SpaceID, &record.PrivateChannelID, &record.Name, &record.ContentType, &record.Size, &record.Expired, &record.Width, &record.Height, &record.ThumbnailFileID,
+		if err := rows.Scan(&record.ID, &record.Kind, &record.OwnerID, &record.SpaceID, &record.PrivateChannelID, &record.Name, &record.ContentType, &record.Size, &record.Expired, &record.Pending, &record.Width, &record.Height, &record.ThumbnailFileID,
 			&record.Clip, &record.DurationMs, &record.Waveform); err != nil {
 			return nil, err
 		}
@@ -52,7 +52,7 @@ func (d *dbFiles) DeleteFiles(ctx context.Context, ids []string) error {
 	return err
 }
 
-// newFile inserts a pending attachment row as the upload handler would.
+// newFile inserts an unclaimed attachment row as the upload handler would.
 func newFile(t *testing.T, pool *pgxpool.Pool, owner context.Context, spaceID, kind, name string) string {
 	t.Helper()
 	id := uuid.NewString()
@@ -159,6 +159,12 @@ func TestAttachments(t *testing.T) {
 	foreign := newFile(t, pool, other, sp2.Msg.Space.Id, "attachment", "theirs.txt")
 	wrongSpace := newFile(t, pool, owner, sp2.Msg.Space.Id, "attachment", "elsewhere.txt")
 	avatar := newFile(t, pool, owner, spaceID, "avatar", "")
+	// An upload whose bytes are still arriving: the caller's own file, in
+	// the right space, and still not one a message can carry.
+	unfinished := newFile(t, pool, owner, spaceID, "attachment", "arriving.bin")
+	if _, err := pool.Exec(context.Background(), `UPDATE files SET pending = true WHERE id = $1`, unfinished); err != nil {
+		t.Fatal(err)
+	}
 	var many []string
 	for index := 0; index < 11; index++ {
 		many = append(many, newFile(t, pool, owner, spaceID, "attachment", "n.txt"))
@@ -167,6 +173,7 @@ func TestAttachments(t *testing.T) {
 		"someone else's file":  {foreign},
 		"file for other space": {wrongSpace},
 		"not an attachment":    {avatar},
+		"still uploading":      {unfinished},
 		"unknown id":           {uuid.NewString()},
 		"already used":         {f1},
 		"duplicate":            {many[0], many[0]},
@@ -175,6 +182,12 @@ func TestAttachments(t *testing.T) {
 	for name, ids := range cases {
 		_, err := send(owner, "x", ids...)
 		apierrtest.ExpectCode(t, err, connect.CodeInvalidArgument, name)
+	}
+	// A file still uploading reads exactly as an id nobody ever minted.
+	_, unknownErr := send(owner, "x", uuid.NewString())
+	_, unfinishedErr := send(owner, "x", unfinished)
+	if unknownErr == nil || unfinishedErr == nil || unfinishedErr.Error() != unknownErr.Error() {
+		t.Errorf("still uploading: got %v, want the unknown id's %v", unfinishedErr, unknownErr)
 	}
 	_, err = send(owner, "")
 	apierrtest.ExpectCode(t, err, connect.CodeInvalidArgument, "empty message without attachments")
