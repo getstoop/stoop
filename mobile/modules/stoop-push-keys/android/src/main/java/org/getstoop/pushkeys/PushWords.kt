@@ -1,0 +1,56 @@
+package org.getstoop.pushkeys
+
+// What decides a notification's words beside its payload.
+internal data class PushSettings(
+  // Off, it says neither who nor what.
+  val showText: Boolean,
+  val serverName: String,
+  // More than one server saved on the phone: the server is named.
+  val manyServers: Boolean,
+  // The account is in more than one space there: the space is named.
+  val manySpaces: Boolean,
+)
+
+// What a notification says. These are the rules of the app's own
+// notifications (notificationContent in
+// mobile/src/notifications/content.ts, with core's activityVerb), kept
+// the same by one set of cases all three run
+// (extensions/notification-service/cases/content.json).
+internal data class PushWords(
+  val title: String,
+  // Empty when there is nowhere to name.
+  val subtitle: String,
+  val body: String,
+) {
+  companion object {
+    private const val DIRECT_MESSAGE = 3
+
+    fun of(payload: PushPayload, settings: PushSettings): PushWords {
+      val who = if (settings.showText && payload.actorName.isNotEmpty()) payload.actorName else "Someone"
+      val title = if (payload.kind == DIRECT_MESSAGE) {
+        if (settings.showText) who else "New direct message"
+      } else {
+        "$who ${verb(payload.kind)}"
+      }
+      // Where, nearest first.
+      val places = listOf(
+        if (payload.channelName.isEmpty()) "" else "#${payload.channelName}",
+        if (settings.manySpaces) payload.spaceName else "",
+        if (settings.manyServers) settings.serverName else "",
+      )
+      return PushWords(
+        title = title,
+        subtitle = places.filter { it.isNotEmpty() }.joinToString(" · "),
+        body = if (settings.showText) payload.preview else "",
+      )
+    }
+
+    // chat.v1.ActivityKind: 2 a reply, 4 a thread's reply; a mention, and
+    // any kind not known here, reads as a mention.
+    private fun verb(kind: Int): String = when (kind) {
+      2 -> "replied to you"
+      4 -> "replied in a thread"
+      else -> "mentioned you"
+    }
+  }
+}

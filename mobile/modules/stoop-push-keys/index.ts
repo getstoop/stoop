@@ -25,7 +25,8 @@ export type NativePushKeys = {
   apnsTarget(): Promise<{ appId: string; environment: "sandbox" | "production" | "none" }>;
 };
 
-// The module is built for iOS only (expo-module.config.json); on
-// Android, and in a build made before it was added, this is null.
+// Only iOS has the module (expo-module.config.json names no Android
+// class; android/ is Kotlin nothing calls yet); on Android, and in a
+// build made before it was added, this is null.
 // The app uses it through src/push/keys.ts.
 export const nativePushKeys = requireOptionalNativeModule<NativePushKeys>("StoopPushKeys");

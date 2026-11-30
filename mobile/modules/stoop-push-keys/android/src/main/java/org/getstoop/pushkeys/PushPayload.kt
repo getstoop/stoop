@@ -1,0 +1,78 @@
+package org.getstoop.pushkeys
+
+import org.json.JSONException
+import org.json.JSONObject
+
+// The payload a push decrypts to, version 1
+// (docs/architecture/push-payload.md): every field always present, an
+// unknown version refused, unknown fields ignored.
+internal data class PushPayload(
+  val serverId: String,
+  val itemId: String,
+  val kind: Int,
+  val spaceId: String,
+  val channelId: String,
+  val threadRootId: String,
+  val messageId: String,
+  val actorName: String,
+  val preview: String,
+  val spaceName: String,
+  val channelName: String,
+  val waiting: Int,
+) {
+  // The app's NotificationData (mobile/src/notifications/content.ts):
+  // where a tap goes. The kind stays a JSON number.
+  val data: Map<String, Any>
+    get() = mapOf(
+      "serverId" to serverId,
+      "itemId" to itemId,
+      "kind" to kind,
+      "spaceId" to spaceId,
+      "channelId" to channelId,
+      "threadRootId" to threadRootId,
+      "messageId" to messageId,
+    )
+
+  companion object {
+    const val VERSION = 1
+
+    // Null for anything that is not a whole version 1 payload: not JSON, a
+    // missing or mistyped field, or an ID a tap can't do without left
+    // empty (as the app's notificationData refuses it).
+    fun parse(json: String): PushPayload? {
+      val fields = try {
+        JSONObject(json)
+      } catch (_: JSONException) {
+        return null
+      }
+      if (JsonValues.integer(fields.opt("v")) != VERSION) return null
+      return PushPayload(
+        serverId = filled(fields, "serverId") ?: return null,
+        itemId = filled(fields, "itemId") ?: return null,
+        kind = JsonValues.integer(fields.opt("kind")) ?: return null,
+        spaceId = fields.opt("spaceId") as? String ?: return null,
+        channelId = filled(fields, "channelId") ?: return null,
+        threadRootId = fields.opt("threadRootId") as? String ?: return null,
+        messageId = filled(fields, "messageId") ?: return null,
+        actorName = fields.opt("actorName") as? String ?: return null,
+        preview = fields.opt("preview") as? String ?: return null,
+        spaceName = fields.opt("spaceName") as? String ?: return null,
+        channelName = fields.opt("channelName") as? String ?: return null,
+        waiting = JsonValues.integer(fields.opt("waiting")) ?: return null,
+      )
+    }
+
+    private fun filled(fields: JSONObject, name: String): String? =
+      (fields.opt(name) as? String)?.takeIf { it.isNotEmpty() }
+  }
+}
+
+internal object JsonValues {
+  // A JSON whole number that fits an Int. True and false are Booleans
+  // here, and a number in quotes a String, so neither passes.
+  fun integer(value: Any?): Int? {
+    val number = (value as? Number)?.toDouble() ?: return null
+    val whole = number.toInt()
+    return if (whole.toDouble() == number) whole else null
+  }
+}

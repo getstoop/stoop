@@ -2206,9 +2206,12 @@ native rebuild, not only Metro.
 sends its sound, when that changes, and iOS's picker of outputs, for a
 call's Output control (Voice → Output, above). The same goes for a change to it.
 
-`modules/stoop-push-keys` is the third, for iOS alone: the keys a push
-is encrypted to, in the keychain, and a small store in the app group
-(Notifications, above).
+`modules/stoop-push-keys` is the third: on iOS the keys a push is
+encrypted to, in the keychain, and a small store in the app group
+(Notifications, above). Its `android/` folder holds so far only the
+Kotlin that opens and words a push, the extension's `Sources/StoopPush`
+ported file for file, with no module class: nothing in the Android app
+calls it yet, and `nativePushKeys` is still null there.
 
 `extensions/notification-service` is not a module but a target of its
 own in the iOS project, the notification service extension
@@ -2268,8 +2271,19 @@ hand-run native workflow (Make targets, above) runs it too. What only
 the extension can do (the keychain, writing the notification) has no
 test: `xcrun simctl push` hands a notification to the simulator without
 running a service extension, so that part is checked on a phone, with
-`scripts/push-apns.mjs`. The mirror's own rules (`push/mirror.ts`) are
-tested with the rest of the app's pure logic, below.
+`scripts/push-apns.mjs`.
+
+The same logic in Kotlin (`modules/stoop-push-keys/android`) has the
+same tests, reading the same fixtures and `cases/content.json` where
+they are, under Robolectric like the composer's:
+
+```sh
+cd mobile/android && ./gradlew :stoop-push-keys:testDebugUnitTest
+```
+
+A case added to one side belongs in the other. The mirror's own rules
+(`push/mirror.ts`) are tested with the rest of the app's pure logic,
+below.
 
 The app's pure logic that needs no React Native (`MessageBody/native.ts`,
 `MessageBody/blocks.ts`, `LinkPreviews/layout.ts`,
