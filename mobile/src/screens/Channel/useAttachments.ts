@@ -1,10 +1,10 @@
 import type { CommandName } from "@stoop/core/commands";
-import { formatBytes, MAX_ATTACHMENTS, restoreFiles, type UploadedFile } from "@stoop/core/attachments";
+import { capText, MAX_ATTACHMENTS, restoreFiles, type UploadedFile } from "@stoop/core/attachments";
 import type { ClipFields } from "@stoop/core/clips";
 import { useEffect, useRef, useState } from "react";
 import { Keyboard } from "react-native";
 import { errorText } from "../../api/errors";
-import type { LocalFile } from "../../api/files";
+import type { LocalFile, UploadOptions } from "../../api/files";
 import type { AttachChoice, AttachSource } from "./AttachSheet";
 import { type Picked, type PickResult, type PickSource, pickFrom } from "./pickers";
 import { canRetry, FULL, recordingUris, splitPending } from "./recording";
@@ -29,6 +29,20 @@ import { deleteRecording, deleteRecordings, recordingSize } from "./recordingFil
 // leaves it in the composer (web's rule, recording.ts splitPending);
 // and the file is deleted when its item is removed, when its message
 // is sent, and when the composer goes.
+//
+// A file larger than one of the server's parts is sent in parts
+// (api/files uploadAttachment), and its item says so as it goes: how far
+// it is (`progress`), that the connection dropped and the upload is
+// waiting to carry on (`reconnecting`), and the upload the server holds
+// for it (`uploadId`). One that failed (`parts`) can be tried again as a
+// clip can, and stays in the composer through a send as a failed clip
+// does: with the id it carries on from the bytes the server kept, and
+// without one (the request that starts the upload was lost) it starts
+// afresh. Stopping one in
+// flight removes it from the server (the loop's own doing); a failed one
+// is removed there when its item goes or the composer does. Nothing here
+// watches the app going to the background: a part cut off by it fails
+// or times out, and the loop carries on when the app is back.
 //
 // A camera clip (the card's Camera button, `recordCamera`) is a video
 // the system camera took, marked a clip (cameraClip.ts) so its upload
@@ -64,13 +78,31 @@ export type PendingFile = {
   clip?: ClipFields;
   // Failed before any upload (too big, empty): trying again can't help.
   refused?: boolean;
+  // A file sent in parts (`parts`): the upload the server holds for it,
+  // how much of it the server has (0 to 1), and whether it is waiting
+  // out a dropped connection.
+  parts?: boolean;
+  uploadId?: string;
+  progress?: number;
+  reconnecting?: boolean;
+};
+
+// What the composer's files need of the channel and its server.
+export type Uploads = {
+  // Uploads a picked file for this channel.
+  upload: (file: LocalFile, options: UploadOptions) => Promise<UploadedFile>;
+  // Removes from the server an upload in parts that failed.
+  cancel: (uploadId: string) => void;
+  // The server's cap on one file, and its part size once the server
+  // has said (0 for none).
+  maxBytes: number;
+  partBytes: () => Promise<number>;
 };
 
 let made = 0;
 
 export function useAttachments(
-  upload: (file: LocalFile, signal: AbortSignal) => Promise<UploadedFile>,
-  maxBytes: number,
+  uploads: Uploads,
   reopen: () => void,
   onForm?: (form: CommandName) => void,
 ) {
@@ -92,27 +124,61 @@ export function useAttachments(
   // composer is still there.
   const running = useRef(new Map<string, AbortController>());
   const mounted = useRef(true);
+  const uploadsLatest = useRef(uploads);
+  uploadsLatest.current = uploads;
+  // An unfinished upload in parts has bytes on the server: kept there
+  // for a retry after a failure, and taken away with the item. One in
+  // flight cancels itself when stopped; asking twice does no harm.
+  const cancelUnfinished = (item: PendingFile | undefined) => {
+    if (item?.uploadId && !item.fileId) uploadsLatest.current.cancel(item.uploadId);
+  };
   useEffect(() => {
     mounted.current = true;
-    const uploads = running.current;
+    const going = running.current;
     return () => {
       mounted.current = false;
-      for (const controller of uploads.values()) controller.abort();
-      uploads.clear();
+      for (const controller of going.values()) controller.abort();
+      going.clear();
+      for (const item of latest.current) cancelUnfinished(item);
       deleteRecordings(recordingUris(latest.current));
     };
   }, []);
 
-  const start = (item: PendingFile) => {
+  // Uploads an item's file and writes the answer on the item; one sent
+  // in parts says how far it is on the way. `resumeId` is the upload a
+  // failed try left on the server.
+  const start = (item: PendingFile, resumeId?: string) => {
     const controller = new AbortController();
     running.current.set(item.key, controller);
-    upload({ uri: item.uri, name: item.name, type: item.type, clip: item.clip }, controller.signal)
+    const during = (update: Partial<PendingFile>) => {
+      if (!controller.signal.aborted) patch(item.key, update);
+    };
+    uploadsLatest.current
+      .partBytes()
+      .then((partBytes) =>
+        uploadsLatest.current.upload(
+          { uri: item.uri, name: item.name, type: item.type, size: item.size, clip: item.clip },
+          {
+            signal: controller.signal,
+            partBytes,
+            resumeId,
+            onParts: () => during({ parts: true }),
+            onStarted: (uploadId) => during({ uploadId }),
+            onProgress: (progress) => during({ progress, reconnecting: false }),
+            onReconnecting: () => during({ reconnecting: true }),
+          },
+        ),
+      )
       .then(
         (uploaded) =>
-          patch(item.key, { fileId: uploaded.id, name: uploaded.name, type: uploaded.contentType, size: uploaded.size }),
-        (err) => {
-          if (!controller.signal.aborted) patch(item.key, { error: errorText(err) });
-        },
+          patch(item.key, {
+            fileId: uploaded.id,
+            name: uploaded.name,
+            type: uploaded.contentType,
+            size: uploaded.size,
+            reconnecting: false,
+          }),
+        (err) => during({ error: errorText(err), reconnecting: false }),
       )
       .finally(() => {
         if (running.current.get(item.key) === controller) running.current.delete(item.key);
@@ -126,7 +192,9 @@ export function useAttachments(
       const item: PendingFile = { ...file, key: `${Date.now()}-${++made}` };
       // Without a size from the picker, the server judges.
       if (file.size === 0) item.error = "The file is empty";
-      else if (file.size !== undefined && file.size > maxBytes) item.error = `Too big — ${capText(maxBytes)} max`;
+      else if (file.size !== undefined && file.size > uploads.maxBytes) {
+        item.error = `Too big — ${capText(uploads.maxBytes)} max`;
+      }
       if (item.error) item.refused = true;
       change((list) => [...list, item]);
       if (!item.error) start(item);
@@ -147,13 +215,14 @@ export function useAttachments(
     }
   };
 
-  // A clip whose upload failed, uploaded again from the same recording.
+  // A file whose upload failed, uploaded again: a clip from the same
+  // recording, a file in parts from the bytes the server kept.
   const retry = (key: string) => {
     const item = latest.current.find((file) => file.key === key);
     if (!item || !canRetry(item) || running.current.has(key)) return;
     const again = { ...item, error: undefined };
     patch(key, { error: undefined });
-    start(again);
+    start(again, item.uploadId);
   };
 
   // Whether it left anything to show: files picked, or why none were.
@@ -182,6 +251,7 @@ export function useAttachments(
   const remove = (key: string) => {
     running.current.get(key)?.abort();
     running.current.delete(key);
+    cancelUnfinished(latest.current.find((file) => file.key === key));
     setNotice(null);
     deleteRecordings(recordingUris(latest.current.filter((file) => file.key === key)));
     change((list) => list.filter((file) => file.key !== key));
@@ -272,11 +342,6 @@ export function useAttachments(
     restore,
     delivered,
   };
-}
-
-// "100 MB" for a cap in whole megabytes, as the server words it.
-function capText(bytes: number) {
-  return bytes % (1024 * 1024) === 0 ? `${bytes / (1024 * 1024)} MB` : formatBytes(bytes);
 }
 
 const isSource = (choice: AttachChoice): choice is AttachSource =>

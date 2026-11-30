@@ -32,7 +32,7 @@ import {
 import { authorName } from "../../api/authors";
 import type { DraftAddress } from "../../api/drafts";
 import { errorText } from "../../api/errors";
-import type { LocalFile } from "../../api/files";
+import type { LocalFile, UploadOptions } from "../../api/files";
 import { useCallHasAudio } from "../../call/CallProvider";
 import type { AudioPlayback } from "../../components/Attachments/audio";
 import {
@@ -228,9 +228,13 @@ export default forwardRef<
     // loaded; none takes back one still waiting.
     onRestoreQuote: (messageId: string | undefined) => void;
     send: (content: string, replyToMessageId: string, alsoSend: boolean, attachmentIds: string[]) => Promise<void>;
-    // A picked file, uploaded for this channel; and the server's cap on one.
-    upload: (file: LocalFile, signal: AbortSignal) => Promise<UploadedFile>;
+    // A picked file, uploaded for this channel; an upload in parts that
+    // failed, removed from the server; and the server's cap on one file
+    // and its part size, once known (0 when it has no chunked uploads).
+    upload: (file: LocalFile, options: UploadOptions) => Promise<UploadedFile>;
+    cancelUpload: (uploadId: string) => void;
     maxUploadBytes: number;
+    uploadPartBytes: () => Promise<number>;
     // The screen's audio player: a recording pauses it, and a recorded
     // clip plays on it.
     playback: AudioPlayback;
@@ -260,7 +264,9 @@ export default forwardRef<
     onRestoreQuote,
     send,
     upload,
+    cancelUpload,
     maxUploadBytes,
+    uploadPartBytes,
     playback,
     focused,
     edit,
@@ -296,8 +302,7 @@ export default forwardRef<
   const [formats, setFormats] = useState<Format[]>([]);
   // The files held, and the attach sheet; back to the card after a pick.
   const attachments = useAttachments(
-    upload,
-    maxUploadBytes,
+    { upload, cancel: cancelUpload, maxBytes: maxUploadBytes, partBytes: uploadPartBytes },
     () => openCard(),
     onCommand && ((form) => onCommand(form, "")),
   );

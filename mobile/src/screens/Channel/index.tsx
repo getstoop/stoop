@@ -741,7 +741,9 @@ export default function Channel({
               onRestoreQuote={actions.restoreQuote}
               send={sendHere}
               upload={engine.upload}
+              cancelUpload={engine.cancelUpload}
               maxUploadBytes={status.maxUploadBytes}
+              uploadPartBytes={status.uploadPartBytes}
               playback={audio}
               focused={focused && !viewer.viewing}
               edit={edit}

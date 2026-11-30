@@ -286,18 +286,76 @@ import a screen; the screens themselves live in `src/screens`, so
   `fetch` is Expo's, which refuses such a part, so this one request is
   an `XMLHttpRequest` with credentials off (`api/fetch.ts`
   `uploadWithoutCookies`, which settles on every ending, a timeout and
-  an abort included, so its upload slot always comes back). A file over
+  an abort included, so its upload slot always comes back). That is the
+  path for a file no larger than one of the server's parts
+  (`GetInstanceStatus` `upload_part_bytes`, read as the screen opens
+  beside the cap; an upload waits for that answer, so a file picked
+  before it still takes the right path), and for every file on a server
+  that reports none, as one from before chunked uploads does, or that
+  did not answer. A larger file goes in parts
+  through the loop web runs (`core/chunkedUpload`;
+  `docs/architecture/files.md` → Chunked uploads), still in one slot
+  for the whole file. `api/files.ts` gives the loop its two functions:
+  `readPart` opens the file at its uri (`expo-file-system`
+  `File.open()`), sets the handle's offset, reads one part into a byte
+  array and closes the handle; `uploadRequests` sends it with the global
+  `fetch`, which takes a byte array as a body, under the bearer token
+  with no cookies. The server's part size only picks the path: a request
+  from this app carries 4 MiB at most (`REQUEST_BYTES`), which the
+  server takes as it takes any length up to its part size. That is for
+  memory. What an upload holds is not one part but several copies of the
+  part in flight (the bytes in JS, and on Android about two more on the
+  Java heap: the request's body and the bytes as they were read), times
+  the three uploads that run at once, and then every body already sent
+  that has not been let go: Expo's `fetch` keeps a request's body in
+  native memory until the JS object behind the request is garbage
+  collected, which Hermes is slow to do for so small an object. On the
+  Pixel, with 16 MiB requests and nothing done about it, the sent parts
+  piled up in the Java heap (256 MB at most) and the app ran out of
+  memory about 400 MB into a run of uploads. So Hermes is asked to
+  collect once for every 16 MiB read and once more when the upload has
+  settled (`releaseSentParts`; `globalThis.gc`, which a Hermes release
+  build has, and without which nothing is asked). The
+  loop needs the size before it starts and sends exactly that many
+  bytes, so it is measured from the file, the picker's number standing
+  in only when the file can't be measured; the name goes in the JSON
+  that starts the upload, as it is. Expo's `fetch` reports no upload
+  progress, so the idle watchdog can't be used here: each part has 90
+  seconds to be answered (4 MiB takes about 75 on an uplink of
+  450 kbit/s) and the small requests around it thirty, and one that
+  runs over is a network failure to the loop, which asks the server
+  what it kept and carries on. The item
+  shows how far it is: on a thumbnail the percentage in the spinner's
+  place, on a chip "Uploading… 42%", and a thin bar along the bottom
+  edge of either (`UploadBar.tsx`), with the percentage as the item's
+  accessibility value. While the loop waits out a dropped connection
+  the bar keeps its place and turns muted and the chip reads
+  "Reconnecting…". Nothing watches the app going to the background: the
+  system suspends it mid-part, the part fails or times out, and the loop
+  carries on when the app is back. An upload the server has not heard
+  from for an hour is removed there: the loop then ends, the item fails
+  with "The upload expired; try again", and Retry starts it again from
+  nothing. A
+  file over
   the server's cap (`GetInstanceStatus` `max_upload_bytes`, read as the
   screen opens), or an empty one, fails before uploading; a failure
   turns the item into a red chip with the reason ("Too big — 500 MB
-  max", or the server's words), removed by hand, with no retry. Send
+  max", or the server's words; an upload the loop gave up on reads
+  "Upload failed"), removed by hand. A file in parts that failed also
+  has a round retry button (`recording.ts` `canRetry`): it carries on
+  from the bytes the server kept (the item keeps the upload's id, which
+  the loop is handed as `resumeId`), or starts afresh when the server
+  holds no upload for it, as when the request that starts one was lost;
+  and a send leaves it in the composer as it does a failed clip. A
+  failed file that went as the single request has no retry. Send
   waits, dimmed and labelled "Send, waiting for uploads", while any
   uploads; failed ones are left out, and a message may be files alone.
   With the keyboard down the pill shows a paperclip and the count before
   the draft. A refused send puts the files back with the draft, ahead of
   any picked since (`core/attachments` `restoreFiles`, which web runs
   too); leaving the channel or the thread drops them, stopping any
-  upload still going (as removing one does), and a picker answering
+  upload still going (as removing one does; one in parts is removed
+  from the server too, in flight or failed), and a picker answering
   after that is ignored; and while a message is edited they are out of
   sight and Attach is dimmed. A sent file shows in the row as the next
   item says.
@@ -625,8 +683,9 @@ import a screen; the screens themselves live in `src/screens`, so
   own (the viewer's video is the same).
 - Not yet, for files: an in-app preview (a tap on a file only shares
   it), Save to Photos, pausing a GIF under the system's Reduce Motion,
-  picking a download up where it stopped, and
-  uploading in pieces (a file over the cap just fails). On the server:
+  picking a download up where it stopped, uploading while the app is in
+  the background, and carrying an upload on after the app restarts. On
+  the server:
   thumbnails for images uploaded before thumbnails were made, and a
   video's size and length read at upload, which is why a lone video is
   a fixed frame, with no length on it unless it is a clip, whose
@@ -2218,7 +2277,13 @@ The app's pure logic that needs no React Native (`MessageBody/native.ts`,
 words), `Attachments/bars.ts` (the bars a phone draws of a clip's 64),
 `Attachments/clipSpeed.ts` (the speed voice clips play at),
 `Viewer/items.ts`, `api/fileNames.ts`,
-`api/files.ts` (the upload's form, a clip's fields among it), the
+`api/files.ts` (the upload's form, a clip's fields among it; which
+path a file takes by its size and the server's part size; a part's
+read and its request against a file and a server faked in memory, the
+size of a request, the deadline, when the engine is asked to collect,
+and a failed upload carried on), `useAttachments.ts` (what a
+file in parts leaves on its item, what a retry asks for, and what is
+stopped and removed as an item or the composer goes), the
 composer's `cardKeyboard.ts` (which of a keyboard's goings close the
 card on Android) and `recording.ts` (a voice clip's level, bars, time and limit,
 why the microphone can't record, what is kept of a recording and what a

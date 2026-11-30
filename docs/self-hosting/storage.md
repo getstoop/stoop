@@ -46,10 +46,9 @@ body (Cloudflare Tunnel's free plan stops at 100 MB) does not bound the
 size of a file. It must pass `PUT` and `DELETE` requests to
 `/files/uploads/`.
 
-The mobile app sends a file as one request until the version that
-uploads in parts, and one request carries 100 MB at most. Until then a
-larger file sent from the mobile app is refused, and the same file
-uploads from the web app.
+A mobile app from before the version that uploads in parts sends a file
+as one request, which carries 100 MB at most: a larger file sent from it
+is refused until the app is updated.
 
 ### Video and audio
 
