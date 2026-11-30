@@ -192,4 +192,81 @@ describe("uploadAttachment", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  // What the server was asked, as "METHOD path".
+  const requests = (fetchMock: ReturnType<typeof vi.fn>) =>
+    fetchMock.mock.calls.map(
+      ([url, init]) =>
+        `${(init as RequestInit).method} ${new URL(String(url)).pathname}${new URL(String(url)).search}`,
+    );
+
+  it("sends a file no larger than one part as one multipart request", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ id: "f", name: "x.txt", size: 4 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const file = new File(["abcd"], "x.txt");
+      await uploadAttachment("ch", file, undefined, { partBytes: 4 });
+      // A server without chunked uploads takes any size the same way.
+      await uploadAttachment("ch", file, undefined, { partBytes: 0 });
+      await uploadAttachment("ch", file);
+      expect(requests(fetchMock)).toEqual([
+        "POST /files/upload",
+        "POST /files/upload",
+        "POST /files/upload",
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("sends a larger file in parts sliced from it", async () => {
+    const bodies: string[] = [];
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      if (init.method === "POST") {
+        bodies.push(String(init.body));
+        return Response.json({ id: "up1", received: 0 }, { status: 201 });
+      }
+      bodies.push(await (init.body as Blob).text());
+      return bodies.length < 4
+        ? Response.json({ received: (bodies.length - 1) * 4 })
+        : Response.json(
+            { id: "up1", name: "x.txt", contentType: "text/plain", size: 10 },
+            { status: 201 },
+          );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const progress: number[] = [];
+      const started: string[] = [];
+      const uploaded = await uploadAttachment(
+        "ch",
+        new File(["abcdefghij"], "x.txt"),
+        undefined,
+        {
+          partBytes: 4,
+          onStarted: (uploadId) => started.push(uploadId),
+          onProgress: (received) => progress.push(received),
+        },
+      );
+      expect(uploaded.id).toBe("up1");
+      expect(requests(fetchMock)).toEqual([
+        "POST /files/uploads",
+        "PUT /files/uploads/up1?offset=0",
+        "PUT /files/uploads/up1?offset=4",
+        "PUT /files/uploads/up1?offset=8",
+      ]);
+      expect(bodies).toEqual([
+        JSON.stringify({ channelId: "ch", name: "x.txt", size: 10 }),
+        "abcd",
+        "efgh",
+        "ij",
+      ]);
+      expect(progress).toEqual([0, 4, 8, 10]);
+      expect(started).toEqual(["up1"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

@@ -78,7 +78,7 @@ export function restoreFiles<Item extends { key: string }>(
 
 // What a send takes from the composer and what it leaves there. A file
 // whose upload failed goes with the send, to be dropped; one whose file
-// is still held to try again (a recorded clip) stays where it is.
+// is still held to try again stays where it is.
 export function splitForSend<Item extends { error?: string; file?: unknown }>(
   items: Item[],
 ): { sent: Item[]; kept: Item[] } {

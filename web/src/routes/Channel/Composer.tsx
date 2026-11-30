@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
   type DragEvent,
@@ -15,6 +16,7 @@ import { useComposerFormattingStore } from "../../api/composerFormatting";
 import { usePeople } from "../../api/dms";
 import { errorText } from "../../api/errors";
 import {
+  cancelUpload,
   isInlineImage,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
@@ -22,7 +24,12 @@ import {
 } from "../../api/files";
 import { type Format, shortcutFormat } from "../../api/formatting";
 import { useChannelGroups } from "../../api/groups";
-import { useInstanceStatus, useMe, useSpaces } from "../../api/queries";
+import {
+  instanceStatusQuery,
+  useInstanceStatus,
+  useMe,
+  useSpaces,
+} from "../../api/queries";
 import type { RecordableKind } from "../../api/recording";
 import type { SetReminder } from "../../api/reminders";
 import {
@@ -179,6 +186,15 @@ export function Composer({
   const maxAttachmentBytes = instanceStatus
     ? Number(instanceStatus.maxUploadBytes)
     : MAX_ATTACHMENT_BYTES;
+  const queryClient = useQueryClient();
+  // The size above which a file goes in parts; 0 is a server that takes
+  // none. Asked for, not read from the render: a file picked before the
+  // status has loaded must not go the wrong way.
+  const uploadPartBytes = () =>
+    queryClient.ensureQueryData(instanceStatusQuery).then(
+      (status) => Number(status.uploadPartBytes),
+      () => 0,
+    );
   const [dragging, setDragging] = useState(false);
   // The command form open (from the plus's menu or the typed command),
   // the channel it was opened in and the words it starts with. Not
@@ -260,20 +276,30 @@ export function Composer({
     for (const upload of uploads.current.values()) upload.abort();
     uploads.current.clear();
   };
+  // An unfinished upload in parts has bytes on the server: kept there
+  // for a retry after a failure, and taken away with the item. One in
+  // flight cancels itself when aborted; asking twice does no harm.
+  const cancelUnfinished = (item: PendingAttachment | undefined) => {
+    if (item?.uploadId && !item.fileId) void cancelUpload(item.uploadId);
+  };
   // Leaving the screen ends the uploads and releases the previews.
   // biome-ignore lint/correctness/useExhaustiveDependencies: on leaving the screen only
   useEffect(
     () => () => {
       abortUploads();
-      for (const p of pendingRef.current)
+      for (const p of pendingRef.current) {
+        cancelUnfinished(p);
         if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+      }
     },
     [],
   );
   // Object URLs for thumbnails are released when the item goes away.
+  // An upload in flight is ended, which cancels it on the server too.
   const dropPending = (key: string) => {
     uploads.current.get(key)?.abort();
     uploads.current.delete(key);
+    cancelUnfinished(pendingRef.current.find((p) => p.key === key));
     setPending((list) => {
       const gone = list.find((p) => p.key === key);
       if (gone?.previewUrl) URL.revokeObjectURL(gone.previewUrl);
@@ -285,14 +311,33 @@ export function Composer({
       list.map((p) => (p.key === key ? { ...p, ...patch } : p)),
     );
   // Uploads an item's file, and writes the answer on the item. An
-  // upload ended because its item went away leaves nothing to write.
-  const upload = (key: string, file: File, clip?: ClipFields) => {
+  // upload ended because its item went away leaves nothing to write. A
+  // file sent in parts says how far it is, and carries on with
+  // resumeId, the upload a failed try left on the server.
+  const upload = (
+    key: string,
+    file: File,
+    clip?: ClipFields,
+    resumeId?: string,
+  ) => {
     const abort = new AbortController();
     uploads.current.set(key, abort);
-    uploadAttachment(channelId, file, maxAttachmentBytes, {
-      clip,
-      signal: abort.signal,
-    })
+    const patch = (change: Partial<PendingAttachment>) => {
+      if (!abort.signal.aborted) patchPending(key, change);
+    };
+    uploadPartBytes()
+      .then((partBytes) =>
+        uploadAttachment(channelId, file, maxAttachmentBytes, {
+          clip,
+          signal: abort.signal,
+          partBytes,
+          resumeId,
+          onStarted: (uploadId) => patch({ uploadId }),
+          onProgress: (received) =>
+            patch({ progress: received / file.size, reconnecting: false }),
+          onReconnecting: () => patch({ reconnecting: true }),
+        }),
+      )
       .then(
         (up) =>
           patchPending(key, {
@@ -301,12 +346,11 @@ export function Composer({
             contentType: up.contentType,
             size: up.size,
           }),
-        (err) => {
-          if (abort.signal.aborted) return;
-          patchPending(key, {
+        (err) =>
+          patch({
             error: err instanceof Error ? err.message : String(err),
-          });
-        },
+            reconnecting: false,
+          }),
       )
       .finally(() => {
         if (uploads.current.get(key) === abort) uploads.current.delete(key);
@@ -339,7 +383,7 @@ export function Composer({
     const item = pendingRef.current.find((p) => p.key === key);
     if (!item?.file || !item.error) return;
     patchPending(key, { error: undefined });
-    upload(key, item.file, item.clip);
+    upload(key, item.file, item.clip, item.uploadId);
   };
   const recorder = useClipRecording({
     channelId,
@@ -403,6 +447,8 @@ export function Composer({
         setPending((list) => [...list, item]);
         continue;
       }
+      // Held so a failed upload can be tried again.
+      item.file = file;
       setPending((list) => [...list, item]);
       upload(key, file);
     }
@@ -425,6 +471,7 @@ export function Composer({
     setMention(null);
     setShortcode(null);
     abortUploads();
+    for (const p of pendingRef.current) cancelUnfinished(p);
     setPending((list) => {
       for (const p of list) if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
       return [];
@@ -649,7 +696,7 @@ export function Composer({
       openCommand(command);
       return;
     }
-    // A clip whose upload failed stays in the composer, to be tried
+    // A file whose upload failed stays in the composer, to be tried
     // again; the message goes without it.
     const { sent: files, kept } = splitForSend(pendingRef.current);
     // Wait for a recording under way and for uploads in flight; failed
