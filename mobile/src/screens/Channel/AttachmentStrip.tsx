@@ -109,7 +109,10 @@ export default function AttachmentStrip({
                     <Text numberOfLines={1} style={styles.name}>
                       {name}
                     </Text>
-                    <Text numberOfLines={1} style={file.error ? styles.reason : styles.meta}>
+                    {/* A reason may take a second line: "Too big — 500 MB
+                        max" is wider than the chip, and the limit is the
+                        part that has to be read. */}
+                    <Text numberOfLines={file.error ? 2 : 1} style={file.error ? styles.reason : styles.meta}>
                       {file.error ??
                         (waiting
                           ? "Reconnecting…"
