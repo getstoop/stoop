@@ -1,5 +1,59 @@
-/* ---- Server admin: the outdated notice, temporary passwords and
-   storage. The account list is lists.css. ---- */
+/* ---- Server admin: the outdated notice, the Identity card, temporary
+   passwords and storage. The account list is lists.css. ---- */
+
+/* ---- Admin: identity ---- */
+
+/* The icon row (ServerIconSetting): the preview and its words level with
+   the buttons. */
+.server-icon-setting {
+  align-items: center;
+}
+
+.server-icon-setting .icon-setting-text {
+  gap: 16px;
+  align-items: center;
+}
+
+/* The server's icon, or the letter that stands in for it. */
+.server-icon-preview {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-display);
+  font-weight: 700;
+}
+
+.server-icon-preview.busy {
+  opacity: var(--disabled);
+}
+
+/* The description with its count under it, at the field's right edge. */
+.description-field {
+  flex: 1 1 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.description-field textarea {
+  resize: vertical;
+}
+
+.description-count {
+  align-self: flex-end;
+  color: var(--text-muted);
+}
+
+.description-count.full {
+  color: var(--warn);
+}
 
 /* The section under the notice is still the first on the page. */
 .settings-content > .outdated-notice + .card {
