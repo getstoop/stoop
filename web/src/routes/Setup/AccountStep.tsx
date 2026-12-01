@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../../api/clients";
+import { passwordMismatch } from "../../api/confirmPassword";
 import { Field } from "../../components/Field";
 import { LoginProviders } from "../../components/LoginProviders";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
@@ -11,7 +12,8 @@ export function AccountStep({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const form = useFieldErrors(["username", "password"]);
+  const [confirm, setConfirm] = useState("");
+  const form = useFieldErrors(["username", "password", "confirm"]);
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: FormEvent) => {
@@ -27,6 +29,11 @@ export function AccountStep({ onDone }: { onDone: () => void }) {
       refused = true;
     } else if (password.length < 8) {
       form.set("password", "At least 8 characters.");
+      refused = true;
+    }
+    const mismatch = passwordMismatch(password, confirm);
+    if (mismatch) {
+      form.set("confirm", mismatch);
       refused = true;
     }
     if (refused) return;
@@ -72,6 +79,15 @@ export function AccountStep({ onDone }: { onDone: () => void }) {
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="new-password"
           minLength={8}
+          required
+        />
+      </Field>
+      <Field label="Confirm password" error={form.errors.confirm}>
+        <input
+          type="password"
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+          autoComplete="new-password"
           required
         />
       </Field>

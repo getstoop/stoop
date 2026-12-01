@@ -45,7 +45,8 @@ test("the channel a space opens in", async ({ browser, request }) => {
     await p.goto(invite.url);
     await pastGate(p);
     await p.locator('input[autocomplete="username"]').fill(username);
-    await p.locator('input[type="password"]').fill(password);
+    await p.getByLabel("Password", { exact: true }).fill(password);
+    await p.getByLabel("Confirm password").fill(password);
     await p.locator('button[type="submit"]').click();
     await p.locator(".composer .rich-editor-content").waitFor();
   };

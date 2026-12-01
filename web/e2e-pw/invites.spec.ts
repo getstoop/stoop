@@ -33,9 +33,11 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
     await dots(p).click();
     await p.locator(".dots-menu button", { hasText: label }).click();
   };
-  const credentials = async (p: Page, username: string) => {
+  // Creating an account asks for the password twice; logging in, once.
+  const credentials = async (p: Page, username: string, creating = true) => {
     await p.locator('input[autocomplete="username"]').fill(username);
-    await p.locator('input[type="password"]').fill(password);
+    await p.getByLabel("Password", { exact: true }).fill(password);
+    if (creating) await p.getByLabel("Confirm password").fill(password);
     await p.locator('button[type="submit"]').click();
   };
   // pastGate() only takes the way past a gate that has already rendered,
@@ -343,6 +345,6 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   await A.locator(".logout-link").click();
   await acceptDialog(A);
   await expect(A, "logout → /login with no redirect").toHaveURL(/\/login$/);
-  await credentials(A, `webA${suffix}`);
+  await credentials(A, `webA${suffix}`, false);
   await expect(A, "existing-account login lands in a space").toHaveURL(/\/s\//);
 });

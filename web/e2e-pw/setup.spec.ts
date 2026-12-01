@@ -30,7 +30,8 @@ test("the first-run wizard and the first invited member", async ({
   );
 
   await A.locator('input[autocomplete="username"]').fill(`ada${suffix}`);
-  await A.locator('input[type="password"]').fill("short");
+  await A.getByLabel("Password", { exact: true }).fill("short");
+  await A.getByLabel("Confirm password").fill("short");
   await A.locator('button[type="submit"]').click();
   await expect(
     card.locator(".field-error"),
@@ -40,7 +41,17 @@ test("the first-run wizard and the first invited member", async ({
     /Step 1 of [67]/,
   );
 
-  await A.locator('input[type="password"]').fill(password);
+  await A.getByLabel("Password", { exact: true }).fill(password);
+  await A.locator('button[type="submit"]').click();
+  await expect(
+    card.locator(".field-error"),
+    "a second password that differs is refused beside its field",
+  ).toHaveText("The passwords don't match.");
+  await expect(card, "and the wizard still stays on step 1").toContainText(
+    /Step 1 of [67]/,
+  );
+
+  await A.getByLabel("Confirm password").fill(password);
   await A.locator('button[type="submit"]').click();
   const current = A.locator(".setup-where strong");
   await expect(current, "advances to step 2").toHaveText(/Your space/);
@@ -203,7 +214,8 @@ test("the first-run wizard and the first invited member", async ({
     "invite link names the space",
   ).toContainText("Stoop HQ");
   await B.locator('input[autocomplete="username"]').fill(`friend${suffix}`);
-  await B.locator('input[type="password"]').fill(password);
+  await B.getByLabel("Password", { exact: true }).fill(password);
+  await B.getByLabel("Confirm password").fill(password);
   await B.locator('button[type="submit"]').click();
   await expect(B.locator(".space-name"), "B lands in the space").toHaveText(
     "Stoop HQ",

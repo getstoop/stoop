@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../api/clients";
+import { passwordMismatch } from "../api/confirmPassword";
 import { errorText, isSignedOut } from "../api/errors";
 import { parseInviteCode } from "../api/invites";
 import { loginErrorText } from "../api/loginErrors";
@@ -60,13 +61,20 @@ export function LoginPage() {
   );
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  // Typed only when creating an account; never sent.
+  const [confirm, setConfirm] = useState("");
   // A provider sign-in that failed lands back here with ?error=<code>.
   const [providerError, setProviderError] = useState<string | null>(
     errorCode ? loginErrorText(errorCode) : null,
   );
   // Wrong credentials name no field, on purpose: saying which was wrong
   // tells a stranger which accounts exist.
-  const form = useFieldErrors(["username", "password", "inviteCode"]);
+  const form = useFieldErrors([
+    "username",
+    "password",
+    "confirm",
+    "inviteCode",
+  ]);
   const error = form.formError ?? providerError;
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
@@ -109,11 +117,26 @@ export function LoginPage() {
     effectiveMode,
   );
 
+  // The second password and whatever the last submit said belong to the
+  // form being left.
+  const switchMode = (next: "login" | "register") => {
+    setMode(next);
+    setConfirm("");
+    form.begin();
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
     setProviderError(null);
     form.begin();
+    if (effectiveMode === "register") {
+      const mismatch = passwordMismatch(password, confirm);
+      if (mismatch) {
+        form.set("confirm", mismatch);
+        return;
+      }
+    }
+    setBusy(true);
     try {
       let joinedSpaceId = "";
       if (effectiveMode === "register") {
@@ -209,7 +232,7 @@ export function LoginPage() {
                 data-mode="register"
                 className={effectiveMode === "register" ? "active" : ""}
                 aria-pressed={effectiveMode === "register"}
-                onClick={() => setMode("register")}
+                onClick={() => switchMode("register")}
               >
                 <strong>I'm new here</strong>
                 <span>Create an account</span>
@@ -220,7 +243,7 @@ export function LoginPage() {
               data-mode="login"
               className={effectiveMode === "login" ? "active" : ""}
               aria-pressed={effectiveMode === "login"}
-              onClick={() => setMode("login")}
+              onClick={() => switchMode("login")}
             >
               <strong>I already have an account</strong>
               <span>Log in with it</span>
@@ -260,6 +283,17 @@ export function LoginPage() {
                 required
               />
             </Field>
+            {effectiveMode === "register" && (
+              <Field label="Confirm password" error={form.errors.confirm}>
+                <input
+                  type="password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  autoComplete="new-password"
+                  required
+                />
+              </Field>
+            )}
             {effectiveMode === "register" && (codeRequired || invited) && (
               <Field label="Invite code" error={form.errors.inviteCode}>
                 <input
@@ -297,7 +331,9 @@ export function LoginPage() {
               <button
                 type="button"
                 className="link"
-                onClick={() => setMode(mode === "login" ? "register" : "login")}
+                onClick={() =>
+                  switchMode(mode === "login" ? "register" : "login")
+                }
               >
                 {mode === "login"
                   ? "New here? Create an account"

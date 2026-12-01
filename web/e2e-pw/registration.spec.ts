@@ -36,7 +36,8 @@ test("registration policy, invites and accounts", async ({ browser }) => {
   await A.goto("/");
   await expect(A, "expected a fresh instance").toHaveURL(/\/setup$/);
   await A.locator('input[autocomplete="username"]').fill(`ada${suffix}`);
-  await A.locator('input[type="password"]').fill(password);
+  await A.getByLabel("Password", { exact: true }).fill(password);
+  await A.getByLabel("Confirm password").fill(password);
   await A.locator('button[type="submit"]').click();
   await A.getByLabel("Space name").fill("Stoop HQ");
   await A.locator('button[type="submit"]').click();
@@ -57,7 +58,8 @@ test("registration policy, invites and accounts", async ({ browser }) => {
     "invite policy: create-account form asks for a code",
   ).toBeVisible();
   await B.locator('input[autocomplete="username"]').fill(`walkin${suffix}`);
-  await B.locator('input[type="password"]').fill(password);
+  await B.getByLabel("Password", { exact: true }).fill(password);
+  await B.getByLabel("Confirm password").fill(password);
   await codeField(B).fill("nope1234ab");
   await B.locator('button[type="submit"]').click();
   await expect(
@@ -76,7 +78,8 @@ test("registration policy, invites and accounts", async ({ browser }) => {
     true,
   );
   await B.locator('input[autocomplete="username"]').fill(`bea${suffix}`);
-  await B.locator('input[type="password"]').fill(password);
+  await B.getByLabel("Password", { exact: true }).fill(password);
+  await B.getByLabel("Confirm password").fill(password);
   await B.locator('button[type="submit"]').click();
   await expect(
     B.locator(".space-name"),
@@ -121,7 +124,14 @@ test("registration policy, invites and accounts", async ({ browser }) => {
   await C.getByRole("button", { name: "Create account" }).waitFor();
   await expect(codeField(C), "open policy: no code field").toHaveCount(0);
   await C.locator('input[autocomplete="username"]').fill(`cal${suffix}`);
-  await C.locator('input[type="password"]').fill(password);
+  await C.getByLabel("Password", { exact: true }).fill(password);
+  await C.getByLabel("Confirm password").fill("correct horse batterx");
+  await C.locator('button[type="submit"]').click();
+  await expect(
+    C.locator(".field-error"),
+    "a second password that differs is refused beside its field",
+  ).toHaveText("The passwords don't match.");
+  await C.getByLabel("Confirm password").fill(password);
   await C.locator('button[type="submit"]').click();
   await atPath(C, "/", "open signup works and lands home");
   await C.locator(".space-pill.avatar").waitFor();

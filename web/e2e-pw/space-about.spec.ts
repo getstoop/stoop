@@ -152,7 +152,8 @@ test("what a space says about itself", async ({ browser }) => {
   ).not.toContainText("Welcome to the block");
 
   await B.locator('input[autocomplete="username"]').fill(`bea${suffix}`);
-  await B.locator('input[type="password"]').fill("correct horse battery");
+  await B.getByLabel("Password", { exact: true }).fill("correct horse battery");
+  await B.getByLabel("Confirm password").fill("correct horse battery");
   await B.locator('button[type="submit"]').click();
 
   // ---- The welcome: once, then never again

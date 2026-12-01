@@ -15,7 +15,8 @@ test("configuring an OIDC login provider", async ({ browser }) => {
   await P.goto("/");
   await expect(P, "a fresh instance opens on setup").toHaveURL(/\/setup$/);
   await P.locator('input[autocomplete="username"]').fill(user);
-  await P.locator('input[type="password"]').fill(password);
+  await P.getByLabel("Password", { exact: true }).fill(password);
+  await P.getByLabel("Confirm password").fill(password);
   await P.locator('button[type="submit"]').click();
   await P.getByLabel("Space name").fill("Stoop HQ");
   await P.locator('button[type="submit"]').click();
