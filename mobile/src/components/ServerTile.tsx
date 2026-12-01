@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { iconAttempt, subscribeIconRetries } from "../api/iconRetries";
 import { serverIconSource } from "../api/identity";
 import { type Theme, tokens, useTheme } from "../theme";
 import { tileFace, tileLetter } from "./serverTileFace";
@@ -9,9 +10,10 @@ import { tileFace, tileLetter } from "./serverTileFace";
 // its name when it has none, while the icon loads, and when it won't
 // load (serverTileFace.ts). The icon needs no session (api/identity
 // serverIconSource), so the tile draws the same before sign-in and
-// after; expo-image keeps it, as it keeps avatars. Dimmed for a server
-// signed out of. Hidden from screen readers: the name beside it says
-// the same.
+// after; expo-image keeps it, as it keeps avatars. An icon that wouldn't
+// load is asked for again when the server is next in reach
+// (api/iconRetries). Dimmed for a server signed out of. Hidden from
+// screen readers: the name beside it says the same.
 export default function ServerTile({
   name,
   origin,
@@ -26,9 +28,12 @@ export default function ServerTile({
   dim?: boolean;
 }) {
   const styles = makeStyles(useTheme(), size);
+  const source = serverIconSource(origin, iconFileId);
+  const attempt = useSyncExternalStore(subscribeIconRetries, () => iconAttempt(origin));
   const [drawn, setDrawn] = useState("");
-  const [failed, setFailed] = useState("");
-  const face = tileFace(iconFileId, drawn, failed);
+  // The icon that wouldn't load, and the retry count it failed at.
+  const [failed, setFailed] = useState({ id: "", attempt: 0 });
+  const face = tileFace(source ? iconFileId : "", drawn, failed.attempt === attempt ? failed.id : "");
   return (
     <View
       style={[styles.tile, face !== "icon" && styles.lettered, dim && styles.dim]}
@@ -36,12 +41,12 @@ export default function ServerTile({
       importantForAccessibility="no-hide-descendants"
     >
       {face !== "icon" && <Text style={styles.letter}>{tileLetter(name)}</Text>}
-      {iconFileId && face !== "letter" && (
+      {source && iconFileId && face !== "letter" && (
         <Image
-          source={serverIconSource(origin, iconFileId)}
+          source={source}
           style={StyleSheet.absoluteFill}
           onLoad={() => setDrawn(iconFileId)}
-          onError={() => setFailed(iconFileId)}
+          onError={() => setFailed({ id: iconFileId, attempt })}
         />
       )}
     </View>
@@ -49,8 +54,8 @@ export default function ServerTile({
 }
 
 // The sizes a tile is drawn at: 24 in the sign-in header's pill, 28 on
-// the server chip and in a settings row, 40 in the servers sheet, 48 on
-// Add a server's card, 72 over the sign-in options.
+// the server chip and in a settings row, 32 on the call bar, 40 in the
+// servers sheet, 48 on Add a server's card, 72 over the sign-in options.
 function radius(size: number): number {
   if (size < 28) return tokens.radius;
   if (size < 48) return tokens.radiusMd;

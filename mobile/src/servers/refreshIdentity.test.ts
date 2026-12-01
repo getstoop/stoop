@@ -80,6 +80,27 @@ describe("refreshIdentity", () => {
     expect(servers()).toEqual([OTHER]);
   });
 
+  it("asks a server once at a time: a Ready that comes while one is out is skipped", async () => {
+    const { change, servers } = await started([OLD, OTHER]);
+    let answer!: (identity: ServerIdentity) => void;
+    const ask = vi.fn((_origin: string) => new Promise<ServerIdentity>((resolve) => (answer = resolve)));
+    const first = refreshIdentity(change, OLD, ask);
+    await refreshIdentity(change, OLD, ask);
+    expect(ask).toHaveBeenCalledOnce();
+    // Another server is not held up by it.
+    const other = vi.fn(async () => ({ ...NOW, name: "Other Street" }));
+    await refreshIdentity(change, OTHER, other);
+    expect(other).toHaveBeenCalledOnce();
+    answer(NOW);
+    await first;
+    expect(servers()[0]).toEqual({ ...OLD, ...NOW });
+    // Answered, so the next Ready asks again, and after a failure too.
+    await refreshIdentity(change, OLD, () => Promise.reject(new Error("unreachable")));
+    const again = vi.fn(async () => NOW);
+    await refreshIdentity(change, OLD, again);
+    expect(again).toHaveBeenCalledOnce();
+  });
+
   it("lands on the list a change made meanwhile left", async () => {
     const { change, servers } = await started([OLD, OTHER]);
     let answer!: (identity: ServerIdentity) => void;

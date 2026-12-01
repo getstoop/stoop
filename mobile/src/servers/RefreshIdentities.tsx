@@ -1,3 +1,4 @@
+import { retryIcons } from "../api/iconRetries";
 import { useServerEvents } from "../realtime/RealtimeProvider";
 import { type SavedServer, useServers } from "./index";
 import { sessionKey } from "./sessionKey";
@@ -15,7 +16,10 @@ export default function RefreshIdentities() {
 
 function OnReady({ server, refresh }: { server: SavedServer; refresh: (server: SavedServer) => Promise<void> }) {
   useServerEvents(server.id, (event) => {
-    if (event.payload.case === "ready") void refresh(server);
+    if (event.payload.case !== "ready") return;
+    void refresh(server);
+    // In reach again: an icon that wouldn't load gets another try.
+    retryIcons(server.origin);
   });
   return null;
 }

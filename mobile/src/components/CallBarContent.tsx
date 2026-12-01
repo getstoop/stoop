@@ -19,6 +19,7 @@ import { useCurrentServer, useServers } from "../servers";
 import { type ServerNavigation, swapServer } from "../servers/swapServer";
 import { type Theme, tokens, useTheme } from "../theme";
 import { HangUpIcon, MicIcon, MicOffIcon } from "./Icons";
+import ServerTile from "./ServerTile";
 import WaveBars from "./WaveBars";
 
 // What the call bar says and does, on whatever surface it is put (the
@@ -59,7 +60,8 @@ export default function CallBarContent({ style, held }: { style?: StyleProp<View
 
   const { room } = call;
   const elsewhere = room.serverId !== current.id;
-  const serverName = elsewhere ? (servers.find((saved) => saved.id === room.serverId)?.name ?? "") : "";
+  const other = elsewhere ? servers.find((saved) => saved.id === room.serverId) : undefined;
+  const serverName = other?.name ?? "";
   const name = callBarName(place);
   const status = callBarStatus(call, place, serverName);
   const connecting = call.status === "connecting";
@@ -94,13 +96,13 @@ export default function CallBarContent({ style, held }: { style?: StyleProp<View
         onPress={open}
         style={({ pressed }) => [styles.main, pressed && styles.dim]}
       >
-        <View style={[styles.tile, elsewhere && styles.serverTile]}>
-          {elsewhere ? (
-            <Text style={styles.tileLetter}>{serverName.trim().charAt(0).toUpperCase()}</Text>
-          ) : (
+        {elsewhere ? (
+          <ServerTile name={serverName} origin={other?.origin ?? ""} iconFileId={other?.iconFileId} size={32} />
+        ) : (
+          <View style={styles.tile}>
             <WaveBars color={theme.ok} moving={live && focused && call.status === "connected" && !call.reconnecting} />
-          )}
-        </View>
+          </View>
+        )}
         <View style={styles.lines}>
           <Text style={styles.name} numberOfLines={1}>
             {name}
@@ -158,14 +160,6 @@ function makeStyles(theme: Theme) {
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: theme.okSoft,
-    },
-    serverTile: {
-      backgroundColor: theme.accentSoft,
-    },
-    tileLetter: {
-      color: theme.accent,
-      fontSize: tokens.textUi,
-      fontWeight: "700",
     },
     lines: {
       flex: 1,

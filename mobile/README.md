@@ -77,9 +77,14 @@ import a screen; the screens themselves live in `src/screens`, so
   loads and when it won't load. The icon is the server's own, a public
   file that needs no session (`src/api/identity.ts`), so the tile is the
   same before sign-in and after: on the server chip, in the servers
-  sheet, in You's and Notifications' server lists, in the pill over
-  Sign in and Forgot password, on Add a server's card and over the
-  sign-in options. The last two also show the server's description, when
+  sheet, in You's and Notifications' server lists, on the call bar for
+  a call on another server, in the pill over Sign in and Forgot
+  password, on Add a server's card and over the sign-in options. What a
+  server says of itself is read before sign-in, so it is held to what a
+  Stoop server sends: an icon id that is not a file id is no icon, and
+  the description is one line of at most 160 characters. An icon that
+  wouldn't load is asked for again when the server's socket next says
+  Ready (`src/api/iconRetries.ts`). The last two also show the server's description, when
   it has one; nothing else does. A saved server keeps its name, icon id
   and description in the list (`src/api/servers.ts`), from the sign-in,
   and they are asked for again each time its socket says Ready: on
