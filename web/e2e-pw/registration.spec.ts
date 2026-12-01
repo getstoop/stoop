@@ -11,13 +11,16 @@ import {
 const atPath = (p: Page, want: string, message: string) =>
   expect.poll(() => new URL(p.url()).pathname, { message }).toBe(want);
 
-// Server-tab settings are one form: a select's new value only takes
-// effect once Save is clicked, and "Saved." says the round trip is over.
-const saveServer = async (p: Page) => {
-  const form = p.locator("form", { has: p.locator("#instance-name") });
+// The Server tab's two forms, Identity and Access, each have a Save: a
+// field's new value only takes effect once the Save of the form holding it
+// is clicked, and "Saved." says the round trip is over.
+const saveServer = async (p: Page, field: string) => {
+  const form = p.locator("form", { has: p.locator(field) });
   await form.locator(".setting-actions button.primary").click();
   await expect(form.locator(".setting-actions .hint")).toHaveText("Saved.");
 };
+const saveIdentity = (p: Page) => saveServer(p, "#instance-name");
+const saveAccess = (p: Page) => saveServer(p, "#registration-policy");
 
 // Who may create an account (invite, open, closed), who may create
 // spaces, and the admin's account list — deactivate, reactivate, and the
@@ -102,11 +105,11 @@ test("registration policy, invites and accounts", async ({ browser }) => {
   ).not.toContainText(`@walkin${suffix}`);
 
   // The server's name is the tab's title everywhere, saved through the
-  // same form as the policies, and still there after a reload.
+  // Identity form, and still there after a reload.
   await A.locator('.settings-tab[data-tab="server"]').click();
   expect(await A.title(), "the tab has a title").not.toBe("");
   await A.locator("#instance-name").fill(`Stoop HQ ${suffix}`);
-  await saveServer(A);
+  await saveIdentity(A);
   await expect(A, "saved server name becomes the tab title").toHaveTitle(
     `Stoop HQ ${suffix}`,
   );
@@ -117,7 +120,7 @@ test("registration policy, invites and accounts", async ({ browser }) => {
 
   // Open → anonymous signup works without a code.
   await A.locator('select[name="registration-policy"]').selectOption("1");
-  await saveServer(A);
+  await saveAccess(A);
   const C = await (await browser.newContext()).newPage();
   await C.goto("/login");
   await C.locator("button.link").click();
@@ -141,18 +144,18 @@ test("registration policy, invites and accounts", async ({ browser }) => {
   ).toHaveCount(0);
 
   await A.locator('select[name="space-creation"]').selectOption("2");
-  await saveServer(A);
+  await saveAccess(A);
   await reload(C);
   await expect(
     C.locator('button[aria-label="Create a space"]'),
     "after admin opens space creation, member sees the + pill",
   ).toBeVisible();
   await A.locator('select[name="space-creation"]').selectOption("1");
-  await saveServer(A);
+  await saveAccess(A);
 
   // Closed → no create-account option at all.
   await A.locator('select[name="registration-policy"]').selectOption("3");
-  await saveServer(A);
+  await saveAccess(A);
   const D = await (await browser.newContext()).newPage();
   await D.goto("/login");
   await expect(D.locator("#root"), "closed policy says so").toContainText(
@@ -170,7 +173,7 @@ test("registration policy, invites and accounts", async ({ browser }) => {
     "policy persisted across reload",
   ).toHaveValue("3");
   await A.locator('select[name="registration-policy"]').selectOption("2");
-  await saveServer(A);
+  await saveAccess(A);
 
   // Deactivate cal: C's session dies; reactivate: can log in again.
   await A.locator('.settings-tab[data-tab="accounts"]').click();

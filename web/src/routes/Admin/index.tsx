@@ -8,6 +8,7 @@ import { AboutSection } from "./AboutSection";
 import { CleanupSection } from "./CleanupSection";
 import { Diagnostics } from "./Diagnostics";
 import { EmailSection } from "./EmailSection";
+import { IdentitySection } from "./IdentitySection";
 import { IntegrationsSection } from "./IntegrationsSection";
 import { LinkPreviewSetting } from "./LinkPreviewSetting";
 import { LoginProvidersSection } from "./LoginProvidersSection";
@@ -23,7 +24,8 @@ import { SpacesSection } from "./SpacesSection";
 import { StorageSection } from "./StorageSection";
 import { UsersSection } from "./UsersSection";
 
-// Server administration: who may create accounts and spaces, which build
+// Server administration: the server's name, icon and description, who may
+// create accounts and spaces, which build
 // this is, the account list, every space on the server, how people reach
 // the server, sign-in, outgoing email, the upload disk, link previews, and
 // how the server is doing.
@@ -97,6 +99,7 @@ export function AdminPage() {
       {active === "server" && (
         <>
           <OutdatedNotice />
+          <IdentitySection />
           <ServerSection />
           <AboutSection />
         </>

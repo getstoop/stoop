@@ -10,8 +10,6 @@ import {
 } from "../../gen/stoop/instance/v1/instance_pb";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
 
-const MAX_NAME_LENGTH = 100;
-
 const POLICIES: { value: RegistrationPolicy; label: string; hint: string }[] = [
   {
     value: RegistrationPolicy.INVITE,
@@ -47,16 +45,13 @@ const SPACE_CREATION: {
   },
 ];
 
-// The Server group: name, who can create an account, who can create
-// spaces. One form, one Save — three settings changed by three different
-// controls (a text field, two selects) would otherwise apply the moment
-// you touch them, so a stray click on a select silently flips a policy.
-// Requiring Save is also what lets the three travel to the server as one
-// UpdateSettings call instead of three round trips.
+// The Access group: who can create an account, who can create spaces.
+// One form, one Save: a select that applied the moment it changed would
+// let a stray click flip a policy. The server's name, icon and
+// description are IdentitySection, with a Save of its own.
 export function ServerSection() {
   const queryClient = useQueryClient();
   const { data: status } = useInstanceStatus();
-  const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [policyDraft, setPolicyDraft] = useState<RegistrationPolicy | null>(
     null,
   );
@@ -65,39 +60,26 @@ export function ServerSection() {
   );
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
-  const form = useFieldErrors([
-    "instanceName",
-    "registrationPolicy",
-    "spaceCreation",
-  ]);
+  const form = useFieldErrors(["registrationPolicy", "spaceCreation"]);
 
-  const shownName = nameDraft ?? status?.instanceName ?? "";
   const shownPolicy =
     policyDraft ?? status?.registrationPolicy ?? RegistrationPolicy.INVITE;
   const shownSpace =
     spaceDraft ?? status?.spaceCreation ?? SpaceCreationPolicy.ADMINS;
   const changed =
-    (nameDraft !== null && nameDraft.trim() !== status?.instanceName) ||
     (policyDraft !== null && policyDraft !== status?.registrationPolicy) ||
     (spaceDraft !== null && spaceDraft !== status?.spaceCreation);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    const name = shownName.trim();
     form.begin();
-    if (nameDraft !== null && !name) {
-      form.set("instanceName", "Enter a server name.");
-      return;
-    }
     setBusy(true);
     setSaved(false);
     try {
       await instanceClient.updateSettings({
-        ...(nameDraft !== null && { instanceName: name }),
         ...(policyDraft !== null && { registrationPolicy: policyDraft }),
         ...(spaceDraft !== null && { spaceCreation: spaceDraft }),
       });
-      setNameDraft(null);
       setPolicyDraft(null);
       setSpaceDraft(null);
       await queryClient.invalidateQueries({ queryKey: ["instance-status"] });
@@ -111,20 +93,7 @@ export function ServerSection() {
 
   return (
     <form className="card" ref={form.formRef} onSubmit={save}>
-      <SettingRow
-        id="instance-name"
-        title="Server name"
-        description="Shown in the browser tab. Starts out random so instances aren't all named the same."
-        error={form.errors.instanceName}
-      >
-        <input
-          id="instance-name"
-          value={shownName}
-          maxLength={MAX_NAME_LENGTH}
-          disabled={busy || !status}
-          onChange={(e) => setNameDraft(e.target.value)}
-        />
-      </SettingRow>
+      <h3>Access</h3>
       <SettingRow
         id="registration-policy"
         title="Who can create an account"

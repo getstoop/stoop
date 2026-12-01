@@ -1,19 +1,24 @@
 import { ConnectError } from "@connectrpc/connect";
-import { type ChangeEvent, useRef, useState } from "react";
+import { type ChangeEvent, type ReactNode, useRef, useState } from "react";
 import { IMAGE_ACCEPT, readImageFile } from "../api/files";
 
 // A "Choose image" button backed by a hidden file input. The caller does
 // the upload; this component owns picking, the client-side size check,
 // and showing whatever error comes back (the server's message for
-// rejected bytes, e.g. a text file renamed .png).
+// rejected bytes, e.g. a text file renamed .png). Children are further
+// buttons for the same image (Remove), drawn beside this one.
 export function ImagePicker({
   label,
   busyLabel = "Uploading…",
   onPick,
+  disabled = false,
+  children,
 }: {
   label: string;
   busyLabel?: string;
   onPick: (bytes: Uint8Array) => Promise<void>;
+  disabled?: boolean;
+  children?: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -49,10 +54,11 @@ export function ImagePicker({
         type="button"
         className="chip"
         onClick={() => input.current?.click()}
-        disabled={busy}
+        disabled={busy || disabled}
       >
         {busy ? busyLabel : label}
       </button>
+      {children}
       {error && (
         <p className="error upload-error" role="alert">
           {error.replace(/^Error: /, "")}
