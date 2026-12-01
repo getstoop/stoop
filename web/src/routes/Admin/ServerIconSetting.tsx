@@ -4,10 +4,11 @@ import { instanceClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
 import { filesClient } from "../../api/files";
 import { instanceStatusQuery, useInstanceStatus } from "../../api/queries";
+import { serverInitial } from "../../api/serverIcon";
 import { imageStyle } from "../../components/Avatar";
 import { ImagePicker } from "../../components/ImagePicker";
 import { confirm } from "../../stores/dialogs";
-import { serverInitial, waitForInstanceIcon } from "./serverIdentity";
+import { waitForInstanceIcon } from "./serverIdentity";
 
 const NOT_YET =
   "The new icon has not appeared yet. Reload in a moment, or try a different image.";

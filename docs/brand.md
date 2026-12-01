@@ -41,16 +41,17 @@ UI red.
 
 ## Wordmark
 
-Today the name is set as text: `<h1>Stoop</h1>` in the pre-login card
-(`web/src/routes/Login.tsx`, `Setup/index.tsx`, `LinkHandoff.tsx`,
-`DesktopAuthComplete.tsx`; `.login-card h1` in `web/src/styles/login.css`)
-and in the desktop shell's add-a-server and gate pages. That stays as it is:
+Today the name is set as text: `<h1>Stoop</h1>` in the pre-login cards
+that are not the login page (`web/src/routes/Setup/index.tsx`,
+`LinkHandoff.tsx`, `DesktopAuthComplete.tsx`; `.login-card h1` in
+`web/src/styles/login.css`) and in the desktop shell's add-a-server and
+gate pages. That stays as it is:
 the app is system-font only (`--font-ui`), `scripts/check-styles.mjs` refuses
 other families, and the CSP is `font-src 'self'`. The proposed wordmark
 (lowercase `stoop`, Rubik SemiBold, tracked −0.035 em) would ship as outlined
-SVG, not a webfont, and waits on the decision in
-[proposals/instance-branding.md](proposals/instance-branding.md), which
-replaces that same `<h1>` slot with the operator's own icon and name. The
+SVG, not a webfont. The login page's `<h1>` is the server's own name, with
+the operator's icon beside it, and the browser tab carries that icon too
+(`docs/architecture/web.md` → The server's name, icon and description). The
 mark is the *default* identity there, not a fixed one.
 
 ## Where it lives
@@ -88,7 +89,7 @@ mobile/assets/   the phone app's icon, mark and notification glyph, written dire
 
 | File | From | Read by |
 | --- | --- | --- |
-| `favicon.svg` | copied | `index.html`; `Root.tsx` swaps to `favicon-live.svg` while the mic or screen is captured |
+| `favicon.svg` | copied | `index.html`; `Root.tsx` swaps to `favicon-live.svg` while the mic or screen is captured, and to the server's own icon when it has one |
 | `favicon.ico` | `favicon` at 16, 32, 48 | browsers without SVG favicons, and anything that fetches `/favicon.ico` unasked; no `<link>` needed |
 | `apple-touch-icon.png` | `icon-square` at 180 | iOS home screen, Safari |
 | `icon-192.png`, `icon-512.png` | `icon-rounded` | the manifest; `icon-192` is also the banner icon in `web/src/api/notifications.ts` |
@@ -141,8 +142,8 @@ master leaves the tree clean.
 
 ## Not done, on purpose
 
-- The web login card shows no mark, only the `<h1>`. Adding one is part of
-  the instance-branding decision, not the icon swap.
+- The web login card shows no Stoop mark: its `<h1>` is the server's name,
+  beside the server's icon or the name's first letter.
 - No OG/social image. That is the website's, when there is one.
 - No DMG background or installer art; electron-builder's defaults carry
   the app icon.

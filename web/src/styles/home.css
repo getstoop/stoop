@@ -1,0 +1,35 @@
+/* ---- Home: the welcome shown when no space is selected ---- */
+
+.home-welcome {
+  box-sizing: content-box;
+  max-width: 420px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.home-welcome .server-icon {
+  --server-icon-size: 72px;
+  border-radius: var(--radius-lg);
+  font-size: var(--text-display);
+}
+
+.home-welcome h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+.home-welcome p {
+  margin: 0;
+}
+
+/* What to do next, under the server's own words. */
+.home-hint {
+  color: var(--text-muted);
+  font-size: var(--text-ui);
+}

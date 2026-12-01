@@ -1102,6 +1102,42 @@ dispatched by one `keydown` listener (`useShortcutListener`, mounted in
   handlers across the app do not mark the event as handled. Build that
   when a binding needs it.
 
+## The server's name, icon and description
+
+All three ride on the public `GetInstanceStatus` (`useInstanceStatus()`),
+so they are there signed out. Where the web app shows them:
+
+- **The browser tab.** `routes/Root.tsx` sets the title to the name and
+  hands the icon's file id to `setFavicon` (`api/favicon.ts`), which
+  points `index.html`'s `<link rel="icon">` at `/files/<id>`. The icon is
+  loaded first and swapped in only if it loads, so with no icon, before
+  the status arrives or when the file will not load the tab keeps Stoop's
+  mark. While a mic, camera or screen is live the mark is
+  `favicon-live.svg`; a server icon gets the same dot drawn onto it on a
+  canvas and shown as a `data:` URL (the CSP's `img-src` allows `'self'`
+  and `data:`). The decisions are `faviconUpdater` in `api/serverIcon.ts`,
+  which has the unit tests. The apple-touch-icon and the manifest's icons
+  stay Stoop's: an installed app is Stoop, whichever server it opens.
+- **The empty home** (`routes/Home.tsx`): "Welcome to <name>" under the
+  icon, then the description when there is one.
+- **The login card** (`routes/Login.tsx`): the icon beside the name, the
+  description under it.
+
+`<ServerIcon>` (`components/ServerIcon.tsx`, `.server-icon` in the kit)
+draws the icon, or the name's first letter (`serverInitial`) when there is
+none, while the image loads and when it will not load. The signed-in app shows them nowhere else, on purpose.
+
+The status query never goes stale on its own. It is read again when Server
+admin saves, when the gateway's Ready arrives (every query is, on a
+connect or reconnect: `api/stale.ts`), and when the tab is come back to:
+`Root.tsx` listens for the window's `focus` and the document's
+`visibilitychange` and calls `refreshInstanceStatus` (`api/instanceStatus.ts`),
+which reads outside the query and writes the answer in only when it
+arrives: a failed read leaves the query as it was, so no page shows an
+error for it. An answer that says the same keeps the object already held
+(`keepUnchangedStatus`, also the query's `structuralSharing`), so nothing
+renders again. There is no timer and no realtime event for it.
+
 ## The platform seam
 
 `api/platform.ts` is the only place the app knows about what is hosting

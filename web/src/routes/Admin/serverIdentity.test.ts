@@ -3,7 +3,6 @@ import {
   descriptionLength,
   identitySave,
   oneLine,
-  serverInitial,
   waitForInstanceIcon,
 } from "./serverIdentity";
 
@@ -76,21 +75,6 @@ describe("oneLine", () => {
   it("reads a description as the server keeps it", () => {
     expect(oneLine("  Chat for\n the   block. ")).toBe("Chat for the block.");
     expect(oneLine(" \n ")).toBe("");
-  });
-});
-
-describe("serverInitial", () => {
-  it("is the name's first letter, in capitals", () => {
-    expect(serverInitial("maple street")).toBe("M");
-    expect(serverInitial("  élan")).toBe("É");
-  });
-
-  it("keeps a character outside the basic plane whole", () => {
-    expect(serverInitial("🌳 Maple")).toBe("🌳");
-  });
-
-  it("is empty for a name not loaded yet", () => {
-    expect(serverInitial("")).toBe("");
   });
 });
 

@@ -2,9 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Outlet } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { captureState, isCapturing, tabTitle } from "../api/capture";
+import { setFavicon } from "../api/favicon";
 import { isDesktop, setBadge, shellOwnsVoiceKeys } from "../api/platform";
 import { usePushToTalkStore } from "../api/pushToTalk";
-import { useInstanceStatus } from "../api/queries";
+import { refreshInstanceStatus, useInstanceStatus } from "../api/queries";
 import { toggleDeafen, toggleMute } from "../api/voice";
 import { stepVolume, useVoiceVolumeStore } from "../api/voiceVolume";
 import { DialogHost } from "../components/DialogHost";
@@ -47,6 +48,7 @@ export function Root() {
   // that mounted before it (this one, for the life of the tab) from the
   // entry the admin page later refetches into. While a mic, camera or
   // screen is live the title and favicon carry a dot (api/capture.ts).
+  // The favicon is the server's icon when it has one (api/serverIcon.ts).
   useEffect(() => {
     const apply = () => {
       const status = queryClient.getQueryData<GetInstanceStatusResponse>([
@@ -54,10 +56,7 @@ export function Root() {
       ]);
       const capture = captureState(useVoiceStore.getState());
       document.title = tabTitle(status?.instanceName || "Stoop", capture);
-      const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-      const href = isCapturing(capture) ? "/favicon-live.svg" : "/favicon.svg";
-      if (icon && icon.getAttribute("href") !== href)
-        icon.setAttribute("href", href);
+      setFavicon(status?.instanceIconFileId ?? "", isCapturing(capture));
     };
     apply();
     const unwatchVoice = useVoiceStore.subscribe(apply);
@@ -67,6 +66,22 @@ export function Root() {
     return () => {
       unwatchVoice();
       unwatchCache();
+    };
+  }, [queryClient]);
+  // An admin may have changed the name, icon or description while this
+  // tab was away: coming back reads the status again. A reconnect does
+  // the same for every query (api/stale.ts). A read that fails changes
+  // nothing, so no page shows an error for it.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      void refreshInstanceStatus(queryClient);
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, [queryClient]);
   // The badge the desktop shell shows on the dock and tray, read off the

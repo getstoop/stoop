@@ -1,5 +1,6 @@
 import { Navigate } from "@tanstack/react-router";
 import { useInstanceStatus, useMyPermissions, useSpaces } from "../api/queries";
+import { ServerIcon } from "../components/ServerIcon";
 import { Permission } from "../gen/stoop/access/v1/access_pb";
 import { SpaceCreationPolicy } from "../gen/stoop/instance/v1/instance_pb";
 
@@ -20,9 +21,16 @@ export function HomePage() {
   }
   return (
     <div className="centered">
-      <div className="empty-state">
-        <h2>Welcome to Stoop</h2>
-        <p className="muted">
+      <div className="empty-state home-welcome">
+        {status && (
+          <ServerIcon
+            name={status.instanceName}
+            fileId={status.instanceIconFileId}
+          />
+        )}
+        <h2>Welcome to {status?.instanceName || "Stoop"}</h2>
+        {status?.instanceDescription && <p>{status.instanceDescription}</p>}
+        <p className="home-hint">
           {canCreateSpace
             ? "Create a space with the + button, or join one with an invite code."
             : "Join a space with an invite code (the → button)."}

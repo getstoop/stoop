@@ -121,7 +121,7 @@ test("the member list, roles, kicking and leaving", async ({ browser }) => {
   await acceptDialog(B);
   await expect(C, "kicked C bounced to /").toHaveURL("/");
   await expect(C.locator("#root"), "C sees the no-spaces home").toContainText(
-    "Welcome to Stoop",
+    "Welcome to ",
   );
   await B.locator(".profile-header .chip").click();
 

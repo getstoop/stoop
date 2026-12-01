@@ -15,6 +15,7 @@ import { useInstanceStatus, useInvitePreview, useMe } from "../api/queries";
 import { safeRedirect } from "../api/safeRedirect";
 import { Field } from "../components/Field";
 import { LoginProviders } from "../components/LoginProviders";
+import { ServerIcon } from "../components/ServerIcon";
 import { SpaceIcon } from "../components/SpaceIcon";
 import { roleLabel } from "../core/permissions";
 import type { InvitePreview } from "../gen/stoop/chat/v1/invite_pb";
@@ -176,7 +177,18 @@ export function LoginPage() {
   return (
     <div className="login-page">
       <form className="login-card" ref={form.formRef} onSubmit={submit}>
-        <h1>Stoop</h1>
+        <div className="login-server">
+          {status && (
+            <ServerIcon
+              name={status.instanceName}
+              fileId={status.instanceIconFileId}
+            />
+          )}
+          <h1>{status?.instanceName || "Stoop"}</h1>
+        </div>
+        {status?.instanceDescription && (
+          <p className="login-description">{status.instanceDescription}</p>
+        )}
         {/* The card names the space, so the line above it only has to
             say what kind of thing this is; the next step goes under the
             card, where the buttons that take it are. */}

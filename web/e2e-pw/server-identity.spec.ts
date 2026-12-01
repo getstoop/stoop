@@ -1,14 +1,15 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { acceptDialog, expect, reload, seed, signIn, test } from "./lib";
+import { acceptDialog, expect, focus, reload, seed, signIn, test } from "./lib";
 import { png } from "./png";
 
 // Server admin → Server → Identity (STOOP-579): the description is saved
 // by the card's own Save, and the icon applies as it uploads and goes
 // when Remove is confirmed. What the server does with either is
 // internal/app/e2e_instance_description_test.go and
-// e2e_instance_icon_test.go.
+// e2e_instance_icon_test.go. A signed-out tab left on the login page
+// (STOOP-580) picks each change up when it is come back to.
 test("a server admin sets the description and the icon", async ({
   browser,
 }) => {
@@ -25,6 +26,10 @@ test("a server admin sets the description and the icon", async ({
     const { tokens } = await seed();
     const page = await (await browser.newContext()).newPage();
     await signIn(page, tokens.ada, "/admin");
+    const visitor = await (await browser.newContext()).newPage();
+    await visitor.goto("/login");
+    await expect(visitor.locator(".login-card h1")).toBeVisible();
+    const favicon = visitor.locator('link[rel="icon"]');
     const card = page.locator("form", {
       has: page.locator("#instance-description"),
     });
@@ -46,6 +51,16 @@ test("a server admin sets the description and the icon", async ({
     await expect(description, "still there after a reload").toHaveValue(
       "Chat for the block: the tool library.",
     );
+    await focus(visitor);
+    await expect(
+      visitor.locator(".login-description"),
+      "the login card says it once the tab is come back to",
+    ).toHaveText("Chat for the block: the tool library.");
+    await expect(
+      visitor.locator(".login-server .server-icon"),
+      "a letter beside the name, with no icon",
+    ).toHaveText(/^\S$/u);
+    await focus(page);
 
     // --- icon: a letter first, a refusal, then the image
     await expect(preview, "no icon yet").not.toHaveAttribute("data-file-id");
@@ -68,6 +83,16 @@ test("a server admin sets the description and the icon", async ({
       (await signedOut.request.get(`/files/${fileId}`)).status(),
       "the icon is served without a session",
     ).toBe(200);
+    await focus(visitor);
+    await expect(
+      visitor.locator(".login-server .server-icon"),
+      "the login card shows the icon",
+    ).toHaveAttribute("data-file-id", fileId);
+    await expect(favicon, "and so does the browser tab").toHaveAttribute(
+      "href",
+      `/files/${fileId}`,
+    );
+    await focus(page);
 
     // --- remove: asks first, then the letter is back
     await card.getByRole("button", { name: "Remove" }).click();
@@ -79,6 +104,11 @@ test("a server admin sets the description and the icon", async ({
       card.getByRole("button", { name: "Upload icon" }),
       "focus lands on the button that is left",
     ).toBeFocused();
+    await focus(visitor);
+    await expect(favicon, "the tab is back to Stoop's mark").toHaveAttribute(
+      "href",
+      "/favicon.svg",
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
