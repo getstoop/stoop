@@ -120,6 +120,7 @@ export function LoginPage() {
   // The second password and whatever the last submit said belong to the
   // form being left.
   const switchMode = (next: "login" | "register") => {
+    if (next === mode) return;
     setMode(next);
     setConfirm("");
     form.begin();
