@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  descriptionLength,
   identitySave,
   oneLine,
   serverInitial,
@@ -36,6 +37,41 @@ describe("identitySave", () => {
   });
 });
 
+describe("identitySave: the description's length", () => {
+  const refusal = {
+    field: "instanceDescription",
+    message: "The description must be 160 characters or fewer.",
+  };
+
+  it("lets 160 characters through and refuses 161", () => {
+    expect(identitySave(null, "x".repeat(160))).toEqual({
+      request: { instanceDescription: "x".repeat(160) },
+    });
+    expect(identitySave(null, "x".repeat(161))).toEqual(refusal);
+  });
+
+  it("counts an emoji as one character", () => {
+    expect("🌳".repeat(160).length).toBe(320);
+    expect("request" in identitySave(null, "🌳".repeat(160))).toBe(true);
+    expect(identitySave(null, "🌳".repeat(161))).toEqual(refusal);
+  });
+
+  it("counts a run of spaces as the one space the server keeps", () => {
+    const spaced = `${"x".repeat(80)}${" ".repeat(40)}${"y".repeat(79)}  `;
+    expect(spaced.length).toBe(201);
+    expect("request" in identitySave(null, spaced)).toBe(true);
+    expect(identitySave(null, `${spaced}zz`)).toEqual(refusal);
+  });
+});
+
+describe("descriptionLength", () => {
+  it("counts characters of the line the server keeps", () => {
+    expect(descriptionLength("")).toBe(0);
+    expect(descriptionLength("  Chat for\n the   block. ")).toBe(19);
+    expect(descriptionLength("🌳🌳 a")).toBe(4);
+  });
+});
+
 describe("oneLine", () => {
   it("reads a description as the server keeps it", () => {
     expect(oneLine("  Chat for\n the   block. ")).toBe("Chat for the block.");
@@ -59,12 +95,14 @@ describe("serverInitial", () => {
 });
 
 describe("waitForInstanceIcon", () => {
-  const statuses = (...ids: string[]) => {
+  const statuses = (...ids: (string | Error)[]) => {
     let reads = 0;
     return {
-      read: async () => ({
-        instanceIconFileId: ids[Math.min(reads++, ids.length - 1)],
-      }),
+      read: async () => {
+        const next = ids[Math.min(reads++, ids.length - 1)];
+        if (next instanceof Error) throw next;
+        return { instanceIconFileId: next };
+      },
       reads: () => reads,
     };
   };
@@ -73,9 +111,7 @@ describe("waitForInstanceIcon", () => {
     const status = statuses("new");
     let waits = 0;
     const wait = async () => void waits++;
-    expect(await waitForInstanceIcon("new", status.read, { wait })).toEqual({
-      instanceIconFileId: "new",
-    });
+    expect(await waitForInstanceIcon("new", status.read, { wait })).toBe(true);
     expect(waits).toBe(0);
   });
 
@@ -83,19 +119,47 @@ describe("waitForInstanceIcon", () => {
     const status = statuses("old", "old", "new");
     let waits = 0;
     const wait = async () => void waits++;
-    expect(await waitForInstanceIcon("new", status.read, { wait })).toEqual({
-      instanceIconFileId: "new",
-    });
+    expect(await waitForInstanceIcon("new", status.read, { wait })).toBe(true);
     expect(status.reads()).toBe(3);
     expect(waits).toBe(2);
   });
 
-  it("gives up when the icon never changes", async () => {
-    const status = statuses("old");
+  it("takes a failed read for not yet", async () => {
+    const status = statuses("old", new Error("network"), "new");
     const wait = async () => {};
+    expect(await waitForInstanceIcon("new", status.read, { wait })).toBe(true);
+    expect(status.reads()).toBe(3);
+  });
+
+  it("gives up after twenty reads, failed ones included", async () => {
+    const status = statuses("old", new Error("network"));
+    const wait = async () => {};
+    expect(await waitForInstanceIcon("new", status.read, { wait })).toBe(false);
+    expect(status.reads()).toBe(20);
+  });
+
+  it("stops reading once the signal aborts", async () => {
+    const status = statuses("old");
+    const controller = new AbortController();
+    const wait = async () => controller.abort();
     expect(
-      await waitForInstanceIcon("new", status.read, { tries: 4, wait }),
-    ).toBeNull();
-    expect(status.reads()).toBe(4);
+      await waitForInstanceIcon("new", status.read, {
+        wait,
+        signal: controller.signal,
+      }),
+    ).toBe(false);
+    expect(status.reads()).toBe(1);
+  });
+
+  it("cuts its own wait short on abort", async () => {
+    const status = statuses("old");
+    const controller = new AbortController();
+    const started = Date.now();
+    const waiting = waitForInstanceIcon("new", status.read, {
+      signal: controller.signal,
+    });
+    setTimeout(() => controller.abort(), 10);
+    expect(await waiting).toBe(false);
+    expect(Date.now() - started).toBeLessThan(900);
   });
 });

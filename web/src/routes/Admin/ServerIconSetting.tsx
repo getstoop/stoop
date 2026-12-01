@@ -9,8 +9,8 @@ import { ImagePicker } from "../../components/ImagePicker";
 import { confirm } from "../../stores/dialogs";
 import { serverInitial, waitForInstanceIcon } from "./serverIdentity";
 
-const NOT_APPLIED =
-  "The icon did not change. Try again, or use a different image.";
+const NOT_YET =
+  "The new icon has not appeared yet. Reload in a moment, or try a different image.";
 
 // The icon row of Identity: the preview, then Upload or Change and
 // Remove. Both apply at once; neither is part of the card's Save.
@@ -22,6 +22,10 @@ export function ServerIconSetting() {
   const [removeError, setRemoveError] = useState<string | null>(null);
   const control = useRef<HTMLDivElement>(null);
   const refocus = useRef(false);
+  const waiting = useRef<AbortController | null>(null);
+
+  // Leaving the tab ends a wait for an uploaded icon.
+  useEffect(() => () => waiting.current?.abort(), []);
 
   const iconId = status?.instanceIconFileId ?? "";
   const initial = serverInitial(status?.instanceName ?? "");
@@ -42,19 +46,26 @@ export function ServerIconSetting() {
   const upload = async (bytes: Uint8Array) => {
     setRemoveError(null);
     setUploading(true);
+    const wait = new AbortController();
+    waiting.current = wait;
     try {
       const { fileId } = await filesClient.uploadInstanceIcon({ data: bytes });
-      const next = await waitForInstanceIcon(fileId, () =>
-        instanceClient.getInstanceStatus({}),
-      );
-      if (!next) {
-        void queryClient.invalidateQueries({
+      let applied = false;
+      try {
+        applied = await waitForInstanceIcon(
+          fileId,
+          () => instanceClient.getInstanceStatus({}),
+          { signal: wait.signal },
+        );
+        refocus.current = applied;
+      } finally {
+        // A refetch, not a write of what the wait read: whatever the
+        // server says last is what shows.
+        await queryClient.invalidateQueries({
           queryKey: instanceStatusQuery.queryKey,
         });
-        throw new Error(NOT_APPLIED);
       }
-      refocus.current = true;
-      queryClient.setQueryData(instanceStatusQuery.queryKey, next);
+      if (!applied && !wait.signal.aborted) throw new Error(NOT_YET);
     } finally {
       setUploading(false);
     }
@@ -120,6 +131,7 @@ export function ServerIconSetting() {
           key={iconId}
           label={iconId ? "Change icon" : "Upload icon"}
           onPick={upload}
+          disabled={removing}
         >
           {iconId && (
             <button

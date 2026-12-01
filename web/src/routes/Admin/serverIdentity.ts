@@ -8,7 +8,7 @@ export const MAX_DESCRIPTION_LENGTH = 160;
 
 export type IdentitySave =
   | { request: { instanceName?: string; instanceDescription?: string } }
-  | { field: "instanceName"; message: string };
+  | { field: "instanceName" | "instanceDescription"; message: string };
 
 // What Save sends for the two drafts; null is a field nobody edited.
 export function identitySave(
@@ -18,6 +18,15 @@ export function identitySave(
   const name = nameDraft?.trim();
   if (name === "") {
     return { field: "instanceName", message: "Enter a server name." };
+  }
+  if (
+    descriptionDraft !== null &&
+    descriptionLength(descriptionDraft) > MAX_DESCRIPTION_LENGTH
+  ) {
+    return {
+      field: "instanceDescription",
+      message: `The description must be ${MAX_DESCRIPTION_LENGTH} characters or fewer.`,
+    };
   }
   return {
     request: {
@@ -34,28 +43,56 @@ export function oneLine(text: string): string {
   return text.trim().split(/\s+/).join(" ");
 }
 
+// How long the server will find the description: characters, not UTF-16
+// units, of the one line it keeps.
+export function descriptionLength(text: string): number {
+  return [...oneLine(text)].length;
+}
+
 // The letter that stands in for a server with no icon.
 export function serverInitial(name: string): string {
   const [first] = name.trim();
   return first?.toUpperCase() ?? "";
 }
 
-const second = () => new Promise<void>((resolve) => setTimeout(resolve, 1000));
+// A second, cut short when the signal aborts.
+const second = (signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, 1000);
+    signal?.addEventListener("abort", done);
+  });
 
 // An upload answers with a file id before the server has re-encoded the
 // image; the status names that id once it has, and never if it could not.
-// Reads the status until it does, and gives up with null after `tries`.
-export async function waitForInstanceIcon<
-  Status extends { instanceIconFileId: string },
->(
+// Reads the status until it does: false after `tries` reads, or once the
+// signal aborts. A read that fails is one that has not seen it yet.
+export async function waitForInstanceIcon(
   fileId: string,
-  readStatus: () => Promise<Status>,
-  { tries = 10, wait = second } = {},
-): Promise<Status | null> {
+  readStatus: () => Promise<{ instanceIconFileId: string }>,
+  {
+    tries = 20,
+    wait = second,
+    signal,
+  }: {
+    tries?: number;
+    wait?: (signal?: AbortSignal) => Promise<void>;
+    signal?: AbortSignal;
+  } = {},
+): Promise<boolean> {
   for (let attempt = 0; attempt < tries; attempt++) {
-    if (attempt > 0) await wait();
-    const status = await readStatus();
-    if (status.instanceIconFileId === fileId) return status;
+    if (attempt > 0) await wait(signal);
+    if (signal?.aborted) return false;
+    try {
+      const status = await readStatus();
+      if (status.instanceIconFileId === fileId) return true;
+    } catch {
+      // Not yet.
+    }
   }
-  return null;
+  return false;
 }

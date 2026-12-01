@@ -7,6 +7,7 @@ import { SettingRow } from "../../components/SettingRow";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
 import { ServerIconSetting } from "./ServerIconSetting";
 import {
+  descriptionLength,
   identitySave,
   MAX_DESCRIPTION_LENGTH,
   MAX_NAME_LENGTH,
@@ -29,6 +30,7 @@ export function IdentitySection() {
   const shownName = nameDraft ?? status?.instanceName ?? "";
   const shownDescription =
     descriptionDraft ?? status?.instanceDescription ?? "";
+  const descriptionCount = descriptionLength(shownDescription);
   const changed =
     (nameDraft !== null && nameDraft.trim() !== status?.instanceName) ||
     (descriptionDraft !== null &&
@@ -86,24 +88,25 @@ export function IdentitySection() {
       >
         {(control) => (
           <div className="description-field">
-            {/* The count is read with the field's description, on focus,
-                rather than announced as it changes. */}
+            {/* No maxLength: it counts UTF-16 units, the server the
+                characters of the one line it keeps, so Save does the
+                refusing. The count is read with the field's description,
+                on focus, rather than announced as it changes. */}
             <textarea
               {...controlAttrs(control)}
               aria-describedby={`${control.describedBy} ${COUNT_ID}`}
               rows={3}
               value={shownDescription}
-              maxLength={MAX_DESCRIPTION_LENGTH}
               disabled={busy || !status}
               onChange={(e) => setDescriptionDraft(e.target.value)}
             />
             <span
               id={COUNT_ID}
               className={`description-count small ${
-                shownDescription.length >= MAX_DESCRIPTION_LENGTH ? "full" : ""
+                descriptionCount >= MAX_DESCRIPTION_LENGTH ? "full" : ""
               }`}
             >
-              {shownDescription.length} / {MAX_DESCRIPTION_LENGTH}
+              {descriptionCount} / {MAX_DESCRIPTION_LENGTH}
             </span>
           </div>
         )}

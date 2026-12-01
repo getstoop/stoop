@@ -11,11 +11,13 @@ export function ImagePicker({
   label,
   busyLabel = "Uploading…",
   onPick,
+  disabled = false,
   children,
 }: {
   label: string;
   busyLabel?: string;
   onPick: (bytes: Uint8Array) => Promise<void>;
+  disabled?: boolean;
   children?: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -52,7 +54,7 @@ export function ImagePicker({
         type="button"
         className="chip"
         onClick={() => input.current?.click()}
-        disabled={busy}
+        disabled={busy || disabled}
       >
         {busy ? busyLabel : label}
       </button>
