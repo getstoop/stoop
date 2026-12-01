@@ -22,6 +22,14 @@ android {
 }
 
 dependencies {
+  // The messaging service extends expo-notifications' own and posts
+  // through it (PushMessagingService.kt).
+  implementation expoModule.getExpoDependency('expo-notifications')
+  // Only to compile against: expo-notifications brings the copy the app
+  // ships, as its own dependency. Keep this at the version in
+  // node_modules/expo-notifications/android/build.gradle.
+  compileOnly 'com.google.firebase:firebase-messaging:25.0.1'
+
   // Robolectric gives org.json and android.util.Base64 a real
   // implementation on the JVM (src/test): no emulator needed.
   testImplementation 'junit:junit:4.13.2'
