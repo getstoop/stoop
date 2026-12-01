@@ -23,11 +23,9 @@ internal data class PushWords(
   val body: String,
 ) {
   companion object {
-    private const val DIRECT_MESSAGE = 3
-
     fun of(payload: PushPayload, settings: PushSettings): PushWords {
       val who = if (settings.showText && payload.actorName.isNotEmpty()) payload.actorName else "Someone"
-      val title = if (payload.kind == DIRECT_MESSAGE) {
+      val title = if (payload.kind == PushPayload.DIRECT_MESSAGE) {
         if (settings.showText) who else "New direct message"
       } else {
         "$who ${verb(payload.kind)}"
@@ -45,11 +43,10 @@ internal data class PushWords(
       )
     }
 
-    // chat.v1.ActivityKind: 2 a reply, 4 a thread's reply; a mention, and
-    // any kind not known here, reads as a mention.
+    // A mention, and any kind not known here, reads as a mention.
     private fun verb(kind: Int): String = when (kind) {
-      2 -> "replied to you"
-      4 -> "replied in a thread"
+      PushPayload.REPLY -> "replied to you"
+      PushPayload.THREAD_REPLY -> "replied in a thread"
       else -> "mentioned you"
     }
   }

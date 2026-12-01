@@ -33,8 +33,23 @@ internal data class PushPayload(
       "messageId" to messageId,
     )
 
+  // The entry this item stands for, as core's activityEntryKey has it
+  // (web/src/core/activity.ts): a direct message's conversation, a
+  // thread reply's thread, anything else the item itself.
+  val entryKey: String
+    get() = when (kind) {
+      DIRECT_MESSAGE -> channelId
+      THREAD_REPLY -> threadRootId
+      else -> itemId
+    }
+
   companion object {
     const val VERSION = 1
+
+    // chat.v1.ActivityKind.
+    const val REPLY = 2
+    const val DIRECT_MESSAGE = 3
+    const val THREAD_REPLY = 4
 
     // Null for anything that is not a whole version 1 payload: not JSON, a
     // missing or mistyped field, or an ID a tap can't do without left
