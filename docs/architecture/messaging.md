@@ -1328,7 +1328,8 @@ clients by the ordinary `ChannelUpdated`.
 A channel can also start as one: `CreateChannelRequest.post_policy`,
 under the same `manage_channels` that creating needs, written in the
 insert, so there is no moment in which everyone can post. Left out, it
-is `everyone`. The `ChannelCreated` event (and the `channel.created`
+is `everyone`, and naming `everyone` is the same as leaving it out, for
+a voice channel too. The `ChannelCreated` event (and the `channel.created`
 webhook made from it) carries the policy, and nothing is recorded in the
 channel: a `post_policy_changed` row says the mode was switched, and
 here nothing was.

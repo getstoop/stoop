@@ -246,6 +246,18 @@ func TestCreateAnnouncementChannel(t *testing.T) {
 		}
 	}
 
+	// Everyone is what a voice channel is anyway, so naming it is fine.
+	lounge, err := create(owner, &chatv1.CreateChannelRequest{
+		Name: "lounge", Kind: chatv1.ChannelKind_CHANNEL_KIND_VOICE,
+		PostPolicy: chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_EVERYONE,
+	})
+	if err != nil {
+		t.Errorf("voice channel with everyone: %v", err)
+	}
+	if lounge.GetPostPolicy() != chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_EVERYONE {
+		t.Errorf("voice channel policy = %v, want everyone", lounge.GetPostPolicy())
+	}
+
 	// The refusals UpdateChannel gives, and nothing is made.
 	if _, err := create(owner, &chatv1.CreateChannelRequest{Name: "captains", Private: true, PostPolicy: admins}); code(err) != connect.CodeFailedPrecondition {
 		t.Errorf("private: want failed_precondition, got %v", err)

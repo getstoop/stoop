@@ -29,7 +29,9 @@ export function NewChannelModal({
   const formId = useId();
   const [name, setName] = useState("");
   const [isPrivate, setIsPrivate] = useState(false);
-  const [announcement, setAnnouncement] = useState(false);
+  const [announcementOn, setAnnouncement] = useState(false);
+  // A voice channel is never one, whatever the switch last held.
+  const announcement = announcementOn && !voice;
   const [busy, setBusy] = useState(false);
   const form = useFieldErrors(["name", "private", "postPolicy"]);
 

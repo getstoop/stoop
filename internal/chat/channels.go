@@ -70,8 +70,10 @@ func (s *Service) CreateChannel(ctx context.Context, req *connect.Request[chatv1
 		return nil, connect.NewError(connect.CodeInvalidArgument,
 			errors.New("direct messages are opened with OpenDirectMessage"))
 	}
+	// Everyone is the default, so naming it asks for nothing, of any kind.
 	policy := postPolicyEveryone
-	if req.Msg.PostPolicy != chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_UNSPECIFIED {
+	if req.Msg.PostPolicy != chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_UNSPECIFIED &&
+		req.Msg.PostPolicy != chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_EVERYONE {
 		var err error
 		if policy, err = postPolicyFor(req.Msg.PostPolicy, kind, req.Msg.Private); err != nil {
 			return nil, err
