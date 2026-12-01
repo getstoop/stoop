@@ -1271,10 +1271,9 @@ screen (`NotificationsProvider.tsx`, one listener per session inside
 the realtime provider). Only the live event rings: what the feed loads
 after a reconnect is history. Tapping one opens its message, and
 reading what one points at takes it out of the list. On iOS the app's
-icon carries one number, what waits on every saved server. Push is
-still being built (below), so in the background nothing arrives but,
-in a build with a relay set, the relay's plain "New activity", and the
-badge stays as it was when the app left the front.
+icon carries one number, what waits on every saved server. In the
+background, or with the app closed, the same notification arrives as a
+push (below), in a build with a relay set.
 
 - What it says is `content.ts`: the title is who and what ("Priya Shah
   mentioned you", core's `activityVerb`), a direct message's just its
@@ -1285,7 +1284,7 @@ badge stays as it was when the app left the front.
   (`core/activity` `activityEntryKey`), so a conversation or a thread
   holds one notification, each message replacing the last, and a
   mention or a reply is its own. Its data (`NotificationData`) says
-  where it points, the one shape a tap and, later, a push will read.
+  where it points, the one shape a tap reads, a push's included.
 - The names come from lists kept per session (`places.ts`), asked for
   when an item first needs them and once more for a channel made since;
   a notification waits two seconds for them at most, then goes out
@@ -1480,17 +1479,16 @@ badge stays as it was when the app left the front.
   push entitlement (`enableRemoteNotifications: true`), for the push
   work below; registering for it is below too.
 
-Push is being built: a relay forwards a message encrypted to this
-phone (Web Push, RFC 8291), and a notification service extension will
-decrypt it while the phone is locked. What is here so far: the keys, a
-place the extension can read (`src/push`, over the native module
-`modules/stoop-push-keys`), and a subscription on each signed-in
-server. Nothing shows a pushed notification yet: without the extension
-Apple shows the relay's plain "New activity".
+Push: a relay forwards a message encrypted to this phone (Web Push,
+RFC 8291), and the phone decrypts it and shows the notification the
+app itself would have, locked or not, the app running or not. The
+parts: the keys and a store beside them (`src/push`, over the native
+module `modules/stoop-push-keys`), a subscription on each signed-in
+server, and what opens a push, a notification service extension on iOS
+and a messaging service on Android.
 
-Android has the same keys, store and subscription (Push on Android,
-below), and shows nothing for a push yet: the service that opens one is
-not built. The points here are iOS's unless they say otherwise.
+Android has the same keys, store, subscription and words (Push on
+Android, below). The points here are iOS's unless they say otherwise.
 
 - `pushKeys` (`src/push`) makes a P-256 key pair and a 16-byte auth
   secret for an ID (`ensure`), says an ID's public key (`publicKey`)
@@ -1633,7 +1631,7 @@ not built. The points here are iOS's unless they say otherwise.
   endpoint (`relay.ts`, `POST /v1/subscriptions`), registered on the
   server (`RegisterPushSubscription`) with the server's local ID and
   the keys made for that ID: the keychain item's account is the local
-  ID, which is how the extension will know which server a push is for.
+  ID, which is how the extension knows which server a push is for.
 - The kinds a server is told are the Notifications screen's switches
   (`record.ts` `wantedKinds`): mentions and replies, direct messages,
   thread replies, and none while that server's switch is off, which
@@ -1720,9 +1718,70 @@ The JavaScript is the same (`src/push`); what differs is under it, in
 - Unlike the iOS keychain, none of it outlives the app or is in any
   backup: after an uninstall a new install makes new keys and
   subscribes again.
-- `PushFiles.kt` has the two reads the messaging service will make,
-  with a `Context` and no JavaScript: every ID with its stored bytes,
-  and a stored value.
+- `PushFiles.kt` has the two reads the messaging service makes, with a
+  `Context` and no JavaScript: every ID with its stored bytes, and a
+  stored value.
+- The relay's FCM message is data alone, the Web Push body in base64
+  under `c`, at high priority, and Android shows nothing for such a
+  message by itself. `PushMessagingService.kt` receives it, the app in
+  front, in the background or closed (Android starts the process for
+  it): the module's manifest names it for
+  `com.google.firebase.MESSAGING_EVENT` at the default priority, ahead
+  of expo-notifications' own service (priority -1), which it extends.
+  The FCM token and a message without `c` stay the library's.
+- What it shows is decided by `PushNotification.kt`, a function of the
+  body, the keys and the mirror: the body is opened with each ID's
+  keys until one fits
+  (`PushReader.kt`), worded by the mirror (`PushWords.kt`,
+  `PushMirror.kt`, what is missing read the careful way), and given
+  the identifier the app's own notification has, the server's local ID
+  and the entry's key (`PushPayload.entryKey`, core's
+  `activityEntryKey`), with the payload's `NotificationData` fields as
+  its data. So a newer push replaces the one shown for the same
+  conversation or thread, a tap opens the message, and reading the
+  place clears it, as for a notification the app made.
+- A push that can't be read shows nothing at all: one no key on the
+  phone opens (a server since removed), one that isn't a version 1
+  payload or names another server than its key, a body that isn't the
+  relay's base64. Nothing in a message can crash the service.
+- It is posted through expo-notifications, as the request the app's
+  own `present.ts` makes: to the channel `activity`, with the default
+  sound, the subtitle as Android's sub text, the icon and colour of
+  `app.json`, and no badge. In front, the app's notification handler
+  shows it; otherwise the library presents it at once. The service
+  makes the channel first when the process started for the message
+  and the app has not made it yet, with `channel.ts`'s name and
+  importance, and leaves one that exists as the person set it. The
+  library classes this uses are not its documented API, so
+  `PushMessagingService.kt` is the only file that names them: check it
+  on an Expo upgrade. The module compiles against the
+  `firebase-messaging` version expo-notifications declares
+  (`build.gradle`) and ships none of its own.
+- A push that arrives in the moment between the app coming to the
+  front and its JavaScript starting is not shown: the library hands a
+  foreground notification to JavaScript alone. The activity list and
+  the badges have it.
+- Sending a push by hand goes through the relay, with the relay
+  repo's tool, run there:
+
+  ```sh
+  go run ./cmd/webpush-send -relay <relay URL> -platform fcm \
+    -token <FCM token> -app-id org.getstoop.app \
+    -p256dh <p256dh> -auth <auth> -payload '<json>'
+  ```
+
+  A development build's launch lines in Metro give it the rest:
+  `PUSH_DEVICE_TOKEN` is the FCM registration token, and
+  `PUSH_KEYS_CHECK` has the `p256dh` and `auth` of the keys kept under
+  the ID `dev-check` (`src/push/devCheck.ts`). The payload is one of
+  the server's fixtures (`internal/push/testdata`), whole and version
+  1, with its `serverId` changed to the ID of the keys it is sent to:
+  `dev-check` for those keys, a saved server's local ID for that
+  server's. Any other `serverId` shows nothing, as does a payload
+  missing a field. `dev-check` is no saved server, so its push is
+  worded without a server's name, and a tap on it opens the app and no
+  message. The tool's default payload and its bodies without `-p256dh`
+  are the unreadable case.
 
 ## Voice
 
@@ -2272,8 +2331,8 @@ call's Output control (Voice → Output, above). The same goes for a change to i
 to and a small store beside them, in the keychain and the app group on
 iOS and in files of the app's own on Android (Notifications, above).
 Its `android/` folder also holds the Kotlin that opens and words a
-push, the extension's `Sources/StoopPush` ported file for file, which
-nothing in the Android app calls yet. The keys it reads are 113 bytes,
+push, the extension's `Sources/StoopPush` ported file for file, and
+the messaging service that shows one. The keys it reads are 113 bytes,
 not iOS's 48: the private key's scalar (32), the auth secret (16), then
 the public key as a 65-byte uncompressed point, which Android has no
 call to work out from the scalar.
@@ -2346,8 +2405,12 @@ they are, under Robolectric like the composer's:
 cd mobile/android && ./gradlew :stoop-push-keys:testDebugUnitTest
 ```
 
-A case added to one side belongs in the other. The same run tests the
-key files and the store (the file layout, what reads as "no keys", a
+A case added to one side belongs in the other. The same run tests
+what a message becomes (`PushNotificationTests.kt`: each payload
+fixture sealed as the server seals it, the identifier for each kind,
+every case that shows nothing, the mirror missing); the service around
+it, which only receives and posts, is checked on a phone. It also
+tests the key files and the store (the file layout, what reads as "no keys", a
 write replacing a file whole), with a cipher of the test's own where a
 phone has the Android Keystore, which the JVM has not: that the
 Keystore's key seals and opens is checked on a phone. Like the Swift
