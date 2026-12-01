@@ -73,7 +73,7 @@ const second = (signal?: AbortSignal) =>
 // signal aborts. A read that fails is one that has not seen it yet.
 export async function waitForInstanceIcon(
   fileId: string,
-  readStatus: () => Promise<{ instanceIconFileId: string }>,
+  readStatus: (signal?: AbortSignal) => Promise<{ instanceIconFileId: string }>,
   {
     tries = 20,
     wait = second,
@@ -88,7 +88,7 @@ export async function waitForInstanceIcon(
     if (attempt > 0) await wait(signal);
     if (signal?.aborted) return false;
     try {
-      const status = await readStatus();
+      const status = await readStatus(signal);
       if (status.instanceIconFileId === fileId) return true;
     } catch {
       // Not yet.

@@ -52,16 +52,19 @@ export function ServerIconSetting() {
       const { fileId } = await filesClient.uploadInstanceIcon({ data: bytes });
       let applied = false;
       try {
+        // Each read is given up on after a few seconds, so a stalled one
+        // cannot hold the buttons.
         applied = await waitForInstanceIcon(
           fileId,
-          () => instanceClient.getInstanceStatus({}),
+          (signal) =>
+            instanceClient.getInstanceStatus({}, { signal, timeoutMs: 4000 }),
           { signal: wait.signal },
         );
         refocus.current = applied;
       } finally {
         // A refetch, not a write of what the wait read: whatever the
-        // server says last is what shows.
-        await queryClient.invalidateQueries({
+        // server says last is what shows. Not waited for.
+        void queryClient.invalidateQueries({
           queryKey: instanceStatusQuery.queryKey,
         });
       }

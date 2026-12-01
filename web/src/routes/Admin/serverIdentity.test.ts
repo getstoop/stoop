@@ -151,6 +151,17 @@ describe("waitForInstanceIcon", () => {
     expect(status.reads()).toBe(1);
   });
 
+  it("hands each read the signal, so leaving cancels one in flight", async () => {
+    const controller = new AbortController();
+    const seen: (AbortSignal | undefined)[] = [];
+    const read = async (signal?: AbortSignal) => {
+      seen.push(signal);
+      return { instanceIconFileId: "new" };
+    };
+    await waitForInstanceIcon("new", read, { signal: controller.signal });
+    expect(seen).toEqual([controller.signal]);
+  });
+
   it("cuts its own wait short on abort", async () => {
     const status = statuses("old");
     const controller = new AbortController();
