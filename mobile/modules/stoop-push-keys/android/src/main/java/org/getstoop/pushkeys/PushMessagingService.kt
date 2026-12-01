@@ -33,8 +33,9 @@ class PushMessagingService : ExpoFirebaseMessagingService() {
       val notification = PushNotification.of(body, PushFiles.candidates(this), mirror) ?: return
       ensureChannel()
       post(notification)
-    } catch (_: Exception) {
-      // Anyone can send a message: it is no notification, never a crash.
+    } catch (_: Throwable) {
+      // Anyone can send a message: whatever it throws, an Error
+      // included, it is no notification, never a crash.
     }
   }
 
@@ -50,9 +51,10 @@ class PushMessagingService : ExpoFirebaseMessagingService() {
 
   // The request the library builds for the app's own
   // scheduleNotificationAsync with a channel trigger
-  // (mobile/src/notifications/present.ts), received the same way: in
-  // front, the app's notification handler decides; otherwise it is
-  // presented at once.
+  // (mobile/src/notifications/present.ts), presented at once in every
+  // state, the app in front or not. The app's notification handler is
+  // not asked: it always says show, and it can't answer while the app
+  // is still starting.
   private fun post(notification: PushNotification) {
     val content = NotificationContent.Builder()
       .setTitle(notification.title)
@@ -64,7 +66,7 @@ class PushMessagingService : ExpoFirebaseMessagingService() {
       .setAutoDismiss(true)
       .build()
     val request = NotificationRequest(notification.identifier, content, ChannelAwareTrigger(CHANNEL_ID))
-    NotificationsService.receive(this, Notification(request))
+    NotificationsService.present(this, Notification(request))
   }
 
   private companion object {

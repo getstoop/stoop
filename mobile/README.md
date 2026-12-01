@@ -1747,8 +1747,10 @@ The JavaScript is the same (`src/push`); what differs is under it, in
 - It is posted through expo-notifications, as the request the app's
   own `present.ts` makes: to the channel `activity`, with the default
   sound, the subtitle as Android's sub text, the icon and colour of
-  `app.json`, and no badge. In front, the app's notification handler
-  shows it; otherwise the library presents it at once. The service
+  `app.json`, and no badge. It is presented at once in every state,
+  the app in front, in the background or closed, without asking the
+  app's notification handler, which always says show and can't answer
+  while the app is still starting. The service
   makes the channel first when the process started for the message
   and the app has not made it yet, with `channel.ts`'s name and
   importance, and leaves one that exists as the person set it. The
@@ -1757,10 +1759,6 @@ The JavaScript is the same (`src/push`); what differs is under it, in
   on an Expo upgrade. The module compiles against the
   `firebase-messaging` version expo-notifications declares
   (`build.gradle`) and ships none of its own.
-- A push that arrives in the moment between the app coming to the
-  front and its JavaScript starting is not shown: the library hands a
-  foreground notification to JavaScript alone. The activity list and
-  the badges have it.
 - Sending a push by hand goes through the relay, with the relay
   repo's tool, run there:
 
