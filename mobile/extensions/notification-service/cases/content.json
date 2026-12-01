@@ -1,8 +1,9 @@
 {
   "about": [
-    "What a notification says for a push payload, run by both sides so the words cannot drift:",
-    "mobile/src/notifications/content.cases.test.ts (the app's notificationContent) and",
-    "Tests/StoopPushTests/ContentCasesTests.swift (the extension's PushWords).",
+    "What a notification says for a push payload, run by every side so the words cannot drift:",
+    "mobile/src/notifications/content.cases.test.ts (the app's notificationContent),",
+    "Tests/StoopPushTests/ContentCasesTests.swift (the extension's PushWords) and",
+    "mobile/modules/stoop-push-keys/android's ContentCasesTests.kt (the same in Kotlin).",
     "fixture names a payload in internal/push/testdata; change replaces fields of it.",
     "settings: showText is the phone's Show message text switch; manyServers, more than one",
     "server saved; manySpaces, the account in more than one space on that server.",

@@ -1,0 +1,29 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'org.getstoop'
+version = '0.0.1'
+
+android {
+  namespace "org.getstoop.pushkeys"
+  defaultConfig {
+    versionCode 1
+    versionName "0.0.1"
+  }
+  testOptions {
+    // The tests read the server's payload fixtures and the wording cases
+    // where the repo keeps them.
+    unitTests.all {
+      it.systemProperty 'stoop.repo', file('../../../..').absolutePath
+    }
+  }
+}
+
+dependencies {
+  // Robolectric gives org.json and android.util.Base64 a real
+  // implementation on the JVM (src/test): no emulator needed.
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.robolectric:robolectric:4.17'
+}
