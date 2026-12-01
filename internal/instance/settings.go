@@ -93,6 +93,10 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 	if err != nil {
 		return nil, err
 	}
+	icon, err := s.InstanceIcon(ctx)
+	if err != nil {
+		return nil, err
+	}
 	incoming, err := s.readBool(ctx, keyWebhooksIncoming, true)
 	if err != nil {
 		return nil, err
@@ -148,9 +152,10 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 		SpaceCreation: spaceCreations.toProto(sc), StorageQuotaBytes: quota,
 		LoginProviders: summaries, PasswordSignIn: passwordSignIns.toProto(PasswordSignIn(pw)),
 		MaxUploadBytes: maxUpload, InstanceName: name, InstanceDescription: description,
-		UploadPartBytes:   s.uploadPartBytes,
-		PersonalTokens:    personalTokenSettings.toProto(TokenSetting(tokens)),
-		WebhooksAvailable: s.webhooksEnv, WebhooksIncoming: incoming, WebhooksOutgoing: outgoing,
+		InstanceIconFileId: icon,
+		UploadPartBytes:    s.uploadPartBytes,
+		PersonalTokens:     personalTokenSettings.toProto(TokenSetting(tokens)),
+		WebhooksAvailable:  s.webhooksEnv, WebhooksIncoming: incoming, WebhooksOutgoing: outgoing,
 		WebhooksAllowPrivateTargets: private, SelfDeletion: selfDeletion,
 		SessionLifetimeDays:  int32(sessionDays),
 		LinkPreviews:         previews,

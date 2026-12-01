@@ -99,7 +99,7 @@ people who joined.
 
 | Procedure | Notes |
 | --------- | ----- |
-| `GetInstanceStatus` | **Public.** What the setup and login screens need before anyone has an account: `needs_setup`, the registration and space-creation policies, the public URL invite links are built from, the login-provider summaries, whether the password form is offered, and the effective upload caps (so a client refuses an oversized file before sending it). |
+| `GetInstanceStatus` | **Public.** What the setup and login screens need before anyone has an account: `needs_setup`, the registration and space-creation policies, the public URL invite links are built from, the login-provider summaries, whether the password form is offered, the server's name, description and icon file id, and the effective upload caps (so a client refuses an oversized file before sending it). |
 | `UpdateSettings` | Admins. Registration policy, space-creation policy, upload limit, storage quota, password sign-in, personal tokens, session lifetime, instance name, self-deletion, message and attachment retention, the webhook switches. |
 | `PreviewRetention` | Admins. How many messages or attachments a retention setting would delete, before it is saved. |
 | `ListUsers`, `SetUserRole`, `SetUserActive`, `ResetUserPassword`, `RenameUser`, `SetUsernameFrozen`, `ClearUserProfile` | Admins. The user administration tab; each is backed by the `UserAdmin` port into auth. Each user carries its `kind` and whether it is the `owner`; a password reset or a username freeze on a bot is refused, and demoting, deactivating or resetting the owner is refused. `RenameUser` and `ClearUserProfile` need the caller to outrank the account: the owner over admins, admins over members. |
@@ -116,7 +116,9 @@ people who joined.
 
 `UploadAvatar`, `UploadBotAvatar` (a bot's, by an instance admin),
 `UploadSpaceIcon` (bytes ride inside the request; 2 MB cap),
-`GetStorageUsage`, `SweepFiles` (admins).
+`UploadInstanceIcon` and `RemoveInstanceIcon` (the server's own icon;
+admins, with `instance.settings.manage`), `GetStorageUsage`, `SweepFiles`
+(admins).
 
 ### `stoop.voice.v1.VoiceService`
 

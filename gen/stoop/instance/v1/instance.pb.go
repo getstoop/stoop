@@ -350,8 +350,12 @@ type GetInstanceStatusResponse struct {
 	// A short public line about this server, shown beside its name. Empty
 	// when the operator wrote none.
 	InstanceDescription string `protobuf:"bytes,25,opt,name=instance_description,json=instanceDescription,proto3" json:"instance_description,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// The server icon's file id; empty when it has none. GET /files/{id}
+	// serves it with or without a session. Set with
+	// FileService.UploadInstanceIcon, and a new icon has a new id.
+	InstanceIconFileId string `protobuf:"bytes,26,opt,name=instance_icon_file_id,json=instanceIconFileId,proto3" json:"instance_icon_file_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GetInstanceStatusResponse) Reset() {
@@ -555,6 +559,13 @@ func (x *GetInstanceStatusResponse) GetUploadPartBytes() int64 {
 func (x *GetInstanceStatusResponse) GetInstanceDescription() string {
 	if x != nil {
 		return x.InstanceDescription
+	}
+	return ""
+}
+
+func (x *GetInstanceStatusResponse) GetInstanceIconFileId() string {
+	if x != nil {
+		return x.InstanceIconFileId
 	}
 	return ""
 }
@@ -2354,7 +2365,7 @@ var File_stoop_instance_v1_instance_proto protoreflect.FileDescriptor
 const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\n" +
 	" stoop/instance/v1/instance.proto\x12\x11stoop.instance.v1\x1a\x18stoop/auth/v1/auth.proto\x1a#stoop/instance/v1/diagnostics.proto\x1a\x1dstoop/instance/v1/email.proto\x1a!stoop/instance/v1/providers.proto\x1a$stoop/instance/v1/reachability.proto\x1a\x1cstoop/instance/v1/user.proto\"\x1a\n" +
-	"\x18GetInstanceStatusRequest\"\xc2\n" +
+	"\x18GetInstanceStatusRequest\"\xf5\n" +
 	"\n" +
 	"\x19GetInstanceStatusResponse\x12\x1f\n" +
 	"\vneeds_setup\x18\x01 \x01(\bR\n" +
@@ -2384,7 +2395,8 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x14link_preview_html_mb\x18\x16 \x01(\x05R\x11linkPreviewHtmlMb\x12#\n" +
 	"\rlink_previews\x18\x17 \x01(\bR\flinkPreviews\x12*\n" +
 	"\x11upload_part_bytes\x18\x18 \x01(\x03R\x0fuploadPartBytes\x121\n" +
-	"\x14instance_description\x18\x19 \x01(\tR\x13instanceDescription\"\xf3\v\n" +
+	"\x14instance_description\x18\x19 \x01(\tR\x13instanceDescription\x121\n" +
+	"\x15instance_icon_file_id\x18\x1a \x01(\tR\x12instanceIconFileId\"\xf3\v\n" +
 	"\x15UpdateSettingsRequest\x12[\n" +
 	"\x13registration_policy\x18\x01 \x01(\x0e2%.stoop.instance.v1.RegistrationPolicyH\x00R\x12registrationPolicy\x88\x01\x01\x12R\n" +
 	"\x0espace_creation\x18\x02 \x01(\x0e2&.stoop.instance.v1.SpaceCreationPolicyH\x01R\rspaceCreation\x88\x01\x01\x123\n" +

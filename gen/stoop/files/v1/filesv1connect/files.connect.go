@@ -42,6 +42,12 @@ const (
 	// FileServiceUploadSpaceIconProcedure is the fully-qualified name of the FileService's
 	// UploadSpaceIcon RPC.
 	FileServiceUploadSpaceIconProcedure = "/stoop.files.v1.FileService/UploadSpaceIcon"
+	// FileServiceUploadInstanceIconProcedure is the fully-qualified name of the FileService's
+	// UploadInstanceIcon RPC.
+	FileServiceUploadInstanceIconProcedure = "/stoop.files.v1.FileService/UploadInstanceIcon"
+	// FileServiceRemoveInstanceIconProcedure is the fully-qualified name of the FileService's
+	// RemoveInstanceIcon RPC.
+	FileServiceRemoveInstanceIconProcedure = "/stoop.files.v1.FileService/RemoveInstanceIcon"
 	// FileServiceGetStorageUsageProcedure is the fully-qualified name of the FileService's
 	// GetStorageUsage RPC.
 	FileServiceGetStorageUsageProcedure = "/stoop.files.v1.FileService/GetStorageUsage"
@@ -59,6 +65,13 @@ type FileServiceClient interface {
 	UploadBotAvatar(context.Context, *connect.Request[v1.UploadBotAvatarRequest]) (*connect.Response[v1.UploadBotAvatarResponse], error)
 	// UploadSpaceIcon sets a space's icon (512 px). Requires manage_space.
 	UploadSpaceIcon(context.Context, *connect.Request[v1.UploadSpaceIconRequest]) (*connect.Response[v1.UploadSpaceIconResponse], error)
+	// UploadInstanceIcon sets this server's icon (512 px), shown beside its
+	// name. Requires instance.settings.manage.
+	UploadInstanceIcon(context.Context, *connect.Request[v1.UploadInstanceIconRequest]) (*connect.Response[v1.UploadInstanceIconResponse], error)
+	// RemoveInstanceIcon leaves this server with no icon and deletes the
+	// file. Requires instance.settings.manage. Removing when there is none
+	// succeeds.
+	RemoveInstanceIcon(context.Context, *connect.Request[v1.RemoveInstanceIconRequest]) (*connect.Response[v1.RemoveInstanceIconResponse], error)
 	// GetStorageUsage reports how much upload storage is in use and the
 	// instance's quota. Instance admins only.
 	GetStorageUsage(context.Context, *connect.Request[v1.GetStorageUsageRequest]) (*connect.Response[v1.GetStorageUsageResponse], error)
@@ -97,6 +110,18 @@ func NewFileServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(fileServiceMethods.ByName("UploadSpaceIcon")),
 			connect.WithClientOptions(opts...),
 		),
+		uploadInstanceIcon: connect.NewClient[v1.UploadInstanceIconRequest, v1.UploadInstanceIconResponse](
+			httpClient,
+			baseURL+FileServiceUploadInstanceIconProcedure,
+			connect.WithSchema(fileServiceMethods.ByName("UploadInstanceIcon")),
+			connect.WithClientOptions(opts...),
+		),
+		removeInstanceIcon: connect.NewClient[v1.RemoveInstanceIconRequest, v1.RemoveInstanceIconResponse](
+			httpClient,
+			baseURL+FileServiceRemoveInstanceIconProcedure,
+			connect.WithSchema(fileServiceMethods.ByName("RemoveInstanceIcon")),
+			connect.WithClientOptions(opts...),
+		),
 		getStorageUsage: connect.NewClient[v1.GetStorageUsageRequest, v1.GetStorageUsageResponse](
 			httpClient,
 			baseURL+FileServiceGetStorageUsageProcedure,
@@ -114,11 +139,13 @@ func NewFileServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // fileServiceClient implements FileServiceClient.
 type fileServiceClient struct {
-	uploadAvatar    *connect.Client[v1.UploadAvatarRequest, v1.UploadAvatarResponse]
-	uploadBotAvatar *connect.Client[v1.UploadBotAvatarRequest, v1.UploadBotAvatarResponse]
-	uploadSpaceIcon *connect.Client[v1.UploadSpaceIconRequest, v1.UploadSpaceIconResponse]
-	getStorageUsage *connect.Client[v1.GetStorageUsageRequest, v1.GetStorageUsageResponse]
-	sweepFiles      *connect.Client[v1.SweepFilesRequest, v1.SweepFilesResponse]
+	uploadAvatar       *connect.Client[v1.UploadAvatarRequest, v1.UploadAvatarResponse]
+	uploadBotAvatar    *connect.Client[v1.UploadBotAvatarRequest, v1.UploadBotAvatarResponse]
+	uploadSpaceIcon    *connect.Client[v1.UploadSpaceIconRequest, v1.UploadSpaceIconResponse]
+	uploadInstanceIcon *connect.Client[v1.UploadInstanceIconRequest, v1.UploadInstanceIconResponse]
+	removeInstanceIcon *connect.Client[v1.RemoveInstanceIconRequest, v1.RemoveInstanceIconResponse]
+	getStorageUsage    *connect.Client[v1.GetStorageUsageRequest, v1.GetStorageUsageResponse]
+	sweepFiles         *connect.Client[v1.SweepFilesRequest, v1.SweepFilesResponse]
 }
 
 // UploadAvatar calls stoop.files.v1.FileService.UploadAvatar.
@@ -134,6 +161,16 @@ func (c *fileServiceClient) UploadBotAvatar(ctx context.Context, req *connect.Re
 // UploadSpaceIcon calls stoop.files.v1.FileService.UploadSpaceIcon.
 func (c *fileServiceClient) UploadSpaceIcon(ctx context.Context, req *connect.Request[v1.UploadSpaceIconRequest]) (*connect.Response[v1.UploadSpaceIconResponse], error) {
 	return c.uploadSpaceIcon.CallUnary(ctx, req)
+}
+
+// UploadInstanceIcon calls stoop.files.v1.FileService.UploadInstanceIcon.
+func (c *fileServiceClient) UploadInstanceIcon(ctx context.Context, req *connect.Request[v1.UploadInstanceIconRequest]) (*connect.Response[v1.UploadInstanceIconResponse], error) {
+	return c.uploadInstanceIcon.CallUnary(ctx, req)
+}
+
+// RemoveInstanceIcon calls stoop.files.v1.FileService.RemoveInstanceIcon.
+func (c *fileServiceClient) RemoveInstanceIcon(ctx context.Context, req *connect.Request[v1.RemoveInstanceIconRequest]) (*connect.Response[v1.RemoveInstanceIconResponse], error) {
+	return c.removeInstanceIcon.CallUnary(ctx, req)
 }
 
 // GetStorageUsage calls stoop.files.v1.FileService.GetStorageUsage.
@@ -156,6 +193,13 @@ type FileServiceHandler interface {
 	UploadBotAvatar(context.Context, *connect.Request[v1.UploadBotAvatarRequest]) (*connect.Response[v1.UploadBotAvatarResponse], error)
 	// UploadSpaceIcon sets a space's icon (512 px). Requires manage_space.
 	UploadSpaceIcon(context.Context, *connect.Request[v1.UploadSpaceIconRequest]) (*connect.Response[v1.UploadSpaceIconResponse], error)
+	// UploadInstanceIcon sets this server's icon (512 px), shown beside its
+	// name. Requires instance.settings.manage.
+	UploadInstanceIcon(context.Context, *connect.Request[v1.UploadInstanceIconRequest]) (*connect.Response[v1.UploadInstanceIconResponse], error)
+	// RemoveInstanceIcon leaves this server with no icon and deletes the
+	// file. Requires instance.settings.manage. Removing when there is none
+	// succeeds.
+	RemoveInstanceIcon(context.Context, *connect.Request[v1.RemoveInstanceIconRequest]) (*connect.Response[v1.RemoveInstanceIconResponse], error)
 	// GetStorageUsage reports how much upload storage is in use and the
 	// instance's quota. Instance admins only.
 	GetStorageUsage(context.Context, *connect.Request[v1.GetStorageUsageRequest]) (*connect.Response[v1.GetStorageUsageResponse], error)
@@ -190,6 +234,18 @@ func NewFileServiceHandler(svc FileServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(fileServiceMethods.ByName("UploadSpaceIcon")),
 		connect.WithHandlerOptions(opts...),
 	)
+	fileServiceUploadInstanceIconHandler := connect.NewUnaryHandler(
+		FileServiceUploadInstanceIconProcedure,
+		svc.UploadInstanceIcon,
+		connect.WithSchema(fileServiceMethods.ByName("UploadInstanceIcon")),
+		connect.WithHandlerOptions(opts...),
+	)
+	fileServiceRemoveInstanceIconHandler := connect.NewUnaryHandler(
+		FileServiceRemoveInstanceIconProcedure,
+		svc.RemoveInstanceIcon,
+		connect.WithSchema(fileServiceMethods.ByName("RemoveInstanceIcon")),
+		connect.WithHandlerOptions(opts...),
+	)
 	fileServiceGetStorageUsageHandler := connect.NewUnaryHandler(
 		FileServiceGetStorageUsageProcedure,
 		svc.GetStorageUsage,
@@ -210,6 +266,10 @@ func NewFileServiceHandler(svc FileServiceHandler, opts ...connect.HandlerOption
 			fileServiceUploadBotAvatarHandler.ServeHTTP(w, r)
 		case FileServiceUploadSpaceIconProcedure:
 			fileServiceUploadSpaceIconHandler.ServeHTTP(w, r)
+		case FileServiceUploadInstanceIconProcedure:
+			fileServiceUploadInstanceIconHandler.ServeHTTP(w, r)
+		case FileServiceRemoveInstanceIconProcedure:
+			fileServiceRemoveInstanceIconHandler.ServeHTTP(w, r)
 		case FileServiceGetStorageUsageProcedure:
 			fileServiceGetStorageUsageHandler.ServeHTTP(w, r)
 		case FileServiceSweepFilesProcedure:
@@ -233,6 +293,14 @@ func (UnimplementedFileServiceHandler) UploadBotAvatar(context.Context, *connect
 
 func (UnimplementedFileServiceHandler) UploadSpaceIcon(context.Context, *connect.Request[v1.UploadSpaceIconRequest]) (*connect.Response[v1.UploadSpaceIconResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.files.v1.FileService.UploadSpaceIcon is not implemented"))
+}
+
+func (UnimplementedFileServiceHandler) UploadInstanceIcon(context.Context, *connect.Request[v1.UploadInstanceIconRequest]) (*connect.Response[v1.UploadInstanceIconResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.files.v1.FileService.UploadInstanceIcon is not implemented"))
+}
+
+func (UnimplementedFileServiceHandler) RemoveInstanceIcon(context.Context, *connect.Request[v1.RemoveInstanceIconRequest]) (*connect.Response[v1.RemoveInstanceIconResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.files.v1.FileService.RemoveInstanceIcon is not implemented"))
 }
 
 func (UnimplementedFileServiceHandler) GetStorageUsage(context.Context, *connect.Request[v1.GetStorageUsageRequest]) (*connect.Response[v1.GetStorageUsageResponse], error) {

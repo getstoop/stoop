@@ -2,7 +2,7 @@
 
 Two things hold your data: the Postgres database and the uploads directory
 (`STOOP_STORAGE_DIR`; the `stoop-data` volume in the compose file), which
-holds avatars, space icons, message attachments and link preview images.
+holds avatars, space icons, the server's icon, message attachments and link preview images.
 Back up both — a database dump alone restores every message but points at
 files that are gone. LiveKit holds no state.
 

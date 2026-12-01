@@ -35,6 +35,9 @@ func (s *Service) Handler() http.Handler {
 			if code := r.URL.Query().Get("invite"); code != "" && s.serveInviteIcon(w, r, code) {
 				return
 			}
+			if s.serveInstanceIcon(w, r) {
+				return
+			}
 			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return
 		}
@@ -182,6 +185,10 @@ func (s *Service) mayDownload(ctx context.Context, id authctx.Identity, f dbgen.
 	switch Kind(f.Kind) {
 	case KindAvatar, KindLinkPreview:
 		return true, nil
+	case KindInstanceIcon:
+		// Only the icon in force, the rule for someone not signed in.
+		current, err := s.currentInstanceIcon(ctx)
+		return current != "" && f.ID == current, err
 	case KindSpaceIcon, KindAttachment:
 		if f.SpaceID == nil {
 			if Kind(f.Kind) != KindAttachment || !authctx.Covers(ctx, authctx.DMsRead) {

@@ -1,7 +1,8 @@
 // Package files owns uploaded files: the files table, the upload RPCs, and
 // the GET /files/{id} download handler. Bytes live in a blob.Store — the
 // only thing that touches storage — and the modules that display a file
-// (auth for avatars, chat for space icons) keep a pointer to the current
+// (auth for avatars, chat for space icons, instance for the server's icon)
+// keep a pointer to the current
 // one, set through the ports below. Nothing else knows where bytes live.
 package files
 
@@ -32,6 +33,9 @@ const (
 	KindAvatar     Kind = "avatar"
 	KindSpaceIcon  Kind = "space_icon"
 	KindAttachment Kind = "attachment"
+	// KindInstanceIcon is the server's own icon. The current one is
+	// visible to anyone, signed in or not (instance_icon.go).
+	KindInstanceIcon Kind = "instance_icon"
 	// KindLinkPreview is a page's preview image, fetched and re-encoded by
 	// the server for link unfurling. Visible to any signed-in user.
 	KindLinkPreview Kind = "link_preview"
@@ -150,8 +154,10 @@ type Service struct {
 	spaces   Spaces
 	sessions SessionVerifier
 	policy   Policy
-	grace    time.Duration
-	inflight *inflight
+	// instanceIcon is nil until UseInstanceIcon (instance_icon.go).
+	instanceIcon InstanceIcon
+	grace        time.Duration
+	inflight     *inflight
 	// uploads is what this process remembers of chunked uploads still
 	// arriving: a lock and a running hash each (upload_state.go).
 	uploads *uploadStates

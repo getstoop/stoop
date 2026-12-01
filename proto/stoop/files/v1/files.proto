@@ -7,7 +7,7 @@ package stoop.files.v1;
 // phase-1 upload is capped at 2 MB, so a second transport for multipart
 // isn't worth its surface. Downloads are plain HTTP: GET /files/{id},
 // authorised per file kind (avatars: any signed-in user; space icons:
-// members of the space).
+// members of the space; the server's own icon: anyone, signed in or not).
 //
 // Avatars and icons are image-only. The server sniffs the bytes (the
 // client's type and filename are ignored), decodes PNG / JPEG / GIF /
@@ -22,6 +22,13 @@ service FileService {
   rpc UploadBotAvatar(UploadBotAvatarRequest) returns (UploadBotAvatarResponse) {}
   // UploadSpaceIcon sets a space's icon (512 px). Requires manage_space.
   rpc UploadSpaceIcon(UploadSpaceIconRequest) returns (UploadSpaceIconResponse) {}
+  // UploadInstanceIcon sets this server's icon (512 px), shown beside its
+  // name. Requires instance.settings.manage.
+  rpc UploadInstanceIcon(UploadInstanceIconRequest) returns (UploadInstanceIconResponse) {}
+  // RemoveInstanceIcon leaves this server with no icon and deletes the
+  // file. Requires instance.settings.manage. Removing when there is none
+  // succeeds.
+  rpc RemoveInstanceIcon(RemoveInstanceIconRequest) returns (RemoveInstanceIconResponse) {}
   // GetStorageUsage reports how much upload storage is in use and the
   // instance's quota. Instance admins only.
   rpc GetStorageUsage(GetStorageUsageRequest) returns (GetStorageUsageResponse) {}
@@ -81,3 +88,19 @@ message UploadSpaceIconResponse {
   // The new icon's file id; fetch it at GET /files/{file_id}.
   string file_id = 1;
 }
+
+message UploadInstanceIconRequest {
+  // The image bytes as picked by the admin, at most 2 MB.
+  bytes data = 1;
+}
+
+message UploadInstanceIconResponse {
+  // The new icon's file id. It is not the server's icon yet: once the
+  // server has re-encoded it, GetInstanceStatus.instance_icon_file_id
+  // carries this id and GET /files/{file_id} serves it.
+  string file_id = 1;
+}
+
+message RemoveInstanceIconRequest {}
+
+message RemoveInstanceIconResponse {}
