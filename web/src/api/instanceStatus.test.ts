@@ -62,6 +62,35 @@ describe("refreshInstanceStatus", () => {
     expect(state?.data).toBe(held);
   });
 
+  it("reads again when asked while one is under way", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(INSTANCE_STATUS_KEY, status("Old."));
+    const answers = [status("Old."), status("New.")];
+    let reads = 0;
+    let release = () => {};
+    const read = async () => {
+      const answer = answers[reads++];
+      if (reads === 1) {
+        await new Promise<void>((go) => {
+          release = go;
+        });
+      }
+      return answer;
+    };
+    // The first read left before the change; the second is asked for
+    // after it, and the first lands before the second has been made.
+    const first = refreshInstanceStatus(queryClient, read);
+    const second = refreshInstanceStatus(queryClient, read);
+    release();
+    await Promise.all([first, second]);
+    expect(reads).toBe(2);
+    expect(
+      queryClient.getQueryData<{ instanceDescription: string }>(
+        INSTANCE_STATUS_KEY,
+      )?.instanceDescription,
+    ).toBe("New.");
+  });
+
   it("drops an answer older than what the query holds", async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(INSTANCE_STATUS_KEY, status("Old."));

@@ -18,10 +18,40 @@ export function keepUnchangedStatus(
     : next;
 }
 
+// The refresh under way for a client, and whether another was asked for
+// while it ran.
+const refreshes = new WeakMap<
+  QueryClient,
+  { done: Promise<void>; again: boolean }
+>();
+
 // Reads the status again behind the page's back. It is not a fetch of the
 // query: a read that fails changes nothing, so no page shows an error for
-// it, and one that lands after a newer answer is dropped.
-export async function refreshInstanceStatus(
+// it, and one that lands after a newer answer is dropped. One runs at a
+// time; asked for again meanwhile, it reads once more when it is done, so
+// two refreshes never race each other.
+export function refreshInstanceStatus(
+  queryClient: QueryClient,
+  read: () => Promise<GetInstanceStatusResponse>,
+): Promise<void> {
+  const running = refreshes.get(queryClient);
+  if (running) {
+    running.again = true;
+    return running.done;
+  }
+  const refresh = { done: Promise.resolve(), again: false };
+  refresh.done = (async () => {
+    do {
+      refresh.again = false;
+      await readOnce(queryClient, read);
+    } while (refresh.again);
+    refreshes.delete(queryClient);
+  })();
+  refreshes.set(queryClient, refresh);
+  return refresh.done;
+}
+
+async function readOnce(
   queryClient: QueryClient,
   read: () => Promise<GetInstanceStatusResponse>,
 ): Promise<void> {
