@@ -59,7 +59,8 @@ test("reaching your server, in setup and on the admin page", async ({
   await A.goto("/");
   await A.waitForURL("**/setup");
   await A.locator('input[autocomplete="username"]').fill(`ada${suffix}`);
-  await A.locator('input[type="password"]').fill("correct horse battery");
+  await A.getByLabel("Password", { exact: true }).fill("correct horse battery");
+  await A.getByLabel("Confirm password").fill("correct horse battery");
   await A.locator('button[type="submit"]').click();
   await A.getByLabel("Space name").fill("Stoop HQ");
   await A.locator('button[type="submit"]').click();
