@@ -2,9 +2,11 @@ package instance_test
 
 import (
 	"context"
+	"sync"
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 
 	instancev1 "github.com/getstoop/stoop/gen/stoop/instance/v1"
 	"github.com/getstoop/stoop/internal/db/dbtest"
@@ -55,6 +57,53 @@ func TestInstanceIcon(t *testing.T) {
 		}
 		if got, _ := svc.InstanceIcon(ctx); got != step.set {
 			t.Errorf("after %s InstanceIcon = %q, want %q", step.name, got, step.set)
+		}
+	}
+}
+
+// Moves made at once on a server that never had an icon still take turns:
+// every id but the one left in force is handed back to exactly one caller,
+// which is what lets files delete each replaced file.
+func TestInstanceIconConcurrentFirstSets(t *testing.T) {
+	svc := instance.New(dbtest.New(t), newFakeUsers())
+	ctx := context.Background()
+	const callers = 8
+	ids := make([]string, callers)
+	replaced := make([]string, callers)
+	failures := make([]error, callers)
+	var group sync.WaitGroup
+	for index := range ids {
+		ids[index] = uuid.NewString()
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			replaced[index], failures[index] = svc.SetInstanceIcon(ctx, ids[index])
+		}()
+	}
+	group.Wait()
+	for _, err := range failures {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	inForce, err := svc.InstanceIcon(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handedBack := map[string]int{}
+	for _, previous := range replaced {
+		handedBack[previous]++
+	}
+	if handedBack[""] != 1 {
+		t.Errorf("%d callers were told they replaced nothing, want the first only", handedBack[""])
+	}
+	for _, id := range ids {
+		want := 1
+		if id == inForce {
+			want = 0
+		}
+		if handedBack[id] != want {
+			t.Errorf("id %s was handed back %d times, want %d", id, handedBack[id], want)
 		}
 	}
 }

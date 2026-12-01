@@ -563,7 +563,7 @@ and holds no code, because the sign-in page shows it and
 `GetInstanceStatus`, which is public, already publishes its id beside the
 name and description. The rule (`serveInstanceIcon`) is as narrow as that
 use: the id in the path must be the id the `instance_icon` setting holds
-now, and the file must be ready and of kind `instance_icon`. The id is
+now (compared as ids, so any spelling the signed-in path accepts), and the file must be ready and of kind `instance_icon`. The id is
 compared with the setting before any file is looked up, so every other id,
 whether it is another kind of file, an icon that was replaced, or no file
 at all, gets the same 401 it always got. A replaced or removed icon's file
@@ -665,8 +665,9 @@ The server's icon is a pointer of the same kind kept as an instance
 setting (`instance_icon`, a file id as a JSON string), which no foreign
 key guards. Files is its only writer, and deletes an icon's file only
 after the setting has moved off it. `SetInstanceIcon` reads the old value
-`FOR UPDATE` and writes the new one in one transaction, so each caller
-learns the id it replaced.
+`FOR UPDATE` and writes the new one in one transaction, after inserting an
+empty row if there is none for the lock to hold, so each caller learns the
+id it replaced.
 
 The ordering matters: if the process dies between the two steps, the result
 is an orphaned file — which the sweep collects — rather than a user whose

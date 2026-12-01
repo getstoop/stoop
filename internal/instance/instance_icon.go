@@ -3,10 +3,7 @@ package instance
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/getstoop/stoop/internal/dbgen"
 )
@@ -34,15 +31,18 @@ func (s *Service) SetInstanceIcon(ctx context.Context, fileID string) (previous 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := s.q.WithTx(tx)
+	// The lock below needs a row to hold: a server that never had an icon
+	// gets an empty one first, so two first calls still take turns.
+	none, _ := json.Marshal("")
+	if err := queries.SeedSetting(ctx, dbgen.SeedSettingParams{Key: keyInstanceIcon, Value: none}); err != nil {
+		return "", fmt.Errorf("seed %s: %w", keyInstanceIcon, err)
+	}
 	raw, err := queries.GetSettingForUpdate(ctx, keyInstanceIcon)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-	case err != nil:
+	if err != nil {
 		return "", fmt.Errorf("read %s: %w", keyInstanceIcon, err)
-	default:
-		if err := json.Unmarshal(raw, &previous); err != nil {
-			return "", fmt.Errorf("decode %s: %w", keyInstanceIcon, err)
-		}
+	}
+	if err := json.Unmarshal(raw, &previous); err != nil {
+		return "", fmt.Errorf("decode %s: %w", keyInstanceIcon, err)
 	}
 	next, _ := json.Marshal(fileID)
 	if err := queries.UpsertSetting(ctx, dbgen.UpsertSettingParams{Key: keyInstanceIcon, Value: next}); err != nil {

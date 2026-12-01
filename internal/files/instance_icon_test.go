@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,6 +124,22 @@ func TestInstanceIconIsServedWithoutASession(t *testing.T) {
 	}
 	if got := fix.fetch(t, http.MethodHead, id, "").StatusCode; got != http.StatusOK {
 		t.Errorf("signed out, HEAD: %d", got)
+	}
+	// Another spelling of the id is the same file, as it is signed in.
+	for name, spelling := range map[string]string{
+		"upper case": strings.ToUpper(id),
+		"no hyphens": strings.ReplaceAll(id, "-", ""),
+	} {
+		for _, user := range []string{"", "member"} {
+			if got := fix.get(t, spelling, user).StatusCode; got != http.StatusOK {
+				t.Errorf("as %q, the id in %s: %d, want 200", user, name, got)
+			}
+		}
+	}
+	// An invite code on the request changes nothing: the icon needs none.
+	fix.spaces.invite = "goodcode"
+	for _, code := range []string{"goodcode", "badcode"} {
+		expectServedPNG(t, fix.getWithInvite(t, id, code), files.SpaceIconSize)
 	}
 
 	// Signed out, every other file reads as it always has: a plain 401,

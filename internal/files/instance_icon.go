@@ -87,8 +87,10 @@ func (s *Service) currentInstanceIcon(ctx context.Context) (string, error) {
 // left to the caller's 401 without looking the file up, so the route says
 // nothing about which files exist.
 func (s *Service) serveInstanceIcon(w http.ResponseWriter, r *http.Request) bool {
-	id := r.PathValue("id")
-	if _, err := uuid.Parse(id); err != nil {
+	// Compared as ids, not as text: the signed-in path takes any spelling
+	// of an id the database does, and this one must agree with it.
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
 		return false
 	}
 	current, err := s.currentInstanceIcon(r.Context())
@@ -96,10 +98,13 @@ func (s *Service) serveInstanceIcon(w http.ResponseWriter, r *http.Request) bool
 		s.log.Error("read the server icon for a download", "err", err)
 		return false
 	}
-	if current == "" || id != current {
+	if current == "" {
 		return false
 	}
-	file, err := s.q.GetFile(r.Context(), id)
+	if currentID, err := uuid.Parse(current); err != nil || id != currentID {
+		return false
+	}
+	file, err := s.q.GetFile(r.Context(), id.String())
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
 			s.log.Error("look up file", "file_id", id, "err", err)
