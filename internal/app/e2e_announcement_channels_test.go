@@ -44,4 +44,16 @@ func TestE2EAnnouncementChannel(t *testing.T) {
 	h.rpc(casey, "stoop.chat.v1.ChatService/UpdateChannel", map[string]any{"channelId": news, "postPolicy": "CHANNEL_POST_POLICY_EVERYONE"}).
 		expect(t, "ok")
 	h.send(ada, news, "thanks").expect(t, "ok")
+
+	// Made as one: the same rule from the first moment, and the same
+	// refusal for a private channel that UpdateChannel gives.
+	h.rpc(casey, "stoop.chat.v1.ChatService/CreateChannel", map[string]any{
+		"spaceId": stoop, "name": "captains", "private": true, "postPolicy": "CHANNEL_POST_POLICY_ADMINS",
+	}).expect(t, "failed_precondition", "a private channel can't be an announcement channel")
+	created := h.rpc(casey, "stoop.chat.v1.ChatService/CreateChannel", map[string]any{
+		"spaceId": stoop, "name": "notices", "postPolicy": "CHANNEL_POST_POLICY_ADMINS",
+	}).expect(t, "ok")
+	notices := created.str("channel.id")
+	h.send(ada, notices, "nice!").expect(t, "permission_denied", "announcement channel")
+	h.send(casey, notices, "bins go out on Thursday").expect(t, "ok")
 }

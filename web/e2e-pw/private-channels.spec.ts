@@ -41,7 +41,7 @@ test("a private channel and its people", async ({ browser }) => {
   // ---- Made private: its maker lands in it, on its People panel.
   await A.locator(".channel-group-heading .channel-add:not(.voice)").click();
   await A.getByLabel("Channel name").fill("captains");
-  await A.getByRole("switch").check();
+  await A.getByRole("switch", { name: /^Private/ }).check();
   await A.getByRole("button", { name: "Create", exact: true }).click();
   await expect(A.locator(".channel-header .channel-title")).toHaveText(
     "captains",

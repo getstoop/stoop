@@ -1,5 +1,13 @@
 import type { Page } from "@playwright/test";
-import { acceptDialog, expect, say, seed, signIn, test } from "./lib";
+import {
+  acceptDialog,
+  channelLink,
+  expect,
+  say,
+  seed,
+  signIn,
+  test,
+} from "./lib";
 
 // An announcement channel: the owner turns it on, a member's composer
 // becomes a notice without a reload, the member can still react, and
@@ -56,4 +64,23 @@ test("an announcement channel", async ({ browser }) => {
   await expect(notice(B)).toHaveCount(0);
   await say(B, "thanks");
   await expect(A.locator(".message", { hasText: "thanks" })).toBeVisible();
+
+  // ---- Made as one in the New channel dialog (STOOP-498)
+  await A.locator(".channel-group-heading .channel-add:not(.voice)").click();
+  await A.getByLabel("Channel name").fill("news");
+  await A.getByRole("switch", { name: /^Announcement channel/ }).check();
+  await expect(
+    A.getByRole("switch", { name: /^Private/ }),
+    "it can't be private as well, and the switch says why",
+  ).toBeDisabled();
+  await expect(A.locator(".new-channel-form")).toContainText(
+    "An announcement channel can't be private.",
+  );
+  await A.getByRole("button", { name: "Create", exact: true }).click();
+  await channelLink(B, "news").click();
+  await expect(
+    notice(B),
+    "a member can't post in it from the first moment",
+  ).toContainText("#news is an announcement channel.");
+  await expect(composer(B)).toHaveCount(0);
 });
