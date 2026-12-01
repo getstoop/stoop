@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 // Open modals, in the order they opened.
 const openModals: symbol[] = [];
@@ -53,20 +53,41 @@ export function Modal({
   // Focus moves inside on open — to whatever the content marked
   // autoFocus or data-first-focus, else the first field or button — and
   // back to the opener on close, so a keyboard user is not stranded.
-  // data-first-focus is the one to reach for: autoFocus takes the focus
-  // before this runs, so the opener is no longer known to go back to.
+  // The opener is read in the first render, not in the effect: autoFocus
+  // takes the focus when React commits, which is before any effect runs,
+  // and the effect would remember the dialog's own field. A modal is
+  // mounted to open it, so the first render is the moment it opens. An
+  // opener that has left the page by the close is skipped by focus().
+  // A modal that takes another's place first renders with the focus
+  // inside the one it replaces (or on the body, if that one's button went
+  // disabled), which is no opener to go back to. The outgoing modal's
+  // cleanup runs before this effect and has handed the focus to its own
+  // opener by then, so that is where this one goes back to as well.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  // What had the focus in here. StrictMode runs the effect twice with
+  // its cleanup between, which hands the focus back to the opener; the
+  // second run returns it to where the first left it.
+  const held = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    if (!panel.current?.contains(document.activeElement)) {
+    const active = document.activeElement as HTMLElement | null;
+    const back =
+      opener?.isConnected && opener !== document.body
+        ? opener
+        : panel.current?.contains(active)
+          ? null
+          : active;
+    if (!panel.current?.contains(active)) {
       const first =
+        held.current ??
         panel.current?.querySelector<HTMLElement>("[data-first-focus]") ??
         panel.current?.querySelector<HTMLElement>(
           "input, select, textarea, button:not([aria-label='Close'])",
         );
       (first ?? panel.current)?.focus();
     }
-    return () => opener?.focus();
-  }, []);
+    held.current = document.activeElement as HTMLElement | null;
+    return () => back?.focus();
+  }, [opener]);
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: scrim click-to-close; Escape handled above
