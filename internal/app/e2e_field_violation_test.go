@@ -139,6 +139,7 @@ func TestE2ESettingsFieldViolation(t *testing.T) {
 		field string
 	}{
 		{"blank server name", map[string]any{"instanceName": "  "}, "invalid_argument", "instance_name"},
+		{"a description too long", map[string]any{"instanceDescription": strings.Repeat("x", 161)}, "invalid_argument", "instance_description"},
 		{"two years signed in", map[string]any{"sessionLifetimeDays": 730}, "invalid_argument", "session_lifetime_days"},
 		{"a whole site per preview", map[string]any{"linkPreviewHtmlMb": 64}, "invalid_argument", "link_preview_html_mb"},
 		{"messages kept too long", map[string]any{"messageRetentionDays": 99999}, "invalid_argument", "message_retention_days"},

@@ -347,8 +347,11 @@ type GetInstanceStatusResponse struct {
 	// than this is sent to /files/uploads in parts of at most this size.
 	// 0 means the server has no chunked uploads; use POST /files/upload.
 	UploadPartBytes int64 `protobuf:"varint,24,opt,name=upload_part_bytes,json=uploadPartBytes,proto3" json:"upload_part_bytes,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// A short public line about this server, shown beside its name. Empty
+	// when the operator wrote none.
+	InstanceDescription string `protobuf:"bytes,25,opt,name=instance_description,json=instanceDescription,proto3" json:"instance_description,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *GetInstanceStatusResponse) Reset() {
@@ -549,6 +552,13 @@ func (x *GetInstanceStatusResponse) GetUploadPartBytes() int64 {
 	return 0
 }
 
+func (x *GetInstanceStatusResponse) GetInstanceDescription() string {
+	if x != nil {
+		return x.InstanceDescription
+	}
+	return ""
+}
+
 type UpdateSettingsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unset fields are left unchanged.
@@ -584,8 +594,11 @@ type UpdateSettingsRequest struct {
 	// socks5://host:port; empty means no proxy. Read back by
 	// GetReachability, which only an admin may call.
 	LinkPreviewProxy *string `protobuf:"bytes,17,opt,name=link_preview_proxy,json=linkPreviewProxy,proto3,oneof" json:"link_preview_proxy,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// One line of plain text, at most 160 characters. Trimmed, and a line
+	// break or any other run of whitespace becomes one space. Empty clears it.
+	InstanceDescription *string `protobuf:"bytes,18,opt,name=instance_description,json=instanceDescription,proto3,oneof" json:"instance_description,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *UpdateSettingsRequest) Reset() {
@@ -733,6 +746,13 @@ func (x *UpdateSettingsRequest) GetLinkPreviews() bool {
 func (x *UpdateSettingsRequest) GetLinkPreviewProxy() string {
 	if x != nil && x.LinkPreviewProxy != nil {
 		return *x.LinkPreviewProxy
+	}
+	return ""
+}
+
+func (x *UpdateSettingsRequest) GetInstanceDescription() string {
+	if x != nil && x.InstanceDescription != nil {
+		return *x.InstanceDescription
 	}
 	return ""
 }
@@ -2332,7 +2352,7 @@ var File_stoop_instance_v1_instance_proto protoreflect.FileDescriptor
 const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\n" +
 	" stoop/instance/v1/instance.proto\x12\x11stoop.instance.v1\x1a\x18stoop/auth/v1/auth.proto\x1a#stoop/instance/v1/diagnostics.proto\x1a\x1dstoop/instance/v1/email.proto\x1a!stoop/instance/v1/providers.proto\x1a$stoop/instance/v1/reachability.proto\x1a\x1cstoop/instance/v1/user.proto\"\x1a\n" +
-	"\x18GetInstanceStatusRequest\"\x8f\n" +
+	"\x18GetInstanceStatusRequest\"\xc2\n" +
 	"\n" +
 	"\x19GetInstanceStatusResponse\x12\x1f\n" +
 	"\vneeds_setup\x18\x01 \x01(\bR\n" +
@@ -2361,7 +2381,8 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x18password_reset_available\x18\x15 \x01(\bR\x16passwordResetAvailable\x12/\n" +
 	"\x14link_preview_html_mb\x18\x16 \x01(\x05R\x11linkPreviewHtmlMb\x12#\n" +
 	"\rlink_previews\x18\x17 \x01(\bR\flinkPreviews\x12*\n" +
-	"\x11upload_part_bytes\x18\x18 \x01(\x03R\x0fuploadPartBytes\"\xa2\v\n" +
+	"\x11upload_part_bytes\x18\x18 \x01(\x03R\x0fuploadPartBytes\x121\n" +
+	"\x14instance_description\x18\x19 \x01(\tR\x13instanceDescription\"\xf3\v\n" +
 	"\x15UpdateSettingsRequest\x12[\n" +
 	"\x13registration_policy\x18\x01 \x01(\x0e2%.stoop.instance.v1.RegistrationPolicyH\x00R\x12registrationPolicy\x88\x01\x01\x12R\n" +
 	"\x0espace_creation\x18\x02 \x01(\x0e2&.stoop.instance.v1.SpaceCreationPolicyH\x01R\rspaceCreation\x88\x01\x01\x123\n" +
@@ -2381,7 +2402,8 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x19attachment_retention_days\x18\x0e \x01(\x05H\rR\x17attachmentRetentionDays\x88\x01\x01\x124\n" +
 	"\x14link_preview_html_mb\x18\x0f \x01(\x05H\x0eR\x11linkPreviewHtmlMb\x88\x01\x01\x12(\n" +
 	"\rlink_previews\x18\x10 \x01(\bH\x0fR\flinkPreviews\x88\x01\x01\x121\n" +
-	"\x12link_preview_proxy\x18\x11 \x01(\tH\x10R\x10linkPreviewProxy\x88\x01\x01B\x16\n" +
+	"\x12link_preview_proxy\x18\x11 \x01(\tH\x10R\x10linkPreviewProxy\x88\x01\x01\x126\n" +
+	"\x14instance_description\x18\x12 \x01(\tH\x11R\x13instanceDescription\x88\x01\x01B\x16\n" +
 	"\x14_registration_policyB\x11\n" +
 	"\x0f_space_creationB\x16\n" +
 	"\x14_storage_quota_bytesB\x13\n" +
@@ -2398,7 +2420,8 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x1a_attachment_retention_daysB\x17\n" +
 	"\x15_link_preview_html_mbB\x10\n" +
 	"\x0e_link_previewsB\x15\n" +
-	"\x13_link_preview_proxy\"\x8b\x01\n" +
+	"\x13_link_preview_proxyB\x17\n" +
+	"\x15_instance_description\"\x8b\x01\n" +
 	"\x17PreviewRetentionRequest\x124\n" +
 	"\x16message_retention_days\x18\x01 \x01(\x05R\x14messageRetentionDays\x12:\n" +
 	"\x19attachment_retention_days\x18\x02 \x01(\x05R\x17attachmentRetentionDays\"\x83\x01\n" +
