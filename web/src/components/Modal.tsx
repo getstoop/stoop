@@ -58,13 +58,25 @@ export function Modal({
   // and the effect would remember the dialog's own field. A modal is
   // mounted to open it, so the first render is the moment it opens. An
   // opener that has left the page by the close is skipped by focus().
+  // A modal that takes another's place first renders with the focus
+  // inside the one it replaces (or on the body, if that one's button went
+  // disabled), which is no opener to go back to. The outgoing modal's
+  // cleanup runs before this effect and has handed the focus to its own
+  // opener by then, so that is where this one goes back to as well.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   // What had the focus in here. StrictMode runs the effect twice with
   // its cleanup between, which hands the focus back to the opener; the
   // second run returns it to where the first left it.
   const held = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (!panel.current?.contains(document.activeElement)) {
+    const active = document.activeElement as HTMLElement | null;
+    const back =
+      opener?.isConnected && opener !== document.body
+        ? opener
+        : panel.current?.contains(active)
+          ? null
+          : active;
+    if (!panel.current?.contains(active)) {
       const first =
         held.current ??
         panel.current?.querySelector<HTMLElement>("[data-first-focus]") ??
@@ -74,7 +86,7 @@ export function Modal({
       (first ?? panel.current)?.focus();
     }
     held.current = document.activeElement as HTMLElement | null;
-    return () => opener?.focus();
+    return () => back?.focus();
   }, [opener]);
 
   return (
