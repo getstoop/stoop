@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { instanceClient } from "../../api/clients";
+import { identityOf } from "../../api/identity";
 import { joinWithInvite } from "../../api/invites";
 import { resetOffered } from "../../api/passwordReset";
 import { hostOf } from "../../api/probe";
@@ -16,6 +17,7 @@ import {
 } from "../../api/signIn";
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import ServerPill from "../../components/ServerPill";
+import ServerTile from "../../components/ServerTile";
 import { useServers } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import ModeToggle, { type Mode } from "./ModeToggle";
@@ -27,6 +29,8 @@ import StatusNotice from "./StatusNotice";
 // new account where the server takes them without an invite. What it
 // offers comes from the server's instance status, as on web's login card
 // (web/src/routes/Login.tsx), and a sign-in is saved for the server here.
+// Over the options the server says which it is: its icon, its name and
+// its description, when it has one.
 // Reached from Invite, it carries the invite code, and joins its space
 // once signed in.
 
@@ -68,8 +72,18 @@ export default function SignIn({ origin, invite }: { origin: string; invite?: st
   }, [origin]);
   useEffect(load, [load]);
 
-  const name = status.state === "ready" ? status.status.instanceName || hostOf(origin) : hostOf(origin);
-  const header = <Stack.Screen options={{ headerTitle: () => <ServerPill origin={origin} name={name} /> }} />;
+  const identity =
+    status.state === "ready"
+      ? identityOf(origin, status.status)
+      : { name: hostOf(origin), iconFileId: "", description: "" };
+  const { name } = identity;
+  const header = (
+    <Stack.Screen
+      options={{
+        headerTitle: () => <ServerPill origin={origin} name={name} iconFileId={identity.iconFileId} />,
+      }}
+    />
+  );
 
   if (status.state !== "ready" || status.status.needsSetup) {
     const notice =
@@ -104,7 +118,7 @@ export default function SignIn({ origin, invite }: { origin: string; invite?: st
 
   const finish = async (token: string) => {
     if (!here.current) return;
-    await signedIn(origin, name, token);
+    await signedIn(origin, identity, token);
     if (invite) {
       // Signed in either way: an invite that fails now (used up since it
       // was checked) is said, and the person still lands on the server.
@@ -155,9 +169,18 @@ export default function SignIn({ origin, invite }: { origin: string; invite?: st
     <View style={[styles.screen, { paddingBottom: (keyboard || insets.bottom) + 8 }]}>
       {header}
       <ScrollView contentContainerStyle={styles.main} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title} accessibilityRole="header">
-          {creating ? `Join ${name}` : `Sign in to ${name}`}
-        </Text>
+        <View style={styles.server}>
+          <ServerTile name={name} origin={origin} iconFileId={identity.iconFileId} size={72} />
+          {/* Read out as what the screen is for, which the name alone doesn't say. */}
+          <Text
+            style={styles.title}
+            accessibilityRole="header"
+            accessibilityLabel={creating ? `Join ${name}` : `Sign in to ${name}`}
+          >
+            {name}
+          </Text>
+          {identity.description !== "" && <Text style={styles.description}>{identity.description}</Text>}
+        </View>
         {canCreate && showForm && (
           <ModeToggle
             mode={mode}
@@ -228,11 +251,24 @@ function makeStyles(theme: Theme) {
       paddingHorizontal: 24,
       paddingBottom: 24,
     },
+    server: {
+      alignItems: "center",
+      gap: 12,
+      paddingBottom: 8,
+    },
     title: {
       color: theme.text,
-      fontSize: tokens.textXl,
-      lineHeight: tokens.textXl * tokens.leadingTight,
+      fontSize: tokens.textDisplay,
+      lineHeight: tokens.textDisplay * tokens.leadingTight,
       fontWeight: "700",
+      textAlign: "center",
+    },
+    description: {
+      maxWidth: 300,
+      color: theme.textMuted,
+      fontSize: tokens.textBody,
+      lineHeight: tokens.textBody * tokens.leadingBody,
+      textAlign: "center",
     },
     error: {
       color: theme.danger,

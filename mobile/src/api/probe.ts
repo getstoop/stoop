@@ -1,5 +1,5 @@
-import { instanceClient } from "./clients";
 import { fetchWithoutCookies } from "./fetch";
+import { type ServerIdentity, serverIdentity } from "./identity";
 
 // Asking a typed address whether it is a Stoop server the app can use,
 // before anyone signs in. The rules follow the desktop app's probe, so
@@ -16,8 +16,8 @@ export const MIN_SERVER_VERSION = "0.24.0";
 const TIMEOUT_MS = 6000;
 
 export type Probe =
-  | { kind: "found"; origin: string; name: string; version: string }
-  | { kind: "too-old"; origin: string; name: string; version: string }
+  | ({ kind: "found"; origin: string; version: string } & ServerIdentity)
+  | ({ kind: "too-old"; origin: string; version: string } & ServerIdentity)
   | { kind: "not-stoop"; detail: string }
   | { kind: "unreachable"; detail: string };
 
@@ -43,7 +43,7 @@ export function hostOf(origin: string): string {
 }
 
 // GET /version says whether the server is Stoop and which version; the
-// instance status gives its name. Aborting `signal` (the address changed)
+// instance status gives its name, icon and description. Aborting `signal` (the address changed)
 // stops both.
 export async function probeServer(origin: string, signal: AbortSignal): Promise<Probe> {
   const host = hostOf(origin);
@@ -86,23 +86,19 @@ export async function probeServer(origin: string, signal: AbortSignal): Promise<
   }
 
   const version = body.version;
-  const name = await instanceName(origin, signal);
-  return { kind: meetsMinimum(version) ? "found" : "too-old", origin, name, version };
+  const identity = await identityOrHost(origin, signal);
+  return { kind: meetsMinimum(version) ? "found" : "too-old", origin, version, ...identity };
 }
 
-// The instance's name, from the RPC the sign-in page uses. Falls back to
-// the host when anything goes wrong; the name is cosmetic.
-async function instanceName(origin: string, signal: AbortSignal): Promise<string> {
+// How the server presents itself, from the RPC the sign-in page uses.
+// Falls back to the host alone when anything goes wrong: all of it is
+// cosmetic.
+async function identityOrHost(origin: string, signal: AbortSignal): Promise<ServerIdentity> {
   try {
-    const status = await instanceClient(origin).getInstanceStatus(
-      {},
-      { signal, timeoutMs: TIMEOUT_MS },
-    );
-    if (status.instanceName) return status.instanceName;
+    return await serverIdentity(origin, signal);
   } catch {
-    // fall through
+    return { name: hostOf(origin), iconFileId: "", description: "" };
   }
-  return hostOf(origin);
 }
 
 // True when the server is at least the minimum. "dev" and anything

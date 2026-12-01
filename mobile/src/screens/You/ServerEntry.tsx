@@ -6,7 +6,7 @@ import type { SavedServer } from "../../servers";
 import type { Waiting } from "../../servers/useWaiting";
 import { type Theme, tokens, useTheme } from "../../theme";
 
-// A server in the You tab's list: its first letter and name, and "Current",
+// A server in the You tab's list: its tile and name, and "Current",
 // a count of what is new, or "Signed out" with its tile dimmed. Without onPress
 // it only shows, as the card over its menu.
 export default function ServerEntry({
@@ -48,7 +48,7 @@ export default function ServerEntry({
       onLongPress={onLongPress}
       style={({ pressed }) => [styles.row, divided && styles.divided, pressed && styles.pressed]}
     >
-      <ServerTile name={server.name} dim={ended} />
+      <ServerTile name={server.name} origin={server.origin} iconFileId={server.iconFileId} dim={ended} />
       <Text style={styles.name} numberOfLines={1}>
         {server.name}
       </Text>

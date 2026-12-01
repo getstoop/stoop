@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store";
+import type { ServerIdentity } from "./identity";
 
 // The servers this phone is signed in to, and each one's session token.
 // Both live in the keychain (Android: the keystore): the token because it
@@ -12,6 +13,13 @@ export type SavedServer = {
   id: string;
   origin: string;
   name: string;
+  // The server's icon and the line about it, as it last gave them (""
+  // when it has none), kept beside the name so a tile can draw before
+  // the server is asked again. All three are refreshed as the app
+  // connects to the server (servers/refreshIdentity). Missing from a list
+  // saved before they were added: the tile shows the letter until then.
+  iconFileId?: string;
+  description?: string;
   // Counts the sign-ins kept under this ID, each of which may be another
   // account's. What belongs to one session is keyed on it (the socket, the
   // server's stack, a channel's log), so none of it outlives that session.
@@ -53,12 +61,19 @@ export function sessionToken(id: string): Promise<string | null> {
 export async function saveSignIn(
   servers: SavedServer[],
   origin: string,
-  name: string,
+  identity: ServerIdentity,
   token: string,
   previous: string | null,
 ): Promise<SavedServer[]> {
   const known = servers.find((s) => s.origin === origin);
-  const server = { id: known?.id ?? newId(servers), origin, name, session: (known?.session ?? 0) + 1 };
+  const server: SavedServer = {
+    id: known?.id ?? newId(servers),
+    origin,
+    name: identity.name,
+    iconFileId: identity.iconFileId,
+    description: identity.description,
+    session: (known?.session ?? 0) + 1,
+  };
   await SecureStore.setItemAsync(tokenKey(server.id), token, OPTIONS);
   const list = [server, ...servers.filter((s) => s.id !== server.id)];
   try {
@@ -70,6 +85,30 @@ export async function saveSignIn(
     await putBack.catch(() => {});
     throw err;
   }
+  return list;
+}
+
+// Keeps how a saved server presents itself now, in its place in the
+// list. Returns the list it was given, with nothing written, when the
+// server is no longer saved or nothing has changed, which is nearly
+// every time it is asked.
+export async function saveIdentity(
+  servers: SavedServer[],
+  id: string,
+  identity: ServerIdentity,
+): Promise<SavedServer[]> {
+  const server = servers.find((s) => s.id === id);
+  if (!server) return servers;
+  if (
+    server.name === identity.name &&
+    (server.iconFileId ?? "") === identity.iconFileId &&
+    (server.description ?? "") === identity.description
+  ) {
+    return servers;
+  }
+  const { name, iconFileId, description } = identity;
+  const list = servers.map((s) => (s.id === id ? { ...s, name, iconFileId, description } : s));
+  await SecureStore.setItemAsync(LIST_KEY, JSON.stringify(list), OPTIONS);
   return list;
 }
 

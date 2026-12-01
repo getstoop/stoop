@@ -15,6 +15,7 @@ import { logPushKeysCheck } from "../push/devCheck";
 import PushProvider from "../push/PushProvider";
 import RealtimeProvider from "../realtime/RealtimeProvider";
 import { ServersProvider } from "../servers";
+import RefreshIdentities from "../servers/RefreshIdentities";
 import { ThemeProvider, tokens, useTheme } from "../theme";
 
 // A development build says at launch whether this phone's push keys
@@ -31,7 +32,9 @@ if (__DEV__) void logPushKeysCheck();
 // switch, and each server's account's; so are the kinds the phone
 // alerts about (src/alertPrefs), each server's push subscription
 // (src/push), and the space each server's Spaces tab
-// last showed (src/lastSpace). The voice call is held here too (src/call),
+// last showed (src/lastSpace). Each server's name, icon and description
+// are asked for again as its socket connects
+// (src/servers/RefreshIdentities.tsx). The voice call is held here too (src/call),
 // so it outlives the room's screen. The keyboard's place is followed frame by
 // frame under KeyboardProvider (react-native-keyboard-controller), for
 // what rides up with it (the channel's composer); without its preload,
@@ -44,6 +47,7 @@ export default function RootLayout() {
         <ThemeProvider>
           <ServersProvider>
             <RealtimeProvider>
+              <RefreshIdentities />
               <CallProvider>
                 <DndProvider>
                   <AlertPrefsProvider>

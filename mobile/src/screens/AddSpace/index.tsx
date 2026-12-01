@@ -145,6 +145,8 @@ export default function AddSpace({ server, initialLink = "" }: { server: SavedSe
                 origin: on.origin,
                 code: what.code,
                 serverName: on.name,
+                serverIconFileId: on.iconFileId ?? "",
+                serverDescription: on.description ?? "",
                 preview: found.preview,
                 canCreate: false,
               }

@@ -2,11 +2,12 @@ import { badgeCount } from "@stoop/core/unreads";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { hostOf } from "../../api/probe";
 import { CheckIcon } from "../../components/Icons";
+import ServerTile from "../../components/ServerTile";
 import type { SavedServer } from "../../servers";
 import type { Waiting } from "../../servers/useWaiting";
 import { type Theme, tokens, useTheme } from "../../theme";
 
-// One server in the switcher: its first letter, its name over its
+// One server in the switcher: its tile, its name over its
 // address, and a tick on the current one or a count of what is new on another.
 // A server whose sign-in has ended is dimmed and says so instead of its
 // address; tapping it signs in again.
@@ -43,9 +44,7 @@ export default function ServerRow({
       onPress={onPress}
       style={({ pressed }) => [styles.row, current && styles.current, pressed && styles.pressed]}
     >
-      <View style={[styles.tile, ended && styles.dim]}>
-        <Text style={styles.letter}>{server.name.trim().charAt(0).toUpperCase()}</Text>
-      </View>
+      <ServerTile name={server.name} origin={server.origin} iconFileId={server.iconFileId} size={40} dim={ended} />
       <View style={styles.text}>
         <Text style={styles.name} numberOfLines={1}>
           {server.name}
@@ -86,22 +85,6 @@ function makeStyles(theme: Theme) {
     },
     pressed: {
       backgroundColor: theme.hover,
-    },
-    tile: {
-      width: 40,
-      height: 40,
-      borderRadius: 10,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: theme.accentSoft,
-    },
-    dim: {
-      opacity: tokens.disabled,
-    },
-    letter: {
-      color: theme.accent,
-      fontSize: tokens.textLg,
-      fontWeight: "700",
     },
     text: {
       flex: 1,

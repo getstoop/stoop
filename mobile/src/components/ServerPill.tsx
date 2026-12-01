@@ -1,18 +1,25 @@
 import { StyleSheet, Text, View } from "react-native";
 import { hostOf } from "../api/probe";
 import { type Theme, tokens, useTheme } from "../theme";
+import ServerTile from "./ServerTile";
 
-// Which server this sign-in is for, in the header: its first letter and
-// its address.
-export default function ServerPill({ origin, name }: { origin: string; name: string }) {
+// Which server this sign-in is for, in the header: its tile and its
+// address.
+export default function ServerPill({
+  origin,
+  name,
+  iconFileId,
+}: {
+  origin: string;
+  name: string;
+  iconFileId?: string;
+}) {
   const theme = useTheme();
   const styles = makeStyles(theme);
 
   return (
     <View style={styles.pill} accessible accessibilityLabel={`Server ${hostOf(origin)}`}>
-      <View style={styles.tile}>
-        <Text style={styles.letter}>{name.trim().charAt(0).toUpperCase()}</Text>
-      </View>
+      <ServerTile name={name} origin={origin} iconFileId={iconFileId} size={24} />
       <Text style={styles.host} numberOfLines={1}>
         {hostOf(origin)}
       </Text>
@@ -34,19 +41,6 @@ function makeStyles(theme: Theme) {
       borderWidth: 1,
       borderColor: theme.border,
       backgroundColor: theme.panel,
-    },
-    tile: {
-      width: 24,
-      height: 24,
-      borderRadius: tokens.radius,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: theme.accentSoft,
-    },
-    letter: {
-      color: theme.accent,
-      fontSize: tokens.textSm,
-      fontWeight: "700",
     },
     host: {
       flexShrink: 1,

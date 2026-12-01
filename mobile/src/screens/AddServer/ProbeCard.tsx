@@ -1,11 +1,13 @@
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { hostOf, MIN_SERVER_VERSION } from "../../api/probe";
 import { CheckIcon } from "../../components/Icons";
+import ServerTile from "../../components/ServerTile";
 import { type Theme, tokens, useTheme } from "../../theme";
 import type { Check } from "./index";
 
 // What the check of a typed address found: still asking, the server
-// itself, or why the app can't use it. Nothing until there is an address.
+// itself (its tile, name, address and version, over its description
+// when it has one), or why the app can't use it. Nothing until there is an address.
 export default function ProbeCard({ check }: { check: Check }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
@@ -25,21 +27,22 @@ export default function ProbeCard({ check }: { check: Check }) {
   switch (probe.kind) {
     case "found":
       return (
-        <View style={[styles.card, styles.row]} accessibilityLiveRegion="polite">
-          <View style={styles.tile}>
-            <Text style={styles.tileLetter}>{probe.name.trim().charAt(0).toUpperCase()}</Text>
+        <View style={[styles.card, styles.found]} accessibilityLiveRegion="polite">
+          <View style={styles.row}>
+            <ServerTile name={probe.name} origin={probe.origin} iconFileId={probe.iconFileId} size={48} />
+            <View style={styles.server}>
+              <Text style={styles.name} numberOfLines={1}>
+                {probe.name}
+              </Text>
+              <Text style={styles.meta} numberOfLines={1}>
+                {hostOf(probe.origin)} · Stoop {probe.version}
+              </Text>
+            </View>
+            <View accessible accessibilityLabel="Found">
+              <CheckIcon color={theme.ok} />
+            </View>
           </View>
-          <View style={styles.server}>
-            <Text style={styles.name} numberOfLines={1}>
-              {probe.name}
-            </Text>
-            <Text style={styles.meta} numberOfLines={1}>
-              {hostOf(probe.origin)} · Stoop {probe.version}
-            </Text>
-          </View>
-          <View accessible accessibilityLabel="Found">
-            <CheckIcon color={theme.ok} />
-          </View>
+          {probe.description !== "" && <Text style={styles.description}>{probe.description}</Text>}
         </View>
       );
     case "too-old":
@@ -98,18 +101,9 @@ function makeStyles(theme: Theme) {
       color: theme.textMuted,
       fontSize: tokens.textBody,
     },
-    tile: {
-      width: 48,
-      height: 48,
-      borderRadius: tokens.radiusLg,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: theme.accentSoft,
-    },
-    tileLetter: {
-      color: theme.accent,
-      fontSize: tokens.textXl,
-      fontWeight: "700",
+    // The server's row over its description, when it has one.
+    found: {
+      gap: 12,
     },
     server: {
       flex: 1,
@@ -117,8 +111,14 @@ function makeStyles(theme: Theme) {
     },
     name: {
       color: theme.text,
-      fontSize: tokens.textBody,
+      fontSize: tokens.textLg,
+      lineHeight: tokens.textLg * tokens.leadingTight,
       fontWeight: "600",
+    },
+    description: {
+      color: theme.text,
+      fontSize: tokens.textBody,
+      lineHeight: tokens.textBody * tokens.leadingBody,
     },
     meta: {
       color: theme.textMuted,

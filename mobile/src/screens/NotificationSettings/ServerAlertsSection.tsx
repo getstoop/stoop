@@ -29,7 +29,9 @@ export default function ServerAlertsSection({ refused }: { refused: boolean }) {
             <SwitchRow
               key={server.id}
               label={server.name}
-              leading={<ServerTile name={server.name} dim={ended} />}
+              leading={
+                <ServerTile name={server.name} origin={server.origin} iconFileId={server.iconFileId} dim={ended} />
+              }
               note={ended ? "Signed out" : undefined}
               divided={index > 0}
               value={serverAlerts(prefs, server.id)}

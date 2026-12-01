@@ -7,6 +7,7 @@ import { SERVER_CHIP_HEIGHT } from "../hooks/useServerChipRoom";
 import { useCurrentServer } from "../servers";
 import { type Theme, tokens, useTheme } from "../theme";
 import { ChevronUpIcon } from "./Icons";
+import ServerTile from "./ServerTile";
 
 // The server switcher, a row docked on the tab bar: the current
 // server's tile and name, a badge for what waits on the other servers
@@ -39,9 +40,7 @@ export default function ServerChip({ bare = false, lined = true }: { bare?: bool
       onPress={() => pushOnce(() => router.push({ pathname: "/servers", params: { current: server.id } }))}
       style={({ pressed }) => [styles.chip, bare ? pressed && styles.barePressed : [styles.docked, lined && styles.lined, pressed && styles.pressed]]}
     >
-      <View style={styles.tile}>
-        <Text style={styles.tileLetter}>{server.name.trim().charAt(0).toUpperCase()}</Text>
-      </View>
+      <ServerTile name={server.name} origin={server.origin} iconFileId={server.iconFileId} />
       <Text style={styles.server} numberOfLines={1}>
         {server.name}
       </Text>
@@ -76,19 +75,6 @@ function makeStyles(theme: Theme) {
     },
     barePressed: {
       opacity: 0.6,
-    },
-    tile: {
-      width: 28,
-      height: 28,
-      borderRadius: tokens.radiusMd,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: theme.accentSoft,
-    },
-    tileLetter: {
-      color: theme.accent,
-      fontSize: tokens.textUi,
-      fontWeight: "700",
     },
     server: {
       flex: 1,

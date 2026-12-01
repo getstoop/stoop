@@ -1,29 +1,83 @@
+import { Image } from "expo-image";
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { serverIconSource } from "../api/identity";
 import { type Theme, tokens, useTheme } from "../theme";
+import { tileFace, tileLetter } from "./serverTileFace";
 
-// A server's tile: its first letter. Dimmed for one signed out of.
-// Hidden from screen readers: the name beside it says the same.
-export default function ServerTile({ name, dim }: { name: string; dim?: boolean }) {
-  const styles = makeStyles(useTheme());
+// A server's tile, a rounded square: its icon, or the first letter of
+// its name when it has none, while the icon loads, and when it won't
+// load (serverTileFace.ts). The icon needs no session (api/identity
+// serverIconSource), so the tile draws the same before sign-in and
+// after; expo-image keeps it, as it keeps avatars. Dimmed for a server
+// signed out of. Hidden from screen readers: the name beside it says
+// the same.
+export default function ServerTile({
+  name,
+  origin,
+  iconFileId,
+  size = 28,
+  dim,
+}: {
+  name: string;
+  origin: string;
+  iconFileId?: string;
+  size?: number;
+  dim?: boolean;
+}) {
+  const styles = makeStyles(useTheme(), size);
+  const [drawn, setDrawn] = useState("");
+  const [failed, setFailed] = useState("");
+  const face = tileFace(iconFileId, drawn, failed);
   return (
     <View
-      style={[styles.tile, dim && styles.dim]}
+      style={[styles.tile, face !== "icon" && styles.lettered, dim && styles.dim]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Text style={styles.letter}>{name.trim().charAt(0).toUpperCase()}</Text>
+      {face !== "icon" && <Text style={styles.letter}>{tileLetter(name)}</Text>}
+      {iconFileId && face !== "letter" && (
+        <Image
+          source={serverIconSource(origin, iconFileId)}
+          style={StyleSheet.absoluteFill}
+          onLoad={() => setDrawn(iconFileId)}
+          onError={() => setFailed(iconFileId)}
+        />
+      )}
     </View>
   );
 }
 
-function makeStyles(theme: Theme) {
+// The sizes a tile is drawn at: 24 in the sign-in header's pill, 28 on
+// the server chip and in a settings row, 40 in the servers sheet, 48 on
+// Add a server's card, 72 over the sign-in options.
+function radius(size: number): number {
+  if (size < 28) return tokens.radius;
+  if (size < 48) return tokens.radiusMd;
+  if (size < 72) return tokens.radiusLg;
+  return tokens.radiusXl;
+}
+
+function letterSize(size: number): number {
+  if (size < 28) return tokens.textSm;
+  if (size < 40) return tokens.textUi;
+  if (size < 48) return tokens.textLg;
+  if (size < 72) return tokens.textXl;
+  return tokens.textDisplay;
+}
+
+function makeStyles(theme: Theme, size: number) {
   return StyleSheet.create({
     tile: {
-      width: 28,
-      height: 28,
-      borderRadius: 8,
+      width: size,
+      height: size,
+      borderRadius: radius(size),
       alignItems: "center",
       justifyContent: "center",
+      overflow: "hidden",
+    },
+    // The letter's ground, which an icon with clear parts doesn't sit on.
+    lettered: {
       backgroundColor: theme.accentSoft,
     },
     dim: {
@@ -31,7 +85,7 @@ function makeStyles(theme: Theme) {
     },
     letter: {
       color: theme.accent,
-      fontSize: tokens.textUi,
+      fontSize: letterSize(size),
       fontWeight: "700",
     },
   });
