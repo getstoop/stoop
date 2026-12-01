@@ -1125,13 +1125,18 @@ so they are there signed out. Where the web app shows them:
 
 `<ServerIcon>` (`components/ServerIcon.tsx`, `.server-icon` in the kit)
 draws the icon, or the name's first letter (`serverInitial`) when there is
-none. The signed-in app shows them nowhere else, on purpose.
+none, while the image loads and when it will not load. The signed-in app shows them nowhere else, on purpose.
 
 The status query never goes stale on its own. It is read again when Server
 admin saves, when the gateway's Ready arrives (every query is, on a
 connect or reconnect: `api/stale.ts`), and when the tab is come back to:
 `Root.tsx` listens for the window's `focus` and the document's
-`visibilitychange`. There is no timer and no realtime event for it.
+`visibilitychange` and calls `refreshInstanceStatus` (`api/instanceStatus.ts`),
+which reads outside the query and writes the answer in only when it
+arrives: a failed read leaves the query as it was, so no page shows an
+error for it. An answer that says the same keeps the object already held
+(`keepUnchangedStatus`, also the query's `structuralSharing`), so nothing
+renders again. There is no timer and no realtime event for it.
 
 ## The platform seam
 

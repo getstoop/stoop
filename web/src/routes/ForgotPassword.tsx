@@ -68,7 +68,8 @@ export function ForgotPasswordPage() {
     );
   }
 
-  if (statusError) {
+  // Only when there is nothing to show: a failed re-read keeps the form.
+  if (statusError && !status) {
     return (
       <div className="login-page">
         <div className="login-card">

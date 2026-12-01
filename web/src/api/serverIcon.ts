@@ -7,6 +7,22 @@ export function serverInitial(name: string): string {
   return first?.toUpperCase() ?? "";
 }
 
+// How the last attempt to load an icon went.
+export interface IconLoad {
+  fileId: string;
+  ok: boolean;
+}
+
+// What an icon tile draws: the image unless it failed to load, and the
+// letter until the image is there.
+export function serverIconParts(fileId: string, load: IconLoad | null) {
+  const settled = fileId !== "" && load?.fileId === fileId ? load : null;
+  return {
+    image: fileId !== "" && settled?.ok !== false,
+    letter: settled?.ok !== true,
+  };
+}
+
 export const MARK = "/favicon.svg";
 // The mark with the live dot (api/capture.ts).
 export const LIVE_MARK = "/favicon-live.svg";
@@ -51,8 +67,9 @@ export function faviconUpdater<Image>(page: FaviconPage<Image>) {
     showMark(capturing);
     page.load(iconFileId).then(
       (image) => {
+        if (wanted !== want) return;
         loaded = { fileId: iconFileId, image };
-        if (wanted === want) showIcon(iconFileId, image, capturing);
+        showIcon(iconFileId, image, capturing);
       },
       () => {},
     );

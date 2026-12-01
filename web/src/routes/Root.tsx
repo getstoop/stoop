@@ -5,7 +5,7 @@ import { captureState, isCapturing, tabTitle } from "../api/capture";
 import { setFavicon } from "../api/favicon";
 import { isDesktop, setBadge, shellOwnsVoiceKeys } from "../api/platform";
 import { usePushToTalkStore } from "../api/pushToTalk";
-import { instanceStatusQuery, useInstanceStatus } from "../api/queries";
+import { refreshInstanceStatus, useInstanceStatus } from "../api/queries";
 import { toggleDeafen, toggleMute } from "../api/voice";
 import { stepVolume, useVoiceVolumeStore } from "../api/voiceVolume";
 import { DialogHost } from "../components/DialogHost";
@@ -70,14 +70,12 @@ export function Root() {
   }, [queryClient]);
   // An admin may have changed the name, icon or description while this
   // tab was away: coming back reads the status again. A reconnect does
-  // the same for every query (api/stale.ts). fetchQuery rather than an
-  // invalidation, which only reaches a query with a mounted observer.
+  // the same for every query (api/stale.ts). A read that fails changes
+  // nothing, so no page shows an error for it.
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState !== "visible") return;
-      queryClient
-        .fetchQuery({ ...instanceStatusQuery, staleTime: 0 })
-        .catch(() => {});
+      void refreshInstanceStatus(queryClient);
     };
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);

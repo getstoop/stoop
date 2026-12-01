@@ -4,6 +4,7 @@ import {
   faviconUpdater,
   LIVE_MARK,
   MARK,
+  serverIconParts,
   serverInitial,
 } from "./serverIcon";
 
@@ -19,6 +20,37 @@ describe("serverInitial", () => {
 
   it("is empty for a name not loaded yet", () => {
     expect(serverInitial("")).toBe("");
+  });
+});
+
+describe("serverIconParts", () => {
+  it("is the letter alone for a server with no icon", () => {
+    expect(serverIconParts("", null)).toEqual({ image: false, letter: true });
+  });
+
+  it("keeps the letter under the image until it has loaded", () => {
+    expect(serverIconParts("icon1", null)).toEqual({
+      image: true,
+      letter: true,
+    });
+    expect(serverIconParts("icon1", { fileId: "icon1", ok: true })).toEqual({
+      image: true,
+      letter: false,
+    });
+  });
+
+  it("falls back to the letter when the image will not load", () => {
+    expect(serverIconParts("icon1", { fileId: "icon1", ok: false })).toEqual({
+      image: false,
+      letter: true,
+    });
+  });
+
+  it("tries a new icon whatever the last one did", () => {
+    expect(serverIconParts("icon2", { fileId: "icon1", ok: false })).toEqual({
+      image: true,
+      letter: true,
+    });
   });
 });
 
@@ -106,6 +138,9 @@ describe("faviconUpdater", () => {
     await loaded("icon2");
     await loaded("icon1");
     expect(shown.at(-1)).toBe("/files/icon2 image/png");
+    // The late one did not take the cache: the dot is drawn on icon2.
+    set("icon2", true);
+    expect(shown.at(-1)).toBe("dot:image:icon2 image/png");
   });
 
   it("does nothing when asked for what is already there", () => {

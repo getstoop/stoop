@@ -47,8 +47,8 @@ every release, so hiding it would gain nothing.
 **Server admin → Server → Identity** sets the server's name, its icon and
 a one-line description (up to 160 characters). All three are public:
 anyone who can reach the server's address sees them on the login page and
-in the browser tab without signing in, and the desktop and mobile apps
-read them the same way to list the server. Put nothing there you would
+in the browser tab without signing in, and they are what the desktop and
+mobile apps show when a server is added. Put nothing there you would
 not say to a stranger. With no icon, the first letter of the name stands
 in and the browser tab keeps Stoop's own mark; with no description, the
 line is simply absent.

@@ -1,6 +1,11 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  queryOptions,
+  useQuery,
+} from "@tanstack/react-query";
 import { serverOrigins } from "../core/shareLinks";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
+import type { GetInstanceStatusResponse } from "../gen/stoop/instance/v1/instance_pb";
 import {
   authClient,
   chatClient,
@@ -8,6 +13,11 @@ import {
   integrationsClient,
 } from "./clients";
 import { isSignedOut } from "./errors";
+import {
+  INSTANCE_STATUS_KEY,
+  keepUnchangedStatus,
+  refreshInstanceStatus as refreshStatus,
+} from "./instanceStatus";
 import { serverOrigin } from "./origin";
 
 // Server-state hooks. Query keys are the vocabulary the WS client uses to
@@ -15,10 +25,21 @@ import { serverOrigin } from "./origin";
 
 // Public: whether the instance still needs first-run setup (no users yet).
 export const instanceStatusQuery = queryOptions({
-  queryKey: ["instance-status"],
+  queryKey: INSTANCE_STATUS_KEY,
   queryFn: async () => instanceClient.getInstanceStatus({}),
   staleTime: Number.POSITIVE_INFINITY,
+  structuralSharing: (held, next) =>
+    keepUnchangedStatus(
+      held as GetInstanceStatusResponse | undefined,
+      next as GetInstanceStatusResponse,
+    ),
 });
+
+// A background re-read of the status that can only succeed or do nothing
+// (api/instanceStatus.ts).
+export function refreshInstanceStatus(queryClient: QueryClient) {
+  return refreshStatus(queryClient, () => instanceClient.getInstanceStatus({}));
+}
 
 export function useInstanceStatus() {
   return useQuery(instanceStatusQuery);
