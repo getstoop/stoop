@@ -352,7 +352,9 @@ export type UpdateSettingsRequest = Message<"stoop.instance.v1.UpdateSettingsReq
 
   /**
    * One line of plain text, at most 160 characters. Trimmed, and a line
-   * break or any other run of whitespace becomes one space. Empty clears it.
+   * break or any other run of whitespace becomes one space. Empty clears
+   * it. Refused with a control character or a text direction override, or
+   * with no visible character.
    *
    * @generated from field: optional string instance_description = 18;
    */

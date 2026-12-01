@@ -80,6 +80,22 @@ func TestInstanceDescription(t *testing.T) {
 		t.Error("a refused description replaced the saved one")
 	}
 
+	// Characters that break a line of text, or show nothing, are refused.
+	for _, refused := range []struct{ name, description string }{
+		{"a NUL", "a\x00b"},
+		{"an escape", "a\x1b[31mb"},
+		{"a direction override", "a\u202eb"},
+		{"a direction isolate", "a\u2066b"},
+		{"only zero-width characters", "\u200b\u200d\ufeff"},
+	} {
+		if err := save(admin, refused.description); code(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: %v", refused.name, err)
+		}
+		if got := published(); got != longest {
+			t.Errorf("%s replaced the saved description with %q", refused.name, got)
+		}
+	}
+
 	// Empty, or only whitespace, clears it.
 	if err := save(admin, " \n "); err != nil {
 		t.Fatal(err)

@@ -595,7 +595,9 @@ type UpdateSettingsRequest struct {
 	// GetReachability, which only an admin may call.
 	LinkPreviewProxy *string `protobuf:"bytes,17,opt,name=link_preview_proxy,json=linkPreviewProxy,proto3,oneof" json:"link_preview_proxy,omitempty"`
 	// One line of plain text, at most 160 characters. Trimmed, and a line
-	// break or any other run of whitespace becomes one space. Empty clears it.
+	// break or any other run of whitespace becomes one space. Empty clears
+	// it. Refused with a control character or a text direction override, or
+	// with no visible character.
 	InstanceDescription *string `protobuf:"bytes,18,opt,name=instance_description,json=instanceDescription,proto3,oneof" json:"instance_description,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
