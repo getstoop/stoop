@@ -49,12 +49,6 @@ export function descriptionLength(text: string): number {
   return [...oneLine(text)].length;
 }
 
-// The letter that stands in for a server with no icon.
-export function serverInitial(name: string): string {
-  const [first] = name.trim();
-  return first?.toUpperCase() ?? "";
-}
-
 // A second, cut short when the signal aborts.
 const second = (signal?: AbortSignal) =>
   new Promise<void>((resolve) => {

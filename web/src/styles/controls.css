@@ -230,3 +230,21 @@ button.link {
   border-radius: var(--radius-lg);
   font-size: var(--text-xl);
 }
+
+/* The server's icon (<ServerIcon>), or the letter that stands in for it:
+   40px unless a feature sets --server-icon-size, and with it the corner
+   and the letter's size. */
+.server-icon {
+  flex: none;
+  width: var(--server-icon-size, 40px);
+  height: var(--server-icon-size, 40px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1;
+}

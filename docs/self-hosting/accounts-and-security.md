@@ -42,6 +42,21 @@ directive allows, and why, is in
 needs it before login. The web app's asset names already change with
 every release, so hiding it would gain nothing.
 
+## What a visitor sees before signing in
+
+**Server admin → Server → Identity** sets the server's name, its icon and
+a one-line description (up to 160 characters). All three are public:
+anyone who can reach the server's address sees them on the login page and
+in the browser tab without signing in, and the desktop and mobile apps
+read them the same way to list the server. Put nothing there you would
+not say to a stranger. With no icon, the first letter of the name stands
+in and the browser tab keeps Stoop's own mark; with no description, the
+line is simply absent.
+
+A change reaches a tab that is already open when the person comes back to
+it, or when its connection to the server is re-established. Nobody has to
+reload.
+
 ## Keeping people out
 
 Two tools, at two levels:
