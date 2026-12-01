@@ -1,154 +1,147 @@
-Stoop 0.25.0
+Stoop 0.26.0
 
-Stoop 0.25.0 is still a beta: the API and schema may change between minor
-versions. It upgrades in place from 0.24.0 with one small migration that
-only adds columns, so `stoop upgrade rollback` takes it back with nothing
-to undo. What 0.24.0 does with what 0.25.0 made is under "For
-operators".
+Stoop 0.26.0 is still a beta: the API and schema may change between minor
+versions. It upgrades in place from 0.25.0 with no migration, so
+`stoop upgrade rollback` takes it back with nothing to undo. What 0.25.0
+does with what 0.26.0 made is under "For operators".
 
 **What's in it.**
 
-- **Recorded clips.** A voice clip, a camera clip or a recording of the
-  screen, made in the message box and sent as an attachment. On web the
-  box's row of buttons gains a microphone, a camera and a screen. On
-  mobile it gains a microphone and a camera; mobile plays a screen
-  recording but does not make one. Nothing is sent until Send.
-  - **Voice** runs up to 10 minutes. While it records, a strip over the
-    words shows the time, the level, Discard and Stop, and on web a
-    menu to change microphone. Sent, it is a player with the clip's
-    loudness as bars, which are also the seek control, and a speed
-    button (1x, 1.5x, 2x). One clip plays at a time.
-  - **Camera** runs up to 3 minutes on web, in a dialog with a preview,
-    a picker for the camera and the microphone, and a review before it
-    is added. On mobile the button opens the system's camera for video,
-    with no limit of Stoop's beyond the file size.
-  - **Screen** runs up to 5 minutes, with the microphone over it, on
-    web and in the desktop app. A pill over the app shows it recording
-    and follows you between channels; the review can add the clip to
-    the message it began in, or download it.
-  - **Not in a call.** The buttons are dimmed in a voice room, and
-    joining one stops a recording and keeps the clip.
-  - **Previews name a clip** by its kind and length ("Voice clip,
-    0:42") in Activity, notifications, reply quotes and thread lines.
-- **Notes to self.** A direct message with only you in it. "Your notes"
-  is a button above the people in New conversation on web and New
-  message on mobile, and Message on your own profile card on web opens
-  it too. It is titled with your name and "(you)" and is otherwise an
-  ordinary conversation: files, clips and reminders work there. Like
-  every direct message it has no pins and is not searched.
-- **A reminder in a direct message alerts everyone in it**, the person
-  who set it included, as a new message there does. Before, the person
-  who set it only saw the conversation go unread. Channels are
-  unchanged.
-- **The message box on web is one box.** The words sit above a row of
-  buttons: a plus, the paperclip, Aa, @, the three clip buttons and
-  Send. The plus holds Create a poll, Find a time and Set a reminder
-  here (a reminder had no button on web before); a thread's box has no
-  plus. Aa shows or hides the
-  formatting row, which starts hidden; the formatting keys work either
-  way. @ starts a mention. Send is now there on every device, dimmed
-  when there is nothing to send; Enter still sends.
-- **Messages scroll away behind the message box** in a channel, in
-  place of being cut off above it.
-- **An image holds its place before it loads**, so scrolling through
-  pictures no longer shifts the rows below them.
-- **The rail's Server admin button** is a server rack in place of the
-  gear, and every icon-only rail button has a styled tooltip, which the
-  desktop app shows where it did not show the old ones.
-- **Fixed: a file sent from the mobile app keeps its name.** Spaces and
-  other characters came out percent-encoded ("My%20file.pdf"). This
-  needs both the new app and the new server.
-- **Fixed: removing a file from the message box on web ends its upload
-  at once.**
+- **A server has an icon and a description.** Server admin → Server
+  opens with a new Identity card: the icon, the server's name (moved
+  here) and a description of up to 160 characters, with its own Save.
+  The icon is a square image of 2 MB or less (PNG, JPEG, GIF or WebP).
+  A server with no icon is shown as the first letter of its name.
+  - **On web** the icon is the browser tab's icon, and it sits with the
+    name and description on the sign-in page, the invite page and the
+    empty home screen. The sign-in page's heading is now the server's
+    name where it said "Stoop".
+  - **On mobile** the icon is on every server tile: the servers sheet,
+    You → Servers, the call bar and the Notifications server list. The
+    card shown when adding a server and the sign-in screen show the
+    icon, name and description.
+  - **On desktop** it needs Stoop Desktop 0.6.0, which shows the icon
+    in the title strip, the switcher and its settings.
+  - A change reaches other people's apps when they next reconnect or
+    come back to the app.
+- **Larger files, sent in parts.** A file over 16 MB uploads in parts,
+  with a progress bar, and carries on after a dropped connection from
+  the bytes the server already has. The cap on one file moves from
+  100 MB to 500 MB by default, and an admin can set it higher or lower
+  with no maximum of Stoop's own. Web and the mobile app both send in
+  parts; a failed upload offers Retry.
+- **Android push notifications.** The Android app now receives pushes
+  as the iOS app does: through the relay, encrypted for the device and
+  opened on it, shown whether the app is open, in the background or
+  swiped away. A push the device cannot read shows nothing.
+- **A new channel can start as an announcement channel.** The New
+  channel dialog on web has an "Announcement channel" switch under
+  Private, so there is no moment in which everyone can post. A channel
+  cannot be both; each switch disables the other and says why.
+- **Creating an account on web asks for the password twice**, on the
+  sign-in page, the invite page and first-time setup, as mobile already
+  did. A mismatch says so and sends nothing.
+- **Fixed: closing a dialog on web returns focus to the button that
+  opened it.** It used to land on the page, so the next Tab started
+  from the top.
 
 **For operators.**
 
-- **One migration, 00080 (`file_clips`).** It adds three nullable
-  columns to `files` (`clip`, `duration_ms`, `waveform`) with checks on
-  their values. Nothing is backfilled or rewritten, so the upgrade
-  takes no longer than usual. The schema goes to 80 and the floor stays
-  at 70.
-- **Rolling back to 0.24.0** needs nothing undone. 0.24.0 ignores the
-  new columns. It shows a clip as the ordinary audio or video file it
-  is, under its file name, and nothing is lost: the player, the length
-  and the preview wording return with 0.25.0. One leftover: a clip that
-  expires under retention while 0.24.0 runs keeps its kind, length and
-  bars, where 0.25.0 clears them, so previews go on naming it as a clip
-  after the return to 0.25.0. A notes conversation
-  stays in the database, but 0.24.0 was not written for a conversation
-  of one and refuses to open a new one.
-- **Clips are ordinary attachments.** They count toward **Maximum size
-  per file** and the storage quota, are deleted with their message and
-  expire with retention. The server stores what the device recorded
-  and converts nothing: no new job, setting or table, and no ffmpeg.
-- **What a clip costs on disk** is in the storage guide
-  (`docs/self-hosting/storage.md` → Recorded clips). About 0.3 MB a
-  minute for voice (1.8 MB a minute from a browser that records WAV),
-  18 MB a minute for a camera clip made on web and 11 MB a minute for a
-  screen recording: at most about 55 MB for either video at its longest.
-  A lower **Maximum size per file** shortens the limits to what fits,
-  and the recorder shows the shorter limit.
-- **Formats.** Clips made on web are MP4: AAC for voice (an `.m4a`),
-  H.264 with AAC for camera and screen. A browser that cannot record
-  MP4 records voice as WAV and is not offered the camera or screen
-  buttons. Mobile records voice as AAC in an `.m4a`; a mobile camera
-  clip is whatever the system camera writes.
-- **Recording needs a secure origin.** Browsers hand out the microphone
-  and camera only over HTTPS or on `localhost`, so on a plain-HTTP
-  address the record buttons are not drawn, in the desktop app too.
-- **A clip's kind, length and bars are the sender's device's word.**
-  The server does not open the media to check them. They are for
-  display only and decide nothing about who may download a file.
-- **Outgoing webhooks, bots and personal tokens** receive a clip where
-  they receive an attachment, with the three new fields on it
-  (`"clip": "CLIP_KIND_VOICE"`, `"duration_ms"`, `"waveform"` as
-  base64; each absent when unset). A webhook is sent only what is
-  posted in a space's channels, so never a clip in a direct message. A
-  token that may upload may mark its upload as a clip.
+- **No migration.** The schema stays at 80 and the floor at 70. The
+  icon and description are two new rows in the settings table, and an
+  upload in parts is an ordinary file row marked unfinished.
+- **Rolling back to 0.25.0** needs nothing undone. 0.25.0 ignores the
+  icon and description and shows the server as it did. Its file sweep
+  does not know the icon is in use, so after a day on 0.25.0 it removes
+  the icon's file: back on 0.26.0 the server shows its letter until the
+  icon is uploaded again. The description survives. An upload still
+  arriving when the server is rolled back is lost, and 0.25.0's sweep
+  removes what it left. Files over 100 MB already sent stay and
+  download as usual.
+- **The icon, name and description are public.** Anyone who can reach
+  the server can read them without signing in, as the name already
+  was, so they can be shown before sign-in. The icon is the only file
+  served that way; every other file still needs a session. Neither can
+  be set from the environment or the command line. The guide is
+  `docs/self-hosting/accounts-and-security.md`.
+- **The default cap on one file is now 500 MB.** A server that never
+  set **Maximum size per file** (Server admin → Storage) moves from
+  100 MB to 500 MB on upgrade. A cap you set is unchanged, and can now
+  be above 100 MB.
+- **A server whose Storage settings were ever saved keeps 100 MB.**
+  Earlier releases stored the 100 MB shown on the page at every save,
+  which cannot be told from a choice. Such a server stays at 100 MB
+  until **Maximum size per file** is changed.
+- **The cap bounds one file, not the total.** **Upload storage limit**
+  on the same tab bounds the total and is unlimited until set. An
+  upload in parts reserves its whole declared size at the start.
+  Larger files mean larger backups.
+- **A proxy must pass `PUT` and `DELETE` to `/files/uploads/`.** No
+  single request is larger than 16 MB, so a tunnel that refuses a large
+  request body (100 MB on some plans) no longer bounds the size of a
+  file.
+- **Unfinished uploads are cleaned up.** A new job, `reap_uploads`,
+  runs every 15 minutes and removes an upload that has been silent for
+  an hour, logging each one. One upload has 24 hours from its start to
+  finish (`STOOP_FILE_SWEEP_GRACE`). A person may have ten unfinished
+  uploads at once.
+- **No new environment variable or setting** beyond the two on the
+  Identity card.
 - **The mobile app** built from this release still accepts a server of
-  0.24.0 or newer. On a 0.24.0 server its clips arrive as plain files,
-  Your notes is shown but refused, and file names are still
-  percent-encoded. It adds one dependency, `expo-audio` 58.0.12, and
-  the iOS microphone prompt now mentions voice clips.
-- **No dependency moves** in the server or the web app.
+  0.24.0 or newer. On a 0.25.0 server it sends a file whole, so 100 MB
+  is its limit there, and it shows the server's letter. The mobile app
+  from 0.25.0 sends a file whole to any server, so a file over 100 MB
+  is refused from it until the app is updated.
+- **Building the Android app with push** needs a Firebase config file
+  at `mobile/google-services.json`, which is not in the repository. A
+  build without it works and has no push. `mobile/README.md` says how.
+- **No dependency moves** in the server, the web app or the mobile app.
 - **The desktop app** is not told to update by this release. The bridge
-  level the server publishes is unchanged.
+  level the server publishes is unchanged. Stoop Desktop 0.6.0 is what
+  shows the icon; older versions show the letter.
 
 **API changes.**
 
-- `Attachment` gains `clip` (field 9, the new enum `ClipKind`: voice,
-  camera, screen), `duration_ms` (field 10; 0 when unknown or not a
-  clip) and `waveform` (field 11; 64 bytes, one loudness value per bar,
-  or empty). A client that does not know them shows an ordinary
-  attachment.
-- `POST /files/upload` takes four optional form fields. `clip` is
-  `voice`, `camera` or `screen`. `duration_ms` is a whole number from 1
-  to 3,600,000. `waveform` is standard base64 of exactly 64 bytes and
-  is accepted only with `clip=voice`. A value outside those is a `400`
-  before anything is stored; without `clip` the other two are ignored.
-  `name` names the file in place of the part's filename, for clients
-  whose form encodes that filename.
-- A voice clip whose bytes read as `video/mp4` is stored as
-  `audio/mp4`. No other content type is changed by the clip field.
-- `OpenDirectMessage` accepts an empty `user_ids`, which opens the
-  caller's notes; it was `InvalidArgument`. The caller's own id in the
-  list adds nobody; it was `InvalidArgument` too. An id that is not a
-  UUID is now `NotFound`, and ids are compared as UUIDs, so letter case
-  no longer makes a second conversation. A `DirectMessage` with one
-  participant is the caller's notes.
-- A reminder delivered in a direct message now writes a `dm` activity
-  item and sends the live event and push for every participant, its
-  setter included.
-- Message previews (Activity, push `preview`, reply quotes, thread
-  references) word a clip with no text as its kind and length in place
-  of its file name.
+- `GetInstanceStatusResponse` gains `instance_description` (field 25)
+  and `instance_icon_file_id` (field 26; empty when there is no icon).
+  Both are public, as the call is.
+- `UpdateSettingsRequest` gains the optional `instance_description`
+  (field 18). The server joins it to one line and trims it, and refuses
+  more than 160 characters, control characters and invisible or
+  direction-changing characters with `InvalidArgument` on that field.
+  Empty clears it.
+- `FileService` gains `UploadInstanceIcon` (the image's bytes in, a
+  file id out) and `RemoveInstanceIcon`, both needing
+  `instance.settings.manage`. The icon is resized to a 512 px PNG by a
+  job, and `instance_icon_file_id` changes once that has run.
+- `GET /files/{id}` answers without a session for the current server
+  icon and nothing else, with a year-long immutable cache header. Every
+  other id is `401` as before.
+- Four new endpoints upload a file in parts: `POST /files/uploads`
+  (JSON `{channelId, name, size}` and a clip's optional fields) starts
+  one, `PUT /files/uploads/{id}?offset=N` appends raw bytes,
+  `GET /files/uploads/{id}` reports progress and
+  `DELETE /files/uploads/{id}` cancels. The part that completes the
+  file answers as `POST /files/upload` does. Errors and status codes
+  are that endpoint's. `docs/architecture/files.md` has the detail.
+- `GetInstanceStatusResponse` gains `upload_part_bytes`, the largest
+  part the server takes (16 MiB). `max_upload_bytes` now reports the
+  admin's cap, or 500 MB.
+- `POST /files/upload` still takes one file whole, up to 100 MB
+  whatever the cap, and now refuses a request whose `Content-Length` is
+  over its bound before reading any of it.
+- `CreateChannelRequest` gains `post_policy` (field 5). Left out, the
+  channel is open to everyone as before. The admins policy is refused
+  on a voice channel and together with private, as `UpdateChannel`
+  refuses them. The `ChannelCreated` event and the `channel.created`
+  webhook carry the policy.
 
-**Schema.** 80, from 79; the floor stays at 70.
+**Schema.** 80, unchanged; the floor stays at 70.
 
-**Pinned alongside this release:** LiveKit v1.13.6, Postgres 16 and
-`cloudflared` 2026.9.3, all unchanged from 0.24.0.
+**Pinned alongside this release:** LiveKit, Postgres and `cloudflared`
+are all unchanged from 0.25.0.
 
-**Known issues.** As 0.24.0's: deleting a message above the part of a
+**Known issues.** As 0.25.0's: deleting a message above the part of a
 channel you are reading shifts the view by its height; an audio
 attachment starts over if its row is scrolled far enough away to be
 removed from the page and then comes back; two quick jumps land on
@@ -178,7 +171,7 @@ open, Find a time can post a time on the wrong day and name the zone
 with the wrong offset until the app is restarted; on web, a time typed
 inside the hour a clock change skips is moved an hour later without a
 message; on mobile, the last line of the Find a time form's zone note
-stays dimmed at the end of its scroll. New: a clip a device cannot play
+stays dimmed at the end of its scroll; a clip a device cannot play
 is shown as a download card, and which devices play which clips has
 not been checked everywhere (a camera clip from an Android phone can be
 HEVC, which some browsers do not play); a voice clip stops playing when
@@ -190,67 +183,64 @@ the alert for a reminder names the person who set it as its sender,
 in your own notes too, and your own Do not disturb or mute silences it;
 the web plus menu has no arrow-key movement; the Aa choice reaches
 other open tabs on reload; an image uploaded before the server measured
-sizes still grows its row as it loads.
-
+sizes still grows its row as it loads. New: a
+server icon or description changed by an admin reaches other people's
+open apps when they next reconnect or come back to the window, not at
+once; removing the icon within moments of uploading one can bring the
+uploaded one back, and Remove again clears it; in a narrow race between
+two admins changing the icon at the same moment the server can name an
+icon that does not load, shown as the letter until the icon is set
+again; an upload in parts does not carry on after the page is reloaded
+or the app restarted, and starts over; on mobile, a file over the cap
+shows a chip whose reason can be cut short ("Too big — 500…"); the
+mobile app has no switch for making a new channel an announcement
+channel.
 Report problems in [GitHub issues](https://github.com/getstoop/stoop/issues);
 security problems go through
 [private reporting](https://github.com/getstoop/stoop/security/advisories/new).
 
-Changes since 0.24.0:
+Changes since 0.25.0:
 
-- Rail: server rack icon for Server admin, styled tooltips on every pill (5b3d0d51)
-- Composer: paperclip and a plus menu inside the field (2373a61a)
-- Composer: one box, formatting behind a toggle, an @ button (f184e6b8)
-- Composer: centre the words between the formatting row and the buttons (16ec09c7)
-- Messages: the list fades out at its foot, above the composer (f7e4ce8d)
-- Messages: the fade ends close above the composer (73101b9b)
-- Messages: rows scroll away behind the composer, no fade (dbaec1e5)
-- Composer: a short fade behind it for rows passing under (a040dac4)
-- Messages: review fixes for the list running behind the composer (3b094ad0)
-- Attachments: an image holds its box before it loads (c48c13b5)
-- Composer: a send button for everyone, inside the box (16da09d7)
-- Composer: review fixes for the send button (73d90d20)
-- Direct messages: a conversation with only yourself (e564b61f)
-- Reminders: alert everyone in a conversation, whoever set it (384b490e)
-- Web: notes to self (28bab6aa)
-- Web: review fixes for notes to self (64eecbea)
-- Direct messages: read each id as the UUID it spells (1d732f52)
-- Web: second round of review fixes for notes to self (b88c64c1)
-- Web: fixes from looking at notes to self in a browser (68fbe0cc)
-- Web: Your notes is its own button, not a row to pick (7c62da95)
-- Web: tighten the line under Your notes, focus stays on search (c349c544)
-- Web: the line under Your notes is an eyebrow; review fixes (eab90342)
-- Web: your notes carry your own presence dot (fd707891)
-- Mobile: notes to self (6d0de0af)
-- STOOP-565 Clips 1: clip fields on the server (daa34634)
-- STOOP-565 Store a voice clip's MP4 as audio/mp4 (893ad150)
-- STOOP-565 Clear clip fields on expiry; hold their bounds in the table (3fee3b17)
-- STOOP-566 Clip rules for both apps; a preview words a clip (84a57b1d)
-- STOOP-566 Clips 2: record and send a voice clip on web (004c90c6)
-- STOOP-566 Review fixes for voice clips (9ec0de5f)
-- STOOP-566 A removed upload leaves the queue at once (4a1aec48)
-- STOOP-567 Clips 3: voice clip player on web (eb532a3f)
-- STOOP-567 Review fixes for the voice clip player (00e14f99)
-- STOOP-567 The clip player lets key presses through (52714dcf)
-- STOOP-568 Clips 4: camera clip on web (1aa28453)
-- STOOPMOBIL-90 Clips: record and send a voice clip on mobile (c3d75214)
-- STOOP-568 Review fixes for the camera clip (befe25ef)
-- STOOPMOBIL-90 Review fixes for voice clips on mobile (1dd19db4)
-- STOOP-568 Closing lets go of a camera still waiting on the microphone (c8510103)
-- STOOPMOBIL-90 A stopped clip holds Send until it lands; no start in the background (d4b879d8)
-- STOOP-569 Clips 5: screen recording on web and desktop (b4355bb9)
-- STOOPMOBIL-90 Fixes from the Pixel: file names, the too-short notice, quiet bars (c96bbf73)
-- STOOP-569 Review fixes for the screen recording (88663282)
-- STOOP-569 A narrow window keeps the pill working and the thread open (94e89de5)
-- STOOP-570 Storage guide: what recorded clips cost (693481a4)
-- STOOP-570 Storage guide: clip sizes in the units the settings use (62fb3019)
-- STOOPMOBIL-90 The card stays up after a quick Stop on Android (1ed31772)
-- STOOPMOBIL-91 Clips: Camera button and clip players on mobile (6c7534b0)
-- STOOPMOBIL-91 Review fixes for the Camera button and clip players (dae1e392)
-- STOOPMOBIL-91 A voice clip's time gives way at large text (aeac4ef2)
-- STOOPMOBIL-91 The camera's return shares the recording's way back to the card (3388e7eb)
-- STOOP-566 A chevron beside the recording strip's microphone (52f24d50)
-- STOOP-566 Formatting and mention sit by the paperclip, clips after a divider (17e5d6b8)
-- STOOP-566 A divider between the paperclip and formatting (9b2b631b)
-- STOOP-566 The clip buttons' icons take the row's size (cf242e84)
-- STOOP-567 A voice clip's player keeps its bars in a narrow frame (0afd941b)
+- STOOP-572 Chunked uploads 1: groundwork (aa031b9b)
+- STOOP-572 Sync the directory when WriteAt creates a blob (91467308)
+- STOOP-573 Chunked uploads 2: server endpoints and cleanup job (886d44ba)
+- STOOP-573 Review fixes for the chunked upload endpoints (19e487b4)
+- STOOP-573 Cancel conflicts carry the count; a stalled create ends (bd35b57f)
+- STOOP-574 Chunked uploads 3: shared upload loop and web (c7e9cbe1)
+- STOOP-574 Review fixes for the upload loop and the composer (27529ce9)
+- STOOP-574 The upload loop outlasts refusals it cannot read (da3bf8e0)
+- STOOP-575 Chunked uploads 4: raise the per-file cap (500 MB default) (717bd13b)
+- STOOP-575 Review fixes for the per-file cap (011d302b)
+- STOOPMOBIL-92 Chunked uploads 5: mobile (abb9f64c)
+- STOOPMOBIL-92 Review fixes for chunked uploads on mobile (7038fcf5)
+- STOOP-573 Locks are exempt from the kv rule for in-memory state (4bea6855)
+- STOOPMOBIL-92 A failed chip's reason may take a second line (02153dba)
+- Android push: open and word a push in Kotlin (383f2703)
+- Android push: keep the public key beside the scalar (539c31a0)
+- Android push: take only the relay's base64, and never throw (92eb3e7d)
+- Android push: keys and a store in the native module (6690a5fa)
+- Android push: subscribe through the relay as fcm (2ffbf5e8)
+- Android push: document the keys, the store and the Firebase config (11ec2631)
+- Android push: don't say how often a build without Firebase config is skipped (93b6e930)
+- Android push: show a pushed notification (d7bc393d)
+- Android push: document the messaging service (353cf04d)
+- Android push: present a pushed notification in every state (fca36939)
+- Web: confirm the password when creating an account (STOOP-508) (cc20e049)
+- STOOP-496 Modal: note the opener before the content can take focus (bce80868)
+- Login: keep the confirmation when the chosen option is clicked again (9ecc87a0)
+- STOOP-498: make a new channel an announcement channel when creating it (1123beac)
+- STOOP-496 Modal: a dialog that replaces another goes back to its opener (851ae18c)
+- STOOP-498: naming everyone on create asks for the default (f9ca7bb5)
+- STOOP-577: servers get a description setting (05ceb078)
+- STOOP-577: refuse control and invisible characters in the description (67f2e942)
+- STOOP-578: servers get an icon (8e088f11)
+- STOOP-578: the icon's first set takes its turn, and any spelling of its id loads (7983f71c)
+- STOOP-579: Server admin gets an Identity card (3ec4d994)
+- STOOP-581: mobile shows the server's icon and description (8bff3ab3)
+- STOOP-581: review fixes for the server's icon on mobile (b0dab8b1)
+- STOOP-579: count the description as the server does, wait longer for the icon (355e1694)
+- STOOP-581: a replaced server icon shows the letter while the new one loads (8f0de3fe)
+- STOOP-579: a stalled status read cannot hold the icon buttons (26d20f44)
+- STOOP-580: the web app shows the server's icon and description (940d08d1)
+- STOOP-580: a failed status re-read changes nothing, a dead icon shows the letter (3640cb67)
+- STOOP-580: one status refresh at a time (b45d493a)
