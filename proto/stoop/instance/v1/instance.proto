@@ -216,6 +216,10 @@ message GetInstanceStatusResponse {
   // A short public line about this server, shown beside its name. Empty
   // when the operator wrote none.
   string instance_description = 25;
+  // The server icon's file id; empty when it has none. GET /files/{id}
+  // serves it with or without a session. Set with
+  // FileService.UploadInstanceIcon, and a new icon has a new id.
+  string instance_icon_file_id = 26;
 }
 
 message UpdateSettingsRequest {

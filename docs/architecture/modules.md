@@ -132,6 +132,7 @@ rather than by what the provider happens to expose, and it stays small.
 | `voice` | `RelayProvider` | instance | The TURN relay in force, read per join. |
 | `files` | `Avatars` | auth | Set the avatar pointer; report which files are still someone's avatar. |
 | `files` | `Spaces` | chat | Authorise an icon upload; set the icon pointer once the job has normalised it; authorise downloads; report referenced files. |
+| `files` | `InstanceIcon` | instance | Set the server icon pointer once the job has normalised an upload, or clear it; read the id in force, for the download rule and the sweep. |
 | `files` | `SessionVerifier` | auth | Authenticate the plain-HTTP download handler: the identity and its credential. |
 | `files` | `Policy` | instance | The storage quota and the per-upload cap. |
 | `files` | `JobQueue` | jobs | Queue the file sweep by hand, a `normalise_image` job per avatar or icon upload in a lane per target, and a `thumbnail_attachment` job per large image attachment; the kinds files performs. |
@@ -190,7 +191,8 @@ Every port wired this way has a documented nil behaviour, so a module works
 before its optional ports arrive and in tests that never wire them: no
 `RegistrationPolicy` means registration behaves as open, no
 `PresenceLister` means `@here` reaches nobody, no `FileDirectory` means
-`SendMessage` refuses attachments, no `Policy` means uploads are unlimited.
+`SendMessage` refuses attachments, no `Policy` means uploads are unlimited,
+no `InstanceIcon` means the server has no icon.
 This is not defensive coding for its own sake — it is what lets each
 module's tests construct it alone.
 

@@ -79,6 +79,7 @@ func (s *Service) UploadSpaceIcon(ctx context.Context, req *connect.Request[file
 // queueImage refuses what the request can tell cheaply, stores the bytes
 // as sent under a pending row and queues the normalise_image job in the
 // target's lane, so two uploads for one target apply in arrival order.
+// spaceID is the space an icon belongs to, nil for any other image.
 func (s *Service) queueImage(ctx context.Context, kind Kind, ownerID string, spaceID *string, data []byte, args NormaliseImageArgs, lane string) (string, error) {
 	// The lane runs in sequence order, so the sequence is the moment the
 	// request arrived, before anything that takes time.

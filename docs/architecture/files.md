@@ -5,8 +5,8 @@ the upload endpoints, the download handler, the sweep that removes what
 nothing points at, and the quota that stops a disk filling.
 
 The modules that *display* a file keep only a pointer to it
-(`users.avatar_file_id`, `spaces.icon_file_id`, `message_attachments`) and
-expose a setter as a port for files to call. Nothing outside this module
+(`users.avatar_file_id`, `spaces.icon_file_id`, `message_attachments`, the
+`instance_icon` setting) and expose a setter as a port for files to call. Nothing outside this module
 knows how bytes are stored.
 
 ## Kinds
@@ -15,6 +15,7 @@ knows how bytes are stored.
 | ---- | --- | --------- |
 | `avatar` | 2 MB in | Stored as sent, then re-encoded to a 256 px PNG by the `normalise_image` job. |
 | `space_icon` | 2 MB in | Stored as sent, then re-encoded to a 512 px PNG by the same job. |
+| `instance_icon` | 2 MB in | The server's own icon, treated exactly as a space icon: stored as sent, then re-encoded to a 512 px PNG by the same job. |
 | `attachment` | The operator's `max_upload_bytes`, or 500 MB when they set none; 100 MB at most in one multipart request | Stored exactly as uploaded; an image's size is read from its header ([Attachment image sizes](#attachment-image-sizes)). |
 | `link_preview` | fetched, bounded at 5 MB | Re-encoded like an icon; an animated GIF frame by frame, kept as a GIF. |
 | `attachment_thumbnail` | made by the server | An image attachment scaled to fit 1024 px, by the `thumbnail_attachment` job ([Thumbnails](#thumbnails)). |
@@ -25,7 +26,8 @@ Kind decides the size cap, the image treatment, and who may download it.
 
 **Avatars and icons ride inside the Connect request.** They are small, they
 are always images, and the request is already authenticated and typed.
-`UploadAvatar` and `UploadSpaceIcon` take raw bytes in a proto field. The
+`UploadAvatar`, `UploadSpaceIcon` and `UploadInstanceIcon` take raw bytes
+in a proto field. The
 request refuses what is cheap to refuse and stores the rest as a *pending*
 file for the `normalise_image` job to finish ([Images](#images)).
 
@@ -332,20 +334,27 @@ The request keeps the cheap refusals inline, so a person sees them beside
 the picker: empty, over 2 MB, not an image by sniffing, over the bound
 (below), an animated WebP (read from the VP8X flags; the decoder reads
 still WebP only, where an animated GIF keeps its first frame). It then stores the original bytes as a **pending** file row and
-queues the job in a lane per user or space, so two uploads for one target
+queues the job in a lane per user or space (one lane for the server's
+icon), so two uploads for one target
 apply in the order the server received them, and returns the file id. The job decodes
 and re-encodes, replaces the blob under the same key, readies the row
-(`image/png`, the new size and hash), points the account or space at it,
-deletes the file it replaced, and publishes `member_updated` (chat
+(`image/png`, the new size and hash), points the account, space or server
+at it, deletes the file it replaced, and publishes `member_updated` (chat
 publishes `space_updated` from its pointer setter), so clients refetch;
 for a bot's avatar the admin who sent it hears it on their own user
-topic, since they may share no space with the bot.
+topic, since they may share no space with the bot. The server's icon has
+no event: clients read it from `GetInstanceStatus`, which carries the new
+id from the moment the job has pointed at it and never a pending one.
 Until then everyone sees the old image: the pointer moves only when the
 job succeeds, and a failure leaves it where it was. A decode that fails is
 permanent: the job discards the pending file and is not retried. Anything
 else is retried on the kind's ladder, and the last failed attempt
 discards the file too, so no pending file outlives its job. The uploader
 is told nothing on a failure; the image simply stays as it was.
+
+`RemoveInstanceIcon` is the one removal: it clears the pointer, then
+deletes the file, in the request. It does not wait in the upload lane, so
+an upload whose job has not run yet still becomes the icon afterwards.
 
 The kind runs one at a time across every dispatcher (`MaxInFlight: 1`),
 in the process's one decode slot (`decodeOne`, shared with thumbnails and
@@ -538,6 +547,7 @@ authorisation: nothing serves bytes the job has not finished.
 | `avatar` | Any signed-in user, with any credential. The same line drawn for profiles. |
 | `link_preview` | Any signed-in user. The bytes are a public page's own preview image, fetched by the server; gating them per message would mean a membership check per card. |
 | `space_icon` | The space's members, and instance admins. Also anyone not signed in who sends a usable invite to that space as `?invite=`, so the invite page can show it. |
+| `instance_icon` | The icon in force (the id the `instance_icon` setting holds): anyone, signed in or not. Any other file of this kind: nobody. |
 | `attachment` (space) | The space's members, and instance admins — as chat's `MayReadSpace` decides, which includes the credential's grant and bounds (`messages.read` in that space). |
 | `attachment` (private channel) | The uploader and the channel's people — **no admin bypass** — with a credential that covers `messages.read`. The upload records the channel on the file's row (`private_channel_id`), and a message takes such a file only in that channel, so it can't be posted anywhere else. |
 | `attachment` (DM) | The uploader and the DM's participants — **no admin bypass** — with a credential that covers `dms.read`. |
@@ -547,6 +557,17 @@ The invite rule gives away nothing the code doesn't already: `LookupInvite`
 answers the same code with the space's name, description and icon id. A
 wrong code, a spent one, or a file that isn't that space's icon gets the
 same 401 as no code at all.
+
+The server's icon is the one file served to someone who is not signed in
+and holds no code, because the sign-in page shows it and
+`GetInstanceStatus`, which is public, already publishes its id beside the
+name and description. The rule (`serveInstanceIcon`) is as narrow as that
+use: the id in the path must be the id the `instance_icon` setting holds
+now, and the file must be ready and of kind `instance_icon`. The id is
+compared with the setting before any file is looked up, so every other id,
+whether it is another kind of file, an icon that was replaced, or no file
+at all, gets the same 401 it always got. A replaced or removed icon's file
+is deleted, and until it is, its id is no longer the one in force.
 
 Both handlers take the session cookie or a bearer credential (a personal
 token), through the same `SessionVerifier` port as `/ws`. An upload needs
@@ -568,7 +589,9 @@ Response headers, and why each is there:
   origin**, which would otherwise be a scripting surface.
 - `Cache-Control: private, max-age=31536000, immutable` — a file's bytes
   never change under its id, so this is safe, and it matters on a home
-  connection.
+  connection. The server's icon keeps `private` although anyone may fetch
+  it: a browser still caches it for good, and no shared cache goes on
+  serving an icon after it was replaced or removed.
 - `ETag` (the id) and `Accept-Ranges: bytes`.
 
 **Range requests are supported** — single ranges, 206/416, `If-Range`
@@ -635,7 +658,15 @@ gives them meaning belongs to the files table.
 `users.avatar_file_id` and `spaces.icon_file_id` are `ON DELETE SET NULL`
 references. The `normalise_image` job replaces the pointer **first** and
 deletes the old row and blob **after** (`files.Avatars` ← auth,
-`files.Spaces` ← chat); the upload request itself never moves a pointer.
+`files.Spaces` ← chat, `files.InstanceIcon` ← instance); the upload request
+itself never moves a pointer.
+
+The server's icon is a pointer of the same kind kept as an instance
+setting (`instance_icon`, a file id as a JSON string), which no foreign
+key guards. Files is its only writer, and deletes an icon's file only
+after the setting has moved off it. `SetInstanceIcon` reads the old value
+`FOR UPDATE` and writes the new one in one transaction, so each caller
+learns the id it replaced.
 
 The ordering matters: if the process dies between the two steps, the result
 is an orphaned file — which the sweep collects — rather than a user whose
@@ -664,7 +695,8 @@ job id; the Diagnostics tab shows the pass. It:
    at one, and its original takes it when it goes.
 2. Asks the owning modules, through ports, **which of these ids do you
    still point at?** — `Spaces.ReferencedFiles` (chat: attachments, preview
-   images, icons) and `Avatars.ReferencedFiles` (auth).
+   images, icons), `Avatars.ReferencedFiles` (auth) and
+   `InstanceIcon.InstanceIcon` (instance: the one id in force).
 3. Deletes the rest, with their blobs and their thumbnails'.
 4. Walks the store (`blob.Store.Walk`) for blobs old enough that no row
    names them.

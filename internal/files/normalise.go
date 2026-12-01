@@ -29,7 +29,7 @@ const NormaliseImageMaxInFlight = 1
 
 // NormaliseImageArgs names the pending file and who shows it once it is
 // ready: exactly one of UserID (an avatar) and SpaceID (a space icon) is
-// set.
+// set, and neither for the server's icon, which the file's kind names.
 type NormaliseImageArgs struct {
 	FileID  string `json:"file_id"`
 	UserID  string `json:"user_id,omitempty"`
@@ -46,7 +46,7 @@ var ErrImageUnusable = errors.New("image cannot be normalised")
 
 // NormaliseImage performs one normalise_image job: decode, centre-crop,
 // scale to the kind's size, re-encode as PNG, replace the blob, ready the
-// row, point the user or space at it, delete the file it replaced and
+// row, point the user, space or server at it, delete the file it replaced and
 // publish the event clients refetch on. A failure wrapping
 // ErrImageUnusable is permanent; any other is retried unless lastAttempt
 // is set, in which case the pending file is discarded first.
@@ -126,7 +126,7 @@ func (s *Service) readyImage(ctx context.Context, file dbgen.File) (dbgen.File, 
 
 // imageSize is the square an avatar or icon is scaled to.
 func imageSize(kind Kind) int {
-	if kind == KindSpaceIcon {
+	if kind == KindSpaceIcon || kind == KindInstanceIcon {
 		return SpaceIconSize
 	}
 	return AvatarSize
@@ -135,6 +135,12 @@ func imageSize(kind Kind) int {
 // pointAt makes the file the target's current image through the owning
 // module's port and returns the id it replaced.
 func (s *Service) pointAt(ctx context.Context, file dbgen.File, args NormaliseImageArgs) (previous string, err error) {
+	if Kind(file.Kind) == KindInstanceIcon {
+		if s.instanceIcon == nil {
+			return "", errNoInstanceIconPort
+		}
+		return s.instanceIcon.SetInstanceIcon(ctx, file.ID)
+	}
 	if args.SpaceID != "" {
 		return s.spaces.SetSpaceIcon(ctx, args.SpaceID, file.ID)
 	}

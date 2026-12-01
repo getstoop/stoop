@@ -157,6 +157,7 @@ func newModules(ctx context.Context, cfg config.Config, log *slog.Logger, newBus
 	chatSvc.UseSearchThrottle(ratelimit.New(stores, "ratelimit_search", cfg.SearchRateLimit, cfg.SearchRateLimit))
 	filesSvc := files.New(pool, store, bus, authSvc, chatSvc, identityVerifier{authSvc}, log)
 	filesSvc.UsePolicy(instanceSvc)
+	filesSvc.UseInstanceIcon(instanceSvc)
 	instanceSvc.UseDefaultMaxUpload(files.DefaultMaxAttachmentBytes)
 	instanceSvc.UseUploadPartBytes(files.UploadPartBytes)
 	filesSvc.UseSweepGrace(cfg.FileSweepGrace)

@@ -487,6 +487,170 @@ func (x *UploadSpaceIconResponse) GetFileId() string {
 	return ""
 }
 
+type UploadInstanceIconRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The image bytes as picked by the admin, at most 2 MB.
+	Data          []byte `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UploadInstanceIconRequest) Reset() {
+	*x = UploadInstanceIconRequest{}
+	mi := &file_stoop_files_v1_files_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UploadInstanceIconRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UploadInstanceIconRequest) ProtoMessage() {}
+
+func (x *UploadInstanceIconRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_files_v1_files_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UploadInstanceIconRequest.ProtoReflect.Descriptor instead.
+func (*UploadInstanceIconRequest) Descriptor() ([]byte, []int) {
+	return file_stoop_files_v1_files_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *UploadInstanceIconRequest) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+type UploadInstanceIconResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The new icon's file id. It is not the server's icon yet: once the
+	// server has re-encoded it, GetInstanceStatus.instance_icon_file_id
+	// carries this id and GET /files/{file_id} serves it.
+	FileId        string `protobuf:"bytes,1,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UploadInstanceIconResponse) Reset() {
+	*x = UploadInstanceIconResponse{}
+	mi := &file_stoop_files_v1_files_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UploadInstanceIconResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UploadInstanceIconResponse) ProtoMessage() {}
+
+func (x *UploadInstanceIconResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_files_v1_files_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UploadInstanceIconResponse.ProtoReflect.Descriptor instead.
+func (*UploadInstanceIconResponse) Descriptor() ([]byte, []int) {
+	return file_stoop_files_v1_files_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *UploadInstanceIconResponse) GetFileId() string {
+	if x != nil {
+		return x.FileId
+	}
+	return ""
+}
+
+type RemoveInstanceIconRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveInstanceIconRequest) Reset() {
+	*x = RemoveInstanceIconRequest{}
+	mi := &file_stoop_files_v1_files_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveInstanceIconRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveInstanceIconRequest) ProtoMessage() {}
+
+func (x *RemoveInstanceIconRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_files_v1_files_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveInstanceIconRequest.ProtoReflect.Descriptor instead.
+func (*RemoveInstanceIconRequest) Descriptor() ([]byte, []int) {
+	return file_stoop_files_v1_files_proto_rawDescGZIP(), []int{12}
+}
+
+type RemoveInstanceIconResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveInstanceIconResponse) Reset() {
+	*x = RemoveInstanceIconResponse{}
+	mi := &file_stoop_files_v1_files_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveInstanceIconResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveInstanceIconResponse) ProtoMessage() {}
+
+func (x *RemoveInstanceIconResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_files_v1_files_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveInstanceIconResponse.ProtoReflect.Descriptor instead.
+func (*RemoveInstanceIconResponse) Descriptor() ([]byte, []int) {
+	return file_stoop_files_v1_files_proto_rawDescGZIP(), []int{13}
+}
+
 var File_stoop_files_v1_files_proto protoreflect.FileDescriptor
 
 const file_stoop_files_v1_files_proto_rawDesc = "" +
@@ -516,11 +680,19 @@ const file_stoop_files_v1_files_proto_rawDesc = "" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\fR\x04data\"2\n" +
 	"\x17UploadSpaceIconResponse\x12\x17\n" +
-	"\afile_id\x18\x01 \x01(\tR\x06fileId2\xf3\x03\n" +
+	"\afile_id\x18\x01 \x01(\tR\x06fileId\"/\n" +
+	"\x19UploadInstanceIconRequest\x12\x12\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\"5\n" +
+	"\x1aUploadInstanceIconResponse\x12\x17\n" +
+	"\afile_id\x18\x01 \x01(\tR\x06fileId\"\x1b\n" +
+	"\x19RemoveInstanceIconRequest\"\x1c\n" +
+	"\x1aRemoveInstanceIconResponse2\xd1\x05\n" +
 	"\vFileService\x12[\n" +
 	"\fUploadAvatar\x12#.stoop.files.v1.UploadAvatarRequest\x1a$.stoop.files.v1.UploadAvatarResponse\"\x00\x12d\n" +
 	"\x0fUploadBotAvatar\x12&.stoop.files.v1.UploadBotAvatarRequest\x1a'.stoop.files.v1.UploadBotAvatarResponse\"\x00\x12d\n" +
-	"\x0fUploadSpaceIcon\x12&.stoop.files.v1.UploadSpaceIconRequest\x1a'.stoop.files.v1.UploadSpaceIconResponse\"\x00\x12d\n" +
+	"\x0fUploadSpaceIcon\x12&.stoop.files.v1.UploadSpaceIconRequest\x1a'.stoop.files.v1.UploadSpaceIconResponse\"\x00\x12m\n" +
+	"\x12UploadInstanceIcon\x12).stoop.files.v1.UploadInstanceIconRequest\x1a*.stoop.files.v1.UploadInstanceIconResponse\"\x00\x12m\n" +
+	"\x12RemoveInstanceIcon\x12).stoop.files.v1.RemoveInstanceIconRequest\x1a*.stoop.files.v1.RemoveInstanceIconResponse\"\x00\x12d\n" +
 	"\x0fGetStorageUsage\x12&.stoop.files.v1.GetStorageUsageRequest\x1a'.stoop.files.v1.GetStorageUsageResponse\"\x00\x12U\n" +
 	"\n" +
 	"SweepFiles\x12!.stoop.files.v1.SweepFilesRequest\x1a\".stoop.files.v1.SweepFilesResponse\"\x00B\xb0\x01\n" +
@@ -539,35 +711,43 @@ func file_stoop_files_v1_files_proto_rawDescGZIP() []byte {
 	return file_stoop_files_v1_files_proto_rawDescData
 }
 
-var file_stoop_files_v1_files_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_stoop_files_v1_files_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_stoop_files_v1_files_proto_goTypes = []any{
-	(*GetStorageUsageRequest)(nil),  // 0: stoop.files.v1.GetStorageUsageRequest
-	(*GetStorageUsageResponse)(nil), // 1: stoop.files.v1.GetStorageUsageResponse
-	(*SweepFilesRequest)(nil),       // 2: stoop.files.v1.SweepFilesRequest
-	(*SweepFilesResponse)(nil),      // 3: stoop.files.v1.SweepFilesResponse
-	(*UploadAvatarRequest)(nil),     // 4: stoop.files.v1.UploadAvatarRequest
-	(*UploadAvatarResponse)(nil),    // 5: stoop.files.v1.UploadAvatarResponse
-	(*UploadBotAvatarRequest)(nil),  // 6: stoop.files.v1.UploadBotAvatarRequest
-	(*UploadBotAvatarResponse)(nil), // 7: stoop.files.v1.UploadBotAvatarResponse
-	(*UploadSpaceIconRequest)(nil),  // 8: stoop.files.v1.UploadSpaceIconRequest
-	(*UploadSpaceIconResponse)(nil), // 9: stoop.files.v1.UploadSpaceIconResponse
+	(*GetStorageUsageRequest)(nil),     // 0: stoop.files.v1.GetStorageUsageRequest
+	(*GetStorageUsageResponse)(nil),    // 1: stoop.files.v1.GetStorageUsageResponse
+	(*SweepFilesRequest)(nil),          // 2: stoop.files.v1.SweepFilesRequest
+	(*SweepFilesResponse)(nil),         // 3: stoop.files.v1.SweepFilesResponse
+	(*UploadAvatarRequest)(nil),        // 4: stoop.files.v1.UploadAvatarRequest
+	(*UploadAvatarResponse)(nil),       // 5: stoop.files.v1.UploadAvatarResponse
+	(*UploadBotAvatarRequest)(nil),     // 6: stoop.files.v1.UploadBotAvatarRequest
+	(*UploadBotAvatarResponse)(nil),    // 7: stoop.files.v1.UploadBotAvatarResponse
+	(*UploadSpaceIconRequest)(nil),     // 8: stoop.files.v1.UploadSpaceIconRequest
+	(*UploadSpaceIconResponse)(nil),    // 9: stoop.files.v1.UploadSpaceIconResponse
+	(*UploadInstanceIconRequest)(nil),  // 10: stoop.files.v1.UploadInstanceIconRequest
+	(*UploadInstanceIconResponse)(nil), // 11: stoop.files.v1.UploadInstanceIconResponse
+	(*RemoveInstanceIconRequest)(nil),  // 12: stoop.files.v1.RemoveInstanceIconRequest
+	(*RemoveInstanceIconResponse)(nil), // 13: stoop.files.v1.RemoveInstanceIconResponse
 }
 var file_stoop_files_v1_files_proto_depIdxs = []int32{
-	4, // 0: stoop.files.v1.FileService.UploadAvatar:input_type -> stoop.files.v1.UploadAvatarRequest
-	6, // 1: stoop.files.v1.FileService.UploadBotAvatar:input_type -> stoop.files.v1.UploadBotAvatarRequest
-	8, // 2: stoop.files.v1.FileService.UploadSpaceIcon:input_type -> stoop.files.v1.UploadSpaceIconRequest
-	0, // 3: stoop.files.v1.FileService.GetStorageUsage:input_type -> stoop.files.v1.GetStorageUsageRequest
-	2, // 4: stoop.files.v1.FileService.SweepFiles:input_type -> stoop.files.v1.SweepFilesRequest
-	5, // 5: stoop.files.v1.FileService.UploadAvatar:output_type -> stoop.files.v1.UploadAvatarResponse
-	7, // 6: stoop.files.v1.FileService.UploadBotAvatar:output_type -> stoop.files.v1.UploadBotAvatarResponse
-	9, // 7: stoop.files.v1.FileService.UploadSpaceIcon:output_type -> stoop.files.v1.UploadSpaceIconResponse
-	1, // 8: stoop.files.v1.FileService.GetStorageUsage:output_type -> stoop.files.v1.GetStorageUsageResponse
-	3, // 9: stoop.files.v1.FileService.SweepFiles:output_type -> stoop.files.v1.SweepFilesResponse
-	5, // [5:10] is the sub-list for method output_type
-	0, // [0:5] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	4,  // 0: stoop.files.v1.FileService.UploadAvatar:input_type -> stoop.files.v1.UploadAvatarRequest
+	6,  // 1: stoop.files.v1.FileService.UploadBotAvatar:input_type -> stoop.files.v1.UploadBotAvatarRequest
+	8,  // 2: stoop.files.v1.FileService.UploadSpaceIcon:input_type -> stoop.files.v1.UploadSpaceIconRequest
+	10, // 3: stoop.files.v1.FileService.UploadInstanceIcon:input_type -> stoop.files.v1.UploadInstanceIconRequest
+	12, // 4: stoop.files.v1.FileService.RemoveInstanceIcon:input_type -> stoop.files.v1.RemoveInstanceIconRequest
+	0,  // 5: stoop.files.v1.FileService.GetStorageUsage:input_type -> stoop.files.v1.GetStorageUsageRequest
+	2,  // 6: stoop.files.v1.FileService.SweepFiles:input_type -> stoop.files.v1.SweepFilesRequest
+	5,  // 7: stoop.files.v1.FileService.UploadAvatar:output_type -> stoop.files.v1.UploadAvatarResponse
+	7,  // 8: stoop.files.v1.FileService.UploadBotAvatar:output_type -> stoop.files.v1.UploadBotAvatarResponse
+	9,  // 9: stoop.files.v1.FileService.UploadSpaceIcon:output_type -> stoop.files.v1.UploadSpaceIconResponse
+	11, // 10: stoop.files.v1.FileService.UploadInstanceIcon:output_type -> stoop.files.v1.UploadInstanceIconResponse
+	13, // 11: stoop.files.v1.FileService.RemoveInstanceIcon:output_type -> stoop.files.v1.RemoveInstanceIconResponse
+	1,  // 12: stoop.files.v1.FileService.GetStorageUsage:output_type -> stoop.files.v1.GetStorageUsageResponse
+	3,  // 13: stoop.files.v1.FileService.SweepFiles:output_type -> stoop.files.v1.SweepFilesResponse
+	7,  // [7:14] is the sub-list for method output_type
+	0,  // [0:7] is the sub-list for method input_type
+	0,  // [0:0] is the sub-list for extension type_name
+	0,  // [0:0] is the sub-list for extension extendee
+	0,  // [0:0] is the sub-list for field type_name
 }
 
 func init() { file_stoop_files_v1_files_proto_init() }
@@ -581,7 +761,7 @@ func file_stoop_files_v1_files_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_files_v1_files_proto_rawDesc), len(file_stoop_files_v1_files_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -320,8 +320,8 @@ Four one-shot kinds. `fan_out_webhook_event` is queued by the
 integrations module per event a hook wants, and queues a
 `deliver_webhook` per outgoing delivery
 ([integrations.md](integrations.md#outgoing)).
-`normalise_image` is queued by the files module per avatar, bot avatar or
-space icon upload and re-encodes the picture off the request
+`normalise_image` is queued by the files module per avatar, bot avatar,
+space icon or server icon upload and re-encodes the picture off the request
 ([files.md](files.md#images)); it is capped at one running at a time.
 `thumbnail_attachment` is queued by the files module per large image
 attachment and makes its smaller copy ([files.md](files.md#thumbnails)),

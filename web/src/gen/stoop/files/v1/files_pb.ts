@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stoop/files/v1/files.proto.
  */
 export const file_stoop_files_v1_files: GenFile = /*@__PURE__*/
-  fileDesc("ChpzdG9vcC9maWxlcy92MS9maWxlcy5wcm90bxIOc3Rvb3AuZmlsZXMudjEiGAoWR2V0U3RvcmFnZVVzYWdlUmVxdWVzdCJWChdHZXRTdG9yYWdlVXNhZ2VSZXNwb25zZRISCgp1c2VkX2J5dGVzGAEgASgDEhIKCmZpbGVfY291bnQYAiABKAMSEwoLcXVvdGFfYnl0ZXMYAyABKAMiEwoRU3dlZXBGaWxlc1JlcXVlc3QiKgoSU3dlZXBGaWxlc1Jlc3BvbnNlEg4KBmpvYl9pZBgFIAEoCUoECAEQBSIjChNVcGxvYWRBdmF0YXJSZXF1ZXN0EgwKBGRhdGEYASABKAwiJwoUVXBsb2FkQXZhdGFyUmVzcG9uc2USDwoHZmlsZV9pZBgBIAEoCSI3ChZVcGxvYWRCb3RBdmF0YXJSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSDAoEZGF0YRgCIAEoDCIqChdVcGxvYWRCb3RBdmF0YXJSZXNwb25zZRIPCgdmaWxlX2lkGAEgASgJIjgKFlVwbG9hZFNwYWNlSWNvblJlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSDAoEZGF0YRgCIAEoDCIqChdVcGxvYWRTcGFjZUljb25SZXNwb25zZRIPCgdmaWxlX2lkGAEgASgJMvMDCgtGaWxlU2VydmljZRJbCgxVcGxvYWRBdmF0YXISIy5zdG9vcC5maWxlcy52MS5VcGxvYWRBdmF0YXJSZXF1ZXN0GiQuc3Rvb3AuZmlsZXMudjEuVXBsb2FkQXZhdGFyUmVzcG9uc2UiABJkCg9VcGxvYWRCb3RBdmF0YXISJi5zdG9vcC5maWxlcy52MS5VcGxvYWRCb3RBdmF0YXJSZXF1ZXN0Gicuc3Rvb3AuZmlsZXMudjEuVXBsb2FkQm90QXZhdGFyUmVzcG9uc2UiABJkCg9VcGxvYWRTcGFjZUljb24SJi5zdG9vcC5maWxlcy52MS5VcGxvYWRTcGFjZUljb25SZXF1ZXN0Gicuc3Rvb3AuZmlsZXMudjEuVXBsb2FkU3BhY2VJY29uUmVzcG9uc2UiABJkCg9HZXRTdG9yYWdlVXNhZ2USJi5zdG9vcC5maWxlcy52MS5HZXRTdG9yYWdlVXNhZ2VSZXF1ZXN0Gicuc3Rvb3AuZmlsZXMudjEuR2V0U3RvcmFnZVVzYWdlUmVzcG9uc2UiABJVCgpTd2VlcEZpbGVzEiEuc3Rvb3AuZmlsZXMudjEuU3dlZXBGaWxlc1JlcXVlc3QaIi5zdG9vcC5maWxlcy52MS5Td2VlcEZpbGVzUmVzcG9uc2UiAEKwAQoSY29tLnN0b29wLmZpbGVzLnYxQgpGaWxlc1Byb3RvUAFaNGdpdGh1Yi5jb20vZ2V0c3Rvb3Avc3Rvb3AvZ2VuL3N0b29wL2ZpbGVzL3YxO2ZpbGVzdjGiAgNTRliqAg5TdG9vcC5GaWxlcy5WMcoCDlN0b29wXEZpbGVzXFYx4gIaU3Rvb3BcRmlsZXNcVjFcR1BCTWV0YWRhdGHqAhBTdG9vcDo6RmlsZXM6OlYxYgZwcm90bzM");
+  fileDesc("ChpzdG9vcC9maWxlcy92MS9maWxlcy5wcm90bxIOc3Rvb3AuZmlsZXMudjEiGAoWR2V0U3RvcmFnZVVzYWdlUmVxdWVzdCJWChdHZXRTdG9yYWdlVXNhZ2VSZXNwb25zZRISCgp1c2VkX2J5dGVzGAEgASgDEhIKCmZpbGVfY291bnQYAiABKAMSEwoLcXVvdGFfYnl0ZXMYAyABKAMiEwoRU3dlZXBGaWxlc1JlcXVlc3QiKgoSU3dlZXBGaWxlc1Jlc3BvbnNlEg4KBmpvYl9pZBgFIAEoCUoECAEQBSIjChNVcGxvYWRBdmF0YXJSZXF1ZXN0EgwKBGRhdGEYASABKAwiJwoUVXBsb2FkQXZhdGFyUmVzcG9uc2USDwoHZmlsZV9pZBgBIAEoCSI3ChZVcGxvYWRCb3RBdmF0YXJSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSDAoEZGF0YRgCIAEoDCIqChdVcGxvYWRCb3RBdmF0YXJSZXNwb25zZRIPCgdmaWxlX2lkGAEgASgJIjgKFlVwbG9hZFNwYWNlSWNvblJlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSDAoEZGF0YRgCIAEoDCIqChdVcGxvYWRTcGFjZUljb25SZXNwb25zZRIPCgdmaWxlX2lkGAEgASgJIikKGVVwbG9hZEluc3RhbmNlSWNvblJlcXVlc3QSDAoEZGF0YRgBIAEoDCItChpVcGxvYWRJbnN0YW5jZUljb25SZXNwb25zZRIPCgdmaWxlX2lkGAEgASgJIhsKGVJlbW92ZUluc3RhbmNlSWNvblJlcXVlc3QiHAoaUmVtb3ZlSW5zdGFuY2VJY29uUmVzcG9uc2Uy0QUKC0ZpbGVTZXJ2aWNlElsKDFVwbG9hZEF2YXRhchIjLnN0b29wLmZpbGVzLnYxLlVwbG9hZEF2YXRhclJlcXVlc3QaJC5zdG9vcC5maWxlcy52MS5VcGxvYWRBdmF0YXJSZXNwb25zZSIAEmQKD1VwbG9hZEJvdEF2YXRhchImLnN0b29wLmZpbGVzLnYxLlVwbG9hZEJvdEF2YXRhclJlcXVlc3QaJy5zdG9vcC5maWxlcy52MS5VcGxvYWRCb3RBdmF0YXJSZXNwb25zZSIAEmQKD1VwbG9hZFNwYWNlSWNvbhImLnN0b29wLmZpbGVzLnYxLlVwbG9hZFNwYWNlSWNvblJlcXVlc3QaJy5zdG9vcC5maWxlcy52MS5VcGxvYWRTcGFjZUljb25SZXNwb25zZSIAEm0KElVwbG9hZEluc3RhbmNlSWNvbhIpLnN0b29wLmZpbGVzLnYxLlVwbG9hZEluc3RhbmNlSWNvblJlcXVlc3QaKi5zdG9vcC5maWxlcy52MS5VcGxvYWRJbnN0YW5jZUljb25SZXNwb25zZSIAEm0KElJlbW92ZUluc3RhbmNlSWNvbhIpLnN0b29wLmZpbGVzLnYxLlJlbW92ZUluc3RhbmNlSWNvblJlcXVlc3QaKi5zdG9vcC5maWxlcy52MS5SZW1vdmVJbnN0YW5jZUljb25SZXNwb25zZSIAEmQKD0dldFN0b3JhZ2VVc2FnZRImLnN0b29wLmZpbGVzLnYxLkdldFN0b3JhZ2VVc2FnZVJlcXVlc3QaJy5zdG9vcC5maWxlcy52MS5HZXRTdG9yYWdlVXNhZ2VSZXNwb25zZSIAElUKClN3ZWVwRmlsZXMSIS5zdG9vcC5maWxlcy52MS5Td2VlcEZpbGVzUmVxdWVzdBoiLnN0b29wLmZpbGVzLnYxLlN3ZWVwRmlsZXNSZXNwb25zZSIAQrABChJjb20uc3Rvb3AuZmlsZXMudjFCCkZpbGVzUHJvdG9QAVo0Z2l0aHViLmNvbS9nZXRzdG9vcC9zdG9vcC9nZW4vc3Rvb3AvZmlsZXMvdjE7ZmlsZXN2MaICA1NGWKoCDlN0b29wLkZpbGVzLlYxygIOU3Rvb3BcRmlsZXNcVjHiAhpTdG9vcFxGaWxlc1xWMVxHUEJNZXRhZGF0YeoCEFN0b29wOjpGaWxlczo6VjFiBnByb3RvMw");
 
 /**
  * @generated from message stoop.files.v1.GetStorageUsageRequest
@@ -214,12 +214,78 @@ export const UploadSpaceIconResponseSchema: GenMessage<UploadSpaceIconResponse> 
   messageDesc(file_stoop_files_v1_files, 9);
 
 /**
+ * @generated from message stoop.files.v1.UploadInstanceIconRequest
+ */
+export type UploadInstanceIconRequest = Message<"stoop.files.v1.UploadInstanceIconRequest"> & {
+  /**
+   * The image bytes as picked by the admin, at most 2 MB.
+   *
+   * @generated from field: bytes data = 1;
+   */
+  data: Uint8Array;
+};
+
+/**
+ * Describes the message stoop.files.v1.UploadInstanceIconRequest.
+ * Use `create(UploadInstanceIconRequestSchema)` to create a new message.
+ */
+export const UploadInstanceIconRequestSchema: GenMessage<UploadInstanceIconRequest> = /*@__PURE__*/
+  messageDesc(file_stoop_files_v1_files, 10);
+
+/**
+ * @generated from message stoop.files.v1.UploadInstanceIconResponse
+ */
+export type UploadInstanceIconResponse = Message<"stoop.files.v1.UploadInstanceIconResponse"> & {
+  /**
+   * The new icon's file id. It is not the server's icon yet: once the
+   * server has re-encoded it, GetInstanceStatus.instance_icon_file_id
+   * carries this id and GET /files/{file_id} serves it.
+   *
+   * @generated from field: string file_id = 1;
+   */
+  fileId: string;
+};
+
+/**
+ * Describes the message stoop.files.v1.UploadInstanceIconResponse.
+ * Use `create(UploadInstanceIconResponseSchema)` to create a new message.
+ */
+export const UploadInstanceIconResponseSchema: GenMessage<UploadInstanceIconResponse> = /*@__PURE__*/
+  messageDesc(file_stoop_files_v1_files, 11);
+
+/**
+ * @generated from message stoop.files.v1.RemoveInstanceIconRequest
+ */
+export type RemoveInstanceIconRequest = Message<"stoop.files.v1.RemoveInstanceIconRequest"> & {
+};
+
+/**
+ * Describes the message stoop.files.v1.RemoveInstanceIconRequest.
+ * Use `create(RemoveInstanceIconRequestSchema)` to create a new message.
+ */
+export const RemoveInstanceIconRequestSchema: GenMessage<RemoveInstanceIconRequest> = /*@__PURE__*/
+  messageDesc(file_stoop_files_v1_files, 12);
+
+/**
+ * @generated from message stoop.files.v1.RemoveInstanceIconResponse
+ */
+export type RemoveInstanceIconResponse = Message<"stoop.files.v1.RemoveInstanceIconResponse"> & {
+};
+
+/**
+ * Describes the message stoop.files.v1.RemoveInstanceIconResponse.
+ * Use `create(RemoveInstanceIconResponseSchema)` to create a new message.
+ */
+export const RemoveInstanceIconResponseSchema: GenMessage<RemoveInstanceIconResponse> = /*@__PURE__*/
+  messageDesc(file_stoop_files_v1_files, 13);
+
+/**
  * FileService is the upload side of file storage. Bytes travel inside the
  * Connect request (base64 in the JSON encoding the web app uses): every
  * phase-1 upload is capped at 2 MB, so a second transport for multipart
  * isn't worth its surface. Downloads are plain HTTP: GET /files/{id},
  * authorised per file kind (avatars: any signed-in user; space icons:
- * members of the space).
+ * members of the space; the server's own icon: anyone, signed in or not).
  *
  * Avatars and icons are image-only. The server sniffs the bytes (the
  * client's type and filename are ignored), decodes PNG / JPEG / GIF /
@@ -260,6 +326,29 @@ export const FileService: GenService<{
     methodKind: "unary";
     input: typeof UploadSpaceIconRequestSchema;
     output: typeof UploadSpaceIconResponseSchema;
+  },
+  /**
+   * UploadInstanceIcon sets this server's icon (512 px), shown beside its
+   * name. Requires instance.settings.manage.
+   *
+   * @generated from rpc stoop.files.v1.FileService.UploadInstanceIcon
+   */
+  uploadInstanceIcon: {
+    methodKind: "unary";
+    input: typeof UploadInstanceIconRequestSchema;
+    output: typeof UploadInstanceIconResponseSchema;
+  },
+  /**
+   * RemoveInstanceIcon leaves this server with no icon and deletes the
+   * file. Requires instance.settings.manage. Removing when there is none
+   * succeeds.
+   *
+   * @generated from rpc stoop.files.v1.FileService.RemoveInstanceIcon
+   */
+  removeInstanceIcon: {
+    methodKind: "unary";
+    input: typeof RemoveInstanceIconRequestSchema;
+    output: typeof RemoveInstanceIconResponseSchema;
   },
   /**
    * GetStorageUsage reports how much upload storage is in use and the

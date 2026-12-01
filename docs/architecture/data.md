@@ -341,8 +341,8 @@ See [runtime.md](runtime.md).
 
 ### files
 
-**`files`** — `kind` (`avatar` | `space_icon` | `attachment` |
-`link_preview` | `attachment_thumbnail`), `owner_id`, optional `space_id`,
+**`files`** — `kind` (`avatar` | `space_icon` | `instance_icon` |
+`attachment` | `link_preview` | `attachment_thumbnail`), `owner_id`, optional `space_id`,
 `name`, `content_type`, `size`, `sha256`, `storage_key UNIQUE`,
 `expired_at` (set by attachment retention), optional `width` and
 `height` (an image attachment's size, read at upload), optional

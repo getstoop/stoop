@@ -2,7 +2,7 @@
 
 ## File storage
 
-Uploaded files — avatars, space icons, and message attachments (up to
+Uploaded files — avatars, space icons, the server's icon, and message attachments (up to
 500 MB each by default, ten per message) — are stored on the local
 filesystem under `STOOP_STORAGE_DIR`: `./data` for the bare binary, `/data`
 on the `stoop-data` volume in the compose file. Stoop serves them itself

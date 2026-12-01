@@ -164,6 +164,13 @@ func (s *Service) referenced(ctx context.Context, ids []string) (map[string]bool
 	if err != nil {
 		return nil, fmt.Errorf("auth references: %w", err)
 	}
+	icon, err := s.currentInstanceIcon(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("instance references: %w", err)
+	}
+	if icon != "" {
+		out[icon] = true
+	}
 	for _, id := range fromChat {
 		out[id] = true
 	}

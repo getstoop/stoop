@@ -27,8 +27,10 @@ type fixture struct {
 	space   string
 	spaces  *fakeSpaces
 	avatars *fakeAvatars
-	sess    *fakeSessions
-	bus     *events.InProcBus
+	// instance is the server icon port; newService wires it.
+	instance *fakeInstanceIcon
+	sess     *fakeSessions
+	bus      *events.InProcBus
 	// queue records what the uploads enqueue; nil means none is wired.
 	queue *fakeJobQueue
 }
@@ -68,6 +70,7 @@ func setup(t *testing.T) *fixture {
 	f.bus = events.NewInProcBus()
 	f.queue = &fakeJobQueue{}
 	f.avatars = &fakeAvatars{current: map[string]string{}}
+	f.instance = &fakeInstanceIcon{}
 	f.svc = newService(f, f.avatars)
 	return f
 }
@@ -77,6 +80,9 @@ func newService(f *fixture, avatars files.Avatars) *files.Service {
 		slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if f.queue != nil {
 		svc.UseJobs(f.queue)
+	}
+	if f.instance != nil {
+		svc.UseInstanceIcon(f.instance)
 	}
 	return svc
 }

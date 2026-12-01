@@ -37,6 +37,19 @@ func (q *Queries) GetSetting(ctx context.Context, key string) ([]byte, error) {
 	return value, err
 }
 
+const getSettingForUpdate = `-- name: GetSettingForUpdate :one
+SELECT value FROM instance_settings WHERE key = $1 FOR UPDATE
+`
+
+// GetSettingForUpdate is GetSetting holding the row until the transaction
+// ends, for a write that needs the value it replaces.
+func (q *Queries) GetSettingForUpdate(ctx context.Context, key string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getSettingForUpdate, key)
+	var value []byte
+	err := row.Scan(&value)
+	return value, err
+}
+
 const listSettings = `-- name: ListSettings :many
 SELECT key, value FROM instance_settings
 `
