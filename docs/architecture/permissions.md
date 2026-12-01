@@ -96,6 +96,7 @@ setting once or acts as its fallback, depending on the setting — see
 | Key | Meaning |
 | --- | ------- |
 | `instance_name` | The server's name: the browser tab and the Server admin page. |
+| `instance_description` | A short public line about the server, one line of at most 160 characters with no control characters or direction overrides; empty by default. Published with the name by `GetInstanceStatus`, which needs no session. |
 | `registration_policy` | `invite` (default), `open`, or `closed`. |
 | `space_creation` | Whether members may create spaces, or only admins. |
 | `max_upload_bytes` | Per-file cap. Unset, 500 MB; the operator's number may be lower or higher, with no built-in maximum. |

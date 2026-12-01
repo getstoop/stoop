@@ -213,6 +213,9 @@ message GetInstanceStatusResponse {
   // than this is sent to /files/uploads in parts of at most this size.
   // 0 means the server has no chunked uploads; use POST /files/upload.
   int64 upload_part_bytes = 24;
+  // A short public line about this server, shown beside its name. Empty
+  // when the operator wrote none.
+  string instance_description = 25;
 }
 
 message UpdateSettingsRequest {
@@ -249,6 +252,11 @@ message UpdateSettingsRequest {
   // socks5://host:port; empty means no proxy. Read back by
   // GetReachability, which only an admin may call.
   optional string link_preview_proxy = 17;
+  // One line of plain text, at most 160 characters. Trimmed, and a line
+  // break or any other run of whitespace becomes one space. Empty clears
+  // it. Refused with a control character or a text direction override, or
+  // with no visible character.
+  optional string instance_description = 18;
 }
 
 message PreviewRetentionRequest {

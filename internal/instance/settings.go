@@ -89,6 +89,10 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 	if err != nil {
 		return nil, err
 	}
+	description, err := s.InstanceDescription(ctx)
+	if err != nil {
+		return nil, err
+	}
 	incoming, err := s.readBool(ctx, keyWebhooksIncoming, true)
 	if err != nil {
 		return nil, err
@@ -143,7 +147,7 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 		NeedsSetup: n == 0, RegistrationPolicy: registrationPolicies.toProto(Policy(p)),
 		SpaceCreation: spaceCreations.toProto(sc), StorageQuotaBytes: quota,
 		LoginProviders: summaries, PasswordSignIn: passwordSignIns.toProto(PasswordSignIn(pw)),
-		MaxUploadBytes: maxUpload, InstanceName: name,
+		MaxUploadBytes: maxUpload, InstanceName: name, InstanceDescription: description,
 		UploadPartBytes:   s.uploadPartBytes,
 		PersonalTokens:    personalTokenSettings.toProto(TokenSetting(tokens)),
 		WebhooksAvailable: s.webhooksEnv, WebhooksIncoming: incoming, WebhooksOutgoing: outgoing,
@@ -195,7 +199,8 @@ func (s *Service) SaveSettings(ctx context.Context, msg *instancev1.UpdateSettin
 	// save changes nothing. The first refusal in this order is reported.
 	save := &settingSave{}
 	for _, stage := range []func(context.Context, *instancev1.UpdateSettingsRequest, *settingSave) error{
-		stageSessionLifetime, stageRetention, stageInstanceName, stageRegistrationPolicy,
+		stageSessionLifetime, stageRetention, stageInstanceName, stageInstanceDescription,
+		stageRegistrationPolicy,
 		stageSpaceCreation, s.stageStorageLimits, s.stagePasswordSignIn, stagePersonalTokens,
 		stageWebhooks, stageSelfDeletion, stageLinkPreviews,
 	} {
