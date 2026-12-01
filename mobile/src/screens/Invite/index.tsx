@@ -86,7 +86,11 @@ export default function Invite({ initialLink = "" }: { initialLink?: string }) {
         found.code,
       );
       if (!here.current) return;
-      await signedIn(found.origin, found.serverName, token);
+      await signedIn(
+        found.origin,
+        { name: found.serverName, iconFileId: found.serverIconFileId, description: found.serverDescription },
+        token,
+      );
       if (!here.current) return;
       // The account is made and kept either way, as sign-in's join.
       if (!joined) {

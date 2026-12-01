@@ -72,6 +72,25 @@ import a screen; the screens themselves live in `src/screens`, so
   (`src/servers/ServersProvider.tsx`). A read the keychain refuses is not an
   empty list: the app says so and tries again when it next becomes active,
   and nothing can write the list until a read has succeeded.
+- A server is drawn as its tile (`src/components/ServerTile.tsx`): its
+  icon, or the first letter of its name when it has none, while the icon
+  loads and when it won't load. The icon is the server's own, a public
+  file that needs no session (`src/api/identity.ts`), so the tile is the
+  same before sign-in and after: on the server chip, in the servers
+  sheet, in You's and Notifications' server lists, on the call bar for
+  a call on another server, in the pill over Sign in and Forgot
+  password, on Add a server's card and over the sign-in options. What a
+  server says of itself is read before sign-in, so it is held to what a
+  Stoop server sends: an icon id that is not a file id is no icon, and
+  the description is one line of at most 160 characters. An icon that
+  wouldn't load is asked for again when the server's socket next says
+  Ready (`src/api/iconRetries.ts`). The last two also show the server's description, when
+  it has one; nothing else does. A saved server keeps its name, icon id
+  and description in the list (`src/api/servers.ts`), from the sign-in,
+  and they are asked for again each time its socket says Ready: on
+  connecting, on every reconnect and on coming back to the foreground
+  (`src/servers/RefreshIdentities.tsx`). A server saved before the icon
+  and description were kept shows its letter until then.
 - Buttons navigate with `useRouter()` in `onPress`, not by sitting inside
   `<Link asChild>`: the link hands its own props down and drops a
   `Pressable`'s style function, so the button loses its look.

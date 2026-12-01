@@ -21,6 +21,10 @@ export type InviteCheck =
       origin: string;
       code: string;
       serverName: string;
+      // The server's icon and description, "" when it has none, to keep
+      // with the server when an account is made here (api/identity).
+      serverIconFileId: string;
+      serverDescription: string;
       preview: InvitePreview;
       // Whether the server takes a new password account here; when it
       // doesn't, the invite is for someone already on the server.
@@ -61,7 +65,15 @@ export async function checkInvite(link: InviteLink, signal: AbortSignal): Promis
       takesNewAccounts(link.origin, signal),
     ]);
     if (!res.preview) return { kind: "failed", message: "The server didn't describe the invite." };
-    return { kind: "found", ...link, serverName: probe.name, preview: res.preview, canCreate };
+    return {
+      kind: "found",
+      ...link,
+      serverName: probe.name,
+      serverIconFileId: probe.iconFileId,
+      serverDescription: probe.description,
+      preview: res.preview,
+      canCreate,
+    };
   } catch (err) {
     const message = err instanceof ConnectError ? err.rawMessage : String(err);
     return inviteGone(err) ? { kind: "gone", message } : { kind: "failed", message };

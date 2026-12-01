@@ -53,8 +53,11 @@ export default function ForgotPassword({ origin }: { origin: string }) {
 
   const name =
     status.state === "ready" ? status.status.instanceName || hostOf(origin) : hostOf(origin);
+  const iconFileId = status.state === "ready" ? status.status.instanceIconFileId : "";
   const header = (
-    <Stack.Screen options={{ headerTitle: () => <ServerPill origin={origin} name={name} /> }} />
+    <Stack.Screen
+      options={{ headerTitle: () => <ServerPill origin={origin} name={name} iconFileId={iconFileId} /> }}
+    />
   );
 
   const submit = async () => {

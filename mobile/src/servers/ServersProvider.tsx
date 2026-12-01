@@ -2,15 +2,19 @@ import { createContext, type ReactNode, useCallback, useEffect, useMemo, useRef,
 import { AppState } from "react-native";
 import { clearFileCaches } from "../api/downloads";
 import { rememberSavedServers, sweepDrafts } from "../api/drafts";
+import type { ServerIdentity } from "../api/identity";
 import { forgetServer, loadServers, moveToFront, type SavedServer } from "../api/servers";
 import { keepSignIn } from "./keepSignIn";
+import { refreshIdentity } from "./refreshIdentity";
 import ServerListUnread from "./ServerListUnread";
 import { serverList, type ServerListView } from "./serverList";
 
 type ServersState = {
   servers: SavedServer[];
   // Keeps a new session and returns the server's local ID.
-  signedIn: (origin: string, name: string, token: string) => Promise<string>;
+  signedIn: (origin: string, identity: ServerIdentity, token: string) => Promise<string>;
+  // Asks a server for its name, icon and description, and keeps them.
+  refreshIdentity: (server: SavedServer) => Promise<void>;
   // Puts a server first, the one the app opens on.
   switchTo: (id: string) => Promise<void>;
   forget: (id: string) => Promise<void>;
@@ -45,9 +49,11 @@ export default function ServersProvider({ children }: { children: ReactNode }) {
   }, [read]);
 
   const signedIn = useCallback(
-    (origin: string, name: string, token: string) => keepSignIn(change, origin, name, token),
+    (origin: string, identity: ServerIdentity, token: string) => keepSignIn(change, origin, identity, token),
     [change],
   );
+
+  const refresh = useCallback((server: SavedServer) => refreshIdentity(change, server), [change]);
 
   const switchTo = useCallback(
     async (id: string) => {
@@ -79,8 +85,8 @@ export default function ServersProvider({ children }: { children: ReactNode }) {
   }, [servers]);
 
   const state = useMemo(
-    () => (servers ? { servers, signedIn, switchTo, forget } : null),
-    [servers, signedIn, switchTo, forget],
+    () => (servers ? { servers, signedIn, refreshIdentity: refresh, switchTo, forget } : null),
+    [servers, signedIn, refresh, switchTo, forget],
   );
 
   if (view.state === "unread") return <ServerListUnread onRetry={read} />;
