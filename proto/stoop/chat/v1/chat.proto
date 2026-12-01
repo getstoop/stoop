@@ -561,6 +561,9 @@ message CreateChannelRequest {
   ChannelKind kind = 3;
   // Only the people added to it can see it. Not for a direct message.
   bool private = 4;
+  // UNSPECIFIED is EVERYONE. ADMINS makes it an announcement channel from
+  // the start: a text channel only, and not a private one.
+  ChannelPostPolicy post_policy = 5;
 }
 
 message CreateChannelResponse {

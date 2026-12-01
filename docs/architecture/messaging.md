@@ -1325,8 +1325,18 @@ post; everyone else reads, reacts, and deletes their own messages.
 Changed with `UpdateChannel` under `manage_channels`, and carried to
 clients by the ordinary `ChannelUpdated`.
 
-A private channel can't be an announcement channel: `UpdateChannel`
-refuses `admins` for one, and the app doesn't offer it.
+A channel can also start as one: `CreateChannelRequest.post_policy`,
+under the same `manage_channels` that creating needs, written in the
+insert, so there is no moment in which everyone can post. Left out, it
+is `everyone`. The `ChannelCreated` event (and the `channel.created`
+webhook made from it) carries the policy, and nothing is recorded in the
+channel: a `post_policy_changed` row says the mode was switched, and
+here nothing was.
+
+A private channel can't be an announcement channel: `UpdateChannel` and
+`CreateChannel` refuse `admins` for one (`postPolicyFor`), and the app
+doesn't offer it. In the New channel dialog either switch, once on,
+disables the other and says why.
 
 `requirePostPolicy` checks the identity, not the credential: the
 credential was already checked for `messages.post`, so an admin's token

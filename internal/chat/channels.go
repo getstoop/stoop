@@ -70,6 +70,13 @@ func (s *Service) CreateChannel(ctx context.Context, req *connect.Request[chatv1
 		return nil, connect.NewError(connect.CodeInvalidArgument,
 			errors.New("direct messages are opened with OpenDirectMessage"))
 	}
+	policy := postPolicyEveryone
+	if req.Msg.PostPolicy != chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_UNSPECIFIED {
+		var err error
+		if policy, err = postPolicyFor(req.Msg.PostPolicy, kind, req.Msg.Private); err != nil {
+			return nil, err
+		}
+	}
 	if kind == chatv1.ChannelKind_CHANNEL_KIND_VOICE {
 		if err := s.requireVoice(ctx, req.Msg.SpaceId); err != nil {
 			return nil, err
@@ -85,6 +92,7 @@ func (s *Service) CreateChannel(ctx context.Context, req *connect.Request[chatv1
 		var err error
 		channel, err = qtx.CreateChannel(ctx, dbgen.CreateChannelParams{
 			ID: rowid.New(), SpaceID: req.Msg.SpaceId, Name: name, Kind: int16(kind), Private: req.Msg.Private,
+			PostPolicy: policy,
 		})
 		if err != nil || !channel.Private {
 			return err
@@ -193,21 +201,11 @@ func (s *Service) UpdateChannel(ctx context.Context, req *connect.Request[chatv1
 	}
 	var policy *string
 	if req.Msg.PostPolicy != nil {
-		p, ok := postPolicies[*req.Msg.PostPolicy]
-		if !ok {
-			return nil, apierr.Field(connect.CodeInvalidArgument, "post_policy", errors.New("unknown post policy"))
+		stored, err := postPolicyFor(*req.Msg.PostPolicy, chatv1.ChannelKind(channel.Kind), channel.Private)
+		if err != nil {
+			return nil, err
 		}
-		if channel.Kind != int16(chatv1.ChannelKind_CHANNEL_KIND_TEXT) {
-			return nil, apierr.Field(connect.CodeInvalidArgument, "post_policy",
-				errors.New("only a text channel can be an announcement channel"))
-		}
-		// A private channel shows a lock where the megaphone would go, and
-		// is a few people talking, not a place to tell the space something.
-		if channel.Private && p == postPolicyAdmins {
-			return nil, apierr.Field(connect.CodeFailedPrecondition, "post_policy",
-				errors.New("a private channel can't be an announcement channel"))
-		}
-		policy = &p
+		policy = &stored
 	}
 	row, recorded, err := s.updateChannel(ctx, channel.ID, authctx.UserID(ctx), name, topic, policy)
 	if db.HasCode(err, db.UniqueViolation) {
@@ -545,6 +543,26 @@ const (
 var postPolicies = map[chatv1.ChannelPostPolicy]string{
 	chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_EVERYONE: postPolicyEveryone,
 	chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_ADMINS:   postPolicyAdmins,
+}
+
+// postPolicyFor is the stored value of a post policy a request names, or
+// the refusal when a channel of that kind and privacy can't take it.
+func postPolicyFor(requested chatv1.ChannelPostPolicy, kind chatv1.ChannelKind, private bool) (string, error) {
+	policy, ok := postPolicies[requested]
+	if !ok {
+		return "", apierr.Field(connect.CodeInvalidArgument, "post_policy", errors.New("unknown post policy"))
+	}
+	if kind != chatv1.ChannelKind_CHANNEL_KIND_TEXT {
+		return "", apierr.Field(connect.CodeInvalidArgument, "post_policy",
+			errors.New("only a text channel can be an announcement channel"))
+	}
+	// A private channel shows a lock where the megaphone would go, and
+	// is a few people talking, not a place to tell the space something.
+	if private && policy == postPolicyAdmins {
+		return "", apierr.Field(connect.CodeFailedPrecondition, "post_policy",
+			errors.New("a private channel can't be an announcement channel"))
+	}
+	return policy, nil
 }
 
 func toProtoChannel(c dbgen.Channel) *chatv1.Channel {

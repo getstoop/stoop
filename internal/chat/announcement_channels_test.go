@@ -165,3 +165,105 @@ func TestAnnouncementChannels(t *testing.T) {
 		t.Errorf("direct message policy = %v, want everyone", dm.Msg.DirectMessage.Channel.PostPolicy)
 	}
 }
+
+// A channel made as an announcement channel is one from its first moment.
+func TestCreateAnnouncementChannel(t *testing.T) {
+	pool := dbtest.New(t)
+	bus := events.NewInProcBus()
+	svc := chat.New(pool, bus, botDirectory{pool})
+	owner := newUser(t, pool, "casey", authctx.RoleMember)
+	ada := newUser(t, pool, "ada", authctx.RoleMember)
+
+	sp, err := svc.CreateSpace(owner, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	spaceID := sp.Msg.Space.Id
+	inv, err := svc.CreateInvite(owner, connect.NewRequest(&chatv1.CreateInviteRequest{SpaceId: spaceID}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.JoinSpace(ada, connect.NewRequest(&chatv1.JoinSpaceRequest{Code: inv.Msg.Invite.Code})); err != nil {
+		t.Fatal(err)
+	}
+
+	admins := chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_ADMINS
+	create := func(ctx context.Context, req *chatv1.CreateChannelRequest) (*chatv1.Channel, error) {
+		req.SpaceId = spaceID
+		res, err := svc.CreateChannel(ctx, connect.NewRequest(req))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg.Channel, nil
+	}
+
+	if _, err := create(ada, &chatv1.CreateChannelRequest{Name: "news", PostPolicy: admins}); code(err) != connect.CodePermissionDenied {
+		t.Errorf("member creates one: want permission_denied, got %v", err)
+	}
+
+	sub := bus.Subscribe("space:" + spaceID)
+	defer sub.Close()
+	news, err := create(owner, &chatv1.CreateChannelRequest{Name: "news", PostPolicy: admins})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if news.PostPolicy != admins {
+		t.Errorf("response policy = %v, want admins", news.PostPolicy)
+	}
+	if ev := <-sub.Events(); ev.GetChannelCreated().GetPostPolicy() != admins {
+		t.Errorf("published %v, want channel_created with the admins policy", ev.Payload)
+	}
+	send := func(ctx context.Context) error {
+		_, err := svc.SendMessage(ctx, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: news.Id, Content: "hello"}))
+		return err
+	}
+	if err := send(ada); code(err) != connect.CodePermissionDenied {
+		t.Errorf("member posts: want permission_denied, got %v", err)
+	}
+	// Creating records no system message: the owner's is the first row.
+	if err := send(owner); err != nil {
+		t.Errorf("owner posts: %v", err)
+	}
+	list, err := svc.ListMessages(ada, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: news.Id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Msg.Messages) != 1 || list.Msg.Messages[0].Event != nil {
+		t.Errorf("messages = %v, want only the owner's", list.Msg.Messages)
+	}
+
+	// Left out, or everyone: an open channel, as before.
+	for name, policy := range map[string]chatv1.ChannelPostPolicy{
+		"unset":    chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_UNSPECIFIED,
+		"everyone": chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_EVERYONE,
+	} {
+		open, err := create(owner, &chatv1.CreateChannelRequest{Name: name, PostPolicy: policy})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if open.PostPolicy != chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_EVERYONE {
+			t.Errorf("%s: policy = %v, want everyone", name, open.PostPolicy)
+		}
+	}
+
+	// The refusals UpdateChannel gives, and nothing is made.
+	if _, err := create(owner, &chatv1.CreateChannelRequest{Name: "captains", Private: true, PostPolicy: admins}); code(err) != connect.CodeFailedPrecondition {
+		t.Errorf("private: want failed_precondition, got %v", err)
+	}
+	if _, err := create(owner, &chatv1.CreateChannelRequest{Name: "standup", Kind: chatv1.ChannelKind_CHANNEL_KIND_VOICE, PostPolicy: admins}); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("voice channel: want invalid_argument, got %v", err)
+	}
+	if _, err := create(owner, &chatv1.CreateChannelRequest{Name: "odd", PostPolicy: chatv1.ChannelPostPolicy(99)}); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("unknown policy: want invalid_argument, got %v", err)
+	}
+	channels, err := svc.ListChannels(owner, connect.NewRequest(&chatv1.ListChannelsRequest{SpaceId: spaceID}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, channel := range channels.Msg.Channels {
+		switch channel.Name {
+		case "captains", "standup", "odd":
+			t.Errorf("a refused create made #%s", channel.Name)
+		}
+	}
+}

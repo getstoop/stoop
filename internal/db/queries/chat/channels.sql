@@ -2,8 +2,8 @@
 -- Only internal/chat may use these queries.
 
 -- name: CreateChannel :one
-INSERT INTO channels (id, space_id, name, kind, position, private)
-VALUES (sqlc.arg(id), sqlc.arg(space_id)::uuid, sqlc.arg(name), sqlc.arg(kind), sqlc.arg(position), sqlc.arg(private))
+INSERT INTO channels (id, space_id, name, kind, position, private, post_policy)
+VALUES (sqlc.arg(id), sqlc.arg(space_id)::uuid, sqlc.arg(name), sqlc.arg(kind), sqlc.arg(position), sqlc.arg(private), sqlc.arg(post_policy))
 RETURNING *;
 
 -- name: GetChannel :one

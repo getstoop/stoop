@@ -60,6 +60,7 @@ func (s *Service) CreateSpace(ctx context.Context, req *connect.Request[chatv1.C
 		channel, err = qtx.CreateChannel(ctx, dbgen.CreateChannelParams{
 			ID: rowid.New(), SpaceID: space.ID, Name: defaultChannelName,
 			Kind: int16(chatv1.ChannelKind_CHANNEL_KIND_TEXT), Position: 0,
+			PostPolicy: postPolicyEveryone,
 		})
 		if err != nil {
 			return fmt.Errorf("create default channel: %w", err)

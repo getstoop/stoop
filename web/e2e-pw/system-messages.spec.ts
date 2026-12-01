@@ -274,7 +274,7 @@ test("a private channel's membership rows", async ({ browser }) => {
   // Ada, the space's owner, makes a private channel and adds two people.
   await A.locator(".channel-group-heading .channel-add:not(.voice)").click();
   await A.getByLabel("Channel name").fill("captains");
-  await A.getByRole("switch").check();
+  await A.getByRole("switch", { name: /^Private/ }).check();
   await A.getByRole("button", { name: "Create", exact: true }).click();
   await expect(A.locator(".channel-header .channel-title")).toHaveText(
     "captains",

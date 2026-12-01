@@ -32,18 +32,19 @@ func (q *Queries) CountPublicChannelsInSpace(ctx context.Context, arg CountPubli
 
 const createChannel = `-- name: CreateChannel :one
 
-INSERT INTO channels (id, space_id, name, kind, position, private)
-VALUES ($1, $2::uuid, $3, $4, $5, $6)
+INSERT INTO channels (id, space_id, name, kind, position, private, post_policy)
+VALUES ($1, $2::uuid, $3, $4, $5, $6, $7)
 RETURNING id, space_id, name, kind, position, created_at, last_message_id, dm_key, topic, post_policy, private, seq
 `
 
 type CreateChannelParams struct {
-	ID       string
-	SpaceID  string
-	Name     string
-	Kind     int16
-	Position int32
-	Private  bool
+	ID         string
+	SpaceID    string
+	Name       string
+	Kind       int16
+	Position   int32
+	Private    bool
+	PostPolicy string
 }
 
 // Channels within a space. Owned by the chat module.
@@ -56,6 +57,7 @@ func (q *Queries) CreateChannel(ctx context.Context, arg CreateChannelParams) (C
 		arg.Kind,
 		arg.Position,
 		arg.Private,
+		arg.PostPolicy,
 	)
 	var i Channel
 	err := row.Scan(
