@@ -43,6 +43,9 @@ export default function ServerTile({
       {face !== "icon" && <Text style={styles.letter}>{tileLetter(name)}</Text>}
       {source && iconFileId && face !== "letter" && (
         <Image
+          // A new icon gets a view of its own: one reused would go on
+          // showing the last icon over the letter while the new one loads.
+          key={iconFileId}
           source={source}
           style={StyleSheet.absoluteFill}
           onLoad={() => setDrawn(iconFileId)}
