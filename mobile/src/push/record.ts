@@ -3,8 +3,8 @@ import { type AlertPrefs, serverAlerts } from "../alertPrefs/prefs";
 
 // What the phone keeps of one server's push subscription, so it can tell
 // when to renew it (renewal.ts) and register it again: the endpoint the
-// relay issued and when, what it was issued for (this phone's APNs token
-// and the server's key), and what the server was told (the kinds).
+// relay issued and when, what it was issued for (this phone's device
+// token and the server's key), and what the server was told (the kinds).
 export type PushRecord = {
   // The sign-in it was registered by: a later sign-in to the same server
   // is another session, which has no subscription until it registers.

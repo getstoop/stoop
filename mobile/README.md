@@ -1482,11 +1482,15 @@ badge stays as it was when the app left the front.
 
 Push is being built: a relay forwards a message encrypted to this
 phone (Web Push, RFC 8291), and a notification service extension will
-decrypt it while the phone is locked. What is here so far, on iOS only:
-the keys, a place the extension can read (`src/push`, over the native
-module `modules/stoop-push-keys`), and a subscription on each signed-in
+decrypt it while the phone is locked. What is here so far: the keys, a
+place the extension can read (`src/push`, over the native module
+`modules/stoop-push-keys`), and a subscription on each signed-in
 server. Nothing shows a pushed notification yet: without the extension
 Apple shows the relay's plain "New activity".
+
+Android has the same keys, store and subscription (Push on Android,
+below), and shows nothing for a push yet: the service that opens one is
+not built. The points here are iOS's unless they say otherwise.
 
 - `pushKeys` (`src/push`) makes a P-256 key pair and a 16-byte auth
   secret for an ID (`ensure`), says an ID's public key (`publicKey`)
@@ -1496,12 +1500,12 @@ Apple shows the relay's plain "New activity".
   65-byte uncompressed point) and `auth`, both base64url; the private
   key never leaves the native module. `pushKeys.store` gets, sets and
   removes small JSON values by key, for what the extension needs
-  beside the keys. Where there is no native module (Android)
+  beside the keys. In a build with no native module
   `pushKeys.supported` is false and every call rejects with a
-  `PushKeysError` coded `unsupported`; in a build signed without the
-  app group, `unavailable`; while the keychain is closed, before the
-  phone's first unlock after a restart, `locked`, which like `failed`
-  never means an ID has no keys.
+  `PushKeysError` coded `unsupported`; in an iOS build signed without
+  the app group, `unavailable`; while the keychain is closed, before
+  the phone's first unlock after a restart, `locked`, which like
+  `failed` never means an ID has no keys.
 - One group holds both, the app group `group.<bundle ID>`
   (`plugins/withPushKeys.js`, applied in `app.config.js` after the
   bundle ID is settled; the app's Info.plist names it under
@@ -1623,7 +1627,7 @@ Apple shows the relay's plain "New activity".
   (`PushProvider.tsx`, the rules in `subscriber.ts` and `renewal.ts`),
   in a build with a relay set: `STOOP_PUSH_RELAY_URL` in
   `mobile/.env.local`, the relay's origin (Signing for iOS, below).
-  Without it, or on Android, nothing registers and nothing errors. A
+  Without it nothing registers and nothing errors. A
   subscription is the phone's APNs device token (expo-notifications'
   device push token) and the server's key sealed by the relay into an
   endpoint (`relay.ts`, `POST /v1/subscriptions`), registered on the
@@ -1636,6 +1640,7 @@ Apple shows the relay's plain "New activity".
   keeps the subscription and has the server send nothing. Nothing is
   sent until the saved switches have been read.
 - What the phone keeps per server (`record.ts`) is in the keychain
+  (on Android, expo-secure-store's encrypted preferences)
   beside its session token, `push.<local ID>`: the endpoint, when it
   was issued and when it expires, the device token and the server's
   key it was issued for, the session it was registered by, the kinds,
@@ -1678,6 +1683,46 @@ Apple shows the relay's plain "New activity".
   server a check looks at (subscribed, renewed and why, updated,
   skipped and why, failed and when it tries again, removed), with the
   local ID and host, never the endpoint, a key or a token.
+
+### Push on Android
+
+The JavaScript is the same (`src/push`); what differs is under it, in
+`modules/stoop-push-keys/android`.
+
+- A subscription is the phone's FCM registration token
+  (expo-notifications' device push token, used as given) and the
+  server's key, sealed by the relay as platform `fcm` with the app's
+  package name and no environment: FCM has no sandbox. The rules of the
+  check, the record and leaving a server are the ones above.
+- A build subscribes only when it was made with the app's Firebase
+  config, `mobile/google-services.json` (Firebase config for Android,
+  below). The module says whether it was (`fcmTarget`, `PushTarget.kt`:
+  the `google_app_id` string the Google services Gradle plugin makes of
+  that file). A build without it logs `skipped: this build has no
+  Firebase config` and asks for no token, as an iOS build signed
+  without push does.
+- The keys are one file per ID, `push-keys/<ID>.key` under the app's
+  no-backup files directory (`PushKeyFiles.kt`): 113 bytes, the private
+  key's scalar (32), the auth secret (16), then the public key as a
+  65-byte uncompressed point, encrypted with one AES-256-GCM key held
+  in the Android Keystore (`PushKeyWrap.kt`). That key asks for no
+  unlock, so a service can open a file while the phone is locked. The
+  pair is a software key made by the platform's generator, since a push
+  is opened with the scalar itself.
+- No file means the ID has no keys. So does a file nothing can open
+  any more (the Keystore's key is gone, the tag fails, or what opens is
+  no key pair), and `ensure` replaces it. Any other fault is `failed`,
+  never "no keys". There is no `unavailable` or `locked` here.
+- The store is one plain file per key, `push-store/<key>.json` in the
+  same directory, the value's JSON text (`PushStore.kt`); the mirror is
+  written there as on iOS. Every file is written beside itself and
+  renamed into place.
+- Unlike the iOS keychain, none of it outlives the app or is in any
+  backup: after an uninstall a new install makes new keys and
+  subscribes again.
+- `PushFiles.kt` has the two reads the messaging service will make,
+  with a `Context` and no JavaScript: every ID with its stored bytes,
+  and a stored value.
 
 ## Voice
 
@@ -2124,12 +2169,14 @@ STOOP_IOS_BUNDLE_ID=org.getstoop.dev
 STOOP_APPLE_TEAM_ID=ABCDE12345
 ```
 
-A build that registers for push also needs the relay's origin there,
+A build that registers for push, on either platform, also needs the
+relay's origin there,
 `STOOP_PUSH_RELAY_URL=https://relay.example.org` (Notifications,
 above). It goes into the app's config, not its native project: a
 development build reads it from Metro, so restart Metro after changing
 it; a release build carries what it was built with. Without it the app
-registers for no push.
+registers for no push. An Android build needs its Firebase config as
+well (Firebase config for Android, below).
 
 Re-run `make mobile-prebuild` after changing the bundle ID or the
 team. The first build of a new ID fails with "No profiles for …".
@@ -2172,6 +2219,21 @@ the team and makes its profile in the same build, or pick the team for
 the StoopNotificationService target in Xcode. It asks for no capability
 of its own beyond the app group: not push, and no keychain group.
 
+## Firebase config for Android
+
+Push reaches an Android phone through Firebase Cloud Messaging, and the
+app registers there with the Firebase project's config file,
+`mobile/google-services.json`. It is gitignored and each machine's to
+add: download it from the Firebase console, under Project settings →
+General → Your apps → the Android app (package `org.getstoop.app`), and
+put it at that path. The relay's service account must be of the same
+Firebase project.
+
+`app.config.js` hands the file to the build when it is there
+(`android.googleServicesFile`), so re-run `make mobile-prebuild` after
+adding, replacing or removing it. Without it the app builds and runs
+the same, with no push (Push on Android, above).
+
 ## Make targets
 
 From the repo root. Only `make mobile-typecheck` joins one of `make lint`,
@@ -2206,15 +2268,15 @@ native rebuild, not only Metro.
 sends its sound, when that changes, and iOS's picker of outputs, for a
 call's Output control (Voice → Output, above). The same goes for a change to it.
 
-`modules/stoop-push-keys` is the third: on iOS the keys a push is
-encrypted to, in the keychain, and a small store in the app group
-(Notifications, above). Its `android/` folder holds so far only the
-Kotlin that opens and words a push, the extension's `Sources/StoopPush`
-ported file for file, with no module class: nothing in the Android app
-calls it yet, and `nativePushKeys` is still null there. The keys it
-reads are 113 bytes, not iOS's 48: the private key's scalar (32), the
-auth secret (16), then the public key as a 65-byte uncompressed point,
-which Android has no call to work out from the scalar.
+`modules/stoop-push-keys` is the third: the keys a push is encrypted
+to and a small store beside them, in the keychain and the app group on
+iOS and in files of the app's own on Android (Notifications, above).
+Its `android/` folder also holds the Kotlin that opens and words a
+push, the extension's `Sources/StoopPush` ported file for file, which
+nothing in the Android app calls yet. The keys it reads are 113 bytes,
+not iOS's 48: the private key's scalar (32), the auth secret (16), then
+the public key as a 65-byte uncompressed point, which Android has no
+call to work out from the scalar.
 
 `extensions/notification-service` is not a module but a target of its
 own in the iOS project, the notification service extension
@@ -2284,9 +2346,13 @@ they are, under Robolectric like the composer's:
 cd mobile/android && ./gradlew :stoop-push-keys:testDebugUnitTest
 ```
 
-A case added to one side belongs in the other. Like the Swift tests
-they are not part of `make test` or the pull request's CI: the hand-run
-native workflow runs them. The mirror's own rules
+A case added to one side belongs in the other. The same run tests the
+key files and the store (the file layout, what reads as "no keys", a
+write replacing a file whole), with a cipher of the test's own where a
+phone has the Android Keystore, which the JVM has not: that the
+Keystore's key seals and opens is checked on a phone. Like the Swift
+tests they are not part of `make test` or the pull request's CI: the
+hand-run native workflow runs them. The mirror's own rules
 (`push/mirror.ts`) are tested with the rest of the app's pure logic,
 below.
 

@@ -9,22 +9,15 @@ import { onAskedAndGranted } from "../notifications/permission";
 import { useServers } from "../servers";
 import { sessionKey } from "../servers/sessionKey";
 import { pushKeys } from ".";
-import {
-  apnsDeviceToken,
-  apnsTarget,
-  notificationsAllowed,
-  pushRecords,
-  pushSupported,
-  relayUrl,
-} from "./platform";
+import { deviceToken, notificationsAllowed, pushRecords, pushSupported, pushTarget, relayUrl } from "./platform";
 import { wantedKinds } from "./record";
 import { subscribeAtRelay } from "./relay";
 import { type PushServer, type PushSubscriber, pushSubscriber } from "./subscriber";
 
 // Push registration for every saved server (subscriber.ts), at the root
 // of the app inside the servers and the alert prefs, with nothing on
-// screen. iOS only, and only in a build with a relay set; elsewhere it
-// does nothing. Signing out of a server or removing it ends its
+// screen. Only in a build with the native module and a relay set;
+// elsewhere it does nothing. Signing out of a server or removing it ends its
 // subscription through usePushLeave.
 
 const PushContext = createContext<PushSubscriber | null>(null);
@@ -44,8 +37,8 @@ export default function PushProvider({ children }: { children: ReactNode }) {
       servers: () => listed.current,
       sessionToken,
       allowed: notificationsAllowed,
-      deviceToken: apnsDeviceToken,
-      target: apnsTarget,
+      deviceToken,
+      target: pushTarget,
       ensureKeys: pushKeys.ensure,
       removeKeys: pushKeys.remove,
       getConfig: getPushConfig,
@@ -67,7 +60,7 @@ export default function PushProvider({ children }: { children: ReactNode }) {
   );
 
   // On return to the front, once the person allows notifications, and
-  // when Apple hands the app a new device token.
+  // when the platform hands the app a new device token.
   useEffect(() => {
     const foreground = AppState.addEventListener("change", (state) => state === "active" && subscriber.check());
     const granted = onAskedAndGranted(() => subscriber.check());

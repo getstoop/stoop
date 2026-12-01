@@ -6,11 +6,11 @@ import { useSpaceCounts } from "../alerts/AlertsProvider";
 import { useServers } from "../servers";
 import { mirrorWriter } from "./mirror";
 
-// Keeps the notification service extension's copy of what words a push
-// (mirror.ts) current: written as the app starts, whenever the hide
+// Keeps the copy of what words a push (mirror.ts) current, for the
+// native side that shows one: written as the app starts, whenever the hide
 // text switch, the saved servers or a server's count of spaces change,
 // and again as the app comes to the front, for a write the store
-// refused. Nothing where push has no native module (Android).
+// refused. Nothing in a build with no native module.
 export default function PushMirror() {
   const { servers } = useServers();
   const [{ showText }] = useAlertPrefs();

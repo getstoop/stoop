@@ -2,22 +2,27 @@ import type { NativePushKeys, PushSubscriptionKeys } from "../../modules/stoop-p
 
 // The phone's side of encrypted push, over the native module
 // (modules/stoop-push-keys): the keys a subscription's pushes are
-// encrypted to, and a small store the notification service extension
-// reads. iOS only so far.
+// encrypted to, and a small store for whatever shows a push with no
+// JavaScript running (the notification service extension on iOS, the
+// messaging service on Android).
 //
 // Keys are per ID, which is the caller's to choose (a subscription's);
-// here it is only a short name. An ID has keys when the keychain holds
-// them, and the keychain outlives the app: after the app is deleted and
-// installed again, `ensure` for an ID it had before answers with the
-// same keys. The app group's store does not outlive the app.
+// here it is only a short name. On iOS an ID has keys when the keychain
+// holds them, and the keychain outlives the app: after the app is
+// deleted and installed again, `ensure` for an ID it had before answers
+// with the same keys. On Android the keys are files of the app's and go
+// with it, so a new install makes new ones. The store outlives the app
+// on neither.
 
 // Why a call was refused:
-//   unsupported  no native module (Android, or a build from before it)
-//   unavailable  the build has no app group (signed without one)
+//   unsupported  no native module (a build from before it)
+//   unavailable  iOS: the build has no app group (signed without one)
 //   invalid      not an ID or key this takes, or a value JSON can't hold
-//   locked       the keychain is closed until the phone is first unlocked
-//                after a restart; the keys may be there, so ask again later
-//   failed       the keychain or the file system refused
+//   locked       iOS: the keychain is closed until the phone is first
+//                unlocked after a restart; the keys may be there, so ask
+//                again later
+//   failed       the keychain, the Android Keystore or the file system
+//                refused
 // Neither "locked" nor "failed" says an ID has no keys: never answer
 // one by removing and making them again.
 export type PushKeysErrorCode = "unsupported" | "unavailable" | "invalid" | "locked" | "failed";
@@ -41,8 +46,8 @@ export type PushKeys = {
   publicKey(id: string): Promise<string | null>;
   // Forgets the ID's keys; nothing to forget is not an error.
   remove(id: string): Promise<void>;
-  // The app group's store, a JSON value per key. A value that is not
-  // JSON any more reads as null.
+  // The store, a JSON value per key. A value that is not JSON any more
+  // reads as null.
   store: {
     get(key: string): Promise<unknown>;
     set(key: string, value: unknown): Promise<void>;
@@ -50,8 +55,9 @@ export type PushKeys = {
   };
 };
 
-// What the native side takes for an ID or a key (PushGroup.swift checks
-// the same): it becomes a keychain account or a file's name.
+// What the native side takes for an ID or a key (PushGroup.swift and
+// PushNames.kt check the same): it becomes a keychain account or a
+// file's name.
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 export function validName(name: string): boolean {

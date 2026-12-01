@@ -15,8 +15,8 @@ export function relayUrl(): string | null {
   return typeof url === "string" && url.startsWith("http") ? url : null;
 }
 
-// Push is iOS only for now: elsewhere there is no native module.
-export const pushSupported = Platform.OS === "ios" && nativePushKeys !== null;
+// Push is on wherever the build has the native module.
+export const pushSupported = nativePushKeys !== null;
 
 export async function notificationsAllowed(): Promise<boolean> {
   try {
@@ -26,15 +26,17 @@ export async function notificationsAllowed(): Promise<boolean> {
   }
 }
 
-// The APNs device token (not an Expo push token), hex. Apple answers
-// through the app's delegate, and may never answer (no network, a
-// simulator that can't register), so it is given a while and no more.
+// This phone's token from its platform's push service (not an Expo push
+// token), used as given: on iOS the APNs device token, hex; on Android
+// the FCM registration token. The platform may never answer (no
+// network, a simulator that can't register), so it is given a while and
+// no more.
 const TOKEN_TIMEOUT_MS = 20000;
 
-export async function apnsDeviceToken(): Promise<string> {
+export async function deviceToken(): Promise<string> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("Apple gave no device token")), TOKEN_TIMEOUT_MS);
+    timer = setTimeout(() => reject(new Error("the platform gave no device token")), TOKEN_TIMEOUT_MS);
   });
   try {
     const token = await Promise.race([Notifications.getDevicePushTokenAsync(), timeout]);
@@ -45,15 +47,22 @@ export async function apnsDeviceToken(): Promise<string> {
   }
 }
 
-export async function apnsTarget(): Promise<PushTargetInfo> {
-  if (!nativePushKeys) return { appId: "", environment: null };
-  const target = await nativePushKeys.apnsTarget();
-  return { appId: target.appId, environment: target.environment === "none" ? null : target.environment };
+// What the build was made for (the native module's apnsTarget or
+// fcmTarget). A build without the function answers as one with no push.
+export async function pushTarget(): Promise<PushTargetInfo> {
+  if (Platform.OS === "android") {
+    const target = await nativePushKeys?.fcmTarget?.();
+    return { platform: "fcm", appId: target?.appId ?? "", configured: target?.configured ?? false };
+  }
+  const target = await nativePushKeys?.apnsTarget?.();
+  const environment = !target || target.environment === "none" ? null : target.environment;
+  return { platform: "apns", appId: target?.appId ?? "", environment };
 }
 
-// Each server's record in the keychain beside its session token
-// (api/servers.ts), with the same device-only class: the app's own
-// store for what it keeps per server.
+// Each server's record in expo-secure-store beside its session token
+// (api/servers.ts): the app's own store for what it keeps per server,
+// the keychain on iOS, with the same device-only class, and encrypted
+// shared preferences on Android, which has no such option.
 const recordKey = (id: string) => `push.${id}`;
 const OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 

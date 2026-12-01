@@ -1,14 +1,19 @@
 // The push relay's one call the app makes: POST /v1/subscriptions, which
-// seals this phone's APNs token and the server's key into an endpoint
+// seals this phone's device token and the server's key into an endpoint
 // URL the server posts its pushes to. The relay keeps nothing: the URL
 // carries it all, expires, and cannot be taken back, so there is no
 // call to delete one (the server's DeletePushSubscription and the
 // phone's keys are what end a subscription).
 
-export type RelaySubscribe = {
-  token: string; // the APNs device token, hex
-  appId: string; // the bundle ID
-  environment: "sandbox" | "production";
+// Whose pushes: an iPhone's through APNs, in the environment its build
+// was signed for, or an Android phone's through FCM, which has none.
+export type RelayTarget =
+  | { platform: "apns"; appId: string; environment: "sandbox" | "production" } // the bundle ID
+  | { platform: "fcm"; appId: string }; // the package name
+
+export type RelaySubscribe = RelayTarget & {
+  // The APNs device token, hex, or the FCM registration token as given.
+  token: string;
   vapidKey: string; // the server's public key, base64url
 };
 
@@ -47,13 +52,18 @@ export async function subscribeAtRelay(
     response = await fetcher(`${relayUrl.replace(/\/+$/, "")}/v1/subscriptions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        platform: "apns",
-        token: request.token,
-        app_id: request.appId,
-        environment: request.environment,
-        vapid_key: request.vapidKey,
-      }),
+      // For fcm the relay takes no environment, so none is sent.
+      body: JSON.stringify(
+        request.platform === "apns"
+          ? {
+              platform: "apns",
+              token: request.token,
+              app_id: request.appId,
+              environment: request.environment,
+              vapid_key: request.vapidKey,
+            }
+          : { platform: "fcm", token: request.token, app_id: request.appId, vapid_key: request.vapidKey },
+      ),
       signal: abort.signal,
     });
     text = await response.text();

@@ -48,10 +48,19 @@ const withProguardRules = (config) =>
 // config's extra, which a release build embeds and a development build
 // reads from Metro, so changing it needs Metro restarted, not a rebuild.
 //
+// mobile/google-services.json (gitignored) is the Android app's Firebase
+// config, which a push to an Android phone needs: with the file there,
+// the build is given it (android.googleServicesFile, which applies the
+// Google services Gradle plugin). Without it the build is the same app
+// with no push. It is one Firebase project's, so it is each machine's to
+// add: mobile/README.md → Firebase config for Android.
+//
 // STOOP_ANDROID_CLEARTEXT=1 lets an Android release build speak plain
 // HTTP, which only the debug manifests allow otherwise. make
 // mobile-android-release sets it, so a release build on a developer's
 // phone can reach the dev server; nothing else does.
+const GOOGLE_SERVICES_FILE = "./google-services.json";
+
 module.exports = ({ config }) => {
   // withPushKeys names the app group after the bundle ID, so it goes on
   // once that is settled.
@@ -61,6 +70,12 @@ module.exports = ({ config }) => {
       extra: {
         ...config.extra,
         pushRelayUrl: process.env.STOOP_PUSH_RELAY_URL || null,
+      },
+      android: {
+        ...config.android,
+        ...(fs.existsSync(path.join(__dirname, GOOGLE_SERVICES_FILE)) && {
+          googleServicesFile: GOOGLE_SERVICES_FILE,
+        }),
       },
       ios: {
         ...config.ios,
