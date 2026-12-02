@@ -1,3 +1,4 @@
+import { tokensAsText } from "@stoop/core/mentions";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
@@ -9,17 +10,20 @@ import ReminderRow from "./ReminderRow";
 
 // A delivered reminder's menu, opened by a long press on its row
 // (ReminderRow): the row drawn once more as a card over a sheet (Sheet)
-// with Copy text, which puts the text on the clipboard exactly as typed,
+// with Copy text, which puts the text on the clipboard as typed, each
+// mention as its @handle or #name (core/mentions tokensAsText),
 // and Delete where the screen gives it (onDelete: the person who set it,
 // and a moderator in a space, core/reminders mayDeleteReminder), which
 // asks first, in web's words. Nothing else: a reminder takes no
 // reaction, reply, thread, quote, edit or pin.
 export default function ReminderMenu({
   message,
+  myUserId,
   onDelete,
   onClose,
 }: {
   message: Message;
+  myUserId: string;
   onDelete?: () => void;
   onClose: () => void;
 }) {
@@ -30,7 +34,7 @@ export default function ReminderMenu({
       label="Reminder actions"
       menu
       closeTestID="reminder-menu-close"
-      card={<ReminderRow message={message} card />}
+      card={<ReminderRow message={message} myUserId={myUserId} card />}
       onClose={onClose}
     >
       {({ dismiss, closing }) => (
@@ -41,7 +45,7 @@ export default function ReminderMenu({
             testID="reminder-menu-copy"
             onPress={() => {
               if (closing()) return;
-              Clipboard.setStringAsync(message.content).catch(() => {});
+              Clipboard.setStringAsync(tokensAsText(message.content)).catch(() => {});
               Haptics.selectionAsync().catch(() => {});
               dismiss();
             }}
