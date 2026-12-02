@@ -30,6 +30,15 @@ describe("openingForm", () => {
     );
   });
 
+  it("keeps two mentions side by side apart", () => {
+    const pair = `<@u:${SAM}:sam><@g:${DESIGN}:design>`;
+    const { form, picked } = openingForm(pair);
+    expect(form.text).toBe("@sam @design");
+    expect(withTypedMentions(form.text, none, picked)).toBe(
+      `<@u:${SAM}:sam> <@g:${DESIGN}:design>`,
+    );
+  });
+
   it("opens empty with nothing picked", () => {
     expect(openingForm("")).toMatchObject({ form: { text: "" }, picked: [] });
   });

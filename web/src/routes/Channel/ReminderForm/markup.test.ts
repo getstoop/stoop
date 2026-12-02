@@ -13,5 +13,6 @@ describe("insideCodeOrSpoiler", () => {
     expect(insideCodeOrSpoiler("Check `||` with @sa")).toBe(false);
     expect(insideCodeOrSpoiler("a \\` b @sa")).toBe(false);
     expect(insideCodeOrSpoiler("a \\|| b @sa")).toBe(false);
+    expect(insideCodeOrSpoiler("Compare a || b with @sa")).toBe(false);
   });
 });
