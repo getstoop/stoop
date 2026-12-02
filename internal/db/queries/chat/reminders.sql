@@ -13,8 +13,9 @@ SELECT pg_advisory_xact_lock(4207031, hashtext(sqlc.arg(user_id)::text));
 SELECT count(*) FROM reminders WHERE user_id = sqlc.arg(user_id)::uuid;
 
 -- name: CreateReminder :one
-INSERT INTO reminders (id, channel_id, user_id, content, remind_at)
-VALUES (sqlc.arg(id), sqlc.arg(channel_id), sqlc.arg(user_id), sqlc.arg(content), sqlc.arg(remind_at))
+INSERT INTO reminders (id, channel_id, user_id, content, remind_at, may_notify_entire_channel)
+VALUES (sqlc.arg(id), sqlc.arg(channel_id), sqlc.arg(user_id), sqlc.arg(content), sqlc.arg(remind_at),
+    sqlc.arg(may_notify_entire_channel))
 RETURNING *;
 
 -- DeleteOwnReminder takes back a waiting reminder of the caller's own
@@ -27,10 +28,10 @@ RETURNING channel_id;
 -- ListDueReminders is what a delivery run works through, oldest first.
 -- It locks nothing: delivery takes the channel row before the reminder
 -- (internal/chat/seq.go), and claims each with ClaimReminder. The
--- content never changes while a reminder waits, so its mentions are
--- checked from this read, before the claim.
+-- content and the grant never change while a reminder waits, so its
+-- mentions are checked from this read, before the claim.
 -- name: ListDueReminders :many
-SELECT id, channel_id, user_id, content FROM reminders
+SELECT id, channel_id, user_id, content, may_notify_entire_channel FROM reminders
 WHERE remind_at <= sqlc.arg(now)
 ORDER BY remind_at, id
 LIMIT sqlc.arg('limit');

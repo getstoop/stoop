@@ -98,37 +98,6 @@ func reminderLine(value string) (string, error) {
 	return content, nil
 }
 
-// errReminderEveryone refuses a reminder that would address the whole
-// channel, set with a credential that may not.
-var errReminderEveryone = errors.New("this token isn't allowed to use @channel or @here in a reminder")
-
-// refuseEveryoneWithoutGrant refuses a reminder whose text may address
-// the whole channel when the credential setting it does not cover
-// messages.notify_entire_channel there. Delivery runs under the
-// person's identity with no credential (reminderPoster), so it asks
-// only their role: a token without the grant would otherwise send
-// through a reminder the @channel its own message cannot. A session
-// covers everything and is never refused, whatever the person's role;
-// the role is judged at delivery. The text is read as a message's is,
-// so a word in code does not count, and once more with every token as
-// text, since a token delivery does not keep is written as its @handle
-// and a handle may be one of the two words. In a direct message both
-// are plain text and nothing is refused.
-func refuseEveryoneWithoutGrant(ctx context.Context, channel dbgen.Channel, content string) error {
-	if isDM(channel) || authctx.CoversChannel(ctx, authctx.MessagesNotifyEntireChannel, spaceOf(channel), channel.ID) {
-		return nil
-	}
-	for _, text := range []string{content, tokensAsText(content)} {
-		if !mayNameEveryone(text) {
-			continue
-		}
-		if shown := readMentions(text); shown.entireChannel || shown.here {
-			return connect.NewError(connect.CodePermissionDenied, errReminderEveryone)
-		}
-	}
-	return nil
-}
-
 // CreateReminder stores a reminder for a channel the caller may send a
 // message in. The request says what time is meant and the server's clock
 // decides the instant (reminder_time.go). Nothing is posted and nobody
@@ -153,9 +122,11 @@ func (s *Service) CreateReminder(ctx context.Context, req *connect.Request[chatv
 	if err := s.requirePostPolicy(ctx, channel); err != nil {
 		return nil, err
 	}
-	if err := refuseEveryoneWithoutGrant(ctx, channel, content); err != nil {
-		return nil, err
-	}
+	// Delivery has no credential to ask, so what this one covers is
+	// recorded now: a token without the grant sets a reminder whose
+	// @channel and @here stay words, as in its own message. The role is
+	// judged at delivery.
+	mayNotify := authctx.CoversChannel(ctx, authctx.MessagesNotifyEntireChannel, spaceOf(channel), channel.ID)
 	var reminder dbgen.Reminder
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// One count and insert per person at a time, or two requests
@@ -173,6 +144,7 @@ func (s *Service) CreateReminder(ctx context.Context, req *connect.Request[chatv
 		}
 		reminder, err = qtx.CreateReminder(ctx, dbgen.CreateReminderParams{
 			ID: rowid.New(), ChannelID: channel.ID, UserID: userID, Content: content, RemindAt: remindAt,
+			MayNotifyEntireChannel: mayNotify,
 		})
 		// The channel was deleted since the access check.
 		if db.HasCode(err, db.ForeignKeyViolation) {
@@ -309,6 +281,14 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 		if err != nil {
 			return reminderGone, err
 		}
+		// targets is read from the text as it will be stored, after
+		// every token was rewritten. A reminder set with a credential
+		// that did not cover @channel and @here addresses nobody through
+		// them, whatever that text has come to read: the words stay
+		// words, and the people and groups it names are still reached.
+		if !due.MayNotifyEntireChannel {
+			targets.entireChannel, targets.here = false, false
+		}
 		// No author is left out: the person who set it is reached by
 		// their own name, @channel and @here as anyone is.
 		if mentions, err = s.resolveMentions(poster, channel, "", targets); err != nil {
@@ -419,8 +399,9 @@ var errReminderOwnerGone = errors.New("the account is gone or deactivated")
 // the identity of the person who set it, as a session of theirs would
 // carry it, so every access check reads them as the caller. A job has no
 // caller of its own. The identity carries no credential, so it covers
-// every grant: what a token that set the reminder may not do through
-// one is refused when it is set (refuseEveryoneWithoutGrant).
+// every grant: the one grant the mention checks ask for is recorded on
+// the reminder when it is set (reminders.may_notify_entire_channel) and
+// applied by deliverReminder.
 func (s *Service) reminderPoster(ctx context.Context, userID string) (context.Context, *chatv1.MessageAuthor, error) {
 	user, found, err := s.lookupUser(ctx, userID)
 	if err != nil {

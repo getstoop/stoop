@@ -1899,20 +1899,20 @@ are shared by the two apps.
   message's is when its tokens are rewritten. Nothing in a token is
   looked up or checked here: it waits in the `reminders` row as it was
   sent, and who it names is decided when the reminder is delivered.
-  One thing is asked of the credential, because delivery cannot ask it:
-  a reminder is delivered under the person's identity with no
-  credential, which covers every grant, so there `@channel` and `@here`
-  are judged by the person's role alone. A token that does not cover
-  `messages.notify_entire_channel` in the channel would otherwise send
-  through a reminder the `@channel` its own message carries as text. So
-  outside a direct message, a text that uses either word, read as a
-  message's is (in code it does not count) and once more with every
-  token as its `@handle` (one that delivery does not keep may read as
-  the word), is refused with `PermissionDenied` when the caller's
-  credential lacks the grant (`refuseEveryoneWithoutGrant`). A session
-  covers every grant and is never refused, whatever the person's role;
-  the role is judged at delivery. It is the only grant the mention
-  checks ask for: a person, group or channel token needs none, in a
+  One thing is recorded of the credential, because delivery cannot ask
+  it: a reminder is delivered under the person's identity with no
+  credential, which covers every grant. So whether the caller's
+  credential covers `messages.notify_entire_channel` in the channel,
+  grant and bounds, is stored on the waiting row
+  (`reminders.may_notify_entire_channel`): true for a session, and for
+  a token only one that holds the grant and reaches the channel.
+  **The grant is judged when the reminder is set and the role when it
+  fires.** Nothing is refused for it: a token without the grant sets a
+  reminder that says `@channel`, as it sends a message that does, and
+  the words stay words. A token narrowed or revoked after it set a
+  reminder leaves that reminder what it had, as it leaves it the right
+  to post. It is the only grant the mention checks ask for: a person,
+  group or channel token needs none, in a
   message or a reminder. A person has at most 50
   waiting, across every
   channel: the count and the insert run in one transaction under a
@@ -1961,7 +1961,6 @@ are shared by the two apps.
   | a `local_time` less than a minute ahead, or more than a year ahead | `InvalidArgument` |
   | 50 already waiting | `ResourceExhausted` |
   | not in the space, an announcement channel, a block in a direct message, a token without the grant or out of bounds | `PermissionDenied` |
-  | `@channel` or `@here` in a space channel, from a token without `messages.notify_entire_channel` | `PermissionDenied` |
   | a private channel the caller is not in, a hidden voice channel, no such channel | `NotFound` |
 
 - **Taking one back** (`DeleteReminder(id)`). It deletes a waiting
@@ -1994,8 +1993,16 @@ are shared by the two apps.
      `@handle` or `#name` text; a kept token takes its current handle
      or name; `@channel` and `@here` count only if the person holds
      `messages.notify_entire_channel` now, and `@here` is whoever is
-     online now. A failure here is a passing one, and the reminder
-     stays for the next run.
+     online now. A reminder whose row says the credential that set it
+     did not cover that grant (`may_notify_entire_channel` false)
+     addresses nobody through the two words, whoever the person is:
+     `deliverReminder` clears them from what `checkMentions` read off
+     the text as it will be stored, after every token was rewritten,
+     so no arrangement of tokens that comes to read `@channel` once
+     some are kept and some are text gets past it. The words stay in
+     the text, the row's two flags stay false, and the people and
+     groups it names are still reached. A failure here is a passing
+     one, and the reminder stays for the next run.
   2. One transaction locks the channel row and only then claims the
      reminder with `DELETE ... RETURNING` (`ClaimReminder`). The order
      is `seq.go`'s rule and matters here: a channel delete holds the
@@ -2113,7 +2120,9 @@ are shared by the two apps.
 - **Rollback.** A server rolled back past this leaves kind 9 rows in
   `messages`, which it sends as an event with no case, and both apps
   ask the reader to update. Migration 00079's Down takes the waiting
-  reminders with the table.
+  reminders with the table. 00081's column is additive: a server from
+  before it names its columns and never reads this one, and a reminder
+  it stores gets false.
 
 ## Edits, deletions, reactions, replies
 
