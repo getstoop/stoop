@@ -84,13 +84,21 @@ describe("startTimeZoneReport", () => {
     expect(reportTimeZone).not.toHaveBeenCalled();
   });
 
-  it("asks for the person's own profile again once a report lands", async () => {
+  it("asks for the person's own profile again when a new zone lands", async () => {
     useConnectionStore.getState().setUserId("me");
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     report = startTimeZoneReport(queryClient);
     report.opened();
     await settle();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: userProfileKey("me") });
+    // A reconnect in the same zone asks for nothing more; a new zone does.
+    report.opened();
+    await settle();
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    zone.current = "Asia/Tokyo";
+    report.opened();
+    await settle();
+    expect(invalidate).toHaveBeenCalledTimes(2);
   });
 
   it("stops listening once stopped", () => {

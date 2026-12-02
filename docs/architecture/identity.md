@@ -144,9 +144,14 @@ name must be a canonical one in the zone database in the binary
 person's `show_local_time` switch is on (it starts on), and never for a
 bot or a deleted account: the switch is enforced by the server, and the
 person's own page follows the same rule. The page writes the time in the
-reader's locale and hour cycle and never shows the zone's name. A switch
-flipped while someone has the page open reaches them on their next fetch
-of the profile; there is no event for it.
+reader's locale and hour cycle and never shows the zone's name. Turning
+the switch off sends no event and nothing polls: the server stops sending
+the zone at once, but a reader who already has the page open keeps the
+zone they were sent, and the clock keeps ticking in it, until their app
+next fetches that profile. That is when they come back to the window or
+tab, open the page again, or reconnect, once their copy is more than 30
+seconds old (the query cache's defaults and the profile query's stale
+time).
 
 ### Email address
 
