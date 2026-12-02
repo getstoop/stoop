@@ -439,6 +439,9 @@ describe("RealtimeProvider", () => {
       expect(vi.getTimerCount()).toBe(0);
       await appGoes("active");
       await draw(ALPHA, BETA);
+      await opens("one");
+      await opens("two");
+      expect(vi.getTimerCount()).toBe(2);
       await act(async () => root.unmount());
       expect(vi.getTimerCount()).toBe(0);
       root = createRoot(container);

@@ -133,6 +133,10 @@ function ServerSocket({
       voice.set(id, undefined);
       presence.set(id, undefined);
     };
+    // Whether the person is here, told to this server alone. It sends
+    // only once the socket below has opened, or on a later change of
+    // AppState, so never before that is assigned.
+    const here = reportActive((event) => socket.send(event), () => inCall.has(id));
     const socket = openRealtime(
       origin,
       () => sessionToken(id),
@@ -144,10 +148,8 @@ function ServerSocket({
         for (const listener of listeners.get(id) ?? []) listener(event);
       },
       clear,
-      () => here.opened(),
+      here.opened,
     );
-    // Whether the person is here, told to this server alone.
-    const here = reportActive(socket.send, () => inCall.has(id));
     sockets.set(id, socket);
     return () => {
       if (sockets.get(id) === socket) sockets.delete(id);
