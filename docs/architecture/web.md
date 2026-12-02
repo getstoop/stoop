@@ -127,8 +127,8 @@ person is one hook the card and the page share
 whose Profile section is that same page as others see it, with Edit
 profile and Your notes where Message would be
 (`routes/Profile/OwnProfile.tsx`). Edit profile opens the fields in place
-(`routes/Profile/ProfileEditor.tsx`: the names, pronouns and bio in one
-`UpdateProfile` call, the avatar as its own upload); saving or cancelling
+(`routes/Profile/ProfileEditor.tsx`: the names, pronouns, bio and the
+local time switch in one `UpdateProfile` call, the avatar as its own upload); saving or cancelling
 comes back to the page. The fields being open is `?edit=true`, replaced
 and never pushed, which is how Edit profile on the reader's own card
 lands on them.
