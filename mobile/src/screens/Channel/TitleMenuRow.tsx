@@ -1,14 +1,15 @@
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import type { ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text } from "react-native";
 import { ChevronRightIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 
 // A row in a title menu's card, under its buttons: an icon, its words,
 // a count where it has one and a chevron where a press goes somewhere,
 // the card's width across under a hairline. A row with nothing to do
-// yet (no `onPress`) is drawn as the others, takes no press and is
-// announced as dimmed.
+// yet (no `onPress`), or `disabled` for now, is drawn as the others,
+// takes no press and is announced as dimmed. One waiting on the server
+// (`busy`) takes none either, and turns a spinner at its end.
 export default function TitleMenuRow({
   words,
   label,
@@ -16,6 +17,8 @@ export default function TitleMenuRow({
   count,
   chevron = false,
   danger = false,
+  busy = false,
+  disabled = false,
   onPress,
   testID,
 }: {
@@ -27,18 +30,21 @@ export default function TitleMenuRow({
   chevron?: boolean;
   // In the danger colour (the icon is the caller's to colour).
   danger?: boolean;
+  busy?: boolean;
+  disabled?: boolean;
   onPress?: () => void;
   testID?: string;
 }) {
   const theme = useTheme();
   const glass = Platform.OS === "ios" && isLiquidGlassAvailable();
   const styles = makeStyles(theme, glass);
+  const off = !onPress || busy || disabled;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label ?? words}
-      accessibilityState={{ disabled: !onPress }}
-      disabled={!onPress}
+      accessibilityState={{ disabled: off, busy }}
+      disabled={off}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.down]}
       testID={testID}
@@ -48,6 +54,7 @@ export default function TitleMenuRow({
         {words}
       </Text>
       {count !== undefined && <Text style={styles.count}>{count}</Text>}
+      {busy && <ActivityIndicator size="small" color={danger ? theme.danger : theme.textMuted} />}
       {chevron && <ChevronRightIcon color={theme.textMuted} size={16} />}
     </Pressable>
   );

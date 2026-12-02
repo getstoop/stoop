@@ -8,9 +8,10 @@ import { useAlerts } from "../../alerts/AlertsProvider";
 import { blockPerson, closeConversation, conversationGone } from "../../api/conversations";
 import { errorText } from "../../api/errors";
 import { conversationLink } from "../../api/shareLinks";
+import { dismissNotifications } from "../../notifications/dismiss";
 import type { SavedServer } from "../../servers";
 import ConversationTitleMenu from "./ConversationTitleMenu";
-import { blockConfirm, blockName, leavesScreen } from "./conversationMenuRules";
+import { answerDue, blockConfirm, blockName } from "./conversationMenuRules";
 import type { HeaderMenu, HeaderMute } from "./headerActions";
 import { usePronouns } from "./usePronouns";
 
@@ -20,14 +21,19 @@ import { usePronouns } from "./usePronouns";
 //
 // Close conversation is the Messages tab's (its row's menu), and Block
 // is BlockUser after a confirm; neither shows before the server has
-// answered. Once it has, the Messages tab under this screen is told
-// (api/conversations conversationGone: no event says either), the
-// badges are asked for again, and after a block the activity feed too,
-// whose items from that person the server has dropped; then the screen
-// goes back, if it is still in front and on that conversation
-// (conversationMenuRules leavesScreen). A refusal is said in the
-// screen's notice (`notify`), unless the screen has gone or shows
-// another conversation by then.
+// answered. The menu stays open meanwhile, the row pressed turning a
+// spinner and no row taking a press. Once the server has done it, the
+// Messages tab under this screen is told (api/conversations
+// conversationGone: no event says either), the badges are asked for
+// again, the conversation's notifications leave the system's list, and
+// after a block the activity feed is loaded afresh, older pages and
+// all, since the server has dropped that person's items. Then the menu
+// closes and the screen goes back; a refusal closes the menu and is
+// said in the screen's notice (`notify`), nothing changed. Either only
+// while the screen still shows that conversation and is in front
+// (conversationMenuRules answerDue): under another screen the answer
+// waits for the reader to be back, and on another conversation, or with
+// the screen gone, it is dropped.
 export function useConversationMenu({
   server,
   channelId,
@@ -54,7 +60,7 @@ export function useConversationMenu({
 }): HeaderMenu | undefined {
   const router = useRouter();
   const { refresh: refreshAlerts } = useAlerts();
-  const { refresh: refreshActivity } = useActivity();
+  const { reload: reloadActivity } = useActivity();
   const other = dm && !dmIsGroup(dm) && !dmIsNotes(dm) ? dmOther(dm, myUserId) : undefined;
   const pronouns = usePronouns(server.origin, token, other?.id);
 
@@ -65,84 +71,96 @@ export function useConversationMenu({
     },
     [],
   );
-  const shown = useRef(channelId);
-  shown.current = channelId;
-  // The conversation the server has taken off the reader's list, by its
-  // channel's ID, until the screen has left it.
-  const [goneId, setGoneId] = useState("");
-  useEffect(() => {
-    if (goneId === "") return;
-    // On another conversation by now, the screen stays, and forgets.
-    if (goneId !== channelId) setGoneId("");
-    if (!leavesScreen({ goneId, shownId: channelId, focused })) return;
-    setGoneId("");
-    router.back();
-  }, [goneId, channelId, focused, router]);
-
-  // One at a time: a second press before the server has answered asks
-  // nothing.
+  // The row whose answer is awaited, and the conversation it was
+  // pressed in. One at a time: nothing more is asked meanwhile.
+  const [asked, setAsked] = useState<{ id: string; row: Row } | null>(null);
   const asking = useRef(false);
+  // The server's answer, until the screen has acted on it: the
+  // conversation gone from the reader's list, or the refusal to say.
+  const [answer, setAnswer] = useState<{ id: string; refusal?: [title: string, body: string] } | null>(null);
+  // The open menu's way to close it.
+  const closeMenu = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!answer) return;
+    const due = answerDue({ forId: answer.id, shownId: channelId, focused });
+    if (due === "wait") return;
+    setAnswer(null);
+    if (due === "drop") return;
+    closeMenu.current?.();
+    if (answer.refusal) notify(...answer.refusal);
+    else router.back();
+  }, [answer, channelId, focused, notify, router]);
+
   const takeOff = useCallback(
-    (ask: () => Promise<void>, refusal: string, blocked: boolean) => {
+    (row: Row, ask: () => Promise<void>, refusal: string) => {
       if (asking.current) return;
       asking.current = true;
-      const asked = channelId;
+      const id = channelId;
+      setAsked({ id, row });
       ask()
         .then(
           () => {
-            conversationGone(server.id, asked);
+            conversationGone(server.id, id);
             void refreshAlerts();
-            if (blocked) void refreshActivity();
-            if (alive.current) setGoneId(asked);
+            void dismissNotifications({ serverId: server.id, channelId: id });
+            if (row === "block") void reloadActivity();
+            if (alive.current) setAnswer({ id });
           },
           (err) => {
-            if (alive.current && shown.current === asked) notify(refusal, errorText(err));
+            if (alive.current) setAnswer({ id, refusal: [refusal, errorText(err)] });
           },
         )
         .finally(() => {
           asking.current = false;
+          if (alive.current) setAsked(null);
         });
     },
-    [channelId, server.id, refreshAlerts, refreshActivity, notify],
+    [channelId, server.id, refreshAlerts, reloadActivity],
   );
 
   if (!dm || myUserId === undefined || !mute) return undefined;
   const name = blockName(dm, myUserId);
   const confirm = blockConfirm(name);
+  // A request still out for a conversation shown before this one holds
+  // this one's rows too, with no spinner.
+  const waiting = !asked ? null : asked.id === channelId ? asked.row : "other";
   return {
     name: "conversation menu",
     of: channelId,
     // A profile screen will take View profile's press (onViewProfile),
     // and a members list People's (onPeople): neither is given yet.
-    contents: (close) => (
-      <ConversationTitleMenu
-        dm={dm}
-        myUserId={myUserId}
-        serverId={server.id}
-        pronouns={pronouns}
-        mute={mute}
-        link={conversationLink(server.origin, channelId)}
-        onCopyFailed={onCopyFailed}
-        onCloseConversation={() => {
-          close();
-          takeOff(() => closeConversation(server.origin, token, channelId), "Couldn't close the conversation", false);
-        }}
-        onBlock={() => {
-          if (!other) return;
-          Alert.alert(confirm.title, confirm.body, [
-            { text: "Cancel", style: "cancel" },
-            {
-              text: confirm.action,
-              style: "destructive",
-              onPress: () => {
-                close();
-                takeOff(() => blockPerson(server.origin, token, other.id), `Couldn't block ${name}`, true);
+    contents: (close) => {
+      closeMenu.current = close;
+      return (
+        <ConversationTitleMenu
+          dm={dm}
+          myUserId={myUserId}
+          serverId={server.id}
+          pronouns={pronouns}
+          mute={mute}
+          link={conversationLink(server.origin, channelId)}
+          onCopyFailed={onCopyFailed}
+          onCloseConversation={() =>
+            takeOff("close", () => closeConversation(server.origin, token, channelId), "Couldn't close the conversation")
+          }
+          onBlock={() => {
+            if (!other) return;
+            Alert.alert(confirm.title, confirm.body, [
+              { text: "Cancel", style: "cancel" },
+              {
+                text: confirm.action,
+                style: "destructive",
+                onPress: () =>
+                  takeOff("block", () => blockPerson(server.origin, token, other.id), `Couldn't block ${name}`),
               },
-            },
-          ]);
-        }}
-        close={close}
-      />
-    ),
+            ]);
+          }}
+          waiting={waiting}
+          close={close}
+        />
+      );
+    },
   };
 }
+
+type Row = "close" | "block";

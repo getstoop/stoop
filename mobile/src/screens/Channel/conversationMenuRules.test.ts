@@ -1,13 +1,14 @@
 import { create } from "@bufbuild/protobuf";
+import { IdentityKind } from "@stoop/gen/stoop/access/v1/access_pb";
 import { DirectMessageSchema } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import { describe, expect, it } from "vitest";
 import {
+  answerDue,
   blockConfirm,
   blockLabel,
   blockName,
   conversationAbout,
   conversationMenuRows,
-  leavesScreen,
   peopleLabel,
 } from "./conversationMenuRules";
 
@@ -16,8 +17,13 @@ const JUNE = { id: "june", username: "june", displayName: "June Lee" };
 const THEO = { id: "theo", username: "theo", displayName: "Theo Kim" };
 const PRIYA = { id: "priya", username: "priya", displayName: "" };
 
-const conversation = (...participants: { id: string; username: string; displayName: string }[]) =>
-  create(DirectMessageSchema, { channel: { id: "c1" }, participants });
+type Person = { id: string; username: string; displayName: string; kind?: IdentityKind; deleted?: boolean };
+// As the server sends them: an account it has is a person (or a bot).
+const conversation = (...participants: Person[]) =>
+  create(DirectMessageSchema, {
+    channel: { id: "c1" },
+    participants: participants.map((person) => ({ kind: IdentityKind.PERSON, ...person })),
+  });
 
 const person = conversation(ME, JUNE);
 const group = conversation(ME, JUNE, THEO, PRIYA);
@@ -27,15 +33,25 @@ const ONLINE = { online: true, dnd: false, mobile: false };
 
 describe("conversationMenuRows", () => {
   it("offers one person their profile, the close and the block", () => {
-    expect(conversationMenuRows(person)).toEqual(["profile", "close", "block"]);
+    expect(conversationMenuRows(person, "me")).toEqual(["profile", "close", "block"]);
+  });
+
+  it("offers no block of an account the server has no record of", () => {
+    const unknown = { id: "gone", username: "unknown", displayName: "", kind: IdentityKind.UNSPECIFIED };
+    expect(conversationMenuRows(conversation(ME, unknown), "me")).toEqual(["profile", "close"]);
+  });
+
+  it("still offers the block of an account its owner deleted", () => {
+    const deleted = { ...JUNE, deleted: true };
+    expect(conversationMenuRows(conversation(ME, deleted), "me")).toEqual(["profile", "close", "block"]);
   });
 
   it("offers a group its people and the close, and nobody to block", () => {
-    expect(conversationMenuRows(group)).toEqual(["people", "close"]);
+    expect(conversationMenuRows(group, "me")).toEqual(["people", "close"]);
   });
 
   it("offers the reader's own notes the close alone", () => {
-    expect(conversationMenuRows(notes)).toEqual(["close"]);
+    expect(conversationMenuRows(notes, "me")).toEqual(["close"]);
   });
 });
 
@@ -101,21 +117,17 @@ describe("peopleLabel", () => {
   });
 });
 
-describe("leavesScreen", () => {
-  it("goes back from the conversation that has gone, in front", () => {
-    expect(leavesScreen({ goneId: "c1", shownId: "c1", focused: true })).toBe(true);
-  });
-
-  it("stays while nothing has gone", () => {
-    expect(leavesScreen({ goneId: "", shownId: "c1", focused: true })).toBe(false);
-    expect(leavesScreen({ goneId: "", shownId: "", focused: true })).toBe(false);
+describe("answerDue", () => {
+  it("is acted on by the screen that asked, in front", () => {
+    expect(answerDue({ forId: "c1", shownId: "c1", focused: true })).toBe("now");
   });
 
   it("waits under another screen until the reader is back", () => {
-    expect(leavesScreen({ goneId: "c1", shownId: "c1", focused: false })).toBe(false);
+    expect(answerDue({ forId: "c1", shownId: "c1", focused: false })).toBe("wait");
   });
 
-  it("leaves a screen that shows another conversation by then", () => {
-    expect(leavesScreen({ goneId: "c1", shownId: "c2", focused: true })).toBe(false);
+  it("is dropped by a screen that shows another conversation by then", () => {
+    expect(answerDue({ forId: "c1", shownId: "c2", focused: true })).toBe("drop");
+    expect(answerDue({ forId: "c1", shownId: "c2", focused: false })).toBe("drop");
   });
 });

@@ -21,7 +21,9 @@ import { muteWords } from "./titleMenuRules";
 // (onCopyFailed) when the clipboard refuses. Then rows, by who it is
 // with (conversationMenuRules): View profile, or a group's People with
 // their count; Close conversation; and for one other person, Block.
-// Closing and blocking are the screen's (useConversationMenu). The
+// Closing and blocking are the screen's (useConversationMenu): while
+// the server is asked (`waiting`), that row turns a spinner and no row
+// takes a press. The
 // reader's own notes have the buttons and Close conversation alone.
 // No Search and no pins: a conversation has no space.
 export default function ConversationTitleMenu({
@@ -36,6 +38,7 @@ export default function ConversationTitleMenu({
   onPeople,
   onCloseConversation,
   onBlock,
+  waiting,
   close,
 }: {
   dm: DirectMessage;
@@ -52,6 +55,9 @@ export default function ConversationTitleMenu({
   onPeople?: () => void;
   onCloseConversation: () => void;
   onBlock: () => void;
+  // The row whose answer the screen is waiting for; "other" for one
+  // pressed in a conversation shown before this one.
+  waiting: "close" | "block" | "other" | null;
   close: () => void;
 }) {
   const theme = useTheme();
@@ -59,7 +65,7 @@ export default function ConversationTitleMenu({
   const other = dmIsGroup(dm) || dmIsNotes(dm) ? undefined : dmOther(dm, myUserId);
   const presence = usePresence(serverId, other?.id);
   const about = conversationAbout(dm, myUserId, presence, pronouns);
-  const rows = conversationMenuRows(dm);
+  const rows = conversationMenuRows(dm, myUserId);
   const copyLink = () => {
     close();
     Clipboard.setStringAsync(link).then(
@@ -95,6 +101,7 @@ export default function ConversationTitleMenu({
               words="View profile"
               icon={<PersonIcon color={theme.textMuted} size={22} />}
               chevron
+              disabled={waiting !== null}
               onPress={onViewProfile}
             />
           ) : row === "people" ? (
@@ -105,6 +112,7 @@ export default function ConversationTitleMenu({
               icon={<PeopleIcon color={theme.textMuted} size={22} />}
               count={dm.participants.length}
               chevron
+              disabled={waiting !== null}
               onPress={onPeople}
             />
           ) : row === "close" ? (
@@ -112,6 +120,8 @@ export default function ConversationTitleMenu({
               key={row}
               words="Close conversation"
               icon={<CloseIcon color={theme.textMuted} size={22} />}
+              busy={waiting === "close"}
+              disabled={waiting !== null}
               onPress={onCloseConversation}
               testID="title-menu-close-conversation"
             />
@@ -121,6 +131,8 @@ export default function ConversationTitleMenu({
               words={blockLabel(blockName(dm, myUserId))}
               icon={<BlockIcon color={theme.danger} size={22} />}
               danger
+              busy={waiting === "block"}
+              disabled={waiting !== null}
               onPress={onBlock}
               testID="title-menu-block"
             />

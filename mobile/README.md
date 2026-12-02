@@ -238,20 +238,27 @@ import a screen; the screens themselves live in `src/screens`, so
   (the header's bell) and Copy link (the conversation's link, as its
   row's menu on the Messages tab copies it); and rows the card's width
   across (`TitleMenuRow.tsx`): for one other person View profile,
-  Close conversation and Block, in the danger colour; for a group
+  Close conversation and Block, in the danger colour (no Block of an
+  account the server has no record of, which it could not block; a
+  deleted account can be); for a group
   People with their count, and Close conversation; for the reader's own
   notes Close conversation alone. View profile and People are drawn
   and do nothing yet (disabled to a screen reader): a profile screen
   and a members list will take them. Close conversation is the
   Messages tab's; Block asks first (the system's confirm, in web's
   words) and calls `BlockUser`. Neither shows before the server has
-  answered: then the Messages tab under the screen drops the row and
-  asks for its list again (`api/conversations` `conversationGone`; no
-  event says a close or a block), the badges are asked for again, and
-  after a block the activity feed too, and the screen goes back, only
-  if it still shows that conversation and is in front (under another
-  screen, once the reader is back to it). A refusal is said in the
-  screen's notice, and nothing changes. A block is undone on web: this
+  answered: the menu stays open meanwhile, the row pressed turning a
+  spinner and no row taking a press. Then the Messages tab under the
+  screen drops the row and asks for its list again (`api/conversations`
+  `conversationGone`; no event says a close or a block), the badges are
+  asked for again, the conversation's notifications leave the system's
+  list, and after a block the activity feed is loaded afresh, older
+  pages and all; the menu closes and the screen goes back. A refusal
+  closes the menu and is said in the screen's notice, nothing changed.
+  Either only if the screen still shows that conversation and is in
+  front: under another screen the answer waits for the reader to be
+  back to it, and on another conversation by then it is dropped
+  (`conversationMenuRules.ts` `answerDue`). A block is undone on web: this
   app has no way yet. No Search and no pins in a conversation, which
   has no space. What each conversation is offered and what it says are
   `conversationMenuRules.ts`. While the app is in a call, the call
