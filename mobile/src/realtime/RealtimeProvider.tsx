@@ -141,6 +141,9 @@ function ServerSocket({
       origin,
       () => sessionToken(id),
       (event) => {
+        // The session has ended and this socket has stopped for good, so
+        // it has nothing more to report.
+        if (event.payload.case === "credentialRevoked") here.stop();
         const roster = applyVoiceEvent(voice.get(id), event, voiceBefore.get(session));
         if (roster) voiceBefore.set(session, roster);
         voice.set(id, roster);

@@ -428,6 +428,18 @@ describe("RealtimeProvider", () => {
       expect(sent("one")).toBe(3);
     });
 
+    it("stops once the session has ended, though the server stays", async () => {
+      await draw(ALPHA);
+      await opens("one");
+      const listening = app.listeners.size;
+      await act(async () => on("one")?.onclose?.({ code: 4001 }));
+      expect(vi.getTimerCount()).toBe(0);
+      expect(app.listeners.size).toBe(listening - 1);
+      await appGoes("inactive");
+      await appGoes("active");
+      expect(sent("one")).toBe(1);
+    });
+
     it("leaves no timer behind a socket that closes", async () => {
       await draw(ALPHA, BETA);
       await opens("one");
