@@ -34,6 +34,14 @@ export function olderAfterLoad(older: ActivityItem[], first: ActivityData, readA
   return withActivityRead({ items: kept, unreadCount: 0 }, "all", 0, readAt).items;
 }
 
+// Whether a channel gone for the reader (deleted, or left) takes the
+// older pages with it: one holds an item of it, which loading the first
+// page again would keep, or one is out (`paging`) and may bring some.
+// Then the feed is loaded afresh, as a pull loads it.
+export function goneChannelDropsOlder(older: ActivityItem[], channelId: string, paging: boolean): boolean {
+  return paging || older.some((item) => item.channelId === channelId);
+}
+
 // Whether a deleted message could take something held with it: an item
 // for it, or unread items the server counts past the first page, any of
 // which might be its. The server deletes a message's items with it and

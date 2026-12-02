@@ -45,7 +45,8 @@ type Answer = {
 // this device as the server tells it (ChannelDeleted, which every
 // screen of the channel, the Spaces tab and the badges act on, twice
 // without harm when the server's own comes too), and the channel's
-// notifications, its threads' too, are taken out of the system's list.
+// notifications, its threads' too, are taken out of the system's list;
+// neither once the server has been signed in to again meanwhile.
 export function useLeaveChannel({
   server,
   spaceId,
@@ -104,8 +105,10 @@ export function useLeaveChannel({
           // This hook's own state first: a listener that threw must not
           // leave the row busy.
           answered();
+          // Neither for a session replaced meanwhile: the server's ID
+          // would be another account's by now.
+          if (!tell(server, channelLeftEvent(spaceId, channelId))) return;
           void dismissNotifications({ serverId: server.id, goneChannelId: channelId });
-          tell(server.id, channelLeftEvent(spaceId, channelId));
         },
         (err: unknown) => answered(errorText(err)),
       );

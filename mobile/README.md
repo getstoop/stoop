@@ -983,7 +983,10 @@ import a screen; the screens themselves live in `src/screens`, so
   (the channel, its threads, its pins, its members) says it isn't
   available any more, the Spaces tab asks for the space's channels
   and the rail's badges again when it is next in sight, the badges
-  are counted again, and the Activity tab's list is fetched again.
+  are counted again, and the Activity tab's list is fetched again
+  (afresh, older pages dropped, when one of them holds an item of the
+  channel or is still on its way: `activity/feed.ts`
+  `goneChannelDropsOlder`; the first page alone would keep them).
   So that none of it depends on the socket, a leave the server took
   hands this device's listeners the same event itself
   (`leaveRules.ts` `channelLeftEvent`, `RealtimeProvider`'s
@@ -992,7 +995,9 @@ import a screen; the screens themselves live in `src/screens`, so
   already, and the reloads are asked for once more at most). The
   channel's delivered notifications, its threads' replies too, are
   taken out of the system's list (`notifications/clear.ts`, a channel
-  read as `goneChannelId`).
+  read as `goneChannelId`). Neither is done once the server has been
+  signed in to again meanwhile (`servers/sessionKey.ts` `sessionLives`):
+  its ID would be another account's by then.
 - In an announcement channel, someone who can't post there
   (`core/permissions` `canPost`) has a card in the composer's place
   saying so in web's words (`src/screens/Channel/PostingClosed.tsx`),
