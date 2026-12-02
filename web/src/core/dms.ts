@@ -39,6 +39,25 @@ export function dmIsNotes(dm: DirectMessage): boolean {
   return dm.participants.length === 1;
 }
 
+// Whether the list's search field keeps a conversation: what was typed
+// is somewhere in the name or the handle of someone in it. My own name
+// finds only my notes, or every conversation would match it. An empty
+// search keeps everything.
+export function dmMatches(
+  dm: DirectMessage,
+  meId: string | undefined,
+  query: string,
+): boolean {
+  const q = query.trim().replace(/^@/, "").toLowerCase();
+  if (q === "") return true;
+  const others = dmOthers(dm, meId);
+  return (others.length > 0 ? others : dm.participants).some(
+    (p) =>
+      p.displayName.toLowerCase().includes(q) ||
+      p.username.toLowerCase().includes(q),
+  );
+}
+
 // Everyone in a conversation as the members a mention typed in it may
 // name: a conversation has no space, so its people are its participants.
 export function dmMembers(dm: DirectMessage): Member[] {
