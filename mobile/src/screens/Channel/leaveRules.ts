@@ -9,8 +9,15 @@ import { create } from "@bufbuild/protobuf";
 // The rules of leaving a channel from its title menu (ChannelTitleMenu,
 // useLeaveChannel).
 
-// Where Leave channel is offered: a private text channel of a space, as
-// on web, where anyone in one can leave. The server has no leaving a
+// What a leave out to the server is held under, across every screen of
+// the channel.
+export function leaveKey(serverId: string, channelId: string): string {
+  return `${serverId}:${channelId}`;
+}
+
+// Where Leave channel is offered: a private text channel of a space.
+// Web offers it in any private channel, a voice room included; here a
+// voice room's chat has no title menu yet. The server has no leaving a
 // public channel; a direct message is closed, not left.
 export function offersLeave(channel: Pick<Channel, "private" | "kind">, inSpace: boolean): boolean {
   return inSpace && channel.private && channel.kind === ChannelKind.TEXT;
@@ -42,8 +49,8 @@ export function afterLeaveAnswer(screen: {
 }
 
 // The event the server sends the reader's devices when they leave a
-// channel (internal/chat removeFromChannel), for this device to act on
-// should it not have come.
+// channel (internal/chat removeFromChannel), told to this device too,
+// which can't know whether the server's has come.
 export function channelLeftEvent(spaceId: string, channelId: string): ServerEvent {
   return create(ServerEventSchema, {
     payload: { case: "channelDeleted", value: create(ChannelDeletedSchema, { spaceId, channelId }) },

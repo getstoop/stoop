@@ -22,11 +22,13 @@ describe("what a read clears", () => {
     expect(clears(read, { ...inChannel, channelId: "other" })).toBe(false);
   });
 
-  it("is the channel's threads' too for a channel the reader has left", () => {
-    const read = { serverId: "a", channelId: "general", threads: true as const };
+  it("is everything in a channel that has gone, its thread replies too", () => {
+    const read = { serverId: "a", goneChannelId: "general" };
     expect(clears(read, inChannel)).toBe(true);
     expect(clears(read, inThread)).toBe(true);
+    expect(clears(read, { ...inChannel, channelId: "other" })).toBe(false);
     expect(clears(read, { ...inThread, channelId: "other" })).toBe(false);
+    expect(clears({ ...read, serverId: "b" }, inChannel)).toBe(false);
     expect(clears({ ...read, serverId: "b" }, inThread)).toBe(false);
   });
 

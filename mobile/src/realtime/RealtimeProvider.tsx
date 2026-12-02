@@ -197,7 +197,9 @@ export function useEventSubscription(): Subscribe {
 // Hands a server's listeners an event as its socket would, for what
 // this device knows without being told: the reader's own leave of a
 // channel, whose event may be late or lost. The rosters kept here
-// don't hear it.
+// don't hear it. The server's own may arrive as well, before or after,
+// so only an event every listener takes twice without harm is told
+// this way.
 export function useLocalEvent(): (serverId: string, event: ServerEvent) => void {
   const listeners = useContext(ListenersContext);
   return useCallback(

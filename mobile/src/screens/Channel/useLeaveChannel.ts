@@ -7,7 +7,19 @@ import { dismissNotifications } from "../../notifications/dismiss";
 import { useLocalEvent } from "../../realtime/RealtimeProvider";
 import type { SavedServer } from "../../servers";
 import type { ChannelEngine } from "./channelEngine";
-import { afterLeaveAnswer, channelLeftEvent, LEAVE_ACTION, LEAVE_REFUSED, leaveConfirm } from "./leaveRules";
+import {
+  afterLeaveAnswer,
+  channelLeftEvent,
+  LEAVE_ACTION,
+  LEAVE_REFUSED,
+  leaveConfirm,
+  leaveKey,
+} from "./leaveRules";
+
+// The leaves out to a server (leaveKey), whichever screen of the
+// channel asked: a second, from another screen of it in the stack,
+// would only be refused.
+const out = new Set<string>();
 
 // The server's answer to a leave, held until the screen may act on it.
 type Answer = {
@@ -20,8 +32,8 @@ type Answer = {
 
 // Leave channel, from a private channel's title menu (ChannelTitleMenu).
 // It asks first, in web's words, and is not optimistic: `busy` from the
-// confirm until the server answers, and a second press meanwhile does
-// nothing. Left, the menu closes and the screen goes back to where the
+// confirm until the server answers, and a second press meanwhile, on
+// any screen of the channel, does nothing. Left, the menu closes and the screen goes back to where the
 // reader came from; refused, or the server not reached, the menu closes
 // and a line over the composer says so with the server's reason
 // (`notify`), and the reader stays. An answer that lands under another
@@ -31,8 +43,8 @@ type Answer = {
 //
 // Whatever the screen shows by then, a leave the server took is told to
 // this device as the server tells it (ChannelDeleted, which every
-// screen of the channel, the Spaces tab and the badges act on), unless
-// the server's own word got here first, and the channel's
+// screen of the channel, the Spaces tab and the badges act on, twice
+// without harm when the server's own comes too), and the channel's
 // notifications, its threads' too, are taken out of the system's list.
 export function useLeaveChannel({
   server,
@@ -47,14 +59,14 @@ export function useLeaveChannel({
   spaceId: string;
   channelId: string;
   token: string;
+  // For the channel's name as held when the row is pressed.
   engine: Pick<ChannelEngine, "current">;
   focused: boolean;
   notify: (title: string, body?: string) => void;
 }): { busy: boolean; onPress: (close: () => void) => void } {
   const router = useRouter();
   const tell = useLocalEvent();
-  // The channels a leave is out for, and the one of them drawn busy.
-  const out = useRef(new Set<string>()).current;
+  // The channel whose leave, asked from this screen, is drawn busy.
   const [busyFor, setBusyFor] = useState<string | null>(null);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const shown = useRef(channelId);
@@ -71,11 +83,12 @@ export function useLeaveChannel({
 
   const ask = useCallback(
     (close: () => void) => {
-      if (out.has(channelId) || !mounted.current || shown.current !== channelId) return;
-      out.add(channelId);
+      const key = leaveKey(server.id, channelId);
+      if (out.has(key) || !mounted.current || shown.current !== channelId) return;
+      out.add(key);
       setBusyFor(channelId);
       const answered = (refused?: string) => {
-        out.delete(channelId);
+        out.delete(key);
         if (!mounted.current) return;
         setBusyFor((now) => (now === channelId ? null : now));
         const what = afterLeaveAnswer({
@@ -88,27 +101,29 @@ export function useLeaveChannel({
       };
       leaveChannel(server.origin, token, channelId).then(
         () => {
-          if (engine.current().outcome !== "gone") tell(server.id, channelLeftEvent(spaceId, channelId));
-          void dismissNotifications({ serverId: server.id, channelId, threads: true });
+          // This hook's own state first: a listener that threw must not
+          // leave the row busy.
           answered();
+          void dismissNotifications({ serverId: server.id, goneChannelId: channelId });
+          tell(server.id, channelLeftEvent(spaceId, channelId));
         },
         (err: unknown) => answered(errorText(err)),
       );
     },
-    [out, server, spaceId, channelId, token, engine, tell],
+    [server, spaceId, channelId, token, tell],
   );
 
   const onPress = useCallback(
     (close: () => void) => {
       const header = engine.current().header;
-      if (out.has(channelId) || !header) return;
+      if (out.has(leaveKey(server.id, channelId)) || !header) return;
       const { title, body } = leaveConfirm(header.channel.name);
       Alert.alert(title, body, [
         { text: "Cancel", style: "cancel" },
         { text: LEAVE_ACTION, style: "destructive", onPress: () => ask(close) },
       ]);
     },
-    [out, channelId, engine, ask],
+    [server.id, channelId, engine, ask],
   );
 
   // The answer acted on once this is the screen on top, or let go.

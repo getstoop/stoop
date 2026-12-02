@@ -956,7 +956,8 @@ import a screen; the screens themselves live in `src/screens`, so
   messages screen's.
 - Leave channel, last in a private channel's title menu, is web's
   People panel's: anyone in a private text channel of a space can
-  leave it (`leaveRules.ts` `offersLeave`). A public channel never has
+  leave it (`leaveRules.ts` `offersLeave`; web offers it in a private
+  voice room too, whose chat has no title menu here yet). A public channel never has
   the row (the server has no leaving one), nor does a direct message
   or a voice room. It asks first in a
   system alert with web's words ("Leave NAME?", `leaveConfirm`), then
@@ -965,7 +966,8 @@ import a screen; the screens themselves live in `src/screens`, so
   spinner at the row's right, the row busy and disabled to a screen
   reader, Pinned messages and Members dimmed and taking no press, the
   buttons, the topic and the ways to close the menu as they were, and
-  a second press ignored. Once the server has taken it the menu
+  a second press ignored, from this screen or another of the same
+  channel in the stack. Once the server has taken it the menu
   closes and the screen goes back to where the reader came from.
   Refused, or the server not reached, the menu closes and "Couldn't
   leave the channel" is said over the composer with the server's
@@ -985,12 +987,12 @@ import a screen; the screens themselves live in `src/screens`, so
   So that none of it depends on the socket, a leave the server took
   hands this device's listeners the same event itself
   (`leaveRules.ts` `channelLeftEvent`, `RealtimeProvider`'s
-  `useLocalEvent`), unless the server's has already made the channel
-  gone; both arriving does nothing twice (the screens are gone
+  `useLocalEvent`), always, since it can't know whether the server's
+  has come; both arriving does nothing twice (the screens are gone
   already, and the reloads are asked for once more at most). The
   channel's delivered notifications, its threads' replies too, are
   taken out of the system's list (`notifications/clear.ts`, a channel
-  read with `threads`).
+  read as `goneChannelId`).
 - In an announcement channel, someone who can't post there
   (`core/permissions` `canPost`) has a card in the composer's place
   saying so in web's words (`src/screens/Channel/PostingClosed.tsx`),

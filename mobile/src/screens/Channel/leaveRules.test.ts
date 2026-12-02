@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { touchesAlerts } from "../../api/alerts";
 import { touchesSpace } from "../../api/channels";
 import { touchesSpaces } from "../../api/spaces";
-import { afterLeaveAnswer, channelLeftEvent, leaveConfirm, offersLeave } from "./leaveRules";
+import { afterLeaveAnswer, channelLeftEvent, leaveConfirm, leaveKey, offersLeave } from "./leaveRules";
 
 describe("offersLeave", () => {
   it("is for a private text channel of a space", () => {
@@ -18,6 +18,14 @@ describe("offersLeave", () => {
   it("is never for a direct message or a voice room", () => {
     expect(offersLeave({ private: true, kind: ChannelKind.TEXT }, false)).toBe(false);
     expect(offersLeave({ private: true, kind: ChannelKind.VOICE }, true)).toBe(false);
+  });
+});
+
+describe("leaveKey", () => {
+  it("is one for a channel on a server, and another elsewhere", () => {
+    expect(leaveKey("a", "c1")).toBe(leaveKey("a", "c1"));
+    expect(leaveKey("a", "c1")).not.toBe(leaveKey("b", "c1"));
+    expect(leaveKey("a", "c1")).not.toBe(leaveKey("a", "c2"));
   });
 });
 
