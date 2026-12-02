@@ -1,8 +1,12 @@
 import { Outlet } from "@tanstack/react-router";
 import { useState } from "react";
 import { useDirectMessages } from "../../api/dms";
+import { useMe } from "../../api/queries";
+import { SearchIcon } from "../../components/Icons";
+import { Input } from "../../components/Input";
 import { closeDrawerOnLink } from "../../components/MenuButton";
 import { NewConversation } from "../../components/NewConversation";
+import { dmMatches } from "../../core/dms";
 import { DMRow } from "./DMRow";
 
 // /dm: the direct-message list in the sidebar slot (so the phone drawer
@@ -15,12 +19,22 @@ export function DMLayout() {
   // resolves, and off the list, which is what closing meant.
   const listed = dms?.filter((dm) => !dm.closed);
   const [picking, setPicking] = useState(false);
+  // The search narrows the list to the conversations with someone whose
+  // name or handle holds what was typed.
+  const { data: me } = useMe();
+  const [query, setQuery] = useState("");
+  const shown = listed?.filter((dm) => dmMatches(dm, me?.id, query));
 
   return (
     <>
       <aside
         className="channel-sidebar dm-sidebar"
-        onClickCapture={closeDrawerOnLink}
+        onClickCapture={(e) => {
+          closeDrawerOnLink(e);
+          // Opening a conversation ends the search: a list left narrowed
+          // would hide the rows that go unread while it is read.
+          if ((e.target as HTMLElement).closest("a")) setQuery("");
+        }}
       >
         <header className="sidebar-header">
           {/* .sidebar-header is a column; the row is what puts the
@@ -38,9 +52,26 @@ export function DMLayout() {
             </button>
           </div>
         </header>
+        {listed && listed.length > 0 && (
+          <Input
+            className="dm-search"
+            start={<SearchIcon />}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setQuery("");
+            }}
+            placeholder="Find a conversation"
+            aria-label="Find a conversation"
+          />
+        )}
         <div className="channel-list dm-list">
-          {listed?.map(
+          {shown?.map(
             (dm) => dm.channel && <DMRow key={dm.channel.id} dm={dm} />,
+          )}
+          {listed && listed.length > 0 && shown?.length === 0 && (
+            <p className="muted small dm-empty">No conversations match.</p>
           )}
           {listed && listed.length === 0 && (
             <p className="muted small dm-empty">

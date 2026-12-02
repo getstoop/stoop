@@ -6,6 +6,7 @@ import {
   dmFaces,
   dmIsGroup,
   dmIsNotes,
+  dmMatches,
   dmOther,
   dmPeople,
   dmPreview,
@@ -142,6 +143,33 @@ describe("dmPeople", () => {
   it("is the title in a 1:1 and in notes", () => {
     expect(dmPeople(dm(channel("d1"), [casey, ada]), "u1")).toBe("Ada W.");
     expect(dmPeople(dm(channel("n1"), [casey]), "u1")).toBe("Casey (you)");
+  });
+});
+
+describe("dmMatches", () => {
+  const one = dm(channel("d1"), [casey, ada]);
+  const group = groupDm(channel("g1"), [casey, ada, bea, dee]);
+  const notes = dm(channel("n1"), [casey]);
+
+  it("keeps everything while nothing is typed", () => {
+    expect(dmMatches(one, "u1", "  ")).toBe(true);
+  });
+
+  it("finds a person by part of their name or handle, in any case", () => {
+    expect(dmMatches(one, "u1", "ADA w")).toBe(true);
+    expect(dmMatches(one, "u1", "@ad")).toBe(true);
+    expect(dmMatches(one, "u1", "bea")).toBe(false);
+  });
+
+  it("finds a group by anyone in it", () => {
+    expect(dmMatches(group, "u1", "dee")).toBe(true);
+    expect(dmMatches(group, "u1", "eli")).toBe(false);
+  });
+
+  it("finds my notes by my own name, and nothing else by it", () => {
+    expect(dmMatches(notes, "u1", "casey")).toBe(true);
+    expect(dmMatches(one, "u1", "casey")).toBe(false);
+    expect(dmMatches(group, "u1", "casey")).toBe(false);
   });
 });
 
