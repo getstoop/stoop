@@ -56,6 +56,7 @@ import SystemMenu from "./SystemMenu";
 import SystemRow from "./SystemRow";
 import TimePollForm from "./TimePollForm";
 import type { ChannelEngine } from "./channelEngine";
+import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
 import { newestToRead, readShown } from "./readPass";
 import { pinsRoute, threadRoute } from "./routes";
@@ -195,7 +196,7 @@ export default function Channel({
   // log. Another channel starts afresh.
   const marked = useRef("");
   const landed = useRef(false);
-  const jumped = useRef<{ engine: ChannelEngine; id: string; at?: string } | null>(null);
+  const jumped = useRef<FocusAsk | null>(null);
   const shownChannel = useRef(channelId);
   if (shownChannel.current !== channelId) {
     shownChannel.current = channelId;
@@ -320,13 +321,14 @@ export default function Channel({
       }),
     [engine, notify, pushThread],
   );
-  // Opening at a message, once per ask on the log shown (the search or
-  // the pins list dismissing to this screen changes the params on it,
-  // rather than mounting it again).
+  // Opening at a message, once per ask on the log shown (focusAsk; the
+  // search or the pins list dismissing to this screen changes the
+  // params on it, rather than mounting it again).
   useEffect(() => {
-    const last = jumped.current;
-    if (!focusId || (last?.engine === engine && last.id === focusId && last.at === focusAt)) return;
-    jumped.current = { engine, id: focusId, at: focusAt };
+    if (!focusId) return;
+    const ask = { engine, id: focusId, at: focusAt };
+    if (sameAsk(jumped.current, ask)) return;
+    jumped.current = ask;
     jumpToMessage(focusId);
   }, [focusId, focusAt, engine, jumpToMessage]);
   // Where the log says to land, once this screen is the one on top: at

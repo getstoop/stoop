@@ -883,9 +883,9 @@ import a screen; the screens themselves live in `src/screens`, so
   the one channel screen, never a second copy of it, so the list is
   gone and the title menu reaches it again. `?focusAt=` goes with it,
   different on every tap, so the same pin tapped again later is gone
-  to again (the channel jumps once per ask, not once per message; the
-  search's rows send none, and the same result twice is still one
-  jump). There is no unpinning here: that stays in the message's menu.
+  to again (the channel jumps once per ask, not once per message,
+  `focusAsk.ts`; the search's rows send none, and the same result
+  twice is still one jump). There is no unpinning here: that stays in the message's menu.
   The screen holds the channel's log too (`useChannelLog`), for the
   channel's name, the session, and the channel's own loss. While the
   list loads a skeleton stands in; an empty one says "Nothing pinned
@@ -894,9 +894,16 @@ import a screen; the screens themselves live in `src/screens`, so
   says them, the last with Try again. The list is asked for again
   whenever the screen comes back to the front and, while it is in
   front, on every `message_pinned` for the channel (the event carries
-  the change, not the list, as web's panel treats it) and on Ready
-  after a reconnect (`usePins.ts`); a list already shown stays when
-  such a request can't reach the server. What it shows for what it
+  the change, not the list, as web's panel treats it), when a message
+  it holds is deleted (the server drops the pin with no event of its
+  own) or edited, and on Ready after a reconnect (`usePins.ts`,
+  `pinRules.ts` `staleAfter`); a list already shown stays when
+  such a request can't reach the server. Nothing in a row takes a
+  touch of its own: a link or a spoiler in the words is for the
+  channel, and a screen reader hears the row's one label. A
+  notification tapped for the channel while its pins are in front
+  goes back to the channel under them, as from one of its threads
+  (`notifications/open.ts` `placeOf`). What it shows for what it
   holds is `pinRules.ts`. The call pill is not drawn on this screen,
   as it is not on the search's.
 - In an announcement channel, someone who can't post there
@@ -2544,9 +2551,11 @@ faked in memory: Stop, Discard, the limit, a call joined, a covered
 screen, the background, a refusal, one recording at a time, a recording
 too short or with no file, a recorder that fails),
 the header's `titleMenuRules.ts` (where the title menu's card stands closed
-and open, and its words), the Pinned messages screen's `pinRules.ts`
+and open, and its words), the channel's `focusAsk.ts` (one jump per ask
+to open at a message), the Pinned messages screen's `pinRules.ts`
 (why its list failed, what is held after an answer, which state shows,
-a row's label),
+which events ask for the list again, when a row's words are cut, a
+row's label),
 `alerts/loader.ts`, `alerts/store.ts`, `call/call.ts`, `call/callBar.ts`,
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,

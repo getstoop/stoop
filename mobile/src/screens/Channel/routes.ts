@@ -1,10 +1,18 @@
 // Where a channel and its threads are pushed: a space's channel under its
 // space, a direct message (no space) under /dm, as web's /s/… and /dm/…
-// paths are. `focus` opens it at a message. A voice room's chat is
+// paths are. `focus` opens it at a message, and `focusAt` says which
+// ask to that is, for the same message to be gone to again
+// (screens/Channel/focusAsk). A voice room's chat is
 // shown by the room's own screen, on its Chat side.
 
-export function channelRoute(serverId: string, spaceId: string, channelId: string, focus?: string) {
-  const at = focus ? { focus } : {};
+export function channelRoute(
+  serverId: string,
+  spaceId: string,
+  channelId: string,
+  focus?: string,
+  focusAt?: string,
+) {
+  const at = focus ? { focus, ...(focusAt ? { focusAt } : {}) } : {};
   return spaceId
     ? {
         pathname: "/s/[id]/space/[spaceId]/channel/[channelId]",

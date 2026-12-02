@@ -4,7 +4,8 @@ import { MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { PinnedMessageSchema } from "@stoop/gen/stoop/chat/v1/pin_pb";
 import { describe, expect, it } from "vitest";
 import type { Pin } from "../../api/pins";
-import { afterAnswer, NO_PINS, pinRowLabel, pinsFailure, pinsView } from "./pinRules";
+import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
+import { afterAnswer, NO_PINS, pinRowLabel, pinsFailure, pinsView, staleAfter, wordsCut } from "./pinRules";
 
 const pin = (id: string) => create(PinnedMessageSchema, { message: create(MessageSchema, { id }) }) as Pin;
 
@@ -78,5 +79,61 @@ describe("pinRowLabel", () => {
 
   it("leaves out what the message doesn't have", () => {
     expect(pinRowLabel("Priya Shah", "", "", "someone")).toBe("Priya Shah. Pinned by someone");
+  });
+});
+
+describe("staleAfter", () => {
+  const held = [pin("m1"), pin("m2")];
+  const event = (payload: object) => payload as ServerEvent["payload"];
+  const pinned = (channelId: string) => event({ case: "messagePinned", value: { channelId, messageId: "m9" } });
+  const deleted = (channelId: string, messageId: string) =>
+    event({ case: "messageDeleted", value: { channelId, messageId } });
+  const updated = (channelId: string, id: string) => event({ case: "messageUpdated", value: { channelId, id } });
+
+  it("asks again after a reconnect", () => {
+    expect(staleAfter(event({ case: "ready", value: {} }), "general", held)).toBe(true);
+  });
+
+  it("asks again for a pin or an unpin in this channel only", () => {
+    expect(staleAfter(pinned("general"), "general", held)).toBe(true);
+    expect(staleAfter(pinned("general"), "general", null)).toBe(true);
+    expect(staleAfter(pinned("random"), "general", held)).toBe(false);
+  });
+
+  it("asks again when a message the list holds is deleted or edited", () => {
+    expect(staleAfter(deleted("general", "m1"), "general", held)).toBe(true);
+    expect(staleAfter(updated("general", "m2"), "general", held)).toBe(true);
+  });
+
+  it("leaves the list for a message it doesn't hold, or another channel's", () => {
+    expect(staleAfter(deleted("general", "m9"), "general", held)).toBe(false);
+    expect(staleAfter(updated("general", "m9"), "general", held)).toBe(false);
+    expect(staleAfter(deleted("random", "m1"), "general", held)).toBe(false);
+    expect(staleAfter(updated("random", "m1"), "general", held)).toBe(false);
+    expect(staleAfter(deleted("general", "m1"), "general", null)).toBe(false);
+  });
+
+  it("leaves the list for any other event", () => {
+    expect(staleAfter(event({ case: "messageCreated", value: { channelId: "general", id: "m1" } }), "general", held)).toBe(
+      false,
+    );
+  });
+});
+
+describe("wordsCut", () => {
+  it("is not cut at three lines or fewer", () => {
+    expect(wordsCut(22, 22)).toBe(false);
+    expect(wordsCut(66, 22)).toBe(false);
+  });
+
+  it("is not cut at three lines a platform's rounding has grown", () => {
+    // Android at density 2.625 and text size 1.5: three lines of
+    // 32.625 points come to 99, over 97.875.
+    expect(wordsCut(99, 32.625)).toBe(false);
+  });
+
+  it("is cut at four lines and more", () => {
+    expect(wordsCut(88, 22)).toBe(true);
+    expect(wordsCut(130.5, 32.625)).toBe(true);
   });
 });

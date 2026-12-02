@@ -9,6 +9,7 @@ import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import ChannelOutcome from "../Channel/ChannelOutcome";
 import EdgeFade from "../Channel/EdgeFade";
+import { channelRoute } from "../Channel/routes";
 import ScreenHeader, { useHeaderClearance } from "../Channel/ScreenHeader";
 import { useChannelLog } from "../Channel/useChannelLog";
 import PinRow from "./PinRow";
@@ -31,7 +32,9 @@ import { usePins } from "./usePins";
 // loads its skeleton stands in; an empty one says so in web's words,
 // with where to pin for someone who may; the sign-in ended, the channel
 // gone and the server out of reach are said as the channel says them.
-// The list is kept current by usePins.
+// The list is kept current by usePins. A notification tapped for this
+// channel while the list is in front goes back to the channel under it
+// (notifications/open placeOf).
 export default function Pins({
   server,
   spaceId,
@@ -57,10 +60,9 @@ export default function Pins({
   const open = useCallback(
     (message: Message) =>
       pushOnce(() =>
-        router.dismissTo({
-          pathname: "/s/[id]/space/[spaceId]/channel/[channelId]",
-          params: { id: server.id, spaceId, channelId, focus: message.id, focusAt: `${Date.now()}.${++asks.current}` },
-        }),
+        router.dismissTo(
+          channelRoute(server.id, spaceId, channelId, message.id, `${Date.now()}.${++asks.current}`),
+        ),
       ),
     [pushOnce, router, server.id, spaceId, channelId],
   );
@@ -74,11 +76,14 @@ export default function Pins({
     );
   } else if (view === "none") {
     body = (
-      <View style={[styles.none, { paddingTop: headerHeight }]}>
-        <Text style={styles.words}>Nothing pinned yet.</Text>
-        {!!header?.space && canManageChannels(header.space) && (
-          <Text style={styles.hint}>Pin a message from its menu to keep it here.</Text>
-        )}
+      <View style={{ paddingTop: headerHeight }}>
+        {/* Said to a screen reader as it comes, as Unavailable's is. */}
+        <View style={styles.none} accessibilityRole="alert">
+          <Text style={styles.words}>Nothing pinned yet.</Text>
+          {!!header?.space && canManageChannels(header.space) && (
+            <Text style={styles.hint}>Pin a message from its menu to keep it here.</Text>
+          )}
+        </View>
       </View>
     );
   } else if (view === "list") {

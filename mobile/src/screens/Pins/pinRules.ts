@@ -1,9 +1,11 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Outcome } from "@stoop/core/channelScreen";
+import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import type { Pin } from "../../api/pins";
 
 // The rules of the Pinned messages screen: what it shows for what it
-// holds, and what a row says aloud.
+// holds, which events make its list stale, how many lines of a
+// message a row shows, and what a row says aloud.
 
 // The list as the screen holds it: the pins once an answer is in, or
 // why there is none.
@@ -41,6 +43,42 @@ export function pinsView(outcome: Outcome | null, known: boolean, load: PinsLoad
   if (load.failure) return load.failure;
   if (!known || !load.pins) return "loading";
   return load.pins.length === 0 ? "none" : "list";
+}
+
+// Whether an event from the server's socket may have changed the
+// channel's list, which is then asked for again. Ready follows a
+// reconnect, after which anything may have been missed. A pin or an
+// unpin in the channel carries the change, not the list. A message
+// the list holds that was deleted has left it (the server drops the
+// pin with no event of its own), and one that was edited reads
+// differently. Nothing else does: not another channel's events, nor
+// an edit or a deletion of a message that isn't pinned.
+export function staleAfter(payload: ServerEvent["payload"], channelId: string, pins: Pin[] | null): boolean {
+  const holds = (messageId: string) => !!pins?.some((pin) => pin.message.id === messageId);
+  switch (payload.case) {
+    case "ready":
+      return true;
+    case "messagePinned":
+      return payload.value.channelId === channelId;
+    case "messageDeleted":
+      return payload.value.channelId === channelId && holds(payload.value.messageId);
+    case "messageUpdated":
+      return payload.value.channelId === channelId && holds(payload.value.id);
+    default:
+      return false;
+  }
+}
+
+// How many lines of a message's words a row shows.
+export const LINES = 3;
+
+// Whether a message's words, laid out at `height`, go on past the
+// row's lines of `line` each, and so are faded out at the last. Half
+// a line of grace: Android rounds each line up to whole pixels and
+// the sum to a whole point, which puts exactly three lines a little
+// over three times one.
+export function wordsCut(height: number, line: number): boolean {
+  return height > (LINES + 0.5) * line;
 }
 
 // A row read aloud: who said it and when, the words (or the files'

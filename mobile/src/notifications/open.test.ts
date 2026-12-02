@@ -17,6 +17,7 @@ const dm = { ...mention, kind: ActivityKind.DM, spaceId: "" };
 
 const channel = ["s", "[id]", "space", "[spaceId]", "channel", "[channelId]"];
 const thread = [...channel, "thread", "[rootId]"];
+const pins = [...channel, "pins"];
 const onChannel = { id: "a", spaceId: "space", channelId: "general" };
 
 describe("a notification's route", () => {
@@ -66,6 +67,13 @@ describe("where a notification's screen is", () => {
     ).toBe("under");
   });
 
+  it("is under its channel's pinned messages", () => {
+    expect(placeOf(notificationRoute(mention), pins, onChannel)).toBe("under");
+    expect(placeOf(notificationRoute(mention), pins, { ...onChannel, channelId: "other" })).toBe("elsewhere");
+    // A reply's thread is not under the pins: it is pushed.
+    expect(placeOf(notificationRoute(reply), pins, onChannel)).toBe("elsewhere");
+  });
+
   it("is elsewhere from anything else", () => {
     expect(placeOf(notificationRoute(mention), channel, { ...onChannel, channelId: "other" })).toBe("elsewhere");
     expect(placeOf(notificationRoute(mention), channel, { ...onChannel, id: "b" })).toBe("elsewhere");
@@ -93,6 +101,14 @@ describe("what a tap does", () => {
       do: "open",
       route,
       how: "push",
+    });
+  });
+
+  it("goes back to the channel under its pinned messages", () => {
+    expect(tapAction(mention, scene({ segments: pins, params: onChannel }))).toEqual({
+      do: "open",
+      route,
+      how: "back",
     });
   });
 

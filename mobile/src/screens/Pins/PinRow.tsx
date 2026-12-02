@@ -15,7 +15,7 @@ import { BellIcon, PaperclipIcon, PinIcon, PollIcon } from "../../components/Ico
 import MessageBody from "../../components/MessageBody";
 import { type Theme, tokens, useTheme } from "../../theme";
 import EdgeFade from "../Channel/EdgeFade";
-import { pinRowLabel } from "./pinRules";
+import { LINES, pinRowLabel, wordsCut } from "./pinRules";
 
 // The row's widths around the words are repeated in BODY_INSETS
 // (components/MessageBody/insets.ts, `pins`); a change here changes
@@ -23,17 +23,17 @@ import { pinRowLabel } from "./pinRules";
 const AVATAR = 36;
 const GAP = 10;
 
-// How many lines of a message's words a row shows.
-const LINES = 3;
-
 // One kept message, as web's PinRow shows it and the search's row lays
 // it out: the author's face, their name and when it was said, the
 // message's words as the channel draws them, cut off after three lines
 // under a fade, one muted line per file, and who pinned it after a
 // small pin. A poll is its preview line after the poll's glyph and a
 // delivered reminder its text after a bell, as the search's row has
-// them. The row is one button that opens the channel on the message;
-// there is no unpinning here (the message's own menu has it).
+// them. The row is one button that opens the channel on the message,
+// and nothing in it takes a touch of its own: a link or a spoiler in
+// the words is for the channel, once there. A screen reader hears the
+// row's label and nothing inside it. There is no unpinning here (the
+// message's own menu has it).
 export default memo(function PinRow({
   pin,
   myUserId,
@@ -98,9 +98,14 @@ export default memo(function PinRow({
           </View>
         ) : (
           message.content !== "" && (
-            <View style={[styles.words, { maxHeight: LINES * line }]}>
+            <View
+              style={[styles.words, { maxHeight: LINES * line }]}
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
               {/* Laid out at its own height, so the row knows the words go on. */}
-              <View onLayout={(event) => setCut(event.nativeEvent.layout.height > LINES * line + 1)}>
+              <View onLayout={(event) => setCut(wordsCut(event.nativeEvent.layout.height, line))}>
                 <MessageBody
                   content={message.content}
                   myUserId={myUserId}

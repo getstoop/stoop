@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listPinnedMessages } from "../../api/pins";
 import { useServerEvents } from "../../realtime/RealtimeProvider";
 import type { SavedServer } from "../../servers";
-import { afterAnswer, NO_PINS, type PinsLoad, pinsFailure } from "./pinRules";
+import { afterAnswer, NO_PINS, type PinsLoad, pinsFailure, staleAfter } from "./pinRules";
 
 // The Pinned messages screen's list, kept current as web's panel keeps
 // its own: asked for once there is a session (`token`), again whenever
 // the screen comes back to the front, and, while it is in front, on
-// every message_pinned for the channel (which carries the change, not
-// the list) and on Ready, which follows a reconnect. The latest request
+// each event that may have changed it (pinRules staleAfter: a pin or
+// an unpin in the channel, a pinned message deleted or edited, Ready
+// after a reconnect). The latest request
 // is the one that counts; an answer to an earlier one, or to one the
 // screen has left or been covered since, is dropped. `retry` starts
 // over from the skeleton.
@@ -35,8 +36,7 @@ export function usePins(server: SavedServer, token: string, channelId: string, f
     };
   }, [focused, ask]);
   useServerEvents(server.id, ({ payload }) => {
-    if (!focused) return;
-    if (payload.case === "ready" || (payload.case === "messagePinned" && payload.value.channelId === channelId)) ask();
+    if (focused && staleAfter(payload, channelId, load.pins)) ask();
   });
   const retry = useCallback(() => {
     setLoad(NO_PINS);
