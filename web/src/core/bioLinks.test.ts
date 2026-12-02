@@ -61,6 +61,8 @@ describe("bioParts", () => {
       "ftp://example.com",
       "data:text/html,hi",
       "https://",
+      "https://.",
+      "see https://).",
     ]) {
       expect(bioParts(text)).toEqual([{ text }]);
     }

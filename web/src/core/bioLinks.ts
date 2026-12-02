@@ -11,7 +11,8 @@ export function bioParts(bio: string): BioPart[] {
   let at = 0;
   for (const m of bio.matchAll(URL_ANYWHERE)) {
     const href = trimUrl(m[0]);
-    if (href === "") continue;
+    // Nothing after the scheme is no address: it stays text.
+    if (/^https?:\/\/$/i.test(href)) continue;
     if (m.index > at) parts.push({ text: bio.slice(at, m.index) });
     parts.push({ text: href, href });
     at = m.index + href.length;
