@@ -1,5 +1,7 @@
+import { type CommandPlace, parseCommand, pickedText } from "@stoop/core/commands";
 import { pickReplace } from "@stoop/core/mentionPicks";
-import { mentionQueryAt } from "@stoop/core/mentions";
+import { mentionMembers, mentionQueryAt, withTypedMentions } from "@stoop/core/mentions";
+import { openingForm } from "@stoop/core/reminderText";
 import type { Member } from "@stoop/gen/stoop/chat/v1/member_pb";
 import { describe, expect, it } from "vitest";
 import { replaceInField } from "./reminderMentions";
@@ -44,4 +46,33 @@ describe("the reminder field", () => {
     });
   });
 
+});
+
+// What the composer hands the forms (Composer.tsx: the content, through
+// withTypedMentions, read by parseCommand or pickedText).
+describe("a command from the composer", () => {
+  const place: CommandPlace = { thread: false, canPost: true, opens: ["poll", "when", "remind"] };
+  const names = { members: mentionMembers([casey]), groups: new Map(), channels: new Map() };
+  const pill = `<@u:${CASEY}:casey>`;
+  const content = withTypedMentions(`/remind ping ${pill}_ops and @casey`, names);
+
+  it("opens the reminder form with handles shown and the mentions kept", () => {
+    const handed = parseCommand(content, place)?.text ?? "";
+    expect(handed).toBe(`ping ${pill}_ops and ${pill}`);
+    const { form, picked } = openingForm(handed);
+    expect(form.text).toBe("ping @casey _ops and @casey");
+    expect(form.text).not.toContain("<@");
+    expect(picked).toEqual([
+      { kind: "person", id: CASEY, handle: "casey" },
+      { kind: "person", id: CASEY, handle: "casey" },
+    ]);
+    expect(withTypedMentions(form.text, names, picked)).toBe(`ping ${pill} _ops and ${pill}`);
+    const remind = parseCommand(content, place)?.command;
+    expect(remind && openingForm(pickedText(content, remind)).form.text).toBe("ping @casey _ops and @casey");
+  });
+
+  it("gives the poll and time poll forms plain words", () => {
+    expect(parseCommand(`/poll Lunch with ${pill}?`, place)?.text).toBe("Lunch with @casey?");
+    expect(parseCommand(`/when Lunch with ${pill}?`, place)?.text).toBe("Lunch with @casey?");
+  });
 });

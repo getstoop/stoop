@@ -1252,9 +1252,11 @@ is pressed `withTypedMentions` (core, web's form uses it too) makes
 each handle typed in full its token, the latest pick of that handle
 first, else the one person, group or channel that has it. A pick is
 what tells a person from a group that shares a handle. The words after
-`/remind` arrive as words (`parseCommand` reads a pill as its handle)
-and become mentions again by the same rule; a text given with tokens
-opens through `openingForm`, their words shown and the mentions kept. The 200 counts a mention as the `@handle` or `#name` it shows
+`/remind` arrive with the composer's mention tokens kept (`parseCommand`,
+the command `keepsMentions`; a handle typed in full is already a token by
+then) and open through `openingForm`: each shown as its handle, kept as
+picked, so a group pill whose handle a person shares, or a pill pressed
+against a word, sets the mention it was. The 200 counts a mention as the `@handle` or `#name` it shows
 (`reminderTextLength`). The rules are web's
 (`core/reminderForm`): a picked time this device's clock reads as gone
 by, under a minute or over a year away is a caution in words under When
