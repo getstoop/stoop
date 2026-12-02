@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useVoiceStore } from "../stores/voice";
 import { type ActiveReport, startActiveReport } from "./activeReport";
+import type { StoopBridge } from "./platform";
 
 // The page's window, as a plain event target, and a socket that is open
 // unless a test closes it.
@@ -10,6 +11,21 @@ let report: ActiveReport | undefined;
 
 function input(name = "pointermove") {
   window.dispatchEvent(new Event(name));
+}
+
+// A desktop shell that says when the computer is in use: the handler the
+// page gave it, until the page unsubscribes.
+let systemActive: (() => void) | undefined;
+
+function inShell() {
+  window.stoop = {
+    onSystemActive: (handler: () => void) => {
+      systemActive = handler;
+      return () => {
+        systemActive = undefined;
+      };
+    },
+  } as unknown as StoopBridge;
 }
 
 function joinCall() {
@@ -27,6 +43,7 @@ beforeEach(() => {
   vi.stubGlobal("window", new EventTarget());
   open = true;
   send = vi.fn(() => open);
+  systemActive = undefined;
   leaveCall();
 });
 
@@ -115,5 +132,62 @@ describe("startActiveReport", () => {
     joinCall();
     expect(send).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  describe("in a shell that says when the computer is in use", () => {
+    it("reports when the shell says so, and ignores page input", () => {
+      inShell();
+      report = startActiveReport(send);
+      input("keydown");
+      input();
+      expect(send).not.toHaveBeenCalled();
+      systemActive?.();
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports a signal that lands a moment early, not a repeat", () => {
+      inShell();
+      report = startActiveReport(send);
+      systemActive?.();
+      vi.advanceTimersByTime(5_000);
+      systemActive?.();
+      expect(send).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(54_900);
+      systemActive?.();
+      expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    it("reports on the first signal after the socket opens again", () => {
+      inShell();
+      report = startActiveReport(send);
+      systemActive?.();
+      report.opened();
+      systemActive?.();
+      expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    it("still reports a call once a minute, and no more", () => {
+      inShell();
+      report = startActiveReport(send);
+      joinCall();
+      vi.advanceTimersByTime(35_000);
+      systemActive?.();
+      vi.advanceTimersByTime(25_000);
+      expect(send).toHaveBeenCalledTimes(2);
+      vi.advanceTimersByTime(35_000);
+      systemActive?.();
+      expect(send).toHaveBeenCalledTimes(2);
+      leaveCall();
+      systemActive?.();
+      expect(send).toHaveBeenCalledTimes(3);
+    });
+
+    it("stops listening to the shell when stopped", () => {
+      inShell();
+      report = startActiveReport(send);
+      report.stop();
+      report = undefined;
+      expect(systemActive).toBeUndefined();
+    });
   });
 });
