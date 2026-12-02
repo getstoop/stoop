@@ -326,6 +326,20 @@
     padding: 12px 8px;
   }
 
+  /* The profile page: the settings pages' gutters, and a face that
+     leaves the names room beside it. */
+  .profile-page-main {
+    padding: 12px 8px;
+  }
+
+  .user-profile-header {
+    gap: 16px;
+  }
+
+  .avatar.xlarge {
+    --avatar-size: 96px;
+  }
+
   .settings-content {
     gap: 16px;
   }

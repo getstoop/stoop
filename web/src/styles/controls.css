@@ -231,6 +231,14 @@ button.link {
   font-size: var(--text-xl);
 }
 
+/* The profile page's. Avatars are stored at 256px, so this is the largest
+   that stays sharp on a high-density screen. */
+.avatar.xlarge {
+  --avatar-size: 128px;
+  border-radius: var(--radius-xl);
+  font-size: var(--text-jumbo);
+}
+
 /* The server's icon (<ServerIcon>), or the letter that stands in for it:
    40px unless a feature sets --server-icon-size, and with it the corner
    and the letter's size. */
