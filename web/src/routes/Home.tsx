@@ -32,8 +32,8 @@ export function HomePage() {
         {status?.instanceDescription && <p>{status.instanceDescription}</p>}
         <p className="home-hint">
           {canCreateSpace
-            ? "Create a space with the + button, or join one with an invite code."
-            : "Join a space with an invite code (the → button)."}
+            ? "Create a space, or join one with an invite, from the Add a space button."
+            : "Join a space with an invite from the Add a space button."}
         </p>
       </div>
     </div>

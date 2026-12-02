@@ -46,10 +46,10 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
   // #general while in it moves its row.
   const general = (p: Page) =>
     p.locator(".channel-row", { hasText: "general" });
-  // a.space-pill, not .space-pill: the rail's Create and Join buttons
-  // carry the same class, and while the spaces query is still loading
-  // they are the only matches — .first() then clicks Join and leaves its
-  // modal over everything that follows.
+  // a.space-pill, not .space-pill: the rail's Add a space button
+  // carries the same class, and while the spaces query is still loading
+  // it is the only match — .first() then clicks it and leaves its menu
+  // or modal over everything that follows.
   const railPill = (p: Page) => p.locator(".space-rail-list a.space-pill");
   const activityDot = (p: Page) => p.locator(".space-pill.activity .pill-dot");
 
@@ -458,7 +458,8 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
 
   // A second space, so there is a channel mute that isn't under the muted
   // space; A lands in it, and its #general is the one muted.
-  await A.locator('button[aria-label="Create a space"]').click();
+  await A.locator('button[aria-label="Add a space"]').click();
+  await A.getByRole("menuitem", { name: "Create a space" }).click();
   await acceptDialog(A, "Book club");
   await expect(A.locator(".sidebar-header .space-name")).toHaveText(
     "Book club",

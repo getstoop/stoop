@@ -146,6 +146,29 @@ export function MessagesIcon() {
   );
 }
 
+// The Spaces icon with a plus in place of its fourth square: the rail's
+// Add a space button (the mobile app's SpacesAddIcon, same paths).
+export function SpacesAddIcon() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
+      <path d="M17 13.5v7M13.5 17h7" />
+    </svg>
+  );
+}
+
 export function BellOffIcon({ size = 22 }: { size?: number }) {
   return (
     <svg

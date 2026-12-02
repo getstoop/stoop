@@ -138,18 +138,23 @@ test("registration policy, invites and accounts", async ({ browser }) => {
   await C.locator('button[type="submit"]').click();
   await atPath(C, "/", "open signup works and lands home");
   await C.locator(".space-pill.avatar").waitFor();
+  const addSpace = C.locator('button[aria-label="Add a space"]');
   await expect(
-    C.locator('button[aria-label="Create a space"]'),
-    "member can't create spaces by default (no + pill)",
-  ).toHaveCount(0);
+    addSpace,
+    "member can't create spaces by default (the button only joins)",
+  ).toHaveAttribute("aria-haspopup", "dialog");
 
   await A.locator('select[name="space-creation"]').selectOption("2");
   await saveAccess(A);
   await reload(C);
+  // Waited for: until the server's settings load, the button only joins.
+  await expect(addSpace).toHaveAttribute("aria-haspopup", "menu");
+  await addSpace.click();
   await expect(
-    C.locator('button[aria-label="Create a space"]'),
-    "after admin opens space creation, member sees the + pill",
+    C.getByRole("menuitem", { name: "Create a space" }),
+    "after admin opens space creation, the button offers to create one",
   ).toBeVisible();
+  await C.keyboard.press("Escape");
   await A.locator('select[name="space-creation"]').selectOption("1");
   await saveAccess(A);
 

@@ -52,10 +52,12 @@
   min-height: 0;
 }
 
+/* Every pill is a rounded square, at rest as well as lit, as the mobile
+   app's rail draws its spaces. */
 .space-pill {
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -66,21 +68,56 @@
   font-size: var(--text-body);
   border: none;
   transition:
-    border-radius var(--dur-fast) var(--ease),
-    background var(--dur-fast) var(--ease);
-}
-
-.space-pill.active {
-  border: 2px solid var(--accent);
+    background var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
 }
 
 /* A static pill (the settings header) is a picture, not a link, so it
    has no hover. */
-.space-pill:not(.static):hover,
-.space-pill.active {
-  border-radius: var(--radius-lg);
+.space-pill:not(.static):hover {
   background: var(--accent);
   color: var(--on-accent);
+}
+
+/* The pill for where you are wears an accent ring, drawn outside its
+   box so picking one moves nothing. The reader's own avatar has a
+   border that lights instead (settings.css). */
+.space-pill.active:not(.avatar) {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* And an accent bar flush with the rail's edge, where the page meets
+   it (the pill sits 12px in, --rail-w 68 less 44). It grows out of
+   nothing, over the unread tab (channel-sidebar.css) when there is
+   one. */
+.space-rail .space-pill::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -12px;
+  width: 4px;
+  height: 0;
+  transform: translateY(-50%);
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  background: var(--accent);
+  /* Hidden as well as empty at rest: a box of no height can still
+     leave a hairline across the unread tab under it. */
+  opacity: 0;
+  transition:
+    height var(--dur-fast) var(--ease),
+    opacity var(--dur-fast) var(--ease);
+}
+
+.space-rail .space-pill.active::after {
+  height: 32px;
+  opacity: 1;
+}
+
+/* The avatar's 2px border moves its inner box in; the bar steps back
+   out to stay flush with the edge. */
+.space-rail .space-pill.avatar::after {
+  right: -14px;
 }
 
 /* A muted space, dimmed like a muted channel row (channel-menu.css). */
@@ -88,13 +125,29 @@
   opacity: var(--disabled);
 }
 
+/* The pills that are not spaces (direct messages, Activity, Server
+   admin): an accent icon. */
 .space-pill.add {
-  background: var(--panel);
   color: var(--accent);
   font-size: var(--text-lg);
 }
 
 .space-pill.add:hover {
+  color: var(--on-accent);
+}
+
+/* Add a space (components/AddSpaceButton.tsx): an accent outline around
+   an accent icon, so it reads as something to press and not as a
+   space. */
+.space-pill.add-space {
+  background: none;
+  /* off-scale: the mobile rail's outline, a touch heavier than a hairline */
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+}
+
+.space-pill.add-space:hover,
+.space-pill.add-space[aria-expanded="true"] {
   background: var(--accent);
   color: var(--on-accent);
 }
