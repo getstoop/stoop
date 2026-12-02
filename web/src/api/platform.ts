@@ -82,6 +82,11 @@ export interface StoopBridge {
   // hides its own rail pill.
   setVoice?(report: VoiceReport | null): void;
   onVoiceAction?(handler: (action: VoiceAction) => void): () => void;
+  // Bridge 7. The computer is in use: the shell calls the handler about
+  // once a minute while it is, and never while it is idle. The page
+  // reports that as use instead of its own input (api/activeReport.ts).
+  // Returns the unsubscribe.
+  onSystemActive?(handler: () => void): () => void;
 }
 
 // The shape of a theme, as the shell hands it over: no name, only what
@@ -191,4 +196,14 @@ export function onShellVoiceAction(
   handler: (action: VoiceAction) => void,
 ): () => void {
   return bridge()?.onVoiceAction?.(handler) ?? (() => {});
+}
+
+// Bridge 7. Whether the shell says when the computer is in use. Where it
+// does, the page reports that and not its own input.
+export function shellReportsActive(): boolean {
+  return typeof bridge()?.onSystemActive === "function";
+}
+
+export function onShellSystemActive(handler: () => void): () => void {
+  return bridge()?.onSystemActive?.(handler) ?? (() => {});
 }

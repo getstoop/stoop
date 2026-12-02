@@ -323,7 +323,9 @@ are testable and reusable:
   Never the scroll event itself: the message list scrolls on its own as
   messages arrive. A
   call on this page reports on joining and once a minute until it ends.
-  A report the closed socket could not send does not count.
+  A report the closed socket could not send does not count. Inside a
+  desktop shell with `onSystemActive` ([desktop.md](desktop.md)) the
+  shell's signal reports instead of the page's input.
 - `unreads.ts` — the unread derivations (the bold name, the space dot)
   and the read marker's move, which route an empty space id to the DM
   list instead of a space's channels. A message landing in the channel

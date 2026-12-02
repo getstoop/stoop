@@ -338,7 +338,9 @@ connected. It is per server process and not persisted.
 client sends it on the first sign of use after its socket opens, then at
 most once every 60 seconds while use continues, and sends nothing while
 the person is away. What counts as use is the client's call: input on
-the page, the app being in front, being in a voice call.
+the page, the app being in front, being in a voice call. The desktop
+app says when the computer is in use, and a page inside it reports that
+instead of its own input ([desktop.md](desktop.md), `onSystemActive`).
 
 The gateway stamps the session with the time the event arrived, and
 `Gateway.ActiveElsewhere(userID, exceptSessionID, within)` says whether
