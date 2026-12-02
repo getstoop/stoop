@@ -28,6 +28,7 @@ import {
   mentionText,
 } from "../../../core/mentions";
 import type { Member } from "../../../gen/stoop/chat/v1/member_pb";
+import { insideCodeOrSpoiler } from "./markup";
 
 // Who the reminder's text may mention: what the composer it was opened
 // from offers in that channel or conversation.
@@ -40,13 +41,6 @@ export type ReminderMentions = {
 };
 
 type Query = { start: number; query: string; channel?: boolean };
-
-// The server reads a reminder's tokens through a message's Markdown, so
-// one in `code` or a ||spoiler|| is saved as text and names nobody
-// (docs/architecture/messaging.md → Mentions). The list does not open
-// after an unclosed ` or || there, as the composer's does not in code.
-const insideCodeOrSpoiler = (before: string) =>
-  before.split("`").length % 2 === 0 || before.split("||").length % 2 === 0;
 
 const sameQuery = (a: Query | null, b: Query | null) =>
   a === b ||
@@ -140,8 +134,13 @@ export function ReminderText({
     // A space after it, unless one is already there.
     const after = value.slice(caret);
     const space = after.startsWith(" ") ? "" : " ";
-    caretAfter.current = query.start + words.length + 1;
-    onChange(`${value.slice(0, query.start)}${words}${space}${after}`);
+    const caretTo = query.start + words.length + 1;
+    const next = `${value.slice(0, query.start)}${words}${space}${after}`;
+    // An unchanged value (a handle typed in full, picked before a space)
+    // renders nothing new, so the caret moves here, not after the render.
+    if (next === value) input.setSelectionRange(caretTo, caretTo);
+    else caretAfter.current = caretTo;
+    onChange(next);
     if (mention) onPick(mention);
     setQuery(null);
   };

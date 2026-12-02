@@ -22,6 +22,14 @@ describe("openingForm", () => {
     );
   });
 
+  it("keeps a mention apart from a word right after it", () => {
+    const { form, picked } = openingForm(`ping <@u:${SAM}:sam>_ops now`);
+    expect(form.text).toBe("ping @sam _ops now");
+    expect(withTypedMentions(form.text, none, picked)).toBe(
+      `ping <@u:${SAM}:sam> _ops now`,
+    );
+  });
+
   it("opens empty with nothing picked", () => {
     expect(openingForm("")).toMatchObject({ form: { text: "" }, picked: [] });
   });
