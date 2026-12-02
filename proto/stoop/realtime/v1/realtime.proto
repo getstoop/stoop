@@ -72,12 +72,22 @@ message ClientEvent {
     // channel. Send after the LiveKit connection is established and again
     // on every WebSocket reconnect; the gateway forgets it on disconnect.
     VoiceState voice_state = 11;
+    // The person used this device just now. Send on the first sign of use
+    // after the socket opens, then at most once a minute while use
+    // continues, and nothing while the person is away. The gateway only
+    // remembers when it arrived, so another of the person's devices gets
+    // no push while this one is in use; nobody is told.
+    Active active = 13;
   }
   // 12 was SetStatus. No client chooses a presence any more: do not
   // disturb is set with stoop.auth.v1.AuthService.SetDoNotDisturb.
   reserved 12;
   reserved "set_status";
 }
+
+// Active is the client's report that the person used this device just
+// now. It carries nothing: the gateway notes when it arrived.
+message Active {}
 
 // UserPresence is one online user, and whether they are on do not disturb.
 message UserPresence {

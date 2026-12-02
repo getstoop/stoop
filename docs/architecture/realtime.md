@@ -269,6 +269,7 @@ the server side.
 | 10 | `typing` | Sent at most every couple of seconds while keys are pressed; the gateway rate-limits regardless. |
 | 11 | `voice_state` | Sent after the LiveKit connection is up, and again on every reconnect — the gateway forgot it when the socket closed. |
 | 12 | *(reserved)* | Do not disturb is set with `AuthService.SetDoNotDisturb`, not over the socket. |
+| 13 | `active` | The person used this device just now. Empty. Sent on the first sign of use after the socket opens, then at most once a minute while use continues ([below](#the-active-report)). |
 
 The client's surface is deliberately tiny. Everything that changes durable
 state is a Connect RPC; the socket carries only things that are true of a
@@ -276,7 +277,7 @@ state is a Connect RPC; the socket carries only things that are true of a
 
 ## Ephemeral state
 
-Four kinds, all in gateway memory. None is persisted except do not
+Five kinds, all in gateway memory. None is persisted except do not
 disturb, which lives on the account.
 
 ### Presence and do not disturb
@@ -330,6 +331,31 @@ gateway sees the socket close; a peer that vanished without closing is
 seen at the next ping (up to the 30 s ping interval plus the 10 s ping
 timeout). Only sessions open sockets, so tokens and bots are never
 connected. It is per server process and not persisted.
+
+### The active report
+
+`ClientEvent.active` means "the person used this device just now". A
+client sends it on the first sign of use after its socket opens, then at
+most once every 60 seconds while use continues, and sends nothing while
+the person is away. What counts as use is the client's call: input on
+the page, the app being in front, being in a voice call.
+
+The gateway stamps the session with the time the event arrived, and
+`Gateway.ActiveElsewhere(userID, exceptSessionID, within)` says whether
+any other session of that person has a socket open and a stamp inside
+the window. Push asks it with 5 minutes, so a device gets no push while
+the person is at another one
+([push-payload.md](push-payload.md#when-a-device-gets-one)).
+
+- **In memory only.** Nothing is written to the database. The stamp goes
+  when the session's last socket closes, so quitting an app stops it
+  quieting other devices at once, and a restart forgets every stamp
+  until clients next report.
+- **Not presence.** Nothing is published to anyone: no one sees who is
+  active, and the online dot does not change.
+- **Taken as given**, like `client=mobile`. A client that lies only
+  changes its own person's pushes.
+- **Additive.** A client that never sends it gets pushes as before.
 
 ### Typing
 

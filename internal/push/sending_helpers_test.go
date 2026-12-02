@@ -62,9 +62,20 @@ func (f *fakeAccounts) LiveSessions(_ context.Context, ids []string) ([]string, 
 	return live, nil
 }
 
-type fakeSockets struct{ connected map[string]bool }
+// fakeSockets answers as the gateway would: connected holds the sessions
+// with a socket open, active the ones that reported use inside the window.
+type fakeSockets struct{ connected, active map[string]bool }
 
 func (f fakeSockets) SessionConnected(sessionID string) bool { return f.connected[sessionID] }
+
+func (f fakeSockets) ActiveElsewhere(_, exceptSessionID string, _ time.Duration) bool {
+	for sessionID := range f.active {
+		if sessionID != exceptSessionID {
+			return true
+		}
+	}
+	return false
+}
 
 type fakeChat struct {
 	space, channel string
@@ -182,7 +193,7 @@ func newRig(t *testing.T) *rig {
 	fix := setup(t)
 	bench := &rig{
 		fixture: fix, relay: newRelay(t), accounts: &fakeAccounts{expired: map[string]bool{}},
-		sockets: fakeSockets{connected: map[string]bool{}}, jobs: &fakeJobs{}, stale: map[string]bool{},
+		sockets: fakeSockets{connected: map[string]bool{}, active: map[string]bool{}}, jobs: &fakeJobs{}, stale: map[string]bool{},
 	}
 	fix.svc.client = bench.relay.server.Client()
 	fix.svc.UseSending(nil, bench.accounts, fakeChat{space: "The Stoop", channel: "general", waiting: 3, stale: bench.stale}, bench.jobs, nil)

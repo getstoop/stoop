@@ -10,6 +10,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
 	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/events"
 	"github.com/getstoop/stoop/internal/realtime"
@@ -52,6 +53,28 @@ func TestSessionConnected(t *testing.T) {
 	}
 	_ = second.conn.Close(websocket.StatusNormalClosure, "")
 	waitUntil(t, func() bool { return !gw.SessionConnected("session:casey") })
+}
+
+// An active event stamps the session it arrived on, for the person's
+// other sessions to be asked about, until that session's socket closes.
+func TestActiveEventStampsItsSession(t *testing.T) {
+	const window = 5 * time.Minute
+	gw, _, srv := newTestGateway(t, fakeMembers{"casey": {"s1"}}, fakeVoiceChannels{})
+	laptop := dial(t, srv, "casey")
+	laptop.next(time.Second)
+	if gw.ActiveElsewhere("casey", "session:phone", window) {
+		t.Fatal("active before any report")
+	}
+	laptop.send(&realtimev1.ClientEvent{Payload: &realtimev1.ClientEvent_Active{Active: &realtimev1.Active{}}})
+	waitUntil(t, func() bool { return gw.ActiveElsewhere("casey", "session:phone", window) })
+	if gw.ActiveElsewhere("casey", "session:casey", window) {
+		t.Fatal("the session's own report counts against itself")
+	}
+	if gw.ActiveElsewhere("drew", "session:phone", window) {
+		t.Fatal("casey's report counts for someone else")
+	}
+	_ = laptop.conn.Close(websocket.StatusNormalClosure, "")
+	waitUntil(t, func() bool { return !gw.ActiveElsewhere("casey", "session:phone", window) })
 }
 
 // blockingDND holds a do-not-disturb lookup open once armed, as a slow
