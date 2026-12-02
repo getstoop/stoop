@@ -2,12 +2,16 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { useIsFocused, useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
+import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { BackIcon, BellIcon, MutedIcon, SearchIcon } from "../../components/Icons";
 import { tokens, useTheme } from "../../theme";
-import { type HeaderMute, type HeaderSearch, searchLabel } from "./headerActions";
+import { type HeaderMenu, type HeaderMute, type HeaderSearch, searchLabel } from "./headerActions";
 import Surface from "./Surface";
+import TitleMenu from "./TitleMenu";
+import { BAR, GAP, SIDE } from "./titleMenuRules";
+import { useTitleMenu } from "./useTitleMenu";
 
 // A channel's header, a conversation's and a thread's, floating over
 // the head of the list under the status bar as the composer floats over
@@ -24,9 +28,14 @@ import Surface from "./Surface";
 // one, so there is always a way back. Only its three surfaces take
 // touches: the list scrolls under the rest of the row. The list, and
 // what stands in for it, clear it by useHeaderClearance.
+//
+// A screen can make its title a menu (`menu`, the channel's): the pill
+// is then a button that grows into a card over the row (TitleMenu),
+// drawn in a layer of its own after the row, which keeps the pill's
+// place. While it is open the back button and the capsule fade out
+// under it, and are hidden from a screen reader.
 
-// The surfaces' height, and the room over and under them.
-const BAR = 44;
+// The room over and under the surfaces (their height is BAR).
 const OVER = 6;
 const UNDER = 8;
 
@@ -51,12 +60,15 @@ export function useHeaderReach(): { reach: number; onReach: (height: number) => 
 
 export default function ScreenHeader({
   title,
+  menu,
   search,
   mute,
   onReach,
 }: {
   // The screen's title, in its TitlePill; none until it is known.
   title?: ReactNode;
+  // What the title opens into; a plain title without.
+  menu?: HeaderMenu;
   search?: HeaderSearch;
   mute?: HeaderMute;
   // Told the header's height as laid out (useHeaderReach).
@@ -81,62 +93,91 @@ export default function ScreenHeader({
     once(() => router.back());
   };
   const glass = Platform.OS === "ios" && isLiquidGlassAvailable();
+  const titleMenu = title && menu ? menu : undefined;
+  const menuState = useTitleMenu(focused && !!titleMenu);
+  const { open, progress } = menuState;
+  // The menu's pill, as drawn, for the place the row keeps for it.
+  const [pillHeight, setPillHeight] = useState(BAR);
+  // Gone before the card has finished covering them.
+  const under = useAnimatedStyle(() => ({ opacity: interpolate(progress.value, [0, 0.6], [1, 0], "clamp") }));
+  const covered = {
+    accessibilityElementsHidden: open,
+    importantForAccessibility: open ? "no-hide-descendants" : "auto",
+  } as const;
   return (
-    <View
-      style={[styles.header, { paddingTop: insets.top + OVER }]}
-      pointerEvents="box-none"
-      onLayout={onReach && ((event) => onReach(event.nativeEvent.layout.height))}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        onPress={back}
-        style={({ pressed }) => pressed && styles.down}
+    <>
+      <View
+        style={[styles.header, { paddingTop: insets.top + OVER }]}
+        pointerEvents="box-none"
+        onLayout={onReach && ((event) => onReach(event.nativeEvent.layout.height))}
       >
-        <Surface glass={glass} style={styles.round}>
-          <BackIcon color={theme.text} size={24} />
-        </Surface>
-      </Pressable>
-      {/* Holds the title's place while there is none, so the capsule
-          keeps to the right. */}
-      <View style={styles.title} pointerEvents="box-none">
-        {title}
+        <Animated.View style={under} {...covered}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            onPress={back}
+            style={({ pressed }) => pressed && styles.down}
+          >
+            <Surface glass={glass} style={styles.round}>
+              <BackIcon color={theme.text} size={24} />
+            </Surface>
+          </Pressable>
+        </Animated.View>
+        {/* Holds the title's place while there is none, so the capsule
+            keeps to the right; and a menu's pill's, drawn below. */}
+        <View style={[styles.title, titleMenu && { minHeight: pillHeight }]} pointerEvents="box-none">
+          {!titleMenu && title}
+        </View>
+        {(search || mute) && (
+          <Animated.View style={under} {...covered}>
+            <Surface glass={glass} style={styles.capsule}>
+              {search && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={searchLabel(search.spaceName)}
+                  onPress={search.onPress}
+                  style={({ pressed }) => [styles.action, pressed && styles.down]}
+                >
+                  <SearchIcon color={theme.text} size={22} />
+                </Pressable>
+              )}
+              {mute && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={mute.label}
+                  accessibilityState={{
+                    selected: mute.muted,
+                    disabled: mute.pending || mute.held,
+                    busy: mute.pending,
+                  }}
+                  disabled={mute.pending || mute.held}
+                  onPress={mute.onPress}
+                  style={({ pressed }) => [
+                    styles.action,
+                    pressed && styles.down,
+                    (mute.pending || mute.held) && styles.dim,
+                  ]}
+                >
+                  {mute.muted ? <MutedIcon color={theme.text} size={22} /> : <BellIcon color={theme.text} size={22} />}
+                </Pressable>
+              )}
+            </Surface>
+          </Animated.View>
+        )}
       </View>
-      {(search || mute) && (
-        <Surface glass={glass} style={styles.capsule}>
-          {search && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={searchLabel(search.spaceName)}
-              onPress={search.onPress}
-              style={({ pressed }) => [styles.action, pressed && styles.down]}
-            >
-              <SearchIcon color={theme.text} size={22} />
-            </Pressable>
-          )}
-          {mute && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={mute.label}
-              accessibilityState={{
-                selected: mute.muted,
-                disabled: mute.pending || mute.held,
-                busy: mute.pending,
-              }}
-              disabled={mute.pending || mute.held}
-              onPress={mute.onPress}
-              style={({ pressed }) => [
-                styles.action,
-                pressed && styles.down,
-                (mute.pending || mute.held) && styles.dim,
-              ]}
-            >
-              {mute.muted ? <MutedIcon color={theme.text} size={22} /> : <BellIcon color={theme.text} size={22} />}
-            </Pressable>
-          )}
-        </Surface>
+      {titleMenu && (
+        <TitleMenu
+          name={titleMenu.name}
+          menu={menuState}
+          top={insets.top + OVER}
+          actions={(search ? 1 : 0) + (mute ? 1 : 0)}
+          title={title}
+          onPillHeight={setPillHeight}
+        >
+          {titleMenu.contents(menuState.close)}
+        </TitleMenu>
       )}
-    </View>
+    </>
   );
 }
 
@@ -151,8 +192,8 @@ const styles = StyleSheet.create({
     zIndex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 16,
+    gap: GAP,
+    paddingHorizontal: SIDE,
     paddingBottom: UNDER,
   },
   round: {
