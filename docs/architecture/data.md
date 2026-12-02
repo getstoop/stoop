@@ -226,7 +226,7 @@ CHECK (reference_message_id IS NULL OR kind <> 0)      -- messages_reference_nee
 `content` is empty on a system row, except a [poll](messaging.md#polls)
 and its closing row (kinds 7 and 8), which keep the question there, and
 a delivered [reminder](messaging.md#reminders) (kind 9), which keeps its
-text there.
+text there, its mention tokens checked as a message's are.
 
 **`threads`** — one row per root with live replies: `reply_count`,
 `last_reply_id`, `last_reply_at` and `recent_author_ids`, the summary

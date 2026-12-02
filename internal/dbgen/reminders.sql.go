@@ -103,7 +103,7 @@ func (q *Queries) DeleteOwnReminder(ctx context.Context, arg DeleteOwnReminderPa
 }
 
 const listDueReminders = `-- name: ListDueReminders :many
-SELECT id, channel_id, user_id FROM reminders
+SELECT id, channel_id, user_id, content FROM reminders
 WHERE remind_at <= $1
 ORDER BY remind_at, id
 LIMIT $2
@@ -118,11 +118,14 @@ type ListDueRemindersRow struct {
 	ID        string
 	ChannelID string
 	UserID    string
+	Content   string
 }
 
 // ListDueReminders is what a delivery run works through, oldest first.
 // It locks nothing: delivery takes the channel row before the reminder
-// (internal/chat/seq.go), and claims each with ClaimReminder.
+// (internal/chat/seq.go), and claims each with ClaimReminder. The
+// content never changes while a reminder waits, so its mentions are
+// checked from this read, before the claim.
 func (q *Queries) ListDueReminders(ctx context.Context, arg ListDueRemindersParams) ([]ListDueRemindersRow, error) {
 	rows, err := q.db.Query(ctx, listDueReminders, arg.Now, arg.Limit)
 	if err != nil {
@@ -132,7 +135,12 @@ func (q *Queries) ListDueReminders(ctx context.Context, arg ListDueRemindersPara
 	var items []ListDueRemindersRow
 	for rows.Next() {
 		var i ListDueRemindersRow
-		if err := rows.Scan(&i.ID, &i.ChannelID, &i.UserID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.UserID,
+			&i.Content,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

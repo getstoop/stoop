@@ -26,9 +26,11 @@ RETURNING channel_id;
 
 -- ListDueReminders is what a delivery run works through, oldest first.
 -- It locks nothing: delivery takes the channel row before the reminder
--- (internal/chat/seq.go), and claims each with ClaimReminder.
+-- (internal/chat/seq.go), and claims each with ClaimReminder. The
+-- content never changes while a reminder waits, so its mentions are
+-- checked from this read, before the claim.
 -- name: ListDueReminders :many
-SELECT id, channel_id, user_id FROM reminders
+SELECT id, channel_id, user_id, content FROM reminders
 WHERE remind_at <= sqlc.arg(now)
 ORDER BY remind_at, id
 LIMIT sqlc.arg('limit');

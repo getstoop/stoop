@@ -760,6 +760,9 @@ words on send and save (`withTypedMentions`). Bots and hooks write them directly
   character (code point) once. Clients read it as `MAX_MESSAGE_LENGTH`
   in `core/mentions.ts`; the shared cases hold the two to one number.
 - An edit checks its tokens but tells nobody new.
+- A [reminder](#reminders)'s tokens wait as they were sent and are
+  checked when it is delivered, by these same rules as they stand then.
+  It is the one row whose mentions do not leave its author out.
 
 `content` carries the tokens as stored, to clients, bots and outgoing
 webhooks alike. Clients draw a pill from the ID with the names they
@@ -1027,10 +1030,13 @@ for a person when every one of these holds:
 - it is in a text channel of a space they can read (`channel_readers`)
   and is not deleted — a placeholder root with a living thread counts
   for `unread_count` but not here;
-- someone else wrote it, and not someone they have blocked;
+- someone else wrote it, and not someone they have blocked. The one
+  row of their own that counts is a delivered
+  [reminder](#reminders) that mentions them (`kind = 9`);
 - it is addressed to them: a `message_mentions` row (which is how
-  `@channel` and `@here` reach people, and never names the author), or
-  its `reply_to_message_id` is a message of theirs;
+  `@channel` and `@here` reach people, and names the author only on
+  such a reminder), or its `reply_to_message_id` is a message of
+  theirs;
 - it is past their marker — the channel's when the channel shows it
   (`in_channel`: a top-level message, or a reply also sent to the
   channel, which counts against the channel's marker only), the thread's
@@ -1429,7 +1435,8 @@ quiet.
   `recordEvent` marks nothing read, records no activity, writes no
   mentions, and is not subject to the channel's post policy; a caller
   whose row is not quiet does those itself (`CreatePoll`, `ClosePoll`,
-  `deliverReminder`).
+  `deliverReminder`). The row's two mention flags are the event's to
+  say (`everyone`), and only a reminder sets them.
   It refuses an event with nothing in it to store: a pin with no
   message, a message that is not shown in the same channel, a member
   that is not a user id, a closing row about anything but a closed poll
@@ -1878,8 +1885,17 @@ are shared by the two apps.
   set one and nobody else learns the channel exists. The text is one
   line of 1 to 200 characters under a poll question's rules
   (`pollLine`): trimmed, at least one visible character, no control
-  character or text direction override. It is plain text, so an `@name`
-  in it mentions no one. A person has at most 50 waiting, across every
+  character or text direction override. It may hold the tokens a
+  message holds ([Mentions](#mentions), [Channel links](#channel-links)),
+  as the composer writes them. The 200 counts each token as the
+  `@handle` or `#name` a reader sees (`writtenLength`, the message
+  limit's count), and the text with its tokens written out may be at
+  most 4000 characters, a bound that 200 read characters reach only as
+  about a hundred links to channels with one-letter names
+  (`reminderLine`). Nothing in a token is looked up or checked here:
+  it waits in the `reminders` row as it was sent, and who it names is
+  decided when the reminder is delivered. A person has at most 50
+  waiting, across every
   channel: the count and the insert run in one transaction under a
   per-person advisory lock (`LockReminderOwner`), so two requests
   cannot both take the last place. Messages have no rate limit, so this
@@ -1950,6 +1966,16 @@ are shared by the two apps.
      gone, deleted or deactivated posts nothing; a deleted person stays
      a participant of their conversations, and a deactivated one a
      member of their spaces, so neither is caught by the other checks.
+     The text's mentions are then checked as a sent message's are
+     (`checkMentions`, `resolveMentions`), under that same identity and
+     as things stand now, whatever was true when it was set: a token
+     for someone who can no longer read the channel, or a group or
+     channel link where a message would not keep one, becomes
+     `@handle` or `#name` text; a kept token takes its current handle
+     or name; `@channel` and `@here` count only if the person holds
+     `messages.notify_entire_channel` now, and `@here` is whoever is
+     online now. A failure here is a passing one, and the reminder
+     stays for the next run.
   2. One transaction locks the channel row and only then claims the
      reminder with `DELETE ... RETURNING` (`ClaimReminder`). The order
      is `seq.go`'s rule and matters here: a channel delete holds the
@@ -1961,19 +1987,23 @@ are shared by the two apps.
      claim commits and nothing is posted. Otherwise the transaction
      asks once more, under the lock, that the person can still read the
      channel (one statement, for a removal that landed since step 1),
-     reads the channel's people, and records the row (`recordEvent`).
+     reads the channel's people, and records the row (`recordEvent`)
+     with the checked text, its two mention flags and its
+     `message_mentions` rows, as `SendMessage` stores a message's.
   4. After the commit a closed conversation is put back on its lists
-     (`reopenDM`), the row goes out as `message_created`, and in a
-     direct message or group conversation the other participants get
-     the `dm` activity item a message would give them
-     (`recordActivity`), as for a poll.
+     (`reopenDM`), the row goes out as `message_created`, the people it
+     mentions get the `mention` activity item a message would give them
+     (`recordMentions`), and in a direct message or group conversation
+     everyone else in it gets the `dm` item (`recordDM`).
 
   Step 1 runs before the transaction, as a request's checks do, because
   it reads through the pool and the ports: a transaction that held the
   channel row while it waited for a second connection would stall
   behind the senders waiting for that row. So a removal between step 1
   and the lock is caught only by step 3's one question; a change of
-  announcement mode or a block in that window still posts.
+  announcement mode or a block in that window still posts, and someone
+  who left in it keeps the token that names them, though `notify` asks
+  again who can read the channel before it writes their alert.
 - **Dropped or kept.** A reminder is dropped, with no word to anyone,
   only when the refusal is the person's standing: `NotFound`,
   `PermissionDenied` or `FailedPrecondition` from the checks above
@@ -1997,10 +2027,24 @@ are shared by the two apps.
   ([runtime.md](runtime.md#background-work)). A run that finds more
   than 500 due leaves the rest for the next.
 - **Who is told.** In a channel it is the channel's last message and is
-  unread for everyone, and alerts nobody. In a conversation it reopens
-  it and alerts everyone in it, the person who set it included, each
-  with the `dm` item, live event and push a message there brings
-  (`recordDM`); in their own notes that is only them. Nobody's read marker moves, the person's
+  unread for everyone. The people it mentions are alerted as a
+  message's mention alerts them: the `mention` item, the live event and
+  the push, less anyone who blocked the person who set it, and quietly
+  for anyone who muted the place (`notify`, with nothing of its own).
+  Nobody else is alerted. **A reminder's mentions do not leave its
+  author out.** A message's do, since its author is at the keyboard;
+  the person who set a reminder is not, so one that names them alerts
+  them, and `@channel` and `@here` reach them with everyone else
+  (`resolveMentions` is passed no author). Their `message_mentions` row
+  is the one case of an author in that table, and `CountAlerts` counts
+  it for them, on kind 9 alone. In a conversation it reopens
+  it and alerts everyone in it once, the person who set it included:
+  someone it mentions with the `mention` item, everyone else with the
+  `dm` item, live event and push a message there brings (`recordDM`,
+  which is handed the people already told, as for a message); in their
+  own notes that is only them. `@channel` and `@here` are plain text
+  there, and a group or channel token is text, as in a message.
+  Nobody's read marker moves, the person's
   own included: they are not at the keyboard, and marking the channel
   read for them would pass over messages they have not seen. So the row
   is unread for the person who set it as it is for anyone, and both apps
@@ -2010,24 +2054,35 @@ are shared by the two apps.
   marker alone unless they are looking at the channel, in which case it
   is read as it lands and the server is told, as for anyone's row; the
   "New messages" line can sit above it; and it reads none of their
-  activity. In a channel that unread mark is all the notice they get:
-  no activity item is written for them, it is never an alert
-  (`addressesMe`), and nothing is pushed. In a conversation the unread
+  activity. In a channel, unless it mentions them, that unread mark is
+  all the notice they get: no activity item is written for them and
+  nothing is pushed. In a conversation the unread
   conversation counts once on their badge total, as any unread
   conversation does, beside the alert. The list
   does not follow it to the bottom as it follows their send
   (`isOwnPost`).
-- **The row.** `content` is the text and `data` is `{}`: the event type
-  keeps the text out of its JSON (`json:"-"`) and hands it to `content`,
-  as a pin keeps its message in `reference_message_id`. On the wire the
-  event is `Reminder {}`; a client reads the text from `Message.content`
-  and the person from `Message.author`, and shows the text as typed: it
-  is not Markdown and a token-like run in it is nobody's mention.
-- **Previews** read "Reminder: " and the text, exactly as typed
-  (`previewOf`, `typedAsIs`), wherever a poll's are worded: the Activity
-  feed and push, the live `activity_item_created` and a conversation's
-  line in the list.
-- **Search** finds a delivered reminder by its text.
+- **The row.** `content` is the text as its mentions were checked at
+  delivery and `data` is `{}`: the event type keeps the text out of its
+  JSON (`json:"-"`) and hands it to `content`, as a pin keeps its
+  message in `reference_message_id`. On the wire the event is
+  `Reminder {}`; a client reads the text from `Message.content` and the
+  person from `Message.author`. The text is not Markdown and its markup
+  is shown as typed. A token still in it is a mention or a channel link
+  to draw, since anything that was not kept is already text, and
+  `mention_user_ids`, `mentions_entire_channel` and `mentions_here` are
+  filled as a message's are. Because the tokens are checked by the
+  message's parse, one written inside what Markdown would show as code,
+  a spoiler or a link's words is saved as text and reaches nobody, and
+  `@channel` or `@here` in code does not count. A row delivered before
+  mentions were checked holds its text as typed and no mention rows.
+- **Previews** read "Reminder: " and the text with its markup as typed
+  (`previewOf`, `typedAsIs`) and each token as its current `@handle` or
+  `#name`, or the saved one once its person, group or channel is gone
+  (`holdsTokens`, `mentionNames.current`), wherever a poll's are
+  worded: the Activity feed and push, the live `activity_item_created`
+  and a conversation's line in the list.
+- **Search** finds a delivered reminder by its text, a token by the
+  handle or name it was stored with, as in a message.
 - **What the row takes.** It refuses what every system row refuses
   (edit, reaction, thread, quote, link preview) and cannot be pinned.
   Its author deletes it, and so does `messages.moderate` in a space; in

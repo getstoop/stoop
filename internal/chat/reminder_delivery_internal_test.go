@@ -21,6 +21,11 @@ import (
 // what a delivered one is, who hears of it, when one is dropped or kept,
 // and delivery against an Undo, a channel delete and another dispatcher.
 
+// typedReminder is a text Markdown would change: a reminder shows its
+// markup exactly as typed. Its mentions are in
+// reminder_mentions_internal_test.go.
+const typedReminder = "*Friday* or _never_?"
+
 // later is a moment by which every reminder these tests set is due.
 func later() time.Time { return time.Now().Add(48 * time.Hour) }
 
@@ -36,7 +41,7 @@ func TestReminderIsDeliveredInAChannel(t *testing.T) {
 	for _, reader := range []context.Context{fixture.ada, fixture.bea} {
 		fixture.markRead(reader, fixture.channel.ID)
 	}
-	text := typedQuestion(fixture.bea)
+	text := typedReminder
 	reminder := fixture.remind(fixture.ada, "", text, 20*time.Minute)
 	space := fixture.svc.bus.(*events.InProcBus).Subscribe(events.SpaceTopic(fixture.spaceID))
 	defer space.Close()
@@ -93,7 +98,7 @@ func TestReminderIsDeliveredInAConversation(t *testing.T) {
 			fixture := newSystemRows(t)
 			others := []context.Context{fixture.bea, fixture.cat}[:size]
 			conversation := fixture.conversation(fixture.ada, others...)
-			text := typedQuestion(fixture.bea)
+			text := typedReminder
 			want := "Reminder: " + text
 			fixture.remind(fixture.ada, conversation.ID, text, time.Hour)
 			for _, other := range others {

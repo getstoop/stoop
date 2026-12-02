@@ -137,8 +137,10 @@ func TestE2EReminderRequests(t *testing.T) {
 
 // The delivery job runs on its schedule: a due reminder arrives in its
 // channel as a row by the person who set it, which they may delete, and
-// Undo then finds nothing. One whose person was deactivated meanwhile is
-// dropped, which the auth module's lookup is what tells chat.
+// Undo then finds nothing. The person its text names with a token is
+// mentioned on the row, under their current handle, and alerted. One
+// whose person was deactivated meanwhile is dropped, which the auth
+// module's lookup is what tells chat.
 func TestE2EReminderIsDeliveredByTheJob(t *testing.T) {
 	site, pool := remindersHarness(t)
 	casey := site.person("casey")
@@ -154,7 +156,9 @@ func TestE2EReminderIsDeliveredByTheJob(t *testing.T) {
 		t.Fatalf("deliver_reminders = %v, want it scheduled every 30 seconds", row)
 	}
 
-	set := remindIn(site, ada, general, "Order the *pizza*", time.Hour).expect(t, "ok")
+	text := "Order the *pizza* <@u:" + site.userID(casey) + ":someone>"
+	delivered := "Order the *pizza* <@u:" + site.userID(casey) + ":casey>"
+	set := remindIn(site, ada, general, text, time.Hour).expect(t, "ok")
 	remindIn(site, bea, general, "Bring the dice", time.Hour).expect(t, "ok")
 	site.rpc(casey, "stoop.instance.v1.InstanceService/SetUserActive", map[string]any{"userId": site.userID(bea), "active": false}).
 		expect(t, "ok")
@@ -171,8 +175,18 @@ func TestE2EReminderIsDeliveredByTheJob(t *testing.T) {
 	posted := rows[0]
 	event, _ := posted["event"].(map[string]any)
 	author, _ := posted["author"].(map[string]any)
-	if _, isReminder := event["reminder"]; !isReminder || posted["content"] != "Order the *pizza*" || author["id"] != site.userID(ada) || posted["quiet"] != nil {
-		t.Errorf("the row = %v, want ada's reminder, its text as typed, not quiet", posted)
+	if _, isReminder := event["reminder"]; !isReminder || posted["content"] != delivered || author["id"] != site.userID(ada) || posted["quiet"] != nil {
+		t.Errorf("the row = %v, want ada's reminder, its markup as typed and its token checked, not quiet", posted)
+	}
+	if mentioned, _ := posted["mentionUserIds"].([]any); len(mentioned) != 1 || mentioned[0] != site.userID(casey) {
+		t.Errorf("the row mentions %v, want casey alone", posted["mentionUserIds"])
+	}
+	items := site.rpc(casey, chatService+"ListActivity", map[string]any{}).expect(t, "ok").list("items")
+	if len(items) != 1 {
+		t.Fatalf("casey's activity = %v, want one item", items)
+	}
+	if item, _ := items[0].(map[string]any); item["kind"] != "ACTIVITY_KIND_MENTION" || item["preview"] != "Reminder: Order the *pizza* @casey" {
+		t.Errorf("casey's activity = %v, want a mention previewed with the handle", item)
 	}
 	site.rpc(ada, chatService+"DeleteReminder", map[string]any{"id": set.str("id")}).expect(t, "not_found", "reminder not found")
 
