@@ -15,6 +15,8 @@ export type ProfileDraft = {
   username: string;
   pronouns: string;
   bio: string;
+  // Left out by a form without the switch.
+  showLocalTime?: boolean;
 };
 
 export type ProfileEdits = {
@@ -22,6 +24,7 @@ export type ProfileEdits = {
   username?: string;
   pronouns?: string;
   bio?: string;
+  showLocalTime?: boolean;
 };
 
 // The UpdateProfile request for a form's fields, or null when they all say
@@ -29,7 +32,10 @@ export type ProfileEdits = {
 // requires it; the rest go only when changed. The stored display name is
 // trimmed too: a login provider's may carry stray spaces, which aren't an edit.
 export function profileEdits(
-  me: Pick<User, "displayName" | "username" | "pronouns" | "bio">,
+  me: Pick<
+    User,
+    "displayName" | "username" | "pronouns" | "bio" | "showLocalTime"
+  >,
   draft: ProfileDraft,
 ): ProfileEdits | null {
   const displayName = draft.displayName.trim();
@@ -37,11 +43,15 @@ export function profileEdits(
   const usernameChanged = username !== me.username;
   const pronounsChanged = draft.pronouns !== me.pronouns;
   const bioChanged = draft.bio !== me.bio;
+  const showLocalTimeChanged =
+    draft.showLocalTime !== undefined &&
+    draft.showLocalTime !== me.showLocalTime;
   if (
     displayName === me.displayName.trim() &&
     !usernameChanged &&
     !pronounsChanged &&
-    !bioChanged
+    !bioChanged &&
+    !showLocalTimeChanged
   ) {
     return null;
   }
@@ -50,6 +60,7 @@ export function profileEdits(
     username: usernameChanged ? username : undefined,
     pronouns: pronounsChanged ? draft.pronouns : undefined,
     bio: bioChanged ? draft.bio : undefined,
+    showLocalTime: showLocalTimeChanged ? draft.showLocalTime : undefined,
   };
 }
 

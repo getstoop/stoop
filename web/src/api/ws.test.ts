@@ -35,6 +35,10 @@ vi.mock("./origin", () => ({
 // (activeReport.test.ts covers it).
 const active = vi.hoisted(() => ({ opened: vi.fn(), stop: vi.fn() }));
 vi.mock("./activeReport", () => ({ startActiveReport: () => active }));
+const zoneReport = vi.hoisted(() => ({ opened: vi.fn(), stop: vi.fn() }));
+vi.mock("./timeZoneReport", () => ({
+  startTimeZoneReport: () => zoneReport,
+}));
 
 class FakeSocket {
   static last: FakeSocket | undefined;
@@ -279,5 +283,19 @@ describe("the active report", () => {
     expect(active.opened).toHaveBeenCalledTimes(1);
     stop();
     expect(active.stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the time zone report", () => {
+  it("goes when the socket opens and stops with it", () => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    zoneReport.opened.mockClear();
+    zoneReport.stop.mockClear();
+    const stop = startRealtime(new QueryClient());
+    expect(zoneReport.opened).not.toHaveBeenCalled();
+    FakeSocket.last?.onopen?.();
+    expect(zoneReport.opened).toHaveBeenCalledTimes(1);
+    stop();
+    expect(zoneReport.stop).toHaveBeenCalledTimes(1);
   });
 });

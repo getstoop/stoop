@@ -97,6 +97,20 @@
   margin: 0;
 }
 
+/* The separator, the clock and the time wrap as one. */
+.user-profile-local-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.user-profile-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* Message and the ⋮ beside it, the card's pair at the page's size. */
 .user-profile-actions {
   display: flex;

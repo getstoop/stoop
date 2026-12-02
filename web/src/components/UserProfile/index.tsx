@@ -11,6 +11,7 @@ import { BotMark } from "../BotMark";
 import { DeletedMark } from "../DeletedMark";
 import { DotsMenu } from "../DotsMenu";
 import { ChatBubbleIcon, PencilIcon } from "../Icons";
+import { LocalTime } from "./LocalTime";
 import { SharedSpaces } from "./SharedSpaces";
 import { Tenure } from "./Tenure";
 
@@ -111,6 +112,7 @@ export function UserProfile({
                     {sentenceCase(presenceLabel(isOnline, dnd))}
                   </span>
                 )}
+                {!bot && <LocalTime timeZone={profile.timeZone} />}
               </>
             )}
             {serverAdmin && (

@@ -57,7 +57,8 @@ SELECT id, username, display_name, role, kind, avatar_file_id, deleted_at, deact
 -- own query rather than GetUserByID because that one is SELECT * and would
 -- put the password hash one line away from a response.
 -- name: GetUserProfile :one
-SELECT id, username, display_name, avatar_file_id, pronouns, bio, kind, dnd, dnd_until, deleted_at, created_at
+SELECT id, username, display_name, avatar_file_id, pronouns, bio, kind, dnd, dnd_until, deleted_at, created_at,
+       time_zone, show_local_time
 FROM users WHERE id = $1;
 
 -- UpdateUserProfile writes the fields a person (or an admin acting on
@@ -66,9 +67,17 @@ FROM users WHERE id = $1;
 UPDATE users SET
     display_name = coalesce(sqlc.narg('display_name')::text, display_name),
     pronouns     = coalesce(sqlc.narg('pronouns')::text,     pronouns),
-    bio          = coalesce(sqlc.narg('bio')::text,          bio)
+    bio          = coalesce(sqlc.narg('bio')::text,          bio),
+    show_local_time = coalesce(sqlc.narg('show_local_time')::boolean, show_local_time)
 WHERE id = $1
 RETURNING *;
+
+-- SetTimeZone stores the zone a device reported. A report of the zone
+-- already stored matches no row, so it writes nothing; nor does one that
+-- lands after the account was deleted.
+-- name: SetTimeZone :execrows
+UPDATE users SET time_zone = $2
+WHERE id = $1 AND time_zone <> $2 AND deleted_at IS NULL;
 
 -- SetDoNotDisturb turns do not disturb on, with an optional end, or off.
 -- Turning it off passes a null end, which users_dnd_until_needs_dnd
@@ -110,6 +119,7 @@ SET deleted_at = now(),
     bio = '',
     dnd = false,
     dnd_until = NULL,
+    time_zone = '',
     password_hash = NULL
 WHERE id = $1 AND deleted_at IS NULL
 RETURNING *;

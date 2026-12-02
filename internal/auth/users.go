@@ -61,9 +61,10 @@ func (s *Service) GetUserProfile(ctx context.Context, req *connect.Request[authv
 		Id: row.ID, Username: row.Username, DisplayName: row.DisplayName,
 		AvatarFileId: deref(row.AvatarFileID),
 		Pronouns:     row.Pronouns, Bio: row.Bio,
-		Kind:    accesswire.KindToProto(authctx.IdentityKind(row.Kind)),
-		Dnd:     dnd,
-		Deleted: row.DeletedAt != nil,
+		Kind:     accesswire.KindToProto(authctx.IdentityKind(row.Kind)),
+		Dnd:      dnd,
+		Deleted:  row.DeletedAt != nil,
+		TimeZone: shownTimeZone(row),
 	}
 	// A deleted account keeps its name and nothing else.
 	if row.DeletedAt == nil {
@@ -128,6 +129,7 @@ func toProtoUser(u dbgen.User) *authv1.User {
 		Kind:            accesswire.KindToProto(authctx.IdentityKind(u.Kind)),
 		Dnd:             dnd,
 		DndUntil:        pbtime.OrNil(dndUntil),
+		ShowLocalTime:   u.ShowLocalTime,
 	}
 }
 
