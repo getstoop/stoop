@@ -64,6 +64,30 @@
   gap: 8px;
 }
 
+/* The presence dot, inline before its label in the row's muted colour.
+   The shared dot is built for an avatar's corner (positioned, with a
+   cut-out border in the panel colour); here it sits in the line on the
+   page's own surface, so the cut-out colour is the surface's. */
+.user-profile-presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.user-profile-presence .online-dot {
+  position: static;
+  flex: none;
+  border-color: var(--surface);
+}
+
+.user-profile-presence .online-dot.offline {
+  background: var(--surface);
+}
+
+.user-profile-presence .online-dot.dnd::after {
+  background: var(--surface);
+}
+
 .user-profile-handle .badge {
   margin: 0;
 }

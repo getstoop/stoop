@@ -22,6 +22,12 @@ import { Tenure } from "./Tenure";
 // owner deleted keeps its name and nothing else. `own` makes it the
 // reader's own page, as others see it: Edit profile and Your notes take
 // Message's place (routes/Profile/OwnProfile.tsx).
+// presenceLabel is the lowercase accessible name of dots everywhere; this
+// page writes it as a label.
+function sentenceCase(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function UserProfile({
   spaceId,
   userId,
@@ -97,8 +103,12 @@ export function UserProfile({
                 {bot ? (
                   <span>bot</span>
                 ) : (
-                  <span className={`presence ${presenceClass(isOnline, dnd)}`}>
-                    {presenceLabel(isOnline, dnd)}
+                  <span className="user-profile-presence">
+                    <span
+                      className={`online-dot ${presenceClass(isOnline, dnd)}`}
+                      aria-hidden="true"
+                    />
+                    {sentenceCase(presenceLabel(isOnline, dnd))}
                   </span>
                 )}
               </>
