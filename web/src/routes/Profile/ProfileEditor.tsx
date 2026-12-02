@@ -67,6 +67,16 @@ export function ProfileEditor({
   const firstField = useRef<HTMLInputElement>(null);
   useEffect(() => firstField.current?.focus(), []);
 
+  // A save can land after the reader has gone elsewhere; going back to
+  // the page is only for a reader who is still here.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!edits) return;
@@ -75,7 +85,7 @@ export function ProfileEditor({
     try {
       await authClient.updateProfile(edits);
       await refresh();
-      onDone();
+      if (here.current) onDone();
     } catch (err) {
       form.fail(err);
       setBusy(false);

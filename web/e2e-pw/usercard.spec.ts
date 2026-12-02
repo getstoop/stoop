@@ -70,4 +70,22 @@ test("the card behind an author's name", async ({ browser }) => {
   ).not.toContainText("server admin");
   await A.mouse.click(5, 5);
   await expect(memberCard, "outside click closes the card").toHaveCount(0);
+
+  // Edit profile on A's own card lands on the fields, not on the page
+  // that shows them; cancelling leaves the page, and Back the channel.
+  await A.locator(".message-author").first().click();
+  await A.locator(".user-card .edit-profile-button").click();
+  await expect(
+    A.locator(".profile-form #display-name"),
+    "the card's Edit profile opens the fields",
+  ).toHaveValue("Ada W.");
+  await A.locator(".profile-form")
+    .getByRole("button", { name: "Cancel" })
+    .click();
+  await expect(A, "cancel shows the page").toHaveURL(/\/profile$/);
+  await expect(A.locator(".user-profile h1")).toHaveText("Ada W.");
+  await A.goBack();
+  await expect(A, "Back leaves the account page in one step").toHaveURL(
+    /\/c\//,
+  );
 });

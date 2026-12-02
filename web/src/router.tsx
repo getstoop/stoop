@@ -232,7 +232,11 @@ const profileRoute = createRoute({
     tab?: "appearance" | "notifications" | "voice" | "muted" | "security";
     linked?: string;
     error?: string;
+    // The Profile section with its fields open: where Edit profile on
+    // the reader's own card lands.
+    edit?: true;
   } => ({
+    edit: search.edit === true || search.edit === "true" ? true : undefined,
     tab:
       search.tab === "appearance" ||
       search.tab === "notifications" ||

@@ -160,7 +160,8 @@ export function UserCard({
                 className="primary message-button edit-profile-button"
                 onClick={() => {
                   onClose();
-                  navigate({ to: "/profile" });
+                  // Straight to the fields, not the page that shows them.
+                  navigate({ to: "/profile", search: { edit: true } });
                 }}
               >
                 <PencilIcon />

@@ -79,7 +79,7 @@ loop, nesting the redirect parameter each time.
     /                           home
     /admin           ?tab=accounts|spaces|hosting|login|storage|integrations
     /activity
-    /profile         ?tab=appearance|notifications|muted|security
+    /profile         ?tab=appearance|notifications|muted|security  ?edit=true
     /join/$code      ?space=<name>
     /dm
       /                         conversation list
@@ -129,7 +129,9 @@ profile and Your notes where Message would be
 (`routes/Profile/OwnProfile.tsx`). Edit profile opens the fields in place
 (`routes/Profile/ProfileEditor.tsx`: the names, pronouns and bio in one
 `UpdateProfile` call, the avatar as its own upload); saving or cancelling
-comes back to the page.
+comes back to the page. The fields being open is `?edit=true`, replaced
+and never pushed, which is how Edit profile on the reader's own card
+lands on them.
 
 **The kit workspace is not a route.** Storybook (`make storybook`) is its
 own dev server over the same Vite config; no app module imports a story,
