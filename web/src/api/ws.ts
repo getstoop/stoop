@@ -47,6 +47,7 @@ import {
   noteMentionInThread,
   openThreadRootId,
 } from "./threads";
+import { reportTimeZone } from "./timeZoneReport";
 import {
   noteReadOnArrival,
   patchChannel,
@@ -129,6 +130,7 @@ export function startRealtime(queryClient: QueryClient): () => void {
         useVoiceStore.getState().connection?.status === "connected";
       if (wasReconnect || inCall) reportVoiceState();
       active.opened();
+      reportTimeZone();
     };
 
     ws.onmessage = (e: MessageEvent<ArrayBuffer>) => {

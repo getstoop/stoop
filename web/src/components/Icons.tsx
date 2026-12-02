@@ -869,6 +869,26 @@ export function CalendarIcon({ size = 16 }: { size?: number | string }) {
   );
 }
 
+// A clock face: a profile's local time, at the size of its text.
+export function ClockIcon() {
+  return (
+    <svg
+      width="1em"
+      height="1em"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
 // A globe: a time poll's line naming the reader's time zone, at the size
 // of its text.
 export function GlobeIcon() {
