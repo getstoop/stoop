@@ -63,8 +63,8 @@ it follows the same rule: the row stays. Their messages keep their
 author, shown with the name and a mark that the account is deleted
 (`MessageAuthor.deleted`, `PublicProfile.deleted`); the username stays
 held so nobody can be impersonated by registering it; the display name
-becomes the username and the avatar, bio, pronouns, do-not-disturb state
-and password go, as do every session, token and provider link. The
+becomes the username and the avatar, bio, pronouns, do-not-disturb state,
+reported time zone and password go, as do every session, token and provider link. The
 account is deactivated for good: an admin cannot bring it back.
 
 Before any of that, the spaces they own are handed on through auth's
@@ -128,6 +128,24 @@ Clearing a profile and renaming an account (`RenameUser`) go **down the
 ranks only**: the owner over admins, admins over members. Admins can't do
 it to each other, nobody can do it to the owner, and your own is the
 profile page's.
+
+### Local time
+
+A profile page says what time it is for the person ("4:12 PM local
+time"), so a reader can tell whether it is a reasonable hour to write.
+The zone is never typed in: each device reports its IANA name with
+`AuthService.ReportTimeZone` when its socket opens (the web app in
+`api/timeZoneReport.ts`), and `users.time_zone` keeps the latest report
+from any device; a report of the zone already stored writes nothing. The
+name is checked against the zone database in the binary
+(`internal/zone`, which reminders use too). Others see it only as
+`PublicProfile.time_zone`, which `GetUserProfile` fills only while the
+person's `show_local_time` switch is on (it starts on), and never for a
+bot or a deleted account: the switch is enforced by the server, and the
+person's own page follows the same rule. The page writes the time in the
+reader's locale and hour cycle and never shows the zone's name. A switch
+flipped while someone has the page open reaches them on their next fetch
+of the profile; there is no event for it.
 
 ### Email address
 
