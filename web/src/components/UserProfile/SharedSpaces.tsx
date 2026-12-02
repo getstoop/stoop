@@ -4,12 +4,19 @@ import type { SharedSpace } from "../../core/profile";
 import { SpaceIcon } from "../SpaceIcon";
 
 // The spaces the reader and this person are both in: what they are in
-// each, and since when. Nothing at all when they share none.
-export function SharedSpaces({ rows }: { rows: SharedSpace[] }) {
+// each, and since when; on the reader's own page, every space they are
+// in. Nothing at all when there are none.
+export function SharedSpaces({
+  heading,
+  rows,
+}: {
+  heading: string;
+  rows: SharedSpace[];
+}) {
   if (rows.length === 0) return null;
   return (
     <section className="user-profile-section">
-      <h2 className="eyebrow">Spaces you share</h2>
+      <h2 className="eyebrow">{heading}</h2>
       <ul className="user-profile-spaces">
         {rows.map(({ space, member }) => (
           <li key={space.id} className="user-profile-space">

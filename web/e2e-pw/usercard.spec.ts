@@ -1,4 +1,4 @@
-import { expect, say, seed, signIn, test } from "./lib";
+import { editProfile, expect, say, seed, signIn, test } from "./lib";
 
 // The profile card behind a message author's name: who they are now (not
 // who they were when they posted), what they are in this space, and the
@@ -12,10 +12,12 @@ test("the card behind an author's name", async ({ browser }) => {
   await signIn(A, tokens.ada);
   // A renames themselves so we can verify the card fetches fresh.
   await A.locator(".space-pill.avatar").click();
+  await editProfile(A);
   await A.locator("#display-name").fill("Ada W.");
-  const save = A.locator('.profile-form button[type="submit"]');
-  await save.click();
-  await expect(save, "the rename is saved").toHaveText("Saved");
+  await A.locator('.profile-form button[type="submit"]').click();
+  await expect(A.locator(".user-profile h1"), "the rename is saved").toHaveText(
+    "Ada W.",
+  );
   await A.goBack();
   await say(A, "hello from the owner");
 
@@ -68,4 +70,22 @@ test("the card behind an author's name", async ({ browser }) => {
   ).not.toContainText("server admin");
   await A.mouse.click(5, 5);
   await expect(memberCard, "outside click closes the card").toHaveCount(0);
+
+  // Edit profile on A's own card lands on the fields, not on the page
+  // that shows them; cancelling leaves the page, and Back the channel.
+  await A.locator(".message-author").first().click();
+  await A.locator(".user-card .edit-profile-button").click();
+  await expect(
+    A.locator(".profile-form #display-name"),
+    "the card's Edit profile opens the fields",
+  ).toHaveValue("Ada W.");
+  await A.locator(".profile-form")
+    .getByRole("button", { name: "Cancel" })
+    .click();
+  await expect(A, "cancel shows the page").toHaveURL(/\/profile$/);
+  await expect(A.locator(".user-profile h1")).toHaveText("Ada W.");
+  await A.goBack();
+  await expect(A, "Back leaves the account page in one step").toHaveURL(
+    /\/c\//,
+  );
 });

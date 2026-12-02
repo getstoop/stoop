@@ -563,7 +563,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       queryClient.invalidateQueries({
         queryKey: ["members", payload.value.spaceId],
       });
-      queryClient.removeQueries({
+      // Asked again, not dropped: a profile page open on them still
+      // lists this space until the answer says they are not in it.
+      queryClient.invalidateQueries({
         queryKey: ["member", payload.value.spaceId, payload.value.userId],
       });
       // Leaving a space takes someone out of its private channels and its

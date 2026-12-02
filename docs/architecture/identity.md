@@ -95,7 +95,8 @@ under the same lock as a demotion; and the operator can turn it off with the
 
 `users.pronouns` (40 characters) and `users.bio` (300), both plain text run
 through a whitespace collapse so neither can become a paragraph. They
-appear in exactly one place: the profile card, opened by clicking a name.
+appear in two places: the profile card, opened by clicking a name, and
+the profile page the card leads to (web.md → Routing).
 
 **They deliberately do not ride on `chat.Member` or `chat.MessageAuthor`.**
 Those types exist to render lists cheaply, and no list shows these fields.
@@ -115,8 +116,8 @@ argue with this paragraph first.
 avatars in [files.md](files.md), and a policy rather than an oversight.
 There is no shared-space test, which also keeps the whole feature inside
 `internal/auth`: the membership tables belong to chat, so gating on them
-would mean a port from auth into chat for a card that shows two short
-strings.
+would mean a port from auth into chat for a card and a page that show two
+short strings and a date.
 
 Moderation is **clearing only** (`instance.ClearUserProfile`, admins). An
 admin sometimes needs to take down a slur; nobody needs an admin authoring

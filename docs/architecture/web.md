@@ -79,7 +79,7 @@ loop, nesting the redirect parameter each time.
     /                           home
     /admin           ?tab=accounts|spaces|hosting|login|storage|integrations
     /activity
-    /profile         ?tab=appearance|notifications|muted|security
+    /profile         ?tab=appearance|notifications|muted|security  ?edit=true
     /join/$code      ?space=<name>
     /dm
       /                         conversation list
@@ -123,7 +123,15 @@ the card does, and lists the spaces the reader shares with them from one
 `GetMember` per space the reader is in (`useSharedSpaces`), where "not a
 member" is an answer and not an error. What the reader can do about the
 person is one hook the card and the page share
-(`hooks/useUserActions.ts`). The reader's own id redirects to `/profile`.
+(`hooks/useUserActions.ts`). The reader's own id redirects to `/profile`,
+whose Profile section is that same page as others see it, with Edit
+profile and Your notes where Message would be
+(`routes/Profile/OwnProfile.tsx`). Edit profile opens the fields in place
+(`routes/Profile/ProfileEditor.tsx`: the names, pronouns and bio in one
+`UpdateProfile` call, the avatar as its own upload); saving or cancelling
+comes back to the page. The fields being open is `?edit=true`, replaced
+and never pushed, which is how Edit profile on the reader's own card
+lands on them.
 
 **The kit workspace is not a route.** Storybook (`make storybook`) is its
 own dev server over the same Vite config; no app module imports a story,
@@ -540,7 +548,8 @@ and inside it flat groups built from setting rows and `DataTable`s. Below 768px 
 strip under the header, rows stack, and tables fold to a labelled stack,
 all from `mobile.css`. `components/SettingsFrame.tsx` is the frame;
 each page passes it a header, its section links and the section on
-show. Space settings is routed beside the space layout, not inside it,
+show. A section that heads itself passes no title: the account's
+Profile, which is the reader's profile page. Space settings is routed beside the space layout, not inside it,
 which is how its nav takes the sidebar's place.
 
 - A single setting is a `SettingRow` (`components/SettingRow.tsx`): title

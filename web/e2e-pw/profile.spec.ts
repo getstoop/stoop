@@ -1,4 +1,12 @@
-import { acceptDialog, expect, reload, seed, signIn, test } from "./lib";
+import {
+  acceptDialog,
+  editProfile,
+  expect,
+  reload,
+  seed,
+  signIn,
+  test,
+} from "./lib";
 
 // The account page: who you are, the tabs it is split into, changing
 // your password (which revokes every other session), and logging out and
@@ -33,18 +41,27 @@ test("the account page, password change and log out", async ({ browser }) => {
     P.locator(".profile-header"),
     "the nav shows @username",
   ).toContainText(`@${user}`);
+  const page = P.locator(".user-profile");
+  await expect(page, "the page says member since").toContainText(
+    "Member since",
+  );
   await expect(
-    P.locator(".settings-head"),
-    "the page says member since",
-  ).toContainText("Member since");
-  await expect(
-    P.locator(".settings-head"),
+    page.locator(".user-profile-handle"),
     "server-admin badge shown for the first account",
   ).toContainText("server admin");
 
-  // Display name.
+  // Display name, behind Edit profile; saving comes back to the page.
+  await editProfile(P);
   await P.locator("#display-name").fill("Ada Whitfield");
-  await P.locator('.card button[type="submit"]').click();
+  await P.locator('.profile-form button[type="submit"]').click();
+  await expect(
+    page.locator("h1"),
+    "the page shows the new display name",
+  ).toHaveText("Ada Whitfield");
+  await expect(
+    P.locator(".profile-form"),
+    "a save closes the fields",
+  ).toHaveCount(0);
   await expect(
     P.locator(".profile-header h2"),
     "display name updates in header",
@@ -53,10 +70,17 @@ test("the account page, password change and log out", async ({ browser }) => {
     P.locator(".space-pill.avatar"),
     "rail pill initials update",
   ).toHaveText("AW");
+
+  // Cancel leaves what was typed behind.
+  await editProfile(P);
+  await P.locator("#display-name").fill("Somebody Else");
+  await P.locator(".profile-form")
+    .getByRole("button", { name: "Cancel" })
+    .click();
   await expect(
-    P.locator('.card button[type="submit"]'),
-    "save button confirms",
-  ).toHaveText("Saved");
+    page.locator("h1"),
+    "cancel keeps the saved display name",
+  ).toHaveText("Ada Whitfield");
 
   // Password, linked accounts, blocked people and log out live under the
   // Security tab; the theme cards under Appearance, do not disturb and the

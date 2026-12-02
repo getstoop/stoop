@@ -282,6 +282,8 @@
   .login-card input,
   .card input,
   .card select,
+  .profile-form input,
+  .profile-form textarea,
   .modal input,
   .modal select,
   .modal textarea {
