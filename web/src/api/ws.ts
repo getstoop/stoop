@@ -329,10 +329,6 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       break;
     }
     case "channelRead":
-      // A message read as it landed left its conversation's preview behind.
-      if (payload.value.spaceId === "") {
-        refetchIfPreviewBehind(queryClient, payload.value.channelId);
-      }
       // Read on another device (or this one); clear it everywhere.
       patchChannel(
         queryClient,
@@ -343,6 +339,12 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
           unreadCount: 0,
         },
       );
+      // A message read as it landed left its conversation's preview
+      // behind. After the patch: writing to the list clears the mark that
+      // asks an unmounted list to refetch.
+      if (payload.value.spaceId === "") {
+        refetchIfPreviewBehind(queryClient, payload.value.channelId);
+      }
       recomputeSpaceUnread(queryClient, payload.value.spaceId);
       refetchActivityAfterRead(queryClient, {
         channelId: payload.value.channelId,

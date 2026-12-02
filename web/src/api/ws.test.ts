@@ -1,7 +1,9 @@
 import { create, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import { ServerEventSchema } from "../gen/stoop/realtime/v1/realtime_pb";
+import { useConnectionStore } from "../stores/connection";
 import { openChannel } from "./channelLog";
 import {
   CHANNEL,
@@ -150,6 +152,65 @@ describe("events about a message", () => {
       value: { channelId: CHANNEL, spaceId: "s1" },
     });
     expect(logOf()).toBeUndefined();
+  });
+});
+
+describe("a message in a conversation", () => {
+  // Ada's conversation, its preview showing message 03.
+  const loaded = () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(
+      ["dms"],
+      [
+        {
+          channel: { id: "d1", lastMessageId: "03", unreadCount: 0 },
+          participants: [],
+          lastMessage: { messageId: "03" },
+        } as unknown as DirectMessage,
+      ],
+    );
+    return queryClient;
+  };
+  const arrives = (queryClient: QueryClient) =>
+    receive(queryClient, {
+      case: "messageCreated",
+      value: { id: "05", channelId: "d1", spaceId: "", author: { id: "ada" } },
+    });
+  const asked = (queryClient: QueryClient) =>
+    queryClient.getQueryState(["dms"])?.isInvalidated;
+
+  afterEach(() => useConnectionStore.setState({ activeChannelId: null }));
+
+  it("refetches the DM list for the row's preview", () => {
+    const queryClient = loaded();
+    arrives(queryClient);
+    expect(asked(queryClient)).toBe(true);
+  });
+
+  it("waits for the read when it is read as it lands", () => {
+    vi.stubGlobal("document", {
+      visibilityState: "visible",
+      hasFocus: () => true,
+    });
+    useConnectionStore.setState({ activeChannelId: "d1" });
+    const queryClient = loaded();
+    arrives(queryClient);
+    // The list could answer from before the read.
+    expect(asked(queryClient)).toBe(false);
+    receive(queryClient, {
+      case: "channelRead",
+      value: { spaceId: "", channelId: "d1", lastReadMessageId: "05" },
+    });
+    expect(asked(queryClient)).toBe(true);
+  });
+
+  it("leaves the list alone on a read with the preview current", () => {
+    const queryClient = loaded();
+    receive(queryClient, {
+      case: "channelRead",
+      value: { spaceId: "", channelId: "d1", lastReadMessageId: "03" },
+    });
+    expect(asked(queryClient)).toBe(false);
   });
 });
 
