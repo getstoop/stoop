@@ -2,22 +2,12 @@ import { pickReplace } from "@stoop/core/mentionPicks";
 import { mentionQueryAt } from "@stoop/core/mentions";
 import type { Member } from "@stoop/gen/stoop/chat/v1/member_pb";
 import { describe, expect, it } from "vitest";
-import { insideCodeOrSpoiler, openingForm, replaceInField } from "./reminderMentions";
+import { replaceInField } from "./reminderMentions";
 
 const CASEY = "0a1b2c3d-0000-4000-8000-000000000001";
-const GARDEN = "0a1b2c3d-0000-4000-8000-000000000004";
 const casey = { userId: CASEY, username: "casey", displayName: "" } as Member;
 
 describe("the reminder field", () => {
-  it("opens from a text with tokens as their words, the mentions kept", () => {
-    const opened = openingForm(`Water <#${GARDEN}:garden> with <@u:${CASEY}:casey>`);
-    expect(opened.form.text).toBe("Water #garden with @casey");
-    expect(opened.picked).toEqual([
-      { kind: "channel", id: GARDEN, handle: "garden" },
-      { kind: "person", id: CASEY, handle: "casey" },
-    ]);
-  });
-
   // What the list would be open for after the pick: the query before
   // the caret, if any.
   const queryAfter = ({ words, caret }: { words: string; caret: number }) => mentionQueryAt(words.slice(0, caret), caret);
@@ -54,19 +44,4 @@ describe("the reminder field", () => {
     });
   });
 
-  it("offers no list after an unclosed backtick or spoiler marker", () => {
-    expect(insideCodeOrSpoiler("code `@ca")).toBe(true);
-    expect(insideCodeOrSpoiler("see ||@ca")).toBe(true);
-    expect(insideCodeOrSpoiler("code `x` then @ca")).toBe(false);
-    expect(insideCodeOrSpoiler("ask @ca")).toBe(false);
-    // No marker in code or after an escape.
-    expect(insideCodeOrSpoiler("Check `||` with @ca")).toBe(false);
-    expect(insideCodeOrSpoiler("a \\` b @ca")).toBe(false);
-    expect(insideCodeOrSpoiler("a \\|| b @ca")).toBe(false);
-  });
-
-  it("keeps an opening mention apart from a word right after it", () => {
-    const opened = openingForm(`ping <@u:${CASEY}:casey>_ops now`);
-    expect(opened.form.text).toBe("ping @casey _ops now");
-  });
 });

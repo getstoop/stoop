@@ -1242,10 +1242,10 @@ typed opens the composer's own mention list (`useMentionQuery`,
 under the field, inside the sheet, so it sits over the keyboard; as it
 opens the fields scroll to put the text's field at their top. A tap
 picks, as in the composer. No list opens in code or a spoiler still
-open (escapes and code read as web reads them, `insideCodeOrSpoiler`),
+open (`insideCodeOrSpoiler` in `core/reminderText`, shared with web),
 since the server keeps a token there as words. A mention handed over
-right against a word gets a space after it, so it reads back as the
-same handle. The field stays a plain one-line field, so a
+right against a word or another mention gets a space between them, so
+it reads back as the same handle (`openingForm`, the same file). The field stays a plain one-line field, so a
 mention in it reads as its `@handle` or `#name`, never a token: the
 mentions picked are kept beside it (`reminderMentions.ts`), and as Set
 is pressed `withTypedMentions` (core, web's form uses it too) makes
@@ -1254,8 +1254,7 @@ first, else the one person, group or channel that has it. A pick is
 what tells a person from a group that shares a handle. The words after
 `/remind` arrive as words (`parseCommand` reads a pill as its handle)
 and become mentions again by the same rule; a text given with tokens
-opens as web's does (`openingForm`), their words shown and the mentions
-kept. The 200 counts a mention as the `@handle` or `#name` it shows
+opens through `openingForm`, their words shown and the mentions kept. The 200 counts a mention as the `@handle` or `#name` it shows
 (`reminderTextLength`). The rules are web's
 (`core/reminderForm`): a picked time this device's clock reads as gone
 by, under a minute or over a year away is a caution in words under When

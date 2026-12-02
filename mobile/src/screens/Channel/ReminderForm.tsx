@@ -14,6 +14,7 @@ import {
   withCustom,
   withText,
 } from "@stoop/core/reminderForm";
+import { insideCodeOrSpoiler, openingForm } from "@stoop/core/reminderText";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Modal,
@@ -36,7 +37,7 @@ import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSheet } from "../../hooks/useSheet";
 import { type Theme, tokens, useTheme } from "../../theme";
 import EdgeFade from "./EdgeFade";
-import { insideCodeOrSpoiler, openingForm, replaceInField } from "./reminderMentions";
+import { replaceInField } from "./reminderMentions";
 import ReminderWhen from "./ReminderWhen";
 import type { ComposerMentions } from "./useMentionNames";
 import { useMentionQuery } from "./useMentionQuery";

@@ -1,42 +1,12 @@
-import { parseTokens } from "@stoop/core/markdown";
 import type { Replace } from "@stoop/core/mentionPicks";
-import { type MentionRef, mentionText } from "@stoop/core/mentions";
-import { newReminderForm, type ReminderForm, withText } from "@stoop/core/reminderForm";
+import { mentionText } from "@stoop/core/mentions";
 
-// The reminder form's text field and its mentions (ReminderForm,
-// docs/architecture/messaging.md → Reminders), what is the phone's own
-// of it. The field is a plain one-line field, so it holds the words a
-// reader sees: a mention is its @handle or #name there, never a raw
-// token. The mentions picked from the list are kept beside the words,
-// and as Set is pressed core's withTypedMentions (the rule web's form
-// and the composer use) makes each handle typed in full its token, the
-// latest pick of it first.
-
-// What would run on into a handle or a channel's name after it.
-const RUNS_ON = /^[a-z0-9_-]/i;
-
-// The form as it opens with a text that may hold tokens (web's
-// openingForm): cut to the limit by shown length, each token as its
-// words, and the mentions it held kept as picked. A mention right
-// against a word (a pill, then "_ops") gets a space after it, or the two
-// would read back as one longer handle.
-export function openingForm(text: string): { form: ReminderForm; picked: MentionRef[] } {
-  const opened = newReminderForm(text);
-  const parts = parseTokens(opened.text);
-  const picked: MentionRef[] = [];
-  let shown = "";
-  parts.forEach((part, index) => {
-    if (part.type === "mention") {
-      picked.push(part.mention);
-      shown += mentionText(part.mention);
-      const next = parts[index + 1];
-      if (next?.type === "text" && RUNS_ON.test(next.text)) shown += " ";
-    } else if (part.type === "text") {
-      shown += part.text;
-    }
-  });
-  return { form: withText(opened, shown), picked };
-}
+// The reminder form's text field (ReminderForm, docs/architecture/
+// messaging.md → Reminders), what is the phone's own of it: the field is
+// a plain one-line field holding the words a reader sees, so a pick from
+// the list is put in as its @handle or #name. The rules shared with web
+// (the opening text, where no list opens) are core/reminderText's, and
+// Set's is core/mentions withTypedMentions.
 
 // A pick from the mention list put in the field (core/mentionPicks
 // pickReplace): the `count` characters before the caret replaced by the
@@ -52,25 +22,4 @@ export function replaceInField(words: string, caret: number, edit: Replace): { w
   const text = spaced ? edit.text.slice(0, -1) : edit.text;
   const put = (edit.mention ? mentionText(edit.mention) : "") + text;
   return { words: words.slice(0, start) + put + after, caret: start + put.length + (spaced ? 1 : 0) };
-}
-
-// Whether the caret, at the end of `before`, is in code or a spoiler
-// still open (web's markup.ts): the server saves a token there as text
-// that names nobody, so no list is offered there. A "\\" escapes the
-// next character, and nothing in code is a marker.
-export function insideCodeOrSpoiler(before: string): boolean {
-  let code = false;
-  let spoiler = false;
-  for (let index = 0; index < before.length; index++) {
-    const char = before[index];
-    if (!code && char === "\\") {
-      index++;
-    } else if (char === "`") {
-      code = !code;
-    } else if (!code && char === "|" && before[index + 1] === "|") {
-      spoiler = !spoiler;
-      index++;
-    }
-  }
-  return code || spoiler;
 }

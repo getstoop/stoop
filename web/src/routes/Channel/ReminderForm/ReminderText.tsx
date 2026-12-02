@@ -27,8 +27,8 @@ import {
   mentionQueryAt,
   mentionText,
 } from "../../../core/mentions";
+import { insideCodeOrSpoiler } from "../../../core/reminderText";
 import type { Member } from "../../../gen/stoop/chat/v1/member_pb";
-import { insideCodeOrSpoiler } from "./markup";
 
 // Who the reminder's text may mention: what the composer it was opened
 // from offers in that channel or conversation.

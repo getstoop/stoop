@@ -964,7 +964,7 @@ above the actions. On the
   `MentionPicker` under it, fed the composer's candidates for that
   channel or conversation: typing `@` or `#` opens it (a caret move
   only follows or shuts an open one, and not in code or a spoiler still
-  open, read with escapes and code taken into account, `markup.ts`), the arrows move in it, Enter or Tab picks, Shift+Tab leaves
+  open, read with escapes and code taken into account, `insideCodeOrSpoiler` in `core/reminderText.ts`, shared with mobile), the arrows move in it, Enter or Tab picks, Shift+Tab leaves
   the field as it would with no list, and Escape shuts it without
   closing the dialog. The input is a combobox to a screen reader
   (`aria-expanded`, and `aria-activedescendant` naming the highlighted
@@ -973,7 +973,8 @@ above the actions. On the
   tokens (`parseCommand`, [messaging.md](messaging.md#slash-commands)),
   and the form opens with each as its `@handle`, kept as picked, with a
   space put between it and a word or another mention right against it,
-  so it reads back as the same handle. A pick writes the `@handle` or
+  so it reads back as the same handle (`openingForm` in
+  `core/reminderText.ts`, shared with mobile). A pick writes the `@handle` or
   `#name` and a space (none when one follows already), never a token,
   and is remembered, the latest pick of a handle being the one sent; mentions the composer handed over with `/remind` are
   shown the same way and remembered too. On Set the text goes through
