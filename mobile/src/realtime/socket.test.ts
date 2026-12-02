@@ -272,6 +272,21 @@ describe("openRealtime", () => {
     expect(dialled.sent).toHaveLength(1);
   });
 
+  it("says each time a socket opens, and not once closed", async () => {
+    const onOpen = vi.fn();
+    const socket = openRealtime("https://a.example", () => Promise.resolve("first"), () => {}, () => {}, onOpen);
+    await wait(0);
+    FakeSocket.opened[0].onopen?.();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    FakeSocket.opened[0].onclose?.({ code: 1006 });
+    await wait(1000);
+    FakeSocket.opened[1].onopen?.();
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    socket.close();
+    FakeSocket.opened[1].onopen?.();
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
   it("dials nothing when closed while the token is still being read", async () => {
     const socket = openRealtime("https://a.example", () => Promise.resolve("first"), () => {}, () => {});
     socket.close();

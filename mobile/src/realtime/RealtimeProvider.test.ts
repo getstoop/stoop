@@ -1,5 +1,6 @@
-import { create, toBinary } from "@bufbuild/protobuf";
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import {
+  ClientEventSchema,
   PresenceChangedSchema,
   ReadySchema,
   type ServerEvent,
@@ -24,11 +25,13 @@ import type { SavedServer } from "../api/servers";
 const { keychain, saved, app } = vi.hoisted(() => ({
   keychain: new Map<string, string>(),
   saved: { list: [] as SavedServer[] },
-  app: { listeners: new Set<(state: string) => void>() },
+  app: { state: "active", listeners: new Set<(state: string) => void>() },
 }));
 vi.mock("react-native", () => ({
   AppState: {
-    currentState: "active",
+    get currentState() {
+      return app.state;
+    },
     addEventListener: (_type: string, listener: (state: string) => void) => {
       app.listeners.add(listener);
       return { remove: () => app.listeners.delete(listener) };
@@ -42,7 +45,10 @@ const log: string[] = [];
 
 class FakeSocket {
   static opened: FakeSocket[] = [];
+  static OPEN = 1;
+  readyState = 0;
   bearer: string;
+  onopen?: () => void;
   onmessage?: (event: { data: ArrayBuffer }) => void;
   onclose?: (event: { code: number }) => void;
   constructor(_url: string, _protocols: null, options: { headers: Record<string, string> }) {
@@ -55,6 +61,15 @@ class FakeSocket {
   }
   say(event: ServerEvent) {
     this.onmessage?.({ data: toBinary(ServerEventSchema, event).slice().buffer });
+  }
+  open() {
+    this.readyState = FakeSocket.OPEN;
+    this.onopen?.();
+  }
+  // What the app has told the server over this socket, by kind.
+  sent: string[] = [];
+  send(frame: Uint8Array) {
+    this.sent.push(fromBinary(ClientEventSchema, frame).payload.case ?? "");
   }
 }
 vi.stubGlobal("WebSocket", FakeSocket);
@@ -76,7 +91,10 @@ vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => 
 // react-dom looks for a window as it loads, and for this much of an element
 // to render into. The tree draws nothing, so nothing else is asked of them.
 vi.stubGlobal("window", {});
-const { default: RealtimeProvider, usePresence, useServerEvents, useVoiceRoster } = await import("./RealtimeProvider");
+const { default: RealtimeProvider, useInCallOn, usePresence, useServerEvents, useVoiceRoster } = await import(
+  "./RealtimeProvider"
+);
+const { REPORT_EVERY_MS } = await import("./activeReport");
 const { sessionKey } = await import("../servers/sessionKey");
 
 const ignore = () => {};
@@ -136,6 +154,13 @@ function Sam({ serverId }: { serverId: string }) {
   return null;
 }
 
+// A voice call on a server, while this is drawn.
+const calling: { serverId?: string } = {};
+function Call() {
+  useInCallOn(calling.serverId);
+  return null;
+}
+
 const on = (bearer: string) => FakeSocket.opened.findLast((socket) => socket.bearer === `Bearer ${bearer}`);
 const speak = (bearer: string, event: ServerEvent) => act(async () => on(bearer)?.say(event));
 const keep = (server: SavedServer, token: string) => keychain.set(server.id, token);
@@ -152,12 +177,14 @@ describe("RealtimeProvider", () => {
           createElement(Stack),
           createElement(Sam, { serverId: ALPHA.id }),
           createElement(Sam, { serverId: BETA.id }),
+          createElement(Call),
         ),
       );
     });
   };
   const appGoes = (state: string) =>
     act(async () => {
+      app.state = state;
       for (const listener of app.listeners) listener(state);
     });
 
@@ -167,6 +194,8 @@ describe("RealtimeProvider", () => {
     over.clear();
     keychain.clear();
     FakeSocket.opened = [];
+    app.state = "active";
+    calling.serverId = undefined;
     root = createRoot(container);
     keep(ALPHA, "one");
     keep(BETA, "two");
@@ -350,5 +379,69 @@ describe("RealtimeProvider", () => {
     log.length = 0;
     await appGoes("active");
     expect(log).toEqual(["dial Bearer one", "dial Bearer two"]);
+  });
+
+  describe("the active report", () => {
+    const opens = (bearer: string) => act(async () => on(bearer)?.open());
+    const sent = (bearer: string) => on(bearer)?.sent.filter((kind) => kind === "active").length ?? 0;
+    const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("goes over each socket as it opens in front, then once a minute", async () => {
+      await draw(ALPHA, BETA);
+      await opens("one");
+      expect(sent("one")).toBe(1);
+      expect(sent("two")).toBe(0);
+      await opens("two");
+      await wait(REPORT_EVERY_MS);
+      expect(sent("one")).toBe(2);
+      expect(sent("two")).toBe(2);
+    });
+
+    it("stops while the app is not in front, and goes at once on its return", async () => {
+      await draw(ALPHA, BETA);
+      await opens("one");
+      await appGoes("inactive");
+      await wait(3 * REPORT_EVERY_MS);
+      expect(sent("one")).toBe(1);
+      await appGoes("active");
+      expect(sent("one")).toBe(2);
+    });
+
+    it("goes on in a call on that server while the app is not in front", async () => {
+      calling.serverId = ALPHA.id;
+      await draw(ALPHA, BETA);
+      await opens("one");
+      await opens("two");
+      await appGoes("inactive");
+      await wait(2 * REPORT_EVERY_MS);
+      expect(sent("one")).toBe(3);
+      expect(sent("two")).toBe(1);
+      calling.serverId = undefined;
+      await draw(ALPHA, BETA);
+      await wait(2 * REPORT_EVERY_MS);
+      expect(sent("one")).toBe(3);
+    });
+
+    it("leaves no timer behind a socket that closes", async () => {
+      await draw(ALPHA, BETA);
+      await opens("one");
+      await opens("two");
+      await draw(ALPHA);
+      await wait(2 * REPORT_EVERY_MS);
+      expect(sent("two")).toBe(1);
+      await appGoes("background");
+      expect(vi.getTimerCount()).toBe(0);
+      await appGoes("active");
+      await draw(ALPHA, BETA);
+      await act(async () => root.unmount());
+      expect(vi.getTimerCount()).toBe(0);
+      root = createRoot(container);
+    });
   });
 });

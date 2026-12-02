@@ -985,7 +985,12 @@ online on mobile while that is all they have open, and web draws a
 phone in place of their dot. Going to the background closes every
 socket at once; the server's grace period (`STOOP_PRESENCE_GRACE`)
 keeps a quick trip to another app from showing them offline. A socket
-reopens after a backoff when it drops. It stops once its session has ended,
+reopens after a backoff when it drops. While the app is in front, each
+socket tells its server the person is here (`active`): as it opens, on
+coming back from the app switcher or a system sheet, and once a minute,
+so that server sends no push to their other devices meanwhile. A voice
+call on a server counts too, even while the app is not in front
+(`src/realtime/activeReport.ts`). It stops once its session has ended,
 which it is told by close code 4001 on a live connection. A refusal at the
 upgrade (HTTP 401) looks to React Native like any other close, so a dial
 that never opened asks the server with GetMe: at once on a socket's first

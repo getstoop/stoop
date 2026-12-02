@@ -1,7 +1,7 @@
 import { permissions } from "@livekit/react-native-webrtc";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
-import { useEventSubscription, useSendClientEvent, useVoiceRoster } from "../realtime/RealtimeProvider";
+import { useEventSubscription, useInCallOn, useSendClientEvent, useVoiceRoster } from "../realtime/RealtimeProvider";
 import { useServers } from "../servers";
 import { sessionKey } from "../servers/sessionKey";
 import { type Call, type CallHolder, type CallRoom, type Connection, createCall, leavesCall } from "./call";
@@ -61,6 +61,8 @@ export default function CallProvider({ children }: { children: ReactNode }) {
 
   const room = call && call.status !== "failed" ? call.room : undefined;
   const serverId = room?.serverId;
+  // A call counts as being here, for that server's active report.
+  useInCallOn(serverId);
   useEffect(() => {
     if (!serverId) return;
     return subscribe(serverId, ({ payload }) => {
