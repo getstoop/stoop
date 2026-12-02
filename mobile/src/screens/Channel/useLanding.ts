@@ -1,7 +1,7 @@
 import type { Landing } from "@stoop/core/channelScreen";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { FlatList } from "react-native";
-import { CENTRED, landingStep } from "./landing";
+import { CENTRED, type LandingEvent, type LandingTimer, landingNext, NO_LANDING } from "./landing";
 import { useRowPlacement } from "./useRowPlacement";
 
 // How long a landing waits for the list's word before it is taken as
@@ -73,89 +73,84 @@ export function useLanding<Row extends { key: string }>({
   const [placed, setPlaced] = useState<Landing | null>(null);
   const unseen = opening && placed !== landOn;
 
-  const latest = useRef({ rows, flash, onLanded });
-  latest.current = { rows, flash, onLanded };
-  // The landing waiting on its row to be laid out (`quiet` under another
-  // screen), and the wait for the list's word after one placed.
-  const owed = useRef<{ key: string; id: string; landOn: Landing; quiet: boolean } | null>(null);
-  const settling = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stopTimer = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
+  const latest = useRef({ rows, flash, onBottom, onLanded });
+  latest.current = { rows, flash, onBottom, onLanded };
+  // The landing under way (landing.ts landingNext), and its two waits.
+  const state = useRef(NO_LANDING);
+  const timers = useRef<Record<LandingTimer, ReturnType<typeof setTimeout> | null>>({ giveUp: null, settle: null });
+  const disarm = useCallback((timer: LandingTimer) => {
+    const armed = timers.current[timer];
+    if (armed) clearTimeout(armed);
+    timers.current[timer] = null;
   }, []);
-  useEffect(() => stopTimer, [stopTimer]);
 
-  const made = useCallback(() => {
-    stopTimer();
-    owed.current = null;
-    settling.current = false;
-    latest.current.onLanded();
-  }, [stopTimer]);
-
-  // The row owed, placed once it is laid out: tried as each row is, and
-  // as the list is measured.
-  const tryPlace = useRef(() => {});
-  const placement = useRowPlacement(head, () => tryPlace.current());
-  const placeOwed = useCallback(() => {
-    const waiting = owed.current;
-    if (!waiting || !placement.laidOut(waiting.key)) return;
-    owed.current = null;
-    stopTimer();
-    const index = latest.current.rows.findIndex((row) => row.key === waiting.key);
-    if (index >= 0) {
-      list.current?.scrollToIndex({ index, animated: false, ...placement.placementOf(waiting.key) });
+  const placement = useRowPlacement(head, () => {
+    const { phase, key } = state.current;
+    if (phase === "waiting" && placement.laidOut(key)) tell.current({ type: "laidOut", key });
+  });
+  // What happened, told to the landing, and what it says to do, done.
+  const tell = useRef<(event: LandingEvent) => void>(() => {});
+  tell.current = (event) => {
+    const next = landingNext(state.current, event);
+    state.current = next.state;
+    for (const effect of next.effects) {
+      switch (effect.type) {
+        case "bottom":
+          list.current?.scrollToOffset({ offset: 0, animated: false });
+          latest.current.onBottom();
+          break;
+        case "near":
+        case "place": {
+          const index = latest.current.rows.findIndex((row) => row.key === effect.key);
+          if (index < 0) break;
+          const where = effect.type === "place" ? placement.placementOf(effect.key) : CENTRED;
+          list.current?.scrollToIndex({ index, animated: false, ...where });
+          break;
+        }
+        case "flash":
+          latest.current.flash(effect.id);
+          break;
+        case "show":
+          setPlaced(effect.landOn);
+          break;
+        case "landed":
+          latest.current.onLanded();
+          break;
+        case "arm": {
+          const { timer } = effect;
+          disarm(timer);
+          timers.current[timer] = setTimeout(
+            () => {
+              timers.current[timer] = null;
+              tell.current({ type: "timer", timer });
+            },
+            timer === "settle" ? SETTLE_MS : GIVE_UP_MS,
+          );
+          break;
+        }
+        case "disarm":
+          disarm(effect.timer);
+          break;
+      }
     }
-    setPlaced(waiting.landOn);
-    if (waiting.quiet) return;
-    if (index < 0) {
-      made();
-      return;
-    }
-    latest.current.flash(waiting.id);
-    settling.current = true;
-    timer.current = setTimeout(made, SETTLE_MS);
-  }, [list, placement, made, stopTimer]);
-  tryPlace.current = placeOwed;
+  };
+  useEffect(() => () => tell.current({ type: "gone" }), []);
 
   useEffect(() => {
-    if (!landOn || !ready) return;
-    if (landOn === "bottom") {
-      if (!onTop) return;
-      list.current?.scrollToOffset({ offset: 0, animated: false });
-      onBottom();
-      made();
-      return;
-    }
-    const index = rows.findIndex((row) => shows(row, landOn.id));
-    if (index < 0) {
-      setPlaced(landOn);
-      if (onTop) made();
-      return;
-    }
-    const waiting = { key: rows[index].key, id: landOn.id, landOn, quiet: !onTop };
-    owed.current = waiting;
-    settling.current = false;
-    stopTimer();
-    const step = landingStep(placement.laidOut(waiting.key), opening);
-    if (step === "place") {
-      placeOwed();
-      return;
-    }
-    if (step === "near") list.current?.scrollToIndex({ index, animated: false, ...CENTRED });
-    timer.current = setTimeout(() => {
-      if (owed.current !== waiting) return;
-      setPlaced(landOn);
-      if (waiting.quiet) return;
-      latest.current.flash(waiting.id);
-      made();
-    }, GIVE_UP_MS);
-  }, [landOn, rows, ready, onTop, opening, list, shows, onBottom, made, placeOwed, stopTimer, placement]);
+    if (!ready) return;
+    const index = landOn && landOn !== "bottom" ? rows.findIndex((row) => shows(row, landOn.id)) : -1;
+    const key = rows[index]?.key;
+    tell.current({
+      type: "landing",
+      landOn,
+      row: key === undefined ? null : { key, laidOut: placement.laidOut(key) },
+      opening,
+      onTop,
+    });
+  }, [landOn, rows, ready, onTop, opening, shows, placement]);
 
   // The list scrolled: the scroll a placed row was waiting on.
-  const onScrolled = useCallback(() => {
-    if (settling.current) made();
-  }, [made]);
+  const onScrolled = useCallback(() => tell.current({ type: "scrolled" }), []);
 
   return {
     unseen,

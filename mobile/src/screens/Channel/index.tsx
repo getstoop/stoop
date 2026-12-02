@@ -334,6 +334,11 @@ export default function Channel({
     onLanded: engine.landed,
   });
   const retryScroll = useScrollRetry(list, items, landing.placementOf);
+  // Whether the list follows new rows at its newest edge: while the range
+  // reaches the newest message, and not yet in the render that makes it
+  // so, whose rows are a page arriving at that edge and not a message.
+  const [following, setFollowing] = useState(!hasNewer);
+  useEffect(() => setFollowing(!hasNewer), [hasNewer]);
   const links = useChannelLinks(server, spaceId, channelId, header);
   const mentionNames = useMentionNames(header);
   const viewer = useViewer(messages);
@@ -704,10 +709,12 @@ export default function Channel({
               // growing a line) and when a row arrives, unless the reader is at
               // the newest edge, where the list follows it; not while the range
               // stops short of the newest message, where a newer page landing
-              // at that edge would snap to its end and ask for the next.
+              // at that edge would snap to its end and ask for the next. The
+              // last such page too: the list follows only from the render after
+              // the one that brought it (`following`).
               maintainVisibleContentPosition={{
                 minIndexForVisible: 0,
-                autoscrollToTopThreshold: hasNewer ? undefined : AT_LATEST,
+                autoscrollToTopThreshold: following && !hasNewer ? AT_LATEST : undefined,
               }}
               ListHeaderComponent={
                 state.loadingNewer ? (

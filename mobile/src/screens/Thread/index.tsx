@@ -164,21 +164,35 @@ export default function Thread({
     [decided, replies, firstNew],
   );
   // A row scrolled to goes in the middle, or by its top under the header
-  // when it is taller than the room (useRowPlacement).
-  const placement = useRowPlacement(headerHeight + 12);
+  // when it is taller than the room (useRowPlacement). The row the
+  // opening lands on is put there once it is laid out, by where the list
+  // has it: the newest reply too, which no scroll would otherwise reach,
+  // and whose foot alone would show when it is taller than the room.
+  const landingKey = useRef<string | null>(null);
+  const latestRows = useRef(rows);
+  latestRows.current = rows;
+  const placement = useRowPlacement(headerHeight + 12, () => {
+    const key = landingKey.current;
+    if (key === null || !placement.laidOut(key)) return;
+    landingKey.current = null;
+    const index = latestRows.current.findIndex((row) => row.key === key);
+    if (index >= 0) list.current?.scrollToIndex({ index, animated: false, ...placement.placementOf(key) });
+  });
   const retryScroll = useScrollRetry(list, rows, placement.placementOf);
 
   // Opening lands on the reply it was opened on, ringed for a moment, or
   // else the "New" line, once. The list has laid nothing out by then, so
-  // the scroll fails and its retry is what places the row.
+  // a scroll to a row past the first fails, and its retry brings the list
+  // near enough to draw the row.
   const focusIndex = focusId ? rows.findIndex((row) => row.kind === "message" && row.message.id === focusId) : -1;
   const landIndex = focusIndex >= 0 ? focusIndex : rows.findIndex((row) => row.kind === "new");
   useEffect(() => {
     if (landed.current || rows.length === 0) return;
     landed.current = true;
+    if (landIndex >= 0) landingKey.current = rows[landIndex].key;
     if (landIndex > 0) list.current?.scrollToIndex({ index: landIndex, viewPosition: 0.5, animated: false });
     if (focusId && focusIndex >= 0) flash(focusId);
-  }, [rows.length, landIndex, focusId, focusIndex, flash]);
+  }, [rows, landIndex, focusId, focusIndex, flash]);
 
   const shown = useMemo(() => (root ? [root, ...replies] : replies), [root, replies]);
   // Why the thread takes no replies, if it doesn't: then there is no

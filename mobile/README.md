@@ -222,7 +222,10 @@ import a screen; the screens themselves live in `src/screens`, so
   what it knew of the rows before and would scroll and hold its place by
   that; it draws the whole page at once, unseen, and shows once the row
   is placed. A row of the range held that the list has not drawn is
-  scrolled near first and placed once drawn. A
+  scrolled near first and placed once drawn. What happens in what order
+  is `landing.ts` `landingNext`, which the hook only carries out; the
+  wait for a row is timed once per landing, so the list is never left
+  unseen. A
   reply that shows only in its thread lands on its root and pushes the
   thread on the reply, which lands on it and rings it the same way when
   it is among the replies loaded (the thread item below), and a message
@@ -233,7 +236,8 @@ import a screen; the screens themselves live in `src/screens`, so
   range stops short of the newest message: scrolling down loads the
   page after it (`afterId`, `onStartReached` on the upside-down list,
   with the rows in view kept in place; the list's snap to its newest
-  edge is off the while, and no newer page is asked for while a landing
+  edge is off the while, and through the render that brings the last
+  such page, and no newer page is asked for while a landing
   is owed, since the list reports that edge reached as a replaced range
   lays out, before the landing scroll: the landing is owed until the
   list has told of that scroll, as otherwise the next page came at once
