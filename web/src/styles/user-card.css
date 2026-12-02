@@ -63,6 +63,11 @@ a.user-card-header:hover strong {
   overflow-wrap: anywhere;
 }
 
+.user-card-bio a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 /* The role badges and the joined date share a line; a long pair of
    badges pushes the date to the next. */
 .user-card-meta {

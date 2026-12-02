@@ -167,7 +167,7 @@ export function ProfileEditor({
       <section className="user-profile-section">
         <Field
           label="About"
-          counter={`${bio.length} / ${BIO_MAX}`}
+          counter={`${bio.length} / ${BIO_MAX} · Web addresses become links.`}
           error={form.errors.bio}
         >
           <textarea
