@@ -19,7 +19,8 @@ export function SettingsFrame({
   head: ReactNode;
   tabs: ReactNode;
   foot?: ReactNode;
-  title: string;
+  // Left out by a section that heads itself (the account's Profile).
+  title?: string;
   hint?: ReactNode;
   children: ReactNode;
 }) {
@@ -34,10 +35,12 @@ export function SettingsFrame({
       </div>
       <main className="settings-main">
         <div className="settings-content">
-          <header className="settings-head">
-            <h1 className="settings-title">{title}</h1>
-            {hint && <p className="hint">{hint}</p>}
-          </header>
+          {title && (
+            <header className="settings-head">
+              <h1 className="settings-title">{title}</h1>
+              {hint && <p className="hint">{hint}</p>}
+            </header>
+          )}
           {children}
         </div>
       </main>

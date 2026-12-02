@@ -163,3 +163,57 @@
 .user-profile-joined {
   margin-left: auto;
 }
+
+/* ---- The reader's own page with its fields open
+   (routes/Profile/ProfileEditor.tsx): each field where the page shows
+   what it holds. ---- */
+
+.profile-editor-header {
+  align-items: flex-start;
+}
+
+.profile-editor-avatar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-editor-fields {
+  flex: 1 1 320px;
+  max-width: 480px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.profile-editor-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.profile-form textarea {
+  max-width: 640px;
+}
+
+.profile-editor-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+/* Your notes: Edit profile's quiet partner, as on the card. */
+.user-profile-actions .notes-button {
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.user-profile-actions .notes-button:hover {
+  border-color: var(--accent);
+}

@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import {
   acceptDialog,
+  editProfile,
   expect,
   pastGate,
   reload,
@@ -11,7 +12,7 @@ import {
 } from "./lib";
 
 // Pronouns and bio (STOOP-118): written on the profile page, read on the
-// profile card and nowhere else, cleared by an admin.
+// profile card and the profile page and nowhere else, cleared by an admin.
 // Ported from web/e2e/pronouns.mjs (STOOP-238).
 test("pronouns and bio, on the card and nowhere else", async ({ browser }) => {
   const { suffix, tokens } = await seed({
@@ -20,8 +21,8 @@ test("pronouns and bio, on the card and nowhere else", async ({ browser }) => {
   });
   const BIO = "Runs the tool library. Ask me about the bandsaw.";
 
-  // The About you card, found by what it contains rather than its position.
-  const ABOUT = '.card:has(input[placeholder="she/her"])';
+  // The reader's own profile page with its fields open.
+  const ABOUT = ".profile-form";
   const card = (p: Page) => p.locator(".user-card");
   // The gate is decided on the first render, so wait for the app to
   // render something before looking for the way past.
@@ -37,13 +38,19 @@ test("pronouns and bio, on the card and nowhere else", async ({ browser }) => {
 
   // A fills in both fields on their profile.
   await A.locator(".space-pill.avatar").click();
+  await editProfile(A);
+  await expect(
+    A.locator(`${ABOUT} button[type="submit"]`),
+    "Save waits for something to save",
+  ).toBeDisabled();
   await A.locator("#pronouns").fill("she/her");
   await A.locator(`${ABOUT} textarea`).fill(BIO);
   await A.locator(`${ABOUT} button[type="submit"]`).click();
+  await expect(A.locator(ABOUT), "a save closes the fields").toHaveCount(0);
   await expect(
-    A.locator(`${ABOUT} button[type="submit"]`),
-    "Save disables again once there is nothing left to save",
-  ).toBeDisabled();
+    A.locator(".user-profile-bio"),
+    "the page shows the bio as others will see it",
+  ).toHaveText(BIO);
   await expect(
     A.locator(".profile-header p"),
     "profile header echoes the pronouns back",
@@ -51,6 +58,7 @@ test("pronouns and bio, on the card and nowhere else", async ({ browser }) => {
 
   // It survives a reload: the fields came from the server, not local state.
   await reload(A);
+  await editProfile(A);
   await expect(
     A.locator("#pronouns"),
     "pronouns reload from the server",
@@ -90,10 +98,11 @@ test("pronouns and bio, on the card and nowhere else", async ({ browser }) => {
 
   // B sets pronouns only, so B's card must show them with no bio.
   await B.locator(".space-pill.avatar").click();
+  await editProfile(B);
   await B.locator("#pronouns").fill("they/them");
   await B.locator(`${ABOUT} button[type="submit"]`).click();
   // The save has to land before B leaves the page.
-  await expect(B.locator(`${ABOUT} button[type="submit"]`)).toBeDisabled();
+  await expect(B.locator(ABOUT)).toHaveCount(0);
   await B.goBack();
   await pastGate(B);
   await say(B, "hi from a member");
@@ -170,6 +179,7 @@ test("pronouns and bio, on the card and nowhere else", async ({ browser }) => {
 
   // And gone for the account itself, which reads it back from the server.
   await B.goto("/profile");
+  await editProfile(B);
   await expect(
     B.locator("#pronouns"),
     "the account sees the cleared field as empty, not stale",

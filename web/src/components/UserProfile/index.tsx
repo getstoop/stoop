@@ -1,31 +1,38 @@
-import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { errorText } from "../../api/errors";
 import { useSharedSpaces, useUserProfile } from "../../api/queries";
 import { presenceClass, presenceLabel } from "../../core/presence";
-import { tenureLabel } from "../../core/tenure";
 import { useUserActions } from "../../hooks/useUserActions";
 import { useConnectionStore } from "../../stores/connection";
 import { Avatar } from "../Avatar";
 import { BotMark } from "../BotMark";
 import { DeletedMark } from "../DeletedMark";
 import { DotsMenu } from "../DotsMenu";
-import { ChatBubbleIcon } from "../Icons";
+import { ChatBubbleIcon, PencilIcon } from "../Icons";
 import { SharedSpaces } from "./SharedSpaces";
+import { Tenure } from "./Tenure";
 
 // One person's profile page: the face and names large, what they say
 // about themselves, how long they have been on the server, and the
 // spaces the reader shares with them. Who they are comes from
 // GetUserProfile, as on the card (components/UserCard.tsx), and the
 // actions are the card's own (hooks/useUserActions.ts). An account its
-// owner deleted keeps its name and nothing else.
+// owner deleted keeps its name and nothing else. `own` makes it the
+// reader's own page, as others see it: Edit profile and Your notes take
+// Message's place (routes/Profile/OwnProfile.tsx).
 export function UserProfile({
   spaceId,
   userId,
+  own,
 }: {
   // The space the page was opened from; "" outside one.
   spaceId: string;
   userId: string;
+  own?: {
+    onEdit: () => void;
+    // The reader knows this of themselves without a membership to say it.
+    serverAdmin: boolean;
+  };
 }) {
   const { data: profile, error, isLoading } = useUserProfile(userId);
   const shared = useSharedSpaces(userId);
@@ -48,9 +55,9 @@ export function UserProfile({
   }
 
   const shownName = profile.displayName || profile.username;
-  const created = profile.createdAt && timestampDate(profile.createdAt);
   // Operating the server is told through a membership, as on the card.
-  const serverAdmin = shared.some((row) => row.member.instanceAdmin);
+  const serverAdmin =
+    own?.serverAdmin || shared.some((row) => row.member.instanceAdmin);
 
   return (
     <article className="user-profile" aria-label={`${shownName}'s profile`}>
@@ -94,7 +101,27 @@ export function UserProfile({
           </p>
           {!profile.deleted && (
             <div className="user-profile-actions">
-              {!bot && (
+              {own && (
+                <button
+                  type="button"
+                  className="primary message-button edit-profile-button"
+                  onClick={own.onEdit}
+                >
+                  <PencilIcon />
+                  Edit profile
+                </button>
+              )}
+              {own && (
+                <button
+                  type="button"
+                  className="message-button notes-button"
+                  onClick={message}
+                >
+                  <ChatBubbleIcon />
+                  Your notes
+                </button>
+              )}
+              {!own && !bot && (
                 <button
                   type="button"
                   className="primary message-button"
@@ -115,17 +142,13 @@ export function UserProfile({
           <p className="user-profile-bio">{profile.bio}</p>
         </section>
       )}
-      {created && (
-        <section className="user-profile-section">
-          <h2 className="eyebrow">On this server</h2>
-          <p className="user-profile-tenure">{tenureLabel(created)}</p>
-          <p className="muted small">
-            {bot ? "Added" : "Member since"}{" "}
-            {created.toLocaleDateString(undefined, { dateStyle: "long" })}
-          </p>
-        </section>
+      <Tenure createdAt={profile.createdAt} bot={bot} />
+      {!profile.deleted && (
+        <SharedSpaces
+          heading={own ? "Your spaces" : "Spaces you share"}
+          rows={shared}
+        />
       )}
-      {!profile.deleted && <SharedSpaces rows={shared} />}
     </article>
   );
 }
