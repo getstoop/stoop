@@ -18,7 +18,10 @@ export function DMLayout() {
 
   return (
     <>
-      <aside className="channel-sidebar" onClickCapture={closeDrawerOnLink}>
+      <aside
+        className="channel-sidebar dm-sidebar"
+        onClickCapture={closeDrawerOnLink}
+      >
         <header className="sidebar-header">
           {/* .sidebar-header is a column; the row is what puts the
               control beside the name, as the space sidebar does. */}

@@ -7,6 +7,7 @@ import {
   dmIsGroup,
   dmIsNotes,
   dmOther,
+  dmPeople,
   dmPreview,
   dmRowPreview,
   dmTime,
@@ -128,6 +129,19 @@ describe("dmTitle for a group", () => {
   it("leaves a 1:1 alone", () => {
     expect(dmIsGroup(dm(channel("d1"), [casey, ada]))).toBe(false);
     expect(dmTitle(dm(channel("d1"), [casey, ada]), "u1")).toBe("Ada W.");
+  });
+});
+
+describe("dmPeople", () => {
+  it("names everyone in a group, past where the title stops counting", () => {
+    expect(
+      dmPeople(groupDm(channel("g1"), [casey, ada, bea, dee, eli]), "u1"),
+    ).toBe("Ada W., bea, Dee, Eli");
+  });
+
+  it("is the title in a 1:1 and in notes", () => {
+    expect(dmPeople(dm(channel("d1"), [casey, ada]), "u1")).toBe("Ada W.");
+    expect(dmPeople(dm(channel("n1"), [casey]), "u1")).toBe("Casey (you)");
   });
 });
 

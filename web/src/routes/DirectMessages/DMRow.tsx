@@ -7,10 +7,13 @@ import { isAlerting } from "../../api/unreads";
 import { AvatarStack } from "../../components/AvatarStack";
 import { ChannelMenu } from "../../components/ChannelMenu";
 import { DeletedMark } from "../../components/DeletedMark";
+import { Tooltip } from "../../components/Tooltip";
 import {
   dmFaces,
   dmIsGroup,
+  dmIsNotes,
   dmOther,
+  dmPeople,
   dmRowPreview,
   dmTime,
   dmTitle,
@@ -25,7 +28,8 @@ import { useConnectionStore } from "../../stores/connection";
 // words it (core/dms). A presence dot belongs to a 1:1: in a group, "who
 // of the four is online" is a question for the header, not a dot on one
 // of two faces. My own notes carry my own dot: a row without one looks
-// like something is missing, and it shows how I appear.
+// like something is missing, and it shows how I appear. The row is
+// narrow, so resting on it names everyone in full.
 export function DMRow({ dm }: { dm: DirectMessage }) {
   const queryClient = useQueryClient();
   const { data: me } = useMe();
@@ -43,44 +47,50 @@ export function DMRow({ dm }: { dm: DirectMessage }) {
   const muted = isMuted(queryClient, "", channel.id) ? "muted" : "";
 
   return (
-    <div className="channel-row dm-row">
-      <Link
-        to="/dm/$channelId"
-        params={{ channelId: channel.id }}
-        className={`channel-link dm-link ${unread} ${muted}`}
-        activeProps={{
-          className: `channel-link dm-link active ${unread} ${muted}`,
-        }}
+    <div className={`channel-row dm-row ${other ? "" : "group"}`.trim()}>
+      <Tooltip
+        text={dmPeople(dm, me?.id)}
+        detail={other && !dmIsNotes(dm) ? `@${other.username}` : undefined}
+        side="right"
       >
-        <AvatarStack people={dmFaces(dm, me?.id)} name={title} size="medium">
-          {other && (
-            <span
-              className={`online-dot ${presenceClass(online.has(other.id), dnd[other.id], mobile[other.id])}`}
-              role="img"
-              aria-label={presenceLabel(
-                online.has(other.id),
-                dnd[other.id],
-                mobile[other.id],
-              )}
-            />
-          )}
-        </AvatarStack>
-        <span className="dm-row-lines">
-          <span className="dm-row-line">
-            <span className="channel-name">{title}</span>
-            {other && <DeletedMark deleted={other.deleted} />}
-            {when && <span className="dm-row-time">{when}</span>}
-          </span>
-          <span className="dm-row-line">
-            <span className="dm-row-preview">{preview}</span>
-            {channel.unreadCount > 0 && !channel.muted && (
-              <span className="channel-badge">
-                {badgeCount(channel.unreadCount)}
-              </span>
+        <Link
+          to="/dm/$channelId"
+          params={{ channelId: channel.id }}
+          className={`channel-link dm-link ${unread} ${muted}`}
+          activeProps={{
+            className: `channel-link dm-link active ${unread} ${muted}`,
+          }}
+        >
+          <AvatarStack people={dmFaces(dm, me?.id)} name={title} size="medium">
+            {other && (
+              <span
+                className={`online-dot ${presenceClass(online.has(other.id), dnd[other.id], mobile[other.id])}`}
+                role="img"
+                aria-label={presenceLabel(
+                  online.has(other.id),
+                  dnd[other.id],
+                  mobile[other.id],
+                )}
+              />
             )}
+          </AvatarStack>
+          <span className="dm-row-lines">
+            <span className="dm-row-line">
+              <span className="channel-name">{title}</span>
+              {other && <DeletedMark deleted={other.deleted} />}
+              {when && <span className="dm-row-time">{when}</span>}
+            </span>
+            <span className="dm-row-line">
+              <span className="dm-row-preview">{preview}</span>
+              {channel.unreadCount > 0 && !channel.muted && (
+                <span className="channel-badge">
+                  {badgeCount(channel.unreadCount)}
+                </span>
+              )}
+            </span>
           </span>
-        </span>
-      </Link>
+        </Link>
+      </Tooltip>
       <ChannelMenu channel={channel} />
     </div>
   );
