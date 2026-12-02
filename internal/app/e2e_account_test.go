@@ -69,7 +69,7 @@ func TestE2EDeleteAccount(t *testing.T) {
 		t.Errorf("left row's author after deletion = %v, want ada, deleted", author)
 	}
 	profile := h.rpc(bea, "stoop.auth.v1.AuthService/GetUserProfile", map[string]any{"userId": adaID}).expect(t, "ok")
-	if !strings.Contains(profile.raw, `"deleted":true`) || strings.Contains(profile.raw, `"bio":`) {
+	if !strings.Contains(profile.raw, `"deleted":true`) || strings.Contains(profile.raw, `"bio":`) || strings.Contains(profile.raw, `"createdAt":`) {
 		t.Errorf("profile after deletion = %s", profile.raw)
 	}
 

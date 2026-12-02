@@ -192,6 +192,15 @@ func TestGetUserProfile(t *testing.T) {
 	if got.Id != adaID {
 		t.Errorf("profile id = %q, want %q", got.Id, adaID)
 	}
+	// How long ada has been here is part of the public face: the same
+	// date her own GetMe reports.
+	me, err := svc.GetMe(adaCtx, connect.NewRequest(&authv1.GetMeRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CreatedAt == nil || !got.CreatedAt.AsTime().Equal(me.Msg.User.CreatedAt.AsTime()) {
+		t.Errorf("profile created_at = %v, want %v", got.CreatedAt, me.Msg.User.CreatedAt)
+	}
 	// An unknown id says so plainly: profiles are public, so a NotFound
 	// leaks no membership, and the ids are UUIDs rather than a range.
 	_, err = svc.GetUserProfile(beaCtx, connect.NewRequest(&authv1.GetUserProfileRequest{

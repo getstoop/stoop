@@ -57,16 +57,19 @@ func (s *Service) GetUserProfile(ctx context.Context, req *connect.Request[authv
 		return nil, apierr.NotFoundOr(err, "user")
 	}
 	dnd, _ := dndState(row.Dnd, row.DndUntil, time.Now())
-	return connect.NewResponse(&authv1.GetUserProfileResponse{
-		Profile: &authv1.PublicProfile{
-			Id: row.ID, Username: row.Username, DisplayName: row.DisplayName,
-			AvatarFileId: deref(row.AvatarFileID),
-			Pronouns:     row.Pronouns, Bio: row.Bio,
-			Kind:    accesswire.KindToProto(authctx.IdentityKind(row.Kind)),
-			Dnd:     dnd,
-			Deleted: row.DeletedAt != nil,
-		},
-	}), nil
+	profile := &authv1.PublicProfile{
+		Id: row.ID, Username: row.Username, DisplayName: row.DisplayName,
+		AvatarFileId: deref(row.AvatarFileID),
+		Pronouns:     row.Pronouns, Bio: row.Bio,
+		Kind:    accesswire.KindToProto(authctx.IdentityKind(row.Kind)),
+		Dnd:     dnd,
+		Deleted: row.DeletedAt != nil,
+	}
+	// A deleted account keeps its name and nothing else.
+	if row.DeletedAt == nil {
+		profile.CreatedAt = timestamppb.New(row.CreatedAt)
+	}
+	return connect.NewResponse(&authv1.GetUserProfileResponse{Profile: profile}), nil
 }
 
 // CountUsers reports how many accounts exist. Exposed for the instance
