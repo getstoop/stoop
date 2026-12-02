@@ -316,6 +316,14 @@ are testable and reusable:
 - `ws.ts` — the realtime client and the event → store mapping. An event
   about a message goes to its channel's log (`applyEvent`); every other
   event is applied to the query cache.
+- `activeReport.ts` — the page's `active` report, started and stopped
+  with the socket ([realtime.md](realtime.md#the-active-report)). Input
+  on the page (keys, pointer, wheel, touch) reports at most once a
+  minute, and the first input after the socket opens reports at once.
+  Never the scroll event itself: the message list scrolls on its own as
+  messages arrive. A
+  call on this page reports on joining and once a minute until it ends.
+  A report the closed socket could not send does not count.
 - `unreads.ts` — the unread derivations (the bold name, the space dot)
   and the read marker's move, which route an empty space id to the DM
   list instead of a space's channels. A message landing in the channel

@@ -29,6 +29,10 @@ vi.mock("./origin", () => ({
   serverOrigin: () => "http://test",
   socketUrl: (path: string) => `ws://test${path}`,
 }));
+// Nor is the page's window, which the active report listens on
+// (activeReport.test.ts covers it).
+const active = vi.hoisted(() => ({ opened: vi.fn(), stop: vi.fn() }));
+vi.mock("./activeReport", () => ({ startActiveReport: () => active }));
 
 class FakeSocket {
   static last: FakeSocket | undefined;
@@ -200,5 +204,19 @@ describe("Ready", () => {
     expect(logOf().rows.has("late")).toBe(true);
     expect(logOf().seq).toBe(held + 1);
     expect(logOf().needsCatchUp).toBe(false);
+  });
+});
+
+describe("the active report", () => {
+  it("is told when the socket opens and stopped with it", () => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    active.opened.mockClear();
+    active.stop.mockClear();
+    const stop = startRealtime(new QueryClient());
+    expect(active.opened).not.toHaveBeenCalled();
+    FakeSocket.last?.onopen?.();
+    expect(active.opened).toHaveBeenCalledTimes(1);
+    stop();
+    expect(active.stop).toHaveBeenCalledTimes(1);
   });
 });
