@@ -149,17 +149,25 @@ func (event pollClosed) proto(map[string]*chatv1.MessageAuthor) *chatv1.SystemEv
 	return &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_PollClosed{PollClosed: closed}}
 }
 
-// typedAsIs says a kind's content is plain text shown exactly as it was
-// typed: a poll's question, on the poll and on its closing row, and a
-// reminder's text. It is not Markdown and holds no mention tokens,
-// whatever it looks like.
+// typedAsIs says a kind's content is not Markdown: its markup is shown
+// exactly as it was typed. A poll's question, on the poll and on its
+// closing row, and a reminder's text.
 func typedAsIs(kind int16) bool {
 	return kind == kindPoll || kind == kindPollClosed || kind == kindReminder
 }
 
+// holdsTokens says a kind's content can hold mention tokens: anything
+// that is not typed as is, and a delivered reminder, whose tokens were
+// checked as a message's are (deliverReminder). A poll's question holds
+// none, whatever it looks like.
+func holdsTokens(kind int16) bool {
+	return kind == kindReminder || !typedAsIs(kind)
+}
+
 // previewOf is previewText for a row of any kind: a poll and its closing
-// row are worded from the question and a reminder from its text,
-// anything else is its text or first attachment.
+// row are worded from the question and a reminder from its text with
+// each token as its @handle or #name, anything else is its text or
+// first attachment.
 func previewOf(kind int16, content, firstAttachment string) string {
 	switch kind {
 	case kindPoll:
@@ -167,16 +175,16 @@ func previewOf(kind int16, content, firstAttachment string) string {
 	case kindPollClosed:
 		return "Poll closed: " + content
 	case kindReminder:
-		return "Reminder: " + content
+		return "Reminder: " + tokensAsText(content)
 	}
 	return previewText(content, firstAttachment)
 }
 
 // preview is a row's one-line excerpt, cut to previewLen: previewOf,
-// with mention tokens under their current names unless the kind's
-// content is typed as is.
+// with mention tokens under their current names where the kind's
+// content holds any.
 func (n mentionNames) preview(kind int16, content, firstAttachment string) string {
-	if !typedAsIs(kind) {
+	if holdsTokens(kind) {
 		content = n.current(content)
 	}
 	return text.Truncate(previewOf(kind, content, firstAttachment), previewLen)

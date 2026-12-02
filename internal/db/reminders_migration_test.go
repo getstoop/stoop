@@ -14,6 +14,8 @@ import (
 // 00079 adds reminders. A channel's delete takes its waiting reminders
 // with it. Its Down drops the table and leaves a reminder already
 // posted, which the schema below it reads as a kind it does not know.
+// 00081 adds may_notify_entire_channel, false by default; its Down
+// drops the column and keeps the reminders.
 func TestRemindersMigration(t *testing.T) {
 	pool := dbtest.New(t)
 	ctx := context.Background()
@@ -65,6 +67,15 @@ func TestRemindersMigration(t *testing.T) {
 	if got := reminders(); got != 1 {
 		t.Errorf("%d reminders after their channel's delete, want the other channel's one", got)
 	}
+	// 00081: the grant is false unless the insert says otherwise, as
+	// for a reminder an older server stores without the column.
+	var granted int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM reminders WHERE may_notify_entire_channel`).Scan(&granted); err != nil {
+		t.Fatal(err)
+	}
+	if granted != 0 {
+		t.Errorf("%d reminders stored without the grant have it", granted)
+	}
 	var indexes int
 	if err := pool.QueryRow(ctx,
 		`SELECT count(*) FROM pg_indexes WHERE tablename = 'reminders' AND indexname IN ('reminders_due', 'reminders_by_user')`).Scan(&indexes); err != nil {
@@ -80,6 +91,17 @@ func TestRemindersMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if err := goose.DownToContext(ctx, sqlDB, "migrations", 80); err != nil {
+		t.Fatal(err)
+	}
+	var columns int
+	if err := pool.QueryRow(ctx,
+		`SELECT count(*) FROM information_schema.columns WHERE table_name = 'reminders' AND column_name = 'may_notify_entire_channel'`).Scan(&columns); err != nil {
+		t.Fatal(err)
+	}
+	if columns != 0 || reminders() != 1 {
+		t.Errorf("after 00081's Down: %d grant columns, %d reminders; want the column gone and the reminder kept", columns, reminders())
+	}
 	if err := goose.DownToContext(ctx, sqlDB, "migrations", 78); err != nil {
 		t.Fatal(err)
 	}

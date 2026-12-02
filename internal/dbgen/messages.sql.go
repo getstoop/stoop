@@ -115,22 +115,26 @@ func (q *Queries) CreateMessage(ctx context.Context, arg CreateMessageParams) (C
 }
 
 const createSystemMessage = `-- name: CreateSystemMessage :one
-INSERT INTO messages (id, channel_id, author_id, content, in_channel, seq, kind, data, quiet, reference_message_id)
+INSERT INTO messages (id, channel_id, author_id, content, in_channel, seq, kind, data, quiet, reference_message_id,
+    mentions_entire_channel, mentions_here)
 VALUES ($1, $2, $3, $4, true, $5::bigint,
-    $6, $7, $8, $9)
+    $6, $7, $8, $9,
+    $10, $11)
 RETURNING id, channel_id, author_id, content, created_at, mentions_entire_channel, reply_to_message_id, mentions_here, edited_at, thread_root_id, in_channel, deleted_at, seq, kind, data, quiet, reference_message_id
 `
 
 type CreateSystemMessageParams struct {
-	ID                 string
-	ChannelID          string
-	AuthorID           string
-	Content            string
-	Seq                int64
-	Kind               int16
-	Data               []byte
-	Quiet              bool
-	ReferenceMessageID *string
+	ID                    string
+	ChannelID             string
+	AuthorID              string
+	Content               string
+	Seq                   int64
+	Kind                  int16
+	Data                  []byte
+	Quiet                 bool
+	ReferenceMessageID    *string
+	MentionsEntireChannel bool
+	MentionsHere          bool
 }
 
 type CreateSystemMessageRow struct {
@@ -156,7 +160,9 @@ type CreateSystemMessageRow struct {
 // CreateSystemMessage inserts a row that records an event in a channel
 // (internal/chat/system_messages.go): top-level and never a reply. data
 // is the kind's JSON, '{}' when it carries nothing. content is ” but
-// for a poll and its closing row, which keep the question there.
+// for a poll and its closing row, which keep the question there, and a
+// delivered reminder, which keeps its text and alone may set the two
+// mention flags.
 func (q *Queries) CreateSystemMessage(ctx context.Context, arg CreateSystemMessageParams) (CreateSystemMessageRow, error) {
 	row := q.db.QueryRow(ctx, createSystemMessage,
 		arg.ID,
@@ -168,6 +174,8 @@ func (q *Queries) CreateSystemMessage(ctx context.Context, arg CreateSystemMessa
 		arg.Data,
 		arg.Quiet,
 		arg.ReferenceMessageID,
+		arg.MentionsEntireChannel,
+		arg.MentionsHere,
 	)
 	var i CreateSystemMessageRow
 	err := row.Scan(
