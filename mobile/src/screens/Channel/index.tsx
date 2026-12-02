@@ -58,7 +58,7 @@ import TimePollForm from "./TimePollForm";
 import type { ChannelEngine } from "./channelEngine";
 import { channelMute } from "./headerActions";
 import { newestToRead, readShown } from "./readPass";
-import { threadRoute } from "./routes";
+import { pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
 import { useFlash } from "./useFlash";
@@ -105,7 +105,8 @@ import { useScrollRetry } from "./useScrollRetry";
 // mutes the channel, or unmutes it, as its row's menu on the Spaces tab
 // does (shown muted, and inert, in a muted space). A channel's title
 // is a button that grows into its menu (TitleMenu, ChannelTitleMenu):
-// the topic, and Mute, Search and Copy link. The
+// the topic, Mute, Search and Copy link, and Pinned messages, which
+// pushes the channel's pins (screens/Pins). The
 // menu, the quote, the edit and the refusals are useMessageActions',
 // shared with the thread; the layout is ComposerDock's. What is held and
 // what each answer and event does to it is the channel log's
@@ -229,6 +230,11 @@ export default function Channel({
       pushOnce(() =>
         router.push({ pathname: "/s/[id]/space/[spaceId]/search", params: { id: server.id, spaceId, c: channelId } }),
       ),
+    [pushOnce, router, server.id, spaceId, channelId],
+  );
+  // The channel's pinned messages.
+  const openPins = useCallback(
+    () => pushOnce(() => router.push(pinsRoute(server.id, spaceId, channelId))),
     [pushOnce, router, server.id, spaceId, channelId],
   );
   const openThread = useCallback((message: Message) => pushThread(message.id), [pushThread]);
@@ -566,6 +572,7 @@ export default function Channel({
                     channel={header.channel}
                     mute={mute}
                     search={search}
+                    pins={header.space ? { origin: server.origin, token, onPress: openPins } : undefined}
                     link={channelLink(server.origin, spaceId, channelId)}
                     onCopyFailed={actions.linkNotCopied}
                     close={close}

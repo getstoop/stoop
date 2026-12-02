@@ -228,7 +228,15 @@ import a screen; the screens themselves live in `src/screens`, so
   waiting and its "muted by its space"; Search, the header's; and Copy
   link, the channel's link as its row's menu on the Spaces tab copies
   it, with a refusal said in the channel's notice. Search and Copy link
-  close the menu. Where the card stands and what it says are
+  close the menu. Under the buttons, ruled off as a sheet's rows are,
+  is the Pinned messages row (`PinnedRow.tsx`): a pin, the words, how
+  many the channel keeps and a chevron; it closes the menu and pushes
+  the channel's pins (below). Nothing the channel's screen holds says
+  how many pins there are, so the row is drawn at once without the
+  number, the list is asked for as the menu opens, and the number
+  shows when it answers (0 included; none if the request fails). The
+  card never waits for it, and the row is the same height either way.
+  Where the card stands and what it says are
   `titleMenuRules.ts`. While the app is in a call, the call
   pill is a second row under it (`CallPill.tsx`, Voice below). The list
   scrolls under all of it, padded by the
@@ -855,8 +863,38 @@ import a screen; the screens themselves live in `src/screens`, so
   composer with the server's reason. A pinned message says "Pinned"
   with a small pin over its byline (`MessageRow`), as web's eyebrow
   does, in a channel and in a thread alike; a screen reader hears it
-  before the name. There is no list of a channel's pins on the phone
-  yet, and no pin in the header: those are follow-ups.
+  before the name.
+- Pinned messages, in the channel's title menu, pushes the channel's
+  pins (`s/[id]/space/[spaceId]/channel/[channelId]/pins`,
+  `src/screens/Pins`): web's pins panel as a screen, for every member
+  of a space channel (a direct message has no pins). The thread's
+  floating header with a plain title, "Pinned messages" over the
+  channel's name (a lock for a private one), and nothing at its right.
+  The list is `ListPinnedMessages`, most recently pinned first, all of
+  it (the server keeps at most fifty to a channel, so there are no
+  pages). A row (`PinRow.tsx`) is laid out as a search result: the
+  author's face, name and when (`core/dates` `shortDateTime`), the
+  words as the channel draws them, cut off after three lines under a
+  fade, a muted line per file, a poll or a delivered reminder as its
+  preview line, and "Pinned by" whoever did after a small pin
+  (`core/pins`, shared with web). A tap pushes the channel with
+  `?focus=` naming the message, so Back comes to the list again; that
+  is a second screen of the same channel over the first, sharing its
+  log, as a search result in a channel further down the stack already
+  is. There is no unpinning here: that stays in the message's menu.
+  The screen holds the channel's log too (`useChannelLog`), for the
+  channel's name, the session, and the channel's own loss. While the
+  list loads a skeleton stands in; an empty one says "Nothing pinned
+  yet.", with where to pin for a reader who may; the sign-in ended,
+  the channel gone and the server out of reach are said as the channel
+  says them, the last with Try again. The list is asked for again
+  whenever the screen comes back to the front and, while it is in
+  front, on every `message_pinned` for the channel (the event carries
+  the change, not the list, as web's panel treats it) and on Ready
+  after a reconnect (`usePins.ts`); a list already shown stays when
+  such a request can't reach the server. What it shows for what it
+  holds is `pinRules.ts`. The call pill is not drawn on this screen,
+  as it is not on the search's.
 - In an announcement channel, someone who can't post there
   (`core/permissions` `canPost`) has a card in the composer's place
   saying so in web's words (`src/screens/Channel/PostingClosed.tsx`),
@@ -2502,7 +2540,9 @@ faked in memory: Stop, Discard, the limit, a call joined, a covered
 screen, the background, a refusal, one recording at a time, a recording
 too short or with no file, a recorder that fails),
 the header's `titleMenuRules.ts` (where the title menu's card stands closed
-and open, and its words),
+and open, and its words), the Pinned messages screen's `pinRules.ts`
+(why its list failed, what is held after an answer, which state shows,
+a row's label),
 `alerts/loader.ts`, `alerts/store.ts`, `call/call.ts`, `call/callBar.ts`,
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,

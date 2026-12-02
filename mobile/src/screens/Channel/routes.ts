@@ -23,6 +23,14 @@ export function threadRoute(serverId: string, spaceId: string, channelId: string
     : { pathname: "/s/[id]/dm/[channelId]/thread/[rootId]", params: { id: serverId, channelId, rootId, ...at } };
 }
 
+// A space channel's pinned messages, pushed over it.
+export function pinsRoute(serverId: string, spaceId: string, channelId: string) {
+  return {
+    pathname: "/s/[id]/space/[spaceId]/channel/[channelId]/pins",
+    params: { id: serverId, spaceId, channelId },
+  } as const;
+}
+
 // A voice room; with `focus`, on its Chat side at that message.
 export function roomRoute(serverId: string, spaceId: string, channelId: string, focus?: string) {
   const at = focus ? { focus } : {};

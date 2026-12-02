@@ -56,3 +56,9 @@ export function muteWords(mute: Pick<HeaderMute, "muted" | "held">): string {
   if (mute.held) return "Muted";
   return mute.muted ? "Unmute" : "Mute";
 }
+
+// The Pinned messages row read aloud: with how many, once the list has
+// answered.
+export function pinnedRowLabel(count: number | undefined): string {
+  return count === undefined ? "Pinned messages" : `Pinned messages, ${count}`;
+}

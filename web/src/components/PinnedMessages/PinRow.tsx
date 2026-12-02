@@ -6,6 +6,7 @@ import type {
   MentionGroups,
   MentionMembers,
 } from "../../core/mentions";
+import { pinnedByName } from "../../core/pins";
 import { isPollRow } from "../../core/polls";
 import type { PinnedMessage } from "../../gen/stoop/chat/v1/pin_pb";
 import { Attachments } from "../Attachments";
@@ -44,8 +45,7 @@ export function PinRow({
   if (!message) return null;
   const who = message.author?.displayName || message.author?.username || "…";
   const when = message.createdAt ? timestampDate(message.createdAt) : null;
-  const pinnedBy =
-    pin.pinnedBy?.displayName || pin.pinnedBy?.username || "someone";
+  const pinnedBy = pinnedByName(pin);
   const pinnedAt = pin.pinnedAt ? timestampDate(pin.pinnedAt) : null;
   return (
     <div className="pin-row">

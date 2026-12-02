@@ -9,6 +9,7 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import ChannelAbout from "../Spaces/ChannelAbout";
 import { channelTopic } from "../Spaces/channelMenuRules";
 import type { HeaderMute, HeaderSearch } from "./headerActions";
+import PinnedRow from "./PinnedRow";
 import { muteWords } from "./titleMenuRules";
 
 // What the channel's title menu holds under its title (TitleMenu): the
@@ -17,12 +18,15 @@ import { muteWords } from "./titleMenuRules";
 // Search is the header's, and closes the menu; Copy link puts the
 // channel's link on the clipboard, as its row's menu on the Spaces tab
 // does, closes the menu, and says so (onCopyFailed) when the clipboard
-// refuses. A tap on the topic opens it in full (ChannelAbout) over the
-// menu, which is still open when the sheet has gone.
+// refuses. Under them, in a channel of a space, the Pinned messages row
+// (PinnedRow), which closes the menu and opens the channel's pins. A
+// tap on the topic opens it in full (ChannelAbout) over the menu, which
+// is still open when the sheet has gone.
 export default function ChannelTitleMenu({
   channel,
   mute,
   search,
+  pins,
   link,
   onCopyFailed,
   close,
@@ -31,6 +35,9 @@ export default function ChannelTitleMenu({
   mute: HeaderMute;
   // None where there is no space to search.
   search?: HeaderSearch;
+  // What the Pinned messages row asks the server with, and where its
+  // press goes; none where there are no pins.
+  pins?: { origin: string; token: string; onPress: () => void };
   // The channel's link.
   link: string;
   onCopyFailed: () => void;
@@ -95,6 +102,17 @@ export default function ChannelTitleMenu({
           onPress={copyLink}
         />
       </View>
+      {pins && (
+        <PinnedRow
+          origin={pins.origin}
+          token={pins.token}
+          channelId={channel.id}
+          onPress={() => {
+            close();
+            pins.onPress();
+          }}
+        />
+      )}
       {about && <ChannelAbout channel={channel} topic={topic} onClose={() => setAbout(false)} />}
     </View>
   );
