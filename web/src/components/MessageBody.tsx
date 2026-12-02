@@ -14,6 +14,7 @@ import {
   type Inline,
   type ListItem,
   parseMarkdown,
+  parseTokens,
 } from "../core/markdown";
 import {
   currentHandle,
@@ -33,7 +34,9 @@ import { MessageLink } from "./MessageLink";
 // for the person or group it names, read by ID, and a channel token a
 // link to the channel; text runs still go
 // through splitEveryone for @channel and @here. `highlight` (a search's
-// terms) marks matching words in those runs.
+// terms) marks matching words in those runs. `plain` content is not
+// Markdown (a delivered reminder): only its tokens are drawn, as mentions,
+// and the rest is its text as typed.
 export function MessageBody({
   content,
   members,
@@ -46,6 +49,7 @@ export function MessageBody({
   onGroup,
   channels = NO_CHANNELS,
   channelLinks = true,
+  plain = false,
 }: {
   content: string;
   // The people who can read the channel, by user ID.
@@ -68,8 +72,15 @@ export function MessageBody({
   // Whether a channel's pill opens it: not where the whole message is a
   // control of its own (a search result).
   channelLinks?: boolean;
+  plain?: boolean;
 }) {
-  const blocks = useMemo(() => parseMarkdown(content), [content]);
+  const blocks = useMemo(
+    (): Block[] =>
+      plain
+        ? [{ type: "lines", lines: [parseTokens(content)] }]
+        : parseMarkdown(content),
+    [content, plain],
+  );
   const origins = useServerOrigins();
   const text = (s: string): ReactNode =>
     splitEveryone(s, mentionsEntireChannel, mentionsHere).map((part, i) =>

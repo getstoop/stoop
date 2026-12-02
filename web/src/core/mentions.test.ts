@@ -334,6 +334,24 @@ describe("withTypedMentions", () => {
     expect(typed(picked)).toBe(picked);
     expect(typed(`${picked} @ada`)).toBe(`${picked} <@u:${ada}:ada>`);
   });
+
+  it("writes a picked mention whoever else shares its handle", () => {
+    const groupBea = { kind: "group" as const, id: twin, handle: "bea" };
+    expect(withTypedMentions("ask @Bea", names, [groupBea])).toBe(
+      `ask <@g:${twin}:bea>`,
+    );
+    // Picked before the names have loaded, as a reminder's opening text is.
+    const none = {
+      members: mentionMembers([]),
+      groups: mentionGroups([]),
+      channels: linkableChannels([]),
+    };
+    const sam = { kind: "person" as const, id: bea, handle: "sam" };
+    const den = { kind: "channel" as const, id: garden, handle: "den" };
+    expect(withTypedMentions("@sam in #den, #sam", none, [sam, den])).toBe(
+      `<@u:${bea}:sam> in <#${garden}:den>, #sam`,
+    );
+  });
 });
 
 describe("splitEveryone", () => {

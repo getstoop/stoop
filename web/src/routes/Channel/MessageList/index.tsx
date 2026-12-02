@@ -869,6 +869,9 @@ export function MessageList({
                       {...position}
                       measure={virtualizer.measureElement}
                       members={membersById}
+                      groups={groups}
+                      channels={linkable}
+                      myUserId={me?.id}
                       canDelete={mayDeleteReminder({
                         message: item.message,
                         myUserId: me?.id,
@@ -879,6 +882,7 @@ export function MessageList({
                       withDay={!!threadRootId}
                       rowIdPrefix={rowIdPrefix}
                       onCard={rows.showCard}
+                      onGroup={rows.showGroup}
                       onDelete={rows.removeReminder}
                     />
                   );

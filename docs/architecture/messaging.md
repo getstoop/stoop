@@ -734,7 +734,11 @@ the picker, or typing a handle in full that only one person or group
 has, makes a pill. The phone's field makes the pill as the handle's
 word ends (`typedMentionEnding` in `core/mentions.ts`, the editor's
 rule for a handle typed in full) and writes the token for any still
-words on send and save (`withTypedMentions`). Bots and hooks write them directly
+words on send and save (`withTypedMentions`). Web's reminder form
+holds a plain field: a pick from the composer's picker reads as its
+`@handle`, and on Set `withTypedMentions` writes the tokens, a picked
+mention winning over another with its handle
+([web.md](web.md) → Reminders). Bots and hooks write them directly
 ([integrations.md](integrations.md#mentions)).
 
 `mention_tokens.go` checks every token on send and edit:

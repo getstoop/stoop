@@ -20,13 +20,44 @@ import {
   parseLocalInput,
   yearAhead,
 } from "./dates";
+import { mentionText, mentionTokenAt, tokensAsText } from "./mentions";
 import {
   type PollTextProblem,
+  pollTextLength,
   pollTextProblem,
   trimPollText,
 } from "./pollForm";
 
+// The longest a reminder's text may be, counted as its reader sees it
+// (reminderTextLength).
 export const REMINDER_TEXT_MAX = 200;
+
+// A reminder's text may hold the message composer's mention tokens
+// (docs/architecture/messaging.md → Mentions). Its length is the one a
+// reader sees, as the server counts it: trimmed, each token as its
+// @handle or #name, each character (code point) once.
+export const reminderTextLength = (text: string): number =>
+  pollTextLength(tokensAsText(text));
+
+// The longest start of text that is at most max long as reminderTextLength
+// counts it: a token is kept whole or left out, never cut.
+function cutShown(text: string, max: number): string {
+  let out = "";
+  let shown = 0;
+  let rest = text;
+  while (rest) {
+    const token = rest[0] === "<" ? mentionTokenAt(rest) : null;
+    const piece = token
+      ? rest.slice(0, token.length)
+      : String.fromCodePoint(rest.codePointAt(0) ?? 0);
+    const counts = token ? [...mentionText(token.mention)].length : 1;
+    if (shown + counts > max) break;
+    out += piece;
+    shown += counts;
+    rest = rest.slice(piece.length);
+  }
+  return out;
+}
 
 // The nearest a picked time may be, as the server judges it.
 export const REMINDER_MIN_LEAD_MS = 60_000;
@@ -104,10 +135,11 @@ export type ReminderForm = {
 };
 
 // A form as it opens: nothing chosen, and the text given (the words typed
-// after /remind), trimmed and cut to the longest the server takes.
+// after /remind, mention tokens and all), trimmed and cut to the longest
+// the server takes.
 export function newReminderForm(text = ""): ReminderForm {
   return {
-    text: [...trimPollText(text)].slice(0, REMINDER_TEXT_MAX).join(""),
+    text: cutShown(trimPollText(text), REMINDER_TEXT_MAX),
     choice: null,
     custom: "",
   };
@@ -192,12 +224,13 @@ export type ReminderFormCheck = {
   canSet: boolean;
 };
 
-// Both fields judged at once, the text as the server would.
+// Both fields judged at once, the text as the server would: as its
+// reader sees it, so its length is reminderTextLength's.
 export function checkReminderForm(
   form: ReminderForm,
   now: Date,
 ): ReminderFormCheck {
-  const text = pollTextProblem(form.text, REMINDER_TEXT_MAX);
+  const text = pollTextProblem(tokensAsText(form.text), REMINDER_TEXT_MAX);
   const at = reminderTime(form, now);
   const when =
     at && form.choice === "custom" ? reminderTimeProblem(at, now) : null;

@@ -394,6 +394,20 @@ describe("systemLine", () => {
     expect(isHiddenSystemRow(reminder)).toBe(false);
   });
 
+  it("says a reminder's mentions as their handles", () => {
+    const reminder = row(
+      { case: "reminder", value: {} },
+      {
+        quiet: false,
+        content:
+          "Call <@u:11111111-1111-4111-8111-111111111111:sam> in <#22222222-2222-4222-8222-222222222222:general>",
+      },
+    );
+    expect(said(reminder)?.text).toBe(
+      "Reminder from Maya Okafor: Call @sam in #general",
+    );
+  });
+
   // A kind added to the wire must get its wording here.
   it("has wording for every kind the wire has", () => {
     const cases = SystemEventSchema.fields.map((field) => field.localName);

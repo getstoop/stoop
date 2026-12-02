@@ -225,10 +225,20 @@ export interface MentionNames {
 // the patterns can't match into (an "@" is followed by a one-letter kind,
 // a "#" by an ID too long for a name). Code, spoilers and links' words
 // are not told apart: a token there is saved as text by the server.
+// picked are mentions chosen from a picker into a plain field (web's
+// reminder form): a handle one of them has is that one, whoever else
+// shares it or whether or not the names have loaded.
 export function withTypedMentions(
   text: string,
   { members, groups, channels }: MentionNames,
+  picked: readonly MentionRef[] = [],
 ): string {
+  const pick = (handle: string, channel: boolean) => {
+    const lower = handle.toLowerCase();
+    return picked.find(
+      (ref) => ref.handle === lower && (ref.kind === "channel") === channel,
+    );
+  };
   const addresses = [...text.matchAll(ADDRESS)].map((match) => [
     match.index,
     match.index + match[0].length,
@@ -236,11 +246,11 @@ export function withTypedMentions(
   const typed = [
     ...[...text.matchAll(TYPED_HANDLE)].map((match) => ({
       match,
-      ref: soleMention(match[2], members, groups),
+      ref: pick(match[2], false) ?? soleMention(match[2], members, groups),
     })),
     ...[...text.matchAll(TYPED_CHANNEL)].map((match) => ({
       match,
-      ref: soleChannel(match[2], channels),
+      ref: pick(match[2], true) ?? soleChannel(match[2], channels),
     })),
   ];
   const replacements: { start: number; end: number; ref: MentionRef }[] = [];
