@@ -37,7 +37,7 @@ func TestEachRuleSkips(t *testing.T) {
 			item.Kind = chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY
 		}},
 		{"live socket", func(bench *rig, _ *chatv1.ActivityItem) { bench.sockets.connected[bench.sessionID] = true }},
-		{"active elsewhere", func(bench *rig, _ *chatv1.ActivityItem) { bench.sockets.active["session:laptop"] = true }},
+		{"active elsewhere", func(bench *rig, _ *chatv1.ActivityItem) { bench.sockets.active["session:laptop"] = bench.user }},
 		{"expired session", func(bench *rig, _ *chatv1.ActivityItem) { bench.accounts.expired[bench.sessionID] = true }},
 		// Deactivated, its session row not yet revoked.
 		{"deactivated account", func(bench *rig, _ *chatv1.ActivityItem) { bench.accounts.deactivated = true }},
@@ -119,11 +119,14 @@ func TestActiveElsewhere(t *testing.T) {
 
 	// The laptop in use with its socket open: the phone is skipped for
 	// the use, the laptop for its socket.
-	bench.sockets.active[laptopSession] = true
+	bench.sockets.active[laptopSession] = bench.user
 	bench.sockets.connected[laptopSession] = true
 	if to := heard(); len(to) != 0 {
 		t.Errorf("laptop in use: queued for %v, want none", to)
 	}
+
+	// Someone else's use quiets nobody here.
+	bench.sockets.active["session:other"] = "0193a5b2-0000-7000-8000-00000000ffff"
 
 	// Its own use alone does not skip a device: only its socket does.
 	delete(bench.sockets.connected, laptopSession)
