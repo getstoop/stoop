@@ -1,18 +1,19 @@
 import type { Member } from "@stoop/gen/stoop/chat/v1/member_pb";
 import { useIsFocused } from "expo-router";
-import { type ReactNode, useCallback, useMemo } from "react";
-import { SectionList, StyleSheet, Text, View } from "react-native";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { SectionList, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { presenceOf } from "../../realtime/presence";
 import { usePresenceRoster } from "../../realtime/RealtimeProvider";
 import type { SavedServer } from "../../servers";
-import { type Theme, tokens, useTheme } from "../../theme";
+import { type Theme, useTheme } from "../../theme";
 import ChannelOutcome from "../Channel/ChannelOutcome";
 import EdgeFade from "../Channel/EdgeFade";
 import ScreenHeader, { useHeaderClearance } from "../Channel/ScreenHeader";
 import { useChannelLog } from "../Channel/useChannelLog";
+import GroupHeading from "./GroupHeading";
 import MemberRow from "./MemberRow";
-import { type MemberSection, memberSections, membersView } from "./memberRules";
+import { type MemberSection, memberSections, membersView, shownRoster } from "./memberRules";
 import MembersSkeleton from "./MembersSkeleton";
 import MembersTitle from "./MembersTitle";
 import { useMembers } from "./useMembers";
@@ -24,7 +25,9 @@ import { useMembers } from "./useMembers";
 // floating header, with a plain title and nothing at the right, over
 // the list. Who is online is read from the socket's roster, so a row
 // changes its dot and its group as people come and go with nothing
-// asked of the server again; the list itself is kept current by
+// asked of the server again, and while the socket has no roster to give
+// (back from the background, dropped) the last one it gave stays
+// (memberRules shownRoster); the list itself is kept current by
 // useMembers. A row takes no touch. This screen holds the channel's log
 // too, for its name, the session and its own loss (useChannelLog).
 // While the list loads its skeleton stands in; the sign-in ended, the
@@ -55,7 +58,11 @@ export default function Members({
     header?.channel.private,
     focused,
   );
-  const roster = usePresenceRoster(server.id);
+  const live = usePresenceRoster(server.id);
+  // The last roster the socket gave, for while it has none.
+  const [held, setHeld] = useState(live);
+  if (live && live !== held) setHeld(live);
+  const roster = shownRoster(live, held);
   const view = membersView(outcome, !!header, load);
   const sections = useMemo(() => memberSections(load.members ?? [], roster), [load.members, roster]);
   const myUserId = header?.myUserId ?? "";
@@ -121,18 +128,7 @@ function memberKey(member: Member) {
 }
 
 function renderHeading({ section }: { section: MemberSection }) {
-  return <Heading title={section.title} />;
-}
-
-// A group's heading: its label and count, in the small capitals of a
-// section's title.
-function Heading({ title }: { title: string }) {
-  const styles = makeStyles(useTheme());
-  return (
-    <Text style={styles.heading} accessibilityRole="header">
-      {title}
-    </Text>
-  );
+  return <GroupHeading title={section.title} />;
 }
 
 function makeStyles(theme: Theme) {
@@ -140,16 +136,6 @@ function makeStyles(theme: Theme) {
     screen: {
       flex: 1,
       backgroundColor: theme.surface,
-    },
-    heading: {
-      paddingHorizontal: 16,
-      paddingTop: 14,
-      paddingBottom: 6,
-      color: theme.textMuted,
-      fontSize: tokens.textXs,
-      fontWeight: "600",
-      letterSpacing: 0.6,
-      textTransform: "uppercase",
     },
   });
 }

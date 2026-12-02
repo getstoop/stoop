@@ -12,6 +12,7 @@ import {
   membersView,
   NO_LIST,
   roleBadge,
+  shownRoster,
   staleAfter,
 } from "./memberRules";
 
@@ -128,6 +129,36 @@ describe("memberSections", () => {
   it("never lists a bot as online", () => {
     const sections = memberSections([bot("kuma")], { kuma: { dnd: false, mobile: false } });
     expect(sections.map((section) => section.key)).toEqual(["bots"]);
+  });
+});
+
+describe("shownRoster", () => {
+  const live = { ada: { dnd: false, mobile: false } };
+  const held = { bea: { dnd: false, mobile: false } };
+
+  it("is the socket's while it has one", () => {
+    expect(shownRoster(live, held)).toBe(live);
+    expect(shownRoster(live, undefined)).toBe(live);
+  });
+
+  it("is the last one known while the socket has none", () => {
+    expect(shownRoster(undefined, held)).toBe(held);
+  });
+
+  it("is none before any has been known", () => {
+    expect(shownRoster(undefined, undefined)).toBeUndefined();
+  });
+
+  it("keeps the groups and counts through a dropped socket", () => {
+    const members = [member("ada"), member("bea")];
+    const before = memberSections(members, shownRoster(live, undefined));
+    const during = memberSections(members, shownRoster(undefined, live));
+    expect(during).toEqual(before);
+    expect(during.map((section) => section.title)).toEqual(["Online · 1", "Offline · 1"]);
+  });
+
+  it("takes an empty roster as known: nobody is online", () => {
+    expect(shownRoster({}, held)).toEqual({});
   });
 });
 

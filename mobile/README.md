@@ -935,8 +935,12 @@ import a screen; the screens themselves live in `src/screens`, so
   handle, role and presence (`memberRowLabel`). Who is online is the
   socket's whole roster for the server (`usePresenceRoster`), so a
   dot, and the group a person is in, change as people come and go with
-  nothing asked of the server; before the socket has said, everyone is
-  under Offline with no dot. The list is a `SectionList` of memoized
+  nothing asked of the server. While the socket has no roster to give
+  (the app back from the background, the socket dropped, a reconnect
+  not yet answered) the screen keeps the last one it was given
+  (`memberRules.ts` `shownRoster`), so the list does not fall to Offline
+  and come back; only before any has been known is everyone under
+  Offline with no dot. A group's heading is `GroupHeading.tsx`. The list is a `SectionList` of memoized
   rows keyed by user. It is asked for again whenever the screen comes
   back to the front and, while it is in front, on the events web's
   member queries go stale on: `member_joined`, `member_role_changed`,
@@ -2600,8 +2604,8 @@ which events ask for the list again, when a row's words are cut, a
 row's label),
 the Members screen's `memberRules.ts` (what is held after an answer,
 which state shows, which events ask for the list again and that
-presence never does, the groups with their counts, the role badge, a
-row's label),
+presence never does, the roster held while the socket has none, the
+groups with their counts, the role badge, a row's label),
 `alerts/loader.ts`, `alerts/store.ts`, `call/call.ts`, `call/callBar.ts`,
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,

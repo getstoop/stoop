@@ -72,6 +72,18 @@ export function staleAfter(
   }
 }
 
+// The roster the list is grouped and dotted by: the socket's, or, while
+// it has none to give (the app back from the background, the socket
+// dropped, a reconnect not yet answered), the last one it gave this
+// screen (`held`), so the list does not fall to Offline and come back.
+// Before any has been known there is none, and nobody is online.
+export function shownRoster(
+  live: PresenceRoster | undefined,
+  held: PresenceRoster | undefined,
+): PresenceRoster | undefined {
+  return live ?? held;
+}
+
 export type MemberSection = { key: string; title: string; data: Member[] };
 
 // The list in web's groups (core/members), each under its heading with
