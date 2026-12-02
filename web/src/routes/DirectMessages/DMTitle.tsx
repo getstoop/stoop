@@ -2,13 +2,14 @@ import { useDirectMessages } from "../../api/dms";
 import { useMe } from "../../api/queries";
 import { AvatarStack } from "../../components/AvatarStack";
 import { DeletedMark } from "../../components/DeletedMark";
+import { Tooltip } from "../../components/Tooltip";
 import {
   dmFaces,
   dmIsGroup,
   dmIsNotes,
   dmOther,
+  dmPeople,
   dmTitle,
-  personName,
 } from "../../core/dms";
 import { presenceClass, presenceLabel } from "../../core/presence";
 import { useConnectionStore } from "../../stores/connection";
@@ -33,31 +34,32 @@ export function DMTitle({ channelId }: { channelId: string }) {
   if (!dm) return <span className="channel-hash">…</span>;
   const title = dmTitle(dm, me?.id);
   return (
-    <span className="dm-title">
-      <AvatarStack people={dmFaces(dm, me?.id)} name={title} size="small">
-        {other && (
-          <span
-            className={`online-dot ${presenceClass(isOnline, dnd, mobile)}`}
-            role="img"
-            aria-label={presenceLabel(isOnline, dnd, mobile)}
-          />
+    // A group's title stops at "and 4 others": resting on it names
+    // everyone, in the words the list row's tooltip uses.
+    <Tooltip text={group ? dmPeople(dm, me?.id) : undefined} side="bottom">
+      <span className="dm-title">
+        <AvatarStack people={dmFaces(dm, me?.id)} name={title} size="small">
+          {other && (
+            <span
+              className={`online-dot ${presenceClass(isOnline, dnd, mobile)}`}
+              role="img"
+              aria-label={presenceLabel(isOnline, dnd, mobile)}
+            />
+          )}
+        </AvatarStack>
+        <span className="channel-title">{title}</span>
+        {other && <DeletedMark deleted={other.deleted} />}
+        {group ? (
+          <span className="muted dm-handle">
+            {dm.participants.length} people
+          </span>
+        ) : (
+          other &&
+          !dmIsNotes(dm) && (
+            <span className="muted dm-handle">@{other.username}</span>
+          )
         )}
-      </AvatarStack>
-      <span className="channel-title">{title}</span>
-      {other && <DeletedMark deleted={other.deleted} />}
-      {group ? (
-        <span
-          className="muted dm-handle"
-          title={dm.participants.map(personName).join(", ")}
-        >
-          {dm.participants.length} people
-        </span>
-      ) : (
-        other &&
-        !dmIsNotes(dm) && (
-          <span className="muted dm-handle">@{other.username}</span>
-        )
-      )}
-    </span>
+      </span>
+    </Tooltip>
   );
 }

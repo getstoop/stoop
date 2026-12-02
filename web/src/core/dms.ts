@@ -72,6 +72,14 @@ export function dmTitle(dm: DirectMessage, meId: string | undefined): string {
   return name || "…";
 }
 
+// Everyone a conversation is with, in full: what a list row's tooltip
+// says when its title is cut short or stops at "and 3 others".
+export function dmPeople(dm: DirectMessage, meId: string | undefined): string {
+  if (!dmIsGroup(dm)) return dmTitle(dm, meId);
+  const names = dmOthers(dm, meId).map(personName).filter(Boolean);
+  return names.length > 0 ? names.join(", ") : dmTitle(dm, meId);
+}
+
 // The one or two faces a conversation shows: the other person, or the
 // first two of a group.
 export function dmFaces(
@@ -117,6 +125,17 @@ export function dmPreview(dm: DirectMessage, meId: string | undefined): string {
   const who = personName(last.author);
   if (dmIsGroup(dm) && who) return `${who}: ${last.preview}`;
   return last.preview;
+}
+
+// Web's list row under the name: the preview, or a placeholder in a
+// conversation nobody has written in yet, so the row keeps its two lines.
+// The phone's row leaves that line empty, so it calls dmPreview.
+export function dmRowPreview(
+  dm: DirectMessage,
+  meId: string | undefined,
+): string {
+  if (!dm.lastMessage) return "No messages yet";
+  return dmPreview(dm, meId);
 }
 
 // When a conversation last moved, where a row has room for a word: the
