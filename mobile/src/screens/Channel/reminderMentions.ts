@@ -25,14 +25,18 @@ export function openingForm(text: string): { form: ReminderForm; picked: Mention
 
 // A pick from the mention list put in the field (core/mentionPicks
 // pickReplace): the `count` characters before the caret replaced by the
-// mention's words, if any, and `text`, less its space when one already
-// follows (as web's form); the caret after them.
+// mention's words, if any, and `text`. Where a space already follows,
+// the pick's own space is left out and the caret goes after the one
+// there (as web's form), so the query is over either way and the list
+// shuts. The words come back unchanged when the pick names what is
+// already typed in full before a space.
 export function replaceInField(words: string, caret: number, edit: Replace): { words: string; caret: number } {
   const start = Math.max(0, caret - edit.count);
   const after = words.slice(caret);
-  const text = edit.text === " " && /^\s/.test(after) ? "" : edit.text;
+  const spaced = edit.text.endsWith(" ") && /^\s/.test(after);
+  const text = spaced ? edit.text.slice(0, -1) : edit.text;
   const put = (edit.mention ? mentionText(edit.mention) : "") + text;
-  return { words: words.slice(0, start) + put + after, caret: start + put.length };
+  return { words: words.slice(0, start) + put + after, caret: start + put.length + (spaced ? 1 : 0) };
 }
 
 // Whether the caret is after an unclosed ` or || on the line: the server

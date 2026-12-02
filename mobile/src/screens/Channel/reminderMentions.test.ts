@@ -18,15 +18,39 @@ describe("the reminder field", () => {
     ]);
   });
 
-  it("puts a pick from the list in place of the query, the caret after it", () => {
-    const before = "ask @ca";
-    const query = mentionQueryAt(before, before.length);
-    const edit = pickReplace(before, query?.start ?? 0, { kind: "member", member: casey });
-    expect(replaceInField(before, before.length, edit)).toEqual({ words: "ask @casey ", caret: 11 });
-    // A space already after the caret is not doubled.
-    expect(replaceInField(`${before} about it`, before.length, edit)).toEqual({
-      words: "ask @casey about it",
-      caret: 10,
+  // What the list would be open for after the pick: the query before
+  // the caret, if any.
+  const queryAfter = ({ words, caret }: { words: string; caret: number }) => mentionQueryAt(words.slice(0, caret), caret);
+  const pickCasey = (before: string) =>
+    pickReplace(before, mentionQueryAt(before, before.length)?.start ?? 0, { kind: "member", member: casey });
+
+  it("puts a pick at the end in place of the query, the caret after its space", () => {
+    const picked = replaceInField("ask @ca", 7, pickCasey("ask @ca"));
+    expect(picked).toEqual({ words: "ask @casey ", caret: 11 });
+    expect(queryAfter(picked)).toBeNull();
+  });
+
+  it("uses the space already there, the caret after it", () => {
+    const picked = replaceInField("ask @ca about it", 7, pickCasey("ask @ca"));
+    expect(picked).toEqual({ words: "ask @casey about it", caret: 11 });
+    expect(queryAfter(picked)).toBeNull();
+  });
+
+  it("leaves the words as they are for a handle already typed in full", () => {
+    const picked = replaceInField("ask @casey about it", 10, pickCasey("ask @casey"));
+    expect(picked).toEqual({ words: "ask @casey about it", caret: 11 });
+    expect(queryAfter(picked)).toBeNull();
+  });
+
+  it("puts @channel in as words, without doubling a space", () => {
+    const everyone = { kind: "member" as const, member: { userId: "channel", username: "channel" } as Member };
+    expect(replaceInField("hey @ch", 7, pickReplace("hey @ch", 4, everyone))).toEqual({
+      words: "hey @channel ",
+      caret: 13,
+    });
+    expect(replaceInField("hey @ch now", 7, pickReplace("hey @ch", 4, everyone))).toEqual({
+      words: "hey @channel now",
+      caret: 13,
     });
   });
 

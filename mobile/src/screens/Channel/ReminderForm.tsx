@@ -130,7 +130,7 @@ export default function ReminderForm({
   // The field's selection, for the @handle or #name before the caret.
   const [selection, setSelection] = useState(() => ({ start: form.text.length, end: form.text.length }));
   // Where a pick leaves the caret, put there once the words are in.
-  const caretTo = useRef<number | null>(null);
+  const caretTo = useRef<{ text: string; caret: number } | null>(null);
   // Opened with words: When is next, so the keyboard stays down.
   const [startsFilled] = useState(form.text !== "");
   const [now, setNow] = useState(() => new Date());
@@ -169,15 +169,24 @@ export default function ReminderForm({
     const next = replaceInField(form.text, selection.end, edit);
     const mention = edit.mention;
     if (mention) setPicked((current) => [...current, mention]);
-    caretTo.current = next.caret;
+    // The caret moves past the pick, which ends the query and shuts the
+    // list. With new words it is put there once they are in (below);
+    // with the same words, at once, so nothing is left waiting for a
+    // later edit.
     setSelection({ start: next.caret, end: next.caret });
+    if (next.words === form.text) {
+      caretTo.current = null;
+      input.current?.setSelection(next.caret, next.caret);
+      return;
+    }
+    caretTo.current = { text: next.words, caret: next.caret };
     change((current) => withText(current, next.words));
   };
   useEffect(() => {
-    const caret = caretTo.current;
-    if (caret === null) return;
+    const pending = caretTo.current;
     caretTo.current = null;
-    input.current?.setSelection(caret, caret);
+    // Only for the words that pick put in, never a later edit's.
+    if (pending && pending.text === form.text) input.current?.setSelection(pending.caret, pending.caret);
   }, [form.text]);
   // No list over a selection, nor in code or a spoiler, where the server
   // keeps a token as words.

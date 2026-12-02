@@ -56,7 +56,7 @@ export default memo(function ReminderRow({
   const name = authorName(message.author);
   const created = message.createdAt ? timestampDate(message.createdAt) : undefined;
   const time = created ? messageTime(created, card) : "";
-  const hold = onLongPress && (() => onLongPress(message));
+  const hold = useMemo(() => onLongPress && (() => onLongPress(message)), [onLongPress, message]);
   const links = useContext(ChannelLinksContext);
   const lines = useMemo(() => [tokenLine(message.content)], [message.content]);
   const words = spoken(lines, () => false, "", (ref) => mentionWords(ref, links?.channels));
