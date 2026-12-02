@@ -1241,9 +1241,11 @@ typed opens the composer's own mention list (`useMentionQuery`,
 `MentionList.tsx`, the same candidates the composer offers there) right
 under the field, inside the sheet, so it sits over the keyboard; as it
 opens the fields scroll to put the text's field at their top. A tap
-picks, as in the composer. No list opens after an unclosed `` ` `` or
-`||` on the line, as on web, since the server keeps a token in code or
-a spoiler as words. The field stays a plain one-line field, so a
+picks, as in the composer. No list opens in code or a spoiler still
+open (escapes and code read as web reads them, `insideCodeOrSpoiler`),
+since the server keeps a token there as words. A mention handed over
+right against a word gets a space after it, so it reads back as the
+same handle. The field stays a plain one-line field, so a
 mention in it reads as its `@handle` or `#name`, never a token: the
 mentions picked are kept beside it (`reminderMentions.ts`), and as Set
 is pressed `withTypedMentions` (core, web's form uses it too) makes

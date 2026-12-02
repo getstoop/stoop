@@ -1,6 +1,6 @@
 import { parseTokens } from "@stoop/core/markdown";
 import type { Replace } from "@stoop/core/mentionPicks";
-import { type MentionRef, mentionText, tokensAsText } from "@stoop/core/mentions";
+import { type MentionRef, mentionText } from "@stoop/core/mentions";
 import { newReminderForm, type ReminderForm, withText } from "@stoop/core/reminderForm";
 
 // The reminder form's text field and its mentions (ReminderForm,
@@ -12,15 +12,30 @@ import { newReminderForm, type ReminderForm, withText } from "@stoop/core/remind
 // and the composer use) makes each handle typed in full its token, the
 // latest pick of it first.
 
+// What would run on into a handle or a channel's name after it.
+const RUNS_ON = /^[a-z0-9_-]/i;
+
 // The form as it opens with a text that may hold tokens (web's
 // openingForm): cut to the limit by shown length, each token as its
-// words, and the mentions it held kept as picked.
+// words, and the mentions it held kept as picked. A mention right
+// against a word (a pill, then "_ops") gets a space after it, or the two
+// would read back as one longer handle.
 export function openingForm(text: string): { form: ReminderForm; picked: MentionRef[] } {
   const opened = newReminderForm(text);
-  return {
-    form: withText(opened, tokensAsText(opened.text)),
-    picked: parseTokens(opened.text).flatMap((part) => (part.type === "mention" ? [part.mention] : [])),
-  };
+  const parts = parseTokens(opened.text);
+  const picked: MentionRef[] = [];
+  let shown = "";
+  parts.forEach((part, index) => {
+    if (part.type === "mention") {
+      picked.push(part.mention);
+      shown += mentionText(part.mention);
+      const next = parts[index + 1];
+      if (next?.type === "text" && RUNS_ON.test(next.text)) shown += " ";
+    } else if (part.type === "text") {
+      shown += part.text;
+    }
+  });
+  return { form: withText(opened, shown), picked };
 }
 
 // A pick from the mention list put in the field (core/mentionPicks
@@ -39,8 +54,23 @@ export function replaceInField(words: string, caret: number, edit: Replace): { w
   return { words: words.slice(0, start) + put + after, caret: start + put.length + (spaced ? 1 : 0) };
 }
 
-// Whether the caret is after an unclosed ` or || on the line: the server
-// saves a token there as text that names nobody, so no list is offered
-// there, as on web.
-export const insideCodeOrSpoiler = (before: string): boolean =>
-  before.split("`").length % 2 === 0 || before.split("||").length % 2 === 0;
+// Whether the caret, at the end of `before`, is in code or a spoiler
+// still open (web's markup.ts): the server saves a token there as text
+// that names nobody, so no list is offered there. A "\\" escapes the
+// next character, and nothing in code is a marker.
+export function insideCodeOrSpoiler(before: string): boolean {
+  let code = false;
+  let spoiler = false;
+  for (let index = 0; index < before.length; index++) {
+    const char = before[index];
+    if (!code && char === "\\") {
+      index++;
+    } else if (char === "`") {
+      code = !code;
+    } else if (!code && char === "|" && before[index + 1] === "|") {
+      spoiler = !spoiler;
+      index++;
+    }
+  }
+  return code || spoiler;
+}

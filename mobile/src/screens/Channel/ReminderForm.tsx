@@ -83,8 +83,8 @@ const REVEAL_DELAY_MS = 250;
 // are kept beside it; as Set is pressed each handle typed in full
 // becomes its token, the latest pick of it first (core/mentions
 // withTypedMentions), and the length is judged as it shows
-// (core/reminderForm). No list opens after an unclosed ` or || on the
-// line, where the server keeps a token as words.
+// (core/reminderForm). No list opens in code or a spoiler still open
+// (insideCodeOrSpoiler), where the server keeps a token as words.
 export default function ReminderForm({
   channelId,
   where,

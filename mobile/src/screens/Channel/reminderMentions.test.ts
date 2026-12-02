@@ -59,5 +59,14 @@ describe("the reminder field", () => {
     expect(insideCodeOrSpoiler("see ||@ca")).toBe(true);
     expect(insideCodeOrSpoiler("code `x` then @ca")).toBe(false);
     expect(insideCodeOrSpoiler("ask @ca")).toBe(false);
+    // No marker in code or after an escape.
+    expect(insideCodeOrSpoiler("Check `||` with @ca")).toBe(false);
+    expect(insideCodeOrSpoiler("a \\` b @ca")).toBe(false);
+    expect(insideCodeOrSpoiler("a \\|| b @ca")).toBe(false);
+  });
+
+  it("keeps an opening mention apart from a word right after it", () => {
+    const opened = openingForm(`ping <@u:${CASEY}:casey>_ops now`);
+    expect(opened.form.text).toBe("ping @casey _ops now");
   });
 });
