@@ -66,7 +66,7 @@ export const MessageRow = memo(function MessageRow({
   alsoSentTo,
 }: {
   message: Message;
-  // Same author within the minute: no avatar or author line.
+  // Runs on from the message before (core/grouping): no avatar or author line.
   continued: boolean;
   // Its place in the virtualised list: the item index the virtualiser
   // measures it under, and its offset in the list's body. Absent on a row
