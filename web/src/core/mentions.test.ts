@@ -352,6 +352,17 @@ describe("withTypedMentions", () => {
       `<@u:${bea}:sam> in <#${garden}:den>, #sam`,
     );
   });
+
+  it("writes the latest pick of a handle", () => {
+    const groupBea = { kind: "group" as const, id: twin, handle: "bea" };
+    const personBea = { kind: "person" as const, id: bea, handle: "bea" };
+    expect(withTypedMentions("@bea", names, [groupBea, personBea])).toBe(
+      `<@u:${bea}:bea>`,
+    );
+    expect(withTypedMentions("@bea", names, [personBea, groupBea])).toBe(
+      `<@g:${twin}:bea>`,
+    );
+  });
 });
 
 describe("splitEveryone", () => {

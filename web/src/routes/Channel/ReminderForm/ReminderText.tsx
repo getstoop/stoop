@@ -1,6 +1,7 @@
 import {
   type KeyboardEvent,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -10,7 +11,10 @@ import {
   controlAttrs,
   type FieldControl,
 } from "../../../components/fieldControl";
-import { MentionPicker } from "../../../components/MentionPicker";
+import {
+  MentionPicker,
+  mentionOptionId,
+} from "../../../components/MentionPicker";
 import {
   candidateMention,
   channelCandidates,
@@ -76,6 +80,7 @@ export function ReminderText({
   onPick: (mention: MentionRef) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
   const [query, setQuery] = useState<Query | null>(null);
   const [selected, setSelected] = useState(0);
   // Where the caret goes once a pick's words are in the field.
@@ -132,8 +137,11 @@ export function ReminderText({
       : candidate.kind === "member"
         ? `@${candidate.member.username}`
         : "";
+    // A space after it, unless one is already there.
+    const after = value.slice(caret);
+    const space = after.startsWith(" ") ? "" : " ";
     caretAfter.current = query.start + words.length + 1;
-    onChange(`${value.slice(0, query.start)}${words} ${value.slice(caret)}`);
+    onChange(`${value.slice(0, query.start)}${words}${space}${after}`);
     if (mention) onPick(mention);
     setQuery(null);
   };
@@ -146,6 +154,11 @@ export function ReminderText({
     }
     const count = candidates.length;
     if (count === 0) return;
+    // Shift+Tab goes back out of the field as it would with no list.
+    if (event.key === "Tab" && event.shiftKey) {
+      setQuery(null);
+      return;
+    }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : count - 1;
@@ -162,11 +175,21 @@ export function ReminderText({
     }
   };
 
+  const open = candidates.length > 0;
   return (
     <div className="reminder-text-field">
       <input
         {...controlAttrs(control)}
         ref={inputRef}
+        // The list's state for a screen reader: whether it is open and
+        // which row Enter would pick.
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-activedescendant={
+          open ? mentionOptionId(listId, selected) : undefined
+        }
         name="reminder-text"
         value={value}
         placeholder="What should everyone remember?"
@@ -193,6 +216,7 @@ export function ReminderText({
         candidates={candidates}
         selected={selected}
         onPick={pick}
+        listId={listId}
       />
     </div>
   );

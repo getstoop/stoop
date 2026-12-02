@@ -52,7 +52,7 @@ test("set, undo, and a reminder posted for the channel", async ({
   const composer = B.locator(COMPOSER);
   const options = B.locator(".command-list .command-option");
   const form = B.getByRole("dialog", { name: "Set a reminder" });
-  const text = form.getByRole("textbox", { name: "Reminder" });
+  const text = form.getByRole("combobox", { name: "Reminder" });
   const set = form.getByRole("button", { name: "Set reminder" });
   const when = (name: string | RegExp) => form.getByRole("radio", { name });
   const picked = form.getByLabel("Date and time", { exact: true });
@@ -639,7 +639,7 @@ test("a reminder's mentions are real", async ({ browser }) => {
   await signIn(B, tokens.bea);
   const composer = B.locator(COMPOSER);
   const form = B.getByRole("dialog", { name: "Set a reminder" });
-  const text = form.getByRole("textbox", { name: "Reminder" });
+  const text = form.getByRole("combobox", { name: "Reminder" });
   const picker = form.locator(".mention-picker");
   const sent = () =>
     B.waitForRequest("**/stoop.chat.v1.ChatService/CreateReminder");
@@ -667,10 +667,17 @@ test("a reminder's mentions are real", async ({ browser }) => {
   );
   await expect(form).toHaveCount(0);
 
-  // ---- /remind with a mention typed in the composer: the form shows its
-  // handle and sends its token.
+  // ---- /remind with a mention picked in the composer: the composer hands
+  // over its token, and the form shows its handle and sends the token.
   await composer.click();
-  await composer.pressSequentially(`/remind ping @${ada}`);
+  await composer.pressSequentially("/remind ping @ada");
+  await expect(B.locator(".composer .mention-picker .option")).toHaveCount(1);
+  await B.keyboard.press("Enter");
+  await expect(
+    B.locator(".composer .mention"),
+    "a pill in the composer",
+  ).toContainText(`@${ada}`);
+  // The command list is back over the words; Escape shuts it.
   await B.keyboard.press("Escape");
   await B.keyboard.press("Enter");
   await expect(text).toHaveValue(`ping @${ada}`);

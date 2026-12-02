@@ -226,8 +226,9 @@ export interface MentionNames {
 // a "#" by an ID too long for a name). Code, spoilers and links' words
 // are not told apart: a token there is saved as text by the server.
 // picked are mentions chosen from a picker into a plain field (web's
-// reminder form): a handle one of them has is that one, whoever else
-// shares it or whether or not the names have loaded.
+// reminder form), oldest first: a handle one of them has is the latest
+// one picked with it, whoever else shares it or whether or not the names
+// have loaded.
 export function withTypedMentions(
   text: string,
   { members, groups, channels }: MentionNames,
@@ -235,9 +236,13 @@ export function withTypedMentions(
 ): string {
   const pick = (handle: string, channel: boolean) => {
     const lower = handle.toLowerCase();
-    return picked.find(
-      (ref) => ref.handle === lower && (ref.kind === "channel") === channel,
-    );
+    for (let i = picked.length - 1; i >= 0; i--) {
+      const ref = picked[i];
+      if (ref.handle === lower && (ref.kind === "channel") === channel) {
+        return ref;
+      }
+    }
+    return undefined;
   };
   const addresses = [...text.matchAll(ADDRESS)].map((match) => [
     match.index,

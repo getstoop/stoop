@@ -12,14 +12,19 @@ import { PeopleIcon } from "./Icons";
 // Autocomplete list shown above the composer while typing @handle:
 // @channel and @here, then groups, then people. While typing #name, the
 // space's public channels.
+// listId, given by a field that names the list and its highlighted row
+// to a screen reader (aria-controls, aria-activedescendant), is the
+// list's id; each row's is mentionOptionId's.
 export function MentionPicker({
   candidates,
   selected,
   onPick,
+  listId,
 }: {
   candidates: MentionCandidate[];
   selected: number;
   onPick: (candidate: MentionCandidate) => void;
+  listId?: string;
 }) {
   const online = useConnectionStore((s) => s.online);
   const dnd = useConnectionStore((s) => s.dnd);
@@ -31,6 +36,7 @@ export function MentionPicker({
   return (
     <ul
       ref={listRef}
+      id={listId}
       className="mention-picker popover"
       aria-label={channels ? "Link a channel" : "Mention a member"}
     >
@@ -38,6 +44,7 @@ export function MentionPicker({
         <li key={candidateKey(candidate)}>
           <button
             type="button"
+            id={listId && mentionOptionId(listId, i)}
             className={`option mention-option ${i === selected ? "selected" : ""}`}
             aria-pressed={i === selected}
             onMouseDown={(e) => {
@@ -106,6 +113,9 @@ export function MentionPicker({
     </ul>
   );
 }
+
+export const mentionOptionId = (listId: string, index: number) =>
+  `${listId}-${index}`;
 
 function candidateKey(candidate: MentionCandidate): string {
   if (candidate.kind === "channel") return `channel:${candidate.channel.id}`;

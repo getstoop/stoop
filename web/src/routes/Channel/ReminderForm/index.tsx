@@ -13,17 +13,14 @@ import { createReminder, type SetReminder } from "../../../api/reminders";
 import { keepFocusIn } from "../../../components/dialogKeys";
 import { Field } from "../../../components/Field";
 import { Modal } from "../../../components/Modal";
-import { parseTokens } from "../../../core/markdown";
 import {
   type MentionRef,
   mentionMembers,
-  tokensAsText,
   withTypedMentions,
 } from "../../../core/mentions";
 import {
   checkReminderForm,
   deviceTimeZone,
-  newReminderForm,
   type ReminderRefusal,
   reminderRefusal,
   reminderRequest,
@@ -34,6 +31,7 @@ import {
   withText,
 } from "../../../core/reminderForm";
 import { notice } from "../../../stores/dialogs";
+import { openingForm } from "./opening";
 import { type ReminderMentions, ReminderText } from "./ReminderText";
 import { WhenField } from "./WhenField";
 
@@ -75,16 +73,11 @@ export function ReminderForm({
   const formId = useId();
   const [channel] = useState(channelId);
   // The form's text is what the field shows: each mention the composer
-  // handed over as its @handle or #name, and kept as picked.
-  const [opened] = useState(() => newReminderForm(text));
-  const [form, setForm] = useState(() =>
-    withText(opened, tokensAsText(opened.text)),
-  );
-  const [picked, setPicked] = useState<MentionRef[]>(() =>
-    parseTokens(opened.text).flatMap((part) =>
-      part.type === "mention" ? [part.mention] : [],
-    ),
-  );
+  // handed over as its @handle or #name, and kept as picked (opening.ts).
+  const [opened] = useState(() => openingForm(text));
+  const [form, setForm] = useState(opened.form);
+  // Oldest first: the latest pick of a handle is the one sent.
+  const [picked, setPicked] = useState<MentionRef[]>(opened.picked);
   const [now, setNow] = useState(() => new Date());
   const [setting, setSetting] = useState(false);
   const [failure, setFailure] = useState<ReminderRefusal | null>(null);
