@@ -16,11 +16,13 @@ export default function PinnedRow({
   origin,
   token,
   channelId,
+  disabled,
   onPress,
 }: {
   origin: string;
   token: string;
   channelId: string;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -43,6 +45,7 @@ export default function PinnedRow({
       words="Pinned messages"
       count={count}
       label={pinnedRowLabel(count)}
+      disabled={disabled}
       onPress={onPress}
       testID="title-menu-pins"
     />

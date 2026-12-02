@@ -194,6 +194,20 @@ export function useEventSubscription(): Subscribe {
   );
 }
 
+// Hands a server's listeners an event as its socket would, for what
+// this device knows without being told: the reader's own leave of a
+// channel, whose event may be late or lost. The rosters kept here
+// don't hear it.
+export function useLocalEvent(): (serverId: string, event: ServerEvent) => void {
+  const listeners = useContext(ListenersContext);
+  return useCallback(
+    (serverId: string, event: ServerEvent) => {
+      for (const listener of [...(listeners.get(serverId) ?? [])]) listener(event);
+    },
+    [listeners],
+  );
+}
+
 // Tells a server something over its socket (voice state), best effort:
 // dropped while that socket is not open.
 export function useSendClientEvent(): (serverId: string, event: ClientEventInit) => void {

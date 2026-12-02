@@ -232,6 +232,17 @@ export function HangUpIcon({ color, size = 18 }: IconProps) {
   );
 }
 
+// A doorway and an arrow out of it: leaving a channel.
+export function LeaveIcon({ color, size = 22 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+      <Path d="M10 8l-4 4 4 4" />
+      <Path d="M6 12h9" />
+    </Stroke>
+  );
+}
+
 export function ChevronRightIcon({ color, size = 16 }: IconProps) {
   return (
     <Svg

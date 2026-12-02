@@ -58,12 +58,14 @@ import TimePollForm from "./TimePollForm";
 import type { ChannelEngine } from "./channelEngine";
 import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
+import { offersLeave } from "./leaveRules";
 import { newestToRead, readShown } from "./readPass";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
 import { useFlash } from "./useFlash";
 import { useFollowSend } from "./useFollowSend";
+import { useLeaveChannel } from "./useLeaveChannel";
 import { useMentionNames } from "./useMentionNames";
 import { useMessageActions } from "./useMessageActions";
 import { usePollActions } from "./usePollActions";
@@ -109,7 +111,9 @@ import { useScrollRetry } from "./useScrollRetry";
 // the topic, Mute, Search and Copy link, and Pinned messages, which
 // pushes the channel's pins (screens/Pins), whose rows come back here
 // at their message, and Members, which pushes who is in it
-// (screens/Members). The
+// (screens/Members), and in a private channel Leave channel, which
+// asks first and, once the server has taken it, goes back to where the
+// reader came from (useLeaveChannel). The
 // menu, the quote, the edit and the refusals are useMessageActions',
 // shared with the thread; the layout is ComposerDock's. What is held and
 // what each answer and event does to it is the channel log's
@@ -547,6 +551,8 @@ export default function Channel({
       });
   }, [engine, notify]);
 
+  const leave = useLeaveChannel({ server, spaceId, channelId, token, engine, focused, notify });
+
   // The header in every state: the way back alone until the channel is
   // known, then its title, Search where there is a space to search (a
   // direct message has none, as on web), and the bell. A channel's
@@ -589,6 +595,7 @@ export default function Channel({
                     search={search}
                     pins={header.space ? { origin: server.origin, token, onPress: openPins } : undefined}
                     members={header.space ? { count: header.memberCount, onPress: openMembers } : undefined}
+                    leave={offersLeave(header.channel, !!header.space) ? leave : undefined}
                     link={channelLink(server.origin, spaceId, channelId)}
                     onCopyFailed={actions.linkNotCopied}
                     close={close}
