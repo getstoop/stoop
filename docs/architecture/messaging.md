@@ -1889,12 +1889,31 @@ are shared by the two apps.
   message holds ([Mentions](#mentions), [Channel links](#channel-links)),
   as the composer writes them. The 200 counts each token as the
   `@handle` or `#name` a reader sees (`writtenLength`, the message
-  limit's count), and the text with its tokens written out may be at
-  most 4000 characters, a bound that 200 read characters reach only as
-  about a hundred links to channels with one-letter names
-  (`reminderLine`). Nothing in a token is looked up or checked here:
-  it waits in the `reminders` row as it was sent, and who it names is
-  decided when the reminder is delivered. A person has at most 50
+  limit's count), and the text as sent, with its tokens written out,
+  may be at most 4000 characters, a bound that 200 read characters
+  reach only as about a hundred links to channels with one-letter names
+  (`reminderLine`). Both bound what waits and neither bounds the
+  delivered row: a kept token takes its current handle or name at
+  delivery, so a text of many tokens whose people or channels were
+  renamed to longer names since is stored longer than either, as a
+  message's is when its tokens are rewritten. Nothing in a token is
+  looked up or checked here: it waits in the `reminders` row as it was
+  sent, and who it names is decided when the reminder is delivered.
+  One thing is asked of the credential, because delivery cannot ask it:
+  a reminder is delivered under the person's identity with no
+  credential, which covers every grant, so there `@channel` and `@here`
+  are judged by the person's role alone. A token that does not cover
+  `messages.notify_entire_channel` in the channel would otherwise send
+  through a reminder the `@channel` its own message carries as text. So
+  outside a direct message, a text that uses either word, read as a
+  message's is (in code it does not count) and once more with every
+  token as its `@handle` (one that delivery does not keep may read as
+  the word), is refused with `PermissionDenied` when the caller's
+  credential lacks the grant (`refuseEveryoneWithoutGrant`). A session
+  covers every grant and is never refused, whatever the person's role;
+  the role is judged at delivery. It is the only grant the mention
+  checks ask for: a person, group or channel token needs none, in a
+  message or a reminder. A person has at most 50
   waiting, across every
   channel: the count and the insert run in one transaction under a
   per-person advisory lock (`LockReminderOwner`), so two requests
@@ -1942,6 +1961,7 @@ are shared by the two apps.
   | a `local_time` less than a minute ahead, or more than a year ahead | `InvalidArgument` |
   | 50 already waiting | `ResourceExhausted` |
   | not in the space, an announcement channel, a block in a direct message, a token without the grant or out of bounds | `PermissionDenied` |
+  | `@channel` or `@here` in a space channel, from a token without `messages.notify_entire_channel` | `PermissionDenied` |
   | a private channel the caller is not in, a hidden voice channel, no such channel | `NotFound` |
 
 - **Taking one back** (`DeleteReminder(id)`). It deletes a waiting

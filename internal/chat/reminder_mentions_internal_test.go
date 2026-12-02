@@ -461,3 +461,78 @@ func TestReminderChannelLink(t *testing.T) {
 		t.Errorf("row = %v, want the link kept as %q and nobody mentioned", posted, want)
 	}
 }
+
+// withToken is person calling with a personal token that holds only
+// these grants.
+func withToken(person context.Context, grants ...authctx.Action) context.Context {
+	identity, _ := authctx.From(person)
+	identity.Credential = authctx.Credential{ID: "token", Kind: authctx.CredentialPersonalToken, Grants: grants}
+	return authctx.WithIdentity(context.Background(), identity)
+}
+
+// Delivery asks only the person's role, so a token that may not address
+// the whole channel is refused when it sets a reminder that would: its
+// own message would carry the words as text. Read as a message is, so a
+// word in code is not refused, and a token that would read as one of
+// the words once written as text is. A token with the grant, a session
+// and a conversation are untouched.
+func TestReminderEveryoneNeedsTheTokensGrant(t *testing.T) {
+	fixture := newSystemRows(t)
+	poster := withToken(fixture.ada, authctx.MessagesPost, authctx.DMsPost)
+	in := func(caller context.Context, channelID, text string) error {
+		_, err := fixture.svc.CreateReminder(caller, connect.NewRequest(remindRequest(channelID, text, time.Hour)))
+		return err
+	}
+	// What the same token's message does with the words.
+	if sent := fixture.send(poster, &chatv1.SendMessageRequest{Content: "@channel standup"}); sent.MentionsEntireChannel || len(sent.MentionUserIds) != 0 {
+		t.Fatalf("a message by the token = %v, want plain words", sent)
+	}
+	for name, text := range map[string]string{
+		"@channel":                    "@channel standup",
+		"@here":                       "standup, @HERE",
+		"a token that reads @channel": "<@u:00000000-0000-0000-0000-000000000001:channel> standup",
+	} {
+		err := in(poster, fixture.channel.ID, text)
+		if connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "@channel or @here in a reminder") {
+			t.Errorf("%s by a token without the grant: err = %v, want PermissionDenied saying so", name, err)
+		}
+	}
+	if got := fixture.waiting(); got != 0 {
+		t.Fatalf("%d reminders stored by refused requests", got)
+	}
+
+	conversation := fixture.conversation(fixture.ada, fixture.bea)
+	for name, err := range map[string]error{
+		"the word in code":             in(poster, fixture.channel.ID, "Run `@channel` today"),
+		"an address":                   in(poster, fixture.channel.ID, "Write to ada@here.example"),
+		"no such word":                 in(poster, fixture.channel.ID, naming(fixture.bea)+" standup"),
+		"in a conversation":            in(poster, conversation.ID, "@channel call"),
+		"a token with the grant":       in(withToken(fixture.ada, authctx.MessagesPost, authctx.MessagesNotifyEntireChannel), fixture.channel.ID, "@channel one"),
+		"a session, whatever its role": in(fixture.bea, fixture.channel.ID, "@channel two"),
+	} {
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if report := fixture.deliver(later()); report != (ReminderReport{Delivered: 6}) {
+		t.Fatalf("delivery: %s, want six delivered", describe(report))
+	}
+	everyone := map[string]bool{}
+	for _, message := range fixture.listed(fixture.cat) {
+		if message.GetEvent().GetReminder() != nil {
+			everyone[message.Content] = message.MentionsEntireChannel
+		}
+	}
+	want := map[string]bool{
+		"Run `@channel` today": false, "Write to ada@here.example": false,
+		named(fixture.bea, "bea") + " standup": false, "@channel one": true, "@channel two": false,
+	}
+	if len(everyone) != len(want) {
+		t.Fatalf("delivered in the channel: %v, want %v", everyone, want)
+	}
+	for content, addressed := range want {
+		if got, posted := everyone[content]; !posted || got != addressed {
+			t.Errorf("%q: delivered %v addressing everyone %v, want %v", content, posted, got, addressed)
+		}
+	}
+}

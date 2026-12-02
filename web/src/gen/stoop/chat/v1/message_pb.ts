@@ -756,8 +756,10 @@ export const PollWinnerSchema: GenMessage<PollWinner> = /*@__PURE__*/
 
 /**
  * Reminder: the author set a reminder for this channel and its time has
- * come. Its text is Message.content, plain text shown as typed. See
- * docs/architecture/messaging.md → Reminders.
+ * come. Its text is Message.content: not Markdown, its markup shown as
+ * typed, with any mention or channel token left in it checked at
+ * delivery, and the message's mention fields filled as for a message
+ * someone wrote. See docs/architecture/messaging.md → Reminders.
  *
  * @generated from message stoop.chat.v1.Reminder
  */

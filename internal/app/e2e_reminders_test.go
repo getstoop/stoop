@@ -106,6 +106,15 @@ func TestE2EReminderRequests(t *testing.T) {
 	remindIn(site, reader, general, "Friday", time.Hour).expect(t, "permission_denied", "isn't allowed to post messages")
 	undo(reader, set.str("id")).expect(t, "permission_denied", "isn't allowed to post messages")
 
+	// A token that may post but not address the whole channel may not
+	// do it through a reminder either; with the grant, or with other
+	// words, it sets one.
+	poster := site.pat(casey, "messages.post")
+	remindIn(site, poster, general, "@channel standup", time.Hour).
+		expect(t, "permission_denied", "isn't allowed to use @channel or @here in a reminder")
+	remindIn(site, poster, general, "Standup", time.Hour).expect(t, "ok")
+	remindIn(site, site.pat(casey, "messages.post", "messages.notify_entire_channel"), general, "@channel standup", time.Hour).expect(t, "ok")
+
 	remindIn(site, ada, general, "", time.Hour).expect(t, "invalid_argument", "needs some text")
 	remindIn(site, ada, general, "one\ntwo", time.Hour).expect(t, "invalid_argument", "line break")
 	when := func(fields map[string]any) reply {

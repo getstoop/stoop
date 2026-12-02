@@ -30,10 +30,12 @@ import (
 
 const (
 	// maxReminderLen counts the text as people read it, each mention
-	// token as its @handle or #name. maxReminderStoredLen bounds what is
-	// stored with its tokens written out: a message's limit, which 200
-	// read characters reach only as about a hundred links to channels
-	// with one-letter names.
+	// token as its @handle or #name. maxReminderStoredLen bounds the
+	// text that waits, with its tokens written out as sent: 200 read
+	// characters reach it only as about a hundred links to channels
+	// with one-letter names. Neither bounds the delivered row: a kept
+	// token takes its current handle or name, which may be longer than
+	// the one it was sent with, as a message's does on an edit.
 	maxReminderLen       = 200
 	maxReminderStoredLen = maxMessageLen
 	maxWaitingReminders  = 50
@@ -96,6 +98,37 @@ func reminderLine(value string) (string, error) {
 	return content, nil
 }
 
+// errReminderEveryone refuses a reminder that would address the whole
+// channel, set with a credential that may not.
+var errReminderEveryone = errors.New("this token isn't allowed to use @channel or @here in a reminder")
+
+// refuseEveryoneWithoutGrant refuses a reminder whose text may address
+// the whole channel when the credential setting it does not cover
+// messages.notify_entire_channel there. Delivery runs under the
+// person's identity with no credential (reminderPoster), so it asks
+// only their role: a token without the grant would otherwise send
+// through a reminder the @channel its own message cannot. A session
+// covers everything and is never refused, whatever the person's role;
+// the role is judged at delivery. The text is read as a message's is,
+// so a word in code does not count, and once more with every token as
+// text, since a token delivery does not keep is written as its @handle
+// and a handle may be one of the two words. In a direct message both
+// are plain text and nothing is refused.
+func refuseEveryoneWithoutGrant(ctx context.Context, channel dbgen.Channel, content string) error {
+	if isDM(channel) || authctx.CoversChannel(ctx, authctx.MessagesNotifyEntireChannel, spaceOf(channel), channel.ID) {
+		return nil
+	}
+	for _, text := range []string{content, tokensAsText(content)} {
+		if !mayNameEveryone(text) {
+			continue
+		}
+		if shown := readMentions(text); shown.entireChannel || shown.here {
+			return connect.NewError(connect.CodePermissionDenied, errReminderEveryone)
+		}
+	}
+	return nil
+}
+
 // CreateReminder stores a reminder for a channel the caller may send a
 // message in. The request says what time is meant and the server's clock
 // decides the instant (reminder_time.go). Nothing is posted and nobody
@@ -118,6 +151,9 @@ func (s *Service) CreateReminder(ctx context.Context, req *connect.Request[chatv
 		return nil, err
 	}
 	if err := s.requirePostPolicy(ctx, channel); err != nil {
+		return nil, err
+	}
+	if err := refuseEveryoneWithoutGrant(ctx, channel, content); err != nil {
 		return nil, err
 	}
 	var reminder dbgen.Reminder
@@ -382,7 +418,9 @@ var errReminderOwnerGone = errors.New("the account is gone or deactivated")
 // reminderPoster is the context a reminder is checked and posted under:
 // the identity of the person who set it, as a session of theirs would
 // carry it, so every access check reads them as the caller. A job has no
-// caller of its own.
+// caller of its own. The identity carries no credential, so it covers
+// every grant: what a token that set the reminder may not do through
+// one is refused when it is set (refuseEveryoneWithoutGrant).
 func (s *Service) reminderPoster(ctx context.Context, userID string) (context.Context, *chatv1.MessageAuthor, error) {
 	user, found, err := s.lookupUser(ctx, userID)
 	if err != nil {
