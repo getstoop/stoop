@@ -190,4 +190,15 @@ func TestNoLocalTimeForBotsOrDeletedAccounts(t *testing.T) {
 	if stored != "" {
 		t.Errorf("deleted account still stores zone %q", stored)
 	}
+	// A report already past the credential check when the deletion
+	// committed writes nothing.
+	if err := reportZone(cyCtx, svc, "Asia/Tokyo"); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(bg, `SELECT time_zone FROM users WHERE id = $1`, cyID).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != "" {
+		t.Errorf("a late report stored zone %q on a deleted account", stored)
+	}
 }

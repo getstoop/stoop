@@ -593,7 +593,7 @@ func (q *Queries) SetOwner(ctx context.Context, id string) (User, error) {
 
 const setTimeZone = `-- name: SetTimeZone :execrows
 UPDATE users SET time_zone = $2
-WHERE id = $1 AND time_zone <> $2
+WHERE id = $1 AND time_zone <> $2 AND deleted_at IS NULL
 `
 
 type SetTimeZoneParams struct {
@@ -602,7 +602,8 @@ type SetTimeZoneParams struct {
 }
 
 // SetTimeZone stores the zone a device reported. A report of the zone
-// already stored matches no row, so it writes nothing.
+// already stored matches no row, so it writes nothing; nor does one that
+// lands after the account was deleted.
 func (q *Queries) SetTimeZone(ctx context.Context, arg SetTimeZoneParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setTimeZone, arg.ID, arg.TimeZone)
 	if err != nil {

@@ -111,7 +111,7 @@ export function startRealtime(queryClient: QueryClient): () => void {
     sendClientEvent({ payload: { case: "active", value: {} } }),
   );
 
-  const zoneReport = startTimeZoneReport();
+  const zoneReport = startTimeZoneReport(queryClient);
 
   const connect = () => {
     if (stopped) return;

@@ -1,11 +1,16 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { deviceTimeZone } from "../core/reminderForm";
+import { useConnectionStore } from "../stores/connection";
 import { authClient } from "./clients";
+import { userProfileKey } from "./queries";
 
 // Tells the server which time zone this device is in, for the time on the
 // person's profile. It goes each time the socket opens, so on sign-in and
 // on every reconnect, and again when the page comes back into view in a
 // zone other than the last one this tab sent. Best-effort: a failure is
-// dropped, and a device with no zone name sends nothing.
+// dropped, and a device with no zone name sends nothing. A report that
+// lands asks for the person's own profile again, so their page, if open,
+// shows the time from the server's answer.
 
 export interface TimeZoneReport {
   // The socket opened: report now.
@@ -13,7 +18,7 @@ export interface TimeZoneReport {
   stop(): void;
 }
 
-export function startTimeZoneReport(): TimeZoneReport {
+export function startTimeZoneReport(queryClient: QueryClient): TimeZoneReport {
   // The zone this tab last sent; "" until one went, or after one failed.
   let last = "";
 
@@ -21,9 +26,15 @@ export function startTimeZoneReport(): TimeZoneReport {
     const timeZone = deviceTimeZone();
     if (!timeZone) return;
     last = timeZone;
-    authClient.reportTimeZone({ timeZone }).catch(() => {
-      if (last === timeZone) last = "";
-    });
+    authClient
+      .reportTimeZone({ timeZone })
+      .then(() => {
+        const me = useConnectionStore.getState().userId;
+        if (me) queryClient.invalidateQueries({ queryKey: userProfileKey(me) });
+      })
+      .catch(() => {
+        if (last === timeZone) last = "";
+      });
   };
 
   const onVisible = () => {

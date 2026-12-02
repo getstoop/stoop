@@ -1,4 +1,7 @@
+import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useConnectionStore } from "../stores/connection";
+import { userProfileKey } from "./queries";
 import { startTimeZoneReport, type TimeZoneReport } from "./timeZoneReport";
 
 const { reportTimeZone, zone } = vi.hoisted(() => ({
@@ -13,6 +16,7 @@ vi.mock("../core/reminderForm", () => ({
 // The page's document, as a plain event target with a visibility.
 let page: EventTarget & { visibilityState: string };
 let report: TimeZoneReport | undefined;
+let queryClient: QueryClient;
 
 function comeBack() {
   page.visibilityState = "visible";
@@ -28,6 +32,7 @@ beforeEach(() => {
   zone.current = "Europe/Lisbon";
   reportTimeZone.mockReset();
   reportTimeZone.mockResolvedValue({});
+  queryClient = new QueryClient();
 });
 
 afterEach(() => {
@@ -38,7 +43,7 @@ afterEach(() => {
 
 describe("startTimeZoneReport", () => {
   it("reports the device's zone each time the socket opens", () => {
-    report = startTimeZoneReport();
+    report = startTimeZoneReport(queryClient);
     expect(reportTimeZone).not.toHaveBeenCalled();
     report.opened();
     report.opened();
@@ -47,7 +52,7 @@ describe("startTimeZoneReport", () => {
   });
 
   it("reports again on coming back into view only in another zone", () => {
-    report = startTimeZoneReport();
+    report = startTimeZoneReport(queryClient);
     report.opened();
     comeBack();
     expect(reportTimeZone).toHaveBeenCalledTimes(1);
@@ -64,7 +69,7 @@ describe("startTimeZoneReport", () => {
 
   it("tries again on coming back after a report failed", async () => {
     reportTimeZone.mockRejectedValueOnce(new Error("offline"));
-    report = startTimeZoneReport();
+    report = startTimeZoneReport(queryClient);
     report.opened();
     await settle();
     comeBack();
@@ -73,14 +78,23 @@ describe("startTimeZoneReport", () => {
 
   it("sends nothing from a device with no zone name", () => {
     zone.current = "";
-    report = startTimeZoneReport();
+    report = startTimeZoneReport(queryClient);
     report.opened();
     comeBack();
     expect(reportTimeZone).not.toHaveBeenCalled();
   });
 
+  it("asks for the person's own profile again once a report lands", async () => {
+    useConnectionStore.getState().setUserId("me");
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    report = startTimeZoneReport(queryClient);
+    report.opened();
+    await settle();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: userProfileKey("me") });
+  });
+
   it("stops listening once stopped", () => {
-    report = startTimeZoneReport();
+    report = startTimeZoneReport(queryClient);
     report.opened();
     report.stop();
     zone.current = "Asia/Tokyo";
