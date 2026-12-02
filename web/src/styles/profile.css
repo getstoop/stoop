@@ -74,8 +74,13 @@
   gap: 6px;
 }
 
-.user-profile-presence .online-dot {
-  position: static;
+/* .dnd is repeated: presence.css loads later and sets it absolute, and
+   the bar inside needs a positioned parent. */
+.user-profile-presence .online-dot,
+.user-profile-presence .online-dot.dnd {
+  position: relative;
+  right: auto;
+  bottom: auto;
   flex: none;
   border-color: var(--surface);
 }
