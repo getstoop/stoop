@@ -1,4 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import { useEffect, useRef } from "react";
 import { errorText } from "../../api/errors";
 import { useSharedSpaces, useUserProfile } from "../../api/queries";
 import { presenceClass, presenceLabel } from "../../core/presence";
@@ -30,6 +31,8 @@ export function UserProfile({
   userId: string;
   own?: {
     onEdit: () => void;
+    // Back from the open fields: Edit profile takes the focus.
+    focusEdit?: boolean;
     // The reader knows this of themselves without a membership to say it.
     serverAdmin: boolean;
   };
@@ -43,6 +46,12 @@ export function UserProfile({
     userId,
     profile,
   });
+
+  const editButton = useRef<HTMLButtonElement>(null);
+  const focusEdit = !!own?.focusEdit && !!profile;
+  useEffect(() => {
+    if (focusEdit) editButton.current?.focus();
+  }, [focusEdit]);
 
   if (isLoading) return <p className="muted">Loading…</p>;
   if (error || !profile) {
@@ -104,6 +113,7 @@ export function UserProfile({
               {own && (
                 <button
                   type="button"
+                  ref={editButton}
                   className="primary message-button edit-profile-button"
                   onClick={own.onEdit}
                 >

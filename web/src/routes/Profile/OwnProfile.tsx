@@ -1,4 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useRef } from "react";
 import { UserProfile } from "../../components/UserProfile";
 import { InstanceRole, type User } from "../../gen/stoop/auth/v1/auth_pb";
 import { ProfileEditor } from "./ProfileEditor";
@@ -18,7 +19,11 @@ export function OwnProfile({ me }: { me: User }) {
       search: editing ? { edit: true } : {},
       replace: true,
     });
+  // Saving or cancelling unmounts the control that had the focus; the
+  // page hands it to Edit profile, where the reader set out from.
+  const cameBack = useRef(false);
   if (edit) {
+    cameBack.current = true;
     return <ProfileEditor me={me} onDone={() => show(false)} />;
   }
   return (
@@ -27,6 +32,7 @@ export function OwnProfile({ me }: { me: User }) {
       userId={me.id}
       own={{
         onEdit: () => show(true),
+        focusEdit: cameBack.current,
         serverAdmin: me.role === InstanceRole.ADMIN,
       }}
     />

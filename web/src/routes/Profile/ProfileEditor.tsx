@@ -188,7 +188,12 @@ export function ProfileEditor({
           <button type="submit" className="primary" disabled={busy || !edits}>
             Save changes
           </button>
-          <button type="button" className="chip" onClick={onDone}>
+          <button
+            type="button"
+            className="chip"
+            onClick={onDone}
+            disabled={busy}
+          >
             Cancel
           </button>
         </div>
