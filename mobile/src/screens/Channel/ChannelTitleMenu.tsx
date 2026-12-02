@@ -1,19 +1,20 @@
 import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import * as Clipboard from "expo-clipboard";
-import { isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
-import { type ReactNode, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { BellIcon, LinkIcon, MutedIcon, SearchIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 import ChannelAbout from "../Spaces/ChannelAbout";
 import { channelTopic } from "../Spaces/channelMenuRules";
 import type { HeaderMute, HeaderSearch } from "./headerActions";
+import TitleMenuAction from "./TitleMenuAction";
 import { muteWords } from "./titleMenuRules";
 
 // What the channel's title menu holds under its title (TitleMenu): the
 // channel's topic, where it has one, in two lines at most, and a row of
-// equal buttons. Mute is the header's bell, waiting and held as it is;
+// equal buttons (TitleMenuAction). Mute is the header's bell, waiting
+// and held as it is;
 // Search is the header's, and closes the menu; Copy link puts the
 // channel's link on the clipboard, as its row's menu on the Spaces tab
 // does, closes the menu, and says so (onCopyFailed) when the clipboard
@@ -37,8 +38,7 @@ export default function ChannelTitleMenu({
   close: () => void;
 }) {
   const theme = useTheme();
-  const glass = Platform.OS === "ios" && isLiquidGlassAvailable();
-  const styles = makeStyles(theme, glass);
+  const styles = makeStyles(theme);
   const topic = channelTopic(channel);
   const [about, setAbout] = useState(false);
   const muteOff = mute.pending || mute.held;
@@ -67,8 +67,7 @@ export default function ChannelTitleMenu({
         </Pressable>
       )}
       <View style={styles.buttons}>
-        <MenuButton
-          styles={styles}
+        <TitleMenuAction
           words={muteWords(mute)}
           label={mute.label}
           icon={mute.muted ? <MutedIcon color={theme.text} size={18} /> : <BellIcon color={theme.text} size={18} />}
@@ -78,8 +77,7 @@ export default function ChannelTitleMenu({
           onPress={mute.onPress}
         />
         {search && (
-          <MenuButton
-            styles={styles}
+          <TitleMenuAction
             words="Search"
             icon={<SearchIcon color={theme.text} size={18} />}
             onPress={() => {
@@ -88,8 +86,7 @@ export default function ChannelTitleMenu({
             }}
           />
         )}
-        <MenuButton
-          styles={styles}
+        <TitleMenuAction
           words="Copy link"
           icon={<LinkIcon color={theme.text} size={18} />}
           onPress={copyLink}
@@ -100,58 +97,7 @@ export default function ChannelTitleMenu({
   );
 }
 
-// One of the row's buttons, each as wide as the others.
-function MenuButton({
-  styles,
-  words,
-  label,
-  icon,
-  selected,
-  disabled = false,
-  busy = false,
-  onPress,
-}: {
-  styles: ReturnType<typeof makeStyles>;
-  words: string;
-  // For a screen reader, where the words alone don't say it.
-  label?: string;
-  icon: ReactNode;
-  selected?: boolean;
-  disabled?: boolean;
-  busy?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label ?? words}
-      accessibilityState={{ selected, disabled, busy }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.down, disabled && styles.dim]}
-    >
-      {icon}
-      <Text
-        style={styles.words}
-        numberOfLines={1}
-        maxFontSizeMultiplier={WORDS_SCALE}
-        adjustsFontSizeToFit
-        minimumFontScale={WORDS_SHRINK}
-      >
-        {words}
-      </Text>
-    </Pressable>
-  );
-}
-
-// How far a button's words grow with the system's text size: three
-// share the card's width.
-const WORDS_SCALE = 1.2;
-// And how far they shrink before they are cut short, on a narrow screen
-// at a large text size.
-const WORDS_SHRINK = 0.8;
-
-function makeStyles(theme: Theme, glass: boolean) {
+function makeStyles(theme: Theme) {
   return StyleSheet.create({
     more: {
       gap: 12,
@@ -169,33 +115,8 @@ function makeStyles(theme: Theme, glass: boolean) {
       flexDirection: "row",
       gap: 8,
     },
-    button: {
-      flex: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 6,
-      minHeight: 40,
-      paddingHorizontal: 6,
-      borderRadius: tokens.radiusPill,
-      // The composer's raised fill: on glass a solid one reads as a hole.
-      backgroundColor: !glass
-        ? theme.raised
-        : theme.scheme === "dark"
-          ? "rgba(255, 255, 255, 0.10)"
-          : "rgba(0, 0, 0, 0.06)",
-    },
-    words: {
-      flexShrink: 1,
-      color: theme.text,
-      fontSize: tokens.textUi,
-      fontWeight: "600",
-    },
     down: {
       opacity: 0.6,
-    },
-    dim: {
-      opacity: tokens.disabled,
     },
   });
 }

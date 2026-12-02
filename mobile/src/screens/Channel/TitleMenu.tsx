@@ -11,7 +11,8 @@ import type { TitleMenuState } from "./useTitleMenu";
 // a card over the head of the screen, in place. The card widens to the
 // screen's edges, over the back button and the header's capsule (which
 // the header fades out), and grows down to what it holds (`children`,
-// the screen's to choose: the channel's is ChannelTitleMenu); the
+// the screen's to choose: the channel's is ChannelTitleMenu, a
+// conversation's ConversationTitleMenu); the
 // title's words stay where they are. An X stands where the back button
 // was, inside the card. The X, a tap anywhere else, and what
 // useTitleMenu listens for close it. Nothing behind is dimmed.

@@ -220,8 +220,8 @@ import a screen; the screens themselves live in `src/screens`, so
   (`accessibilityViewIsModal`); TalkBack can still reach the messages
   behind. What the card holds is the
   screen's to give (`ScreenHeader`'s `menu`, a name and its contents);
-  only the channel gives one, so a conversation's, a thread's and a
-  voice room's titles are plain pills. The channel's
+  the channel and a conversation give one, and a thread's and a voice
+  room's titles are plain pills. The channel's
   (`ChannelTitleMenu.tsx`) is its topic, where it has one, in two lines
   at most (a tap opens About this channel over the menu), over a row of
   three equal buttons: Mute or Unmute, the header's bell with its
@@ -229,7 +229,32 @@ import a screen; the screens themselves live in `src/screens`, so
   link, the channel's link as its row's menu on the Spaces tab copies
   it, with a refusal said in the channel's notice. Search and Copy link
   close the menu. Where the card stands and what it says are
-  `titleMenuRules.ts`. While the app is in a call, the call
+  `titleMenuRules.ts`. A conversation's (`useConversationMenu.tsx`,
+  `ConversationTitleMenu.tsx`; "conversation menu" to a screen reader)
+  is one muted line, the other person's presence in words and their
+  pronouns (`GetUserProfile`, asked as the conversation opens so the
+  card opens at its full height; either left out when not known), or
+  everyone a group holds by name; two equal buttons, Mute or Unmute
+  (the header's bell) and Copy link (the conversation's link, as its
+  row's menu on the Messages tab copies it); and rows the card's width
+  across (`TitleMenuRow.tsx`): for one other person View profile,
+  Close conversation and Block, in the danger colour; for a group
+  People with their count, and Close conversation; for the reader's own
+  notes Close conversation alone. View profile and People are drawn
+  and do nothing yet (disabled to a screen reader): a profile screen
+  and a members list will take them. Close conversation is the
+  Messages tab's; Block asks first (the system's confirm, in web's
+  words) and calls `BlockUser`. Neither shows before the server has
+  answered: then the Messages tab under the screen drops the row and
+  asks for its list again (`api/conversations` `conversationGone`; no
+  event says a close or a block), the badges are asked for again, and
+  after a block the activity feed too, and the screen goes back, only
+  if it still shows that conversation and is in front (under another
+  screen, once the reader is back to it). A refusal is said in the
+  screen's notice, and nothing changes. A block is undone on web: this
+  app has no way yet. No Search and no pins in a conversation, which
+  has no space. What each conversation is offered and what it says are
+  `conversationMenuRules.ts`. While the app is in a call, the call
   pill is a second row under it (`CallPill.tsx`, Voice below). The list
   scrolls under all of it, padded by the
   header's reach at its head (and the pill's, while it shows), and
@@ -1079,7 +1104,8 @@ moment's quiet, on any event of that server's socket that could change
 a badge
 (`api/alerts` `touchesAlerts`: a message anywhere, a marker moving, a
 mute, a deletion, a space or a conversation coming or going), and when
-the Messages tab closes a conversation, which no event says. A load
+the Messages tab closes a conversation, or a conversation's own menu
+closes it or blocks its person, which no event says. A load
 that fails keeps the last badges, and a session that has ended holds
 none and is asked no more. The two tabs read their own server's
 (`useAlerts`), and the app's icon shows every server's total added up

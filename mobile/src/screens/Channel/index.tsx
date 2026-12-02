@@ -61,6 +61,7 @@ import { newestToRead, readShown } from "./readPass";
 import { threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
+import { useConversationMenu } from "./useConversationMenu";
 import { useFlash } from "./useFlash";
 import { useFollowSend } from "./useFollowSend";
 import { useMentionNames } from "./useMentionNames";
@@ -129,7 +130,9 @@ import { useScrollRetry } from "./useScrollRetry";
 // A direct message is this screen with no space (an empty spaceId, its
 // route under /dm): titled by who it is with (ConversationTitle), with
 // no Search and no pins, as on web, and nobody's messages to moderate;
-// its bell mutes the conversation.
+// its bell mutes the conversation, and its title opens into its own
+// menu (useConversationMenu): Mute and Copy link, Close conversation,
+// and for one other person, Block.
 //
 // A voice room's chat is this screen inside the room's (screens/VoiceRoom,
 // on its Chat side), given `under`: the room draws its own header and
@@ -539,6 +542,19 @@ export default function Channel({
           onPress: toggleMute,
         }
       : undefined;
+  // A conversation's title opens into its own (ConversationTitleMenu);
+  // none for a channel.
+  const conversationMenu = useConversationMenu({
+    server,
+    channelId,
+    token,
+    dm: header?.dm,
+    myUserId: header?.myUserId,
+    mute,
+    focused,
+    notify,
+    onCopyFailed: actions.linkNotCopied,
+  });
   const top = under === undefined && (
     <>
       <ScreenHeader
@@ -572,7 +588,7 @@ export default function Channel({
                   />
                 ),
               }
-            : undefined
+            : conversationMenu
         }
         search={search}
         mute={mute}

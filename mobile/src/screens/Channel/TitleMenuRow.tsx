@@ -1,0 +1,90 @@
+import { isLiquidGlassAvailable } from "expo-glass-effect";
+import type { ReactNode } from "react";
+import { Platform, Pressable, StyleSheet, Text } from "react-native";
+import { ChevronRightIcon } from "../../components/Icons";
+import { type Theme, tokens, useTheme } from "../../theme";
+
+// A row in a title menu's card, under its buttons: an icon, its words,
+// a count where it has one and a chevron where a press goes somewhere,
+// the card's width across under a hairline. A row with nothing to do
+// yet (no `onPress`) is drawn as the others, takes no press and is
+// announced as dimmed.
+export default function TitleMenuRow({
+  words,
+  label,
+  icon,
+  count,
+  chevron = false,
+  danger = false,
+  onPress,
+  testID,
+}: {
+  words: string;
+  // For a screen reader, where the words alone don't say it.
+  label?: string;
+  icon: ReactNode;
+  count?: number;
+  chevron?: boolean;
+  // In the danger colour (the icon is the caller's to colour).
+  danger?: boolean;
+  onPress?: () => void;
+  testID?: string;
+}) {
+  const theme = useTheme();
+  const glass = Platform.OS === "ios" && isLiquidGlassAvailable();
+  const styles = makeStyles(theme, glass);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label ?? words}
+      accessibilityState={{ disabled: !onPress }}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.down]}
+      testID={testID}
+    >
+      {icon}
+      <Text style={[styles.words, danger && styles.danger]} numberOfLines={2}>
+        {words}
+      </Text>
+      {count !== undefined && <Text style={styles.count}>{count}</Text>}
+      {chevron && <ChevronRightIcon color={theme.textMuted} size={16} />}
+    </Pressable>
+  );
+}
+
+function makeStyles(theme: Theme, glass: boolean) {
+  return StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      minHeight: 52,
+      paddingHorizontal: 4,
+      paddingVertical: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      // The theme's border is a solid colour, heavy over glass.
+      borderTopColor: !glass
+        ? theme.border
+        : theme.scheme === "dark"
+          ? "rgba(255, 255, 255, 0.10)"
+          : "rgba(0, 0, 0, 0.07)",
+    },
+    words: {
+      flex: 1,
+      color: theme.text,
+      // A sheet's row's size (MenuSheet).
+      fontSize: 16,
+    },
+    danger: {
+      color: theme.danger,
+    },
+    count: {
+      color: theme.textMuted,
+      fontSize: tokens.textBody,
+    },
+    down: {
+      opacity: 0.6,
+    },
+  });
+}

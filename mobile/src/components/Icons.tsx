@@ -446,6 +446,16 @@ export function CloseIcon({ color, size = 16 }: IconProps) {
   );
 }
 
+// Blocking someone: a circle with a bar through it.
+export function BlockIcon({ color, size = 22 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Circle cx={12} cy={12} r={9} />
+      <Path d="M5.6 5.6l12.8 12.8" />
+    </Stroke>
+  );
+}
+
 export function CopyIcon({ color, size = 22 }: IconProps) {
   return (
     <Stroke color={color} size={size}>

@@ -35,6 +35,32 @@ export async function closeConversation(origin: string, token: string, channelId
   await chatClient(origin, token).setDirectMessageClosed({ channelId, closed: true }, { timeoutMs: TIMEOUT_MS });
 }
 
+// Blocking the other person in a conversation, from its title's menu
+// (BlockUser): no direct messages either way, every conversation they
+// are in hidden from the caller, and their alerts dropped. Undone on
+// web for now.
+export async function blockPerson(origin: string, token: string, userId: string) {
+  await chatClient(origin, token).blockUser({ userId }, { timeoutMs: TIMEOUT_MS });
+}
+
+// A conversation taken off the caller's list from its own screen (closed
+// there, or its person blocked): no event says either, so that screen
+// tells the Messages tab under it here, which drops the row and asks
+// for the list again.
+type GoneListener = (serverId: string, channelId: string) => void;
+const goneListeners = new Set<GoneListener>();
+
+export function conversationGone(serverId: string, channelId: string) {
+  for (const listener of goneListeners) listener(serverId, channelId);
+}
+
+export function onConversationGone(listener: GoneListener): () => void {
+  goneListeners.add(listener);
+  return () => {
+    goneListeners.delete(listener);
+  };
+}
+
 // Whether an event could change what the list shows: a conversation's
 // newest message, its unread count, its mute, a new one, or the people
 // in them (a renamed person, a new avatar). A direct message is a
