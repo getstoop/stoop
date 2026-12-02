@@ -29,6 +29,17 @@ describe("what a read clears", () => {
     expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" })).toBe(false);
   });
 
+  it("is everything in a conversation that has gone, its threads' replies too", () => {
+    const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
+    const reply = { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" };
+    const gone = { serverId: "a", goneChannelId: "d1" };
+    expect(clears(gone, dm)).toBe(true);
+    expect(clears(gone, reply)).toBe(true);
+    expect(clears(gone, { ...dm, channelId: "d2" })).toBe(false);
+    expect(clears(gone, { ...reply, channelId: "d2" })).toBe(false);
+    expect(clears({ serverId: "b", goneChannelId: "d1" }, reply)).toBe(false);
+  });
+
   it("is the thread's notifications for a thread", () => {
     const read = { serverId: "a", threadRootId: "root" };
     expect(clears(read, inThread)).toBe(true);

@@ -252,7 +252,8 @@ import a screen; the screens themselves live in `src/screens`, so
   screen drops the row and asks for its list again (`api/conversations`
   `conversationGone`; no event says a close or a block), the badges are
   asked for again, the conversation's notifications leave the system's
-  list, and after a block the activity feed is loaded afresh, older
+  list, its threads' replies too (`notifications/clear.ts`
+  `goneChannelId`), and after a block the activity feed is loaded afresh, older
   pages and all; the menu closes and the screen goes back. A refusal
   closes the menu and is said in the screen's notice, nothing changed.
   Either only if the screen still shows that conversation and is in

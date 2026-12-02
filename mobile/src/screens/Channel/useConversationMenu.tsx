@@ -25,7 +25,8 @@ import { usePronouns } from "./usePronouns";
 // spinner and no row taking a press. Once the server has done it, the
 // Messages tab under this screen is told (api/conversations
 // conversationGone: no event says either), the badges are asked for
-// again, the conversation's notifications leave the system's list, and
+// again, the conversation's notifications leave the system's list (its
+// threads' too: notifications/clear), and
 // after a block the activity feed is loaded afresh, older pages and
 // all, since the server has dropped that person's items. Then the menu
 // closes and the screen goes back; a refusal closes the menu and is
@@ -102,7 +103,7 @@ export function useConversationMenu({
           () => {
             conversationGone(server.id, id);
             void refreshAlerts();
-            void dismissNotifications({ serverId: server.id, channelId: id });
+            void dismissNotifications({ serverId: server.id, goneChannelId: id });
             if (row === "block") void reloadActivity();
             if (alive.current) setAnswer({ id });
           },
