@@ -12,6 +12,7 @@ import { threadMessageLink } from "../../api/shareLinks";
 import { useAudioPlayback } from "../../components/Attachments/audio";
 import { useLinkPreviewActions } from "../../components/LinkPreviews/context";
 import MessageContexts from "../../components/MessageContexts";
+import RowCell from "../../components/RowCell";
 import Viewer from "../../components/Viewer";
 import { itemKey } from "../../components/Viewer/items";
 import { useViewer } from "../../components/Viewer/useViewer";
@@ -39,6 +40,7 @@ import { useFlash } from "../Channel/useFlash";
 import { useFollowSend } from "../Channel/useFollowSend";
 import { useMentionNames } from "../Channel/useMentionNames";
 import { useMessageActions } from "../Channel/useMessageActions";
+import { useRowPlacement } from "../Channel/useRowPlacement";
 import { useScrollRetry } from "../Channel/useScrollRetry";
 import ThreadHead from "./ThreadHead";
 import ThreadTitle from "./ThreadTitle";
@@ -161,10 +163,14 @@ export default function Thread({
     () => (decided ? threadRows(replies, firstNew ?? undefined).reverse() : []),
     [decided, replies, firstNew],
   );
-  const retryScroll = useScrollRetry(list, rows);
+  // A row scrolled to goes in the middle, or by its top under the header
+  // when it is taller than the room (useRowPlacement).
+  const placement = useRowPlacement(headerHeight + 12);
+  const retryScroll = useScrollRetry(list, rows, placement.placementOf);
 
   // Opening lands on the reply it was opened on, ringed for a moment, or
-  // else the "New" line, once.
+  // else the "New" line, once. The list has laid nothing out by then, so
+  // the scroll fails and its retry is what places the row.
   const focusIndex = focusId ? rows.findIndex((row) => row.kind === "message" && row.message.id === focusId) : -1;
   const landIndex = focusIndex >= 0 ? focusIndex : rows.findIndex((row) => row.kind === "new");
   useEffect(() => {
@@ -306,10 +312,12 @@ export default function Thread({
       <ComposerDock
         notice={actions.notice}
         list={(clearance) => (
-          <MessageContexts links={links} previews={previews} view={viewer.open} audio={audio}>
+          <MessageContexts links={links} previews={previews} view={viewer.open} audio={audio} cells={placement.cells}>
             <FlatList
               ref={list}
               inverted
+              CellRendererComponent={RowCell}
+              onLayout={placement.onListLayout}
               data={rows}
               keyExtractor={(row) => row.key}
               renderItem={({ item }) =>
