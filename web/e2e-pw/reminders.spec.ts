@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { BASE } from "../e2e/seed.mjs";
 import {
   acceptDialog,
   COMPOSER,
@@ -703,4 +704,74 @@ test("a reminder's mentions are real", async ({ browser }) => {
   await expect(forBea).toHaveCount(1, { timeout: 20_000 });
   await expect(forBea.locator(".mention")).toHaveText(`@${ada}`);
   await expect(forBea.locator(".mention.me"), "not Bea's own").toHaveCount(0);
+});
+
+// /remind hands the form the composer's mentions as tokens, not as their
+// handles (STOOP-598): a group and a person share a handle, so the handle
+// alone names neither, and only the pill picked in the composer says
+// which one the reminder is for.
+test("/remind keeps the mention picked in the composer", async ({
+  browser,
+}) => {
+  const { tokens, ids, suffix, space } = await seed({
+    users: ["ada", "bea"],
+    channels: ["general"],
+  });
+  const ada = `ada${suffix}`;
+  // A group with Ada's handle, made by Ada, who owns the space.
+  const made = await fetch(`${BASE}/stoop.chat.v1.ChatService/CreateGroup`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${tokens.ada}`,
+    },
+    body: JSON.stringify({
+      spaceId: space.id,
+      handle: ada,
+      name: "Crew",
+      userIds: [ids.bea],
+    }),
+  });
+  expect(made.ok, "the group is made").toBe(true);
+  const group = (await made.json()).group.id as string;
+  const B = await (await browser.newContext()).newPage();
+  await signIn(B, tokens.bea);
+  const composer = B.locator(COMPOSER);
+  const options = B.locator(".composer .mention-picker .option");
+  const form = B.getByRole("dialog", { name: "Set a reminder" });
+  const text = form.getByRole("combobox", { name: "Reminder" });
+  const sent = () =>
+    B.waitForRequest("**/stoop.chat.v1.ChatService/CreateReminder");
+  // Types /remind with "@ada" after the words, picks the row asked for
+  // from the composer's list, and opens the form with Enter.
+  const remind = async (words: string, row: Locator) => {
+    await composer.click();
+    await composer.pressSequentially(`/remind ${words} @ada`);
+    await expect(options, "the group and the person").toHaveCount(2);
+    await row.click();
+    await B.keyboard.press("Escape");
+    await B.keyboard.press("Enter");
+    await expect(form).toBeVisible();
+  };
+
+  // ---- The group.
+  await remind("ask", options.filter({ hasText: "Crew" }));
+  await expect(text).toHaveValue(`ask @${ada}`);
+  await form.getByRole("radio", { name: "In 1 hour" }).check();
+  const toGroup = sent();
+  await text.press("Enter");
+  expect((await toGroup).postDataJSON().text, "the group's token").toBe(
+    `ask <@g:${group}:${ada}>`,
+  );
+  await expect(form).toHaveCount(0);
+
+  // ---- The person.
+  await remind("ping", options.filter({ hasNotText: "Crew" }));
+  await expect(text).toHaveValue(`ping @${ada}`);
+  await form.getByRole("radio", { name: "In 1 hour" }).check();
+  const toPerson = sent();
+  await text.press("Enter");
+  expect((await toPerson).postDataJSON().text, "the person's token").toBe(
+    `ping <@u:${ids.ada}:${ada}>`,
+  );
 });

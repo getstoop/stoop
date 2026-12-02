@@ -704,7 +704,12 @@ from a send, so its `/name` goes as an ordinary message.
   form even while those files upload). The words after the name
   go into the form's first field as one plain line (`plainText`, with
   any run of spaces, tabs, line breaks or control characters made one
-  space). An
+  space). For `/remind`, whose text holds mentions, the composer's
+  mentions stay their tokens (`plainTextWithMentions`, the command's
+  `keepsMentions`), so the form knows which person, group or channel
+  each pill named, even where a handle alone would not say; a mention
+  the message would show as text (in code, a spoiler or a link's words)
+  arrives as its `@handle`. `/poll` and `/when` get plain words. An
   unknown `/word` is an ordinary message, so a path still sends, and so
   is anything formatted as code. A thread's composer offers no command
   and sends one as typed; editing a message never runs one.

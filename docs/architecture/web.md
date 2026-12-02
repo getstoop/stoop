@@ -969,8 +969,11 @@ above the actions. On the
   closing the dialog. The input is a combobox to a screen reader
   (`aria-expanded`, and `aria-activedescendant` naming the highlighted
   row by `MentionPicker`'s `listId`, which makes the list a listbox of
-  options). Mentions the composer handed over keep a space after them
-  when a word ran right on, so they read back as the same handle. A pick writes the `@handle` or
+  options). `/remind` hands the form the composer's mentions as their
+  tokens (`parseCommand`, [messaging.md](messaging.md#slash-commands)),
+  and the form opens with each as its `@handle`, kept as picked, with a
+  space put between it and a word or another mention right against it,
+  so it reads back as the same handle. A pick writes the `@handle` or
   `#name` and a space (none when one follows already), never a token,
   and is remembered, the latest pick of a handle being the one sent; mentions the composer handed over with `/remind` are
   shown the same way and remembered too. On Set the text goes through

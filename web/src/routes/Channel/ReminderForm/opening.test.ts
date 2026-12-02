@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { withTypedMentions } from "../../../core/mentions";
+import { type CommandPlace, parseCommand } from "../../../core/commands";
+import {
+  mentionGroups,
+  mentionMembers,
+  withTypedMentions,
+} from "../../../core/mentions";
+import type { Group } from "../../../gen/stoop/chat/v1/group_pb";
+import type { Member } from "../../../gen/stoop/chat/v1/member_pb";
 import { openingForm } from "./opening";
 
 const SAM = "11111111-1111-4111-8111-111111111111";
@@ -44,6 +51,30 @@ describe("openingForm", () => {
     expect(form.text).toBe("Call @sam");
     expect(withTypedMentions(form.text, none, picked)).toBe(
       `Call <@u:${SAM}:sam>`,
+    );
+  });
+
+  it("sends the group a /remind pill named, though a person shares its handle", () => {
+    const place: CommandPlace = {
+      thread: false,
+      canPost: true,
+      opens: ["remind"],
+    };
+    const PERSON = "33333333-3333-4333-8333-333333333333";
+    const names = {
+      members: mentionMembers([
+        { userId: PERSON, username: "design", displayName: "" } as Member,
+      ]),
+      groups: mentionGroups([
+        { id: DESIGN, handle: "design", name: "Design" } as Group,
+      ]),
+      channels: new Map(),
+    };
+    const parsed = parseCommand(`/remind ask <@g:${DESIGN}:design>_now`, place);
+    const { form, picked } = openingForm(parsed?.text ?? "");
+    expect(form.text).toBe("ask @design _now");
+    expect(withTypedMentions(form.text, names, picked)).toBe(
+      `ask <@g:${DESIGN}:design> _now`,
     );
   });
 
