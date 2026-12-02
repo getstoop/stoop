@@ -877,11 +877,15 @@ import a screen; the screens themselves live in `src/screens`, so
   words as the channel draws them, cut off after three lines under a
   fade, a muted line per file, a poll or a delivered reminder as its
   preview line, and "Pinned by" whoever did after a small pin
-  (`core/pins`, shared with web). A tap pushes the channel with
-  `?focus=` naming the message, so Back comes to the list again; that
-  is a second screen of the same channel over the first, sharing its
-  log, as a search result in a channel further down the stack already
-  is. There is no unpinning here: that stays in the message's menu.
+  (`core/pins`, shared with web). A tap goes back to the channel under
+  the list with `?focus=` naming the message, which opens around it
+  and rings it, as a search result in that channel does: a dismiss to
+  the one channel screen, never a second copy of it, so the list is
+  gone and the title menu reaches it again. `?focusAt=` goes with it,
+  different on every tap, so the same pin tapped again later is gone
+  to again (the channel jumps once per ask, not once per message; the
+  search's rows send none, and the same result twice is still one
+  jump). There is no unpinning here: that stays in the message's menu.
   The screen holds the channel's log too (`useChannelLog`), for the
   channel's name, the session, and the channel's own loss. While the
   list loads a skeleton stands in; an empty one says "Nothing pinned

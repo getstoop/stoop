@@ -1,7 +1,7 @@
 import { canManageChannels } from "@stoop/core/permissions";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { useIsFocused, useRouter } from "expo-router";
-import { type ReactNode, useCallback } from "react";
+import { type ReactNode, useCallback, useRef } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePushOnce } from "../../hooks/usePushOnce";
@@ -9,7 +9,6 @@ import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import ChannelOutcome from "../Channel/ChannelOutcome";
 import EdgeFade from "../Channel/EdgeFade";
-import { channelRoute } from "../Channel/routes";
 import ScreenHeader, { useHeaderClearance } from "../Channel/ScreenHeader";
 import { useChannelLog } from "../Channel/useChannelLog";
 import PinRow from "./PinRow";
@@ -22,10 +21,12 @@ import { usePins } from "./usePins";
 // title menu: web's pins panel as a screen. The thread's floating
 // header, with a plain title and nothing at the right, over the list,
 // most recently pinned first, all of it (the server keeps at most
-// fifty). A tap on a row pushes the channel opened at the message,
-// ringed, so Back comes here again; that channel shares the log of the
-// one under this screen, as this screen does for the channel's name,
-// the session and the channel's own loss (useChannelLog). Every member
+// fifty). A tap on a row goes back to the channel under this screen,
+// opened at the message and ringed, as a search result in that channel
+// does: a dismiss to it with `focus` naming the message, never a second
+// screen of the channel, and with `focusAt` so the same pin tapped
+// again later is gone to again. This screen holds the channel's log
+// too, for its name, the session and its own loss (useChannelLog). Every member
 // reads the list; unpinning stays in the message's menu. While the list
 // loads its skeleton stands in; an empty one says so in web's words,
 // with where to pin for someone who may; the sign-in ended, the channel
@@ -51,8 +52,16 @@ export default function Pins({
   const { header, outcome, token } = state;
   const { load, retry } = usePins(server, outcome ? "" : token, channelId, focused);
   const view = pinsView(outcome, !!header, load);
+  // Counts the taps, should one go nowhere and another follow.
+  const asks = useRef(0);
   const open = useCallback(
-    (message: Message) => pushOnce(() => router.push(channelRoute(server.id, spaceId, channelId, message.id))),
+    (message: Message) =>
+      pushOnce(() =>
+        router.dismissTo({
+          pathname: "/s/[id]/space/[spaceId]/channel/[channelId]",
+          params: { id: server.id, spaceId, channelId, focus: message.id, focusAt: `${Date.now()}.${++asks.current}` },
+        }),
+      ),
     [pushOnce, router, server.id, spaceId, channelId],
   );
 
