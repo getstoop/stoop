@@ -39,6 +39,14 @@ export function pinsRoute(serverId: string, spaceId: string, channelId: string) 
   } as const;
 }
 
+// Who is in a space channel, pushed over it.
+export function membersRoute(serverId: string, spaceId: string, channelId: string) {
+  return {
+    pathname: "/s/[id]/space/[spaceId]/channel/[channelId]/members",
+    params: { id: serverId, spaceId, channelId },
+  } as const;
+}
+
 // A voice room; with `focus`, on its Chat side at that message.
 export function roomRoute(serverId: string, spaceId: string, channelId: string, focus?: string) {
   const at = focus ? { focus } : {};

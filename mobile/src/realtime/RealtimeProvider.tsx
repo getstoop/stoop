@@ -229,3 +229,11 @@ export function usePresence(serverId: string, userId: string | undefined): Prese
   const store = useContext(PresenceContext);
   return useSyncExternalStore(store.subscribe, () => presenceOf(store.get(serverId), userId));
 }
+
+// Everyone online on a server, for a screen that sorts people by it (the
+// Members screen), or undefined while that isn't known. Re-renders the
+// caller whenever anyone on that server comes, goes or changes.
+export function usePresenceRoster(serverId: string): PresenceRoster | undefined {
+  const store = useContext(PresenceContext);
+  return useSyncExternalStore(store.subscribe, () => store.get(serverId));
+}

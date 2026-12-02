@@ -61,6 +61,7 @@ export default function ServerLayout() {
           <Stack.Screen name="space/[spaceId]/channel/[channelId]/index" options={floating} />
           <Stack.Screen name="space/[spaceId]/channel/[channelId]/thread/[rootId]" options={floating} />
           <Stack.Screen name="space/[spaceId]/channel/[channelId]/pins" options={floating} />
+          <Stack.Screen name="space/[spaceId]/channel/[channelId]/members" options={floating} />
           <Stack.Screen name="space/[spaceId]/voice/[channelId]" options={floating} />
           <Stack.Screen name="dm/[channelId]/index" options={floating} />
           <Stack.Screen name="dm/[channelId]/thread/[rootId]" options={floating} />

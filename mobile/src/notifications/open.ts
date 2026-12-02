@@ -20,7 +20,7 @@ export function notificationRoute(data: Tap): NotificationRoute {
 // segments and params, as expo-router's useSegments and
 // useGlobalSearchParams say them): "here" when it is that screen, so
 // nothing is pushed; "under" when the route is a channel and the screen
-// in front is one of its threads or its pinned messages, so going back
+// in front is one of its threads, its pinned messages or its members, so going back
 // reaches it; "elsewhere" for a push.
 export function placeOf(
   route: NotificationRoute,
@@ -36,7 +36,7 @@ export function placeOf(
 
 // The screens pushed over a channel that going back from reaches it,
 // by what their routes add to its path.
-const OVER_CHANNEL = ["thread/[rootId]", "pins"];
+const OVER_CHANNEL = ["thread/[rootId]", "pins", "members"];
 
 // The layout that found the tap: its server, the servers saved, whether
 // it is only now mounting (the tap launched the app, or swapped to this

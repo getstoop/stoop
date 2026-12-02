@@ -18,6 +18,7 @@ const dm = { ...mention, kind: ActivityKind.DM, spaceId: "" };
 const channel = ["s", "[id]", "space", "[spaceId]", "channel", "[channelId]"];
 const thread = [...channel, "thread", "[rootId]"];
 const pins = [...channel, "pins"];
+const members = [...channel, "members"];
 const onChannel = { id: "a", spaceId: "space", channelId: "general" };
 
 describe("a notification's route", () => {
@@ -72,6 +73,13 @@ describe("where a notification's screen is", () => {
     expect(placeOf(notificationRoute(mention), pins, { ...onChannel, channelId: "other" })).toBe("elsewhere");
     // A reply's thread is not under the pins: it is pushed.
     expect(placeOf(notificationRoute(reply), pins, onChannel)).toBe("elsewhere");
+  });
+
+  it("is under its channel's members", () => {
+    expect(placeOf(notificationRoute(mention), members, onChannel)).toBe("under");
+    expect(placeOf(notificationRoute(mention), members, { ...onChannel, channelId: "other" })).toBe("elsewhere");
+    // A reply's thread is not under the members: it is pushed.
+    expect(placeOf(notificationRoute(reply), members, onChannel)).toBe("elsewhere");
   });
 
   it("is elsewhere from anything else", () => {
