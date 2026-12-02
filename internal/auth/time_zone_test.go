@@ -157,7 +157,13 @@ func TestNoLocalTimeForBotsOrDeletedAccounts(t *testing.T) {
 	if got := profileZone(t, beaCtx, svc, bot.ID); got != "" {
 		t.Errorf("bot profile carries zone %q", got)
 	}
+	// And a bot's own token may not report one.
+	asBot := authctx.WithIdentity(bg, authctx.Identity{UserID: bot.ID, Role: authctx.RoleMember, Kind: authctx.KindBot})
+	if err := reportZone(asBot, svc, "Europe/Lisbon"); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("bot caller: want failed_precondition, got %v", err)
+	}
 
+	// A deleted row that still holds a zone stays unsent.
 	if err := reportZone(adaCtx, svc, "Europe/Lisbon"); err != nil {
 		t.Fatal(err)
 	}
@@ -166,5 +172,22 @@ func TestNoLocalTimeForBotsOrDeletedAccounts(t *testing.T) {
 	}
 	if got := profileZone(t, beaCtx, svc, adaID); got != "" {
 		t.Errorf("deleted account's profile carries zone %q", got)
+	}
+
+	// Deleting an account the real way blanks the zone in its row.
+	cyCtx, _ := signIn(t, svc, "cyd", "correct horse battery")
+	cyID := authctx.UserID(cyCtx)
+	if err := reportZone(cyCtx, svc, "Asia/Tokyo"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.DeleteAccount(cyCtx, connect.NewRequest(&authv1.DeleteAccountRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	var stored string
+	if err := pool.QueryRow(bg, `SELECT time_zone FROM users WHERE id = $1`, cyID).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != "" {
+		t.Errorf("deleted account still stores zone %q", stored)
 	}
 }

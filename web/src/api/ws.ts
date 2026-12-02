@@ -47,7 +47,7 @@ import {
   noteMentionInThread,
   openThreadRootId,
 } from "./threads";
-import { reportTimeZone } from "./timeZoneReport";
+import { startTimeZoneReport } from "./timeZoneReport";
 import {
   noteReadOnArrival,
   patchChannel,
@@ -111,6 +111,8 @@ export function startRealtime(queryClient: QueryClient): () => void {
     sendClientEvent({ payload: { case: "active", value: {} } }),
   );
 
+  const zoneReport = startTimeZoneReport();
+
   const connect = () => {
     if (stopped) return;
     ws = new WebSocket(socketUrl("/ws"));
@@ -130,7 +132,7 @@ export function startRealtime(queryClient: QueryClient): () => void {
         useVoiceStore.getState().connection?.status === "connected";
       if (wasReconnect || inCall) reportVoiceState();
       active.opened();
-      reportTimeZone();
+      zoneReport.opened();
     };
 
     ws.onmessage = (e: MessageEvent<ArrayBuffer>) => {
@@ -187,6 +189,7 @@ export function startRealtime(queryClient: QueryClient): () => void {
     clearTimeout(reconnectTimer);
     clearInterval(sweep);
     active.stop();
+    zoneReport.stop();
     ws?.close();
     liveSocket = null;
     useConnectionStore.getState().setStatus("disconnected");

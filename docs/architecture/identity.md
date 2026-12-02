@@ -134,11 +134,12 @@ profile page's.
 A profile page says what time it is for the person ("4:12 PM local
 time"), so a reader can tell whether it is a reasonable hour to write.
 The zone is never typed in: each device reports its IANA name with
-`AuthService.ReportTimeZone` when its socket opens (the web app in
+`AuthService.ReportTimeZone` when its socket opens, and again when the
+page comes back into view in another zone (the web app in
 `api/timeZoneReport.ts`), and `users.time_zone` keeps the latest report
 from any device; a report of the zone already stored writes nothing. The
-name is checked against the zone database in the binary
-(`internal/zone`, which reminders use too). Others see it only as
+name must be a canonical one in the zone database in the binary
+(`internal/zone`, which reminders use too): no paths, no other spelling. Others see it only as
 `PublicProfile.time_zone`, which `GetUserProfile` fills only while the
 person's `show_local_time` switch is on (it starts on), and never for a
 bot or a deleted account: the switch is enforced by the server, and the
