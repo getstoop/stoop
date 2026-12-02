@@ -30,10 +30,13 @@ import { useTitleMenu } from "./useTitleMenu";
 // what stands in for it, clear it by useHeaderClearance.
 //
 // A screen can make its title a menu (`menu`, the channel's): the pill
-// is then a button that grows into a card over the row (TitleMenu),
-// drawn in a layer of its own after the row, which keeps the pill's
-// place. While it is open the back button and the capsule fade out
-// under it, and are hidden from a screen reader.
+// is then a button that grows into a card over the row (TitleMenu).
+// The row keeps the pill's place and holds the card after it, between
+// the back button and the capsule as a screen reader goes, and is as
+// tall as the screen so the card's touches are inside it (still only
+// its surfaces take any). While the menu is open the back button and
+// the capsule fade out under it and are hidden from a screen reader,
+// and on iOS so is everything behind the header.
 
 // The room over and under the surfaces (their height is BAR).
 const OVER = 6;
@@ -94,10 +97,12 @@ export default function ScreenHeader({
   };
   const glass = Platform.OS === "ios" && isLiquidGlassAvailable();
   const titleMenu = title && menu ? menu : undefined;
-  const menuState = useTitleMenu(focused && !!titleMenu);
+  const menuState = useTitleMenu(focused && !!titleMenu, titleMenu?.of);
   const { open, progress } = menuState;
-  // The menu's pill, as drawn, for the place the row keeps for it.
+  // The menu's pill, as drawn, for the place the row keeps for it. The
+  // row's other surfaces are centred on it, as on a plain title.
   const [pillHeight, setPillHeight] = useState(BAR);
+  const beside = titleMenu && { height: Math.max(BAR, pillHeight), justifyContent: "center" as const };
   // Gone before the card has finished covering them.
   const under = useAnimatedStyle(() => ({ opacity: interpolate(progress.value, [0, 0.6], [1, 0], "clamp") }));
   const covered = {
@@ -105,65 +110,37 @@ export default function ScreenHeader({
     importantForAccessibility: open ? "no-hide-descendants" : "auto",
   } as const;
   return (
-    <>
+    <View
+      style={[styles.header, titleMenu && styles.tall, { paddingTop: insets.top + OVER }]}
+      pointerEvents="box-none"
+      accessibilityViewIsModal={open}
+      onLayout={onReach && !titleMenu ? (event) => onReach(event.nativeEvent.layout.height) : undefined}
+    >
+      <Animated.View style={[beside, under]} {...covered}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          onPress={back}
+          style={({ pressed }) => pressed && styles.down}
+        >
+          <Surface glass={glass} style={styles.round}>
+            <BackIcon color={theme.text} size={24} />
+          </Surface>
+        </Pressable>
+      </Animated.View>
+      {/* Holds the title's place while there is none, so the capsule
+          keeps to the right; and a menu's pill's, whose foot is then
+          the header's reach. */}
       <View
-        style={[styles.header, { paddingTop: insets.top + OVER }]}
+        style={[styles.title, titleMenu && { minHeight: pillHeight }]}
         pointerEvents="box-none"
-        onLayout={onReach && ((event) => onReach(event.nativeEvent.layout.height))}
+        onLayout={
+          onReach && titleMenu
+            ? (event) => onReach(event.nativeEvent.layout.y + event.nativeEvent.layout.height + UNDER)
+            : undefined
+        }
       >
-        <Animated.View style={under} {...covered}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            onPress={back}
-            style={({ pressed }) => pressed && styles.down}
-          >
-            <Surface glass={glass} style={styles.round}>
-              <BackIcon color={theme.text} size={24} />
-            </Surface>
-          </Pressable>
-        </Animated.View>
-        {/* Holds the title's place while there is none, so the capsule
-            keeps to the right; and a menu's pill's, drawn below. */}
-        <View style={[styles.title, titleMenu && { minHeight: pillHeight }]} pointerEvents="box-none">
-          {!titleMenu && title}
-        </View>
-        {(search || mute) && (
-          <Animated.View style={under} {...covered}>
-            <Surface glass={glass} style={styles.capsule}>
-              {search && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={searchLabel(search.spaceName)}
-                  onPress={search.onPress}
-                  style={({ pressed }) => [styles.action, pressed && styles.down]}
-                >
-                  <SearchIcon color={theme.text} size={22} />
-                </Pressable>
-              )}
-              {mute && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={mute.label}
-                  accessibilityState={{
-                    selected: mute.muted,
-                    disabled: mute.pending || mute.held,
-                    busy: mute.pending,
-                  }}
-                  disabled={mute.pending || mute.held}
-                  onPress={mute.onPress}
-                  style={({ pressed }) => [
-                    styles.action,
-                    pressed && styles.down,
-                    (mute.pending || mute.held) && styles.dim,
-                  ]}
-                >
-                  {mute.muted ? <MutedIcon color={theme.text} size={22} /> : <BellIcon color={theme.text} size={22} />}
-                </Pressable>
-              )}
-            </Surface>
-          </Animated.View>
-        )}
+        {!titleMenu && title}
       </View>
       {titleMenu && (
         <TitleMenu
@@ -174,10 +151,46 @@ export default function ScreenHeader({
           title={title}
           onPillHeight={setPillHeight}
         >
-          {titleMenu.contents(menuState.close)}
+          {menuState.present && titleMenu.contents(menuState.close)}
         </TitleMenu>
       )}
-    </>
+      {(search || mute) && (
+        <Animated.View style={[beside, under]} {...covered}>
+          <Surface glass={glass} style={styles.capsule}>
+            {search && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={searchLabel(search.spaceName)}
+                onPress={search.onPress}
+                style={({ pressed }) => [styles.action, pressed && styles.down]}
+              >
+                <SearchIcon color={theme.text} size={22} />
+              </Pressable>
+            )}
+            {mute && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={mute.label}
+                accessibilityState={{
+                  selected: mute.muted,
+                  disabled: mute.pending || mute.held,
+                  busy: mute.pending,
+                }}
+                disabled={mute.pending || mute.held}
+                onPress={mute.onPress}
+                style={({ pressed }) => [
+                  styles.action,
+                  pressed && styles.down,
+                  (mute.pending || mute.held) && styles.dim,
+                ]}
+              >
+                {mute.muted ? <MutedIcon color={theme.text} size={22} /> : <BellIcon color={theme.text} size={22} />}
+              </Pressable>
+            )}
+          </Surface>
+        </Animated.View>
+      )}
+    </View>
   );
 }
 
@@ -195,6 +208,13 @@ const styles = StyleSheet.create({
     gap: GAP,
     paddingHorizontal: SIDE,
     paddingBottom: UNDER,
+  },
+  // With a title menu: the screen's height, over the call pill too,
+  // its surfaces at its head.
+  tall: {
+    bottom: 0,
+    zIndex: 2,
+    alignItems: "flex-start",
   },
   round: {
     width: BAR,

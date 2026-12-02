@@ -1,15 +1,16 @@
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { type ComponentRef, type ReactNode, useEffect, useRef } from "react";
+import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
 import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated";
 import { ChevronDownIcon } from "../../components/Icons";
 import { useTheme } from "../../theme";
 import type { TitleMenuButtonState } from "./TitleMenu";
-import { BAR, SIDE, titleMenuHint } from "./titleMenuRules";
+import { SIDE, titleMenuHint } from "./titleMenuRules";
 
 // A title in a menu's pill (TitleMenu): what TitlePill draws inside its
 // surface, as the button that opens the menu and closes it, with a
 // small chevron at its right end that fades as the card opens. The
-// surface around it is the menu's card.
+// surface around it is the menu's card. A screen reader is brought back
+// to it when the reader closes the menu.
 export default function TitleMenuButton({
   label,
   lead,
@@ -23,15 +24,29 @@ export default function TitleMenuButton({
 }) {
   const theme = useTheme();
   const { progress } = menu;
+  const button = useRef<ComponentRef<typeof View>>(null);
+  const { closes } = menu;
+  const seen = useRef(closes);
+  useEffect(() => {
+    if (seen.current === closes) return;
+    seen.current = closes;
+    if (button.current) AccessibilityInfo.sendAccessibilityEvent(button.current, "focus");
+  }, [closes]);
   const chevron = useAnimatedStyle(() => ({ opacity: interpolate(progress.value, [0, 0.4], [1, 0], "clamp") }));
   return (
     <Pressable
+      ref={button}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={titleMenuHint(menu.name, menu.open)}
       accessibilityState={{ expanded: menu.open }}
       onPress={menu.toggle}
-      style={({ pressed }) => [styles.button, lead !== undefined && { paddingLeft: lead }, pressed && styles.down]}
+      style={({ pressed }) => [
+        styles.button,
+        { minHeight: menu.minHeight },
+        lead !== undefined && { paddingLeft: lead },
+        pressed && styles.down,
+      ]}
     >
       <View style={styles.title}>{children}</View>
       <Animated.View style={chevron}>
@@ -48,7 +63,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    minHeight: BAR,
     paddingLeft: SIDE,
     paddingRight: 12,
     paddingVertical: 4,

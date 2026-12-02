@@ -72,6 +72,7 @@ export default function ChannelTitleMenu({
           words={muteWords(mute)}
           label={mute.label}
           icon={mute.muted ? <MutedIcon color={theme.text} size={18} /> : <BellIcon color={theme.text} size={18} />}
+          selected={mute.muted}
           disabled={muteOff}
           busy={mute.pending}
           onPress={mute.onPress}
@@ -105,6 +106,7 @@ function MenuButton({
   words,
   label,
   icon,
+  selected,
   disabled = false,
   busy = false,
   onPress,
@@ -114,6 +116,7 @@ function MenuButton({
   // For a screen reader, where the words alone don't say it.
   label?: string;
   icon: ReactNode;
+  selected?: boolean;
   disabled?: boolean;
   busy?: boolean;
   onPress: () => void;
@@ -122,13 +125,19 @@ function MenuButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label ?? words}
-      accessibilityState={{ disabled, busy }}
+      accessibilityState={{ selected, disabled, busy }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.button, pressed && styles.down, disabled && styles.dim]}
     >
       {icon}
-      <Text style={styles.words} numberOfLines={1} maxFontSizeMultiplier={WORDS_SCALE}>
+      <Text
+        style={styles.words}
+        numberOfLines={1}
+        maxFontSizeMultiplier={WORDS_SCALE}
+        adjustsFontSizeToFit
+        minimumFontScale={WORDS_SHRINK}
+      >
         {words}
       </Text>
     </Pressable>
@@ -138,6 +147,9 @@ function MenuButton({
 // How far a button's words grow with the system's text size: three
 // share the card's width.
 const WORDS_SCALE = 1.2;
+// And how far they shrink before they are cut short, on a narrow screen
+// at a large text size.
+const WORDS_SHRINK = 0.8;
 
 function makeStyles(theme: Theme, glass: boolean) {
   return StyleSheet.create({
@@ -164,7 +176,7 @@ function makeStyles(theme: Theme, glass: boolean) {
       justifyContent: "center",
       gap: 6,
       minHeight: 40,
-      paddingHorizontal: 8,
+      paddingHorizontal: 6,
       borderRadius: tokens.radiusPill,
       // The composer's raised fill: on glass a solid one reads as a hole.
       backgroundColor: !glass

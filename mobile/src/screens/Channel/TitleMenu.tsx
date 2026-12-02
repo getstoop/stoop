@@ -18,16 +18,22 @@ import type { TitleMenuState } from "./useTitleMenu";
 //
 // It is one surface throughout, the header's (Liquid Glass where iOS
 // has it, less clear while open so its words read over the messages;
-// else the panel), drawn in a layer of its own over the whole screen:
-// Android gives a touch only to what is inside its parent, and the
-// header's row is one bar high. The row keeps the pill's place
-// (ScreenHeader). The title is laid out at the pill's width in both
-// states, and what the card holds at the open card's, so no line wraps
-// again on the way.
+// else the panel), placed over the header's row, which keeps the
+// pill's place and is as tall as the screen for it (ScreenHeader):
+// Android gives a touch only to what is inside its parent. It comes
+// between the back button and the capsule, as a screen reader goes.
+// The title is laid out at the pill's width in both states, and what
+// the card holds at the open card's, so no line wraps again on the
+// way. What it holds is drawn, unseen, before the card moves, so the
+// card knows how far down it grows (useTitleMenu).
 
 // The title in a menu's pill is the button that opens it
 // (TitleMenuButton), told this.
-export type TitleMenuButtonState = Pick<TitleMenuState, "open" | "progress" | "toggle"> & { name: string };
+export type TitleMenuButtonState = Pick<TitleMenuState, "open" | "progress" | "closes" | "toggle"> & {
+  name: string;
+  // The least height of the button: the bar's, less the card's border.
+  minHeight: number;
+};
 export const TitleMenuContext = createContext<TitleMenuButtonState | null>(null);
 
 // How much of the panel is laid over the open card's glass. Not the
@@ -58,16 +64,15 @@ export default function TitleMenu({
 }) {
   const theme = useTheme();
   const glass = Platform.OS === "ios" && isLiquidGlassAvailable();
-  const { open, present, progress, toggle, close } = menu;
+  const { open, present, progress, more, closes, toggle, close, onContents } = menu;
   const { closedLeft, closedRight, closedWidth, openLeft, openRight, openWidth } = titleMenuFrame(
     useWindowDimensions().width,
     actions,
   );
-  const [titleHeight, setTitleHeight] = useState(BAR);
-  // What the card holds under its title, as last drawn.
-  const [moreHeight, setMoreHeight] = useState(0);
-  // The surface's border, where it has one, is inside it.
+  // The surface's border, where it has one, is inside it: the pill is
+  // the bar's height with it, as a plain title's is (TitlePill).
   const edge = glass ? 0 : 2 * StyleSheet.hairlineWidth;
+  const [titleHeight, setTitleHeight] = useState(BAR - edge);
   const pillHeight = titleHeight + edge;
   const left = closedLeft - openLeft;
   const right = closedRight - openRight;
@@ -75,12 +80,12 @@ export default function TitleMenu({
   const card = useAnimatedStyle(() => ({
     left: closedLeft - left * progress.value,
     right: closedRight - right * progress.value,
-    height: pillHeight + moreHeight * progress.value,
+    height: pillHeight + more.value * progress.value,
   }));
   // What the card holds keeps its place on the screen as the card's
   // left edge moves out from under it.
   const held = useAnimatedStyle(() => ({ transform: [{ translateX: left * (progress.value - 1) }] }));
-  const more = useAnimatedStyle(() => ({ opacity: interpolate(progress.value, [0.3, 1], [0, 1], "clamp") }));
+  const contents = useAnimatedStyle(() => ({ opacity: interpolate(progress.value, [0.3, 1], [0, 1], "clamp") }));
   const cross = useAnimatedStyle(() => ({
     opacity: progress.value,
     transform: [{ rotate: `${45 * (progress.value - 1)}deg` }],
@@ -88,11 +93,11 @@ export default function TitleMenu({
   const tint = useAnimatedStyle(() => ({ opacity: GLASS_TINT * progress.value }));
 
   return (
-    <View style={styles.layer} pointerEvents="box-none">
+    <>
       {/* Not a stop for a screen reader, which has the X. */}
       {open && (
         <Pressable
-          style={StyleSheet.absoluteFill}
+          style={styles.outside}
           onPress={close}
           accessible={false}
           importantForAccessibility="no"
@@ -147,37 +152,39 @@ export default function TitleMenu({
               onPillHeight(height + edge);
             }}
           >
-            <TitleMenuContext.Provider value={{ name, open, progress, toggle }}>{title}</TitleMenuContext.Provider>
+            <TitleMenuContext.Provider value={{ name, open, progress, closes, toggle, minHeight: BAR - edge }}>
+              {title}
+            </TitleMenuContext.Provider>
           </View>
           {present && (
             <Animated.View
-              style={more}
+              style={contents}
               pointerEvents={open ? "auto" : "none"}
-              onLayout={(event) => setMoreHeight(event.nativeEvent.layout.height)}
+              onLayout={(event) => onContents(event.nativeEvent.layout.height)}
             >
               {children}
             </Animated.View>
           )}
         </Animated.View>
       </Animated.View>
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  // Over the header and the call pill under it, which are over the list
-  // and its edges.
-  layer: {
+  // Over the row's back button and capsule, and all of the screen.
+  outside: {
     position: "absolute",
     top: 0,
     right: 0,
     bottom: 0,
     left: 0,
-    zIndex: 2,
+    zIndex: 1,
   },
   card: {
     position: "absolute",
     overflow: "hidden",
+    zIndex: 2,
   },
   // Where the back button stands in the header's row.
   close: {

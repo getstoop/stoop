@@ -199,17 +199,26 @@ import a screen; the screens themselves live in `src/screens`, so
   out, and are hidden from a screen reader) and grows down, the title's
   words staying where they are. It is one surface throughout, the
   header's, the glass less clear while open so its words read over the
-  messages, drawn in a layer over the whole screen (and so over the
-  call pill and the list's edges) while the header's row keeps the
-  pill's place; the title is laid out at the pill's width and what the
+  messages. The header's row keeps the pill's place and holds the card
+  after it, between the back button and the capsule as a screen reader
+  goes, and with a menu is as tall as the screen (and over the call
+  pill and the list's edges), so the card's touches are inside it on
+  Android; the title is laid out at the pill's width and what the
   card holds at the open card's, so nothing wraps again on the way.
   Every part is drawn from one number, how far open the card is
   (`useTitleMenu.ts`), moved on a sheet's curve and at once under
-  Reduce Motion. An X stands in the card where the back button was
+  Reduce Motion. What the card holds is built and laid out, unseen, on
+  the tap that opens it, and the card moves only once that has given
+  its height, so it knows how far down it grows on every open; it goes
+  when the card has closed. An X stands in the card where the back button was
   ("Close channel menu"); it, a tap anywhere outside the card (nothing
   is dimmed, and the catcher is no stop for a screen reader), a tap on
-  the title, Android's back and the screen losing focus close it, so
-  the screen comes back with it closed. What the card holds is the
+  the title, Android's back, the screen losing focus and the channel
+  changing under it close it, so the screen comes back with it closed.
+  Closed by the reader, a screen reader's focus goes back to the title.
+  While it is open VoiceOver is kept to the header
+  (`accessibilityViewIsModal`); TalkBack can still reach the messages
+  behind. What the card holds is the
   screen's to give (`ScreenHeader`'s `menu`, a name and its contents);
   only the channel gives one, so a conversation's, a thread's and a
   voice room's titles are plain pills. The channel's

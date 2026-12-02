@@ -560,6 +560,7 @@ export default function Channel({
           header && !header.dm && mute
             ? {
                 name: "channel menu",
+                of: channelId,
                 contents: (close) => (
                   <ChannelTitleMenu
                     channel={header.channel}

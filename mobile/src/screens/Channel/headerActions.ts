@@ -15,6 +15,9 @@ export const searchLabel = (spaceName: string): string => `Search in ${spaceName
 export type HeaderMenu = {
   // What a screen reader calls it: "channel menu".
   name: string;
+  // What it is the menu of (the channel's id): it closes when that
+  // changes under it.
+  of: string;
   // What its card holds under the title (TitleMenu), given the way to
   // close it.
   contents: (close: () => void) => ReactNode;
