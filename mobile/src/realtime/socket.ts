@@ -63,6 +63,8 @@ export function openRealtime(
   // once close() has been, so a socket being replaced can't speak over
   // its replacement.
   onClose: () => void,
+  // Each time a socket opens, from then on able to send.
+  onOpen: () => void = () => {},
 ): Realtime {
   let socket: WebSocket | null = null;
   let closed = false;
@@ -102,6 +104,7 @@ export function openRealtime(
       opened = true;
       opens += 1;
       attempts = 0;
+      if (!closed) onOpen();
     };
     socket.onmessage = (e: MessageEvent<ArrayBuffer>) => {
       if (!closed) onEvent(fromBinary(ServerEventSchema, new Uint8Array(e.data)));
