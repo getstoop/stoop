@@ -83,11 +83,13 @@ loop, nesting the redirect parameter each time.
     /join/$code      ?space=<name>
     /dm
       /                         conversation list
+      /u/$userId                someone's profile page
       /$channelId    ?m=<id> ?t=<root>  ChannelView with an empty space
     /s/$spaceId/settings   ?tab=channels|members|groups|invites|banned|integrations|owner
     /s/$spaceId
       /                         space index
       /search        ?q=<words>  message search
+      /u/$userId                someone's profile page
       /c/$channelId  ?m=<id> ?t=<root>  ChannelView
 ```
 
@@ -110,6 +112,18 @@ its thread the server centres the channel on the root and names the
 thread, and the timeline opens it in the side panel at that reply.
 `?t=<root>` (with `?m=` for one reply) is a thread's own link: the side
 panel opens it and then takes both out of the address.
+
+**A person's profile page has two addresses, so the sidebar the reader
+came from stays put.** The user card's View profile, and its face and
+name, lead to `/s/$spaceId/u/$userId` when the card was opened in a space
+and to `/dm/u/$userId` anywhere else (`components/ProfileLink.tsx`); both
+render `routes/UserProfilePage.tsx` in the main column. The page
+(`components/UserProfile/`) reads the person through `GetUserProfile`, as
+the card does, and lists the spaces the reader shares with them from one
+`GetMember` per space the reader is in (`useSharedSpaces`), where "not a
+member" is an answer and not an error. What the reader can do about the
+person is one hook the card and the page share
+(`hooks/useUserActions.ts`). The reader's own id redirects to `/profile`.
 
 **The kit workspace is not a route.** Storybook (`make storybook`) is its
 own dev server over the same Vite config; no app module imports a story,

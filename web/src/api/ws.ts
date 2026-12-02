@@ -514,6 +514,11 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       queryClient.invalidateQueries({
         queryKey: ["members", payload.value.spaceId],
       });
+      // A profile page open on them holds "not a member here" for this
+      // space (memberQuery); they are one now.
+      queryClient.invalidateQueries({
+        queryKey: ["member", payload.value.spaceId, payload.value.userId],
+      });
       break;
     case "memberRoleChanged":
       queryClient.invalidateQueries({
