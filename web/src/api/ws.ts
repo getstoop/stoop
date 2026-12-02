@@ -26,6 +26,11 @@ import { applyEvent as applyToLog, forget, reconnected } from "./channelLog";
 import { channelPeopleKey } from "./channelPeople";
 import { byPosition, withPositions } from "./channels";
 import { authClient } from "./clients";
+import {
+  refetchDirectMessages,
+  refetchIfPreviewBehind,
+  refetchIfPreviewShows,
+} from "./dms";
 import { isSignedOut } from "./errors";
 import { groupsKey } from "./groups";
 import { isMuted } from "./mutes";
@@ -267,6 +272,12 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       patchChannel(queryClient, m.spaceId, m.channelId, (c) =>
         withArrival(c, m, userId, reading),
       );
+      // A conversation's preview line. Not while it is read as it lands:
+      // the list could answer from before the read and show it unread
+      // again, so the ChannelRead that follows asks instead.
+      if (m.spaceId === "" && (mine || !reading)) {
+        refetchDirectMessages(queryClient);
+      }
       if (mine) {
         // Sending moved our read marker without a ChannelRead.
         refetchActivityAfterRead(queryClient, { channelId: m.channelId });
@@ -318,6 +329,10 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       break;
     }
     case "channelRead":
+      // A message read as it landed left its conversation's preview behind.
+      if (payload.value.spaceId === "") {
+        refetchIfPreviewBehind(queryClient, payload.value.channelId);
+      }
       // Read on another device (or this one); clear it everywhere.
       patchChannel(
         queryClient,
@@ -345,8 +360,16 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       applyToLog(event);
       // A vote changes nothing a copy shows (a poll's copy is its
       // question), and every vote is an update: no refetch for a poll.
-      if (!isPollRow(payload.value))
+      if (!isPollRow(payload.value)) {
         refetchCopy(queryClient, payload.value.channelId, payload.value.id);
+        if (payload.value.spaceId === "") {
+          refetchIfPreviewShows(
+            queryClient,
+            payload.value.channelId,
+            payload.value.id,
+          );
+        }
+      }
       if (payload.value.deleted) {
         refetchActivityAfterDelete(queryClient, payload.value.id);
         refetchAlertsIfAny(

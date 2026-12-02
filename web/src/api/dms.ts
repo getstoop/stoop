@@ -84,6 +84,47 @@ export function useDMCandidates(enabled = true) {
   });
 }
 
+// A row's preview line is its newest message as the server words it
+// (mentions as names, a poll by its question), so it is not patched from
+// an event: the list is asked again, as the phone's Messages tab does.
+export function refetchDirectMessages(queryClient: QueryClient) {
+  return queryClient.invalidateQueries({ queryKey: ["dms"] });
+}
+
+// Asks again when a conversation's preview is not the newest message its
+// channel record names: one that landed while it was being read, which
+// waits for the read (api/ws.ts, messageCreated).
+export function refetchIfPreviewBehind(
+  queryClient: QueryClient,
+  channelId: string,
+) {
+  const dm = cachedDM(queryClient, channelId);
+  if (!dm?.channel) return;
+  if ((dm.lastMessage?.messageId ?? "") !== dm.channel.lastMessageId) {
+    refetchDirectMessages(queryClient);
+  }
+}
+
+// Asks again when the message edited or deleted is the one a
+// conversation's preview shows; an older one changes no row.
+export function refetchIfPreviewShows(
+  queryClient: QueryClient,
+  channelId: string,
+  messageId: string,
+) {
+  const shown = cachedDM(queryClient, channelId)?.lastMessage?.messageId;
+  if (shown === messageId) refetchDirectMessages(queryClient);
+}
+
+function cachedDM(
+  queryClient: QueryClient,
+  channelId: string,
+): DirectMessage | undefined {
+  return queryClient
+    .getQueryData<DirectMessage[]>(["dms"])
+    ?.find((d) => d.channel?.id === channelId);
+}
+
 // Patches one DM's channel in the cache and keeps the list in activity
 // order (newest message first), the order the server lists them in.
 export function patchDirectMessage(

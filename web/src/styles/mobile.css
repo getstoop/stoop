@@ -258,6 +258,12 @@
     font-size: var(--text-ui);
   }
 
+  /* A group's two faces in the same smaller square. */
+  .avatar-stack.medium {
+    width: 36px;
+    height: 36px;
+  }
+
   .message-toolbar {
     right: 6px;
   }

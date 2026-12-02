@@ -119,6 +119,17 @@ export function dmPreview(dm: DirectMessage, meId: string | undefined): string {
   return last.preview;
 }
 
+// Web's list row under the name: the preview, or a placeholder in a
+// conversation nobody has written in yet, so the row keeps its two lines.
+// The phone's row leaves that line empty, so it calls dmPreview.
+export function dmRowPreview(
+  dm: DirectMessage,
+  meId: string | undefined,
+): string {
+  if (!dm.lastMessage) return "No messages yet";
+  return dmPreview(dm, meId);
+}
+
 // When a conversation last moved, where a row has room for a word: the
 // time today, the weekday within the week, then the date, with the year
 // only when it differs.
