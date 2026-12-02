@@ -885,7 +885,11 @@ import a screen; the screens themselves live in `src/screens`, so
   (`core/channelScreen` `threadDeleted`, at the row's own seq so the
   root's `message_deleted` replaces it; the replies' tombstones come
   with the catch-up that event's seq asks for), so the channel shows
-  nothing of it, and the screen closes back to the channel. A refusal
+  nothing of it, and the screen closes back to the channel, still
+  drawing the thread as it stood on its way out (`logWhileDeleting`;
+  a thread someone else deletes shows as gone, as before). An answer
+  that lands after the reader has left the thread closes nothing. A
+  refusal
   leaves the thread as it was and says "Couldn't delete the thread"
   over the composer with the server's reason; a root deleted from
   under the confirm is not asked for again, as with Delete message.

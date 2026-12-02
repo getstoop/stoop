@@ -40,7 +40,7 @@ import { useFollowSend } from "../Channel/useFollowSend";
 import { useMentionNames } from "../Channel/useMentionNames";
 import { useMessageActions } from "../Channel/useMessageActions";
 import { useScrollRetry } from "../Channel/useScrollRetry";
-import { mayDeleteThread } from "./deleteThread";
+import { logWhileDeleting, mayDeleteThread, rootStands } from "./deleteThread";
 import ThreadHead from "./ThreadHead";
 import ThreadTitle from "./ThreadTitle";
 import { threadReadDue } from "./threadReadDue";
@@ -108,7 +108,19 @@ export default function Thread({
   const focused = useIsFocused();
   const status = useServerStatus(server.origin);
   const { state, engine } = useChannelLog(server, spaceId, channelId, rootId);
-  const { log, header, outcome, token, threads } = state;
+  const { header, outcome, token, threads } = state;
+  // The log drawn from: the live one, but for this screen's own Delete
+  // thread, which keeps the thread as it last stood while it is out and
+  // as the screen closes after it (deleteThread.ts).
+  const [deletingRoot, setDeletingRoot] = useState<string | null>(null);
+  const standing = useRef<{ rootId: string; log: typeof state.log } | null>(null);
+  if (rootStands(state.log, rootId)) standing.current = { rootId, log: state.log };
+  const log = logWhileDeleting({
+    live: state.log,
+    standing: standing.current?.rootId === rootId ? standing.current.log : undefined,
+    rootId,
+    deleting: deletingRoot === rootId,
+  });
   const thread = threads[rootId];
   const view = log.threads[rootId];
   const active = useAppActive();
@@ -225,24 +237,40 @@ export default function Thread({
   }, [engine, muteThread, rootId, notify]);
   // Delete thread, confirmed already: nothing changes before the server
   // answers, and a second one meanwhile does nothing. Once it has gone
-  // the screen closes back to the channel, if it is still the one on top
-  // and still on this thread; the latch stays set then, so nothing closes
-  // twice.
+  // the screen closes back to the channel, only if it is still mounted,
+  // on top and on this thread: the log is shared with the channel under
+  // it, so an answer landing after the reader left must close nothing.
+  // The latch and the thread as it stood are kept as it closes, so
+  // nothing closes twice. A refusal is said here alone, never on a
+  // screen the reader has moved to.
   const deletingThread = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const onTop = useRef({ focused, rootId });
   onTop.current = { focused, rootId };
   const { removeThread } = engine;
   const deleteThread = useCallback(() => {
     if (deletingThread.current) return;
     deletingThread.current = true;
+    setDeletingRoot(rootId);
+    const here = () => mounted.current && onTop.current.rootId === rootId;
+    const settle = () => {
+      deletingThread.current = false;
+      if (mounted.current) setDeletingRoot((current) => (current === rootId ? null : current));
+    };
     removeThread(rootId).then(
       (deleted) => {
-        if (deleted && onTop.current.focused && onTop.current.rootId === rootId) router.back();
-        else deletingThread.current = false;
+        if (deleted && here() && onTop.current.focused) router.back();
+        else settle();
       },
       (err) => {
-        deletingThread.current = false;
-        notify("Couldn't delete the thread", errorText(err));
+        settle();
+        if (here()) notify("Couldn't delete the thread", errorText(err));
       },
     );
   }, [removeThread, rootId, router, notify]);
