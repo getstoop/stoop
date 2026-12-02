@@ -117,6 +117,11 @@
   overflow-wrap: anywhere;
 }
 
+.user-profile-bio a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 .user-profile-tenure {
   font-size: var(--text-xl);
   font-weight: 600;

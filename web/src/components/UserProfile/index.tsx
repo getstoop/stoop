@@ -6,6 +6,7 @@ import { presenceClass, presenceLabel } from "../../core/presence";
 import { useUserActions } from "../../hooks/useUserActions";
 import { useConnectionStore } from "../../stores/connection";
 import { Avatar } from "../Avatar";
+import { BioText } from "../BioText";
 import { BotMark } from "../BotMark";
 import { DeletedMark } from "../DeletedMark";
 import { DotsMenu } from "../DotsMenu";
@@ -149,7 +150,9 @@ export function UserProfile({
       {profile.bio && (
         <section className="user-profile-section">
           <h2 className="eyebrow">About</h2>
-          <p className="user-profile-bio">{profile.bio}</p>
+          <p className="user-profile-bio">
+            <BioText bio={profile.bio} />
+          </p>
         </section>
       )}
       <Tenure createdAt={profile.createdAt} bot={bot} />

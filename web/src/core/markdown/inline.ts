@@ -10,6 +10,8 @@ import type { Inline } from "./types";
 // dash or "1." without becoming a list.
 const ESCAPABLE = /[\\`*_~>|#[\]().-]/;
 const URL_AT = /^https?:\/\/[^\s<>]+/i;
+// The same address found anywhere in a string (see bioParts).
+export const URL_ANYWHERE = /https?:\/\/[^\s<>]+/gi;
 const URL_WHOLE = /^https?:\/\/[^\s<]+$/i;
 const TRAILING_PUNCT = /[.,;:!?)\]'"]+$/;
 
@@ -223,7 +225,7 @@ function closeOnStarRun(
 
 // Trailing punctuation belongs to the sentence, not the link, except a
 // ")" that closes a "(" inside the URL.
-function trimUrl(raw: string): string {
+export function trimUrl(raw: string): string {
   let href = raw.replace(TRAILING_PUNCT, "");
   let rest = raw.slice(href.length);
   while (rest.startsWith(")") && count(href, "(") > count(href, ")")) {
