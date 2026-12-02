@@ -127,8 +127,8 @@ person is one hook the card and the page share
 whose Profile section is that same page as others see it, with Edit
 profile and Your notes where Message would be
 (`routes/Profile/OwnProfile.tsx`). Edit profile opens the fields in place
-(`routes/Profile/ProfileEditor.tsx`: the names, pronouns and bio in one
-`UpdateProfile` call, the avatar as its own upload); saving or cancelling
+(`routes/Profile/ProfileEditor.tsx`: the names, pronouns, bio and the
+local time switch in one `UpdateProfile` call, the avatar as its own upload); saving or cancelling
 comes back to the page. The fields being open is `?edit=true`, replaced
 and never pushed, which is how Edit profile on the reader's own card
 lands on them.
@@ -908,7 +908,12 @@ above the actions. On the
   `MessageList/ReminderRow.tsx` (`.system-row.reminder-row`, in
   `styles/reminders.css`), picked out by `isReminderRow` in
   `core/reminders.ts` before `isSystemRow` would. A bare bell in the
-  accent sits in the avatar column; the head line is "Reminder from"
+  accent sits in the avatar column (`MessageList/ReminderBell.tsx`). One
+  that is new to the reader, past the read marker as it was when the
+  channel opened (`newAfterId`, so an arrival and the reader's own
+  reminder both count), rings when it is first on screen: three times, six
+  seconds apart, then never again until the page is reloaded, and not at
+  all under reduced motion. The head line is "Reminder from"
   and the name (the user card's button, through the live-name overlay)
   and the time; the text is under it at message size in full ink, as
   plain text exactly as typed: no Markdown, and a URL is not made a

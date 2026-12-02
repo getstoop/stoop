@@ -1,4 +1,13 @@
-import { expect, gotoShared, say, seed, signIn, test } from "./lib";
+import {
+  editProfile,
+  expect,
+  gotoShared,
+  reload,
+  say,
+  seed,
+  signIn,
+  test,
+} from "./lib";
 
 // A person's profile page: reached from their card, drawn in the main
 // column with the space's channel list still beside it, and the way to a
@@ -66,4 +75,74 @@ test("a profile page from the card", async ({ browser }) => {
   await expect(B, "your own profile is your account page").toHaveURL(
     /\/profile$/,
   );
+});
+
+// What time it is for someone: their device reports its zone when it
+// connects, their page says the time there in the reader's own format,
+// and their switch hides it from everyone, their own page included.
+test("a profile's local time, and the switch that hides it", async ({
+  browser,
+}) => {
+  const { tokens, ids } = await seed({ users: ["ada", "friend"] });
+
+  const A = await (
+    await browser.newContext({ timezoneId: "Asia/Tokyo" })
+  ).newPage();
+  const reported = A.waitForResponse((response) =>
+    response.url().endsWith("/stoop.auth.v1.AuthService/ReportTimeZone"),
+  );
+  await signIn(A, tokens.ada);
+  expect((await reported).ok(), "A's device reported its zone").toBe(true);
+
+  const B = await (
+    await browser.newContext({ timezoneId: "America/New_York" })
+  ).newPage();
+  await signIn(B, tokens.friend);
+  await gotoShared(B, `/dm/u/${ids.ada}`);
+  const localTime = B.locator(".user-profile-handle .user-profile-local-time");
+  // The time in Tokyo as B's browser writes a time; retried, since the
+  // minute may turn between the two readings.
+  await expect(async () => {
+    const tokyo = await B.evaluate(() =>
+      new Intl.DateTimeFormat(undefined, {
+        timeStyle: "short",
+        timeZone: "Asia/Tokyo",
+      }).format(new Date()),
+    );
+    await expect(
+      localTime.locator(".user-profile-clock"),
+      "B sees the time where A is",
+    ).toHaveText(`${tokyo} local time`, { timeout: 1000 });
+  }).toPass();
+
+  // A's own page shows the same line, as others see it.
+  await A.goto("/profile");
+  const ownLocalTime = A.locator(
+    ".user-profile-handle .user-profile-local-time",
+  );
+  await expect(ownLocalTime, "A's own page shows it too").toContainText(
+    "local time",
+  );
+
+  // Turned off: gone from A's own page, and from B's once it asks again.
+  await editProfile(A);
+  const toggle = A.getByLabel("Show my local time");
+  await expect(toggle, "the switch starts on").toBeChecked();
+  await toggle.uncheck();
+  await A.locator('.profile-form button[type="submit"]').click();
+  await expect(
+    A.locator(".profile-form"),
+    "the save closed the fields",
+  ).toHaveCount(0);
+  await expect(
+    A.locator(".user-profile-handle"),
+    "A's own page is back",
+  ).toBeVisible();
+  await expect(ownLocalTime, "A's own page no longer shows it").toHaveCount(0);
+  await reload(B);
+  await expect(
+    B.locator(".user-profile-handle"),
+    "B's page has loaded A's profile again",
+  ).toContainText("@ada");
+  await expect(localTime, "B no longer sees A's time").toHaveCount(0);
 });

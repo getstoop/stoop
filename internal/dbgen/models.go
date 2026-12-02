@@ -441,6 +441,8 @@ type User struct {
 	EmailConfirmedAt *time.Time
 	PendingEmail     *string
 	PendingEmailAt   *time.Time
+	TimeZone         string
+	ShowLocalTime    bool
 }
 
 type UserBlock struct {

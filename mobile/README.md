@@ -875,7 +875,26 @@ import a screen; the screens themselves live in `src/screens`, so
   and the refusal line are `src/screens/Channel/useMessageActions.ts`,
   the layout `ComposerDock.tsx`, both shared with the channel), and
   Copy link gives a reply the thread opened on it, as web's thread
-  does. A reply also sent to the channel says so under it in the thread
+  does. On the root's menu here, under Delete message, whoever moderates
+  the space also has Delete thread (`src/screens/Thread/deleteThread.ts`:
+  the thread's screen only, the root only, never in a direct message;
+  `core/permissions` `canDeleteAnyMessage`, as web's thread panel
+  decides it). It asks first in web's words ("Delete this thread?"),
+  then `DeleteThread` with the root's id, awaited: once the server has
+  answered, the held root becomes a tombstone with no summary
+  (`core/channelScreen` `threadDeleted`, at the row's own seq so the
+  root's `message_deleted` replaces it; the replies' tombstones come
+  with the catch-up that event's seq asks for), so the channel shows
+  nothing of it, and the screen closes back to the channel, still
+  drawing the thread as it stood on its way out (`logWhileDeleting`;
+  a thread someone else deletes shows as gone, as before). An answer
+  that lands after the reader has left the thread closes nothing. A
+  refusal
+  leaves the thread as it was and says "Couldn't delete the thread"
+  over the composer with the server's reason; a root deleted from
+  under the confirm is not asked for again, as with Delete message.
+  Nothing shows while the server is asked, and no flow covers it yet.
+  A reply also sent to the channel says so under it in the thread
   ("Also sent to #channel"), and in the channel it has a line over its
   byline, "↳ replied to a thread:" with the root's author and first
   words, as web's row has it, which pushes the thread landing on that

@@ -49,6 +49,7 @@ const render = (content: string, flags: { here?: boolean } = {}) =>
         groups: new Map(),
         channels: new Map(),
         myUserId: SAM,
+        fresh: false,
         canDelete: false,
         onCard: () => {},
         onGroup: () => {},

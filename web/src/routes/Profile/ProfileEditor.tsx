@@ -14,9 +14,11 @@ import {
 } from "../../core/profile";
 import type { User } from "../../gen/stoop/auth/v1/auth_pb";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
+import { LocalTimeSetting } from "./LocalTimeSetting";
 
 // The reader's profile page with its fields open: the avatar, the two
-// names, the pronouns and the bio, each where the page shows it. One form
+// names, the pronouns and the bio, each where the page shows it, and the
+// local time switch. One form
 // and one UpdateProfile call; the button wakes when any field differs
 // from what the server has, and a save goes back to the page. The avatar
 // is its own upload and lands at once.
@@ -32,6 +34,7 @@ export function ProfileEditor({
   const [handle, setHandle] = useState(me.username);
   const [pronouns, setPronouns] = useState(me.pronouns);
   const [bio, setBio] = useState(me.bio);
+  const [showLocalTime, setShowLocalTime] = useState(me.showLocalTime);
   const [busy, setBusy] = useState(false);
   const form = useFieldErrors(["displayName", "username", "pronouns", "bio"]);
 
@@ -41,12 +44,14 @@ export function ProfileEditor({
   useEffect(() => setHandle(me.username), [me.username]);
   useEffect(() => setPronouns(me.pronouns), [me.pronouns]);
   useEffect(() => setBio(me.bio), [me.bio]);
+  useEffect(() => setShowLocalTime(me.showLocalTime), [me.showLocalTime]);
 
   const edits = profileEdits(me, {
     displayName: name,
     username: handle,
     pronouns,
     bio,
+    showLocalTime,
   });
 
   // The account, and the public profile the page is drawn from. The page
@@ -167,7 +172,7 @@ export function ProfileEditor({
       <section className="user-profile-section">
         <Field
           label="About"
-          counter={`${bio.length} / ${BIO_MAX}`}
+          counter={`${bio.length} / ${BIO_MAX} · Web addresses become links.`}
           error={form.errors.bio}
         >
           <textarea
@@ -179,6 +184,9 @@ export function ProfileEditor({
             placeholder="Runs the tool library. Ask me about the bandsaw."
           />
         </Field>
+      </section>
+      <LocalTimeSetting checked={showLocalTime} onChange={setShowLocalTime} />
+      <div>
         {form.formError && (
           <p className="error" role="alert">
             {form.formError}
@@ -197,7 +205,7 @@ export function ProfileEditor({
             Cancel
           </button>
         </div>
-      </section>
+      </div>
       <Tenure createdAt={me.createdAt} />
     </form>
   );

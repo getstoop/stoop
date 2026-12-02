@@ -8,6 +8,7 @@ import { useAnchoredCard } from "../hooks/useAnchoredCard";
 import { useUserActions } from "../hooks/useUserActions";
 import { useConnectionStore } from "../stores/connection";
 import { Avatar } from "./Avatar";
+import { BioText } from "./BioText";
 import { BotMark } from "./BotMark";
 import { DeletedMark } from "./DeletedMark";
 import { DotsMenu } from "./DotsMenu";
@@ -103,7 +104,11 @@ export function UserCard({
               </span>
             </div>
           </ProfileLink>
-          {profile.bio && <p className="user-card-bio">{profile.bio}</p>}
+          {profile.bio && (
+            <p className="user-card-bio">
+              <BioText bio={profile.bio} />
+            </p>
+          )}
           {member && (
             <div className="user-card-meta">
               <div className="user-card-badges">

@@ -25,6 +25,7 @@ import { cancelUpload, type LocalFile, type UploadOptions, uploadAttachment } fr
 import {
   ChannelGone,
   deleteMessage,
+  deleteThread,
   dismissLinkPreview,
   editMessage,
   loadChanges,
@@ -905,6 +906,31 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
         throw err;
       }
       if (!mine.ended) dispatch({ type: "deleted", messageId: message.id });
+    },
+
+    // A whole thread deleted by a moderator, confirmed already, as web's
+    // thread panel does it: DeleteThread, then the held root hidden with
+    // its replies line (core/channelScreen `threadDeleted`), as the root's
+    // message_deleted that follows makes it. A root already deleted from
+    // under the confirm is nothing to ask for again, as in `remove`.
+    // Whether the thread went by this call is the answer, for the screen
+    // to close on; a refusal is the caller's to show, and nothing once
+    // the log has gone.
+    async removeThread(rootId: string) {
+      const mine = life;
+      const { token, log } = state;
+      const held = log.rows.get(rootId);
+      if (!token || (held && held.deleted)) return false;
+      try {
+        await deleteThread(server.origin, token, rootId);
+      } catch (err) {
+        if (mine.ended) return false;
+        if (ended(err)) dispatch({ type: "failed", outcome: "ended" });
+        throw err;
+      }
+      if (mine.ended) return false;
+      dispatch({ type: "threadDeleted", rootId });
+      return true;
     },
 
     // The reader's own pin or unpin, as web marks one: written to the held

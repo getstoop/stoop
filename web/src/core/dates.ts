@@ -286,3 +286,22 @@ function offsetText(minutes: number): string {
   const rest = Math.abs(minutes) % 60;
   return `GMT${minutes < 0 ? "\u2212" : "+"}${hours}${rest ? `:${pad(rest)}` : ""}`;
 }
+
+// "4:12 PM": the time at now in a zone (the device's when none is given),
+// in the reader's locale and hour cycle. "" for a zone this runtime does
+// not know.
+export function timeInZone(now: Date, timeZone?: string): string {
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      timeStyle: "short",
+      timeZone,
+    }).format(now);
+  } catch {
+    return "";
+  }
+}
+
+// How long from now until the clock next shows a new minute.
+export function untilNextMinute(now: Date): number {
+  return 60_000 - (now.getTime() % 60_000);
+}

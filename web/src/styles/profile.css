@@ -64,8 +64,51 @@
   gap: 8px;
 }
 
+/* The presence dot, inline before its label in the row's muted colour.
+   The shared dot is built for an avatar's corner (positioned, with a
+   cut-out border in the panel colour); here it sits in the line on the
+   page's own surface, so the cut-out colour is the surface's. */
+.user-profile-presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* .dnd is repeated: presence.css loads later and sets it absolute, and
+   the bar inside needs a positioned parent. */
+.user-profile-presence .online-dot,
+.user-profile-presence .online-dot.dnd {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  flex: none;
+  border-color: var(--surface);
+}
+
+.user-profile-presence .online-dot.offline {
+  background: var(--surface);
+}
+
+.user-profile-presence .online-dot.dnd::after {
+  background: var(--surface);
+}
+
 .user-profile-handle .badge {
   margin: 0;
+}
+
+/* The separator, the clock and the time wrap as one. */
+.user-profile-local-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.user-profile-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 /* Message and the ⋮ beside it, the card's pair at the page's size. */
@@ -115,6 +158,11 @@
   max-width: 640px;
   /* A pasted URL has no spaces to break at and would widen the page. */
   overflow-wrap: anywhere;
+}
+
+.user-profile-bio a {
+  color: var(--accent);
+  text-decoration: underline;
 }
 
 .user-profile-tenure {

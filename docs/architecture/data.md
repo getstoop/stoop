@@ -43,6 +43,7 @@ an author ([identity.md](identity.md#deleting-your-account)).
 | `username_pending` | The handle was derived from a provider claim and hasn't been confirmed; the client nudges about it. |
 | `username_frozen` | An admin locked self-service renames on this account. Admin renames bypass it. |
 | `pronouns`, `bio` | 40 and 300 characters, whitespace-collapsed. Shown on the profile card and nowhere else. |
+| `time_zone`, `show_local_time` | The IANA zone a device of the person's last reported (empty until the first), and their switch for the local time on their profile, on by default. See [identity.md](identity.md#local-time). |
 
 **`credentials`** — every way of presenting yourself; `kind` is `session`,
 `personal_token`, `bot_token` or `incoming_hook`. `token_hash bytea UNIQUE`

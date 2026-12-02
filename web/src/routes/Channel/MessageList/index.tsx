@@ -872,6 +872,7 @@ export function MessageList({
                       groups={groups}
                       channels={linkable}
                       myUserId={me?.id}
+                      fresh={newAfterId !== null && item.key > newAfterId}
                       canDelete={mayDeleteReminder({
                         message: item.message,
                         myUserId: me?.id,
