@@ -3,7 +3,7 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { type ActivityItem, ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { MessageAuthorSchema, MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { describe, expect, it } from "vitest";
-import { deletionMayClearActivity, olderAfterLoad, olderAfterRead, ownPostRead } from "./feed";
+import { deletionMayClearActivity, olderAfterDelete, olderAfterLoad, olderAfterRead, ownPostRead } from "./feed";
 
 const stamp = (seconds: number): Timestamp =>
   ({ $typeName: "google.protobuf.Timestamp", seconds: BigInt(seconds), nanos: 0 }) as Timestamp;
@@ -90,6 +90,31 @@ describe("deletionMayClearActivity", () => {
 
   it("is true when the server counts unread past the first page", () => {
     expect(deletionMayClearActivity({ ...data, unreadCount: 4 }, [], "m-q")).toBe(true);
+  });
+
+  // Delete thread: one event, for the root, takes the replies' items.
+  it("is true for a thread's root when an item is for a reply in it, read or not", () => {
+    const reply = { ...item("r", true), threadRootId: "m-root" } as ActivityItem;
+    expect(deletionMayClearActivity({ items: [reply], unreadCount: 0 }, [], "m-root")).toBe(true);
+    expect(deletionMayClearActivity(data, [reply], "m-root")).toBe(true);
+    expect(deletionMayClearActivity(data, [reply], "m-other-root")).toBe(false);
+  });
+});
+
+describe("olderAfterDelete", () => {
+  const reply = { ...item("r"), threadRootId: "m-root" } as ActivityItem;
+  const older = [item("c"), reply, item("a", true)];
+
+  it("drops the deleted message's own item", () => {
+    expect(ids(olderAfterDelete(older, "m-c"))).toEqual(["r", "a"]);
+  });
+
+  it("drops the items for replies in a deleted thread", () => {
+    expect(ids(olderAfterDelete(older, "m-root"))).toEqual(["c", "a"]);
+  });
+
+  it("gives the same pages back when nothing went", () => {
+    expect(olderAfterDelete(older, "m-q")).toBe(older);
   });
 });
 
