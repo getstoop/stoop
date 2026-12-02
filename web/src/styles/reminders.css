@@ -128,6 +128,93 @@
   color: var(--accent);
 }
 
+/* The noise lines reach past the glyph's box, and show only as it rings. */
+.reminder-mark > svg {
+  overflow: visible;
+}
+
+.reminder-bell-noise {
+  opacity: 0;
+}
+
+/* A new reminder's bell rings (MessageList/ReminderBell.tsx), for those who
+   have not asked for less motion: three times, six seconds apart. One turn
+   of the keyframes is the six seconds, and the ring is its first 0.9s. The
+   bell and its clapper turn about the crown, the clapper trailing; each
+   side's lines pulse twice as the bell swings, the left side first. */
+@media (prefers-reduced-motion: no-preference) {
+  .reminder-mark.ringing .reminder-bell-body,
+  .reminder-mark.ringing .reminder-bell-clapper {
+    transform-box: view-box;
+    transform-origin: 12px 5px;
+    animation: reminder-ring 6s ease-in-out 3;
+  }
+
+  .reminder-mark.ringing .reminder-bell-clapper {
+    animation-delay: 70ms;
+  }
+
+  .reminder-mark.ringing .reminder-bell-noise {
+    transform-box: view-box;
+    transform-origin: 12px 10px;
+    animation: reminder-noise 6s ease-out 60ms 3;
+  }
+
+  .reminder-mark.ringing .reminder-bell-noise.right {
+    animation-delay: 220ms;
+  }
+}
+
+@keyframes reminder-ring {
+  0%,
+  15%,
+  100% {
+    transform: rotate(0deg);
+  }
+  1.8% {
+    transform: rotate(14deg);
+  }
+  4.5% {
+    transform: rotate(-11.9deg);
+  }
+  7.2% {
+    transform: rotate(8.4deg);
+  }
+  9.75% {
+    transform: rotate(-4.9deg);
+  }
+  12.3% {
+    transform: rotate(2.1deg);
+  }
+}
+
+@keyframes reminder-noise {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  1.8% {
+    opacity: 1;
+  }
+  5.4% {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+  5.55% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  7.5% {
+    /* off-scale: the second pulse, fainter than the first */
+    opacity: 0.6;
+  }
+  11.25%,
+  100% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
 .reminder-head {
   display: flex;
   align-items: baseline;

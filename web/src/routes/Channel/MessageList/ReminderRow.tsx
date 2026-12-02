@@ -1,9 +1,10 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { memo } from "react";
-import { ReminderIcon, TrashIcon } from "../../../components/Icons";
+import { TrashIcon } from "../../../components/Icons";
 import { dayAndTime, fullDateTime } from "../../../core/dates";
 import type { MentionMembers } from "../../../core/mentions";
 import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
+import { ReminderBell } from "./ReminderBell";
 import { SystemPerson } from "./SystemPerson";
 
 // A delivered reminder (docs/architecture/web.md → Reminders): a system
@@ -20,6 +21,7 @@ export const ReminderRow = memo(function ReminderRow({
   top,
   measure,
   members,
+  fresh,
   canDelete,
   withDay = false,
   rowIdPrefix = "msg-",
@@ -32,6 +34,8 @@ export const ReminderRow = memo(function ReminderRow({
   top: number;
   measure: (element: HTMLDivElement | null) => void;
   members: MentionMembers;
+  // New to the reader, so its bell rings (ReminderBell).
+  fresh: boolean;
   canDelete: boolean;
   withDay?: boolean;
   rowIdPrefix?: string;
@@ -55,9 +59,7 @@ export const ReminderRow = memo(function ReminderRow({
       ref={measure}
       style={{ top }}
     >
-      <span className="reminder-mark">
-        <ReminderIcon />
-      </span>
+      <ReminderBell messageId={message.id} fresh={fresh} />
       <div className="reminder-head">
         <span className="reminder-from">
           <strong>Reminder</strong> from{" "}

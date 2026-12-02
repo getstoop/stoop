@@ -869,6 +869,7 @@ export function MessageList({
                       {...position}
                       measure={virtualizer.measureElement}
                       members={membersById}
+                      fresh={newAfterId !== null && item.key > newAfterId}
                       canDelete={mayDeleteReminder({
                         message: item.message,
                         myUserId: me?.id,

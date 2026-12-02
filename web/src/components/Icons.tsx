@@ -830,8 +830,8 @@ export function UndoIcon() {
   );
 }
 
-// A delivered reminder's bell, the system row's bell glyph at the size
-// of an avatar's mark.
+// A reminder's bell where one is shown in brief (ReminderPreview). The
+// delivered row's, which rings, is MessageList/ReminderBell.
 export function ReminderIcon() {
   return (
     <svg

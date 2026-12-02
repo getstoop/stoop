@@ -907,7 +907,12 @@ above the actions. On the
   `MessageList/ReminderRow.tsx` (`.system-row.reminder-row`, in
   `styles/reminders.css`), picked out by `isReminderRow` in
   `core/reminders.ts` before `isSystemRow` would. A bare bell in the
-  accent sits in the avatar column; the head line is "Reminder from"
+  accent sits in the avatar column (`MessageList/ReminderBell.tsx`). One
+  that is new to the reader, past the read marker as it was when the
+  channel opened (`newAfterId`, so an arrival and the reader's own
+  reminder both count), rings when it is first on screen: three times, six
+  seconds apart, then never again until the page is reloaded, and not at
+  all under reduced motion. The head line is "Reminder from"
   and the name (the user card's button, through the live-name overlay)
   and the time; the text is under it at message size in full ink, as
   plain text exactly as typed: no Markdown, no mention, and a URL is
