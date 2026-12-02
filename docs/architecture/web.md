@@ -444,7 +444,8 @@ with web). `scripts/check-core.mjs` refuses any import from outside
   icon, switcher and You tab (its Activity tab shows the spaces' part
   alone); and `addressesMe`, whether a
   message counts as an alert for the reader the way the server counts
-  them.
+  them: never their own, except a delivered reminder of theirs that
+  names them or says `@channel` or `@here`.
 - `unreads.ts` (`badgeCount`, `isUnread`), `reactions.ts`
   (`toggledReactions`), `dates.ts`, `emojiText.ts`, `identity.ts`.
 

@@ -37,6 +37,13 @@ export type ReminderMentions = {
 
 type Query = { start: number; query: string; channel?: boolean };
 
+// The server reads a reminder's tokens through a message's Markdown, so
+// one in `code` or a ||spoiler|| is saved as text and names nobody
+// (docs/architecture/messaging.md → Mentions). The list does not open
+// after an unclosed ` or || there, as the composer's does not in code.
+const insideCodeOrSpoiler = (before: string) =>
+  before.split("`").length % 2 === 0 || before.split("||").length % 2 === 0;
+
 const sameQuery = (a: Query | null, b: Query | null) =>
   a === b ||
   (!!a &&
@@ -92,9 +99,10 @@ export function ReminderText({
   const update = (text: string, caret: number) => {
     const channel =
       mentions.channels.size > 0 ? channelQueryAt(text, caret) : null;
-    const next =
-      mentionQueryAt(text, caret) ??
-      (channel ? { ...channel, channel: true } : null);
+    const next = insideCodeOrSpoiler(text.slice(0, caret))
+      ? null
+      : (mentionQueryAt(text, caret) ??
+        (channel ? { ...channel, channel: true } : null));
     if (sameQuery(query, next)) return;
     setQuery(next);
     setSelected(0);
