@@ -141,7 +141,7 @@ rather than by what the provider happens to expose, and it stays small.
 | `integrations` | `BotIdentities` | auth | Create, rename and deactivate bots; mint, revoke and verify their credentials. |
 | `integrations` | `Policy` | instance | Whether each webhook direction is on, whether private targets are allowed, the public URL. |
 | `push` | `Accounts` | auth | Whether the recipient is on do not disturb; which of their sessions have not expired, when heard and before each attempt. |
-| `push` | `Sockets` | realtime | Whether a session has a live socket now, so the item is not pushed to that device too. |
+| `push` | `Sockets` | realtime | Whether a session has a live socket now, so the item is not pushed to that device too; whether the person used another of their sessions in the last 5 minutes, so it is not pushed to this one. |
 | `push` | `Chat` | chat | The channel's and space's names, and the recipient's waiting total, for the payload; before each attempt, the item as the feed shows it now (actor and preview) or nothing once it is no longer pending (read, gone, unreadable, muted) ([push-payload.md](push-payload.md)). |
 | `push` | `Policy` | *(none yet)* | The server-wide switch. Nothing implements it: with no setting, push is on. |
 | `push` | `Jobs` | jobs | Queue a `deliver_push` job per device; deliveries go out through `internal/netguard`. |

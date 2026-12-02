@@ -30,8 +30,9 @@ const (
 	// typingInterval is the least time between relayed typing events from
 	// one connection for one channel; faster sends are dropped.
 	typingInterval = 2 * time.Second
-	// The web app sends a typing frame per channel every few seconds and a
-	// voice report per join, leave or toggle, so a person stays far below
+	// The web app sends a typing frame per channel every few seconds, a
+	// voice report per join, leave or toggle and an active report a
+	// minute, so a person stays far below
 	// these; frames over them are dropped before they are decoded.
 	clientFrameRate  = 5 // per second, sustained
 	clientFrameBurst = 20
@@ -86,7 +87,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	connID := g.connSeq.Add(1)
 	defer func() { g.publishLeft(userID, g.voice.clearOwnedBy(userID, connID)) }()
 
-	g.sessions.open(sessionID)
+	g.sessions.open(userID, sessionID)
 
 	g.connectPresence(ctx, userID, spaceIDs, mobile)
 	// A socket closed because its session ended takes the person offline
@@ -125,7 +126,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			_ = conn.Close(websocket.StatusNormalClosure, "")
 			return
 		case event := <-clientEvents:
-			g.handleClientEvent(ctx, userID, connID, sub, event, typing)
+			g.handleClientEvent(ctx, userID, sessionID, connID, sub, event, typing)
 		case <-pings.C:
 			// The session is checked again with every ping, so one that
 			// expired, or a revocation the bus never carried (the CLI, a
@@ -242,9 +243,9 @@ func readClientEvents(ctx context.Context, conn *websocket.Conn, out chan<- *rea
 	}
 }
 
-// handleClientEvent applies one client event: a typing hint or a voice
-// state report.
-func (g *Gateway) handleClientEvent(ctx context.Context, userID string, connID uint64, sub *events.Subscription, event *realtimev1.ClientEvent, memory *typingMemory) {
+// handleClientEvent applies one client event: a typing hint, a voice
+// state report or a report of use.
+func (g *Gateway) handleClientEvent(ctx context.Context, userID, sessionID string, connID uint64, sub *events.Subscription, event *realtimev1.ClientEvent, memory *typingMemory) {
 	ctx, cancel := context.WithTimeout(ctx, g.lookupTimeout)
 	defer cancel()
 	if typing := event.GetTyping(); typing != nil {
@@ -252,6 +253,10 @@ func (g *Gateway) handleClientEvent(ctx context.Context, userID string, connID u
 	}
 	if voiceState := event.GetVoiceState(); voiceState != nil {
 		g.handleVoiceState(ctx, userID, connID, sub, voiceState)
+	}
+	// Only remembered, for push (ActiveElsewhere): nobody is told.
+	if event.GetActive() != nil {
+		g.sessions.markActive(sessionID)
 	}
 }
 

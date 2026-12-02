@@ -22,6 +22,10 @@ import (
 // keeps it no longer, and retries stop once it has passed.
 const deliveryTTL = 24 * time.Hour
 
+// activeWindow is how long after the person used one device their other
+// devices get no push.
+const activeWindow = 5 * time.Minute
+
 // listener holds the live subscription, so a registration can add its
 // person's topic.
 type listener struct {
@@ -125,6 +129,11 @@ func (s *Service) itemHeard(ctx context.Context, userID string, item *chatv1.Act
 		// The socket shows it; a silently dead one reads as open for
 		// up to about 40 seconds, and that item is not pushed.
 		if s.sockets != nil && s.sockets.SessionConnected(sub.CredentialID) {
+			continue
+		}
+		// In use on another device: they have seen it there, or will.
+		// Skipped for good, not held.
+		if s.sockets != nil && s.sockets.ActiveElsewhere(userID, sub.CredentialID, activeWindow) {
 			continue
 		}
 		wanted = append(wanted, sub.CredentialID)

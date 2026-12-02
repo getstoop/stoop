@@ -2,6 +2,7 @@ package push
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -36,6 +37,7 @@ func TestEachRuleSkips(t *testing.T) {
 			item.Kind = chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY
 		}},
 		{"live socket", func(bench *rig, _ *chatv1.ActivityItem) { bench.sockets.connected[bench.sessionID] = true }},
+		{"active elsewhere", func(bench *rig, _ *chatv1.ActivityItem) { bench.sockets.active["session:laptop"] = bench.user }},
 		{"expired session", func(bench *rig, _ *chatv1.ActivityItem) { bench.accounts.expired[bench.sessionID] = true }},
 		// Deactivated, its session row not yet revoked.
 		{"deactivated account", func(bench *rig, _ *chatv1.ActivityItem) { bench.accounts.deactivated = true }},
@@ -84,6 +86,71 @@ func TestLiveSocketSkipsOnlyItsSession(t *testing.T) {
 	queued := bench.jobs.taken()
 	if len(queued) != 1 || queued[0].SubscriptionID == bench.subID || queued[0].SubscriptionID != phone {
 		t.Errorf("queued %+v, want only the other device's", queued)
+	}
+}
+
+// Use on one device quiets the person's other devices, never itself.
+func TestActiveElsewhere(t *testing.T) {
+	bench := newRig(t)
+	laptop, laptopSession := bench.subID, bench.sessionID
+	phone, _ := bench.session2(t)
+	heard := func() []string {
+		t.Helper()
+		bench.jobs.mu.Lock()
+		bench.jobs.queued = nil
+		bench.jobs.mu.Unlock()
+		if err := bench.svc.itemHeard(context.Background(), bench.user, mention()); err != nil {
+			t.Fatal(err)
+		}
+		var to []string
+		for _, args := range bench.jobs.taken() {
+			to = append(to, args.SubscriptionID)
+		}
+		slices.Sort(to)
+		return to
+	}
+	both := []string{laptop, phone}
+	slices.Sort(both)
+
+	// Nobody in use: both get it.
+	if to := heard(); !slices.Equal(to, both) {
+		t.Errorf("nobody in use: queued for %v, want both devices", to)
+	}
+
+	// The laptop in use with its socket open: the phone is skipped for
+	// the use, the laptop for its socket.
+	bench.sockets.active[laptopSession] = bench.user
+	bench.sockets.connected[laptopSession] = true
+	if to := heard(); len(to) != 0 {
+		t.Errorf("laptop in use: queued for %v, want none", to)
+	}
+
+	// Someone else's use quiets nobody here.
+	bench.sockets.active["session:other"] = "0193a5b2-0000-7000-8000-00000000ffff"
+
+	// Its own use alone does not skip a device: only its socket does.
+	delete(bench.sockets.connected, laptopSession)
+	if to := heard(); !slices.Equal(to, []string{laptop}) {
+		t.Errorf("own use only: queued for %v, want only the laptop", to)
+	}
+
+	// The socket still open but no use reported: the phone gets it.
+	delete(bench.sockets.active, laptopSession)
+	bench.sockets.connected[laptopSession] = true
+	if to := heard(); !slices.Equal(to, []string{phone}) {
+		t.Errorf("laptop idle: queued for %v, want only the phone", to)
+	}
+}
+
+// Without a gateway wired nothing reads as in use.
+func TestNoSocketsQueues(t *testing.T) {
+	bench := newRig(t)
+	bench.svc.UseSockets(nil)
+	if err := bench.svc.itemHeard(context.Background(), bench.user, mention()); err != nil {
+		t.Fatal(err)
+	}
+	if queued := bench.jobs.taken(); len(queued) != 1 {
+		t.Errorf("%d deliveries queued, want 1", len(queued))
 	}
 }
 

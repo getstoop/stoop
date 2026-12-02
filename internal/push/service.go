@@ -36,6 +36,9 @@ type Sockets interface {
 	// SessionConnected is whether a socket opened with this session is
 	// open now.
 	SessionConnected(sessionID string) bool
+	// ActiveElsewhere is whether another of the person's sessions has a
+	// socket open now and reported use within the window.
+	ActiveElsewhere(userID, exceptSessionID string, within time.Duration) bool
 }
 
 // Chat is what push asks chat to fill a notification.
@@ -108,7 +111,7 @@ func (s *Service) UseSending(bus events.Bus, accounts Accounts, chat Chat, jobs 
 }
 
 // UseSockets wires the gateway, which only the server has. Without it no
-// session reads as connected, so every wanted item is sent.
+// session reads as connected or in use, so every wanted item is sent.
 func (s *Service) UseSockets(sockets Sockets) { s.sockets = sockets }
 
 // UsePolicy wires the server-wide switch. Without it push is on.

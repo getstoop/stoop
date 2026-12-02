@@ -31,7 +31,14 @@ and drops one device when:
 5. the device's session has a **live socket** now
    (`Gateway.SessionConnected`; a silently dead socket reads as open for
    up to about 40 seconds, and an item in that window is not pushed);
-6. the device's session has **expired** (it is swept later), or its
+6. the recipient is **active elsewhere**: another of their sessions has
+   a live socket and reported use in the last 5 minutes
+   (`Gateway.ActiveElsewhere`, `activeWindow`; the report is
+   `ClientEvent.active`, see
+   [realtime.md](realtime.md#the-active-report)). A device's own use
+   never quiets itself, only rule 5 does. The push is skipped, not held:
+   it is never sent later;
+7. the device's session has **expired** (it is swept later), or its
    account is **deactivated or deleted** (its sessions are revoked
    just after; this holds before that, or if revocation failed).
 
@@ -45,11 +52,11 @@ the first and each retry, the job asks again about what can change while
 it waits, and ends with nothing sent (and nothing recorded as failed)
 when:
 
-7. the device's session has **expired** since or its account has been
+8. the device's session has **expired** since or its account has been
    **deactivated or deleted** (the same lookup, auth's `LiveSessions`,
    which applies sign-in's own conditions), or its subscription
    **no longer wants the kind** (an update since; empty means none);
-8. the item is **no longer pending** for the recipient (chat's
+9. the item is **no longer pending** for the recipient (chat's
    `PendingActivity`, which also returns the item as the Activity feed
    shows it now, the source of `actorName` and `preview`): it is gone or read, they can no longer read its
    channel, or it is muted for them now. An item is gone once it is read
@@ -62,8 +69,8 @@ when:
    at the same moment are not ordered: an older one already past this
    check can still land last.)
 
-Not asked again: the server-wide switch, do not disturb and the live
-socket, which are about the moment the item arrived. A message edited
+Not asked again: the server-wide switch, do not disturb, the live
+socket and use elsewhere, which are about the moment the item arrived. A message edited
 since is sent as it now reads.
 
 ## The message
