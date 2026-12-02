@@ -15,6 +15,7 @@ import {
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useConnectionStore } from "../stores/connection";
 import { useVoiceStore } from "../stores/voice";
+import { startActiveReport } from "./activeReport";
 import {
   receiveActivityItem,
   refetchActivityAfterDelete,
@@ -58,15 +59,16 @@ import { leaveVoice, reportVoiceState } from "./voice";
 const MAX_BACKOFF_MS = 15_000;
 
 // The live socket, for client → server events (typing). Null while
-// disconnected; sends are best-effort.
+// disconnected; sends are best-effort. Says whether the event went out.
 let liveSocket: WebSocket | null = null;
 
 export function sendClientEvent(
   init: Parameters<typeof create<typeof ClientEventSchema>>[1],
-) {
-  if (liveSocket?.readyState !== WebSocket.OPEN) return;
+): boolean {
+  if (liveSocket?.readyState !== WebSocket.OPEN) return false;
   const ev: ClientEvent = create(ClientEventSchema, init);
   liveSocket.send(toBinary(ClientEventSchema, ev));
+  return true;
 }
 
 // The gateway's close code when the session this socket was opened with
@@ -99,6 +101,9 @@ export function startRealtime(queryClient: QueryClient): () => void {
   let stopped = false;
   let attempts = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  const active = startActiveReport(() =>
+    sendClientEvent({ payload: { case: "active", value: {} } }),
+  );
 
   const connect = () => {
     if (stopped) return;
@@ -118,6 +123,7 @@ export function startRealtime(queryClient: QueryClient): () => void {
       const inCall =
         useVoiceStore.getState().connection?.status === "connected";
       if (wasReconnect || inCall) reportVoiceState();
+      active.opened();
     };
 
     ws.onmessage = (e: MessageEvent<ArrayBuffer>) => {
@@ -173,6 +179,7 @@ export function startRealtime(queryClient: QueryClient): () => void {
     stopped = true;
     clearTimeout(reconnectTimer);
     clearInterval(sweep);
+    active.stop();
     ws?.close();
     liveSocket = null;
     useConnectionStore.getState().setStatus("disconnected");
