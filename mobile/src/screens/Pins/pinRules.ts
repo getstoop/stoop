@@ -1,5 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Outcome } from "@stoop/core/channelScreen";
+import { isPollRow } from "@stoop/core/polls";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import type { Pin } from "../../api/pins";
 
@@ -51,19 +52,33 @@ export function pinsView(outcome: Outcome | null, known: boolean, load: PinsLoad
 // unpin in the channel carries the change, not the list. A message
 // the list holds that was deleted has left it (the server drops the
 // pin with no event of its own), and one that was edited reads
-// differently. Nothing else does: not another channel's events, nor
+// differently. While a request for the list is out (`pending`) what it
+// will hold isn't known, and its answer may have been read before the
+// change, so any message of the channel deleted or edited counts.
+// Every vote on a poll is an update of its message, and changes
+// nothing a row shows (a poll's row is its question), so a poll's
+// update never counts unless it is its deletion, as on web. Nothing
+// else does: not another channel's events, nor, with no request out,
 // an edit or a deletion of a message that isn't pinned.
-export function staleAfter(payload: ServerEvent["payload"], channelId: string, pins: Pin[] | null): boolean {
-  const holds = (messageId: string) => !!pins?.some((pin) => pin.message.id === messageId);
+export function staleAfter(
+  payload: ServerEvent["payload"],
+  channelId: string,
+  pins: Pin[] | null,
+  pending: boolean,
+): boolean {
+  const mayHold = (messageId: string) => pending || !!pins?.some((pin) => pin.message.id === messageId);
   switch (payload.case) {
     case "ready":
       return true;
     case "messagePinned":
       return payload.value.channelId === channelId;
     case "messageDeleted":
-      return payload.value.channelId === channelId && holds(payload.value.messageId);
-    case "messageUpdated":
-      return payload.value.channelId === channelId && holds(payload.value.id);
+      return payload.value.channelId === channelId && mayHold(payload.value.messageId);
+    case "messageUpdated": {
+      const message = payload.value;
+      if (message.channelId !== channelId || (isPollRow(message) && !message.deleted)) return false;
+      return mayHold(message.id);
+    }
     default:
       return false;
   }

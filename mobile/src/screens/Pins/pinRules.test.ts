@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
+import { MessageSchema, PollSchema, SystemEventSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { PinnedMessageSchema } from "@stoop/gen/stoop/chat/v1/pin_pb";
 import { describe, expect, it } from "vitest";
 import type { Pin } from "../../api/pins";
@@ -88,35 +88,59 @@ describe("staleAfter", () => {
   const pinned = (channelId: string) => event({ case: "messagePinned", value: { channelId, messageId: "m9" } });
   const deleted = (channelId: string, messageId: string) =>
     event({ case: "messageDeleted", value: { channelId, messageId } });
-  const updated = (channelId: string, id: string) => event({ case: "messageUpdated", value: { channelId, id } });
+  const updated = (channelId: string, id: string, more: object = {}) =>
+    event({ case: "messageUpdated", value: create(MessageSchema, { channelId, id, ...more }) });
+  const poll = {
+    event: create(SystemEventSchema, { kind: { case: "poll", value: create(PollSchema, { question: "Which book?" }) } }),
+  };
 
   it("asks again after a reconnect", () => {
-    expect(staleAfter(event({ case: "ready", value: {} }), "general", held)).toBe(true);
+    expect(staleAfter(event({ case: "ready", value: {} }), "general", held, false)).toBe(true);
   });
 
   it("asks again for a pin or an unpin in this channel only", () => {
-    expect(staleAfter(pinned("general"), "general", held)).toBe(true);
-    expect(staleAfter(pinned("general"), "general", null)).toBe(true);
-    expect(staleAfter(pinned("random"), "general", held)).toBe(false);
+    expect(staleAfter(pinned("general"), "general", held, false)).toBe(true);
+    expect(staleAfter(pinned("general"), "general", null, false)).toBe(true);
+    expect(staleAfter(pinned("random"), "general", held, false)).toBe(false);
   });
 
   it("asks again when a message the list holds is deleted or edited", () => {
-    expect(staleAfter(deleted("general", "m1"), "general", held)).toBe(true);
-    expect(staleAfter(updated("general", "m2"), "general", held)).toBe(true);
+    expect(staleAfter(deleted("general", "m1"), "general", held, false)).toBe(true);
+    expect(staleAfter(updated("general", "m2"), "general", held, false)).toBe(true);
   });
 
   it("leaves the list for a message it doesn't hold, or another channel's", () => {
-    expect(staleAfter(deleted("general", "m9"), "general", held)).toBe(false);
-    expect(staleAfter(updated("general", "m9"), "general", held)).toBe(false);
-    expect(staleAfter(deleted("random", "m1"), "general", held)).toBe(false);
-    expect(staleAfter(updated("random", "m1"), "general", held)).toBe(false);
-    expect(staleAfter(deleted("general", "m1"), "general", null)).toBe(false);
+    expect(staleAfter(deleted("general", "m9"), "general", held, false)).toBe(false);
+    expect(staleAfter(updated("general", "m9"), "general", held, false)).toBe(false);
+    expect(staleAfter(deleted("random", "m1"), "general", held, false)).toBe(false);
+    expect(staleAfter(updated("random", "m1"), "general", held, false)).toBe(false);
+    expect(staleAfter(deleted("general", "m1"), "general", null, false)).toBe(false);
+  });
+
+  it("asks again for any message of the channel while a request is out", () => {
+    // The first load, and a pin so new the list held doesn't have it.
+    expect(staleAfter(deleted("general", "m1"), "general", null, true)).toBe(true);
+    expect(staleAfter(updated("general", "m1"), "general", null, true)).toBe(true);
+    expect(staleAfter(deleted("general", "m9"), "general", held, true)).toBe(true);
+    expect(staleAfter(updated("general", "m9"), "general", held, true)).toBe(true);
+    expect(staleAfter(deleted("random", "m1"), "general", held, true)).toBe(false);
+    expect(staleAfter(updated("random", "m1"), "general", held, true)).toBe(false);
+  });
+
+  it("leaves the list for a vote on a poll, pinned or with a request out", () => {
+    expect(staleAfter(updated("general", "m1", poll), "general", held, false)).toBe(false);
+    expect(staleAfter(updated("general", "m1", poll), "general", held, true)).toBe(false);
+    expect(staleAfter(updated("general", "m1", poll), "general", null, true)).toBe(false);
+  });
+
+  it("asks again for a pinned poll deleted, however that is said", () => {
+    expect(staleAfter(deleted("general", "m1"), "general", held, false)).toBe(true);
+    expect(staleAfter(updated("general", "m1", { ...poll, deleted: true }), "general", held, false)).toBe(true);
   });
 
   it("leaves the list for any other event", () => {
-    expect(staleAfter(event({ case: "messageCreated", value: { channelId: "general", id: "m1" } }), "general", held)).toBe(
-      false,
-    );
+    const created = event({ case: "messageCreated", value: create(MessageSchema, { channelId: "general", id: "m1" }) });
+    expect(staleAfter(created, "general", held, true)).toBe(false);
   });
 });
 

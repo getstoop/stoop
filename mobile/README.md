@@ -897,7 +897,10 @@ import a screen; the screens themselves live in `src/screens`, so
   the change, not the list, as web's panel treats it), when a message
   it holds is deleted (the server drops the pin with no event of its
   own) or edited, and on Ready after a reconnect (`usePins.ts`,
-  `pinRules.ts` `staleAfter`); a list already shown stays when
+  `pinRules.ts` `staleAfter`). While a request is out, any message of
+  the channel deleted or edited asks again, since the answer on its
+  way may predate it; a vote on a poll, which is an update of its
+  message and changes nothing a row shows, never does, as on web; a list already shown stays when
   such a request can't reach the server. Nothing in a row takes a
   touch of its own: a link or a spoiler in the words is for the
   channel, and a screen reader hears the row's one label. A
