@@ -231,6 +231,9 @@ message PublicProfile {
   bool dnd = 8;
   // The account was deleted by its owner; the name is all that is left.
   bool deleted = 9;
+  // When the account was created, for "on this server since" on their
+  // profile page. Unset for a deleted account.
+  google.protobuf.Timestamp created_at = 10;
 }
 
 message GetUserProfileRequest {

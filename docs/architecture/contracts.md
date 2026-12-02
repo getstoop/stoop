@@ -49,7 +49,7 @@ or a token — unless it is listed as public below.
 | `GetMe` | The signed-in user, including instance role, and the instance and own-account permissions their credential covers. |
 | `UpdateProfile` | Display name, username, pronouns, bio. |
 | `SetDoNotDisturb` | Turns do not disturb on, with an optional end in the future, or off. Stored on the account (`users.dnd`, `users.dnd_until`) and published to the person's own topic as `DoNotDisturbChanged`, so every device follows. Refused for bots. |
-| `GetUserProfile` | One account's public profile card, with its `kind` (person or bot). Visible to any signed-in user. |
+| `GetUserProfile` | One account's public profile, with its `kind` (person or bot) and when the account was created (unset once deleted). Visible to any signed-in user. |
 | `ChangePassword` | Sets the first password or changes it. Needs a recent sign-in, not the current password (see [identity.md](identity.md#confirm-its-you)). |
 | `Reauthenticate` | "Confirm it's you" with the password: replaces the calling session with a new one, which counts as a recent sign-in. Session only; under the sign-in lockout and per-IP limiter. Provider confirmation is `/auth/oidc/{provider}/start?reauth=1`. |
 | `ListIdentities` / `UnlinkIdentity` | Linked OIDC accounts. Unlinking needs a recent sign-in. |
