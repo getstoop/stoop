@@ -93,6 +93,24 @@ export function withOwnDelete(log: ChannelLog, messageId: string): ChannelLog {
   return rows === next.rows ? next : { ...next, rows };
 }
 
+// A whole thread deleted by the reader, answered, before or after the
+// root's message_deleted: the held root as a tombstone at its own seq
+// with no summary, so nothing is left of it in the channel, and the rows
+// about it changed as above. The replies' tombstones come with the
+// catch-up the event's seq asks for.
+export function withOwnThreadDelete(
+  log: ChannelLog,
+  rootId: string,
+): ChannelLog {
+  const next = withPatch(log, rootId, (held) =>
+    held.deleted && !held.thread
+      ? held
+      : { ...held, deleted: true, thread: undefined },
+  );
+  const rows = withQuotesBlanked(next.rows, rootId);
+  return rows === next.rows ? next : { ...next, rows };
+}
+
 // The kinds of row about a message that go when it goes.
 const ROWS_ABOUT: ReadonlySet<string | undefined> = new Set([
   "pin",

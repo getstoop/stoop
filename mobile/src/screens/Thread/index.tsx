@@ -40,6 +40,7 @@ import { useFollowSend } from "../Channel/useFollowSend";
 import { useMentionNames } from "../Channel/useMentionNames";
 import { useMessageActions } from "../Channel/useMessageActions";
 import { useScrollRetry } from "../Channel/useScrollRetry";
+import { mayDeleteThread } from "./deleteThread";
 import ThreadHead from "./ThreadHead";
 import ThreadTitle from "./ThreadTitle";
 import { threadReadDue } from "./threadReadDue";
@@ -65,7 +66,11 @@ import { threadReadDue } from "./threadReadDue";
 // press on the root or a reply opens the channel's menu, with no Reply
 // in thread since everything here is in it already; Quote in reply and
 // Edit message act on this composer (useMessageActions, as the
-// channel's). A tap on a picture opens the viewer over the thread,
+// channel's). On the root, a moderator of the space also has Delete
+// thread (deleteThread.ts), which takes the root and every reply, as
+// web's thread panel does: once the server has answered, the screen
+// closes back to the channel, and a refusal is said over the composer.
+// A tap on a picture opens the viewer over the thread,
 // stepping through its pictures. The header's bell mutes the thread, or unmutes it, as
 // web's thread panel does: once it has replies, and only where its
 // channel isn't muted, which silences it already. Before the bell, Search
@@ -218,6 +223,29 @@ export default function Thread({
         setMuting(false);
       });
   }, [engine, muteThread, rootId, notify]);
+  // Delete thread, confirmed already: nothing changes before the server
+  // answers, and a second one meanwhile does nothing. Once it has gone
+  // the screen closes back to the channel, if it is still the one on top
+  // and still on this thread; the latch stays set then, so nothing closes
+  // twice.
+  const deletingThread = useRef(false);
+  const onTop = useRef({ focused, rootId });
+  onTop.current = { focused, rootId };
+  const { removeThread } = engine;
+  const deleteThread = useCallback(() => {
+    if (deletingThread.current) return;
+    deletingThread.current = true;
+    removeThread(rootId).then(
+      (deleted) => {
+        if (deleted && onTop.current.focused && onTop.current.rootId === rootId) router.back();
+        else deletingThread.current = false;
+      },
+      (err) => {
+        deletingThread.current = false;
+        notify("Couldn't delete the thread", errorText(err));
+      },
+    );
+  }, [removeThread, rootId, router, notify]);
   const sendHere = useCallback(
     async (content: string, replyToMessageId: string, alsoSend: boolean, attachmentIds: string[]) => {
       await send(content, { replyToMessageId, threadRootId: rootId, alsoSendToChannel: alsoSend, attachmentIds });
@@ -407,6 +435,7 @@ export default function Thread({
             onQuote={closed ? undefined : () => actions.quote(menuMessage)}
             onEdit={closed ? undefined : () => actions.startEdit(menuMessage)}
             onDelete={() => actions.deleteMessage(menuMessage)}
+            onDeleteThread={mayDeleteThread({ message: menuMessage, rootId, space }) ? deleteThread : undefined}
             onClose={actions.closeMenu}
           />
         )}
