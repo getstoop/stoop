@@ -4,13 +4,11 @@ import (
 	"errors"
 	"regexp"
 	"time"
-	// The zone database, in the binary: a reminder's time is worked out in
-	// the person's zone, and a host need not carry one.
-	_ "time/tzdata"
 
 	"connectrpc.com/connect"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
+	"github.com/getstoop/stoop/internal/zone"
 )
 
 // When a reminder is for (docs/architecture/messaging.md → Reminders): a
@@ -22,8 +20,6 @@ const (
 	minReminderLead = time.Minute
 	// tomorrowHour is the hour of "tomorrow at 9:00".
 	tomorrowHour = 9
-	// maxZoneNameLen is longer than any name in the zone database.
-	maxZoneNameLen = 64
 )
 
 // presetLeads are the presets that are a wait from now.
@@ -101,20 +97,16 @@ func yearAhead(now time.Time) time.Time {
 	return now.AddDate(1, 0, 0)
 }
 
-// reminderZone is the zone a request names: nil for none. "Local" is
-// refused, since it would name the server's zone and not the person's.
+// reminderZone is the zone a request names: nil for none.
 func reminderZone(name string) (*time.Location, error) {
 	if name == "" {
 		return nil, nil
 	}
-	if len(name) > maxZoneNameLen || name == "Local" {
+	location, ok := zone.Load(name)
+	if !ok {
 		return nil, errReminderTime("a reminder's time zone is not one the server knows")
 	}
-	zone, err := time.LoadLocation(name)
-	if err != nil {
-		return nil, errReminderTime("a reminder's time zone is not one the server knows")
-	}
-	return zone, nil
+	return location, nil
 }
 
 // wallClock is the instant a zone's clock shows this date and minute

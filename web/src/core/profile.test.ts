@@ -10,6 +10,7 @@ const me = {
   username: "ada",
   pronouns: "she/her",
   bio: "",
+  showLocalTime: true,
 };
 
 describe("profileEdits", () => {
@@ -43,7 +44,19 @@ describe("profileEdits", () => {
       username: undefined,
       pronouns: undefined,
       bio: "Reads a lot",
+      showLocalTime: undefined,
     });
+  });
+
+  it("sends the local time switch only when it changed", () => {
+    expect(profileEdits(me, { ...me, showLocalTime: false })).toMatchObject({
+      displayName: "Ada",
+      showLocalTime: false,
+    });
+    const { showLocalTime: _left, ...withoutSwitch } = me;
+    expect(
+      profileEdits({ ...me, showLocalTime: false }, withoutSwitch),
+    ).toBeNull();
   });
 
   it("sends an emptied field, which clears it", () => {

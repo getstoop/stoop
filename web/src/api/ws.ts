@@ -26,6 +26,11 @@ import { applyEvent as applyToLog, forget, reconnected } from "./channelLog";
 import { channelPeopleKey } from "./channelPeople";
 import { byPosition, withPositions } from "./channels";
 import { authClient } from "./clients";
+import {
+  refetchDirectMessages,
+  refetchIfPreviewBehind,
+  refetchIfPreviewShows,
+} from "./dms";
 import { isSignedOut } from "./errors";
 import { groupsKey } from "./groups";
 import { isMuted } from "./mutes";
@@ -42,6 +47,7 @@ import {
   noteMentionInThread,
   openThreadRootId,
 } from "./threads";
+import { startTimeZoneReport } from "./timeZoneReport";
 import {
   noteReadOnArrival,
   patchChannel,
@@ -105,6 +111,8 @@ export function startRealtime(queryClient: QueryClient): () => void {
     sendClientEvent({ payload: { case: "active", value: {} } }),
   );
 
+  const zoneReport = startTimeZoneReport(queryClient);
+
   const connect = () => {
     if (stopped) return;
     ws = new WebSocket(socketUrl("/ws"));
@@ -124,6 +132,7 @@ export function startRealtime(queryClient: QueryClient): () => void {
         useVoiceStore.getState().connection?.status === "connected";
       if (wasReconnect || inCall) reportVoiceState();
       active.opened();
+      zoneReport.opened();
     };
 
     ws.onmessage = (e: MessageEvent<ArrayBuffer>) => {
@@ -180,6 +189,7 @@ export function startRealtime(queryClient: QueryClient): () => void {
     clearTimeout(reconnectTimer);
     clearInterval(sweep);
     active.stop();
+    zoneReport.stop();
     ws?.close();
     liveSocket = null;
     useConnectionStore.getState().setStatus("disconnected");
@@ -267,6 +277,12 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       patchChannel(queryClient, m.spaceId, m.channelId, (c) =>
         withArrival(c, m, userId, reading),
       );
+      // A conversation's preview line. Not while it is read as it lands:
+      // the list could answer from before the read and show it unread
+      // again, so the ChannelRead that follows asks instead.
+      if (m.spaceId === "" && (mine || !reading)) {
+        refetchDirectMessages(queryClient);
+      }
       if (mine) {
         // Sending moved our read marker without a ChannelRead.
         refetchActivityAfterRead(queryClient, { channelId: m.channelId });
@@ -328,6 +344,12 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
           unreadCount: 0,
         },
       );
+      // A message read as it landed left its conversation's preview
+      // behind. After the patch: writing to the list clears the mark that
+      // asks an unmounted list to refetch.
+      if (payload.value.spaceId === "") {
+        refetchIfPreviewBehind(queryClient, payload.value.channelId);
+      }
       recomputeSpaceUnread(queryClient, payload.value.spaceId);
       refetchActivityAfterRead(queryClient, {
         channelId: payload.value.channelId,
@@ -345,8 +367,16 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       applyToLog(event);
       // A vote changes nothing a copy shows (a poll's copy is its
       // question), and every vote is an update: no refetch for a poll.
-      if (!isPollRow(payload.value))
+      if (!isPollRow(payload.value)) {
         refetchCopy(queryClient, payload.value.channelId, payload.value.id);
+        if (payload.value.spaceId === "") {
+          refetchIfPreviewShows(
+            queryClient,
+            payload.value.channelId,
+            payload.value.id,
+          );
+        }
+      }
       if (payload.value.deleted) {
         refetchActivityAfterDelete(queryClient, payload.value.id);
         refetchAlertsIfAny(

@@ -19,7 +19,8 @@ test("pronouns and bio, on the card and nowhere else", async ({ browser }) => {
     users: ["casey", "robin"],
     channels: ["general"],
   });
-  const BIO = "Runs the tool library. Ask me about the bandsaw.";
+  const BIO =
+    "Runs the tool library. Ask me about the bandsaw: https://tools.example.test/saw.";
 
   // The reader's own profile page with its fields open.
   const ABOUT = ".profile-form";
@@ -51,6 +52,10 @@ test("pronouns and bio, on the card and nowhere else", async ({ browser }) => {
     A.locator(".user-profile-bio"),
     "the page shows the bio as others will see it",
   ).toHaveText(BIO);
+  await expect(
+    A.locator(".user-profile-bio a"),
+    "the address in the bio is a link, without the closing full stop",
+  ).toHaveAttribute("href", "https://tools.example.test/saw");
   await expect(
     A.locator(".profile-header p"),
     "profile header echoes the pronouns back",

@@ -17,11 +17,18 @@ service AuthService {
   rpc Login(LoginRequest) returns (LoginResponse) {}
   rpc Logout(LogoutRequest) returns (LogoutResponse) {}
   rpc GetMe(GetMeRequest) returns (GetMeResponse) {}
-  // UpdateProfile changes the caller's display name, pronouns and bio.
+  // UpdateProfile changes the caller's display name, pronouns and bio,
+  // and whether their profile shows their local time.
   rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse) {}
   // SetDoNotDisturb turns do not disturb on, with an optional end, or off.
   // It belongs to the account, so every device the person uses follows it.
   rpc SetDoNotDisturb(SetDoNotDisturbRequest) returns (SetDoNotDisturbResponse) {}
+  // ReportTimeZone is a device saying which time zone it is in, when it
+  // connects and again when that changes. The account keeps the latest
+  // report from any device; one that matches what is stored writes
+  // nothing. Others see it only as the time on the person's profile, and
+  // only while show_local_time is on.
+  rpc ReportTimeZone(ReportTimeZoneRequest) returns (ReportTimeZoneResponse) {}
   // GetUserProfile is one person's public face, for their profile card.
   // Any signed-in caller may read any profile — the same line drawn for
   // avatars in docs/architecture/files.md; there is no shared-space test.
@@ -133,6 +140,9 @@ message User {
   // When do not disturb ends on its own. Unset while it is off or has no
   // end.
   google.protobuf.Timestamp dnd_until = 14;
+  // Whether the person's profile says what time it is for them. On by
+  // default.
+  bool show_local_time = 15;
 }
 
 message RegisterRequest {
@@ -196,6 +206,8 @@ message UpdateProfileRequest {
   optional string pronouns = 3;
   // Same rules, up to 300 characters.
   optional string bio = 4;
+  // Unset leaves it alone.
+  optional bool show_local_time = 5;
 }
 
 message UpdateProfileResponse {
@@ -212,6 +224,13 @@ message SetDoNotDisturbRequest {
 message SetDoNotDisturbResponse {
   User user = 1;
 }
+
+message ReportTimeZoneRequest {
+  // The device's IANA zone name, e.g. "Europe/Lisbon".
+  string time_zone = 1;
+}
+
+message ReportTimeZoneResponse {}
 
 // PublicProfile is one user as anyone signed in may see them: identity
 // only. Their standing in a space (role, join date) comes from
@@ -234,6 +253,10 @@ message PublicProfile {
   // When the account was created, for "on this server since" on their
   // profile page. Unset for a deleted account.
   google.protobuf.Timestamp created_at = 10;
+  // The IANA zone their device last reported, so the profile can say what
+  // time it is for them. Empty when they turned that off, have not
+  // reported one, are a bot, or deleted the account.
+  string time_zone = 11;
 }
 
 message GetUserProfileRequest {
