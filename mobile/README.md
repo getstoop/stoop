@@ -192,7 +192,44 @@ import a screen; the screens themselves live in `src/screens`, so
   navigation bar (`src/screens/Channel/ScreenHeader.tsx`), the same on
   both platforms: a round back button, the title in a pill of the same
   make taking the room between (`TitlePill.tsx`), and one capsule
-  holding Search and the bell. While the app is in a call, the call
+  holding Search and the bell. The channel's title is also a button, a
+  small chevron at its right end: a tap grows the pill, in place, into
+  a card over the head of the screen (`TitleMenu.tsx`), which widens to
+  the screen's edges over the back button and the capsule (both fade
+  out, and are hidden from a screen reader) and grows down, the title's
+  words staying where they are. It is one surface throughout, the
+  header's, the glass less clear while open so its words read over the
+  messages. The header's row keeps the pill's place and holds the card
+  after it, between the back button and the capsule as a screen reader
+  goes, and with a menu is as tall as the screen (and over the call
+  pill and the list's edges), so the card's touches are inside it on
+  Android; the title is laid out at the pill's width and what the
+  card holds at the open card's, so nothing wraps again on the way.
+  Every part is drawn from one number, how far open the card is
+  (`useTitleMenu.ts`), moved on a sheet's curve and at once under
+  Reduce Motion. What the card holds is built and laid out, unseen, on
+  the tap that opens it, and the card moves only once that has given
+  its height, so it knows how far down it grows on every open; it goes
+  when the card has closed. An X stands in the card where the back button was
+  ("Close channel menu"); it, a tap anywhere outside the card (nothing
+  is dimmed, and the catcher is no stop for a screen reader), a tap on
+  the title, Android's back, the screen losing focus and the channel
+  changing under it close it, so the screen comes back with it closed.
+  Closed by the reader, a screen reader's focus goes back to the title.
+  While it is open VoiceOver is kept to the header
+  (`accessibilityViewIsModal`); TalkBack can still reach the messages
+  behind. What the card holds is the
+  screen's to give (`ScreenHeader`'s `menu`, a name and its contents);
+  only the channel gives one, so a conversation's, a thread's and a
+  voice room's titles are plain pills. The channel's
+  (`ChannelTitleMenu.tsx`) is its topic, where it has one, in two lines
+  at most (a tap opens About this channel over the menu), over a row of
+  three equal buttons: Mute or Unmute, the header's bell with its
+  waiting and its "muted by its space"; Search, the header's; and Copy
+  link, the channel's link as its row's menu on the Spaces tab copies
+  it, with a refusal said in the channel's notice. Search and Copy link
+  close the menu. Where the card stands and what it says are
+  `titleMenuRules.ts`. While the app is in a call, the call
   pill is a second row under it (`CallPill.tsx`, Voice below). The list
   scrolls under all of it, padded by the
   header's reach at its head (and the pill's, while it shows), and
@@ -2514,6 +2551,8 @@ it and the microphone are off) and
 faked in memory: Stop, Discard, the limit, a call joined, a covered
 screen, the background, a refusal, one recording at a time, a recording
 too short or with no file, a recorder that fails),
+the header's `titleMenuRules.ts` (where the title menu's card stands closed
+and open, and its words),
 `alerts/loader.ts`, `alerts/store.ts`, `call/call.ts`, `call/callBar.ts`,
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,

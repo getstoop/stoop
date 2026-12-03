@@ -18,7 +18,7 @@ import { errorText } from "../../api/errors";
 import { useServerStatus } from "../../api/instance";
 import { markRead } from "../../api/messages";
 import { createReminder, deleteReminder, type SetReminder } from "../../api/reminders";
-import { messageLink } from "../../api/shareLinks";
+import { channelLink, messageLink } from "../../api/shareLinks";
 import { useAudioPlayback } from "../../components/Attachments/audio";
 import { useLinkPreviewActions } from "../../components/LinkPreviews/context";
 import MessageContexts from "../../components/MessageContexts";
@@ -33,6 +33,7 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import CallPill, { useCallPill } from "./CallPill";
 import ChannelOutcome from "./ChannelOutcome";
 import ChannelTitle from "./ChannelTitle";
+import ChannelTitleMenu from "./ChannelTitleMenu";
 import ConversationTitle from "./ConversationTitle";
 import Composer from "./Composer";
 import ComposerDock from "./ComposerDock";
@@ -102,7 +103,9 @@ import { useScrollRetry } from "./useScrollRetry";
 // the list's head (ScreenHeader): Search in it pushes the space's
 // search screen (screens/Search) narrowed to this channel, and the bell
 // mutes the channel, or unmutes it, as its row's menu on the Spaces tab
-// does (shown muted, and inert, in a muted space). The
+// does (shown muted, and inert, in a muted space). A channel's title
+// is a button that grows into its menu (TitleMenu, ChannelTitleMenu):
+// the topic, and Mute, Search and Copy link. The
 // menu, the quote, the edit and the refusals are useMessageActions',
 // shared with the thread; the layout is ComposerDock's. What is held and
 // what each answer and event does to it is the channel log's
@@ -525,7 +528,17 @@ export default function Channel({
 
   // The header in every state: the way back alone until the channel is
   // known, then its title, Search where there is a space to search (a
-  // direct message has none, as on web), and the bell.
+  // direct message has none, as on web), and the bell. A channel's
+  // title opens into its menu (ChannelTitleMenu), which has both too.
+  const search = header?.space && !outcome ? { spaceName: header.space.name, onPress: openSearch } : undefined;
+  const mute =
+    header && !outcome
+      ? {
+          ...channelMute(header.dm ? "conversation" : "channel", header.channel.muted, !!header.space?.muted),
+          pending: muting,
+          onPress: toggleMute,
+        }
+      : undefined;
   const top = under === undefined && (
     <>
       <ScreenHeader
@@ -543,16 +556,26 @@ export default function Channel({
             <ChannelTitle channel={header.channel} spaceName={header.space?.name ?? ""} memberCount={header.memberCount} />
           )
         }
-        search={header?.space && !outcome ? { spaceName: header.space.name, onPress: openSearch } : undefined}
-        mute={
-          header && !outcome
+        menu={
+          header && !header.dm && mute
             ? {
-                ...channelMute(header.dm ? "conversation" : "channel", header.channel.muted, !!header.space?.muted),
-                pending: muting,
-                onPress: toggleMute,
+                name: "channel menu",
+                of: channelId,
+                contents: (close) => (
+                  <ChannelTitleMenu
+                    channel={header.channel}
+                    mute={mute}
+                    search={search}
+                    link={channelLink(server.origin, spaceId, channelId)}
+                    onCopyFailed={actions.linkNotCopied}
+                    close={close}
+                  />
+                ),
               }
             : undefined
         }
+        search={search}
+        mute={mute}
       />
       <CallPill top={reach} pill={callPill} />
     </>
