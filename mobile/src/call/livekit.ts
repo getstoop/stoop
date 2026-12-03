@@ -105,7 +105,14 @@ function withTimeout<Value>(work: Promise<Value>, ms: number): Promise<Value> {
 const READ_AGAIN_MS = 500;
 
 export function openConnection(origin: string, room: CallRoom, events: ConnectionEvents): Connection {
-  const lk = new Room({ adaptiveStream: true });
+  // Two peer connections, one to send on and one to receive on, which
+  // is LiveKit's older way and not its default. On its newer single
+  // connection, with @livekit/react-native 3.1.0 on Android, a track
+  // published by someone who was already in the room when this phone
+  // joined never arrived: a screen shared, or a camera turned on for the
+  // first time, a few seconds after the join was neither seen nor (its
+  // sound) heard, while the same on two connections arrives.
+  const lk = new Room({ adaptiveStream: true, singlePeerConnection: false });
   let closed = false;
   // Whether the join has landed: only then is a disconnect a drop.
   let live = false;

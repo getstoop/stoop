@@ -2506,6 +2506,17 @@ change to them needs a native rebuild, not only Metro.
   sends nothing. The Android emulator sends, silence when started with
   `-no-audio`, which a headless one on a Mac needs.
 
+- **The room connects with two peer connections**, one to send on and
+  one to receive on (`singlePeerConnection: false` in `livekit.ts`),
+  which is LiveKit's older way and not its client's default. On the
+  single connection, on a Pixel 10a, a track published by someone who
+  was already in the room when the phone joined never arrived: a screen
+  they shared five seconds after the join was not there, with web
+  showing it, in two tries of two, and was there in three of three on
+  two connections. Their voice and anything else published before the join
+  arrived either way, as did everything from someone who joined later.
+  Not looked into further, and not tried on an iPhone.
+
 - **`index.js` is the app's entry**, not `expo-router/entry` directly.
   It calls LiveKit's `registerGlobals()`, which installs the WebRTC
   globals and also swaps the app-wide `URL` and `URLSearchParams` for a
