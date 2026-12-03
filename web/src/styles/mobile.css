@@ -194,11 +194,11 @@
     padding-bottom: 12px;
   }
 
-  /* In a channel the foot also holds the 34px the list runs on behind
+  /* In a channel the foot also holds the 12px the list runs on behind
      the composer (history.css). */
-  .message-list-wrap:has(+ .typing-indicator) .message-list-foot {
-    /* off-scale: the foot's 12px and those 34px */
-    padding-bottom: 46px;
+  .message-list-wrap:has(~ .typing-indicator) .message-list-foot {
+    /* off-scale: the foot's 12px and those 12px */
+    padding-bottom: 24px;
   }
 
   .message {
@@ -274,7 +274,7 @@
   }
 
   .typing-indicator {
-    padding: 0 12px 4px;
+    padding: 0 12px calc(4px + env(safe-area-inset-bottom));
   }
 
   .composer {
@@ -283,6 +283,15 @@
 
   .posting-closed {
     margin: 0 8px calc(8px + env(safe-area-inset-bottom));
+  }
+
+  /* With the typing line under it, that line holds the bottom edge. */
+  .composer:has(~ .typing-indicator) {
+    padding-bottom: 0;
+  }
+
+  .posting-closed:has(+ .typing-indicator) {
+    margin-bottom: 0;
   }
 
   .mention-picker {

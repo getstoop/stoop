@@ -75,9 +75,9 @@ import { useRowHandlers } from "./useRowHandlers";
 // Rows rendered beyond the visible ones at each end, so a scroll has
 // something to show before the next render.
 const OVERSCAN = 8;
-// How far a channel's list runs on behind the typing line and the
-// composer's box (styles/history.css keeps the same number).
-const UNDER_COMPOSER = 34;
+// How far a channel's list runs on behind the composer's box
+// (styles/history.css keeps the same number).
+const UNDER_COMPOSER = 12;
 // Within this many rows of the view's end, the next page is asked for.
 const EDGE_LEAD = 4;
 // Within this of the bottom counts as at it: arrivals follow, the pill

@@ -212,7 +212,6 @@ export function ChannelView() {
             onReply={setReplyTo}
             threadsAllowed={canStartThreads(space, channel)}
           />
-          <TypingIndicator channelId={channelId} spaceId={spaceId} />
           {canPost(space, channel) ? (
             <Composer
               channelId={channelId}
@@ -232,13 +231,15 @@ export function ChannelView() {
           ) : (
             <PostingClosed channelName={label} />
           )}
+          <TypingIndicator channelId={channelId} spaceId={spaceId} />
         </>
       )}
     </main>
   );
 }
 
-// "bea is typing…" — names resolved from the members list.
+// "bea is typing…" under the composer, so it never covers the newest
+// rows — names resolved from the members list.
 function TypingIndicator({
   channelId,
   spaceId,
