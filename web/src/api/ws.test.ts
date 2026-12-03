@@ -1,6 +1,7 @@
 import { create, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import { ServerEventSchema } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useConnectionStore } from "../stores/connection";
@@ -215,6 +216,58 @@ describe("a message in a conversation", () => {
       value: { spaceId: "", channelId: "d1", lastReadMessageId: "03" },
     });
     expect(asked(queryClient)).toBe(false);
+  });
+});
+
+// A message shown read as it lands is ahead of the server until the read
+// is told. The read may be told by ChannelRead alone (this tab's own
+// call failed after the server took it, or another tab read it), which
+// changes nothing here; a list fetched in between still answers unread.
+describe("a read told for a message shown read as it landed", () => {
+  afterEach(() => useConnectionStore.setState({ activeChannelId: null }));
+
+  it("asks again for a channel list that is out", async () => {
+    vi.stubGlobal("document", {
+      visibilityState: "visible",
+      hasFocus: () => true,
+    });
+    useConnectionStore.setState({ activeChannelId: "porch" });
+    const queryClient = new QueryClient();
+    const queryFn = vi.fn(() => new Promise<Channel[]>(() => {}));
+    queryClient.setQueryData(
+      ["channels", "s1"],
+      [{ id: "porch", lastMessageId: "03", lastReadMessageId: "03" }],
+    );
+    new QueryObserver(queryClient, {
+      queryKey: ["channels", "s1"],
+      queryFn,
+      staleTime: Number.POSITIVE_INFINITY,
+    }).subscribe(() => {});
+    const settle = async () => {
+      for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+    };
+
+    receive(queryClient, {
+      case: "messageCreated",
+      value: {
+        id: "05",
+        channelId: "porch",
+        spaceId: "s1",
+        author: { id: "ada" },
+      },
+    });
+    void queryClient.refetchQueries({ queryKey: ["channels", "s1"] });
+    await settle();
+    expect(queryFn, "read as it landed: nothing asked").toHaveBeenCalledTimes(
+      1,
+    );
+
+    receive(queryClient, {
+      case: "channelRead",
+      value: { spaceId: "s1", channelId: "porch", lastReadMessageId: "05" },
+    });
+    await settle();
+    expect(queryFn).toHaveBeenCalledTimes(2);
   });
 });
 

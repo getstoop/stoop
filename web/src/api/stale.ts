@@ -46,7 +46,10 @@ const reasks = new WeakMap<Query, { started: boolean; owed: boolean }>();
 // patch, and a patch while one is out (its request may have reached the
 // server before the change) owes one more, sent once that one lands.
 // So a busy list has one request out and at most one owed, never one
-// per event.
+// per event. The price: what is promised is the answer that finally
+// lands, requested after every patch. In a burst the re-ask already out
+// can answer from before a later patch and show the older state for one
+// round trip, until the owed one answers.
 //
 // A list nobody has mounted is not asked again (TanStack refetches only
 // what is observed): a fetch of it still out lands as it is, and its
@@ -68,7 +71,8 @@ export function refetchIfInFlight(
 // When a writer asks again after its patch. "changed", the usual: only
 // if the patch changed the row. One that changed nothing is news already
 // held, as a read is told twice, by its answer and by its event, and the
-// patch that brought it asked. "always" is for a writer whose row may
+// patch that brought it asked. A writer that found no list or no row to
+// patch says changed: a first load out may be from before the event. "always" is for a writer whose row may
 // have been ahead of the server (a read's answer, after its message was
 // shown read on landing): nothing changes here, yet a fetch out may
 // carry the server's older state. "never" is for the patch that runs

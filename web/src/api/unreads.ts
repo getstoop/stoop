@@ -34,6 +34,16 @@ export function readOnArrivalTarget(channel: Channel): string {
   return pending && pending === channel.lastReadMessageId ? pending : "";
 }
 
+// Whether a read up to messageId covers a message this channel showed
+// read as it landed: until that read was told, the lists here were ahead
+// of the server, and a fetch out may carry the message unread though a
+// patch for the read changes nothing. Not for a read that stops short
+// of it: the server still has the later message unread.
+export function wasReadOnArrival(channelId: string, messageId: string) {
+  const pending = readOnArrival.get(channelId);
+  return pending !== undefined && pending <= messageId;
+}
+
 export function clearReadOnArrival(channelId: string, messageId: string) {
   if ((readOnArrival.get(channelId) ?? "") <= messageId) {
     readOnArrival.delete(channelId);
@@ -53,7 +63,7 @@ export async function markChannelRead(
   // A message shown read as it landed left the lists here ahead of the
   // server until now: a fetch out may still carry it unread, though the
   // patches below change nothing.
-  const ask = readOnArrival.has(channelId) ? "always" : "changed";
+  const ask = wasReadOnArrival(channelId, messageId) ? "always" : "changed";
   clearReadOnArrival(channelId, messageId);
   // Only forward: two calls out at once may answer in either order.
   patchChannel(
@@ -108,7 +118,9 @@ export function patchChannel(
     );
     return;
   }
-  let changed = false;
+  // Until the row is found: with no list held, or no such row in it,
+  // a first load out may be from before this, and is asked again.
+  let changed = true;
   queryClient.setQueryData<Channel[]>(["channels", spaceId], (old) =>
     old?.map((c) => {
       if (c.id !== channelId) return c;
@@ -127,7 +139,7 @@ export function setSpaceUnread(
   ask: AskAgain = "changed",
 ) {
   if (spaceId === "") return; // the DMs pill derives its dot from the list
-  let changed = false;
+  let changed = true; // as in patchChannel
   queryClient.setQueryData<Space[]>(["spaces"], (old) =>
     old?.map((s) => {
       if (s.id !== spaceId) return s;

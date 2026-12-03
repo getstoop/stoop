@@ -53,6 +53,7 @@ import {
   patchChannel,
   recomputeSpaceUnread,
   setSpaceUnread,
+  wasReadOnArrival,
 } from "./unreads";
 import { leaveVoice, reportVoiceState } from "./voice";
 
@@ -341,8 +342,17 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       else refetchAlerts(queryClient, s.spaceId);
       break;
     }
-    case "channelRead":
-      // Read on another device (or this one); clear it everywhere.
+    case "channelRead": {
+      // Read on another device (or this one); clear it everywhere. A
+      // message shown read here as it landed made this news already
+      // held, yet a list out may carry it unread, and this tab's own
+      // read may never answer: the lists are asked again all the same.
+      const ask = wasReadOnArrival(
+        payload.value.channelId,
+        payload.value.lastReadMessageId,
+      )
+        ? "always"
+        : "changed";
       patchChannel(
         queryClient,
         payload.value.spaceId,
@@ -351,6 +361,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
           lastReadMessageId: payload.value.lastReadMessageId,
           unreadCount: 0,
         },
+        ask,
       );
       // A message read as it landed left its conversation's preview
       // behind. After the patch: writing to the list clears the mark that
@@ -358,7 +369,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       if (payload.value.spaceId === "") {
         refetchIfPreviewBehind(queryClient, payload.value.channelId);
       }
-      recomputeSpaceUnread(queryClient, payload.value.spaceId);
+      recomputeSpaceUnread(queryClient, payload.value.spaceId, ask);
       refetchActivityAfterRead(queryClient, {
         channelId: payload.value.channelId,
       });
@@ -370,6 +381,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         payload.value.channelId,
       );
       break;
+    }
     case "messageUpdated": {
       // A root deleted while its thread has replies arrives as an update.
       applyToLog(event);

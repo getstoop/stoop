@@ -361,12 +361,18 @@ are testable and reusable:
   before the change and would land over the patch, leaving a dot or a
   bold name nothing clears. With no fetch out, nothing is fetched, and
   a patch that changes nothing asks for nothing (a read is told twice,
-  by its answer and by `channel_read`). One re-ask at a time: a patch
-  while one is out owes one more, sent when that one lands, so a busy
-  space never costs a request per message. A message read as it lands
-  is patched ahead of the server and asks for nothing; the read's own
-  answer then always asks (`AskAgain` in `stale.ts`). A list nobody has
-  mounted is not asked again: its next mount fetches it.
+  by its answer and by `channel_read`); one that finds no list or no
+  row to patch does ask, since a first load out may be from before it.
+  One re-ask at a time: a patch while one is out owes one more, sent
+  when that one lands, so a busy space never costs a request per
+  message. What is promised is the answer that finally lands, requested
+  after every patch: in a burst the re-ask already out can answer from
+  before a later patch and show the older state for one round trip. A
+  message read as it lands is patched ahead of the server and asks for
+  nothing; the read that reaches it, told by its own answer or by
+  `channel_read`, then always asks (`AskAgain` in `stale.ts`,
+  `wasReadOnArrival`). A list nobody has mounted is not asked again:
+  its next mount fetches it.
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client

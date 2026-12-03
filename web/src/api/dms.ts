@@ -136,7 +136,9 @@ export function patchDirectMessage(
   patch: (c: Channel) => Partial<Channel>,
   ask: AskAgain = "changed",
 ) {
-  let changed = false;
+  // Until the row is found: with no list held, or no such row in it,
+  // a first load out may be from before this, and is asked again.
+  let changed = true;
   queryClient.setQueryData<DirectMessage[]>(["dms"], (old) =>
     old
       ?.map((d) => {
