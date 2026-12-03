@@ -5,6 +5,11 @@
   flex: 0 0 auto;
   height: 42%;
   min-height: 220px;
+  /* A saved or dragged height never outgrows the pane: 220px of the pane
+     stay below the stage (MIN_CHAT in VoiceStage.tsx, the same limit the
+     drag uses), so the chat and the drag handle stay reachable. In a
+     pane too short for both, min-height wins. */
+  max-height: calc(100% - 220px);
   display: flex;
   flex-direction: column;
   background: var(--canvas);
@@ -13,6 +18,7 @@
 
 .voice-stage:fullscreen {
   height: 100%;
+  max-height: none;
   border: none;
 }
 
@@ -304,6 +310,7 @@
 .voice-stage.no-chat {
   flex: 1 1 auto;
   height: auto;
+  max-height: none;
   border-bottom: none;
 }
 
