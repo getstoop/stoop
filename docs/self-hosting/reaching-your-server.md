@@ -141,7 +141,7 @@ your tailnet can reach it: invite your people to the tailnet, or
 
 Voice rides the tailnet too: the node carries LiveKit's media ports, so a
 phone on cellular reaches voice and video with nothing forwarded from a
-router and nothing to set. A 1080p screen share to several viewers is the
+router and nothing to set. A large screen share to several viewers is the
 load to watch on small hardware, because the node encrypts tailnet
 traffic in this process.
 
