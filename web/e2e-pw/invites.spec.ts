@@ -45,7 +45,9 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   const enter = async (p: Page, url: string) => {
     await p.goto(url);
     await p
-      .locator(".open-in-app button, .app-shell, .login-card, .centered")
+      .locator(
+        ".open-in-app button, .app-shell, .login-card, .front-door, .centered",
+      )
       .first()
       .waitFor();
     await pastGate(p);
@@ -214,7 +216,7 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
     spaceName,
   );
   await expect(
-    B.locator(".invite-next"),
+    B.locator(".front-door-heading"),
     "the landing names the next step",
   ).toContainText("Create an account to join");
   await expect(B.locator(".invite-hero"), "…and the space").toContainText(
@@ -235,7 +237,7 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
     .toEqual(["register", "login"]);
   await B.locator('.invite-choice button[data-mode="login"]').click();
   await expect(
-    B.locator(".invite-next"),
+    B.locator(".front-door-heading"),
     "choosing 'I already have an account' keeps invite context",
   ).toContainText("Log in to join");
   await expect(
@@ -255,7 +257,37 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   await bare.close();
 
   await B.locator('.invite-choice button[data-mode="register"]').click();
+  await expect(
+    B.getByLabel("Invite code"),
+    "the link's code is not asked for again",
+  ).toHaveCount(0);
+  // One Show/Hide reveals both password fields.
+  const passwordField = B.getByLabel("Password", { exact: true });
+  const confirmField = B.getByLabel("Confirm password");
+  await expect(passwordField).toHaveAttribute("type", "password");
+  await B.getByRole("button", { name: "Show password" }).click();
+  await expect(passwordField, "Show reveals the password").toHaveAttribute(
+    "type",
+    "text",
+  );
+  await expect(confirmField, "…and its confirmation").toHaveAttribute(
+    "type",
+    "text",
+  );
+  await B.getByRole("button", { name: "Hide password" }).click();
+  await expect(passwordField, "Hide hides it again").toHaveAttribute(
+    "type",
+    "password",
+  );
+  await expect(confirmField).toHaveAttribute("type", "password");
+  const registered = B.waitForRequest((request) =>
+    request.url().endsWith("/Register"),
+  );
   await credentials(B, `webB${suffix}`);
+  expect(
+    (await registered).postDataJSON().inviteCode,
+    "the link's code is still redeemed on register, unshown",
+  ).toBe(code);
   await expect
     .poll(() => B.evaluate(() => localStorage.getItem("stoop.hasAccount")), {
       message: "a successful login marks this browser as having an account",

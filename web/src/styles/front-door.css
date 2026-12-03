@@ -1,0 +1,223 @@
+/* ---- Front door: the frame of the pages before signing in ----
+   (components/FrontDoor). Whose server this is on the canvas at the
+   left, the task on a full-height panel at the right. Phone widths stack
+   the two (mobile.css). */
+
+/* The page scrolls as a whole. The split is at least the window's height
+   and grows with its content, so centring inside it never pushes a tall
+   form past the top edge, out of reach. */
+.front-door {
+  height: 100%;
+  overflow-y: auto;
+  background: var(--canvas);
+}
+
+.front-door-split {
+  display: flex;
+  min-height: 100%;
+}
+
+/* ---- The nameplate ---- */
+
+.front-door-plate {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 32px;
+}
+
+/* Left-aligned in a block centred both ways in the pane. */
+.front-door-plate-body,
+.front-door-foot {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.front-door-plate-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 16px;
+}
+
+.front-door-id {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.front-door-id .server-icon {
+  --server-icon-size: 72px;
+  border-radius: var(--radius-xl);
+  font-size: var(--text-display);
+}
+
+.front-door-id h1 {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-hero);
+  /* off-scale: hugs the caps at the hero size, as on the old card */
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.front-door-description {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.front-door-foot {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* What an invite is for, under the nameplate. */
+.front-door-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.front-door-invite p {
+  margin: 0;
+}
+
+.front-door-invite .invite-hero {
+  padding: 16px;
+}
+
+.front-door-invite .invite-hero strong {
+  font-size: var(--text-lg);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+/* ---- The door: the task on its panel ---- */
+
+.front-door-panel {
+  flex: 0 0 480px;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  padding: 32px;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+}
+
+.front-door-form {
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.front-door-heading {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+  font-weight: 700;
+}
+
+/* Controls are a finger's height here; the kit keeps its own elsewhere. */
+.front-door-form .provider-button,
+.front-door-form .field input,
+.front-door-form button.primary {
+  min-height: 44px;
+}
+
+.front-door-form .provider-button {
+  border-radius: var(--radius-md);
+}
+
+.front-door-form .login-divider {
+  gap: 12px;
+  font-size: var(--text-ui);
+}
+
+.front-door-form .invite-choice {
+  margin: 0;
+}
+
+.front-door-form .invite-choice button {
+  min-height: 44px;
+}
+
+/* The ways out: the forgot link, the admin's password link and the mode
+   switch's button, quiet beside the main action. */
+.front-door-form .link {
+  color: var(--text-muted);
+  font-size: var(--text-ui);
+  text-decoration: underline;
+}
+
+.front-door-form .link:hover {
+  color: var(--text);
+}
+
+.front-door-aside-link {
+  align-self: center;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.front-door-error {
+  padding: 8px 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+  color: var(--text);
+  font-size: var(--text-ui);
+}
+
+/* "New here?" and the button that answers it. */
+.front-door-switch {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--text-muted);
+  font-size: var(--text-ui);
+}
+
+.front-door-note {
+  margin: 0;
+  text-align: center;
+}
+
+/* Show/Hide sits inside the field's right edge. */
+.front-door-password {
+  position: relative;
+  display: flex;
+}
+
+.front-door-form .front-door-password input {
+  /* off-scale: clears the Show/Hide button */
+  padding-right: 64px;
+}
+
+.front-door-form .front-door-reveal {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  min-width: 56px;
+  padding: 0 12px;
+  font-weight: 600;
+  text-decoration: none;
+}

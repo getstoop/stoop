@@ -28,7 +28,7 @@ test("a server admin sets the description and the icon", async ({
     await signIn(page, tokens.ada, "/admin");
     const visitor = await (await browser.newContext()).newPage();
     await visitor.goto("/login");
-    await expect(visitor.locator(".login-card h1")).toBeVisible();
+    await expect(visitor.locator(".front-door-id h1")).toBeVisible();
     const favicon = visitor.locator('link[rel="icon"]');
     const card = page.locator("form", {
       has: page.locator("#instance-description"),
@@ -53,11 +53,11 @@ test("a server admin sets the description and the icon", async ({
     );
     await focus(visitor);
     await expect(
-      visitor.locator(".login-description"),
-      "the login card says it once the tab is come back to",
+      visitor.locator(".front-door-description"),
+      "the nameplate says it once the tab is come back to",
     ).toHaveText("Chat for the block: the tool library.");
     await expect(
-      visitor.locator(".login-server .server-icon"),
+      visitor.locator(".front-door-id .server-icon"),
       "a letter beside the name, with no icon",
     ).toHaveText(/^\S$/u);
     await focus(page);
@@ -85,8 +85,8 @@ test("a server admin sets the description and the icon", async ({
     ).toBe(200);
     await focus(visitor);
     await expect(
-      visitor.locator(".login-server .server-icon"),
-      "the login card shows the icon",
+      visitor.locator(".front-door-id .server-icon"),
+      "the nameplate shows the icon",
     ).toHaveAttribute("data-file-id", fileId);
     await expect(favicon, "and so does the browser tab").toHaveAttribute(
       "href",

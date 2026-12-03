@@ -1,9 +1,9 @@
 /* ---- Invite landing: what the code is for, then new or returning ---- */
 
 /* The space behind the code, from the server's own invite lookup. Laid
-   out like the About dialog's header, and left-aligned like the rest of
-   the login card: a description runs to three or four lines, which is
-   past the point where centred text is comfortable to read. */
+   out like the About dialog's header, and left-aligned: a description
+   runs to three or four lines, which is past the point where centred
+   text is comfortable to read. */
 .invite-hero {
   display: flex;
   flex-direction: column;
