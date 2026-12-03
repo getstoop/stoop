@@ -293,9 +293,23 @@ import a screen; the screens themselves live in `src/screens`, so
   link), the channel opens on the page around it (`ListMessages`
   `around_id`, through `channelEngine` `jumpTo`; a channel already
   open under the search jumps there without opening again, and a row
-  the log holds and shows needs no request), scrolled to the middle and
+  the log holds and shows needs no request), scrolled to the middle, or
+  by its top to just under the header when it is too tall for its top to
+  stay clear of it there (`landing.ts` `rowPlacement`, so a long message
+  shows how it starts), and
   ringed in the accent for a moment and a half (`useFlash.ts`; the row
-  is labelled "Found message"), with no landing on the "New" line; a
+  is labelled "Found message"), with no landing on the "New" line. The
+  row is placed by where the list has laid it out, not by an estimate
+  (`useLanding.ts`; the list's cells tell of each row's height,
+  `components/RowCell.tsx`): the page that replaced the range is a list
+  mounted afresh (keyed by the log's generation), since the list keeps
+  what it knew of the rows before and would scroll and hold its place by
+  that; it draws the whole page at once, unseen, and shows once the row
+  is placed. A row of the range held that the list has not drawn is
+  scrolled near first and placed once drawn. What happens in what order
+  is `landing.ts` `landingNext`, which the hook only carries out; the
+  wait for a row is timed once per landing, so the list is never left
+  unseen. A
   reply that shows only in its thread lands on its root and pushes the
   thread on the reply, which lands on it and rings it the same way when
   it is among the replies loaded (the thread item below), and a message
@@ -306,9 +320,13 @@ import a screen; the screens themselves live in `src/screens`, so
   range stops short of the newest message: scrolling down loads the
   page after it (`afterId`, `onStartReached` on the upside-down list,
   with the rows in view kept in place; the list's snap to its newest
-  edge is off the while, and no newer page is asked for while a landing
+  edge is off the while, and through the render that brings the last
+  such page, and no newer page is asked for while a landing
   is owed, since the list reports that edge reached as a replaced range
-  lays out, before the landing scroll), nothing is marked read, what
+  lays out, before the landing scroll: the landing is owed until the
+  list has told of that scroll, as otherwise the next page came at once
+  and its rows moved the one landed on out of view), nothing is marked
+  read, what
   arrives is held for the pill rather than shown (`core/channelLog`
   `pendingNewer`), and the pill, or the
   reader's own send (as web's composer does, so they see it), reloads

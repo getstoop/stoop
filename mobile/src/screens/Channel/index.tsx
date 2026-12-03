@@ -22,6 +22,7 @@ import { channelLink, messageLink } from "../../api/shareLinks";
 import { useAudioPlayback } from "../../components/Attachments/audio";
 import { useLinkPreviewActions } from "../../components/LinkPreviews/context";
 import MessageContexts from "../../components/MessageContexts";
+import RowCell from "../../components/RowCell";
 import Viewer from "../../components/Viewer";
 import { itemKey } from "../../components/Viewer/items";
 import { useViewer } from "../../components/Viewer/useViewer";
@@ -66,6 +67,7 @@ import { useChannelLog } from "./useChannelLog";
 import { useConversationMenu } from "./useConversationMenu";
 import { useFlash } from "./useFlash";
 import { useFollowSend } from "./useFollowSend";
+import { useLanding } from "./useLanding";
 import { useLeaveChannel } from "./useLeaveChannel";
 import { useMentionNames } from "./useMentionNames";
 import { useMessageActions } from "./useMessageActions";
@@ -78,7 +80,8 @@ import { useScrollRetry } from "./useScrollRetry";
 // "New" line when there is one, and keeps the reader's marker at the
 // newest message while it is on screen. Opened at a message (`focusId`,
 // the search's row), it opens on the page around it instead, the row
-// scrolled to the middle and ringed for a moment (useFlash), or on its
+// scrolled to the middle, or by its top under the header when it is too
+// tall for that (useLanding), and ringed for a moment (useFlash), or on its
 // root for a reply that shows only in its thread, which is pushed on the
 // reply; from there the range stops short of the newest message: newer
 // pages load as the reader scrolls down, nothing is marked read, what
@@ -303,7 +306,6 @@ export default function Channel({
     () => (readerId !== undefined ? groupedRows(messages, newAfter, readerId).reverse() : []),
     [messages, newAfter, readerId, today],
   );
-  const retryScroll = useScrollRetry(list, items);
   // Whether the reader may post here: otherwise there is no composer, and
   // nothing to quote or edit into.
   const posting = canPost(header?.space, header?.channel);
@@ -345,23 +347,29 @@ export default function Channel({
     jumpToMessage(focusId);
   }, [focusId, focusAt, engine, jumpToMessage]);
   // Where the log says to land, once this screen is the one on top: at
-  // the bottom (the newest page back), or on a row, scrolled to the
-  // middle and ringed for a moment. Explicit after a replaced range,
-  // whose rows are all new to the list.
-  useEffect(() => {
-    if (!landOn || !header || !focused) return;
-    if (landOn === "bottom") {
-      list.current?.scrollToOffset({ offset: 0, animated: false });
-      setAway(false);
-    } else {
-      const index = items.findIndex((item) => "message" in item && item.message.id === landOn.id);
-      if (index >= 0) {
-        list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: false });
-        flash(landOn.id);
-      }
-    }
-    engine.landed();
-  }, [landOn, items, header, focused, engine, flash]);
+  // the bottom (the newest page back), or on a row, placed and ringed for
+  // a moment (useLanding). A replaced range is a list of its own (`mount`).
+  const mount = `${channelId}/${log.channel.generation}`;
+  const landedBottom = useCallback(() => setAway(false), []);
+  const landing = useLanding({
+    list,
+    rows: items,
+    landOn,
+    mount,
+    ready: !!header,
+    onTop: focused,
+    head: headerHeight + EDGE,
+    shows: showsMessage,
+    flash,
+    onBottom: landedBottom,
+    onLanded: engine.landed,
+  });
+  const retryScroll = useScrollRetry(list, items, landing.placementOf);
+  // Whether the list follows new rows at its newest edge: while the range
+  // reaches the newest message, and not yet in the render that makes it
+  // so, whose rows are a page arriving at that edge and not a message.
+  const [following, setFollowing] = useState(!hasNewer);
+  useEffect(() => setFollowing(!hasNewer), [hasNewer]);
   const links = useChannelLinks(server, spaceId, channelId, header);
   const mentionNames = useMentionNames(header);
   const viewer = useViewer(messages);
@@ -681,10 +689,19 @@ export default function Channel({
           )
         }
         list={(clearance) => (
-          <MessageContexts links={links} previews={previews} view={viewer.open} audio={audio}>
+          <MessageContexts links={links} previews={previews} view={viewer.open} audio={audio} cells={landing.cells}>
             <FlatList
+              // A replaced range is another list: the list keeps what it knew
+              // of the rows before, and would scroll and hold its place by it.
+              key={mount}
               ref={list}
               inverted
+              CellRendererComponent={RowCell}
+              onLayout={landing.onListLayout}
+              // Opening on a row, the whole page is drawn at once, unseen until
+              // the row is placed (useLanding).
+              initialNumToRender={landing.unseen ? items.length : undefined}
+              style={landing.unseen ? styles.unseen : undefined}
               data={items}
               keyExtractor={(item) => item.key}
               renderItem={({ item }) =>
@@ -743,7 +760,10 @@ export default function Channel({
               // bottom edge than the list follows new rows from.
               // Every frame: Android drops a throttled event for good, and the
               // last one, back at the edge after a row arrives, must get here.
-              onScroll={(event) => setAway(event.nativeEvent.contentOffset.y > AT_LATEST)}
+              onScroll={(event) => {
+                setAway(event.nativeEvent.contentOffset.y > AT_LATEST);
+                landing.onScrolled();
+              }}
               scrollEventThrottle={16}
               // Scrolling leaves the keyboard, and so the composer's card, in
               // place. On iOS a drag down into the keyboard puts it away,
@@ -754,15 +774,17 @@ export default function Channel({
               // Drawn upside down, so the top padding is the bottom edge: the
               // list scrolls under the composer, and its newest message clears
               // it; the bottom padding is the top edge, under the header.
-              contentContainerStyle={{ paddingTop: 12 + clearance, paddingBottom: 12 + headerHeight }}
+              contentContainerStyle={{ paddingTop: EDGE + clearance, paddingBottom: EDGE + headerHeight }}
               // Rows in view stay put when that padding changes (the composer
               // growing a line) and when a row arrives, unless the reader is at
               // the newest edge, where the list follows it; not while the range
               // stops short of the newest message, where a newer page landing
-              // at that edge would snap to its end and ask for the next.
+              // at that edge would snap to its end and ask for the next. The
+              // last such page too: the list follows only from the render after
+              // the one that brought it (`following`).
               maintainVisibleContentPosition={{
                 minIndexForVisible: 0,
-                autoscrollToTopThreshold: hasNewer ? undefined : AT_LATEST,
+                autoscrollToTopThreshold: following && !hasNewer ? AT_LATEST : undefined,
               }}
               ListHeaderComponent={
                 state.loadingNewer ? (
@@ -959,6 +981,12 @@ export default function Channel({
 // shows from further.
 const AT_LATEST = 80;
 
+// The room between the list's first and last rows and what floats over
+// its ends.
+const EDGE = 12;
+
+const showsMessage = (row: GroupedRow, messageId: string) => "message" in row && row.message.id === messageId;
+
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
     screen: {
@@ -971,6 +999,8 @@ function makeStyles(theme: Theme) {
     edge: {
       marginVertical: 16,
     },
+    // A list opening on a row, until the row is placed.
+    unseen: { opacity: 0 },
     beginning: {
       marginHorizontal: 16,
       marginVertical: 16,
