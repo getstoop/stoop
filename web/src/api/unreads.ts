@@ -5,7 +5,13 @@ import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { chatClient } from "./clients";
 import { patchDirectMessage } from "./dms";
 import { isMuted } from "./mutes";
-import { type AskAgain, askAfterPatch, differs, refetchKey } from "./stale";
+import {
+  type AskAgain,
+  askAfterPatch,
+  differs,
+  isBeingAsked,
+  refetchKey,
+} from "./stale";
 
 // Unread state lives on the server (channel_reads); the client keeps the
 // channels/spaces caches in step with realtime events so bolding is
@@ -151,7 +157,11 @@ export function setSpaceUnread(
 }
 
 // After a channel is read, the space is unread only if another of its
-// (loaded) channels still is.
+// (loaded) channels still is. While the channel list is still being
+// asked for, what is held may be an in-between answer (api/stale.ts),
+// and a dot worked out from it would outlast it: the spaces list may be
+// at rest, with nothing to ask it again. The dot is shown as worked
+// out, and the server asked for it.
 export function recomputeSpaceUnread(
   queryClient: QueryClient,
   spaceId: string,
@@ -164,10 +174,11 @@ export function recomputeSpaceUnread(
     refetchKey(queryClient, ["spaces"]);
     return;
   }
-  setSpaceUnread(
-    queryClient,
-    spaceId,
-    channels.some((c) => isAlerting(queryClient, spaceId, c)),
-    ask,
-  );
+  const unread = channels.some((c) => isAlerting(queryClient, spaceId, c));
+  if (isBeingAsked(queryClient, ["channels", spaceId])) {
+    setSpaceUnread(queryClient, spaceId, unread, "never");
+    refetchKey(queryClient, ["spaces"]);
+    return;
+  }
+  setSpaceUnread(queryClient, spaceId, unread, ask);
 }

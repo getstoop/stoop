@@ -372,7 +372,10 @@ are testable and reusable:
   nothing; the read that reaches it, told by its own answer or by
   `channel_read`, then always asks (`AskAgain` in `stale.ts`,
   `wasReadOnArrival`). A list nobody has mounted is not asked again:
-  its next mount fetches it.
+  its next mount fetches it. The space dot is worked out from the
+  channel list held (`recomputeSpaceUnread`); while that list is still
+  being asked for, the dot is shown as worked out and the spaces list is
+  asked too, so the dot ends as the server has it.
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client

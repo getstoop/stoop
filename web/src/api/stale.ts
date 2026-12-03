@@ -68,6 +68,19 @@ export function refetchIfInFlight(
   void askAgain(queryClient, query);
 }
 
+// Whether a list is still being asked for: a fetch of it is out, or a
+// re-ask is owed. What is held then may be an in-between answer, not to
+// be built on (recomputeSpaceUnread).
+export function isBeingAsked(
+  queryClient: QueryClient,
+  queryKey: readonly unknown[],
+): boolean {
+  const query = queryClient.getQueryCache().find({ queryKey, exact: true });
+  return (
+    !!query && (query.state.fetchStatus === "fetching" || reasks.has(query))
+  );
+}
+
 // When a writer asks again after its patch. "changed", the usual: only
 // if the patch changed the row. One that changed nothing is news already
 // held, as a read is told twice, by its answer and by its event, and the

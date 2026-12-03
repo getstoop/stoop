@@ -498,6 +498,105 @@ describe("a patch while a list's first load is out", () => {
   });
 });
 
+// The dot is worked out from the channel list held. While that list is
+// still being asked for, it can hold an in-between answer (the re-ask
+// out landing from before a later patch, api/stale.ts), and a dot worked
+// out then would stay wrong once the list is right: the spaces list is
+// idle, so nothing would ask it. The server is asked for the dot.
+describe("recomputeSpaceUnread while the channel list is being asked for", () => {
+  // #general unread and being read, #random read; then a patch, and a
+  // message in #random while the re-ask for the first is out, whose
+  // answer is from before the message.
+  const inBetween = async (qc: QueryClient) => {
+    const channels = mounted<Channel>(qc, ["channels", "s1"]);
+    const spaces = mounted<Space>(qc, ["spaces"]);
+    await channels.answer(0, [
+      channel("general", "04", "03"),
+      channel("random", "05", "05"),
+    ]);
+    await spaces.answer(0, [space("s1", false, true)]);
+    await channels.fetchAgain();
+    patchChannel(qc, "s1", "general", { alertCount: 1 });
+    await channels.settle();
+    patchChannel(qc, "s1", "random", { lastMessageId: "06" });
+    await channels.settle();
+    await channels.answer(2, [
+      channel("general", "04", "03"),
+      channel("random", "05", "05"),
+    ]);
+    expect(channels.queryFn, "the owed one is out").toHaveBeenCalledTimes(4);
+    return { channels, spaces };
+  };
+
+  it("asks the server for a dot cleared from an in-between answer", async () => {
+    const qc = new QueryClient();
+    const { channels, spaces } = await inBetween(qc);
+
+    await markChannelRead(qc, "s1", "general", "04");
+    await spaces.settle();
+    expect(spaces.queryFn).toHaveBeenCalledTimes(2);
+
+    await channels.answer(3, [
+      channel("general", "04", "04"),
+      channel("random", "06", "05"),
+    ]);
+    await spaces.answer(1, [space("s1", false, true)]);
+    expect(
+      qc.getQueryData<Space[]>(["spaces"])?.[0].hasUnread,
+      "#random is unread, so the dot stays",
+    ).toBe(true);
+    expect(spaces.queryFn).toHaveBeenCalledTimes(2);
+    // The read's own patch came while the owed one was out: one more.
+    expect(channels.queryFn).toHaveBeenCalledTimes(5);
+  });
+
+  it("asks the server for a dot kept from an in-between answer", async () => {
+    const qc = new QueryClient();
+    const channels = mounted<Channel>(qc, ["channels", "s1"]);
+    const spaces = mounted<Space>(qc, ["spaces"]);
+    await channels.answer(0, [
+      channel("general", "04", "03"),
+      channel("random", "06", "05"),
+    ]);
+    await spaces.answer(0, [space("s1", false, true)]);
+    await channels.fetchAgain();
+    patchChannel(qc, "s1", "general", { alertCount: 1 });
+    await channels.settle();
+    // #random read elsewhere; the re-ask out answers from before that.
+    patchChannel(qc, "s1", "random", { lastReadMessageId: "06" });
+    await channels.settle();
+    await channels.answer(2, [
+      channel("general", "04", "03"),
+      channel("random", "06", "05"),
+    ]);
+
+    await markChannelRead(qc, "s1", "general", "04");
+    await spaces.settle();
+    expect(spaces.queryFn).toHaveBeenCalledTimes(2);
+
+    await channels.answer(3, [
+      channel("general", "04", "04"),
+      channel("random", "06", "06"),
+    ]);
+    await spaces.answer(1, [space("s1", false, false)]);
+    expect(qc.getQueryData<Space[]>(["spaces"])?.[0].hasUnread).toBe(false);
+  });
+
+  it("asks for nothing more when the channel list is at rest", async () => {
+    const qc = new QueryClient();
+    const channels = mounted<Channel>(qc, ["channels", "s1"]);
+    const spaces = mounted<Space>(qc, ["spaces"]);
+    await channels.answer(0, [channel("general", "04", "03")]);
+    await spaces.answer(0, [space("s1", false, true)]);
+
+    recomputeSpaceUnread(qc, "s1");
+    await spaces.settle();
+
+    expect(spaces.queryFn).toHaveBeenCalledTimes(1);
+    expect(channels.queryFn).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("wasReadOnArrival", () => {
   it("holds for a read that reaches the message shown read on landing", () => {
     noteReadOnArrival("arrivals", "06");
