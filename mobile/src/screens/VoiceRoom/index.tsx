@@ -1,5 +1,5 @@
 import { isLiquidGlassAvailable } from "expo-glass-effect";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Keyboard, Linking, Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,6 +8,7 @@ import { setChannelMuted } from "../../api/channels";
 import { errorText } from "../../api/errors";
 import { useCall, useCallActions } from "../../call/CallProvider";
 import { connectionLine, failureLine, footState, offersSettings } from "../../call/call";
+import type { Picture } from "../../call/video";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useVoiceRoster } from "../../realtime/RealtimeProvider";
 import { inRoom } from "../../realtime/voice";
@@ -39,7 +40,8 @@ import VoiceTitle from "./VoiceTitle";
 // above Join. Join puts the phone in the room's call, which the app
 // holds above this screen (src/call): the foot then offers Mute,
 // Output and Leave, this account is a tile like anyone, through the
-// roster, and whoever is speaking wears a ring. Leaving the screen
+// roster, whoever is speaking wears a ring, and anyone else whose
+// camera is on is its picture in their tile. Leaving the screen
 // keeps the call, and coming back finds it. While the call's connection
 // is being tried again the foot says "Reconnecting…" over the controls
 // ("Establishing connection…" while the server has yet to place it),
@@ -87,6 +89,11 @@ export default function VoiceRoom({
   const room = useMemo(() => ({ serverId: server.id, spaceId, channelId }), [server.id, spaceId, channelId]);
   const foot = footState(call, room);
   const inCall = foot === "joined";
+  // A picture is received for as long as a tile draws it (CallPicture),
+  // and a screen pushed over this one (a thread from the room's chat,
+  // the search) leaves the Stage mounted under it: so the tiles go back
+  // to avatars while this screen is not the one in front.
+  const focused = useIsFocused();
   // The Output control's list, where the app draws it (LISTS_OUTPUTS).
   const [choosingOutput, setChoosingOutput] = useState(false);
   // A call that ends under the open list takes the list with it, and
@@ -189,6 +196,7 @@ export default function VoiceRoom({
     <Stage
       people={people}
       speaking={inCall && call ? call.speaking : NOBODY}
+      pictures={inCall && call && focused ? call.pictures : NO_PICTURES}
       origin={server.origin}
       token={view.token}
       top={clearance}
@@ -251,6 +259,7 @@ export default function VoiceRoom({
 }
 
 const NOBODY: string[] = [];
+const NO_PICTURES: Picture[] = [];
 
 // Where Output opens its list. Android has no picker of outputs of its
 // own, so the app lists them in a sheet (OutputSheet); iOS has one, and

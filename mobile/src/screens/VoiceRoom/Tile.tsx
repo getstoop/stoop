@@ -1,4 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
+import CallPicture from "../../call/CallPicture";
+import type { Picture } from "../../call/video";
 import Avatar from "../../components/Avatar";
 import { MicOffIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
@@ -30,9 +32,14 @@ const NAME_SCALE = 1.5;
 // beside it for someone who has muted theirs. Read out as one thing. Whoever
 // is speaking wears a ring around the whole tile, which only the call
 // itself knows: nobody does until this phone is in it.
+//
+// Someone whose camera is on is their camera's picture instead of their
+// avatar, filling the tile, with the plate and the ring over it as they
+// are over an avatar. That too is the call's to know (`camera`).
 export default function Tile({
   person,
   speaking,
+  camera,
   size,
   width,
   origin,
@@ -40,6 +47,8 @@ export default function Tile({
 }: {
   person: StagePerson;
   speaking: boolean;
+  // Their camera's picture, while it is on and this phone is in the call.
+  camera: Picture | undefined;
   size: TileSize;
   width: number;
   origin: string;
@@ -50,7 +59,11 @@ export default function Tile({
   const { height, avatar } = SIZES[size];
   return (
     <View style={[styles.tile, { width, height }]} accessible accessibilityLabel={tileLabel(person)}>
-      <Avatar name={person.name} fileId={person.avatarFileId} origin={origin} token={token} size={avatar} />
+      {camera ? (
+        <CallPicture picture={camera} style={styles.picture} />
+      ) : (
+        <Avatar name={person.name} fileId={person.avatarFileId} origin={origin} token={token} size={avatar} />
+      )}
       {/* The row bounds the plate, which is only as wide as its name. */}
       <View style={styles.name}>
         <View style={styles.plate}>
@@ -75,6 +88,15 @@ function makeStyles(theme: Theme) {
       backgroundColor: theme.panel,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.border,
+    },
+    // Inside the tile's border, with the corners that leaves.
+    picture: {
+      position: "absolute",
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      borderRadius: tokens.radiusLg - StyleSheet.hairlineWidth,
     },
     ring: {
       position: "absolute",

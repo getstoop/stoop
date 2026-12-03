@@ -4,13 +4,24 @@ import {
   AudioSession,
   setupIOSAudioManagement,
 } from "@livekit/react-native";
-import { createLocalAudioTrack, DisconnectReason, type LocalAudioTrack, type Participant, Room, RoomEvent } from "livekit-client";
+import {
+  createLocalAudioTrack,
+  DisconnectReason,
+  type LocalAudioTrack,
+  type Participant,
+  type RemoteParticipant,
+  type RemoteTrackPublication,
+  Room,
+  RoomEvent,
+  Track,
+} from "livekit-client";
 import { Platform } from "react-native";
 import { voiceClient } from "../api/clients";
 import { sessionToken } from "../api/servers";
 import { audioRoute } from "../../modules/stoop-audio-route";
 import type { CallRoom, Connection, ConnectionEvents } from "./call";
 import { androidName, androidOutput, androidOutputs, type OutputKind, ownOutput } from "./output";
+import { drawn, pictures } from "./video";
 
 // The LiveKit side of a call, as web's (web/src/api/voice.ts): a token
 // from JoinVoiceChannel, signalling at the server's own /livekit, the
@@ -20,6 +31,34 @@ import { androidName, androidOutput, androidOutputs, type OutputKind, ownOutput 
 // whole connection, or signalling only), when it is back, and, having
 // given up, that it is disconnected and why. What the call is and does
 // with this is call.ts.
+//
+// Video is received, not sent: the room says whose cameras and shared
+// screens there are to draw (video.ts), and CallPicture.tsx draws one.
+// A video track is subscribed to as it is published, but LiveKit's
+// server sends it only while a view on this phone draws it, in the
+// layer that view's size needs. So a picture nobody is looking at (the
+// room's screen left or covered, its Chat showing, a shared screen the
+// Stage doesn't draw yet) costs no bandwidth and no decoding.
+//
+// The size is LiveKit's adaptive stream, as web's room runs: its view
+// reports how big it is drawn. Whether a track is sent at all is the
+// app's to say (pictureTrack below): adaptive stream stops a track when
+// its last view goes, but one that has had no view yet keeps coming, in
+// its smallest layer (seen on a Pixel with @livekit/react-native 3.1.0:
+// a camera turned on while Chat showed was received and decoded at
+// 320x180 for as long as it stayed undrawn).
+
+// What CallPicture hands LiveKit's view for one picture: the track's
+// publication and whose it is. A Picture's `track` (video.ts) is one of
+// these.
+export type PictureTrack = {
+  participant: RemoteParticipant;
+  publication: RemoteTrackPublication;
+  source: RemoteTrackPublication["source"];
+  // Says a view draws the picture, and returns the way to say it has
+  // stopped. The track is sent while at least one does.
+  draw: () => () => void;
+};
 
 // LiveKit's reasons for a disconnect that are the server taking this
 // account out of the room: removed from it, the room deleted, or this
@@ -66,7 +105,7 @@ function withTimeout<Value>(work: Promise<Value>, ms: number): Promise<Value> {
 const READ_AGAIN_MS = 500;
 
 export function openConnection(origin: string, room: CallRoom, events: ConnectionEvents): Connection {
-  const lk = new Room();
+  const lk = new Room({ adaptiveStream: true });
   let closed = false;
   // Whether the join has landed: only then is a disconnect a drop.
   let live = false;
@@ -141,6 +180,56 @@ export function openConnection(origin: string, room: CallRoom, events: Connectio
     again = setTimeout(readRoute, READ_AGAIN_MS);
   };
 
+  // One PictureTrack per subscribed track, the same object each time the
+  // pictures are said, so the call can tell a track replaced from one
+  // that stayed (video.ts samePictures) and a tile keeps its view.
+  //
+  // A track is first seen here as it is subscribed to, and is turned off
+  // at once: the server sends it from when its first view draws it until
+  // its last one stops (video.ts drawn). Turning a publication on or off
+  // by hand takes that over from adaptive stream for good, which still
+  // picks the layer.
+  const pictureTracks = new WeakMap<object, PictureTrack>();
+  const pictureTrack = (participant: RemoteParticipant, publication: RemoteTrackPublication) => {
+    const track = publication.track;
+    if (publication.kind !== Track.Kind.Video || !track) return undefined;
+    let known = pictureTracks.get(track);
+    if (!known) {
+      publication.setEnabled(false);
+      known = {
+        participant,
+        publication,
+        source: publication.source,
+        draw: drawn((sent) => publication.setEnabled(sent)),
+      };
+      pictureTracks.set(track, known);
+    }
+    return known;
+  };
+
+  // Says the pictures over again from what the room holds now, rather
+  // than following each event's own news: whatever order they come in,
+  // the list is the room's. `gone` is a track LiveKit has just said this
+  // phone is unsubscribed from: it says so while the publication still
+  // holds the track, and takes it away after, so that one is left out
+  // here.
+  const sayPictures = (gone?: object) => {
+    if (closed) return;
+    events.onPictures(
+      pictures(
+        [...lk.remoteParticipants.values()].map((participant) => ({
+          identity: participant.identity,
+          publications: [...participant.trackPublications.values()].map((publication) => ({
+            kind: publication.kind,
+            source: publication.source,
+            isMuted: publication.isMuted,
+            track: publication.track === gone ? undefined : pictureTrack(participant, publication),
+          })),
+        })),
+      ),
+    );
+  };
+
   lk.on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) =>
     events.onSpeaking(speakers.map((speaker) => speaker.identity)),
   )
@@ -157,7 +246,17 @@ export function openConnection(origin: string, room: CallRoom, events: Connectio
       if (!live || closed) return;
       events.onReconnected();
       events.onSpeaking(lk.activeSpeakers.map((speaker) => speaker.identity));
+      sayPictures();
     })
+    // Someone leaving unsubscribes from their tracks first, so that is
+    // here too. A track unpublished with its owner still in the room (a
+    // shared screen stopped) is said twice: unsubscribed, then gone from
+    // the room.
+    .on(RoomEvent.TrackSubscribed, () => sayPictures())
+    .on(RoomEvent.TrackUnsubscribed, (track) => sayPictures(track))
+    .on(RoomEvent.TrackUnpublished, () => sayPictures())
+    .on(RoomEvent.TrackMuted, () => sayPictures())
+    .on(RoomEvent.TrackUnmuted, () => sayPictures())
     .on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
       if (live && !closed) events.onDropped(reason !== undefined && REMOVED.includes(reason) ? "removed" : "lost");
     });

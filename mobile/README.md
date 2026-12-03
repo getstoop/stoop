@@ -2168,6 +2168,62 @@ change to them needs a native rebuild, not only Metro.
   comes up. Every join starts muted, until Unmute is pressed: the
   track is muted before it is published, as web's is, so it never
   carries sound first.
+- **Someone else's camera shows in their tile** while this phone is in
+  the call: the picture fills the tile, cropped to fit and clipped to
+  its corners, with the name's plate, the muted mark and the speaking
+  ring over it as they are over an avatar. A camera off, and everyone
+  before Join, is an avatar as before, and tile sizes, columns and order
+  don't change. The phone sends no video of its own yet, and a shared
+  screen is not drawn yet.
+  - **The call holds its pictures** (`pictures` in `call.ts`): one per
+    person and source (`camera`, `screen`), as web's track registry is
+    keyed, of other people only. `livekit.ts` says the whole list again
+    at each of LiveKit's track events (subscribed, unsubscribed,
+    unpublished, muted, unmuted) and after a reconnect, read from what
+    the room holds then;
+    which of a room's publications are pictures is `call/video.ts`, with
+    unit tests beside it. A camera turned off is a muted track, as web
+    publishes it, so it leaves the list and comes back. The list is the
+    call's, above the router, so a Stage that mounts again draws the
+    cameras that were already on. A shared screen is in the list already
+    and nothing draws it yet.
+  - **A picture is received only while it is drawn**, at the size it
+    is drawn. A video track is subscribed to as it is published, but
+    LiveKit's server sends it only while a `call/CallPicture.tsx` is
+    mounted for it. So nothing is received for a room whose screen was
+    left with the call still on, or while its Chat shows (the Stage is
+    not mounted on either), or for a shared screen. A screen pushed over
+    the room's (the search, a thread from its chat) leaves the Stage
+    mounted under it, so the room's screen hands the Stage no pictures
+    while it is not the one in front (`useIsFocused`), and the tiles are
+    avatars until it is again. A tile scrolled out of sight on a full
+    Stage is still mounted, and still received.
+  - **The size is LiveKit's `adaptiveStream`**, which the room runs
+    with as web's does, and which LiveKit's React Native view
+    (`VideoTrack`, inside `CallPicture`) supports: the view reports how
+    big it is drawn, and the server picks the simulcast layer for that.
+    The size asked for is the tile's in points times 2 on a phone whose
+    screen is denser than that (LiveKit's default). On a Pixel 10a a
+    full-width tile of a camera web publishes got the 1080p layer;
+    web's next layer down is 360p, which the smaller tiles of a fuller
+    Stage should get (not measured).
+  - **Whether a track is sent at all is the app's to say**, not
+    adaptive stream's (`pictureTrack` in `livekit.ts`). Adaptive stream
+    stops a track when its last view goes, but a track that has had no
+    view yet keeps coming in its smallest layer: a camera turned on
+    while Chat showed was received and decoded at 320x180 until the
+    Stage came back. So each video publication is turned off
+    (`setEnabled(false)`) as it is subscribed to, on when its first
+    `CallPicture` mounts and off when its last unmounts (`drawn` in
+    `video.ts`). The same camera, undrawn, then received no frames.
+  - **Seen once and not fixed:** someone whose browser was killed and
+    who joined again about as the server gave up on the first
+    connection kept an avatar here with their camera on, until they
+    left and joined again. It did not happen again in a dozen tries.
+    The likely cause, from reading LiveKit's client and not proven: it
+    forgets a participant by name when told one has left, whichever
+    connection of theirs that was, and the track of the one still
+    there is lost with it.
 - **Where the call is goes to the server over the realtime socket**
   (`VoiceState`, as web sends it): on connecting, on each mute, as
   "left" on leaving, and again after every reconnect, since the server
