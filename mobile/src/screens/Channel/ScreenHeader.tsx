@@ -29,7 +29,8 @@ import { useTitleMenu } from "./useTitleMenu";
 // touches: the list scrolls under the rest of the row. The list, and
 // what stands in for it, clear it by useHeaderClearance.
 //
-// A screen can make its title a menu (`menu`, the channel's): the pill
+// A screen can make its title a menu (`menu`, the channel's and a
+// conversation's): the pill
 // is then a button that grows into a card over the row (TitleMenu).
 // The row keeps the pill's place and holds the card after it, between
 // the back button and the capsule as a screen reader goes, and is as

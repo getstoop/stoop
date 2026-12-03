@@ -3,15 +3,19 @@ import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import { ChevronRightIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 
-// A row of the channel's title menu (ChannelTitleMenu), ruled off from
-// what is over it as a sheet's rows are: an icon, the words, how many
-// once that is known, and a chevron on one that leaves for a screen of
-// its own (Pinned messages, Members). One that acts where it stands
-// (Leave channel) has no chevron, wears the danger colour (`danger`,
-// its icon the caller's to colour), and while the server is asked
-// (`busy`) shows a spinner at the right and takes no press. `disabled`
-// is a row that takes none while another's answer is waited for. The
-// same height whatever it holds.
+// A row of a title menu (the channel's, ChannelTitleMenu; a
+// conversation's, ConversationTitleMenu), ruled off from what is over
+// it as a sheet's rows are: an icon, the words, how many once that is
+// known, and a chevron on one that leaves for a screen of its own
+// (Pinned messages, Members, View profile, People). One that acts where
+// it stands (Leave channel, Close conversation, Block) has no chevron,
+// wears the danger colour where it is one (`danger`, its icon the
+// caller's to colour), and while the server is asked (`busy`) shows a
+// spinner at the right and takes no press. `disabled` is a row that
+// takes none while another's answer is waited for, dimmed. A row with
+// nothing to do yet (no `onPress`) is drawn at full strength, takes no
+// press and is announced as dimmed. The same height whatever it holds,
+// until its words need a second line.
 export default function TitleMenuRow({
   icon,
   words,
@@ -27,22 +31,23 @@ export default function TitleMenuRow({
   icon: ReactNode;
   words: string;
   count?: number;
-  // For a screen reader: the words with the count.
-  label: string;
+  // For a screen reader, where the words alone don't say it: the
+  // words with the count.
+  label?: string;
   danger?: boolean;
   chevron?: boolean;
   busy?: boolean;
   disabled?: boolean;
-  onPress: () => void;
-  testID: string;
+  onPress?: () => void;
+  testID?: string;
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
-  const off = busy || disabled;
+  const off = !onPress || busy || disabled;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={label ?? words}
       accessibilityState={{ disabled: off, busy }}
       disabled={off}
       onPress={onPress}
@@ -50,7 +55,7 @@ export default function TitleMenuRow({
       testID={testID}
     >
       {icon}
-      <Text style={[styles.words, danger && styles.danger]} numberOfLines={1}>
+      <Text style={[styles.words, danger && styles.danger]} numberOfLines={2}>
         {words}
       </Text>
       {count !== undefined && <Text style={styles.count}>{count}</Text>}
@@ -71,6 +76,8 @@ function makeStyles(theme: Theme) {
       gap: 12,
       minHeight: 52,
       paddingHorizontal: 4,
+      // For the second line of long words (a long name to block).
+      paddingVertical: 8,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.border,
     },

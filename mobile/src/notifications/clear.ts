@@ -8,7 +8,8 @@ import type { FocusedPlace } from "./focus";
 // its threads' replies, which only the thread's read clears; marking
 // activity read clears those items, or all of them; and everything goes
 // when the server is forgotten or its session ends. A channel or a
-// conversation that has gone for the reader (`goneChannelId`) takes
+// conversation that has gone for the reader (left; closed, or its
+// person blocked: `goneChannelId`) takes
 // everything in it, its threads' replies too. A thread's reply
 // also sent to its channel counts as the thread's alone: the data
 // doesn't say it is in the channel too.

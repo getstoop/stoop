@@ -10,7 +10,13 @@ import Animated, { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAlerts } from "../../alerts/AlertsProvider";
 import { setChannelMuted } from "../../api/channels";
-import { type Conversations, closeConversation, loadConversations, touchesConversations } from "../../api/conversations";
+import {
+  type Conversations,
+  closeConversation,
+  loadConversations,
+  onConversationGone,
+  touchesConversations,
+} from "../../api/conversations";
 import { errorText } from "../../api/errors";
 import { hostOf } from "../../api/probe";
 import { sessionToken } from "../../api/servers";
@@ -37,8 +43,10 @@ import SwipeToClose from "./SwipeToClose";
 // A row opens its conversation (the channel screen with no space), a
 // long press its menu (ConversationMenu), and a swipe left shows Close
 // (SwipeToClose): a mute or a close shows at once and is put back, and
-// said, if the server refuses it. The pencil opens New message over the
-// tab.
+// said, if the server refuses it. A conversation's own screen closes it
+// too, and blocks its person, from its title's menu, and says so here
+// (api/conversations onConversationGone). The pencil opens New message
+// over the tab.
 
 const RELOAD_DELAY_MS = 300;
 
@@ -164,6 +172,19 @@ export default function Messages({ server }: { server: SavedServer }) {
     latest.current++;
     setView((held) => (held.state === "ready" ? { ...held, list: { ...held.list, dms: edit(held.list.dms) } } : held));
   }, []);
+
+  // A conversation closed from its own screen, over this tab, or its
+  // person blocked there: its row goes, and the list is asked for again
+  // (a block hides every conversation that person is in).
+  useEffect(
+    () =>
+      onConversationGone((serverId, channelId) => {
+        if (serverId !== server.id) return;
+        change((dms) => dms.filter((dm) => dm.channel?.id !== channelId));
+        void refresh();
+      }),
+    [server.id, change, refresh],
+  );
 
   // The session's token, read when an action runs, so the actions (and
   // the rows given them) stay the same across loads.
