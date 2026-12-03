@@ -42,6 +42,7 @@ import { useMentionNames } from "../Channel/useMentionNames";
 import { useMessageActions } from "../Channel/useMessageActions";
 import { useRowPlacement } from "../Channel/useRowPlacement";
 import { useScrollRetry } from "../Channel/useScrollRetry";
+import { logWhileDeleting, mayDeleteThread, rootStands } from "./deleteThread";
 import ThreadHead from "./ThreadHead";
 import ThreadTitle from "./ThreadTitle";
 import { threadReadDue } from "./threadReadDue";
@@ -67,7 +68,11 @@ import { threadReadDue } from "./threadReadDue";
 // press on the root or a reply opens the channel's menu, with no Reply
 // in thread since everything here is in it already; Quote in reply and
 // Edit message act on this composer (useMessageActions, as the
-// channel's). A tap on a picture opens the viewer over the thread,
+// channel's). On the root, a moderator of the space also has Delete
+// thread (deleteThread.ts), which takes the root and every reply, as
+// web's thread panel does: once the server has answered, the screen
+// closes back to the channel, and a refusal is said over the composer.
+// A tap on a picture opens the viewer over the thread,
 // stepping through its pictures. The header's bell mutes the thread, or unmutes it, as
 // web's thread panel does: once it has replies, and only where its
 // channel isn't muted, which silences it already. Before the bell, Search
@@ -105,7 +110,19 @@ export default function Thread({
   const focused = useIsFocused();
   const status = useServerStatus(server.origin);
   const { state, engine } = useChannelLog(server, spaceId, channelId, rootId);
-  const { log, header, outcome, token, threads } = state;
+  const { header, outcome, token, threads } = state;
+  // The log drawn from: the live one, but for this screen's own Delete
+  // thread, which keeps the thread as it last stood while it is out and
+  // as the screen closes after it (deleteThread.ts).
+  const [deletingRoot, setDeletingRoot] = useState<string | null>(null);
+  const standing = useRef<{ rootId: string; log: typeof state.log } | null>(null);
+  if (rootStands(state.log, rootId)) standing.current = { rootId, log: state.log };
+  const log = logWhileDeleting({
+    live: state.log,
+    standing: standing.current?.rootId === rootId ? standing.current.log : undefined,
+    rootId,
+    deleting: deletingRoot === rootId,
+  });
   const thread = threads[rootId];
   const view = log.threads[rootId];
   const active = useAppActive();
@@ -238,6 +255,45 @@ export default function Thread({
         setMuting(false);
       });
   }, [engine, muteThread, rootId, notify]);
+  // Delete thread, confirmed already: nothing changes before the server
+  // answers, and a second one meanwhile does nothing. Once it has gone
+  // the screen closes back to the channel, only if it is still mounted,
+  // on top and on this thread: the log is shared with the channel under
+  // it, so an answer landing after the reader left must close nothing.
+  // The latch and the thread as it stood are kept as it closes, so
+  // nothing closes twice. A refusal is said here alone, never on a
+  // screen the reader has moved to.
+  const deletingThread = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const onTop = useRef({ focused, rootId });
+  onTop.current = { focused, rootId };
+  const { removeThread } = engine;
+  const deleteThread = useCallback(() => {
+    if (deletingThread.current) return;
+    deletingThread.current = true;
+    setDeletingRoot(rootId);
+    const here = () => mounted.current && onTop.current.rootId === rootId;
+    const settle = () => {
+      deletingThread.current = false;
+      if (mounted.current) setDeletingRoot((current) => (current === rootId ? null : current));
+    };
+    removeThread(rootId).then(
+      (deleted) => {
+        if (deleted && here() && onTop.current.focused) router.back();
+        else settle();
+      },
+      (err) => {
+        settle();
+        if (here()) notify("Couldn't delete the thread", errorText(err));
+      },
+    );
+  }, [removeThread, rootId, router, notify]);
   const sendHere = useCallback(
     async (content: string, replyToMessageId: string, alsoSend: boolean, attachmentIds: string[]) => {
       await send(content, { replyToMessageId, threadRootId: rootId, alsoSendToChannel: alsoSend, attachmentIds });
@@ -429,6 +485,7 @@ export default function Thread({
             onQuote={closed ? undefined : () => actions.quote(menuMessage)}
             onEdit={closed ? undefined : () => actions.startEdit(menuMessage)}
             onDelete={() => actions.deleteMessage(menuMessage)}
+            onDeleteThread={mayDeleteThread({ message: menuMessage, rootId, space }) ? deleteThread : undefined}
             onClose={actions.closeMenu}
           />
         )}

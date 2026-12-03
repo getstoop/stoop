@@ -5,9 +5,9 @@ import { marked } from "./MessageBody";
 
 // A delivered reminder where a message is shown in brief (a search
 // result, a linked message's card): a bell and its one-line preview,
-// "Reminder:" and the text as typed, never as Markdown and with no
-// mentions or links. Nothing for another row. highlight marks a search's
-// terms.
+// "Reminder:" and the text as typed, never as Markdown, each mention as
+// its @handle or #name in plain text and no links. Nothing for another
+// row. highlight marks a search's terms.
 export function ReminderPreview({
   message,
   highlight,

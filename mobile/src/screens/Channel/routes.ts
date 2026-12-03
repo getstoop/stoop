@@ -1,10 +1,18 @@
 // Where a channel and its threads are pushed: a space's channel under its
 // space, a direct message (no space) under /dm, as web's /s/… and /dm/…
-// paths are. `focus` opens it at a message. A voice room's chat is
+// paths are. `focus` opens it at a message, and `focusAt` says which
+// ask to that is, for the same message to be gone to again
+// (screens/Channel/focusAsk). A voice room's chat is
 // shown by the room's own screen, on its Chat side.
 
-export function channelRoute(serverId: string, spaceId: string, channelId: string, focus?: string) {
-  const at = focus ? { focus } : {};
+export function channelRoute(
+  serverId: string,
+  spaceId: string,
+  channelId: string,
+  focus?: string,
+  focusAt?: string,
+) {
+  const at = focus ? { focus, ...(focusAt ? { focusAt } : {}) } : {};
   return spaceId
     ? {
         pathname: "/s/[id]/space/[spaceId]/channel/[channelId]",
@@ -21,6 +29,22 @@ export function threadRoute(serverId: string, spaceId: string, channelId: string
         params: { id: serverId, spaceId, channelId, rootId, ...at },
       }
     : { pathname: "/s/[id]/dm/[channelId]/thread/[rootId]", params: { id: serverId, channelId, rootId, ...at } };
+}
+
+// A space channel's pinned messages, pushed over it.
+export function pinsRoute(serverId: string, spaceId: string, channelId: string) {
+  return {
+    pathname: "/s/[id]/space/[spaceId]/channel/[channelId]/pins",
+    params: { id: serverId, spaceId, channelId },
+  } as const;
+}
+
+// Who is in a space channel, pushed over it.
+export function membersRoute(serverId: string, spaceId: string, channelId: string) {
+  return {
+    pathname: "/s/[id]/space/[spaceId]/channel/[channelId]/members",
+    params: { id: serverId, spaceId, channelId },
+  } as const;
 }
 
 // A voice room; with `focus`, on its Chat side at that message.

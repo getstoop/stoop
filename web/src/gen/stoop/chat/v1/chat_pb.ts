@@ -2791,7 +2791,10 @@ export type CreateReminderRequest = Message<"stoop.chat.v1.CreateReminderRequest
   /**
    * 1 to 200 characters on one line, counted after trimming, at least
    * one of them visible; no control characters or direction overrides.
-   * Plain text: an @name in it mentions no one.
+   * It may hold the mention and channel tokens a message's content
+   * holds; the 200 counts each token as the @handle or #name a reader
+   * sees. The tokens are checked, and the people they name alerted,
+   * when the reminder is delivered and not before.
    *
    * @generated from field: string text = 2;
    */

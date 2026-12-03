@@ -1,4 +1,5 @@
 import { isBot } from "../../core/identity";
+import { memberName } from "../../core/members";
 import { roleLabel } from "../../core/permissions";
 import { presenceClass, presenceLabel } from "../../core/presence";
 import type { Member } from "../../gen/stoop/chat/v1/member_pb";
@@ -7,7 +8,6 @@ import { useConnectionStore } from "../../stores/connection";
 import { Avatar } from "../Avatar";
 import { BotMark } from "../BotMark";
 import { CloseIcon } from "../Icons";
-import { memberName } from "../MembersPanel/statusGroups";
 
 // One person in a private channel. onRemove is there for someone who may
 // take them out, and never on the reader's own row: they leave instead.

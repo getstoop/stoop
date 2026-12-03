@@ -3,7 +3,7 @@
 // The server's port is internal/chat/markdown.go; the two share test cases.
 
 export { parseMarkdown } from "./blocks";
-export { parseInline, trimUrl, URL_ANYWHERE } from "./inline";
+export { parseInline, parseTokens, trimUrl, URL_ANYWHERE } from "./inline";
 export {
   isBlankMessage,
   linksIn,

@@ -9,10 +9,10 @@ import {
 import { chatClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
 import { channelsQuery, useMe, useMembers, useSpaces } from "../../api/queries";
+import { channelPeople, memberName } from "../../core/members";
 import { canManageChannels } from "../../core/permissions";
 import type { Member } from "../../gen/stoop/chat/v1/member_pb";
 import { confirm, notice } from "../../stores/dialogs";
-import { memberName } from "../MembersPanel/statusGroups";
 import { SidePanelFrame, SidePanelUnavailable } from "../SidePanel";
 import { useCloseSidePanel } from "../SidePanel/context";
 import { AddPeopleModal } from "./AddPeopleModal";
@@ -59,12 +59,7 @@ export function ChannelPeople({ params }: { params: Record<string, string> }) {
     );
   }
 
-  const byId = new Map(
-    (members ?? []).map((member) => [member.userId, member]),
-  );
-  const people = (ids ?? [])
-    .map((id) => byId.get(id))
-    .filter((member): member is Member => !!member);
+  const people = channelPeople(members ?? [], ids ?? []);
   const inChannel = new Set(ids ?? []);
   const outside = (members ?? []).filter(
     (member) => !inChannel.has(member.userId),

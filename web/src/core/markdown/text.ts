@@ -1,4 +1,4 @@
-import { mentionText } from "../mentions";
+import { type MentionRef, mentionText, mentionToken } from "../mentions";
 import { parseMarkdown } from "./blocks";
 import type { Block, Inline } from "./types";
 
@@ -28,6 +28,15 @@ export function previewText(content: string): string {
   return oneLine(textLines(content, (line) => line, true));
 }
 
+// plainText with each mention kept as its token rather than its words,
+// for text handed on to something that holds mentions but not Markdown
+// (a reminder, opened by /remind). Only a real mention is a token here:
+// one in code, a spoiler or a link's words is already its @handle in the
+// parse, as the message would show it.
+export function plainTextWithMentions(content: string): string {
+  return oneLine(textLines(content, (line) => line, false, mentionToken));
+}
+
 function oneLine(text: string): string {
   return text.replace(/\s*\n\s*/g, " ").trim();
 }
@@ -38,11 +47,12 @@ function textLines(
   content: string,
   quoted: (line: string) => string,
   covered = false,
+  mention: (ref: MentionRef) => string = mentionText,
 ): string {
   return parseMarkdown(content)
     .map((b) => {
       if (b.type === "codeblock") return b.text;
-      const lines = lineRuns(b).map((run) => inlineText(run, covered));
+      const lines = lineRuns(b).map((run) => inlineText(run, covered, mention));
       return (b.type === "quote" ? lines.map(quoted) : lines).join("\n");
     })
     .join("\n");
@@ -77,7 +87,11 @@ function lineRuns(b: Exclude<Block, { type: "codeblock" }>): Inline[][] {
   return b.type === "list" ? b.items.map((it) => it.content) : b.lines;
 }
 
-function inlineText(nodes: Inline[], covered = false): string {
+function inlineText(
+  nodes: Inline[],
+  covered = false,
+  mention: (ref: MentionRef) => string = mentionText,
+): string {
   return nodes
     .map((n) => {
       switch (n.type) {
@@ -85,13 +99,13 @@ function inlineText(nodes: Inline[], covered = false): string {
         case "code":
           return n.text;
         case "link":
-          return n.label ? inlineText(n.label, covered) : n.href;
+          return n.label ? inlineText(n.label, covered, mention) : n.href;
         case "mention":
-          return mentionText(n.mention);
+          return mention(n.mention);
         case "spoiler":
-          return covered ? "spoiler" : inlineText(n.children);
+          return covered ? "spoiler" : inlineText(n.children, false, mention);
         default:
-          return inlineText(n.children, covered);
+          return inlineText(n.children, covered, mention);
       }
     })
     .join("");

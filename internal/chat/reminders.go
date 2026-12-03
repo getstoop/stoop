@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -27,8 +29,16 @@ import (
 // message of kind 9 by that person, and the waiting row is gone.
 
 const (
-	maxReminderLen      = 200
-	maxWaitingReminders = 50
+	// maxReminderLen counts the text as people read it, each mention
+	// token as its @handle or #name. maxReminderStoredLen bounds the
+	// text that waits, with its tokens written out as sent: 200 read
+	// characters reach it only as about a hundred links to channels
+	// with one-letter names. Neither bounds the delivered row: a kept
+	// token takes its current handle or name, which may be longer than
+	// the one it was sent with, as a message's does on an edit.
+	maxReminderLen       = 200
+	maxReminderStoredLen = maxMessageLen
+	maxWaitingReminders  = 50
 	// reminderBatch bounds one delivery run; what is left is due at the next.
 	reminderBatch = 500
 
@@ -39,10 +49,14 @@ const (
 )
 
 // reminderFired is a delivered reminder's row. Text is stored in the
-// row's content and not in its data, which is {}.
+// row's content and not in its data, which is {}: the text as its
+// mentions were checked at delivery. EntireChannel and Here are the
+// row's two mention flags, stored in its columns.
 type reminderFired struct {
 	bareEvent
-	Text string `json:"-"`
+	Text          string `json:"-"`
+	EntireChannel bool   `json:"-"`
+	Here          bool   `json:"-"`
 }
 
 func (reminderFired) kind() int16 { return kindReminder }
@@ -53,6 +67,9 @@ func (event reminderFired) check() error {
 	return nil
 }
 func (event reminderFired) content() string { return event.Text }
+func (event reminderFired) everyone() (entireChannel, here bool) {
+	return event.EntireChannel, event.Here
+}
 func (reminderFired) proto(map[string]*chatv1.MessageAuthor) *chatv1.SystemEvent {
 	return &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_Reminder{Reminder: &chatv1.Reminder{}}}
 }
@@ -61,13 +78,33 @@ func errReminderNotFound() error {
 	return connect.NewError(connect.CodeNotFound, errors.New("reminder not found"))
 }
 
+// reminderLine is a reminder's text as it waits: one line under
+// pollLine's rules, its mention tokens kept as sent and each counted as
+// the @handle or #name people read. Nothing in it is checked until it is
+// delivered.
+func reminderLine(value string) (string, error) {
+	tooLong := connect.NewError(connect.CodeInvalidArgument,
+		fmt.Errorf("a reminder can be at most %d characters", maxReminderLen))
+	if utf8.RuneCountInString(strings.TrimSpace(value)) > maxReminderStoredLen {
+		return "", tooLong
+	}
+	content, err := pollLine(value, "a reminder", maxReminderStoredLen)
+	if err != nil {
+		return "", err
+	}
+	if writtenLength(content) > maxReminderLen {
+		return "", tooLong
+	}
+	return content, nil
+}
+
 // CreateReminder stores a reminder for a channel the caller may send a
 // message in. The request says what time is meant and the server's clock
 // decides the instant (reminder_time.go). Nothing is posted and nobody
-// is told until then.
+// is told until then, and the text's mention tokens wait unchecked.
 func (s *Service) CreateReminder(ctx context.Context, req *connect.Request[chatv1.CreateReminderRequest]) (*connect.Response[chatv1.CreateReminderResponse], error) {
 	userID := authctx.UserID(ctx)
-	content, err := pollLine(req.Msg.Text, "a reminder", maxReminderLen)
+	content, err := reminderLine(req.Msg.Text)
 	if err != nil {
 		return nil, err
 	}
@@ -85,6 +122,11 @@ func (s *Service) CreateReminder(ctx context.Context, req *connect.Request[chatv
 	if err := s.requirePostPolicy(ctx, channel); err != nil {
 		return nil, err
 	}
+	// Delivery has no credential to ask, so what this one covers is
+	// recorded now: a token without the grant sets a reminder whose
+	// @channel and @here stay words, as in its own message. The role is
+	// judged at delivery.
+	mayNotify := authctx.CoversChannel(ctx, authctx.MessagesNotifyEntireChannel, spaceOf(channel), channel.ID)
 	var reminder dbgen.Reminder
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// One count and insert per person at a time, or two requests
@@ -102,6 +144,7 @@ func (s *Service) CreateReminder(ctx context.Context, req *connect.Request[chatv
 		}
 		reminder, err = qtx.CreateReminder(ctx, dbgen.CreateReminderParams{
 			ID: rowid.New(), ChannelID: channel.ID, UserID: userID, Content: content, RemindAt: remindAt,
+			MayNotifyEntireChannel: mayNotify,
 		})
 		// The channel was deleted since the access check.
 		if db.HasCode(err, db.ForeignKeyViolation) {
@@ -211,21 +254,47 @@ const (
 // who set it may no longer post in its channel. The access checks run
 // first, outside the transaction, as a request's do: they read through
 // the pool and the ports, which a transaction holding the channel row
-// must not wait on. The transaction then takes the channel row before
-// the reminder (seq.go): a channel delete holds the channel and cascades
-// into reminders, so the other order would deadlock with it. An error
-// that may pass leaves the reminder for the next run.
+// must not wait on. The text's mentions are checked there too, as a
+// sent message's are and under the same identity: who can read the
+// channel now, and whether the person may address all of it. The
+// transaction then takes the channel row before the reminder (seq.go):
+// a channel delete holds the channel and cascades into reminders, so
+// the other order would deadlock with it. An error that may pass leaves
+// the reminder for the next run.
 func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueRemindersRow, now time.Time) (reminderOutcome, error) {
 	var channel dbgen.Channel
+	var readers []string
 	poster, author, refusal := s.reminderPoster(ctx, due.UserID)
 	if refusal == nil {
-		channel, _, refusal = s.writableChannel(poster, due.ChannelID)
+		channel, readers, refusal = s.writableChannel(poster, due.ChannelID)
 	}
 	if refusal == nil {
 		refusal = s.requirePostPolicy(poster, channel)
 	}
 	if refusal != nil && !dropsReminder(refusal) {
 		return reminderGone, refusal
+	}
+	var text string
+	var mentions mentionResult
+	if refusal == nil {
+		checked, targets, err := s.checkMentions(poster, channel, readers, due.Content)
+		if err != nil {
+			return reminderGone, err
+		}
+		// targets is read from the text as it will be stored, after
+		// every token was rewritten. A reminder set with a credential
+		// that did not cover @channel and @here addresses nobody through
+		// them, whatever that text has come to read: the words stay
+		// words, and the people and groups it names are still reached.
+		if !due.MayNotifyEntireChannel {
+			targets.entireChannel, targets.here = false, false
+		}
+		// No author is left out: the person who set it is reached by
+		// their own name, @channel and @here as anyone is.
+		if mentions, err = s.resolveMentions(poster, channel, "", targets); err != nil {
+			return reminderGone, err
+		}
+		text = checked
 	}
 
 	outcome := reminderGone
@@ -261,8 +330,14 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 		if participants, err = peopleWith(ctx, qtx, channel); err != nil {
 			return fmt.Errorf("list participants: %w", err)
 		}
-		if row, err = recordEvent(ctx, qtx, channel, reminder.UserID, reminderFired{Text: reminder.Content}); err != nil {
+		fired := reminderFired{Text: text, EntireChannel: mentions.entireChannel, Here: mentions.here}
+		if row, err = recordEvent(ctx, qtx, channel, reminder.UserID, fired); err != nil {
 			return err
+		}
+		if len(mentions.userIDs) > 0 {
+			if err := qtx.InsertMessageMentions(ctx, dbgen.InsertMessageMentionsParams{MessageID: row.ID, UserIds: mentions.userIDs}); err != nil {
+				return fmt.Errorf("record mention: %w", err)
+			}
 		}
 		outcome = reminderDelivered
 		return nil
@@ -292,12 +367,24 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 			Payload: &realtimev1.ServerEvent_MessageCreated{MessageCreated: message},
 		}))
 	}
-	// In a channel a reminder only marks unread, as a poll does. In a
-	// conversation it alerts everyone in it, the person who set it
-	// included: it is the one message of theirs they were not there to
-	// send, and in their own notes they are the only one to tell.
+	// The people it mentions are alerted as a message's are, the person
+	// who set it among them when it names them. Beyond those, in a
+	// channel it only marks unread, as a poll does. In a conversation it
+	// alerts everyone in it, the person who set it included: it is the
+	// one message of theirs they were not there to send, and in their
+	// own notes they are the only one to tell. Someone mentioned there
+	// has their one alert already. The row's tokens carry the current
+	// names: they were checked a moment ago.
+	about := alert{msg: row, spaceID: channel.SpaceID, author: author}
+	if err := s.recordMentions(ctx, about, mentions.userIDs); err != nil {
+		slog.Default().Warn("reminder: could not alert the people it mentions", "message_id", row.ID, "err", err)
+	}
 	if isDM(channel) {
-		if err := s.recordDM(ctx, alert{msg: row, author: author}, participants, nil); err != nil {
+		told := make(map[string]bool, len(mentions.userIDs))
+		for _, id := range mentions.userIDs {
+			told[id] = true
+		}
+		if err := s.recordDM(ctx, about, participants, told); err != nil {
 			slog.Default().Warn("reminder: could not alert the conversation", "message_id", row.ID, "err", err)
 		}
 	}
@@ -311,7 +398,10 @@ var errReminderOwnerGone = errors.New("the account is gone or deactivated")
 // reminderPoster is the context a reminder is checked and posted under:
 // the identity of the person who set it, as a session of theirs would
 // carry it, so every access check reads them as the caller. A job has no
-// caller of its own.
+// caller of its own. The identity carries no credential, so it covers
+// every grant: the one grant the mention checks ask for is recorded on
+// the reminder when it is set (reminders.may_notify_entire_channel) and
+// applied by deliverReminder.
 func (s *Service) reminderPoster(ctx context.Context, userID string) (context.Context, *chatv1.MessageAuthor, error) {
 	user, found, err := s.lookupUser(ctx, userID)
 	if err != nil {

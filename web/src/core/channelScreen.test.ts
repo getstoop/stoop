@@ -861,6 +861,94 @@ describe("the reader's own delete", () => {
   });
 });
 
+describe("a whole thread deleted by the reader", () => {
+  const target = id(5);
+  const rooted = run(
+    [
+      {
+        type: "sent",
+        message: message(target, { seq: 6n, thread: { replyCount: 2 } }),
+      },
+    ],
+    run([opened(0)]),
+  );
+  const deleted: ScreenAction = { type: "threadDeleted", rootId: target };
+  const rootDeleted = (seq: bigint): ScreenAction => ({
+    type: "event",
+    event: event({
+      case: "messageDeleted",
+      value: { channelId: CHANNEL, messageId: target, seq },
+    }),
+  });
+
+  it("hides the root and its replies line at once, at its own seq", () => {
+    expect(shown(rooted)).toContain(target);
+    const gone = screenReducer(rooted, deleted);
+    expect(shown(gone)).toEqual(
+      ids(rows(0, 10)).filter((rowId) => rowId !== target),
+    );
+    const held = gone.log.rows.get(target);
+    expect(held).toMatchObject({ deleted: true, seq: 6n });
+    expect(held?.thread).toBeUndefined();
+    expect(gone.log.seq).toBe(10);
+  });
+
+  it("is replaced by the root's event, past the replies' seqs, which owes the catch-up", () => {
+    const gone = screenReducer(rooted, deleted);
+    const settled = screenReducer(gone, rootDeleted(13n));
+    expect(shown(settled)).toEqual(shown(gone));
+    const held = settled.log.rows.get(target);
+    expect(held).toMatchObject({ deleted: true, seq: 13n });
+    expect(held?.thread).toBeUndefined();
+    expect(settled.log.needsCatchUp).toBe(true);
+  });
+
+  it("changes nothing when the event came first, or a second time", () => {
+    const settled = screenReducer(rooted, rootDeleted(13n));
+    expect(screenReducer(settled, deleted)).toBe(settled);
+    const once = screenReducer(rooted, deleted);
+    expect(screenReducer(once, deleted)).toBe(once);
+  });
+
+  it("takes a placeholder root's line, and the root's pin rows, with it", () => {
+    const pinRow = message(id(20), {
+      seq: 11n,
+      quiet: true,
+      event: { kind: { case: "pin", value: {} } },
+      reference: { messageId: target, author: { id: "them" }, preview: "hi" },
+    });
+    const placeholder = run(
+      [
+        {
+          type: "sent",
+          message: message(target, {
+            seq: 12n,
+            deleted: true,
+            thread: { replyCount: 2 },
+          }),
+        },
+        { type: "sent", message: pinRow },
+      ],
+      rooted,
+    );
+    expect(shown(placeholder)).toContain(target);
+    expect(shown(placeholder)).toContain(id(20));
+    const gone = screenReducer(placeholder, deleted);
+    expect(shown(gone)).not.toContain(target);
+    expect(shown(gone)).not.toContain(id(20));
+    expect(gone.log.rows.get(id(20))).toMatchObject({
+      deleted: true,
+      seq: 11n,
+    });
+  });
+
+  it("leaves a root that isn't held alone", () => {
+    expect(
+      screenReducer(rooted, { type: "threadDeleted", rootId: "m-elsewhere" }),
+    ).toBe(rooted);
+  });
+});
+
 describe("a thread over the channel", () => {
   const root = id(5);
   const summary = () =>

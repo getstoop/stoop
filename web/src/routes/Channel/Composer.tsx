@@ -979,6 +979,12 @@ export function Composer({
           channelId={remindIn.channelId}
           where={dm ? null : (channelLabel ?? channelName)}
           text={remindIn.text}
+          mentions={{
+            members,
+            groups,
+            channels: linkable,
+            channelAndHere,
+          }}
           onClose={() => setFormIn(null)}
           onSet={(set) => {
             const { id, channelId: setIn, where } = remindIn;

@@ -49,9 +49,12 @@ describe("splitPreview", () => {
     ]);
   });
 
-  it("highlights nothing in a reminder's text, which mentions no one", () => {
+  it("highlights a reminder's mentions, which are real", () => {
     expect(splitPreview("Reminder: ask @ada about @here", "ada")).toEqual([
-      { text: "Reminder: ask @ada about @here", mention: false },
+      { text: "Reminder: ask ", mention: false },
+      { text: "@ada", mention: true },
+      { text: " about ", mention: false },
+      { text: "@here", mention: true },
     ]);
   });
 });

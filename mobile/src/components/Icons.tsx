@@ -104,6 +104,20 @@ export function PeopleIcon({ color, size = 18 }: IconProps) {
   );
 }
 
+// A bot's mark after its name, as web's BotIcon.
+export function BotIcon({ color, size = 16 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Rect x={4} y={9} width={16} height={11} rx={3} />
+      <Path d="M12 9V5" />
+      <Circle cx={12} cy={4} r={1} fill={color} stroke="none" />
+      <Circle cx={9} cy={14.5} r={1.2} fill={color} stroke="none" />
+      <Circle cx={15} cy={14.5} r={1.2} fill={color} stroke="none" />
+      <Path d="M2 13v4M22 13v4" />
+    </Stroke>
+  );
+}
+
 export function MutedIcon({ color, size = 18 }: IconProps) {
   return (
     <Stroke color={color} size={size}>
@@ -218,6 +232,17 @@ export function HangUpIcon({ color, size = 18 }: IconProps) {
   );
 }
 
+// A doorway and an arrow out of it: leaving a channel.
+export function LeaveIcon({ color, size = 22 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+      <Path d="M10 8l-4 4 4 4" />
+      <Path d="M6 12h9" />
+    </Stroke>
+  );
+}
+
 export function ChevronRightIcon({ color, size = 16 }: IconProps) {
   return (
     <Svg
@@ -248,6 +273,23 @@ export function ChevronUpIcon({ color, size = 16 }: IconProps) {
       strokeLinejoin="round"
     >
       <Path d="M6 15l6-6 6 6" />
+    </Svg>
+  );
+}
+
+export function ChevronDownIcon({ color, size = 16 }: IconProps) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <Path d="M6 9l6 6 6-6" />
     </Svg>
   );
 }

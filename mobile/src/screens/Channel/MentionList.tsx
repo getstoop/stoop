@@ -9,8 +9,8 @@ import Surface from "./Surface";
 // The rows the composer offers while a @handle or #name is typed: web's
 // MentionPicker on the phone (@channel and @here, then groups, then
 // people; or the space's channels), drawn over the composer's card in its
-// surface. No row is chosen ahead: only a tap picks, as Return makes a
-// new line.
+// surface, and under the reminder form's text field (ReminderForm). No
+// row is chosen ahead: only a tap picks, as Return makes a new line.
 
 const ROW = 52;
 // Four rows and half the next, so a list that scrolls says so.
@@ -34,7 +34,9 @@ export default function MentionList({
 
   return (
     <Surface glass={glass} style={styles.list}>
-      <ScrollView keyboardShouldPersistTaps="always" testID="mention-list">
+      {/* Nested scrolling for the reminder form, whose fields scroll too
+          (Android scrolls only the outer view without it). */}
+      <ScrollView keyboardShouldPersistTaps="always" nestedScrollEnabled testID="mention-list">
         {candidates.map((candidate) => {
           const row = rowOf(candidate);
           return (

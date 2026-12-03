@@ -45,7 +45,10 @@ import MessageRow from "./MessageRow";
 // hands the message to the screen (onQuote), which holds it as the
 // composer's quote and opens the composer once the sheet has gone, and
 // Edit message does the same (onEdit) for the composer to edit it;
-// Delete message asks first, and the confirm's Delete sends it. What a
+// Delete message asks first, and the confirm's Delete sends it; Delete
+// thread, under it where the screen gives one (onDeleteThread: a
+// thread's first message, to a moderator), asks in web's words and takes
+// every reply too. What a
 // toggle or a delete does to the log is the screen's (useChannelLog
 // react and remove), and so is saying when one is refused. Reply in
 // thread hands the message to the screen (onThread), which opens its
@@ -72,6 +75,7 @@ export default function MessageMenu({
   onQuote,
   onEdit,
   onDelete,
+  onDeleteThread,
   onClose,
 }: {
   message: Message;
@@ -93,6 +97,9 @@ export default function MessageMenu({
   onQuote?: () => void;
   onEdit?: () => void;
   onDelete: () => void;
+  // Only on a thread's first message, on the thread's screen, where the
+  // reader moderates the space (Thread/deleteThread.ts).
+  onDeleteThread?: () => void;
   onClose: () => void;
 }) {
   const theme = useTheme();
@@ -175,6 +182,18 @@ export default function MessageMenu({
         },
       },
     ]);
+  const confirmDeleteThread = () =>
+    Alert.alert("Delete this thread?", "The message and every reply in its thread are deleted for everyone.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete thread",
+        style: "destructive",
+        onPress: () => {
+          onDeleteThread?.();
+          dismiss();
+        },
+      },
+    ]);
 
   const items: {
     label: string;
@@ -214,6 +233,15 @@ export default function MessageMenu({
       icon: <TrashIcon color={theme.danger} />,
       danger: true,
       onPress: confirmDelete,
+    });
+  }
+  if (onDeleteThread) {
+    items.push({
+      label: "Delete thread",
+      icon: <TrashIcon color={theme.danger} />,
+      danger: true,
+      testID: "menu-delete-thread",
+      onPress: confirmDeleteThread,
     });
   }
 

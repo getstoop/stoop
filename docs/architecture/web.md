@@ -444,7 +444,8 @@ with web). `scripts/check-core.mjs` refuses any import from outside
   icon, switcher and You tab (its Activity tab shows the spaces' part
   alone); and `addressesMe`, whether a
   message counts as an alert for the reader the way the server counts
-  them.
+  them: never their own, except a delivered reminder of theirs that
+  names them or says `@channel` or `@here`.
 - `unreads.ts` (`badgeCount`, `isUnread`), `reactions.ts`
   (`toggledReactions`), `dates.ts`, `emojiText.ts`, `identity.ts`.
 
@@ -915,16 +916,21 @@ above the actions. On the
   all under reduced motion. The head line is "Reminder from"
   and the name (the user card's button, through the live-name overlay)
   and the time; the text is under it at message size in full ink, as
-  plain text exactly as typed: no Markdown, no mention, and a URL is
-  not made a link, as a poll's question is not. It never groups with
+  plain text exactly as typed: no Markdown, and a URL is not made a
+  link, as a poll's question is not. Its mention tokens, which the
+  server has checked, are the one thing drawn: `MessageBody` with
+  `plain` (`parseTokens` in `core/markdown`) gives them a message's
+  pills, cards and highlight of the reader's own, and `@channel` /
+  `@here` their look when the row's flags say so. It never groups with
   the rows round it and is a jump's target as a message is
   (`indexOfMessage`). The one action is Delete, for the person who set
   it and, in a space, `messages.moderate`; in a conversation the person
   who set it alone (`mayDeleteReminder`, shared with mobile), with its
   own confirm (`removeReminder` in `useRowHandlers.ts`). Where a
   message is shown in brief (a search result, a linked message's card)
-  it is a bell and "Reminder: " and the text
-  (`components/ReminderPreview.tsx`); it can't be pinned, so a pin
+  it is a bell and "Reminder: " and the text, each mention as its
+  `@handle` or `#name` in plain words (`reminderPreview`,
+  `components/ReminderPreview.tsx`); it can't be pinned, so a pin
   never shows one.
 
   One is set from Set a reminder here in the composer's plus menu or by
@@ -934,7 +940,9 @@ above the actions. On the
   form as the poll's is, bound to the channel it was opened in and
   closed when the composer moves. Its rules are
   `core/reminderForm.ts`, shared with mobile: the text under a poll
-  question's rules (200 characters), the four presets (in 20 minutes,
+  question's rules (200 characters, each mention token counted as the
+  `@handle` or `#name` it shows, `reminderTextLength`; an opening text
+  is cut there without cutting a token), the four presets (in 20 minutes,
   in 1 hour, in 3 hours, tomorrow at 9:00 local), the picked time, the
   checks and their words, the request, and the server's refusals put
   on the field they are about. The request names a preset, or sends the
@@ -956,7 +964,30 @@ above the actions. On the
   are a day wider than a minute to a year ahead, so a device clock a
   few hours off never stops a time the server would take; the picker
   applies them by day, so yesterday can be chosen and the form's own
-  check says that it has passed. Nothing is chosen at first, and Set
+  check says that it has passed. The text is one plain input
+  (`ReminderForm/ReminderText.tsx`) with the composer's own
+  `MentionPicker` under it, fed the composer's candidates for that
+  channel or conversation: typing `@` or `#` opens it (a caret move
+  only follows or shuts an open one, and not in code or a spoiler still
+  open, read with escapes and code taken into account, `insideCodeOrSpoiler` in `core/reminderText.ts`, shared with mobile), the arrows move in it, Enter or Tab picks, Shift+Tab leaves
+  the field as it would with no list, and Escape shuts it without
+  closing the dialog. The input is a combobox to a screen reader
+  (`aria-expanded`, and `aria-activedescendant` naming the highlighted
+  row by `MentionPicker`'s `listId`, which makes the list a listbox of
+  options). `/remind` hands the form the composer's mentions as their
+  tokens (`parseCommand`, [messaging.md](messaging.md#slash-commands)),
+  and the form opens with each as its `@handle`, kept as picked, with a
+  space put between it and a word or another mention right against it,
+  so it reads back as the same handle (`openingForm` in
+  `core/reminderText.ts`, shared with mobile). A pick writes the `@handle` or
+  `#name` and a space (none when one follows already), never a token,
+  and is remembered, the latest pick of a handle being the one sent; mentions the composer handed over with `/remind` are
+  shown the same way and remembered too. On Set the text goes through
+  `withTypedMentions` with those picks, so each picked handle, and any
+  handle typed in full that one person, group or channel has, goes as
+  its token, as the composer would send it. Nothing in the field tells
+  a mention from words: the row it posts shows which were kept.
+  Nothing is chosen at first, and Set
   reminder is on with text and
   a preset or a real picked date and time. A picked time this device's
   clock reads as gone by, under a minute or over a year away is a

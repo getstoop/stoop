@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sessionKey } from "./sessionKey";
+import { sessionKey, sessionLives } from "./sessionKey";
 
 const SERVER = { id: "aaaaaa", origin: "https://a.example", name: "A", session: 2 };
 
@@ -19,5 +19,22 @@ describe("sessionKey", () => {
   it("reads a server saved before sessions were counted as session 0", () => {
     const { session: _session, ...older } = SERVER;
     expect(sessionKey(older)).toBe(sessionKey({ ...SERVER, session: 0 }));
+  });
+});
+
+describe("sessionLives", () => {
+  const other = { ...SERVER, id: "bbbbbb" };
+
+  it("is so while the server is saved on that session", () => {
+    expect(sessionLives([other, { ...SERVER, name: "Renamed" }], SERVER)).toBe(true);
+  });
+
+  it("is not once the server was signed in to again", () => {
+    expect(sessionLives([other, { ...SERVER, session: 3 }], SERVER)).toBe(false);
+  });
+
+  it("is not once the server was forgotten", () => {
+    expect(sessionLives([other], SERVER)).toBe(false);
+    expect(sessionLives([], SERVER)).toBe(false);
   });
 });

@@ -18,7 +18,7 @@ import { errorText } from "../../api/errors";
 import { useServerStatus } from "../../api/instance";
 import { markRead } from "../../api/messages";
 import { createReminder, deleteReminder, type SetReminder } from "../../api/reminders";
-import { messageLink } from "../../api/shareLinks";
+import { channelLink, messageLink } from "../../api/shareLinks";
 import { useAudioPlayback } from "../../components/Attachments/audio";
 import { useLinkPreviewActions } from "../../components/LinkPreviews/context";
 import MessageContexts from "../../components/MessageContexts";
@@ -34,6 +34,7 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import CallPill, { useCallPill } from "./CallPill";
 import ChannelOutcome from "./ChannelOutcome";
 import ChannelTitle from "./ChannelTitle";
+import ChannelTitleMenu from "./ChannelTitleMenu";
 import ConversationTitle from "./ConversationTitle";
 import Composer from "./Composer";
 import ComposerDock from "./ComposerDock";
@@ -56,14 +57,17 @@ import SystemMenu from "./SystemMenu";
 import SystemRow from "./SystemRow";
 import TimePollForm from "./TimePollForm";
 import type { ChannelEngine } from "./channelEngine";
+import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
+import { offersLeave } from "./leaveRules";
 import { newestToRead, readShown } from "./readPass";
-import { threadRoute } from "./routes";
+import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
 import { useFlash } from "./useFlash";
 import { useFollowSend } from "./useFollowSend";
 import { useLanding } from "./useLanding";
+import { useLeaveChannel } from "./useLeaveChannel";
 import { useMentionNames } from "./useMentionNames";
 import { useMessageActions } from "./useMessageActions";
 import { usePollActions } from "./usePollActions";
@@ -105,7 +109,14 @@ import { useScrollRetry } from "./useScrollRetry";
 // the list's head (ScreenHeader): Search in it pushes the space's
 // search screen (screens/Search) narrowed to this channel, and the bell
 // mutes the channel, or unmutes it, as its row's menu on the Spaces tab
-// does (shown muted, and inert, in a muted space). The
+// does (shown muted, and inert, in a muted space). A channel's title
+// is a button that grows into its menu (TitleMenu, ChannelTitleMenu):
+// the topic, Mute, Search and Copy link, and Pinned messages, which
+// pushes the channel's pins (screens/Pins), whose rows come back here
+// at their message, and Members, which pushes who is in it
+// (screens/Members), and in a private channel Leave channel, which
+// asks first and, once the server has taken it, goes back to where the
+// reader came from (useLeaveChannel). The
 // menu, the quote, the edit and the refusals are useMessageActions',
 // shared with the thread; the layout is ComposerDock's. What is held and
 // what each answer and event does to it is the channel log's
@@ -145,6 +156,7 @@ export default function Channel({
   spaceId,
   channelId,
   focusId,
+  focusAt,
   under,
 }: {
   server: SavedServer;
@@ -152,6 +164,10 @@ export default function Channel({
   channelId: string;
   // The message to open at, from the route.
   focusId?: string;
+  // Which ask to open at it this is, from the route where it gives
+  // one (the pins list): the same message asked for again is gone to
+  // again.
+  focusAt?: string;
   // How far down a header drawn by the screen around this one reaches.
   under?: number;
 }) {
@@ -188,7 +204,7 @@ export default function Channel({
   // log. Another channel starts afresh.
   const marked = useRef("");
   const landed = useRef(false);
-  const jumped = useRef<{ engine: ChannelEngine; id: string } | null>(null);
+  const jumped = useRef<FocusAsk | null>(null);
   const shownChannel = useRef(channelId);
   if (shownChannel.current !== channelId) {
     shownChannel.current = channelId;
@@ -229,6 +245,16 @@ export default function Channel({
       pushOnce(() =>
         router.push({ pathname: "/s/[id]/space/[spaceId]/search", params: { id: server.id, spaceId, c: channelId } }),
       ),
+    [pushOnce, router, server.id, spaceId, channelId],
+  );
+  // The channel's pinned messages.
+  const openPins = useCallback(
+    () => pushOnce(() => router.push(pinsRoute(server.id, spaceId, channelId))),
+    [pushOnce, router, server.id, spaceId, channelId],
+  );
+  // Who is in the channel.
+  const openMembers = useCallback(
+    () => pushOnce(() => router.push(membersRoute(server.id, spaceId, channelId))),
     [pushOnce, router, server.id, spaceId, channelId],
   );
   const openThread = useCallback((message: Message) => pushThread(message.id), [pushThread]);
@@ -307,14 +333,16 @@ export default function Channel({
       }),
     [engine, notify, pushThread],
   );
-  // Opening at a message, once per message on the log shown (the search
-  // dismissing to this screen changes the param on it, rather than
-  // mounting it again).
+  // Opening at a message, once per ask on the log shown (focusAsk; the
+  // search or the pins list dismissing to this screen changes the
+  // params on it, rather than mounting it again).
   useEffect(() => {
-    if (!focusId || (jumped.current?.engine === engine && jumped.current.id === focusId)) return;
-    jumped.current = { engine, id: focusId };
+    if (!focusId) return;
+    const ask = { engine, id: focusId, at: focusAt };
+    if (sameAsk(jumped.current, ask)) return;
+    jumped.current = ask;
     jumpToMessage(focusId);
-  }, [focusId, engine, jumpToMessage]);
+  }, [focusId, focusAt, engine, jumpToMessage]);
   // Where the log says to land, once this screen is the one on top: at
   // the bottom (the newest page back), or on a row, placed and ringed for
   // a moment (useLanding). A replaced range is a list of its own (`mount`).
@@ -531,9 +559,21 @@ export default function Channel({
       });
   }, [engine, notify]);
 
+  const leave = useLeaveChannel({ server, spaceId, channelId, token, engine, focused, notify });
+
   // The header in every state: the way back alone until the channel is
   // known, then its title, Search where there is a space to search (a
-  // direct message has none, as on web), and the bell.
+  // direct message has none, as on web), and the bell. A channel's
+  // title opens into its menu (ChannelTitleMenu), which has both too.
+  const search = header?.space && !outcome ? { spaceName: header.space.name, onPress: openSearch } : undefined;
+  const mute =
+    header && !outcome
+      ? {
+          ...channelMute(header.dm ? "conversation" : "channel", header.channel.muted, !!header.space?.muted),
+          pending: muting,
+          onPress: toggleMute,
+        }
+      : undefined;
   const top = under === undefined && (
     <>
       <ScreenHeader
@@ -551,16 +591,29 @@ export default function Channel({
             <ChannelTitle channel={header.channel} spaceName={header.space?.name ?? ""} memberCount={header.memberCount} />
           )
         }
-        search={header?.space && !outcome ? { spaceName: header.space.name, onPress: openSearch } : undefined}
-        mute={
-          header && !outcome
+        menu={
+          header && !header.dm && mute
             ? {
-                ...channelMute(header.dm ? "conversation" : "channel", header.channel.muted, !!header.space?.muted),
-                pending: muting,
-                onPress: toggleMute,
+                name: "channel menu",
+                of: channelId,
+                contents: (close) => (
+                  <ChannelTitleMenu
+                    channel={header.channel}
+                    mute={mute}
+                    search={search}
+                    pins={header.space ? { origin: server.origin, token, onPress: openPins } : undefined}
+                    members={header.space ? { count: header.memberCount, onPress: openMembers } : undefined}
+                    leave={offersLeave(header.channel, !!header.space) ? leave : undefined}
+                    link={channelLink(server.origin, spaceId, channelId)}
+                    onCopyFailed={actions.linkNotCopied}
+                    close={close}
+                  />
+                ),
               }
             : undefined
         }
+        search={search}
+        mute={mute}
       />
       <CallPill top={reach} pill={callPill} />
     </>
@@ -650,6 +703,7 @@ export default function Channel({
                 ) : item.kind === "reminder" ? (
                   <ReminderRow
                     message={item.message}
+                    myUserId={myUserId}
                     flashed={item.message.id === flashId}
                     onLongPress={actions.openMenu}
                   />
@@ -797,6 +851,7 @@ export default function Channel({
         ) : menuMessage && isReminderRow(menuMessage) ? (
           <ReminderMenu
             message={menuMessage}
+            myUserId={myUserId}
             onDelete={
               mayDeleteReminder({ message: menuMessage, myUserId, inSpace: !!space, canModerate: moderates })
                 ? () => actions.deleteReminder(menuMessage)
@@ -873,6 +928,9 @@ export default function Channel({
           channelId={remindFor.channelId}
           where={remindFor.where}
           text={remindFor.text}
+          names={mentionNames}
+          origin={server.origin}
+          token={token}
           create={setReminder}
           onSet={reminderAnswered(remindFor)}
           onLateFailure={reminderRefusedLate(remindFor)}
