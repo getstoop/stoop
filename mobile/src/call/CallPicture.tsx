@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import { StyleSheet, View } from "react-native";
 import type { PictureTrack } from "./livekit";
-import type { Picture } from "./video";
+import { mirrored, type Picture } from "./video";
 
 // One of the call's pictures (video.ts), drawn in whatever box it is
 // given and clipped to the box's own corners: filling it, cropped to
@@ -17,6 +17,12 @@ import type { Picture } from "./video";
 // (livekit.ts pictureTrack), in the layer its size needs. So whoever
 // draws this draws it only where it can be seen, and unmounts it
 // otherwise.
+//
+// This phone's own camera is drawn from the camera itself, with no trip
+// through the room, and as a mirror would show it while it is the front
+// one (video.ts mirrored). Only the drawing is mirrored: LiveKit sends
+// the camera's frames as they are, so everyone else sees them the right
+// way round.
 export default function CallPicture({
   picture,
   fit = "cover",
@@ -30,7 +36,7 @@ export default function CallPicture({
   useEffect(() => track.draw(), [track]);
   return (
     <View style={[styles.box, style]} pointerEvents="none">
-      <VideoTrack trackRef={track} style={styles.fill} objectFit={fit} />
+      <VideoTrack trackRef={track} style={styles.fill} objectFit={fit} mirror={mirrored(picture)} />
     </View>
   );
 }

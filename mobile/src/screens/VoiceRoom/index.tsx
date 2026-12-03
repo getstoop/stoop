@@ -7,7 +7,7 @@ import { ScrollViewMarker } from "react-native-screens/experimental";
 import { setChannelMuted } from "../../api/channels";
 import { errorText } from "../../api/errors";
 import { useCall, useCallActions } from "../../call/CallProvider";
-import { connectionLine, failureLine, footState, offersSettings } from "../../call/call";
+import { cameraLine, connectionLine, failureLine, footState, offersSettings } from "../../call/call";
 import { type Picture, pictureOf } from "../../call/video";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useVoiceRoster } from "../../realtime/RealtimeProvider";
@@ -40,12 +40,14 @@ import VoiceTitle from "./VoiceTitle";
 // the room, live from the socket's roster, over a foot that names them
 // above Join. Join puts the phone in the room's call, which the app
 // holds above this screen (src/call): the foot then offers Mute,
-// Output and Leave, this account is a tile like anyone, through the
-// roster, whoever is speaking wears a ring, and anyone else whose
-// camera is on is its picture in their tile. A screen someone shares is
+// Camera, Output and Leave, this account is a tile like anyone, through
+// the roster, whoever is speaking wears a ring, and anyone whose
+// camera is on is its picture in their tile, this phone's own included
+// once Camera has turned it on. A screen someone shares is
 // on top of the Stage, and a press shows it full screen (ShareScreen).
 // Leaving the screen
-// keeps the call, and coming back finds it. While the call's connection
+// keeps the call, its camera still sent if it was on, and coming back
+// finds it. While the call's connection
 // is being tried again the foot says "Reconnecting…" over the controls
 // ("Establishing connection…" while the server has yet to place it),
 // the tiles stay as the roster has them and nobody wears a ring; a call
@@ -88,14 +90,24 @@ export default function VoiceRoom({
   const [footHeight, setFootHeight] = useState(0);
 
   const call = useCall();
-  const { join, leave, toggleMute: toggleMic, chooseOutput, openOutputPicker, dismiss } = useCallActions();
+  const {
+    join,
+    leave,
+    toggleMute: toggleMic,
+    toggleCamera,
+    flipCamera,
+    chooseOutput,
+    openOutputPicker,
+    dismiss,
+  } = useCallActions();
   const room = useMemo(() => ({ serverId: server.id, spaceId, channelId }), [server.id, spaceId, channelId]);
   const foot = footState(call, room);
   const inCall = foot === "joined";
   // A picture is received for as long as a tile draws it (CallPicture),
   // and a screen pushed over this one (a thread from the room's chat,
   // the search) leaves the Stage mounted under it: so the tiles go back
-  // to avatars while this screen is not the one in front.
+  // to avatars while this screen is not the one in front. This phone's
+  // own camera goes on being sent meanwhile; only its drawing stops.
   const focused = useIsFocused();
   const pictures = inCall && call && focused ? call.pictures : NO_PICTURES;
   // Whose shared screen is shown full screen (ShareScreen).
@@ -213,6 +225,7 @@ export default function VoiceRoom({
       // only the share shown is received.
       pictures={watched ? NO_PICTURES : pictures}
       onWatch={setWatching}
+      onFlipCamera={() => void flipCamera()}
       origin={server.origin}
       token={view.token}
       top={clearance}
@@ -220,6 +233,7 @@ export default function VoiceRoom({
     />
   );
   const Edge = Platform.OS === "ios" && isLiquidGlassAvailable() ? EdgeBlur : EdgeFade;
+  const notice = inCall ? connectionLine(call) : "";
 
   return (
     <View style={styles.screen}>
@@ -248,14 +262,19 @@ export default function VoiceRoom({
           <Edge edge="top" height={insets.top + FADE_IN} />
           <StageFoot
             line={hereLine(people?.map((person) => person.name) ?? [])}
-            failure={failureLine(call, room)}
-            notice={inCall ? connectionLine(call) : ""}
-            onOpenSettings={offersSettings(call, room) ? openSettings : undefined}
+            // What the call says of its connection comes before a camera
+            // that didn't come on, which stays said for the rest of the
+            // call and would hide it.
+            failure={failureLine(call, room) || (notice ? "" : cameraLine(call, room))}
+            notice={notice}
+            onOpenSettings={!notice && offersSettings(call, room) ? openSettings : undefined}
             state={foot}
             muted={inCall && !!call?.muted}
+            camera={inCall && !!call?.camera}
             onJoin={() => void join(room)}
             output={call?.output ?? NO_OUTPUT}
             onToggleMute={() => void toggleMic()}
+            onToggleCamera={() => void toggleCamera()}
             onOutput={() => (LISTS_OUTPUTS ? setChoosingOutput(true) : openOutputPicker())}
             onLeave={() => void leave()}
             onHeight={setFootHeight}
@@ -293,10 +312,10 @@ const LISTS_OUTPUTS = Platform.OS === "android";
 // What the foot is handed outside a call, where it draws no Output.
 const NO_OUTPUT = { kind: "speaker", name: "" } as const;
 
-// The app's page in the system's settings, where the microphone is
-// allowed after a refusal. Going there is going to the background, which
-// ends whatever the call holds (CallProvider), the refusal's line
-// included: coming back finds Join, which asks again.
+// The app's page in the system's settings, where the microphone or the
+// camera is allowed after a refusal. Going there is going to the
+// background, which ends whatever the call holds (CallProvider), the
+// refusal's line included: coming back finds Join, which asks again.
 const openSettings = () => void Linking.openSettings().catch(() => {});
 
 const noFade ={ top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" } as const;

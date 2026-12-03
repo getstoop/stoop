@@ -223,6 +223,41 @@ export function MicIcon({ color, size = 18 }: IconProps) {
   );
 }
 
+// A video camera, as web's CameraIcon (VoiceIcons.tsx): the call's own
+// camera, on.
+export function VideoIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Rect x={3} y={7} width={13} height={10} rx={2} />
+      <Path d="M16 10l5-3v10l-5-3" />
+    </Stroke>
+  );
+}
+
+// The same with a bar through it: the camera off.
+export function VideoOffIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Rect x={3} y={7} width={13} height={10} rx={2} />
+      <Path d="M16 10l5-3v10l-5-3" />
+      <Path d="M2 2l20 20" />
+    </Stroke>
+  );
+}
+
+// Two arrows going round after each other: switches between the
+// phone's front camera and its back one.
+export function FlipIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Path d="M23 4v6h-6" />
+      <Path d="M1 20v-6h6" />
+      <Path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10" />
+      <Path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+    </Stroke>
+  );
+}
+
 // Two arrows pulling apart to opposite corners: opens what it is on
 // to the full screen.
 export function ExpandIcon({ color, size = 18 }: IconProps) {

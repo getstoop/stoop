@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type CallRoom,
+  cameraLine,
   type ConnectionEvents,
   createCall,
   failureLine,
@@ -37,6 +38,21 @@ function fakeConnection(room: CallRoom, events: ConnectionEvents) {
       if (made.refuseMute) throw new Error("no");
       made.muted.push(muted);
     },
+    cameras: [] as boolean[],
+    refuseCamera: false,
+    // Held by a test that wants the camera still on its way.
+    cameraWait: Promise.resolve(),
+    setCamera: async (on: boolean) => {
+      await made.cameraWait;
+      if (on && made.refuseCamera) throw new Error("no");
+      made.cameras.push(on);
+    },
+    flips: 0,
+    refuseFlip: false,
+    flipCamera: async () => {
+      if (made.refuseFlip) throw new Error("no");
+      made.flips += 1;
+    },
     chosen: [] as OutputKind[],
     refuseOutput: false,
     chooseOutput: async (kind: OutputKind) => {
@@ -54,18 +70,23 @@ function fakeConnection(room: CallRoom, events: ConnectionEvents) {
   return made;
 }
 
-function setup(microphone: boolean | Promise<boolean> = true) {
+function setup(microphone: boolean | Promise<boolean> = true, camera: () => boolean | Promise<boolean> = () => true) {
   const opened: ReturnType<typeof fakeConnection>[] = [];
   const reports: string[] = [];
   const holder = createCall({
     askForMicrophone: async () => microphone,
+    askForCamera: async () => camera(),
     open: (room, events) => {
       const made = fakeConnection(room, events);
       opened.push(made);
       return made;
     },
     placeMs: PLACE_MS,
-    report: (serverId, state) => reports.push(`${serverId}:${state.channelId || "left"}:${state.muted ? "muted" : "open"}`),
+    // "home:porch:muted", with ":camera" after it while the camera is on.
+    report: (serverId, state) =>
+      reports.push(
+        `${serverId}:${state.channelId || "left"}:${state.muted ? "muted" : "open"}${state.camera ? ":camera" : ""}`,
+      ),
   });
   return { holder, opened, reports };
 }
@@ -108,6 +129,7 @@ describe("joining", () => {
     const opened: ReturnType<typeof fakeConnection>[] = [];
     const holder = createCall({
       askForMicrophone: async () => allowed,
+      askForCamera: async () => true,
       open: (room, events) => {
         const made = fakeConnection(room, events);
         opened.push(made);
@@ -1122,5 +1144,161 @@ describe("a call still closing", () => {
     closed();
     await settle();
     expect(holder.closing()).toBe(false);
+  });
+});
+
+describe("the camera", () => {
+  async function joined(camera: () => boolean | Promise<boolean> = () => true) {
+    const made = setup(true, camera);
+    const joining = made.holder.join(porch);
+    await settle();
+    made.opened[0].land();
+    await joining;
+    return made;
+  }
+
+  it("starts off, turns on and off, and reports each", async () => {
+    const { holder, opened, reports } = await joined();
+    expect(holder.get()?.camera).toBe(false);
+    await holder.toggleCamera();
+    expect(holder.get()?.camera).toBe(true);
+    await holder.toggleCamera();
+    expect(holder.get()?.camera).toBe(false);
+    expect(opened[0].cameras).toEqual([true, false]);
+    expect(reports).toEqual(["home:porch:muted", "home:porch:muted:camera", "home:porch:muted"]);
+  });
+
+  it("starts off in every call, whatever the last one left it", async () => {
+    const { holder, opened, reports } = await joined();
+    await holder.toggleCamera();
+    await holder.leave();
+    const again = holder.join(porch);
+    await settle();
+    opened[1].land();
+    await again;
+    expect(holder.get()?.camera).toBe(false);
+    expect(opened[1].cameras).toEqual([]);
+    expect(reports).toEqual(["home:porch:muted", "home:porch:muted:camera", "home:left:muted", "home:porch:muted"]);
+  });
+
+  it("stays in the call when the camera is refused, and says so until it is allowed", async () => {
+    let allowed = false;
+    const { holder, opened, reports } = await joined(() => allowed);
+    await holder.toggleCamera();
+    expect(holder.get()).toMatchObject({ status: "connected", camera: false, cameraFailure: "permission" });
+    expect(footState(holder.get(), porch)).toBe("joined");
+    expect(cameraLine(holder.get(), porch)).toBe("Allow the camera to turn it on.");
+    expect(cameraLine(holder.get(), attic)).toBe("");
+    expect(offersSettings(holder.get(), porch)).toBe(true);
+    expect(offersSettings(holder.get(), attic)).toBe(false);
+    expect(opened[0].cameras).toEqual([]);
+    expect(opened[0].closed).toBe(0);
+    expect(reports).toEqual(["home:porch:muted"]);
+
+    allowed = true;
+    await holder.toggleCamera();
+    expect(holder.get()).toMatchObject({ camera: true });
+    expect(holder.get()?.cameraFailure).toBeUndefined();
+    expect(cameraLine(holder.get(), porch)).toBe("");
+    expect(offersSettings(holder.get(), porch)).toBe(false);
+  });
+
+  it("forgets a refusal with the call", async () => {
+    const { holder, opened } = await joined(() => false);
+    await holder.toggleCamera();
+    await holder.leave();
+    expect(cameraLine(holder.get(), porch)).toBe("");
+    const again = holder.join(porch);
+    await settle();
+    opened[1].land();
+    await again;
+    expect(cameraLine(holder.get(), porch)).toBe("");
+    expect(offersSettings(holder.get(), porch)).toBe(false);
+  });
+
+  it("says a camera that didn't come on, without the way to the settings", async () => {
+    const { holder, opened, reports } = await joined();
+    opened[0].refuseCamera = true;
+    await holder.toggleCamera();
+    expect(holder.get()).toMatchObject({ status: "connected", camera: false, cameraFailure: "failed" });
+    expect(cameraLine(holder.get(), porch)).toBe("Couldn't turn the camera on.");
+    expect(offersSettings(holder.get(), porch)).toBe(false);
+    expect(reports).toEqual(["home:porch:muted"]);
+  });
+
+  it("does nothing at a press while the last one is still at work", async () => {
+    const { holder, opened } = await joined();
+    let arrive = () => {};
+    opened[0].cameraWait = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const turning = holder.toggleCamera();
+    await settle();
+    await holder.toggleCamera();
+    await holder.flipCamera();
+    expect(holder.get()?.camera).toBe(false);
+    arrive();
+    await turning;
+    expect(holder.get()?.camera).toBe(true);
+    expect(opened[0].cameras).toEqual([true]);
+    expect(opened[0].flips).toBe(0);
+  });
+
+  it("turns nothing on in a call that ended under the system's prompt", async () => {
+    let answer = (_allowed: boolean) => {};
+    const asked = new Promise<boolean>((resolve) => {
+      answer = resolve;
+    });
+    const { holder, opened, reports } = await joined(() => asked);
+    const turning = holder.toggleCamera();
+    await settle();
+    await holder.leave();
+    answer(true);
+    await turning;
+    expect(holder.get()).toBeNull();
+    expect(opened[0].cameras).toEqual([]);
+    expect(reports).toEqual(["home:porch:muted", "home:left:muted"]);
+  });
+
+  it("switches cameras only while the camera is on", async () => {
+    const { holder, opened } = await joined();
+    await holder.flipCamera();
+    expect(opened[0].flips).toBe(0);
+    await holder.toggleCamera();
+    await holder.flipCamera();
+    await holder.flipCamera();
+    expect(opened[0].flips).toBe(2);
+    expect(holder.get()?.camera).toBe(true);
+  });
+
+  it("is off, and says so, when a switch loses the camera", async () => {
+    const { holder, opened, reports } = await joined();
+    await holder.toggleCamera();
+    opened[0].refuseFlip = true;
+    await holder.flipCamera();
+    expect(holder.get()).toMatchObject({ status: "connected", camera: false, cameraFailure: "failed" });
+    expect(reports).toEqual(["home:porch:muted", "home:porch:muted:camera", "home:porch:muted"]);
+  });
+
+  it("reports the camera off when the call is left or lost", async () => {
+    const left = await joined();
+    await left.holder.toggleCamera();
+    await left.holder.leave();
+    expect(left.reports.at(-1)).toBe("home:left:muted");
+
+    const lost = await joined();
+    await lost.holder.toggleCamera();
+    lost.opened[0].events.onDropped("lost");
+    await settle();
+    expect(lost.holder.get()).toMatchObject({ status: "failed", failure: "lost", camera: false });
+    expect(lost.reports.at(-1)).toBe("home:left:muted");
+    expect(cameraLine(lost.holder.get(), porch)).toBe("");
+  });
+
+  it("says the camera again with the room after the socket comes back", async () => {
+    const { holder, reports } = await joined();
+    await holder.toggleCamera();
+    holder.report();
+    expect(reports.at(-1)).toBe("home:porch:muted:camera");
   });
 });

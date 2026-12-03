@@ -292,12 +292,21 @@ too).
 
 The phone app keeps the same registry in its call (`pictures` in
 `mobile/src/call/call.ts`, by participant and source, filled by
-`livekit.ts`), so far of other people only, and draws the cameras in its
-Stage's tiles and the newest share on top of them, which opens full
-screen. Its Room runs with `adaptiveStream` too, for the layer a
-picture's drawn size needs, and turns each video publication on only
-while something draws it: adaptive stream alone keeps sending a track
-that has had no view yet (`mobile/README.md` → Voice).
+`livekit.ts`), its own camera included for the self-view, and draws the
+cameras in its Stage's tiles and the newest share on top of them, which
+opens full screen. Its Room runs with `adaptiveStream` too, for the
+layer a picture's drawn size needs, and turns each video publication on
+only while something draws it: adaptive stream alone keeps sending a
+track that has had no view yet (`mobile/README.md` → Voice).
+
+The phone sends a camera and no screen. It captures at 720p, not 1080p
+(a phone's picture is mostly a tile, and three layers under 1080p cost
+it heat, battery and uplink), with the same 360p and 180p layers and
+`dynacast`. Where web mutes its camera's track to turn it off and keeps
+the publication, the phone unpublishes: the camera is let go, and the
+next turn-on starts on the front camera. It reports `camera` in its
+voice state as web does. Its self-view is mirrored while the front
+camera is in use; what it sends never is.
 
 ### Stage layout
 

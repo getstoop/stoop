@@ -47,7 +47,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Stoop lets you pick photos and videos to send in a message.",
-          "cameraPermission": "Stoop uses the camera to take photos and videos to send in a message.",
+          "cameraPermission": "Stoop uses the camera for video in voice calls and for photos and videos you send.",
           "microphonePermission": "Stoop uses the microphone for voice calls, voice clips and the sound in videos you send."
         }
       ],
