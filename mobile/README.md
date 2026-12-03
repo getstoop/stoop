@@ -256,15 +256,18 @@ import a screen; the screens themselves live in `src/screens`, so
   account the server has no record of, which it could not block; a
   deleted account can be); for a group
   People with their count, and Close conversation; for the reader's own
-  notes Close conversation alone. View profile and People are drawn
-  and do nothing yet (disabled to a screen reader): a profile screen
-  and a members list will take them. Close conversation is the
+  notes Close conversation alone. View profile closes the menu and
+  pushes the person's profile (below). People closes it and pushes who is in
+  the group (`s/[id]/dm/[channelId]/people`): the Members screen (below)
+  with no space, filled from the conversation's own participants, so it is not asked for
+  again as a channel's is: a new name or face shows when the conversation
+  is next loaded. Close conversation is the
   Messages tab's; Block asks first (the system's confirm, in web's
-  words) and calls `BlockUser`. Neither shows before the server has
+  words, plus the groups it hides and where it is undone) and calls `BlockUser`. Neither shows before the server has
   answered: the menu stays open meanwhile, the row pressed turning a
   spinner and no row taking a press. Then the Messages tab under the
   screen drops the row and asks for its list again (`api/conversations`
-  `conversationGone`; no event says a close or a block), the badges are
+  `conversationsChanged`; no event says a close or a block), the badges are
   asked for again, the conversation's notifications leave the system's
   list, its threads' replies too (`notifications/clear.ts`
   `goneChannelId`), and after a block the activity feed is loaded afresh, older
@@ -273,8 +276,10 @@ import a screen; the screens themselves live in `src/screens`, so
   Either only if the screen still shows that conversation and is in
   front: under another screen the answer waits for the reader to be
   back to it, and on another conversation by then it is dropped
-  (`conversationMenuRules.ts` `answerDue`). A block is undone on web: this
-  app has no way yet. No Search and no pins in a conversation, which
+  (`conversationMenuRules.ts` `answerDue`). A block is undone from the person's
+  profile (below) where a member list still reaches it, or from the list
+  of everyone blocked on web, which is the only way for a deleted account
+  or someone the reader shares no space with. No Search and no pins in a conversation, which
   has no space. What each conversation is offered and what it says are
   `conversationMenuRules.ts`. While the app is in a call, the call
   pill is a second row under it (`CallPill.tsx`, Voice below). The list
@@ -983,9 +988,10 @@ import a screen; the screens themselves live in `src/screens`, so
   presence on its corner (`PresenceDot`; none for a bot), their name,
   "you" after the reader's own, a bot's mark, `@handle` under it, and
   at the right the role of anyone who is not a plain member, in web's
-  badge and words (`core/permissions` `roleLabel`). A row takes no
-  touch yet; a screen reader stops once on each and hears the name,
-  handle, role and presence (`memberRowLabel`). Who is online is the
+  badge and words (`core/permissions` `roleLabel`). A tap on a
+  row pushes the person's profile (below), the reader's own included; a
+  screen reader stops once on each and hears the name, handle, role and
+  presence (`memberRowLabel`). Who is online is the
   socket's whole roster for the server (`usePresenceRoster`), so a
   dot, and the group a person is in, change as people come and go with
   nothing asked of the server. While the socket has no roster to give
@@ -1005,6 +1011,27 @@ import a screen; the screens themselves live in `src/screens`, so
   again, a list already shown staying when a later request fails, and
   a notification tapped while it is in front are all as the Pinned
   messages screen's.
+- A person's profile (`s/[id]/user/[userId]`, `src/screens/Profile`) is
+  web's profile page as a screen, pushed from View profile in a
+  conversation's title menu and from a row of the Members screen. Under
+  the floating header: their avatar, name, handle and pronouns, their
+  presence in words and their local time (`GetUserProfile` `time_zone`;
+  nothing without one); Message and a button for the rest; their bio
+  with its web addresses as links; how long they have been on the
+  server; and the spaces shared with the reader, with their role and
+  joining date in each (`ListSpaces`, then one `GetMember` per space).
+  The words and rules are web's (`core/tenure`, `core/bioLinks`,
+  `core/profile`). The reader's own has Edit profile and Your notes in
+  Message's place, and lists all their spaces; a bot has no Message; a
+  deleted account has no buttons. The rest (`ProfileMenu.tsx`) is Copy
+  mention, and Block or Unblock once `ListBlockedUsers` has said which.
+  Message opens the conversation, going back to it when the profile was
+  opened from it (`dmId`); a block from there, or from a group's
+  people (`overPeople`), leaves the conversation too, which the server
+  hides from the reader. It is loaded each time the screen comes to the front and on the
+  events about that person or the reader's spaces (`useProfile.ts`, `profileRules.ts`
+  `staleAfter`). A notification tapped while it is in front is pushed
+  over it.
 - Leave channel, last in a private channel's title menu, is web's
   People panel's: anyone in a private text channel of a space can
   leave it (`leaveRules.ts` `offersLeave`; web offers it in a private
@@ -2754,6 +2781,9 @@ the Members screen's `memberRules.ts` (what is held after an answer,
 which state shows, which events ask for the list again and that
 presence never does, the roster held while the socket has none, the
 groups with their counts, the role badge, a row's label),
+the profile's `profileRules.ts` (why it can't be shown, what stays
+after a failure, which events ask again, who is a server admin, the
+presence in words),
 `alerts/loader.ts`, `alerts/store.ts`, `call/call.ts`, `call/callBar.ts`,
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,

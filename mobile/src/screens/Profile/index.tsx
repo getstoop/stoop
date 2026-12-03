@@ -1,0 +1,147 @@
+import { isBot } from "@stoop/core/identity";
+import { useIsFocused } from "expo-router";
+import { type ReactNode, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { hostOf } from "../../api/probe";
+import { useSignInAgain } from "../../hooks/useSignInAgain";
+import type { SavedServer } from "../../servers";
+import { type Theme, useTheme } from "../../theme";
+import EdgeFade from "../Channel/EdgeFade";
+import ScreenHeader, { useHeaderClearance } from "../Channel/ScreenHeader";
+import Unavailable from "../Channel/Unavailable";
+import Bio from "./Bio";
+import ProfileActions from "./ProfileActions";
+import ProfileHeader from "./ProfileHeader";
+import ProfileMenu from "./ProfileMenu";
+import ProfileSkeleton from "./ProfileSkeleton";
+import ProfileTitle from "./ProfileTitle";
+import { isServerAdmin } from "./profileRules";
+import SharedSpaces from "./SharedSpaces";
+import Tenure from "./Tenure";
+import { useProfile } from "./useProfile";
+import { useProfileActions } from "./useProfileActions";
+
+// Someone's profile, web's profile page as a screen: pushed from a
+// conversation's title menu or a row of the Members screen (a group's
+// people too). The
+// reader's own has Edit profile and Your notes in Message's place. An
+// account its owner deleted keeps its name and nothing to do.
+export default function Profile({
+  server,
+  userId,
+  dmId,
+  overPeople,
+}: {
+  server: SavedServer;
+  userId: string;
+  dmId?: string;
+  overPeople: boolean;
+}) {
+  const theme = useTheme();
+  const styles = makeStyles(theme);
+  const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderClearance();
+  const focused = useIsFocused();
+  const signInAgain = useSignInAgain(server.origin);
+  const { state, spaces, blocked, onBlocked, retry } = useProfile(server, userId, focused);
+  const { person, failure } = state;
+  const profile = person?.profile;
+  const token = person?.token ?? "";
+  const self = !!person && person.me.id === person.profile.id;
+  const actions = useProfileActions({ server, token, profile, self, dmId, overPeople, focused, onBlocked });
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  let body: ReactNode;
+  if (failure === "ended") {
+    body = (
+      <Unavailable
+        message={`Your sign-in to ${server.name} has ended. Sign in again to carry on.`}
+        action={{ label: "Sign in again", onPress: signInAgain }}
+      />
+    );
+  } else if (failure === "gone") {
+    body = <Unavailable message="This profile isn't available." />;
+  } else if (failure) {
+    body = (
+      <Unavailable
+        message={`Couldn't reach ${hostOf(server.origin)}.`}
+        action={{ label: "Try again", onPress: retry }}
+      />
+    );
+  } else if (!person || !profile) {
+    body = (
+      <View style={{ paddingTop: headerHeight }}>
+        <ProfileSkeleton />
+      </View>
+    );
+  } else {
+    const bot = isBot(profile.kind);
+    body = (
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: headerHeight + 12, paddingBottom: insets.bottom + 24 }]}
+        scrollIndicatorInsets={{ top: headerHeight - insets.top }}
+        testID="profile"
+      >
+        <ProfileHeader
+          profile={profile}
+          serverAdmin={isServerAdmin(person, spaces)}
+          serverId={server.id}
+          origin={server.origin}
+          token={token}
+        />
+        {!profile.deleted && (
+          <ProfileActions
+            name={profile.displayName || profile.username}
+            self={self}
+            bot={bot}
+            busy={actions.busy}
+            onMessage={actions.message}
+            onEdit={actions.edit}
+            onMore={() => setMenuOpen(true)}
+          />
+        )}
+        {profile.bio !== "" && <Bio bio={profile.bio} />}
+        <Tenure createdAt={profile.createdAt} bot={bot} />
+        {!profile.deleted && (
+          <SharedSpaces
+            heading={self ? "Your spaces" : "Spaces you share"}
+            rows={spaces}
+            origin={server.origin}
+            token={token}
+          />
+        )}
+      </ScrollView>
+    );
+  }
+
+  return (
+    <View style={styles.screen}>
+      {body}
+      <EdgeFade edge="top" height={insets.top + 20} />
+      <ScreenHeader title={<ProfileTitle />} />
+      {menuOpen && (
+        <ProfileMenu
+          blocked={self ? undefined : blocked}
+          onCopyMention={actions.copyMention}
+          onBlock={actions.block}
+          onUnblock={actions.unblock}
+          onClose={() => setMenuOpen(false)}
+        />
+      )}
+    </View>
+  );
+}
+
+function makeStyles(theme: Theme) {
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: theme.surface,
+    },
+    content: {
+      gap: 20,
+      paddingHorizontal: 16,
+    },
+  });
+}

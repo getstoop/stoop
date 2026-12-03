@@ -1,0 +1,71 @@
+import { Code, ConnectError } from "@connectrpc/connect";
+import { presenceLabel } from "@stoop/core/presence";
+import type { SharedSpace } from "@stoop/core/profile";
+import { InstanceRole, type PublicProfile, type User } from "@stoop/gen/stoop/auth/v1/auth_pb";
+import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
+import type { Presence } from "../../realtime/presence";
+
+// Why a profile can't be shown: the sign-in over, nobody with that ID,
+// or the server out of reach.
+export type ProfileFailure = "ended" | "gone" | "failed";
+
+export function profileFailure(err: unknown): ProfileFailure {
+  if (err instanceof ConnectError) {
+    if (err.code === Code.Unauthenticated) return "ended";
+    if (err.code === Code.NotFound) return "gone";
+  }
+  return "failed";
+}
+
+// Who the profile is of, and who is reading it.
+export type Person = { profile: PublicProfile; me: User; token: string };
+
+export type ProfileState = { person: Person | null; failure: ProfileFailure | null };
+
+export const NOTHING_YET: ProfileState = { person: null, failure: null };
+
+// A profile already shown stays when a later request can't reach the
+// server.
+export function afterFailure(before: ProfileState, failure: ProfileFailure): ProfileState {
+  return failure === "failed" && before.person ? before : { person: null, failure };
+}
+
+// Whether an event may have changed what the screen shows. Presence is
+// read live.
+export function staleAfter(payload: ServerEvent["payload"], userId: string, myUserId: string | undefined): boolean {
+  switch (payload.case) {
+    case "ready":
+    // The reader's own spaces, any of which may be one they share.
+    case "spaceJoined":
+    case "spaceUpdated":
+    case "spaceDeleted":
+      return true;
+    case "memberRemoved":
+      return payload.value.userId === userId || payload.value.userId === myUserId;
+    case "memberJoined":
+    case "memberRoleChanged":
+    case "memberUpdated":
+      return payload.value.userId === userId;
+    default:
+      return false;
+  }
+}
+
+// Operating the server is told through a membership; the reader knows
+// it of themselves without one.
+export function isServerAdmin(person: Person, spaces: SharedSpace[]): boolean {
+  const { me, profile } = person;
+  if (me.id === profile.id) return me.role === InstanceRole.ADMIN;
+  return spaces.some(({ member }) => member.instanceAdmin);
+}
+
+// "Online", "Do not disturb": the dot's words as a label.
+export function presenceWords({ online, dnd, mobile }: Presence): string {
+  const words = presenceLabel(online, dnd, mobile);
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+// "14 March 2025", in the reader's locale.
+export function longDate(date: Date): string {
+  return date.toLocaleDateString(undefined, { dateStyle: "long" });
+}

@@ -5,14 +5,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { useActivity } from "../../activity/ActivityProvider";
 import { useAlerts } from "../../alerts/AlertsProvider";
-import { blockPerson, closeConversation, conversationGone } from "../../api/conversations";
+import { blockPerson, closeConversation, conversationsChanged, onConversationsChanged } from "../../api/conversations";
 import { errorText } from "../../api/errors";
 import { conversationLink } from "../../api/shareLinks";
+import { usePushOnce } from "../../hooks/usePushOnce";
 import { dismissNotifications } from "../../notifications/dismiss";
 import type { SavedServer } from "../../servers";
 import ConversationTitleMenu from "./ConversationTitleMenu";
 import { answerDue, blockConfirm, blockName } from "./conversationMenuRules";
 import type { HeaderMenu, HeaderMute } from "./headerActions";
+import { peopleRoute, profileRoute } from "./routes";
 import { usePronouns } from "./usePronouns";
 
 // The menu a conversation's title opens into (ScreenHeader's `menu`;
@@ -24,7 +26,7 @@ import { usePronouns } from "./usePronouns";
 // answered. The menu stays open meanwhile, the row pressed turning a
 // spinner and no row taking a press. Once the server has done it, the
 // Messages tab under this screen is told (api/conversations
-// conversationGone: no event says either), the badges are asked for
+// conversationsChanged: no event says either), the badges are asked for
 // again, the conversation's notifications leave the system's list (its
 // threads' too: notifications/clear), and
 // after a block the activity feed is loaded afresh, older pages and
@@ -60,6 +62,7 @@ export function useConversationMenu({
   onCopyFailed: () => void;
 }): HeaderMenu | undefined {
   const router = useRouter();
+  const pushOnce = usePushOnce();
   const { refresh: refreshAlerts } = useAlerts();
   const { reload: reloadActivity } = useActivity();
   const other = dm && !dmIsGroup(dm) && !dmIsNotes(dm) ? dmOther(dm, myUserId) : undefined;
@@ -92,6 +95,21 @@ export function useConversationMenu({
     else router.back();
   }, [answer, channelId, focused, notify, router]);
 
+  // Gone, or someone in it blocked, on another screen: it leaves once it
+  // is in front, as if its menu had been asked, unless they are unblocked
+  // first.
+  const people = dm?.participants;
+  useEffect(
+    () =>
+      onConversationsChanged(({ serverId, goneId, blockedId, unblockedId }) => {
+        if (serverId !== server.id || asking.current) return;
+        const holds = (id: string | undefined) => !!id && !!people?.some((person) => person.id === id);
+        if (goneId === channelId || holds(blockedId)) setAnswer({ id: channelId });
+        else if (holds(unblockedId)) setAnswer((held) => (held?.refusal ? held : null));
+      }),
+    [server.id, channelId, people],
+  );
+
   const takeOff = useCallback(
     (row: Row, ask: () => Promise<void>, refusal: string) => {
       if (asking.current) return;
@@ -101,7 +119,7 @@ export function useConversationMenu({
       ask()
         .then(
           () => {
-            conversationGone(server.id, id);
+            conversationsChanged({ serverId: server.id, goneId: id, blockedId: row === "block" ? other?.id : undefined });
             void refreshAlerts();
             void dismissNotifications({ serverId: server.id, goneChannelId: id });
             if (row === "block") void reloadActivity();
@@ -116,7 +134,7 @@ export function useConversationMenu({
           if (alive.current) setAsked(null);
         });
     },
-    [channelId, server.id, refreshAlerts, reloadActivity],
+    [channelId, server.id, other?.id, refreshAlerts, reloadActivity],
   );
 
   if (!dm || myUserId === undefined || !mute) return undefined;
@@ -128,8 +146,6 @@ export function useConversationMenu({
   return {
     name: "conversation menu",
     of: channelId,
-    // A profile screen will take View profile's press (onViewProfile),
-    // and a members list People's (onPeople): neither is given yet.
     contents: (close) => {
       closeMenu.current = close;
       return (
@@ -141,6 +157,18 @@ export function useConversationMenu({
           mute={mute}
           link={conversationLink(server.origin, channelId)}
           onCopyFailed={onCopyFailed}
+          onViewProfile={
+            other?.id
+              ? () => {
+                  close();
+                  pushOnce(() => router.push(profileRoute(server.id, other.id, channelId)));
+                }
+              : undefined
+          }
+          onPeople={() => {
+            close();
+            pushOnce(() => router.push(peopleRoute(server.id, channelId)));
+          }}
           onCloseConversation={() =>
             takeOff("close", () => closeConversation(server.origin, token, channelId), "Couldn't close the conversation")
           }

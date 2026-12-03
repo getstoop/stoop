@@ -1,0 +1,128 @@
+import { mentionToken } from "@stoop/core/mentions";
+import type { PublicProfile } from "@stoop/gen/stoop/auth/v1/auth_pb";
+import * as Clipboard from "expo-clipboard";
+import * as Haptics from "expo-haptics";
+import { useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { Alert } from "react-native";
+import { useActivity } from "../../activity/ActivityProvider";
+import { useAlerts } from "../../alerts/AlertsProvider";
+import { blockPerson, conversationsChanged, openConversation, unblockPerson } from "../../api/conversations";
+import { errorText } from "../../api/errors";
+import { usePushOnce } from "../../hooks/usePushOnce";
+import { dismissNotifications } from "../../notifications/dismiss";
+import type { SavedServer } from "../../servers";
+import { blockConfirm } from "../Channel/conversationMenuRules";
+import { channelRoute } from "../Channel/routes";
+
+// What the reader can do from a profile, as web's useUserActions. `busy`
+// while the server is asked for a conversation or a block; nothing more
+// is asked meanwhile. An answer that lands once the screen has gone, or
+// is under another, moves nothing.
+export function useProfileActions({
+  server,
+  token,
+  profile,
+  self,
+  dmId,
+  overPeople,
+  focused,
+  onBlocked,
+}: {
+  server: SavedServer;
+  token: string;
+  profile: PublicProfile | undefined;
+  self: boolean;
+  // The conversation this was opened from, right under this screen, or
+  // under its people list (overPeople).
+  dmId: string | undefined;
+  overPeople: boolean;
+  focused: boolean;
+  // Told what the server has taken.
+  onBlocked: (blocked: boolean) => void;
+}) {
+  const router = useRouter();
+  const pushOnce = usePushOnce();
+  const { refresh: refreshAlerts } = useAlerts();
+  const { reload: reloadActivity } = useActivity();
+  const [busy, setBusy] = useState(false);
+  const asking = useRef(false);
+  const inFront = useRef(focused);
+  inFront.current = focused;
+  useEffect(
+    () => () => {
+      inFront.current = false;
+    },
+    [],
+  );
+  const name = profile?.displayName || profile?.username || "this person";
+
+  const ask = async (what: () => Promise<void>, refusal: string) => {
+    if (asking.current) return;
+    asking.current = true;
+    setBusy(true);
+    try {
+      await what();
+    } catch (err) {
+      if (inFront.current) Alert.alert(refusal, errorText(err));
+    } finally {
+      asking.current = false;
+      setBusy(false);
+    }
+  };
+
+  // The reader's own notes are the conversation with nobody else in it.
+  const message = () =>
+    ask(async () => {
+      const id = await openConversation(server.origin, token, self || !profile ? [] : [profile.id]);
+      if (!inFront.current) return;
+      if (id === dmId) router.back();
+      else pushOnce(() => router.push(channelRoute(server.id, "", id)));
+    }, "Couldn't start a conversation");
+
+  const edit = () => pushOnce(() => router.push({ pathname: "/s/[id]/edit-profile", params: { id: server.id } }));
+
+  const copyMention = () => {
+    if (!profile) return;
+    const mention = mentionToken({ kind: "person", id: profile.id, handle: profile.username.toLowerCase() });
+    Clipboard.setStringAsync(mention).then(
+      () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}),
+      () => Alert.alert("Couldn't copy the mention"),
+    );
+  };
+
+  // A block hides every conversation the person is in, and no event says
+  // so: the Messages tab, the badges and the activity feed are told here,
+  // and the conversation under this screen goes with it.
+  const setBlocked = (blocked: boolean) =>
+    ask(
+      async () => {
+        if (!profile) return;
+        await (blocked ? blockPerson : unblockPerson)(server.origin, token, profile.id);
+        onBlocked(blocked);
+        conversationsChanged({
+          serverId: server.id,
+          goneId: blocked ? dmId : undefined,
+          ...(blocked ? { blockedId: profile.id } : { unblockedId: profile.id }),
+        });
+        void refreshAlerts();
+        void reloadActivity();
+        if (blocked && dmId) {
+          void dismissNotifications({ serverId: server.id, goneChannelId: dmId });
+          // Otherwise the conversation leaves by itself (useConversationMenu).
+          if (inFront.current) router.dismiss(overPeople ? 3 : 2);
+        }
+      },
+      blocked ? `Couldn't block ${name}` : `Couldn't unblock ${name}`,
+    );
+
+  const block = () => {
+    const { title, body, action } = blockConfirm(name);
+    Alert.alert(title, body, [
+      { text: "Cancel", style: "cancel" },
+      { text: action, style: "destructive", onPress: () => void setBlocked(true) },
+    ]);
+  };
+
+  return { busy, message, edit, copyMention, block, unblock: () => void setBlocked(false) };
+}

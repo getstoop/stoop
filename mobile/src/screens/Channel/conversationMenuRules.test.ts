@@ -102,10 +102,10 @@ describe("the block's words", () => {
     expect(blockLabel("June Lee")).toBe("Block June Lee");
   });
 
-  it("asks first, in web's words, and says where it is undone", () => {
+  it("asks first, in web's words, with the groups it hides and where it is undone", () => {
     expect(blockConfirm("June Lee")).toEqual({
       title: "Block June Lee?",
-      body: "No direct messages either way, and no alerts from them. You can undo this from your profile in the web app.",
+      body: "No direct messages either way, and no alerts from them. Group conversations with them are hidden too. You can undo this from their profile, or from yours in the web app.",
       action: "Block",
     });
   });

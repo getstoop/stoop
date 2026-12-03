@@ -14,7 +14,7 @@ import {
   type Conversations,
   closeConversation,
   loadConversations,
-  onConversationGone,
+  onConversationsChanged,
   touchesConversations,
 } from "../../api/conversations";
 import { errorText } from "../../api/errors";
@@ -45,7 +45,7 @@ import SwipeToClose from "./SwipeToClose";
 // (SwipeToClose): a mute or a close shows at once and is put back, and
 // said, if the server refuses it. A conversation's own screen closes it
 // too, and blocks its person, from its title's menu, and says so here
-// (api/conversations onConversationGone). The pencil opens New message
+// (api/conversations onConversationsChanged). The pencil opens New message
 // over the tab.
 
 const RELOAD_DELAY_MS = 300;
@@ -178,9 +178,9 @@ export default function Messages({ server }: { server: SavedServer }) {
   // (a block hides every conversation that person is in).
   useEffect(
     () =>
-      onConversationGone((serverId, channelId) => {
+      onConversationsChanged(({ serverId, goneId }) => {
         if (serverId !== server.id) return;
-        change((dms) => dms.filter((dm) => dm.channel?.id !== channelId));
+        if (goneId) change((dms) => dms.filter((dm) => dm.channel?.id !== goneId));
         void refresh();
       }),
     [server.id, change, refresh],

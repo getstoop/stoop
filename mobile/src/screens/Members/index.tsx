@@ -1,14 +1,17 @@
+import { dmMembers } from "@stoop/core/dms";
 import type { Member } from "@stoop/gen/stoop/chat/v1/member_pb";
-import { useIsFocused } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { SectionList, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePushOnce } from "../../hooks/usePushOnce";
 import { presenceOf } from "../../realtime/presence";
 import { usePresenceRoster } from "../../realtime/RealtimeProvider";
 import type { SavedServer } from "../../servers";
 import { type Theme, useTheme } from "../../theme";
 import ChannelOutcome from "../Channel/ChannelOutcome";
 import EdgeFade from "../Channel/EdgeFade";
+import { profileRoute } from "../Channel/routes";
 import ScreenHeader, { useHeaderClearance } from "../Channel/ScreenHeader";
 import { useChannelLog } from "../Channel/useChannelLog";
 import GroupHeading from "./GroupHeading";
@@ -28,12 +31,17 @@ import { useMembers } from "./useMembers";
 // asked of the server again, and while the socket has no roster to give
 // (back from the background, dropped) the last one it gave stays
 // (memberRules shownRoster); the list itself is kept current by
-// useMembers. A row takes no touch. This screen holds the channel's log
+// useMembers. A tap on a row pushes the person's profile. This screen holds the channel's log
 // too, for its name, the session and its own loss (useChannelLog).
 // While the list loads its skeleton stands in; the sign-in ended, the
 // channel gone and the server out of reach are said as the channel says
 // them. A notification tapped for this channel while the list is in
 // front goes back to the channel under it (notifications/open placeOf).
+//
+// With no space (an empty spaceId, its route under /dm) it is a group
+// conversation's people, from the conversation as its screen holds it:
+// who is in one never changes, and a new name or face shows when the
+// conversation is next loaded.
 export default function Members({
   server,
   spaceId,
@@ -50,14 +58,16 @@ export default function Members({
   const focused = useIsFocused();
   const { state, engine } = useChannelLog(server, spaceId, channelId);
   const { header, outcome, token } = state;
-  const { load, retry } = useMembers(
+  const dm = header?.dm;
+  const { load: asked, retry } = useMembers(
     server,
-    outcome ? "" : token,
+    outcome || !spaceId ? "" : token,
     spaceId,
     channelId,
     header?.channel.private,
     focused,
   );
+  const load = useMemo(() => (dm ? { members: dmMembers(dm), failure: null } : asked), [dm, asked]);
   const live = usePresenceRoster(server.id);
   // The last roster the socket gave, for while it has none.
   const [held, setHeld] = useState(live);
@@ -67,6 +77,13 @@ export default function Members({
   const sections = useMemo(() => memberSections(load.members ?? [], roster), [load.members, roster]);
   const myUserId = header?.myUserId ?? "";
   const { origin } = server;
+  const router = useRouter();
+  const pushOnce = usePushOnce();
+  const openProfile = useCallback(
+    (userId: string) =>
+      pushOnce(() => router.push(profileRoute(server.id, userId, spaceId ? undefined : channelId, !spaceId))),
+    [pushOnce, router, server.id, spaceId, channelId],
+  );
   const renderItem = useCallback(
     ({ item }: { item: Member }) => (
       <MemberRow
@@ -75,9 +92,10 @@ export default function Members({
         presence={presenceOf(roster, item.userId)}
         origin={origin}
         token={token}
+        onPress={openProfile}
       />
     ),
-    [myUserId, roster, origin, token],
+    [myUserId, roster, origin, token, openProfile],
   );
 
   let body: ReactNode;
@@ -118,7 +136,7 @@ export default function Members({
     <View style={styles.screen}>
       {body}
       <EdgeFade edge="top" height={insets.top + 20} />
-      <ScreenHeader title={<MembersTitle channel={header?.channel} />} />
+      <ScreenHeader title={<MembersTitle channel={header?.channel} dm={dm} conversation={!spaceId} />} />
     </View>
   );
 }

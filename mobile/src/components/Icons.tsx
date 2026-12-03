@@ -763,3 +763,22 @@ export function MailGlyph({ color, size = 10 }: IconProps) {
     </Glyph>
   );
 }
+
+export function ClockIcon({ color, size = 14 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Circle cx={12} cy={12} r={9} />
+      <Path d="M12 7v5l3 2" />
+    </Stroke>
+  );
+}
+
+export function MoreIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
+      <Circle cx={12} cy={5} r={1.8} />
+      <Circle cx={12} cy={12} r={1.8} />
+      <Circle cx={12} cy={19} r={1.8} />
+    </Svg>
+  );
+}
