@@ -54,6 +54,13 @@ export async function setChannelMuted(origin: string, token: string, channelId: 
   await chatClient(origin, token).setChannelMuted({ channelId, muted }, { timeoutMs: TIMEOUT_MS });
 }
 
+// The caller's own way out of a private channel; the server has no
+// leaving a public one. It tells the caller's devices the channel has
+// gone (ChannelDeleted), and the people who remain that they left.
+export async function leaveChannel(origin: string, token: string, channelId: string) {
+  await chatClient(origin, token).leaveChannel({ channelId }, { timeoutMs: TIMEOUT_MS });
+}
+
 export function memberName(member: Pick<Member, "displayName" | "username">): string {
   return member.displayName || member.username;
 }

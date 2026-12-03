@@ -239,7 +239,9 @@ import a screen; the screens themselves live in `src/screens`, so
   Under it, the same row (`TitleMenuRow.tsx`, which both are), is
   Members: people, the word, the count the title shows (the header's
   `memberCount`, so nothing is asked for it) and a chevron; it closes
-  the menu and pushes who is in the channel (below).
+  the menu and pushes who is in the channel (below). A private
+  channel's menu ends with Leave channel (below), the same row in the
+  danger colour with no chevron.
   Where the card stands and what it says are
   `titleMenuRules.ts`. While the app is in a call, the call
   pill is a second row under it (`CallPill.tsx`, Voice below). The list
@@ -952,6 +954,50 @@ import a screen; the screens themselves live in `src/screens`, so
   again, a list already shown staying when a later request fails, and
   a notification tapped while it is in front are all as the Pinned
   messages screen's.
+- Leave channel, last in a private channel's title menu, is web's
+  People panel's: anyone in a private text channel of a space can
+  leave it (`leaveRules.ts` `offersLeave`; web offers it in a private
+  voice room too, whose chat has no title menu here yet). A public channel never has
+  the row (the server has no leaving one), nor does a direct message
+  or a voice room. It asks first in a
+  system alert with web's words ("Leave NAME?", `leaveConfirm`), then
+  calls `LeaveChannel` and waits for the answer, changing nothing
+  until it has it (`useLeaveChannel.ts`): the menu stays open with a
+  spinner at the row's right, the row busy and disabled to a screen
+  reader, Pinned messages and Members dimmed and taking no press, the
+  buttons, the topic and the ways to close the menu as they were, and
+  a second press ignored, from this screen or another of the same
+  channel in the stack. Once the server has taken it the menu
+  closes and the screen goes back to where the reader came from.
+  Refused, or the server not reached, the menu closes and "Couldn't
+  leave the channel" is said over the composer with the server's
+  reason, and nothing has changed; the app adds no rule of its own,
+  so the last person in a channel may leave it, as the server allows.
+  An answer that lands while another screen is over the channel's
+  (the menu closed and a thread opened meanwhile) waits until the
+  reader is back on it, then goes back or says the refusal; one for a
+  channel the screen no longer shows, or after it has gone, does
+  nothing on screen (`afterLeaveAnswer`). The server tells the
+  reader's devices `channel_deleted`, as for a channel deleted, which
+  is what puts the rest right: every screen holding the channel's log
+  (the channel, its threads, its pins, its members) says it isn't
+  available any more, the Spaces tab asks for the space's channels
+  and the rail's badges again when it is next in sight, the badges
+  are counted again, and the Activity tab's list is fetched again
+  (afresh, older pages dropped, when one of them holds an item of the
+  channel or is still on its way: `activity/feed.ts`
+  `goneChannelDropsOlder`; the first page alone would keep them).
+  So that none of it depends on the socket, a leave the server took
+  hands this device's listeners the same event itself
+  (`leaveRules.ts` `channelLeftEvent`, `RealtimeProvider`'s
+  `useLocalEvent`), always, since it can't know whether the server's
+  has come; both arriving does nothing twice (the screens are gone
+  already, and the reloads are asked for once more at most). The
+  channel's delivered notifications, its threads' replies too, are
+  taken out of the system's list (`notifications/clear.ts`, a channel
+  read as `goneChannelId`). Neither is done once the server has been
+  signed in to again meanwhile (`servers/sessionKey.ts` `sessionLives`):
+  its ID would be another account's by then.
 - In an announcement channel, someone who can't post there
   (`core/permissions` `canPost`) has a card in the composer's place
   saying so in web's words (`src/screens/Channel/PostingClosed.tsx`),

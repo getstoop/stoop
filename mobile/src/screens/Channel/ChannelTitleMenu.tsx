@@ -4,11 +4,12 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 import { type ReactNode, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { BellIcon, LinkIcon, MutedIcon, PeopleIcon, SearchIcon } from "../../components/Icons";
+import { BellIcon, LeaveIcon, LinkIcon, MutedIcon, PeopleIcon, SearchIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 import ChannelAbout from "../Spaces/ChannelAbout";
 import { channelTopic } from "../Spaces/channelMenuRules";
 import type { HeaderMute, HeaderSearch } from "./headerActions";
+import { LEAVE_ACTION } from "./leaveRules";
 import PinnedRow from "./PinnedRow";
 import TitleMenuRow from "./TitleMenuRow";
 import { membersRowLabel, muteWords } from "./titleMenuRules";
@@ -22,15 +23,20 @@ import { membersRowLabel, muteWords } from "./titleMenuRules";
 // refuses. Under them, in a channel of a space, the Pinned messages row
 // (PinnedRow), which closes the menu and opens the channel's pins, and
 // under that the Members row, with the count the title shows, which
-// closes the menu and opens who is in the channel (screens/Members). A
-// tap on the topic opens it in full (ChannelAbout) over the menu, which
-// is still open when the sheet has gone.
+// closes the menu and opens who is in the channel (screens/Members).
+// Last, in a private channel, Leave channel, in the danger colour
+// (useLeaveChannel): it asks first, and while the server is asked the
+// menu stays open with a spinner on it and the rows take no press; the
+// buttons, the topic and the ways to close the menu still do. A tap on
+// the topic opens it in full (ChannelAbout) over the menu, which is
+// still open when the sheet has gone.
 export default function ChannelTitleMenu({
   channel,
   mute,
   search,
   pins,
   members,
+  leave,
   link,
   onCopyFailed,
   close,
@@ -45,6 +51,10 @@ export default function ChannelTitleMenu({
   // The Members row's count, the title's own, and where its press goes;
   // none where there is no space.
   members?: { count: number; onPress: () => void };
+  // Leave channel, with whether the server is being asked; its press is
+  // handed the way to close the menu, for when the answer comes. None
+  // where there is no leaving (leaveRules offersLeave).
+  leave?: { busy: boolean; onPress: (close: () => void) => void };
   // The channel's link.
   link: string;
   onCopyFailed: () => void;
@@ -109,7 +119,7 @@ export default function ChannelTitleMenu({
           onPress={copyLink}
         />
       </View>
-      {(pins || members) && (
+      {(pins || members || leave) && (
         // One after the other, with no room between their rules.
         <View>
           {pins && (
@@ -117,6 +127,7 @@ export default function ChannelTitleMenu({
               origin={pins.origin}
               token={pins.token}
               channelId={channel.id}
+              disabled={leave?.busy}
               onPress={() => {
                 close();
                 pins.onPress();
@@ -129,11 +140,24 @@ export default function ChannelTitleMenu({
               words="Members"
               count={members.count}
               label={membersRowLabel(members.count)}
+              disabled={leave?.busy}
               onPress={() => {
                 close();
                 members.onPress();
               }}
               testID="title-menu-members"
+            />
+          )}
+          {leave && (
+            <TitleMenuRow
+              icon={<LeaveIcon color={theme.danger} size={22} />}
+              words={LEAVE_ACTION}
+              label={LEAVE_ACTION}
+              danger
+              chevron={false}
+              busy={leave.busy}
+              onPress={() => leave.onPress(close)}
+              testID="title-menu-leave"
             />
           )}
         </View>

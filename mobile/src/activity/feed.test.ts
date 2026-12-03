@@ -3,7 +3,14 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { type ActivityItem, ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { MessageAuthorSchema, MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { describe, expect, it } from "vitest";
-import { deletionMayClearActivity, olderAfterDelete, olderAfterLoad, olderAfterRead, ownPostRead } from "./feed";
+import {
+  deletionMayClearActivity,
+  goneChannelDropsOlder,
+  olderAfterDelete,
+  olderAfterLoad,
+  olderAfterRead,
+  ownPostRead,
+} from "./feed";
 
 const stamp = (seconds: number): Timestamp =>
   ({ $typeName: "google.protobuf.Timestamp", seconds: BigInt(seconds), nanos: 0 }) as Timestamp;
@@ -149,5 +156,20 @@ describe("ownPostRead", () => {
   it("moves none for the reader's reminder the server delivered", () => {
     const reminder = row({ content: "Order the pizza", event: { kind: { case: "reminder", value: {} } } });
     expect(ownPostRead(reminder, "me")).toBeNull();
+  });
+});
+
+describe("goneChannelDropsOlder", () => {
+  it("drops the older pages when one holds an item of the channel", () => {
+    expect(goneChannelDropsOlder([dm("a"), item("b", true)], "general", false)).toBe(true);
+  });
+
+  it("keeps them when none does and no page is out", () => {
+    expect(goneChannelDropsOlder([dm("a")], "general", false)).toBe(false);
+    expect(goneChannelDropsOlder([], "general", false)).toBe(false);
+  });
+
+  it("drops them while a page is out, which may bring some", () => {
+    expect(goneChannelDropsOlder([], "general", true)).toBe(true);
   });
 });

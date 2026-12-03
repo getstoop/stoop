@@ -12,7 +12,7 @@ import {
 import { AppState } from "react-native";
 import { sessionToken } from "../api/servers";
 import { type SavedServer, useServers } from "../servers";
-import { sessionKey } from "../servers/sessionKey";
+import { sessionKey, sessionLives } from "../servers/sessionKey";
 import { reportActive } from "./activeReport";
 import { applyPresenceEvent, type Presence, presenceOf, type PresenceRoster } from "./presence";
 import { type RosterStore, rosterStore } from "./rosterStore";
@@ -32,6 +32,9 @@ const ListenersContext = createContext<Listeners>(new Map());
 // By server ID: the socket open to it, for what the app tells the server.
 type Sockets = Map<string, Realtime>;
 const SocketsContext = createContext<Sockets>(new Map());
+// The servers saved now, for what asks outside a render whether a
+// session is still its server's (useLocalEvent).
+const SavedNowContext = createContext<{ current: SavedServer[] }>({ current: [] });
 // The servers this account is in a voice call on, which hear that the
 // person is here even while the app is not in front (activeReport.ts).
 type InCall = Set<string>;
@@ -63,6 +66,8 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
   const listeners = useRef<Listeners>(new Map()).current;
   const sockets = useRef<Sockets>(new Map()).current;
   const inCall = useRef<InCall>(new Set()).current;
+  const savedNow = useRef(servers);
+  savedNow.current = servers;
 
   // "inactive" is a moment between (the app switcher, a system sheet):
   // only going to the background closes the sockets.
@@ -76,28 +81,30 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
 
   return (
     <ListenersContext.Provider value={listeners}>
-      <SocketsContext.Provider value={sockets}>
-        <InCallContext.Provider value={inCall}>
-          <VoiceContext.Provider value={voice}>
-            <PresenceContext.Provider value={presence}>
-              {active &&
-                servers.map((server) => (
-                  <ServerSocket
-                    key={sessionKey(server)}
-                    server={server}
-                    listeners={listeners}
-                    sockets={sockets}
-                    inCall={inCall}
-                    voice={voice}
-                    voiceBefore={voiceBefore}
-                    presence={presence}
-                  />
-                ))}
-              {children}
-            </PresenceContext.Provider>
-          </VoiceContext.Provider>
-        </InCallContext.Provider>
-      </SocketsContext.Provider>
+      <SavedNowContext.Provider value={savedNow}>
+        <SocketsContext.Provider value={sockets}>
+          <InCallContext.Provider value={inCall}>
+            <VoiceContext.Provider value={voice}>
+              <PresenceContext.Provider value={presence}>
+                {active &&
+                  servers.map((server) => (
+                    <ServerSocket
+                      key={sessionKey(server)}
+                      server={server}
+                      listeners={listeners}
+                      sockets={sockets}
+                      inCall={inCall}
+                      voice={voice}
+                      voiceBefore={voiceBefore}
+                      presence={presence}
+                    />
+                  ))}
+                {children}
+              </PresenceContext.Provider>
+            </VoiceContext.Provider>
+          </InCallContext.Provider>
+        </SocketsContext.Provider>
+      </SavedNowContext.Provider>
     </ListenersContext.Provider>
   );
 }
@@ -191,6 +198,28 @@ export function useEventSubscription(): Subscribe {
       };
     },
     [listeners],
+  );
+}
+
+// Hands a server's listeners an event as its socket would, for what
+// this device knows without being told: the reader's own leave of a
+// channel, whose event may be late or lost. The rosters kept here
+// don't hear it. The server's own may arrive as well, before or after,
+// so only an event every listener takes twice without harm is told
+// this way. It is one session's: told for a session that is no longer
+// its server's (signed in to again meanwhile, perhaps as someone else,
+// under the same server ID), nothing is told and the answer is false,
+// for the caller to leave that server's other state alone too.
+export function useLocalEvent(): (server: SavedServer, event: ServerEvent) => boolean {
+  const listeners = useContext(ListenersContext);
+  const savedNow = useContext(SavedNowContext);
+  return useCallback(
+    (server: SavedServer, event: ServerEvent) => {
+      if (!sessionLives(savedNow.current, server)) return false;
+      for (const listener of [...(listeners.get(server.id) ?? [])]) listener(event);
+      return true;
+    },
+    [listeners, savedNow],
   );
 }
 
