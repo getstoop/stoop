@@ -10,6 +10,7 @@ import {
   callBarStatus,
   callPillClearance,
   hereChannelId,
+  offersCameraOff,
   ROOM_ROUTE,
   screensOverRoom,
   speakingLine,
@@ -61,6 +62,20 @@ describe("when the call bar shows", () => {
     expect(tabRow(callBarShown(null), 2)).toBe("chip");
     expect(tabRow(callBarShown(null), 1)).toBe(null);
     expect(tabRow(callBarShown(call({ status: "failed" })), 2)).toBe("chip");
+  });
+});
+
+describe("the button that turns the camera off", () => {
+  it("is offered while the camera is on, reconnecting too", () => {
+    expect(offersCameraOff(call({ camera: true }))).toBe(true);
+    expect(offersCameraOff(call({ camera: true, reconnecting: true }))).toBe(true);
+  });
+
+  it("is not offered with the camera off, or with no call in", () => {
+    expect(offersCameraOff(null)).toBe(false);
+    expect(offersCameraOff(call())).toBe(false);
+    expect(offersCameraOff(call({ status: "connecting", camera: true }))).toBe(false);
+    expect(offersCameraOff(call({ status: "failed", failure: "lost", camera: true }))).toBe(false);
   });
 });
 

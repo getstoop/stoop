@@ -2142,7 +2142,11 @@ change to them needs a native rebuild, not only Metro.
   it on the Spaces tab (none for a muted room or in a muted space),
   loaded again when a message lands or goes there or the marker moves
   (`touchesChat`). On Chat, while in the call, the call's Mute is a
-  round button beside the switch; Output and Leave stay on the Stage.
+  round button beside the switch, and while this phone's camera is on
+  a round camera in the accent colour stands before it, "Turn your
+  camera off" to a screen reader, which turns it off and goes
+  (`offersCameraOff` in `callBar.ts`); Camera, Output and Leave stay on
+  the Stage.
 - **Search in the room's header is narrowed to the room's chat**
   (`?c=`, the `in:#room` filter, as a channel's), and a match in a
   voice room's chat, from any search, opens the room on Chat at the
@@ -2291,8 +2295,10 @@ change to them needs a native rebuild, not only Metro.
     people's does. The server is told with the rest of the voice state
     (`camera` beside `muted`, `VoiceState`), so web's sidebar shows the
     camera mark, and told it is off when the camera goes off and when
-    the call is left or lost. Nothing outside the Stage yet says the
-    camera is on.
+    the call is left or lost. So that it is never on unseen, the call
+    bar and pill, and the room's Chat beside its switch, show a camera
+    in the accent colour before Mute while it is on (call bar, below),
+    which turns it off. Turning it on is the Stage's alone.
 - **A screen someone shares goes on top of the Stage**, while this
   phone is in the call (`Spotlight.tsx`): over the tiles, as wide as the
   Stage with a tile's corners, 16:9, the whole share on black where its
@@ -2556,7 +2562,13 @@ change to them needs a native rebuild, not only Metro.
   "Establishing connection…" until the server has placed the call, and "Reconnecting…" while a
   dropped connection is tried again.
   Pressing the names opens the room's screen; Mute shows a red
-  struck microphone while muted, and Leave ends the call. A join that
+  struck microphone while muted, and Leave ends the call. While this
+  phone's camera is on, and only then, a camera in the accent colour
+  stands before Mute ("Turn your camera off" to a screen reader),
+  which turns it off and goes (`offersCameraOff`): it has no way to
+  turn the camera on. It comes and goes at once, as the bar's buttons
+  do, and only the names' column gives it room, shortening its lines
+  sooner. A join that
   failed shows no bar: its room's screen says so. The rules are
   `callBar.ts`, with unit tests beside it.
   - **The bar's green wave moves while the call is connected**

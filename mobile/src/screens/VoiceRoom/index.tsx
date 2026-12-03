@@ -8,6 +8,7 @@ import { setChannelMuted } from "../../api/channels";
 import { errorText } from "../../api/errors";
 import { useCall, useCallActions } from "../../call/CallProvider";
 import { cameraLine, connectionLine, failureLine, footState, offersSettings } from "../../call/call";
+import { offersCameraOff } from "../../call/callBar";
 import { type Picture, pictureOf } from "../../call/video";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useVoiceRoster } from "../../realtime/RealtimeProvider";
@@ -245,6 +246,7 @@ export default function VoiceRoom({
         waiting={chatWaiting(view.channel, view.space.muted, side)}
         onSide={show}
         mic={side === "chat" && inCall ? { muted: !!call?.muted, onToggle: () => void toggleMic() } : undefined}
+        onCameraOff={side === "chat" && inCall && offersCameraOff(call) ? () => void toggleCamera() : undefined}
       />
       {side === "chat" ? (
         <Channel server={server} spaceId={spaceId} channelId={channelId} focusId={focusId} under={clearance} />

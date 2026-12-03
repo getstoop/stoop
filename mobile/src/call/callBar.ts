@@ -13,6 +13,14 @@ export function callBarShown(call: Call | null): call is Call {
   return !!call && call.status !== "failed";
 }
 
+// Whether the bar, and the voice room's Chat, offer to turn this
+// phone's camera off: only while it is on. It goes on being sent away
+// from the Stage, so it is never on unseen there; turning it on is the
+// Stage's alone.
+export function offersCameraOff(call: Call | null): boolean {
+  return call?.status === "connected" && call.camera;
+}
+
 // Whether the call has the phone's sound and microphone: in a call or
 // on the way into one, or one just left whose connection is still
 // closing (`closing`, the holder's). No voice clip is recorded then.
