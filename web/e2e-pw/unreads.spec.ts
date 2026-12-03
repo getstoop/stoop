@@ -118,6 +118,13 @@ test("unread markers, dividers and the space dot", async ({ browser }) => {
   await expect(dialog).toBeVisible();
   await dialog.locator(":where(input, textarea)").fill("Second");
   await dialog.locator(".modal-actions .primary").click();
+  // Creating a space waits for the spaces list before it navigates, so
+  // a post sent sooner lands while A is still reading #random: A reads
+  // it there and no dot is owed. B posts once A is in the new space.
+  await expect(
+    A.locator(".sidebar-header .space-name"),
+    "A is in the space it just created",
+  ).toHaveText("Second");
   await say(B, "over here");
   await expect(
     A.locator(".space-rail-list .pill-dot"),
