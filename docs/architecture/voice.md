@@ -280,9 +280,10 @@ share, or a pinned tile — and a strip of tiles, which are cameras where
 available and avatars with a speaking ring where not.
 
 The Room runs with `adaptiveStream` and `dynacast`. Cameras capture at
-1080p with 360p and 180p simulcast layers; a screen share is 1080p at
-15 fps with `contentHint: "detail"`. A tile therefore only receives the
-layer its rendered size needs, and a layer nobody is watching is not sent
+1080p with 360p and 180p simulcast layers; a screen share is up to 1440p
+at 15 fps (a 5 Mbps ceiling; a smaller or still screen sends less) with
+`contentHint: "detail"`. A tile therefore only receives the layer its
+rendered size needs, and a layer nobody is watching is not sent
 at all — which on a home upstream is the difference between a call working
 and not. `adaptiveStream` runs with `pixelDensity: "screen"`, so "rendered
 size" is real pixels: on a 2x display a shared screen no longer gets the

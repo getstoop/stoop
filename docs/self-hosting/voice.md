@@ -68,8 +68,9 @@ machine; see the
 
 If voice works, video works: cameras and screen shares use the same ports
 and the same relay. What changes is bandwidth. Every viewer gets their own
-copy from the server, so a 1080p screen share watched by five people is
-roughly **10–12 Mbps *up* from your server**, and a camera in the
+copy from the server, so a screen share watched by five people is
+roughly **10–12 Mbps *up* from your server** (up to 25 Mbps for a busy
+screen at the 5 Mbps cap), and a camera in the
 spotlight is 3–4 Mbps per viewer. A 40 Mbps uplink runs out past a few
 video viewers. Behind Cloudflare Tunnel that traffic goes through the
 relay and counts against the TURN allowance. Screen sharing isn't
