@@ -359,7 +359,14 @@ are testable and reusable:
   that list again when a fetch of it is already out
   (`refetchIfInFlight` in `stale.ts`): the answer on its way may be from
   before the change and would land over the patch, leaving a dot or a
-  bold name nothing clears. With no fetch out, nothing is fetched.
+  bold name nothing clears. With no fetch out, nothing is fetched, and
+  a patch that changes nothing asks for nothing (a read is told twice,
+  by its answer and by `channel_read`). One re-ask at a time: a patch
+  while one is out owes one more, sent when that one lands, so a busy
+  space never costs a request per message. A message read as it lands
+  is patched ahead of the server and asks for nothing; the read's own
+  answer then always asks (`AskAgain` in `stale.ts`). A list nobody has
+  mounted is not asked again: its next mount fetches it.
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client

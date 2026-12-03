@@ -39,7 +39,7 @@ import { socketUrl } from "./origin";
 import { invalidatePins } from "./pins";
 import { myDnd, patchMyDnd } from "./presence";
 import { linkedMessageKey } from "./queries";
-import { refetchIfInFlight, refetchOlderThan } from "./stale";
+import { refetchIfInFlight, refetchKey, refetchOlderThan } from "./stale";
 import {
   applyThreadChanged,
   applyThreadMuted,
@@ -274,8 +274,14 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       const reading = m.channelId === activeChannelId && hasAttention();
       // The channel's newest message moved; if it's ours (or we're looking
       // right at it) the read marker follows, otherwise it goes bold.
-      patchChannel(queryClient, m.spaceId, m.channelId, (c) =>
-        withArrival(c, m, userId, reading),
+      // Read as it lands, the patch is ahead of the server, which hears
+      // of the read from useMarkChannelRead: no list is asked again yet.
+      patchChannel(
+        queryClient,
+        m.spaceId,
+        m.channelId,
+        (c) => withArrival(c, m, userId, reading),
+        reading && !mine ? "never" : "changed",
       );
       // A conversation's preview line. Not while it is read as it lands:
       // the list could answer from before the read and show it unread
@@ -297,7 +303,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         if (muted === undefined) {
           // The channel list isn't loaded, so we can't tell whether the
           // channel is muted; the server's has_unread knows.
-          queryClient.invalidateQueries({ queryKey: ["spaces"] });
+          refetchKey(queryClient, ["spaces"]);
         } else if (!muted) {
           setSpaceUnread(queryClient, m.spaceId, true);
         }

@@ -3,7 +3,7 @@ import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { readRow } from "./channelLog";
 import { isMuted } from "./mutes";
-import { refetch, refetchIfInFlight } from "./stale";
+import { refetchIfInFlight, refetchKey } from "./stale";
 import { patchChannel } from "./unreads";
 
 // The alert counts between answers (core/alerts.ts). Increments are
@@ -73,15 +73,6 @@ export function noteAlert(
   // again means the answer is from after the event (api/stale.ts).
   // patchChannel has done the same for the channel list.
   refetchIfInFlight(queryClient, ["spaces"]);
-}
-
-// Asks for a list again whether or not it is held: a first load still
-// out, which may have read the server before the message, is left to
-// land and then asked again rather than deduped onto (api/stale.ts).
-function refetchKey(queryClient: QueryClient, queryKey: string[]) {
-  const query = queryClient.getQueryCache().find({ queryKey, exact: true });
-  if (query) refetch(queryClient, query);
-  else queryClient.invalidateQueries({ queryKey, exact: true });
 }
 
 // A change that can only lower a count: the channel's (a read, a

@@ -5,14 +5,14 @@ import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { chatClient } from "./clients";
 import { patchDirectMessage } from "./dms";
 import { isMuted } from "./mutes";
-import { refetchIfInFlight } from "./stale";
+import { type AskAgain, askAfterPatch, differs, refetchKey } from "./stale";
 
 // Unread state lives on the server (channel_reads); the client keeps the
 // channels/spaces caches in step with realtime events so bolding is
 // instant without refetches. The one refetch is for a list whose fetch
-// was already out when a patch was made: its answer may be from before
+// was already out when a patch changed it: its answer may be from before
 // the change and would land over the patch, so it is asked again
-// (refetchIfInFlight, api/stale.ts).
+// (askAfterPatch, api/stale.ts).
 
 // A message shown read the moment it landed in the channel being read
 // (api/ws.ts), by channel, until useMarkChannelRead has told the server.
@@ -50,14 +50,23 @@ export async function markChannelRead(
   messageId: string,
 ) {
   await chatClient.markChannelRead({ channelId, messageId });
+  // A message shown read as it landed left the lists here ahead of the
+  // server until now: a fetch out may still carry it unread, though the
+  // patches below change nothing.
+  const ask = readOnArrival.has(channelId) ? "always" : "changed";
   clearReadOnArrival(channelId, messageId);
   // Only forward: two calls out at once may answer in either order.
-  patchChannel(queryClient, spaceId, channelId, (c) =>
-    c.lastReadMessageId >= messageId
-      ? {}
-      : { lastReadMessageId: messageId, unreadCount: 0 },
+  patchChannel(
+    queryClient,
+    spaceId,
+    channelId,
+    (c) =>
+      c.lastReadMessageId >= messageId
+        ? {}
+        : { lastReadMessageId: messageId, unreadCount: 0 },
+    ask,
   );
-  recomputeSpaceUnread(queryClient, spaceId);
+  recomputeSpaceUnread(queryClient, spaceId, ask);
 }
 
 // Unread and not effectively muted: what bolds a row and dots a pill.
@@ -85,34 +94,48 @@ export function patchChannel(
         >
       >
     | ((c: Channel) => Partial<Channel>),
+  // Whether the list is asked again if a fetch of it is out (AskAgain,
+  // api/stale.ts).
+  ask: AskAgain = "changed",
 ) {
   // No space: a direct message, kept in its own list.
   if (spaceId === "") {
-    patchDirectMessage(queryClient, channelId, (c) =>
-      typeof patch === "function" ? patch(c) : patch,
+    patchDirectMessage(
+      queryClient,
+      channelId,
+      (c) => (typeof patch === "function" ? patch(c) : patch),
+      ask,
     );
     return;
   }
+  let changed = false;
   queryClient.setQueryData<Channel[]>(["channels", spaceId], (old) =>
-    old?.map((c) =>
-      c.id === channelId
-        ? { ...c, ...(typeof patch === "function" ? patch(c) : patch) }
-        : c,
-    ),
+    old?.map((c) => {
+      if (c.id !== channelId) return c;
+      const fields = typeof patch === "function" ? patch(c) : patch;
+      changed = differs(c, fields);
+      return { ...c, ...fields };
+    }),
   );
-  refetchIfInFlight(queryClient, ["channels", spaceId]);
+  askAfterPatch(queryClient, ["channels", spaceId], ask, changed);
 }
 
 export function setSpaceUnread(
   queryClient: QueryClient,
   spaceId: string,
   hasUnread: boolean,
+  ask: AskAgain = "changed",
 ) {
   if (spaceId === "") return; // the DMs pill derives its dot from the list
+  let changed = false;
   queryClient.setQueryData<Space[]>(["spaces"], (old) =>
-    old?.map((s) => (s.id === spaceId ? { ...s, hasUnread } : s)),
+    old?.map((s) => {
+      if (s.id !== spaceId) return s;
+      changed = s.hasUnread !== hasUnread;
+      return { ...s, hasUnread };
+    }),
   );
-  refetchIfInFlight(queryClient, ["spaces"]);
+  askAfterPatch(queryClient, ["spaces"], ask, changed);
 }
 
 // After a channel is read, the space is unread only if another of its
@@ -120,16 +143,19 @@ export function setSpaceUnread(
 export function recomputeSpaceUnread(
   queryClient: QueryClient,
   spaceId: string,
+  ask: AskAgain = "changed",
 ) {
   if (spaceId === "") return;
   const channels = queryClient.getQueryData<Channel[]>(["channels", spaceId]);
   if (!channels) {
-    queryClient.invalidateQueries({ queryKey: ["spaces"] });
+    // refetchKey: a first load still out may be from before the change.
+    refetchKey(queryClient, ["spaces"]);
     return;
   }
   setSpaceUnread(
     queryClient,
     spaceId,
     channels.some((c) => isAlerting(queryClient, spaceId, c)),
+    ask,
   );
 }

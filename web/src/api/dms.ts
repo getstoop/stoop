@@ -7,7 +7,7 @@ import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Member } from "../gen/stoop/chat/v1/member_pb";
 import { chatClient } from "./clients";
 import { useChannels, useMembers } from "./queries";
-import { refetchIfInFlight } from "./stale";
+import { type AskAgain, askAfterPatch, differs } from "./stale";
 
 // Direct messages are channels with no space. The channel view, unread
 // bookkeeping and realtime handling all key on `spaceId === ""` to reach
@@ -129,24 +129,27 @@ function cachedDM(
 // Patches one DM's channel in the cache and keeps the list in activity
 // order (newest message first), the order the server lists them in. A
 // fetch of the list already out may answer from before the change, so
-// it is asked again (api/stale.ts).
+// it is asked again (AskAgain, api/stale.ts).
 export function patchDirectMessage(
   queryClient: QueryClient,
   channelId: string,
   patch: (c: Channel) => Partial<Channel>,
+  ask: AskAgain = "changed",
 ) {
+  let changed = false;
   queryClient.setQueryData<DirectMessage[]>(["dms"], (old) =>
     old
-      ?.map((d) =>
-        d.channel?.id === channelId
-          ? { ...d, channel: { ...d.channel, ...patch(d.channel) } }
-          : d,
-      )
+      ?.map((d) => {
+        if (d.channel?.id !== channelId) return d;
+        const fields = patch(d.channel);
+        changed = differs(d.channel, fields);
+        return { ...d, channel: { ...d.channel, ...fields } };
+      })
       .sort((a, b) =>
         (b.channel?.lastMessageId ?? "").localeCompare(
           a.channel?.lastMessageId ?? "",
         ),
       ),
   );
-  refetchIfInFlight(queryClient, ["dms"]);
+  askAfterPatch(queryClient, ["dms"], ask, changed);
 }

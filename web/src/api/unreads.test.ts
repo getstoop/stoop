@@ -6,6 +6,7 @@ import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import {
   isAlerting,
   markChannelRead,
+  noteReadOnArrival,
   patchChannel,
   recomputeSpaceUnread,
   setSpaceUnread,
@@ -204,7 +205,10 @@ describe("recomputeSpaceUnread", () => {
     const invalidate = vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
     qc.setQueryData(["spaces"], [space("s1", false, true)]);
     recomputeSpaceUnread(qc, "s1");
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["spaces"] });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["spaces"],
+      exact: true,
+    });
     expect(qc.getQueryData<Space[]>(["spaces"])?.[0].hasUnread).toBe(true);
   });
 
@@ -312,15 +316,94 @@ describe("markChannelRead with a list in flight", () => {
     const qc = new QueryClient();
     const spaces = mounted<Space>(qc, ["spaces"]);
     const channels = mounted<Channel>(qc, ["channels", "s1"]);
+    const dms = mounted<DirectMessage>(qc, ["dms"]);
     await spaces.answer(0, [space("s1", false, true)]);
     await channels.answer(0, [channel("random", "05", "04")]);
+    await dms.answer(0, [dm(channel("ada", "05", "04"))]);
 
     await markChannelRead(qc, "s1", "random", "05");
+    await markChannelRead(qc, "", "ada", "05");
     await spaces.settle();
 
     expect(hasUnread(qc)).toBe(false);
     expect(lastRead(qc)).toBe("05");
     expect(spaces.queryFn).toHaveBeenCalledTimes(1);
     expect(channels.queryFn).toHaveBeenCalledTimes(1);
+    expect(dms.queryFn).toHaveBeenCalledTimes(1);
+  });
+
+  // The server tells a read twice, by the answer and by ChannelRead; the
+  // second says nothing new and must not cost another request.
+  it("asks once for a read told twice", async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(["channels", "s1"], [channel("random", "05", "04")]);
+    const spaces = mounted<Space>(qc, ["spaces"]);
+    await spaces.answer(0, [space("s1", false, true)]);
+    await spaces.fetchAgain();
+
+    await markChannelRead(qc, "s1", "random", "05");
+    // What api/ws.ts does for the ChannelRead of the same read.
+    patchChannel(qc, "s1", "random", {
+      lastReadMessageId: "05",
+      unreadCount: 0,
+    });
+    recomputeSpaceUnread(qc, "s1");
+    await spaces.settle();
+    expect(spaces.queryFn).toHaveBeenCalledTimes(3);
+
+    await spaces.answer(2, [space("s1", false, false)]);
+    expect(spaces.queryFn, "nothing more is owed").toHaveBeenCalledTimes(3);
+  });
+
+  // Shown read as it landed, the message is unread on the server until
+  // the read is told: a list asked for in between answers unread, and
+  // the read's answer, which changes nothing here, still has to ask.
+  it("asks after a read whose message was shown read on landing", async () => {
+    const qc = new QueryClient();
+    const spaces = mounted<Space>(qc, ["spaces"]);
+    const channels = mounted<Channel>(qc, ["channels", "s1"]);
+    await spaces.answer(0, [space("s1")]);
+    await channels.answer(0, [channel("random", "05", "05")]);
+    patchChannel(
+      qc,
+      "s1",
+      "random",
+      { lastMessageId: "06", lastReadMessageId: "06" },
+      "never",
+    );
+    noteReadOnArrival("random", "06");
+    await spaces.fetchAgain();
+    await channels.fetchAgain();
+
+    await markChannelRead(qc, "s1", "random", "06");
+    await spaces.settle();
+    expect(spaces.queryFn).toHaveBeenCalledTimes(3);
+    expect(channels.queryFn).toHaveBeenCalledTimes(3);
+
+    await spaces.answer(1, [space("s1", false, true)]);
+    await channels.answer(1, [channel("random", "06", "05")]);
+    expect(hasUnread(qc), "the older answers are dropped").toBe(false);
+    expect(lastRead(qc)).toBe("06");
+  });
+
+  // A message read as it lands is patched read before the server knows
+  // (api/ws.ts). Asked then, the list would answer unread.
+  it("asks for nothing on a patch that is ahead of the server", async () => {
+    const qc = new QueryClient();
+    const channels = mounted<Channel>(qc, ["channels", "s1"]);
+    const dms = mounted<DirectMessage>(qc, ["dms"]);
+    await channels.answer(0, [channel("random", "05", "05")]);
+    await dms.answer(0, [dm(channel("ada", "05", "05"))]);
+    await channels.fetchAgain();
+    await dms.fetchAgain();
+    const arrival = { lastMessageId: "06", lastReadMessageId: "06" };
+
+    patchChannel(qc, "s1", "random", arrival, "never");
+    patchChannel(qc, "", "ada", arrival, "never");
+    await channels.settle();
+
+    expect(channels.queryFn).toHaveBeenCalledTimes(2);
+    expect(dms.queryFn).toHaveBeenCalledTimes(2);
+    expect(lastRead(qc)).toBe("06");
   });
 });

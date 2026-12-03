@@ -19,20 +19,96 @@ export function refetch(queryClient: QueryClient, query: Query) {
   return again();
 }
 
+// Asks for a list again whether or not it is held: a first load still
+// out, which may have read the server before whatever prompted this, is
+// left to land and then asked again rather than deduped onto.
+export function refetchKey(queryClient: QueryClient, queryKey: string[]) {
+  const query = queryClient.getQueryCache().find({ queryKey, exact: true });
+  if (query) return refetch(queryClient, query);
+  return queryClient.invalidateQueries({ queryKey, exact: true });
+}
+
+// The re-ask a patched list is owed or has out, by query: `started` once
+// its request has gone, `owed` when a patch came after that.
+const reasks = new WeakMap<Query, { started: boolean; owed: boolean }>();
+
 // Asks for a list again if a fetch of it is out now. Called by whatever
 // writes to a held list from an event or an action's answer: the fetch
 // out may have read the server before the change, and its answer would
 // land over the write with nothing to ask again (a page that mounts a
-// list fetches it, so this is not rare). Asked again, the answer is from
-// after the change. Nothing is fetched when nothing is out.
+// list fetches it, so this is not rare). The fetch out is dropped and
+// the list asked again, so the answer that lands was requested after
+// the change; a first load, which cannot be dropped, lands and is then
+// asked again. Nothing is fetched when nothing is out.
+//
+// One re-ask at a time, however many patches come: a patch while a
+// re-ask waits to start adds nothing, since it will start after the
+// patch, and a patch while one is out (its request may have reached the
+// server before the change) owes one more, sent once that one lands.
+// So a busy list has one request out and at most one owed, never one
+// per event.
+//
+// A list nobody has mounted is not asked again (TanStack refetches only
+// what is observed): a fetch of it still out lands as it is, and its
+// next mount fetches it.
 export function refetchIfInFlight(
   queryClient: QueryClient,
   queryKey: readonly unknown[],
 ) {
   const query = queryClient.getQueryCache().find({ queryKey, exact: true });
-  if (query?.state.fetchStatus === "fetching") {
-    return refetch(queryClient, query);
+  if (query?.state.fetchStatus !== "fetching") return;
+  const reask = reasks.get(query);
+  if (reask) {
+    if (reask.started) reask.owed = true;
+    return;
   }
+  void askAgain(queryClient, query);
+}
+
+// When a writer asks again after its patch. "changed", the usual: only
+// if the patch changed the row. One that changed nothing is news already
+// held, as a read is told twice, by its answer and by its event, and the
+// patch that brought it asked. "always" is for a writer whose row may
+// have been ahead of the server (a read's answer, after its message was
+// shown read on landing): nothing changes here, yet a fetch out may
+// carry the server's older state. "never" is for the patch that runs
+// ahead: asked now, the server would answer with the state before it.
+export type AskAgain = "changed" | "always" | "never";
+
+export function askAfterPatch(
+  queryClient: QueryClient,
+  queryKey: readonly unknown[],
+  ask: AskAgain,
+  changed: boolean,
+) {
+  if (ask === "always" || (ask === "changed" && changed)) {
+    refetchIfInFlight(queryClient, queryKey);
+  }
+}
+
+// Whether a patch would change any field of the row it is for.
+export function differs<Row extends object>(
+  row: Row,
+  patch: Partial<Row>,
+): boolean {
+  return Object.entries(patch).some(
+    ([field, value]) => row[field as keyof Row] !== value,
+  );
+}
+
+async function askAgain(queryClient: QueryClient, query: Query) {
+  const reask = { started: false, owed: false };
+  reasks.set(query, reask);
+  if (query.state.data === undefined) await query.fetch().catch(() => {});
+  do {
+    reask.started = true;
+    reask.owed = false;
+    await queryClient.invalidateQueries({
+      queryKey: query.queryKey,
+      exact: true,
+    });
+  } while (reask.owed);
+  reasks.delete(query);
 }
 
 // Refetches every query whose data landed before `at`, in-flight ones
