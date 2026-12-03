@@ -13,7 +13,8 @@ const GAP = 12;
 // width, more in two columns (stageRules), scrolling under the floating
 // header and the foot, which `top` and `bottom` clear, with a ring on
 // whoever is speaking and, in the call, the camera's picture in the
-// tile of anyone whose camera is on. A screen someone shares goes on
+// tile of anyone whose camera is on, this phone's own included, which
+// has the button that switches cameras. A screen someone shares goes on
 // top, over the tiles and as wide as the Stage, and scrolls with them
 // (Spotlight): the newest when there are two, and the other is opened
 // from its owner's tile (shareRules). An empty room
@@ -24,6 +25,7 @@ export default function Stage({
   speaking,
   pictures,
   onWatch,
+  onFlipCamera,
   origin,
   token,
   top,
@@ -37,6 +39,8 @@ export default function Stage({
   pictures: Picture[];
   // Shows someone's shared screen full screen.
   onWatch: (userId: string) => void;
+  // Switches this phone's own camera between front and back.
+  onFlipCamera: () => void;
   origin: string;
   token: string;
   top: number;
@@ -67,19 +71,23 @@ export default function Stage({
           onOpen={() => onWatch(share.userId)}
         />
       )}
-      {people?.map((person) => (
-        <Tile
-          key={person.userId}
-          person={person}
-          speaking={speaking.includes(person.userId)}
-          camera={pictureOf(pictures, person.userId, "camera")}
-          onOpenShare={shareBehindTile(pictures, person.userId) ? () => onWatch(person.userId) : undefined}
-          size={size}
-          width={tileWidth}
-          origin={origin}
-          token={token}
-        />
-      ))}
+      {people?.map((person) => {
+        const camera = pictureOf(pictures, person.userId, "camera");
+        return (
+          <Tile
+            key={person.userId}
+            person={person}
+            speaking={speaking.includes(person.userId)}
+            camera={camera}
+            onFlip={camera?.own ? onFlipCamera : undefined}
+            onOpenShare={shareBehindTile(pictures, person.userId) ? () => onWatch(person.userId) : undefined}
+            size={size}
+            width={tileWidth}
+            origin={origin}
+            token={token}
+          />
+        );
+      })}
     </ScrollView>
   );
 }

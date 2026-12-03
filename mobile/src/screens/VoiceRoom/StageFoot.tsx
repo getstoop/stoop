@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type Output, outputName } from "../../call/output";
-import { ExternalIcon, HangUpIcon, MicIcon, MicOffIcon } from "../../components/Icons";
+import { ExternalIcon, HangUpIcon, MicIcon, MicOffIcon, VideoIcon, VideoOffIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 import Surface from "../Channel/Surface";
 import OutputIcon from "./OutputIcon";
@@ -12,19 +12,25 @@ const JOIN = 52;
 const CONTROL = 60;
 // A control's column: the round button and the room its name has.
 const CONTROL_WIDTH = 72;
+// Between two controls: what lets four of them fit across the bubble
+// and the band on a phone 390 points wide.
+const CONTROL_GAP = 16;
 // The bubble's padding around Join, and its corner, which follows
 // Join's own.
 const BUBBLE_PAD = 12;
 
 // The foot of the Stage: who is here, in a line, over Join; once in the
-// call, Mute, Output and Leave in Join's place. Output shows where the
+// call, Mute, Camera, Output and Leave in Join's place. Camera turns
+// this phone's own camera on and off: a slashed camera while it is
+// off, and filled, as Mute is while muted, while it is on. Output shows where the
 // call's sound goes now, as a mark and a name, and a press opens the way
 // to move it (`onOutput`: the screen's to say which). A join that
 // failed, or a call that was lost, says so in the line's place (`failure`), and so does a call
 // whose connection is being tried again or not yet all there (`notice`), with the controls
-// kept. A join refused the microphone has a link under its line to
-// the app's page in the system's settings (`onOpenSettings`), where the
-// microphone is allowed once the system won't ask again: underlined,
+// kept; so does a camera that didn't come on, in the call, which goes
+// on. A join refused the microphone, or a call the camera, has a link under its line to
+// the app's page in the system's settings (`onOpenSettings`), where
+// either is allowed once the system won't ask again: underlined,
 // with the mark of a link that leaves the app. Where iOS has Liquid Glass it is a bubble of it
 // floating over the tiles, as the composer floats over a channel;
 // elsewhere a solid band across the bottom. `onHeight` says how much of
@@ -35,10 +41,12 @@ export default function StageFoot({
   notice,
   state,
   muted,
+  camera,
   output,
   onJoin,
   onOpenSettings,
   onToggleMute,
+  onToggleCamera,
   onOutput,
   onLeave,
   onHeight,
@@ -47,15 +55,18 @@ export default function StageFoot({
   failure: string;
   // What the call says of its connection (call connectionLine), or "".
   notice: string;
-  // Given while the failure is the microphone refused.
+  // Given while the failure is the microphone or the camera refused.
   onOpenSettings?: () => void;
   // Before the join, while it connects, or in the call (call footState).
   state: "join" | "connecting" | "joined";
   muted: boolean;
+  // Whether this phone's camera is on.
+  camera: boolean;
   // Where the call's sound goes now.
   output: Output;
   onJoin: () => void;
   onToggleMute: () => void;
+  onToggleCamera: () => void;
   onOutput: () => void;
   onLeave: () => void;
   onHeight: (height: number) => void;
@@ -100,6 +111,9 @@ export default function StageFoot({
         <View style={styles.controls}>
           <Control label={muted ? "Unmute" : "Mute"} on={muted} onPress={onToggleMute}>
             {muted ? <MicOffIcon color={theme.surface} size={26} /> : <MicIcon color={theme.text} size={26} />}
+          </Control>
+          <Control label="Camera" on={camera} checked={camera} testID="voice-camera" onPress={onToggleCamera}>
+            {camera ? <VideoIcon color={theme.surface} size={26} /> : <VideoOffIcon color={theme.text} size={26} />}
           </Control>
           <Control
             label={outputName(output)}
@@ -153,13 +167,16 @@ export default function StageFoot({
 }
 
 // One of the call's controls: a round button over its name. `on` fills
-// it (muted); `end` is the one that ends the call. One whose name is
+// it (muted, the camera on); `end` is the one that ends the call. One whose name is
 // what it is set to now (Output's "Speaker") is called by `says` for a
-// screen reader, with the name as its value.
+// screen reader, with the name as its value. One whose name stays the
+// same on and off (Camera) is a switch to a screen reader, on or off
+// (`checked`).
 function Control({
   label,
   says,
   on,
+  checked,
   end,
   hint,
   testID,
@@ -169,6 +186,7 @@ function Control({
   label: string;
   says?: string;
   on?: boolean;
+  checked?: boolean;
   end?: boolean;
   hint?: string;
   testID?: string;
@@ -180,7 +198,8 @@ function Control({
     <Pressable
       onPress={onPress}
       hitSlop={6}
-      accessibilityRole="button"
+      accessibilityRole={checked === undefined ? "button" : "switch"}
+      accessibilityState={checked === undefined ? undefined : { checked }}
       accessibilityLabel={says ?? label}
       accessibilityValue={says ? { text: label } : undefined}
       accessibilityHint={hint}
@@ -266,7 +285,7 @@ function makeStyles(theme: Theme) {
     controls: {
       flexDirection: "row",
       justifyContent: "center",
-      gap: 28,
+      gap: CONTROL_GAP,
     },
     control: {
       width: CONTROL_WIDTH,
@@ -287,10 +306,10 @@ function makeStyles(theme: Theme) {
     roundEnd: {
       backgroundColor: theme.danger,
     },
-    // A name longer than the button (headphones' own) may reach a little
+    // A name longer than the button (headphones' own) may reach half
     // way into the gaps beside it before it is cut short.
     controlLabel: {
-      width: CONTROL_WIDTH + 24,
+      width: CONTROL_WIDTH + CONTROL_GAP,
       textAlign: "center",
       color: theme.textMuted,
       fontSize: tokens.textSm,

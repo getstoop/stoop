@@ -4,6 +4,7 @@ import type { Picture } from "../../call/video";
 import Avatar from "../../components/Avatar";
 import { MicOffIcon, ScreenIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
+import FlipButton from "./FlipButton";
 import { ON_VIDEO } from "./onVideo";
 import { type StagePerson, type TileSize, tileLabel } from "./stageRules";
 
@@ -30,7 +31,10 @@ const NAME_SCALE = 1.5;
 //
 // Someone whose camera is on is their camera's picture instead of their
 // avatar, filling the tile, with the plate and the ring over it as they
-// are over an avatar. That too is the call's to know (`camera`).
+// are over an avatar. That too is the call's to know (`camera`). This
+// phone's own camera is in its own tile the same way, drawn as a mirror
+// would show it while it is the front one (CallPicture), with a round
+// button over its top right corner that switches cameras (`onFlip`).
 //
 // A tile is pressed only while its person shares a screen that is not
 // the one on top of the Stage (`onOpenShare`): the press shows that
@@ -39,6 +43,7 @@ export default function Tile({
   person,
   speaking,
   camera,
+  onFlip,
   onOpenShare,
   size,
   width,
@@ -49,6 +54,9 @@ export default function Tile({
   speaking: boolean;
   // Their camera's picture, while it is on and this phone is in the call.
   camera: Picture | undefined;
+  // Switches cameras: given for this phone's own tile while its camera
+  // is on.
+  onFlip?: () => void;
   // Shows their shared screen full screen, when the Stage isn't
   // drawing it.
   onOpenShare?: () => void;
@@ -83,14 +91,7 @@ export default function Tile({
   );
   // A button only while there is something to open: a tile that opens
   // nothing is no button to a screen reader, not a disabled one.
-  if (!onOpenShare) {
-    return (
-      <View style={[styles.tile, { width, height }]} accessible accessibilityLabel={tileLabel(person)}>
-        {inside}
-      </View>
-    );
-  }
-  return (
+  const tile = onOpenShare ? (
     <Pressable
       style={[styles.tile, { width, height }]}
       onPress={onOpenShare}
@@ -101,6 +102,19 @@ export default function Tile({
     >
       {inside}
     </Pressable>
+  ) : (
+    <View style={[styles.tile, { width, height }]} accessible accessibilityLabel={tileLabel(person)}>
+      {inside}
+    </View>
+  );
+  if (!onFlip || !camera?.facing) return tile;
+  // Beside the tile, not inside it: the tile is read out as one thing,
+  // and a button inside that would be out of a screen reader's reach.
+  return (
+    <View style={{ width, height }}>
+      {tile}
+      <FlipButton facing={camera.facing} onPress={onFlip} />
+    </View>
   );
 }
 

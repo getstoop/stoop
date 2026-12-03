@@ -29,27 +29,30 @@ export default function CallProvider({ children }: { children: ReactNode }) {
   phone.current = { servers, send };
 
   // Android's permission prompt is another activity, and the app reads
-  // as in the background while it is up.
+  // as in the background while it is up: the microphone's as a call is
+  // joined, and the camera's in the middle of one.
   const asking = useRef(false);
-  const [holder] = useState(() =>
-    createCall({
-      askForMicrophone: async () => {
-        asking.current = true;
-        try {
-          return (await permissions.request({ name: "microphone" })) === true;
-        } finally {
-          asking.current = false;
-        }
-      },
+  const [holder] = useState(() => {
+    const askFor = async (name: "microphone" | "camera") => {
+      asking.current = true;
+      try {
+        return (await permissions.request({ name })) === true;
+      } finally {
+        asking.current = false;
+      }
+    };
+    return createCall({
+      askForMicrophone: () => askFor("microphone"),
+      askForCamera: () => askFor("camera"),
       open: (room, events) => {
         const server = phone.current.servers.find((saved) => saved.id === room.serverId);
         if (!server) return noConnection();
         return openConnection(server.origin, room, events);
       },
-      report: (serverId, { channelId, muted }) =>
-        phone.current.send(serverId, { payload: { case: "voiceState", value: { channelId, muted } } }),
-    }),
-  );
+      report: (serverId, { channelId, muted, camera }) =>
+        phone.current.send(serverId, { payload: { case: "voiceState", value: { channelId, muted, camera } } }),
+    });
+  });
   const call = useSyncExternalStore(holder.subscribe, holder.get);
 
   useEffect(() => {
@@ -106,6 +109,8 @@ const noConnection = (): Connection => ({
   ready: Promise.reject(new Error("no server")),
   userId: () => "",
   setMuted: async () => {},
+  setCamera: async () => {},
+  flipCamera: async () => {},
   chooseOutput: async () => {},
   showOutputPicker: () => {},
   close: async () => {},
@@ -146,11 +151,11 @@ export function useHereChannelId(serverId: string): string | undefined {
   return useSyncExternalStore(holder.subscribe, () => hereChannelId(holder.get(), serverId));
 }
 
-// What can be done with the call: join, leave, toggleMute, chooseOutput,
-// openOutputPicker, dismiss.
+// What can be done with the call: join, leave, toggleMute, toggleCamera,
+// flipCamera, chooseOutput, openOutputPicker, dismiss.
 export function useCallActions(): Pick<
   CallHolder,
-  "join" | "leave" | "toggleMute" | "chooseOutput" | "openOutputPicker" | "dismiss"
+  "join" | "leave" | "toggleMute" | "toggleCamera" | "flipCamera" | "chooseOutput" | "openOutputPicker" | "dismiss"
 > {
   return useHolder();
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawn, pictureOf, pictures, samePictures } from "./video";
+import { drawn, flipLabel, mirrored, otherFacing, pictureOf, pictures, samePictures } from "./video";
 
 const face = { name: "priya's camera" };
 const desk = { name: "priya's screen" };
@@ -83,6 +83,48 @@ describe("the call's pictures", () => {
     expect(pictures([{ identity: "priya", publications: [camera(face), camera(other)] }])).toEqual([
       { userId: "priya", source: "camera", track: face },
     ]);
+  });
+
+  it("lists this phone's own camera among them, with the camera it comes from", () => {
+    const mine = { name: "my camera" };
+    const found = pictures([
+      { identity: "me", own: { facing: "front" }, publications: [microphone, { ...camera(mine), order: 2 }] },
+      { identity: "priya", publications: [{ ...camera(face), order: 1 }] },
+    ]);
+    expect(found).toEqual([
+      { userId: "priya", source: "camera", track: face },
+      { userId: "me", source: "camera", track: mine, own: true, facing: "front" },
+    ]);
+  });
+
+  it("leaves out its own camera while that is off, and anything else of its own", () => {
+    const mine = { name: "my camera" };
+    expect(pictures([{ identity: "me", own: { facing: "front" }, publications: [camera(mine, true)] }])).toEqual([]);
+    expect(pictures([{ identity: "me", own: { facing: "front" }, publications: [camera(undefined)] }])).toEqual([]);
+    expect(pictures([{ identity: "me", own: { facing: "front" }, publications: [screen(mine)] }])).toEqual([]);
+  });
+
+  it("draws only its own front camera as a mirror", () => {
+    expect(mirrored({ own: true, facing: "front" })).toBe(true);
+    expect(mirrored({ own: true, facing: "back" })).toBe(false);
+    expect(mirrored({})).toBe(false);
+    expect(mirrored({ facing: "front" })).toBe(false);
+  });
+
+  it("names the switch by the camera it goes to", () => {
+    expect(otherFacing("front")).toBe("back");
+    expect(otherFacing("back")).toBe("front");
+    expect(flipLabel("front")).toBe("Switch to the back camera");
+    expect(flipLabel("back")).toBe("Switch to the front camera");
+  });
+
+  it("tells its own camera switched from the same one", () => {
+    const mine = { name: "my camera" };
+    const facing = (side: "front" | "back") =>
+      pictures([{ identity: "me", own: { facing: side }, publications: [camera(mine)] }]);
+    expect(samePictures(facing("front"), facing("front"))).toBe(true);
+    expect(samePictures(facing("front"), facing("back"))).toBe(false);
+    expect(samePictures(facing("front"), pictures([{ identity: "me", publications: [camera(mine)] }]))).toBe(false);
   });
 
   it("says when a picture's first view draws it and when its last one stops", () => {

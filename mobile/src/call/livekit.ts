@@ -6,14 +6,19 @@ import {
 } from "@livekit/react-native";
 import {
   createLocalAudioTrack,
+  createLocalVideoTrack,
   DisconnectReason,
   type LocalAudioTrack,
+  type LocalParticipant,
+  type LocalTrackPublication,
+  type LocalVideoTrack,
   type Participant,
   type RemoteParticipant,
   type RemoteTrackPublication,
   Room,
   RoomEvent,
   Track,
+  VideoPresets,
 } from "livekit-client";
 import { Platform } from "react-native";
 import { voiceClient } from "../api/clients";
@@ -21,7 +26,7 @@ import { sessionToken } from "../api/servers";
 import { audioRoute } from "../../modules/stoop-audio-route";
 import type { CallRoom, Connection, ConnectionEvents } from "./call";
 import { androidName, androidOutput, androidOutputs, type OutputKind, ownOutput } from "./output";
-import { drawn, pictures } from "./video";
+import { drawn, type Facing, otherFacing, pictures } from "./video";
 
 // The LiveKit side of a call, as web's (web/src/api/voice.ts): a token
 // from JoinVoiceChannel, signalling at the server's own /livekit, the
@@ -32,8 +37,8 @@ import { drawn, pictures } from "./video";
 // given up, that it is disconnected and why. What the call is and does
 // with this is call.ts.
 //
-// Video is received, not sent: the room says whose cameras and shared
-// screens there are to draw (video.ts), and CallPicture.tsx draws one.
+// The room says whose cameras and shared screens there are to draw
+// (video.ts), and CallPicture.tsx draws one.
 // A video track is subscribed to as it is published, but LiveKit's
 // server sends it only while a view on this phone draws it, in the
 // layer that view's size needs. So a picture nobody is looking at (the
@@ -47,16 +52,38 @@ import { drawn, pictures } from "./video";
 // its smallest layer (seen on a Pixel with @livekit/react-native 3.1.0:
 // a camera turned on while Chat showed was received and decoded at
 // 320x180 for as long as it stayed undrawn).
+//
+// The phone sends its own camera when asked (setCamera), and nothing
+// else: published when it is turned on and unpublished when it is
+// turned off, so the camera is let go and each time starts on the front
+// one, where web keeps a muted publication. It is captured at 720p
+// (CAPTURE below says why not web's 1080p) and sent in three layers,
+// the two small ones web's own (360p and 180p), with dynacast, so a
+// layer nobody draws is not encoded or sent. Its picture is among the
+// pictures like anyone's, marked as this phone's own and drawn from the
+// camera itself, not from the room. Switching cameras restarts the
+// track's capture under the same publication.
+
+// What the camera is captured at: 720p, where web captures 1080p. A
+// phone's picture is mostly drawn in a tile, encoding 1080p in three
+// layers costs a phone heat and battery for a call's length, and its
+// uplink is as often mobile data as a home's.
+const CAPTURE = VideoPresets.h720.resolution;
+
+// What a camera is asked for by the way it faces.
+const capture = (facing: Facing) =>
+  ({ facingMode: facing === "front" ? "user" : "environment", resolution: CAPTURE }) as const;
 
 // What CallPicture hands LiveKit's view for one picture: the track's
 // publication and whose it is. A Picture's `track` (video.ts) is one of
 // these.
 export type PictureTrack = {
-  participant: RemoteParticipant;
-  publication: RemoteTrackPublication;
-  source: RemoteTrackPublication["source"];
+  participant: RemoteParticipant | LocalParticipant;
+  publication: RemoteTrackPublication | LocalTrackPublication;
+  source: Track.Source;
   // Says a view draws the picture, and returns the way to say it has
-  // stopped. The track is sent while at least one does.
+  // stopped. Someone else's track is sent while at least one does; this
+  // phone's own is not received, so nothing follows from drawing it.
   draw: () => () => void;
   // Where the track came among those of this connection, counting up
   // (video.ts lists pictures by it).
@@ -65,6 +92,9 @@ export type PictureTrack = {
 
 // A publication's picture track and its place, as video.ts reads them.
 const pictureOrder = (track: PictureTrack | undefined) => ({ track, order: track?.order });
+
+// What drawing this phone's own picture asks of the room: nothing.
+const drawOwn = () => () => {};
 
 // LiveKit's reasons for a disconnect that are the server taking this
 // account out of the room: removed from it, the room deleted, or this
@@ -118,12 +148,25 @@ export function openConnection(origin: string, room: CallRoom, events: Connectio
   // joined never arrived: a screen shared, or a camera turned on for the
   // first time, a few seconds after the join was neither seen nor (its
   // sound) heard, while the same on two connections arrives.
-  const lk = new Room({ adaptiveStream: true, singlePeerConnection: false });
+  //
+  // Adaptive stream is for what is received and dynacast for what is
+  // sent (the camera), as web's room runs both.
+  const lk = new Room({
+    adaptiveStream: true,
+    dynacast: true,
+    singlePeerConnection: false,
+    videoCaptureDefaults: capture("front"),
+    publishDefaults: { videoSimulcastLayers: [VideoPresets.h360, VideoPresets.h180] },
+  });
   let closed = false;
   // Whether the join has landed: only then is a disconnect a drop.
   let live = false;
   let audioStarted = false;
   let mic: LocalAudioTrack | undefined;
+  // The camera's track while the camera is on, and the camera it comes
+  // from.
+  let cam: LocalVideoTrack | undefined;
+  let facing: Facing = "front";
   // Android: the phone's own output chosen last, which has the sound
   // again when a headset goes: the loudspeaker until the earpiece is
   // picked.
@@ -222,6 +265,30 @@ export function openConnection(origin: string, room: CallRoom, events: Connectio
     return known;
   };
 
+  // The same for this phone's own camera, which has nothing to turn on
+  // or off: it is sent to the room whoever draws it here. The track
+  // stays the same object when the camera is switched. It stays the
+  // same too when LiveKit publishes it over again after a connection it
+  // had to start afresh, under a new publication and with the old one
+  // emptied: that is another PictureTrack, in the same place, so the
+  // view is handed the publication that holds the track.
+  const ownPictureTrack = (publication: LocalTrackPublication) => {
+    const track = publication.track;
+    if (publication.kind !== Track.Kind.Video || !track) return undefined;
+    let known = pictureTracks.get(track);
+    if (known?.publication !== publication) {
+      known = {
+        participant: lk.localParticipant,
+        publication,
+        source: publication.source,
+        draw: drawOwn,
+        order: known?.order ?? ++pictureCount,
+      };
+      pictureTracks.set(track, known);
+    }
+    return known;
+  };
+
   // Says the pictures over again from what the room holds now, rather
   // than following each event's own news: whatever order they come in,
   // the list is the room's. `gone` is a track LiveKit has just said this
@@ -230,9 +297,10 @@ export function openConnection(origin: string, room: CallRoom, events: Connectio
   // here.
   const sayPictures = (gone?: object) => {
     if (closed) return;
+    const me = lk.localParticipant;
     events.onPictures(
-      pictures(
-        [...lk.remoteParticipants.values()].map((participant) => ({
+      pictures([
+        ...[...lk.remoteParticipants.values()].map((participant) => ({
           identity: participant.identity,
           publications: [...participant.trackPublications.values()].map((publication) => ({
             kind: publication.kind,
@@ -242,8 +310,47 @@ export function openConnection(origin: string, room: CallRoom, events: Connectio
             ...pictureOrder(publication.track === gone ? undefined : pictureTrack(participant, publication)),
           })),
         })),
-      ),
+        {
+          identity: me.identity,
+          own: { facing },
+          publications: [...me.trackPublications.values()].map((publication) => ({
+            kind: publication.kind,
+            source: publication.source,
+            isMuted: publication.isMuted,
+            dimensions: publication.dimensions,
+            // A camera being turned off is still published until the
+            // room has heard: it is no picture from the moment it stops.
+            ...pictureOrder(publication.track === cam ? ownPictureTrack(publication) : undefined),
+          })),
+        },
+      ]),
     );
+  };
+
+  // Turns the camera off: stopped first, so the phone lets it go at
+  // once whatever the connection is doing, then taken out of the room.
+  const stopCamera = async () => {
+    const track = cam;
+    if (!track) return;
+    cam = undefined;
+    track.stop();
+    sayPictures();
+    await lk.localParticipant.unpublishTrack(track, true);
+    dropStrays();
+  };
+
+  // Takes out of the room, and stops, any video of this phone's that is
+  // not the camera it has on. LiveKit publishes its tracks over again
+  // after a connection it had to start afresh, opening the camera again
+  // as it does: one turned off in the middle of that would come back,
+  // sent to the room with the app saying it is off.
+  const dropStrays = () => {
+    for (const publication of lk.localParticipant.trackPublications.values()) {
+      const track = publication.track;
+      if (publication.kind !== Track.Kind.Video || !track || track === cam) continue;
+      track.stop();
+      void lk.localParticipant.unpublishTrack(track, true).catch(() => {});
+    }
   };
 
   lk.on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) =>
@@ -273,6 +380,11 @@ export function openConnection(origin: string, room: CallRoom, events: Connectio
     .on(RoomEvent.TrackUnpublished, () => sayPictures())
     .on(RoomEvent.TrackMuted, () => sayPictures())
     .on(RoomEvent.TrackUnmuted, () => sayPictures())
+    .on(RoomEvent.LocalTrackPublished, () => {
+      dropStrays();
+      sayPictures();
+    })
+    .on(RoomEvent.LocalTrackUnpublished, () => sayPictures())
     .on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
       if (live && !closed) events.onDropped(reason !== undefined && REMOVED.includes(reason) ? "removed" : "lost");
     });
@@ -335,6 +447,65 @@ export function openConnection(origin: string, room: CallRoom, events: Connectio
     setMuted: async (muted) => {
       await lk.localParticipant.setMicrophoneEnabled(!muted);
     },
+    setCamera: async (on) => {
+      if (!on) {
+        await stopCamera();
+        return;
+      }
+      if (closed) throw new Error("closed");
+      if (cam) return;
+      const track = await createLocalVideoTrack(capture("front"));
+      // Closed meanwhile: close() had no track to stop yet.
+      if (closed) track.stop();
+      stopIfClosed();
+      cam = track;
+      facing = "front";
+      try {
+        await lk.localParticipant.publishTrack(track);
+      } catch (err) {
+        if (cam === track) cam = undefined;
+        track.stop();
+        throw err;
+      }
+      stopIfClosed();
+      sayPictures();
+    },
+    flipCamera: async () => {
+      const track = cam;
+      if (closed || !track) throw new Error("no camera");
+      const next = otherFacing(facing);
+      // LiveKit lets go of the camera in use before it opens the other,
+      // under the same publication, so nothing is unpublished. A phone
+      // without the other camera, or one that won't open, gets the one
+      // it had back.
+      let failed = false;
+      try {
+        await track.restartTrack(capture(next));
+      } catch {
+        failed = true;
+      }
+      // Closed or turned off meanwhile, which stopped the track before
+      // the restart opened a camera again.
+      if (closed || cam !== track) {
+        track.stop();
+        throw new Error("no camera");
+      }
+      if (!failed) {
+        facing = next;
+        sayPictures();
+        return;
+      }
+      try {
+        await track.restartTrack(capture(facing));
+      } catch (err) {
+        await stopCamera().catch(() => {});
+        throw err;
+      }
+      if (closed || cam !== track) {
+        track.stop();
+        throw new Error("no camera");
+      }
+    },
     // Android only: iOS has no output the app can choose, and rejects.
     // Rejects too for an output that has gone since the list was read.
     // What is chosen is written down before LiveKit is told, so a
@@ -374,7 +545,14 @@ export function openConnection(origin: string, room: CallRoom, events: Connectio
       closed = true;
       stopListening?.();
       clearTimeout(again);
+      // The camera is let go before anything is waited for, and once
+      // more after: LiveKit, publishing its tracks over again after a
+      // reconnect, may have been about to open it again.
+      const camera = cam;
+      cam = undefined;
+      camera?.stop();
       await lk.disconnect().catch(() => {});
+      camera?.stop();
       // Disconnecting stops a published track; one not yet published is
       // stopped here, or the microphone would stay open.
       mic?.stop();

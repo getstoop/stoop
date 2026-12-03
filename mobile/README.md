@@ -2116,8 +2116,8 @@ The JavaScript is the same (`src/push`); what differs is under it, in
 
 A voice room's screen (`src/screens/VoiceRoom`) has two sides, picked
 with a Call | Chat switch in a second floating row under its header.
-Call, which the room opens on, joins its call: Join, then Mute, Output
-and Leave in its place, and a ring around the tile of whoever is speaking. Chat is the
+Call, which the room opens on, joins its call: Join, then Mute, Camera,
+Output and Leave in its place, and a ring around the tile of whoever is speaking. Chat is the
 room's own text chat.
 The LiveKit packages are in (`@livekit/react-native`, its WebRTC build,
 its Expo plugin and `livekit-client`, at the version web uses), so a
@@ -2153,14 +2153,16 @@ change to them needs a native rebuild, not only Metro.
   beside the other app-wide providers, so leaving the room's screen
   keeps the call and coming back finds it. `useCall()` gives what a
   screen draws (the server, space and room, connecting, connected or
-  failed, reconnecting, establishing its connection, muted, where the
-  sound comes out and where else it could, who is speaking) and
+  failed, reconnecting, establishing its connection, muted, the camera
+  on, where the sound comes out and where else it could, who is
+  speaking, the pictures there are to draw) and
   `useCallActions()` what it can do. One
   call at a time, across every server: joining a second room leaves
   the first, then joins.
 - **`call.ts` is the call's rules and nothing else**: plain state with
-  the microphone prompt, the connection and the report to the server
-  handed in, so it has unit tests (`call.test.ts`, `make test`).
+  the microphone's and the camera's prompts, the connection and the
+  report to the server handed in, so it has unit tests (`call.test.ts`,
+  `make test`).
   `livekit.ts` is the LiveKit side, as web's `api/voice.ts`: the
   microphone is asked for first (a refusal joins nothing), then
   `JoinVoiceChannel`, signalling at the server's own `/livekit` with
@@ -2173,16 +2175,19 @@ change to them needs a native rebuild, not only Metro.
   its corners, with the name's plate, the muted mark and the speaking
   ring over it as they are over an avatar. A camera off, and everyone
   before Join, is an avatar as before, and tile sizes, columns and order
-  don't change. The phone sends no video of its own yet.
+  don't change. This phone's own camera is in its own tile the same way
+  (below).
   - **The call holds its pictures** (`pictures` in `call.ts`): one per
     person and source (`camera`, `screen`), as web's track registry is
-    keyed, of other people only. `livekit.ts` says the whole list again
-    at each of LiveKit's track events (subscribed, unsubscribed,
-    unpublished, muted, unmuted) and after a reconnect, read from what
-    the room holds then;
+    keyed, this phone's own camera among them while it is on (marked
+    `own`, with the camera it comes from). `livekit.ts` says the whole
+    list again at each of LiveKit's track events (subscribed,
+    unsubscribed, unpublished, muted, unmuted, and this phone's own
+    track published or unpublished) and after a reconnect, read from
+    what the room holds then;
     which of a room's publications are pictures is `call/video.ts`, with
-    unit tests beside it. A camera turned off is a muted track, as web
-    publishes it, so it leaves the list and comes back. The list is the
+    unit tests beside it. A camera turned off on web is a muted track,
+    so it leaves the list and comes back. The list is the
     call's, above the router, so a Stage that mounts again draws the
     cameras that were already on. The list is in the order the tracks
     arrived, oldest first, as web's registry numbers its own.
@@ -2224,6 +2229,70 @@ change to them needs a native rebuild, not only Metro.
     forgets a participant by name when told one has left, whichever
     connection of theirs that was, and the track of the one still
     there is lost with it.
+- **Camera turns this phone's own camera on**, in the call's foot
+  between Mute and Output: a slashed camera while it is off, and filled,
+  as Mute is while muted, while it is on; a switch named "Camera" to a
+  screen reader, on or off. Every call starts with it off, as it starts
+  muted. Its picture is in this account's own tile, like anyone's, with
+  a round button over the tile's top right corner that switches between
+  the front camera and the back one (`FlipButton.tsx`, "Switch to the
+  back camera" / "Switch to the front camera").
+  - **The first press asks the system for the camera**
+    (`askForCamera`, the same prompt the microphone's is). Refused, the
+    call goes on with its controls, and the foot says "Allow the camera
+    to turn it on." in the failure colour over the same Open Settings
+    link a refused microphone has (`cameraLine`, `offersSettings` in
+    `call.ts`); a camera that is allowed and still doesn't come on says
+    "Couldn't turn the camera on.", with no link. Either line goes when
+    the camera next comes on, and with the call, and gives way to
+    "Reconnecting…" and "Establishing connection…" while the call says
+    either. Going to the settings
+    is going to the background, which leaves the call, as it does after
+    a refused microphone. Android's prompt is another activity, under
+    which the app reads as in the background: `CallProvider` knows it
+    is asking and stays in the call.
+  - **On is published and off is unpublished** (`setCamera` in
+    `livekit.ts`), where web mutes its camera's track and keeps the
+    publication. Unpublishing stops the track, so the phone lets the
+    camera go (its in-use light with it), and every turn-on is a new
+    track from the front camera, whatever the last one was switched to.
+    Off stops the camera before it tells the room, so the light does
+    not wait for a slow connection. Leaving the call, a drop, a removal
+    and the background all close the connection, which stops the camera
+    first. LiveKit publishes its tracks over again after a connection
+    it had to start afresh, opening the camera as it does, so a camera
+    turned off in the middle of that is taken out of the room again
+    when it appears (`dropStrays`), and a closing connection stops the
+    camera once more after it has disconnected.
+  - **Captured at 720p, sent in three layers**: 720p and web's two
+    small ones, 360p and 180p (`videoSimulcastLayers`), on LiveKit's
+    default codec, with `dynacast` on, so a layer nobody draws is
+    neither encoded nor sent. Web captures 1080p; a phone's picture is
+    mostly drawn in a tile, three layers under 1080p cost a phone heat
+    and battery for the length of a call, and its uplink is as often
+    mobile data. A phone held upright sends an upright picture, which a
+    wide tile crops.
+  - **The self-view is the camera itself**, not what the room sends
+    back: the own picture's track is the local one, drawn by the same
+    `CallPicture`, so it costs no round trip and is there as soon as
+    the camera is. It is mirrored while the front camera is in use and
+    not for the back one (`mirrored` in `video.ts`). Only the drawing
+    is mirrored: LiveKit's React Native view takes a `mirror` flag and
+    mirrors nothing by default, and what is sent is the camera's frames
+    as they are, so everyone else sees this phone the right way round.
+  - **Switching cameras restarts the capture under the same
+    publication** (`restartTrack` with the other `facingMode`), so
+    nothing is unpublished and other people's tiles keep their place;
+    the picture stops for the moment the phone takes to open the other
+    camera. A phone whose other camera won't open gets the one it had
+    back; if that fails too the camera is off, and the foot says so.
+  - **The camera goes on being sent when the room's screen is left**,
+    or its Chat shows, with the call: only its drawing stops, as other
+    people's does. The server is told with the rest of the voice state
+    (`camera` beside `muted`, `VoiceState`), so web's sidebar shows the
+    camera mark, and told it is off when the camera goes off and when
+    the call is left or lost. Nothing outside the Stage yet says the
+    camera is on.
 - **A screen someone shares goes on top of the Stage**, while this
   phone is in the call (`Spotlight.tsx`): over the tiles, as wide as the
   Stage with a tile's corners, 16:9, the whole share on black where its
@@ -2594,6 +2663,11 @@ change to them needs a native rebuild, not only Metro.
   permissions, none of which a clip recorded with the app in front
   needs. The record audio permission it would add is already in
   `app.json`.
+- **The camera sentence iOS shows** is `cameraPermission` beside it, on
+  the same terms: it covers video in a voice call and taking a photo or
+  a video for a message. Android's `CAMERA` permission is in the
+  generated manifest through the same plugin, so `app.json` does not
+  list it.
 - **Don't import `@livekit/protocol` or `@livekit/components-core`
   directly.** Neither is in the bundle today (the packages the app does
   load carry their own copies). `@livekit/protocol` needs version 1 of

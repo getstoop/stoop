@@ -21,6 +21,7 @@ const call = (over: Partial<Call> = {}): Call => ({
   room: { serverId: "home", spaceId: "space", channelId: "porch" },
   status: "connected",
   muted: false,
+  camera: false,
   output: { kind: "speaker", name: "" },
   outputs: [],
   speaking: [],

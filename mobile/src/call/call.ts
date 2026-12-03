@@ -1,11 +1,12 @@
 // The app's one voice call: which room it is in, how far the join has
-// got, whether the microphone is muted, where its sound comes out, who
-// is speaking and whose video there is to draw, and how it holds up
-// when the connection doesn't:
+// got, whether the microphone is muted and the camera on, where its
+// sound comes out, who is speaking and whose video there is to draw,
+// and how it holds up when the connection doesn't:
 // reconnecting, then back or lost. Plain state
-// and its rules, with the phone's parts (the microphone prompt, LiveKit,
-// the realtime socket) handed in, so it runs in a test without any of
-// them. CallProvider holds one above the router.
+// and its rules, with the phone's parts (the microphone's and the
+// camera's prompts, LiveKit, the realtime socket) handed in, so it runs
+// in a test without any of them. CallProvider holds one above the
+// router.
 
 import { LOUDSPEAKER, type Output, type OutputKind, sameList, sameOutput } from "./output";
 import { type Picture, samePictures } from "./video";
@@ -30,6 +31,13 @@ export type Call = {
   // meanwhile, but no tile on the Stage, which the roster draws.
   establishing: boolean;
   muted: boolean;
+  // Whether this phone's camera is on and sent to the room. Every call
+  // starts with it off, as it starts muted.
+  camera: boolean;
+  // Why the camera, asked for, did not come on or stay on: the system
+  // refused it, or anything else. The call goes on without it, and this
+  // is gone when the camera next comes on.
+  cameraFailure?: "permission" | "failed";
   // Where the sound comes out now. Every call starts on the loudspeaker,
   // and the phone says when it is anywhere else.
   output: Output;
@@ -38,9 +46,9 @@ export type Call = {
   outputs: OutputKind[];
   // The user IDs of whoever is speaking, this account's included.
   speaking: string[];
-  // The video there is to draw of everyone else in the room (video.ts):
-  // cameras that are on, and shared screens. Known only while in the
-  // call, and none of it is this account's own.
+  // The video there is to draw (video.ts): everyone else's cameras that
+  // are on and their shared screens, and this phone's own camera while
+  // it is on (`own`). Known only while in the call.
   pictures: Picture[];
 };
 
@@ -53,6 +61,15 @@ export type Connection = {
   // `ready` has settled, "" before.
   userId: () => string;
   setMuted: (muted: boolean) => Promise<void>;
+  // Turns this phone's camera on, the front one each time, and sends
+  // it; or stops sending it and lets the camera go. Rejects when it
+  // didn't come on. The picture itself is said with the others
+  // (onPictures).
+  setCamera: (on: boolean) => Promise<void>;
+  // Switches between the front camera and the back one while the camera
+  // is on. A switch that fails leaves the camera it was on; it rejects
+  // only when that could not be had back either, and the camera is off.
+  flipCamera: () => Promise<void>;
   // Moves the sound to one of the outputs listed (Android). Rejects
   // when it didn't move.
   chooseOutput: (kind: OutputKind) => Promise<void>;
@@ -86,10 +103,12 @@ export type ConnectionEvents = {
 export type CallDeps = {
   // Asks for the microphone, with the system's prompt the first time.
   askForMicrophone: () => Promise<boolean>;
+  // Asks for the camera, the same way.
+  askForCamera: () => Promise<boolean>;
   open: (room: CallRoom, events: ConnectionEvents) => Connection;
-  // Tells a server where this account is in voice; an empty channelId
-  // is "left".
-  report: (serverId: string, state: { channelId: string; muted: boolean }) => void;
+  // Tells a server where this account is in voice, and whether its
+  // microphone is muted and its camera on; an empty channelId is "left".
+  report: (serverId: string, state: { channelId: string; muted: boolean; camera: boolean }) => void;
   // PLACE_MS, for a test to shorten.
   placeMs?: number;
 };
@@ -106,6 +125,11 @@ export type CallHolder = {
   join: (room: CallRoom) => Promise<void>;
   leave: () => Promise<void>;
   toggleMute: () => Promise<void>;
+  // Turns the camera on, asking the system for it first, or off. A
+  // press while the last one is still at work is nothing.
+  toggleCamera: () => Promise<void>;
+  // Switches between the front and back cameras while the camera is on.
+  flipCamera: () => Promise<void>;
   // Moves the sound to one of the call's `outputs`. Nothing for one
   // that isn't among them.
   chooseOutput: (kind: OutputKind) => Promise<void>;
@@ -148,11 +172,21 @@ export function failureLine(call: Call | null, room: CallRoom): string {
   return call.failure === "lost" ? "Call ended. Try again." : "Couldn't join. Try again.";
 }
 
+// What a room's screen says, in the call there, of a camera that was
+// asked for and is not on, or "".
+export function cameraLine(call: Call | null, room: CallRoom): string {
+  if (!call || !sameRoom(call.room, room) || call.status !== "connected" || !call.cameraFailure) return "";
+  return call.cameraFailure === "permission" ? "Allow the camera to turn it on." : "Couldn't turn the camera on.";
+}
+
 // Whether a room's screen offers the way to the app's page in the
-// system's settings: a join there was refused the microphone, which the
-// system may not ask for a second time.
+// system's settings: a join there was refused the microphone, or the
+// call there the camera, which the system may not ask for a second
+// time.
 export function offersSettings(call: Call | null, room: CallRoom): boolean {
-  return !!call && sameRoom(call.room, room) && call.status === "failed" && call.failure === "microphone";
+  if (!call || !sameRoom(call.room, room)) return false;
+  if (call.status === "failed") return call.failure === "microphone";
+  return call.status === "connected" && call.cameraFailure === "permission";
 }
 
 // What the call's room's screen and the call bar say of a call whose
@@ -170,9 +204,9 @@ export function connectionLine(call: Call | null): string {
 const PLACE_MS = 1000;
 
 // Whether a change in the app's state leaves the call: going to the
-// background does, unless it is only the microphone prompt in front.
-export const leavesCall = (appState: string, askingForMicrophone: boolean) =>
-  appState === "background" && !askingForMicrophone;
+// background does, unless it is only the system's prompt for the
+// microphone or the camera in front.
+export const leavesCall = (appState: string, asking: boolean) => appState === "background" && !asking;
 
 export function createCall(deps: CallDeps): CallHolder {
   let call: Call | null = null;
@@ -200,7 +234,7 @@ export function createCall(deps: CallDeps): CallHolder {
 
   const report = () => {
     if (call?.status !== "connected") return;
-    deps.report(call.room.serverId, { channelId: call.room.channelId, muted: call.muted });
+    deps.report(call.room.serverId, { channelId: call.room.channelId, muted: call.muted, camera: call.camera });
   };
 
   // The server is yet to say this account is in the room: at once when
@@ -241,7 +275,7 @@ export function createCall(deps: CallDeps): CallHolder {
     const open = connection;
     connection = null;
     set(null);
-    if (was?.status === "connected") deps.report(was.room.serverId, { channelId: "", muted: was.muted });
+    if (was?.status === "connected") deps.report(was.room.serverId, { channelId: "", muted: was.muted, camera: false });
     if (open) await close(open);
     else await closing;
   };
@@ -255,8 +289,18 @@ export function createCall(deps: CallDeps): CallHolder {
     attempt += 1;
     forget();
     connection = null;
-    set({ ...was, status: "failed", failure: "lost", reconnecting: false, establishing: false, speaking: [], pictures: [] });
-    deps.report(was.room.serverId, { channelId: "", muted: was.muted });
+    set({
+      ...was,
+      status: "failed",
+      failure: "lost",
+      reconnecting: false,
+      establishing: false,
+      camera: false,
+      cameraFailure: undefined,
+      speaking: [],
+      pictures: [],
+    });
+    deps.report(was.room.serverId, { channelId: "", muted: was.muted, camera: false });
     await close(open);
   };
 
@@ -275,6 +319,7 @@ export function createCall(deps: CallDeps): CallHolder {
     const fresh = {
       room,
       muted: true,
+      camera: false,
       output: LOUDSPEAKER,
       outputs: [],
       speaking: [],
@@ -354,6 +399,67 @@ export function createCall(deps: CallDeps): CallHolder {
     if (connection === open) report();
   };
 
+  // The connections whose camera is being turned on or off or switched
+  // right now: the next press waits for that to finish by doing nothing.
+  const cameraBusy = new WeakSet<Connection>();
+
+  // The call's own camera stopped, or never came on, for a cause said.
+  const cameraFailed = (open: Connection, failure: Call["cameraFailure"]) => {
+    if (connection !== open || call?.status !== "connected") return;
+    const was = call.camera;
+    set({ ...call, camera: false, cameraFailure: failure });
+    if (was) report();
+  };
+
+  const toggleCamera = async () => {
+    const open = connection;
+    if (!open || call?.status !== "connected" || cameraBusy.has(open)) return;
+    cameraBusy.add(open);
+    try {
+      if (call.camera) {
+        set({ ...call, camera: false });
+        // Said before the room has heard, which a slow connection makes
+        // wait: the camera itself is let go at once, whatever the room
+        // makes of it.
+        report();
+        await open.setCamera(false).catch(() => {});
+        return;
+      }
+      const allowed = await deps.askForCamera().catch(() => false);
+      // The call ended under the prompt: its connection is closed, and
+      // there is nothing to turn on.
+      if (connection !== open || call?.status !== "connected") return;
+      if (!allowed) {
+        cameraFailed(open, "permission");
+        return;
+      }
+      try {
+        await open.setCamera(true);
+      } catch {
+        cameraFailed(open, "failed");
+        return;
+      }
+      if (connection !== open || call?.status !== "connected") return;
+      set({ ...call, camera: true, cameraFailure: undefined });
+      report();
+    } finally {
+      cameraBusy.delete(open);
+    }
+  };
+
+  const flipCamera = async () => {
+    const open = connection;
+    if (!open || call?.status !== "connected" || !call.camera || cameraBusy.has(open)) return;
+    cameraBusy.add(open);
+    try {
+      await open.flipCamera();
+    } catch {
+      cameraFailed(open, "failed");
+    } finally {
+      cameraBusy.delete(open);
+    }
+  };
+
   const chooseOutput = async (kind: OutputKind) => {
     const open = connection;
     if (!open || call?.status !== "connected" || !call.outputs.includes(kind)) return;
@@ -386,6 +492,8 @@ export function createCall(deps: CallDeps): CallHolder {
     join,
     leave: end,
     toggleMute,
+    toggleCamera,
+    flipCamera,
     chooseOutput,
     openOutputPicker,
     report: () => {
