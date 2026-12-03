@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { channelMute } from "./headerActions";
-import { muteWords, titleMenuCloseLabel, titleMenuFrame, titleMenuHint } from "./titleMenuRules";
+import { muteWords, pinnedRowLabel, titleMenuCloseLabel, titleMenuFrame, titleMenuHint } from "./titleMenuRules";
 
 describe("titleMenuFrame", () => {
   it("stands closed between the back button and a capsule of two", () => {
@@ -67,5 +67,16 @@ describe("muteWords", () => {
   it("says Muted for one its space mutes, whatever its own setting", () => {
     expect(muteWords(channelMute("channel", false, true))).toBe("Muted");
     expect(muteWords(channelMute("channel", true, true))).toBe("Muted");
+  });
+});
+
+describe("pinnedRowLabel", () => {
+  it("is the row's words until the count is known", () => {
+    expect(pinnedRowLabel(undefined)).toBe("Pinned messages");
+  });
+
+  it("says how many, none included", () => {
+    expect(pinnedRowLabel(3)).toBe("Pinned messages, 3");
+    expect(pinnedRowLabel(0)).toBe("Pinned messages, 0");
   });
 });

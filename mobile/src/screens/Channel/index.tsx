@@ -56,9 +56,10 @@ import SystemMenu from "./SystemMenu";
 import SystemRow from "./SystemRow";
 import TimePollForm from "./TimePollForm";
 import type { ChannelEngine } from "./channelEngine";
+import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
 import { newestToRead, readShown } from "./readPass";
-import { threadRoute } from "./routes";
+import { pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
 import { useFlash } from "./useFlash";
@@ -105,7 +106,9 @@ import { useScrollRetry } from "./useScrollRetry";
 // mutes the channel, or unmutes it, as its row's menu on the Spaces tab
 // does (shown muted, and inert, in a muted space). A channel's title
 // is a button that grows into its menu (TitleMenu, ChannelTitleMenu):
-// the topic, and Mute, Search and Copy link. The
+// the topic, Mute, Search and Copy link, and Pinned messages, which
+// pushes the channel's pins (screens/Pins), whose rows come back here
+// at their message. The
 // menu, the quote, the edit and the refusals are useMessageActions',
 // shared with the thread; the layout is ComposerDock's. What is held and
 // what each answer and event does to it is the channel log's
@@ -145,6 +148,7 @@ export default function Channel({
   spaceId,
   channelId,
   focusId,
+  focusAt,
   under,
 }: {
   server: SavedServer;
@@ -152,6 +156,10 @@ export default function Channel({
   channelId: string;
   // The message to open at, from the route.
   focusId?: string;
+  // Which ask to open at it this is, from the route where it gives
+  // one (the pins list): the same message asked for again is gone to
+  // again.
+  focusAt?: string;
   // How far down a header drawn by the screen around this one reaches.
   under?: number;
 }) {
@@ -188,7 +196,7 @@ export default function Channel({
   // log. Another channel starts afresh.
   const marked = useRef("");
   const landed = useRef(false);
-  const jumped = useRef<{ engine: ChannelEngine; id: string } | null>(null);
+  const jumped = useRef<FocusAsk | null>(null);
   const shownChannel = useRef(channelId);
   if (shownChannel.current !== channelId) {
     shownChannel.current = channelId;
@@ -229,6 +237,11 @@ export default function Channel({
       pushOnce(() =>
         router.push({ pathname: "/s/[id]/space/[spaceId]/search", params: { id: server.id, spaceId, c: channelId } }),
       ),
+    [pushOnce, router, server.id, spaceId, channelId],
+  );
+  // The channel's pinned messages.
+  const openPins = useCallback(
+    () => pushOnce(() => router.push(pinsRoute(server.id, spaceId, channelId))),
     [pushOnce, router, server.id, spaceId, channelId],
   );
   const openThread = useCallback((message: Message) => pushThread(message.id), [pushThread]);
@@ -308,14 +321,16 @@ export default function Channel({
       }),
     [engine, notify, pushThread],
   );
-  // Opening at a message, once per message on the log shown (the search
-  // dismissing to this screen changes the param on it, rather than
-  // mounting it again).
+  // Opening at a message, once per ask on the log shown (focusAsk; the
+  // search or the pins list dismissing to this screen changes the
+  // params on it, rather than mounting it again).
   useEffect(() => {
-    if (!focusId || (jumped.current?.engine === engine && jumped.current.id === focusId)) return;
-    jumped.current = { engine, id: focusId };
+    if (!focusId) return;
+    const ask = { engine, id: focusId, at: focusAt };
+    if (sameAsk(jumped.current, ask)) return;
+    jumped.current = ask;
     jumpToMessage(focusId);
-  }, [focusId, engine, jumpToMessage]);
+  }, [focusId, focusAt, engine, jumpToMessage]);
   // Where the log says to land, once this screen is the one on top: at
   // the bottom (the newest page back), or on a row, scrolled to the
   // middle and ringed for a moment. Explicit after a replaced range,
@@ -566,6 +581,7 @@ export default function Channel({
                     channel={header.channel}
                     mute={mute}
                     search={search}
+                    pins={header.space ? { origin: server.origin, token, onPress: openPins } : undefined}
                     link={channelLink(server.origin, spaceId, channelId)}
                     onCopyFailed={actions.linkNotCopied}
                     close={close}

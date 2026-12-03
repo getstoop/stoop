@@ -27,7 +27,7 @@ import { useTheme } from "../../../theme";
 // (src/call/OpenCallRoom.tsx).
 export const unstable_settings = { anchor: "(tabs)" };
 
-// A channel, a voice room, a conversation and a thread draw their own
+// A channel, its pinned messages, a voice room, a conversation and a thread draw their own
 // header, with no navigation bar: a back button, the title's pill and
 // the screen's buttons floating over the list, as the composer floats over its foot
 // (screens/Channel/ScreenHeader). The stack's own way back still works:
@@ -60,6 +60,7 @@ export default function ServerLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="space/[spaceId]/channel/[channelId]/index" options={floating} />
           <Stack.Screen name="space/[spaceId]/channel/[channelId]/thread/[rootId]" options={floating} />
+          <Stack.Screen name="space/[spaceId]/channel/[channelId]/pins" options={floating} />
           <Stack.Screen name="space/[spaceId]/voice/[channelId]" options={floating} />
           <Stack.Screen name="dm/[channelId]/index" options={floating} />
           <Stack.Screen name="dm/[channelId]/thread/[rootId]" options={floating} />
