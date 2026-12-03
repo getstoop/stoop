@@ -223,6 +223,19 @@ export function MicIcon({ color, size = 18 }: IconProps) {
   );
 }
 
+// Two arrows pulling apart to opposite corners: opens what it is on
+// to the full screen.
+export function ExpandIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Path d="M14 4h6v6" />
+      <Path d="M20 4l-7 7" />
+      <Path d="M10 20H4v-6" />
+      <Path d="M4 20l7-7" />
+    </Stroke>
+  );
+}
+
 // A handset laid down: leaving a call.
 export function HangUpIcon({ color, size = 18 }: IconProps) {
   return (

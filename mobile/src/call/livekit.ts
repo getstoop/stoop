@@ -37,8 +37,8 @@ import { drawn, pictures } from "./video";
 // A video track is subscribed to as it is published, but LiveKit's
 // server sends it only while a view on this phone draws it, in the
 // layer that view's size needs. So a picture nobody is looking at (the
-// room's screen left or covered, its Chat showing, a shared screen the
-// Stage doesn't draw yet) costs no bandwidth and no decoding.
+// room's screen left or covered, its Chat showing, a shared screen
+// behind its owner's tile) costs no bandwidth and no decoding.
 //
 // The size is LiveKit's adaptive stream, as web's room runs: its view
 // reports how big it is drawn. Whether a track is sent at all is the
@@ -58,7 +58,13 @@ export type PictureTrack = {
   // Says a view draws the picture, and returns the way to say it has
   // stopped. The track is sent while at least one does.
   draw: () => () => void;
+  // Where the track came among those of this connection, counting up
+  // (video.ts lists pictures by it).
+  order: number;
 };
+
+// A publication's picture track and its place, as video.ts reads them.
+const pictureOrder = (track: PictureTrack | undefined) => ({ track, order: track?.order });
 
 // LiveKit's reasons for a disconnect that are the server taking this
 // account out of the room: removed from it, the room deleted, or this
@@ -197,6 +203,7 @@ export function openConnection(origin: string, room: CallRoom, events: Connectio
   // by hand takes that over from adaptive stream for good, which still
   // picks the layer.
   const pictureTracks = new WeakMap<object, PictureTrack>();
+  let pictureCount = 0;
   const pictureTrack = (participant: RemoteParticipant, publication: RemoteTrackPublication) => {
     const track = publication.track;
     if (publication.kind !== Track.Kind.Video || !track) return undefined;
@@ -208,6 +215,7 @@ export function openConnection(origin: string, room: CallRoom, events: Connectio
         publication,
         source: publication.source,
         draw: drawn((sent) => publication.setEnabled(sent)),
+        order: ++pictureCount,
       };
       pictureTracks.set(track, known);
     }
@@ -230,7 +238,8 @@ export function openConnection(origin: string, room: CallRoom, events: Connectio
             kind: publication.kind,
             source: publication.source,
             isMuted: publication.isMuted,
-            track: publication.track === gone ? undefined : pictureTrack(participant, publication),
+            dimensions: publication.dimensions,
+            ...pictureOrder(publication.track === gone ? undefined : pictureTrack(participant, publication)),
           })),
         })),
       ),

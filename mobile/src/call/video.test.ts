@@ -49,6 +49,36 @@ describe("the call's pictures", () => {
     ).toEqual([]);
   });
 
+  it("lists pictures in the order their tracks arrived, whoever the room lists first", () => {
+    const found = pictures([
+      { identity: "priya", publications: [{ ...screen(desk), order: 3 }, { ...camera(face), order: 1 }] },
+      { identity: "theo", publications: [{ ...screen(other), order: 2 }] },
+    ]);
+    expect(found.map((picture) => `${picture.userId}:${picture.source}`)).toEqual([
+      "priya:camera",
+      "theo:screen",
+      "priya:screen",
+    ]);
+  });
+
+  it("says a picture's shape when the room knows the size it was published at", () => {
+    const found = pictures([
+      {
+        identity: "priya",
+        publications: [
+          { ...screen(desk), dimensions: { width: 1920, height: 1080 } },
+          { ...camera(face), dimensions: { width: 0, height: 0 } },
+        ],
+      },
+    ]);
+    expect(pictureOf(found, "priya", "screen")?.aspect).toBeCloseTo(16 / 9);
+    expect(pictureOf(found, "priya", "camera")?.aspect).toBeUndefined();
+    const reshaped = pictures([
+      { identity: "priya", publications: [{ ...screen(desk), dimensions: { width: 800, height: 800 } }, camera(face)] },
+    ]);
+    expect(samePictures(found, reshaped)).toBe(false);
+  });
+
   it("takes one picture per person and source", () => {
     expect(pictures([{ identity: "priya", publications: [camera(face), camera(other)] }])).toEqual([
       { userId: "priya", source: "camera", track: face },

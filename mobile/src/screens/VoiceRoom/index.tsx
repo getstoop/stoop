@@ -8,7 +8,7 @@ import { setChannelMuted } from "../../api/channels";
 import { errorText } from "../../api/errors";
 import { useCall, useCallActions } from "../../call/CallProvider";
 import { connectionLine, failureLine, footState, offersSettings } from "../../call/call";
-import type { Picture } from "../../call/video";
+import { type Picture, pictureOf } from "../../call/video";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useVoiceRoster } from "../../realtime/RealtimeProvider";
 import { inRoom } from "../../realtime/voice";
@@ -20,6 +20,7 @@ import EdgeBlur from "../Channel/EdgeBlur";
 import EdgeFade from "../Channel/EdgeFade";
 import { channelMute } from "../Channel/headerActions";
 import ScreenHeader, { useHeaderClearance, useHeaderReach } from "../Channel/ScreenHeader";
+import ShareScreen from "./ShareScreen";
 import Stage from "./Stage";
 import StageFoot from "./StageFoot";
 import OutputSheet from "./OutputSheet";
@@ -41,7 +42,9 @@ import VoiceTitle from "./VoiceTitle";
 // holds above this screen (src/call): the foot then offers Mute,
 // Output and Leave, this account is a tile like anyone, through the
 // roster, whoever is speaking wears a ring, and anyone else whose
-// camera is on is its picture in their tile. Leaving the screen
+// camera is on is its picture in their tile. A screen someone shares is
+// on top of the Stage, and a press shows it full screen (ShareScreen).
+// Leaving the screen
 // keeps the call, and coming back finds it. While the call's connection
 // is being tried again the foot says "Reconnecting…" over the controls
 // ("Establishing connection…" while the server has yet to place it),
@@ -94,11 +97,16 @@ export default function VoiceRoom({
   // the search) leaves the Stage mounted under it: so the tiles go back
   // to avatars while this screen is not the one in front.
   const focused = useIsFocused();
+  const pictures = inCall && call && focused ? call.pictures : NO_PICTURES;
+  // Whose shared screen is shown full screen (ShareScreen).
+  const [watching, setWatching] = useState<string | null>(null);
   // The Output control's list, where the app draws it (LISTS_OUTPUTS).
   const [choosingOutput, setChoosingOutput] = useState(false);
   // A call that ends under the open list takes the list with it, and
   // the next call doesn't open one nobody asked for.
   if (choosingOutput && !inCall) setChoosingOutput(false);
+
+  const closeShare = useCallback(() => setWatching(null), []);
 
   // The side shown. A message to open at, also one named while the
   // room is already up (the search going back to it), shows Chat.
@@ -108,6 +116,11 @@ export default function VoiceRoom({
     openedAt.current = focusId;
     if (focusId) setSide("chat");
   }
+  // The share ending, or the call, takes the full screen away with it,
+  // and so does Chat taking the Stage's place under it (a message
+  // opened from outside).
+  const watched = watching && side === "call" ? pictureOf(pictures, watching, "screen") : undefined;
+  if (watching && !watched) setWatching(null);
   const show = (next: Side) => {
     if (next === side) return;
     Keyboard.dismiss();
@@ -196,7 +209,10 @@ export default function VoiceRoom({
     <Stage
       people={people}
       speaking={inCall && call ? call.speaking : NOBODY}
-      pictures={inCall && call && focused ? call.pictures : NO_PICTURES}
+      // Full screen covers the Stage, which draws nothing meanwhile:
+      // only the share shown is received.
+      pictures={watched ? NO_PICTURES : pictures}
+      onWatch={setWatching}
       origin={server.origin}
       token={view.token}
       top={clearance}
@@ -244,6 +260,15 @@ export default function VoiceRoom({
             onLeave={() => void leave()}
             onHeight={setFootHeight}
           />
+          {watched && (
+            <ShareScreen
+              share={watched}
+              name={people?.find((person) => person.userId === watched.userId)?.name ?? "Someone"}
+              muted={!!call?.muted}
+              onToggleMute={() => void toggleMic()}
+              onClose={closeShare}
+            />
+          )}
           {choosingOutput && inCall && call && (
             <OutputSheet
               outputs={call.outputs}
