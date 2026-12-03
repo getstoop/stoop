@@ -284,7 +284,10 @@ The Room runs with `adaptiveStream` and `dynacast`. Cameras capture at
 15 fps with `contentHint: "detail"`. A tile therefore only receives the
 layer its rendered size needs, and a layer nobody is watching is not sent
 at all — which on a home upstream is the difference between a call working
-and not.
+and not. `adaptiveStream` runs with `pixelDensity: "screen"`, so "rendered
+size" is real pixels: on a 2x display a shared screen no longer gets the
+half-size layer stretched over the tile (camera tiles ask for more there,
+too).
 
 ### Stage layout
 

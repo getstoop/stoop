@@ -356,7 +356,10 @@ export async function joinVoice(spaceId: string, channelId: string) {
   // adaptiveStream: a tile only receives the layer it displays; dynacast:
   // a layer nobody displays isn't sent at all. Cameras capture at 1080p
   // with 360p / 180p simulcast layers for the tile strip; a screen share
-  // is 1080p at 15 fps (text, not motion).
+  // is 1080p at 15 fps (text, not motion). pixelDensity "screen" makes
+  // the requested layer follow the tile's real pixels: the default only
+  // counts devicePixelRatio above 2, so on a 2x screen a spotlight 960
+  // CSS px wide asked for the half-size layer and stretched it.
   // webAudioMix: remote audio through an AudioContext and a gain node per
   // track, with our chain in front of it (attachAudio). The context is
   // ours so the chain's nodes come from the one the tracks use. LiveKit
@@ -371,7 +374,7 @@ export async function joinVoice(spaceId: string, channelId: string) {
   // mid-call (a headset pulled, a phone call) brings the chip back too.
   const ctx = new AudioContext({ latencyHint: "interactive" });
   const r = new Room({
-    adaptiveStream: true,
+    adaptiveStream: { pixelDensity: "screen" },
     dynacast: true,
     webAudioMix: { audioContext: ctx },
     videoCaptureDefaults: { resolution: lk.VideoPresets.h1080.resolution },
