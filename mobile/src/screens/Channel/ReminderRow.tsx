@@ -1,9 +1,13 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
-import { memo } from "react";
+import { memo, useContext, useMemo } from "react";
 import { type AccessibilityActionEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { authorName } from "../../api/authors";
+import { ChannelLinksContext } from "../../components/MessageBody/channelLinks";
+import type { BodyContext } from "../../components/MessageBody/context";
+import { mentionWords, spoken, tokenLine } from "../../components/MessageBody/lines";
+import Paragraph from "../../components/MessageBody/Paragraph";
 import { type Theme, tokens, useTheme } from "../../theme";
 import { messageTime } from "./messageTime";
 
@@ -16,24 +20,31 @@ const GAP = 10;
 const HEAD = 20;
 // The screen reader's way to the menu a long press opens.
 const MENU_ACTION = { name: "longpress", label: "Reminder actions" };
+const NO_PATHS: ReadonlySet<string> = new Set();
+const NOTHING = () => {};
 
 // A delivered reminder (docs/architecture/messaging.md → Reminders), a
 // system row with a look of its own so it is seen, as web's ReminderRow:
 // a bare bell in the accent where an avatar goes, "Reminder from" and
 // the name of who set it, and the time on the head line, and the text
-// under it at a message's size in full ink, as plain text exactly as
-// typed: no Markdown, no mention, and a link is not made one. It never
+// under it at a message's size in full ink, as typed: no Markdown, and a
+// link is not made one, but each mention token the server kept in it is
+// drawn as a message's mention is (MessageBody's Paragraph: a pill, the
+// reader's own filled, @channel and @here when the row carries them, a
+// channel link that opens the channel), and read as its words. It never
 // runs on from the rows round it (core/grouping). A long press opens its
 // menu (ReminderMenu: Copy text, and Delete for whoever may); a screen
 // reader hears it as one element, with that menu as an action. On the
 // menu's card (`card`) it is drawn again with the time's day.
 export default memo(function ReminderRow({
   message,
+  myUserId,
   flashed = false,
   onLongPress,
   card = false,
 }: {
   message: Message;
+  myUserId: string;
   // A jump landed on it.
   flashed?: boolean;
   onLongPress?: (message: Message) => void;
@@ -45,12 +56,29 @@ export default memo(function ReminderRow({
   const name = authorName(message.author);
   const created = message.createdAt ? timestampDate(message.createdAt) : undefined;
   const time = created ? messageTime(created, card) : "";
-  const hold = onLongPress && (() => onLongPress(message));
+  const hold = useMemo(() => onLongPress && (() => onLongPress(message)), [onLongPress, message]);
+  const links = useContext(ChannelLinksContext);
+  const lines = useMemo(() => [tokenLine(message.content)], [message.content]);
+  const words = spoken(lines, () => false, "", (ref) => mentionWords(ref, links?.channels));
+  const body: BodyContext = useMemo(
+    () => ({
+      myUserId,
+      mentionsEntireChannel: message.mentionsEntireChannel,
+      mentionsHere: message.mentionsHere,
+      compact: card,
+      place: card ? "menuCard" : "row",
+      onLongPress: hold,
+      // Not Markdown, so never a spoiler.
+      shown: NO_PATHS,
+      reveal: NOTHING,
+    }),
+    [myUserId, message.mentionsEntireChannel, message.mentionsHere, card, hold],
+  );
   return (
     <Pressable
       onLongPress={hold}
       accessible
-      accessibilityLabel={[`Reminder from ${name}`, time, message.content].filter(Boolean).join(", ")}
+      accessibilityLabel={[`Reminder from ${name}`, time, words].filter(Boolean).join(", ")}
       accessibilityHint={hold ? `Has a ${MENU_ACTION.label} action` : undefined}
       accessibilityActions={hold ? [MENU_ACTION] : undefined}
       onAccessibilityAction={(event: AccessibilityActionEvent) => {
@@ -74,9 +102,7 @@ export default memo(function ReminderRow({
           </Text>
           {time !== "" && <Text style={styles.time}>{time}</Text>}
         </View>
-        <Text style={styles.text} selectable={false}>
-          {message.content}
-        </Text>
+        {message.content !== "" && <Paragraph lines={lines} indent={0} body={body} />}
       </View>
     </Pressable>
   );
@@ -149,11 +175,6 @@ function makeStyles(theme: Theme) {
     time: {
       color: theme.textMuted,
       fontSize: tokens.textSm,
-    },
-    text: {
-      color: theme.text,
-      fontSize: tokens.textBody,
-      lineHeight: tokens.textBody * tokens.leadingBody,
     },
   });
 }

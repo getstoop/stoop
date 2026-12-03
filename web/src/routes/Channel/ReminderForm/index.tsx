@@ -30,8 +30,8 @@ import {
   withCustom,
   withText,
 } from "../../../core/reminderForm";
+import { openingForm } from "../../../core/reminderText";
 import { notice } from "../../../stores/dialogs";
-import { openingForm } from "./opening";
 import { type ReminderMentions, ReminderText } from "./ReminderText";
 import { WhenField } from "./WhenField";
 

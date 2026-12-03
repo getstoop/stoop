@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { type CommandPlace, parseCommand } from "../../../core/commands";
-import {
-  mentionGroups,
-  mentionMembers,
-  withTypedMentions,
-} from "../../../core/mentions";
-import type { Group } from "../../../gen/stoop/chat/v1/group_pb";
-import type { Member } from "../../../gen/stoop/chat/v1/member_pb";
-import { openingForm } from "./opening";
+import type { Group } from "../gen/stoop/chat/v1/group_pb";
+import type { Member } from "../gen/stoop/chat/v1/member_pb";
+import { type CommandPlace, parseCommand } from "./commands";
+import { mentionGroups, mentionMembers, withTypedMentions } from "./mentions";
+import { insideCodeOrSpoiler, openingForm } from "./reminderText";
 
 const SAM = "11111111-1111-4111-8111-111111111111";
 const DESIGN = "22222222-2222-4222-8222-222222222222";
@@ -80,5 +76,22 @@ describe("openingForm", () => {
 
   it("opens empty with nothing picked", () => {
     expect(openingForm("")).toMatchObject({ form: { text: "" }, picked: [] });
+  });
+});
+
+describe("insideCodeOrSpoiler", () => {
+  it("is in code or a spoiler still open", () => {
+    expect(insideCodeOrSpoiler("see `@sa")).toBe(true);
+    expect(insideCodeOrSpoiler("see ||@sa")).toBe(true);
+    expect(insideCodeOrSpoiler("see `x` and @sa")).toBe(false);
+    expect(insideCodeOrSpoiler("see ||x|| and @sa")).toBe(false);
+  });
+
+  it("takes no marker from code or an escape", () => {
+    expect(insideCodeOrSpoiler("Check `||` with @sa")).toBe(false);
+    expect(insideCodeOrSpoiler("a \\` b @sa")).toBe(false);
+    expect(insideCodeOrSpoiler("a \\|| b @sa")).toBe(false);
+    expect(insideCodeOrSpoiler("Compare a || b with @sa")).toBe(false);
+    expect(insideCodeOrSpoiler("||secret || @sa")).toBe(true);
   });
 });
