@@ -18,6 +18,7 @@ import {
   reminderRefusal,
   reminderRequest,
   reminderSetText,
+  reminderTextLength,
   reminderTextProblemText,
   reminderTimeProblem,
   reminderTimeProblemText,
@@ -217,6 +218,9 @@ describe("reminderTimeProblem", () => {
   });
 });
 
+const sam = "<@u:11111111-1111-4111-8111-111111111111:sam>";
+const general = "<#22222222-2222-4222-8222-222222222222:general>";
+
 describe("checkReminderForm", () => {
   const now = at(2026, 11, 24, 16, 10, 0);
   const filled = (form: ReminderForm) => withText(form, "Order the pizza");
@@ -283,6 +287,32 @@ describe("checkReminderForm", () => {
       at: at(2026, 12, 2, 9, 0),
       canSet: true,
     });
+  });
+
+  it("counts a mention as its reader sees it", () => {
+    const check = (text: string) =>
+      checkReminderForm(
+        withChoice(withText(newReminderForm(), text), "1h"),
+        now,
+      );
+    // @sam: four characters, not the token's forty-odd.
+    expect(reminderTextLength(` ${sam} `)).toBe(4);
+    expect(reminderTextLength(`Call ${sam} in ${general}`)).toBe(
+      "Call @sam in #general".length,
+    );
+    expect(check(`${"a".repeat(196)}${sam}`).text).toBeNull();
+    expect(check(`${"a".repeat(197)}${sam}`).text).toBe("long");
+    expect(check(sam).canSet).toBe(true);
+  });
+
+  it("opens cut by the shown length, never through a token", () => {
+    expect(newReminderForm(`Call ${sam}`).text).toBe(`Call ${sam}`);
+    expect(newReminderForm(`${"a".repeat(196)}${sam}`).text).toBe(
+      `${"a".repeat(196)}${sam}`,
+    );
+    expect(newReminderForm(`${"a".repeat(197)}${sam} more`).text).toBe(
+      "a".repeat(197),
+    );
   });
 
   it("keeps the picked time while a preset is chosen", () => {

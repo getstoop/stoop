@@ -120,6 +120,7 @@ export default function ConversationTitleMenu({
               key={row}
               words="Close conversation"
               icon={<CloseIcon color={theme.textMuted} size={22} />}
+              chevron={false}
               busy={waiting === "close"}
               disabled={waiting !== null}
               onPress={onCloseConversation}
@@ -131,6 +132,7 @@ export default function ConversationTitleMenu({
               words={blockLabel(blockName(dm, myUserId))}
               icon={<BlockIcon color={theme.danger} size={22} />}
               danger
+              chevron={false}
               busy={waiting === "block"}
               disabled={waiting !== null}
               onPress={onBlock}

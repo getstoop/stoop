@@ -345,7 +345,7 @@ func (s *Service) dmLastMessages(ctx context.Context, messageIDs []string, autho
 		if msg.FirstFileID != "" {
 			fileIDs = append(fileIDs, msg.FirstFileID)
 		}
-		if !typedAsIs(msg.Kind) {
+		if holdsTokens(msg.Kind) {
 			contents = append(contents, msg.Content)
 		}
 	}

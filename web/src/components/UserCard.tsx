@@ -1,24 +1,19 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { ConnectError } from "@connectrpc/connect";
-import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { setBlocked, useBlocked } from "../api/blocks";
-import { openDirectMessage } from "../api/dms";
-import { errorText } from "../api/errors";
-import { useMe, useMember, useSpaces, useUserProfile } from "../api/queries";
-import { isBot } from "../core/identity";
-import { mentionToken } from "../core/mentions";
-import { canManageMembers, roleLabel } from "../core/permissions";
+import { useMember, useUserProfile } from "../api/queries";
+import { roleLabel } from "../core/permissions";
 import { presenceClass, presenceLabel } from "../core/presence";
-import { InstanceRole } from "../gen/stoop/auth/v1/auth_pb";
 import { useAnchoredCard } from "../hooks/useAnchoredCard";
+import { useUserActions } from "../hooks/useUserActions";
 import { useConnectionStore } from "../stores/connection";
-import { confirm, notice } from "../stores/dialogs";
 import { Avatar } from "./Avatar";
+import { BioText } from "./BioText";
 import { BotMark } from "./BotMark";
 import { DeletedMark } from "./DeletedMark";
-import { DotsMenu, type MenuItem } from "./DotsMenu";
+import { DotsMenu } from "./DotsMenu";
 import { ChatBubbleIcon, PencilIcon } from "./Icons";
+import { ProfileLink } from "./ProfileLink";
 
 // A small profile card, anchored below the element that opened it. Who
 // they are comes from GetUserProfile, so it is the same in a space and in
@@ -27,8 +22,9 @@ import { ChatBubbleIcon, PencilIcon } from "./Icons";
 // date) comes from the membership, which a DM (spaceId "") has none of.
 // Message is the one most people came for, so it is the button; on your
 // own card it opens your notes, the conversation with only you in it, and
-// sits quietly beside Edit profile. The rest (copy a mention, manage,
-// block) wait in a ⋮ menu beside them.
+// sits quietly beside Edit profile. View profile, and the face and name
+// at the top, lead to their profile page. The rest (copy a mention,
+// manage, block) wait in a ⋮ menu beside them (hooks/useUserActions.ts).
 export function UserCard({
   spaceId,
   userId,
@@ -48,98 +44,13 @@ export function UserCard({
   const navigate = useNavigate();
   const isOnline = useConnectionStore((s) => s.online.has(userId));
   const dnd = useConnectionStore((s) => s.dnd[userId]);
-  const { data: me } = useMe();
-  const { data: spaces } = useSpaces();
-  const queryClient = useQueryClient();
   const { ref, style } = useAnchoredCard(anchor, onClose);
-  const space = spaces?.find((s) => s.id === spaceId);
-  const isSelf = me?.id === userId;
-  const { data: blocked } = useBlocked();
-  const isBlocked = !!blocked?.some((u) => u.id === userId);
-  const name = profile?.displayName || profile?.username || "them";
-  // A bot can't be messaged, and has no presence; its face and bio are
-  // an instance admin's to set, under Integrations.
-  const bot = isBot(profile?.kind);
-  const instanceAdmin = me?.role === InstanceRole.ADMIN;
-  // Roles, kicks and bans are not on this card: they live in the space's
-  // settings, where each one is spelled out. Managers get a link there.
-  const canManage = !!space && !isSelf && canManageMembers(space);
-
-  const message = async () => {
-    try {
-      // Nobody else named is the reader's own notes.
-      const id = await openDirectMessage(queryClient, isSelf ? [] : [userId]);
-      onClose();
-      navigate({ to: "/dm/$channelId", params: { channelId: id } });
-    } catch (err) {
-      notice({ title: "Couldn't start a conversation", body: errorText(err) });
-    }
-  };
-  const toggleBlock = async () => {
-    if (
-      !isBlocked &&
-      !(await confirm({
-        title: `Block ${name}?`,
-        body: "No direct messages either way, and no alerts from them. You can undo this from your profile.",
-        action: "Block",
-        danger: true,
-      }))
-    )
-      return;
-    try {
-      await setBlocked(queryClient, userId, !isBlocked);
-    } catch (err) {
-      notice({ title: "Couldn't block", body: errorText(err) });
-    }
-  };
-  // On the clipboard, or a notice; false keeps the menu from saying
-  // "Copied!" over a failure.
-  const copyMention = async () => {
-    if (!profile) return false;
-    try {
-      await navigator.clipboard.writeText(
-        mentionToken({
-          kind: "person",
-          id: userId,
-          handle: profile.username.toLowerCase(),
-        }),
-      );
-      return true;
-    } catch {
-      notice({ title: "Couldn't copy to the clipboard" });
-      return false;
-    }
-  };
-
-  const items: MenuItem[] = [
-    { label: "Copy mention", onSelect: copyMention, done: "Copied!" },
-  ];
-  if (bot && instanceAdmin)
-    items.push({
-      label: "Manage this bot in Server admin",
-      onSelect: () => {
-        onClose();
-        navigate({ to: "/admin", search: { tab: "integrations" } });
-      },
-    });
-  if (canManage)
-    items.push({
-      label: "Manage members in space settings",
-      onSelect: () => {
-        onClose();
-        navigate({
-          to: "/s/$spaceId/settings",
-          params: { spaceId },
-          search: { tab: "members" },
-        });
-      },
-    });
-  if (!isSelf)
-    items.push({
-      label: isBlocked ? "Unblock" : "Block",
-      onSelect: toggleBlock,
-      danger: !isBlocked,
-    });
+  const { isSelf, bot, name, message, items } = useUserActions({
+    spaceId,
+    userId,
+    profile,
+    beforeLeaving: onClose,
+  });
 
   return (
     <div
@@ -157,7 +68,13 @@ export function UserCard({
       )}
       {profile && (
         <>
-          <div className="user-card-header">
+          <ProfileLink
+            spaceId={spaceId}
+            userId={userId}
+            self={isSelf}
+            className="user-card-header"
+            onClick={onClose}
+          >
             <Avatar
               name={profile.displayName || profile.username}
               fileId={profile.avatarFileId}
@@ -186,8 +103,12 @@ export function UserCard({
                 )}
               </span>
             </div>
-          </div>
-          {profile.bio && <p className="user-card-bio">{profile.bio}</p>}
+          </ProfileLink>
+          {profile.bio && (
+            <p className="user-card-bio">
+              <BioText bio={profile.bio} />
+            </p>
+          )}
           {member && (
             <div className="user-card-meta">
               <div className="user-card-badges">
@@ -217,6 +138,17 @@ export function UserCard({
                 Message
               </button>
             )}
+            {!isSelf && !profile.deleted && (
+              <ProfileLink
+                spaceId={spaceId}
+                userId={userId}
+                self={false}
+                className="view-profile-button"
+                onClick={onClose}
+              >
+                View profile
+              </ProfileLink>
+            )}
             {isSelf && spaceId && (
               <button
                 type="button"
@@ -233,7 +165,8 @@ export function UserCard({
                 className="primary message-button edit-profile-button"
                 onClick={() => {
                   onClose();
-                  navigate({ to: "/profile" });
+                  // Straight to the fields, not the page that shows them.
+                  navigate({ to: "/profile", search: { edit: true } });
                 }}
               >
                 <PencilIcon />

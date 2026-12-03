@@ -22,22 +22,21 @@ describe("what a read clears", () => {
     expect(clears(read, { ...inChannel, channelId: "other" })).toBe(false);
   });
 
+  it("is everything in a channel that has gone, its thread replies too", () => {
+    const read = { serverId: "a", goneChannelId: "general" };
+    expect(clears(read, inChannel)).toBe(true);
+    expect(clears(read, inThread)).toBe(true);
+    expect(clears(read, { ...inChannel, channelId: "other" })).toBe(false);
+    expect(clears(read, { ...inThread, channelId: "other" })).toBe(false);
+    expect(clears({ ...read, serverId: "b" }, inChannel)).toBe(false);
+    expect(clears({ ...read, serverId: "b" }, inThread)).toBe(false);
+  });
+
   it("leaves a direct message's thread notification when its conversation is read", () => {
     const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
     const read = { serverId: "a", channelId: "d1" };
     expect(clears(read, dm)).toBe(true);
     expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" })).toBe(false);
-  });
-
-  it("is everything in a conversation that has gone, its threads' replies too", () => {
-    const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
-    const reply = { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" };
-    const gone = { serverId: "a", goneChannelId: "d1" };
-    expect(clears(gone, dm)).toBe(true);
-    expect(clears(gone, reply)).toBe(true);
-    expect(clears(gone, { ...dm, channelId: "d2" })).toBe(false);
-    expect(clears(gone, { ...reply, channelId: "d2" })).toBe(false);
-    expect(clears({ serverId: "b", goneChannelId: "d1" }, reply)).toBe(false);
   });
 
   it("is the thread's notifications for a thread", () => {

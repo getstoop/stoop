@@ -18,6 +18,8 @@ export const BODY_INSETS = {
   // A search result (screens/Search/ResultRow): laid out as a channel's
   // row, the same margin, padding, avatar and gap.
   search: 2 * (8 + 8) + 36 + 10,
+  // A pinned message (screens/Pins/PinRow): the same again.
+  pins: 2 * (8 + 8) + 36 + 10,
 } as const;
 
 export type BodyPlace = keyof typeof BODY_INSETS;

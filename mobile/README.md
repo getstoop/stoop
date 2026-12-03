@@ -228,7 +228,21 @@ import a screen; the screens themselves live in `src/screens`, so
   waiting and its "muted by its space"; Search, the header's; and Copy
   link, the channel's link as its row's menu on the Spaces tab copies
   it, with a refusal said in the channel's notice. Search and Copy link
-  close the menu. Where the card stands and what it says are
+  close the menu. Under the buttons, ruled off as a sheet's rows are,
+  is the Pinned messages row (`PinnedRow.tsx`): a pin, the words, how
+  many the channel keeps and a chevron; it closes the menu and pushes
+  the channel's pins (below). Nothing the channel's screen holds says
+  how many pins there are, so the row is drawn at once without the
+  number, the list is asked for as the menu opens, and the number
+  shows when it answers (0 included; none if the request fails). The
+  card never waits for it, and the row is the same height either way.
+  Under it, the same row (`TitleMenuRow.tsx`, which both are), is
+  Members: people, the word, the count the title shows (the header's
+  `memberCount`, so nothing is asked for it) and a chevron; it closes
+  the menu and pushes who is in the channel (below). A private
+  channel's menu ends with Leave channel (below), the same row in the
+  danger colour with no chevron.
+  Where the card stands and what it says are
   `titleMenuRules.ts`. A conversation's (`useConversationMenu.tsx`,
   `ConversationTitleMenu.tsx`; "conversation menu" to a screen reader)
   is one muted line, the other person's presence in words and their
@@ -236,8 +250,8 @@ import a screen; the screens themselves live in `src/screens`, so
   card opens at its full height; either left out when not known), or
   everyone a group holds by name; two equal buttons, Mute or Unmute
   (the header's bell) and Copy link (the conversation's link, as its
-  row's menu on the Messages tab copies it); and rows the card's width
-  across (`TitleMenuRow.tsx`): for one other person View profile,
+  row's menu on the Messages tab copies it); and the channel's kind of
+  row (`TitleMenuRow.tsx`): for one other person View profile,
   Close conversation and Block, in the danger colour (no Block of an
   account the server has no record of, which it could not block; a
   deleted account can be); for a group
@@ -888,8 +902,135 @@ import a screen; the screens themselves live in `src/screens`, so
   composer with the server's reason. A pinned message says "Pinned"
   with a small pin over its byline (`MessageRow`), as web's eyebrow
   does, in a channel and in a thread alike; a screen reader hears it
-  before the name. There is no list of a channel's pins on the phone
-  yet, and no pin in the header: those are follow-ups.
+  before the name.
+- Pinned messages, in the channel's title menu, pushes the channel's
+  pins (`s/[id]/space/[spaceId]/channel/[channelId]/pins`,
+  `src/screens/Pins`): web's pins panel as a screen, for every member
+  of a space channel (a direct message has no pins). The thread's
+  floating header with a plain title, "Pinned messages" over the
+  channel's name (a lock for a private one), and nothing at its right.
+  The list is `ListPinnedMessages`, most recently pinned first, all of
+  it (the server keeps at most fifty to a channel, so there are no
+  pages). A row (`PinRow.tsx`) is laid out as a search result: the
+  author's face, name and when (`core/dates` `shortDateTime`), the
+  words as the channel draws them, cut off after three lines under a
+  fade, a muted line per file, a poll or a delivered reminder as its
+  preview line, and "Pinned by" whoever did after a small pin
+  (`core/pins`, shared with web). A tap goes back to the channel under
+  the list with `?focus=` naming the message, which opens around it
+  and rings it, as a search result in that channel does: a dismiss to
+  the one channel screen, never a second copy of it, so the list is
+  gone and the title menu reaches it again. `?focusAt=` goes with it,
+  different on every tap, so the same pin tapped again later is gone
+  to again (the channel jumps once per ask, not once per message,
+  `focusAsk.ts`; the search's rows send none, and the same result
+  twice is still one jump). There is no unpinning here: that stays in the message's menu.
+  The screen holds the channel's log too (`useChannelLog`), for the
+  channel's name, the session, and the channel's own loss. While the
+  list loads a skeleton stands in; an empty one says "Nothing pinned
+  yet.", with where to pin for a reader who may; the sign-in ended,
+  the channel gone and the server out of reach are said as the channel
+  says them, the last with Try again. The list is asked for again
+  whenever the screen comes back to the front and, while it is in
+  front, on every `message_pinned` for the channel (the event carries
+  the change, not the list, as web's panel treats it), when a message
+  it holds is deleted (the server drops the pin with no event of its
+  own) or edited, and on Ready after a reconnect (`usePins.ts`,
+  `pinRules.ts` `staleAfter`). While a request is out, any message of
+  the channel deleted or edited asks again, since the answer on its
+  way may predate it; a vote on a poll, which is an update of its
+  message and changes nothing a row shows, never does, as on web; a list already shown stays when
+  such a request can't reach the server. Nothing in a row takes a
+  touch of its own: a link or a spoiler in the words is for the
+  channel, and a screen reader hears the row's one label. A
+  notification tapped for the channel while its pins are in front
+  goes back to the channel under them, as from one of its threads
+  (`notifications/open.ts` `placeOf`). What it shows for what it
+  holds is `pinRules.ts`. The call pill is not drawn on this screen,
+  as it is not on the search's.
+- Members, under it in the channel's title menu, pushes who is in the
+  channel (`s/[id]/space/[spaceId]/channel/[channelId]/members`,
+  `src/screens/Members`), for a space channel only. The same floating
+  header, "Members" over the channel's name. A public channel lists its
+  space's members (`ListMembers`, in the server's role order); a
+  private one its own people (`ListChannelMembers`' ids, in the order
+  they were added, joined with the space's members: `core/members`
+  `channelPeople`, as web's People panel builds them;
+  `api/members.ts`). They are drawn in web's members panel's groups,
+  Online, Offline and Bots, each under a small heading with its count
+  and a group of nobody left out (`core/members`, shared with web;
+  `memberRules.ts` `memberSections`): someone on do not disturb is
+  online, a bot is never either. The groups don't fold and there is no
+  search. A row (`MemberRow.tsx`) is the person's avatar with their
+  presence on its corner (`PresenceDot`; none for a bot), their name,
+  "you" after the reader's own, a bot's mark, `@handle` under it, and
+  at the right the role of anyone who is not a plain member, in web's
+  badge and words (`core/permissions` `roleLabel`). A row takes no
+  touch yet; a screen reader stops once on each and hears the name,
+  handle, role and presence (`memberRowLabel`). Who is online is the
+  socket's whole roster for the server (`usePresenceRoster`), so a
+  dot, and the group a person is in, change as people come and go with
+  nothing asked of the server. While the socket has no roster to give
+  (the app back from the background, the socket dropped, a reconnect
+  not yet answered) the screen keeps the last one it was given
+  (`memberRules.ts` `shownRoster`), so the list does not fall to Offline
+  and come back; only before any has been known is everyone under
+  Offline with no dot. A group's heading is `GroupHeading.tsx`. The list is a `SectionList` of memoized
+  rows keyed by user. It is asked for again whenever the screen comes
+  back to the front and, while it is in front, on the events web's
+  member queries go stale on: `member_joined`, `member_role_changed`,
+  `member_updated` and `member_removed` for the space,
+  `channel_member_joined` and `channel_member_left` for a private
+  channel, and Ready after a reconnect (`useMembers.ts`,
+  `memberRules.ts` `staleAfter`); never on presence. The skeleton, the
+  sign-in ended, the channel gone, the server out of reach with Try
+  again, a list already shown staying when a later request fails, and
+  a notification tapped while it is in front are all as the Pinned
+  messages screen's.
+- Leave channel, last in a private channel's title menu, is web's
+  People panel's: anyone in a private text channel of a space can
+  leave it (`leaveRules.ts` `offersLeave`; web offers it in a private
+  voice room too, whose chat has no title menu here yet). A public channel never has
+  the row (the server has no leaving one), nor does a direct message
+  or a voice room. It asks first in a
+  system alert with web's words ("Leave NAME?", `leaveConfirm`), then
+  calls `LeaveChannel` and waits for the answer, changing nothing
+  until it has it (`useLeaveChannel.ts`): the menu stays open with a
+  spinner at the row's right, the row busy and disabled to a screen
+  reader, Pinned messages and Members dimmed and taking no press, the
+  buttons, the topic and the ways to close the menu as they were, and
+  a second press ignored, from this screen or another of the same
+  channel in the stack. Once the server has taken it the menu
+  closes and the screen goes back to where the reader came from.
+  Refused, or the server not reached, the menu closes and "Couldn't
+  leave the channel" is said over the composer with the server's
+  reason, and nothing has changed; the app adds no rule of its own,
+  so the last person in a channel may leave it, as the server allows.
+  An answer that lands while another screen is over the channel's
+  (the menu closed and a thread opened meanwhile) waits until the
+  reader is back on it, then goes back or says the refusal; one for a
+  channel the screen no longer shows, or after it has gone, does
+  nothing on screen (`afterLeaveAnswer`). The server tells the
+  reader's devices `channel_deleted`, as for a channel deleted, which
+  is what puts the rest right: every screen holding the channel's log
+  (the channel, its threads, its pins, its members) says it isn't
+  available any more, the Spaces tab asks for the space's channels
+  and the rail's badges again when it is next in sight, the badges
+  are counted again, and the Activity tab's list is fetched again
+  (afresh, older pages dropped, when one of them holds an item of the
+  channel or is still on its way: `activity/feed.ts`
+  `goneChannelDropsOlder`; the first page alone would keep them).
+  So that none of it depends on the socket, a leave the server took
+  hands this device's listeners the same event itself
+  (`leaveRules.ts` `channelLeftEvent`, `RealtimeProvider`'s
+  `useLocalEvent`), always, since it can't know whether the server's
+  has come; both arriving does nothing twice (the screens are gone
+  already, and the reloads are asked for once more at most). The
+  channel's delivered notifications, its threads' replies too, are
+  taken out of the system's list (`notifications/clear.ts`, a channel
+  read as `goneChannelId`). Neither is done once the server has been
+  signed in to again meanwhile (`servers/sessionKey.ts` `sessionLives`):
+  its ID would be another account's by then.
 - In an announcement channel, someone who can't post there
   (`core/permissions` `canPost`) has a card in the composer's place
   saying so in web's words (`src/screens/Channel/PostingClosed.tsx`),
@@ -945,7 +1086,26 @@ import a screen; the screens themselves live in `src/screens`, so
   and the refusal line are `src/screens/Channel/useMessageActions.ts`,
   the layout `ComposerDock.tsx`, both shared with the channel), and
   Copy link gives a reply the thread opened on it, as web's thread
-  does. A reply also sent to the channel says so under it in the thread
+  does. On the root's menu here, under Delete message, whoever moderates
+  the space also has Delete thread (`src/screens/Thread/deleteThread.ts`:
+  the thread's screen only, the root only, never in a direct message;
+  `core/permissions` `canDeleteAnyMessage`, as web's thread panel
+  decides it). It asks first in web's words ("Delete this thread?"),
+  then `DeleteThread` with the root's id, awaited: once the server has
+  answered, the held root becomes a tombstone with no summary
+  (`core/channelScreen` `threadDeleted`, at the row's own seq so the
+  root's `message_deleted` replaces it; the replies' tombstones come
+  with the catch-up that event's seq asks for), so the channel shows
+  nothing of it, and the screen closes back to the channel, still
+  drawing the thread as it stood on its way out (`logWhileDeleting`;
+  a thread someone else deletes shows as gone, as before). An answer
+  that lands after the reader has left the thread closes nothing. A
+  refusal
+  leaves the thread as it was and says "Couldn't delete the thread"
+  over the composer with the server's reason; a root deleted from
+  under the confirm is not asked for again, as with Delete message.
+  Nothing shows while the server is asked, and no flow covers it yet.
+  A reply also sent to the channel says so under it in the thread
   ("Also sent to #channel"), and in the channel it has a line over its
   byline, "↳ replied to a thread:" with the root's author and first
   words, as web's row has it, which pushes the thread landing on that
@@ -1305,7 +1465,30 @@ the sheet under the fields, the calendar for the date (the wheels with
 large text) and the wheels for the time, one at a time; on Android the
 system's dialogs, the date's going on to the time's when no time is
 picked yet. Nothing is chosen at first, and Set reminder is on with
-text and a preset or both a date and a time. The rules are web's
+text and a preset or both a date and a time.
+
+The text takes mentions as the composer does. A @handle or #name being
+typed opens the composer's own mention list (`useMentionQuery`,
+`MentionList.tsx`, the same candidates the composer offers there) right
+under the field, inside the sheet, so it sits over the keyboard; as it
+opens the fields scroll to put the text's field at their top. A tap
+picks, as in the composer. No list opens in code or a spoiler still
+open (`insideCodeOrSpoiler` in `core/reminderText`, shared with web),
+since the server keeps a token there as words. A mention handed over
+right against a word or another mention gets a space between them, so
+it reads back as the same handle (`openingForm`, the same file). The field stays a plain one-line field, so a
+mention in it reads as its `@handle` or `#name`, never a token: the
+mentions picked are kept beside it (`reminderMentions.ts`), and as Set
+is pressed `withTypedMentions` (core, web's form uses it too) makes
+each handle typed in full its token, the latest pick of that handle
+first, else the one person, group or channel that has it. A pick is
+what tells a person from a group that shares a handle. The words after
+`/remind` arrive with the composer's mention tokens kept (`parseCommand`,
+the command `keepsMentions`; a handle typed in full is already a token by
+then) and open through `openingForm`: each shown as its handle, kept as
+picked, so a group pill whose handle a person shares, or a pill pressed
+against a word, sets the mention it was. The 200 counts a mention as the `@handle` or `#name` it shows
+(`reminderTextLength`). The rules are web's
 (`core/reminderForm`): a picked time this device's clock reads as gone
 by, under a minute or over a year away is a caution in words under When
 that stops nothing; the request is made as Set is pressed and names the
@@ -1329,15 +1512,23 @@ composer, or as an alert when the screen has moved on.
 A delivered reminder is a row of its own (`ReminderRow.tsx`, kind
 `reminder` from `core/grouping`, never run on from its neighbours): a
 bare bell in the accent where an avatar goes, "Reminder from" the name
-and the time, and the text under it at a message's size as plain text
-exactly as typed. A long press opens `ReminderMenu.tsx`: the row as a
-card, Copy text, and Delete for the person who set it and, in a space,
-a moderator (`mayDeleteReminder`), asking first in web's words; nothing
-else. A search result shows one as a bell and "Reminder: " and the
-text. The conversation list words one the reader set as "You:
-Reminder: …" (`dmPreview`, shared with web; the list item does not say
-which kind a message is), and the Activity row lights no mention in
-it.
+and the time, and the text under it at a message's size as typed: not
+Markdown, and an address is not made a link, but each mention token the
+server kept in it is drawn as a message's mention (`tokenLine` in
+`components/MessageBody/lines.ts`, core's `parseTokens`, then
+MessageBody's `Paragraph`): a
+pill, the reader's own filled, `@channel` and `@here` when the row
+carries them, a channel link that opens the channel. A screen reader
+hears each as its words. A long press opens `ReminderMenu.tsx`: the row
+as a card, Copy text (each mention as its `@handle` or `#name`), and
+Delete for the person who set it and, in a space, a moderator
+(`mayDeleteReminder`), asking first in web's words; nothing else. A
+search result shows one as a bell and "Reminder: " and the text, each
+mention as its handle (`reminderPreview`). The conversation list words
+one the reader set as "You: Reminder: …" (`dmPreview`, shared with web;
+the list item does not say which kind a message is), and the Activity
+row lights the reader's handle in one as in a message's preview
+(`splitPreview`).
 
 Sending is send-then-merge, as on web: the
 composer clears the draft, awaits `SendMessage`, and the answer's row is
@@ -2536,7 +2727,15 @@ faked in memory: Stop, Discard, the limit, a call joined, a covered
 screen, the background, a refusal, one recording at a time, a recording
 too short or with no file, a recorder that fails),
 the header's `titleMenuRules.ts` (where the title menu's card stands closed
-and open, and its words),
+and open, and its words), the channel's `focusAsk.ts` (one jump per ask
+to open at a message), the Pinned messages screen's `pinRules.ts`
+(why its list failed, what is held after an answer, which state shows,
+which events ask for the list again, when a row's words are cut, a
+row's label),
+the Members screen's `memberRules.ts` (what is held after an answer,
+which state shows, which events ask for the list again and that
+presence never does, the roster held while the socket has none, the
+groups with their counts, the role badge, a row's label),
 `alerts/loader.ts`, `alerts/store.ts`, `call/call.ts`, `call/callBar.ts`,
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,

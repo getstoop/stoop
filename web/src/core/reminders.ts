@@ -1,18 +1,24 @@
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
+import { tokensAsText } from "./mentions";
 
 // A delivered reminder, as both apps read it (docs/architecture/
 // messaging.md → Reminders): a system row of kind 9 whose text is its
-// content, plain text exactly as typed (not Markdown, and a token-like
-// run in it is nobody's mention), by the person who set it.
+// content, by the person who set it. The text is plain text exactly as
+// typed, not Markdown; a mention token in it is a mention the server
+// kept, drawn as a message's is (parseTokens in core/markdown), and its
+// mention list and @channel / @here flags are a message's.
 
 export const isReminderRow = (message: Message): boolean =>
   message.event?.kind.case === "reminder";
 
 // Where a message is shown in brief (a search result, a linked message's
-// card): "Reminder: " and the text as typed, as the server words its
-// previews. Null for any other row.
+// card): "Reminder: " and the text as typed, each mention as its
+// @handle or #name, as the server words its previews. Null for any other
+// row.
 export function reminderPreview(message: Message): string | null {
-  return isReminderRow(message) ? `Reminder: ${message.content}` : null;
+  return isReminderRow(message)
+    ? `Reminder: ${tokensAsText(message.content)}`
+    : null;
 }
 
 // Who may delete a delivered reminder: the person who set it, and in a

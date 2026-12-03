@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { BASE } from "../e2e/seed.mjs";
 import {
   acceptDialog,
   COMPOSER,
@@ -52,7 +53,7 @@ test("set, undo, and a reminder posted for the channel", async ({
   const composer = B.locator(COMPOSER);
   const options = B.locator(".command-list .command-option");
   const form = B.getByRole("dialog", { name: "Set a reminder" });
-  const text = form.getByRole("textbox", { name: "Reminder" });
+  const text = form.getByRole("combobox", { name: "Reminder" });
   const set = form.getByRole("button", { name: "Set reminder" });
   const when = (name: string | RegExp) => form.getByRole("radio", { name });
   const picked = form.getByLabel("Date and time", { exact: true });
@@ -619,5 +620,158 @@ test("a preset follows the server's clock", async ({ browser }) => {
   // Not the time the device would have worked out for itself.
   await expect(notice).not.toContainText(
     await shownTime(B, new Date(stored.getTime() - behind)),
+  );
+});
+
+// Mentions in a reminder (STOOP-598): the text field offers the
+// composer's mention list, a pick reads as its @handle in the field and
+// goes as its token, the words /remind hands over keep their mention, and
+// the delivered row draws them as a message's: the person named sees
+// their own marked and opens their card from it.
+test("a reminder's mentions are real", async ({ browser }) => {
+  const { tokens, ids, suffix } = await seed({
+    users: ["ada", "bea"],
+    channels: ["general"],
+  });
+  const ada = `ada${suffix}`;
+  const A = await (await browser.newContext()).newPage();
+  const B = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada);
+  await signIn(B, tokens.bea);
+  const composer = B.locator(COMPOSER);
+  const form = B.getByRole("dialog", { name: "Set a reminder" });
+  const text = form.getByRole("combobox", { name: "Reminder" });
+  const picker = form.locator(".mention-picker");
+  const sent = () =>
+    B.waitForRequest("**/stoop.chat.v1.ChatService/CreateReminder");
+  const token = `<@u:${ids.ada}:${ada}>`;
+
+  // ---- From the plus's menu: "@" opens the list, Escape shuts it and
+  // leaves the dialog, and a pick reads as the handle.
+  await moreAction(B, "Set a reminder here");
+  await text.pressSequentially("Call @ada");
+  await expect(picker.locator(".option", { hasText: `@${ada}` })).toBeVisible();
+  await B.keyboard.press("Escape");
+  await expect(picker, "Escape shuts the list").toHaveCount(0);
+  await expect(form, "and leaves the dialog open").toBeVisible();
+  await text.press("Backspace");
+  await text.pressSequentially("a");
+  await expect(picker.locator(".option").first()).toBeVisible();
+  await B.keyboard.press("Enter");
+  await expect(text, "the field shows the handle").toHaveValue(`Call @${ada} `);
+  await text.pressSequentially("about lunch");
+  await form.getByRole("radio", { name: "In 1 hour" }).check();
+  const first = sent();
+  await form.getByRole("button", { name: "Set reminder" }).click();
+  expect((await first).postDataJSON().text, "and the token goes").toBe(
+    `Call ${token} about lunch`,
+  );
+  await expect(form).toHaveCount(0);
+
+  // ---- /remind with a mention picked in the composer: the composer hands
+  // over its token, and the form shows its handle and sends the token.
+  await composer.click();
+  await composer.pressSequentially("/remind ping @ada");
+  await expect(B.locator(".composer .mention-picker .option")).toHaveCount(1);
+  await B.keyboard.press("Enter");
+  await expect(
+    B.locator(".composer .mention"),
+    "a pill in the composer",
+  ).toContainText(`@${ada}`);
+  // The command list is back over the words; Escape shuts it.
+  await B.keyboard.press("Escape");
+  await B.keyboard.press("Enter");
+  await expect(text).toHaveValue(`ping @${ada}`);
+  await form.getByRole("radio", { name: "In 1 hour" }).check();
+  const second = sent();
+  await text.press("Enter");
+  expect((await second).postDataJSON().text).toBe(`ping ${token}`);
+  await expect(form).toHaveCount(0);
+
+  // ---- Delivered: a mention as a message's, Ada's own marked for her,
+  // and her card from it.
+  await reminderTimeComes();
+  const forAda = A.locator(".reminder-row", { hasText: "about lunch" });
+  await expect(forAda).toHaveCount(1, { timeout: 20_000 });
+  await expect(forAda.locator(".reminder-text")).toHaveText(
+    `Call @${ada} about lunch`,
+  );
+  const mine = forAda.locator(".mention.me");
+  await expect(mine).toHaveText(`@${ada}`);
+  await mine.click();
+  await expect(A.locator(".user-card")).toBeVisible();
+  const forBea = B.locator(".reminder-row", { hasText: "ping" });
+  await expect(forBea).toHaveCount(1, { timeout: 20_000 });
+  await expect(forBea.locator(".mention")).toHaveText(`@${ada}`);
+  await expect(forBea.locator(".mention.me"), "not Bea's own").toHaveCount(0);
+});
+
+// /remind hands the form the composer's mentions as tokens, not as their
+// handles (STOOP-598): a group and a person share a handle, so the handle
+// alone names neither, and only the pill picked in the composer says
+// which one the reminder is for.
+test("/remind keeps the mention picked in the composer", async ({
+  browser,
+}) => {
+  const { tokens, ids, suffix, space } = await seed({
+    users: ["ada", "bea"],
+    channels: ["general"],
+  });
+  const ada = `ada${suffix}`;
+  // A group with Ada's handle, made by Ada, who owns the space.
+  const made = await fetch(`${BASE}/stoop.chat.v1.ChatService/CreateGroup`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${tokens.ada}`,
+    },
+    body: JSON.stringify({
+      spaceId: space.id,
+      handle: ada,
+      name: "Crew",
+      userIds: [ids.bea],
+    }),
+  });
+  expect(made.ok, "the group is made").toBe(true);
+  const group = (await made.json()).group.id as string;
+  const B = await (await browser.newContext()).newPage();
+  await signIn(B, tokens.bea);
+  const composer = B.locator(COMPOSER);
+  const options = B.locator(".composer .mention-picker .option");
+  const form = B.getByRole("dialog", { name: "Set a reminder" });
+  const text = form.getByRole("combobox", { name: "Reminder" });
+  const sent = () =>
+    B.waitForRequest("**/stoop.chat.v1.ChatService/CreateReminder");
+  // Types /remind with "@ada" after the words, picks the row asked for
+  // from the composer's list, and opens the form with Enter.
+  const remind = async (words: string, row: Locator) => {
+    await composer.click();
+    await composer.pressSequentially(`/remind ${words} @ada`);
+    await expect(options, "the group and the person").toHaveCount(2);
+    await row.click();
+    await B.keyboard.press("Escape");
+    await B.keyboard.press("Enter");
+    await expect(form).toBeVisible();
+  };
+
+  // ---- The group.
+  await remind("ask", options.filter({ hasText: "Crew" }));
+  await expect(text).toHaveValue(`ask @${ada}`);
+  await form.getByRole("radio", { name: "In 1 hour" }).check();
+  const toGroup = sent();
+  await text.press("Enter");
+  expect((await toGroup).postDataJSON().text, "the group's token").toBe(
+    `ask <@g:${group}:${ada}>`,
+  );
+  await expect(form).toHaveCount(0);
+
+  // ---- The person.
+  await remind("ping", options.filter({ hasNotText: "Crew" }));
+  await expect(text).toHaveValue(`ping @${ada}`);
+  await form.getByRole("radio", { name: "In 1 hour" }).check();
+  const toPerson = sent();
+  await text.press("Enter");
+  expect((await toPerson).postDataJSON().text, "the person's token").toBe(
+    `ping <@u:${ids.ada}:${ada}>`,
   );
 });

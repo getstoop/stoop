@@ -234,6 +234,13 @@ export async function gotoShared(page: Page, url: string) {
   await pastGate(page);
 }
 
+// On /profile, open the reader's own profile page for editing: the
+// fields exist only behind Edit profile.
+export async function editProfile(page: Page) {
+  await page.locator(".user-profile .edit-profile-button").click();
+  await page.locator(".profile-form").waitFor();
+}
+
 // The space's kebab menu. menuItems reads its labels and closes it again,
 // which is how specs assert what a role is offered; spaceMenu picks one.
 export async function menuItems(page: Page) {

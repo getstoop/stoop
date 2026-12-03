@@ -4,7 +4,7 @@
 // by itself: each opens its own form, and the form calls its own RPC.
 // The server knows nothing of them.
 
-import { plainText } from "./markdown/text";
+import { plainText, plainTextWithMentions } from "./markdown/text";
 
 // Where the composer is: what decides which commands it offers.
 export type CommandPlace = {
@@ -29,6 +29,10 @@ export type Command = {
   // One line on what it does.
   description: string;
   offered: (place: CommandPlace) => boolean;
+  // Its form holds mentions (a reminder's text): the words after the name
+  // reach it with the composer's mention tokens kept. Otherwise they are
+  // plain words, each mention its @handle or #name.
+  keepsMentions?: boolean;
 };
 
 // Where a poll can be made: as for web's plus menu, a channel's or a
@@ -55,6 +59,7 @@ export const COMMANDS: readonly Command[] = [
     hint: "[what]",
     description: "Set a reminder here",
     offered: pollPlace,
+    keepsMentions: true,
   },
 ];
 
@@ -94,16 +99,18 @@ export function matchingCommands(
 }
 
 // A command and the words that follow it, as plain text for the form's
-// first field.
+// first field (with mention tokens for a command that keepsMentions).
 export type ParsedCommand = { command: Command; text: string };
 
 // The words after a command as one plain line: markup dropped, and any
 // run of spaces, tabs, line breaks or other control characters made one
-// space, so a pasted tab does not trip the form's own checks.
-function plainWords(markdown: string): string {
-  return plainText(markdown)
-    .replace(/[\s\p{Cc}]+/gu, " ")
-    .trim();
+// space, so a pasted tab does not trip the form's own checks. A command
+// whose form holds mentions keeps them as their tokens.
+function plainWords(markdown: string, command: Command): string {
+  const words = command.keepsMentions
+    ? plainTextWithMentions(markdown)
+    : plainText(markdown);
+  return words.replace(/[\s\p{Cc}]+/gu, " ").trim();
 }
 
 // "/name" at the very start, then a space or the end: the name in lower
@@ -131,7 +138,7 @@ export function parseCommand(
     (each) => each.name === typed.name,
   );
   if (!command) return null;
-  return { command, text: plainWords(typed.rest) };
+  return { command, text: plainWords(typed.rest, command) };
 }
 
 // The text a command picked from the list carries: the words after its
@@ -139,5 +146,5 @@ export function parseCommand(
 // none ("/po").
 export function pickedText(draft: string, command: Command): string {
   const typed = split(draft);
-  return typed?.name === command.name ? plainWords(typed.rest) : "";
+  return typed?.name === command.name ? plainWords(typed.rest, command) : "";
 }

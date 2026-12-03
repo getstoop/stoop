@@ -1,7 +1,8 @@
+import type { Replace } from "@stoop/core/mentionPicks";
+import { type MentionRef, withTypedMentions } from "@stoop/core/mentions";
 import {
   checkReminderForm,
   deviceTimeZone,
-  newReminderForm,
   REMINDER_TEXT_MAX,
   type ReminderRefusal,
   type ReminderRequest,
@@ -13,7 +14,8 @@ import {
   withCustom,
   withText,
 } from "@stoop/core/reminderForm";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { insideCodeOrSpoiler, openingForm } from "@stoop/core/reminderText";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -35,7 +37,10 @@ import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSheet } from "../../hooks/useSheet";
 import { type Theme, tokens, useTheme } from "../../theme";
 import EdgeFade from "./EdgeFade";
+import { replaceInField } from "./reminderMentions";
 import ReminderWhen from "./ReminderWhen";
+import type { ComposerMentions } from "./useMentionNames";
+import { useMentionQuery } from "./useMentionQuery";
 
 // What the sheet leaves above itself, over the keyboard, of the channel.
 const ABOVE = 48;
@@ -69,10 +74,25 @@ const REVEAL_DELAY_MS = 250;
 // said, by the screen (onSet, onLateFailure), so one is never set
 // without a word. Cancel, a tap on the scrim, a swipe down from the top
 // or Android's back closes it with nothing set.
+//
+// The text takes mentions as the composer does: a @handle or #name being
+// typed opens the composer's mention list (useMentionQuery, MentionList)
+// with the composer's candidates (`names`), drawn under the field inside
+// the sheet, which stays over the keyboard; the fields scroll to put the
+// field at the top as it opens. The field is plain and one line, so a
+// mention in it reads as its @handle or #name, and the mentions picked
+// are kept beside it; as Set is pressed each handle typed in full
+// becomes its token, the latest pick of it first (core/mentions
+// withTypedMentions), and the length is judged as it shows
+// (core/reminderForm). No list opens in code or a spoiler still open
+// (insideCodeOrSpoiler), where the server keeps a token as words.
 export default function ReminderForm({
   channelId,
   where,
   text: startText = "",
+  names,
+  origin,
+  token,
   create,
   onSet,
   onLateFailure,
@@ -84,6 +104,11 @@ export default function ReminderForm({
   where: string | null;
   // The text it opens with: the words typed after /remind.
   text?: string;
+  // Who and what a mention in the text may name: the composer's.
+  names: ComposerMentions;
+  // For the mention list's avatars.
+  origin: string;
+  token: string;
   create: (request: ReminderRequest, shown: Date) => Promise<SetReminder>;
   // Set, whether or not the sheet is still up.
   onSet: (set: SetReminder) => void;
@@ -99,7 +124,14 @@ export default function ReminderForm({
   const shown = useSharedValue(0);
   const sheet = useSheet(shown, onClose);
   const { dismiss, closing, hold, fade } = sheet;
-  const [form, setForm] = useState(() => newReminderForm(startText));
+  // A text given with tokens opens with their words, the mentions kept.
+  const [start] = useState(() => openingForm(startText));
+  const [form, setForm] = useState(start.form);
+  const [picked, setPicked] = useState<MentionRef[]>(start.picked);
+  // The field's selection, for the @handle or #name before the caret.
+  const [selection, setSelection] = useState(() => ({ start: form.text.length, end: form.text.length }));
+  // Where a pick leaves the caret, put there once the words are in.
+  const caretTo = useRef<{ text: string; caret: number } | null>(null);
   // Opened with words: When is next, so the keyboard stays down.
   const [startsFilled] = useState(form.text !== "");
   const [now, setNow] = useState(() => new Date());
@@ -132,11 +164,59 @@ export default function ReminderForm({
     setNow(new Date());
   };
 
+  // A pick from the mention list in place of the query before the caret.
+  const replace = (edit: Replace) => {
+    if (setting || selection.start !== selection.end) return;
+    const next = replaceInField(form.text, selection.end, edit);
+    const mention = edit.mention;
+    if (mention) setPicked((current) => [...current, mention]);
+    // The caret moves past the pick, which ends the query and shuts the
+    // list. With new words it is put there once they are in (below);
+    // with the same words, at once, so nothing is left waiting for a
+    // later edit.
+    setSelection({ start: next.caret, end: next.caret });
+    if (next.words === form.text) {
+      caretTo.current = null;
+      input.current?.setSelection(next.caret, next.caret);
+      return;
+    }
+    caretTo.current = { text: next.words, caret: next.caret };
+    change((current) => withText(current, next.words));
+  };
+  useEffect(() => {
+    const pending = caretTo.current;
+    caretTo.current = null;
+    // Only for the words that pick put in, never a later edit's.
+    if (pending && pending.text === form.text) input.current?.setSelection(pending.caret, pending.caret);
+  }, [form.text]);
+  // No list over a selection, nor in code or a spoiler, where the server
+  // keeps a token as words.
+  const before = selection.start === selection.end ? form.text.slice(0, selection.end) : null;
+  const mentions = useMentionQuery({
+    before: before !== null && !insideCodeOrSpoiler(before) ? before : null,
+    writing: focused && !setting,
+    names,
+    origin,
+    token,
+    replace,
+  });
+  // The list opening scrolls the fields to put the text's field at the
+  // top, so the list under it is in view over the keyboard.
+  const fieldTop = useRef(0);
+  const revealList = useRef(false);
+  const listShown = mentions.list !== null;
+  // Before the content's new size is reported.
+  useLayoutEffect(() => {
+    if (listShown) revealList.current = true;
+  }, [listShown]);
+
   const set = async () => {
     if (settingNow.current || closing()) return;
-    // The request as the form is now, judged again at this moment.
+    // The request as the form is now, judged again at this moment, with
+    // the mentions in the text as their tokens.
     const sentAt = new Date();
-    const request = reminderRequest(form, channelId, sentAt, deviceTimeZone());
+    const sent = withText(form, withTypedMentions(form.text, names, picked));
+    const request = reminderRequest(sent, channelId, sentAt, deviceTimeZone());
     setNow(sentAt);
     const at = checkReminderForm(form, sentAt).at;
     if (!request || !at) return;
@@ -242,6 +322,11 @@ export default function ReminderForm({
               }}
               onContentSizeChange={(_width, height) => {
                 setContentHeight(height);
+                if (revealList.current) {
+                  revealList.current = false;
+                  scroll.current?.scrollTo({ y: fieldTop.current, animated: true });
+                  return;
+                }
                 if (!revealPicker.current) return;
                 revealPicker.current = false;
                 scroll.current?.scrollToEnd({ animated: true });
@@ -252,12 +337,18 @@ export default function ReminderForm({
                   ? `Posts in ${where} for everyone when the time comes.`
                   : "Posts in this conversation when the time comes."}
               </Text>
-              <View style={styles.field}>
+              <View
+                style={styles.field}
+                onLayout={(event) => {
+                  fieldTop.current = event.nativeEvent.layout.y;
+                }}
+              >
                 <Text style={styles.label}>Reminder</Text>
                 <TextInput
                   ref={input}
                   value={form.text}
                   onChangeText={(text) => change((current) => withText(current, text))}
+                  onSelectionChange={(event) => setSelection(event.nativeEvent.selection)}
                   editable={!setting}
                   placeholder="What should everyone remember?"
                   placeholderTextColor={theme.textMuted}
@@ -276,6 +367,7 @@ export default function ReminderForm({
                     {textProblem}
                   </Text>
                 )}
+                {mentions.list}
               </View>
               <ReminderWhen
                 form={form}

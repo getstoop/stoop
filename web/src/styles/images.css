@@ -23,8 +23,7 @@
 }
 
 /* A space's icon outside the rail (settings header, welcome, About, the
-   invite page): drawn as the rail draws the open space, a rounded
-   square, since it always names the space you are in. */
+   invite page): the rail's rounded square, as a picture. */
 .space-pill.static {
   cursor: default;
   border-radius: var(--radius-lg);

@@ -104,6 +104,20 @@ export function PeopleIcon({ color, size = 18 }: IconProps) {
   );
 }
 
+// A bot's mark after its name, as web's BotIcon.
+export function BotIcon({ color, size = 16 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Rect x={4} y={9} width={16} height={11} rx={3} />
+      <Path d="M12 9V5" />
+      <Circle cx={12} cy={4} r={1} fill={color} stroke="none" />
+      <Circle cx={9} cy={14.5} r={1.2} fill={color} stroke="none" />
+      <Circle cx={15} cy={14.5} r={1.2} fill={color} stroke="none" />
+      <Path d="M2 13v4M22 13v4" />
+    </Stroke>
+  );
+}
+
 export function MutedIcon({ color, size = 18 }: IconProps) {
   return (
     <Stroke color={color} size={size}>
@@ -214,6 +228,17 @@ export function HangUpIcon({ color, size = 18 }: IconProps) {
   return (
     <Stroke color={color} size={size}>
       <Path d="M3 15c5-5 13-5 18 0l-2.5 2.5-3-1.5v-3a12 12 0 0 0-7 0v3l-3 1.5z" />
+    </Stroke>
+  );
+}
+
+// A doorway and an arrow out of it: leaving a channel.
+export function LeaveIcon({ color, size = 22 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+      <Path d="M10 8l-4 4 4 4" />
+      <Path d="M6 12h9" />
     </Stroke>
   );
 }

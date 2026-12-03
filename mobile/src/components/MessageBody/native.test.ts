@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { markdown, themes } from "../../theme/generated";
 import { parse } from "./blocks";
 import type { ChannelLinks } from "./channelLinks";
-import { firstCovered, type Line } from "./lines";
+import { firstCovered, type Line, mentionWords, spoken, tokenLine } from "./lines";
 import { type BuildInput, buildDoc } from "./native";
 
 const theme = themes.daylight;
@@ -345,5 +345,58 @@ describe("buildDoc: the rest", () => {
   it("puts a line break between lines", () => {
     const { doc } = build("one\ntwo");
     expect(doc.runs.map((run) => run.text).join("")).toBe("one\ntwo");
+  });
+});
+
+// A delivered reminder's text (ReminderRow): not Markdown, so only its
+// tokens are anything but words.
+describe("buildDoc: a reminder's text", () => {
+  const reminder = (content: string, extra: Partial<BuildInput> = {}) =>
+    buildDoc({
+      lines: [tokenLine(content)],
+      emojiOnly: false,
+      theme,
+      myUserId: ME,
+      mentionsEntireChannel: false,
+      mentionsHere: false,
+      links,
+      compact: false,
+      edited: false,
+      fontScale: 1,
+      isCovered: () => false,
+      cover: COVER,
+      ...extra,
+    }).doc;
+  const text = `<@u:${DEE}:dee> and <@u:${ME}:maya>: *pizza* at https://example.com in <#${RANDOM}:random> @channel`;
+
+  it("draws a token as a message's mention, the reader's own filled", () => {
+    const doc = reminder(text);
+    expect(runWith(doc, "@dee").fill).toBe(theme[markdown.mentionBg]);
+    expect(runWith(doc, "@maya").fill).toBe(theme[markdown.mentionMeBg]);
+    const channel = runWith(doc, "#random");
+    expect(channel.fill).toBe(theme[markdown.mentionBg]);
+    expect(channel.link).toBe(`channel:${RANDOM}`);
+  });
+
+  it("leaves everything else as typed: no Markdown, no link", () => {
+    const doc = reminder(text);
+    const typed = runWith(doc, "*pizza* at https://example.com");
+    expect(typed.weight).toBe(400);
+    expect(typed.italic).toBeUndefined();
+    expect(typed.link).toBeUndefined();
+    expect(doc.runs.some((run) => run.text.includes("<@u:"))).toBe(false);
+  });
+
+  it("marks @channel only when the row carried it", () => {
+    expect(runWith(reminder(text), "@channel").fill).toBeUndefined();
+    expect(runWith(reminder(text, { mentionsEntireChannel: true }), "@channel").fill).toBe(
+      theme[markdown.mentionMeBg],
+    );
+  });
+
+  it("reads each token as its words, the channel by its current name", () => {
+    const words = spoken([tokenLine(text)], () => false, "", (ref) => mentionWords(ref, links.channels));
+    expect(words).toBe("@dee and @maya: *pizza* at https://example.com in #random @channel");
+    expect(reminder(text).label).toBe(words);
   });
 });

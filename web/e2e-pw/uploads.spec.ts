@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { expect, seed, signIn, test } from "./lib";
+import { editProfile, expect, seed, signIn, test } from "./lib";
 import { png } from "./png";
 
 // File uploads, phase 1: avatars and space icons. Besides what the UI
@@ -84,6 +84,8 @@ test("avatars and space icons", async ({ browser }) => {
     const avatar = A.locator(".profile-header .avatar[data-file-id]");
     const uploadError = A.locator(".upload-error");
     await A.locator(".profile-header .avatar").waitFor();
+    // The picker is behind Edit profile, and stays open across uploads.
+    await editProfile(A);
     await expect(
       avatar,
       "profile shows initials before any upload",

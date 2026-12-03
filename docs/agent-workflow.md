@@ -272,8 +272,10 @@ force-pushes, and a pull request can only merge once every CI job is green
   `.card:has(input[autocomplete="current-password"])`, never the second
   `.card`. A card added to `/profile` should not be able to break an
   unrelated spec.
-  The display-name form is still `.card input`, i.e. the first card, so
-  nothing goes *above* Name.
+  The Profile section is the reader's profile page, and its fields exist
+  only behind Edit profile: `editProfile(page)` from `web/e2e-pw/lib.ts`
+  opens them (`.profile-form`, with `#display-name`, `#username`,
+  `#pronouns` and `#bio`), and a save closes them again.
 - **`setQueryData` bumps `dataUpdatedAt`.** An effect keyed on a query's
   `dataUpdatedAt` to detect "a fresh fetch happened" also fires on every
   cache write (the realtime client's patches to a channel record, a

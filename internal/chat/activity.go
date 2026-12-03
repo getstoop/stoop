@@ -126,8 +126,9 @@ func (s *Service) recordReply(ctx context.Context, about alert, parentAuthorID s
 // recordDM tells a direct message's participants about a new message,
 // less the ones in told: recordActivity puts the author there, and
 // anyone an earlier step told about the same message (one alert is
-// enough). A delivered reminder passes nobody, so the person who set it
-// is told with the rest. See messaging.md → The DM feed collapses.
+// enough). A delivered reminder passes only the people it mentions, so
+// the person who set it is told with the rest. See messaging.md → The DM
+// feed collapses.
 func (s *Service) recordDM(ctx context.Context, about alert, participants []string, told map[string]bool) error {
 	var recipients []string
 	for _, id := range participants {
@@ -286,7 +287,7 @@ func (s *Service) renderActivity(ctx context.Context, rows []dbgen.ListActivityR
 	}
 	var contents []string
 	for _, row := range rows {
-		if row.MessageContent != nil && !typedAsIs(row.MessageKind) {
+		if row.MessageContent != nil && holdsTokens(row.MessageKind) {
 			contents = append(contents, *row.MessageContent)
 		}
 	}

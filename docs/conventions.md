@@ -69,7 +69,7 @@ for, and why — is in
 [architecture/design-system.md](architecture/design-system.md).
 
 - **Non-colour tokens live in `web/src/tokens.css`** — radius (`--radius-sm`
-  … `--radius-pill`), type (`--text-xs` … `--text-display`, `--tracking-caps`,
+  … `--radius-pill`), type (`--text-xs` … `--text-display`, `--text-jumbo`, `--tracking-caps`,
   `--font-ui`, `--font-mono`, `--leading-tight`, `--leading-ui`,
   `--leading-body`), motion (`--dur-fast`, `--dur`, `--ease`), focus
   (`--focus-ring`), stacking (`--z-sticky` … `--z-modal`), the disabled

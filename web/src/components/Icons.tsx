@@ -146,6 +146,29 @@ export function MessagesIcon() {
   );
 }
 
+// The Spaces icon with a plus in place of its fourth square: the rail's
+// Add a space button (the mobile app's SpacesAddIcon, same paths).
+export function SpacesAddIcon() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
+      <path d="M17 13.5v7M13.5 17h7" />
+    </svg>
+  );
+}
+
 export function BellOffIcon({ size = 22 }: { size?: number }) {
   return (
     <svg
@@ -807,8 +830,8 @@ export function UndoIcon() {
   );
 }
 
-// A delivered reminder's bell, the system row's bell glyph at the size
-// of an avatar's mark.
+// A reminder's bell where one is shown in brief (ReminderPreview). The
+// delivered row's, which rings, is MessageList/ReminderBell.
 export function ReminderIcon() {
   return (
     <svg
@@ -842,6 +865,26 @@ export function CalendarIcon({ size = 16 }: { size?: number | string }) {
       aria-hidden="true"
     >
       <path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4" />
+    </svg>
+  );
+}
+
+// A clock face: a profile's local time, at the size of its text.
+export function ClockIcon() {
+  return (
+    <svg
+      width="1em"
+      height="1em"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
     </svg>
   );
 }

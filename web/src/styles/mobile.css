@@ -45,6 +45,10 @@
   .space-rail-top {
     overflow-y: auto;
     width: 100%;
+    /* Room inside the clip box for the ring round the first pill
+       (app-shell.css), taken back so nothing moves. */
+    padding-top: 2px;
+    margin-top: -2px;
   }
 
   .channel-sidebar {
@@ -254,6 +258,12 @@
     font-size: var(--text-ui);
   }
 
+  /* A group's two faces in the same smaller square. */
+  .avatar-stack.medium {
+    width: 36px;
+    height: 36px;
+  }
+
   .message-toolbar {
     right: 6px;
   }
@@ -282,6 +292,8 @@
   .login-card input,
   .card input,
   .card select,
+  .profile-form input,
+  .profile-form textarea,
   .modal input,
   .modal select,
   .modal textarea {
@@ -324,6 +336,20 @@
 
   .settings-main {
     padding: 12px 8px;
+  }
+
+  /* The profile page: the settings pages' gutters, and a face that
+     leaves the names room beside it. */
+  .profile-page-main {
+    padding: 12px 8px;
+  }
+
+  .user-profile-header {
+    gap: 16px;
+  }
+
+  .avatar.xlarge {
+    --avatar-size: 96px;
   }
 
   .settings-content {

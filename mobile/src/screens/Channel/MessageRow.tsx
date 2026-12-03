@@ -21,10 +21,10 @@ const AVATAR = 36;
 const GAP = 10;
 
 // One message: the author's face, name and time, unless it continues the
-// one before (same author, same minute); its words; and its files
-// (Attachments), small on the card. A reply says whom it answers and the
-// first words of that message over its byline, as the mockup draws it (the
-// server's preview; a quoted message since deleted reads as such). The
+// one before (same author, within five minutes, same day); its words; and
+// its files (Attachments), small on the card. A reply says whom it answers
+// and the first words of that message over its byline, as the mockup draws
+// it (the server's preview; a quoted message since deleted reads as such). The
 // message the reader is quoting or editing in the composer, or the one a
 // jump landed on, for a moment (`target`), is ringed in the accent on the
 // panel surface, one ring for each, told apart by the row's label. A

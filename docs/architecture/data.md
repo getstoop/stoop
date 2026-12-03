@@ -43,6 +43,7 @@ an author ([identity.md](identity.md#deleting-your-account)).
 | `username_pending` | The handle was derived from a provider claim and hasn't been confirmed; the client nudges about it. |
 | `username_frozen` | An admin locked self-service renames on this account. Admin renames bypass it. |
 | `pronouns`, `bio` | 40 and 300 characters, whitespace-collapsed. Shown on the profile card and nowhere else. |
+| `time_zone`, `show_local_time` | The IANA zone a device of the person's last reported (empty until the first), and their switch for the local time on their profile, on by default. See [identity.md](identity.md#local-time). |
 
 **`credentials`** — every way of presenting yourself; `kind` is `session`,
 `personal_token`, `bot_token` or `incoming_hook`. `token_hash bytea UNIQUE`
@@ -226,7 +227,7 @@ CHECK (reference_message_id IS NULL OR kind <> 0)      -- messages_reference_nee
 `content` is empty on a system row, except a [poll](messaging.md#polls)
 and its closing row (kinds 7 and 8), which keep the question there, and
 a delivered [reminder](messaging.md#reminders) (kind 9), which keeps its
-text there.
+text there, its mention tokens checked as a message's are.
 
 **`threads`** — one row per root with live replies: `reply_count`,
 `last_reply_id`, `last_reply_at` and `recent_author_ids`, the summary
@@ -278,8 +279,14 @@ Unicode string, validated as a single grapheme cluster of at most 16 bytes;
 skin-tone and other modifiers make variants genuinely distinct.
 
 **`reminders`** — `id`, `channel_id`, `user_id`, `content`, `remind_at`,
-`created_at` (00079): a [reminder](messaging.md#reminders) waiting for
-its time, seen by nobody but the person who set it. Delivery deletes the
+`created_at` (00079), `may_notify_entire_channel` (00081): a
+[reminder](messaging.md#reminders) waiting for
+its time, seen by nobody but the person who set it. `content` holds its
+mention tokens as sent, unchecked until delivery.
+`may_notify_entire_channel` is whether the credential that set it
+covered `messages.notify_entire_channel` in the channel, false by
+default: delivery has no credential to ask, and without it `@channel`
+and `@here` in the text are plain words. Delivery deletes the
 row as it posts the message, so the table holds only what is waiting,
 at most 50 rows a person. `remind_at` is a whole minute. `channel_id`
 cascades, so a channel's delete takes its waiting reminders; `user_id`

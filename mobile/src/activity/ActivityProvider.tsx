@@ -18,7 +18,14 @@ import { useLoadOnReturn } from "../hooks/useLoadOnReturn";
 import { dismissNotifications } from "../notifications/dismiss";
 import { useServerEvents } from "../realtime/RealtimeProvider";
 import type { SavedServer } from "../servers";
-import { deletionMayClearActivity, olderAfterLoad, olderAfterRead, ownPostRead } from "./feed";
+import {
+  deletionMayClearActivity,
+  goneChannelDropsOlder,
+  olderAfterDelete,
+  olderAfterLoad,
+  olderAfterRead,
+  ownPostRead,
+} from "./feed";
 
 // One server's activity feed, as web keeps it in its query cache
 // (web/src/api/activity.ts): the first page of ListActivity and the
@@ -33,7 +40,7 @@ import { deletionMayClearActivity, olderAfterLoad, olderAfterRead, ownPostRead }
 // ActivityItemCreated; loaded again when a read marker moved where it
 // could have read something held (core readMayClearActivity), a message
 // that may have an item was deleted (the server deletes its items and
-// says nothing of them), or a mute or a deleted channel made what is
+// says nothing of them; a thread's root takes its replies' items too), or a mute or a deleted channel made what is
 // held stale. CredentialRevoked says the session has ended. Reading
 // through markRead stamps the items here as the server answers, since
 // MarkActivityRead sends no event, and takes their notifications out of
@@ -305,17 +312,24 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
         const { messageId } = payload.value;
         const held = feedRef.current;
         if (held.state !== "ready" || !deletionMayClearActivity(held.data, held.older, messageId)) break;
-        set((now) =>
-          now.state === "ready" ? { ...now, older: now.older.filter((item) => item.messageId !== messageId) } : now,
-        );
+        set((now) => (now.state === "ready" ? { ...now, older: olderAfterDelete(now.older, messageId) } : now));
         refresh();
         break;
       }
-      // The mute stamps on the items held are stale, or a channel's
-      // items, or a space's, went with it.
+      // The channel's items went with it (deleted, or left by the
+      // reader): the first page again keeps the older pages, so where
+      // they hold any, or may be about to, the feed is loaded afresh.
+      case "channelDeleted": {
+        const held = feedRef.current;
+        const older = held.state === "ready" ? held.older : [];
+        if (goneChannelDropsOlder(older, payload.value.channelId, paging.current)) reload();
+        else refresh();
+        break;
+      }
+      // The mute stamps on the items held are stale, or a space's
+      // items went with it.
       case "channelMuted":
       case "spaceMuted":
-      case "channelDeleted":
       case "spaceDeleted":
         refresh();
         break;

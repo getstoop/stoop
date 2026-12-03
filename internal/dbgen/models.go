@@ -351,12 +351,13 @@ type PushSubscription struct {
 }
 
 type Reminder struct {
-	ID        string
-	ChannelID string
-	UserID    string
-	Content   string
-	RemindAt  time.Time
-	CreatedAt time.Time
+	ID                     string
+	ChannelID              string
+	UserID                 string
+	Content                string
+	RemindAt               time.Time
+	CreatedAt              time.Time
+	MayNotifyEntireChannel bool
 }
 
 type SchemaFloor struct {
@@ -440,6 +441,8 @@ type User struct {
 	EmailConfirmedAt *time.Time
 	PendingEmail     *string
 	PendingEmailAt   *time.Time
+	TimeZone         string
+	ShowLocalTime    bool
 }
 
 type UserBlock struct {

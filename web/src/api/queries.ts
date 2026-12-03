@@ -1,8 +1,11 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
   type QueryClient,
   queryOptions,
+  useQueries,
   useQuery,
 } from "@tanstack/react-query";
+import { type SharedSpace, sharedSpaces } from "../core/profile";
 import { serverOrigins } from "../core/shareLinks";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import type { GetInstanceStatusResponse } from "../gen/stoop/instance/v1/instance_pb";
@@ -254,19 +257,51 @@ export function userProfileQuery(userId: string) {
   });
 }
 
-// Fetched per card, so a renamed user shows their current name.
+// Fetched per card, so a renamed user shows their current name. "No such
+// person" is an answer, said at once on a profile page, not retried.
 export function useUserProfile(userId: string) {
-  return useQuery({ ...userProfileQuery(userId), staleTime: 30_000 });
+  return useQuery({
+    ...userProfileQuery(userId),
+    staleTime: 30_000,
+    retry: (failures, err) =>
+      ConnectError.from(err).code !== Code.NotFound && failures < 3,
+  });
 }
 
-export function useMember(spaceId: string, userId: string) {
-  return useQuery({
+// One person's standing in one space, or null when they are not in it:
+// "not a member" is an answer the profile page lists spaces by, not a
+// failure to retry.
+export function memberQuery(spaceId: string, userId: string) {
+  return queryOptions({
     queryKey: ["member", spaceId, userId],
-    queryFn: async () =>
-      (await chatClient.getMember({ spaceId, userId })).member ?? null,
+    queryFn: async () => {
+      try {
+        return (await chatClient.getMember({ spaceId, userId })).member ?? null;
+      } catch (err) {
+        if (ConnectError.from(err).code === Code.NotFound) return null;
+        throw err;
+      }
+    },
     enabled: spaceId !== "" && userId !== "",
     staleTime: 30_000,
   });
+}
+
+export function useMember(spaceId: string, userId: string) {
+  return useQuery(memberQuery(spaceId, userId));
+}
+
+// The spaces the reader shares with someone, with that person's role and
+// join date in each: one GetMember per space the reader is in.
+export function useSharedSpaces(userId: string): SharedSpace[] {
+  const { data: spaces } = useSpaces();
+  const members = useQueries({
+    queries: (spaces ?? []).map((space) => memberQuery(space.id, userId)),
+  });
+  return sharedSpaces(
+    spaces ?? [],
+    members.map((query) => query.data),
+  );
 }
 
 export function useMembers(spaceId: string) {

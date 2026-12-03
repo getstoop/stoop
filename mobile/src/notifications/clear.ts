@@ -7,19 +7,19 @@ import type { FocusedPlace } from "./focus";
 // another device) clears what landed in the channel itself and leaves
 // its threads' replies, which only the thread's read clears; marking
 // activity read clears those items, or all of them; and everything goes
-// when the server is forgotten or its session ends. A thread's reply
+// when the server is forgotten or its session ends. A channel or a
+// conversation that has gone for the reader (left; closed, or its
+// person blocked: `goneChannelId`) takes
+// everything in it, its threads' replies too. A thread's reply
 // also sent to its channel counts as the thread's alone: the data
-// doesn't say it is in the channel too. A conversation gone from the
-// reader's list (closed, or its person blocked: `goneChannelId`) is no
-// read: everything that landed in it goes, its threads' replies too,
-// with nothing left to open them on.
+// doesn't say it is in the channel too.
 
 export type Read = { serverId: string } & (
   | { all: true }
   | { itemIds: string[] }
   | { channelId: string }
-  | { threadRootId: string }
   | { goneChannelId: string }
+  | { threadRootId: string }
 );
 
 export function clears(read: Read, data: NotificationData): boolean {

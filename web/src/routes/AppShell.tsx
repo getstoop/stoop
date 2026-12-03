@@ -26,6 +26,7 @@ import {
 import { MAX_SPACE_NAME } from "../api/spaces";
 import { startVoiceBridge } from "../api/voiceBridge";
 import { startRealtime } from "../api/ws";
+import { AddSpaceButton } from "../components/AddSpaceButton";
 import { Announcer } from "../components/Announcer";
 import { Avatar } from "../components/Avatar";
 import {
@@ -239,12 +240,14 @@ function SpaceRail() {
                 aria-label={space.name}
               >
                 <SpaceIcon name={space.name} fileId={space.iconFileId} />
-                {/* A muted space draws nothing: no badge, no dot, dimmed
+                {/* A muted space draws nothing: no badge, no tab, dimmed
                     like a muted channel row (the server's count already
                     applies the mute; the guard covers one made a moment
-                    ago). Otherwise the dot and the badge are independent:
-                    unread anywhere draws the dot, messages addressed to
-                    you draw the count on top. */}
+                    ago). Otherwise the tab and the badge are independent:
+                    unread anywhere draws the tab at the rail's edge,
+                    messages addressed to you draw the count on top. The
+                    open space's accent bar (app-shell.css) covers its
+                    tab. */}
                 {!space.muted && space.hasUnread && (
                   <span className="pill-dot" title="Unread messages" />
                 )}
@@ -256,32 +259,16 @@ function SpaceRail() {
               </Link>
             </Tooltip>
           ))}
-          {canCreateSpace && (
-            <Tooltip text="Create a space" side="right" describes={false}>
-              <button
-                type="button"
-                className="space-pill add"
-                onClick={createSpace}
-                aria-label="Create a space"
-              >
-                +
-              </button>
-            </Tooltip>
+          {/* Set apart from the spaces by a hairline, which has nothing
+              to part when there are none. */}
+          {!!spaces?.length && (
+            <span className="rail-divider" aria-hidden="true" />
           )}
-          <Tooltip
-            text="Join a space with an invite code"
-            side="right"
-            describes={false}
-          >
-            <button
-              type="button"
-              className="space-pill add"
-              onClick={joinSpace}
-              aria-label="Join a space with an invite code"
-            >
-              →
-            </button>
-          </Tooltip>
+          <AddSpaceButton
+            canCreate={canCreateSpace}
+            onCreate={createSpace}
+            onJoin={joinSpace}
+          />
         </div>
       </div>
       <div className="space-rail-footer" onClickCapture={closeDrawerOnLink}>

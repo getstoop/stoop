@@ -12,12 +12,12 @@ import (
 const countAlerts = `-- name: CountAlerts :many
 
 WITH addressed AS (
-    SELECT m.id, m.channel_id, m.author_id, m.in_channel, m.thread_root_id
+    SELECT m.id, m.channel_id, m.author_id, m.in_channel, m.thread_root_id, m.kind
     FROM message_mentions mm
     JOIN messages m ON m.id = mm.message_id
     WHERE mm.user_id = $1::uuid AND m.deleted_at IS NULL
     UNION
-    SELECT reply.id, reply.channel_id, reply.author_id, reply.in_channel, reply.thread_root_id
+    SELECT reply.id, reply.channel_id, reply.author_id, reply.in_channel, reply.thread_root_id, reply.kind
     FROM messages mine
     JOIN messages reply ON reply.reply_to_message_id = mine.id
     WHERE mine.author_id = $1::uuid AND reply.deleted_at IS NULL
@@ -30,7 +30,7 @@ LEFT JOIN thread_reads tr ON tr.root_message_id = m.thread_root_id AND tr.user_i
 WHERE c.space_id IS NOT NULL AND c.kind = 1
   AND ($2::uuid IS NULL OR c.space_id = $2::uuid)
   AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = c.id AND cr.user_id = $1::uuid)
-  AND m.author_id <> $1::uuid
+  AND (m.author_id <> $1::uuid OR m.kind = 9)
   AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $1::uuid AND b.blocked_id = m.author_id)
   AND (CASE WHEN m.in_channel
        THEN r.last_read_message_id IS NULL OR m.id > r.last_read_message_id
@@ -58,8 +58,9 @@ type CountAlertsRow struct {
 // CountAlerts is, per text channel a person can read, how many live
 // messages addressed to them are past their read marker: a mention of
 // them (message_mentions, which already holds @channel and @here and
-// never the author) or a reply to a message of theirs, by someone they
-// have not blocked. A message the channel shows counts against the
+// never the author, but for a delivered reminder that names the person
+// who set it) or a reply to a message of theirs, by someone they have
+// not blocked. A message the channel shows counts against the
 // channel's marker; a reply only its thread shows against the thread's.
 // Nothing counts in a channel, space or thread they muted. Direct
 // messages are left out: every message there is addressed to them, and

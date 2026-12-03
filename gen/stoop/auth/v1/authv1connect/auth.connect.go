@@ -47,6 +47,9 @@ const (
 	// AuthServiceSetDoNotDisturbProcedure is the fully-qualified name of the AuthService's
 	// SetDoNotDisturb RPC.
 	AuthServiceSetDoNotDisturbProcedure = "/stoop.auth.v1.AuthService/SetDoNotDisturb"
+	// AuthServiceReportTimeZoneProcedure is the fully-qualified name of the AuthService's
+	// ReportTimeZone RPC.
+	AuthServiceReportTimeZoneProcedure = "/stoop.auth.v1.AuthService/ReportTimeZone"
 	// AuthServiceGetUserProfileProcedure is the fully-qualified name of the AuthService's
 	// GetUserProfile RPC.
 	AuthServiceGetUserProfileProcedure = "/stoop.auth.v1.AuthService/GetUserProfile"
@@ -114,11 +117,18 @@ type AuthServiceClient interface {
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
 	GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error)
-	// UpdateProfile changes the caller's display name, pronouns and bio.
+	// UpdateProfile changes the caller's display name, pronouns and bio,
+	// and whether their profile shows their local time.
 	UpdateProfile(context.Context, *connect.Request[v1.UpdateProfileRequest]) (*connect.Response[v1.UpdateProfileResponse], error)
 	// SetDoNotDisturb turns do not disturb on, with an optional end, or off.
 	// It belongs to the account, so every device the person uses follows it.
 	SetDoNotDisturb(context.Context, *connect.Request[v1.SetDoNotDisturbRequest]) (*connect.Response[v1.SetDoNotDisturbResponse], error)
+	// ReportTimeZone is a device saying which time zone it is in, when it
+	// connects and again when that changes. The account keeps the latest
+	// report from any device; one that matches what is stored writes
+	// nothing. Others see it only as the time on the person's profile, and
+	// only while show_local_time is on.
+	ReportTimeZone(context.Context, *connect.Request[v1.ReportTimeZoneRequest]) (*connect.Response[v1.ReportTimeZoneResponse], error)
 	// GetUserProfile is one person's public face, for their profile card.
 	// Any signed-in caller may read any profile — the same line drawn for
 	// avatars in docs/architecture/files.md; there is no shared-space test.
@@ -233,6 +243,12 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+AuthServiceSetDoNotDisturbProcedure,
 			connect.WithSchema(authServiceMethods.ByName("SetDoNotDisturb")),
+			connect.WithClientOptions(opts...),
+		),
+		reportTimeZone: connect.NewClient[v1.ReportTimeZoneRequest, v1.ReportTimeZoneResponse](
+			httpClient,
+			baseURL+AuthServiceReportTimeZoneProcedure,
+			connect.WithSchema(authServiceMethods.ByName("ReportTimeZone")),
 			connect.WithClientOptions(opts...),
 		),
 		getUserProfile: connect.NewClient[v1.GetUserProfileRequest, v1.GetUserProfileResponse](
@@ -360,6 +376,7 @@ type authServiceClient struct {
 	getMe                   *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
 	updateProfile           *connect.Client[v1.UpdateProfileRequest, v1.UpdateProfileResponse]
 	setDoNotDisturb         *connect.Client[v1.SetDoNotDisturbRequest, v1.SetDoNotDisturbResponse]
+	reportTimeZone          *connect.Client[v1.ReportTimeZoneRequest, v1.ReportTimeZoneResponse]
 	getUserProfile          *connect.Client[v1.GetUserProfileRequest, v1.GetUserProfileResponse]
 	changePassword          *connect.Client[v1.ChangePasswordRequest, v1.ChangePasswordResponse]
 	requestEmailChange      *connect.Client[v1.RequestEmailChangeRequest, v1.RequestEmailChangeResponse]
@@ -409,6 +426,11 @@ func (c *authServiceClient) UpdateProfile(ctx context.Context, req *connect.Requ
 // SetDoNotDisturb calls stoop.auth.v1.AuthService.SetDoNotDisturb.
 func (c *authServiceClient) SetDoNotDisturb(ctx context.Context, req *connect.Request[v1.SetDoNotDisturbRequest]) (*connect.Response[v1.SetDoNotDisturbResponse], error) {
 	return c.setDoNotDisturb.CallUnary(ctx, req)
+}
+
+// ReportTimeZone calls stoop.auth.v1.AuthService.ReportTimeZone.
+func (c *authServiceClient) ReportTimeZone(ctx context.Context, req *connect.Request[v1.ReportTimeZoneRequest]) (*connect.Response[v1.ReportTimeZoneResponse], error) {
+	return c.reportTimeZone.CallUnary(ctx, req)
 }
 
 // GetUserProfile calls stoop.auth.v1.AuthService.GetUserProfile.
@@ -515,11 +537,18 @@ type AuthServiceHandler interface {
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
 	GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error)
-	// UpdateProfile changes the caller's display name, pronouns and bio.
+	// UpdateProfile changes the caller's display name, pronouns and bio,
+	// and whether their profile shows their local time.
 	UpdateProfile(context.Context, *connect.Request[v1.UpdateProfileRequest]) (*connect.Response[v1.UpdateProfileResponse], error)
 	// SetDoNotDisturb turns do not disturb on, with an optional end, or off.
 	// It belongs to the account, so every device the person uses follows it.
 	SetDoNotDisturb(context.Context, *connect.Request[v1.SetDoNotDisturbRequest]) (*connect.Response[v1.SetDoNotDisturbResponse], error)
+	// ReportTimeZone is a device saying which time zone it is in, when it
+	// connects and again when that changes. The account keeps the latest
+	// report from any device; one that matches what is stored writes
+	// nothing. Others see it only as the time on the person's profile, and
+	// only while show_local_time is on.
+	ReportTimeZone(context.Context, *connect.Request[v1.ReportTimeZoneRequest]) (*connect.Response[v1.ReportTimeZoneResponse], error)
 	// GetUserProfile is one person's public face, for their profile card.
 	// Any signed-in caller may read any profile — the same line drawn for
 	// avatars in docs/architecture/files.md; there is no shared-space test.
@@ -630,6 +659,12 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		AuthServiceSetDoNotDisturbProcedure,
 		svc.SetDoNotDisturb,
 		connect.WithSchema(authServiceMethods.ByName("SetDoNotDisturb")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceReportTimeZoneHandler := connect.NewUnaryHandler(
+		AuthServiceReportTimeZoneProcedure,
+		svc.ReportTimeZone,
+		connect.WithSchema(authServiceMethods.ByName("ReportTimeZone")),
 		connect.WithHandlerOptions(opts...),
 	)
 	authServiceGetUserProfileHandler := connect.NewUnaryHandler(
@@ -760,6 +795,8 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceUpdateProfileHandler.ServeHTTP(w, r)
 		case AuthServiceSetDoNotDisturbProcedure:
 			authServiceSetDoNotDisturbHandler.ServeHTTP(w, r)
+		case AuthServiceReportTimeZoneProcedure:
+			authServiceReportTimeZoneHandler.ServeHTTP(w, r)
 		case AuthServiceGetUserProfileProcedure:
 			authServiceGetUserProfileHandler.ServeHTTP(w, r)
 		case AuthServiceChangePasswordProcedure:
@@ -829,6 +866,10 @@ func (UnimplementedAuthServiceHandler) UpdateProfile(context.Context, *connect.R
 
 func (UnimplementedAuthServiceHandler) SetDoNotDisturb(context.Context, *connect.Request[v1.SetDoNotDisturbRequest]) (*connect.Response[v1.SetDoNotDisturbResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.auth.v1.AuthService.SetDoNotDisturb is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) ReportTimeZone(context.Context, *connect.Request[v1.ReportTimeZoneRequest]) (*connect.Response[v1.ReportTimeZoneResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.auth.v1.AuthService.ReportTimeZone is not implemented"))
 }
 
 func (UnimplementedAuthServiceHandler) GetUserProfile(context.Context, *connect.Request[v1.GetUserProfileRequest]) (*connect.Response[v1.GetUserProfileResponse], error) {

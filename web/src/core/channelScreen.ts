@@ -28,6 +28,7 @@ import {
   withArrivals,
   withEvent,
   withOwnDelete,
+  withOwnThreadDelete,
   withPatch,
   withThreadOverlay,
 } from "./channelLog";
@@ -170,6 +171,11 @@ export type ScreenAction =
   // root with a thread summary is left to the server's update for it,
   // which fills the placeholder in.
   | { type: "deleted"; messageId: string }
+  // A whole thread deleted by the reader (DeleteThread), answered: the
+  // held root as a tombstone with no summary, at its own seq, so the
+  // channel shows nothing of it at once, as the root's message_deleted
+  // that follows makes it (channelLog withOwnThreadDelete).
+  | { type: "threadDeleted"; rootId: string }
   // The reader's own pin or unpin, written to the held row at once and at
   // its own seq, as `reacted` is: the message_pinned that follows at a
   // higher seq replaces it, and a refusal is reverted the same way, only
@@ -383,6 +389,10 @@ export function screenReducer(
     }
     case "deleted": {
       const log = withOwnDelete(state.log, action.messageId);
+      return log === state.log ? state : { ...state, log };
+    }
+    case "threadDeleted": {
+      const log = withOwnThreadDelete(state.log, action.rootId);
       return log === state.log ? state : { ...state, log };
     }
     case "pinned": {

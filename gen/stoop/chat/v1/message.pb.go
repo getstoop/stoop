@@ -1412,8 +1412,10 @@ func (x *PollWinner) GetAt() *timestamppb.Timestamp {
 }
 
 // Reminder: the author set a reminder for this channel and its time has
-// come. Its text is Message.content, plain text shown as typed. See
-// docs/architecture/messaging.md → Reminders.
+// come. Its text is Message.content: not Markdown, its markup shown as
+// typed, with any mention or channel token left in it checked at
+// delivery, and the message's mention fields filled as for a message
+// someone wrote. See docs/architecture/messaging.md → Reminders.
 type Reminder struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

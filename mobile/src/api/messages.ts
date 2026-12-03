@@ -281,6 +281,13 @@ export async function deleteMessage(origin: string, token: string, messageId: st
   await chatClient(origin, token).deleteMessage({ messageId }, { timeoutMs: TIMEOUT_MS });
 }
 
+// A thread's first message and every reply go for everyone; the server
+// decides who may (someone who moderates the space, never in a direct
+// message).
+export async function deleteThread(origin: string, token: string, messageId: string): Promise<void> {
+  await chatClient(origin, token).deleteThread({ messageId }, { timeoutMs: TIMEOUT_MS });
+}
+
 // One link's card taken off a message, for everyone, by DeleteMessage's
 // rule; the server sends the message again without it.
 export async function dismissLinkPreview(origin: string, token: string, messageId: string, url: string): Promise<void> {

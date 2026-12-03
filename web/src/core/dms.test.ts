@@ -6,8 +6,11 @@ import {
   dmFaces,
   dmIsGroup,
   dmIsNotes,
+  dmMatches,
   dmOther,
+  dmPeople,
   dmPreview,
+  dmRowPreview,
   dmTime,
   dmTitle,
   dmUnreadTotal,
@@ -130,6 +133,46 @@ describe("dmTitle for a group", () => {
   });
 });
 
+describe("dmPeople", () => {
+  it("names everyone in a group, past where the title stops counting", () => {
+    expect(
+      dmPeople(groupDm(channel("g1"), [casey, ada, bea, dee, eli]), "u1"),
+    ).toBe("Ada W., bea, Dee, Eli");
+  });
+
+  it("is the title in a 1:1 and in notes", () => {
+    expect(dmPeople(dm(channel("d1"), [casey, ada]), "u1")).toBe("Ada W.");
+    expect(dmPeople(dm(channel("n1"), [casey]), "u1")).toBe("Casey (you)");
+  });
+});
+
+describe("dmMatches", () => {
+  const one = dm(channel("d1"), [casey, ada]);
+  const group = groupDm(channel("g1"), [casey, ada, bea, dee]);
+  const notes = dm(channel("n1"), [casey]);
+
+  it("keeps everything while nothing is typed", () => {
+    expect(dmMatches(one, "u1", "  ")).toBe(true);
+  });
+
+  it("finds a person by part of their name or handle, in any case", () => {
+    expect(dmMatches(one, "u1", "ADA w")).toBe(true);
+    expect(dmMatches(one, "u1", "@ad")).toBe(true);
+    expect(dmMatches(one, "u1", "bea")).toBe(false);
+  });
+
+  it("finds a group by anyone in it", () => {
+    expect(dmMatches(group, "u1", "dee")).toBe(true);
+    expect(dmMatches(group, "u1", "eli")).toBe(false);
+  });
+
+  it("finds my notes by my own name, and nothing else by it", () => {
+    expect(dmMatches(notes, "u1", "casey")).toBe(true);
+    expect(dmMatches(one, "u1", "casey")).toBe(false);
+    expect(dmMatches(group, "u1", "casey")).toBe(false);
+  });
+});
+
 describe("dmFaces", () => {
   it("is the other person in a 1:1", () => {
     expect(dmFaces(dm(channel("d1"), [casey, ada]), "u1")).toEqual([ada]);
@@ -240,6 +283,40 @@ describe("dmPreview", () => {
 
   it("is empty with no message yet", () => {
     expect(dmPreview(dm(channel("d1"), [casey, ada]), "u1")).toBe("");
+  });
+});
+
+describe("dmRowPreview", () => {
+  it("holds the line in a conversation nobody has written in", () => {
+    expect(dmRowPreview(dm(channel("d1"), [casey, ada]), "u1")).toBe(
+      "No messages yet",
+    );
+  });
+
+  it("holds it in empty notes too", () => {
+    expect(dmRowPreview(dm(channel("n1"), [casey]), "u1")).toBe(
+      "No messages yet",
+    );
+  });
+
+  it("is the preview, prefix and all, once there is a message", () => {
+    const last = { author: casey, preview: "thanks", deleted: false };
+    expect(
+      dmRowPreview(
+        { ...dm(channel("d1"), [casey, ada]), lastMessage: last } as never,
+        "u1",
+      ),
+    ).toBe("You: thanks");
+  });
+
+  it("keeps a deleted newest message apart from an empty conversation", () => {
+    const last = { author: ada, preview: "", deleted: true };
+    expect(
+      dmRowPreview(
+        { ...dm(channel("d1"), [casey, ada]), lastMessage: last } as never,
+        "u1",
+      ),
+    ).toBe("Message deleted");
   });
 });
 

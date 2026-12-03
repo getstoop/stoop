@@ -13,12 +13,12 @@ import {
   firstNewMessageId,
   firstUnreadReplyId,
   groupedRows,
-  sameMinute,
   startsDay,
   threadRows,
 } from "./grouping";
 
-const at = (time: string) => timestampFromDate(new Date(`2026-10-15T${time}`));
+const at = (time: string, day = "2026-10-15") =>
+  timestampFromDate(new Date(`${day}T${time}`));
 
 const message = (
   id: string,
@@ -35,12 +35,9 @@ const message = (
 describe("continues", () => {
   const first = message("m1", "10:00:05");
 
-  it("groups the same author within a minute", () => {
+  it("groups the same author within five minutes of the message before", () => {
     expect(continues(message("m2", "10:00:40"), first, undefined, false)).toBe(
       true,
-    );
-    expect(continues(message("m2", "10:01:00"), first, undefined, false)).toBe(
-      false,
     );
     expect(
       continues(
@@ -51,6 +48,43 @@ describe("continues", () => {
       ),
     ).toBe(false);
     expect(continues(first, undefined, undefined, false)).toBe(false);
+  });
+
+  it("runs on across a minute boundary a few seconds apart", () => {
+    expect(
+      continues(
+        message("m2", "14:15:02"),
+        message("m1", "14:14:58"),
+        undefined,
+        false,
+      ),
+    ).toBe(true);
+  });
+
+  it("runs on at five minutes apart or less, not more, either way round", () => {
+    const run = (time: string) =>
+      continues(message("m2", time), first, undefined, false);
+    expect(run("10:05:05")).toBe(true);
+    expect(run("10:05:06")).toBe(false);
+    // A row out of clock order, earlier than the one before it.
+    expect(run("09:55:05")).toBe(true);
+    expect(run("09:55:04")).toBe(false);
+  });
+
+  it("measures from the message before, so a run has no cap", () => {
+    const times = ["10:00:00", "10:04:00", "10:08:00", "10:12:00", "10:16:00"];
+    const run = times.map((time, i) => message(`m${i}`, time));
+    expect(
+      run.map((m, i) => continues(m, run[i - 1], undefined, false)),
+    ).toEqual([false, true, true, true, true]);
+  });
+
+  it("starts afresh at midnight, however close the two", () => {
+    const late = message("m1", "23:58:00");
+    const early = message("m2", "00:01:00");
+    early.createdAt = at("00:01:00", "2026-10-16");
+    expect(continues(early, late, undefined, false)).toBe(false);
+    expect(continues(early, late, undefined, true)).toBe(false);
   });
 
   it("starts afresh at a reply or the new-messages line", () => {
@@ -117,14 +151,6 @@ describe("startsDay", () => {
       createdAt: timestampFromDate(new Date("2026-10-16T00:01:00")),
     });
     expect(startsDay(nextDay, message("m2", "23:59:00"))).toBe(true);
-  });
-});
-
-describe("sameMinute", () => {
-  it("compares to the minute", () => {
-    const a = new Date("2026-10-15T10:00:59");
-    expect(sameMinute(a, new Date("2026-10-15T10:00:00"))).toBe(true);
-    expect(sameMinute(a, new Date("2026-10-15T10:01:00"))).toBe(false);
   });
 });
 
@@ -208,7 +234,7 @@ describe("groupedRows", () => {
           : `[${row.label}]`,
     );
 
-  it("puts a day line above each day and runs a minute's messages on", () => {
+  it("puts a day line above each day and runs close messages on", () => {
     const messages = [
       dated("01", new Date(2026, 9, 20, 9, 0)),
       dated("02", new Date(2026, 9, 21, 9, 0)),
@@ -374,7 +400,7 @@ describe("threadRows", () => {
           : `[${row.label}]`,
     );
 
-  it("draws no day lines, runs a minute's replies on, and puts New above firstNewId", () => {
+  it("draws no day lines, runs close replies on, and puts New above firstNewId", () => {
     const replies = [
       dated("01", new Date(2026, 9, 20, 9, 0)),
       dated("02", new Date(2026, 9, 21, 9, 0)),

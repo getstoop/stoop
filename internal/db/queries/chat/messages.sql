@@ -15,11 +15,15 @@ RETURNING id, channel_id, author_id, content, created_at, mentions_entire_channe
 -- CreateSystemMessage inserts a row that records an event in a channel
 -- (internal/chat/system_messages.go): top-level and never a reply. data
 -- is the kind's JSON, '{}' when it carries nothing. content is '' but
--- for a poll and its closing row, which keep the question there.
+-- for a poll and its closing row, which keep the question there, and a
+-- delivered reminder, which keeps its text and alone may set the two
+-- mention flags.
 -- name: CreateSystemMessage :one
-INSERT INTO messages (id, channel_id, author_id, content, in_channel, seq, kind, data, quiet, reference_message_id)
+INSERT INTO messages (id, channel_id, author_id, content, in_channel, seq, kind, data, quiet, reference_message_id,
+    mentions_entire_channel, mentions_here)
 VALUES (sqlc.arg(id), sqlc.arg(channel_id), sqlc.arg(author_id), sqlc.arg(content), true, sqlc.arg(seq)::bigint,
-    sqlc.arg(kind), sqlc.arg(data), sqlc.arg(quiet), sqlc.narg(reference_message_id))
+    sqlc.arg(kind), sqlc.arg(data), sqlc.arg(quiet), sqlc.narg(reference_message_id),
+    sqlc.arg(mentions_entire_channel), sqlc.arg(mentions_here))
 RETURNING id, channel_id, author_id, content, created_at, mentions_entire_channel, reply_to_message_id, mentions_here, edited_at, thread_root_id, in_channel, deleted_at, seq, kind, data, quiet, reference_message_id;
 
 -- GetMessage is the message an RPC starts from, so it finds only what a
