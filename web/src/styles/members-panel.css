@@ -99,9 +99,17 @@
   opacity: var(--disabled);
 }
 
+/* Under a channel's composer: 18px of line and 4px above and below it,
+   26px in all, in place of the 16px gap the composer leaves on its own.
+   The line's height is fixed, so words arriving never nudge the
+   composer up. */
 .typing-indicator {
-  min-height: 18px;
-  padding: 0 20px 4px;
+  display: flex;
+  align-items: center;
+  height: 18px;
+  line-height: 1;
+  box-sizing: content-box;
+  padding: 4px 20px;
   font-size: var(--text-sm);
   color: var(--text-muted);
   font-style: italic;

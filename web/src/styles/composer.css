@@ -10,6 +10,13 @@
   background: linear-gradient(to bottom, transparent, var(--surface) 12px);
 }
 
+/* A channel's typing line sits under its composer and holds the gap to
+   the window's edge (members-panel.css). `~`, not `+`: an open poll,
+   reminder or clip dialog renders between the two. */
+.composer:has(~ .typing-indicator) {
+  padding-bottom: 0;
+}
+
 /* ---- Announcement channels ---- */
 
 /* Under a thread's box: send the reply to the channel too. */
@@ -91,6 +98,10 @@
   border-radius: var(--radius-lg);
   color: var(--text-muted);
   font-size: var(--text-ui);
+}
+
+.posting-closed:has(+ .typing-indicator) {
+  margin-bottom: 0;
 }
 
 .posting-closed svg {
