@@ -23,6 +23,8 @@ import { MicIcon } from "./VoiceIcons";
 // why it failed and a way to try again.
 const HEIGHT_KEY = "stoop.stageHeight";
 const MIN_STAGE = 160;
+// The twin of the max-height in voice-stage.css, which caps a saved
+// height when the pane is smaller than it was.
 const MIN_CHAT = 220;
 const TILE_GAP = 8;
 
