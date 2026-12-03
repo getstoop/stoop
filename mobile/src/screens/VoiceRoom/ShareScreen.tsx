@@ -9,6 +9,7 @@ import { tokens } from "../../theme";
 import { ON_VIDEO } from "./onVideo";
 import ShareZoom from "./ShareZoom";
 import { shareLabel } from "./shareRules";
+import { useTurnsWithPhone } from "./useTurnsWithPhone";
 
 // The round buttons over the share.
 const BUTTON = 44;
@@ -22,8 +23,10 @@ const BUTTON = 44;
 // the share ends or the call does. Close, Android's back and a screen
 // reader's escape close it. The status bar hides while it is open.
 //
-// It does not turn with the phone: the app is held upright
-// (mobile/README.md → Voice).
+// It turns with the phone, the one screen that does (useTurnsWithPhone):
+// the share is fitted to the box it then has, and the buttons and the
+// plate keep inside the safe area on every side, clear of the camera's
+// cutout and the home indicator when the phone is sideways.
 export default function ShareScreen({
   share,
   name,
@@ -39,6 +42,7 @@ export default function ShareScreen({
   onToggleMute: () => void;
   onClose: () => void;
 }) {
+  const letTurn = useTurnsWithPhone();
   const insets = useSafeAreaInsets();
   // The share's box is as big as the modal turns out to be, which on
   // Android need not be the window's size.
@@ -75,8 +79,11 @@ export default function ShareScreen({
           visible
           animationType="fade"
           onRequestClose={onClose}
+          onShow={letTurn}
           statusBarTranslucent
           navigationBarTranslucent
+          // iOS asks the modal itself which ways it may be shown.
+          supportedOrientations={SIDES}
         >
           <GestureHandlerRootView
             style={styles.root}
@@ -96,7 +103,10 @@ export default function ShareScreen({
                 label={label}
               />
             )}
-            <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
+            <View
+              style={[styles.top, { top: insets.top + 8, left: insets.left + EDGE, right: insets.right + EDGE }]}
+              pointerEvents="box-none"
+            >
               <Pressable
                 style={styles.button}
                 onPress={onClose}
@@ -120,7 +130,10 @@ export default function ShareScreen({
                 )}
               </Pressable>
             </View>
-            <View style={[styles.foot, { bottom: insets.bottom + 12 }]} pointerEvents="none">
+            <View
+              style={[styles.foot, { bottom: insets.bottom + 12, left: insets.left + EDGE, right: insets.right + EDGE }]}
+              pointerEvents="none"
+            >
               <View style={styles.plate}>
                 <Text style={styles.words} maxFontSizeMultiplier={1.5} numberOfLines={1}>
                   {label}
@@ -136,6 +149,12 @@ export default function ShareScreen({
 
 const BARS_SETTLE_MS = 100;
 
+// The ways the phone is held that the modal is shown in, on iOS.
+const SIDES = ["portrait", "landscape"] as const;
+
+// The buttons and the plate, from the safe area's left and right.
+const EDGE = 16;
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,
@@ -144,8 +163,6 @@ const styles = StyleSheet.create({
   },
   top: {
     position: "absolute",
-    left: 16,
-    right: 16,
     flexDirection: "row",
     justifyContent: "space-between",
   },
@@ -159,8 +176,6 @@ const styles = StyleSheet.create({
   },
   foot: {
     position: "absolute",
-    left: 16,
-    right: 16,
     flexDirection: "row",
   },
   plate: {
