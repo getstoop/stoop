@@ -79,9 +79,12 @@ export default function ShareZoom({
       const from = start.value;
       const next = Math.min(MAX_ZOOM, Math.max(1, from.scale * event.scale));
       const moved = zoomAbout(from, { x: from.focalX, y: from.focalY }, next);
+      // The fingers' midpoint may itself move: the share goes with it.
+      const carriedX = event.focalX - width / 2 - from.focalX;
+      const carriedY = event.focalY - height / 2 - from.focalY;
       const limit = panLimit(shown, next, { width, height });
-      x.value = clamp(moved.x, limit.x);
-      y.value = clamp(moved.y, limit.y);
+      x.value = clamp(moved.x + carriedX, limit.x);
+      y.value = clamp(moved.y + carriedY, limit.y);
       scale.value = next;
     },
     onDeactivate: () => {

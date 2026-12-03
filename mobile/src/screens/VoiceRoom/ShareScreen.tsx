@@ -84,7 +84,18 @@ export default function ShareScreen({
             accessibilityViewIsModal
             onAccessibilityEscape={onClose}
           >
-            {size && <ShareZoom share={share} width={size.width} height={size.height} label={label} />}
+            {size && (
+              <ShareZoom
+                // A share that changes shape, or a box that changes size,
+                // starts again unzoomed: where it was moved to belongs to
+                // the shape it had.
+                key={`${size.width}x${size.height}:${share.aspect ?? ""}`}
+                share={share}
+                width={size.width}
+                height={size.height}
+                label={label}
+              />
+            )}
             <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
               <Pressable
                 style={styles.button}
