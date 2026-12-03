@@ -1,17 +1,14 @@
 import { useRef, useState } from "react";
 import { useMembers } from "../../api/queries";
 import { isBot } from "../../core/identity";
+import { MEMBER_GROUP_LABELS, splitMembers } from "../../core/members";
 import { useConnectionStore } from "../../stores/connection";
 import { SearchIcon } from "../Icons";
 import { Input } from "../Input";
 import { UserCard } from "../UserCard";
 import { MemberGroup } from "./MemberGroup";
 import { MemberRow } from "./MemberRow";
-import {
-  COLLAPSE_OFFLINE_ABOVE,
-  headingText,
-  splitMembers,
-} from "./statusGroups";
+import { COLLAPSE_OFFLINE_ABOVE, headingText } from "./statusGroups";
 
 // Members of the current space in online and offline groups, narrowed by
 // the search field. Clicking a member opens the same profile card as
@@ -85,7 +82,7 @@ export function MembersPanel({ spaceId }: { spaceId: string }) {
       />
       <ul className="members-list">
         <MemberGroup
-          label="Online"
+          label={MEMBER_GROUP_LABELS.online}
           count={groups.online.length}
           open={searching || onlineOpen}
           onToggle={() => setOnlineOpen((v) => !v)}
@@ -93,7 +90,7 @@ export function MembersPanel({ spaceId }: { spaceId: string }) {
           {groups.online.map(row)}
         </MemberGroup>
         <MemberGroup
-          label="Offline"
+          label={MEMBER_GROUP_LABELS.offline}
           count={groups.offline.length}
           open={showOffline}
           onToggle={() => setOfflineOpen(!showOffline)}
@@ -101,7 +98,7 @@ export function MembersPanel({ spaceId }: { spaceId: string }) {
           {groups.offline.map(row)}
         </MemberGroup>
         <MemberGroup
-          label="Bots"
+          label={MEMBER_GROUP_LABELS.bots}
           count={groups.bots.length}
           open={searching || botsOpen}
           onToggle={() => setBotsOpen((v) => !v)}

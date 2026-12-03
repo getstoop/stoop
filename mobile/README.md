@@ -236,6 +236,10 @@ import a screen; the screens themselves live in `src/screens`, so
   number, the list is asked for as the menu opens, and the number
   shows when it answers (0 included; none if the request fails). The
   card never waits for it, and the row is the same height either way.
+  Under it, the same row (`TitleMenuRow.tsx`, which both are), is
+  Members: people, the word, the count the title shows (the header's
+  `memberCount`, so nothing is asked for it) and a chevron; it closes
+  the menu and pushes who is in the channel (below).
   Where the card stands and what it says are
   `titleMenuRules.ts`. While the app is in a call, the call
   pill is a second row under it (`CallPill.tsx`, Voice below). The list
@@ -909,6 +913,45 @@ import a screen; the screens themselves live in `src/screens`, so
   (`notifications/open.ts` `placeOf`). What it shows for what it
   holds is `pinRules.ts`. The call pill is not drawn on this screen,
   as it is not on the search's.
+- Members, under it in the channel's title menu, pushes who is in the
+  channel (`s/[id]/space/[spaceId]/channel/[channelId]/members`,
+  `src/screens/Members`), for a space channel only. The same floating
+  header, "Members" over the channel's name. A public channel lists its
+  space's members (`ListMembers`, in the server's role order); a
+  private one its own people (`ListChannelMembers`' ids, in the order
+  they were added, joined with the space's members: `core/members`
+  `channelPeople`, as web's People panel builds them;
+  `api/members.ts`). They are drawn in web's members panel's groups,
+  Online, Offline and Bots, each under a small heading with its count
+  and a group of nobody left out (`core/members`, shared with web;
+  `memberRules.ts` `memberSections`): someone on do not disturb is
+  online, a bot is never either. The groups don't fold and there is no
+  search. A row (`MemberRow.tsx`) is the person's avatar with their
+  presence on its corner (`PresenceDot`; none for a bot), their name,
+  "you" after the reader's own, a bot's mark, `@handle` under it, and
+  at the right the role of anyone who is not a plain member, in web's
+  badge and words (`core/permissions` `roleLabel`). A row takes no
+  touch yet; a screen reader stops once on each and hears the name,
+  handle, role and presence (`memberRowLabel`). Who is online is the
+  socket's whole roster for the server (`usePresenceRoster`), so a
+  dot, and the group a person is in, change as people come and go with
+  nothing asked of the server. While the socket has no roster to give
+  (the app back from the background, the socket dropped, a reconnect
+  not yet answered) the screen keeps the last one it was given
+  (`memberRules.ts` `shownRoster`), so the list does not fall to Offline
+  and come back; only before any has been known is everyone under
+  Offline with no dot. A group's heading is `GroupHeading.tsx`. The list is a `SectionList` of memoized
+  rows keyed by user. It is asked for again whenever the screen comes
+  back to the front and, while it is in front, on the events web's
+  member queries go stale on: `member_joined`, `member_role_changed`,
+  `member_updated` and `member_removed` for the space,
+  `channel_member_joined` and `channel_member_left` for a private
+  channel, and Ready after a reconnect (`useMembers.ts`,
+  `memberRules.ts` `staleAfter`); never on presence. The skeleton, the
+  sign-in ended, the channel gone, the server out of reach with Try
+  again, a list already shown staying when a later request fails, and
+  a notification tapped while it is in front are all as the Pinned
+  messages screen's.
 - In an announcement channel, someone who can't post there
   (`core/permissions` `canPost`) has a card in the composer's place
   saying so in web's words (`src/screens/Channel/PostingClosed.tsx`),
@@ -2609,6 +2652,10 @@ to open at a message), the Pinned messages screen's `pinRules.ts`
 (why its list failed, what is held after an answer, which state shows,
 which events ask for the list again, when a row's words are cut, a
 row's label),
+the Members screen's `memberRules.ts` (what is held after an answer,
+which state shows, which events ask for the list again and that
+presence never does, the roster held while the socket has none, the
+groups with their counts, the role badge, a row's label),
 `alerts/loader.ts`, `alerts/store.ts`, `call/call.ts`, `call/callBar.ts`,
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,

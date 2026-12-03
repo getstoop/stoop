@@ -62,3 +62,8 @@ export function muteWords(mute: Pick<HeaderMute, "muted" | "held">): string {
 export function pinnedRowLabel(count: number | undefined): string {
   return count === undefined ? "Pinned messages" : `Pinned messages, ${count}`;
 }
+
+// The Members row read aloud, with how many the title says there are.
+export function membersRowLabel(count: number): string {
+  return `Members, ${count}`;
+}

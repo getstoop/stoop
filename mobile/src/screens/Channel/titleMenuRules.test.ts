@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { channelMute } from "./headerActions";
-import { muteWords, pinnedRowLabel, titleMenuCloseLabel, titleMenuFrame, titleMenuHint } from "./titleMenuRules";
+import {
+  membersRowLabel,
+  muteWords,
+  pinnedRowLabel,
+  titleMenuCloseLabel,
+  titleMenuFrame,
+  titleMenuHint,
+} from "./titleMenuRules";
 
 describe("titleMenuFrame", () => {
   it("stands closed between the back button and a capsule of two", () => {
@@ -78,5 +85,12 @@ describe("pinnedRowLabel", () => {
   it("says how many, none included", () => {
     expect(pinnedRowLabel(3)).toBe("Pinned messages, 3");
     expect(pinnedRowLabel(0)).toBe("Pinned messages, 0");
+  });
+});
+
+describe("membersRowLabel", () => {
+  it("says how many", () => {
+    expect(membersRowLabel(14)).toBe("Members, 14");
+    expect(membersRowLabel(1)).toBe("Members, 1");
   });
 });

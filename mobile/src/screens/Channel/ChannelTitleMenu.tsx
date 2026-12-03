@@ -4,13 +4,14 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 import { type ReactNode, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { BellIcon, LinkIcon, MutedIcon, SearchIcon } from "../../components/Icons";
+import { BellIcon, LinkIcon, MutedIcon, PeopleIcon, SearchIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 import ChannelAbout from "../Spaces/ChannelAbout";
 import { channelTopic } from "../Spaces/channelMenuRules";
 import type { HeaderMute, HeaderSearch } from "./headerActions";
 import PinnedRow from "./PinnedRow";
-import { muteWords } from "./titleMenuRules";
+import TitleMenuRow from "./TitleMenuRow";
+import { membersRowLabel, muteWords } from "./titleMenuRules";
 
 // What the channel's title menu holds under its title (TitleMenu): the
 // channel's topic, where it has one, in two lines at most, and a row of
@@ -19,7 +20,9 @@ import { muteWords } from "./titleMenuRules";
 // channel's link on the clipboard, as its row's menu on the Spaces tab
 // does, closes the menu, and says so (onCopyFailed) when the clipboard
 // refuses. Under them, in a channel of a space, the Pinned messages row
-// (PinnedRow), which closes the menu and opens the channel's pins. A
+// (PinnedRow), which closes the menu and opens the channel's pins, and
+// under that the Members row, with the count the title shows, which
+// closes the menu and opens who is in the channel (screens/Members). A
 // tap on the topic opens it in full (ChannelAbout) over the menu, which
 // is still open when the sheet has gone.
 export default function ChannelTitleMenu({
@@ -27,6 +30,7 @@ export default function ChannelTitleMenu({
   mute,
   search,
   pins,
+  members,
   link,
   onCopyFailed,
   close,
@@ -38,6 +42,9 @@ export default function ChannelTitleMenu({
   // What the Pinned messages row asks the server with, and where its
   // press goes; none where there are no pins.
   pins?: { origin: string; token: string; onPress: () => void };
+  // The Members row's count, the title's own, and where its press goes;
+  // none where there is no space.
+  members?: { count: number; onPress: () => void };
   // The channel's link.
   link: string;
   onCopyFailed: () => void;
@@ -102,16 +109,34 @@ export default function ChannelTitleMenu({
           onPress={copyLink}
         />
       </View>
-      {pins && (
-        <PinnedRow
-          origin={pins.origin}
-          token={pins.token}
-          channelId={channel.id}
-          onPress={() => {
-            close();
-            pins.onPress();
-          }}
-        />
+      {(pins || members) && (
+        // One after the other, with no room between their rules.
+        <View>
+          {pins && (
+            <PinnedRow
+              origin={pins.origin}
+              token={pins.token}
+              channelId={channel.id}
+              onPress={() => {
+                close();
+                pins.onPress();
+              }}
+            />
+          )}
+          {members && (
+            <TitleMenuRow
+              icon={<PeopleIcon color={theme.textMuted} size={22} />}
+              words="Members"
+              count={members.count}
+              label={membersRowLabel(members.count)}
+              onPress={() => {
+                close();
+                members.onPress();
+              }}
+              testID="title-menu-members"
+            />
+          )}
+        </View>
       )}
       {about && <ChannelAbout channel={channel} topic={topic} onClose={() => setAbout(false)} />}
     </View>

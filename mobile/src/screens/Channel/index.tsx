@@ -59,7 +59,7 @@ import type { ChannelEngine } from "./channelEngine";
 import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
 import { newestToRead, readShown } from "./readPass";
-import { pinsRoute, threadRoute } from "./routes";
+import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
 import { useFlash } from "./useFlash";
@@ -108,7 +108,8 @@ import { useScrollRetry } from "./useScrollRetry";
 // is a button that grows into its menu (TitleMenu, ChannelTitleMenu):
 // the topic, Mute, Search and Copy link, and Pinned messages, which
 // pushes the channel's pins (screens/Pins), whose rows come back here
-// at their message. The
+// at their message, and Members, which pushes who is in it
+// (screens/Members). The
 // menu, the quote, the edit and the refusals are useMessageActions',
 // shared with the thread; the layout is ComposerDock's. What is held and
 // what each answer and event does to it is the channel log's
@@ -242,6 +243,11 @@ export default function Channel({
   // The channel's pinned messages.
   const openPins = useCallback(
     () => pushOnce(() => router.push(pinsRoute(server.id, spaceId, channelId))),
+    [pushOnce, router, server.id, spaceId, channelId],
+  );
+  // Who is in the channel.
+  const openMembers = useCallback(
+    () => pushOnce(() => router.push(membersRoute(server.id, spaceId, channelId))),
     [pushOnce, router, server.id, spaceId, channelId],
   );
   const openThread = useCallback((message: Message) => pushThread(message.id), [pushThread]);
@@ -582,6 +588,7 @@ export default function Channel({
                     mute={mute}
                     search={search}
                     pins={header.space ? { origin: server.origin, token, onPress: openPins } : undefined}
+                    members={header.space ? { count: header.memberCount, onPress: openMembers } : undefined}
                     link={channelLink(server.origin, spaceId, channelId)}
                     onCopyFailed={actions.linkNotCopied}
                     close={close}

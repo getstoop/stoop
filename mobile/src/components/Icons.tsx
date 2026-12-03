@@ -104,6 +104,20 @@ export function PeopleIcon({ color, size = 18 }: IconProps) {
   );
 }
 
+// A bot's mark after its name, as web's BotIcon.
+export function BotIcon({ color, size = 16 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Rect x={4} y={9} width={16} height={11} rx={3} />
+      <Path d="M12 9V5" />
+      <Circle cx={12} cy={4} r={1} fill={color} stroke="none" />
+      <Circle cx={9} cy={14.5} r={1.2} fill={color} stroke="none" />
+      <Circle cx={15} cy={14.5} r={1.2} fill={color} stroke="none" />
+      <Path d="M2 13v4M22 13v4" />
+    </Stroke>
+  );
+}
+
 export function MutedIcon({ color, size = 18 }: IconProps) {
   return (
     <Stroke color={color} size={size}>

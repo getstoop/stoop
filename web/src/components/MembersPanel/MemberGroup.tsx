@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { memberGroupHeading } from "../../core/members";
 import { ChevronIcon } from "../Icons";
 
 // A collapsible run of rows under a caps label with its count.
@@ -25,7 +26,7 @@ export function MemberGroup({
         aria-expanded={open}
       >
         <ChevronIcon />
-        {label} · {count}
+        {memberGroupHeading(label, count)}
       </button>
       {open && <ul className="member-group-rows">{children}</ul>}
     </li>
