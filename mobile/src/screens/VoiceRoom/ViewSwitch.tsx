@@ -1,7 +1,7 @@
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { MicIcon, MicOffIcon } from "../../components/Icons";
+import { MicIcon, MicOffIcon, VideoIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 import Surface from "../Channel/Surface";
 import { TITLE_SCALE } from "../Channel/TitlePill";
@@ -20,8 +20,11 @@ export const SWITCH_CLEARANCE = BAR + UNDER;
 // sides with the one shown filled. Call wears a green wave while this
 // phone is in the room's call, and Chat a dot while its chat has
 // messages waiting. `mic`, where given (on Chat, in the call), is the
-// call's microphone as a round button beside the pill. Only the pill
-// and the button take touches: the list scrolls under the rest.
+// call's microphone as a round button beside the pill, and
+// `onCameraOff`, where given (on Chat, while this phone's camera is
+// on), a round camera before it that turns the camera off and goes,
+// since the camera is sent unseen here. Only the pill and the buttons
+// take touches: the list scrolls under the rest.
 export default function ViewSwitch({
   top,
   side,
@@ -29,6 +32,7 @@ export default function ViewSwitch({
   waiting,
   onSide,
   mic,
+  onCameraOff,
 }: {
   // Where the row starts: the header's clearance.
   top: number;
@@ -37,6 +41,7 @@ export default function ViewSwitch({
   waiting: boolean;
   onSide: (side: Side) => void;
   mic?: { muted: boolean; onToggle: () => void };
+  onCameraOff?: () => void;
 }) {
   const theme = useTheme();
   const glass = Platform.OS === "ios" && isLiquidGlassAvailable();
@@ -58,6 +63,19 @@ export default function ViewSwitch({
           />
         </View>
       </Surface>
+      {onCameraOff && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Turn your camera off"
+          testID="voice-chat-camera"
+          onPress={onCameraOff}
+          style={({ pressed }) => pressed && styles.down}
+        >
+          <Surface glass={glass} style={styles.round}>
+            <VideoIcon color={theme.accent} size={22} />
+          </Surface>
+        </Pressable>
+      )}
       {mic && (
         <Pressable
           accessibilityRole="button"
