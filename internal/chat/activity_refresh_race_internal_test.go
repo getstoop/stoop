@@ -17,7 +17,7 @@ import (
 )
 
 // Two coalescing writes for one recipient and conversation at once: the
-// second must wait for the first (LockActivityPlace), then refresh the
+// second must wait for the first (the channel row), then refresh the
 // entry under the id the first gave it, rather than re-checking the id
 // its snapshot read and writing nothing; and its id, minted once it
 // holds the lock, must be the greater, though it started first. The
@@ -70,7 +70,7 @@ func TestConcurrentRefreshesBothLand(t *testing.T) {
 	}
 	defer first.Rollback(ctx) //nolint:errcheck // a no-op after the commit below
 	firstQ := dbgen.New(first)
-	if err := firstQ.LockActivityPlace(ctx, dmID); err != nil {
+	if _, err := firstQ.LockChannelNoKey(ctx, dmID); err != nil {
 		t.Fatal(err)
 	}
 

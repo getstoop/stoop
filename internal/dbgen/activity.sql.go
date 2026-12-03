@@ -68,7 +68,10 @@ type CreateActivityItemsParams struct {
 // message is published before its activity is recorded, and a client
 // with the channel or thread on screen may have marked it read in
 // between. The rule is the one MarkChannelActivityRead and
-// MarkThreadActivityRead apply later.
+// MarkThreadActivityRead apply later, and the caller holds the channel
+// row, as they do, so a marker moving at the same moment is either
+// committed and seen here or waits and reads this item
+// (chat.writeActivityItems).
 func (q *Queries) CreateActivityItems(ctx context.Context, arg CreateActivityItemsParams) ([]ActivityItem, error) {
 	rows, err := q.db.Query(ctx, createActivityItems,
 		arg.Kind,
@@ -310,29 +313,6 @@ func (q *Queries) ListActivity(ctx context.Context, arg ListActivityParams) ([]L
 	return items, nil
 }
 
-const lockActivityPlace = `-- name: LockActivityPlace :exec
-SELECT pg_advisory_xact_lock(4207030, hashtext($1::text))
-`
-
-// LockActivityPlace serialises a channel's coalescing writes
-// (UpsertUnreadActivityItems, in chat.writeActivityItems) until the
-// transaction ends. Two at once would each read a recipient's unread
-// entry from their own snapshot; the second's UPDATE, waiting on the
-// row, re-checks the id the first changed, matches nothing, and writes
-// nothing (its snapshot says the entry exists, so none is created
-// either): a lost refresh. Taken first, the second's statement starts
-// after the first commits and sees the entry under its new id. The ids
-// are minted once the lock is held, so a refresh always moves an entry
-// to a greater id (clients ignore an arrival older than the entry they
-// hold). The transaction holds only this lock and the entry rows, never the
-// channel row, so there is no cycle with MarkChannelRead (ShareChannel,
-// then channel_reads and activity_items). 4207030 is this lock's
-// namespace; the others are in files.sql and jobs.sql.
-func (q *Queries) LockActivityPlace(ctx context.Context, channelID string) error {
-	_, err := q.db.Exec(ctx, lockActivityPlace, channelID)
-	return err
-}
-
 const markActivityRead = `-- name: MarkActivityRead :exec
 UPDATE activity_items SET read_at = now()
 WHERE user_id = $1 AND read_at IS NULL AND id = ANY($2::uuid[])
@@ -499,7 +479,9 @@ type UpsertUnreadActivityItemsRow struct {
 // gets a new item. Either is born read when the recipient's marker has
 // already passed the new message, by the rule CreateActivityItems
 // applies. Nothing is refreshed or written for a message deleted since it
-// was sent, as CreateActivityItems writes nothing.
+// was sent, as CreateActivityItems writes nothing. Two of these at once
+// for one channel would lose a refresh, so the caller holds the channel
+// row here too (chat.writeActivityItems says how).
 func (q *Queries) UpsertUnreadActivityItems(ctx context.Context, arg UpsertUnreadActivityItemsParams) ([]UpsertUnreadActivityItemsRow, error) {
 	rows, err := q.db.Query(ctx, upsertUnreadActivityItems,
 		arg.MessageID,

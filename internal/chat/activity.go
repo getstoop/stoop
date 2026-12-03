@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
@@ -178,6 +179,25 @@ func (s *Service) notify(ctx context.Context, recipients []string, about alert) 
 	return nil
 }
 
+// writeActivityItems writes the alert's item for each recipient, holding
+// the channel row as a send does (seq.go). A read moves the recipient's
+// marker and reads the activity behind it under the same row
+// (MarkChannelRead, MarkThreadRead, a send for its author), so of an item
+// and a read at once one waits for the other: the item written second
+// finds the marker and is born read, the read that is second finds the
+// item. Without the row each could run from a snapshot the other was not
+// yet in, and the item stay unread behind a marker that had passed it.
+//
+// The row also puts a channel's coalescing writes one after the other. A
+// refresh gives the entry a new id; two at once would each read a
+// recipient's unread entry from their own snapshot, and the second's
+// UPDATE, waiting on the row, would re-check the id the first changed,
+// match nothing and write nothing: a lost refresh. The ids are minted
+// once the row is held, so the later writer's are the greater ones
+// (clients ignore an arrival older than the entry they hold).
+//
+// Nothing that calls this may hold the channel row itself: this
+// transaction is on its own connection and would wait for it for ever.
 func (s *Service) writeActivityItems(ctx context.Context, recipients []string, about alert) ([]dbgen.ActivityItem, error) {
 	mintIDs := func() []string {
 		ids := make([]string, len(recipients))
@@ -186,43 +206,42 @@ func (s *Service) writeActivityItems(ctx context.Context, recipients []string, a
 		}
 		return ids
 	}
-	if !about.coalesce {
-		items, err := s.q.CreateActivityItems(ctx, dbgen.CreateActivityItemsParams{
-			Ids: mintIDs(), UserIds: recipients, Kind: about.kind, SpaceID: about.spaceID,
-			ChannelID: about.msg.ChannelID, MessageID: about.msg.ID, ActorID: about.msg.AuthorID,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("create %s activity items: %w", about.kind, err)
-		}
-		return items, nil
-	}
 	var threadRootID *string
 	if about.kind == activityKindThreadReply {
 		threadRootID = about.msg.ThreadRootID
 	}
-	// A refresh gives the entry a new id, so two for one channel at once
-	// must run one after the other (LockActivityPlace says why), and the
-	// ids are minted once the lock is held, so the later writer's are
-	// the greater ones.
-	var rows []dbgen.UpsertUnreadActivityItemsRow
+	var items []dbgen.ActivityItem
 	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
-		if err := qtx.LockActivityPlace(ctx, about.msg.ChannelID); err != nil {
-			return fmt.Errorf("lock activity place: %w", err)
+		// The weakest hold a read's and a send's both wait for.
+		if _, err := qtx.LockChannelNoKey(ctx, about.msg.ChannelID); errors.Is(err, pgx.ErrNoRows) {
+			return nil // the channel was deleted since the send
+		} else if err != nil {
+			return fmt.Errorf("lock channel: %w", err)
 		}
-		var err error
-		rows, err = qtx.UpsertUnreadActivityItems(ctx, dbgen.UpsertUnreadActivityItemsParams{
+		if !about.coalesce {
+			var err error
+			items, err = qtx.CreateActivityItems(ctx, dbgen.CreateActivityItemsParams{
+				Ids: mintIDs(), UserIds: recipients, Kind: about.kind, SpaceID: about.spaceID,
+				ChannelID: about.msg.ChannelID, MessageID: about.msg.ID, ActorID: about.msg.AuthorID,
+			})
+			return err
+		}
+		rows, err := qtx.UpsertUnreadActivityItems(ctx, dbgen.UpsertUnreadActivityItemsParams{
 			Ids: mintIDs(), UserIds: recipients, Kind: about.kind, SpaceID: about.spaceID,
 			ChannelID: about.msg.ChannelID, MessageID: about.msg.ID, ActorID: about.msg.AuthorID,
 			ThreadRootID: threadRootID,
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		items = make([]dbgen.ActivityItem, len(rows))
+		for index, row := range rows {
+			items[index] = dbgen.ActivityItem(row)
+		}
+		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("upsert %s activity items: %w", about.kind, err)
-	}
-	items := make([]dbgen.ActivityItem, len(rows))
-	for index, row := range rows {
-		items[index] = dbgen.ActivityItem(row)
+		return nil, fmt.Errorf("write %s activity items: %w", about.kind, err)
 	}
 	return items, nil
 }

@@ -283,10 +283,11 @@ func (s *Service) removeFromChannel(ctx context.Context, channel dbgen.Channel, 
 		removed, recorded, remaining = 0, "", nil
 		// The channel row before the member's (seq.go): a send by the
 		// same person holds it while it marks their activity read. Held
-		// FOR NO KEY UPDATE: every other writer of the channel still
-		// waits, but an alert being written for someone else here, which
-		// may hold this person's alert, gets its foreign-key check
-		// through instead of waiting on us while we wait on that alert.
+		// FOR NO KEY UPDATE: every other holder of the row waits, an
+		// alert being written here among them (writeActivityItems takes
+		// the row before it touches any alert, so it cannot hold this
+		// person's alert while it waits on us); only a bare foreign-key
+		// check goes through.
 		if _, err := qtx.LockChannelNoKey(ctx, channel.ID); err != nil {
 			return apierr.NotFoundOr(err, "channel")
 		}

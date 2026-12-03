@@ -270,10 +270,12 @@ func (s *Service) removeMember(ctx context.Context, spaceID, userID string) ([]l
 // row takes them in id order (seq.go), so two removals that share
 // channels, or a removal and a reorder, never wait on each other in a
 // circle. The rows are held FOR NO KEY UPDATE (LockChannelNoKey): that
-// shuts out every other writer of the channel but not a foreign-key
-// check, so an alert being written for someone else in the channel
-// does not wait on the removal while the removal waits on that
-// writer's hold on the departing person's alert. The list is read
+// shuts out every other holder of the channel row but not a bare
+// foreign-key check. An alert being written in the channel
+// (writeActivityItems) and a read there do wait on the removal, and it
+// on them, but never in a circle: each takes the channel row first,
+// with nothing in hand, so an alert's writer cannot be holding the
+// departing person's alert while it waits here. The list is read
 // again under the locks: a channel deleted
 // meanwhile, or one the person was taken out of meanwhile (which
 // recorded its own row), drops out.

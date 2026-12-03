@@ -901,7 +901,9 @@ reply, and only the thread's for a `thread_reply`
 reader's marker has already passed is born read, `read_at` set as it is
 written and carried on its `ActivityItemCreated`: the message is
 published before its activity is recorded, so a client with the channel
-or thread on screen can move the marker in between.
+or thread on screen can move the marker in between, or at the same
+moment ([Reads and unreads](#reads-and-unreads) has what keeps the two
+from missing each other).
 
 **On the web the feed is an inbox** (`routes/Activity/`): a New section
 of unread items, newest first, with Mark activity read on its heading
@@ -948,9 +950,10 @@ message**. While an entry is unread, further messages refresh it
 so that it reads as new and sorts to the top of a feed ordered by id
 rather than staying where the first unread message put it. Once it has
 been read, the next message starts a new entry. Because the id changes,
-a channel's coalescing writes run one after the other, under an advisory
-lock per channel (`LockActivityPlace`), with the new ids minted once the
-lock is held: two at once would otherwise leave the second re-checking
+a channel's coalescing writes run one after the other, each holding the
+channel row as every item write does (`writeActivityItems`), with the new
+ids minted once the row is held: two at once would otherwise leave the
+second re-checking
 an id the first had already changed, and its refresh lost, or moving the
 entry to an id older than the one just published. The old id is gone with
 the refresh (`ActivityItemCreated` carries the new one), so a client
@@ -958,7 +961,7 @@ coalesces by conversation, or by thread for a `thread_reply`, never by
 id: the arriving item replaces the unread entry it holds for the same
 place, and an older page still carrying the old row drops it
 (`withActivityItem`, `withoutRefreshed` in `core/activity.ts`). Events
-are published once the lock is released, so they can cross: an unread
+are published once the row is released, so they can cross: an unread
 arrival older than the held entry is the row that refresh took away,
 and is dropped; a read arrival is a row the server keeps (a refresh
 only ever takes an unread one), and is kept in its place by id.
@@ -1026,6 +1029,26 @@ for the feed itself. Clients
 learn of it from the `ChannelRead` or `ThreadRead` event, or from their
 own `MessageCreated`, and refetch the feed when it holds an unread item
 there or the server counts unread items past the cached page.
+
+**A read and an item at once never miss each other.** A reader with the
+conversation open reads a message on its `MessageCreated`, which is when
+the server is writing the message's activity. Each of the two, in its own
+transaction, would look for the other from a snapshot the other was not
+yet in: the item born unread because the marker was not committed, the
+read finding no item to read, and the item left unread for good behind a
+marker that had passed it. So both hold the channel row: a read shares it
+(`ShareChannel`), a send holds it, and `writeActivityItems` takes it
+(`LockChannelNoKey`) before its statement, the first thing in its
+transaction as [the channel log's rule](channel-log.md) has it. Whichever
+is second waits for the first to commit and then sees it.
+
+The cost is the channel row held a little more often. `recordActivity`
+runs inside the `SendMessage` request and makes up to four `notify`
+calls (mentions, the reply target, the thread, the conversation), each
+taking the row in its own short transaction of one statement; the
+queries that pick the recipients and their mutes, and the publishes,
+are outside it. A read waits for at most one such statement, and a send
+in the same channel likewise.
 
 ### Alert counts
 
@@ -1538,10 +1561,12 @@ quiet.
   same person takes the channel row and then marks their activity read,
   so the other order deadlocks), and records a "left" row whose author
   is the person who went. Both hold it `FOR NO KEY UPDATE`
-  (`LockChannelNoKey`), as a departure from the space does: an alert
-  being written for someone else in the channel, which may hold the
-  departing person's alert, gets its foreign-key check through rather
-  than wait on the removal. A removal records exactly what a leave does:
+  (`LockChannelNoKey`), as a departure from the space does: every other
+  holder of the channel row waits, a read and an alert being written
+  there among them, and only a bare foreign-key check goes through. The
+  alert's write takes the channel row before it touches any alert
+  (`writeActivityItems`), so it never holds the departing person's alert
+  while it waits on the removal. A removal records exactly what a leave does:
   nothing stores or shows who removed them. The people who remain, read
   in the same transaction, get `channel_member_left` and then the row;
   the person who went gets only `channel_deleted`. Making a
@@ -1565,9 +1590,11 @@ quiet.
   positions in id order for this), so two removals sharing channels, or
   a removal and a reorder, never wait on each other in a circle. The
   channels are held `FOR NO KEY UPDATE` (`LockChannelNoKey`): every
-  other writer of the channel waits, but a foreign-key check does not,
-  so an alert being written for someone else there goes through rather
-  than wait on the removal while holding the departing person's alert.
+  other holder of the channel row waits, a read and an alert being
+  written there among them, but a bare foreign-key check does not. The
+  alert's write waits with nothing in hand, the channel row being the
+  first thing it takes, so it is never holding the departing person's
+  alert while the removal waits for that.
   Taking the membership row before the channel rows is the one
   exception to `seq.go`'s rule. After its locks the removal waits only
   on rows its own statements and cascade take (the person's alerts,

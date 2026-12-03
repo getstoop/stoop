@@ -34,9 +34,10 @@ import (
 // takes the departing person's own space_members row first
 // (removeMember), so nobody can add them to a private channel while it
 // lists theirs. It then holds those channels FOR NO KEY UPDATE
-// (LockChannelNoKey), which shuts out every other writer of a channel
-// but lets a foreign-key check through, so nothing that only points a
-// new row at the channel (an alert, a read marker) waits on it. Adding
+// (LockChannelNoKey), which shuts out every other holder of the channel
+// row (a send, a read, an alert's write) but lets a bare foreign-key
+// check through. A read and an alert's write wait on it, and it on
+// them, each having taken the channel row with nothing in hand. Adding
 // people to a private channel and taking one person out of it
 // (addMembers, removeFromChannel) hold their one channel the same way,
 // for the same reason; an add against a space delete is among the
@@ -62,6 +63,15 @@ import (
 //   - A ban whose removal is the one that fails: BanMember commits the
 //     ban first, so the person is banned but still a member; the caller
 //     gets the error, and banning again finishes it.
+//   - A space delete against a message's activity being written
+//     (writeActivityItems): the write holds the channel row and checks
+//     the item's space; the delete holds the space and wants the channel.
+//
+// writeActivityItems holds the channel row the same way, as its first
+// statement, so that an item and a read of its message never miss each
+// other; it then waits on nothing but the rows its one statement writes
+// and points at.
+//
 // A space delete against a removal does not deadlock: the cascade
 // reaches space_members before channels, and waits on the membership.
 

@@ -60,13 +60,17 @@ RETURNING *;
 -- name: LockChannel :one
 SELECT id FROM channels WHERE id = $1 FOR UPDATE;
 
--- LockChannelNoKey is LockChannel for a transaction that writes the
--- channel's messages and membership but must not hold up a row that only
--- points at the channel. It excludes every other writer of the channel
--- (NextChannelSeq, LockChannel, ShareChannel, a reorder, a delete) as
--- LockChannel does, but lets a foreign-key check through: an activity
--- item or a read marker being written for someone else in the channel
--- does not wait on it, and so can't be caught in a cycle with it.
+-- LockChannelNoKey is LockChannel without the hold on the row's key: it
+-- excludes every other holder of the channel row (NextChannelSeq,
+-- LockChannel, ShareChannel, another LockChannelNoKey, a reorder, a
+-- delete) as LockChannel does, but lets a bare foreign-key check
+-- through, so a statement that only points a new row at the channel
+-- does not wait on it. The membership paths hold the channel this way,
+-- and so does the write of a message's activity items
+-- (chat.writeActivityItems). A read (ShareChannel) and that write both
+-- wait on a holder, and it on them; no cycle forms, because each takes
+-- the channel row as its transaction's first statement, with nothing
+-- else in hand (seq.go has the one exception and why it is safe).
 -- name: LockChannelNoKey :one
 SELECT id FROM channels WHERE id = $1 FOR NO KEY UPDATE;
 
