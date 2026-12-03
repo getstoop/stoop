@@ -2265,13 +2265,41 @@ change to them needs a native rebuild, not only Metro.
     (`screen_share_audio`), subscribed to and played like anyone's
     voice, with no control of its own here. Seen subscribed on the
     Pixel; not listened to.
-  - **Full screen does not turn with the phone.** The app is held
-    upright by `"orientation": "portrait"` in `app.json`, which is the
-    activity's setting on Android and the list of orientations in
-    `Info.plist` on iOS. Turning one screen needs that opened to every
-    orientation and each screen but this one locked upright from code,
-    which takes `expo-screen-orientation` (not installed) and a native
-    rebuild.
+  - **Full screen turns with the phone, and nothing else does.** Held
+    sideways, either way round, the share is fitted to the wide box,
+    unzoomed again, and the buttons and the plate keep inside the safe
+    area on every side, clear of the camera's cutout and the home
+    indicator. The app stays held upright by `"orientation": "portrait"`
+    in `app.json`, which is the activity's setting on Android and the
+    list of orientations in `Info.plist` on iOS: a cold start, the
+    splash and every other screen go by that with no code run. Full
+    screen alone lifts it, from `useTurnsWithPhone.ts`
+    (`expo-screen-orientation`): every way but upside down from when
+    its modal is shown, upright again as it unmounts, which is every
+    way it closes: Close, Android's back, the share ending, the call
+    ending, and the app going to the background, which leaves the
+    call. On Android that is the activity's requested orientation; on
+    iOS the library answers for the app in place of `Info.plist`, and
+    the modal says for itself which ways it is shown
+    (`supportedOrientations`). The phone's own rotation lock still
+    holds it upright.
+    - **It is freed from the modal's `onShow`, not as it mounts.** Asked
+      while the modal was still arriving, iOS left a share opened with
+      the phone already sideways upright until the phone was turned
+      again (iPhone 17 Pro Max simulator, iOS 26.5).
+    - **Closing while sideways is the system's own turn**, about a
+      quarter of a second: on iOS the room is seen through the fading
+      share as it turns upright; on Android the turn goes from the
+      share to the upright room. Nothing holds the black until the turn
+      is done.
+    - **Seen on the iPhone simulator and the Android emulator only**,
+      with a share from web: both ways sideways, opened upright and
+      opened already sideways, closed sideways by Close (iOS), back
+      (Android), the share ending (both) and the background (iOS), and
+      a cold start held sideways (both upright, Android's splash
+      included). Not on a phone in the hand.
+    - **The library is pinned to 58.0.3**, the version this Expo names:
+      `pnpm-workspace.yaml` says why.
   - **Not tried on a phone:** two shares at once, and the pinch itself
     (adb cannot send two fingers; the double tap's zoom and the drag
     were tried).
