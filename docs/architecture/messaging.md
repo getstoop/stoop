@@ -704,7 +704,12 @@ from a send, so its `/name` goes as an ordinary message.
   form even while those files upload). The words after the name
   go into the form's first field as one plain line (`plainText`, with
   any run of spaces, tabs, line breaks or control characters made one
-  space). An
+  space). For `/remind`, whose text holds mentions, the composer's
+  mentions stay their tokens (`plainTextWithMentions`, the command's
+  `keepsMentions`), so the form knows which person, group or channel
+  each pill named, even where a handle alone would not say; a mention
+  the message would show as text (in code, a spoiler or a link's words)
+  arrives as its `@handle`. `/poll` and `/when` get plain words. An
   unknown `/word` is an ordinary message, so a path still sends, and so
   is anything formatted as code. A thread's composer offers no command
   and sends one as typed; editing a message never runs one.
@@ -734,7 +739,11 @@ the picker, or typing a handle in full that only one person or group
 has, makes a pill. The phone's field makes the pill as the handle's
 word ends (`typedMentionEnding` in `core/mentions.ts`, the editor's
 rule for a handle typed in full) and writes the token for any still
-words on send and save (`withTypedMentions`). Bots and hooks write them directly
+words on send and save (`withTypedMentions`). Web's reminder form
+holds a plain field: a pick from the composer's picker reads as its
+`@handle`, and on Set `withTypedMentions` writes the tokens, the latest
+mention picked with a handle winning over anyone else's
+([web.md](web.md) → Reminders). Bots and hooks write them directly
 ([integrations.md](integrations.md#mentions)).
 
 `mention_tokens.go` checks every token on send and edit:

@@ -10,13 +10,17 @@ import {
 } from "react";
 import { errorText } from "../../../api/errors";
 import { createReminder, type SetReminder } from "../../../api/reminders";
-import { composing, keepFocusIn } from "../../../components/dialogKeys";
+import { keepFocusIn } from "../../../components/dialogKeys";
 import { Field } from "../../../components/Field";
 import { Modal } from "../../../components/Modal";
 import {
+  type MentionRef,
+  mentionMembers,
+  withTypedMentions,
+} from "../../../core/mentions";
+import {
   checkReminderForm,
   deviceTimeZone,
-  newReminderForm,
   type ReminderRefusal,
   reminderRefusal,
   reminderRequest,
@@ -27,6 +31,8 @@ import {
   withText,
 } from "../../../core/reminderForm";
 import { notice } from "../../../stores/dialogs";
+import { openingForm } from "./opening";
+import { type ReminderMentions, ReminderText } from "./ReminderText";
 import { WhenField } from "./WhenField";
 
 // How often the times the presets land on are worked out again while the
@@ -41,11 +47,14 @@ const TICK_MS = 15_000;
 // about, or above the actions, and leaves everything as chosen. The
 // reminder goes to the channel the form was opened in, whatever the page
 // shows by then; onSet hears of it even if the form was closed meanwhile,
-// so its notice and Undo are never lost.
+// so its notice and Undo are never lost. The text offers the composer's
+// mentions (ReminderText): the field holds them as their readers see
+// them, and the request carries their tokens.
 export function ReminderForm({
   channelId,
   where,
   text = "",
+  mentions,
   onClose,
   onSet,
 }: {
@@ -53,14 +62,22 @@ export function ReminderForm({
   // The channel it posts in, as the subtitle names it; none for a
   // conversation.
   where: ReactNode;
-  // The text it opens with: the words typed after /remind.
+  // The text it opens with: the words typed after /remind, with the
+  // composer's mention tokens.
   text?: string;
+  // Who the text may mention: the composer's candidates.
+  mentions: ReminderMentions;
   onClose: () => void;
   onSet: (set: SetReminder) => void;
 }) {
   const formId = useId();
   const [channel] = useState(channelId);
-  const [form, setForm] = useState(() => newReminderForm(text));
+  // The form's text is what the field shows: each mention the composer
+  // handed over as its @handle or #name, and kept as picked (opening.ts).
+  const [opened] = useState(() => openingForm(text));
+  const [form, setForm] = useState(opened.form);
+  // Oldest first: the latest pick of a handle is the one sent.
+  const [picked, setPicked] = useState<MentionRef[]>(opened.picked);
   const [now, setNow] = useState(() => new Date());
   const [setting, setSetting] = useState(false);
   const [failure, setFailure] = useState<ReminderRefusal | null>(null);
@@ -90,7 +107,21 @@ export function ReminderForm({
     event?.preventDefault();
     if (settingRef.current) return;
     const sentAt = new Date();
-    const request = reminderRequest(form, channel, sentAt, deviceTimeZone());
+    // The words as the field shows them, each mention picked or typed in
+    // full as its token, as the composer sends them.
+    const sending = withText(
+      form,
+      withTypedMentions(
+        form.text,
+        {
+          members: mentionMembers(mentions.members),
+          groups: mentions.groups,
+          channels: mentions.channels,
+        },
+        picked,
+      ),
+    );
+    const request = reminderRequest(sending, channel, sentAt, deviceTimeZone());
     // Judged again at this moment: a picked time may have gone by.
     setNow(sentAt);
     const shown = checkReminderForm(form, sentAt).at;
@@ -117,11 +148,6 @@ export function ReminderForm({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     keepFocusIn(event);
-  };
-  // Enter in the text sets it when it can; never while an input method
-  // is composing.
-  const onTextKey = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter" && composing(event)) event.preventDefault();
   };
 
   const textProblem =
@@ -173,17 +199,20 @@ export function ReminderForm({
             )}
           </p>
           <Field label="Reminder" error={textProblem || null}>
-            <input
-              name="reminder-text"
-              value={form.text}
-              placeholder="What should everyone remember?"
-              autoComplete="off"
-              readOnly={setting}
-              onChange={(event) =>
-                change((current) => withText(current, event.target.value))
-              }
-              onKeyDown={onTextKey}
-            />
+            {(control) => (
+              <ReminderText
+                control={control}
+                value={form.text}
+                mentions={mentions}
+                readOnly={setting}
+                onChange={(value) =>
+                  change((current) => withText(current, value))
+                }
+                onPick={(mention) =>
+                  setPicked((current) => [...current, mention])
+                }
+              />
+            )}
           </Field>
           <WhenField
             form={form}

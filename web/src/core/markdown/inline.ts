@@ -30,6 +30,28 @@ export function parseInline(s: string): Inline[] {
   return new InlineParser(s).parse();
 }
 
+// Text that is not Markdown, with its mention tokens and nothing else
+// taken out: no escapes, no formatting, no links. A delivered reminder's
+// words (docs/architecture/messaging.md → Reminders).
+export function parseTokens(s: string): Inline[] {
+  const out: Inline[] = [];
+  let text = "";
+  let i = 0;
+  while (i < s.length) {
+    const token = s[i] === "<" ? mentionTokenAt(s.slice(i)) : null;
+    if (!token) {
+      text += s[i++];
+      continue;
+    }
+    if (text) out.push({ type: "text", text });
+    text = "";
+    out.push({ type: "mention", mention: token.mention });
+    i += token.length;
+  }
+  if (text) out.push({ type: "text", text });
+  return out;
+}
+
 // A cursor over one line. Each match method either consumes a construct
 // at the cursor and returns true, or leaves the cursor where it was;
 // whatever none of them take is plain text.

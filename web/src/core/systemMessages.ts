@@ -6,6 +6,7 @@ import type {
   PollWinner,
 } from "../gen/stoop/chat/v1/message_pb";
 import { slotPhrase } from "./dates";
+import { tokensAsText } from "./mentions";
 
 // The wording of a system message (docs/architecture/messaging.md →
 // System messages): a row that records something that happened in its
@@ -202,7 +203,8 @@ export function systemLine(
             : []),
         ],
       };
-    // The text is the row's content, plain text shown as it was typed.
+    // The text is the row's content, plain text shown as it was typed,
+    // each mention as its @handle or #name.
     case "reminder":
       return {
         glyph: "bell",
@@ -210,7 +212,7 @@ export function systemLine(
           text("Reminder from "),
           actor,
           text(": "),
-          { kind: "emphasis", text: message.content },
+          { kind: "emphasis", text: tokensAsText(message.content) },
         ],
       };
     case undefined:

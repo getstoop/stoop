@@ -35,6 +35,13 @@ describe("reminderPreview", () => {
     );
   });
 
+  it("says each mention as its handle", () => {
+    const made = reminder();
+    made.content =
+      "Call <@u:11111111-1111-4111-8111-111111111111:sam> about <#22222222-2222-4222-8222-222222222222:general>";
+    expect(reminderPreview(made)).toBe("Reminder: Call @sam about #general");
+  });
+
   it("is nothing for a message", () => {
     expect(isReminderRow(message)).toBe(false);
     expect(reminderPreview(message)).toBeNull();

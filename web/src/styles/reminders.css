@@ -16,6 +16,22 @@
   color: var(--text-muted);
 }
 
+/* The text's mention list (the composer's, mention-picker.css) opens
+   under the field rather than over it: above it the dialog's scrolling
+   body would cut it off. Shorter than the composer's, so it mostly
+   covers When rather than scrolling the dialog. */
+.reminder-text-field {
+  position: relative;
+}
+
+.reminder-text-field > .mention-picker {
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  bottom: auto;
+  max-height: 200px;
+}
+
 /* When: a group of rows laid out as a Field is. */
 .reminder-when {
   display: flex;

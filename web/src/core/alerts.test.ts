@@ -98,4 +98,25 @@ describe("addressesMe", () => {
     expect(addressesMe(own, "ada")).toBe(false);
     expect(addressesMe(message({ mentionsHere: true }), undefined)).toBe(false);
   });
+
+  it("is my own delivered reminder when it names me or everyone", () => {
+    const mine = (over: Partial<Message>) =>
+      message({
+        author: author("ada"),
+        event: { kind: { case: "reminder", value: {} } },
+        ...over,
+      } as Partial<Message>);
+    expect(addressesMe(mine({ mentionUserIds: ["ada"] }), "ada")).toBe(true);
+    expect(addressesMe(mine({ mentionsEntireChannel: true }), "ada")).toBe(
+      true,
+    );
+    expect(addressesMe(mine({ mentionsHere: true }), "ada")).toBe(true);
+    expect(addressesMe(mine({ mentionUserIds: ["cal"] }), "ada")).toBe(false);
+    expect(addressesMe(mine({}), "ada")).toBe(false);
+    // Someone else's reminder is anyone's message.
+    expect(
+      addressesMe(mine({ mentionUserIds: ["cal"] }), "cal"),
+      "it names Cal",
+    ).toBe(true);
+  });
 });

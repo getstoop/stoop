@@ -5,6 +5,7 @@ import {
   linksIn,
   parseInline,
   parseMarkdown,
+  parseTokens,
   plainLines,
   plainText,
   previewText,
@@ -38,6 +39,26 @@ const UNDERLINE_HANDLE = `<@u:${ID}:a__b__c>`;
 const mention = (handle: string): Inline => ({
   type: "mention",
   mention: { kind: "person", id: ID, handle },
+});
+
+describe("parseTokens", () => {
+  const sam = "11111111-1111-4111-8111-111111111111";
+  it("takes out the tokens and leaves everything else as typed", () => {
+    expect(parseTokens("")).toEqual([]);
+    expect(
+      parseTokens(`**Call** <@u:${sam}:sam> at <https://a.example> \\_now_`),
+    ).toEqual([
+      text("**Call** "),
+      { type: "mention", mention: { kind: "person", id: sam, handle: "sam" } },
+      text(" at <https://a.example> \\_now_"),
+    ]);
+    expect(parseTokens(`<#${sam}:general>`)).toEqual([
+      {
+        type: "mention",
+        mention: { kind: "channel", id: sam, handle: "general" },
+      },
+    ]);
+  });
 });
 
 describe("parseInline", () => {
