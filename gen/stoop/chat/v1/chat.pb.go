@@ -6350,7 +6350,10 @@ type CreateReminderRequest struct {
 	ChannelId string                 `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
 	// 1 to 200 characters on one line, counted after trimming, at least
 	// one of them visible; no control characters or direction overrides.
-	// Plain text: an @name in it mentions no one.
+	// It may hold the mention and channel tokens a message's content
+	// holds; the 200 counts each token as the @handle or #name a reader
+	// sees. The tokens are checked, and the people they name alerted,
+	// when the reminder is delivered and not before.
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	// One of the preset times.
 	Preset ReminderPreset `protobuf:"varint,4,opt,name=preset,proto3,enum=stoop.chat.v1.ReminderPreset" json:"preset,omitempty"`

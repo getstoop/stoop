@@ -108,7 +108,10 @@ type User struct {
 	Dnd bool `protobuf:"varint,13,opt,name=dnd,proto3" json:"dnd,omitempty"`
 	// When do not disturb ends on its own. Unset while it is off or has no
 	// end.
-	DndUntil      *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=dnd_until,json=dndUntil,proto3" json:"dnd_until,omitempty"`
+	DndUntil *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=dnd_until,json=dndUntil,proto3" json:"dnd_until,omitempty"`
+	// Whether the person's profile says what time it is for them. On by
+	// default.
+	ShowLocalTime bool `protobuf:"varint,15,opt,name=show_local_time,json=showLocalTime,proto3" json:"show_local_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -239,6 +242,13 @@ func (x *User) GetDndUntil() *timestamppb.Timestamp {
 		return x.DndUntil
 	}
 	return nil
+}
+
+func (x *User) GetShowLocalTime() bool {
+	if x != nil {
+		return x.ShowLocalTime
+	}
+	return false
 }
 
 type RegisterRequest struct {
@@ -700,7 +710,9 @@ type UpdateProfileRequest struct {
 	// whitespace collapsed.
 	Pronouns *string `protobuf:"bytes,3,opt,name=pronouns,proto3,oneof" json:"pronouns,omitempty"`
 	// Same rules, up to 300 characters.
-	Bio           *string `protobuf:"bytes,4,opt,name=bio,proto3,oneof" json:"bio,omitempty"`
+	Bio *string `protobuf:"bytes,4,opt,name=bio,proto3,oneof" json:"bio,omitempty"`
+	// Unset leaves it alone.
+	ShowLocalTime *bool `protobuf:"varint,5,opt,name=show_local_time,json=showLocalTime,proto3,oneof" json:"show_local_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -761,6 +773,13 @@ func (x *UpdateProfileRequest) GetBio() string {
 		return *x.Bio
 	}
 	return ""
+}
+
+func (x *UpdateProfileRequest) GetShowLocalTime() bool {
+	if x != nil && x.ShowLocalTime != nil {
+		return *x.ShowLocalTime
+	}
+	return false
 }
 
 type UpdateProfileResponse struct {
@@ -905,6 +924,87 @@ func (x *SetDoNotDisturbResponse) GetUser() *User {
 	return nil
 }
 
+type ReportTimeZoneRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The device's IANA zone name, e.g. "Europe/Lisbon".
+	TimeZone      string `protobuf:"bytes,1,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportTimeZoneRequest) Reset() {
+	*x = ReportTimeZoneRequest{}
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportTimeZoneRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportTimeZoneRequest) ProtoMessage() {}
+
+func (x *ReportTimeZoneRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportTimeZoneRequest.ProtoReflect.Descriptor instead.
+func (*ReportTimeZoneRequest) Descriptor() ([]byte, []int) {
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ReportTimeZoneRequest) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
+type ReportTimeZoneResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportTimeZoneResponse) Reset() {
+	*x = ReportTimeZoneResponse{}
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportTimeZoneResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportTimeZoneResponse) ProtoMessage() {}
+
+func (x *ReportTimeZoneResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportTimeZoneResponse.ProtoReflect.Descriptor instead.
+func (*ReportTimeZoneResponse) Descriptor() ([]byte, []int) {
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{15}
+}
+
 // PublicProfile is one user as anyone signed in may see them: identity
 // only. Their standing in a space (role, join date) comes from
 // stoop.chat.v1.Member instead.
@@ -923,14 +1023,21 @@ type PublicProfile struct {
 	// or not they are online.
 	Dnd bool `protobuf:"varint,8,opt,name=dnd,proto3" json:"dnd,omitempty"`
 	// The account was deleted by its owner; the name is all that is left.
-	Deleted       bool `protobuf:"varint,9,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	Deleted bool `protobuf:"varint,9,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	// When the account was created, for "on this server since" on their
+	// profile page. Unset for a deleted account.
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The IANA zone their device last reported, so the profile can say what
+	// time it is for them. Empty when they turned that off, have not
+	// reported one, are a bot, or deleted the account.
+	TimeZone      string `protobuf:"bytes,11,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PublicProfile) Reset() {
 	*x = PublicProfile{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[14]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -942,7 +1049,7 @@ func (x *PublicProfile) String() string {
 func (*PublicProfile) ProtoMessage() {}
 
 func (x *PublicProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[14]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -955,7 +1062,7 @@ func (x *PublicProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublicProfile.ProtoReflect.Descriptor instead.
 func (*PublicProfile) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{14}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PublicProfile) GetId() string {
@@ -1021,6 +1128,20 @@ func (x *PublicProfile) GetDeleted() bool {
 	return false
 }
 
+func (x *PublicProfile) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *PublicProfile) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
 type GetUserProfileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -1030,7 +1151,7 @@ type GetUserProfileRequest struct {
 
 func (x *GetUserProfileRequest) Reset() {
 	*x = GetUserProfileRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[15]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1042,7 +1163,7 @@ func (x *GetUserProfileRequest) String() string {
 func (*GetUserProfileRequest) ProtoMessage() {}
 
 func (x *GetUserProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[15]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1055,7 +1176,7 @@ func (x *GetUserProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUserProfileRequest.ProtoReflect.Descriptor instead.
 func (*GetUserProfileRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{15}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetUserProfileRequest) GetUserId() string {
@@ -1074,7 +1195,7 @@ type GetUserProfileResponse struct {
 
 func (x *GetUserProfileResponse) Reset() {
 	*x = GetUserProfileResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[16]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1086,7 +1207,7 @@ func (x *GetUserProfileResponse) String() string {
 func (*GetUserProfileResponse) ProtoMessage() {}
 
 func (x *GetUserProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[16]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1099,7 +1220,7 @@ func (x *GetUserProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUserProfileResponse.ProtoReflect.Descriptor instead.
 func (*GetUserProfileResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{16}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetUserProfileResponse) GetProfile() *PublicProfile {
@@ -1122,7 +1243,7 @@ type RequestEmailChangeRequest struct {
 
 func (x *RequestEmailChangeRequest) Reset() {
 	*x = RequestEmailChangeRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[17]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1134,7 +1255,7 @@ func (x *RequestEmailChangeRequest) String() string {
 func (*RequestEmailChangeRequest) ProtoMessage() {}
 
 func (x *RequestEmailChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[17]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1147,7 +1268,7 @@ func (x *RequestEmailChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestEmailChangeRequest.ProtoReflect.Descriptor instead.
 func (*RequestEmailChangeRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{17}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RequestEmailChangeRequest) GetAddress() string {
@@ -1174,7 +1295,7 @@ type RequestEmailChangeResponse struct {
 
 func (x *RequestEmailChangeResponse) Reset() {
 	*x = RequestEmailChangeResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[18]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1186,7 +1307,7 @@ func (x *RequestEmailChangeResponse) String() string {
 func (*RequestEmailChangeResponse) ProtoMessage() {}
 
 func (x *RequestEmailChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[18]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1199,7 +1320,7 @@ func (x *RequestEmailChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestEmailChangeResponse.ProtoReflect.Descriptor instead.
 func (*RequestEmailChangeResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{18}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RequestEmailChangeResponse) GetEmail() *MyEmail {
@@ -1217,7 +1338,7 @@ type ResendEmailConfirmationRequest struct {
 
 func (x *ResendEmailConfirmationRequest) Reset() {
 	*x = ResendEmailConfirmationRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[19]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1229,7 +1350,7 @@ func (x *ResendEmailConfirmationRequest) String() string {
 func (*ResendEmailConfirmationRequest) ProtoMessage() {}
 
 func (x *ResendEmailConfirmationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[19]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1242,7 +1363,7 @@ func (x *ResendEmailConfirmationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResendEmailConfirmationRequest.ProtoReflect.Descriptor instead.
 func (*ResendEmailConfirmationRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{19}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{21}
 }
 
 type ResendEmailConfirmationResponse struct {
@@ -1253,7 +1374,7 @@ type ResendEmailConfirmationResponse struct {
 
 func (x *ResendEmailConfirmationResponse) Reset() {
 	*x = ResendEmailConfirmationResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[20]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1265,7 +1386,7 @@ func (x *ResendEmailConfirmationResponse) String() string {
 func (*ResendEmailConfirmationResponse) ProtoMessage() {}
 
 func (x *ResendEmailConfirmationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[20]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1278,7 +1399,7 @@ func (x *ResendEmailConfirmationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResendEmailConfirmationResponse.ProtoReflect.Descriptor instead.
 func (*ResendEmailConfirmationResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{20}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{22}
 }
 
 type CancelEmailChangeRequest struct {
@@ -1289,7 +1410,7 @@ type CancelEmailChangeRequest struct {
 
 func (x *CancelEmailChangeRequest) Reset() {
 	*x = CancelEmailChangeRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[21]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1301,7 +1422,7 @@ func (x *CancelEmailChangeRequest) String() string {
 func (*CancelEmailChangeRequest) ProtoMessage() {}
 
 func (x *CancelEmailChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[21]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1314,7 +1435,7 @@ func (x *CancelEmailChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelEmailChangeRequest.ProtoReflect.Descriptor instead.
 func (*CancelEmailChangeRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{21}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{23}
 }
 
 type CancelEmailChangeResponse struct {
@@ -1326,7 +1447,7 @@ type CancelEmailChangeResponse struct {
 
 func (x *CancelEmailChangeResponse) Reset() {
 	*x = CancelEmailChangeResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[22]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1338,7 +1459,7 @@ func (x *CancelEmailChangeResponse) String() string {
 func (*CancelEmailChangeResponse) ProtoMessage() {}
 
 func (x *CancelEmailChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[22]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1351,7 +1472,7 @@ func (x *CancelEmailChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelEmailChangeResponse.ProtoReflect.Descriptor instead.
 func (*CancelEmailChangeResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{22}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CancelEmailChangeResponse) GetEmail() *MyEmail {
@@ -1373,7 +1494,7 @@ type RemoveEmailRequest struct {
 
 func (x *RemoveEmailRequest) Reset() {
 	*x = RemoveEmailRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[23]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1385,7 +1506,7 @@ func (x *RemoveEmailRequest) String() string {
 func (*RemoveEmailRequest) ProtoMessage() {}
 
 func (x *RemoveEmailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[23]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1398,7 +1519,7 @@ func (x *RemoveEmailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveEmailRequest.ProtoReflect.Descriptor instead.
 func (*RemoveEmailRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{23}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{25}
 }
 
 // Deprecated: Marked as deprecated in stoop/auth/v1/auth.proto.
@@ -1417,7 +1538,7 @@ type RemoveEmailResponse struct {
 
 func (x *RemoveEmailResponse) Reset() {
 	*x = RemoveEmailResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[24]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1429,7 +1550,7 @@ func (x *RemoveEmailResponse) String() string {
 func (*RemoveEmailResponse) ProtoMessage() {}
 
 func (x *RemoveEmailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[24]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1442,7 +1563,7 @@ func (x *RemoveEmailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveEmailResponse.ProtoReflect.Descriptor instead.
 func (*RemoveEmailResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{24}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{26}
 }
 
 type ConfirmEmailRequest struct {
@@ -1454,7 +1575,7 @@ type ConfirmEmailRequest struct {
 
 func (x *ConfirmEmailRequest) Reset() {
 	*x = ConfirmEmailRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[25]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1466,7 +1587,7 @@ func (x *ConfirmEmailRequest) String() string {
 func (*ConfirmEmailRequest) ProtoMessage() {}
 
 func (x *ConfirmEmailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[25]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1479,7 +1600,7 @@ func (x *ConfirmEmailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmEmailRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmEmailRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{25}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ConfirmEmailRequest) GetToken() string {
@@ -1497,7 +1618,7 @@ type ConfirmEmailResponse struct {
 
 func (x *ConfirmEmailResponse) Reset() {
 	*x = ConfirmEmailResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[26]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1509,7 +1630,7 @@ func (x *ConfirmEmailResponse) String() string {
 func (*ConfirmEmailResponse) ProtoMessage() {}
 
 func (x *ConfirmEmailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[26]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1522,7 +1643,7 @@ func (x *ConfirmEmailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmEmailResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmEmailResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{26}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{28}
 }
 
 type RequestPasswordResetRequest struct {
@@ -1534,7 +1655,7 @@ type RequestPasswordResetRequest struct {
 
 func (x *RequestPasswordResetRequest) Reset() {
 	*x = RequestPasswordResetRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[27]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1546,7 +1667,7 @@ func (x *RequestPasswordResetRequest) String() string {
 func (*RequestPasswordResetRequest) ProtoMessage() {}
 
 func (x *RequestPasswordResetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[27]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1559,7 +1680,7 @@ func (x *RequestPasswordResetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestPasswordResetRequest.ProtoReflect.Descriptor instead.
 func (*RequestPasswordResetRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{27}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RequestPasswordResetRequest) GetEmail() string {
@@ -1577,7 +1698,7 @@ type RequestPasswordResetResponse struct {
 
 func (x *RequestPasswordResetResponse) Reset() {
 	*x = RequestPasswordResetResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[28]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1589,7 +1710,7 @@ func (x *RequestPasswordResetResponse) String() string {
 func (*RequestPasswordResetResponse) ProtoMessage() {}
 
 func (x *RequestPasswordResetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[28]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1602,7 +1723,7 @@ func (x *RequestPasswordResetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestPasswordResetResponse.ProtoReflect.Descriptor instead.
 func (*RequestPasswordResetResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{28}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{30}
 }
 
 type GetPasswordResetRequest struct {
@@ -1614,7 +1735,7 @@ type GetPasswordResetRequest struct {
 
 func (x *GetPasswordResetRequest) Reset() {
 	*x = GetPasswordResetRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[29]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1626,7 +1747,7 @@ func (x *GetPasswordResetRequest) String() string {
 func (*GetPasswordResetRequest) ProtoMessage() {}
 
 func (x *GetPasswordResetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[29]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1639,7 +1760,7 @@ func (x *GetPasswordResetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPasswordResetRequest.ProtoReflect.Descriptor instead.
 func (*GetPasswordResetRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{29}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetPasswordResetRequest) GetToken() string {
@@ -1658,7 +1779,7 @@ type GetPasswordResetResponse struct {
 
 func (x *GetPasswordResetResponse) Reset() {
 	*x = GetPasswordResetResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[30]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1670,7 +1791,7 @@ func (x *GetPasswordResetResponse) String() string {
 func (*GetPasswordResetResponse) ProtoMessage() {}
 
 func (x *GetPasswordResetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[30]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1683,7 +1804,7 @@ func (x *GetPasswordResetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPasswordResetResponse.ProtoReflect.Descriptor instead.
 func (*GetPasswordResetResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{30}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetPasswordResetResponse) GetUsername() string {
@@ -1707,7 +1828,7 @@ type CompletePasswordResetRequest struct {
 
 func (x *CompletePasswordResetRequest) Reset() {
 	*x = CompletePasswordResetRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[31]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1719,7 +1840,7 @@ func (x *CompletePasswordResetRequest) String() string {
 func (*CompletePasswordResetRequest) ProtoMessage() {}
 
 func (x *CompletePasswordResetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[31]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1732,7 +1853,7 @@ func (x *CompletePasswordResetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompletePasswordResetRequest.ProtoReflect.Descriptor instead.
 func (*CompletePasswordResetRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{31}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CompletePasswordResetRequest) GetToken() string {
@@ -1764,7 +1885,7 @@ type CompletePasswordResetResponse struct {
 
 func (x *CompletePasswordResetResponse) Reset() {
 	*x = CompletePasswordResetResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[32]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1776,7 +1897,7 @@ func (x *CompletePasswordResetResponse) String() string {
 func (*CompletePasswordResetResponse) ProtoMessage() {}
 
 func (x *CompletePasswordResetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[32]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1789,7 +1910,7 @@ func (x *CompletePasswordResetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompletePasswordResetResponse.ProtoReflect.Descriptor instead.
 func (*CompletePasswordResetResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{32}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{34}
 }
 
 type ChangePasswordRequest struct {
@@ -1809,7 +1930,7 @@ type ChangePasswordRequest struct {
 
 func (x *ChangePasswordRequest) Reset() {
 	*x = ChangePasswordRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[33]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1821,7 +1942,7 @@ func (x *ChangePasswordRequest) String() string {
 func (*ChangePasswordRequest) ProtoMessage() {}
 
 func (x *ChangePasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[33]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1834,7 +1955,7 @@ func (x *ChangePasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangePasswordRequest.ProtoReflect.Descriptor instead.
 func (*ChangePasswordRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{33}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{35}
 }
 
 // Deprecated: Marked as deprecated in stoop/auth/v1/auth.proto.
@@ -1867,7 +1988,7 @@ type ChangePasswordResponse struct {
 
 func (x *ChangePasswordResponse) Reset() {
 	*x = ChangePasswordResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[34]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1879,7 +2000,7 @@ func (x *ChangePasswordResponse) String() string {
 func (*ChangePasswordResponse) ProtoMessage() {}
 
 func (x *ChangePasswordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[34]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1892,7 +2013,7 @@ func (x *ChangePasswordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangePasswordResponse.ProtoReflect.Descriptor instead.
 func (*ChangePasswordResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{34}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{36}
 }
 
 // Identity is one linked sign-in provider on the caller's account.
@@ -1909,7 +2030,7 @@ type Identity struct {
 
 func (x *Identity) Reset() {
 	*x = Identity{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[35]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1921,7 +2042,7 @@ func (x *Identity) String() string {
 func (*Identity) ProtoMessage() {}
 
 func (x *Identity) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[35]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1934,7 +2055,7 @@ func (x *Identity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Identity.ProtoReflect.Descriptor instead.
 func (*Identity) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{35}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *Identity) GetProvider() string {
@@ -1966,7 +2087,7 @@ type ListIdentitiesRequest struct {
 
 func (x *ListIdentitiesRequest) Reset() {
 	*x = ListIdentitiesRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[36]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1978,7 +2099,7 @@ func (x *ListIdentitiesRequest) String() string {
 func (*ListIdentitiesRequest) ProtoMessage() {}
 
 func (x *ListIdentitiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[36]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1991,7 +2112,7 @@ func (x *ListIdentitiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListIdentitiesRequest.ProtoReflect.Descriptor instead.
 func (*ListIdentitiesRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{36}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{38}
 }
 
 type ListIdentitiesResponse struct {
@@ -2003,7 +2124,7 @@ type ListIdentitiesResponse struct {
 
 func (x *ListIdentitiesResponse) Reset() {
 	*x = ListIdentitiesResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[37]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2015,7 +2136,7 @@ func (x *ListIdentitiesResponse) String() string {
 func (*ListIdentitiesResponse) ProtoMessage() {}
 
 func (x *ListIdentitiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[37]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2028,7 +2149,7 @@ func (x *ListIdentitiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListIdentitiesResponse.ProtoReflect.Descriptor instead.
 func (*ListIdentitiesResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{37}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListIdentitiesResponse) GetIdentities() []*Identity {
@@ -2047,7 +2168,7 @@ type UnlinkIdentityRequest struct {
 
 func (x *UnlinkIdentityRequest) Reset() {
 	*x = UnlinkIdentityRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[38]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2059,7 +2180,7 @@ func (x *UnlinkIdentityRequest) String() string {
 func (*UnlinkIdentityRequest) ProtoMessage() {}
 
 func (x *UnlinkIdentityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[38]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2072,7 +2193,7 @@ func (x *UnlinkIdentityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlinkIdentityRequest.ProtoReflect.Descriptor instead.
 func (*UnlinkIdentityRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{38}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *UnlinkIdentityRequest) GetProvider() string {
@@ -2090,7 +2211,7 @@ type UnlinkIdentityResponse struct {
 
 func (x *UnlinkIdentityResponse) Reset() {
 	*x = UnlinkIdentityResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[39]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2102,7 +2223,7 @@ func (x *UnlinkIdentityResponse) String() string {
 func (*UnlinkIdentityResponse) ProtoMessage() {}
 
 func (x *UnlinkIdentityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[39]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2115,7 +2236,7 @@ func (x *UnlinkIdentityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlinkIdentityResponse.ProtoReflect.Descriptor instead.
 func (*UnlinkIdentityResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{39}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{41}
 }
 
 type DeleteAccountRequest struct {
@@ -2130,7 +2251,7 @@ type DeleteAccountRequest struct {
 
 func (x *DeleteAccountRequest) Reset() {
 	*x = DeleteAccountRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[40]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2142,7 +2263,7 @@ func (x *DeleteAccountRequest) String() string {
 func (*DeleteAccountRequest) ProtoMessage() {}
 
 func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[40]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2155,7 +2276,7 @@ func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAccountRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{40}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{42}
 }
 
 // Deprecated: Marked as deprecated in stoop/auth/v1/auth.proto.
@@ -2174,7 +2295,7 @@ type DeleteAccountResponse struct {
 
 func (x *DeleteAccountResponse) Reset() {
 	*x = DeleteAccountResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[41]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2186,7 +2307,7 @@ func (x *DeleteAccountResponse) String() string {
 func (*DeleteAccountResponse) ProtoMessage() {}
 
 func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[41]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2199,7 +2320,7 @@ func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAccountResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{41}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{43}
 }
 
 // Session is one place a person is signed in. Never the token.
@@ -2220,7 +2341,7 @@ type Session struct {
 
 func (x *Session) Reset() {
 	*x = Session{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[42]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2232,7 +2353,7 @@ func (x *Session) String() string {
 func (*Session) ProtoMessage() {}
 
 func (x *Session) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[42]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2245,7 +2366,7 @@ func (x *Session) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Session.ProtoReflect.Descriptor instead.
 func (*Session) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{42}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *Session) GetId() string {
@@ -2298,7 +2419,7 @@ type ListSessionsRequest struct {
 
 func (x *ListSessionsRequest) Reset() {
 	*x = ListSessionsRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[43]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2310,7 +2431,7 @@ func (x *ListSessionsRequest) String() string {
 func (*ListSessionsRequest) ProtoMessage() {}
 
 func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[43]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2323,7 +2444,7 @@ func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{43}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{45}
 }
 
 type ListSessionsResponse struct {
@@ -2335,7 +2456,7 @@ type ListSessionsResponse struct {
 
 func (x *ListSessionsResponse) Reset() {
 	*x = ListSessionsResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[44]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2347,7 +2468,7 @@ func (x *ListSessionsResponse) String() string {
 func (*ListSessionsResponse) ProtoMessage() {}
 
 func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[44]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2360,7 +2481,7 @@ func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{44}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ListSessionsResponse) GetSessions() []*Session {
@@ -2378,7 +2499,7 @@ type SignOutEverywhereRequest struct {
 
 func (x *SignOutEverywhereRequest) Reset() {
 	*x = SignOutEverywhereRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[45]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2390,7 +2511,7 @@ func (x *SignOutEverywhereRequest) String() string {
 func (*SignOutEverywhereRequest) ProtoMessage() {}
 
 func (x *SignOutEverywhereRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[45]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2403,7 +2524,7 @@ func (x *SignOutEverywhereRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOutEverywhereRequest.ProtoReflect.Descriptor instead.
 func (*SignOutEverywhereRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{45}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{47}
 }
 
 type SignOutEverywhereResponse struct {
@@ -2418,7 +2539,7 @@ type SignOutEverywhereResponse struct {
 
 func (x *SignOutEverywhereResponse) Reset() {
 	*x = SignOutEverywhereResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[46]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2430,7 +2551,7 @@ func (x *SignOutEverywhereResponse) String() string {
 func (*SignOutEverywhereResponse) ProtoMessage() {}
 
 func (x *SignOutEverywhereResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[46]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2443,7 +2564,7 @@ func (x *SignOutEverywhereResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOutEverywhereResponse.ProtoReflect.Descriptor instead.
 func (*SignOutEverywhereResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{46}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *SignOutEverywhereResponse) GetSessions() int32 {
@@ -2469,7 +2590,7 @@ type ReauthenticateRequest struct {
 
 func (x *ReauthenticateRequest) Reset() {
 	*x = ReauthenticateRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[47]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2481,7 +2602,7 @@ func (x *ReauthenticateRequest) String() string {
 func (*ReauthenticateRequest) ProtoMessage() {}
 
 func (x *ReauthenticateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[47]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2494,7 +2615,7 @@ func (x *ReauthenticateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReauthenticateRequest.ProtoReflect.Descriptor instead.
 func (*ReauthenticateRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{47}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ReauthenticateRequest) GetPassword() string {
@@ -2515,7 +2636,7 @@ type ReauthenticateResponse struct {
 
 func (x *ReauthenticateResponse) Reset() {
 	*x = ReauthenticateResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[48]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2527,7 +2648,7 @@ func (x *ReauthenticateResponse) String() string {
 func (*ReauthenticateResponse) ProtoMessage() {}
 
 func (x *ReauthenticateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[48]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2540,7 +2661,7 @@ func (x *ReauthenticateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReauthenticateResponse.ProtoReflect.Descriptor instead.
 func (*ReauthenticateResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{48}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ReauthenticateResponse) GetToken() string {
@@ -2572,7 +2693,7 @@ type PersonalToken struct {
 
 func (x *PersonalToken) Reset() {
 	*x = PersonalToken{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[49]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2584,7 +2705,7 @@ func (x *PersonalToken) String() string {
 func (*PersonalToken) ProtoMessage() {}
 
 func (x *PersonalToken) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[49]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2597,7 +2718,7 @@ func (x *PersonalToken) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersonalToken.ProtoReflect.Descriptor instead.
 func (*PersonalToken) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{49}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *PersonalToken) GetId() string {
@@ -2671,7 +2792,7 @@ type CreatePersonalTokenRequest struct {
 
 func (x *CreatePersonalTokenRequest) Reset() {
 	*x = CreatePersonalTokenRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[50]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2683,7 +2804,7 @@ func (x *CreatePersonalTokenRequest) String() string {
 func (*CreatePersonalTokenRequest) ProtoMessage() {}
 
 func (x *CreatePersonalTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[50]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2696,7 +2817,7 @@ func (x *CreatePersonalTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePersonalTokenRequest.ProtoReflect.Descriptor instead.
 func (*CreatePersonalTokenRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{50}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *CreatePersonalTokenRequest) GetName() string {
@@ -2731,7 +2852,7 @@ type CreatePersonalTokenResponse struct {
 
 func (x *CreatePersonalTokenResponse) Reset() {
 	*x = CreatePersonalTokenResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[51]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2743,7 +2864,7 @@ func (x *CreatePersonalTokenResponse) String() string {
 func (*CreatePersonalTokenResponse) ProtoMessage() {}
 
 func (x *CreatePersonalTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[51]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2756,7 +2877,7 @@ func (x *CreatePersonalTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePersonalTokenResponse.ProtoReflect.Descriptor instead.
 func (*CreatePersonalTokenResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{51}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *CreatePersonalTokenResponse) GetToken() *PersonalToken {
@@ -2781,7 +2902,7 @@ type ListPersonalTokensRequest struct {
 
 func (x *ListPersonalTokensRequest) Reset() {
 	*x = ListPersonalTokensRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[52]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2793,7 +2914,7 @@ func (x *ListPersonalTokensRequest) String() string {
 func (*ListPersonalTokensRequest) ProtoMessage() {}
 
 func (x *ListPersonalTokensRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[52]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2806,7 +2927,7 @@ func (x *ListPersonalTokensRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPersonalTokensRequest.ProtoReflect.Descriptor instead.
 func (*ListPersonalTokensRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{52}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{54}
 }
 
 type ListPersonalTokensResponse struct {
@@ -2818,7 +2939,7 @@ type ListPersonalTokensResponse struct {
 
 func (x *ListPersonalTokensResponse) Reset() {
 	*x = ListPersonalTokensResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[53]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2830,7 +2951,7 @@ func (x *ListPersonalTokensResponse) String() string {
 func (*ListPersonalTokensResponse) ProtoMessage() {}
 
 func (x *ListPersonalTokensResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[53]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2843,7 +2964,7 @@ func (x *ListPersonalTokensResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPersonalTokensResponse.ProtoReflect.Descriptor instead.
 func (*ListPersonalTokensResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{53}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ListPersonalTokensResponse) GetTokens() []*PersonalToken {
@@ -2862,7 +2983,7 @@ type RevokePersonalTokenRequest struct {
 
 func (x *RevokePersonalTokenRequest) Reset() {
 	*x = RevokePersonalTokenRequest{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[54]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2874,7 +2995,7 @@ func (x *RevokePersonalTokenRequest) String() string {
 func (*RevokePersonalTokenRequest) ProtoMessage() {}
 
 func (x *RevokePersonalTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[54]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2887,7 +3008,7 @@ func (x *RevokePersonalTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokePersonalTokenRequest.ProtoReflect.Descriptor instead.
 func (*RevokePersonalTokenRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{54}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *RevokePersonalTokenRequest) GetTokenId() string {
@@ -2905,7 +3026,7 @@ type RevokePersonalTokenResponse struct {
 
 func (x *RevokePersonalTokenResponse) Reset() {
 	*x = RevokePersonalTokenResponse{}
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[55]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2917,7 +3038,7 @@ func (x *RevokePersonalTokenResponse) String() string {
 func (*RevokePersonalTokenResponse) ProtoMessage() {}
 
 func (x *RevokePersonalTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_auth_v1_auth_proto_msgTypes[55]
+	mi := &file_stoop_auth_v1_auth_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2930,14 +3051,14 @@ func (x *RevokePersonalTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokePersonalTokenResponse.ProtoReflect.Descriptor instead.
 func (*RevokePersonalTokenResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{55}
+	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{57}
 }
 
 var File_stoop_auth_v1_auth_proto protoreflect.FileDescriptor
 
 const file_stoop_auth_v1_auth_proto_rawDesc = "" +
 	"\n" +
-	"\x18stoop/auth/v1/auth.proto\x12\rstoop.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cstoop/access/v1/access.proto\"\x8a\x04\n" +
+	"\x18stoop/auth/v1/auth.proto\x12\rstoop.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cstoop/access/v1/access.proto\"\xb2\x04\n" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12!\n" +
@@ -2954,7 +3075,8 @@ const file_stoop_auth_v1_auth_proto_rawDesc = "" +
 	"\x03bio\x18\v \x01(\tR\x03bio\x121\n" +
 	"\x04kind\x18\f \x01(\x0e2\x1d.stoop.access.v1.IdentityKindR\x04kind\x12\x10\n" +
 	"\x03dnd\x18\r \x01(\bR\x03dnd\x127\n" +
-	"\tdnd_until\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\bdndUntil\"j\n" +
+	"\tdnd_until\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\bdndUntil\x12&\n" +
+	"\x0fshow_local_time\x18\x0f \x01(\bR\rshowLocalTime\"j\n" +
 	"\x0fRegisterRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1f\n" +
@@ -2978,22 +3100,27 @@ const file_stoop_auth_v1_auth_proto_rawDesc = "" +
 	"\x05email\x18\x03 \x01(\v2\x16.stoop.auth.v1.MyEmailR\x05email\"L\n" +
 	"\aMyEmail\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12'\n" +
-	"\x0fpending_address\x18\x02 \x01(\tR\x0ependingAddress\"\xb4\x01\n" +
+	"\x0fpending_address\x18\x02 \x01(\tR\x0ependingAddress\"\xf5\x01\n" +
 	"\x14UpdateProfileRequest\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x1f\n" +
 	"\busername\x18\x02 \x01(\tH\x00R\busername\x88\x01\x01\x12\x1f\n" +
 	"\bpronouns\x18\x03 \x01(\tH\x01R\bpronouns\x88\x01\x01\x12\x15\n" +
-	"\x03bio\x18\x04 \x01(\tH\x02R\x03bio\x88\x01\x01B\v\n" +
+	"\x03bio\x18\x04 \x01(\tH\x02R\x03bio\x88\x01\x01\x12+\n" +
+	"\x0fshow_local_time\x18\x05 \x01(\bH\x03R\rshowLocalTime\x88\x01\x01B\v\n" +
 	"\t_usernameB\v\n" +
 	"\t_pronounsB\x06\n" +
-	"\x04_bio\"@\n" +
+	"\x04_bioB\x12\n" +
+	"\x10_show_local_time\"@\n" +
 	"\x15UpdateProfileResponse\x12'\n" +
 	"\x04user\x18\x01 \x01(\v2\x13.stoop.auth.v1.UserR\x04user\"Z\n" +
 	"\x16SetDoNotDisturbRequest\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x120\n" +
 	"\x05until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\"B\n" +
 	"\x17SetDoNotDisturbResponse\x12'\n" +
-	"\x04user\x18\x01 \x01(\v2\x13.stoop.auth.v1.UserR\x04user\"\x91\x02\n" +
+	"\x04user\x18\x01 \x01(\v2\x13.stoop.auth.v1.UserR\x04user\"4\n" +
+	"\x15ReportTimeZoneRequest\x12\x1b\n" +
+	"\ttime_zone\x18\x01 \x01(\tR\btimeZone\"\x18\n" +
+	"\x16ReportTimeZoneResponse\"\xe9\x02\n" +
 	"\rPublicProfile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12!\n" +
@@ -3003,7 +3130,11 @@ const file_stoop_auth_v1_auth_proto_rawDesc = "" +
 	"\x03bio\x18\x06 \x01(\tR\x03bio\x121\n" +
 	"\x04kind\x18\a \x01(\x0e2\x1d.stoop.access.v1.IdentityKindR\x04kind\x12\x10\n" +
 	"\x03dnd\x18\b \x01(\bR\x03dnd\x12\x18\n" +
-	"\adeleted\x18\t \x01(\bR\adeleted\"0\n" +
+	"\adeleted\x18\t \x01(\bR\adeleted\x129\n" +
+	"\n" +
+	"created_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1b\n" +
+	"\ttime_zone\x18\v \x01(\tR\btimeZone\"0\n" +
 	"\x15GetUserProfileRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"P\n" +
 	"\x16GetUserProfileResponse\x126\n" +
@@ -3108,7 +3239,7 @@ const file_stoop_auth_v1_auth_proto_rawDesc = "" +
 	"\fInstanceRole\x12\x1d\n" +
 	"\x19INSTANCE_ROLE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14INSTANCE_ROLE_MEMBER\x10\x01\x12\x17\n" +
-	"\x13INSTANCE_ROLE_ADMIN\x10\x022\x9e\x13\n" +
+	"\x13INSTANCE_ROLE_ADMIN\x10\x022\xff\x13\n" +
 	"\vAuthService\x12M\n" +
 	"\bRegister\x12\x1e.stoop.auth.v1.RegisterRequest\x1a\x1f.stoop.auth.v1.RegisterResponse\"\x00\x12D\n" +
 	"\x05Login\x12\x1b.stoop.auth.v1.LoginRequest\x1a\x1c.stoop.auth.v1.LoginResponse\"\x00\x12G\n" +
@@ -3116,6 +3247,7 @@ const file_stoop_auth_v1_auth_proto_rawDesc = "" +
 	"\x05GetMe\x12\x1b.stoop.auth.v1.GetMeRequest\x1a\x1c.stoop.auth.v1.GetMeResponse\"\x00\x12\\\n" +
 	"\rUpdateProfile\x12#.stoop.auth.v1.UpdateProfileRequest\x1a$.stoop.auth.v1.UpdateProfileResponse\"\x00\x12b\n" +
 	"\x0fSetDoNotDisturb\x12%.stoop.auth.v1.SetDoNotDisturbRequest\x1a&.stoop.auth.v1.SetDoNotDisturbResponse\"\x00\x12_\n" +
+	"\x0eReportTimeZone\x12$.stoop.auth.v1.ReportTimeZoneRequest\x1a%.stoop.auth.v1.ReportTimeZoneResponse\"\x00\x12_\n" +
 	"\x0eGetUserProfile\x12$.stoop.auth.v1.GetUserProfileRequest\x1a%.stoop.auth.v1.GetUserProfileResponse\"\x00\x12_\n" +
 	"\x0eChangePassword\x12$.stoop.auth.v1.ChangePasswordRequest\x1a%.stoop.auth.v1.ChangePasswordResponse\"\x00\x12k\n" +
 	"\x12RequestEmailChange\x12(.stoop.auth.v1.RequestEmailChangeRequest\x1a).stoop.auth.v1.RequestEmailChangeResponse\"\x00\x12z\n" +
@@ -3150,7 +3282,7 @@ func file_stoop_auth_v1_auth_proto_rawDescGZIP() []byte {
 }
 
 var file_stoop_auth_v1_auth_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_stoop_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
+var file_stoop_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
 var file_stoop_auth_v1_auth_proto_goTypes = []any{
 	(InstanceRole)(0),                       // 0: stoop.auth.v1.InstanceRole
 	(*User)(nil),                            // 1: stoop.auth.v1.User
@@ -3167,137 +3299,142 @@ var file_stoop_auth_v1_auth_proto_goTypes = []any{
 	(*UpdateProfileResponse)(nil),           // 12: stoop.auth.v1.UpdateProfileResponse
 	(*SetDoNotDisturbRequest)(nil),          // 13: stoop.auth.v1.SetDoNotDisturbRequest
 	(*SetDoNotDisturbResponse)(nil),         // 14: stoop.auth.v1.SetDoNotDisturbResponse
-	(*PublicProfile)(nil),                   // 15: stoop.auth.v1.PublicProfile
-	(*GetUserProfileRequest)(nil),           // 16: stoop.auth.v1.GetUserProfileRequest
-	(*GetUserProfileResponse)(nil),          // 17: stoop.auth.v1.GetUserProfileResponse
-	(*RequestEmailChangeRequest)(nil),       // 18: stoop.auth.v1.RequestEmailChangeRequest
-	(*RequestEmailChangeResponse)(nil),      // 19: stoop.auth.v1.RequestEmailChangeResponse
-	(*ResendEmailConfirmationRequest)(nil),  // 20: stoop.auth.v1.ResendEmailConfirmationRequest
-	(*ResendEmailConfirmationResponse)(nil), // 21: stoop.auth.v1.ResendEmailConfirmationResponse
-	(*CancelEmailChangeRequest)(nil),        // 22: stoop.auth.v1.CancelEmailChangeRequest
-	(*CancelEmailChangeResponse)(nil),       // 23: stoop.auth.v1.CancelEmailChangeResponse
-	(*RemoveEmailRequest)(nil),              // 24: stoop.auth.v1.RemoveEmailRequest
-	(*RemoveEmailResponse)(nil),             // 25: stoop.auth.v1.RemoveEmailResponse
-	(*ConfirmEmailRequest)(nil),             // 26: stoop.auth.v1.ConfirmEmailRequest
-	(*ConfirmEmailResponse)(nil),            // 27: stoop.auth.v1.ConfirmEmailResponse
-	(*RequestPasswordResetRequest)(nil),     // 28: stoop.auth.v1.RequestPasswordResetRequest
-	(*RequestPasswordResetResponse)(nil),    // 29: stoop.auth.v1.RequestPasswordResetResponse
-	(*GetPasswordResetRequest)(nil),         // 30: stoop.auth.v1.GetPasswordResetRequest
-	(*GetPasswordResetResponse)(nil),        // 31: stoop.auth.v1.GetPasswordResetResponse
-	(*CompletePasswordResetRequest)(nil),    // 32: stoop.auth.v1.CompletePasswordResetRequest
-	(*CompletePasswordResetResponse)(nil),   // 33: stoop.auth.v1.CompletePasswordResetResponse
-	(*ChangePasswordRequest)(nil),           // 34: stoop.auth.v1.ChangePasswordRequest
-	(*ChangePasswordResponse)(nil),          // 35: stoop.auth.v1.ChangePasswordResponse
-	(*Identity)(nil),                        // 36: stoop.auth.v1.Identity
-	(*ListIdentitiesRequest)(nil),           // 37: stoop.auth.v1.ListIdentitiesRequest
-	(*ListIdentitiesResponse)(nil),          // 38: stoop.auth.v1.ListIdentitiesResponse
-	(*UnlinkIdentityRequest)(nil),           // 39: stoop.auth.v1.UnlinkIdentityRequest
-	(*UnlinkIdentityResponse)(nil),          // 40: stoop.auth.v1.UnlinkIdentityResponse
-	(*DeleteAccountRequest)(nil),            // 41: stoop.auth.v1.DeleteAccountRequest
-	(*DeleteAccountResponse)(nil),           // 42: stoop.auth.v1.DeleteAccountResponse
-	(*Session)(nil),                         // 43: stoop.auth.v1.Session
-	(*ListSessionsRequest)(nil),             // 44: stoop.auth.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),            // 45: stoop.auth.v1.ListSessionsResponse
-	(*SignOutEverywhereRequest)(nil),        // 46: stoop.auth.v1.SignOutEverywhereRequest
-	(*SignOutEverywhereResponse)(nil),       // 47: stoop.auth.v1.SignOutEverywhereResponse
-	(*ReauthenticateRequest)(nil),           // 48: stoop.auth.v1.ReauthenticateRequest
-	(*ReauthenticateResponse)(nil),          // 49: stoop.auth.v1.ReauthenticateResponse
-	(*PersonalToken)(nil),                   // 50: stoop.auth.v1.PersonalToken
-	(*CreatePersonalTokenRequest)(nil),      // 51: stoop.auth.v1.CreatePersonalTokenRequest
-	(*CreatePersonalTokenResponse)(nil),     // 52: stoop.auth.v1.CreatePersonalTokenResponse
-	(*ListPersonalTokensRequest)(nil),       // 53: stoop.auth.v1.ListPersonalTokensRequest
-	(*ListPersonalTokensResponse)(nil),      // 54: stoop.auth.v1.ListPersonalTokensResponse
-	(*RevokePersonalTokenRequest)(nil),      // 55: stoop.auth.v1.RevokePersonalTokenRequest
-	(*RevokePersonalTokenResponse)(nil),     // 56: stoop.auth.v1.RevokePersonalTokenResponse
-	(*timestamppb.Timestamp)(nil),           // 57: google.protobuf.Timestamp
-	(v1.IdentityKind)(0),                    // 58: stoop.access.v1.IdentityKind
-	(v1.Permission)(0),                      // 59: stoop.access.v1.Permission
+	(*ReportTimeZoneRequest)(nil),           // 15: stoop.auth.v1.ReportTimeZoneRequest
+	(*ReportTimeZoneResponse)(nil),          // 16: stoop.auth.v1.ReportTimeZoneResponse
+	(*PublicProfile)(nil),                   // 17: stoop.auth.v1.PublicProfile
+	(*GetUserProfileRequest)(nil),           // 18: stoop.auth.v1.GetUserProfileRequest
+	(*GetUserProfileResponse)(nil),          // 19: stoop.auth.v1.GetUserProfileResponse
+	(*RequestEmailChangeRequest)(nil),       // 20: stoop.auth.v1.RequestEmailChangeRequest
+	(*RequestEmailChangeResponse)(nil),      // 21: stoop.auth.v1.RequestEmailChangeResponse
+	(*ResendEmailConfirmationRequest)(nil),  // 22: stoop.auth.v1.ResendEmailConfirmationRequest
+	(*ResendEmailConfirmationResponse)(nil), // 23: stoop.auth.v1.ResendEmailConfirmationResponse
+	(*CancelEmailChangeRequest)(nil),        // 24: stoop.auth.v1.CancelEmailChangeRequest
+	(*CancelEmailChangeResponse)(nil),       // 25: stoop.auth.v1.CancelEmailChangeResponse
+	(*RemoveEmailRequest)(nil),              // 26: stoop.auth.v1.RemoveEmailRequest
+	(*RemoveEmailResponse)(nil),             // 27: stoop.auth.v1.RemoveEmailResponse
+	(*ConfirmEmailRequest)(nil),             // 28: stoop.auth.v1.ConfirmEmailRequest
+	(*ConfirmEmailResponse)(nil),            // 29: stoop.auth.v1.ConfirmEmailResponse
+	(*RequestPasswordResetRequest)(nil),     // 30: stoop.auth.v1.RequestPasswordResetRequest
+	(*RequestPasswordResetResponse)(nil),    // 31: stoop.auth.v1.RequestPasswordResetResponse
+	(*GetPasswordResetRequest)(nil),         // 32: stoop.auth.v1.GetPasswordResetRequest
+	(*GetPasswordResetResponse)(nil),        // 33: stoop.auth.v1.GetPasswordResetResponse
+	(*CompletePasswordResetRequest)(nil),    // 34: stoop.auth.v1.CompletePasswordResetRequest
+	(*CompletePasswordResetResponse)(nil),   // 35: stoop.auth.v1.CompletePasswordResetResponse
+	(*ChangePasswordRequest)(nil),           // 36: stoop.auth.v1.ChangePasswordRequest
+	(*ChangePasswordResponse)(nil),          // 37: stoop.auth.v1.ChangePasswordResponse
+	(*Identity)(nil),                        // 38: stoop.auth.v1.Identity
+	(*ListIdentitiesRequest)(nil),           // 39: stoop.auth.v1.ListIdentitiesRequest
+	(*ListIdentitiesResponse)(nil),          // 40: stoop.auth.v1.ListIdentitiesResponse
+	(*UnlinkIdentityRequest)(nil),           // 41: stoop.auth.v1.UnlinkIdentityRequest
+	(*UnlinkIdentityResponse)(nil),          // 42: stoop.auth.v1.UnlinkIdentityResponse
+	(*DeleteAccountRequest)(nil),            // 43: stoop.auth.v1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),           // 44: stoop.auth.v1.DeleteAccountResponse
+	(*Session)(nil),                         // 45: stoop.auth.v1.Session
+	(*ListSessionsRequest)(nil),             // 46: stoop.auth.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),            // 47: stoop.auth.v1.ListSessionsResponse
+	(*SignOutEverywhereRequest)(nil),        // 48: stoop.auth.v1.SignOutEverywhereRequest
+	(*SignOutEverywhereResponse)(nil),       // 49: stoop.auth.v1.SignOutEverywhereResponse
+	(*ReauthenticateRequest)(nil),           // 50: stoop.auth.v1.ReauthenticateRequest
+	(*ReauthenticateResponse)(nil),          // 51: stoop.auth.v1.ReauthenticateResponse
+	(*PersonalToken)(nil),                   // 52: stoop.auth.v1.PersonalToken
+	(*CreatePersonalTokenRequest)(nil),      // 53: stoop.auth.v1.CreatePersonalTokenRequest
+	(*CreatePersonalTokenResponse)(nil),     // 54: stoop.auth.v1.CreatePersonalTokenResponse
+	(*ListPersonalTokensRequest)(nil),       // 55: stoop.auth.v1.ListPersonalTokensRequest
+	(*ListPersonalTokensResponse)(nil),      // 56: stoop.auth.v1.ListPersonalTokensResponse
+	(*RevokePersonalTokenRequest)(nil),      // 57: stoop.auth.v1.RevokePersonalTokenRequest
+	(*RevokePersonalTokenResponse)(nil),     // 58: stoop.auth.v1.RevokePersonalTokenResponse
+	(*timestamppb.Timestamp)(nil),           // 59: google.protobuf.Timestamp
+	(v1.IdentityKind)(0),                    // 60: stoop.access.v1.IdentityKind
+	(v1.Permission)(0),                      // 61: stoop.access.v1.Permission
 }
 var file_stoop_auth_v1_auth_proto_depIdxs = []int32{
-	57, // 0: stoop.auth.v1.User.created_at:type_name -> google.protobuf.Timestamp
+	59, // 0: stoop.auth.v1.User.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 1: stoop.auth.v1.User.role:type_name -> stoop.auth.v1.InstanceRole
-	58, // 2: stoop.auth.v1.User.kind:type_name -> stoop.access.v1.IdentityKind
-	57, // 3: stoop.auth.v1.User.dnd_until:type_name -> google.protobuf.Timestamp
+	60, // 2: stoop.auth.v1.User.kind:type_name -> stoop.access.v1.IdentityKind
+	59, // 3: stoop.auth.v1.User.dnd_until:type_name -> google.protobuf.Timestamp
 	1,  // 4: stoop.auth.v1.RegisterResponse.user:type_name -> stoop.auth.v1.User
 	1,  // 5: stoop.auth.v1.LoginResponse.user:type_name -> stoop.auth.v1.User
 	1,  // 6: stoop.auth.v1.GetMeResponse.user:type_name -> stoop.auth.v1.User
-	59, // 7: stoop.auth.v1.GetMeResponse.permissions:type_name -> stoop.access.v1.Permission
+	61, // 7: stoop.auth.v1.GetMeResponse.permissions:type_name -> stoop.access.v1.Permission
 	10, // 8: stoop.auth.v1.GetMeResponse.email:type_name -> stoop.auth.v1.MyEmail
 	1,  // 9: stoop.auth.v1.UpdateProfileResponse.user:type_name -> stoop.auth.v1.User
-	57, // 10: stoop.auth.v1.SetDoNotDisturbRequest.until:type_name -> google.protobuf.Timestamp
+	59, // 10: stoop.auth.v1.SetDoNotDisturbRequest.until:type_name -> google.protobuf.Timestamp
 	1,  // 11: stoop.auth.v1.SetDoNotDisturbResponse.user:type_name -> stoop.auth.v1.User
-	58, // 12: stoop.auth.v1.PublicProfile.kind:type_name -> stoop.access.v1.IdentityKind
-	15, // 13: stoop.auth.v1.GetUserProfileResponse.profile:type_name -> stoop.auth.v1.PublicProfile
-	10, // 14: stoop.auth.v1.RequestEmailChangeResponse.email:type_name -> stoop.auth.v1.MyEmail
-	10, // 15: stoop.auth.v1.CancelEmailChangeResponse.email:type_name -> stoop.auth.v1.MyEmail
-	57, // 16: stoop.auth.v1.Identity.created_at:type_name -> google.protobuf.Timestamp
-	36, // 17: stoop.auth.v1.ListIdentitiesResponse.identities:type_name -> stoop.auth.v1.Identity
-	57, // 18: stoop.auth.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	57, // 19: stoop.auth.v1.Session.last_used_at:type_name -> google.protobuf.Timestamp
-	57, // 20: stoop.auth.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
-	43, // 21: stoop.auth.v1.ListSessionsResponse.sessions:type_name -> stoop.auth.v1.Session
-	59, // 22: stoop.auth.v1.PersonalToken.permissions:type_name -> stoop.access.v1.Permission
-	57, // 23: stoop.auth.v1.PersonalToken.created_at:type_name -> google.protobuf.Timestamp
-	57, // 24: stoop.auth.v1.PersonalToken.last_used_at:type_name -> google.protobuf.Timestamp
-	57, // 25: stoop.auth.v1.PersonalToken.expires_at:type_name -> google.protobuf.Timestamp
-	59, // 26: stoop.auth.v1.CreatePersonalTokenRequest.permissions:type_name -> stoop.access.v1.Permission
-	50, // 27: stoop.auth.v1.CreatePersonalTokenResponse.token:type_name -> stoop.auth.v1.PersonalToken
-	50, // 28: stoop.auth.v1.ListPersonalTokensResponse.tokens:type_name -> stoop.auth.v1.PersonalToken
-	2,  // 29: stoop.auth.v1.AuthService.Register:input_type -> stoop.auth.v1.RegisterRequest
-	4,  // 30: stoop.auth.v1.AuthService.Login:input_type -> stoop.auth.v1.LoginRequest
-	6,  // 31: stoop.auth.v1.AuthService.Logout:input_type -> stoop.auth.v1.LogoutRequest
-	8,  // 32: stoop.auth.v1.AuthService.GetMe:input_type -> stoop.auth.v1.GetMeRequest
-	11, // 33: stoop.auth.v1.AuthService.UpdateProfile:input_type -> stoop.auth.v1.UpdateProfileRequest
-	13, // 34: stoop.auth.v1.AuthService.SetDoNotDisturb:input_type -> stoop.auth.v1.SetDoNotDisturbRequest
-	16, // 35: stoop.auth.v1.AuthService.GetUserProfile:input_type -> stoop.auth.v1.GetUserProfileRequest
-	34, // 36: stoop.auth.v1.AuthService.ChangePassword:input_type -> stoop.auth.v1.ChangePasswordRequest
-	18, // 37: stoop.auth.v1.AuthService.RequestEmailChange:input_type -> stoop.auth.v1.RequestEmailChangeRequest
-	20, // 38: stoop.auth.v1.AuthService.ResendEmailConfirmation:input_type -> stoop.auth.v1.ResendEmailConfirmationRequest
-	22, // 39: stoop.auth.v1.AuthService.CancelEmailChange:input_type -> stoop.auth.v1.CancelEmailChangeRequest
-	24, // 40: stoop.auth.v1.AuthService.RemoveEmail:input_type -> stoop.auth.v1.RemoveEmailRequest
-	26, // 41: stoop.auth.v1.AuthService.ConfirmEmail:input_type -> stoop.auth.v1.ConfirmEmailRequest
-	28, // 42: stoop.auth.v1.AuthService.RequestPasswordReset:input_type -> stoop.auth.v1.RequestPasswordResetRequest
-	30, // 43: stoop.auth.v1.AuthService.GetPasswordReset:input_type -> stoop.auth.v1.GetPasswordResetRequest
-	32, // 44: stoop.auth.v1.AuthService.CompletePasswordReset:input_type -> stoop.auth.v1.CompletePasswordResetRequest
-	37, // 45: stoop.auth.v1.AuthService.ListIdentities:input_type -> stoop.auth.v1.ListIdentitiesRequest
-	39, // 46: stoop.auth.v1.AuthService.UnlinkIdentity:input_type -> stoop.auth.v1.UnlinkIdentityRequest
-	41, // 47: stoop.auth.v1.AuthService.DeleteAccount:input_type -> stoop.auth.v1.DeleteAccountRequest
-	44, // 48: stoop.auth.v1.AuthService.ListSessions:input_type -> stoop.auth.v1.ListSessionsRequest
-	46, // 49: stoop.auth.v1.AuthService.SignOutEverywhere:input_type -> stoop.auth.v1.SignOutEverywhereRequest
-	48, // 50: stoop.auth.v1.AuthService.Reauthenticate:input_type -> stoop.auth.v1.ReauthenticateRequest
-	51, // 51: stoop.auth.v1.AuthService.CreatePersonalToken:input_type -> stoop.auth.v1.CreatePersonalTokenRequest
-	53, // 52: stoop.auth.v1.AuthService.ListPersonalTokens:input_type -> stoop.auth.v1.ListPersonalTokensRequest
-	55, // 53: stoop.auth.v1.AuthService.RevokePersonalToken:input_type -> stoop.auth.v1.RevokePersonalTokenRequest
-	3,  // 54: stoop.auth.v1.AuthService.Register:output_type -> stoop.auth.v1.RegisterResponse
-	5,  // 55: stoop.auth.v1.AuthService.Login:output_type -> stoop.auth.v1.LoginResponse
-	7,  // 56: stoop.auth.v1.AuthService.Logout:output_type -> stoop.auth.v1.LogoutResponse
-	9,  // 57: stoop.auth.v1.AuthService.GetMe:output_type -> stoop.auth.v1.GetMeResponse
-	12, // 58: stoop.auth.v1.AuthService.UpdateProfile:output_type -> stoop.auth.v1.UpdateProfileResponse
-	14, // 59: stoop.auth.v1.AuthService.SetDoNotDisturb:output_type -> stoop.auth.v1.SetDoNotDisturbResponse
-	17, // 60: stoop.auth.v1.AuthService.GetUserProfile:output_type -> stoop.auth.v1.GetUserProfileResponse
-	35, // 61: stoop.auth.v1.AuthService.ChangePassword:output_type -> stoop.auth.v1.ChangePasswordResponse
-	19, // 62: stoop.auth.v1.AuthService.RequestEmailChange:output_type -> stoop.auth.v1.RequestEmailChangeResponse
-	21, // 63: stoop.auth.v1.AuthService.ResendEmailConfirmation:output_type -> stoop.auth.v1.ResendEmailConfirmationResponse
-	23, // 64: stoop.auth.v1.AuthService.CancelEmailChange:output_type -> stoop.auth.v1.CancelEmailChangeResponse
-	25, // 65: stoop.auth.v1.AuthService.RemoveEmail:output_type -> stoop.auth.v1.RemoveEmailResponse
-	27, // 66: stoop.auth.v1.AuthService.ConfirmEmail:output_type -> stoop.auth.v1.ConfirmEmailResponse
-	29, // 67: stoop.auth.v1.AuthService.RequestPasswordReset:output_type -> stoop.auth.v1.RequestPasswordResetResponse
-	31, // 68: stoop.auth.v1.AuthService.GetPasswordReset:output_type -> stoop.auth.v1.GetPasswordResetResponse
-	33, // 69: stoop.auth.v1.AuthService.CompletePasswordReset:output_type -> stoop.auth.v1.CompletePasswordResetResponse
-	38, // 70: stoop.auth.v1.AuthService.ListIdentities:output_type -> stoop.auth.v1.ListIdentitiesResponse
-	40, // 71: stoop.auth.v1.AuthService.UnlinkIdentity:output_type -> stoop.auth.v1.UnlinkIdentityResponse
-	42, // 72: stoop.auth.v1.AuthService.DeleteAccount:output_type -> stoop.auth.v1.DeleteAccountResponse
-	45, // 73: stoop.auth.v1.AuthService.ListSessions:output_type -> stoop.auth.v1.ListSessionsResponse
-	47, // 74: stoop.auth.v1.AuthService.SignOutEverywhere:output_type -> stoop.auth.v1.SignOutEverywhereResponse
-	49, // 75: stoop.auth.v1.AuthService.Reauthenticate:output_type -> stoop.auth.v1.ReauthenticateResponse
-	52, // 76: stoop.auth.v1.AuthService.CreatePersonalToken:output_type -> stoop.auth.v1.CreatePersonalTokenResponse
-	54, // 77: stoop.auth.v1.AuthService.ListPersonalTokens:output_type -> stoop.auth.v1.ListPersonalTokensResponse
-	56, // 78: stoop.auth.v1.AuthService.RevokePersonalToken:output_type -> stoop.auth.v1.RevokePersonalTokenResponse
-	54, // [54:79] is the sub-list for method output_type
-	29, // [29:54] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	60, // 12: stoop.auth.v1.PublicProfile.kind:type_name -> stoop.access.v1.IdentityKind
+	59, // 13: stoop.auth.v1.PublicProfile.created_at:type_name -> google.protobuf.Timestamp
+	17, // 14: stoop.auth.v1.GetUserProfileResponse.profile:type_name -> stoop.auth.v1.PublicProfile
+	10, // 15: stoop.auth.v1.RequestEmailChangeResponse.email:type_name -> stoop.auth.v1.MyEmail
+	10, // 16: stoop.auth.v1.CancelEmailChangeResponse.email:type_name -> stoop.auth.v1.MyEmail
+	59, // 17: stoop.auth.v1.Identity.created_at:type_name -> google.protobuf.Timestamp
+	38, // 18: stoop.auth.v1.ListIdentitiesResponse.identities:type_name -> stoop.auth.v1.Identity
+	59, // 19: stoop.auth.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	59, // 20: stoop.auth.v1.Session.last_used_at:type_name -> google.protobuf.Timestamp
+	59, // 21: stoop.auth.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
+	45, // 22: stoop.auth.v1.ListSessionsResponse.sessions:type_name -> stoop.auth.v1.Session
+	61, // 23: stoop.auth.v1.PersonalToken.permissions:type_name -> stoop.access.v1.Permission
+	59, // 24: stoop.auth.v1.PersonalToken.created_at:type_name -> google.protobuf.Timestamp
+	59, // 25: stoop.auth.v1.PersonalToken.last_used_at:type_name -> google.protobuf.Timestamp
+	59, // 26: stoop.auth.v1.PersonalToken.expires_at:type_name -> google.protobuf.Timestamp
+	61, // 27: stoop.auth.v1.CreatePersonalTokenRequest.permissions:type_name -> stoop.access.v1.Permission
+	52, // 28: stoop.auth.v1.CreatePersonalTokenResponse.token:type_name -> stoop.auth.v1.PersonalToken
+	52, // 29: stoop.auth.v1.ListPersonalTokensResponse.tokens:type_name -> stoop.auth.v1.PersonalToken
+	2,  // 30: stoop.auth.v1.AuthService.Register:input_type -> stoop.auth.v1.RegisterRequest
+	4,  // 31: stoop.auth.v1.AuthService.Login:input_type -> stoop.auth.v1.LoginRequest
+	6,  // 32: stoop.auth.v1.AuthService.Logout:input_type -> stoop.auth.v1.LogoutRequest
+	8,  // 33: stoop.auth.v1.AuthService.GetMe:input_type -> stoop.auth.v1.GetMeRequest
+	11, // 34: stoop.auth.v1.AuthService.UpdateProfile:input_type -> stoop.auth.v1.UpdateProfileRequest
+	13, // 35: stoop.auth.v1.AuthService.SetDoNotDisturb:input_type -> stoop.auth.v1.SetDoNotDisturbRequest
+	15, // 36: stoop.auth.v1.AuthService.ReportTimeZone:input_type -> stoop.auth.v1.ReportTimeZoneRequest
+	18, // 37: stoop.auth.v1.AuthService.GetUserProfile:input_type -> stoop.auth.v1.GetUserProfileRequest
+	36, // 38: stoop.auth.v1.AuthService.ChangePassword:input_type -> stoop.auth.v1.ChangePasswordRequest
+	20, // 39: stoop.auth.v1.AuthService.RequestEmailChange:input_type -> stoop.auth.v1.RequestEmailChangeRequest
+	22, // 40: stoop.auth.v1.AuthService.ResendEmailConfirmation:input_type -> stoop.auth.v1.ResendEmailConfirmationRequest
+	24, // 41: stoop.auth.v1.AuthService.CancelEmailChange:input_type -> stoop.auth.v1.CancelEmailChangeRequest
+	26, // 42: stoop.auth.v1.AuthService.RemoveEmail:input_type -> stoop.auth.v1.RemoveEmailRequest
+	28, // 43: stoop.auth.v1.AuthService.ConfirmEmail:input_type -> stoop.auth.v1.ConfirmEmailRequest
+	30, // 44: stoop.auth.v1.AuthService.RequestPasswordReset:input_type -> stoop.auth.v1.RequestPasswordResetRequest
+	32, // 45: stoop.auth.v1.AuthService.GetPasswordReset:input_type -> stoop.auth.v1.GetPasswordResetRequest
+	34, // 46: stoop.auth.v1.AuthService.CompletePasswordReset:input_type -> stoop.auth.v1.CompletePasswordResetRequest
+	39, // 47: stoop.auth.v1.AuthService.ListIdentities:input_type -> stoop.auth.v1.ListIdentitiesRequest
+	41, // 48: stoop.auth.v1.AuthService.UnlinkIdentity:input_type -> stoop.auth.v1.UnlinkIdentityRequest
+	43, // 49: stoop.auth.v1.AuthService.DeleteAccount:input_type -> stoop.auth.v1.DeleteAccountRequest
+	46, // 50: stoop.auth.v1.AuthService.ListSessions:input_type -> stoop.auth.v1.ListSessionsRequest
+	48, // 51: stoop.auth.v1.AuthService.SignOutEverywhere:input_type -> stoop.auth.v1.SignOutEverywhereRequest
+	50, // 52: stoop.auth.v1.AuthService.Reauthenticate:input_type -> stoop.auth.v1.ReauthenticateRequest
+	53, // 53: stoop.auth.v1.AuthService.CreatePersonalToken:input_type -> stoop.auth.v1.CreatePersonalTokenRequest
+	55, // 54: stoop.auth.v1.AuthService.ListPersonalTokens:input_type -> stoop.auth.v1.ListPersonalTokensRequest
+	57, // 55: stoop.auth.v1.AuthService.RevokePersonalToken:input_type -> stoop.auth.v1.RevokePersonalTokenRequest
+	3,  // 56: stoop.auth.v1.AuthService.Register:output_type -> stoop.auth.v1.RegisterResponse
+	5,  // 57: stoop.auth.v1.AuthService.Login:output_type -> stoop.auth.v1.LoginResponse
+	7,  // 58: stoop.auth.v1.AuthService.Logout:output_type -> stoop.auth.v1.LogoutResponse
+	9,  // 59: stoop.auth.v1.AuthService.GetMe:output_type -> stoop.auth.v1.GetMeResponse
+	12, // 60: stoop.auth.v1.AuthService.UpdateProfile:output_type -> stoop.auth.v1.UpdateProfileResponse
+	14, // 61: stoop.auth.v1.AuthService.SetDoNotDisturb:output_type -> stoop.auth.v1.SetDoNotDisturbResponse
+	16, // 62: stoop.auth.v1.AuthService.ReportTimeZone:output_type -> stoop.auth.v1.ReportTimeZoneResponse
+	19, // 63: stoop.auth.v1.AuthService.GetUserProfile:output_type -> stoop.auth.v1.GetUserProfileResponse
+	37, // 64: stoop.auth.v1.AuthService.ChangePassword:output_type -> stoop.auth.v1.ChangePasswordResponse
+	21, // 65: stoop.auth.v1.AuthService.RequestEmailChange:output_type -> stoop.auth.v1.RequestEmailChangeResponse
+	23, // 66: stoop.auth.v1.AuthService.ResendEmailConfirmation:output_type -> stoop.auth.v1.ResendEmailConfirmationResponse
+	25, // 67: stoop.auth.v1.AuthService.CancelEmailChange:output_type -> stoop.auth.v1.CancelEmailChangeResponse
+	27, // 68: stoop.auth.v1.AuthService.RemoveEmail:output_type -> stoop.auth.v1.RemoveEmailResponse
+	29, // 69: stoop.auth.v1.AuthService.ConfirmEmail:output_type -> stoop.auth.v1.ConfirmEmailResponse
+	31, // 70: stoop.auth.v1.AuthService.RequestPasswordReset:output_type -> stoop.auth.v1.RequestPasswordResetResponse
+	33, // 71: stoop.auth.v1.AuthService.GetPasswordReset:output_type -> stoop.auth.v1.GetPasswordResetResponse
+	35, // 72: stoop.auth.v1.AuthService.CompletePasswordReset:output_type -> stoop.auth.v1.CompletePasswordResetResponse
+	40, // 73: stoop.auth.v1.AuthService.ListIdentities:output_type -> stoop.auth.v1.ListIdentitiesResponse
+	42, // 74: stoop.auth.v1.AuthService.UnlinkIdentity:output_type -> stoop.auth.v1.UnlinkIdentityResponse
+	44, // 75: stoop.auth.v1.AuthService.DeleteAccount:output_type -> stoop.auth.v1.DeleteAccountResponse
+	47, // 76: stoop.auth.v1.AuthService.ListSessions:output_type -> stoop.auth.v1.ListSessionsResponse
+	49, // 77: stoop.auth.v1.AuthService.SignOutEverywhere:output_type -> stoop.auth.v1.SignOutEverywhereResponse
+	51, // 78: stoop.auth.v1.AuthService.Reauthenticate:output_type -> stoop.auth.v1.ReauthenticateResponse
+	54, // 79: stoop.auth.v1.AuthService.CreatePersonalToken:output_type -> stoop.auth.v1.CreatePersonalTokenResponse
+	56, // 80: stoop.auth.v1.AuthService.ListPersonalTokens:output_type -> stoop.auth.v1.ListPersonalTokensResponse
+	58, // 81: stoop.auth.v1.AuthService.RevokePersonalToken:output_type -> stoop.auth.v1.RevokePersonalTokenResponse
+	56, // [56:82] is the sub-list for method output_type
+	30, // [30:56] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_stoop_auth_v1_auth_proto_init() }
@@ -3312,7 +3449,7 @@ func file_stoop_auth_v1_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_auth_v1_auth_proto_rawDesc), len(file_stoop_auth_v1_auth_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   56,
+			NumMessages:   58,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

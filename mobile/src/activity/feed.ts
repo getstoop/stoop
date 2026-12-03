@@ -1,5 +1,11 @@
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { type ActivityData, withActivityRead, withoutRefreshed } from "@stoop/core/activity";
+import {
+  type ActivityData,
+  deletionMayClearActivity as firstPageMayClear,
+  goesWithDeleted,
+  withActivityRead,
+  withoutRefreshed,
+} from "@stoop/core/activity";
 import { isSystemRow } from "@stoop/core/systemMessages";
 import { isOwnSend } from "@stoop/core/unreads";
 import type { ActivityItem } from "@stoop/gen/stoop/chat/v1/activity_pb";
@@ -42,14 +48,22 @@ export function goneChannelDropsOlder(older: ActivityItem[], channelId: string, 
   return paging || older.some((item) => item.channelId === channelId);
 }
 
-// Whether a deleted message could take something held with it: an item
-// for it, or unread items the server counts past the first page, any of
-// which might be its. The server deletes a message's items with it and
-// says nothing of them.
+// Whether a deleted message could take something held with it, by web's
+// rule for the first page (core deletionMayClearActivity: an item for it
+// or, when it is a thread's root, for a reply in its thread, or unread
+// items the server counts past the first page) and the same items in
+// the older pages. The server deletes a message's items with it and
+// says nothing of them; Delete thread sends one event, for the root.
 export function deletionMayClearActivity(data: ActivityData, older: ActivityItem[], messageId: string): boolean {
-  if (data.items.some((item) => item.messageId === messageId)) return true;
-  if (older.some((item) => item.messageId === messageId)) return true;
-  return data.unreadCount > data.items.filter((item) => !item.readAt).length;
+  return firstPageMayClear(data, messageId) || older.some((item) => goesWithDeleted(item, messageId));
+}
+
+// The older pages after a message was deleted: without the items that
+// went with it, which loading the first page again would not take out.
+// The same pages come back when nothing is dropped.
+export function olderAfterDelete(older: ActivityItem[], messageId: string): ActivityItem[] {
+  const kept = older.filter((item) => !goesWithDeleted(item, messageId));
+  return kept.length === older.length ? older : kept;
 }
 
 // The channel whose marker a new row moved for the reader, as their own

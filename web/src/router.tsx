@@ -25,6 +25,7 @@ import { SearchPage } from "./routes/Search";
 import { SetupPage } from "./routes/Setup";
 import { SpaceIndex, SpaceLayout } from "./routes/Space";
 import { SpaceSettingsPage } from "./routes/SpaceSettings";
+import { UserProfilePage } from "./routes/UserProfilePage";
 
 const rootRoute = createRootRoute({ component: Root });
 
@@ -231,7 +232,11 @@ const profileRoute = createRoute({
     tab?: "appearance" | "notifications" | "voice" | "muted" | "security";
     linked?: string;
     error?: string;
+    // The Profile section with its fields open: where Edit profile on
+    // the reader's own card lands.
+    edit?: true;
   } => ({
+    edit: search.edit === true || search.edit === "true" ? true : undefined,
     tab:
       search.tab === "appearance" ||
       search.tab === "notifications" ||
@@ -294,6 +299,14 @@ const dmChannelRoute = createRoute({
   validateSearch: channelSearch,
 });
 
+// Someone's profile page beside the conversation list: where a card
+// opened outside any space leads.
+const dmProfileRoute = createRoute({
+  getParentRoute: () => dmRoute,
+  path: "/u/$userId",
+  component: UserProfilePage,
+});
+
 const spaceRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/s/$spaceId",
@@ -304,6 +317,13 @@ const spaceIndexRoute = createRoute({
   getParentRoute: () => spaceRoute,
   path: "/",
   component: SpaceIndex,
+});
+
+// Someone's profile page beside the space's channel list.
+const spaceProfileRoute = createRoute({
+  getParentRoute: () => spaceRoute,
+  path: "/u/$userId",
+  component: UserProfilePage,
 });
 
 // Space settings sits beside the space layout, not inside it: its nav
@@ -370,9 +390,14 @@ const routeTree = rootRoute.addChildren([
     activityRoute,
     profileRoute,
     joinRoute,
-    dmRoute.addChildren([dmIndexRoute, dmChannelRoute]),
+    dmRoute.addChildren([dmIndexRoute, dmProfileRoute, dmChannelRoute]),
     spaceSettingsRoute,
-    spaceRoute.addChildren([spaceIndexRoute, spaceSearchRoute, channelRoute]),
+    spaceRoute.addChildren([
+      spaceIndexRoute,
+      spaceSearchRoute,
+      spaceProfileRoute,
+      channelRoute,
+    ]),
   ]),
 ]);
 

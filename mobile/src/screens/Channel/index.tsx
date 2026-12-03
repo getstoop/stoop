@@ -686,6 +686,7 @@ export default function Channel({
                 ) : item.kind === "reminder" ? (
                   <ReminderRow
                     message={item.message}
+                    myUserId={myUserId}
                     flashed={item.message.id === flashId}
                     onLongPress={actions.openMenu}
                   />
@@ -828,6 +829,7 @@ export default function Channel({
         ) : menuMessage && isReminderRow(menuMessage) ? (
           <ReminderMenu
             message={menuMessage}
+            myUserId={myUserId}
             onDelete={
               mayDeleteReminder({ message: menuMessage, myUserId, inSpace: !!space, canModerate: moderates })
                 ? () => actions.deleteReminder(menuMessage)
@@ -904,6 +906,9 @@ export default function Channel({
           channelId={remindFor.channelId}
           where={remindFor.where}
           text={remindFor.text}
+          names={mentionNames}
+          origin={server.origin}
+          token={token}
           create={setReminder}
           onSet={reminderAnswered(remindFor)}
           onLateFailure={reminderRefusedLate(remindFor)}

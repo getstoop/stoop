@@ -127,7 +127,8 @@
 
 /* The rail's unread marker: a small tab flush with the rail's edge,
    centred on the pill (the pill sits 12px in, --rail-w 68 less 44). The
-   counting badge (activity.css) keeps the corner. */
+   counting badge (activity.css) keeps the corner, and on the open space
+   the accent bar (app-shell.css) is drawn over the tab. */
 .pill-dot {
   position: absolute;
   top: 50%;
@@ -137,15 +138,6 @@
   transform: translateY(-50%);
   border-radius: var(--radius-sm) 0 0 var(--radius-sm);
   background: var(--text);
-  transition: height var(--dur-fast) var(--ease);
-}
-
-/* On the selected pill the tab stretches into a short line. The pill's
-   2px accent border moves its inner box in; the tab steps back out to
-   stay flush with the edge. */
-.space-pill.active .pill-dot:not(.corner) {
-  right: -14px;
-  height: 20px;
 }
 
 /* The footer pills (Activity, Server admin) are not places with unread
@@ -159,13 +151,6 @@
   transform: none;
   border-radius: 50%;
   border: 2px solid var(--canvas);
-}
-
-/* The selected pill's border moves its inner box in by 2px; the dot
-   steps back out so it doesn't jump. */
-.space-pill.active .pill-dot.corner {
-  top: 0;
-  right: 0;
 }
 
 .pill-dot.warn {

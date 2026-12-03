@@ -1053,7 +1053,26 @@ import a screen; the screens themselves live in `src/screens`, so
   and the refusal line are `src/screens/Channel/useMessageActions.ts`,
   the layout `ComposerDock.tsx`, both shared with the channel), and
   Copy link gives a reply the thread opened on it, as web's thread
-  does. A reply also sent to the channel says so under it in the thread
+  does. On the root's menu here, under Delete message, whoever moderates
+  the space also has Delete thread (`src/screens/Thread/deleteThread.ts`:
+  the thread's screen only, the root only, never in a direct message;
+  `core/permissions` `canDeleteAnyMessage`, as web's thread panel
+  decides it). It asks first in web's words ("Delete this thread?"),
+  then `DeleteThread` with the root's id, awaited: once the server has
+  answered, the held root becomes a tombstone with no summary
+  (`core/channelScreen` `threadDeleted`, at the row's own seq so the
+  root's `message_deleted` replaces it; the replies' tombstones come
+  with the catch-up that event's seq asks for), so the channel shows
+  nothing of it, and the screen closes back to the channel, still
+  drawing the thread as it stood on its way out (`logWhileDeleting`;
+  a thread someone else deletes shows as gone, as before). An answer
+  that lands after the reader has left the thread closes nothing. A
+  refusal
+  leaves the thread as it was and says "Couldn't delete the thread"
+  over the composer with the server's reason; a root deleted from
+  under the confirm is not asked for again, as with Delete message.
+  Nothing shows while the server is asked, and no flow covers it yet.
+  A reply also sent to the channel says so under it in the thread
   ("Also sent to #channel"), and in the channel it has a line over its
   byline, "↳ replied to a thread:" with the root's author and first
   words, as web's row has it, which pushes the thread landing on that
@@ -1412,7 +1431,30 @@ the sheet under the fields, the calendar for the date (the wheels with
 large text) and the wheels for the time, one at a time; on Android the
 system's dialogs, the date's going on to the time's when no time is
 picked yet. Nothing is chosen at first, and Set reminder is on with
-text and a preset or both a date and a time. The rules are web's
+text and a preset or both a date and a time.
+
+The text takes mentions as the composer does. A @handle or #name being
+typed opens the composer's own mention list (`useMentionQuery`,
+`MentionList.tsx`, the same candidates the composer offers there) right
+under the field, inside the sheet, so it sits over the keyboard; as it
+opens the fields scroll to put the text's field at their top. A tap
+picks, as in the composer. No list opens in code or a spoiler still
+open (`insideCodeOrSpoiler` in `core/reminderText`, shared with web),
+since the server keeps a token there as words. A mention handed over
+right against a word or another mention gets a space between them, so
+it reads back as the same handle (`openingForm`, the same file). The field stays a plain one-line field, so a
+mention in it reads as its `@handle` or `#name`, never a token: the
+mentions picked are kept beside it (`reminderMentions.ts`), and as Set
+is pressed `withTypedMentions` (core, web's form uses it too) makes
+each handle typed in full its token, the latest pick of that handle
+first, else the one person, group or channel that has it. A pick is
+what tells a person from a group that shares a handle. The words after
+`/remind` arrive with the composer's mention tokens kept (`parseCommand`,
+the command `keepsMentions`; a handle typed in full is already a token by
+then) and open through `openingForm`: each shown as its handle, kept as
+picked, so a group pill whose handle a person shares, or a pill pressed
+against a word, sets the mention it was. The 200 counts a mention as the `@handle` or `#name` it shows
+(`reminderTextLength`). The rules are web's
 (`core/reminderForm`): a picked time this device's clock reads as gone
 by, under a minute or over a year away is a caution in words under When
 that stops nothing; the request is made as Set is pressed and names the
@@ -1436,15 +1478,23 @@ composer, or as an alert when the screen has moved on.
 A delivered reminder is a row of its own (`ReminderRow.tsx`, kind
 `reminder` from `core/grouping`, never run on from its neighbours): a
 bare bell in the accent where an avatar goes, "Reminder from" the name
-and the time, and the text under it at a message's size as plain text
-exactly as typed. A long press opens `ReminderMenu.tsx`: the row as a
-card, Copy text, and Delete for the person who set it and, in a space,
-a moderator (`mayDeleteReminder`), asking first in web's words; nothing
-else. A search result shows one as a bell and "Reminder: " and the
-text. The conversation list words one the reader set as "You:
-Reminder: …" (`dmPreview`, shared with web; the list item does not say
-which kind a message is), and the Activity row lights no mention in
-it.
+and the time, and the text under it at a message's size as typed: not
+Markdown, and an address is not made a link, but each mention token the
+server kept in it is drawn as a message's mention (`tokenLine` in
+`components/MessageBody/lines.ts`, core's `parseTokens`, then
+MessageBody's `Paragraph`): a
+pill, the reader's own filled, `@channel` and `@here` when the row
+carries them, a channel link that opens the channel. A screen reader
+hears each as its words. A long press opens `ReminderMenu.tsx`: the row
+as a card, Copy text (each mention as its `@handle` or `#name`), and
+Delete for the person who set it and, in a space, a moderator
+(`mayDeleteReminder`), asking first in web's words; nothing else. A
+search result shows one as a bell and "Reminder: " and the text, each
+mention as its handle (`reminderPreview`). The conversation list words
+one the reader set as "You: Reminder: …" (`dmPreview`, shared with web;
+the list item does not say which kind a message is), and the Activity
+row lights the reader's handle in one as in a message's preview
+(`splitPreview`).
 
 Sending is send-then-merge, as on web: the
 composer clears the draft, awaits `SendMessage`, and the answer's row is

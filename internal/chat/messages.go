@@ -569,7 +569,7 @@ func previewedContents(rows []dbgen.MessageWithReply, roots map[string]dbgen.Thr
 		if row.ReplyContent != nil {
 			contents = append(contents, *row.ReplyContent)
 		}
-		if row.ReferenceContent != nil && !typedAsIs(referenceKind(row)) {
+		if row.ReferenceContent != nil && holdsTokens(referenceKind(row)) {
 			contents = append(contents, *row.ReferenceContent)
 		}
 	}

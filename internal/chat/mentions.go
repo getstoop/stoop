@@ -41,7 +41,10 @@ type mentionResult struct {
 // resolveMentions turns a message's kept tokens into the people told,
 // excluding the author: people first, then the groups' people. When
 // @channel or @here applies it decides alone. @channel wins over @here if
-// both appear; in a DM both are plain text.
+// both appear; in a DM both are plain text. The permission asked is the
+// caller's in ctx. An empty authorID excludes nobody: a delivered
+// reminder reaches the person who set it too, who was not there to send
+// it.
 func (s *Service) resolveMentions(ctx context.Context, channel dbgen.Channel, authorID string, targets mentionTargets) (mentionResult, error) {
 	wantEntireChannel, wantHere := targets.entireChannel, targets.here
 	if (wantEntireChannel || wantHere) && !isDM(channel) && s.mayNotifyEntireChannel(ctx, channel) {

@@ -121,9 +121,14 @@ export function readMayClearActivity(
   );
 }
 
+// Whether an item goes with a deleted message: it is for that message
+// or, the message being a thread's root (Delete thread takes its
+// replies, with one event for the root), for a reply in it.
+export const goesWithDeleted = (item: ActivityItem, messageId: string) =>
+  item.messageId === messageId || item.threadRootId === messageId;
+
 // Whether a deleted message could take something in the held feed with
-// it: an item for that message or, for a thread's root (Delete thread
-// takes its replies, with one event for the root), for a reply in it; or
+// it: an item that goes with it (goesWithDeleted), or
 // unread items the server counts past the first page, any of which might
 // be its. The server deletes a message's activity with it and sends no
 // event for that, so a client fetches the feed again when this says it
@@ -133,10 +138,7 @@ export function deletionMayClearActivity(
   messageId: string,
 ): boolean {
   if (!data) return false;
-  const held = data.items.some(
-    (item) => item.messageId === messageId || item.threadRootId === messageId,
-  );
-  if (held) return true;
+  if (data.items.some((item) => goesWithDeleted(item, messageId))) return true;
   return data.unreadCount > data.items.filter((item) => !item.readAt).length;
 }
 

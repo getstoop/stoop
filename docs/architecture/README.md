@@ -82,7 +82,7 @@ Support packages, which are not modules and own no domain: `internal/events`
 `internal/apierr` (API error replies and the instance-admin gate),
 `internal/rowid` (makes and checks ids), `internal/text` (one line of user
 text, a cut to a rune budget), `internal/pbtime` (an optional time as a
-proto timestamp), `internal/release` (the release
+proto timestamp), `internal/zone` (an IANA zone name a client sent), `internal/release` (the release
 index and version comparison),
 `internal/blob` (the storage port and its backends), `internal/unfurl`
 (the link fetcher), `internal/webpush` (encrypts, signs and posts one Web

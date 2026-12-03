@@ -1,4 +1,3 @@
-import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Link, useSearch } from "@tanstack/react-router";
 import { isDesktop, shellDnd } from "../../api/platform";
 import { useInstanceStatus, useMe } from "../../api/queries";
@@ -16,9 +15,9 @@ import { LinkedAccountsSection } from "./LinkedAccountsSection";
 import { LogoutButton } from "./LogoutButton";
 import { MutesSection } from "./MutesSection";
 import { NotificationsSection } from "./NotificationsSection";
+import { OwnProfile } from "./OwnProfile";
 import { PasswordForm } from "./PasswordForm";
 import { PersonalTokensSection } from "./PersonalTokensSection";
-import { ProfileForm } from "./ProfileForm";
 import { ProfileHeader } from "./ProfileHeader";
 import { PushToTalkSection } from "./PushToTalkSection";
 import { SessionsSection } from "./SessionsSection";
@@ -26,7 +25,7 @@ import { VoiceSoundsSection } from "./VoiceSoundsSection";
 import { VolumeKeysSection } from "./VolumeKeysSection";
 
 // Your account, in six sections under one header: who other people see
-// (Profile), how Stoop looks to you (Appearance), what is allowed to
+// (Profile: your profile page as they see it, with Edit profile on it), how Stoop looks to you (Appearance), what is allowed to
 // interrupt you, do not disturb included (Notifications), how your mic
 // behaves in a call (Voice), what you have silenced (Muted), and how you
 // get in and who you keep out (Security, where the email address
@@ -97,19 +96,11 @@ export function ProfilePage() {
       label="Account sections"
       head={<ProfileHeader me={me} />}
       foot={<LogoutButton />}
-      title={tabs.find((t) => t.key === active)?.label ?? "Profile"}
-      hint={
-        active === "profile" && (
-          <>
-            {me.role === InstanceRole.ADMIN && (
-              <span className="badge" title="Operates this server">
-                server admin
-              </span>
-            )}
-            {me.createdAt &&
-              `Member since ${timestampDate(me.createdAt).toLocaleDateString()}`}
-          </>
-        )
+      // Profile is the reader's own profile page, which heads itself.
+      title={
+        active === "profile"
+          ? undefined
+          : tabs.find((t) => t.key === active)?.label
       }
       tabs={tabs.map((t) => (
         <Link
@@ -126,7 +117,7 @@ export function ProfilePage() {
         </Link>
       ))}
     >
-      {active === "profile" && <ProfileForm me={me} />}
+      {active === "profile" && <OwnProfile me={me} />}
       {active === "appearance" && <AppearanceSection />}
       {active === "notifications" && (
         <section className="card">

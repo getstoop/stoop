@@ -12,7 +12,7 @@ import (
 
 const claimReminder = `-- name: ClaimReminder :one
 DELETE FROM reminders WHERE id = $1::uuid AND remind_at <= $2
-RETURNING id, channel_id, user_id, content, remind_at, created_at
+RETURNING id, channel_id, user_id, content, remind_at, created_at, may_notify_entire_channel
 `
 
 type ClaimReminderParams struct {
@@ -33,6 +33,7 @@ func (q *Queries) ClaimReminder(ctx context.Context, arg ClaimReminderParams) (R
 		&i.Content,
 		&i.RemindAt,
 		&i.CreatedAt,
+		&i.MayNotifyEntireChannel,
 	)
 	return i, err
 }
@@ -49,17 +50,19 @@ func (q *Queries) CountRemindersByUser(ctx context.Context, userID string) (int6
 }
 
 const createReminder = `-- name: CreateReminder :one
-INSERT INTO reminders (id, channel_id, user_id, content, remind_at)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, channel_id, user_id, content, remind_at, created_at
+INSERT INTO reminders (id, channel_id, user_id, content, remind_at, may_notify_entire_channel)
+VALUES ($1, $2, $3, $4, $5,
+    $6)
+RETURNING id, channel_id, user_id, content, remind_at, created_at, may_notify_entire_channel
 `
 
 type CreateReminderParams struct {
-	ID        string
-	ChannelID string
-	UserID    string
-	Content   string
-	RemindAt  time.Time
+	ID                     string
+	ChannelID              string
+	UserID                 string
+	Content                string
+	RemindAt               time.Time
+	MayNotifyEntireChannel bool
 }
 
 func (q *Queries) CreateReminder(ctx context.Context, arg CreateReminderParams) (Reminder, error) {
@@ -69,6 +72,7 @@ func (q *Queries) CreateReminder(ctx context.Context, arg CreateReminderParams) 
 		arg.UserID,
 		arg.Content,
 		arg.RemindAt,
+		arg.MayNotifyEntireChannel,
 	)
 	var i Reminder
 	err := row.Scan(
@@ -78,6 +82,7 @@ func (q *Queries) CreateReminder(ctx context.Context, arg CreateReminderParams) 
 		&i.Content,
 		&i.RemindAt,
 		&i.CreatedAt,
+		&i.MayNotifyEntireChannel,
 	)
 	return i, err
 }
@@ -103,7 +108,7 @@ func (q *Queries) DeleteOwnReminder(ctx context.Context, arg DeleteOwnReminderPa
 }
 
 const listDueReminders = `-- name: ListDueReminders :many
-SELECT id, channel_id, user_id FROM reminders
+SELECT id, channel_id, user_id, content, may_notify_entire_channel FROM reminders
 WHERE remind_at <= $1
 ORDER BY remind_at, id
 LIMIT $2
@@ -115,14 +120,18 @@ type ListDueRemindersParams struct {
 }
 
 type ListDueRemindersRow struct {
-	ID        string
-	ChannelID string
-	UserID    string
+	ID                     string
+	ChannelID              string
+	UserID                 string
+	Content                string
+	MayNotifyEntireChannel bool
 }
 
 // ListDueReminders is what a delivery run works through, oldest first.
 // It locks nothing: delivery takes the channel row before the reminder
-// (internal/chat/seq.go), and claims each with ClaimReminder.
+// (internal/chat/seq.go), and claims each with ClaimReminder. The
+// content and the grant never change while a reminder waits, so its
+// mentions are checked from this read, before the claim.
 func (q *Queries) ListDueReminders(ctx context.Context, arg ListDueRemindersParams) ([]ListDueRemindersRow, error) {
 	rows, err := q.db.Query(ctx, listDueReminders, arg.Now, arg.Limit)
 	if err != nil {
@@ -132,7 +141,13 @@ func (q *Queries) ListDueReminders(ctx context.Context, arg ListDueRemindersPara
 	var items []ListDueRemindersRow
 	for rows.Next() {
 		var i ListDueRemindersRow
-		if err := rows.Scan(&i.ID, &i.ChannelID, &i.UserID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.UserID,
+			&i.Content,
+			&i.MayNotifyEntireChannel,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

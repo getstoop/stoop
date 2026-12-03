@@ -31,11 +31,17 @@ export const firstNewMessageId = (
           !isOwnSend(message, myUserId),
       )?.id;
 
+// How far apart two messages by one author may be and still run on: five
+// minutes or less, by elapsed time, measured from the message before (so
+// a run has no cap), either way round for rows out of clock order.
+const GROUP_WINDOW_MS = 5 * 60_000;
+
 // A message continues the previous one when it's from the same author
-// within the same minute, isn't a reply, and doesn't sit at the "New
-// messages" line — then we skip its author/time row. Not after a deleted
-// root's placeholder or a thread's summary line, and not for a placeholder
-// or (in the channel) a reply also sent there, which draw lines of their own.
+// within GROUP_WINDOW_MS of it on the same day, isn't a reply, and doesn't
+// sit at the "New messages" line — then we skip its author/time row. Not
+// after a deleted root's placeholder or a thread's summary line, and not
+// for a placeholder or (in the channel) a reply also sent there, which
+// draw lines of their own.
 // A system message neither continues nor is continued: it has no author
 // line to share.
 export const continues = (
@@ -56,17 +62,11 @@ export const continues = (
   m.id !== firstNewId &&
   !!m.createdAt &&
   !!prev.createdAt &&
-  sameMinute(timestampDate(prev.createdAt), timestampDate(m.createdAt));
-
-export function sameMinute(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate() &&
-    a.getHours() === b.getHours() &&
-    a.getMinutes() === b.getMinutes()
-  );
-}
+  !startsDay(m, prev) &&
+  Math.abs(
+    timestampDate(m.createdAt).getTime() -
+      timestampDate(prev.createdAt).getTime(),
+  ) <= GROUP_WINDOW_MS;
 
 // A channel's rows for a list, oldest first: each message (a poll, a
 // delivered reminder and any other system message are rows of their own

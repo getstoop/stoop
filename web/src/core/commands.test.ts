@@ -208,6 +208,51 @@ describe("parseCommand", () => {
   });
 });
 
+describe("/remind keeps the composer's mentions", () => {
+  const SAM = "00000000-0000-4000-8000-000000000001";
+  const DESIGN = "00000000-0000-4000-8000-000000000002";
+  const DEN = "00000000-0000-4000-8000-000000000003";
+  const sam = `<@u:${SAM}:sam>`;
+  const design = `<@g:${DESIGN}:design>`;
+  const den = `<#${DEN}:den>`;
+  const text = (content: string) => parseCommand(content, channel)?.text;
+
+  it("hands over each mention as its token, the rest as plain words", () => {
+    expect(text(`/remind ping ${sam} about **the** plan`)).toBe(
+      `ping ${sam} about the plan`,
+    );
+    expect(text(`/remind ask ${design}`)).toBe(`ask ${design}`);
+    expect(text(`/remind see ${den}`)).toBe(`see ${den}`);
+  });
+
+  it("keeps a pill against a word, and two side by side, as they are", () => {
+    expect(text(`/remind ping ${sam}_ops`)).toBe(`ping ${sam}_ops`);
+    expect(text(`/remind ${sam}${design}`)).toBe(`${sam}${design}`);
+  });
+
+  it("gives a mention in code, a spoiler or a link's words as its handle", () => {
+    expect(text(`/remind see \`${sam}\` and ||${sam}||`)).toBe(
+      "see @sam and @sam",
+    );
+    expect(text(`/remind [${sam}](https://a.example)`)).toBe("@sam");
+  });
+
+  it("hands /remind's mentions to the list's pick too", () => {
+    const remind = COMMANDS.find((command) => command.name === "remind");
+    if (!remind) throw new Error("no /remind");
+    expect(pickedText(`/remind ask ${design}`, remind)).toBe(`ask ${design}`);
+  });
+
+  it("leaves /poll and /when plain words", () => {
+    expect(text(`/poll ask ${design} or ${sam} in ${den}`)).toBe(
+      "ask @design or @sam in #den",
+    );
+    expect(text(`/when ask ${sam}`)).toBe("ask @sam");
+    const [poll] = COMMANDS;
+    expect(pickedText(`/poll ask ${sam}`, poll)).toBe("ask @sam");
+  });
+});
+
 describe("pickedText", () => {
   const [poll] = COMMANDS;
 

@@ -39,6 +39,25 @@ export function dmIsNotes(dm: DirectMessage): boolean {
   return dm.participants.length === 1;
 }
 
+// Whether the list's search field keeps a conversation: what was typed
+// is somewhere in the name or the handle of someone in it. My own name
+// finds only my notes, or every conversation would match it. An empty
+// search keeps everything.
+export function dmMatches(
+  dm: DirectMessage,
+  meId: string | undefined,
+  query: string,
+): boolean {
+  const q = query.trim().replace(/^@/, "").toLowerCase();
+  if (q === "") return true;
+  const others = dmOthers(dm, meId);
+  return (others.length > 0 ? others : dm.participants).some(
+    (p) =>
+      p.displayName.toLowerCase().includes(q) ||
+      p.username.toLowerCase().includes(q),
+  );
+}
+
 // Everyone in a conversation as the members a mention typed in it may
 // name: a conversation has no space, so its people are its participants.
 export function dmMembers(dm: DirectMessage): Member[] {
@@ -70,6 +89,14 @@ export function dmTitle(dm: DirectMessage, meId: string | undefined): string {
   const name = personName(dmOther(dm, meId));
   if (dmIsNotes(dm) && name) return `${name} (you)`;
   return name || "…";
+}
+
+// Everyone a conversation is with, in full: what a list row's tooltip
+// says when its title is cut short or stops at "and 3 others".
+export function dmPeople(dm: DirectMessage, meId: string | undefined): string {
+  if (!dmIsGroup(dm)) return dmTitle(dm, meId);
+  const names = dmOthers(dm, meId).map(personName).filter(Boolean);
+  return names.length > 0 ? names.join(", ") : dmTitle(dm, meId);
 }
 
 // The one or two faces a conversation shows: the other person, or the
@@ -117,6 +144,17 @@ export function dmPreview(dm: DirectMessage, meId: string | undefined): string {
   const who = personName(last.author);
   if (dmIsGroup(dm) && who) return `${who}: ${last.preview}`;
   return last.preview;
+}
+
+// Web's list row under the name: the preview, or a placeholder in a
+// conversation nobody has written in yet, so the row keeps its two lines.
+// The phone's row leaves that line empty, so it calls dmPreview.
+export function dmRowPreview(
+  dm: DirectMessage,
+  meId: string | undefined,
+): string {
+  if (!dm.lastMessage) return "No messages yet";
+  return dmPreview(dm, meId);
 }
 
 // When a conversation last moved, where a row has room for a word: the

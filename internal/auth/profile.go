@@ -91,6 +91,7 @@ func (s *Service) UpdateProfile(ctx context.Context, req *connect.Request[authv1
 		}
 		user, err = qtx.UpdateUserProfile(ctx, dbgen.UpdateUserProfileParams{
 			ID: userID, DisplayName: &name, Pronouns: pronouns, Bio: bio,
+			ShowLocalTime: req.Msg.ShowLocalTime,
 		})
 		if err != nil {
 			return fmt.Errorf("update profile: %w", err)

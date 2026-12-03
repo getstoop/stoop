@@ -8,8 +8,101 @@
   margin: 2px 0;
 }
 
+/* Wider than a space's channel list: a row here holds a face, a full
+   name and a time, where a channel's holds one word. Set as the token so
+   the phone drawer's own width (mobile.css) still wins there. */
+.dm-sidebar {
+  /* off-scale: room for two names and a time on one line. */
+  --sidebar-w: 320px;
+}
+
+/* A conversation row is two lines, the name and when over the newest
+   message, with a face as tall as both. */
 .dm-link {
-  padding: 4px 12px;
+  gap: 12px;
+  padding: 6px 12px;
+}
+
+.dm-row-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dm-row-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  line-height: var(--leading-ui);
+}
+
+/* A group's title wraps under itself, and the time stays beside where
+   it starts. */
+.dm-row.group .dm-row-line:first-child {
+  align-items: baseline;
+}
+
+/* The name only as wide as it is, so a deleted mark follows it and the
+   time keeps the right edge. One person's name is cut short to stay on
+   its line; a group's title is who is in it, so it wraps onto a
+   second. */
+.dm-link .channel-name {
+  flex: 0 1 auto;
+}
+
+/* Two lines at most: resting on the row names everyone. */
+.dm-row.group .channel-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.dm-row-time {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.dm-row-preview {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-ui);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.dm-link.unread .dm-row-preview {
+  color: var(--text);
+}
+
+/* The ⋮ beside the middle of the taller row, not its top line. */
+.dm-row > .channel-menu-anchor {
+  bottom: 0;
+  height: auto;
+}
+
+/* An <Input> with the search glyph at its start, a little denser than a
+   form field, as the members panel's is. */
+.dm-search {
+  margin: 8px 12px 2px;
+  padding: 0 8px;
+}
+
+/* Focused too: the kit's focused input would put its own padding back. */
+.dm-search > input,
+.dm-search > input:focus-visible {
+  padding: 4px 0;
+  font-size: var(--text-ui);
 }
 
 .dm-empty {
@@ -66,6 +159,31 @@
 
 .modal .avatar-stack .avatar {
   border-color: var(--panel);
+}
+
+/* The list row's: two smaller faces corner to corner in one face's
+   square, so a group's names line up with a 1:1's. */
+.avatar-stack.medium {
+  width: 40px;
+  height: 40px;
+}
+
+.avatar-stack.medium .avatar {
+  /* off-scale: the phone's group face, 30 of 44, at this square. */
+  --avatar-size: 28px;
+  border-radius: var(--radius);
+  font-size: var(--text-xs);
+}
+
+.avatar-stack.medium .avatar:first-child {
+  z-index: auto;
+}
+
+.avatar-stack.medium .avatar:last-child {
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: auto;
 }
 
 .dm-leave {

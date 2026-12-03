@@ -77,6 +77,10 @@ type systemEvent interface {
 	// there for search and previews. An event read back from a row does
 	// not carry what it keeps only there (a reminder's text).
 	content() string
+	// everyone is whether the row addresses the whole channel or those
+	// online in it, for its two mention flags. Only a delivered reminder
+	// does; who it names is its caller's to store.
+	everyone() (entireChannel, here bool)
 	// checkAbout refuses the event when the message it is about, read in
 	// the transaction that records it, is not one it may be about.
 	checkAbout(about messageRow) error
@@ -93,13 +97,15 @@ func decodeEvent[Event systemEvent](data []byte) (systemEvent, error) {
 }
 
 // bareEvent is embedded by every event: nothing to check, no people, no
-// message and no content, unless the event says otherwise.
+// message, no content and nobody addressed, unless the event says
+// otherwise.
 type bareEvent struct{}
 
 func (bareEvent) check() error                { return nil }
 func (bareEvent) people() []string            { return nil }
 func (bareEvent) referenceID() string         { return "" }
 func (bareEvent) content() string             { return "" }
+func (bareEvent) everyone() (bool, bool)      { return false, false }
 func (bareEvent) checkAbout(messageRow) error { return nil }
 
 // membersAdded: the author added these people to a private channel.
@@ -216,7 +222,7 @@ func (event postPolicyChanged) proto(map[string]*chatv1.MessageAuthor) *chatv1.S
 //
 // It marks nothing read, records no activity and writes no mentions, and
 // the channel's post policy does not apply: a caller whose row is not
-// quiet does what of those it needs (CreatePoll). A quiet row leaves the
+// quiet does what of those it needs (CreatePoll, deliverReminder). A quiet row leaves the
 // channel's last message alone. An event about a message is refused
 // unless that message is shown in this channel and is one the event may
 // be about (checkAbout): a closing row is only ever about a closed poll.
@@ -253,9 +259,11 @@ func recordEvent(ctx context.Context, qtx *dbgen.Queries, channel dbgen.Channel,
 	if err != nil {
 		return messageRow{}, fmt.Errorf("next channel seq: %w", err)
 	}
+	entireChannel, here := event.everyone()
 	created, err := qtx.CreateSystemMessage(ctx, dbgen.CreateSystemMessageParams{
 		ID: rowid.New(), ChannelID: channel.ID, AuthorID: actorID, Content: event.content(), Seq: seq,
 		Kind: event.kind(), Data: data, Quiet: registered.quiet, ReferenceMessageID: reference,
+		MentionsEntireChannel: entireChannel, MentionsHere: here,
 	})
 	if err != nil {
 		return messageRow{}, fmt.Errorf("create system message: %w", err)

@@ -14,6 +14,7 @@ export const Sizes: StoryObj = {
       <Avatar name="Ada" size="small" />
       <Avatar name="Bea Casey" size="medium" />
       <Avatar name="Casey" size="large" />
+      <Avatar name="Casey" size="xlarge" />
       <Avatar name="Casey" />
     </div>
   ),

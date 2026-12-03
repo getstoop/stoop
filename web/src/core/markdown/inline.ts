@@ -10,6 +10,8 @@ import type { Inline } from "./types";
 // dash or "1." without becoming a list.
 const ESCAPABLE = /[\\`*_~>|#[\]().-]/;
 const URL_AT = /^https?:\/\/[^\s<>]+/i;
+// The same address found anywhere in a string (see bioParts).
+export const URL_ANYWHERE = /https?:\/\/[^\s<>]+/gi;
 const URL_WHOLE = /^https?:\/\/[^\s<]+$/i;
 const TRAILING_PUNCT = /[.,;:!?)\]'"]+$/;
 
@@ -26,6 +28,28 @@ const DELIMS: [string, Style][] = [
 
 export function parseInline(s: string): Inline[] {
   return new InlineParser(s).parse();
+}
+
+// Text that is not Markdown, with its mention tokens and nothing else
+// taken out: no escapes, no formatting, no links. A delivered reminder's
+// words (docs/architecture/messaging.md → Reminders).
+export function parseTokens(s: string): Inline[] {
+  const out: Inline[] = [];
+  let text = "";
+  let i = 0;
+  while (i < s.length) {
+    const token = s[i] === "<" ? mentionTokenAt(s.slice(i)) : null;
+    if (!token) {
+      text += s[i++];
+      continue;
+    }
+    if (text) out.push({ type: "text", text });
+    text = "";
+    out.push({ type: "mention", mention: token.mention });
+    i += token.length;
+  }
+  if (text) out.push({ type: "text", text });
+  return out;
 }
 
 // A cursor over one line. Each match method either consumes a construct
@@ -223,7 +247,7 @@ function closeOnStarRun(
 
 // Trailing punctuation belongs to the sentence, not the link, except a
 // ")" that closes a "(" inside the URL.
-function trimUrl(raw: string): string {
+export function trimUrl(raw: string): string {
   let href = raw.replace(TRAILING_PUNCT, "");
   let rest = raw.slice(href.length);
   while (rest.startsWith(")") && count(href, "(") > count(href, ")")) {

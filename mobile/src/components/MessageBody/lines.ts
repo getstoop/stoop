@@ -1,4 +1,4 @@
-import type { Inline } from "@stoop/core/markdown";
+import { type Inline, parseTokens } from "@stoop/core/markdown";
 import { type MentionChannels, type MentionRef, mentionText } from "@stoop/core/mentions";
 
 // One line of a paragraph: its inlines and its place in the message (the
@@ -9,6 +9,11 @@ export type Line = { path: string; nodes: Inline[] };
 // same content: the block's index, the line's, then each node's down to
 // it. Spoilers are revealed by it and links keyed by it (native.ts).
 export const nodePath = (parent: string, index: number) => `${parent}.${index}`;
+
+// Text that is not Markdown (a delivered reminder's) as one line of a
+// paragraph: each mention token a mention, drawn as a message's are, and
+// every other character as typed (core/markdown parseTokens).
+export const tokenLine = (content: string): Line => ({ path: nodePath("0", 0), nodes: parseTokens(content) });
 
 // A mention's words as the message draws them: a channel the screen
 // lists by its current name, anything else as its token's handle.

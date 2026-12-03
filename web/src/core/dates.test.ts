@@ -7,6 +7,8 @@ import {
   shortDateTime,
   slotLabel,
   slotPhrase,
+  timeInZone,
+  untilNextMinute,
   yearAhead,
   zoneLabel,
 } from "./dates";
@@ -427,5 +429,41 @@ describe("zoneLabel", () => {
       vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(300);
       expect(zoneLabel([], winter)).toBe("New York (GMT\u22125)");
     });
+  });
+});
+
+describe("timeInZone", () => {
+  const noon = new Date(Date.UTC(2026, 11, 2, 12, 5));
+
+  it("is the time in the zone given, formatted for the reader", () => {
+    const expected = new Intl.DateTimeFormat(undefined, {
+      timeStyle: "short",
+      timeZone: "Asia/Tokyo",
+    }).format(noon);
+    expect(timeInZone(noon, "Asia/Tokyo")).toBe(expected);
+    expect(timeInZone(noon, "Asia/Tokyo")).not.toBe(
+      timeInZone(noon, "America/New_York"),
+    );
+  });
+
+  it("is the device's time with no zone", () => {
+    expect(timeInZone(noon)).toBe(
+      new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(noon),
+    );
+  });
+
+  it("is empty for a zone the runtime does not know", () => {
+    expect(timeInZone(noon, "Mars/Olympus")).toBe("");
+  });
+});
+
+describe("untilNextMinute", () => {
+  it("counts to the next minute boundary", () => {
+    expect(untilNextMinute(new Date(Date.UTC(2026, 0, 1, 9, 0, 45)))).toBe(
+      15_000,
+    );
+    expect(untilNextMinute(new Date(Date.UTC(2026, 0, 1, 9, 0, 0)))).toBe(
+      60_000,
+    );
   });
 });

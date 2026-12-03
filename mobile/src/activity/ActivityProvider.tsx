@@ -21,6 +21,7 @@ import type { SavedServer } from "../servers";
 import {
   deletionMayClearActivity,
   goneChannelDropsOlder,
+  olderAfterDelete,
   olderAfterLoad,
   olderAfterRead,
   ownPostRead,
@@ -39,7 +40,7 @@ import {
 // ActivityItemCreated; loaded again when a read marker moved where it
 // could have read something held (core readMayClearActivity), a message
 // that may have an item was deleted (the server deletes its items and
-// says nothing of them), or a mute or a deleted channel made what is
+// says nothing of them; a thread's root takes its replies' items too), or a mute or a deleted channel made what is
 // held stale. CredentialRevoked says the session has ended. Reading
 // through markRead stamps the items here as the server answers, since
 // MarkActivityRead sends no event, and takes their notifications out of
@@ -311,9 +312,7 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
         const { messageId } = payload.value;
         const held = feedRef.current;
         if (held.state !== "ready" || !deletionMayClearActivity(held.data, held.older, messageId)) break;
-        set((now) =>
-          now.state === "ready" ? { ...now, older: now.older.filter((item) => item.messageId !== messageId) } : now,
-        );
+        set((now) => (now.state === "ready" ? { ...now, older: olderAfterDelete(now.older, messageId) } : now));
         refresh();
         break;
       }

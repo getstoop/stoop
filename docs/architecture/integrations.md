@@ -227,7 +227,12 @@ their places, with `event` set and no text of their own (a
 [reminder](messaging.md#reminders) its text), and should skip what it
 does not want. A token that may post may also call `CreatePoll`,
 `SetPollVote`, `ClosePoll`, `CreateReminder` and `DeleteReminder`, each
-under the rules a person's own call meets.
+under the rules a person's own call meets. A reminder set by a token
+that does not hold `messages.notify_entire_channel` is accepted, and
+`@channel` and `@here` in it are plain words when it is delivered, as
+in a message the token sends; what the token held when it set the
+reminder is what counts
+([messaging.md](messaging.md#reminders)).
 
 ## Deliveries as jobs
 
