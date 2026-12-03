@@ -37,27 +37,39 @@ export async function closeConversation(origin: string, token: string, channelId
 
 // Blocking the other person in a conversation, from its title's menu
 // (BlockUser): no direct messages either way, every conversation they
-// are in hidden from the caller, and their alerts dropped. Undone on
-// web for now.
+// are in hidden from the caller, and their alerts dropped. Undone by
+// unblockPerson, from their profile.
 export async function blockPerson(origin: string, token: string, userId: string) {
   await chatClient(origin, token).blockUser({ userId }, { timeoutMs: TIMEOUT_MS });
 }
 
-// A conversation taken off the caller's list from its own screen (closed
-// there, or its person blocked): no event says either, so that screen
-// tells the Messages tab under it here, which drops the row and asks
-// for the list again.
-type GoneListener = (serverId: string, channelId: string) => void;
-const goneListeners = new Set<GoneListener>();
-
-export function conversationGone(serverId: string, channelId: string) {
-  for (const listener of goneListeners) listener(serverId, channelId);
+export async function unblockPerson(origin: string, token: string, userId: string) {
+  await chatClient(origin, token).unblockUser({ userId }, { timeoutMs: TIMEOUT_MS });
 }
 
-export function onConversationGone(listener: GoneListener): () => void {
-  goneListeners.add(listener);
+// What no event says about the caller's conversations, told here by the
+// screen that did it: one taken off their list (closed, or its person
+// blocked), or someone blocked or unblocked, which hides or brings back
+// every conversation that person is in. The Messages tab asks for its
+// list again; an open conversation that has gone leaves
+// (useConversationMenu).
+export type ConversationsChanged = {
+  serverId: string;
+  goneId?: string;
+  blockedId?: string;
+  unblockedId?: string;
+};
+type ChangeListener = (change: ConversationsChanged) => void;
+const changeListeners = new Set<ChangeListener>();
+
+export function conversationsChanged(change: ConversationsChanged) {
+  for (const listener of changeListeners) listener(change);
+}
+
+export function onConversationsChanged(listener: ChangeListener): () => void {
+  changeListeners.add(listener);
   return () => {
-    goneListeners.delete(listener);
+    changeListeners.delete(listener);
   };
 }
 

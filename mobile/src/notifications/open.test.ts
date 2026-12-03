@@ -82,6 +82,12 @@ describe("where a notification's screen is", () => {
     expect(placeOf(notificationRoute(reply), members, onChannel)).toBe("elsewhere");
   });
 
+  it("is under its group conversation's people", () => {
+    const people = ["s", "[id]", "dm", "[channelId]", "people"];
+    expect(placeOf(notificationRoute(dm), people, { id: "a", channelId: dm.channelId })).toBe("under");
+    expect(placeOf(notificationRoute(dm), people, { id: "a", channelId: "other" })).toBe("elsewhere");
+  });
+
   it("is elsewhere from anything else", () => {
     expect(placeOf(notificationRoute(mention), channel, { ...onChannel, channelId: "other" })).toBe("elsewhere");
     expect(placeOf(notificationRoute(mention), channel, { ...onChannel, id: "b" })).toBe("elsewhere");

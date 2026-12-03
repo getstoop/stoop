@@ -36,7 +36,7 @@ export function placeOf(
 
 // The screens pushed over a channel that going back from reaches it,
 // by what their routes add to its path.
-const OVER_CHANNEL = ["thread/[rootId]", "pins", "members"];
+const OVER_CHANNEL = ["thread/[rootId]", "pins", "members", "people"];
 
 // The layout that found the tap: its server, the servers saved, whether
 // it is only now mounting (the tap launched the app, or swapped to this

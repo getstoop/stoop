@@ -47,6 +47,20 @@ export function membersRoute(serverId: string, spaceId: string, channelId: strin
   } as const;
 }
 
+// Who is in a group conversation, pushed over it.
+export function peopleRoute(serverId: string, channelId: string) {
+  return { pathname: "/s/[id]/dm/[channelId]/people", params: { id: serverId, channelId } } as const;
+}
+
+// Someone's profile. `dmId` is the conversation it was opened from: the
+// screen right under it, or under the people list between (`overPeople`).
+export function profileRoute(serverId: string, userId: string, dmId?: string, overPeople = false) {
+  return {
+    pathname: "/s/[id]/user/[userId]",
+    params: { id: serverId, userId, ...(dmId ? { dmId } : {}), ...(overPeople ? { overPeople: "1" } : {}) },
+  } as const;
+}
+
 // A voice room; with `focus`, on its Chat side at that message.
 export function roomRoute(serverId: string, spaceId: string, channelId: string, focus?: string) {
   const at = focus ? { focus } : {};

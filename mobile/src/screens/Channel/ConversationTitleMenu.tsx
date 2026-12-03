@@ -50,7 +50,7 @@ export default function ConversationTitleMenu({
   // The conversation's link.
   link: string;
   onCopyFailed: () => void;
-  // Where each row goes; a row without is drawn and does nothing.
+  // Where View profile and People go; a row without is drawn and does nothing.
   onViewProfile?: () => void;
   onPeople?: () => void;
   onCloseConversation: () => void;
