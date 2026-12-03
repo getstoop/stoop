@@ -210,6 +210,11 @@
     left: 8px;
   }
 
+  .message-gutter-time {
+    /* off-scale: centred on the avatar, 8 + 36 + 8 */
+    width: 52px;
+  }
+
   .system-row {
     /* off-scale: the avatar column, 8 + 36 + 10, as .message */
     padding-left: 54px;

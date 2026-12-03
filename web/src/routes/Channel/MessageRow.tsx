@@ -120,11 +120,13 @@ export const MessageRow = memo(function MessageRow({
   const created = message.createdAt
     ? timestampDate(message.createdAt)
     : undefined;
-  const time = !created
-    ? ""
-    : withDay
-      ? dayAndTime(created)
-      : created.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  // The time alone, its hour written as the author line beside it has it.
+  const clock =
+    created?.toLocaleTimeString([], {
+      hour: withDay ? "numeric" : "2-digit",
+      minute: "2-digit",
+    }) ?? "";
+  const time = created && withDay ? dayAndTime(created) : clock;
   const fullTime = created ? fullDateTime(created) : undefined;
   const author = useAuthorShown(message.author, members);
   const quoted = useAuthorShown(message.replyTo?.author, members);
@@ -268,6 +270,11 @@ export const MessageRow = memo(function MessageRow({
           }
         />
       </div>
+      {continued && (
+        <span className="message-gutter-time" title={fullTime}>
+          {clock}
+        </span>
+      )}
       {editing ? (
         <MessageEditor
           message={message}
