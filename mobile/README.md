@@ -1029,7 +1029,7 @@ import a screen; the screens themselves live in `src/screens`, so
   opened from it (`dmId`); a block from there, or from a group's
   people (`overPeople`), leaves the conversation too, which the server
   hides from the reader. It is loaded each time the screen comes to the front and on the
-  events about that person (`useProfile.ts`, `profileRules.ts`
+  events about that person or the reader's spaces (`useProfile.ts`, `profileRules.ts`
   `staleAfter`). A notification tapped while it is in front is pushed
   over it.
 - Leave channel, last in a private channel's title menu, is web's

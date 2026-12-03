@@ -61,7 +61,7 @@ export function useProfile(server: SavedServer, userId: string, focused: boolean
   // One change to a person arrives once per space, so a moment's quiet
   // goes before one reload.
   useServerEvents(server.id, ({ payload }) => {
-    if (!focused || !staleAfter(payload, userId)) return;
+    if (!focused || !staleAfter(payload, userId, state.person?.me.id)) return;
     clearTimeout(reload.current);
     reload.current = setTimeout(load, RELOAD_DELAY_MS);
   });

@@ -32,16 +32,19 @@ export function afterFailure(before: ProfileState, failure: ProfileFailure): Pro
 
 // Whether an event may have changed what the screen shows. Presence is
 // read live.
-export function staleAfter(payload: ServerEvent["payload"], userId: string): boolean {
+export function staleAfter(payload: ServerEvent["payload"], userId: string, myUserId: string | undefined): boolean {
   switch (payload.case) {
     case "ready":
-    // The reader's own: a space joined may be one they share.
+    // The reader's own spaces, any of which may be one they share.
     case "spaceJoined":
+    case "spaceUpdated":
+    case "spaceDeleted":
       return true;
+    case "memberRemoved":
+      return payload.value.userId === userId || payload.value.userId === myUserId;
     case "memberJoined":
     case "memberRoleChanged":
     case "memberUpdated":
-    case "memberRemoved":
       return payload.value.userId === userId;
     default:
       return false;

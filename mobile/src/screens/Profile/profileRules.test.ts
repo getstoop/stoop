@@ -38,11 +38,14 @@ describe("afterFailure", () => {
 });
 
 describe("staleAfter", () => {
-  const stale = (payload: unknown) => staleAfter(payload as ServerEvent["payload"], "ada");
+  const stale = (payload: unknown) => staleAfter(payload as ServerEvent["payload"], "ada", "me");
 
-  it("asks again after a reconnect and a space joined", () => {
-    expect(stale({ case: "ready", value: {} })).toBe(true);
-    expect(stale({ case: "spaceJoined", value: {} })).toBe(true);
+  it("asks again after a reconnect and when the reader's spaces change", () => {
+    for (const kind of ["ready", "spaceJoined", "spaceUpdated", "spaceDeleted"]) {
+      expect(stale({ case: kind, value: {} })).toBe(true);
+    }
+    expect(stale({ case: "memberRemoved", value: { spaceId: "s", userId: "me" } })).toBe(true);
+    expect(stale({ case: "memberUpdated", value: { spaceId: "s", userId: "me" } })).toBe(false);
   });
 
   it("asks again for this person's membership or profile only", () => {
