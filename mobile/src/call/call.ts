@@ -1,12 +1,14 @@
 // The app's one voice call: which room it is in, how far the join has
-// got, whether the microphone is muted, where its sound comes out and
-// who is speaking, and how it holds up when the connection doesn't:
+// got, whether the microphone is muted, where its sound comes out, who
+// is speaking and whose video there is to draw, and how it holds up
+// when the connection doesn't:
 // reconnecting, then back or lost. Plain state
 // and its rules, with the phone's parts (the microphone prompt, LiveKit,
 // the realtime socket) handed in, so it runs in a test without any of
 // them. CallProvider holds one above the router.
 
 import { LOUDSPEAKER, type Output, type OutputKind, sameList, sameOutput } from "./output";
+import { type Picture, samePictures } from "./video";
 
 export type CallRoom = { serverId: string; spaceId: string; channelId: string };
 
@@ -36,6 +38,10 @@ export type Call = {
   outputs: OutputKind[];
   // The user IDs of whoever is speaking, this account's included.
   speaking: string[];
+  // The video there is to draw of everyone else in the room (video.ts):
+  // cameras that are on, and shared screens. Known only while in the
+  // call, and none of it is this account's own.
+  pictures: Picture[];
 };
 
 // One connection to a room, opened by CallDeps.open. `ready` settles
@@ -62,6 +68,10 @@ export type ConnectionEvents = {
   // (empty where the system's picker lists them): said as the call goes
   // live and at each change of either.
   onOutput: (output: Output, outputs: OutputKind[]) => void;
+  // The video there is to draw now, all of it, said at each change: a
+  // camera or a shared screen coming on or going off, its owner leaving,
+  // or its track replaced by another.
+  onPictures: (pictures: Picture[]) => void;
   // The connection is down and being tried again, then back up.
   onReconnecting: () => void;
   onReconnected: () => void;
@@ -245,7 +255,7 @@ export function createCall(deps: CallDeps): CallHolder {
     attempt += 1;
     forget();
     connection = null;
-    set({ ...was, status: "failed", failure: "lost", reconnecting: false, establishing: false, speaking: [] });
+    set({ ...was, status: "failed", failure: "lost", reconnecting: false, establishing: false, speaking: [], pictures: [] });
     deps.report(was.room.serverId, { channelId: "", muted: was.muted });
     await close(open);
   };
@@ -262,7 +272,16 @@ export function createCall(deps: CallDeps): CallHolder {
     }
     attempt += 1;
     const mine = attempt;
-    const fresh = { room, muted: true, output: LOUDSPEAKER, outputs: [], speaking: [], reconnecting: false, establishing: false };
+    const fresh = {
+      room,
+      muted: true,
+      output: LOUDSPEAKER,
+      outputs: [],
+      speaking: [],
+      pictures: [],
+      reconnecting: false,
+      establishing: false,
+    };
     set({ ...fresh, status: "connecting" });
     const fail = (failure: Call["failure"]) => set({ ...fresh, status: "failed", failure });
 
@@ -282,6 +301,13 @@ export function createCall(deps: CallDeps): CallHolder {
         if (connection !== opened || !call) return;
         if (sameOutput(call.output, output) && sameList(call.outputs, outputs)) return;
         set({ ...call, output, outputs });
+      },
+      // Kept as they are while reconnecting: LiveKit says when a track
+      // has gone, and a connection that comes back as it was keeps its
+      // tracks.
+      onPictures: (pictures) => {
+        if (connection !== opened || !call || call.status === "failed") return;
+        if (!samePictures(call.pictures, pictures)) set({ ...call, pictures });
       },
       onReconnecting: () => {
         if (connection !== opened || call?.status !== "connected" || call.reconnecting) return;

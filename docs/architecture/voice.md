@@ -290,6 +290,14 @@ size" is real pixels: on a 2x display a shared screen no longer gets the
 half-size layer stretched over the tile (camera tiles ask for more there,
 too).
 
+The phone app keeps the same registry in its call (`pictures` in
+`mobile/src/call/call.ts`, by participant and source, filled by
+`livekit.ts`), so far of other people only, and draws the cameras in its
+Stage's tiles. Its Room runs with `adaptiveStream` too, for the layer a
+tile's size needs, and turns each video publication on only while a tile
+draws it: adaptive stream alone keeps sending a track that has had no
+view yet (`mobile/README.md` → Voice).
+
 ### Stage layout
 
 With nobody sharing, the tiles *are* the stage. `fitTiles` picks the

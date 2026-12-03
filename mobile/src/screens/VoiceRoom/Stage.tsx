@@ -1,4 +1,5 @@
 import { ScrollView, StyleSheet, Text, useWindowDimensions } from "react-native";
+import { type Picture, pictureOf } from "../../call/video";
 import { type Theme, tokens, useTheme } from "../../theme";
 import { type StagePerson, stageLayout } from "./stageRules";
 import Tile from "./Tile";
@@ -9,12 +10,14 @@ const GAP = 12;
 // The Stage: a tile for everyone in the room, one or two stacked full
 // width, more in two columns (stageRules), scrolling under the floating
 // header and the foot, which `top` and `bottom` clear, with a ring on
-// whoever is speaking. An empty room
+// whoever is speaking and, in the call, the camera's picture in the
+// tile of anyone whose camera is on. An empty room
 // says so; while the roster isn't known (the socket not connected)
 // there is nothing to say.
 export default function Stage({
   people,
   speaking,
+  pictures,
   origin,
   token,
   top,
@@ -23,6 +26,9 @@ export default function Stage({
   people: StagePerson[] | undefined;
   // The user IDs of whoever is speaking, known only while in the call.
   speaking: string[];
+  // The call's pictures to draw now: none outside the call, or while
+  // the Stage is not the screen in front.
+  pictures: Picture[];
   origin: string;
   token: string;
   top: number;
@@ -47,6 +53,7 @@ export default function Stage({
           key={person.userId}
           person={person}
           speaking={speaking.includes(person.userId)}
+          camera={pictureOf(pictures, person.userId, "camera")}
           size={size}
           width={tileWidth}
           origin={origin}

@@ -783,6 +783,66 @@ describe("in a call", () => {
     expect(footState(holder.get(), attic)).toBe("join");
     expect(footState(holder.get(), { ...porch, serverId: "other" })).toBe("join");
   });
+
+  // The tracks are LiveKit's: any object here.
+  const face = { userId: "priya", source: "camera" as const, track: { name: "priya's camera" } };
+  const desk = { userId: "priya", source: "screen" as const, track: { name: "priya's screen" } };
+
+  it("holds the pictures the room says there are to draw", async () => {
+    const { holder, opened } = await joined();
+    expect(holder.get()?.pictures).toEqual([]);
+    opened[0].events.onPictures([face]);
+    expect(holder.get()?.pictures).toEqual([face]);
+    opened[0].events.onPictures([face, desk]);
+    expect(holder.get()?.pictures).toEqual([face, desk]);
+    opened[0].events.onPictures([]);
+    expect(holder.get()?.pictures).toEqual([]);
+  });
+
+  it("keeps pictures said while the join was still landing", async () => {
+    const { holder, opened } = setup();
+    const joining = holder.join(porch);
+    await settle();
+    opened[0].events.onPictures([face]);
+    opened[0].land();
+    await joining;
+    expect(holder.get()).toMatchObject({ status: "connected", pictures: [face] });
+  });
+
+  it("tells nobody of the same pictures said again, and tells of a track replaced", async () => {
+    const { holder, opened } = await joined();
+    let changes = 0;
+    holder.subscribe(() => (changes += 1));
+    opened[0].events.onPictures([face]);
+    opened[0].events.onPictures([{ ...face }]);
+    expect(changes).toBe(1);
+    opened[0].events.onPictures([{ ...face, track: { name: "another" } }]);
+    expect(changes).toBe(2);
+  });
+
+  it("keeps the pictures while reconnecting, and follows what is said then", async () => {
+    const { holder, opened } = await joined();
+    opened[0].events.onPictures([face, desk]);
+    opened[0].events.onReconnecting();
+    expect(holder.get()?.pictures).toEqual([face, desk]);
+    opened[0].events.onPictures([face]);
+    expect(holder.get()?.pictures).toEqual([face]);
+  });
+
+  it("has no pictures once the call is lost, or in the next call", async () => {
+    const { holder, opened } = await joined();
+    opened[0].events.onPictures([face]);
+    opened[0].events.onDropped("lost");
+    await settle();
+    expect(holder.get()).toMatchObject({ status: "failed", pictures: [] });
+    opened[0].events.onPictures([face]);
+    expect(holder.get()?.pictures).toEqual([]);
+    const joining = holder.join(porch);
+    await settle();
+    opened[1].land();
+    await joining;
+    expect(holder.get()).toMatchObject({ status: "connected", pictures: [] });
+  });
 });
 
 // What the server says, over its socket, of who is in the call's room.

@@ -24,6 +24,7 @@ const call = (over: Partial<Call> = {}): Call => ({
   output: { kind: "speaker", name: "" },
   outputs: [],
   speaking: [],
+  pictures: [],
   reconnecting: false,
   establishing: false,
   ...over,
