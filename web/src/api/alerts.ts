@@ -3,7 +3,7 @@ import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { readRow } from "./channelLog";
 import { isMuted } from "./mutes";
-import { refetch } from "./stale";
+import { refetch, refetchIfInFlight } from "./stale";
 import { patchChannel } from "./unreads";
 
 // The alert counts between answers (core/alerts.ts). Increments are
@@ -70,15 +70,9 @@ export function noteAlert(
   );
   // A list already out may have been read before the message was
   // written, and its answer would land over the one just added; asking
-  // again means the answer is from after the event (the spaces list is
-  // fetched whenever a page mounts it, so this is not rare).
-  refetchIfInFlight(queryClient, ["channels", spaceId]);
+  // again means the answer is from after the event (api/stale.ts).
+  // patchChannel has done the same for the channel list.
   refetchIfInFlight(queryClient, ["spaces"]);
-}
-
-function refetchIfInFlight(queryClient: QueryClient, queryKey: string[]) {
-  const query = queryClient.getQueryCache().find({ queryKey, exact: true });
-  if (query?.state.fetchStatus === "fetching") refetch(queryClient, query);
 }
 
 // Asks for a list again whether or not it is held: a first load still

@@ -5,10 +5,14 @@ import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { chatClient } from "./clients";
 import { patchDirectMessage } from "./dms";
 import { isMuted } from "./mutes";
+import { refetchIfInFlight } from "./stale";
 
 // Unread state lives on the server (channel_reads); the client keeps the
 // channels/spaces caches in step with realtime events so bolding is
-// instant without refetches.
+// instant without refetches. The one refetch is for a list whose fetch
+// was already out when a patch was made: its answer may be from before
+// the change and would land over the patch, so it is asked again
+// (refetchIfInFlight, api/stale.ts).
 
 // A message shown read the moment it landed in the channel being read
 // (api/ws.ts), by channel, until useMarkChannelRead has told the server.
@@ -96,6 +100,7 @@ export function patchChannel(
         : c,
     ),
   );
+  refetchIfInFlight(queryClient, ["channels", spaceId]);
 }
 
 export function setSpaceUnread(
@@ -107,6 +112,7 @@ export function setSpaceUnread(
   queryClient.setQueryData<Space[]>(["spaces"], (old) =>
     old?.map((s) => (s.id === spaceId ? { ...s, hasUnread } : s)),
   );
+  refetchIfInFlight(queryClient, ["spaces"]);
 }
 
 // After a channel is read, the space is unread only if another of its

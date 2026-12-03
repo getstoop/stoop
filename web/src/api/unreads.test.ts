@@ -1,10 +1,11 @@
-import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import {
   isAlerting,
+  markChannelRead,
   patchChannel,
   recomputeSpaceUnread,
   setSpaceUnread,
@@ -17,6 +18,37 @@ vi.hoisted(() => {
     "http://localhost/",
   );
 });
+
+// The server's answer to MarkChannelRead; the tests say when it lands.
+const { markRead } = vi.hoisted(() => ({ markRead: vi.fn() }));
+vi.mock("./clients", () => ({ chatClient: { markChannelRead: markRead } }));
+
+beforeEach(() => markRead.mockReset().mockResolvedValue({}));
+
+// A mounted list whose fetches answer by hand, in the order they were
+// asked.
+function mounted<Row>(qc: QueryClient, queryKey: string[]) {
+  const answers: ((rows: Row[]) => void)[] = [];
+  const queryFn = vi.fn(
+    () => new Promise<Row[]>((resolve) => answers.push(resolve)),
+  );
+  const observer = new QueryObserver(qc, { queryKey, queryFn });
+  observer.subscribe(() => {});
+  const settle = async () => {
+    for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+  };
+  // Lands the fetch asked `index`th, then lets the cache take it.
+  const answer = async (index: number, rows: Row[]) => {
+    answers[index]?.(rows);
+    await settle();
+  };
+  // What a page mounting the list does: asks for it again.
+  const fetchAgain = async () => {
+    void qc.refetchQueries({ queryKey, exact: true });
+    await settle();
+  };
+  return { queryFn, answer, fetchAgain, settle };
+}
 
 const channel = (
   id: string,
@@ -181,5 +213,114 @@ describe("recomputeSpaceUnread", () => {
     const invalidate = vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
     recomputeSpaceUnread(qc, "");
     expect(invalidate).not.toHaveBeenCalled();
+  });
+});
+
+// A list asked for before the read was told to the server answers with
+// the state from before it. Landing after the patch, it would put the
+// dot or the bold name back with nothing left to ask again.
+describe("markChannelRead with a list in flight", () => {
+  const hasUnread = (qc: QueryClient) =>
+    qc.getQueryData<Space[]>(["spaces"])?.[0].hasUnread;
+  const lastRead = (qc: QueryClient) =>
+    qc.getQueryData<Channel[]>(["channels", "s1"])?.[0].lastReadMessageId;
+
+  it("asks for the spaces list again, so an older answer cannot bring the dot back", async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(["channels", "s1"], [channel("random", "05", "04")]);
+    const spaces = mounted<Space>(qc, ["spaces"]);
+    await spaces.answer(0, [space("s1", false, true)]);
+    // Opening the channel mounts a page that fetches the list, and the
+    // server builds that answer before it hears of the read.
+    await spaces.fetchAgain();
+    expect(spaces.queryFn).toHaveBeenCalledTimes(2);
+
+    await markChannelRead(qc, "s1", "random", "05");
+    await spaces.settle();
+    expect(hasUnread(qc)).toBe(false);
+    expect(
+      spaces.queryFn,
+      "the list is asked again, after the read",
+    ).toHaveBeenCalledTimes(3);
+
+    await spaces.answer(1, [space("s1", false, true)]);
+    expect(hasUnread(qc), "the older answer is dropped").toBe(false);
+    await spaces.answer(2, [space("s1", false, false)]);
+    expect(hasUnread(qc)).toBe(false);
+    expect(spaces.queryFn).toHaveBeenCalledTimes(3);
+  });
+
+  it("asks for the channel list again, so an older answer cannot move the marker back", async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(["spaces"], [space("s1", false, true)]);
+    const channels = mounted<Channel>(qc, ["channels", "s1"]);
+    await channels.answer(0, [channel("random", "05", "04")]);
+    await channels.fetchAgain();
+    expect(channels.queryFn).toHaveBeenCalledTimes(2);
+
+    await markChannelRead(qc, "s1", "random", "05");
+    await channels.settle();
+    expect(lastRead(qc)).toBe("05");
+    expect(
+      channels.queryFn,
+      "the list is asked again, after the read",
+    ).toHaveBeenCalledTimes(3);
+
+    await channels.answer(1, [channel("random", "05", "04")]);
+    expect(lastRead(qc), "the older answer is dropped").toBe("05");
+    await channels.answer(2, [channel("random", "05", "05")]);
+    expect(lastRead(qc)).toBe("05");
+    expect(hasUnread(qc)).toBe(false);
+  });
+
+  it("asks for the direct message list again the same way", async () => {
+    const qc = new QueryClient();
+    const dms = mounted<DirectMessage>(qc, ["dms"]);
+    await dms.answer(0, [dm(channel("ada", "05", "04"))]);
+    await dms.fetchAgain();
+
+    await markChannelRead(qc, "", "ada", "05");
+    await dms.settle();
+    expect(dms.queryFn).toHaveBeenCalledTimes(3);
+
+    await dms.answer(1, [dm(channel("ada", "05", "04"))]);
+    await dms.answer(2, [dm(channel("ada", "05", "05"))]);
+    expect(
+      qc.getQueryData<DirectMessage[]>(["dms"])?.[0].channel?.lastReadMessageId,
+    ).toBe("05");
+  });
+
+  // The other way round: a message lands elsewhere and dots the space
+  // while a list from before it is on its way.
+  it("asks for the spaces list again when a dot is set under a fetch", async () => {
+    const qc = new QueryClient();
+    const spaces = mounted<Space>(qc, ["spaces"]);
+    await spaces.answer(0, [space("s1")]);
+    await spaces.fetchAgain();
+
+    setSpaceUnread(qc, "s1", true);
+    await spaces.settle();
+    expect(spaces.queryFn).toHaveBeenCalledTimes(3);
+
+    await spaces.answer(1, [space("s1")]);
+    expect(hasUnread(qc), "the older answer is dropped").toBe(true);
+    await spaces.answer(2, [space("s1", false, true)]);
+    expect(hasUnread(qc)).toBe(true);
+  });
+
+  it("fetches nothing when no list is in flight", async () => {
+    const qc = new QueryClient();
+    const spaces = mounted<Space>(qc, ["spaces"]);
+    const channels = mounted<Channel>(qc, ["channels", "s1"]);
+    await spaces.answer(0, [space("s1", false, true)]);
+    await channels.answer(0, [channel("random", "05", "04")]);
+
+    await markChannelRead(qc, "s1", "random", "05");
+    await spaces.settle();
+
+    expect(hasUnread(qc)).toBe(false);
+    expect(lastRead(qc)).toBe("05");
+    expect(spaces.queryFn).toHaveBeenCalledTimes(1);
+    expect(channels.queryFn).toHaveBeenCalledTimes(1);
   });
 });

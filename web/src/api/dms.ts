@@ -7,6 +7,7 @@ import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Member } from "../gen/stoop/chat/v1/member_pb";
 import { chatClient } from "./clients";
 import { useChannels, useMembers } from "./queries";
+import { refetchIfInFlight } from "./stale";
 
 // Direct messages are channels with no space. The channel view, unread
 // bookkeeping and realtime handling all key on `spaceId === ""` to reach
@@ -126,7 +127,9 @@ function cachedDM(
 }
 
 // Patches one DM's channel in the cache and keeps the list in activity
-// order (newest message first), the order the server lists them in.
+// order (newest message first), the order the server lists them in. A
+// fetch of the list already out may answer from before the change, so
+// it is asked again (api/stale.ts).
 export function patchDirectMessage(
   queryClient: QueryClient,
   channelId: string,
@@ -145,4 +148,5 @@ export function patchDirectMessage(
         ),
       ),
   );
+  refetchIfInFlight(queryClient, ["dms"]);
 }

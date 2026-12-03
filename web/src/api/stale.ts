@@ -19,6 +19,22 @@ export function refetch(queryClient: QueryClient, query: Query) {
   return again();
 }
 
+// Asks for a list again if a fetch of it is out now. Called by whatever
+// writes to a held list from an event or an action's answer: the fetch
+// out may have read the server before the change, and its answer would
+// land over the write with nothing to ask again (a page that mounts a
+// list fetches it, so this is not rare). Asked again, the answer is from
+// after the change. Nothing is fetched when nothing is out.
+export function refetchIfInFlight(
+  queryClient: QueryClient,
+  queryKey: readonly unknown[],
+) {
+  const query = queryClient.getQueryCache().find({ queryKey, exact: true });
+  if (query?.state.fetchStatus === "fetching") {
+    return refetch(queryClient, query);
+  }
+}
+
 // Refetches every query whose data landed before `at`, in-flight ones
 // included. Called when the gateway's Ready arrives: it is sent after the
 // socket is subscribed, so anything fetched earlier may predate an event

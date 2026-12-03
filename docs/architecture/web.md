@@ -355,7 +355,11 @@ are testable and reusable:
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   on screen, so a message judged "being read" in the moment between a
   navigation and its render is never read by a channel nobody is looking
-  at.
+  at. A patch to a held list (the channels, the spaces, the DMs) asks for
+  that list again when a fetch of it is already out
+  (`refetchIfInFlight` in `stale.ts`): the answer on its way may be from
+  before the change and would land over the patch, leaving a dot or a
+  bold name nothing clears. With no fetch out, nothing is fetched.
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client

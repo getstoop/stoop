@@ -6,6 +6,7 @@ import { chatClient } from "../../api/clients";
 import { useDirectMessages } from "../../api/dms";
 import { errorText } from "../../api/errors";
 import { channelsQuery, useMe, useSpaces } from "../../api/queries";
+import { refetchIfInFlight } from "../../api/stale";
 import { setThreadMuted } from "../../api/threads";
 import { patchChannel, recomputeSpaceUnread } from "../../api/unreads";
 import { DataTable, type TableColumn } from "../../components/DataTable";
@@ -106,6 +107,8 @@ export function MutesSection() {
       queryClient.setQueryData<Space[]>(["spaces"], (old) =>
         old?.map((s) => (s.id === space.id ? { ...s, muted: false } : s)),
       );
+      // A list fetched before the answer must not land over it.
+      refetchIfInFlight(queryClient, ["spaces"]);
       queryClient.invalidateQueries({ queryKey: ["activity"] });
     } catch (err) {
       notice({ title: "Couldn't unmute the space", body: errorText(err) });

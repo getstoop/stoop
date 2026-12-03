@@ -39,7 +39,7 @@ import { socketUrl } from "./origin";
 import { invalidatePins } from "./pins";
 import { myDnd, patchMyDnd } from "./presence";
 import { linkedMessageKey } from "./queries";
-import { refetchOlderThan } from "./stale";
+import { refetchIfInFlight, refetchOlderThan } from "./stale";
 import {
   applyThreadChanged,
   applyThreadMuted,
@@ -327,6 +327,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       queryClient.setQueryData<Space[]>(["spaces"], (old) =>
         old?.map((x) => (x.id === s.spaceId ? { ...x, muted: s.muted } : x)),
       );
+      // A list fetched before the mute must not land over it.
+      refetchIfInFlight(queryClient, ["spaces"]);
       // The mute stamps on items already in the feed are now stale.
       queryClient.invalidateQueries({ queryKey: ["activity"] });
       if (s.muted) refetchAlertsIfAny(queryClient, s.spaceId);
@@ -464,6 +466,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
             )
           : old,
       );
+      // A list fetched before the change must not land over it; the
+      // same for a channel deleted and for a reorder, below.
+      refetchIfInFlight(queryClient, ["channels", c.spaceId]);
       break;
     }
     case "channelDeleted":
@@ -473,6 +478,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         ["channels", payload.value.spaceId],
         (old) => old?.filter((x) => x.id !== payload.value.channelId),
       );
+      refetchIfInFlight(queryClient, ["channels", payload.value.spaceId]);
       // The one-message copies fetched for it (linkedMessageKey) go too.
       queryClient.removeQueries({
         queryKey: ["messages", payload.value.channelId],
@@ -496,6 +502,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         ["channels", payload.value.spaceId],
         (old) => (old ? withPositions(old, payload.value.channels) : old),
       );
+      refetchIfInFlight(queryClient, ["channels", payload.value.spaceId]);
       break;
     case "channelCreated":
       queryClient.invalidateQueries({ queryKey: ["all-channels"] });

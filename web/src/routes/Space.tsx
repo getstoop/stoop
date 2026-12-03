@@ -18,6 +18,7 @@ import {
   shareUrl,
   spacePath,
 } from "../api/shareLinks";
+import { refetchIfInFlight } from "../api/stale";
 import { isAlerting } from "../api/unreads";
 import { welcomeSeen } from "../api/welcome";
 import { ChannelGlyph } from "../components/ChannelGlyph";
@@ -99,6 +100,8 @@ export function SpaceLayout() {
       queryClient.setQueryData<Space[]>(["spaces"], (old) =>
         old?.map((s) => (s.id === spaceId ? { ...s, muted } : s)),
       );
+      // A list fetched before the answer must not land over it.
+      refetchIfInFlight(queryClient, ["spaces"]);
       // The mute stamps on items already in the feed are now stale.
       queryClient.invalidateQueries({ queryKey: ["activity"] });
     } catch (err) {
