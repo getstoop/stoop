@@ -1,9 +1,10 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import CallPicture from "../../call/CallPicture";
 import type { Picture } from "../../call/video";
 import Avatar from "../../components/Avatar";
-import { MicOffIcon } from "../../components/Icons";
+import { MicOffIcon, ScreenIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
+import { ON_VIDEO } from "./onVideo";
 import { type StagePerson, type TileSize, tileLabel } from "./stageRules";
 
 // How tall a tile is, and its avatar, at each size.
@@ -15,12 +16,6 @@ const SIZES: Record<TileSize, { height: number; avatar: number }> = {
 
 // The speaking ring's width.
 const RING = 3;
-
-// The name's plate, in web's fixed on-video palette (web/src/tokens.css
-// --on-video-*), which no theme sets: once a tile carries video the
-// plate is on the picture, and an avatar tile's matches so the plates on
-// a mixed stage read as one set.
-const ON_VIDEO = { fill: "rgba(0, 0, 0, 0.85)", text: "#e6e7ea", danger: "#ff8a80" };
 
 // How far the name grows with the system's text size: past this it
 // would reach the avatar on the smallest tile.
@@ -36,10 +31,15 @@ const NAME_SCALE = 1.5;
 // Someone whose camera is on is their camera's picture instead of their
 // avatar, filling the tile, with the plate and the ring over it as they
 // are over an avatar. That too is the call's to know (`camera`).
+//
+// A tile is pressed only while its person shares a screen that is not
+// the one on top of the Stage (`onOpenShare`): the press shows that
+// share full screen, and a small screen on the plate says it is there.
 export default function Tile({
   person,
   speaking,
   camera,
+  onOpenShare,
   size,
   width,
   origin,
@@ -49,6 +49,9 @@ export default function Tile({
   speaking: boolean;
   // Their camera's picture, while it is on and this phone is in the call.
   camera: Picture | undefined;
+  // Shows their shared screen full screen, when the Stage isn't
+  // drawing it.
+  onOpenShare?: () => void;
   size: TileSize;
   width: number;
   origin: string;
@@ -57,8 +60,8 @@ export default function Tile({
   const theme = useTheme();
   const styles = makeStyles(theme);
   const { height, avatar } = SIZES[size];
-  return (
-    <View style={[styles.tile, { width, height }]} accessible accessibilityLabel={tileLabel(person)}>
+  const inside = (
+    <>
       {camera ? (
         <CallPicture picture={camera} style={styles.picture} />
       ) : (
@@ -71,11 +74,33 @@ export default function Tile({
             {person.name}
           </Text>
           {person.muted && <MicOffIcon color={ON_VIDEO.danger} size={14} />}
+          {onOpenShare && <ScreenIcon color={ON_VIDEO.text} size={14} />}
         </View>
       </View>
       {/* Drawn over the tile's own border, so its coming and going moves nothing. */}
       {speaking && <View style={styles.ring} pointerEvents="none" />}
-    </View>
+    </>
+  );
+  // A button only while there is something to open: a tile that opens
+  // nothing is no button to a screen reader, not a disabled one.
+  if (!onOpenShare) {
+    return (
+      <View style={[styles.tile, { width, height }]} accessible accessibilityLabel={tileLabel(person)}>
+        {inside}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      style={[styles.tile, { width, height }]}
+      onPress={onOpenShare}
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={tileLabel(person, true)}
+      accessibilityHint="Opens their screen full screen"
+    >
+      {inside}
+    </Pressable>
   );
 }
 

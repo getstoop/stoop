@@ -293,10 +293,11 @@ too).
 The phone app keeps the same registry in its call (`pictures` in
 `mobile/src/call/call.ts`, by participant and source, filled by
 `livekit.ts`), so far of other people only, and draws the cameras in its
-Stage's tiles. Its Room runs with `adaptiveStream` too, for the layer a
-tile's size needs, and turns each video publication on only while a tile
-draws it: adaptive stream alone keeps sending a track that has had no
-view yet (`mobile/README.md` → Voice).
+Stage's tiles and the newest share on top of them, which opens full
+screen. Its Room runs with `adaptiveStream` too, for the layer a
+picture's drawn size needs, and turns each video publication on only
+while something draws it: adaptive stream alone keeps sending a track
+that has had no view yet (`mobile/README.md` → Voice).
 
 ### Stage layout
 

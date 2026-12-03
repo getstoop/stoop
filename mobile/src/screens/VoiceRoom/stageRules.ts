@@ -93,7 +93,9 @@ export function hereLine(names: string[]): string {
   }
 }
 
-// What a screen reader is told of a tile.
-export function tileLabel(person: Pick<StagePerson, "name" | "muted">): string {
-  return person.muted ? `${person.name}, muted` : person.name;
+// What a screen reader is told of a tile. `sharing` is for a tile whose
+// press opens its person's shared screen.
+export function tileLabel(person: Pick<StagePerson, "name" | "muted">, sharing = false): string {
+  const said = person.muted ? `${person.name}, muted` : person.name;
+  return sharing ? `${said}, sharing their screen` : said;
 }

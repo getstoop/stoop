@@ -108,4 +108,9 @@ describe("tileLabel", () => {
     expect(tileLabel({ name: "Priya Shah", muted: false })).toBe("Priya Shah");
     expect(tileLabel({ name: "Theo Lang", muted: true })).toBe("Theo Lang, muted");
   });
+
+  it("says a screen is shared, for a tile that opens it", () => {
+    expect(tileLabel({ name: "Priya Shah", muted: false }, true)).toBe("Priya Shah, sharing their screen");
+    expect(tileLabel({ name: "Theo Lang", muted: true }, true)).toBe("Theo Lang, muted, sharing their screen");
+  });
 });

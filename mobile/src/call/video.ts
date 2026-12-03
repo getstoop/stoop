@@ -4,7 +4,7 @@
 // LiveKit's and is only carried here, for the one component that draws
 // it (CallPicture.tsx).
 
-// A camera, or a shared screen. The Stage draws cameras only so far.
+// A camera, or a shared screen.
 export type VideoSource = "camera" | "screen";
 
 export type Picture = {
@@ -13,6 +13,9 @@ export type Picture = {
   // LiveKit's own, whatever livekit.ts put there: the same object for as
   // long as it is the same track, and another once it has been replaced.
   track: object;
+  // Its shape, width over height, as its owner published it; unset
+  // while the room hasn't said. A shared window's can be anything.
+  aspect?: number;
 };
 
 // A publication in the room, as much of LiveKit's as the rules read.
@@ -23,6 +26,11 @@ export type Published = {
   isMuted: boolean;
   // There once this phone is subscribed to it.
   track?: object;
+  // Where its track came among all this phone has subscribed to in the
+  // call, counting up: unset counts as first.
+  order?: number;
+  // The size it was published at, when the room knows.
+  dimensions?: { width: number; height: number };
 };
 
 // LiveKit's sources that are pictures the app knows, as web's
@@ -37,8 +45,14 @@ function videoSource(source: string): VideoSource | undefined {
 // video track this phone is subscribed to that is not muted. A camera
 // turned off is a muted track, not an unpublished one (web keeps the
 // publication so it comes back fast), so it leaves the list and returns.
+//
+// In the order their tracks arrived, oldest first, as web's registry
+// numbers its own (web/src/stores/voice.ts `order`): the newest shared
+// screen is the last one. A camera turned off and on keeps its track,
+// and so its place.
 export function pictures(people: { identity: string; publications: Published[] }[]): Picture[] {
   const found: Picture[] = [];
+  const orders = new Map<Picture, number>();
   for (const person of people) {
     for (const published of person.publications) {
       const source = videoSource(published.source);
@@ -46,9 +60,15 @@ export function pictures(people: { identity: string; publications: Published[] }
       // One picture per person and source: the first, should LiveKit
       // ever hold two.
       if (pictureOf(found, person.identity, source)) continue;
-      found.push({ userId: person.identity, source, track: published.track });
+      const { width = 0, height = 0 } = published.dimensions ?? {};
+      const picture: Picture = { userId: person.identity, source, track: published.track };
+      if (width > 0 && height > 0) picture.aspect = width / height;
+      found.push(picture);
+      orders.set(picture, published.order ?? 0);
     }
   }
+  // Ties stay in the room's own order.
+  found.sort((one, other) => (orders.get(one) ?? 0) - (orders.get(other) ?? 0));
   return found;
 }
 
@@ -76,13 +96,16 @@ export function drawn(onChange: (drawing: boolean) => void): () => () => void {
   };
 }
 
-// Whether two lists hold the same pictures in the same order.
+// Whether two lists hold the same pictures, of the same shape, in the
+// same order.
 export function samePictures(one: Picture[], other: Picture[]): boolean {
   return (
     one.length === other.length &&
     one.every((picture, at) => {
-      const { userId, source, track } = other[at];
-      return picture.userId === userId && picture.source === source && picture.track === track;
+      const { userId, source, track, aspect } = other[at];
+      return (
+        picture.userId === userId && picture.source === source && picture.track === track && picture.aspect === aspect
+      );
     })
   );
 }

@@ -2173,8 +2173,7 @@ change to them needs a native rebuild, not only Metro.
   its corners, with the name's plate, the muted mark and the speaking
   ring over it as they are over an avatar. A camera off, and everyone
   before Join, is an avatar as before, and tile sizes, columns and order
-  don't change. The phone sends no video of its own yet, and a shared
-  screen is not drawn yet.
+  don't change. The phone sends no video of its own yet.
   - **The call holds its pictures** (`pictures` in `call.ts`): one per
     person and source (`camera`, `screen`), as web's track registry is
     keyed, of other people only. `livekit.ts` says the whole list again
@@ -2185,14 +2184,15 @@ change to them needs a native rebuild, not only Metro.
     unit tests beside it. A camera turned off is a muted track, as web
     publishes it, so it leaves the list and comes back. The list is the
     call's, above the router, so a Stage that mounts again draws the
-    cameras that were already on. A shared screen is in the list already
-    and nothing draws it yet.
+    cameras that were already on. The list is in the order the tracks
+    arrived, oldest first, as web's registry numbers its own.
   - **A picture is received only while it is drawn**, at the size it
     is drawn. A video track is subscribed to as it is published, but
     LiveKit's server sends it only while a `call/CallPicture.tsx` is
     mounted for it. So nothing is received for a room whose screen was
     left with the call still on, or while its Chat shows (the Stage is
-    not mounted on either), or for a shared screen. A screen pushed over
+    not mounted on either), or for a share behind its owner's tile
+    (below) until it is opened. A screen pushed over
     the room's (the search, a thread from its chat) leaves the Stage
     mounted under it, so the room's screen hands the Stage no pictures
     while it is not the one in front (`useIsFocused`), and the tiles are
@@ -2224,6 +2224,57 @@ change to them needs a native rebuild, not only Metro.
     forgets a participant by name when told one has left, whichever
     connection of theirs that was, and the track of the one still
     there is lost with it.
+- **A screen someone shares goes on top of the Stage**, while this
+  phone is in the call (`Spotlight.tsx`): over the tiles, as wide as the
+  Stage with a tile's corners, 16:9, the whole share on black where its
+  own shape leaves room, "Priya's screen" on the on-video plate in the
+  lower left corner and a small mark in the lower right that says it
+  opens. It scrolls with the tiles. The sharer's own tile stays among
+  them, camera or avatar. The phone shares nothing itself.
+  - **The whole of it is one button, which shows the share full
+    screen** (`ShareScreen.tsx`): on black, the whole share, with two
+    round buttons at the top, Close on the left and the call's Mute on
+    the right, and the plate in the lower left corner. A pinch zooms it
+    up to 4 times about the fingers, a drag moves it while zoomed, as
+    far as its edges, and a double tap zooms in on that spot or back out
+    (`ShareZoom.tsx`, with the picture viewer's gestures). It is a modal
+    over the room's screen, as the picture viewer is, so the call and
+    its sound carry on under it. Close, Android's back and a screen
+    reader's escape close it, and it closes itself when the share ends
+    or the call does: the room's screen draws it only while the share
+    it shows is among the call's pictures. The Stage under it draws no
+    pictures meanwhile, so only the share shown is received, and the
+    cameras come back as it closes.
+  - **Two shares: the newest is on top**, as web's spotlight picks, and
+    the other is opened full screen by a press on its owner's tile,
+    which wears a small screen on its plate and says "sharing their
+    screen" to a screen reader. Nobody else's tile is pressed. When the
+    newest ends, the other takes its place. The rules, and the sums of
+    the zoom, are `shareRules.ts`, with unit tests beside it.
+  - **Zooming resizes the picture's box** instead of scaling it with a
+    transform: Android draws video on a surface of its own, which
+    follows its view's box. A share's shape is the size its owner
+    published (`aspect` on its picture), 16:9 until the room says; a
+    shared window resized afterwards keeps the shape it had until the
+    next track event.
+  - **What is received:** on a Pixel 10a a share from web arrived at
+    960x540 for the Stage's box and at 1920x1080 full screen, which are
+    the two sizes web sends a share in. It is received only while one of
+    the two draws it, as a camera is.
+  - **A share's own sound** is a second audio track beside the picture
+    (`screen_share_audio`), subscribed to and played like anyone's
+    voice, with no control of its own here. Seen subscribed on the
+    Pixel; not listened to.
+  - **Full screen does not turn with the phone.** The app is held
+    upright by `"orientation": "portrait"` in `app.json`, which is the
+    activity's setting on Android and the list of orientations in
+    `Info.plist` on iOS. Turning one screen needs that opened to every
+    orientation and each screen but this one locked upright from code,
+    which takes `expo-screen-orientation` (not installed) and a native
+    rebuild.
+  - **Not tried on a phone:** two shares at once, and the pinch itself
+    (adb cannot send two fingers; the double tap's zoom and the drag
+    were tried).
 - **Where the call is goes to the server over the realtime socket**
   (`VoiceState`, as web sends it): on connecting, on each mute, as
   "left" on leaving, and again after every reconnect, since the server
