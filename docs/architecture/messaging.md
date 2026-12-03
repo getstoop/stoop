@@ -1027,6 +1027,27 @@ learn of it from the `ChannelRead` or `ThreadRead` event, or from their
 own `MessageCreated`, and refetch the feed when it holds an unread item
 there or the server counts unread items past the cached page.
 
+**An item can arrive after the read of its message.** A reader with the
+conversation open reads a message on its `MessageCreated`, which is when
+the server is writing the message's activity, and each event is
+published after its own commit. So an item written unread a moment
+before the read can be delivered after the `ChannelRead` that read it,
+when the client holds nothing for that event to clear, and held as it
+arrived it would be an alert nothing clears. A client therefore keeps
+the markers it has heard move (`ReadMarkers` in `core/activity.ts`, fed
+by `ChannelRead`, `ThreadRead` and its own `MessageCreated`), and an
+item that arrives unread at or behind one is not held: the feed is
+fetched again (`readBeforeArrival`) and the server's record is what
+shows. It asks rather than stamps the item read, because the item does
+not say whether a reply was also sent to the channel. Web applies it in
+`api/activity.ts`, mobile in its `ActivityProvider`.
+
+An item can also land while a fetch of the feed is out, one that read
+the server before the item was written; its answer would replace the
+feed without the item. Web asks again when that happens
+(`refetchIfInFlight` in `receiveActivityItem`); mobile lays the items
+that arrived during a load over what the load brings back.
+
 ### Alert counts
 
 The badge on a channel row, and the one on a space pill, show

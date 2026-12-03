@@ -1,12 +1,12 @@
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import type { ActivityData } from "../core/activity";
 import {
   type ActivityItem,
   ActivityKind,
 } from "../gen/stoop/chat/v1/activity_pb";
-import { receiveActivityItem } from "./activity";
+import { receiveActivityItem, refetchActivityAfterRead } from "./activity";
 
 const stamp = (seconds: number): Timestamp =>
   ({
@@ -64,6 +64,72 @@ describe("receiveActivityItem", () => {
     const next = qc.getQueryData<ActivityData>(["activity"]);
     expect(next?.items.map((x) => x.id)).toEqual(["1", "2"]);
     expect(next?.unreadCount).toBe(2);
+  });
+
+  // STOOP-606: a conversation open and read as its message lands. The
+  // read's event can come before the item's, which was built unread;
+  // held as it arrived it would be an alert nothing clears.
+  it("asks the server about an unread item behind a marker already heard", () => {
+    const qc = new QueryClient();
+    qc.setQueryData(["activity"], data([], 0));
+    const invalidate = vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
+    refetchActivityAfterRead(qc, { channelId: "general" }, "m-2");
+    expect(invalidate).not.toHaveBeenCalled();
+    receiveActivityItem(qc, item("2"));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["activity"] });
+    expect(qc.getQueryData<ActivityData>(["activity"])).toEqual(data([], 0));
+    // The next message there is past the marker, and is held as new.
+    receiveActivityItem(qc, item("3"));
+    expect(qc.getQueryData<ActivityData>(["activity"])?.unreadCount).toBe(1);
+  });
+
+  it("keeps each client's markers apart", () => {
+    const reader = new QueryClient();
+    refetchActivityAfterRead(reader, { channelId: "general" }, "m-2");
+    const other = new QueryClient();
+    other.setQueryData(["activity"], data([], 0));
+    receiveActivityItem(other, item("2"));
+    expect(other.getQueryData<ActivityData>(["activity"])?.unreadCount).toBe(1);
+  });
+
+  // A refetch of the feed answered from before the item was written
+  // would land over it, and nothing would bring the item back.
+  it("asks again when a fetch of the feed is out as an item lands", async () => {
+    const qc = new QueryClient();
+    const answers: ((feed: ActivityData) => void)[] = [];
+    const queryFn = vi.fn(
+      () =>
+        new Promise<ActivityData>((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+    const unsubscribe = new QueryObserver(qc, {
+      queryKey: ["activity"],
+      queryFn,
+      retry: false,
+    }).subscribe(() => {});
+    const settle = async () => {
+      for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+    };
+    answers[0]?.(data([], 0));
+    await settle();
+    void qc.refetchQueries({ queryKey: ["activity"], exact: true });
+    await settle();
+    expect(queryFn).toHaveBeenCalledTimes(2);
+
+    receiveActivityItem(qc, item("1"));
+    await settle();
+    expect(queryFn, "the feed is asked for again").toHaveBeenCalledTimes(3);
+    // The fetch that was out answers without the item, and is dropped.
+    answers[1]?.(data([], 0));
+    await settle();
+    expect(qc.getQueryData<ActivityData>(["activity"])?.unreadCount).toBe(1);
+    answers[2]?.(data([item("1")], 1));
+    await settle();
+    expect(
+      qc.getQueryData<ActivityData>(["activity"])?.items.map((x) => x.id),
+    ).toEqual(["1"]);
+    unsubscribe();
   });
 
   const dmItem = (id: string, over: Partial<ActivityItem> = {}) =>

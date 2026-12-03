@@ -121,6 +121,55 @@ export function readMayClearActivity(
   );
 }
 
+// Where the reader's markers stand as far as this client has heard, by
+// channel id or thread root id: the newest message each has passed, from
+// ChannelRead, ThreadRead and the reader's own posts. Held only to judge
+// an item that arrives after its read (readBeforeArrival).
+export type ReadMarkers = ReadonlyMap<string, string>;
+
+// The markers with one that moved. A marker only moves forward, so one
+// heard behind what is held changes nothing, and the same map comes back.
+export function withReadMarker(
+  markers: ReadMarkers,
+  place: ReadPlace,
+  messageId: string,
+): ReadMarkers {
+  const placeId = "channelId" in place ? place.channelId : place.threadRootId;
+  const held = markers.get(placeId);
+  if (!messageId || (held !== undefined && held >= messageId)) return markers;
+  return new Map(markers).set(placeId, messageId);
+}
+
+// Whether an item delivered unread is about a message a marker this
+// client heard of has already passed. The server publishes a message
+// before it records the message's activity, and a reader with the place
+// on screen reads it on that event, so the read and the item race: the
+// item's event can be built unread and delivered after the read's, and
+// then no later event reads it (readMayClearActivity found nothing to
+// clear when the read came). The server's record is the one to show: the
+// read's event follows its commit, and the read took the item with it
+// (messaging.md → Reads and unreads). So a client that sees this
+// fetches the feed again instead of holding the item as it arrived. It
+// asks rather than stamps
+// the item read because it cannot tell every case the server can (a
+// reply also sent to the channel is read by either marker; one kept to
+// its thread only by the thread's), and a needless fetch costs nothing a
+// wrong stamp would not cost more.
+export function readBeforeArrival(
+  item: ActivityItem,
+  markers: ReadMarkers,
+): boolean {
+  if (item.readAt) return false;
+  const passed = (placeId: string) => {
+    const marker = markers.get(placeId);
+    return marker !== undefined && marker >= item.messageId;
+  };
+  return (
+    (item.kind !== ActivityKind.THREAD_REPLY && passed(item.channelId)) ||
+    (item.threadRootId !== "" && passed(item.threadRootId))
+  );
+}
+
 // Whether an item goes with a deleted message: it is for that message
 // or, the message being a thread's root (Delete thread takes its
 // replies, with one event for the root), for a reply in it.

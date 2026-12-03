@@ -292,7 +292,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       }
       if (mine) {
         // Sending moved our read marker without a ChannelRead.
-        refetchActivityAfterRead(queryClient, { channelId: m.channelId });
+        refetchActivityAfterRead(queryClient, { channelId: m.channelId }, m.id);
         refetchAlertsIfAny(queryClient, m.spaceId, m.channelId);
       } else if (reading) {
         // Seen as it landed; the hook for the channel on screen tells the
@@ -370,9 +370,11 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         refetchIfPreviewBehind(queryClient, payload.value.channelId);
       }
       recomputeSpaceUnread(queryClient, payload.value.spaceId, ask);
-      refetchActivityAfterRead(queryClient, {
-        channelId: payload.value.channelId,
-      });
+      refetchActivityAfterRead(
+        queryClient,
+        { channelId: payload.value.channelId },
+        payload.value.lastReadMessageId,
+      );
       // The alerts the marker passed are gone, but not one in a thread
       // the channel doesn't show, so the count is asked for, never zeroed.
       refetchAlertsIfAny(
@@ -422,7 +424,11 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     case "threadRead": {
       const t = payload.value;
       applyThreadRead(t.channelId, t.rootMessageId);
-      refetchActivityAfterRead(queryClient, { threadRootId: t.rootMessageId });
+      refetchActivityAfterRead(
+        queryClient,
+        { threadRootId: t.rootMessageId },
+        t.lastReadMessageId,
+      );
       refetchAlertsIfAny(queryClient, t.spaceId, t.channelId);
       break;
     }

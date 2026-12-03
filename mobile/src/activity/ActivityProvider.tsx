@@ -3,11 +3,14 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import {
   type ActivityData,
   needsOlderPageForNew,
+  type ReadMarkers,
   type ReadPlace,
+  readBeforeArrival,
   readMayClearActivity,
   withActivityItem,
   withActivityRead,
   withOlderPages,
+  withReadMarker,
 } from "@stoop/core/activity";
 import type { ActivityItem } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
@@ -94,6 +97,9 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
   const [loadingFirst, setLoadingFirst] = useState(false);
   const again = useRef(false);
   const arrived = useRef<ActivityItem[] | null>(null);
+  // The read markers heard move on this server's socket (core
+  // ReadMarkers).
+  const markers = useRef<ReadMarkers>(new Map());
   // Counts reads stamped: a load answered from before one is dropped (and
   // goes again) rather than undoing it.
   const reads = useRef(0);
@@ -268,11 +274,13 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
   // the socket's Ready loads it first.
   const readyCame = useLoadOnReturn(refresh);
 
-  // A read marker that moved, on this phone or another device, read the
-  // activity it passed on the server; fetched again when that could be
-  // something held.
+  // A read marker that moved to messageId, on this phone or another
+  // device, read the activity it passed on the server; fetched again when
+  // that could be something held. The marker is kept for an item still
+  // on its way (core readBeforeArrival).
   const afterRead = useCallback(
-    (place: ReadPlace) => {
+    (place: ReadPlace, messageId: string) => {
+      markers.current = withReadMarker(markers.current, place, messageId);
       const held = feedRef.current;
       if (held.state === "ready" && readMayClearActivity(held.data, place)) refresh();
     },
@@ -292,20 +300,27 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
       case "activityItemCreated": {
         const item = payload.value.item;
         if (!item) break;
+        // Its event lost a race with the read of its message: the
+        // server's record is the one to show, so the item is not held
+        // as it arrived, nor laid over a load in flight.
+        if (readBeforeArrival(item, markers.current)) {
+          refresh();
+          break;
+        }
         arrived.current?.push(item);
         set((held) => (held.state === "ready" ? { ...held, data: withActivityItem(held.data, item) } : held));
         break;
       }
       case "channelRead":
-        afterRead({ channelId: payload.value.channelId });
+        afterRead({ channelId: payload.value.channelId }, payload.value.lastReadMessageId);
         break;
       case "threadRead":
-        afterRead({ threadRootId: payload.value.rootMessageId });
+        afterRead({ threadRootId: payload.value.rootMessageId }, payload.value.lastReadMessageId);
         break;
       case "messageCreated": {
         // The reader's own post moved their marker (feed ownPostRead).
         const channelId = ownPostRead(payload.value, reader.current?.id);
-        if (channelId) afterRead({ channelId });
+        if (channelId) afterRead({ channelId }, payload.value.id);
         break;
       }
       case "messageDeleted": {

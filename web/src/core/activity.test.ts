@@ -11,12 +11,15 @@ import {
   activityVerb,
   NEW_AUTO_PAGES,
   needsOlderPageForNew,
+  type ReadMarkers,
+  readBeforeArrival,
   readMayClearActivity,
   startsDay,
   withActivityItem,
   withActivityRead,
   withOlderPages,
   withoutRefreshed,
+  withReadMarker,
 } from "./activity";
 
 const stamp = (seconds: number): Timestamp =>
@@ -56,6 +59,104 @@ describe("activityVerb", () => {
   it("falls back to a mention", () => {
     expect(activityVerb(ActivityKind.UNSPECIFIED)).toBe("mentioned you");
     expect(activityVerb(99 as ActivityKind)).toBe("mentioned you");
+  });
+});
+
+describe("withReadMarker", () => {
+  const none: ReadMarkers = new Map();
+
+  it("holds a channel's and a thread's marker by their ids", () => {
+    const markers = withReadMarker(
+      withReadMarker(none, { channelId: "general" }, "m-5"),
+      { threadRootId: "root" },
+      "m-7",
+    );
+    expect([...markers]).toEqual([
+      ["general", "m-5"],
+      ["root", "m-7"],
+    ]);
+    expect(none.size).toBe(0);
+  });
+
+  // ChannelRead names the read's target, which another device's read may
+  // already be past.
+  it("only moves a marker forward", () => {
+    const markers = withReadMarker(none, { channelId: "general" }, "m-5");
+    expect(withReadMarker(markers, { channelId: "general" }, "m-3")).toBe(
+      markers,
+    );
+    expect(withReadMarker(markers, { channelId: "general" }, "m-5")).toBe(
+      markers,
+    );
+    expect(
+      withReadMarker(markers, { channelId: "general" }, "m-8").get("general"),
+    ).toBe("m-8");
+  });
+
+  it("ignores a read that names no message", () => {
+    expect(withReadMarker(none, { channelId: "general" }, "")).toBe(none);
+  });
+});
+
+// STOOP-606: the item's event delivered after the read of its message.
+describe("readBeforeArrival", () => {
+  const markers = (entries: [string, string][]): ReadMarkers =>
+    new Map(entries);
+  const mention = (messageId: string, over: Partial<ActivityItem> = {}) =>
+    item("a", { messageId, threadRootId: "", ...over });
+
+  it("is true for an unread item at or behind its channel's marker", () => {
+    const heard = markers([["general", "m-5"]]);
+    expect(readBeforeArrival(mention("m-5"), heard)).toBe(true);
+    expect(readBeforeArrival(mention("m-4"), heard)).toBe(true);
+    expect(
+      readBeforeArrival(
+        mention("m-5", { kind: ActivityKind.DM, spaceId: "" }),
+        heard,
+      ),
+    ).toBe(true);
+  });
+
+  it("is false past the marker, in another channel, or with none heard", () => {
+    const heard = markers([["general", "m-5"]]);
+    expect(readBeforeArrival(mention("m-6"), heard)).toBe(false);
+    expect(
+      readBeforeArrival(mention("m-5", { channelId: "random" }), heard),
+    ).toBe(false);
+    expect(readBeforeArrival(mention("m-5"), markers([]))).toBe(false);
+  });
+
+  it("is false for an item that arrives read", () => {
+    expect(
+      readBeforeArrival(
+        mention("m-5", { readAt: stamp(1) }),
+        markers([["general", "m-5"]]),
+      ),
+    ).toBe(false);
+  });
+
+  // Only its thread's marker reads a thread_reply, wherever the
+  // channel's stands.
+  it("judges a thread reply by its thread's marker alone", () => {
+    const reply = mention("m-5", {
+      kind: ActivityKind.THREAD_REPLY,
+      threadRootId: "root",
+    });
+    expect(readBeforeArrival(reply, markers([["general", "m-9"]]))).toBe(false);
+    expect(readBeforeArrival(reply, markers([["root", "m-4"]]))).toBe(false);
+    expect(readBeforeArrival(reply, markers([["root", "m-5"]]))).toBe(true);
+  });
+
+  // A mention in a reply: the thread's marker reads it, and the
+  // channel's does when the reply was also sent there, which the item
+  // does not say; either is reason to ask.
+  it("asks for a mention in a thread behind either marker", () => {
+    const inThread = mention("m-5", { threadRootId: "root" });
+    expect(readBeforeArrival(inThread, markers([["root", "m-5"]]))).toBe(true);
+    expect(readBeforeArrival(inThread, markers([["general", "m-5"]]))).toBe(
+      true,
+    );
+    expect(readBeforeArrival(inThread, markers([["root", "m-4"]]))).toBe(false);
   });
 });
 
