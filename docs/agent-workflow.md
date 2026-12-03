@@ -345,10 +345,11 @@ force-pushes, and a pull request can only merge once every CI job is green
   that drive the signup form hang until they time out.
   `scripts/e2e-scratch.sh` and `.github/workflows/ci.yml` both set them.
 - **Message actions live in one floating toolbar per row** (`.message-toolbar`,
-  top-right, visible on hover/focus; continued rows show the time there
-  too). `page.$$(".message-action")` inside a row finds exactly one of
-  each; hover the row first so it's clickable. Nothing about time or
-  actions is in `.message-content`.
+  top-right, visible on hover/focus; continued rows show their time in the
+  avatar column then, `.message-gutter-time`).
+  `page.$$(".message-action")` inside a row finds exactly one of each;
+  hover the row first so it's clickable. Nothing about time or actions is
+  in `.message-content`.
 - **The shell's working directory persists between tool calls.** A `cd web`
   in one command leaves the next one relative to `web/`, where `.env`,
   `make`, and `internal/…` don't exist. Start commands from the repo root

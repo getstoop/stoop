@@ -26,6 +26,7 @@
 @import "./channel-sidebar.css";
 @import "./members-panel.css";
 @import "./messages.css";
+@import "./message-gutter-time.css";
 @import "./user-card.css";
 @import "./profile.css";
 @import "./mention-picker.css";
