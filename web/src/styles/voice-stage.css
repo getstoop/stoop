@@ -258,7 +258,7 @@
 
 .stage-bar .icon-button {
   position: relative;
-  padding: 12px;
+  padding: 12px 8px;
   border-radius: 0;
   color: var(--on-video-text);
 }
@@ -324,15 +324,16 @@
 /* The caret beside a button (DeviceMenu) is a narrow strip the bar's
    full height, so its hover wash meets its button's. The pair's button
    gives up its right padding, so the chevron sits beside the glyph it
-   belongs to, and the caret takes the button's 12px on its right, so
-   the gap to the next glyph is a single button's. Scoped to the pair to
-   outweigh device-menu.css, which comes later. */
+   belongs to, and the caret's right padding makes the gap to the next
+   glyph a single button's: a pair is one slightly wider item. Scoped to
+   the pair to outweigh device-menu.css, which comes later. */
 .stage-bar .voice-pair > .icon-button {
   padding-right: 0;
 }
 
 .stage-bar .voice-pair > .caret-menu > .icon-button {
-  padding: 0 12px 0 4px;
+  /* off-scale: 3px by the glyph, 9px to the next; a 24px target. */
+  padding: 0 9px 0 3px;
 }
 
 /* A button and its caret are one capsule: hovering or focusing either

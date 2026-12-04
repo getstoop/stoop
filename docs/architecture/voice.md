@@ -210,11 +210,12 @@ apart; everything else is grouped by spacing and the hover capsules:
 [cam v] [mic v] [share] [deafen] [vol] [chat] [full] | [hang up]
 ```
 
-In a pair the button has no right padding and the caret only 4px on its
-left, so the chevron sits about 9px from its glyph; the caret carries
-the button's 12px on its right, so from the chevron to the next glyph
-is about 29px, the same as between two single buttons' glyphs. The
-caret's target is 28px wide.
+The buttons have 8px of padding either side. In a pair the button has
+no right padding and the caret 3px on its left, so the chevron sits
+about 8px from its glyph; the caret's 9px on its right makes the gap
+from the chevron to the next glyph the same as between two single
+buttons' glyphs (about 22px), so a pair reads as one slightly wider
+item. The caret's target is 24px wide (28px on a phone).
 
 A hover in the stage bar is a capsule drawn inside the button, 6px in
 from the bar's top and bottom and 2px from its neighbours (6px from the
@@ -226,8 +227,8 @@ and the half under the pointer, or an open caret, adds the full
 segments split by a hairline and keep their own per-tile hover.
 
 Without screen share (phones) the share button is gone and deafen
-leads the singles. On a phone (`mobile.css`) the buttons are narrower so the row fits
-a 360px screen.
+leads the singles. On a phone (`mobile.css`) the buttons keep the same 8px padding, and
+the caret a 28px target, so the row fits a 360px screen.
 
 ## Leaving, when it isn't your idea
 
