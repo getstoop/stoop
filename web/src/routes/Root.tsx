@@ -14,6 +14,7 @@ import { alertingTotal } from "../core/alerts";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import type { GetInstanceStatusResponse } from "../gen/stoop/instance/v1/instance_pb";
+import { useOwnLinks } from "../hooks/useOwnLinks";
 import { usePushToTalk } from "../hooks/usePushToTalk";
 import { useShortcut, useShortcutListener } from "../hooks/useShortcut";
 import { useVoiceStore } from "../stores/voice";
@@ -25,6 +26,7 @@ export function Root() {
   useInstanceStatus();
   const queryClient = useQueryClient();
   useShortcutListener();
+  useOwnLinks();
   // Held here, not in VoiceBar: a call follows the user to pages that
   // have no sidebar.
   const inVoice = useVoiceStore((s) => !!s.connection) && !shellOwnsVoiceKeys();
