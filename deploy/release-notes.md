@@ -1,113 +1,103 @@
-Stoop 0.28.0
+Stoop 0.29.0
 
-Stoop 0.28.0 is still a beta: the API and schema may change between minor
-versions. It upgrades in place from 0.27.0 with no migration, so
+Stoop 0.29.0 is still a beta: the API and schema may change between minor
+versions. It upgrades in place from 0.28.0 with no migration, so
 `stoop upgrade rollback` takes it back with nothing to undo. The server's
-own code is unchanged from 0.27.0: this release is the web app the server
-carries, the mobile app, and documentation.
+own code is unchanged from 0.28.0: this release is the web app the server
+carries, and documentation. All of it is in voice rooms.
 
 **What's in it.**
 
-- **Video in voice rooms on mobile.** While you are in a call:
-  - **Other people's cameras** fill their tiles on the Stage.
-  - **A shared screen** sits on top of the Stage, over the tiles. One
-    button shows it full screen, where a pinch or a double tap zooms, a
-    drag moves it, and it turns with the phone. When two people share,
-    the newest is on top and the other opens from its owner's tile. The
-    mobile app shows a shared screen; it cannot share one.
-  - **Your own camera.** The Stage's foot is Mute, Camera, Output and
-    Leave. Your picture is in your own tile, mirrored while the front
-    camera is in use, with a button that switches between front and
-    back. The camera is off at every join. If the phone refuses the
-    camera, the call goes on and the foot says so over an Open Settings
-    link.
-  - **The camera keeps sending when you leave the room's screen.** While
-    it is on, the call bar, the call pill and the room's Chat view show
-    a camera button; pressing it turns the camera off.
-- **A profile screen on mobile**: picture, name, pronouns, handle,
-  presence, local time, bio, time on the server and the spaces you
-  share. View profile in a direct message's menu opens it, and so does a
-  row in a Members list. It has a Message button (Edit profile and Your
-  notes on your own), and its menu holds Copy mention and Block or
-  Unblock, so someone blocked can now be unblocked on mobile. People in
-  a group conversation's menu lists who is in it.
-- **The pages before sign-in have a new layout on web.** Log in, create
-  account, an invite's landing page, first-run setup, forgot and reset
-  password, Confirm it's you, the email confirmation page, the desktop
-  sign-in pages and the "Open in the Stoop app" page all share one
-  frame: the server's icon, name and description on the left (on setup,
-  Stoop's mark and the list of steps), the task on a panel on the right,
-  stacked on a narrow screen.
-  - Password fields have Show and Hide.
-  - Setup lists its steps on the left, with done and skipped ones
-    marked, in place of the progress bar. A narrow screen shows a
-    "Step N of M" line instead.
-  - Confirm it's you shows your username in a field you cannot change.
-  - On an invite's landing page the invited space is under the server's
-    name, and a code that came with the link is no longer shown as a
-    field. It is still sent.
-  - The words on these pages and what each one does are otherwise
-    unchanged.
-- **A shared screen on web goes out at up to 1440p**, from 1080p, still
-  at 15 frames a second, and is no longer blurred on a high-density
-  display, where it used to be drawn from the half-size copy.
-- **In the desktop app, a link to a page on the same server opens in
-  place**: another channel, a space, a profile, an invite. Nothing
-  reloads and a call carries on. A click with a modifier key held still
-  opens the browser, as do links to files. One click on a posted invite
-  link joins you, as it did by way of the browser.
-- **Hovering a grouped message on web shows its time** in the picture
-  column.
-- **"… is typing" on web sits under the message box**, where it no
-  longer covers the newest messages.
-- **Tunnel, Tailscale and LiveKit status read as one line with a
-  coloured dot** on the Hosting tab and in setup: "Running", "Not
-  running", "Connecting to Cloudflare…", "Waiting for you to authorise
-  the node", "Not connected".
-- **Fixed on web: a Tailscale node with an error no longer reads as
-  running.** The server reports a node as running, with its address,
-  when the tailnet has no HTTPS certificates or Funnel lacks its node
-  attribute; the line said "Running at…" over the error while nothing
-  was served there. It now says "Not connected".
-- **Fixed on web: a pre-login page no longer flickers between "Loading…"
-  and its form** every few seconds when the server's status cannot be
-  read.
-- **Fixed on web: a voice stage height saved in a tall window** no
-  longer pushes the chat and the drag handle out of reach in a shorter
-  one.
-- **Fixed on mobile, Android: the sound of a screen shared after you
-  joined**, by someone already in the room, now arrives. The same fault
-  would have kept their camera or screen from showing.
-- **Fixed on mobile: blocking someone closes an open conversation with
-  them**, groups included, and the confirmation says groups are hidden
-  too.
+- **A voice room's chat is in the side panel on web.** On a wide screen
+  the stage now fills the room's pane and the chat sits on the right,
+  in the panel threads and profiles use.
+  - Joining the room opens the chat. The stage bar's chat button hides
+    and shows it, and a browser remembers that you hid it.
+  - A thread opened from the chat takes the panel; closing the thread
+    brings the chat back.
+  - Leaving the room closes it.
+  - On a phone the chat stays under the stage, with the drag handle
+    between them, as before.
+- **Choose where the call plays.** The volume button's panel now opens
+  with an Output section above the slider, listing your speakers and
+  headphones. Picking one moves the call and the join and leave sounds
+  to it at once.
+  - This is in the desktop app and in Chromium browsers (Chrome, Edge,
+    Brave). Safari and Firefox give a page no way to move a call's
+    sound, so there the panel has no Output section.
+  - The choice lasts for the call: the next one starts on the system's
+    default output, as the microphone does.
+  - Clips and notification sounds stay on the system's default.
+- **Pick a microphone or camera from the stage.** The camera and
+  microphone buttons each have a caret beside them that opens a menu of
+  devices, in the stage's bar and in the sidebar's voice bar alike. The
+  menus replace the two device rows the sidebar used to carry.
+  - Each device has its name, tidied of the browser's prefixes and USB
+    ids, and where it can be told a note: "Built in", "USB",
+    "Bluetooth", "Continuity", "Virtual camera", "System default".
+  - **The microphone menu tests the microphone.** Under the list is an
+    input level meter that reads "Listening…" and then "Picking you up"
+    as you speak. While you are muted it listens to the chosen
+    microphone on its own, and says so: nothing it hears reaches the
+    room or your speakers.
+  - **The camera menu shows a preview** of the chosen camera, labelled
+    "Preview · only you see this". With your camera off, the preview
+    turns the camera on for the menu alone and off again when the menu
+    closes; nobody else sees it. A camera picked while yours is off is
+    the one used when you next turn it on.
+  - Picking a device leaves the menu open, so the meter or the preview
+    can show it working. A click outside, Escape or the caret closes
+    it.
+  - A headset plugged in during a call appears in the lists without
+    reconnecting.
+- **Screen share modes: Detail and Motion.** A share is now tuned for
+  what it shows.
+  - **Detail**, for documents, code, slides and websites: up to 1440p
+    at 15 frames a second, and short of bandwidth it drops frames to
+    keep text sharp. This is what every share was in 0.28.0.
+  - **Motion**, for games and video: up to 1080p at 30 frames a second,
+    and short of bandwidth it softens the picture to keep it moving.
+  - **The mode is chosen in the desktop app's screen picker**, under
+    "What are you sharing?", from Stoop Desktop 0.8.0. A browser, and
+    an older desktop app, always shares in Detail: the web app has no
+    control for it.
+  - The mode holds for the share it was chosen for; stop and share
+    again to change it. It is the sharer's choice alone, and nothing
+    changes for the people watching.
+- **The voice controls are rearranged.** Both bars now run camera,
+  microphone, share, deafen, volume.
+  - **The stage's bar** is narrower, groups its buttons by spacing in
+    place of lines, and keeps one divider, before the hang-up. Hovering
+    a button, or either half of a button and its caret, lights a
+    rounded capsule.
+  - **The sidebar's voice bar** is one row of tiles under your name and
+    Disconnect, shorter than it was. The microphone tile carries
+    your level along its bottom edge, in place of the meter the
+    microphone row had, and turns amber with a hint in its tooltip
+    while your microphone has been quiet. The carets' tooltips name the
+    device in use.
 
 **For operators.**
 
 - **No migration and no contract migration.** The schema stays at 82 and
   the floor at 70.
-- **Rolling back to 0.27.0** needs nothing undone.
-- **A screen share can use more of your uplink.** Its ceiling is now
-  5 Mbps for each viewer, so five people watching a busy screen can take
-  up to 25 Mbps up from the server; a still or small screen sends less.
-  Behind Cloudflare Tunnel that traffic goes through the relay. The
-  numbers are in `docs/self-hosting/voice.md`.
-- **The "Open in the Stoop app" page now asks the server who it is.** A
-  shared link opened in a browser used to ask the server nothing before
-  the person chose. It now reads the server's public name, description
-  and icon, which the login page already shows to anyone. It still asks
-  nothing about the link.
+- **Rolling back to 0.28.0** needs nothing undone.
+- **A share in Motion can use a little more of your uplink.** Its
+  ceiling is 6 Mbps for each viewer, against Detail's 5 Mbps, so five
+  people watching a game can take up to 30 Mbps up from the server.
+  Only someone on Stoop Desktop 0.8.0 or newer can choose it. Behind
+  Cloudflare Tunnel that traffic goes through the relay.
+  `docs/self-hosting/voice.md` still gives Detail's numbers.
+- **Nothing new is asked of the server, LiveKit or the network.** The
+  output device and the share mode are choices made in the page; the
+  server, the protocol and what viewers receive are unchanged.
 - **No new environment variable or server setting.**
-- **The mobile app** built from this release still accepts a server of
-  0.24.0 or newer, and video in voice rooms needs nothing new from the
-  server. It has one new native package (`expo-screen-orientation`
-  58.0.3) and a new camera sentence in the iOS permission prompt, so an
-  app built from source needs `make mobile-prebuild` and a full rebuild.
+- **The mobile app** is unchanged by this release.
 - **The desktop app** is not told to update by this release: the bridge
-  level the server publishes is unchanged. Links to the same server open
-  in place in Stoop Desktop 0.6.0. A link to a page on another server in
-  the app's list still opens the browser there; a later desktop release
-  switches to that server instead.
+  level the server publishes is unchanged. The page looks for the
+  picker's mode (bridge 8, Stoop Desktop 0.8.0) when a share starts,
+  and shares in Detail where it is not there. Everything else in this
+  release works in the desktop app people already have.
 - **No dependency moves** in the server or the web app.
 
 **API changes.** None.
@@ -115,9 +105,9 @@ carries, the mobile app, and documentation.
 **Schema.** 82, unchanged; the floor stays at 70.
 
 **Pinned alongside this release:** LiveKit, Postgres and `cloudflared`
-are all unchanged from 0.27.0.
+are all unchanged from 0.28.0.
 
-**Known issues.** As 0.27.0's: deleting a message above the part of a
+**Known issues.** As 0.28.0's: deleting a message above the part of a
 channel you are reading shifts the view by its height; an audio
 attachment starts over if its row is scrolled far enough away to be
 removed from the page and then comes back; two quick jumps land on
@@ -189,49 +179,37 @@ Android, Back and a tap outside do not close the Block and Leave
 confirmations, and TalkBack can reach the messages behind an open title
 menu; on mobile, a channel link in a reminder cannot be opened with a
 screen reader; a server restart forgets which devices were in use until
-they next report. Newly listed: on mobile, closing a full-screen share
-while the phone is held sideways shows the room turning upright for a
-moment; on mobile, a camera drawn across the width of the phone can be
-received at 1080p, which is heavy on mobile data; two screens shared at
-once have not been tried on a phone; on mobile, blocking someone from a
-Members list leaves the notifications already delivered from them in the
-tray; on web, setup's voice step still draws its status its own way, not
-as the new status line.
+they next report; on mobile, closing a full-screen share while the phone
+is held sideways shows the room turning upright for a moment; on mobile,
+a camera drawn across the width of the phone can be received at 1080p,
+which is heavy on mobile data; two screens shared at once have not been
+tried on a phone; on mobile, blocking someone from a Members list leaves
+the notifications already delivered from them in the tray; on web,
+setup's voice step still draws its status its own way, not as the new
+status line. Newly listed: on web, the call's output cannot be chosen in
+Safari or Firefox, which give a page no way to move it, and the choice
+is not kept from one call to the next; clips and notification sounds
+stay on the system's default output whatever the call plays through; the
+microphone menu's level test while muted has not been checked in Safari
+on an iPhone, where opening the microphone a second time may quiet the
+call's own; in a narrow window with the chat panel open, the stage's bar
+can be wider than the stage; switching the output has been checked by
+ear on few devices, and Motion's frame rate and size have not been
+measured on every platform.
 Report problems in [GitHub issues](https://github.com/getstoop/stoop/issues);
 security problems go through
 [private reporting](https://github.com/getstoop/stoop/security/advisories/new).
 
-Changes since 0.27.0:
+Changes since 0.28.0:
 
-- The unread and DM specs stop asking inside two known races (ac43f65f)
-- STOOPMOBIL-106 Mobile: a profile screen, from a DM's menu and member lists (2635b737)
-- Hovering a grouped message shows its time in the gutter (97f217a3)
-- Mobile profile: shared spaces follow the reader's own spaces (db8fe8a5)
-- STOOPMOBIL-108 Mobile: other people's cameras in their Stage tiles (56be10c3)
-- Mobile: the call's room on two peer connections (ffdfd6b7)
-- STOOPMOBIL-109 Mobile: a shared screen on top of the Stage, and full screen (da24d5bb)
-- Mobile: a zoomed share follows the fingers, and starts again when its shape changes (429af4f3)
-- Web: the typing line moves under the composer (e3b3e1d6)
-- Web: shared screens ask for the layer the screen can show (c1ac8594)
-- STOOPMOBIL-110 Mobile: your own camera in a voice room (e4d5a635)
-- STOOPMOBIL-112 Mobile: a full-screen share turns with the phone (deb8cc40)
-- STOOPMOBIL-111 Mobile: a camera button away from the Stage while your camera is on (c59b5036)
-- Voice stage: a saved height never outgrows the pane (26cba4e8)
-- Web: a shared screen goes out at up to 1440p (8e7eb1e6)
-- STOOP-610: put the login page on a front door frame (78ce3443)
-- STOOP-610: share the password field and add a wide form column (cd8e3171)
-- STOOP-610: make Show/Hide a kit part and check the typed invite code (2cfe8b6e)
-- STOOP-610: settle the login page when the status fails, fix the registration spec (8306a8b7)
-- STOOP-611: put first-run setup on the front door frame (ac549f05)
-- STOOP-611: fixes from review of the setup frame (1942faf3)
-- STOOP-611: make the summary's Set up the row's full height (f7ef6ab7)
-- STOOP-611: say where setup picks up on the phone's resume page (e6770eea)
-- Desktop: a link to a page on this server opens in place (3bad4ed4)
-- Leave alone a link in an editor and an address no route matches (34887a7f)
-- STOOP-613: put the confirm, desktop hand-off and link gate pages on the front door (bbc37025)
-- STOOP-613: say exactly what the link gate asks the server (4573c049)
-- STOOP-613: show Confirm it's you's loading state inside the frame (657760a8)
-- STOOP-615: tunnel, Tailscale and LiveKit status as one row with a dot (bc39c8da)
-- STOOP-615: plain status row; Tailscale errors read as not connected (f6a4197c)
-- STOOP-612: put forgot and reset password on the front door frame (4f8d40a7)
-- STOOP-612: keep forgot password in the frame while the status loads (ee55d2ee)
+- Move a voice room's chat into the side panel (60add641)
+- Choose the call's output device, and switch devices from the stage (20ef9979)
+- Screen share modes: Detail and Motion (STOOP-608) (2ab4394e)
+- Pick devices from carets on the stage bar (199d5ad8)
+- STOOP-608: the desktop picker chooses the share mode; browsers share in Detail (59e338d7)
+- Device menus with a mic level test and a camera preview (41696d4f)
+- Sidebar voice bar: one row of tiles with device carets (f6a96e8f)
+- Voice controls: mic beside the camera; centre each stage pair (9aa617e1)
+- Stage bar: capsule hover washes, one capsule per pair (628091c7)
+- Stage bar: one divider, before the hang-up (5891866c)
+- Stage bar: tighter, even spacing (c959aedf)
