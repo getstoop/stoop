@@ -29,18 +29,23 @@ export function tunnelReading(status: {
   return null;
 }
 
-// The Tailscale node. A wanted node that is down reports "starting" with
-// the reason in `error`; that reads as not connected, since the reason is
-// what an admin needs to act on.
+// The Tailscale node. A node waiting to be authorised says so first: the
+// link under the line is what to do next. Otherwise a wanted node with an
+// error is not connected, whatever its state: a node that joined but has
+// no certificate (or no Funnel attribute) reports "running" with the
+// reason in `error` while nothing is served at its address. A wanted node
+// reporting "stopped" is tsnet still coming up, so it reads as joining.
 export function tailscaleReading(status: {
   enabled: boolean;
   state: string;
   error: string;
 }): Reading | null {
+  if (status.enabled && status.state === "needs_login") return "needs_login";
+  if (status.enabled && status.error) return "error";
   if (status.state === "running") return "running";
   if (!status.enabled) return "off";
-  if (status.error) return "error";
-  if (status.state === "needs_login") return "needs_login";
-  if (status.state === "starting") return "starting";
+  if (status.state === "starting" || status.state === "stopped") {
+    return "starting";
+  }
   return null;
 }

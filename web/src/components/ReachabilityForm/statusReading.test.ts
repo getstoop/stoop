@@ -33,14 +33,33 @@ describe("tailscaleReading", () => {
     );
     expect(tailscaleReading({ ...node, state: "running" })).toBe("running");
   });
-  it("reads as an error whenever there is one, even while retrying", () => {
+  it("reads as not connected when a wanted node has an error, in any state but needs_login", () => {
     expect(tailscaleReading({ ...node, error: "no certs" })).toBe("error");
     expect(
       tailscaleReading({ ...node, state: "error", error: "no certs" }),
     ).toBe("error");
+    expect(
+      tailscaleReading({ ...node, state: "running", error: "no certs" }),
+    ).toBe("error");
+    expect(
+      tailscaleReading({ ...node, state: "stopped", error: "no certs" }),
+    ).toBe("error");
   });
-  it("has no reading for a wanted node that reports stopped", () => {
-    expect(tailscaleReading({ ...node, state: "stopped" })).toBeNull();
+  it("still asks for authorisation when a stale error is set", () => {
+    expect(
+      tailscaleReading({ ...node, state: "needs_login", error: "old" }),
+    ).toBe("needs_login");
+  });
+  it("ignores an error on a node that is not wanted", () => {
+    expect(tailscaleReading({ ...node, enabled: false, error: "old" })).toBe(
+      "off",
+    );
+  });
+  it("reads a wanted node that reports stopped as joining", () => {
+    expect(tailscaleReading({ ...node, state: "stopped" })).toBe("starting");
+  });
+  it("has no reading for a wanted node in an error state with no error", () => {
+    expect(tailscaleReading({ ...node, state: "error" })).toBeNull();
   });
 });
 

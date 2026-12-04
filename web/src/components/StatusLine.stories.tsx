@@ -20,6 +20,24 @@ export const Tones: StoryObj<typeof StatusLine> = {
   ),
 };
 
+// No box: the dot and the words, under the field they report on. A long
+// address wraps inside the line rather than running out of it.
+export const UnderAField: StoryObj<typeof StatusLine> = {
+  render: () => (
+    <div className="kit-section" style={{ maxWidth: 320 }}>
+      <input placeholder="tskey-auth-…" />
+      <StatusLine tone="ok">
+        Running at{" "}
+        <code>https://a-rather-long-node-name.tail1234abcd.ts.net</code> (public
+        via Funnel)
+      </StatusLine>
+      <p className="hint">
+        Carrying voice: LiveKit's media ports ride this node.
+      </p>
+    </div>
+  ),
+};
+
 // The reading with the notes that sit under it.
 export const WithNotes: StoryObj<typeof StatusLine> = {
   render: () => (

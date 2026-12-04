@@ -133,14 +133,17 @@ still declares a border, a fill and a radius, it has not adopted the part.
   `.warn` and `.danger` pick the tint, so status colour is never a
   per-feature decision. Not for counts — unread pills belong to their
   features.
-- **`<StatusLine tone>`** (`.status-line` in `surfaces.css`) is a
-  service's reading on one line: a dot and a few words, boxed on
-  `--surface`. `tone` is `muted` (off), `warn` (on its way, or waiting
-  for someone), `ok` or `danger`, and colours only the dot; the words stay
-  in `--text` and say the state on their own, since the dot is hidden from
-  screen readers. Notes about the reading (a link to follow, an error and
-  its fix) go under it, not in it. The Cloudflare Tunnel, Tailscale and
-  LiveKit readings on the Hosting tab and in setup use it.
+- **`<StatusLine tone>`** (`.status-line` in `base.css`) is a
+  service's reading on one line: a dot and a few words, with no box, so
+  it reads as neither a field nor a hint. `tone` is `muted` (off),
+  `warn` (on its way, or waiting for someone), `ok` or `danger`, and
+  colours only the dot; the words stay in `--text` and say the state on
+  their own, since the dot is hidden from screen readers. Notes about the
+  reading (a link to follow, an error and its fix) go under it, not in
+  it. The Cloudflare Tunnel and Tailscale readings (on the Hosting tab and
+  in setup's remote access step) and the LiveKit reading on the Hosting
+  tab use it. Setup's voice step still draws its own older boxed row
+  (`.setup-status`); moving it to `StatusLine` is a follow-up.
 - **`<Avatar>`** renders `.avatar`, with `size` of `small` (24px),
   `medium` (40px) or `large` (64px). A feature places it and may override
   `--avatar-size`; it never redraws the shape, a rounded square whose

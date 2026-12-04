@@ -22,7 +22,7 @@ export function StatusLine({
       data-tone={tone}
     >
       <span className="status-dot" aria-hidden="true" />
-      <span>{children}</span>
+      <span className="status-text">{children}</span>
     </p>
   );
 }

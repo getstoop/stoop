@@ -49,42 +49,6 @@
   background: var(--warn-soft);
 }
 
-/* A service's reading on one line (components/StatusLine.tsx): a dot in
-   the status colour and the words in the text colour, in a box cut into
-   whatever it sits on. The dot never carries the meaning alone. */
-.status-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  font-size: var(--text-ui);
-  color: var(--text);
-}
-
-.status-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--text-muted);
-}
-
-.status-line[data-tone="warn"] .status-dot {
-  background: var(--warn);
-}
-
-.status-line[data-tone="ok"] .status-dot {
-  background: var(--ok);
-}
-
-.status-line[data-tone="danger"] .status-dot {
-  background: var(--danger);
-}
-
 /* A secret shown once (components/OneTimeSecret.tsx): the value to copy
    and its copy icon. */
 .one-time-secret {

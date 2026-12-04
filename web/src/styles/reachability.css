@@ -93,6 +93,12 @@
   gap: 4px;
 }
 
+/* Nothing to report (no cloudflared): no gap for an empty block. */
+.reach-ts-status:empty,
+.reach-tunnel-status:empty {
+  display: none;
+}
+
 .reach-ts-status p,
 .reach-tunnel-status p {
   margin: 0;
