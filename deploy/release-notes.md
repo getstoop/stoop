@@ -18,24 +18,31 @@ carries, the mobile app, and documentation.
   - **Your own camera.** The Stage's foot is Mute, Camera, Output and
     Leave. Your picture is in your own tile, mirrored while the front
     camera is in use, with a button that switches between front and
-    back. The camera is off at every join.
+    back. The camera is off at every join. If the phone refuses the
+    camera, the call goes on and the foot says so over an Open Settings
+    link.
   - **The camera keeps sending when you leave the room's screen.** While
     it is on, the call bar, the call pill and the room's Chat view show
     a camera button; pressing it turns the camera off.
 - **A profile screen on mobile**: picture, name, pronouns, handle,
   presence, local time, bio, time on the server and the spaces you
   share. View profile in a direct message's menu opens it, and so does a
-  row in a Members list. Its menu holds Copy mention and Block or
-  Unblock. People in a group conversation's menu lists who is in it.
+  row in a Members list. It has a Message button (Edit profile and Your
+  notes on your own), and its menu holds Copy mention and Block or
+  Unblock, so someone blocked can now be unblocked on mobile. People in
+  a group conversation's menu lists who is in it.
 - **The pages before sign-in have a new layout on web.** Log in, create
   account, an invite's landing page, first-run setup, forgot and reset
   password, Confirm it's you, the email confirmation page, the desktop
   sign-in pages and the "Open in the Stoop app" page all share one
-  frame: the server's icon, name and description on the left, the task
-  on a panel on the right, stacked on a narrow screen.
+  frame: the server's icon, name and description on the left (on setup,
+  Stoop's mark and the list of steps), the task on a panel on the right,
+  stacked on a narrow screen.
   - Password fields have Show and Hide.
   - Setup lists its steps on the left, with done and skipped ones
-    marked, in place of the progress bar.
+    marked, in place of the progress bar. A narrow screen shows a
+    "Step N of M" line instead.
+  - Confirm it's you shows your username in a field you cannot change.
   - On an invite's landing page the invited space is under the server's
     name, and a code that came with the link is no longer shown as a
     field. It is still sent.
@@ -68,9 +75,9 @@ carries, the mobile app, and documentation.
 - **Fixed on web: a voice stage height saved in a tall window** no
   longer pushes the chat and the drag handle out of reach in a shorter
   one.
-- **Fixed on mobile: a track published after you joined now arrives on
-  Android.** A camera turned on, or a screen shared, by someone who was
-  already in the room when the phone joined never showed.
+- **Fixed on mobile, Android: the sound of a screen shared after you
+  joined**, by someone already in the room, now arrives. The same fault
+  would have kept their camera or screen from showing.
 - **Fixed on mobile: blocking someone closes an open conversation with
   them**, groups included, and the confirmation says groups are hidden
   too.
