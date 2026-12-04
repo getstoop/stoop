@@ -30,7 +30,7 @@
   gap: 8px;
 }
 
-/* "Continue with X" on the login and setup cards. */
+/* "Continue with X" on the login and setup pages. */
 .login-providers {
   display: flex;
   flex-direction: column;

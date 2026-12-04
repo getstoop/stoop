@@ -118,9 +118,10 @@ test("the first-run wizard and the first invited member", async ({
   await A.getByRole("button", { name: "Set up later" }).click();
   await expect(current, "advances to the address").toHaveText(/Address/);
   await A.getByRole("button", { name: "Continue" }).click();
-  await expect(current, "voice comes next when voice is on").toHaveText(
-    /Voice and video|Email/,
-  );
+  await expect(
+    current,
+    "after the address: voice when the server has it, else email",
+  ).toHaveText(/Voice and video|Email/);
   if ((await current.innerText()).includes("Voice")) {
     await A.getByRole("button", { name: "Set up later" }).click();
   }

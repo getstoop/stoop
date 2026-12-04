@@ -1,4 +1,4 @@
-import { CheckIcon, DashIcon } from "../../components/Icons";
+import { CheckIcon, DashIcon, StoopMark } from "../../components/Icons";
 import {
   optionalShown,
   type Progress,
@@ -8,8 +8,8 @@ import {
 } from "./steps";
 
 // The front door's left pane during setup: Stoop's mark, the welcome,
-// and the wizard's steps with where each one stands. Hidden below 768px,
-// where StepCount says the same in a line.
+// and the wizard's steps with where each one stands. The list is hidden
+// below 768px, where StepCount says the same in a line.
 export function SetupAside({
   steps,
   current,
@@ -22,17 +22,11 @@ export function SetupAside({
   return (
     <div className="setup-aside">
       <div className="front-door-id">
-        <svg
-          className="setup-logo"
-          viewBox="0 0 64 64"
-          role="img"
-          aria-label="Stoop"
-        >
-          <path d="M28 8H44A12 12 0 0 1 56 20V28A12 12 0 0 1 44 40H32V48H24V56H8V48H16V20A12 12 0 0 1 28 8Z" />
-        </svg>
+        <StoopMark className="setup-logo" />
         <h1>Welcome to your new Stoop.</h1>
       </div>
-      <ol className="setup-steps">
+      {/* biome-ignore lint/a11y/noRedundantRoles: list-style: none makes WebKit drop the list's semantics; the role puts them back */}
+      <ol className="setup-steps" role="list">
         {steps.map((step, index) => (
           <StepRow
             key={step.id}
