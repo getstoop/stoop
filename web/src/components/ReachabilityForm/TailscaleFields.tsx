@@ -1,6 +1,7 @@
 import type { GetReachabilityResponse } from "../../gen/stoop/instance/v1/instance_pb";
 import type { TailscaleStatus } from "../../gen/stoop/instance/v1/reachability_pb";
 import { Field } from "../Field";
+import { StatusLine } from "../StatusLine";
 import { Switch } from "../Switch";
 import type {
   Fields,
@@ -9,6 +10,7 @@ import type {
   SetField,
   SetSecrets,
 } from "./fields";
+import { READING_TONE, tailscaleReading } from "./statusReading";
 
 // Everything under "Join my tailnet": Funnel, the control server, the
 // node's name and key, and its status. Setup shows it on its own.
@@ -121,25 +123,29 @@ function TailscaleStatusBlock({
   status: TailscaleStatus;
   voiceConfigured: boolean;
 }) {
+  const reading = tailscaleReading(status);
   return (
     <div className="reach-ts-status" data-state={status.state}>
-      <span className="reach-ts-label">Status:</span>
-      {!status.enabled && <p className="hint">Not running.</p>}
+      {reading && (
+        <StatusLine tone={READING_TONE[reading]}>
+          {reading === "off" && "Not running"}
+          {reading === "starting" && "Joining the tailnet…"}
+          {reading === "needs_login" && "Waiting for you to authorise the node"}
+          {reading === "running" && (
+            <>
+              Running at <code>{status.url}</code>
+              {status.funnel ? " (public via Funnel)" : ""}
+            </>
+          )}
+          {reading === "error" && "Not connected"}
+        </StatusLine>
+      )}
       {status.enabled && status.state === "needs_login" && (
         <p>
           Authorise the node:{" "}
           <a href={status.loginUrl} target="_blank" rel="noreferrer">
             {status.loginUrl}
           </a>
-        </p>
-      )}
-      {status.enabled && status.state === "starting" && (
-        <p className="hint">Joining the tailnet…</p>
-      )}
-      {status.state === "running" && (
-        <p>
-          Running at <code>{status.url}</code>
-          {status.funnel ? " (public via Funnel)" : ""}.
         </p>
       )}
       {status.state === "running" && status.carriesVoice && (

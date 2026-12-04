@@ -1,4 +1,17 @@
 import type { CloudflareTunnelStatus } from "../../gen/stoop/instance/v1/reachability_pb";
+import { StatusLine } from "../StatusLine";
+import {
+  READING_TONE,
+  type TunnelReading,
+  tunnelReading,
+} from "./statusReading";
+
+const WORDS: Record<TunnelReading, string> = {
+  off: "Not running",
+  starting: "Connecting to Cloudflare…",
+  running: "Running",
+  error: "Not connected",
+};
 
 // What the connector is doing right now, as the server reports it.
 export function CloudflareTunnelStatusBlock({
@@ -6,16 +19,12 @@ export function CloudflareTunnelStatusBlock({
 }: {
   status: CloudflareTunnelStatus;
 }) {
+  const reading = tunnelReading(status);
   return (
     <div className="reach-tunnel-status" data-state={status.state}>
-      <span className="reach-status-label">Status:</span>
-      {!status.enabled && status.state !== "missing" && (
-        <p className="hint">Not running.</p>
+      {reading && (
+        <StatusLine tone={READING_TONE[reading]}>{WORDS[reading]}</StatusLine>
       )}
-      {status.enabled && status.state === "starting" && (
-        <p className="hint">Connecting to Cloudflare…</p>
-      )}
-      {status.state === "running" && <p>Running.</p>}
       {status.enabled && status.state === "error" && (
         <>
           <p className="error" role="alert">

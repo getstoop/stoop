@@ -84,32 +84,22 @@
   margin: 1px 0 0;
 }
 
+/* The reading, then the notes under it (a login link, an error and its
+   fix): a little air between them, as between a field and its hint. */
+.reach-ts-status,
+.reach-tunnel-status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Nothing to report (no cloudflared): no gap for an empty block. */
+.reach-ts-status:empty,
+.reach-tunnel-status:empty {
+  display: none;
+}
+
 .reach-ts-status p,
 .reach-tunnel-status p {
-  margin: 4px 0 0;
-}
-
-/* Reads as a field label, because that's what it is — the field just
-   happens to be reported rather than edited. */
-.reach-ts-label,
-.reach-status-label {
-  font-size: var(--text-ui);
-  color: var(--text-muted);
-  margin-bottom: 6px;
-}
-
-/* ---- LiveKit ---------------------------------------------------------- */
-
-/* A reading, not a field: one line saying what the sidecar is doing. */
-.reach-status {
-  margin: 8px 0 0;
-  font-size: var(--text-ui);
-}
-
-.reach-ok {
-  color: var(--ok);
-}
-
-.reach-bad {
-  color: var(--danger);
+  margin: 0;
 }
