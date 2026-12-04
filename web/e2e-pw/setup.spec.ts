@@ -100,6 +100,12 @@ test("the first-run wizard and the first invited member", async ({
   await expect(card, "the wizard welcomes the admin back").toContainText(
     "Welcome back",
   );
+  await A.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    card.locator(".setup-where"),
+    "on a phone the resume page says where setup picks up",
+  ).toHaveText(/^Step 3 of [67]Optional$/);
+  await A.setViewportSize({ width: 1280, height: 720 });
   await A.getByRole("button", { name: "Continue setup" }).click();
   await expect(current, "resumes at remote access").toHaveText(/Remote access/);
   for (const option of [

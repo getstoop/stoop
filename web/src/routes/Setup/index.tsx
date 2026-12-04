@@ -133,6 +133,7 @@ export function SetupPage() {
       aside={<SetupAside steps={steps} current={current} progress={progress} />}
     >
       <div className="front-door-form wide">
+        <StepCount steps={steps} current={current} />
         {view === "resume" ? (
           <ResumeStep
             username={me?.username ?? ""}
@@ -143,7 +144,6 @@ export function SetupPage() {
           />
         ) : (
           <>
-            <StepCount steps={steps} current={current} />
             {current.id === "account" && (
               <AccountStep onDone={() => mark("account", "done")} />
             )}
