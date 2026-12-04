@@ -6,6 +6,8 @@ import {
   shellDnd,
   shellDrawsVoice,
   shellNotifications,
+  shellPicksShareMode,
+  shellShareMode,
 } from "./platform";
 
 describe("the voice members", () => {
@@ -106,5 +108,35 @@ describe("shellNotifications", () => {
     expect(shellNotifications()).toBe(true);
     on = false;
     expect(shellNotifications()).toBe(false);
+  });
+});
+
+describe("the screen picker's share mode", () => {
+  // Without the member every share is Detail, as in a browser: a
+  // bridge-7 app has a picker that does not choose.
+  it("is not asked of a browser or an app too old to choose", async () => {
+    expect(shellPicksShareMode()).toBe(false);
+    expect(await shellShareMode()).toBe("detail");
+    hosted({ bridge: 7, onSystemActive: () => () => {} });
+    expect(shellPicksShareMode()).toBe(false);
+    expect(await shellShareMode()).toBe("detail");
+  });
+
+  it("is the mode the picker chose", async () => {
+    hosted({ bridge: 8, screenShareMode: async () => "detail" });
+    expect(shellPicksShareMode()).toBe(true);
+    expect(await shellShareMode()).toBe("detail");
+    hosted({ bridge: 8, screenShareMode: async () => "motion" });
+    expect(await shellShareMode()).toBe("motion");
+  });
+
+  it("is Detail when the app cannot say", async () => {
+    hosted({
+      bridge: 8,
+      screenShareMode: () => Promise.reject(new Error("no handler")),
+    });
+    expect(await shellShareMode()).toBe("detail");
+    hosted({ bridge: 8, screenShareMode: async () => "cinema" });
+    expect(await shellShareMode()).toBe("detail");
   });
 });

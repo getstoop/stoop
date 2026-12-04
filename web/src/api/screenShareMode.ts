@@ -1,27 +1,22 @@
 import type {
   ScreenShareCaptureOptions,
   TrackPublishOptions,
+  VideoResolution,
 } from "livekit-client";
-import { create } from "zustand";
 
 // How a screen share is tuned. Text wants resolution and can live with
 // few frames; gameplay wants frames and can live with a softer picture.
 // Each mode is a set of ceilings (a smaller screen is never scaled up)
-// plus what the encoder gives up when bandwidth runs short. The choice
-// is made on the sharing device and kept in localStorage like the other
-// per-device voice settings, never on the server; viewers need nothing.
-// It applies to the next share, not a running one. docs/architecture/
-// voice.md → Video and screen share.
+// plus what the encoder gives up when bandwidth runs short. The desktop
+// app's screen picker chooses one; a browser always shares in Detail.
+// Viewers need nothing. docs/architecture/voice.md → Screen share modes.
 
 export type ScreenShareMode = "detail" | "motion";
 
-export const SCREEN_SHARE_STORAGE_KEY = "stoop.screenShareMode";
-export const DEFAULT_SCREEN_SHARE_MODE: ScreenShareMode = "detail";
-
 interface ModeDefinition {
-  label: string;
-  hint: string;
-  capture: Pick<ScreenShareCaptureOptions, "contentHint" | "resolution">;
+  capture: Required<Pick<ScreenShareCaptureOptions, "contentHint">> & {
+    resolution: VideoResolution;
+  };
   publish: Required<
     Pick<TrackPublishOptions, "screenShareEncoding" | "degradationPreference">
   >;
@@ -32,8 +27,6 @@ interface ModeDefinition {
 // resolution. 6 Mbps sits in the 5-8 Mbps the ticket allows.
 export const SCREEN_SHARE_MODES: Record<ScreenShareMode, ModeDefinition> = {
   detail: {
-    label: "Detail",
-    hint: "docs, text",
     capture: {
       contentHint: "detail",
       resolution: { width: 2560, height: 1440, frameRate: 15 },
@@ -44,8 +37,6 @@ export const SCREEN_SHARE_MODES: Record<ScreenShareMode, ModeDefinition> = {
     },
   },
   motion: {
-    label: "Motion",
-    hint: "games, video",
     capture: {
       contentHint: "motion",
       resolution: { width: 1920, height: 1080, frameRate: 30 },
@@ -57,34 +48,27 @@ export const SCREEN_SHARE_MODES: Record<ScreenShareMode, ModeDefinition> = {
   },
 };
 
-export const SCREEN_SHARE_MODE_ORDER: ScreenShareMode[] = ["detail", "motion"];
-
-// Anything that is not a known mode reads as the default.
+// Anything that is not a known mode reads as Detail.
 export function parseScreenShareMode(raw: unknown): ScreenShareMode {
-  return raw === "motion" || raw === "detail" ? raw : DEFAULT_SCREEN_SHARE_MODE;
+  return raw === "motion" ? "motion" : "detail";
 }
 
-interface ScreenShareModeState {
-  mode: ScreenShareMode;
-  setMode: (mode: ScreenShareMode) => void;
-}
+// What a share is captured at when the picker chooses the mode: the mode
+// is known only once the capture has started, so the capture asks for
+// enough for either and is brought down to the mode after.
+export const SCREEN_SHARE_CEILING: VideoResolution = {
+  width: 2560,
+  height: 1440,
+  frameRate: 30,
+};
 
-function loadMode(): ScreenShareMode {
-  try {
-    return parseScreenShareMode(localStorage.getItem(SCREEN_SHARE_STORAGE_KEY));
-  } catch {
-    return DEFAULT_SCREEN_SHARE_MODE;
-  }
+// What a capture made at the ceiling is brought down to: the constraints
+// LiveKit asks getDisplayMedia for when handed the mode's resolution
+// (screenCaptureToDisplayMediaStreamOptions, outside Safari).
+export function screenShareConstraints(
+  mode: ScreenShareMode,
+): MediaTrackConstraints {
+  const { width, height, frameRate } =
+    SCREEN_SHARE_MODES[mode].capture.resolution;
+  return { width: { ideal: width }, height: { ideal: height }, frameRate };
 }
-
-export const useScreenShareModeStore = create<ScreenShareModeState>((set) => ({
-  mode: loadMode(),
-  setMode: (mode) => {
-    try {
-      localStorage.setItem(SCREEN_SHARE_STORAGE_KEY, mode);
-    } catch {
-      // Private mode or storage disabled: the choice lasts for this page.
-    }
-    set({ mode });
-  },
-}));

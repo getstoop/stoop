@@ -5,11 +5,17 @@ import {
   toggleCamera,
   toggleDeafen,
   toggleMute,
+  toggleScreenShare,
 } from "../api/voice";
 import { useVoiceStore } from "../stores/voice";
 import { DeviceMenu } from "./DeviceMenu";
-import { ScreenShareMenu } from "./ScreenShareMenu";
-import { CameraIcon, HangUpIcon, HeadphonesIcon, MicIcon } from "./VoiceIcons";
+import {
+  CameraIcon,
+  HangUpIcon,
+  HeadphonesIcon,
+  MicIcon,
+  ScreenIcon,
+} from "./VoiceIcons";
 import { VoiceVolume } from "./VoiceVolume";
 
 // The voice controls themselves — camera, screen, mic, deafen, volume.
@@ -22,12 +28,12 @@ import { VoiceVolume } from "./VoiceVolume";
 // buttons, with the `extras` that only exist there (hide chat, full
 // screen) after the toggles and the hang-up always last. There the
 // camera, the mic and the volume carry a caret that picks the device
-// (DeviceMenu), as the share always does (ScreenShareMenu), and thin
-// dividers part each button-and-caret pair from what is beside it; the
-// volume's caret, the speaker, only where the output can be chosen. The
-// sidebar lists its devices as rows instead (DeviceList). "tiles" is the
-// sidebar's grid of equal tiles, where Disconnect is not among them: the
-// bar draws its own, apart, as the one action that ends the call.
+// (DeviceMenu), and thin dividers part each button-and-caret pair from
+// what is beside it; the volume's caret, the speaker, only where the
+// output can be chosen. The sidebar lists its devices as rows instead
+// (DeviceList). "tiles" is the sidebar's grid of equal tiles, where
+// Disconnect is not among them: the bar draws its own, apart, as the
+// one action that ends the call.
 export function VoiceActions({
   layout,
   extras,
@@ -38,6 +44,7 @@ export function VoiceActions({
   const muted = useVoiceStore((s) => s.muted);
   const deafened = useVoiceStore((s) => s.deafened);
   const cameraOn = useVoiceStore((s) => s.cameraOn);
+  const screenOn = useVoiceStore((s) => s.screenOn);
   // Camera and screen need a room to publish into; mute, deafen and
   // hang up are ours to press while the join is still in flight.
   const connected = useVoiceStore((s) => s.connection?.status === "connected");
@@ -89,7 +96,17 @@ export function VoiceActions({
       {canShareScreen() && (
         <>
           {divider}
-          <ScreenShareMenu />
+          <button
+            type="button"
+            className={`icon-button video ${screenOn ? "live" : ""}`}
+            aria-pressed={screenOn}
+            aria-label={screenOn ? "Stop sharing" : "Share your screen"}
+            title={screenOn ? "Stop sharing" : "Share your screen"}
+            disabled={!connected}
+            onClick={() => toggleScreenShare()}
+          >
+            <ScreenIcon off={!screenOn} />
+          </button>
         </>
       )}
       {divider}

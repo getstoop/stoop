@@ -158,13 +158,13 @@ drawn only in the row layout): each button-and-caret pair stands alone,
 the hang-up stands apart, and the single buttons between sit together:
 
 ```
-[cam v] | [share v] | [mic v] | [deafen] | [vol v] | [chat] [full] | [hang up]
+[cam v] | [share] | [mic v] | [deafen] | [vol v] | [chat] [full] | [hang up]
 ```
 
 Without a speaker caret the volume is a single button and joins deafen,
 chat and full screen in one group; without screen share (phones) the
 share button and its divider are gone. A single button between two
-pairs (deafen, or share were it to lose its caret) keeps a divider on
+pairs (share, and deafen beside a speaker caret) keeps a divider on
 each side. On a phone (`mobile.css`) the buttons are narrower so the
 row fits a 360px screen.
 
@@ -318,26 +318,51 @@ Recording and media E2EE are not attempted.
 
 ### Screen share modes
 
-The person sharing chooses how a share is tuned, since text wants
-resolution and can live with few frames, and gameplay the reverse. The
-definitions are `SCREEN_SHARE_MODES` in `api/screenShareMode.ts`; every
-number is a ceiling, and a smaller source is never scaled up.
+A share is tuned for what it shows, since text wants resolution and can
+live with few frames, and gameplay the reverse. The definitions are
+`SCREEN_SHARE_MODES` in `api/screenShareMode.ts`; every number is a
+ceiling, and a smaller source is never scaled up.
 
 | Mode | Capture | Encoding ceiling | Content hint | Short on bandwidth |
 |---|---|---|---|---|
 | Detail (default) | up to 1440p at 15 fps | 5 Mbps, 15 fps | `detail` | `maintain-resolution`: drop frames |
 | Motion | up to 1080p at 30 fps | 6 Mbps, 30 fps | `motion` | `maintain-framerate`: drop resolution |
 
-`toggleScreenShare` reads the mode at the press and passes the capture half
-to `setScreenShareEnabled` and the publish half (`screenShareEncoding`,
-`degradationPreference`) as its third argument, which LiveKit merges over
-the Room's `publishDefaults` for that one publish. The share button starts
-at once in the last mode used; the caret beside it (`ScreenShareMenu.tsx`,
-in both the sidebar bar and the stage bar) opens the menu to change it.
-The mode is kept in `localStorage` (`stoop.screenShareMode`, per browser).
-There is no live switching: a mode picked while sharing applies to the next
-share, and the menu says so. It is a sender-side choice; viewers, the
-server and the protocol are unchanged.
+**The mode is chosen in the desktop app's screen picker; a browser
+always shares in Detail.** The web app has no control for it: the share
+button is a single button in both bars.
+
+In a browser, and in a desktop app whose bridge has no
+`screenShareMode` (below bridge 8), `toggleScreenShare` passes Detail's
+capture half to `setScreenShareEnabled` and its publish half
+(`screenShareEncoding`, `degradationPreference`) as the third argument,
+which LiveKit merges over the Room's `publishDefaults` for that one
+publish.
+
+Where the bridge has `screenShareMode` (`shellPicksShareMode`,
+`api/platform.ts`), the app answers getDisplayMedia from its picker and
+records the mode chosen before it does, so the page learns the mode
+only once the capture has started. `shareFromPicker` in `api/voice.ts`
+therefore:
+
+1. captures with `createScreenTracks` at `SCREEN_SHARE_CEILING` (1440p at
+   30 fps, enough for either mode), with the share's own audio as below;
+2. asks `window.stoop.screenShareMode()` (`shellShareMode`; anything but
+   `"motion"`, a rejection included, reads as Detail);
+3. brings the video down to the mode: its `contentHint`, and
+   `applyConstraints` with the constraints LiveKit would have handed
+   getDisplayMedia for that mode (`screenShareConstraints`), so Detail
+   in the app sends what Detail in a browser sends;
+4. publishes the video and any audio track with `publishTrack` and the
+   mode's publish options, as `setScreenShareEnabled` would have.
+
+The tracks carry the same sources (`screen_share`, `screen_share_audio`)
+as LiveKit's own, so `setScreenShareEnabled(false)` finds and unpublishes
+both, and the system's own "Stop sharing" ends the track, which LiveKit
+unpublishes as ever. A failure before the publish stops the capture.
+There is no live switching: the mode holds for the share it was chosen
+for. It is a sender-side choice; viewers, the server and the protocol
+are unchanged.
 
 ### A share's own audio
 
@@ -385,8 +410,8 @@ channel.
 
 The Room runs with `adaptiveStream` and `dynacast`. Cameras capture at
 1080p with 360p and 180p simulcast layers; a screen share is tuned by
-its mode (below). A tile therefore only receives the layer its
-rendered size needs, and a layer nobody is watching is not sent
+its mode ([Screen share modes](#screen-share-modes)). A tile therefore
+only receives the layer its rendered size needs, and a layer nobody is watching is not sent
 at all — which on a home upstream is the difference between a call working
 and not. `adaptiveStream` runs with `pixelDensity: "screen"`, so "rendered
 size" is real pixels: on a 2x display a shared screen no longer gets the

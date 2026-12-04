@@ -13,7 +13,12 @@ import type {
 import { trackKey, useVoiceStore } from "../stores/voice";
 import { voiceClient } from "./clients";
 import { socketUrl } from "./origin";
-import { SCREEN_SHARE_MODES, useScreenShareModeStore } from "./screenShareMode";
+import { shellPicksShareMode, shellShareMode } from "./platform";
+import {
+  SCREEN_SHARE_CEILING,
+  SCREEN_SHARE_MODES,
+  screenShareConstraints,
+} from "./screenShareMode";
 import {
   buildVoiceChain,
   disconnectVoiceChain,
@@ -357,7 +362,7 @@ export async function joinVoice(spaceId: string, channelId: string) {
   // adaptiveStream: a tile only receives the layer it displays; dynacast:
   // a layer nobody displays isn't sent at all. Cameras capture at 1080p
   // with 360p / 180p simulcast layers for the tile strip; a screen share
-  // is tuned per share (api/screenShareMode.ts).
+  // is tuned by its mode (api/screenShareMode.ts).
   // pixelDensity "screen" makes the requested layer follow the tile's
   // real pixels: the default only counts devicePixelRatio above 2, so on
   // a 2x screen a spotlight 960 CSS px wide asked for the half-size
@@ -718,19 +723,21 @@ export const SCREEN_AUDIO = {
 
 export async function toggleScreenShare() {
   const store = useVoiceStore.getState();
-  if (!room) return;
+  const r = room;
+  if (!r) return;
   const on = !store.screenOn;
   store.setVideoError(null);
   try {
-    // The mode is read at the press: a running share keeps what it
-    // started with (api/screenShareMode.ts).
-    const { capture, publish } =
-      SCREEN_SHARE_MODES[useScreenShareModeStore.getState().mode];
-    await room.localParticipant.setScreenShareEnabled(
-      on,
-      { audio: SCREEN_AUDIO, ...capture },
-      publish,
-    );
+    if (on && shellPicksShareMode()) await shareFromPicker(r);
+    else {
+      // A browser, or a desktop app whose picker does not choose: Detail.
+      const { capture, publish } = SCREEN_SHARE_MODES.detail;
+      await r.localParticipant.setScreenShareEnabled(
+        on,
+        { audio: SCREEN_AUDIO, ...capture },
+        publish,
+      );
+    }
     useVoiceStore.getState().setScreenOn(on);
   } catch (err) {
     // Dismissing the picker is a NotAllowedError: not an error to show.
@@ -742,6 +749,35 @@ export async function toggleScreenShare() {
     }
   }
   reportVoiceState();
+}
+
+// The desktop app's picker chooses the mode and says which only once the
+// capture has started, so the capture is made at a ceiling that covers
+// both modes and the video is brought down to the one chosen before it
+// is published. The tracks are the ones setScreenShareEnabled would
+// publish, by the same sources, so stopping goes through it as ever.
+async function shareFromPicker(r: Room) {
+  const tracks = await r.localParticipant.createScreenTracks({
+    audio: SCREEN_AUDIO,
+    resolution: SCREEN_SHARE_CEILING,
+  });
+  try {
+    const mode = await shellShareMode();
+    const { capture, publish } = SCREEN_SHARE_MODES[mode];
+    for (const track of tracks) {
+      if (track.kind !== "video") continue;
+      track.mediaStreamTrack.contentHint = capture.contentHint;
+      await track.mediaStreamTrack.applyConstraints(
+        screenShareConstraints(mode),
+      );
+    }
+    await Promise.all(
+      tracks.map((track) => r.localParticipant.publishTrack(track, publish)),
+    );
+  } catch (err) {
+    for (const track of tracks) track.stop();
+    throw err;
+  }
 }
 
 export async function switchCamera(deviceId: string) {
