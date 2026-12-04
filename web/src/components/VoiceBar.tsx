@@ -1,7 +1,7 @@
 import { useChannels, useSpaces } from "../api/queries";
 import { leaveVoice, resumeAudio } from "../api/voice";
 import { useVoiceStore } from "../stores/voice";
-import { DevicePicker } from "./DevicePicker";
+import { DeviceList } from "./DeviceList";
 import { VoiceActions } from "./VoiceActions";
 import { HangUpIcon } from "./VoiceIcons";
 
@@ -15,7 +15,6 @@ import { HangUpIcon } from "./VoiceIcons";
 export function VoiceBar() {
   const connection = useVoiceStore((s) => s.connection);
   const audioBlocked = useVoiceStore((s) => s.audioBlocked);
-  const cameraOn = useVoiceStore((s) => s.cameraOn);
   const videoError = useVoiceStore((s) => s.videoError);
   const { data: spaces } = useSpaces();
   const { data: channels } = useChannels(connection?.spaceId ?? "");
@@ -67,16 +66,7 @@ export function VoiceBar() {
           Enable audio
         </button>
       )}
-      <div className="voice-bar-devices">
-        <DevicePicker
-          kind="audioinput"
-          enabled={connection.status === "connected"}
-        />
-        {/* Front / back on a phone, webcams on a desktop. The row is
-            always there and reads "Camera off" until the camera is on,
-            which is when its permission and labels exist. */}
-        <DevicePicker kind="videoinput" enabled={cameraOn} />
-      </div>
+      <DeviceList />
       {videoError && <span className="voice-bar-error">{videoError}</span>}
       <VoiceActions layout="tiles" />
     </section>

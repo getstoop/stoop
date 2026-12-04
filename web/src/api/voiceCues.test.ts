@@ -12,11 +12,20 @@ const seams = vi.hoisted(() => {
     setItem: (k: string, v: string) => void storage.set(k, v),
   });
   const started: string[] = [];
+  // The output each note was started on, beside its pitch.
+  const startedOn: string[] = [];
   class FakeContext {
     state = "running";
     currentTime = 0;
     destination = {};
+    sinkId = "";
     resume = () => Promise.resolve();
+    // Chromium's: the sink changes once the promise settles.
+    setSinkId(deviceId: string) {
+      return Promise.resolve().then(() => {
+        this.sinkId = deviceId;
+      });
+    }
     createGain() {
       const gain = {
         setValueAtTime: () => gain,
@@ -29,7 +38,12 @@ const seams = vi.hoisted(() => {
     createOscillator() {
       const osc = {
         type: "sine",
-        frequency: { setValueAtTime: (hz: number) => started.push(`${hz}`) },
+        frequency: {
+          setValueAtTime: (hz: number) => {
+            started.push(`${hz}`);
+            startedOn.push(this.sinkId);
+          },
+        },
         connect: () => ({ connect: () => undefined }),
         start: () => undefined,
         stop: () => undefined,
@@ -39,7 +53,7 @@ const seams = vi.hoisted(() => {
   }
   vi.stubGlobal("AudioContext", FakeContext);
   const shell: { value: boolean | undefined } = { value: undefined };
-  return { storage, started, shell };
+  return { storage, started, startedOn, shell };
 });
 
 vi.mock("./platform", () => ({
@@ -51,6 +65,7 @@ import {
   cancelCues,
   cue,
   cuesEnabled,
+  setCueOutput,
   shouldPlayCue,
   useVoiceCuesStore,
   VOICE_CUES_STORAGE_KEY,
@@ -67,9 +82,12 @@ function connected() {
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  setCueOutput("");
+  await Promise.resolve();
   vi.useFakeTimers();
   seams.started.length = 0;
+  seams.startedOn.length = 0;
   seams.shell.value = undefined;
   seams.storage.clear();
   useVoiceCuesStore.setState({ enabled: true });
@@ -169,6 +187,35 @@ describe("cue", () => {
     cancelCues();
     vi.advanceTimersByTime(COALESCE_MS);
     expect(notes()).toHaveLength(0);
+  });
+});
+
+describe("the output", () => {
+  it("plays through the call's output once the context is on it", async () => {
+    connected();
+    cue("join");
+    vi.advanceTimersByTime(COALESCE_MS);
+    setCueOutput("headphones");
+    cue("leave");
+    vi.advanceTimersByTime(COALESCE_MS);
+    await vi.waitFor(() => expect(seams.started).toHaveLength(4));
+    expect(notes()).toEqual(["587", "880", "880", "587"]);
+    expect(seams.startedOn.splice(0)).toEqual([
+      "",
+      "",
+      "headphones",
+      "headphones",
+    ]);
+  });
+
+  it("takes LiveKit's default as the system default", async () => {
+    connected();
+    setCueOutput("headphones");
+    setCueOutput("default");
+    cue("join");
+    vi.advanceTimersByTime(COALESCE_MS);
+    await vi.waitFor(() => expect(seams.started).toHaveLength(2));
+    expect(seams.startedOn.splice(0)).toEqual(["", ""]);
   });
 });
 

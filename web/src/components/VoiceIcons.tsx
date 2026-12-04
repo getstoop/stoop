@@ -145,3 +145,14 @@ export function ChatIcon({ off = false }: { off?: boolean }) {
     </svg>
   );
 }
+
+// The stage's devices button (VoiceDevices): sliders, for the panel of
+// microphone, speaker and camera rows it opens.
+export function DevicesIcon() {
+  return (
+    <Svg>
+      <path d="M21 5h-7M10 5H3M21 12h-9M8 12H3M21 19h-5M12 19H3" />
+      <path d="M14 3v4M8 10v4M16 17v4" />
+    </Svg>
+  );
+}

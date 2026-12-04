@@ -20,7 +20,7 @@ import {
   unlinkVoiceChain,
   type VoiceChain,
 } from "./voiceChain";
-import { cancelCues, cue } from "./voiceCues";
+import { cancelCues, cue, setCueOutput } from "./voiceCues";
 import { stopLocalLevel, syncLocalLevel } from "./voiceLevel";
 import { gainFor, useVoiceVolumeStore } from "./voiceVolume";
 import { sendClientEvent } from "./ws";
@@ -386,6 +386,9 @@ export async function joinVoice(spaceId: string, channelId: string) {
   });
   room = r;
   audioContext = ctx;
+  // A new room plays through the system default; an output chosen in
+  // the last call is not carried over, and the cues follow (switchSpeaker).
+  setCueOutput("");
   ctx.addEventListener("statechange", () => {
     // Closed on leave: not this room's concern any more.
     if (room === r)
@@ -420,6 +423,12 @@ export async function joinVoice(spaceId: string, channelId: string) {
     })
     .on(RoomEvent.ParticipantDisconnected, () => {
       if (room === r) cue("leave");
+    })
+    // The cues play from a context of their own, so they are pointed at
+    // the room's output whenever it changes: our own switch, or LiveKit
+    // falling back to another device when the chosen one is unplugged.
+    .on(RoomEvent.ActiveDeviceChanged, (kind: MediaDeviceKind, id: string) => {
+      if (room === r && kind === "audiooutput") setCueOutput(id);
     })
     .on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) =>
       useVoiceStore.getState().setSpeaking(speakers.map((p) => p.identity)),
@@ -601,7 +610,7 @@ export async function resumeAudio() {
   useVoiceStore.getState().setAudioBlocked(!(room?.canPlaybackAudio ?? true));
 }
 
-export type DeviceKind = "audioinput" | "videoinput";
+export type DeviceKind = "audioinput" | "audiooutput" | "videoinput";
 
 // The devices of a kind. Where the browser has not yet given their
 // names it is asked for permission first, unless ask is false: then the
@@ -614,7 +623,8 @@ export async function listDevices(
   return Room.getLocalDevices(kind, ask);
 }
 
-// The device the room publishes from, as LiveKit knows it.
+// The device the room publishes from (for audiooutput, plays through),
+// as LiveKit knows it.
 export function activeDevice(kind: DeviceKind): string | undefined {
   return room?.getActiveDevice(kind);
 }
@@ -740,4 +750,23 @@ export async function toggleScreenShare() {
 
 export async function switchCamera(deviceId: string) {
   await room?.switchActiveDevice("videoinput", deviceId);
+}
+
+// ---- Output ----
+
+// Whether the call's output can be chosen here. Remote audio is mixed
+// through our AudioContext (webAudioMix), so the output is that
+// context's sink: Chromium has AudioContext.setSinkId, Safari and
+// Firefox do not, and there LiveKit's switch throws.
+export function canChooseOutput(): boolean {
+  return (
+    typeof AudioContext === "function" && "setSinkId" in AudioContext.prototype
+  );
+}
+
+// Moves the call's audio to another output. LiveKit sets the sink of
+// the room's context (and of the muted track elements); the cues follow
+// through the ActiveDeviceChanged it emits (joinVoice).
+export async function switchSpeaker(deviceId: string) {
+  await room?.switchActiveDevice("audiooutput", deviceId);
 }

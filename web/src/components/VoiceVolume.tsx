@@ -1,11 +1,12 @@
 import type { CSSProperties } from "react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import {
   DEFAULT_VOLUME,
   MAX_VOLUME,
   useVoiceVolumeStore,
   VOLUME_STEP,
 } from "../api/voiceVolume";
+import { useDismiss } from "../hooks/useDismiss";
 import { Switch } from "./Switch";
 import { SpeakerIcon } from "./VoiceIcons";
 
@@ -61,26 +62,7 @@ export function VoiceVolume() {
   const evenId = `${id}-even`;
   const evenHintId = `${id}-even-hint`;
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    const onClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node))
-        setOpen(false);
-    };
-    const onScroll = () => setOpen(false);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", onScroll, true);
-    const t = setTimeout(() => window.addEventListener("mousedown", onClick));
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("mousedown", onClick);
-    };
-  }, [open]);
+  useDismiss(open, ref, () => setOpen(false));
 
   const boosted = volume > DEFAULT_VOLUME;
   const label = `Voice volume · ${volume}%`;
