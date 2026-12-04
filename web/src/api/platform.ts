@@ -4,6 +4,8 @@
 // detects that object — never the user agent. Absent bridge means a
 // browser. docs/architecture/desktop.md.
 
+import { parseScreenShareMode, type ScreenShareMode } from "./screenShareMode";
+
 // The contract level this app speaks. Bump together with
 // internal/webui/bridge.go whenever StoopBridge changes.
 export const BRIDGE = 2;
@@ -87,6 +89,10 @@ export interface StoopBridge {
   // reports that as use instead of its own input (api/activeReport.ts).
   // Returns the unsubscribe.
   onSystemActive?(handler: () => void): () => void;
+  // Bridge 8. The mode chosen in the screen picker for the share it just
+  // answered; "detail" where no picker was shown. Asked once
+  // getDisplayMedia resolves (api/voice.ts).
+  screenShareMode?(): Promise<ScreenShareMode>;
 }
 
 // The shape of a theme, as the shell hands it over: no name, only what
@@ -206,4 +212,20 @@ export function shellReportsActive(): boolean {
 
 export function onShellSystemActive(handler: () => void): () => void {
   return bridge()?.onSystemActive?.(handler) ?? (() => {});
+}
+
+// Bridge 8. Whether the shell's screen picker chooses the share's mode.
+// Anywhere it does not, every share is Detail.
+export function shellPicksShareMode(): boolean {
+  return typeof bridge()?.screenShareMode === "function";
+}
+
+// The mode the picker chose for the share that just started: Detail
+// for anything else, a refusal included.
+export async function shellShareMode(): Promise<ScreenShareMode> {
+  try {
+    return parseScreenShareMode(await bridge()?.screenShareMode?.());
+  } catch {
+    return "detail";
+  }
 }

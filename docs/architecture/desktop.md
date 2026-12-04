@@ -49,6 +49,7 @@ marked with a bridge level needs a shell at that level:
 | `setVoice(report)` | `(r: VoiceReport \| null) => void` | Bridge 3. What this page captures — `{ kind, mic, camera, screen, channel, space }`, names resolved — sent on every change and `null` out of voice. Bridge 4 adds `deafened`, which the shell's Voice menu reads; a page that leaves it out reads as not deafened. The shell draws it centred in the strip and in the tray; the page hides its rail pill whenever this member exists. |
 | `onVoiceAction(handler)` | `(h: (a: VoiceAction) => void) => () => void` | Bridge 3. The strip, the shell's own voice popover or the tray asks the page holding voice to `show` the channel, `mute`, `unmute`, `camera-on`, `camera-off`, `stop-screen` or `leave` — each a state, not a toggle. Bridge 4 adds `deafen` and `undeafen`, asked by the Voice menu. Bridge 6 adds `volume-up` and `volume-down`, one step of the call's volume each, asked by the Voice menu and the shell's global volume keys — the one pair that is a step rather than a state, since the shell cannot know the page's level and a held key keeps stepping ([voice.md](voice.md#voice-volume)). The shell draws the popover itself over whichever server is in front, so only `show` brings the holder forward first. `leave` keeps one call at a time: when a page reports a new call, the shell sends every other page holding one `mute`, `camera-off`, `stop-screen` and `leave`, so a page too old for `leave` still goes silent. Every join starts muted, so there is never a moment with two live mics. Returns the unsubscribe. |
 | `onSystemActive(handler)` | `(h: () => void) => () => void` | Bridge 7. The computer is in use. The shell reads the system's idle time once a minute and calls the handler when it was used in that minute, and about 5 seconds after a page loads if it is in use; never while it is idle. The page sends `active` for it ([realtime.md](realtime.md#the-active-report)), at most once a minute (a call more than 30 seconds after the last report counts, so one a moment early is not lost; none during a call on the page, which reports once a minute itself), and ignores its own input, so use anywhere on the computer quiets this person's other devices (`api/activeReport.ts`). Absent, the page goes by its own input, as a browser does. Returns the unsubscribe. |
+| `screenShareMode()` | `() => Promise<"detail" \| "motion">` | Bridge 8. The mode chosen in the shell's screen picker for the share it just answered; `"detail"` where no picker was shown (Wayland) or before any share. The shell records it before it resolves the page's getDisplayMedia, so the page asks once that resolves: it captures at a ceiling covering both modes, then brings the video down to the mode and publishes with the mode's encoding ([voice.md](voice.md#screen-share-modes)). Absent, every share is Detail, as in a browser (`shellPicksShareMode`). |
 
 Two rules keep the number honest. **Adding a member is a bump**, so a
 shell can tell an app that expects more than it has. **The app checks
@@ -162,9 +163,11 @@ app does not special-case them:
   over plain HTTP, so `desktopPermission()` answers `granted` inside the
   shell without the HTTPS check.
 - **Screen share.** `getDisplayMedia` reaches the shell's own picker
-  through `setDisplayMediaRequestHandler`. A screen recording made in
-  the composer asks the same way
-  ([messaging.md](messaging.md#recording-the-screen)).
+  through `setDisplayMediaRequestHandler`. From bridge 8 the picker also
+  chooses a voice share's mode, Detail or Motion, which the page reads
+  with `screenShareMode()` ([voice.md](voice.md#screen-share-modes)). A
+  screen recording made in the composer asks the same way and ignores
+  the mode ([messaging.md](messaging.md#recording-the-screen)).
 - **External links.** Anything that opens a new window goes to the
   system browser through `setWindowOpenHandler`; navigation off the
   server's origin is refused and opened outside. Two kinds of link stay

@@ -282,21 +282,3 @@ div.voice-device-row {
 .voice-actions.tiles .voice-volume-anchor > .icon-button {
   flex: 1 1 auto;
 }
-
-/* The share tile is the button and its caret: the button takes the
-   cell, the caret a narrow strip at its edge. */
-.voice-actions.tiles .screen-share-anchor {
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-}
-
-.voice-actions.tiles .screen-share-anchor > .icon-button:first-child {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.voice-actions.tiles .screen-share-anchor > .screen-share-caret {
-  flex: 0 0 16px;
-  height: 32px;
-}

@@ -488,20 +488,12 @@ test("voice channels, the stage, and who is in them", async ({
   // A share changes the arrangement without touching the tile set: the
   // share goes straight to the spotlight, never the grid. That alone has
   // to animate, or the two ways in would look different.
-  // The caret beside the share button picks how the share is tuned; the
-  // choice is kept per browser and the button itself shares at once.
-  await A.locator('.voice-bar button[aria-label="Screen share mode"]').click();
-  const modeMenu = A.getByRole("dialog", { name: "Screen share mode" });
+  // A browser shares in Detail, always: the desktop app's screen picker
+  // is where a mode is chosen, so the share button has no caret here.
   await expect(
-    modeMenu.getByRole("button", { name: /Detail/ }),
-    "Detail is the mode until another is picked",
-  ).toHaveAttribute("aria-pressed", "true");
-  await modeMenu.getByRole("button", { name: /Motion/ }).click();
-  await expect(modeMenu, "picking a mode closes the menu").toHaveCount(0);
-  expect(
-    await A.evaluate(() => localStorage.getItem("stoop.screenShareMode")),
-    "the mode is kept in this browser",
-  ).toBe("motion");
+    A.locator('.voice-actions button[aria-label="Screen share mode"]'),
+    "the share button stands alone in the browser",
+  ).toHaveCount(0);
 
   await resetFlips(B);
   await A.locator('.voice-bar button[aria-label="Share your screen"]').click();
@@ -553,15 +545,6 @@ test("voice channels, the stage, and who is in them", async ({
     "…and the share in the spotlight never takes the ring",
   ).toBe(false);
 
-  // A mode picked mid-share is for the next one, and the menu says so.
-  await A.locator('.voice-bar button[aria-label="Screen share mode"]').click();
-  await expect(
-    modeMenu.getByText("Applies the next time you share"),
-    "the menu explains a running share keeps its mode",
-  ).toBeVisible();
-  await A.keyboard.press("Escape");
-  await expect(modeMenu, "Escape closes the menu").toHaveCount(0);
-
   await A.locator('.voice-bar button[aria-label="Stop sharing"]').click();
   await expect(
     A.locator('.voice-bar button[aria-label="Share your screen"]'),
@@ -603,6 +586,28 @@ test("voice channels, the stage, and who is in them", async ({
     A.locator(".voice-bar .voice-devices > .voice-device-row"),
     "the sidebar lists microphone, speaker and camera",
   ).toHaveCount(3);
+  // The stage bar's dividers part each button-and-caret pair, and the
+  // share, a single button, sits alone between the camera and the mic.
+  await expect
+    .poll(
+      () =>
+        A.evaluate(() =>
+          [
+            ...(document.querySelector(".stage-bar .voice-actions")?.children ??
+              []),
+          ]
+            .slice(0, 5)
+            .map((el) =>
+              el.classList.contains("voice-divider")
+                ? "|"
+                : el.classList.contains("voice-pair")
+                  ? "pair"
+                  : (el.getAttribute("aria-label") ?? ""),
+            ),
+        ),
+      { message: "the stage bar reads [cam v] | [share] | [mic v]" },
+    )
+    .toEqual(["pair", "|", "Share your screen", "|", "pair"]);
   // The stage bar picks the same devices from carets beside the camera,
   // the mic and the volume. The mic's lists the fake microphones with
   // the one in use marked, and holds the bar up while it is open:

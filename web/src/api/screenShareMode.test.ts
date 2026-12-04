@@ -1,26 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const storage = vi.hoisted(() => {
-  const map = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
-    getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => void map.set(k, v),
-  });
-  return map;
-});
-
+import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_SCREEN_SHARE_MODE,
   parseScreenShareMode,
+  SCREEN_SHARE_CEILING,
   SCREEN_SHARE_MODES,
-  SCREEN_SHARE_STORAGE_KEY,
-  useScreenShareModeStore,
+  screenShareConstraints,
 } from "./screenShareMode";
-
-beforeEach(() => {
-  storage.clear();
-  useScreenShareModeStore.setState({ mode: DEFAULT_SCREEN_SHARE_MODE });
-});
 
 describe("screen share modes", () => {
   it("Detail is the behaviour sharing always had", () => {
@@ -51,22 +35,48 @@ describe("screen share modes", () => {
   it("the encoder's frame rate matches what is captured", () => {
     for (const mode of Object.values(SCREEN_SHARE_MODES)) {
       expect(mode.publish.screenShareEncoding.maxFramerate).toBe(
-        mode.capture.resolution?.frameRate,
+        mode.capture.resolution.frameRate,
       );
     }
   });
-});
 
-describe("the remembered mode", () => {
   it("reads anything unknown as Detail", () => {
-    expect(parseScreenShareMode(null)).toBe("detail");
+    expect(parseScreenShareMode(undefined)).toBe("detail");
     expect(parseScreenShareMode("60fps")).toBe("detail");
+    expect(parseScreenShareMode("detail")).toBe("detail");
     expect(parseScreenShareMode("motion")).toBe("motion");
   });
+});
 
-  it("keeps the choice in localStorage", () => {
-    useScreenShareModeStore.getState().setMode("motion");
-    expect(useScreenShareModeStore.getState().mode).toBe("motion");
-    expect(storage.get(SCREEN_SHARE_STORAGE_KEY)).toBe("motion");
+describe("a share whose mode the picker chooses", () => {
+  // The capture starts before the mode is known, so it has to hold
+  // enough for either: nothing is raised after.
+  it("is captured at a ceiling that covers both modes", () => {
+    for (const mode of Object.values(SCREEN_SHARE_MODES)) {
+      const { width, height, frameRate } = mode.capture.resolution;
+      expect(SCREEN_SHARE_CEILING.width).toBeGreaterThanOrEqual(width);
+      expect(SCREEN_SHARE_CEILING.height).toBeGreaterThanOrEqual(height);
+      expect(SCREEN_SHARE_CEILING.frameRate ?? 0).toBeGreaterThanOrEqual(
+        frameRate ?? 0,
+      );
+    }
+  });
+
+  // What a browser's Detail share asks getDisplayMedia for, so the
+  // desktop app's Detail ends up the same.
+  it("is brought down to Detail as a browser captures it", () => {
+    expect(screenShareConstraints("detail")).toEqual({
+      width: { ideal: 2560 },
+      height: { ideal: 1440 },
+      frameRate: 15,
+    });
+  });
+
+  it("is brought down to Motion's 1080p at 30 fps", () => {
+    expect(screenShareConstraints("motion")).toEqual({
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+      frameRate: 30,
+    });
   });
 });

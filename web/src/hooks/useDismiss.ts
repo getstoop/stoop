@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 // Closes a panel fixed to the viewport the way the voice controls'
-// popovers close (VoiceVolume, DeviceMenu, ScreenShareMenu): Escape, a press or focus
+// popovers close (VoiceVolume, DeviceMenu): Escape, a press or focus
 // outside `ref` (the button and its panel), or a scroll anywhere, which
 // would leave a fixed panel behind the thing it hangs from. So opening
 // one closes any other, by pointer or keyboard. Listens only while
