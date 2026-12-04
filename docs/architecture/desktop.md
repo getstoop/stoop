@@ -167,7 +167,20 @@ app does not special-case them:
   ([messaging.md](messaging.md#recording-the-screen)).
 - **External links.** Anything that opens a new window goes to the
   system browser through `setWindowOpenHandler`; navigation off the
-  server's origin is refused and opened outside.
+  server's origin is refused and opened outside. Two kinds of link stay
+  in the app instead:
+  - **A page on this server.** The web app takes the click itself and
+    routes there in place (`api/ownLinks.ts`, `hooks/useOwnLinks.ts`),
+    so nothing reloads and a call carries on. A click with a modifier
+    held still opens outside.
+  - **A page on another server in the app's list.** The shell switches
+    to that server and loads the path there, as it does for a
+    `stoop://open` link; it leaves the link to the browser while a call
+    is on in that server, because the load would end it.
+
+  Addresses that are not pages (files, sign-in legs, webhooks) always go
+  outside. Provider sign-in depends on that: its outbound leg is a
+  `window.open` of this server's own `/auth/` address.
 - **Attention.** `document.hasFocus()` answers the attention check in
   `api/notifications.ts`, so a banner fires only when the window is not
   in front.
