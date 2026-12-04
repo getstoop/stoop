@@ -290,6 +290,29 @@ and a second permission.
 
 Recording and media E2EE are not attempted.
 
+### Screen share modes
+
+The person sharing chooses how a share is tuned, since text wants
+resolution and can live with few frames, and gameplay the reverse. The
+definitions are `SCREEN_SHARE_MODES` in `api/screenShareMode.ts`; every
+number is a ceiling, and a smaller source is never scaled up.
+
+| Mode | Capture | Encoding ceiling | Content hint | Short on bandwidth |
+|---|---|---|---|---|
+| Detail (default) | up to 1440p at 15 fps | 5 Mbps, 15 fps | `detail` | `maintain-resolution`: drop frames |
+| Motion | up to 1080p at 30 fps | 6 Mbps, 30 fps | `motion` | `maintain-framerate`: drop resolution |
+
+`toggleScreenShare` reads the mode at the press and passes the capture half
+to `setScreenShareEnabled` and the publish half (`screenShareEncoding`,
+`degradationPreference`) as its third argument, which LiveKit merges over
+the Room's `publishDefaults` for that one publish. The share button starts
+at once in the last mode used; the caret beside it (`ScreenShareMenu.tsx`,
+in both the sidebar bar and the stage bar) opens the menu to change it.
+The mode is kept in `localStorage` (`stoop.screenShareMode`, per browser).
+There is no live switching: a mode picked while sharing applies to the next
+share, and the menu says so. It is a sender-side choice; viewers, the
+server and the protocol are unchanged.
+
 ### A share's own audio
 
 A share can carry what the machine is playing, where the desktop shell
@@ -335,9 +358,8 @@ channel we are not connected to has its chat as the pane, like any
 channel.
 
 The Room runs with `adaptiveStream` and `dynacast`. Cameras capture at
-1080p with 360p and 180p simulcast layers; a screen share is up to 1440p
-at 15 fps (a 5 Mbps ceiling; a smaller or still screen sends less) with
-`contentHint: "detail"`. A tile therefore only receives the layer its
+1080p with 360p and 180p simulcast layers; a screen share is tuned by
+its mode (below). A tile therefore only receives the layer its
 rendered size needs, and a layer nobody is watching is not sent
 at all — which on a home upstream is the difference between a call working
 and not. `adaptiveStream` runs with `pixelDensity: "screen"`, so "rendered

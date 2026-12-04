@@ -13,6 +13,7 @@ import type {
 import { trackKey, useVoiceStore } from "../stores/voice";
 import { voiceClient } from "./clients";
 import { socketUrl } from "./origin";
+import { SCREEN_SHARE_MODES, useScreenShareModeStore } from "./screenShareMode";
 import {
   buildVoiceChain,
   disconnectVoiceChain,
@@ -356,7 +357,7 @@ export async function joinVoice(spaceId: string, channelId: string) {
   // adaptiveStream: a tile only receives the layer it displays; dynacast:
   // a layer nobody displays isn't sent at all. Cameras capture at 1080p
   // with 360p / 180p simulcast layers for the tile strip; a screen share
-  // is up to 1440p at 15 fps (text, not motion; see SCREEN_SHARE).
+  // is tuned per share (api/screenShareMode.ts).
   // pixelDensity "screen" makes the requested layer follow the tile's
   // real pixels: the default only counts devicePixelRatio above 2, so on
   // a 2x screen a spotlight 960 CSS px wide asked for the half-size
@@ -381,7 +382,8 @@ export async function joinVoice(spaceId: string, channelId: string) {
     videoCaptureDefaults: { resolution: lk.VideoPresets.h1080.resolution },
     publishDefaults: {
       videoSimulcastLayers: [lk.VideoPresets.h360, lk.VideoPresets.h180],
-      screenShareEncoding: SCREEN_SHARE.encoding,
+      screenShareEncoding:
+        SCREEN_SHARE_MODES.detail.publish.screenShareEncoding,
     },
   });
   room = r;
@@ -700,16 +702,6 @@ export async function toggleCamera() {
   reportVoiceState();
 }
 
-// A screen share's ceilings, both for a screen showing mostly text: a
-// smaller screen is never scaled up and a still one uses a fraction of
-// the bitrate. 1440p keeps a large display (a 16-inch laptop is 3456 px
-// wide) sharp where 1080p shrank it; the default half-size simulcast
-// copy is then 1280x720.
-const SCREEN_SHARE = {
-  resolution: { width: 2560, height: 1440, frameRate: 15 },
-  encoding: { maxBitrate: 5_000_000, maxFramerate: 15 },
-};
-
 // What a shared screen's own audio is captured with. restrictOwnAudio is
 // the one that matters: without it the capture includes our own output,
 // so sharing inside a call publishes the call back into itself. The rest
@@ -730,11 +722,15 @@ export async function toggleScreenShare() {
   const on = !store.screenOn;
   store.setVideoError(null);
   try {
-    await room.localParticipant.setScreenShareEnabled(on, {
-      audio: SCREEN_AUDIO,
-      contentHint: "detail",
-      resolution: SCREEN_SHARE.resolution,
-    });
+    // The mode is read at the press: a running share keeps what it
+    // started with (api/screenShareMode.ts).
+    const { capture, publish } =
+      SCREEN_SHARE_MODES[useScreenShareModeStore.getState().mode];
+    await room.localParticipant.setScreenShareEnabled(
+      on,
+      { audio: SCREEN_AUDIO, ...capture },
+      publish,
+    );
     useVoiceStore.getState().setScreenOn(on);
   } catch (err) {
     // Dismissing the picker is a NotAllowedError: not an error to show.
