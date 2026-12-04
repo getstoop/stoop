@@ -4,7 +4,8 @@ import { DevicePicker } from "./DevicePicker";
 
 // The device rows of a call, as one group: microphone, speaker, camera.
 // The sidebar's VoiceBar shows them; the stage bar picks the same
-// devices from carets instead (DeviceMenu). The speaker row is left out where
+// devices from carets (DeviceMenu) and the volume panel (VoiceVolume)
+// instead. The speaker row is left out where
 // the browser cannot choose an output (canChooseOutput) rather than
 // shown as a choice that would fail.
 export function DeviceList() {

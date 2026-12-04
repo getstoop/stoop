@@ -1,0 +1,214 @@
+/* ---- The stage bar's device menus (components/DeviceMenu): the caret
+   beside the camera and the mic, the titled panel it opens, the device
+   rows it shares with the volume panel's outputs (DeviceOptions), the
+   camera's preview and the mic's input level. ---- */
+
+.voice-pair,
+.caret-menu {
+  display: inline-flex;
+  align-items: center;
+}
+
+.voice-actions .caret-menu > .icon-button {
+  padding: 8px 4px;
+}
+
+/* ChevronIcon points right; the caret's points up, at its menu. */
+.caret-menu > .icon-button svg {
+  transform: rotate(-90deg);
+}
+
+/* Fixed above the caret, as the volume panel is, and a themed surface:
+   on the stage it would otherwise inherit the pill's on-video text. It
+   takes focus as it opens, so the stage bar stays up; the panel itself
+   is not a control and draws no ring for it. */
+.device-menu {
+  position: fixed;
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  overflow-y: auto;
+  font-size: var(--text-ui);
+  color: var(--text);
+}
+
+.device-menu:focus {
+  outline: none;
+}
+
+/* The panel's title, and the volume panel's "Output". */
+.device-menu-title {
+  margin: 0;
+  padding: 8px 12px 6px;
+}
+
+.device-menu-note {
+  margin: 4px 12px;
+}
+
+/* A device row: glyph, name over its note, and the check on the one in
+   use, on the accent's soft wash. At least a finger tall; a row with no
+   note keeps that height with its name centred. */
+.device-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.device-option {
+  min-height: 44px;
+  gap: 12px;
+}
+
+.device-option.on {
+  background: var(--accent-soft);
+}
+
+.device-option-glyph,
+.device-option-check {
+  flex: none;
+  display: inline-flex;
+  font-size: var(--text-lg);
+}
+
+.device-option :is(.device-option-glyph, .device-option-check) svg {
+  width: 1em;
+  height: 1em;
+}
+
+.device-option-glyph {
+  color: var(--text-muted);
+}
+
+.device-option-check,
+.device-option.on .device-option-glyph {
+  color: var(--accent);
+}
+
+.device-option-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.device-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-option.on .device-option-name {
+  font-weight: 600;
+}
+
+.device-option-note {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+/* The camera's picture, over the list: video-dark whatever the theme,
+   mirrored as your own tile is, with what it is and which camera over
+   it in the stage's on-video colours. */
+.camera-preview {
+  position: relative;
+  flex: none;
+  height: 170px;
+  margin: 0 2px 6px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--on-video-fill);
+  color: var(--on-video-text);
+  font-size: var(--text-sm);
+}
+
+.camera-preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.camera-preview-message {
+  padding: 0 16px;
+  text-align: center;
+}
+
+.camera-preview-badge {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--on-video-fill);
+}
+
+.camera-preview-name {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The mic's input level, under the list behind a hairline. */
+.input-level {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 2px 2px;
+  padding: 12px 12px 8px;
+  border-top: 1px solid var(--border);
+}
+
+.input-level-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.input-level-title {
+  font-weight: 600;
+}
+
+.input-level-status {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.input-level-status.heard {
+  color: var(--text);
+}
+
+.input-level-meter {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+}
+
+.input-level-meter > span {
+  flex: 1;
+  /* off-scale: a narrow segment; the smallest radius token would make it a pill. */
+  border-radius: 2px;
+  background: var(--raised);
+}
+
+.input-level-meter > .lit {
+  background: var(--ok);
+}
+
+.input-level-meter > .hot {
+  background: var(--warn);
+}
+
+.input-level-text {
+  margin: 0;
+  line-height: var(--leading-ui);
+}

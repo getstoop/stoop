@@ -27,10 +27,10 @@ import { VoiceVolume } from "./VoiceVolume";
 // `layout` is the arrangement. "row" is the stage's pill of icon
 // buttons, with the `extras` that only exist there (hide chat, full
 // screen) after the toggles and the hang-up always last. There the
-// camera, the mic and the volume carry a caret that picks the device
-// (DeviceMenu), and thin dividers part each button-and-caret pair from
-// what is beside it; the volume's caret, the speaker, only where the
-// output can be chosen. The sidebar lists its devices as rows instead
+// camera and the mic carry a caret that picks the device (DeviceMenu),
+// the volume panel opens with the outputs where the output can be
+// chosen, and thin dividers part each button-and-caret pair from what is
+// beside it. The sidebar lists its devices as rows instead
 // (DeviceList). "tiles" is the sidebar's grid of equal tiles, where
 // Disconnect is not among them: the bar draws its own, apart, as the
 // one action that ends the call.
@@ -49,7 +49,6 @@ export function VoiceActions({
   // hang up are ours to press while the join is still in flight.
   const connected = useVoiceStore((s) => s.connection?.status === "connected");
   const row = layout === "row";
-  const speaker = row && canChooseOutput();
   const divider = row ? (
     <span className="voice-divider" aria-hidden="true" />
   ) : null;
@@ -84,11 +83,7 @@ export function VoiceActions({
       {row ? (
         <div className="voice-pair">
           {camera}
-          <DeviceMenu
-            kind="videoinput"
-            enabled={cameraOn}
-            offNote="Turn the camera on to choose one."
-          />
+          <DeviceMenu kind="videoinput" />
         </div>
       ) : (
         camera
@@ -113,11 +108,7 @@ export function VoiceActions({
       {row ? (
         <div className="voice-pair">
           {mic}
-          <DeviceMenu
-            kind="audioinput"
-            enabled={connected}
-            offNote="Not connected."
-          />
+          <DeviceMenu kind="audioinput" />
         </div>
       ) : (
         mic
@@ -133,22 +124,7 @@ export function VoiceActions({
       >
         <HeadphonesIcon off={deafened} />
       </button>
-      {speaker ? (
-        <>
-          {divider}
-          <div className="voice-pair">
-            <VoiceVolume />
-            <DeviceMenu
-              kind="audiooutput"
-              enabled={connected}
-              offNote="Not connected."
-            />
-          </div>
-          {divider}
-        </>
-      ) : (
-        <VoiceVolume />
-      )}
+      <VoiceVolume output={row && canChooseOutput()} />
       {row && (
         <>
           {extras}

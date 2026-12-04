@@ -24,6 +24,7 @@ import { expect, focus, hasVoice, reload, seed, signIn, test } from "./lib";
 declare global {
   interface Window {
     __flips: (string | undefined)[];
+    __media: MediaStream[];
   }
 }
 
@@ -75,9 +76,33 @@ async function stageContext(browser: Browser) {
         window.__flips.push((this as HTMLElement).dataset?.tileKey);
       return animate.call(this, frames, opts);
     };
+    // Every capture the page opens, the call's and the device menus'
+    // alike, so a spec can count which are still running.
+    window.__media = [];
+    const getUserMedia = MediaDevices.prototype.getUserMedia;
+    MediaDevices.prototype.getUserMedia = async function (
+      this: MediaDevices,
+      constraints?: MediaStreamConstraints,
+    ) {
+      const stream = await getUserMedia.call(this, constraints);
+      window.__media.push(stream);
+      return stream;
+    };
   });
   return context;
 }
+
+// How many captured tracks of a kind are still running: a device whose
+// light is on.
+const liveTracks = (p: Page, kind: "audio" | "video") =>
+  p.evaluate(
+    (want) =>
+      window.__media
+        .flatMap((stream) => stream.getTracks())
+        .filter((track) => track.kind === want && track.readyState === "live")
+        .length,
+    kind,
+  );
 
 // Names listed under the voice channel, with their flags.
 const participants = (p: Page) =>
@@ -586,8 +611,10 @@ test("voice channels, the stage, and who is in them", async ({
     A.locator(".voice-bar .voice-devices > .voice-device-row"),
     "the sidebar lists microphone, speaker and camera",
   ).toHaveCount(3);
-  // The stage bar's dividers part each button-and-caret pair, and the
-  // share, a single button, sits alone between the camera and the mic.
+  // The stage bar's dividers part each button-and-caret pair, the
+  // hang-up stands apart, and the single buttons between sit together:
+  // the share alone between the camera and the mic, then deafen, the
+  // volume (one button, no speaker caret), chat and full screen.
   await expect
     .poll(
       () =>
@@ -595,31 +622,71 @@ test("voice channels, the stage, and who is in them", async ({
           [
             ...(document.querySelector(".stage-bar .voice-actions")?.children ??
               []),
-          ]
-            .slice(0, 5)
-            .map((el) =>
-              el.classList.contains("voice-divider")
-                ? "|"
-                : el.classList.contains("voice-pair")
-                  ? "pair"
+          ].map((el) =>
+            el.classList.contains("voice-divider")
+              ? "|"
+              : el.classList.contains("voice-pair")
+                ? "pair"
+                : el.classList.contains("voice-volume-anchor")
+                  ? "volume"
                   : (el.getAttribute("aria-label") ?? ""),
-            ),
+          ),
         ),
-      { message: "the stage bar reads [cam v] | [share] | [mic v]" },
+      {
+        message:
+          "the stage bar reads [cam v] | [share] | [mic v] | [deafen] [vol] [chat] [full] | [hang up]",
+      },
     )
-    .toEqual(["pair", "|", "Share your screen", "|", "pair"]);
-  // The stage bar picks the same devices from carets beside the camera,
-  // the mic and the volume. The mic's lists the fake microphones with
-  // the one in use marked, and holds the bar up while it is open:
-  // nothing moves for longer than the bar's idle time, and it has not
-  // faded. That is a "has not happened", so it waits a fixed time rather
-  // than polling.
+    .toEqual([
+      "pair",
+      "|",
+      "Share your screen",
+      "|",
+      "pair",
+      "|",
+      "Deafen",
+      "volume",
+      "Hide chat",
+      "Full screen",
+      "|",
+      "Disconnect",
+    ]);
+  await expect(
+    A.locator('.stage-bar button[aria-label="Choose speaker"]'),
+    "the volume button has no speaker caret",
+  ).toHaveCount(0);
+
+  // The mic's caret opens a titled menu of the fake microphones with the
+  // one in use marked, rows a finger tall, and the input level under
+  // them. A is unmuted, so the level is the call's own and the menu says
+  // nothing about who can see it. The menu holds the bar up while it is
+  // open: nothing moves for longer than the bar's idle time, and it has
+  // not faded. That is a "has not happened", so it waits a fixed time
+  // rather than polling.
   await stageClick(A, 'button[aria-label="Choose microphone"]');
-  const mics = A.getByRole("dialog", { name: "Choose microphone" });
+  const mics = A.getByRole("dialog", { name: "Microphone" });
   await expect(
     mics.getByRole("button", { pressed: true }),
     "the mic caret lists the microphones, the one in use marked",
   ).toHaveCount(1);
+  const rowHeight = await mics
+    .locator(".device-option")
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().height);
+  expect(
+    rowHeight,
+    "a device row is at least 44px tall",
+  ).toBeGreaterThanOrEqual(44);
+  await expect(
+    mics.getByRole("meter", { name: "Microphone input level" }),
+    "the menu shows the input level",
+  ).toBeVisible();
+  await expect(mics, "…with how to test it").toContainText(
+    "Say something to test this microphone.",
+  );
+  await expect(mics, "…and, unmuted, no word of privacy").not.toContainText(
+    "only you can see this",
+  );
   await A.mouse.move(0, 0);
   await A.waitForTimeout(3_500);
   await expect(
@@ -629,27 +696,113 @@ test("voice channels, the stage, and who is in them", async ({
   await expect(mics, "…and so does the menu").toBeVisible();
   await A.keyboard.press("Escape");
   await expect(mics, "Escape closes the menu").toHaveCount(0);
-
-  // The camera is off, so its list has no names yet; the menu says why.
-  await stageClick(A, 'button[aria-label="Choose camera"]');
   await expect(
-    A.getByRole("dialog", { name: "Choose camera" }),
-    "the camera caret asks for the camera first while it is off",
-  ).toContainText("Turn the camera on");
+    A.locator('.stage-bar button[aria-label="Choose microphone"]'),
+    "…and hands focus back to the caret",
+  ).toBeFocused();
+
+  // Muted, the call's meter is dark, so the menu opens the microphone
+  // for itself while it is open, and stops it when it closes. The fake
+  // microphone beeps, so the meter lights.
+  await stageClick(A, 'button[aria-label="Mute"]');
+  const micsBefore = await liveTracks(A, "audio");
+  await stageClick(A, 'button[aria-label="Choose microphone"]');
+  await expect(
+    mics,
+    "muted, the menu says only you see the level",
+  ).toContainText("You're muted, so only you can see this.");
+  await expect
+    .poll(() => liveTracks(A, "audio"), {
+      message: "muted, the menu opens the microphone for its meter",
+    })
+    .toBe(micsBefore + 1);
+  await expect
+    .poll(
+      async () =>
+        Number(
+          await mics
+            .getByRole("meter", { name: "Microphone input level" })
+            .getAttribute("aria-valuenow"),
+        ),
+      { message: "…and the meter hears it", timeout: 15_000 },
+    )
+    .toBeGreaterThan(0);
+  await expect(
+    A.locator('.voice-bar button[aria-label="Unmute"]'),
+    "…without unmuting the call",
+  ).toHaveCount(1);
   await A.keyboard.press("Escape");
+  await expect
+    .poll(() => liveTracks(A, "audio"), {
+      message: "closing the menu stops its microphone",
+    })
+    .toBe(micsBefore);
+  await stageClick(A, 'button[aria-label="Unmute"]');
 
-  // The speaker caret sits beside the volume button, whose own panel is
-  // a different thing: opening one closes the other.
-  await stageClick(A, 'button[aria-label="Choose speaker"]');
-  const speakers = A.getByRole("dialog", { name: "Choose speaker" });
-  await expect(speakers, "the speaker caret opens its menu").toBeVisible();
-  await stageClick(A, 'button[aria-label^="Voice volume"]');
+  // The camera is off, and its menu shows a private preview anyway: a
+  // capture of the menu's own, which is also what gives the cameras
+  // their names, so the fake camera is listed once it opens. Closing the
+  // menu stops it.
+  const camerasBefore = await liveTracks(A, "video");
+  await stageClick(A, 'button[aria-label="Choose camera"]');
+  const cameras = A.getByRole("dialog", { name: "Camera" });
   await expect(
-    A.getByRole("dialog", { name: "Voice volume" }),
+    cameras.locator(".camera-preview video"),
+    "the camera menu previews the camera while it is off",
+  ).toHaveCount(1);
+  await expect(cameras, "…saying only you see it").toContainText(
+    "Preview · only you see this",
+  );
+  await expect
+    .poll(() => liveTracks(A, "video"), {
+      message: "…from a capture of its own",
+    })
+    .toBe(camerasBefore + 1);
+  await expect(
+    cameras.getByRole("button", { pressed: true }),
+    "…and lists the cameras, the one chosen marked",
+  ).toHaveCount(1);
+  await A.keyboard.press("Escape");
+  await expect(cameras, "Escape closes the camera menu").toHaveCount(0);
+  await expect
+    .poll(() => liveTracks(A, "video"), {
+      message: "…and the preview's camera is stopped",
+    })
+    .toBe(camerasBefore);
+  await expect(
+    A.locator('.voice-bar button[aria-label="Turn camera on"]'),
+    "…and the call's camera stayed off throughout",
+  ).toHaveCount(1);
+
+  // The volume panel opens with the outputs, Chromium being able to
+  // choose one. What it lists is the machine's (the fake-device flags
+  // fake the inputs only), so the rows are not read, and a machine with
+  // no output listed has no section. Opening it closes a device menu.
+  const outputs = await A.evaluate(
+    async () =>
+      (await navigator.mediaDevices.enumerateDevices()).filter(
+        (device) => device.kind === "audiooutput" && device.deviceId,
+      ).length,
+  );
+  await stageClick(A, 'button[aria-label="Choose microphone"]');
+  await expect(mics).toBeVisible();
+  await stageClick(A, 'button[aria-label^="Voice volume"]');
+  const volume = A.getByRole("dialog", { name: "Voice volume" });
+  await expect(
+    volume,
     "the volume button opens the volume panel",
   ).toBeVisible();
-  await expect(speakers, "…and closes the speaker menu").toHaveCount(0);
+  await expect(mics, "…and closes the mic menu").toHaveCount(0);
+  await expect(
+    volume.locator(".voice-volume-output"),
+    "…with the outputs at the top where any are listed",
+  ).toHaveCount(outputs > 0 ? 1 : 0);
+  await expect(
+    volume.getByRole("button", { pressed: true }),
+    "…the one in use marked",
+  ).toHaveCount(outputs > 0 ? 1 : 0);
   await A.keyboard.press("Escape");
+  await expect(volume, "Escape closes the volume panel").toHaveCount(0);
 
   // StageBar holds itself visible while focus is inside it, and the click
   // above focused one of its buttons. Take focus off it, or "nothing is
