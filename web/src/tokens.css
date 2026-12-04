@@ -29,6 +29,8 @@
   --text-lg: 18px;
   --text-xl: 22px;
   --text-display: 28px;
+  /* The server's name on the sign-in pages' nameplate (FrontDoor). */
+  --text-hero: 36px;
   /* The initials on the profile page's 128px avatar, and nothing else. */
   --text-jumbo: 48px;
   --tracking-caps: 0.06em;

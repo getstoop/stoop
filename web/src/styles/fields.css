@@ -222,6 +222,30 @@ label.toggle-row input.switch {
   font-size: var(--text-ui);
 }
 
+/* Show/Hide at a password field's end (<PasswordInput>). Its slot takes
+   the box's full height and the button fills it out over the border and
+   the right padding, so the whole end of the field is the target. */
+.input-slot:has(> button.password-reveal) {
+  align-self: stretch;
+}
+
+button.password-reveal {
+  align-self: stretch;
+  min-width: 56px;
+  /* off-scale: out over the box's 1px border and its 12px right padding */
+  margin: -1px -13px -1px 0;
+  padding: 0 12px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--text-ui);
+  font-weight: 600;
+}
+
+button.password-reveal:hover {
+  color: var(--text);
+}
+
 /* ---- Select (components/Select.tsx): the native select is still the
    box; the wrapper only places the chevron over its right padding. ---- */
 .select {

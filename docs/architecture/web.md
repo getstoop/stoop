@@ -1190,8 +1190,10 @@ so they are there signed out. Where the web app shows them:
   stay Stoop's: an installed app is Stoop, whichever server it opens.
 - **The empty home** (`routes/Home.tsx`): "Welcome to <name>" under the
   icon, then the description when there is one.
-- **The login card** (`routes/Login.tsx`): the icon beside the name, the
-  description under it.
+- **The login page** (`routes/Login/`, on the `components/FrontDoor`
+  frame): the nameplate at the left, the icon above the name and the
+  description under it; the invite landing shows the invited space there
+  instead of the description.
 
 `<ServerIcon>` (`components/ServerIcon.tsx`, `.server-icon` in the kit)
 draws the icon, or the name's first letter (`serverInitial`) when there is

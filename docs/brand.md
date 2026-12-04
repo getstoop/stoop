@@ -50,7 +50,7 @@ the app is system-font only (`--font-ui`), `scripts/check-styles.mjs` refuses
 other families, and the CSP is `font-src 'self'`. The proposed wordmark
 (lowercase `stoop`, Rubik SemiBold, tracked −0.035 em) would ship as outlined
 SVG, not a webfont. The login page's `<h1>` is the server's own name, with
-the operator's icon beside it, and the browser tab carries that icon too
+the operator's icon above it, and the browser tab carries that icon too
 (`docs/architecture/web.md` → The server's name, icon and description). The
 mark is the *default* identity there, not a fixed one.
 
@@ -142,8 +142,8 @@ master leaves the tree clean.
 
 ## Not done, on purpose
 
-- The web login card shows no Stoop mark: its `<h1>` is the server's name,
-  beside the server's icon or the name's first letter.
+- The web login page shows no Stoop mark: its `<h1>` is the server's name,
+  under the server's icon or the name's first letter.
 - No OG/social image. That is the website's, when there is one.
 - No DMG background or installer art; electron-builder's defaults carry
   the app icon.

@@ -28,7 +28,7 @@ import StatusNotice from "./StatusNotice";
 // Signing in to a server just added: a password, a login provider, or a
 // new account where the server takes them without an invite. What it
 // offers comes from the server's instance status, as on web's login card
-// (web/src/routes/Login.tsx), and a sign-in is saved for the server here.
+// (web/src/routes/Login/), and a sign-in is saved for the server here.
 // Over the options the server says which it is: its icon, its name and
 // its description, when it has one.
 // Reached from Invite, it carries the invite code, and joins its space

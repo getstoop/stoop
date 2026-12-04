@@ -304,6 +304,7 @@
   .composer-input,
   .message-editor,
   .login-card input,
+  .front-door input,
   .card input,
   .card select,
   .profile-form input,
@@ -592,5 +593,52 @@
 
   .media-preview-next {
     right: 12px;
+  }
+
+  /* The front door stacks: the nameplate becomes a compact header, the
+     panel follows at full width. */
+  .front-door-split {
+    flex-direction: column;
+  }
+
+  .front-door-plate {
+    flex: none;
+    padding: 24px 20px;
+  }
+
+  .front-door-plate-body {
+    gap: 12px;
+  }
+
+  .front-door-id {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .front-door-id .server-icon {
+    --server-icon-size: 48px;
+    border-radius: var(--radius-lg);
+    font-size: var(--text-xl);
+  }
+
+  .front-door-id h1 {
+    font-size: var(--text-xl);
+  }
+
+  .front-door-description {
+    font-size: var(--text-body);
+  }
+
+  .front-door-foot {
+    display: none;
+  }
+
+  .front-door-panel {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    padding: 24px 20px;
+    border-left: none;
+    border-top: 1px solid var(--border);
   }
 }

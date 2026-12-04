@@ -70,20 +70,24 @@ test("registration policy, invites and accounts", async ({ browser }) => {
     "bad code rejected with a clear error",
   ).toHaveText("invite not found");
 
-  // Via the link: code pre-filled and locked; the account lands in the space.
+  // Via the link: the code is not asked for, but it is sent on register;
+  // the account lands in the space.
   await B.goto(link);
   await pastGate(B);
-  await expect(codeField(B), "join link pre-fills the code").toHaveValue(
-    /^[1-9A-HJ-NP-Za-km-z]{10}$/,
-  );
-  await expect(codeField(B), "join link locks the code").toHaveJSProperty(
-    "readOnly",
-    true,
-  );
   await B.locator('input[autocomplete="username"]').fill(`bea${suffix}`);
+  await expect(codeField(B), "a join link's code is not asked for").toHaveCount(
+    0,
+  );
   await B.getByLabel("Password", { exact: true }).fill(password);
   await B.getByLabel("Confirm password").fill(password);
+  const registered = B.waitForRequest((request) =>
+    request.url().endsWith("/Register"),
+  );
   await B.locator('button[type="submit"]').click();
+  expect(
+    (await registered).postDataJSON().inviteCode,
+    "…but the link's code is sent on register",
+  ).toBe(new URL(link, "http://stoop.invalid").pathname.split("/").pop());
   await expect(
     B.locator(".space-name"),
     "invited signup lands in the space",

@@ -1,7 +1,7 @@
 import { type MouseEvent, useState } from "react";
 import { beginDesktopAuth } from "../api/desktopAuth";
 import { isDesktop } from "../api/platform";
-import { useInstanceStatus } from "../api/queries";
+import { useLoadedInstanceStatus } from "../api/queries";
 
 // "Continue with X" buttons on the login and setup cards. Plain anchors:
 // the flow is server-side redirects (COOP forbids popup flows), and the
@@ -27,7 +27,7 @@ export function LoginProviders({
   // The provider ids to offer, when not every configured one.
   only?: string[];
 }) {
-  const { data: status } = useInstanceStatus();
+  const { data: status } = useLoadedInstanceStatus();
   const [error, setError] = useState<string | null>(null);
   const providers = (status?.loginProviders ?? []).filter(
     (p) => !only || only.includes(p.id),

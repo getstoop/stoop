@@ -129,7 +129,9 @@ export const test = base.extend<{ fresh: undefined }>({
 // visible: below 768px the rail is a drawer.
 export async function live(page: Page) {
   await page
-    .locator(".status-icon.connected, .login-card, .open-in-app button")
+    .locator(
+      ".status-icon.connected, .login-card, .front-door, .open-in-app button",
+    )
     .first()
     .waitFor({ state: "attached" });
 }
@@ -159,7 +161,9 @@ export async function pastGate(page: Page) {
   // straight after a goto races the React mount and walks past a gate
   // that had not rendered yet.
   await page
-    .locator(".open-in-app button, .app-shell, .login-card, .centered")
+    .locator(
+      ".open-in-app button, .app-shell, .login-card, .front-door, .centered",
+    )
     .first()
     .waitFor({ state: "visible", timeout: 10_000 })
     .catch(() => {});

@@ -1,29 +1,30 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
-import { authClient } from "../api/clients";
-import { passwordMismatch } from "../api/confirmPassword";
-import { errorText, isSignedOut } from "../api/errors";
-import { parseInviteCode } from "../api/invites";
-import { loginErrorText } from "../api/loginErrors";
+import { authClient } from "../../api/clients";
+import { passwordMismatch } from "../../api/confirmPassword";
+import { isSignedOut } from "../../api/errors";
+import { parseInviteCode } from "../../api/invites";
+import { loginErrorText } from "../../api/loginErrors";
 import {
   forgotLinkShown,
   passwordFormShown,
   resetOffered,
-} from "../api/passwordReset";
-import { useInstanceStatus, useInvitePreview, useMe } from "../api/queries";
-import { safeRedirect } from "../api/safeRedirect";
-import { Field } from "../components/Field";
-import { LoginProviders } from "../components/LoginProviders";
-import { ServerIcon } from "../components/ServerIcon";
-import { SpaceIcon } from "../components/SpaceIcon";
-import { roleLabel } from "../core/permissions";
-import type { InvitePreview } from "../gen/stoop/chat/v1/invite_pb";
+} from "../../api/passwordReset";
+import { useInstanceStatus, useInvitePreview, useMe } from "../../api/queries";
+import { safeRedirect } from "../../api/safeRedirect";
+import { Field } from "../../components/Field";
+import { FrontDoor } from "../../components/FrontDoor";
+import { LoginProviders } from "../../components/LoginProviders";
+import { PasswordInput } from "../../components/PasswordInput";
 import {
   PasswordSignIn,
   RegistrationPolicy,
-} from "../gen/stoop/instance/v1/instance_pb";
-import { useFieldErrors } from "../hooks/useFieldErrors";
+} from "../../gen/stoop/instance/v1/instance_pb";
+import { useFieldErrors } from "../../hooks/useFieldErrors";
+import { inviteCodeFieldShown, type LoginMode, loginHeading } from "./heading";
+import { InviteAside } from "./InviteAside";
+import { InviteChoice } from "./InviteChoice";
 
 // Set once a login succeeds in this browser, so the next invite landing
 // here leads with "log in" instead of "create an account". Client-side
@@ -57,13 +58,15 @@ export function LoginPage() {
   );
   const [typedCode, setTypedCode] = useState("");
   const inviteCode = linkCode || typedCode;
-  const [mode, setMode] = useState<"login" | "register">(
+  const [mode, setMode] = useState<LoginMode>(
     invited && !hasLoggedInHere() ? "register" : "login",
   );
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   // Typed only when creating an account; never sent.
   const [confirm, setConfirm] = useState("");
+  // One Show/Hide reveals the password and its confirmation together.
+  const [passwordShown, setPasswordShown] = useState(false);
   // A provider sign-in that failed lands back here with ?error=<code>.
   const [providerError, setProviderError] = useState<string | null>(
     errorCode ? loginErrorText(errorCode) : null,
@@ -86,7 +89,11 @@ export function LoginPage() {
   // A fresh instance has no one to log in as: walk the visitor through
   // first-run setup instead.
   if (statusLoading) {
-    return <div className="login-page muted">Loading…</div>;
+    return (
+      <FrontDoor>
+        <p className="front-door-form muted">Loading…</p>
+      </FrontDoor>
+    );
   }
   if (status?.needsSetup) {
     return <Navigate to="/setup" replace />;
@@ -120,7 +127,7 @@ export function LoginPage() {
 
   // The second password and whatever the last submit said belong to the
   // form being left.
-  const switchMode = (next: "login" | "register") => {
+  const switchMode = (next: LoginMode) => {
     if (next === mode) return;
     setMode(next);
     setConfirm("");
@@ -175,45 +182,17 @@ export function LoginPage() {
   };
 
   return (
-    <div className="login-page">
-      <form className="login-card" ref={form.formRef} onSubmit={submit}>
-        <div className="login-server">
-          {status && (
-            <ServerIcon
-              name={status.instanceName}
-              fileId={status.instanceIconFileId}
-            />
-          )}
-          <h1>{status?.instanceName || "Stoop"}</h1>
-        </div>
-        {status?.instanceDescription && (
-          <p className="login-description">{status.instanceDescription}</p>
-        )}
-        {/* The card names the space, so the line above it only has to
-            say what kind of thing this is; the next step goes under the
-            card, where the buttons that take it are. */}
-        <p className="login-subtitle">
-          {invited && !inviteError
-            ? "You've been invited to a space on someone's stoop."
-            : mode === "login"
-              ? "Welcome back."
-              : "Pull up a seat."}
-        </p>
-        {invited &&
-          (inviteError ? (
-            <p className="error" role="alert">
-              {errorText(inviteError)}
-            </p>
-          ) : (
-            preview && <InviteHero preview={preview} code={linkCode} />
-          ))}
-        {invited && !inviteError && (
-          <p className="login-subtitle invite-next">
-            {effectiveMode === "register"
-              ? "Create an account to join."
-              : "Log in to join."}
-          </p>
-        )}
+    <FrontDoor
+      aside={
+        invited ? (
+          <InviteAside preview={preview} error={inviteError} code={linkCode} />
+        ) : undefined
+      }
+    >
+      <form className="front-door-form" ref={form.formRef} onSubmit={submit}>
+        <h2 className="front-door-heading">
+          {loginHeading(effectiveMode, invited, !!inviteError)}
+        </h2>
         <LoginProviders
           redirect={safeRedirect(redirect)}
           invite={invited ? inviteCode : undefined}
@@ -222,13 +201,13 @@ export function LoginPage() {
         {!showPasswordForm && (
           <>
             {error && (
-              <p className="error" role="alert">
+              <p className="error front-door-error" role="alert">
                 {error}
               </p>
             )}
             {passwordSignIn === PasswordSignIn.ADMINS && (
               <Link
-                className="link"
+                className="link front-door-aside-link"
                 to="/login"
                 search={{ redirect, password: "1" }}
               >
@@ -238,30 +217,11 @@ export function LoginPage() {
           </>
         )}
         {showPasswordForm && invited && (
-          <fieldset className="invite-choice" aria-label="New or returning?">
-            {canRegister && (
-              <button
-                type="button"
-                data-mode="register"
-                className={effectiveMode === "register" ? "active" : ""}
-                aria-pressed={effectiveMode === "register"}
-                onClick={() => switchMode("register")}
-              >
-                <strong>I'm new here</strong>
-                <span>Create an account</span>
-              </button>
-            )}
-            <button
-              type="button"
-              data-mode="login"
-              className={effectiveMode === "login" ? "active" : ""}
-              aria-pressed={effectiveMode === "login"}
-              onClick={() => switchMode("login")}
-            >
-              <strong>I already have an account</strong>
-              <span>Log in with it</span>
-            </button>
-          </fieldset>
+          <InviteChoice
+            mode={effectiveMode}
+            canRegister={canRegister}
+            onChoose={switchMode}
+          />
         )}
         {showPasswordForm && (
           <>
@@ -284,8 +244,9 @@ export function LoginPage() {
                 )
               }
             >
-              <input
-                type="password"
+              <PasswordInput
+                shown={passwordShown}
+                onToggle={() => setPasswordShown((shown) => !shown)}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete={
@@ -299,7 +260,7 @@ export function LoginPage() {
             {effectiveMode === "register" && (
               <Field label="Confirm password" error={form.errors.confirm}>
                 <input
-                  type="password"
+                  type={passwordShown ? "text" : "password"}
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
                   autoComplete="new-password"
@@ -307,12 +268,16 @@ export function LoginPage() {
                 />
               </Field>
             )}
-            {effectiveMode === "register" && (codeRequired || invited) && (
+            {inviteCodeFieldShown({
+              mode: effectiveMode,
+              codeRequired,
+              invited,
+              linkCode,
+            }) && (
               <Field label="Invite code" error={form.errors.inviteCode}>
                 <input
                   value={inviteCode}
                   onChange={(e) => setTypedCode(e.target.value)}
-                  readOnly={linkCode !== ""}
                   placeholder="From the person who invited you"
                   required={codeRequired}
                   autoComplete="off"
@@ -320,7 +285,7 @@ export function LoginPage() {
               </Field>
             )}
             {error && (
-              <p className="error" role="alert">
+              <p className="error front-door-error" role="alert">
                 {error}
               </p>
             )}
@@ -335,66 +300,34 @@ export function LoginPage() {
             </button>
             {invited ? (
               !canRegister && (
-                <p className="muted small">
+                <p className="muted small front-door-note">
                   This server isn't accepting new accounts; log in with the one
                   you have.
                 </p>
               )
             ) : canRegister ? (
-              <button
-                type="button"
-                className="link"
-                onClick={() =>
-                  switchMode(mode === "login" ? "register" : "login")
-                }
-              >
-                {mode === "login"
-                  ? "New here? Create an account"
-                  : "Already have an account? Log in"}
-              </button>
+              <p className="front-door-switch">
+                <span>
+                  {mode === "login" ? "New here?" : "Already have an account?"}
+                </span>
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() =>
+                    switchMode(mode === "login" ? "register" : "login")
+                  }
+                >
+                  {mode === "login" ? "Create an account" : "Log in"}
+                </button>
+              </p>
             ) : (
-              <p className="muted small">
+              <p className="muted small front-door-note">
                 This server isn't accepting new accounts.
               </p>
             )}
           </>
         )}
       </form>
-    </div>
-  );
-}
-
-// What the code is an invitation to, from the server rather than the
-// link: the space's face, its size, and the role redeeming it grants
-// (member, unless an older invite still grants admin).
-function InviteHero({
-  preview,
-  code,
-}: {
-  preview: InvitePreview;
-  code: string;
-}) {
-  return (
-    <div className="invite-hero">
-      <header className="invite-hero-head">
-        <span className="space-pill static" aria-hidden="true">
-          <SpaceIcon
-            name={preview.spaceName}
-            fileId={preview.spaceIconFileId}
-            inviteCode={code}
-          />
-        </span>
-        <div>
-          <strong>{preview.spaceName}</strong>
-          <p className="muted small">
-            {preview.memberCount} member{preview.memberCount === 1 ? "" : "s"} ·
-            you'll join as {roleLabel(preview.role)}
-          </p>
-        </div>
-      </header>
-      {preview.spaceDescription && (
-        <p className="muted small">{preview.spaceDescription}</p>
-      )}
-    </div>
+    </FrontDoor>
   );
 }
