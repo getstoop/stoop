@@ -16,9 +16,10 @@ const SUBTITLE: Record<Exclude<SharedLinkKind, "">, string> = {
 // What a shared link lands on in a browser: the app, or here. It does
 // nothing with the link — the path is a string on its way somewhere else
 // — so it never redeems an invite or marks a channel read, and a dead
-// link still fails where it always did, on the page that handles it. The
-// one thing it asks the server is the public instance status, for the
-// frame's nameplate: whose server this is, never what the link leads to.
+// link still fails where it always did, on the page that handles it. For
+// the frame's nameplate it asks the server only for its public identity
+// (the instance status and, if it has one, its icon): whose server this
+// is, never anything about the link.
 // docs/architecture/desktop.md → Deep links.
 export function LinkHandoff({
   path,
