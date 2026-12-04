@@ -92,28 +92,25 @@ export function VoiceActions({
         {camera}
         <DeviceMenu kind="videoinput" named={!row} />
       </div>
-      {canShareScreen() && (
-        <>
-          {divider}
-          <button
-            type="button"
-            className={`icon-button video ${screenOn ? "live" : ""}`}
-            aria-pressed={screenOn}
-            aria-label={screenOn ? "Stop sharing" : "Share your screen"}
-            title={screenOn ? "Stop sharing" : "Share your screen"}
-            disabled={!connected}
-            onClick={() => toggleScreenShare()}
-          >
-            <ScreenIcon off={!screenOn} />
-          </button>
-        </>
-      )}
       {divider}
       <div className="voice-pair">
         {mic}
         <DeviceMenu kind="audioinput" named={!row} />
       </div>
       {divider}
+      {canShareScreen() && (
+        <button
+          type="button"
+          className={`icon-button video ${screenOn ? "live" : ""}`}
+          aria-pressed={screenOn}
+          aria-label={screenOn ? "Stop sharing" : "Share your screen"}
+          title={screenOn ? "Stop sharing" : "Share your screen"}
+          disabled={!connected}
+          onClick={() => toggleScreenShare()}
+        >
+          <ScreenIcon off={!screenOn} />
+        </button>
+      )}
       <button
         type="button"
         className={`icon-button ${deafened ? "on" : ""}`}

@@ -603,9 +603,9 @@ test("voice channels, the stage, and who is in them", async ({
   ).toHaveCount(1);
 
   // The stage bar's dividers part each button-and-caret pair, the
-  // hang-up stands apart, and the single buttons between sit together:
-  // the share alone between the camera and the mic, then deafen, the
-  // volume (one button, no speaker caret), chat and full screen.
+  // hang-up stands apart, and the single buttons sit together: the
+  // share, deafen, the volume (one button, no speaker caret), chat and
+  // full screen, with no divider between the share and deafen.
   await expect
     .poll(
       () =>
@@ -625,16 +625,15 @@ test("voice channels, the stage, and who is in them", async ({
         ),
       {
         message:
-          "the stage bar reads [cam v] | [share] | [mic v] | [deafen] [vol] [chat] [full] | [hang up]",
+          "the stage bar reads [cam v] | [mic v] | [share] [deafen] [vol] [chat] [full] | [hang up]",
       },
     )
     .toEqual([
       "pair",
       "|",
-      "Share your screen",
-      "|",
       "pair",
       "|",
+      "Share your screen",
       "Deafen",
       "volume",
       "Hide chat",
@@ -814,10 +813,10 @@ test("voice channels, the stage, and who is in them", async ({
           ),
         ),
       {
-        message: "the sidebar reads [cam|^] [share] [mic|^] [deafen] [vol]",
+        message: "the sidebar reads [cam|^] [mic|^] [share] [deafen] [vol]",
       },
     )
-    .toEqual(["pair", "Share your screen", "pair", "Deafen", "volume"]);
+    .toEqual(["pair", "pair", "Share your screen", "Deafen", "volume"]);
   const fit = await A.evaluate(() => {
     const row = document.querySelector(".voice-bar .voice-actions");
     if (!row) throw new Error("the sidebar has no tile row");

@@ -82,7 +82,7 @@ below); there is no speaker caret, and the volume is one button. In the
 sidebar the tiles read
 
 ```
-[cam|^] [share] [mic|^] [deafen] [vol]
+[cam|^] [mic|^] [share] [deafen] [vol]
 ```
 
 the camera and the mic each a 36px tile joined to a 20px caret past a
@@ -207,15 +207,16 @@ drawn only in the row layout): each button-and-caret pair stands alone,
 the hang-up stands apart, and the single buttons between sit together:
 
 ```
-[cam v] | [share] | [mic v] | [deafen] [vol] [chat] [full] | [hang up]
+[cam v] | [mic v] | [share] [deafen] [vol] [chat] [full] | [hang up]
 ```
 
-In a pair the button has no right padding and the caret no left, so the
-chevron sits a few pixels from its glyph; the caret's 24px target
-extends to its right, toward the divider.
+In a pair the button has no right padding and the caret only 4px on its
+left, so the chevron sits close to its glyph; the caret carries the
+button's 12px on its right, so the pair sits centred between its
+dividers, and its target is 28px wide.
 
-Without screen share (phones) the share button and its divider are
-gone. On a phone (`mobile.css`) the buttons are narrower so the row fits
+Without screen share (phones) the share button is gone and deafen
+leads the singles. On a phone (`mobile.css`) the buttons are narrower so the row fits
 a 360px screen.
 
 ## Leaving, when it isn't your idea
