@@ -172,7 +172,7 @@ app does not special-case them:
   - **A page on this server.** The web app takes the click itself and
     routes there in place (`api/ownLinks.ts`, `hooks/useOwnLinks.ts`),
     so nothing reloads and a call carries on. A click with a modifier
-    held still opens outside.
+    held still opens outside, as does an address no route matches.
   - **A page on another server in the app's list.** The shell switches
     to that server and loads the path there, as it does for a
     `stoop://open` link; it leaves the link to the browser while a call

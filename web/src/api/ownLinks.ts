@@ -8,8 +8,8 @@
 // docs/architecture/desktop.md → External links.
 
 // What the server answers that is not a page of this app: files, sign-in
-// legs, webhooks and its own endpoints. The shell keeps the same list
-// (the desktop repository's src/main/deeplink.ts).
+// legs, webhooks and its own endpoints. The shell keeps a list like it
+// for links between servers.
 const NOT_PAGES =
   /^\/(auth|files|hooks|livekit|healthz|ready|ws|metrics|version)(\/|$)/;
 
