@@ -1,4 +1,5 @@
 import {
+  canChooseOutput,
   canShareScreen,
   leaveVoice,
   toggleCamera,
@@ -6,6 +7,7 @@ import {
   toggleMute,
 } from "../api/voice";
 import { useVoiceStore } from "../stores/voice";
+import { DeviceMenu } from "./DeviceMenu";
 import { ScreenShareMenu } from "./ScreenShareMenu";
 import { CameraIcon, HangUpIcon, HeadphonesIcon, MicIcon } from "./VoiceIcons";
 import { VoiceVolume } from "./VoiceVolume";
@@ -17,8 +19,13 @@ import { VoiceVolume } from "./VoiceVolume";
 // have drifted the first time one of them gained a state.
 //
 // `layout` is the arrangement. "row" is the stage's pill of icon
-// buttons, with the `extras` that only exist there (devices, hide chat,
-// full screen) after the toggles and the hang-up always last. "tiles" is the
+// buttons, with the `extras` that only exist there (hide chat, full
+// screen) after the toggles and the hang-up always last. There the
+// camera, the mic and the volume carry a caret that picks the device
+// (DeviceMenu), as the share always does (ScreenShareMenu), and thin
+// dividers part each button-and-caret pair from what is beside it; the
+// volume's caret, the speaker, only where the output can be chosen. The
+// sidebar lists its devices as rows instead (DeviceList). "tiles" is the
 // sidebar's grid of equal tiles, where Disconnect is not among them: the
 // bar draws its own, apart, as the one action that ends the call.
 export function VoiceActions({
@@ -34,30 +41,71 @@ export function VoiceActions({
   // Camera and screen need a room to publish into; mute, deafen and
   // hang up are ours to press while the join is still in flight.
   const connected = useVoiceStore((s) => s.connection?.status === "connected");
+  const row = layout === "row";
+  const speaker = row && canChooseOutput();
+  const divider = row ? (
+    <span className="voice-divider" aria-hidden="true" />
+  ) : null;
+
+  const camera = (
+    <button
+      type="button"
+      className={`icon-button video ${cameraOn ? "live" : ""}`}
+      aria-pressed={cameraOn}
+      aria-label={cameraOn ? "Turn camera off" : "Turn camera on"}
+      title={cameraOn ? "Turn camera off" : "Turn camera on"}
+      disabled={!connected}
+      onClick={() => toggleCamera()}
+    >
+      <CameraIcon off={!cameraOn} />
+    </button>
+  );
+  const mic = (
+    <button
+      type="button"
+      className={`icon-button ${muted ? "on" : ""}`}
+      aria-pressed={muted}
+      aria-label={muted ? "Unmute" : "Mute"}
+      title={muted ? "Unmute" : "Mute"}
+      onClick={() => toggleMute()}
+    >
+      <MicIcon off={muted} />
+    </button>
+  );
   return (
     <div className={`voice-actions ${layout}`}>
-      <button
-        type="button"
-        className={`icon-button video ${cameraOn ? "live" : ""}`}
-        aria-pressed={cameraOn}
-        aria-label={cameraOn ? "Turn camera off" : "Turn camera on"}
-        title={cameraOn ? "Turn camera off" : "Turn camera on"}
-        disabled={!connected}
-        onClick={() => toggleCamera()}
-      >
-        <CameraIcon off={!cameraOn} />
-      </button>
-      {canShareScreen() && <ScreenShareMenu />}
-      <button
-        type="button"
-        className={`icon-button ${muted ? "on" : ""}`}
-        aria-pressed={muted}
-        aria-label={muted ? "Unmute" : "Mute"}
-        title={muted ? "Unmute" : "Mute"}
-        onClick={() => toggleMute()}
-      >
-        <MicIcon off={muted} />
-      </button>
+      {row ? (
+        <div className="voice-pair">
+          {camera}
+          <DeviceMenu
+            kind="videoinput"
+            enabled={cameraOn}
+            offNote="Turn the camera on to choose one."
+          />
+        </div>
+      ) : (
+        camera
+      )}
+      {canShareScreen() && (
+        <>
+          {divider}
+          <ScreenShareMenu />
+        </>
+      )}
+      {divider}
+      {row ? (
+        <div className="voice-pair">
+          {mic}
+          <DeviceMenu
+            kind="audioinput"
+            enabled={connected}
+            offNote="Not connected."
+          />
+        </div>
+      ) : (
+        mic
+      )}
+      {divider}
       <button
         type="button"
         className={`icon-button ${deafened ? "on" : ""}`}
@@ -68,10 +116,26 @@ export function VoiceActions({
       >
         <HeadphonesIcon off={deafened} />
       </button>
-      <VoiceVolume />
-      {layout === "row" && (
+      {speaker ? (
+        <>
+          {divider}
+          <div className="voice-pair">
+            <VoiceVolume />
+            <DeviceMenu
+              kind="audiooutput"
+              enabled={connected}
+              offNote="Not connected."
+            />
+          </div>
+          {divider}
+        </>
+      ) : (
+        <VoiceVolume />
+      )}
+      {row && (
         <>
           {extras}
+          {divider}
           <button
             type="button"
             className="icon-button danger"
