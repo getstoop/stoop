@@ -4,16 +4,10 @@ import {
   toggleCamera,
   toggleDeafen,
   toggleMute,
-  toggleScreenShare,
 } from "../api/voice";
 import { useVoiceStore } from "../stores/voice";
-import {
-  CameraIcon,
-  HangUpIcon,
-  HeadphonesIcon,
-  MicIcon,
-  ScreenIcon,
-} from "./VoiceIcons";
+import { ScreenShareMenu } from "./ScreenShareMenu";
+import { CameraIcon, HangUpIcon, HeadphonesIcon, MicIcon } from "./VoiceIcons";
 import { VoiceVolume } from "./VoiceVolume";
 
 // The voice controls themselves — camera, screen, mic, deafen, volume.
@@ -37,7 +31,6 @@ export function VoiceActions({
   const muted = useVoiceStore((s) => s.muted);
   const deafened = useVoiceStore((s) => s.deafened);
   const cameraOn = useVoiceStore((s) => s.cameraOn);
-  const screenOn = useVoiceStore((s) => s.screenOn);
   // Camera and screen need a room to publish into; mute, deafen and
   // hang up are ours to press while the join is still in flight.
   const connected = useVoiceStore((s) => s.connection?.status === "connected");
@@ -54,19 +47,7 @@ export function VoiceActions({
       >
         <CameraIcon off={!cameraOn} />
       </button>
-      {canShareScreen() && (
-        <button
-          type="button"
-          className={`icon-button video ${screenOn ? "live" : ""}`}
-          aria-pressed={screenOn}
-          aria-label={screenOn ? "Stop sharing" : "Share your screen"}
-          title={screenOn ? "Stop sharing" : "Share your screen"}
-          disabled={!connected}
-          onClick={() => toggleScreenShare()}
-        >
-          <ScreenIcon off={!screenOn} />
-        </button>
-      )}
+      {canShareScreen() && <ScreenShareMenu />}
       <button
         type="button"
         className={`icon-button ${muted ? "on" : ""}`}
