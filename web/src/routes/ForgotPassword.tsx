@@ -5,6 +5,7 @@ import { errorText, fieldError } from "../api/errors";
 import { emailAddressError, resetOffered } from "../api/passwordReset";
 import { useInstanceStatus } from "../api/queries";
 import { Field } from "../components/Field";
+import { FrontDoor } from "../components/FrontDoor";
 import { PasswordSignIn } from "../gen/stoop/instance/v1/instance_pb";
 import { useFieldErrors } from "../hooks/useFieldErrors";
 
@@ -42,17 +43,23 @@ export function ForgotPasswordPage() {
     }
   };
 
+  // Inside the frame like every other state, so its nameplate (which
+  // reads the status too) stays mounted from loading to a failed read;
+  // remounting it would refetch, and a failure would loop back here.
   if (isLoading) {
-    return <div className="login-page muted">Loading…</div>;
+    return (
+      <FrontDoor>
+        <p className="front-door-form muted">Loading…</p>
+      </FrontDoor>
+    );
   }
 
   if (sentTo !== null) {
     return (
-      <div className="login-page">
-        <div className="login-card">
-          <h1>{instanceName}</h1>
-          <p className="login-lead">Check your email.</p>
-          <p className="login-subtitle">
+      <FrontDoor>
+        <div className="front-door-form">
+          <h2 className="front-door-heading">Check your email.</h2>
+          <p className="password-reset-text">
             If an account on {instanceName} has the address {sentTo}, we've sent
             it a link. It works for an hour.
           </p>
@@ -60,28 +67,24 @@ export function ForgotPasswordPage() {
             No email? Check spam, or ask an admin of {instanceName} to reset
             your password.
           </p>
-          <Link className="link" to="/login">
-            Back to sign in
-          </Link>
+          <BackToSignIn />
         </div>
-      </div>
+      </FrontDoor>
     );
   }
 
   // Only when there is nothing to show: a failed re-read keeps the form.
   if (statusError && !status) {
     return (
-      <div className="login-page">
-        <div className="login-card">
-          <h1>{instanceName}</h1>
-          <p className="error" role="alert">
+      <FrontDoor>
+        <div className="front-door-form">
+          <h2 className="front-door-heading">Forgot your password?</h2>
+          <p className="error front-door-error" role="alert">
             {errorText(statusError)}
           </p>
-          <Link className="link" to="/login">
-            Back to sign in
-          </Link>
+          <BackToSignIn />
         </div>
-      </div>
+      </FrontDoor>
     );
   }
 
@@ -92,33 +95,31 @@ export function ForgotPasswordPage() {
     )
   ) {
     return (
-      <div className="login-page">
-        <div className="login-card">
-          <h1>{instanceName}</h1>
-          <p className="login-subtitle">
+      <FrontDoor>
+        <div className="front-door-form">
+          <h2 className="front-door-heading">Forgot your password?</h2>
+          <p className="password-reset-text">
             This server can't send password reset links. Ask an admin of{" "}
             {instanceName} to reset your password.
           </p>
-          <Link className="link" to="/login">
-            Back to sign in
-          </Link>
+          <BackToSignIn />
         </div>
-      </div>
+      </FrontDoor>
     );
   }
 
   return (
-    <div className="login-page">
+    <FrontDoor>
       <form
-        className="login-card"
+        className="front-door-form"
         ref={form.formRef}
         onSubmit={submit}
         noValidate
       >
-        <h1>{instanceName}</h1>
-        <p className="login-subtitle">
-          Forgot your password? Enter your account's email address and we'll
-          send you a link to set a new one.
+        <h2 className="front-door-heading">Forgot your password?</h2>
+        <p className="password-reset-text">
+          Enter your account's email address and we'll send you a link to set a
+          new one.
         </p>
         <Field label="Email address" error={form.errors.email}>
           <input
@@ -130,17 +131,24 @@ export function ForgotPasswordPage() {
           />
         </Field>
         {(refusal ?? form.formError) && (
-          <p className="error" role="alert">
+          <p className="error front-door-error" role="alert">
             {refusal ?? form.formError}
           </p>
         )}
         <button type="submit" className="primary" disabled={busy}>
           {busy ? "Sending…" : "Send reset link"}
         </button>
-        <Link className="link" to="/login">
-          Back to sign in
-        </Link>
+        <BackToSignIn />
       </form>
-    </div>
+    </FrontDoor>
+  );
+}
+
+// The way out of every state of this page.
+function BackToSignIn() {
+  return (
+    <Link className="link front-door-aside-link" to="/login">
+      Back to sign in
+    </Link>
   );
 }
