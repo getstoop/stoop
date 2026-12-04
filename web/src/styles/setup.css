@@ -221,6 +221,15 @@
   min-height: 44px;
 }
 
+/* "Set up" fills its row's height and reaches its right edge, so the
+   whole end of the row is the target; the row stays 44px. */
+.setup-step .setup-summary-action {
+  align-self: stretch;
+  min-height: 44px;
+  margin: -8px -12px -8px auto;
+  padding: 0 12px;
+}
+
 /* Server admin's parts, at the panel's size: a switch row (Tailscale),
    a select and the test email's address and button (email). */
 .setup-step .reach-check {
