@@ -2,7 +2,7 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useChannelItems, useOpenView } from "../../api/channelLog";
 import { channelNameText, isAnnouncement } from "../../api/channels";
-import { useChannelRecord, useDirectMessages, usePeople } from "../../api/dms";
+import { useChannelRecord, useDirectMessages } from "../../api/dms";
 import { useMe, useSpaces } from "../../api/queries";
 import { joinVoice } from "../../api/voice";
 import { ChannelGlyph } from "../../components/ChannelGlyph";
@@ -18,32 +18,14 @@ import { canPost, canStartThreads } from "../../core/permissions";
 import { ChannelKind } from "../../gen/stoop/chat/v1/channel_pb";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { useMarkChannelRead } from "../../hooks/useMarkChannelRead";
-import { useConnectionStore } from "../../stores/connection";
 import { useVoiceStore } from "../../stores/voice";
 import { DMTitle } from "../DirectMessages/DMTitle";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 import { PostingClosed } from "./PostingClosed";
+import { TypingIndicator } from "./TypingIndicator";
 import { useRestoredQuote } from "./useRestoredQuote";
-
-const CHAT_HIDDEN_KEY = "stoop.voiceChatHidden";
-
-function loadChatHidden(): boolean {
-  try {
-    return localStorage.getItem(CHAT_HIDDEN_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function saveChatHidden(hidden: boolean): boolean {
-  try {
-    localStorage.setItem(CHAT_HIDDEN_KEY, hidden ? "1" : "0");
-  } catch {
-    // fine
-  }
-  return hidden;
-}
+import { useVoiceChat } from "./useVoiceChat";
 
 export function ChannelView() {
   const params = useParams({ strict: false }) as {
@@ -134,18 +116,21 @@ export function ChannelView() {
     setDivider({ channelId, afterId: channel.lastReadMessageId });
   }
   useMarkChannelRead(spaceId, channelId);
-  // In this voice channel: its stage sits above the chat from the moment
+  // In this voice channel: its stage shows from the moment
   // the join starts and stays for as long as we're in it, whatever the
   // status — connecting, connected, or failed. The stage itself says
   // which (VoiceStage).
   const onStage = useVoiceStore((s) => s.connection?.channelId === channelId);
-  // Hiding the chat hands the whole pane to the video; the choice is
-  // kept per browser (the toggle lives on the stage, VoiceStage) and
-  // only ever applies while we're on a stage — a text channel always
-  // has its timeline.
-  const [chatHidden, setChatHidden] = useState(loadChatHidden);
   const stage = channel?.kind === ChannelKind.VOICE && onStage;
-  const hideChat = stage && chatHidden;
+  // On a wide screen the stage has the pane and the chat moves to the
+  // side panel; on a phone it stays under the stage unless hidden. A
+  // text channel always has its timeline.
+  const { inPanel, chatHidden, toggleChat } = useVoiceChat(
+    stage,
+    spaceId,
+    channelId,
+  );
+  const hideChat = stage && (inPanel || chatHidden);
   // The message being replied to, if any; cleared on send or Esc.
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -187,8 +172,9 @@ export function ChannelView() {
         <VoiceStage
           spaceId={spaceId}
           channelId={channelId}
+          fill={hideChat}
           chatHidden={chatHidden}
-          onToggleChat={() => setChatHidden(saveChatHidden(!chatHidden))}
+          onToggleChat={toggleChat}
         />
       )}
       {!hideChat && (
@@ -235,36 +221,6 @@ export function ChannelView() {
         </>
       )}
     </main>
-  );
-}
-
-// "bea is typing…" under the composer, so it never covers the newest
-// rows — names resolved from the members list.
-function TypingIndicator({
-  channelId,
-  spaceId,
-}: {
-  channelId: string;
-  spaceId: string;
-}) {
-  const typing = useConnectionStore((s) => s.typing[channelId]);
-  const members = usePeople(spaceId, channelId);
-  const names = Object.keys(typing ?? {})
-    .map((id) => members?.find((m) => m.userId === id))
-    .filter((m): m is NonNullable<typeof m> => !!m)
-    .map((m) => m.displayName || m.username);
-  const label =
-    names.length === 0
-      ? ""
-      : names.length === 1
-        ? `${names[0]} is typing…`
-        : names.length === 2
-          ? `${names[0]} and ${names[1]} are typing…`
-          : "Several people are typing…";
-  return (
-    <div className="typing-indicator" aria-live="polite">
-      {label && <span>{label}</span>}
-    </div>
   );
 }
 

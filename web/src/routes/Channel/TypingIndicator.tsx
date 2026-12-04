@@ -1,0 +1,32 @@
+import { usePeople } from "../../api/dms";
+import { useConnectionStore } from "../../stores/connection";
+
+// "bea is typing…" under the composer, so it never covers the newest
+// rows — names resolved from the members list.
+export function TypingIndicator({
+  channelId,
+  spaceId,
+}: {
+  channelId: string;
+  spaceId: string;
+}) {
+  const typing = useConnectionStore((s) => s.typing[channelId]);
+  const members = usePeople(spaceId, channelId);
+  const names = Object.keys(typing ?? {})
+    .map((id) => members?.find((m) => m.userId === id))
+    .filter((m): m is NonNullable<typeof m> => !!m)
+    .map((m) => m.displayName || m.username);
+  const label =
+    names.length === 0
+      ? ""
+      : names.length === 1
+        ? `${names[0]} is typing…`
+        : names.length === 2
+          ? `${names[0]} and ${names[1]} are typing…`
+          : "Several people are typing…";
+  return (
+    <div className="typing-indicator" aria-live="polite">
+      {label && <span>{label}</span>}
+    </div>
+  );
+}
