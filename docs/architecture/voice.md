@@ -215,6 +215,15 @@ left, so the chevron sits close to its glyph; the caret carries the
 button's 12px on its right, so the pair sits centred between its
 dividers, and its target is 28px wide.
 
+A hover in the stage bar is a capsule drawn inside the button, 6px in
+from the bar's top and bottom and 2px from its neighbours (6px from the
+pill's ends, concentric with them), so every button keeps the bar's full
+height as its target. A pair is one capsule: hovering or focusing
+either half washes the whole pair faintly (`--on-video-hover-faint`),
+and the half under the pointer, or an open caret, adds the full
+`--on-video-hover` over its own half. The sidebar's tiles are opaque
+segments split by a hairline and keep their own per-tile hover.
+
 Without screen share (phones) the share button is gone and deafen
 leads the singles. On a phone (`mobile.css`) the buttons are narrower so the row fits
 a 360px screen.

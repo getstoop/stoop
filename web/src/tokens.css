@@ -104,6 +104,9 @@
 :root {
   --on-video-fill: rgba(0, 0, 0, 0.85);
   --on-video-hover: rgba(255, 255, 255, 0.1);
+  /* The whole of a button-and-caret pair while either half is hovered;
+     the half under the pointer adds --on-video-hover on top. */
+  --on-video-hover-faint: rgba(255, 255, 255, 0.05);
   --on-video-text: #e6e7ea;
   --on-video-ok: #7ad39a;
   --on-video-danger: #ff8a80;
