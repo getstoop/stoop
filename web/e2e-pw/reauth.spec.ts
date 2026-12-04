@@ -32,7 +32,7 @@ test("confirming it's you before account changes", async ({ browser }) => {
   await field.fill("not the password");
   await P.getByRole("button", { name: "Confirm" }).click();
   await expect(
-    P.locator(".login-card .error, .login-card .field-error").first(),
+    P.locator(".front-door-form .error, .front-door-form .field-error").first(),
     "a wrong password says only that it didn't work",
   ).toHaveText("Couldn't confirm it's you. Try again.");
 

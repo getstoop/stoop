@@ -7,7 +7,9 @@ import { CONFIRM_FAILED } from "../api/loginErrors";
 import { useIdentities, useInstanceStatus, useMe } from "../api/queries";
 import { safeRedirect } from "../api/safeRedirect";
 import { Field } from "../components/Field";
+import { FrontDoor } from "../components/FrontDoor";
 import { LoginProviders } from "../components/LoginProviders";
+import { PasswordInput } from "../components/PasswordInput";
 import { useFieldErrors } from "../hooks/useFieldErrors";
 
 // "Confirm it's you": signing in again without signing out, before a
@@ -35,7 +37,12 @@ export function ConfirmPage() {
     return <Navigate to="/login" search={{ redirect: target }} replace />;
   }
   if (!me || !status || !identities) {
-    return <div className="login-page muted">Loading…</div>;
+    // Inside the frame, so the nameplate mounts once (FrontDoor).
+    return (
+      <FrontDoor>
+        <p className="front-door-form muted">Loading…</p>
+      </FrontDoor>
+    );
   }
   const linked = identities.map((i) => i.provider);
 
@@ -57,15 +64,14 @@ export function ConfirmPage() {
   };
 
   return (
-    <div className="login-page">
-      <form className="login-card" ref={form.formRef} onSubmit={submit}>
-        <p className="muted small">{location.host}</p>
-        <h1>Confirm it's you</h1>
+    <FrontDoor>
+      <form className="front-door-form" ref={form.formRef} onSubmit={submit}>
+        <h2 className="front-door-heading">Confirm it's you</h2>
         <p className="login-subtitle">
           Log in again to change your account settings.
         </p>
         {!me.hasPassword && error && (
-          <p className="error" role="alert">
+          <p className="error front-door-error" role="alert">
             {error}
           </p>
         )}
@@ -78,18 +84,18 @@ export function ConfirmPage() {
         {me.hasPassword && (
           <>
             {/* The account is the session's, so there is nothing to type
-                here; a password manager still wants a username beside the
-                password to know which one to fill. */}
-            <input
-              type="text"
-              autoComplete="username"
-              value={me.username}
-              readOnly
-              hidden
-            />
-            <Field label="Password" error={form.errors.password}>
+                here: it is shown, not asked. A password manager also wants
+                a username beside the password to know which one to fill. */}
+            <Field label="Username">
               <input
-                type="password"
+                type="text"
+                autoComplete="username"
+                value={me.username}
+                readOnly
+              />
+            </Field>
+            <Field label="Password" error={form.errors.password}>
+              <PasswordInput
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
@@ -97,7 +103,7 @@ export function ConfirmPage() {
               />
             </Field>
             {error && (
-              <p className="error" role="alert">
+              <p className="error front-door-error" role="alert">
                 {error}
               </p>
             )}
@@ -108,12 +114,12 @@ export function ConfirmPage() {
         )}
         <button
           type="button"
-          className="link"
+          className="link front-door-aside-link"
           onClick={() => void navigate({ href: target })}
         >
           Cancel and go back
         </button>
       </form>
-    </div>
+    </FrontDoor>
   );
 }

@@ -227,9 +227,10 @@ is the profile's job.
 
 **Signing in again happens in place, on `/confirm?next=`.** It offers the
 password field if the account has one and a button for each provider
-linked to it, nothing else: no username (the session says whose account
-it is; a hidden `autocomplete="username"` field is there for password
-managers), no explanation of which ways are offered. The password goes to
+linked to it, nothing else: no username to type (the session says whose
+account it is; it is shown read-only beside the password, an
+`autocomplete="username"` field a password manager reads to know which
+password to fill), no explanation of which ways are offered. The password goes to
 `Reauthenticate`; a provider round trip starts at
 `/auth/oidc/{provider}/start?reauth=1&redirect=…`, and from the desktop
 app as a third kind of attempt (Reauth from the desktop app, below).

@@ -11,6 +11,7 @@ import {
   loginErrorText,
 } from "../api/loginErrors";
 import { useInstanceStatus } from "../api/queries";
+import { FrontDoor } from "../components/FrontDoor";
 import { startURL } from "../components/LoginProviders";
 
 // The last page of the provider round trip, in the system browser. It
@@ -36,26 +37,29 @@ export function DesktopAuthReturnPage() {
 
   const server = status?.instanceName || "Stoop";
   return (
-    <div className="login-page">
-      <div className="login-card">
-        <h1>{heading(kind, error)}</h1>
+    <FrontDoor>
+      <div className="front-door-form">
+        <h2 className="front-door-heading">{heading(kind, error)}</h2>
         <p className="login-subtitle">{subtitle(kind, error, server)}</p>
-        <a className="provider-button" href={deepLink}>
+        <a className="primary" href={deepLink}>
           Return to Stoop
         </a>
         {kind !== "signIn" ? (
           // A link or reauth belongs to the app's session, which this
           // browser does not have: there is nothing to carry on with here.
-          <p className="muted small">You can close this tab.</p>
+          <p className="muted small front-door-note">You can close this tab.</p>
         ) : (
           /* The code is bound to the app's window and cannot be redeemed
              here, so carrying on in this browser means signing in to it. */
-          <a className="link" href={continueHere(error, provider)}>
+          <a
+            className="link front-door-aside-link"
+            href={continueHere(error, provider)}
+          >
             {error ? "Continue in this browser" : "Or use this browser instead"}
           </a>
         )}
       </div>
-    </div>
+    </FrontDoor>
   );
 }
 

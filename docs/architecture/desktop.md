@@ -248,11 +248,14 @@ Settings, admin and search are not sharing surfaces and match nothing.
 wraps the whole route tree in `Root`: the app, or this browser. It fires
 `stoop://open` for the same path — `?space=` hint, `?m=` and all — as soon
 as it renders, and says "Opening Stoop… Open in the Stoop app / Continue
-in this browser" (`components/LinkHandoff.tsx`).
+in this browser" (`components/LinkHandoff.tsx`), on the `FrontDoor` frame
+with the server's nameplate beside it.
 
 **That page does nothing with the link.** It never looks a code up, never
 redeems one, and never opens a channel: it sits above `AppShell`, so
-nothing beneath it has mounted. The two costs that would otherwise be
+nothing beneath it has mounted. For the nameplate it asks the server
+only for its public identity (the instance status and, if it has one,
+its icon): whose server this is, never anything about the link. The two costs that would otherwise be
 spent before the choice is offered — a use of a limited-use invite, and a
 channel's unread marker, which opening it clears — are both still
 unspent. A dead link fails where it always did, on the page that handles
