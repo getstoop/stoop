@@ -89,7 +89,11 @@ export function LoginPage() {
   // A fresh instance has no one to log in as: walk the visitor through
   // first-run setup instead.
   if (statusLoading) {
-    return <div className="login-page muted">Loading…</div>;
+    return (
+      <FrontDoor>
+        <p className="front-door-form muted">Loading…</p>
+      </FrontDoor>
+    );
   }
   if (status?.needsSetup) {
     return <Navigate to="/setup" replace />;

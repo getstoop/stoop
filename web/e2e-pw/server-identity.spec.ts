@@ -113,3 +113,28 @@ test("a server admin sets the description and the icon", async ({
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// A server whose status will not answer still gets a login form, and the
+// page settles there rather than asking again and again.
+test("the login page settles when the status fails", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  let asked = 0;
+  await page.route("**/GetInstanceStatus", (route) => {
+    asked++;
+    return route.fulfill({ status: 500, body: "{}" });
+  });
+  await page.goto("/login");
+  const username = page.locator('input[autocomplete="username"]');
+  await expect(username, "the form comes once the retries give up").toBeVisible(
+    { timeout: 15_000 },
+  );
+  await expect(
+    page.locator(".front-door-id h1"),
+    "the nameplate falls back to Stoop",
+  ).toHaveText("Stoop");
+  const settledAt = asked;
+  // Something that must not happen: wait it out rather than poll.
+  await page.waitForTimeout(10_000);
+  await expect(username, "…and stays").toBeVisible();
+  expect(asked, "nothing asks for the status again").toBe(settledAt);
+});

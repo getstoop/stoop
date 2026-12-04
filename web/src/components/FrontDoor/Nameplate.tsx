@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { useInstanceStatus } from "../../api/queries";
+import { useLoadedInstanceStatus } from "../../api/queries";
 import { ServerIcon } from "../ServerIcon";
 
 // Whose server this is: its icon, its name and, unless a page has its own
-// words for the space, its description. Children go under it.
+// words for the space, its description. Children go under it. While the
+// status is on its way it is empty; if it never comes, it says "Stoop".
 export function Nameplate({
   description = true,
   children,
@@ -11,7 +12,8 @@ export function Nameplate({
   description?: boolean;
   children?: ReactNode;
 }) {
-  const { data: status } = useInstanceStatus();
+  const { data: status, isPending } = useLoadedInstanceStatus();
+  if (isPending) return null;
   return (
     <>
       <div className="front-door-id">

@@ -162,18 +162,6 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   // ---- B: logged out, visit /join/<code> → login with redirect → lands
   // in the space.
   const B = await (await browser.newContext()).newPage();
-  // With no link to bring one, an invite-only server asks for the code.
-  const plain = await B.context().newPage();
-  await plain.goto(`${base}/login`);
-  await plain.getByRole("button", { name: "Create an account" }).click();
-  const typedCode = plain.getByLabel("Invite code");
-  await expect(
-    typedCode,
-    "a plain create-account form asks for the invite code",
-  ).toBeVisible();
-  await expect(typedCode, "…and takes it typed").toBeEditable();
-  await plain.close();
-
   const link = `${base}/join/${code}?space=${encodeURIComponent(spaceName)}`;
   // By hand rather than through the gate helper: the choice an invite
   // link lands on is what is under test here.

@@ -6,7 +6,10 @@ export { Nameplate };
 // The frame of the pages a visitor sees before signing in: whose server
 // this is on the canvas at the left, the task on a panel at the right.
 // Below 768px the two stack. `aside` replaces the left pane's content,
-// which is the nameplate unless a page passes its own.
+// which is the nameplate unless a page passes its own. A page that waits
+// for the instance status shows its loading state inside the frame, so
+// nothing here mounts afresh once the status has failed (see
+// useLoadedInstanceStatus).
 export function FrontDoor({
   aside,
   children,

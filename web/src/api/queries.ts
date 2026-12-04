@@ -48,6 +48,15 @@ export function useInstanceStatus() {
   return useQuery(instanceStatusQuery);
 }
 
+// The same status for a part that mounts after its page has already
+// waited for it (the front door's nameplate, the provider buttons). It
+// never asks again on mount: a status that failed would otherwise be
+// fetched afresh, the page would go back to loading, unmount this part,
+// fail again and remount it, round and round.
+export function useLoadedInstanceStatus() {
+  return useQuery({ ...instanceStatusQuery, retryOnMount: false });
+}
+
 // The origins a link to this server may carry: the one this tab is on,
 // and the configured public address.
 export function useServerOrigins(): string[] {
