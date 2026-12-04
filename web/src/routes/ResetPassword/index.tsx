@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { authClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
 import { isSpentLink } from "../../api/passwordReset";
-import { useInstanceStatus } from "../../api/queries";
+import { FrontDoor } from "../../components/FrontDoor";
+import { LinkWontWork } from "./LinkWontWork";
 import { NewPasswordForm } from "./NewPasswordForm";
+import { PasswordChanged } from "./PasswordChanged";
 
 // Where a reset email's link lands. Opening it only reads whose account
 // it is for; the link is used up by "Set new password".
@@ -13,11 +15,9 @@ export function ResetPasswordPage() {
   const search = useSearch({ from: "/reset-password" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data: status } = useInstanceStatus();
   const [token] = useState(search.token);
   const [done, setDone] = useState(false);
   const [spentLater, setSpentLater] = useState(false);
-  const instanceName = status?.instanceName || "Stoop";
 
   // The token stays in memory only, out of the address bar and history.
   useEffect(() => {
@@ -48,44 +48,28 @@ export function ResetPasswordPage() {
   const spent = spentLater || (reset.isError && isSpentLink(reset.error));
 
   return (
-    <div className="login-page">
+    <FrontDoor>
       {done ? (
-        <div className="login-card">
-          <h1>{instanceName}</h1>
-          <p className="login-lead">
-            The password for @{reset.data?.username} was changed.
-          </p>
-          <p className="login-subtitle">
-            Every device was signed out. Sign in with your new password.
-          </p>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => void navigate({ to: "/login" })}
-          >
-            Sign in
-          </button>
-        </div>
+        <PasswordChanged
+          username={reset.data?.username}
+          onSignIn={() => void navigate({ to: "/login" })}
+        />
       ) : !token ? (
-        <div className="login-card">
-          <h1>{instanceName}</h1>
-          <p className="login-subtitle">Open the link from your email again.</p>
-          <Link className="link" to="/forgot-password">
-            Send a new link
-          </Link>
-        </div>
+        <LinkWontWork>
+          <p className="password-reset-text">
+            Open the link from your email again.
+          </p>
+        </LinkWontWork>
       ) : spent ? (
-        <div className="login-card">
-          <h1>{instanceName}</h1>
-          <p className="error">This link has expired or was already used.</p>
-          <Link className="link" to="/forgot-password">
-            Send a new link
-          </Link>
-        </div>
+        <LinkWontWork>
+          <p className="error front-door-error">
+            This link has expired or was already used.
+          </p>
+        </LinkWontWork>
       ) : reset.isError ? (
-        <div className="login-card">
-          <h1>{instanceName}</h1>
-          <p className="error" role="alert">
+        <div className="front-door-form">
+          <h2 className="front-door-heading">Choose a new password</h2>
+          <p className="error front-door-error" role="alert">
             {errorText(reset.error)}
           </p>
           {/* The token is only in memory now, so a reload would lose it. */}
@@ -101,14 +85,13 @@ export function ResetPasswordPage() {
       ) : reset.data ? (
         <NewPasswordForm
           token={token ?? ""}
-          instanceName={instanceName}
           username={reset.data.username}
           onDone={finish}
           onSpent={() => setSpentLater(true)}
         />
       ) : (
-        <div className="muted">Loading…</div>
+        <p className="front-door-form muted">Loading…</p>
       )}
-    </div>
+    </FrontDoor>
   );
 }
