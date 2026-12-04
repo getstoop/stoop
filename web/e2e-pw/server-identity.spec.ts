@@ -58,7 +58,7 @@ test("a server admin sets the description and the icon", async ({
     ).toHaveText("Chat for the block: the tool library.");
     await expect(
       visitor.locator(".front-door-id .server-icon"),
-      "a letter beside the name, with no icon",
+      "a letter above the name, with no icon",
     ).toHaveText(/^\S$/u);
     await focus(page);
 

@@ -206,25 +206,3 @@
   margin: 0;
   text-align: center;
 }
-
-/* Show/Hide (components/PasswordInput) in the field's end slot: the
-   slot's height, quiet beside the typing. */
-.front-door-reveal {
-  align-self: stretch;
-  min-width: 56px;
-  /* off-scale: the button's own padding reaches the field's edge */
-  margin-right: -12px;
-  padding: 0 12px;
-  color: var(--text-muted);
-  font-size: var(--text-ui);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.front-door-form .front-door-reveal {
-  text-decoration: none;
-}
-
-.front-door-reveal:hover {
-  color: var(--text);
-}

@@ -13,7 +13,7 @@ The web client's look is four things, each in one place:
   the utilities in `base.css`. A part is a CSS class first. It becomes a
   React component only where there is behaviour to share: `Modal`,
   `DialogHost`, `DotsMenu`, `Tooltip`, `CopyButton`, `Avatar`, `DataTable`,
-  `SettingRow`, `SettingsFrame`, `Field`, `Input`, `NumberInput`,
+  `SettingRow`, `SettingsFrame`, `Field`, `Input`, `PasswordInput`, `NumberInput`,
   `DateTimeField` (all in `web/src/components/`).
 - **The lint that holds it.** Four scripts under `scripts/`, run by
   `make lint` and CI.
@@ -209,6 +209,10 @@ a bare `<select>`.
 a button. The wrapper is the box and the input inside it is bare, so the
 focus halo and the danger border go round the slots. Use it when there is
 something to put in a slot; a plain `<input>` is still right otherwise.
+
+**`<PasswordInput>`** is an `Input` for a password with Show/Hide
+(`button.password-reveal`) filling its end. It keeps its own state, or
+takes `shown` and `onToggle` so one toggle also reveals a confirm field.
 
 **`<NumberInput>`** is an `Input` for a number, with an optional `unit` and
 the kit's stepper, in place of the browser's spinner, which no theme can

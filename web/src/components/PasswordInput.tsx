@@ -22,7 +22,7 @@ export function PasswordInput({
       end={
         <button
           type="button"
-          className="link front-door-reveal"
+          className="password-reveal"
           aria-label={revealed ? "Hide password" : "Show password"}
           onClick={onToggle ?? (() => setOwnShown((was) => !was))}
         >
