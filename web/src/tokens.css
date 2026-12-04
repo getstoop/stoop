@@ -88,13 +88,6 @@
   --warn-soft: color-mix(in srgb, var(--warn) 20%, transparent);
   --danger-soft: color-mix(in srgb, var(--danger) 18%, transparent);
   --danger-border: color-mix(in srgb, var(--danger) 45%, var(--border));
-  /* A status colour faded toward the border: the mic meter's peak segment,
-     between a lit one and an unlit one. check-themes.mjs reads only the
-     hex tokens in themes.css, so these were checked by hand: on
-     brownstone between lit and unlit, on daylight about 2.5:1 on the
-     white panel. */
-  --ok-dim: color-mix(in srgb, var(--ok) 55%, var(--border));
-  --warn-dim: color-mix(in srgb, var(--warn) 55%, var(--border));
   /* The scrim behind an image preview: the theme's, all but opaque. */
   --scrim-deep: rgb(from var(--scrim) r g b / 0.97);
 }
@@ -111,9 +104,12 @@
 :root {
   --on-video-fill: rgba(0, 0, 0, 0.85);
   --on-video-hover: rgba(255, 255, 255, 0.1);
+  /* The whole of a button-and-caret pair while either half is hovered;
+     the half under the pointer adds --on-video-hover on top. */
+  --on-video-hover-faint: rgba(255, 255, 255, 0.05);
   --on-video-text: #e6e7ea;
   --on-video-ok: #7ad39a;
   --on-video-danger: #ff8a80;
-  /* The stage bar's dividers between its groups of buttons. */
+  /* The stage bar's divider before the hang-up. */
   --on-video-divider: rgba(255, 255, 255, 0.2);
 }

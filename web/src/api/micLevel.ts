@@ -3,8 +3,8 @@ import { type MicLevelReading, NO_MIC_LEVEL } from "../stores/voice";
 // The mic level meter's arithmetic: a loudness from the analyser's
 // time-domain samples, a peak that holds and slides down, and the rule
 // that calls a mic quiet. voiceLevel.ts feeds it one sample per tick off
-// the same analyser as the speaking ring; components/MicLevel draws the
-// result. Pure, so the sequences are pinned down in micLevel.test.ts.
+// the same analyser as the speaking ring; the sidebar's mic tile
+// (components/MicLevel) and the microphone menu draw the level. Pure, so the sequences are pinned down in micLevel.test.ts.
 
 export const SEGMENTS = 10;
 

@@ -563,9 +563,13 @@
   }
 
   /* The stage bar's buttons narrower, so the row and its carets fit a
-     360px phone. The carets keep theirs (voice-stage.css). */
+     360px phone; a caret keeps a 28px target for a finger. */
   .stage-bar .icon-button {
     padding: 12px 8px;
+  }
+
+  .stage-bar .voice-pair > .caret-menu > .icon-button {
+    padding: 0 12px 0 4px;
   }
 
   /* Pinned messages: a sheet under the header, not a dropdown — there is

@@ -257,19 +257,28 @@
 }
 
 .stage-bar .icon-button {
-  padding: 12px;
+  position: relative;
+  padding: 12px 8px;
   border-radius: 0;
   color: var(--on-video-text);
 }
 
-/* The caret beside a button (DeviceMenu) is a narrow strip the bar's
-   full height, so its hover wash meets its button's. */
-.stage-bar .caret-menu > .icon-button {
-  padding: 0 6px;
+/* The hover wash is a capsule drawn inside the button (::before), 6px
+   in from the bar's top and bottom and 2px from its neighbours, so the
+   button keeps the bar's full height to click while the wash reads as
+   a shape rather than a slab. The glyph is lifted over it. */
+.stage-bar .icon-button::before {
+  content: "";
+  position: absolute;
+  inset: 6px 2px;
+  border-radius: var(--radius-pill);
 }
 
-/* Parts each button-and-caret pair from what is beside it, and the
-   hang-up from the rest (VoiceActions). */
+.stage-bar .icon-button > svg {
+  position: relative;
+}
+
+/* Sets the hang-up apart from the rest (VoiceActions). */
 .stage-bar .voice-divider {
   flex: none;
   align-self: center;
@@ -280,8 +289,13 @@
 
 .stage-bar .icon-button:hover,
 .stage-bar .icon-button.open {
-  background: var(--on-video-hover);
+  background: none;
   color: var(--on-video-text);
+}
+
+.stage-bar .icon-button:hover:not(:disabled)::before,
+.stage-bar .icon-button.open::before {
+  background: var(--on-video-hover);
 }
 
 /* The states the kit and voice.css colour with the theme's status
@@ -307,9 +321,63 @@
   outline-offset: calc(-1 * var(--focus-offset));
 }
 
+/* The caret beside a button (DeviceMenu) is a narrow strip the bar's
+   full height, so its hover wash meets its button's. The pair's button
+   gives up its right padding, so the chevron sits beside the glyph it
+   belongs to, and the caret's right padding makes the gap to the next
+   glyph a single button's: a pair is one slightly wider item. Scoped to
+   the pair to outweigh device-menu.css, which comes later. */
+.stage-bar .voice-pair > .icon-button {
+  padding-right: 0;
+}
+
+.stage-bar .voice-pair > .caret-menu > .icon-button {
+  /* off-scale: 3px by the glyph, 9px to the next; a 24px target. */
+  padding: 0 9px 0 3px;
+}
+
+/* A button and its caret are one capsule: hovering or focusing either
+   half washes the whole pair faintly (the pair's ::before, under both
+   halves), and the half under the pointer adds its own wash, which is
+   that half of the capsule: square where the halves meet, so the two
+   join with no gap or overlap. A hover over the open menu, which sits
+   inside the pair, does not count. */
+.stage-bar .voice-pair {
+  position: relative;
+}
+
+.stage-bar .voice-pair::before {
+  content: "";
+  position: absolute;
+  inset: 6px 2px;
+  border-radius: var(--radius-pill);
+}
+
+.stage-bar
+  .voice-pair:has(
+    > .icon-button:hover:not(:disabled),
+    > .icon-button:focus-visible,
+    > .caret-menu > .icon-button:hover,
+    > .caret-menu > .icon-button:focus-visible,
+    > .caret-menu > .icon-button.open
+  )::before {
+  background: var(--on-video-hover-faint);
+}
+
+.stage-bar .voice-pair > .icon-button::before {
+  right: 0;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+}
+
+.stage-bar .voice-pair > .caret-menu > .icon-button::before {
+  left: 0;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+}
+
 /* The end buttons take the pill's curve on their outer corners, so the
-   inset ring follows it instead of being clipped square by the pill. The
-   hover wash takes the same curve, which is the pill's own corner. Only
+   inset ring follows it instead of being clipped square by the pill.
+   Their wash sits 6px in from the pill's end as well as its top and
+   bottom, so its curve runs concentric with the pill's. Only
    the row's direct children, and the camera's button in its pair: the
    volume button is the sole child of its anchor and would match a bare
    :first-child. */
@@ -320,6 +388,16 @@
 
 .stage-bar .voice-actions > .icon-button:last-child {
   border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+}
+
+.stage-bar .voice-actions > .icon-button:first-child::before,
+.stage-bar .voice-actions > .voice-pair:first-child::before,
+.stage-bar .voice-actions > .voice-pair:first-child > .icon-button::before {
+  left: 6px;
+}
+
+.stage-bar .voice-actions > .icon-button:last-child::before {
+  right: 6px;
 }
 
 /* Chat hidden: the stage is the pane. */

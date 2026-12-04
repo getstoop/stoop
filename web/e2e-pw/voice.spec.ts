@@ -602,19 +602,9 @@ test("voice channels, the stage, and who is in them", async ({
     "…and flips it back",
   ).toHaveCount(1);
 
-  // The device rows: microphone, speaker, camera. Chromium can choose
-  // the call's output (AudioContext.setSinkId), so the speaker row is
-  // there. What it names depends on the outputs the CI machine lists
-  // (the fake-device flags fake the inputs only), so the rows are
-  // counted, not read.
-  await expect(
-    A.locator(".voice-bar .voice-devices > .voice-device-row"),
-    "the sidebar lists microphone, speaker and camera",
-  ).toHaveCount(3);
-  // The stage bar's dividers part each button-and-caret pair, the
-  // hang-up stands apart, and the single buttons between sit together:
-  // the share alone between the camera and the mic, then deafen, the
-  // volume (one button, no speaker caret), chat and full screen.
+  // The stage bar's one divider sets the hang-up apart; the pairs and
+  // the single buttons (share, deafen, the volume with no speaker
+  // caret, chat and full screen) are grouped by spacing alone.
   await expect
     .poll(
       () =>
@@ -634,16 +624,13 @@ test("voice channels, the stage, and who is in them", async ({
         ),
       {
         message:
-          "the stage bar reads [cam v] | [share] | [mic v] | [deafen] [vol] [chat] [full] | [hang up]",
+          "the stage bar reads [cam v] [mic v] [share] [deafen] [vol] [chat] [full] | [hang up]",
       },
     )
     .toEqual([
       "pair",
-      "|",
-      "Share your screen",
-      "|",
       "pair",
-      "|",
+      "Share your screen",
       "Deafen",
       "volume",
       "Hide chat",
@@ -803,6 +790,110 @@ test("voice channels, the stage, and who is in them", async ({
   ).toHaveCount(outputs > 0 ? 1 : 0);
   await A.keyboard.press("Escape");
   await expect(volume, "Escape closes the volume panel").toHaveCount(0);
+
+  // The sidebar's bar is one row of tiles, the camera and the mic each
+  // joined to a caret, with no device rows. Measured, since a row that
+  // wrapped would still hold the same buttons.
+  await expect
+    .poll(
+      () =>
+        A.evaluate(() =>
+          [
+            ...(document.querySelector(".voice-bar .voice-actions")?.children ??
+              []),
+          ].map((el) =>
+            el.classList.contains("voice-pair")
+              ? "pair"
+              : el.classList.contains("voice-volume-anchor")
+                ? "volume"
+                : (el.getAttribute("aria-label") ?? ""),
+          ),
+        ),
+      {
+        message: "the sidebar reads [cam|^] [mic|^] [share] [deafen] [vol]",
+      },
+    )
+    .toEqual(["pair", "pair", "Share your screen", "Deafen", "volume"]);
+  const fit = await A.evaluate(() => {
+    const row = document.querySelector(".voice-bar .voice-actions");
+    if (!row) throw new Error("the sidebar has no tile row");
+    const box = row.getBoundingClientRect();
+    const tops = [...row.querySelectorAll("button")].map((button) =>
+      Math.round(button.getBoundingClientRect().top),
+    );
+    const last = row.lastElementChild?.getBoundingClientRect();
+    return {
+      tops: new Set(tops).size,
+      overflow: (last?.right ?? 0) - box.right,
+    };
+  });
+  expect(fit.tops, "the tiles and carets share one row").toBe(1);
+  expect(fit.overflow, "…which fits the sidebar").toBeLessThanOrEqual(0.5);
+  await expect(
+    A.locator(".voice-bar .voice-devices"),
+    "the sidebar has no device rows",
+  ).toHaveCount(0);
+
+  // The sidebar's mic caret names the microphone in use, and opens the
+  // stage's menu above it, 340px wide, past the sidebar's edge.
+  const sideMic = A.locator(
+    '.voice-bar button[aria-label="Choose microphone"]',
+  );
+  await expect(
+    sideMic,
+    "the sidebar's mic caret names the microphone in its tooltip",
+  ).toHaveAttribute("title", /^Microphone: .+/);
+  await sideMic.click();
+  await expect(
+    mics.getByRole("button", { pressed: true }),
+    "the sidebar's caret opens the microphone menu",
+  ).toHaveCount(1);
+  const placed = await A.evaluate(() => {
+    const menu = document.querySelector(".device-menu");
+    const caret = document.querySelector(
+      '.voice-bar button[aria-label="Choose microphone"]',
+    );
+    if (!menu || !caret) throw new Error("no menu or no caret");
+    const box = menu.getBoundingClientRect();
+    return {
+      width: Math.round(box.width),
+      above: box.bottom <= caret.getBoundingClientRect().top,
+    };
+  });
+  expect(placed.width, "…340px wide").toBe(340);
+  expect(placed.above, "…above the caret").toBe(true);
+  await A.keyboard.press("Escape");
+  await expect(mics, "Escape closes it").toHaveCount(0);
+  await expect(sideMic, "…and hands focus back to the caret").toBeFocused();
+
+  // The sidebar's volume panel carries the outputs too, now that the
+  // sidebar has no speaker row.
+  await A.locator('.voice-bar button[aria-label^="Voice volume"]').click();
+  await expect(
+    volume.locator(".voice-volume-output"),
+    "the sidebar's volume panel lists the outputs where any are listed",
+  ).toHaveCount(outputs > 0 ? 1 : 0);
+  await A.keyboard.press("Escape");
+  await expect(volume).toHaveCount(0);
+
+  // The mic tile's strip: lit by the fake microphone's beep while
+  // unmuted, dark while muted.
+  await expect(
+    A.locator(".voice-bar .mic-level > span"),
+    "the mic tile carries a level strip",
+  ).toHaveCount(6);
+  await expect
+    .poll(() => A.locator(".voice-bar .mic-level > .lit").count(), {
+      message: "…lit while unmuted",
+      timeout: 15_000,
+    })
+    .toBeGreaterThan(0);
+  await A.locator('.voice-bar button[aria-label="Mute"]').click();
+  await expect(
+    A.locator(".voice-bar .mic-level > .lit"),
+    "…and dark while muted",
+  ).toHaveCount(0);
+  await A.locator('.voice-bar button[aria-label="Unmute"]').click();
 
   // StageBar holds itself visible while focus is inside it, and the click
   // above focused one of its buttons. Take focus off it, or "nothing is

@@ -1,10 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { deviceName } from "../../api/deviceLabel";
 import {
   PANEL_WIDTH,
   type PopoverBox,
   popoverAbove,
 } from "../../api/popoverAbove";
+import { useDevices } from "../../hooks/useDevices";
 import { useDismiss } from "../../hooks/useDismiss";
+import { useVoiceStore } from "../../stores/voice";
 import { ChevronIcon } from "../Icons";
 import { CameraContent } from "./CameraContent";
 import { MicContent } from "./MicContent";
@@ -14,7 +17,7 @@ const KIND = {
   videoinput: { label: "Choose camera", title: "Camera" },
 } as const;
 
-// The stage bar's caret beside the camera or the mic, and the menu it
+// The caret beside the camera or the mic, in both bars, and the menu it
 // opens: a titled panel listing the devices of that kind (DeviceOptions),
 // with a way to check the one chosen: the camera's picture over the list
 // (CameraContent), the mic's input level under it (MicContent). A pick
@@ -29,9 +32,26 @@ const KIND = {
 // is inside it, so focus goes into the menu as it opens and the bar
 // holds itself up while focus is inside it (StageBar). Closing hands
 // focus back to the caret when it was in the menu.
-export function DeviceMenu({ kind }: { kind: "audioinput" | "videoinput" }) {
+//
+// `named` puts the device in use in the caret's tooltip ("Microphone:
+// …"), for the sidebar, which has no other place that names it; until
+// the device is known it keeps the plain label.
+export function DeviceMenu({
+  kind,
+  named = false,
+}: {
+  kind: "audioinput" | "videoinput";
+  named?: boolean;
+}) {
   const { label, title } = KIND[kind];
   const [open, setOpen] = useState(false);
+  const connected = useVoiceStore((s) => s.connection?.status === "connected");
+  const cameraOn = useVoiceStore((s) => s.cameraOn);
+  // A camera's name needs its permission, which the call's camera or the
+  // menu's preview gives: list again as either opens or closes.
+  const { current } = useDevices(kind, named && connected, open || cameraOn);
+  const tooltip =
+    named && current?.label ? `${title}: ${deviceName(current.label)}` : label;
   // Where the menu goes, worked out from the caret as it opens.
   const [box, setBox] = useState<PopoverBox | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -56,7 +76,7 @@ export function DeviceMenu({ kind }: { kind: "audioinput" | "videoinput" }) {
         type="button"
         className={`icon-button caret ${open ? "open" : ""}`}
         aria-label={label}
-        title={label}
+        title={tooltip}
         aria-haspopup="dialog"
         aria-expanded={open}
         ref={caretRef}

@@ -25,13 +25,12 @@ const KIND: Record<
   videoinput: { name: "Camera", glyph: <CameraIcon />, pick: switchCamera },
 };
 
-// The devices of a kind as rows to pick from: the stage bar's microphone
-// and camera menus (DeviceMenu) and the volume panel's outputs
-// (VoiceVolume). Each row is the kind's glyph, the device's name, a note
-// under it where the label says what the device is (api/deviceLabel.ts),
-// and a check on the one in use. A pick switches through the same calls
-// as the sidebar's rows and leaves the menu open, so the level meter or
-// the preview above can show the new device working.
+// The devices of a kind as rows to pick from: the microphone and camera
+// menus (DeviceMenu) and the volume panel's outputs (VoiceVolume). Each
+// row is the kind's glyph, the device's name, a note under it where the
+// label says what the device is (api/deviceLabel.ts), and a check on the
+// one in use. A pick switches and leaves the menu open, so the level
+// meter or the preview above can show the new device working.
 export function DeviceOptions({
   kind,
   devices,

@@ -26,12 +26,11 @@ import { SpeakerIcon } from "./VoiceIcons";
 // marks, the "Even out voices" switch: it lives here and not on Account
 // → Voice because that tab is hidden inside the desktop app, and the
 // popover reaches both. Reset puts the volume back and leaves the switch
-// alone. On the stage, where the browser can choose the call's output
-// (`output`), the panel opens with the outputs to pick from
-// (DeviceOptions); a pick leaves the panel open. The sidebar lists them
-// as a row of its own (DeviceList). The panel is fixed to the viewport
-// above the button, as the device menus are (popoverAbove), so the stage
-// bar's pill cannot clip it; Escape, a click outside, a scroll or the
+// alone. Where the browser can choose the call's output (`output`), the
+// panel opens with the outputs to pick from (DeviceOptions); a pick
+// leaves the panel open. The panel is fixed to the viewport above the
+// button, as the device menus are (popoverAbove), so the stage bar's
+// pill cannot clip it; Escape, a click outside, a scroll or the
 // button again closes it, and focus inside it goes back to the button.
 
 // The slider's thumb is the browser's own (voice.css keeps the native

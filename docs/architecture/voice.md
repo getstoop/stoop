@@ -58,7 +58,7 @@ same tokens with a different grant, so they did not flip that trade.
 ## Devices
 
 The voice bar (`components/VoiceBar`) is, from the top, a status row
-with Disconnect beside it, a device list, and the shared toggles as
+with Disconnect beside it, then the shared toggles as one row of
 tiles. The toggles are `components/VoiceActions`, which the stage's
 `StageBar` renders too, so the two bars never drift: its `layout` prop
 is `"tiles"` in the sidebar and `"row"` on the stage, where the pill of
@@ -74,45 +74,53 @@ avatar tile's ground and the speaking ring sit on the page rather than
 on video and stay themed; the avatar tile's name plate is on-video like
 every plate, so the tiles of a mixed stage match.
 
-The device list (`components/DeviceList`) is the microphone, speaker
-and camera rows, in that order. Its rows (`components/DevicePicker`,
-over `hooks/useDevices`) list what LiveKit's `getLocalDevices` returns
-and show the device the room publishes from, or for the speaker plays
-through. A row with a choice is a
-native select dressed as a row, so the keyboard and the browser's own
-device menu are unchanged; with nothing to choose it is plain words in
-the same row. They list again on the room's `mediaDevicesChanged` and
-`activeDeviceChanged` events, so a headset plugged in mid-call is
-offered without reconnecting, and one unplugged is no longer shown as in
-use: LiveKit falls back to the default device on its own and announces
-it, and the row follows. Chromium's fake devices cannot be hot-plugged,
-so this is checked by hand rather than by the voice spec.
+The devices are picked the same way in both bars: a caret beside the
+camera button opens the camera menu, one beside the mic button the
+microphone menu (`components/DeviceMenu`), and the volume button's
+panel opens with the outputs where `canChooseOutput()` (Voice volume,
+below); there is no speaker caret, and the volume is one button. In the
+sidebar the tiles read
 
-The rows are always shown, so the bar never changes height, and the mic
-row holds the level meter (Speaking rings, below): ten segments between
-the name and the chevron, the Select's `trailing` slot in a row that
-opens and the last flex child in one that does not. While the mic has
-been quiet the row's tooltip carries the hint ("Your mic is quiet. Move
-closer or turn it up in your system settings.") in place of the name
-and the mic glyph turns warn; muted, the glyph turns danger beside the
-dark segments. A row with one device names it
-and does not open (no chevron); with nothing listed yet it reads
-"Microphone" or "Camera" in muted text. The camera row reads "Camera
-off" until the camera is on, because the browser gives no camera labels
-until its permission has been granted, which turning the camera on
-does; once on, the row names the camera and opens the picker when there
-is more than one. What a row says in each state is `DevicePicker/row.ts`,
-tested in Vitest.
+```
+[cam|^] [mic|^] [share] [deafen] [vol]
+```
 
-**The speaker row** chooses where the call plays. Remote audio is mixed
+the camera and the mic each a 36px tile joined to a 20px caret past a
+hairline, the other tiles sharing what is left of the row (about 30px
+each in the 244px sidebar). The menus are the stage's, 340px wide,
+fixed above the caret and free to reach past the sidebar.
+
+The lists come from `hooks/useDevices`, which lists what LiveKit's
+`getLocalDevices` returns and shows the device the room publishes from,
+or for the speaker plays through. They list again on the room's
+`mediaDevicesChanged` and `activeDeviceChanged` events, so a headset
+plugged in mid-call is offered without reconnecting, and one unplugged
+is no longer shown as in use: LiveKit falls back to the default device
+on its own and announces it, and the list follows. Chromium's fake
+devices cannot be hot-plugged, so this is checked by hand rather than by
+the voice spec.
+
+Nothing else in the sidebar names a device or shows the mic working, so
+there the carets' tooltips name the device in use ("Microphone: MacBook
+Pro Microphone", the cleaned name from `api/deviceLabel.ts`), keeping
+"Choose microphone" or "Choose camera" until it is known: before the
+room is up, and for a camera before its permission gives it a name. The
+mic tile carries your level along its bottom edge (`components/MicLevel`,
+Speaking rings below): six thin segments, lit while unmuted and dark
+while muted. While the mic has been quiet its glyph turns warn and its
+tooltip adds the hint ("Your mic is quiet. Move closer or turn it up in
+your system settings."). The stage's carets keep the plain labels and
+its mic carries no strip.
+
+**The output** chooses where the call plays. Remote audio is mixed
 through our own AudioContext (`webAudioMix`, Voice volume below), so
 the output is that context's sink: `switchSpeaker` calls LiveKit's
 `switchActiveDevice("audiooutput", …)`, which calls
 `AudioContext.setSinkId` on our context (and sets the sink of the muted
 track elements too, for Chromium's echo cancellation). Only Chromium has
 `setSinkId` on an AudioContext; in Safari and Firefox LiveKit's switch
-throws, so there `canChooseOutput()` is false and the row is not shown
-at all rather than offered and failing. The desktop app is Chromium.
+throws, so there `canChooseOutput()` is false and the volume panel has
+no Output section rather than one offered and failing. The desktop app is Chromium.
 The join and leave cues play from a context of their own
 (`api/voiceCues.ts`), so `api/voice.ts` points it at the room's output
 on every `activeDeviceChanged` for `audiooutput`: our own switch, and
@@ -124,28 +132,22 @@ kept: each call starts on the default output, and `joinVoice` points
 the cues back at it.
 
 LiveKit reads a chosen "Default" as the device behind it (a context's
-sink cannot be `default`), so picking the Default entry shows the row on
-that device's own entry. Chromium's fake media devices fake inputs
-only, so what the row lists in CI is the machine's; the voice spec
-counts the rows and does not read them, and the switch itself is
+sink cannot be `default`), so picking the Default entry marks that
+device's own entry instead. Chromium's fake media devices fake inputs
+only, so what the Output section lists in CI is the machine's; the voice
+spec counts its rows and does not read them, and the switch itself is
 checked by ear.
 
-**On the stage** the devices are picked from the bar instead: in full
-screen the stage bar is the only bar on the page. A caret beside the
-camera button opens the camera menu, one beside the mic button the
-microphone menu (`components/DeviceMenu`), and the volume button's
-panel opens with the outputs where `canChooseOutput()` (Voice volume,
-below); there is no speaker caret, and the volume is one button. The
+**The menus.** The
 three lists are one component (`components/DeviceOptions`): a row per
 device, a finger tall (44px), with the kind's glyph, the device's name,
 a note under it, and an accent check on a soft accent wash for the one
-in use (or the first, as the sidebar's row does, when LiveKit's is not
-in the list). A pick switches through the same `switchCamera`,
-`switchMicrophone` and `switchSpeaker` as the rows and **leaves the menu
-open**, so the preview or the meter can show the new device working; a
+in use (or the first when LiveKit's is not in the list). A pick switches
+through `switchCamera`, `switchMicrophone` and `switchSpeaker` and
+**leaves the menu open**, so the preview or the meter can show the new device working; a
 menu closes on a click outside, Escape or its caret. The lists follow
-hot-plug through the same `useDevices`. Until the room is up a menu
-reads "Not connected.".
+hot-plug through the same `useDevices`. Until the room is up a caret
+still opens its menu, which reads "Not connected.".
 
 What a row says comes from the label alone (`api/deviceLabel.ts`,
 tested in Vitest): the name loses a trailing USB id ("(046d:0825)"),
@@ -193,22 +195,40 @@ mockup's 340px or the window less a margin on a phone, and no taller
 than the room above it (`api/popoverAbove.ts`); a panel that has to
 scroll does, and only a scroll outside it closes it. They close on
 Escape, a press or focus outside, a scroll outside, or their button
-(`hooks/useDismiss`), so only one is ever open. The stage bar fades when
+(`hooks/useDismiss`), so only one is ever open. In the sidebar a
+centred menu would run off the window's left edge, and is held 8px in
+from it. The stage bar fades when
 idle and the menu is inside it, so the menu takes focus as it opens, and
 the bar holds itself up while focus is inside it; closing hands focus
 back to the caret or the volume button when the focus was in the menu.
 
-The stage bar groups its buttons with thin dividers (`.voice-divider`,
-drawn only in the row layout): each button-and-caret pair stands alone,
-the hang-up stands apart, and the single buttons between sit together:
+The stage bar has one thin divider (`.voice-divider`, drawn only in the
+row layout), before the hang-up, which sets the call-ending button
+apart; everything else is grouped by spacing and the hover capsules:
 
 ```
-[cam v] | [share] | [mic v] | [deafen] [vol] [chat] [full] | [hang up]
+[cam v] [mic v] [share] [deafen] [vol] [chat] [full] | [hang up]
 ```
 
-Without screen share (phones) the share button and its divider are
-gone. On a phone (`mobile.css`) the buttons are narrower so the row fits
-a 360px screen.
+The buttons have 8px of padding either side. In a pair the button has
+no right padding and the caret 3px on its left, so the chevron sits
+about 8px from its glyph; the caret's 9px on its right makes the gap
+from the chevron to the next glyph the same as between two single
+buttons' glyphs (about 22px), so a pair reads as one slightly wider
+item. The caret's target is 24px wide (28px on a phone).
+
+A hover in the stage bar is a capsule drawn inside the button, 6px in
+from the bar's top and bottom and 2px from its neighbours (6px from the
+pill's ends, concentric with them), so every button keeps the bar's full
+height as its target. A pair is one capsule: hovering or focusing
+either half washes the whole pair faintly (`--on-video-hover-faint`),
+and the half under the pointer, or an open caret, adds the full
+`--on-video-hover` over its own half. The sidebar's tiles are opaque
+segments split by a hairline and keep their own per-tile hover.
+
+Without screen share (phones) the share button is gone and deafen
+leads the singles. On a phone (`mobile.css`) the buttons keep the same 8px padding, and
+the caret a 28px target, so the row fits a 360px screen.
 
 ## Leaving, when it isn't your idea
 
@@ -516,7 +536,8 @@ local mic with a Web Audio analyser. Metering subscribed *remote* audio the
 same way, so that a ring lights when the voice reaches the speakers rather
 than when the server noticed it, is tracked as STOOP-122.
 
-The mic level meter in the voice bar (`components/MicLevel`) is a second
+The mic level meter (the strip on the sidebar's mic tile,
+`components/MicLevel`, and the microphone menu's meter) is a second
 reading of the same analyser, taken on the same tick: the ring averages
 FFT magnitudes against one threshold for a yes/no, the meter takes an
 RMS over the time-domain window for a loudness, smoothed, on a fixed
@@ -533,7 +554,7 @@ since a ring that never lights is a voice nobody hears well. Sound under
 the first segment (breathing, a chair, gain control lifting a room's
 floor) counts as silence. A pause between words only pauses that run; a
 silence longer than a pause (1.5 s) ends it, so an open mic nobody talks
-into never goes amber. Once amber, the row stays amber through pauses
+into never goes amber. Once amber, the mic tile stays amber through pauses
 and the other side's turn, long enough to read and hover the hint, and
 clears on loud samples the ring would hold (two within its hold — one
 alone does not, so a voice hovering at the threshold does not blink
@@ -609,9 +630,8 @@ A key listener, on or off (Account → Voice, kept in this browser as
 How loud the call plays on this device, 0 to 300% of what everyone
 sends, one knob for the whole call. The button beside Deafen opens it
 (`components/VoiceVolume.tsx`, on the sidebar's bar and the stage's
-alike; on the stage the panel opens with an Output section above the
-slider, the outputs as rows, where `canChooseOutput()`, and without it
-elsewhere), and Ctrl+Shift+Up and Down step it by 10 while you are in a
+alike; the panel opens with an Output section above the slider, the
+outputs as rows, where `canChooseOutput()`, and without it elsewhere), and Ctrl+Shift+Up and Down step it by 10 while you are in a
 call, with a switch of their own (Account → Voice). "Even out voices",
 in the popover under the slider, evens every voice before the volume.
 All three are choices about this device's speakers against whatever
