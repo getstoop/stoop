@@ -603,25 +603,48 @@ test("voice channels, the stage, and who is in them", async ({
     A.locator(".voice-bar .voice-devices > .voice-device-row"),
     "the sidebar lists microphone, speaker and camera",
   ).toHaveCount(3);
-  // The stage bar opens the same rows in a panel, which holds the bar
-  // up while it is open: nothing moves for longer than the bar's idle
-  // time, and it has not faded. That is a "has not happened", so it
-  // waits a fixed time rather than polling.
-  await stageClick(A, 'button[aria-label="Devices"]');
-  const devices = A.getByRole("dialog", { name: "Devices" });
+  // The stage bar picks the same devices from carets beside the camera,
+  // the mic and the volume. The mic's lists the fake microphones with
+  // the one in use marked, and holds the bar up while it is open:
+  // nothing moves for longer than the bar's idle time, and it has not
+  // faded. That is a "has not happened", so it waits a fixed time rather
+  // than polling.
+  await stageClick(A, 'button[aria-label="Choose microphone"]');
+  const mics = A.getByRole("dialog", { name: "Choose microphone" });
   await expect(
-    devices.locator(".voice-device-row"),
-    "the devices panel holds the same three rows",
-  ).toHaveCount(3);
+    mics.getByRole("button", { pressed: true }),
+    "the mic caret lists the microphones, the one in use marked",
+  ).toHaveCount(1);
   await A.mouse.move(0, 0);
   await A.waitForTimeout(3_500);
   await expect(
     A.locator(".stage-bar.idle"),
-    "the bar stays up while its devices panel is open",
+    "the bar stays up while a caret's menu is open",
   ).toHaveCount(0);
-  await expect(devices, "…and so does the panel").toBeVisible();
+  await expect(mics, "…and so does the menu").toBeVisible();
   await A.keyboard.press("Escape");
-  await expect(devices, "Escape closes the panel").toHaveCount(0);
+  await expect(mics, "Escape closes the menu").toHaveCount(0);
+
+  // The camera is off, so its list has no names yet; the menu says why.
+  await stageClick(A, 'button[aria-label="Choose camera"]');
+  await expect(
+    A.getByRole("dialog", { name: "Choose camera" }),
+    "the camera caret asks for the camera first while it is off",
+  ).toContainText("Turn the camera on");
+  await A.keyboard.press("Escape");
+
+  // The speaker caret sits beside the volume button, whose own panel is
+  // a different thing: opening one closes the other.
+  await stageClick(A, 'button[aria-label="Choose speaker"]');
+  const speakers = A.getByRole("dialog", { name: "Choose speaker" });
+  await expect(speakers, "the speaker caret opens its menu").toBeVisible();
+  await stageClick(A, 'button[aria-label^="Voice volume"]');
+  await expect(
+    A.getByRole("dialog", { name: "Voice volume" }),
+    "the volume button opens the volume panel",
+  ).toBeVisible();
+  await expect(speakers, "…and closes the speaker menu").toHaveCount(0);
+  await A.keyboard.press("Escape");
 
   // StageBar holds itself visible while focus is inside it, and the click
   // above focused one of its buttons. Take focus off it, or "nothing is

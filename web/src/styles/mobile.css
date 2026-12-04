@@ -562,6 +562,12 @@
     width: 150px;
   }
 
+  /* The stage bar's buttons narrower, so the row and its carets fit a
+     360px phone. The carets keep theirs (voice-stage.css). */
+  .stage-bar .icon-button {
+    padding: 12px 8px;
+  }
+
   /* Pinned messages: a sheet under the header, not a dropdown — there is
      no room beside the button, and the list is the whole screen's worth. */
   .pins-anchor {

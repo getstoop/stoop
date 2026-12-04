@@ -130,17 +130,43 @@ only, so what the row lists in CI is the machine's; the voice spec
 counts the rows and does not read them, and the switch itself is
 checked by ear.
 
-**On the stage** the same list is a panel behind the bar's devices
-button (`components/VoiceDevices`), between volume and chat: in full
-screen the stage bar is the only bar on the page. It is an extra of the
-row layout only; the sidebar shows the rows already. It behaves as the
-volume panel does — fixed above its button, closed by Escape, a click
-outside or a scroll (`hooks/useDismiss`, shared by the two) — with one
-thing more: the stage bar fades when idle and the panel is inside it,
-so the panel takes focus as it opens, and the bar holds itself up while
-focus is inside it. An open panel is never left faded and click-through;
-closing it hands focus back to the button when the focus was in the
-panel.
+**On the stage** the devices are picked from carets instead
+(`components/DeviceMenu`): in full screen the stage bar is the only bar
+on the page. A caret beside the camera button lists the cameras, one
+beside the mic button the microphones, and one beside the volume button
+the speakers (only where `canChooseOutput()`; elsewhere volume is a
+single button). Each menu marks the device in use (or the first, as the
+row does, when LiveKit's is not in the list) and a click switches to
+another through the same `switchCamera`, `switchMicrophone` and
+`switchSpeaker` as the rows; the lists follow hot-plug through the same
+`useDevices`. A kind with one device still lists it. The camera's menu
+reads "Turn the camera on to choose one." while it is off, for the same
+reason the row reads "Camera off"; the mic's and speaker's read "Not
+connected." until the room is up, and "No … found" over an empty list.
+The sidebar's tiles carry no device carets; its rows do that job.
+
+Each caret's menu is fixed above the caret and closes on Escape, a press
+or focus outside it, or a scroll (`hooks/useDismiss`, shared with the
+volume panel), so opening the volume panel closes the speaker menu
+beside it and the other way round. The stage bar fades when idle and the
+menu is inside it, so the menu takes focus as it opens, and the bar
+holds itself up while focus is inside it; closing hands focus back to
+the caret when the focus was in the menu.
+
+The stage bar groups its buttons with thin dividers (`.voice-divider`,
+drawn only in the row layout): each button-and-caret pair stands alone,
+the hang-up stands apart, and the single buttons between sit together:
+
+```
+[cam v] | [share v] | [mic v] | [deafen] | [vol v] | [chat] [full] | [hang up]
+```
+
+Without a speaker caret the volume is a single button and joins deafen,
+chat and full screen in one group; without screen share (phones) the
+share button and its divider are gone. A single button between two
+pairs (deafen, or share were it to lose its caret) keeps a divider on
+each side. On a phone (`mobile.css`) the buttons are narrower so the
+row fits a 360px screen.
 
 ## Leaving, when it isn't your idea
 

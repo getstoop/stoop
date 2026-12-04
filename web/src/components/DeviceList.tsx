@@ -3,9 +3,8 @@ import { useVoiceStore } from "../stores/voice";
 import { DevicePicker } from "./DevicePicker";
 
 // The device rows of a call, as one group: microphone, speaker, camera.
-// The sidebar's VoiceBar shows them, and so does the stage bar's devices
-// popover (VoiceDevices), which in full screen is the only way to them;
-// one list, so the two cannot drift. The speaker row is left out where
+// The sidebar's VoiceBar shows them; the stage bar picks the same
+// devices from carets instead (DeviceMenu). The speaker row is left out where
 // the browser cannot choose an output (canChooseOutput) rather than
 // shown as a choice that would fail.
 export function DeviceList() {

@@ -248,14 +248,34 @@
   pointer-events: none;
 }
 
-.stage-bar .voice-actions.row {
+.stage-bar .voice-actions.row,
+.stage-bar .voice-pair,
+.stage-bar .caret-menu,
+.stage-bar .voice-volume-anchor {
   gap: 0;
+  align-items: stretch;
 }
 
 .stage-bar .icon-button {
-  padding: 8px 12px;
+  padding: 12px;
   border-radius: 0;
   color: var(--on-video-text);
+}
+
+/* The caret beside a button (DeviceMenu) is a narrow strip the bar's
+   full height, so its hover wash meets its button's. */
+.stage-bar .caret-menu > .icon-button {
+  padding: 0 6px;
+}
+
+/* Parts each button-and-caret pair from what is beside it, and the
+   hang-up from the rest (VoiceActions). */
+.stage-bar .voice-divider {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 20px;
+  background: var(--on-video-divider);
 }
 
 .stage-bar .icon-button:hover,
@@ -290,20 +310,16 @@
 /* The end buttons take the pill's curve on their outer corners, so the
    inset ring follows it instead of being clipped square by the pill. The
    hover wash takes the same curve, which is the pill's own corner. Only
-   the row's direct children: the volume button is the sole child of its
-   anchor and would match a bare :first-child. */
-.stage-bar .voice-actions > .icon-button:first-child {
+   the row's direct children, and the camera's button in its pair: the
+   volume button is the sole child of its anchor and would match a bare
+   :first-child. */
+.stage-bar .voice-actions > .icon-button:first-child,
+.stage-bar .voice-actions > .voice-pair:first-child > .icon-button {
   border-radius: var(--radius-pill) 0 0 var(--radius-pill);
 }
 
 .stage-bar .voice-actions > .icon-button:last-child {
   border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
-}
-
-/* The hang-up stands apart from the toggles: it is the one that ends
-   the call rather than changing it. */
-.stage-bar .icon-button.danger {
-  margin-left: 6px;
 }
 
 /* Chat hidden: the stage is the pane. */
