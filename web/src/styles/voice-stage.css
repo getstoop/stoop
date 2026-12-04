@@ -263,9 +263,16 @@
 }
 
 /* The caret beside a button (DeviceMenu) is a narrow strip the bar's
-   full height, so its hover wash meets its button's. */
+   full height, so its hover wash meets its button's. The pair's button
+   gives up its right padding and the caret its left, so the chevron
+   sits beside the glyph it belongs to; the caret's room (a 24px target)
+   is on its right, the side of the divider that follows. */
+.stage-bar .voice-pair > .icon-button {
+  padding-right: 0;
+}
+
 .stage-bar .caret-menu > .icon-button {
-  padding: 0 6px;
+  padding: 0 12px 0 0;
 }
 
 /* Parts each button-and-caret pair from what is beside it, and the

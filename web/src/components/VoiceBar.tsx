@@ -1,14 +1,13 @@
 import { useChannels, useSpaces } from "../api/queries";
 import { leaveVoice, resumeAudio } from "../api/voice";
 import { useVoiceStore } from "../stores/voice";
-import { DeviceList } from "./DeviceList";
 import { VoiceActions } from "./VoiceActions";
 import { HangUpIcon } from "./VoiceIcons";
 
 // The "connected to voice" panel at the bottom of the channel sidebar,
-// from the top: where we are with Disconnect beside it, the device list,
-// and the shared toggles as tiles (VoiceActions — the stage bar carries
-// the same set as a row). Disconnect sits apart from the toggles as the
+// from the top: where we are with Disconnect beside it, then the shared
+// toggles as one row of tiles (VoiceActions — the stage bar carries the
+// same set as a row), whose carets pick the devices. Disconnect sits apart from the toggles as the
 // one action that ends the call rather than changing it. The bar follows
 // the user across spaces, so it is rendered from the space layout
 // regardless of which space is on screen.
@@ -66,7 +65,6 @@ export function VoiceBar() {
           Enable audio
         </button>
       )}
-      <DeviceList />
       {videoError && <span className="voice-bar-error">{videoError}</span>}
       <VoiceActions layout="tiles" />
     </section>
