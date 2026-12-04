@@ -11,7 +11,7 @@ import { Tooltip } from "./Tooltip";
 import { CameraIcon, HeadphonesIcon, ScreenIcon } from "./VoiceIcons";
 
 // A voice channel in the sidebar: clicking joins it — muted, camera off —
-// and opens its view, where the stage sits above the chat. Everyone
+// and opens its view, where the stage takes the pane. Everyone
 // currently in it is listed underneath with a deafened flag and a ring
 // while they speak.
 export function VoiceChannel({

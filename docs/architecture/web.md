@@ -1087,7 +1087,10 @@ not build its own.
   wide screen history is left alone, and Back never closes the panel.
 
 Adding a kind is a registry entry and its component. The muted channels
-list (`components/MutedChannels`) is the simplest. The first was a
+list (`components/MutedChannels`) is the simplest. A voice room's chat
+(`routes/Channel/VoiceChatPanel.tsx`) is the one a page opens and closes
+for itself: on a wide screen, while we are on the room's stage
+(`useVoiceChat`, [voice.md](voice.md#the-clients-track-registry)). The first was a
 thread (`routes/Channel/ThreadView.tsx`): its root from the channel's
 log when the page beside it holds it, otherwise fetched as a one-message
 copy (`useThreadRoot`) and handed to the log with `holdRow`, so edits and

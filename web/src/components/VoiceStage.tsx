@@ -14,7 +14,8 @@ import { Avatar } from "./Avatar";
 import { StageBar } from "./StageBar";
 import { MicIcon } from "./VoiceIcons";
 
-// The stage above a voice channel's chat while we're in it: a spotlight
+// A voice channel's stage while we're in it, filling the pane (the chat
+// is in the side panel) or, on a phone, above the chat: a spotlight
 // (the newest screen share, or whatever tile was clicked) and a strip of
 // tiles — cameras, or avatars with the speaking ring. Video comes from
 // the voice store's track registry; each tile attaches its track to a
@@ -37,8 +38,8 @@ function loadStageHeight(): number | null {
   }
 }
 
-// Drag handle between the stage and the chat; the height is kept per
-// browser. Double-click goes back to the default (42% of the pane).
+// Drag handle between the stage and the chat under it on a phone; the
+// height is kept per browser. Double-click goes back to the default (42% of the pane).
 function useStageResize(ref: React.RefObject<HTMLElement | null>) {
   const [height, setHeight] = useState<number | null>(loadStageHeight);
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -134,11 +135,14 @@ function fitTiles(width: number, height: number, n: number): number {
 export function VoiceStage({
   spaceId,
   channelId,
+  fill,
   chatHidden,
   onToggleChat,
 }: {
   spaceId: string;
   channelId: string;
+  // Nothing under the stage: it takes the whole pane.
+  fill: boolean;
   chatHidden: boolean;
   onToggleChat: () => void;
 }) {
@@ -280,12 +284,12 @@ export function VoiceStage({
   return (
     <section
       ref={ref}
-      className={`voice-stage ${chatHidden ? "no-chat" : ""} ${live ? (spotlight ? "" : "tiles-only") : (status ?? "")}`}
+      className={`voice-stage ${fill ? "no-chat" : ""} ${live ? (spotlight ? "" : "tiles-only") : (status ?? "")}`}
       data-channel-id={channelId}
-      // With the chat hidden the stage takes the whole pane, so the
-      // dragged height steps aside and comes back when chat does.
+      // Filling the pane, the dragged height steps aside and comes back
+      // when the chat under it does.
       // off-scale: the dragged height is the flex basis too
-      style={height && !chatHidden ? { height, flexBasis: height } : undefined}
+      style={height && !fill ? { height, flexBasis: height } : undefined}
     >
       {status === "connecting" && (
         <p className="stage-status" aria-live="polite">
@@ -349,8 +353,8 @@ export function VoiceStage({
         onToggleChat={onToggleChat}
         onFullscreen={fullscreen}
       />
-      {/* Nothing below to resize against while the chat is hidden. */}
-      {!chatHidden && (
+      {/* Nothing below to resize against while the stage fills the pane. */}
+      {!fill && (
         <button
           type="button"
           className="stage-resizer"

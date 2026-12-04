@@ -27,11 +27,12 @@ declare global {
   }
 }
 
-// The puppeteer harness launched with its default 800x600 window, and the
-// tile-packing and drag checks below are written against that pane — a
-// wider one gives the two tiles a different width and more room to drag
-// into. Playwright's default is 1280x720, so it is set here.
-const VIEWPORT = { width: 800, height: 600 };
+// The tile-packing checks below want two people side by side. The stage
+// fills the pane and the chat is in the side panel beside it (380px at
+// its default), so the window is wide and short: about 900x450 of stage,
+// where a row of two beats a column. Not 480px tall or under, which is
+// the phone layout (hooks/useNarrowScreen.ts).
+const VIEWPORT = { width: 1600, height: 500 };
 
 // Would a uniform tile of this width fit the strip, at the row break
 // flex-wrap would choose? Used to check the packing leaves no room.
@@ -136,6 +137,8 @@ const expectTileMuted = (p: Page, name: string, want: boolean, why: string) =>
 
 const heightOf = (p: Page, selector: string) =>
   p.locator(selector).evaluate((e) => e.getBoundingClientRect().height);
+const widthOf = (p: Page, selector: string) =>
+  p.locator(selector).evaluate((e) => e.getBoundingClientRect().width);
 
 // The stage bar (StageBar) fades after a few idle seconds and is
 // click-through while it is faded, so wake it with a move over the stage
@@ -344,14 +347,38 @@ test("voice channels, the stage, and who is in them", async ({
     .toBe(true);
   await expectTileMuted(B, ada, false, "…including the tile marker");
 
-  // Video (STOOP-74): the stage sits above the voice channel's chat — both
-  // sides are already on that view, since joining opened it; a camera makes
-  // a tile on the other side and a sidebar flag; a screen share takes the
-  // spotlight; turning them off clears both.
+  // Video (STOOP-74): the stage fills the voice channel's pane and its chat
+  // is in the side panel — both sides are already on that view, since
+  // joining opened it; a camera makes a tile on the other side and a
+  // sidebar flag; a screen share takes the spotlight; turning them off
+  // clears both.
+  await expect(A.locator(".voice-stage"), "the stage shows").toHaveCount(1);
   await expect(
-    A.locator(".voice-stage"),
-    "the stage shows above the chat",
+    A.locator(".side-panel .message-list"),
+    "…with the chat in the side panel",
   ).toHaveCount(1);
+  await expect(
+    A.locator(".side-panel-title"),
+    "…titled as the chat",
+  ).toHaveText("Chat");
+  await expect(
+    A.locator(".channel-view .message-list"),
+    "…and not under the stage",
+  ).toHaveCount(0);
+  await expect(
+    A.locator(".stage-resizer"),
+    "…so there is no divider to drag",
+  ).toHaveCount(0);
+  // The channel header is a sibling of the stage inside .channel-view, so
+  // the stage fills the pane under it.
+  const paneLeft =
+    (await heightOf(A, ".channel-view")) -
+    (await heightOf(A, ".channel-view > .channel-header"));
+  const stageHeight = await heightOf(A, ".voice-stage");
+  expect(
+    paneLeft - stageHeight,
+    `the stage fills the pane under the header (${Math.round(stageHeight)} of ${Math.round(paneLeft)})`,
+  ).toBeLessThan(4);
   await expect(
     A.locator(".stage-tile"),
     "…with a tile per participant",
@@ -398,27 +425,29 @@ test("voice channels, the stage, and who is in them", async ({
     "B's arrival animated A's tiles",
   ).toBeGreaterThanOrEqual(2);
 
-  // The divider drags.
-  const grip = await A.locator(".stage-resizer").evaluate((e) => {
+  // Widening the chat panel narrows the stage.
+  const grip = await A.locator(".side-panel-resizer").evaluate((e) => {
     const b = e.getBoundingClientRect();
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   });
-  const stageBefore = await heightOf(A, ".voice-stage");
+  const stageBefore = await widthOf(A, ".voice-stage");
   await resetFlips(A);
   await A.mouse.move(grip.x, grip.y);
   await A.mouse.down();
-  await A.mouse.move(grip.x, grip.y + 120, { steps: 6 });
+  await A.mouse.move(grip.x - 120, grip.y, { steps: 6 });
   await A.mouse.up();
   // Nothing to poll for: the point is that no animation ran.
   await A.waitForTimeout(300);
   expect(
     await flips(A),
-    "dragging resizes the tiles without animating them",
+    "resizing the panel resizes the tiles without animating them",
   ).toBe(0);
   expect(
-    (await heightOf(A, ".voice-stage")) - stageBefore,
-    "dragging the divider makes the stage taller",
+    stageBefore - (await widthOf(A, ".voice-stage")),
+    "widening the panel makes the stage narrower",
   ).toBeGreaterThan(80);
+  // Back to the default width for the rest of the run.
+  await A.locator(".side-panel-resizer").dblclick();
 
   await A.locator('.voice-bar button[aria-label="Turn camera on"]').click();
   await expect(
@@ -559,46 +588,47 @@ test("voice channels, the stage, and who is in them", async ({
     "…and a pointer move over the stage brings it back",
   ).toHaveCount(0);
 
-  // Hide chat: the timeline and composer leave and the stage takes the
-  // whole pane — including the height A dragged out earlier, which comes
-  // back with the chat. The choice is kept per browser, so put it back
-  // before the rest of the run.
-  const paneHeight = await heightOf(A, ".channel-view");
-  const draggedHeight = await heightOf(A, ".voice-stage");
+  // Hide chat closes the chat panel and leaves the stage the pane; Show
+  // chat opens it again. The choice is kept per browser.
   await stageClick(A, 'button[aria-label="Hide chat"]');
   await expect(
-    A.locator(".message-list"),
-    "hiding the chat takes the timeline away",
+    A.locator(".side-panel"),
+    "hiding the chat closes the panel",
   ).toHaveCount(0);
-  await expect(A.locator(".composer"), "…and the composer").toHaveCount(0);
-  const hiddenHeight = await heightOf(A, ".voice-stage");
-  // The channel header is a sibling of the stage inside .channel-view and
-  // stays when the chat goes, so the stage fills the pane under it.
-  const headerHeight = await heightOf(A, ".channel-view > .channel-header");
-  expect(
-    hiddenHeight,
-    `the stage grew past the dragged height (${Math.round(hiddenHeight)} vs ${Math.round(draggedHeight)})`,
-  ).toBeGreaterThan(draggedHeight);
-  expect(
-    paneHeight - headerHeight - hiddenHeight,
-    `the stage fills the pane under the header (${Math.round(hiddenHeight)} of ${Math.round(paneHeight - headerHeight)})`,
-  ).toBeLessThan(4);
   await expect(
-    A.locator(".stage-resizer"),
-    "…and there is nothing left to drag against",
+    A.locator(".message-list"),
+    "…and leaves no timeline anywhere",
   ).toHaveCount(0);
   await stageClick(A, 'button[aria-label="Show chat"]');
   await expect(
-    A.locator(".message-list"),
-    "showing it again brings back the timeline",
+    A.locator(".side-panel .message-list"),
+    "showing it again opens the chat in the panel",
   ).toHaveCount(1);
-  await expect(A.locator(".composer"), "…and the composer").toHaveCount(1);
-  await expect
-    .poll(
-      async () => Math.abs((await heightOf(A, ".voice-stage")) - draggedHeight),
-      { message: "…and the dragged height" },
-    )
-    .toBeLessThan(4);
+  await expect(
+    A.locator(".side-panel .composer"),
+    "…with its composer",
+  ).toHaveCount(1);
+
+  // A thread opened from the chat takes its place in the panel, and
+  // closing the thread brings the chat back.
+  await A.locator(".side-panel .composer .rich-editor-content").fill(
+    "who has the snacks?",
+  );
+  await A.keyboard.press("Enter");
+  const said = A.locator(".side-panel .message", {
+    has: A.locator(".message-content", { hasText: "who has the snacks" }),
+  });
+  await said.hover();
+  await said.locator('.message-action[aria-label="Reply in thread"]').click();
+  await expect(
+    A.locator(".side-panel-title"),
+    "a thread opened from the chat replaces it",
+  ).toHaveText("Thread");
+  await A.locator(".side-panel-close").click();
+  await expect(
+    A.locator(".side-panel-title"),
+    "closing the thread brings the chat back",
+  ).toHaveText("Chat");
 
   // Reduced motion zeroes --dur, and the hook reads its duration from that
   // token: no animation at all, rather than a zero-length one.
@@ -614,6 +644,10 @@ test("voice channels, the stage, and who is in them", async ({
     })
     .toEqual([ada]);
   await expect(B.locator(".voice-bar"), "B's voice bar is gone").toHaveCount(0);
+  await expect(
+    B.locator(".side-panel"),
+    "leaving the stage closes its chat panel",
+  ).toHaveCount(0);
   expect(await flips(A), "reduced motion drops the tile animation").toBe(0);
   await A.emulateMedia({ reducedMotion: "no-preference" });
 

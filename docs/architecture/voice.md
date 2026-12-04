@@ -275,9 +275,24 @@ anyway, so the same call works everywhere and simply protects less.
 The voice store keeps `tracks`, keyed by participant and source (camera or
 screen, our own included for the self-view), filled by `api/voice.ts` from
 LiveKit's subscribe and publish events. `components/VoiceStage.tsx` renders
-it above the voice channel's chat while connected: a spotlight — the newest
+it in the voice channel's pane while connected: a spotlight — the newest
 share, or a pinned tile — and a strip of tiles, which are cameras where
 available and avatars with a speaking ring where not.
+
+On a wide screen the stage fills the pane and the room's chat moves to the
+side panel, as its own kind (`voiceChat`, `routes/Channel/VoiceChatPanel.tsx`).
+`routes/Channel/useVoiceChat.ts` is a listener over the side panel store,
+not a rule inside it: arriving on the stage opens the chat unless the
+reader hid it (`stoop.voiceChatHidden`, per browser, set by the stage
+bar's chat button); a thread opened from the chat replaces it, and when
+whatever replaced it closes, the chat comes back while we are still on
+that stage; leaving the stage or the page closes it. A chat panel
+restored from `sessionStorage` after a reload has no stage to belong to
+and closes itself. On a phone, where the panel is a screen of its own,
+the chat stays under the stage with the drag handle between them
+(`stoop.stageHeight`), and hiding it gives the stage the pane. A voice
+channel we are not connected to has its chat as the pane, like any
+channel.
 
 The Room runs with `adaptiveStream` and `dynacast`. Cameras capture at
 1080p with 360p and 180p simulcast layers; a screen share is up to 1440p
@@ -324,7 +339,7 @@ tile is then transformed back to where it was and animated to identity.
 
 It animates on a change of *who is on stage* or of *arrangement* (grid
 versus the spotlight's carousel), and **not** on a window resize, a divider
-drag, or entering fullscreen, which move tiles for reasons the eye can
+drag (on a phone), or entering fullscreen, which move tiles for reasons the eye can
 already account for. Duration comes from `--dur`, so reduced motion drops
 it entirely.
 

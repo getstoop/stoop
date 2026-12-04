@@ -1,6 +1,8 @@
 import type { ComponentType } from "react";
 import { threadFromLink } from "../../api/shareLinks";
 import { ThreadView } from "../../routes/Channel/ThreadView";
+import { VOICE_CHAT_PANEL } from "../../routes/Channel/useVoiceChat";
+import { VoiceChatPanel } from "../../routes/Channel/VoiceChatPanel";
 import { ChannelPeople } from "../ChannelPeople";
 import { MutedChannels } from "../MutedChannels";
 
@@ -33,4 +35,5 @@ export const panels: PanelRegistry = {
   },
   muted: { component: MutedChannels },
   people: { component: ChannelPeople },
+  [VOICE_CHAT_PANEL]: { component: VoiceChatPanel },
 };
