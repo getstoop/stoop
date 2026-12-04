@@ -37,7 +37,12 @@ export function ConfirmPage() {
     return <Navigate to="/login" search={{ redirect: target }} replace />;
   }
   if (!me || !status || !identities) {
-    return <div className="login-page muted">Loading…</div>;
+    // Inside the frame, so the nameplate mounts once (FrontDoor).
+    return (
+      <FrontDoor>
+        <p className="front-door-form muted">Loading…</p>
+      </FrontDoor>
+    );
   }
   const linked = identities.map((i) => i.provider);
 
