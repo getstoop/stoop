@@ -155,3 +155,118 @@ test("a spent or missing reset link points to a new one", async ({
   await expect(page).toHaveURL(/\/forgot-password$/);
   await expect(panel.locator("h2")).toHaveText("Forgot your password?");
 });
+
+test("a link spent while the form was open points to a new one", async ({
+  browser,
+}) => {
+  await seed({ users: ["ada"], channels: ["general"] });
+  const context = await browser.newContext();
+  await offerReset(context);
+  await context.route(`${AUTH}/GetPasswordReset`, (route) =>
+    route.fulfill({ json: { username: "ada" } }),
+  );
+  await context.route(`${AUTH}/CompletePasswordReset`, (route) =>
+    route.fulfill({
+      status: 400,
+      json: { code: "failed_precondition", message: "spent" },
+    }),
+  );
+  const page = await context.newPage();
+
+  await page.goto("/reset-password?token=the-token");
+  const panel = page.locator(".front-door-panel");
+  await expect(panel.locator("h2")).toHaveText("Choose a new password");
+  await page.getByLabel("New password", { exact: true }).fill("a new password");
+  await page.getByLabel("Confirm new password").fill("a new password");
+  await panel.getByRole("button", { name: "Set new password" }).click();
+  await expect(panel.locator("h2")).toHaveText("This link won't work.");
+  await expect(panel.getByRole("alert")).toHaveText(
+    "This link has expired or was already used.",
+  );
+  await expect(
+    panel.getByRole("link", { name: "Send a new link" }),
+  ).toBeVisible();
+});
+
+test("a failed lookup can be tried again with the token kept in memory", async ({
+  browser,
+}) => {
+  await seed({ users: ["ada"], channels: ["general"] });
+  const context = await browser.newContext();
+  await offerReset(context);
+  const lookedUp: string[] = [];
+  await context.route(`${AUTH}/GetPasswordReset`, async (route) => {
+    lookedUp.push(route.request().postDataJSON().token);
+    if (lookedUp.length === 1) {
+      await route.fulfill({
+        status: 500,
+        json: { code: "internal", message: "internal error" },
+      });
+    } else {
+      await route.fulfill({ json: { username: "ada" } });
+    }
+  });
+  const page = await context.newPage();
+
+  await page.goto("/reset-password?token=the-token");
+  const panel = page.locator(".front-door-panel");
+  await expect(panel.locator("h2")).toHaveText("Choose a new password");
+  await expect(panel.getByRole("alert")).toBeVisible();
+  await expect(page, "the token has left the address bar").toHaveURL(
+    /\/reset-password$/,
+  );
+
+  await panel.getByRole("button", { name: "Try again" }).click();
+  await expect(panel).toContainText("For @ada.");
+  await expect(page.getByLabel("New password", { exact: true })).toBeVisible();
+  expect(lookedUp, "the second lookup still carried the token").toEqual([
+    "the-token",
+    "the-token",
+  ]);
+});
+
+test("forgot password says so when the server can't send links", async ({
+  page,
+}) => {
+  await seed({ users: ["ada"], channels: ["general"] });
+  // The suite's server has no email, so this is its real answer.
+  await page.goto("/forgot-password");
+  const panel = page.locator(".front-door-panel");
+  await expect(panel.locator("h2")).toHaveText("Forgot your password?");
+  await expect(panel).toContainText(
+    "This server can't send password reset links.",
+  );
+  await expect(page.getByLabel("Email address")).toHaveCount(0);
+  await expect(
+    panel.getByRole("link", { name: "Back to sign in" }),
+  ).toBeVisible();
+});
+
+test("forgot password settles on an error when the status won't load", async ({
+  browser,
+}) => {
+  await seed({ users: ["ada"], channels: ["general"] });
+  const context = await browser.newContext();
+  let asked = 0;
+  await context.route(`${INSTANCE}/GetInstanceStatus*`, (route) => {
+    asked++;
+    return route.abort();
+  });
+  const page = await context.newPage();
+
+  await page.goto("/forgot-password");
+  const panel = page.locator(".front-door-panel");
+  // The query retries with backoff before it gives up.
+  await expect(panel.getByRole("alert")).toBeVisible({ timeout: 20_000 });
+  await expect(panel.locator("h2")).toHaveText("Forgot your password?");
+  await expect(
+    panel.getByRole("link", { name: "Back to sign in" }),
+  ).toBeVisible();
+
+  // It stays there: nothing remounts and asks again. An assertion that
+  // nothing changed, so it waits a fixed time rather than polling.
+  const settled = asked;
+  await page.waitForTimeout(10_000);
+  await expect(panel.getByRole("alert")).toBeVisible();
+  expect(asked, "no further status requests after the error").toBe(settled);
+});

@@ -43,8 +43,15 @@ export function ForgotPasswordPage() {
     }
   };
 
+  // Inside the frame like every other state, so its nameplate (which
+  // reads the status too) stays mounted from loading to a failed read;
+  // remounting it would refetch, and a failure would loop back here.
   if (isLoading) {
-    return <div className="login-page muted">Loading…</div>;
+    return (
+      <FrontDoor>
+        <p className="front-door-form muted">Loading…</p>
+      </FrontDoor>
+    );
   }
 
   if (sentTo !== null) {

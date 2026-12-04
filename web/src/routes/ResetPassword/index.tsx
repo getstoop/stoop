@@ -62,7 +62,7 @@ export function ResetPasswordPage() {
         </LinkWontWork>
       ) : spent ? (
         <LinkWontWork>
-          <p className="error front-door-error">
+          <p className="error front-door-error" role="alert">
             This link has expired or was already used.
           </p>
         </LinkWontWork>
