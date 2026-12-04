@@ -1,4 +1,4 @@
-// The card that asks whether the identity the round trip found is the
+// The panel that asks whether the identity the round trip found is the
 // one the person meant. It is the only check on *whose* identity came
 // back: the attempt's verifier proves which window started the round
 // trip, not who finished it.
@@ -18,7 +18,7 @@ export function DesktopLinkConfirm({
 }) {
   return (
     <>
-      <h1>Connect {provider}?</h1>
+      <h2 className="front-door-heading">Connect {provider}?</h2>
       <p className="login-subtitle">
         {email ? (
           <>
@@ -36,10 +36,14 @@ export function DesktopLinkConfirm({
       >
         Connect
       </button>
-      <button type="button" className="link" onClick={onCancel}>
+      <button
+        type="button"
+        className="link front-door-aside-link"
+        onClick={onCancel}
+      >
         Cancel
       </button>
-      <p className="muted small">
+      <p className="muted small front-door-note">
         Cancel if you don't recognise it — nothing is connected until you say
         so.
       </p>

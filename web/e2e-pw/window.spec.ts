@@ -286,7 +286,7 @@ test("windowed history, jumps, paging forward and ?m= deep links", async ({
   const channelName = await A.locator(".channel-title").innerText();
   await A.goto(`${channelPath}?m=${ids[MID]}`);
   await A.locator(".open-in-app").waitFor({ state: "attached" });
-  const card = await A.locator(".login-card").innerText();
+  const card = await A.locator(".open-in-app").innerText();
   expect(
     (await A.locator(".message-list").count()) === 0 &&
       card.includes("shared a message") &&

@@ -1,0 +1,23 @@
+/* ---- Open in the app ----
+   The front door pages whose main action is a link into the app: the
+   shared-link gate (components/LinkHandoff) and the end of a desktop
+   sign-in in the system browser (routes/DesktopAuthReturn). The action
+   is a stoop:// anchor, drawn as the kit's filled primary button. */
+
+.front-door-form a.primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.front-door-form a.primary:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}

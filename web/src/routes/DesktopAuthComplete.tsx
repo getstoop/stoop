@@ -9,6 +9,7 @@ import {
 } from "../api/desktopAuth";
 import { useInstanceStatus } from "../api/queries";
 import { safeRedirect } from "../api/safeRedirect";
+import { FrontDoor } from "../components/FrontDoor";
 import { providerShortName } from "../components/LoginProviders";
 import { DesktopLinkConfirm } from "./DesktopLinkConfirm";
 
@@ -106,8 +107,8 @@ export function DesktopAuthCompletePage() {
     );
 
   return (
-    <div className="login-page">
-      <div className="login-card">
+    <FrontDoor>
+      <div className="front-door-form">
         {pending ? (
           <DesktopLinkConfirm
             provider={nameOf(pending.provider)}
@@ -116,40 +117,37 @@ export function DesktopAuthCompletePage() {
             onConfirm={() => void confirm()}
             onCancel={() => void cancel()}
           />
-        ) : (
+        ) : error ? (
+          // No heading: the server's name is on the nameplate, and the
+          // error says all there is to say.
           <>
-            <h1>Stoop</h1>
-            {error ? (
-              <>
-                <p className="error" role="alert">
-                  {error}
-                </p>
-                {kind === "reauth" ? (
-                  <Link className="link" to="/confirm">
-                    Try again
-                  </Link>
-                ) : linking ? (
-                  <Link className="link" to="/profile">
-                    Back to your profile
-                  </Link>
-                ) : (
-                  <Link className="link" to="/login">
-                    Back to sign-in
-                  </Link>
-                )}
-              </>
+            <p className="error front-door-error" role="alert">
+              {error}
+            </p>
+            {kind === "reauth" ? (
+              <Link className="link front-door-aside-link" to="/confirm">
+                Try again
+              </Link>
+            ) : linking ? (
+              <Link className="link front-door-aside-link" to="/profile">
+                Back to your profile
+              </Link>
             ) : (
-              <p className="muted">
-                {linking
-                  ? "Checking that account…"
-                  : kind === "reauth"
-                    ? "Confirming…"
-                    : "Finishing sign-in…"}
-              </p>
+              <Link className="link front-door-aside-link" to="/login">
+                Back to sign-in
+              </Link>
             )}
           </>
+        ) : (
+          <p className="muted front-door-note">
+            {linking
+              ? "Checking that account…"
+              : kind === "reauth"
+                ? "Confirming…"
+                : "Finishing sign-in…"}
+          </p>
         )}
       </div>
-    </div>
+    </FrontDoor>
   );
 }

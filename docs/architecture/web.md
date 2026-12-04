@@ -1196,6 +1196,12 @@ so they are there signed out. Where the web app shows them:
   instead of the description. First-run setup (`routes/Setup/`) is on the
   same frame but has no server to name yet: Stoop's mark, a welcome and
   the wizard's steps take the nameplate's place.
+- **The other pages on that frame:** Confirm it's you
+  (`routes/Confirm.tsx`), the email confirmation link
+  (`routes/ConfirmEmail.tsx`), both ends of a desktop sign-in
+  (`routes/DesktopAuthReturn.tsx`, `routes/DesktopAuthComplete.tsx`) and
+  the shared-link gate (`components/LinkHandoff.tsx`). Each carries the
+  same nameplate, and its own heading on the panel.
 
 `<ServerIcon>` (`components/ServerIcon.tsx`, `.server-icon` in the kit)
 draws the icon, or the name's first letter (`serverInitial`) when there is

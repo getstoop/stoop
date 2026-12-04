@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import { openLinkForPath, underAutomation } from "../api/desktopLinks";
 import type { SharedLinkKind } from "../api/shareLinks";
+import { FrontDoor } from "./FrontDoor";
 
 // What a shared link says it is. Never the name of the space, channel or
-// person it leads to: nothing has been looked up at this point, and a DM
-// link names a conversation only its participants may see.
+// person it leads to: nothing about the link has been looked up at this
+// point, and a DM link names a conversation only its participants may see.
 const SUBTITLE: Record<Exclude<SharedLinkKind, "">, string> = {
   invite: "You've been invited to a space on someone's stoop.",
   message: "Someone shared a message with you on a stoop.",
@@ -15,7 +16,9 @@ const SUBTITLE: Record<Exclude<SharedLinkKind, "">, string> = {
 // What a shared link lands on in a browser: the app, or here. It does
 // nothing with the link — the path is a string on its way somewhere else
 // — so it never redeems an invite or marks a channel read, and a dead
-// link still fails where it always did, on the page that handles it.
+// link still fails where it always did, on the page that handles it. The
+// one thing it asks the server is the public instance status, for the
+// frame's nameplate: whose server this is, never what the link leads to.
 // docs/architecture/desktop.md → Deep links.
 export function LinkHandoff({
   path,
@@ -35,21 +38,24 @@ export function LinkHandoff({
     location.href = link;
   }, [link]);
 
+  // .open-in-app marks the gate for the browser specs (e2e-pw/lib.ts →
+  // pastGate); it carries no style of its own.
   return (
-    <div className="login-page">
-      <div className="login-card">
-        <h1>Stoop</h1>
+    <FrontDoor>
+      <div className="front-door-form open-in-app">
+        <h2 className="front-door-heading">Opening Stoop…</h2>
         <p className="login-subtitle">{SUBTITLE[kind]}</p>
-        <div className="open-in-app">
-          <p className="muted">Opening Stoop…</p>
-          <a className="provider-button" href={link}>
-            Open in the Stoop app
-          </a>
-          <button type="button" className="link" onClick={onContinue}>
-            Continue in this browser
-          </button>
-        </div>
+        <a className="primary" href={link}>
+          Open in the Stoop app
+        </a>
+        <button
+          type="button"
+          className="link front-door-aside-link"
+          onClick={onContinue}
+        >
+          Continue in this browser
+        </button>
       </div>
-    </div>
+    </FrontDoor>
   );
 }

@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { authClient } from "../api/clients";
 import { errorText } from "../api/errors";
-import { useInstanceStatus, useMe } from "../api/queries";
+import { useMe } from "../api/queries";
+import { FrontDoor } from "../components/FrontDoor";
 
 const NO_TOKEN = "Open the link from your email again.";
 
@@ -13,7 +14,6 @@ export function ConfirmEmailPage() {
   const search = useSearch({ from: "/confirm-email" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data: status } = useInstanceStatus();
   const { data: me, isPending: meLoading } = useMe();
   const [token] = useState(search.token);
   const [busy, setBusy] = useState(false);
@@ -43,18 +43,18 @@ export function ConfirmEmailPage() {
   };
 
   return (
-    <div className="login-page">
-      <div className="login-card">
-        <h1>{status?.instanceName || "Stoop"}</h1>
+    <FrontDoor>
+      <div className="front-door-form">
+        <h2 className="front-door-heading">Confirm your email</h2>
         {done ? (
           <>
             <p className="login-subtitle">Email address confirmed.</p>
             {meLoading ? null : me ? (
-              <Link className="link" to="/">
+              <Link className="link front-door-aside-link" to="/">
                 Open Stoop
               </Link>
             ) : (
-              <Link className="link" to="/login">
+              <Link className="link front-door-aside-link" to="/login">
                 Sign in
               </Link>
             )}
@@ -65,7 +65,7 @@ export function ConfirmEmailPage() {
               Confirm this email address for your account.
             </p>
             {error && (
-              <p className="error" role="alert">
+              <p className="error front-door-error" role="alert">
                 {error}
               </p>
             )}
@@ -82,6 +82,6 @@ export function ConfirmEmailPage() {
           </>
         )}
       </div>
-    </div>
+    </FrontDoor>
   );
 }
