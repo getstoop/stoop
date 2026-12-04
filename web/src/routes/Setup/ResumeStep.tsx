@@ -20,10 +20,8 @@ export function ResumeStep({
   const emailHost = useEmailSettings().data?.smtp?.host;
   const left = steps.filter((s) => progress.steps[s.id] === undefined);
   return (
-    <div className="login-card bare">
-      <p>
-        <strong>Welcome back, {username}.</strong>
-      </p>
+    <div className="setup-step">
+      <h2 className="front-door-heading">Welcome back, {username}.</h2>
       <p className="hint">Setup isn't finished. Pick up where you left off.</p>
       <ul className="setup-summary">
         {steps

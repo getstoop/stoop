@@ -31,8 +31,8 @@ export function EmailStep({
   // No form: one built on defaults could save them over the server.
   if (draft.loadError) {
     return (
-      <div className="login-card bare">
-        <p className="error" role="alert">
+      <div className="setup-step">
+        <p className="error front-door-error" role="alert">
           Could not read the email settings: {draft.loadError}
         </p>
         <WizardActions label="Set up later" onBack={onBack} onNext={onLater} />
@@ -42,14 +42,12 @@ export function EmailStep({
 
   return (
     <form
-      className="login-card bare"
+      className="setup-step"
       ref={form.formRef}
       onSubmit={submit}
       noValidate
     >
-      <p>
-        <strong>Can Stoop send email?</strong>
-      </p>
+      <h2 className="front-door-heading">Can Stoop send email?</h2>
       <p className="hint">
         Any SMTP server works: a mail provider's relay, or one you run. Without
         one, an admin resets forgotten passwords.
@@ -64,7 +62,7 @@ export function EmailStep({
         <TestEmailRow draft={draft} headings={false} label="Send a test to" />
       </fieldset>
       {form.formError && (
-        <p className="error" role="alert">
+        <p className="error front-door-error" role="alert">
           {form.formError}
         </p>
       )}

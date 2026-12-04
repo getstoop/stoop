@@ -59,6 +59,24 @@ export type Progress = {
 
 export const NO_PROGRESS: Progress = { steps: {} };
 
+// How a step shows in the list beside the wizard. The one on screen is
+// current even when it was done before (Back, or Set up from the invite).
+export type StepMark = "current" | "done" | "skipped" | "ahead";
+
+export function stepMark(
+  step: Step,
+  current: Step,
+  progress: Progress,
+): StepMark {
+  if (step.id === current.id) return "current";
+  return progress.steps[step.id] ?? "ahead";
+}
+
+// An optional step says so until it has been done or skipped.
+export function optionalShown(step: Step, mark: StepMark): boolean {
+  return !!step.optional && (mark === "current" || mark === "ahead");
+}
+
 // The first step not yet done or skipped; the last one when all are.
 export function nextStep(steps: readonly Step[], progress: Progress): Step {
   return (

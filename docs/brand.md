@@ -42,10 +42,10 @@ UI red.
 ## Wordmark
 
 Today the name is set as text: `<h1>Stoop</h1>` in the pre-login cards
-that are not the login page (`web/src/routes/Setup/index.tsx`,
-`LinkHandoff.tsx`, `DesktopAuthComplete.tsx`; `.login-card h1` in
-`web/src/styles/login.css`) and in the desktop shell's add-a-server and
-gate pages. That stays as it is:
+that are not the login page (`LinkHandoff.tsx`, `DesktopAuthComplete.tsx`;
+`.login-card h1` in `web/src/styles/login.css`) and in the desktop shell's
+add-a-server and gate pages (first-run setup draws the mark instead:
+`web/src/routes/Setup/SetupAside.tsx`). The text stays as it is:
 the app is system-font only (`--font-ui`), `scripts/check-styles.mjs` refuses
 other families, and the CSP is `font-src 'self'`. The proposed wordmark
 (lowercase `stoop`, Rubik SemiBold, tracked −0.035 em) would ship as outlined

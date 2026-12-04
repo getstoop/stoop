@@ -34,9 +34,9 @@ role is portable.
 
 | Token | What it is for | Where it shows |
 | ----- | -------------- | -------------- |
-| `--canvas` | The frame behind the app. | The space rail, the desktop title bar, the login page's nameplate side (`FrontDoor`) and the other pre-login pages behind their card, the voice stage. |
+| `--canvas` | The frame behind the app. | The space rail, the desktop title bar, the left side of the login and setup pages (`FrontDoor`) and the other pre-login pages behind their card, the voice stage. |
 | `--surface` | The page. | `body`, so the message pane and settings content. Also anything cut *into* a panel: a field is a hole in the panel, as are the list rows inside a card or modal (`.user-row`). |
-| `--panel` | Something with an edge that sits on the page. | The channel sidebar and settings nav, `.card`, `.modal`, `.popover`, the login page's form side (`FrontDoor`) and the other pre-login cards, the message toolbar, a table's box. |
+| `--panel` | Something with an edge that sits on the page. | The channel sidebar and settings nav, `.card`, `.modal`, `.popover`, the form side of the login and setup pages (`FrontDoor`) and the other pre-login cards, the message toolbar, a table's box. |
 | `--raised` | A small thing sitting on a panel or the page, and a control under the pointer. | `.chip`, a hovered `.option` or `.icon-button`, table headers, inline code, reaction chips. |
 
 The rest of the colour contract follows from that:

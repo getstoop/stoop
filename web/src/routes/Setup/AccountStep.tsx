@@ -4,6 +4,7 @@ import { authClient } from "../../api/clients";
 import { passwordMismatch } from "../../api/confirmPassword";
 import { Field } from "../../components/Field";
 import { LoginProviders } from "../../components/LoginProviders";
+import { PasswordInput } from "../../components/PasswordInput";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
 import { WizardActions } from "./WizardActions";
 
@@ -13,6 +14,8 @@ export function AccountStep({ onDone }: { onDone: () => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  // One Show/Hide reveals the password and its confirmation together.
+  const [passwordShown, setPasswordShown] = useState(false);
   const form = useFieldErrors(["username", "password", "confirm"]);
   const [busy, setBusy] = useState(false);
 
@@ -52,14 +55,12 @@ export function AccountStep({ onDone }: { onDone: () => void }) {
 
   return (
     <form
-      className="login-card bare"
+      className="setup-step"
       ref={form.formRef}
       onSubmit={submit}
       noValidate
     >
-      <p>
-        <strong>Welcome to your new Stoop.</strong>
-      </p>
+      <h2 className="front-door-heading">Your account</h2>
       <p className="hint">
         This account runs the server. Pick a username you'll keep.
       </p>
@@ -73,8 +74,9 @@ export function AccountStep({ onDone }: { onDone: () => void }) {
         />
       </Field>
       <Field label="Password" error={form.errors.password}>
-        <input
-          type="password"
+        <PasswordInput
+          shown={passwordShown}
+          onToggle={() => setPasswordShown((shown) => !shown)}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="new-password"
@@ -84,7 +86,7 @@ export function AccountStep({ onDone }: { onDone: () => void }) {
       </Field>
       <Field label="Confirm password" error={form.errors.confirm}>
         <input
-          type="password"
+          type={passwordShown ? "text" : "password"}
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
           autoComplete="new-password"
@@ -92,7 +94,7 @@ export function AccountStep({ onDone }: { onDone: () => void }) {
         />
       </Field>
       {form.formError && (
-        <p className="error" role="alert">
+        <p className="error front-door-error" role="alert">
           {form.formError}
         </p>
       )}

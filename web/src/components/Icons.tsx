@@ -130,6 +130,10 @@ export function MenuIcon() {
   );
 }
 
+// Stoop's mark (docs/brand.md), the path on its 64 grid.
+const MARK_PATH =
+  "M28 8H44A12 12 0 0 1 56 20V28A12 12 0 0 1 44 40H32V48H24V56H8V48H16V20A12 12 0 0 1 28 8Z";
+
 export function MessagesIcon() {
   return (
     <svg
@@ -141,7 +145,22 @@ export function MessagesIcon() {
       strokeWidth="4.5"
       aria-hidden="true"
     >
-      <path d="M28 8H44A12 12 0 0 1 56 20V28A12 12 0 0 1 44 40H32V48H24V56H8V48H16V20A12 12 0 0 1 28 8Z" />
+      <path d={MARK_PATH} />
+    </svg>
+  );
+}
+
+// The mark filled, named for a screen reader: first-run setup's welcome.
+// The size and fill come from the caller's class.
+export function StoopMark({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 64 64"
+      role="img"
+      aria-label="Stoop"
+    >
+      <path d={MARK_PATH} />
     </svg>
   );
 }
@@ -510,6 +529,24 @@ export function CheckIcon() {
       aria-hidden="true"
     >
       <path d="m4 12 5.5 5.5L20 7" />
+    </svg>
+  );
+}
+
+// Left for later: a short level stroke, CheckIcon's partner.
+export function DashIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M6 12h12" />
     </svg>
   );
 }

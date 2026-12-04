@@ -1193,7 +1193,9 @@ so they are there signed out. Where the web app shows them:
 - **The login page** (`routes/Login/`, on the `components/FrontDoor`
   frame): the nameplate at the left, the icon above the name and the
   description under it; the invite landing shows the invited space there
-  instead of the description.
+  instead of the description. First-run setup (`routes/Setup/`) is on the
+  same frame but has no server to name yet: Stoop's mark, a welcome and
+  the wizard's steps take the nameplate's place.
 
 `<ServerIcon>` (`components/ServerIcon.tsx`, `.server-icon` in the kit)
 draws the icon, or the name's first letter (`serverInitial`) when there is

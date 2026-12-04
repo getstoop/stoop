@@ -641,4 +641,29 @@
     border-left: none;
     border-top: 1px solid var(--border);
   }
+
+  /* Setup: the left pane scrolls away with the page, and the step list
+     gives way to a "Step 2 of 7" line over the step. */
+  .front-door-plate:has(.setup-aside) {
+    position: static;
+    align-self: stretch;
+    height: auto;
+  }
+
+  .setup-aside {
+    gap: 12px;
+  }
+
+  .setup-logo {
+    width: 48px;
+    height: 48px;
+  }
+
+  .setup-steps {
+    display: none;
+  }
+
+  .setup-where {
+    display: flex;
+  }
 }

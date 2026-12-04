@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { BASE } from "../e2e/seed.mjs";
-import { expect, pastGate, reload, test } from "./lib";
+import { currentStep, expect, pastGate, reload, test } from "./lib";
 
 declare global {
   interface Window {
@@ -67,7 +67,7 @@ test("reaching your server, in setup and on the admin page", async ({
 
   // Remote access, then the address; voice and email are left for Server
   // admin.
-  const current = A.locator(".setup-where strong");
+  const current = currentStep(A);
   await expect(current, "remote access comes first").toHaveText(
     /Remote access/,
   );

@@ -562,7 +562,7 @@ POST /auth/desktop/complete                   → the session cookie, and a toke
    is the one the browser flow obeys: the welcome for a registration, the
    space for a redeemed invite, the redirect for a returning identity. The
    app does not decide this for itself, or the two flows would drift: a
-   first sign-in through the setup card would send someone back to `/setup`,
+   first sign-in through the setup page would send someone back to `/setup`,
    which is finished the moment the account it made exists, and on to the
    login form they had just come through.
 

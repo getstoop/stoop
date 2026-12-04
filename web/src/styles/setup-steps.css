@@ -1,0 +1,109 @@
+/* ---- First-run setup: the left pane ----
+   (routes/Setup/SetupAside.tsx) Stoop's mark, the welcome and the
+   wizard's steps, beside the step on the panel (setup.css). Phone widths
+   hide the list and show .setup-where instead (mobile.css). */
+
+/* The left pane stays put while a long step scrolls the page: the height
+   of the page's box, under the desktop shell's title strip. Only in a
+   window tall enough to hold all of it (about 555px when the heading
+   wraps, plus the pane's padding); in a shorter one the pane scrolls
+   with the page, so nothing in it is out of reach. */
+@media (min-height: 640px) {
+  .front-door-plate:has(.setup-aside) {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: calc(100dvh - env(titlebar-area-height, 0px));
+  }
+}
+
+.setup-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.setup-logo {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  fill: var(--accent);
+}
+
+/* ---- The steps ---- */
+
+.setup-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+}
+
+.setup-step-marker {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.setup-step-marker svg {
+  width: 14px;
+  height: 14px;
+}
+
+.setup-steps li[data-mark="current"] .setup-step-marker {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.setup-steps li[data-mark="done"] .setup-step-marker {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.setup-steps li[data-mark="current"],
+.setup-steps li[data-mark="done"] {
+  color: var(--text);
+}
+
+.setup-steps li[data-mark="current"] .setup-step-title {
+  font-weight: 600;
+}
+
+.setup-step-skipped {
+  font-size: var(--text-sm);
+}
+
+.setup-optional {
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* "Step 2 of 7" over the step, for phones only. */
+.setup-where {
+  display: none;
+  margin: 0;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}

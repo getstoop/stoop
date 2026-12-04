@@ -3,8 +3,11 @@ import { parseProgress } from "./progress";
 import {
   forgetSpace,
   nextStep,
+  optionalShown,
   previousStep,
   STEPS,
+  type Step,
+  stepMark,
   visibleSteps,
 } from "./steps";
 
@@ -183,5 +186,54 @@ describe("forgetSpace", () => {
     expect(progress.invite).toBeUndefined();
     expect(nextStep(STEPS, progress).id).toBe("space");
     expect(progress.steps.remote).toBe("skipped");
+  });
+});
+
+const step = (id: string): Step => {
+  const found = STEPS.find((s) => s.id === id);
+  if (!found) throw new Error(id);
+  return found;
+};
+
+describe("stepMark", () => {
+  const progress = {
+    steps: {
+      account: "done",
+      space: "done",
+      remote: "skipped",
+      address: "done",
+    } as const,
+  };
+
+  it("marks each step from progress, around the one on screen", () => {
+    const current = step("voice");
+    expect(STEPS.map((s) => stepMark(s, current, progress))).toEqual([
+      "done",
+      "done",
+      "skipped",
+      "done",
+      "current",
+      "ahead",
+      "ahead",
+    ]);
+  });
+
+  it("calls a step gone back to current, though it was done", () => {
+    expect(stepMark(step("address"), step("address"), progress)).toBe(
+      "current",
+    );
+    expect(stepMark(step("remote"), step("remote"), progress)).toBe("current");
+  });
+});
+
+describe("optionalShown", () => {
+  it("marks an optional step until it is done or skipped", () => {
+    const remote = step("remote");
+    const address = step("address");
+    expect(optionalShown(remote, "current")).toBe(true);
+    expect(optionalShown(remote, "ahead")).toBe(true);
+    expect(optionalShown(remote, "done")).toBe(false);
+    expect(optionalShown(remote, "skipped")).toBe(false);
+    expect(optionalShown(address, "ahead")).toBe(false);
   });
 });

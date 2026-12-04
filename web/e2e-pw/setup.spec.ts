@@ -1,4 +1,12 @@
-import { expect, menuItems, pastGate, reload, say, test } from "./lib";
+import {
+  currentStep,
+  expect,
+  menuItems,
+  pastGate,
+  reload,
+  say,
+  test,
+} from "./lib";
 
 declare global {
   interface Window {
@@ -21,13 +29,37 @@ test("the first-run wizard and the first invited member", async ({
 
   await A.goto("/");
   await expect(A, "fresh instance: / lands on /setup").toHaveURL(/\/setup$/);
-  const card = A.locator(".setup-card");
+  const card = A.locator(".front-door-panel");
+  const current = currentStep(A);
   await expect(card, "step 1 explains the admin account").toContainText(
     "runs the server",
   );
-  await expect(card, "step 1 is the account step").toContainText(
-    /Step 1 of [67]/,
-  );
+  await expect(
+    A.getByRole("heading", { level: 1 }),
+    "the welcome is beside the steps",
+  ).toHaveText("Welcome to your new Stoop.");
+  await expect(
+    card.getByRole("heading", { level: 2 }),
+    "the panel is headed with the step",
+  ).toHaveText("Your account");
+  await expect(
+    A.locator(".setup-steps li").first(),
+    "step 1 is the account step, announced as the current one",
+  ).toHaveAttribute("aria-current", "step");
+  await expect(current, "and only it").toHaveText(/Your account/);
+
+  // At phone width the list gives way to a line over the step.
+  await A.setViewportSize({ width: 390, height: 844 });
+  await expect(A.locator(".setup-steps"), "no list on a phone").toBeHidden();
+  await expect(
+    card.locator(".setup-where"),
+    "the step count instead",
+  ).toHaveText(/^Step 1 of [67]$/);
+  await A.setViewportSize({ width: 1280, height: 720 });
+  await expect(
+    card.locator(".setup-where"),
+    "and not on a wide screen",
+  ).toBeHidden();
 
   await A.locator('input[autocomplete="username"]').fill(`ada${suffix}`);
   await A.getByLabel("Password", { exact: true }).fill("short");
@@ -37,8 +69,8 @@ test("the first-run wizard and the first invited member", async ({
     card.locator(".field-error"),
     "a short password is refused beside the field",
   ).toHaveText("At least 8 characters.");
-  await expect(card, "and the wizard stays on step 1").toContainText(
-    /Step 1 of [67]/,
+  await expect(current, "and the wizard stays on step 1").toHaveText(
+    /Your account/,
   );
 
   await A.getByLabel("Password", { exact: true }).fill(password);
@@ -47,13 +79,12 @@ test("the first-run wizard and the first invited member", async ({
     card.locator(".field-error"),
     "a second password that differs is refused beside its field",
   ).toHaveText("The passwords don't match.");
-  await expect(card, "and the wizard still stays on step 1").toContainText(
-    /Step 1 of [67]/,
+  await expect(current, "and the wizard still stays on step 1").toHaveText(
+    /Your account/,
   );
 
   await A.getByLabel("Confirm password").fill(password);
   await A.locator('button[type="submit"]').click();
-  const current = A.locator(".setup-where strong");
   await expect(current, "advances to step 2").toHaveText(/Your space/);
 
   await A.getByLabel("Space name").fill("Stoop HQ");
@@ -69,6 +100,12 @@ test("the first-run wizard and the first invited member", async ({
   await expect(card, "the wizard welcomes the admin back").toContainText(
     "Welcome back",
   );
+  await A.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    card.locator(".setup-where"),
+    "on a phone the resume page says where setup picks up",
+  ).toHaveText(/^Step 3 of [67]Optional$/);
+  await A.setViewportSize({ width: 1280, height: 720 });
   await A.getByRole("button", { name: "Continue setup" }).click();
   await expect(current, "resumes at remote access").toHaveText(/Remote access/);
   for (const option of [
@@ -87,10 +124,11 @@ test("the first-run wizard and the first invited member", async ({
   await A.getByRole("button", { name: "Set up later" }).click();
   await expect(current, "advances to the address").toHaveText(/Address/);
   await A.getByRole("button", { name: "Continue" }).click();
-  if (await card.getByText("Step 5 of 7").isVisible()) {
-    await expect(current, "voice comes next when voice is on").toHaveText(
-      /Voice and video/,
-    );
+  await expect(
+    current,
+    "after the address: voice when the server has it, else email",
+  ).toHaveText(/Voice and video|Email/);
+  if ((await current.innerText()).includes("Voice")) {
     await A.getByRole("button", { name: "Set up later" }).click();
   }
   await expect(current, "email comes before the invite").toHaveText(/Email/);
@@ -109,6 +147,23 @@ test("the first-run wizard and the first invited member", async ({
     "Remote access skipped",
   );
   await expect(summary, "and the skipped email").toContainText("Email skipped");
+
+  // The step list beside it says the same.
+  const row = (title: string) =>
+    A.locator(".setup-steps li", { hasText: title });
+  await expect(
+    row("Your account"),
+    "the list marks the account done",
+  ).toHaveAttribute("data-mark", "done");
+  await expect(
+    row("Remote access"),
+    "and remote access skipped",
+  ).toHaveAttribute("data-mark", "skipped");
+  await expect(row("Remote access"), "in words too").toContainText("Skipped");
+  await expect(
+    row("Invite people"),
+    "the invite is the current step",
+  ).toHaveAttribute("aria-current", "step");
 
   // On localhost the link only opens here; setting an address and coming
   // back shows the same invite, not a second one.

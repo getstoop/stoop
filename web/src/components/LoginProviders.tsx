@@ -3,7 +3,7 @@ import { beginDesktopAuth } from "../api/desktopAuth";
 import { isDesktop } from "../api/platform";
 import { useLoadedInstanceStatus } from "../api/queries";
 
-// "Continue with X" buttons on the login and setup cards. Plain anchors:
+// "Continue with X" buttons on the login and setup pages. Plain anchors:
 // the flow is server-side redirects (COOP forbids popup flows), and the
 // session comes back as a cookie so the SPA has nothing to store.
 //
