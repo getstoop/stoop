@@ -16,6 +16,7 @@ import { safeRedirect } from "../../api/safeRedirect";
 import { Field } from "../../components/Field";
 import { FrontDoor } from "../../components/FrontDoor";
 import { LoginProviders } from "../../components/LoginProviders";
+import { PasswordInput } from "../../components/PasswordInput";
 import {
   PasswordSignIn,
   RegistrationPolicy,
@@ -24,7 +25,6 @@ import { useFieldErrors } from "../../hooks/useFieldErrors";
 import { inviteCodeFieldShown, type LoginMode, loginHeading } from "./heading";
 import { InviteAside } from "./InviteAside";
 import { InviteChoice } from "./InviteChoice";
-import { PasswordInput } from "./PasswordInput";
 
 // Set once a login succeeds in this browser, so the next invite landing
 // here leads with "log in" instead of "create an account". Client-side
@@ -240,21 +240,18 @@ export function LoginPage() {
                 )
               }
             >
-              {(control) => (
-                <PasswordInput
-                  control={control}
-                  shown={passwordShown}
-                  onToggle={() => setPasswordShown((shown) => !shown)}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete={
-                    effectiveMode === "login"
-                      ? "current-password"
-                      : "new-password"
-                  }
-                  required
-                />
-              )}
+              <PasswordInput
+                shown={passwordShown}
+                onToggle={() => setPasswordShown((shown) => !shown)}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete={
+                  effectiveMode === "login"
+                    ? "current-password"
+                    : "new-password"
+                }
+                required
+              />
             </Field>
             {effectiveMode === "register" && (
               <Field label="Confirm password" error={form.errors.confirm}>

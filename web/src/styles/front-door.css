@@ -124,6 +124,11 @@
   gap: 16px;
 }
 
+/* A form with more to say (setup) takes the panel's full inner width. */
+.front-door-form.wide {
+  max-width: 416px;
+}
+
 .front-door-heading {
   margin: 0;
   font-size: var(--text-xl);
@@ -131,9 +136,11 @@
   font-weight: 700;
 }
 
-/* Controls are a finger's height here; the kit keeps its own elsewhere. */
+/* Controls are a finger's height here; the kit keeps its own elsewhere.
+   A field is the input itself, or the kit's .input box round it. */
 .front-door-form .provider-button,
-.front-door-form .field input,
+.front-door-form .field > input,
+.front-door-form .field > .input,
 .front-door-form button.primary {
   min-height: 44px;
 }
@@ -200,24 +207,24 @@
   text-align: center;
 }
 
-/* Show/Hide sits inside the field's right edge. */
-.front-door-password {
-  position: relative;
-  display: flex;
-}
-
-.front-door-form .front-door-password input {
-  /* off-scale: clears the Show/Hide button */
-  padding-right: 64px;
+/* Show/Hide (components/PasswordInput) in the field's end slot: the
+   slot's height, quiet beside the typing. */
+.front-door-reveal {
+  align-self: stretch;
+  min-width: 56px;
+  /* off-scale: the button's own padding reaches the field's edge */
+  margin-right: -12px;
+  padding: 0 12px;
+  color: var(--text-muted);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .front-door-form .front-door-reveal {
-  position: absolute;
-  top: 0;
-  right: 0;
-  height: 100%;
-  min-width: 56px;
-  padding: 0 12px;
-  font-weight: 600;
   text-decoration: none;
+}
+
+.front-door-reveal:hover {
+  color: var(--text);
 }
