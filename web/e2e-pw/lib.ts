@@ -325,11 +325,15 @@ export async function acceptDialog(page: Page, answer?: string) {
   await page.locator(`${DIALOG} .modal-actions .primary`).click();
 }
 
+// The step setup is on, as its step list announces it (wide screens).
+export const currentStep = (page: Page) =>
+  page.locator('.setup-steps li[aria-current="step"]');
+
 // Setup's settings steps (remote access, address, voice when the server
 // has it, email) all left for Server admin: from the space step to the
 // invite step.
 export async function skipReachability(page: Page) {
-  const current = page.locator(".setup-where strong");
+  const current = currentStep(page);
   await expect(current).toHaveText(/Remote access/);
   await page.getByRole("button", { name: "Set up later" }).click();
   await expect(current).toHaveText(/Address/);

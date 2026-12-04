@@ -2,6 +2,7 @@ import { Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { isSignedOut } from "../../api/errors";
 import { useInstanceStatus, useMe, useSpaces } from "../../api/queries";
+import { FrontDoor } from "../../components/FrontDoor";
 import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
 import { AccountStep } from "./AccountStep";
 import { AddressStep } from "./AddressStep";
@@ -10,7 +11,9 @@ import { InviteStep } from "./InviteStep";
 import { clearProgress, loadProgress, saveProgress } from "./progress";
 import { RemoteStep } from "./RemoteStep";
 import { ResumeStep } from "./ResumeStep";
+import { SetupAside } from "./SetupAside";
 import { SpaceStep } from "./SpaceStep";
+import { StepCount } from "./StepCount";
 import {
   forgetSpace,
   NO_PROGRESS,
@@ -23,10 +26,10 @@ import {
 } from "./steps";
 import { VoiceStep } from "./VoiceStep";
 import { WizardActions } from "./WizardActions";
-import { WizardProgress } from "./WizardProgress";
 
-// First-run setup for a fresh instance, one step at a time on one card
-// (the list is in steps.ts). Reached while the instance has no users,
+// First-run setup for a fresh instance, one step at a time on the front
+// door's panel, with the steps listed in its left pane (the list is in
+// steps.ts). Reached while the instance has no users,
 // and again by the admin who started it until they finish, since the
 // progress is kept in this browser (progress.ts).
 
@@ -126,10 +129,10 @@ export function SetupPage() {
   };
 
   return (
-    <div className="login-page">
-      <div className="login-card setup-card">
-        <h1>Stoop</h1>
-        <WizardProgress steps={steps} current={current} progress={progress} />
+    <FrontDoor
+      aside={<SetupAside steps={steps} current={current} progress={progress} />}
+    >
+      <div className="front-door-form wide">
         {view === "resume" ? (
           <ResumeStep
             username={me?.username ?? ""}
@@ -140,6 +143,7 @@ export function SetupPage() {
           />
         ) : (
           <>
+            <StepCount steps={steps} current={current} />
             {current.id === "account" && (
               <AccountStep onDone={() => mark("account", "done")} />
             )}
@@ -196,6 +200,6 @@ export function SetupPage() {
           </>
         )}
       </div>
-    </div>
+    </FrontDoor>
   );
 }

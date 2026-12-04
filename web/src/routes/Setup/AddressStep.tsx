@@ -49,10 +49,8 @@ export function AddressStep({
     access === "tunnel" &&
     list(fields.proxies).every((p) => TUNNEL_PROXIES.includes(p));
   return (
-    <form className="login-card bare" ref={form.formRef} onSubmit={submit}>
-      <p>
-        <strong>What address will people use?</strong>
-      </p>
+    <form className="setup-step" ref={form.formRef} onSubmit={submit}>
+      <h2 className="front-door-heading">What address will people use?</h2>
       <p className="hint">Invite links are built from it.</p>
       {onLoopback() && fields.publicUrl.trim() === "" && (
         <p className="callout warn">
@@ -110,7 +108,7 @@ export function AddressStep({
         </p>
       )}
       {form.formError && (
-        <p className="error" role="alert">
+        <p className="error front-door-error" role="alert">
           {form.formError}
         </p>
       )}

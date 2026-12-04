@@ -62,10 +62,8 @@ export function VoiceStep({
   const ready = !funnel && (access === "home" || access === "tailscale");
   const copy = voiceCopy(access, funnel, plainHttp(fields.publicUrl));
   return (
-    <form className="login-card bare" ref={form.formRef} onSubmit={submit}>
-      <p>
-        <strong>{copy.title}</strong>
-      </p>
+    <form className="setup-step" ref={form.formRef} onSubmit={submit}>
+      <h2 className="front-door-heading">{copy.title}</h2>
       <p className="hint">{copy.hint}</p>
       <p className="setup-status" data-state={running ? "ok" : "bad"}>
         <span className="setup-dot" aria-hidden="true" />
@@ -133,7 +131,7 @@ export function VoiceStep({
         </p>
       )}
       {form.formError && (
-        <p className="error" role="alert">
+        <p className="error front-door-error" role="alert">
           {form.formError}
         </p>
       )}

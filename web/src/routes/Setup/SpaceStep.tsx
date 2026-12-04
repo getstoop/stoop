@@ -60,14 +60,12 @@ export function SpaceStep({
 
   return (
     <form
-      className="login-card bare"
+      className="setup-step"
       ref={form.formRef}
       onSubmit={submit}
       noValidate
     >
-      <p>
-        <strong>Create your first space.</strong>
-      </p>
+      <h2 className="front-door-heading">Create your first space.</h2>
       <p className="hint">
         A space holds your channels. You can make more later.
       </p>

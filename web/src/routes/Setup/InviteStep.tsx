@@ -89,10 +89,10 @@ export function InviteStep({
   );
 
   return (
-    <div className="login-card bare">
-      <p>
-        <strong>Invite your people to {space.name}.</strong>
-      </p>
+    <div className="setup-step">
+      <h2 className="front-door-heading">
+        Invite your people to {space.name}.
+      </h2>
       <p className="hint">
         Anyone with this link can join. It expires 7 days after it was made.
       </p>
@@ -102,7 +102,7 @@ export function InviteStep({
           <CopyButton text={link} />
         </div>
       ) : error ? (
-        <p className="error" role="alert">
+        <p className="error front-door-error" role="alert">
           {error}
         </p>
       ) : (

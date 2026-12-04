@@ -1,61 +1,123 @@
-/* ---- First-run setup ---- */
+/* ---- First-run setup ----
+   (routes/Setup) on the front door frame: the steps in the left pane,
+   the current one on the panel. Phone widths hide the list and show
+   .setup-where instead (mobile.css). */
 
-.setup-card {
-  width: min(480px, 92vw);
+/* The left pane stays put while a long step scrolls the page: the height
+   of the page's box, under the desktop shell's title strip. */
+.front-door-plate:has(.setup-aside) {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: calc(100dvh - env(titlebar-area-height, 0px));
 }
 
-/* A step's form fills the card rather than taking a login card's width. */
-.setup-card .login-card.bare {
-  width: auto;
-}
-
-.setup-progress {
+.setup-aside {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 32px;
 }
 
-/* One segment per step; only the current one is named, under them. */
-.setup-bar {
+.setup-logo {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  fill: var(--accent);
+}
+
+/* ---- The steps ---- */
+
+.setup-steps {
   display: flex;
-  gap: 4px;
+  flex-direction: column;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.setup-bar li {
-  flex: 1;
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--border);
-}
-
-.setup-bar li.done {
-  background: var(--ok);
-}
-
-.setup-bar li.current {
-  background: var(--accent);
-}
-
-.setup-card .setup-where {
+.setup-steps li {
   display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+}
+
+.setup-step-marker {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.setup-step-marker svg {
+  width: 14px;
+  height: 14px;
+}
+
+.setup-steps li[data-mark="current"] .setup-step-marker {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.setup-steps li[data-mark="done"] .setup-step-marker {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.setup-steps li[data-mark="current"],
+.setup-steps li[data-mark="done"] {
+  color: var(--text);
+}
+
+.setup-steps li[data-mark="current"] .setup-step-title {
+  font-weight: 600;
+}
+
+.setup-step-skipped {
+  font-size: var(--text-sm);
+}
+
+.setup-optional {
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* "Step 2 of 7" over the step, for phones only. */
+.setup-where {
+  display: none;
+  margin: 0;
   align-items: center;
   gap: 6px;
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
 
-.setup-where strong {
-  color: var(--text);
+/* ---- A step on the panel ---- */
+
+.setup-step {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.setup-optional {
-  margin-left: 4px;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
+.setup-step p {
+  margin: 0;
+}
+
+/* The line under the heading reads as its subtitle. */
+.setup-step > .front-door-heading + .hint {
+  font-size: var(--text-body);
 }
 
 .setup-actions {
@@ -101,10 +163,6 @@
   color: var(--ok);
 }
 
-.setup-card p {
-  margin: 0;
-}
-
 .link-box {
   display: flex;
   align-items: center;
@@ -129,6 +187,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: none;
@@ -176,7 +235,7 @@
   padding: 12px 0 4px 32px;
 }
 
-.setup-card .setup-status {
+.setup-step .setup-status {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -225,4 +284,56 @@
   color: var(--text-muted);
   font-size: var(--text-ui);
   text-decoration: underline;
+}
+
+/* ---- Fingers' targets on the panel ----
+   The first-run card shares these parts and keeps the kit's sizes. */
+
+.setup-step .setup-actions {
+  flex-wrap: wrap;
+}
+
+.setup-step .setup-actions .chip {
+  min-height: 44px;
+  padding: 8px 16px;
+}
+
+.setup-step .setup-actions .link,
+.setup-step .learn-more > summary {
+  min-height: 44px;
+}
+
+.setup-step .setup-actions .link {
+  display: flex;
+  align-items: center;
+}
+
+/* Still a list item, so it keeps its disclosure triangle. */
+.setup-step .learn-more > summary {
+  align-content: center;
+  font-size: var(--text-ui);
+}
+
+.setup-step .learn-more[open] > summary {
+  margin-bottom: 0;
+}
+
+.setup-step .setup-summary li {
+  min-height: 44px;
+}
+
+/* Server admin's parts, at the panel's size: a switch row (Tailscale),
+   a select and the test email's address and button (email). */
+.setup-step .reach-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: var(--text-ui);
+}
+
+.setup-step .field .select > select,
+.setup-step .field .card-row > input,
+.setup-step .field .card-row > .chip {
+  min-height: 44px;
 }

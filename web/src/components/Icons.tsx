@@ -514,6 +514,24 @@ export function CheckIcon() {
   );
 }
 
+// Left for later: a short level stroke, CheckIcon's partner.
+export function DashIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M6 12h12" />
+    </svg>
+  );
+}
+
 // Copy to the clipboard: two overlapping sheets.
 export function CopyIcon() {
   return (

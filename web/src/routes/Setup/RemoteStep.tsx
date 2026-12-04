@@ -51,10 +51,8 @@ export function RemoteStep({
 
   const missing = data?.cloudflareTunnel?.state === "missing";
   return (
-    <form className="login-card bare" ref={form.formRef} onSubmit={submit}>
-      <p>
-        <strong>Where will people connect from?</strong>
-      </p>
+    <form className="setup-step" ref={form.formRef} onSubmit={submit}>
+      <h2 className="front-door-heading">Where will people connect from?</h2>
       <p className="hint">You can change this later in Server admin.</p>
       <Choice
         legend="Pick one"
@@ -109,7 +107,7 @@ export function RemoteStep({
         ]}
       />
       {form.formError && (
-        <p className="error" role="alert">
+        <p className="error front-door-error" role="alert">
           {form.formError}
         </p>
       )}
