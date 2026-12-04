@@ -278,8 +278,7 @@
   position: relative;
 }
 
-/* Parts each button-and-caret pair from what is beside it, and the
-   hang-up from the rest (VoiceActions). */
+/* Sets the hang-up apart from the rest (VoiceActions). */
 .stage-bar .voice-divider {
   flex: none;
   align-self: center;
@@ -326,7 +325,7 @@
    full height, so its hover wash meets its button's. The pair's button
    gives up its right padding, so the chevron sits beside the glyph it
    belongs to, and the caret takes the button's 12px on its right, so
-   the pair sits centred between its dividers. Scoped to the pair to
+   the gap to the next glyph is a single button's. Scoped to the pair to
    outweigh device-menu.css, which comes later. */
 .stage-bar .voice-pair > .icon-button {
   padding-right: 0;

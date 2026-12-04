@@ -31,8 +31,8 @@ import { VoiceVolume } from "./VoiceVolume";
 // output can be chosen. `layout` is the arrangement. "row" is the
 // stage's pill of icon buttons, with the `extras` that only exist there
 // (hide chat, full screen) after the toggles and the hang-up always
-// last, and thin dividers parting each button-and-caret pair from what
-// is beside it. "tiles" is the sidebar's one row of tiles, where
+// last, set apart by a thin divider as the one action that ends the
+// call. "tiles" is the sidebar's one row of tiles, where
 // Disconnect is not among them: the bar draws its own, apart, as the
 // one action that ends the call. There nothing else names the devices
 // or shows the mic working, so the carets' tooltips name the device in
@@ -56,9 +56,6 @@ export function VoiceActions({
   const row = layout === "row";
   const quiet = useVoiceStore((s) => !row && !s.muted && s.micLevel.quiet);
   const micLabel = muted ? "Unmute" : "Mute";
-  const divider = row ? (
-    <span className="voice-divider" aria-hidden="true" />
-  ) : null;
 
   const camera = (
     <button
@@ -92,12 +89,10 @@ export function VoiceActions({
         {camera}
         <DeviceMenu kind="videoinput" named={!row} />
       </div>
-      {divider}
       <div className="voice-pair">
         {mic}
         <DeviceMenu kind="audioinput" named={!row} />
       </div>
-      {divider}
       {canShareScreen() && (
         <button
           type="button"
@@ -125,7 +120,7 @@ export function VoiceActions({
       {row && (
         <>
           {extras}
-          {divider}
+          <span className="voice-divider" aria-hidden="true" />
           <button
             type="button"
             className="icon-button danger"

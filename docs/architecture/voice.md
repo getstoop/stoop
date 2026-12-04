@@ -202,18 +202,19 @@ idle and the menu is inside it, so the menu takes focus as it opens, and
 the bar holds itself up while focus is inside it; closing hands focus
 back to the caret or the volume button when the focus was in the menu.
 
-The stage bar groups its buttons with thin dividers (`.voice-divider`,
-drawn only in the row layout): each button-and-caret pair stands alone,
-the hang-up stands apart, and the single buttons between sit together:
+The stage bar has one thin divider (`.voice-divider`, drawn only in the
+row layout), before the hang-up, which sets the call-ending button
+apart; everything else is grouped by spacing and the hover capsules:
 
 ```
-[cam v] | [mic v] | [share] [deafen] [vol] [chat] [full] | [hang up]
+[cam v] [mic v] [share] [deafen] [vol] [chat] [full] | [hang up]
 ```
 
 In a pair the button has no right padding and the caret only 4px on its
-left, so the chevron sits close to its glyph; the caret carries the
-button's 12px on its right, so the pair sits centred between its
-dividers, and its target is 28px wide.
+left, so the chevron sits about 9px from its glyph; the caret carries
+the button's 12px on its right, so from the chevron to the next glyph
+is about 29px, the same as between two single buttons' glyphs. The
+caret's target is 28px wide.
 
 A hover in the stage bar is a capsule drawn inside the button, 6px in
 from the bar's top and bottom and 2px from its neighbours (6px from the

@@ -602,10 +602,9 @@ test("voice channels, the stage, and who is in them", async ({
     "…and flips it back",
   ).toHaveCount(1);
 
-  // The stage bar's dividers part each button-and-caret pair, the
-  // hang-up stands apart, and the single buttons sit together: the
-  // share, deafen, the volume (one button, no speaker caret), chat and
-  // full screen, with no divider between the share and deafen.
+  // The stage bar's one divider sets the hang-up apart; the pairs and
+  // the single buttons (share, deafen, the volume with no speaker
+  // caret, chat and full screen) are grouped by spacing alone.
   await expect
     .poll(
       () =>
@@ -625,14 +624,12 @@ test("voice channels, the stage, and who is in them", async ({
         ),
       {
         message:
-          "the stage bar reads [cam v] | [mic v] | [share] [deafen] [vol] [chat] [full] | [hang up]",
+          "the stage bar reads [cam v] [mic v] [share] [deafen] [vol] [chat] [full] | [hang up]",
       },
     )
     .toEqual([
       "pair",
-      "|",
       "pair",
-      "|",
       "Share your screen",
       "Deafen",
       "volume",

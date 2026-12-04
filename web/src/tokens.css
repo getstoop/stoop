@@ -110,6 +110,6 @@
   --on-video-text: #e6e7ea;
   --on-video-ok: #7ad39a;
   --on-video-danger: #ff8a80;
-  /* The stage bar's dividers between its groups of buttons. */
+  /* The stage bar's divider before the hang-up. */
   --on-video-divider: rgba(255, 255, 255, 0.2);
 }
