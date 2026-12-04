@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { VoiceActions } from "./VoiceActions";
+import { VoiceDevices } from "./VoiceDevices";
 import { ChatIcon, FullscreenIcon } from "./VoiceIcons";
 
 // The controls over the stage: the same set the sidebar carries
-// (VoiceActions, here in its row layout), plus the two that belong to
-// the stage itself. It is not a convenience — the sidebar goes away in
+// (VoiceActions, here in its row layout), plus the three that belong to
+// the stage itself: devices (VoiceDevices, the rows the sidebar shows),
+// chat and full screen. It is not a convenience — the sidebar goes away in
 // full screen, and with it went every way to mute or leave.
 //
 // It sits on the video, so it fades once you stop moving and comes back
@@ -69,6 +71,7 @@ export function StageBar({
         layout="row"
         extras={
           <>
+            <VoiceDevices />
             <button
               type="button"
               className="icon-button"

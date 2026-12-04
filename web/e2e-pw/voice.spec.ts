@@ -570,6 +570,35 @@ test("voice channels, the stage, and who is in them", async ({
     "…and flips it back",
   ).toHaveCount(1);
 
+  // The device rows: microphone, speaker, camera. Chromium can choose
+  // the call's output (AudioContext.setSinkId), so the speaker row is
+  // there. What it names depends on the outputs the CI machine lists
+  // (the fake-device flags fake the inputs only), so the rows are
+  // counted, not read.
+  await expect(
+    A.locator(".voice-bar .voice-devices > .voice-device-row"),
+    "the sidebar lists microphone, speaker and camera",
+  ).toHaveCount(3);
+  // The stage bar opens the same rows in a panel, which holds the bar
+  // up while it is open: nothing moves for longer than the bar's idle
+  // time, and it has not faded. That is a "has not happened", so it
+  // waits a fixed time rather than polling.
+  await stageClick(A, 'button[aria-label="Devices"]');
+  const devices = A.getByRole("dialog", { name: "Devices" });
+  await expect(
+    devices.locator(".voice-device-row"),
+    "the devices panel holds the same three rows",
+  ).toHaveCount(3);
+  await A.mouse.move(0, 0);
+  await A.waitForTimeout(3_500);
+  await expect(
+    A.locator(".stage-bar.idle"),
+    "the bar stays up while its devices panel is open",
+  ).toHaveCount(0);
+  await expect(devices, "…and so does the panel").toBeVisible();
+  await A.keyboard.press("Escape");
+  await expect(devices, "Escape closes the panel").toHaveCount(0);
+
   // StageBar holds itself visible while focus is inside it, and the click
   // above focused one of its buttons. Take focus off it, or "nothing is
   // moving" is never true.

@@ -90,7 +90,8 @@
    fixed above the button, as the ⋮ menu is, so the stage bar's pill
    cannot clip it. The panel is a themed surface wherever it is anchored:
    on the stage it would otherwise inherit the pill's on-video text. */
-.voice-volume-anchor {
+.voice-volume-anchor,
+.voice-devices-anchor {
   display: inline-flex;
   align-items: center;
 }
@@ -201,4 +202,20 @@
 .voice-volume > .link {
   align-self: flex-end;
   font-size: var(--text-xs);
+}
+
+/* The stage's devices panel (components/VoiceDevices.tsx): the device
+   rows of the voice bar (.voice-devices) in a panel fixed above the
+   button, as the volume panel is. It takes focus as it opens, so the
+   stage bar stays up; the panel itself is not a control and draws no
+   ring for it. */
+.voice-devices-panel {
+  position: fixed;
+  z-index: var(--z-popover);
+  padding: 4px;
+  color: var(--text);
+}
+
+.voice-devices-panel:focus {
+  outline: none;
 }

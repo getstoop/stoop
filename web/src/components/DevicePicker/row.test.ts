@@ -43,6 +43,16 @@ describe("deviceRow", () => {
     expect(deviceRow("videoinput", true, [mic("", "x")]).text).toBe("Camera");
   });
 
+  it("names the output in use, as the inputs do", () => {
+    const outputs = [mic("Default - Speakers", "default"), mic("Headphones")];
+    expect(deviceRow("audiooutput", true, outputs, "Headphones")).toEqual({
+      text: "Headphones",
+      placeholder: false,
+      opens: true,
+    });
+    expect(deviceRow("audiooutput", true, []).text).toBe("Speaker");
+  });
+
   it("says Camera off whatever the list holds while the camera is off", () => {
     expect(
       deviceRow("videoinput", false, [mic("Cam A"), mic("Cam B")]),

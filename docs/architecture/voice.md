@@ -74,9 +74,11 @@ avatar tile's ground and the speaking ring sit on the page rather than
 on video and stay themed; the avatar tile's name plate is on-video like
 every plate, so the tiles of a mixed stage match.
 
-The device list's microphone and camera rows (`components/DevicePicker`,
+The device list (`components/DeviceList`) is the microphone, speaker
+and camera rows, in that order. Its rows (`components/DevicePicker`,
 over `hooks/useDevices`) list what LiveKit's `getLocalDevices` returns
-and show the device the room publishes from. A row with a choice is a
+and show the device the room publishes from, or for the speaker plays
+through. A row with a choice is a
 native select dressed as a row, so the keyboard and the browser's own
 device menu are unchanged; with nothing to choose it is plain words in
 the same row. They list again on the room's `mediaDevicesChanged` and
@@ -86,7 +88,7 @@ use: LiveKit falls back to the default device on its own and announces
 it, and the row follows. Chromium's fake devices cannot be hot-plugged,
 so this is checked by hand rather than by the voice spec.
 
-Both rows are always shown, so the bar never changes height, and the mic
+The rows are always shown, so the bar never changes height, and the mic
 row holds the level meter (Speaking rings, below): ten segments between
 the name and the chevron, the Select's `trailing` slot in a row that
 opens and the last flex child in one that does not. While the mic has
@@ -101,6 +103,44 @@ until its permission has been granted, which turning the camera on
 does; once on, the row names the camera and opens the picker when there
 is more than one. What a row says in each state is `DevicePicker/row.ts`,
 tested in Vitest.
+
+**The speaker row** chooses where the call plays. Remote audio is mixed
+through our own AudioContext (`webAudioMix`, Voice volume below), so
+the output is that context's sink: `switchSpeaker` calls LiveKit's
+`switchActiveDevice("audiooutput", …)`, which calls
+`AudioContext.setSinkId` on our context (and sets the sink of the muted
+track elements too, for Chromium's echo cancellation). Only Chromium has
+`setSinkId` on an AudioContext; in Safari and Firefox LiveKit's switch
+throws, so there `canChooseOutput()` is false and the row is not shown
+at all rather than offered and failing. The desktop app is Chromium.
+The join and leave cues play from a context of their own
+(`api/voiceCues.ts`), so `api/voice.ts` points it at the room's output
+on every `activeDeviceChanged` for `audiooutput`: our own switch, and
+LiveKit's fallback to another output when the chosen one is unplugged.
+A cue waits for its context to be on that output before it plays.
+Nothing else follows the choice: clip playback and notification sounds
+stay on the system default. Like the microphone, the choice is not
+kept: each call starts on the default output, and `joinVoice` points
+the cues back at it.
+
+LiveKit reads a chosen "Default" as the device behind it (a context's
+sink cannot be `default`), so picking the Default entry shows the row on
+that device's own entry. Chromium's fake media devices fake inputs
+only, so what the row lists in CI is the machine's; the voice spec
+counts the rows and does not read them, and the switch itself is
+checked by ear.
+
+**On the stage** the same list is a panel behind the bar's devices
+button (`components/VoiceDevices`), between volume and chat: in full
+screen the stage bar is the only bar on the page. It is an extra of the
+row layout only; the sidebar shows the rows already. It behaves as the
+volume panel does — fixed above its button, closed by Escape, a click
+outside or a scroll (`hooks/useDismiss`, shared by the two) — with one
+thing more: the stage bar fades when idle and the panel is inside it,
+so the panel takes focus as it opens, and the bar holds itself up while
+focus is inside it. An open panel is never left faded and click-through;
+closing it hands focus back to the button when the focus was in the
+panel.
 
 ## Leaving, when it isn't your idea
 
@@ -394,6 +434,7 @@ A soft two-note tone when the call you are in gets bigger or smaller:
 rising for a join, falling for a leave, yourself included, so the pair
 means one thing. `api/voiceCues.ts` synthesizes it with Web Audio rather
 than shipping files — nothing to load, nothing to license — and
+plays it through the call's chosen output (Devices, above).
 `api/voice.ts` asks for one at four points: our own connection landing,
 our own hang-up, a server-side drop, and LiveKit's `ParticipantConnected`
 and `ParticipantDisconnected` on the room we are in.

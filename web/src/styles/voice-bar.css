@@ -73,12 +73,13 @@
   color: var(--danger);
 }
 
-/* The device list: one group on the panel colour, a hairline between
-   its rows. A row (DevicePicker) is a native select with no box of its
-   own — the group is the box — so it keeps the keyboard and the
-   browser's device menu; with nothing to choose it is plain words in
-   the same row. */
-.voice-bar-devices {
+/* The device list (DeviceList): one group on the panel colour, a
+   hairline between its rows. A row (DevicePicker) is a native select
+   with no box of its own — the group is the box — so it keeps the
+   keyboard and the browser's device menu; with nothing to choose it is
+   plain words in the same row. The stage's devices popover holds the
+   same group. */
+.voice-devices {
   display: flex;
   flex-direction: column;
   border-radius: var(--radius-md);

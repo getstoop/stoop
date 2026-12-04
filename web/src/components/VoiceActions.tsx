@@ -23,8 +23,8 @@ import { VoiceVolume } from "./VoiceVolume";
 // have drifted the first time one of them gained a state.
 //
 // `layout` is the arrangement. "row" is the stage's pill of icon
-// buttons, with the `extras` that only exist there (hide chat, full
-// screen) after the toggles and the hang-up always last. "tiles" is the
+// buttons, with the `extras` that only exist there (devices, hide chat,
+// full screen) after the toggles and the hang-up always last. "tiles" is the
 // sidebar's grid of equal tiles, where Disconnect is not among them: the
 // bar draws its own, apart, as the one action that ends the call.
 export function VoiceActions({

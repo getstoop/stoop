@@ -86,9 +86,25 @@ export function shouldPlayCue(s: {
   return s.enabled && s.connected && !s.deafened && !s.audioBlocked;
 }
 
-let ctx: AudioContext | null = null;
+// AudioContext.setSinkId is Chromium's alone and not in TypeScript's
+// DOM types; where it is missing the cues play through the default.
+type SinkContext = AudioContext & {
+  sinkId?: unknown;
+  setSinkId?: (deviceId: string) => Promise<void>;
+};
 
-function audio(): AudioContext | null {
+let ctx: SinkContext | null = null;
+// The output the cues play through: the call's, which api/voice.ts sets
+// as it changes. "" is the system default; LiveKit's "default" is the
+// same thing, and a context's setSinkId takes only "".
+let sink = "";
+
+export function setCueOutput(deviceId: string) {
+  sink = deviceId === "default" ? "" : deviceId;
+  ctx?.setSinkId?.(sink).catch(() => {});
+}
+
+function audio(): SinkContext | null {
   if (ctx) return ctx;
   const Ctor = globalThis.AudioContext;
   if (typeof Ctor !== "function") return null;
@@ -102,6 +118,18 @@ function synth(cue: Cue) {
   // Playback was blocked before a gesture; joining was one, so this
   // usually succeeds. If it does not, the cue is simply not heard.
   if (c.state === "suspended") c.resume().catch(() => {});
+  // A context made after the output was chosen, or one still switching,
+  // plays once it is on the call's output; a sink that will not take
+  // plays where it is.
+  if (c.setSinkId && c.sinkId !== sink) {
+    const play = () => tones(c, cue);
+    c.setSinkId(sink).then(play, play);
+    return;
+  }
+  tones(c, cue);
+}
+
+function tones(c: AudioContext, cue: Cue) {
   const at = c.currentTime + 0.01;
   for (const [freq, start, hold] of NOTES[cue]) {
     const osc = c.createOscillator();
