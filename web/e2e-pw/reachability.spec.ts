@@ -183,6 +183,13 @@ test("reaching your server, in setup and on the admin page", async ({
     livekit.locator("h4"),
     "the LiveKit section is titled as itself",
   ).toHaveText("LiveKit");
+  await expect(
+    livekit.locator(".status-line"),
+    "its reading is one line, the dot matching the state",
+  ).toHaveAttribute(
+    "data-tone",
+    (await livekit.getAttribute("data-state")) === "running" ? "ok" : "danger",
+  );
 
   await section.locator(".reach-own-relay .reach-check input").check();
   const own = section.locator(".reach-own-relay .field input");
@@ -240,6 +247,18 @@ test("reaching your server, in setup and on the admin page", async ({
   const tailnet = section.getByLabel("Join my tailnet");
   await expect(tailnet, "tailscale starts disabled").not.toBeChecked();
   await tailnet.check();
+  // The node's reading is one line, a dot and its words, with no
+  // "Status:" label over it. Nothing has been saved, so it isn't running.
+  const tsStatus = section.locator(".reach-ts-status");
+  await expect(
+    tsStatus.locator(".status-line"),
+    "the Tailscale reading is one line",
+  ).toHaveText("Not running");
+  await expect(
+    tsStatus.locator(".status-line"),
+    "with a muted dot",
+  ).toHaveAttribute("data-tone", "muted");
+  await expect(tsStatus, "and no Status: label").not.toContainText("Status:");
   await section.locator('input[placeholder="stoop"]').fill("porch");
   await section
     .locator('.reach-tailscale input[type="password"]')
@@ -274,6 +293,32 @@ test("reaching your server, in setup and on the admin page", async ({
     "re-ticking comes back empty — the key really was dropped",
   ).toHaveValue("");
   await expect(adminSave, "and still counts as a change").toBeEnabled();
+
+  // The tunnel's reading is the same one line. Ticking the box saves
+  // nothing, so the connector isn't running; where cloudflared isn't
+  // installed the section says so by its switch instead, and the status
+  // block stays empty.
+  await section.getByLabel("Run a Cloudflare Tunnel").check();
+  const tunnelStatus = section.locator(".reach-tunnel-status");
+  await expect(tunnelStatus, "the tunnel reports its status").toHaveCount(1);
+  if ((await tunnelStatus.getAttribute("data-state")) === "missing") {
+    await expect(
+      tunnelStatus.locator(".status-line"),
+      "no reading without cloudflared",
+    ).toHaveCount(0);
+  } else {
+    await expect(
+      tunnelStatus.locator(".status-line"),
+      "the tunnel reading is one line",
+    ).toHaveText("Not running");
+    await expect(
+      tunnelStatus.locator(".status-line"),
+      "with a muted dot",
+    ).toHaveAttribute("data-tone", "muted");
+  }
+  await expect(tunnelStatus, "and no Status: label").not.toContainText(
+    "Status:",
+  );
 
   // Nothing above was saved, so a reload puts the saved key back and
   // leaves the form clean for the checks that follow.
