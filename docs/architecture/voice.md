@@ -130,43 +130,85 @@ only, so what the row lists in CI is the machine's; the voice spec
 counts the rows and does not read them, and the switch itself is
 checked by ear.
 
-**On the stage** the devices are picked from carets instead
-(`components/DeviceMenu`): in full screen the stage bar is the only bar
-on the page. A caret beside the camera button lists the cameras, one
-beside the mic button the microphones, and one beside the volume button
-the speakers (only where `canChooseOutput()`; elsewhere volume is a
-single button). Each menu marks the device in use (or the first, as the
-row does, when LiveKit's is not in the list) and a click switches to
-another through the same `switchCamera`, `switchMicrophone` and
-`switchSpeaker` as the rows; the lists follow hot-plug through the same
-`useDevices`. A kind with one device still lists it. The camera's menu
-reads "Turn the camera on to choose one." while it is off, for the same
-reason the row reads "Camera off"; the mic's and speaker's read "Not
-connected." until the room is up, and "No … found" over an empty list.
-The sidebar's tiles carry no device carets; its rows do that job.
+**On the stage** the devices are picked from the bar instead: in full
+screen the stage bar is the only bar on the page. A caret beside the
+camera button opens the camera menu, one beside the mic button the
+microphone menu (`components/DeviceMenu`), and the volume button's
+panel opens with the outputs where `canChooseOutput()` (Voice volume,
+below); there is no speaker caret, and the volume is one button. The
+three lists are one component (`components/DeviceOptions`): a row per
+device, a finger tall (44px), with the kind's glyph, the device's name,
+a note under it, and an accent check on a soft accent wash for the one
+in use (or the first, as the sidebar's row does, when LiveKit's is not
+in the list). A pick switches through the same `switchCamera`,
+`switchMicrophone` and `switchSpeaker` as the rows and **leaves the menu
+open**, so the preview or the meter can show the new device working; a
+menu closes on a click outside, Escape or its caret. The lists follow
+hot-plug through the same `useDevices`. Until the room is up a menu
+reads "Not connected.".
 
-Each caret's menu is fixed above the caret and closes on Escape, a press
-or focus outside it, or a scroll (`hooks/useDismiss`, shared with the
-volume panel), so opening the volume panel closes the speaker menu
-beside it and the other way round. The stage bar fades when idle and the
-menu is inside it, so the menu takes focus as it opens, and the bar
-holds itself up while focus is inside it; closing hands focus back to
-the caret when the focus was in the menu.
+What a row says comes from the label alone (`api/deviceLabel.ts`,
+tested in Vitest): the name loses a trailing USB id ("(046d:0825)"),
+Chromium's "(Built-in)" and its "Default - " prefix; the note is
+"System default" for that default entry, "Virtual camera" (or "Virtual
+device" for audio) for a label saying Virtual, "Continuity" for an
+iPhone or iPad, "Bluetooth" for AirPods or Bluetooth, "USB", and "Built
+in" for Built-in or MacBook. Browsers report no connection type, so any
+other label has no note and its row is one centred line.
+
+**The microphone menu** shows the input level of the chosen microphone
+under the list: a meter of 24 segments (the top three warn), "Listening…"
+or "Picking you up" once a quarter of it is lit, and "Say something to
+test this microphone." Unmuted, the meter reads the call's own meter
+(Speaking rings, below), the level others hear. Muted, that meter is dark
+(the published track is muted, and it keeps its old device until the
+unmute, since LiveKit only records a device picked while muted), so the
+menu opens the chosen microphone for itself (`api/micTest.ts`) and says
+"You're muted, so only you can see this." The test capture asks for the
+call's voice processing, feeds an analyser through the same arithmetic as
+the call's meter (`api/micLevel.ts`) and nothing else: it is never handed
+to LiveKit and never connected to its context's output, so it reaches
+neither the room nor your speakers. It exists only while the menu is
+open and muted; the effect that opens it stops its tracks and closes its
+context when the menu closes, the mute ends, or another microphone is
+picked, and a capture that arrives after that is stopped on arrival.
+
+**The camera menu** shows a private preview of the chosen camera over the
+list, labelled "Preview · only you see this" and the camera's name. With
+the call's camera on it is the published local track, attached, never a
+second capture of the same camera. With it off, the menu opens the
+chosen camera itself for the preview alone, never handed to LiveKit, and
+stops it when the menu closes, the call's camera comes on, or another
+camera is picked, so the camera's light goes out with the menu. The
+browser names its cameras only once the camera has been allowed, so the
+cameras are listed without asking (`useDevices` never asks for a camera)
+and listed again once the preview has opened, which is what asks. A
+camera that cannot be opened says why in the preview's place ("Camera
+permission was refused.", "The camera is in use by another app."). Picking
+a camera while the call's is off records it for the next time it comes
+on (LiveKit's `switchActiveDevice` does so with no track publishing).
+
+Each menu and the volume panel is fixed above its button, as wide as the
+mockup's 340px or the window less a margin on a phone, and no taller
+than the room above it (`api/popoverAbove.ts`); a panel that has to
+scroll does, and only a scroll outside it closes it. They close on
+Escape, a press or focus outside, a scroll outside, or their button
+(`hooks/useDismiss`), so only one is ever open. The stage bar fades when
+idle and the menu is inside it, so the menu takes focus as it opens, and
+the bar holds itself up while focus is inside it; closing hands focus
+back to the caret or the volume button when the focus was in the menu.
 
 The stage bar groups its buttons with thin dividers (`.voice-divider`,
 drawn only in the row layout): each button-and-caret pair stands alone,
 the hang-up stands apart, and the single buttons between sit together:
 
 ```
-[cam v] | [share] | [mic v] | [deafen] | [vol v] | [chat] [full] | [hang up]
+[cam v] | [share] | [mic v] | [deafen] [vol] [chat] [full] | [hang up]
 ```
 
-Without a speaker caret the volume is a single button and joins deafen,
-chat and full screen in one group; without screen share (phones) the
-share button and its divider are gone. A single button between two
-pairs (share, and deafen beside a speaker caret) keeps a divider on
-each side. On a phone (`mobile.css`) the buttons are narrower so the
-row fits a 360px screen.
+Without screen share (phones) the share button and its divider are
+gone. On a phone (`mobile.css`) the buttons are narrower so the row fits
+a 360px screen.
 
 ## Leaving, when it isn't your idea
 
@@ -567,7 +609,9 @@ A key listener, on or off (Account → Voice, kept in this browser as
 How loud the call plays on this device, 0 to 300% of what everyone
 sends, one knob for the whole call. The button beside Deafen opens it
 (`components/VoiceVolume.tsx`, on the sidebar's bar and the stage's
-alike), and Ctrl+Shift+Up and Down step it by 10 while you are in a
+alike; on the stage the panel opens with an Output section above the
+slider, the outputs as rows, where `canChooseOutput()`, and without it
+elsewhere), and Ctrl+Shift+Up and Down step it by 10 while you are in a
 call, with a switch of their own (Account → Voice). "Even out voices",
 in the popover under the slider, evens every voice before the volume.
 All three are choices about this device's speakers against whatever

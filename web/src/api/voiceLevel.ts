@@ -26,8 +26,9 @@ import {
 // would light a ring exactly when their voice reaches the speakers.
 
 // Tuned for a normal mic: a quiet room stays under SPEAKING, and HOLD_MS
-// carries the ring across the gaps between words.
-const SAMPLE_MS = 50;
+// carries the ring across the gaps between words. The device menu's mic
+// test samples at the same rate (micTest.ts), which micLevel.ts assumes.
+export const SAMPLE_MS = 50;
 const SPEAKING = 0.06;
 const HOLD_MS = 300;
 

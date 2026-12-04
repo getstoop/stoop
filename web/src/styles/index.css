@@ -53,6 +53,7 @@
 @import "./history.css";
 @import "./direct-messages.css";
 @import "./voice-stage.css";
+@import "./device-menu.css";
 @import "./presence.css";
 @import "./channel-menu.css";
 @import "./login-providers.css";
