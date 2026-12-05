@@ -83,7 +83,8 @@ export type MessageReport = Message<"stoop.chat.v1.MessageReport"> & {
 
   /**
    * The reported message, while it exists and the caller can read its
-   * channel. Empty otherwise: a moderator outside a private channel gets
+   * channel (with a credential that covers messages.read there). Empty
+   * otherwise: a moderator outside a private channel gets
    * the copy and no way into the channel.
    *
    * @generated from field: string message_id = 5;

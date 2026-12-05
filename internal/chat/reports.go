@@ -431,8 +431,10 @@ func (s *Service) renderReports(ctx context.Context, rows []dbgen.ListMessageRep
 			item.ClosedBy = authorOrUnknown(people, *report.ClosedBy)
 		}
 		// The message as it is now is for someone who can read its
-		// channel; current_text is null once it is deleted or swept.
-		if row.ViewerReads && row.CurrentText != nil && report.MessageID != nil {
+		// channel, with a credential that reads there; current_text is
+		// null once it is deleted or swept.
+		reads := row.ViewerReads && authctx.CoversChannel(ctx, authctx.MessagesRead, report.SpaceID, report.ChannelID)
+		if reads && row.CurrentText != nil && report.MessageID != nil {
 			item.MessageId = *report.MessageID
 			if *row.CurrentText != report.SnapshotText {
 				item.CurrentText = row.CurrentText
