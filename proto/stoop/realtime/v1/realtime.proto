@@ -58,6 +58,7 @@ message ServerEvent {
     ChannelMemberChanged channel_member_joined = 37;
     ChannelMemberChanged channel_member_left = 38;
     GroupsChanged groups_changed = 39;
+    ReportsChanged reports_changed = 40;
   }
 }
 
@@ -364,6 +365,15 @@ message SpaceUpdated {
 // GroupsChanged is broadcast to the space when a group is created,
 // changed or deleted; clients refetch the space's groups.
 message GroupsChanged {
+  string space_id = 1;
+}
+
+// ReportsChanged is delivered on the personal topic of each member of the
+// space whose role is admin or owner, never to the space, when a report of
+// a message opens, gains another person's report, or closes. It carries
+// no count, since the count differs per moderator: clients refetch their
+// spaces for Space.open_report_count, and the list if they are showing it.
+message ReportsChanged {
   string space_id = 1;
 }
 

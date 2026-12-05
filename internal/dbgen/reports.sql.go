@@ -38,6 +38,21 @@ func (q *Queries) AddMessageReportFiling(ctx context.Context, arg AddMessageRepo
 	return result.RowsAffected(), nil
 }
 
+const blankSweptMessageReports = `-- name: BlankSweptMessageReports :exec
+UPDATE message_reports SET snapshot_text = '', snapshot_files = '{}'
+WHERE channel_id = $1 AND message_id IS NULL
+  AND (snapshot_text <> '' OR snapshot_files <> '{}')
+`
+
+// BlankSweptMessageReports empties the copy a case keeps of a message the
+// retention sweep has hard-deleted (message_id went null by its foreign
+// key), so the text and file names do not outlive the retention period.
+// Run by the sweep in the channel's transaction.
+func (q *Queries) BlankSweptMessageReports(ctx context.Context, channelID string) error {
+	_, err := q.db.Exec(ctx, blankSweptMessageReports, channelID)
+	return err
+}
+
 const closeMessageReport = `-- name: CloseMessageReport :one
 UPDATE message_reports SET status = $1, closed_by = $2::uuid, closed_at = now()
 WHERE id = $3 AND status = 1
@@ -72,7 +87,7 @@ func (q *Queries) CloseMessageReport(ctx context.Context, arg CloseMessageReport
 	return i, err
 }
 
-const closeReportsOfDeletedMessages = `-- name: CloseReportsOfDeletedMessages :exec
+const closeReportsOfDeletedMessages = `-- name: CloseReportsOfDeletedMessages :execrows
 UPDATE message_reports SET status = 2, closed_by = $1::uuid, closed_at = now()
 WHERE message_id = ANY($2::uuid[]) AND status = 1
 `
@@ -83,11 +98,71 @@ type CloseReportsOfDeletedMessagesParams struct {
 }
 
 // CloseReportsOfDeletedMessages closes the open cases about messages
-// being deleted, as removed (2) by whoever deleted them. Run by the
-// tombstone path, under the channel row.
-func (q *Queries) CloseReportsOfDeletedMessages(ctx context.Context, arg CloseReportsOfDeletedMessagesParams) error {
-	_, err := q.db.Exec(ctx, closeReportsOfDeletedMessages, arg.ClosedBy, arg.MessageIds)
-	return err
+// being deleted, as removed (2) by whoever deleted them, and counts them.
+// Run by the tombstone path, under the channel row.
+func (q *Queries) CloseReportsOfDeletedMessages(ctx context.Context, arg CloseReportsOfDeletedMessagesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, closeReportsOfDeletedMessages, arg.ClosedBy, arg.MessageIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const countOpenMessageReports = `-- name: CountOpenMessageReports :many
+SELECT space_id, count(*)::int AS open_count
+FROM message_reports
+WHERE space_id = ANY($1::uuid[])
+  AND status = 1
+  AND author_id IS DISTINCT FROM $2::uuid
+GROUP BY space_id
+`
+
+type CountOpenMessageReportsParams struct {
+	SpaceIds []string
+	ViewerID string
+}
+
+type CountOpenMessageReportsRow struct {
+	SpaceID   string
+	OpenCount int32
+}
+
+// CountOpenMessageReports is each space's open cases as one moderator
+// counts them: without the cases about their own messages, as
+// ListMessageReports leaves them out. A space with none has no row.
+func (q *Queries) CountOpenMessageReports(ctx context.Context, arg CountOpenMessageReportsParams) ([]CountOpenMessageReportsRow, error) {
+	rows, err := q.db.Query(ctx, countOpenMessageReports, arg.SpaceIds, arg.ViewerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountOpenMessageReportsRow
+	for rows.Next() {
+		var i CountOpenMessageReportsRow
+		if err := rows.Scan(&i.SpaceID, &i.OpenCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteClosedMessageReportsBefore = `-- name: DeleteClosedMessageReportsBefore :execrows
+DELETE FROM message_reports WHERE status <> 1 AND closed_at < $1
+`
+
+// DeleteClosedMessageReportsBefore removes the cases closed before the
+// cutoff, with their filings by cascade. An open case has no closed_at
+// and is never removed.
+func (q *Queries) DeleteClosedMessageReportsBefore(ctx context.Context, closedAt *time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteClosedMessageReportsBefore, closedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteMessageReportFilingsBy = `-- name: DeleteMessageReportFilingsBy :exec

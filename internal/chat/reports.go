@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -12,10 +14,13 @@ import (
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	accessv1 "github.com/getstoop/stoop/gen/stoop/access/v1"
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
+	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
 	"github.com/getstoop/stoop/internal/apierr"
 	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/dbgen"
+	"github.com/getstoop/stoop/internal/events"
 	"github.com/getstoop/stoop/internal/pbtime"
 	"github.com/getstoop/stoop/internal/rowid"
 )
@@ -96,6 +101,9 @@ func (s *Service) ReportMessage(ctx context.Context, req *connect.Request[chatv1
 		return nil, err
 	}
 
+	// Whether this report opened a case, or added the caller's filing to
+	// one: a repeat by the same person does neither.
+	var opened, filed bool
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// The channel row orders this against a delete of the message,
 		// which closes its case: a report lands before it or finds the
@@ -112,6 +120,7 @@ func (s *Service) ReportMessage(ctx context.Context, req *connect.Request[chatv1
 			MessageID: &live.ID, AuthorID: &live.AuthorID, MessageSentAt: live.CreatedAt,
 			SnapshotText: live.Content, SnapshotFiles: files,
 		})
+		opened = err == nil
 		if errors.Is(err, pgx.ErrNoRows) {
 			// It has an open case already: this report joins it.
 			reportID, err = qtx.GetOpenMessageReportID(ctx, &live.ID)
@@ -119,15 +128,20 @@ func (s *Service) ReportMessage(ctx context.Context, req *connect.Request[chatv1
 		if err != nil {
 			return fmt.Errorf("open report: %w", err)
 		}
-		if _, err := qtx.AddMessageReportFiling(ctx, dbgen.AddMessageReportFilingParams{
+		added, err := qtx.AddMessageReportFiling(ctx, dbgen.AddMessageReportFilingParams{
 			ReportID: reportID, ReporterID: userID, Reason: int16(reason), Note: note,
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("add filing: %w", err)
 		}
+		filed = added > 0
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	if opened || filed {
+		s.publishReportsChanged(ctx, *channel.SpaceID)
 	}
 	return connect.NewResponse(&chatv1.ReportMessageResponse{}), nil
 }
@@ -203,13 +217,60 @@ func (s *Service) attachmentNames(ctx context.Context, messageID string) ([]stri
 }
 
 // closeReportsOfDeleted closes the open cases about messages the tombstone
-// path is deleting, as removed by whoever deleted them. The caller holds
-// the channel row.
-func closeReportsOfDeleted(ctx context.Context, qtx *dbgen.Queries, messageIDs []string, deletedBy string) error {
-	if err := qtx.CloseReportsOfDeletedMessages(ctx, dbgen.CloseReportsOfDeletedMessagesParams{
+// path is deleting, as removed by whoever deleted them, and says whether
+// any closed, for the caller to publish reports_changed once it has
+// committed. The caller holds the channel row.
+func closeReportsOfDeleted(ctx context.Context, qtx *dbgen.Queries, messageIDs []string, deletedBy string) (bool, error) {
+	closed, err := qtx.CloseReportsOfDeletedMessages(ctx, dbgen.CloseReportsOfDeletedMessagesParams{
 		MessageIds: messageIDs, ClosedBy: deletedBy,
-	}); err != nil {
-		return fmt.Errorf("close reports: %w", err)
+	})
+	if err != nil {
+		return false, fmt.Errorf("close reports: %w", err)
+	}
+	return closed > 0, nil
+}
+
+// publishReportsChanged tells the space's moderators that its reports
+// changed: a case opened, gained a filing or closed. It goes to the own
+// topic of each member who is an admin or the owner and never to the
+// space's, which every member hears. It carries no count, since each
+// moderator's leaves out their own messages. Called after the commit.
+func (s *Service) publishReportsChanged(ctx context.Context, spaceID string) {
+	moderators, err := s.q.ListSpaceModeratorIDs(ctx, spaceID)
+	if err != nil {
+		slog.Default().Warn("could not list a space's moderators for an event", "space_id", spaceID, "err", err)
+		return
+	}
+	ev := events.Stamp(&realtimev1.ServerEvent{
+		Payload: &realtimev1.ServerEvent_ReportsChanged{ReportsChanged: &realtimev1.ReportsChanged{SpaceId: spaceID}},
+	})
+	for _, id := range moderators {
+		s.bus.Publish(events.UserTopic(id), ev)
+	}
+}
+
+// fillOpenReportCounts sets open_report_count on the spaces rendered for
+// viewerID where they hold messages.moderate, as my_permissions already
+// says it (the role, narrowed to the credential). Everyone else's stays
+// zero. One query for all of them.
+func (s *Service) fillOpenReportCounts(ctx context.Context, viewerID string, spaces ...*chatv1.Space) error {
+	moderated := map[string]*chatv1.Space{}
+	var ids []string
+	for _, space := range spaces {
+		if slices.Contains(space.MyPermissions, accessv1.Permission_PERMISSION_MESSAGES_MODERATE) {
+			moderated[space.Id] = space
+			ids = append(ids, space.Id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := s.q.CountOpenMessageReports(ctx, dbgen.CountOpenMessageReportsParams{SpaceIds: ids, ViewerID: viewerID})
+	if err != nil {
+		return fmt.Errorf("count open reports: %w", err)
+	}
+	for _, row := range rows {
+		moderated[row.SpaceID].OpenReportCount = row.OpenCount
 	}
 	return nil
 }
@@ -356,7 +417,8 @@ func (s *Service) ResolveMessageReport(ctx context.Context, req *connect.Request
 // every other write to a case, so a report of the same message joins the
 // case before the dismissal or opens a new one after it.
 func (s *Service) dismissReport(ctx context.Context, report dbgen.MessageReport, dismissedBy string) error {
-	return s.inTx(ctx, func(qtx *dbgen.Queries) error {
+	closed := false
+	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		if _, err := qtx.LockChannel(ctx, report.ChannelID); err != nil {
 			return fmt.Errorf("lock channel: %w", err)
 		}
@@ -367,8 +429,16 @@ func (s *Service) dismissReport(ctx context.Context, report dbgen.MessageReport,
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("dismiss report: %w", err)
 		}
+		closed = err == nil
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	if closed {
+		s.publishReportsChanged(ctx, report.SpaceID)
+	}
+	return nil
 }
 
 // removeReported closes a case as removed and deletes its message, in one
@@ -432,5 +502,6 @@ func (s *Service) removeReported(ctx context.Context, report dbgen.MessageReport
 		s.deleteMessageFiles(ctx, fileIDs)
 		s.publishTombstone(ctx, msg, channel, result)
 	}
+	s.publishReportsChanged(ctx, report.SpaceID)
 	return nil
 }

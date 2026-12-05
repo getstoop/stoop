@@ -1251,7 +1251,9 @@ since a deleted row past the cutoff is just a row — and recomputes
 `last_message_id`. The files go through the port once the
 batch is done. Foreign keys do the rest: a reply's
 `reply_to_message_id` and a system message's `reference_message_id` go
-`NULL`, and the thread summary, mutes and read markers cascade. Read markers have no foreign key and compare by
+`NULL`, and the thread summary, mutes and read markers cascade. A
+[report](#report-retention) of a swept message keeps its case and has
+its copy of the text and file names emptied in the same transaction. Read markers have no foreign key and compare by
 id, so unread counts stay right with the marker's message gone.
 
 No events are published. A swept message is old enough to be off almost
@@ -2133,6 +2135,85 @@ are shared by the two apps.
   before it names its columns and never reads this one, and a reminder
   it stores gets false.
 
+## Reports
+
+A member reports a channel message to the people who moderate its
+space, the holders of `messages.moderate`, who remove the message or
+dismiss the report. The code is `internal/chat/reports.go`,
+`reports_sweep.go` and `queries/chat/reports.sql`
+([permissions.md](permissions.md#reports) has who sees what).
+
+Built: the server side. The web and mobile screens are not.
+
+- **One case per message.** `message_reports` is the case and
+  `message_report_filings` one row per person who reported it
+  ([data.md](data.md#chat)). A partial unique index allows one *open*
+  case per message, so a second person's report loses to the index and
+  adds a filing to the first case; a report after a case closed opens a
+  new one. The case keeps a copy of the message as first reported: its
+  text and the names of its files, not the files.
+- **Reporting.** `ReportMessage` takes a message id, a reason from a
+  closed list of five and a note of up to 500 characters. It needs
+  `messages.read` and the channel being one the caller reads, nothing
+  more. It is refused for the caller's own message, a direct message
+  (blocking is the answer there), a [system message](#system-messages)
+  other than a [poll](#polls), and a deleted message. The same person
+  reporting the same message again succeeds and changes nothing, and the
+  answer is the same whether or not a case existed, so a reporter cannot
+  learn that others reported it. The case and the filing are written in
+  one transaction that takes the channel row first, which orders a
+  report against a delete of the message: it lands before the delete or
+  finds the message gone. Ten reports an hour per person
+  (`internal/ratelimit`), then `ResourceExhausted`.
+- **The queue.** `ListMessageReports` pages a space's open or closed
+  cases, newest first, each with its filings (who, which reason, the
+  note, when), the copy, the author, the channel's name and, once
+  closed, who closed it and how. `current_text` is set only while the
+  message exists and its text differs from the copy: the author edited
+  it since. `message_id` is sent only while the message exists and the
+  caller can read its channel.
+- **Closing.** `ResolveMessageReport` dismisses the case, or removes the
+  message: the close and the [tombstone](#edits-deletions-reactions-replies)
+  are one transaction under the channel row, and the channel hears the
+  ordinary `MessageDeleted` (or `MessageUpdated` for a root kept as a
+  placeholder). Closing a closed case succeeds and changes nothing, so
+  two moderators acting at once both get an answer. Deleting a reported
+  message in its channel, by its author or a moderator, or with its
+  thread, closes its open case as removed by whoever deleted it, in the
+  delete's own transaction.
+- **The count.** `Space.open_report_count` is the space's open cases as
+  the caller would list them, so without the cases about their own
+  messages, for a caller whose `my_permissions` holds
+  `messages.moderate`; it is zero for everyone else. `ListSpaces` and
+  `GetSpace` fill it, as they do the caller's other counts; a broadcast
+  and the answer to a change leave it zero.
+- **Realtime.** `ReportsChanged` carries the space's id and nothing
+  else, to the own topic of each member of the space who is an admin or
+  the owner, when a case opens, gains a filing or closes
+  ([realtime.md](realtime.md#serverevent)). It is published after the
+  commit, and not at all for a call that changed nothing. Clients
+  refetch their spaces for the count and the list if it is on screen.
+- **Account deletion** deletes the reports a person filed; the cases
+  stay, and one left with no filings still shows, with no reporter. A
+  kick, a ban or leaving changes nothing: a filing and an author
+  outlive membership, as authorship does. Deleting the channel or the
+  space takes its cases by cascade.
+
+### Report retention
+
+A closed case is deleted 90 days after it closed, with its filings, by
+the `sweep_reports` job, hourly ([runtime.md](runtime.md#background-work)).
+The period is fixed. An open case is never swept, however long it
+waits.
+
+A case also must not keep a message past the server's
+[message retention](#message-retention). When that sweep hard-deletes a
+reported message the case stays, open or closed, with `message_id` gone
+`NULL` by its foreign key, and the sweep empties the case's copy in the
+same transaction: `snapshot_text` and `snapshot_files` both, since a
+file's name is part of what was posted. What is left is who wrote it,
+when, where, and who reported it and why.
+
 ## Edits, deletions, reactions, replies
 
 Anything that adds to or changes what other people see — send, edit,
@@ -2166,8 +2247,9 @@ anyone from.
   row used to vanish, and `MessageUpdated` with `deleted` set for a
   placeholder; the events keep their kinds because outgoing webhooks
   forward them ([realtime.md](realtime.md#serverevent),
-  [channel-log.md](channel-log.md)). Only the
-  retention sweep hard-deletes message rows. `messages.moderate` covers
+  [channel-log.md](channel-log.md)). A delete also closes an open
+  [report](#reports) of the message, as removed by whoever deleted it.
+  Only the retention sweep hard-deletes message rows. `messages.moderate` covers
   other people's; your own are always yours, except a
   [system message](#system-messages), which only `messages.moderate`
   deletes, whoever caused it, unless it is a [poll](#polls).

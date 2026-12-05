@@ -308,6 +308,31 @@ transaction's start, and orders an option's voters. An
 account's deletion is a soft delete, so the cascade on `user_id` never
 fires for one and its votes stay.
 
+**`message_reports`** — one case per reported message (00083;
+[messaging.md](messaging.md#reports)): `space_id` and `channel_id`,
+which cascade, so a deleted channel or space takes its cases;
+`message_id`, `author_id` and `closed_by`, which go `NULL` when their
+row does, so a case outlives the retention sweep's hard delete of its
+message; `message_sent_at`; the copy of the message as first reported,
+`snapshot_text` and `snapshot_files` (file names only), both emptied
+when the retention sweep takes the message; `status` (1 open, 2
+removed, 3 dismissed, by constraint), `closed_at` and `created_at`.
+Three indexes: a unique partial index on `message_id WHERE status = 1`
+is the rule that a message has one open case, and what a second report
+of it loses to; a partial index on `message_id WHERE message_id IS NOT
+NULL` for the foreign key, for cases of any status
+([below](#foreign-keys)); and `(space_id, status, id DESC)` for a
+space's queue and its open count. `closed_at` has no index: the hourly
+sweep of cases closed 90 days ago reads a table that holds only the
+open cases and the last 90 days of closed ones.
+
+**`message_report_filings`** — `(report_id, reporter_id)`, the primary
+key, so one person reports a message once, with `reason` (1 to 5,
+`chat.v1.ReportReason`, by constraint), `note` and `created_at`. Both
+keys cascade. An account's deletion is a soft delete, so the cascade on
+`reporter_id` never fires for one: deleting an account deletes its
+filings itself.
+
 **`message_attachments`** — `(message_id, file_id)` with `file_id UNIQUE`.
 That `UNIQUE` is what makes "this upload is already attached elsewhere" a
 database fact instead of a check-then-act race.
@@ -441,7 +466,7 @@ deleted in bulk and the child table grows with use.** Messages are the
 parent that qualifies, since the retention sweep deletes them a thousand
 at a time and deleting a channel cascades through all of its messages.
 Every table that grows and references `messages` leads an index with
-that column. Most do through their primary key; the three nullable columns
+that column. Most do through their primary key; the four nullable columns
 use partial indexes:
 
 ```sql
@@ -450,6 +475,8 @@ CREATE INDEX messages_reply_to_idx ON messages (reply_to_message_id)
 CREATE INDEX messages_reference_idx ON messages (reference_message_id)
     WHERE reference_message_id IS NOT NULL;
 CREATE INDEX activity_items_message_idx ON activity_items (message_id)
+    WHERE message_id IS NOT NULL;
+CREATE INDEX message_reports_message_idx ON message_reports (message_id)
     WHERE message_id IS NOT NULL;
 ```
 

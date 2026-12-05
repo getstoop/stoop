@@ -286,8 +286,8 @@ shortened interval would pass first; one whose kind this build no longer
 registers is disabled when it falls due. `job_dispatchers` is a heartbeat
 row per dispatcher.
 
-The nine scheduled kinds, registered and scheduled in `internal/app`
-except `sweep_jobs`, which the module owns. Eight are sweeps:
+The ten scheduled kinds, registered and scheduled in `internal/app`
+except `sweep_jobs`, which the module owns. Nine are sweeps:
 
 | Kind | Every | Removes |
 | --- | --- | --- |
@@ -296,11 +296,12 @@ except `sweep_jobs`, which the module owns. Eight are sweeps:
 | `sweep_credentials` | `STOOP_FILE_SWEEP_INTERVAL` | expired sessions at once, expired personal tokens a month after expiry |
 | `sweep_hooks` | `STOOP_FILE_SWEEP_INTERVAL` | hook credentials whose hook a channel or space delete cascaded away, bots left with nothing, finished deliveries older than `STOOP_WEBHOOK_DELIVERY_RETENTION`; also finishes deliveries whose job is discarded or gone as dead |
 | `sweep_messages` | hourly | messages past `message_retention_days` ([messaging.md](messaging.md#message-retention)) |
+| `sweep_reports` | hourly | closed reports of messages, 90 days after they closed; never an open one ([messaging.md](messaging.md#report-retention)) |
 | `sweep_attachments` | hourly | attachments past `attachment_retention_days` ([files.md](files.md#retention)) |
 | `reap_uploads` | every 15 minutes | chunked uploads that have received nothing for an hour ([files.md](files.md#chunked-uploads)) |
 | `sweep_jobs` | hourly | finished `jobs` rows older than `STOOP_JOBS_RETENTION`, and dispatcher rows not seen for an hour |
 
-The ninth does work people wait for: `deliver_reminders`, every 30
+The tenth does work people wait for: `deliver_reminders`, every 30
 seconds, posts the reminders whose time has come
 ([messaging.md](messaging.md#reminders)). It is registered with
 `MaxAttempts: 1`: the scheduler queues no new run of a kind while one
@@ -312,7 +313,7 @@ dispatcher killed in the middle of a run leaves its row `running` until
 the lease lapses, and delivery waits that long. Each run leaves one
 `jobs` row: 2,880 a day, so 20,160 held at the default
 `STOOP_JOBS_RETENTION` of a week, which is far more than the other
-seven kinds leave together (about 600 a week). With
+kinds leave together (about 800 a week). With
 `STOOP_JOBS_RETENTION=0` they are all kept, about a million rows a
 year.
 

@@ -253,6 +253,7 @@ the server side.
 | 38 | `channel_member_left` | user | Someone left a private channel, by themself, removed from it or by leaving the space; to the people who remain, before the channel's "left" row. |
 | 28 | `member_updated` | space | A member's avatar or username changed; refetch them (the rows read their name from the members list). |
 | 39 | `groups_changed` | space | A group was created, changed or deleted; refetch the space's groups. |
+| 40 | `reports_changed` | user | A [report](messaging.md#reports) of a message in the space opened, gained another person's report or closed. Only the space's id, to each member who is an admin or the owner and never to the space's topic, which every member hears. It carries no count, since a moderator's count leaves out their own messages: refetch the spaces for `open_report_count`, and the list if it is on screen. A server admin who has not joined hears nothing. Outgoing webhooks never forward it. |
 | 19 | `activity_item_created` | user | Carries `user_id`, the recipient, for the push listener, which hears many people's topics on one subscription. |
 | 21 | `presence_changed` | space | Online, offline (after the grace period), do not disturb turning on or off, including when it ends on its own, or moving between only mobile and anything else. |
 | 22 | `user_typing` | space / user | |

@@ -15,7 +15,7 @@ import (
 	"github.com/getstoop/stoop/internal/jobs"
 )
 
-// Background jobs: the seven sweeps and reminder delivery as kinds on the
+// Background jobs: the eight sweeps and reminder delivery as kinds on the
 // jobs module, their schedules, and the one list of job records the
 // Diagnostics tab, the jobs health row and a metrics scrape read.
 
@@ -48,6 +48,11 @@ func registerSweeps(registry *jobs.Registry, cfg config.Config, log *slog.Logger
 	jobs.Register(registry, chat.SweepMessagesKind, func(ctx context.Context, job *jobs.Job, _ jobs.NoArgs) error {
 		removed, err := chatSvc.SweepMessages(ctx, time.Now())
 		job.Record(jobs.Counters{"messages_removed": removed})
+		return err
+	}, jobs.Options{})
+	jobs.Register(registry, chat.SweepReportsKind, func(ctx context.Context, job *jobs.Job, _ jobs.NoArgs) error {
+		removed, err := chatSvc.SweepReports(ctx, time.Now())
+		job.Record(jobs.Counters{"reports_removed": removed})
 		return err
 	}, jobs.Options{})
 	// One try: a retry's backoff would hold up the next run, which takes
@@ -99,7 +104,7 @@ func sweepHooks(ctx context.Context, job *jobs.Job, hooksSvc *integrations.Servi
 	return failed
 }
 
-// scheduleSweeps makes the seven sweeps, reminder delivery and the module's
+// scheduleSweeps makes the eight sweeps, reminder delivery and the module's
 // own history sweep periodic; an interval of 0, or nothing to retain,
 // leaves the row disabled.
 func scheduleSweeps(ctx context.Context, jobsSvc *jobs.Service, cfg config.Config) error {
@@ -117,6 +122,7 @@ func scheduleSweeps(ctx context.Context, jobsSvc *jobs.Service, cfg config.Confi
 		{integrations.SweepHooksKind, cfg.FileSweepInterval},
 		{chat.SweepMessagesKind, chat.RetentionInterval},
 		{files.SweepAttachmentsKind, chat.RetentionInterval},
+		{chat.SweepReportsKind, chat.RetentionInterval},
 		{files.ReapUploadsKind, files.ReapUploadsInterval},
 		{chat.DeliverRemindersKind, chat.DeliverRemindersInterval},
 		{jobs.SweepJobsKind, jobs.SweepJobsInterval},
