@@ -1,0 +1,87 @@
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { loadSignedInMe } from "../api/me";
+import { useServerEvents } from "../realtime/RealtimeProvider";
+import TermsGate from "../screens/TermsGate";
+import type { SavedServer } from "../servers";
+import { sessionKey } from "../servers/sessionKey";
+import { useTheme } from "../theme";
+import { type Gate, gateFor, gateShown, hasPassed, markPassed } from "./gateRules";
+
+// Around a server's screens, in its layout (src/app/s/[id]/_layout.tsx):
+// nothing under it is mounted until the server has said this account
+// accepted the terms of use the app bundles (web/src/core/terms.ts), so
+// none of what the layout starts runs before then. The app keeps no
+// "who am I" of its own, so the account is asked for here first
+// (api/me.ts), with a spinner meanwhile; a session already known to have
+// accepted (gateRules.ts) is not asked about again while the app runs.
+//
+// Without an answer (the sign-in has ended, or the server can't be
+// reached) the screens show, as they did before there was a gate: they
+// say which it is and what to do, and the gate has nothing true to
+// show. The question is put again when the server's socket next says
+// Ready, and the gate takes the screens' place then if it must.
+//
+// Mounted per session: the layout keys it on sessionKey, since the next
+// sign-in under the same ID may be another account's.
+export default function TermsGated({ server, children }: { server: SavedServer; children: ReactNode }) {
+  const theme = useTheme();
+  const session = sessionKey(server);
+  const [gate, setGate] = useState<Gate>(() => (hasPassed(session) ? "open" : "loading"));
+
+  // The saved server is a new object whenever its name or icon is
+  // refreshed; the question only needs its ID and origin, which stay.
+  const asked = useRef(server);
+  asked.current = server;
+  // Only the latest question's answer counts, and none after leaving.
+  const latest = useRef(0);
+  const ask = useCallback(async () => {
+    const mine = ++latest.current;
+    const answer = await loadSignedInMe(asked.current);
+    if (mine !== latest.current) return;
+    const next = gateFor(answer);
+    if (next === "open") markPassed(session);
+    setGate(next);
+  }, [session]);
+
+  useEffect(() => {
+    if (!hasPassed(session)) ask();
+    return () => {
+      latest.current++;
+    };
+  }, [ask, session]);
+
+  useServerEvents(server.id, (event) => {
+    if (gate === "unchecked" && event.payload.case === "ready") ask();
+  });
+
+  if (gate === "loading") {
+    return (
+      <View style={[styles.loading, { backgroundColor: theme.surface }]}>
+        <ActivityIndicator color={theme.textMuted} />
+      </View>
+    );
+  }
+  if (gateShown(gate)) {
+    return (
+      <TermsGate
+        server={server}
+        changed={gate === "changed"}
+        onAccepted={() => {
+          markPassed(session);
+          setGate("open");
+        }}
+        onEnded={() => setGate("unchecked")}
+      />
+    );
+  }
+  return children;
+}
+
+const styles = StyleSheet.create({
+  loading: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
