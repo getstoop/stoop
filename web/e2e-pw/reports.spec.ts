@@ -99,9 +99,44 @@ test("report a message", async ({ browser }) => {
   await expect(send, "Send report waits for a reason").toBeDisabled();
   await dialog.getByLabel("Spam").check();
   await expect(send).toBeEnabled();
-  await dialog
-    .getByLabel("Note (optional)")
-    .fill("Third time this week in this channel");
+  const note = dialog.getByLabel("Note (optional)");
+  await note.fill("Third time this week in this channel");
+
+  // Refusals, answered here rather than by the server: each is said above
+  // the actions, keeps the reason and the note, and lets the report go
+  // again; editing the note clears it.
+  const failure = dialog.locator(".error");
+  for (const [code, status, said] of [
+    [
+      "resource_exhausted",
+      429,
+      "You've sent too many reports in the last hour. Try again later.",
+    ],
+    [
+      "not_found",
+      404,
+      "This message is no longer available, so it can't be reported.",
+    ],
+    ["internal", 500, "reporting broke"],
+  ] as const) {
+    await C.route("**/stoop.chat.v1.ChatService/ReportMessage", (route) =>
+      route.fulfill({
+        status,
+        contentType: "application/json",
+        body: JSON.stringify({ code, message: "reporting broke" }),
+      }),
+    );
+    await send.click();
+    await expect(failure, `a ${code} refusal is said`).toHaveText(said);
+    await expect(dialog.getByLabel("Spam")).toBeChecked();
+    await expect(note).toHaveValue("Third time this week in this channel");
+    await expect(send, "and the report can go again").toBeEnabled();
+    await C.unroute("**/stoop.chat.v1.ChatService/ReportMessage");
+    await note.press("End");
+    await note.press("Space");
+    await expect(failure, "editing the note clears it").toHaveCount(0);
+    await note.press("Backspace");
+  }
   await send.click();
 
   const confirmed = C.locator('.modal[data-dialog="notice"]');
