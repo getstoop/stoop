@@ -136,16 +136,16 @@ func TestFirstAccountRaceWithNoContact(t *testing.T) {
 	}
 }
 
-// A contact that can't be read creates nobody after the first account.
+// A contact that can't be read creates nobody after the first account,
+// which needs no contact and so is created all the same.
 func TestRegisterWhenTheContactCannotBeRead(t *testing.T) {
 	svc := auth.New(dbtest.New(t), auth.Options{Argon2Params: testArgon2})
-	contact := &fakeContact{}
+	contact := &fakeContact{err: errors.New("database gone")}
 	svc.UseServerContact(contact)
 	ctx := context.Background()
 	if _, err := register(svc, ctx, "founder", ""); err != nil {
-		t.Fatal(err)
+		t.Fatalf("the first account with an unreadable contact: %v", err)
 	}
-	contact.err = errors.New("database gone")
 	if _, err := register(svc, ctx, "walkin", ""); err == nil || refusedForNoContact(err) {
 		t.Errorf("registration with an unreadable contact: %v", err)
 	}

@@ -252,19 +252,21 @@ type identitySeed struct {
 func (s *Service) createAccount(ctx context.Context, params createAccountParams) (dbgen.User, error) {
 	// Read before the transaction, which holds a connection: a contact
 	// can be set but never removed, so an answer of "set" cannot go stale.
-	hasContact, err := s.hasServerContact(ctx)
-	if err != nil {
-		return dbgen.User{}, err
-	}
+	// A failed read matters only once the count says this is not the
+	// first account, which needs no contact.
+	hasContact, contactErr := s.hasServerContact(ctx)
 	id := rowid.New()
 	var user dbgen.User
-	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
+	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		if err := qtx.LockUserBootstrap(ctx); err != nil {
 			return fmt.Errorf("lock bootstrap: %w", err)
 		}
 		underLock, err := qtx.CountUsers(ctx)
 		if err != nil {
 			return fmt.Errorf("count users: %w", err)
+		}
+		if underLock > 0 && contactErr != nil {
+			return contactErr
 		}
 		if underLock > 0 && !hasContact {
 			return connect.NewError(connect.CodePermissionDenied, errNoServerContact)
