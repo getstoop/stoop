@@ -19,8 +19,13 @@ import { ClosedReports } from "./ClosedReports";
 import { ReportCard } from "./ReportCard";
 
 // The cases a page holds: the server's most. There is no paging: open
-// cases are few, and closed ones are kept for 90 days.
+// cases are few, and closed ones are kept for 90 days. A full page says
+// that older ones are not shown.
 const PAGE = 100;
+
+function LatestOnly() {
+  return <p className="muted small">Showing the latest {PAGE}.</p>;
+}
 
 // Both lists of a space; ReportsChanged asks for them again (api/ws.ts).
 const reportsKey = (spaceId: string) => ["reports", spaceId];
@@ -50,8 +55,8 @@ export function ReportsSection({ space }: { space: Space }) {
   const { data: memberList } = useMembers(space.id);
   const members = useMemo(() => mentionMembers(memberList), [memberList]);
   const { data: me } = useMe();
-  // The case an action is out for, and the last one that failed.
-  const [busy, setBusy] = useState<string | null>(null);
+  // The cases an action is out for, and the last one that failed.
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<{ id: string; text: string } | null>(
     null,
   );
@@ -78,20 +83,24 @@ export function ReportsSection({ space }: { space: Space }) {
       });
       if (!ok) return;
     }
-    setBusy(report.id);
+    setBusy((ids) => new Set(ids).add(report.id));
     setFailed(null);
     try {
       await chatClient.resolveMessageReport({ reportId: report.id, outcome });
-      // The count on the nav and the space menu, and both lists.
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["spaces"] }),
-        queryClient.invalidateQueries({ queryKey: reportsKey(space.id) }),
-      ]);
     } catch (err) {
       setFailed({ id: report.id, text: errorText(err) });
-    } finally {
-      setBusy(null);
     }
+    // The count on the nav and the space menu, and both lists: after a
+    // failure too, since the case may have closed or gone meanwhile.
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["spaces"] }),
+      queryClient.invalidateQueries({ queryKey: reportsKey(space.id) }),
+    ]);
+    setBusy((ids) => {
+      const next = new Set(ids);
+      next.delete(report.id);
+      return next;
+    });
   };
 
   if (!moderates) return null;
@@ -102,7 +111,10 @@ export function ReportsSection({ space }: { space: Space }) {
           type="button"
           className={`chip ${closed ? "" : "active"}`}
           aria-pressed={!closed}
-          onClick={() => setClosed(false)}
+          onClick={() => {
+            setClosed(false);
+            setFailed(null);
+          }}
         >
           {space.openReportCount > 0
             ? `Open · ${space.openReportCount}`
@@ -112,7 +124,10 @@ export function ReportsSection({ space }: { space: Space }) {
           type="button"
           className={`chip ${closed ? "active" : ""}`}
           aria-pressed={closed}
-          onClick={() => setClosed(true)}
+          onClick={() => {
+            setClosed(true);
+            setFailed(null);
+          }}
         >
           Closed
         </button>
@@ -120,6 +135,7 @@ export function ReportsSection({ space }: { space: Space }) {
       {closed ? (
         <>
           <ClosedReports reports={reports} />
+          {reports?.length === PAGE && <LatestOnly />}
           <p className="hint">
             Closed reports are kept for 90 days. Selecting a row shows who
             reported it and why.
@@ -130,26 +146,29 @@ export function ReportsSection({ space }: { space: Space }) {
       ) : reports.length === 0 ? (
         <p className="muted">Nothing is waiting for review.</p>
       ) : (
-        reports.map((report) => (
-          <ReportCard
-            key={report.id}
-            report={report}
-            members={members}
-            myUserId={me?.id}
-            channelPrivate={channelOf(report).private}
-            busy={busy === report.id}
-            error={failed?.id === report.id ? failed.text : null}
-            onView={() =>
-              navigate({
-                to: "/s/$spaceId/c/$channelId",
-                params: { spaceId: space.id, channelId: report.channelId },
-                search: messageSearch(report.messageId),
-              })
-            }
-            onDismiss={() => resolve(report, MessageReportOutcome.DISMISS)}
-            onRemove={() => resolve(report, MessageReportOutcome.REMOVE)}
-          />
-        ))
+        <>
+          {reports.length === PAGE && <LatestOnly />}
+          {reports.map((report) => (
+            <ReportCard
+              key={report.id}
+              report={report}
+              members={members}
+              myUserId={me?.id}
+              channelPrivate={channelOf(report).private}
+              busy={busy.has(report.id)}
+              error={failed?.id === report.id ? failed.text : null}
+              onView={() =>
+                navigate({
+                  to: "/s/$spaceId/c/$channelId",
+                  params: { spaceId: space.id, channelId: report.channelId },
+                  search: messageSearch(report.messageId),
+                })
+              }
+              onDismiss={() => resolve(report, MessageReportOutcome.DISMISS)}
+              onRemove={() => resolve(report, MessageReportOutcome.REMOVE)}
+            />
+          ))}
+        </>
       )}
     </div>
   );

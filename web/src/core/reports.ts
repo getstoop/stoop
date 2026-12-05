@@ -52,7 +52,8 @@ export const reportCopyGone = (report: MessageReport): boolean =>
 
 // An open case whose message still exists that the reader has no way
 // into: a private channel they are not in. The server sends the copy
-// and withholds the message's id.
+// and withholds the message's id. A server admin who never joined the
+// space would read as outside a public channel too, but has no queue.
 export const reportOutsideChannel = (report: MessageReport): boolean =>
   report.status === MessageReportStatus.OPEN &&
   report.messageId === "" &&

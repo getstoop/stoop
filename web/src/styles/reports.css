@@ -135,10 +135,6 @@
   font-size: var(--text-ui);
 }
 
-.report-card-head .channel-name-text svg {
-  vertical-align: -0.1em;
-}
-
 /* The copy: cut into the card, as a field is. */
 .report-copy {
   display: flex;
@@ -177,6 +173,10 @@
   color: var(--text-muted);
 }
 
+.report-card-head .channel-name-text svg {
+  vertical-align: -0.1em;
+}
+
 .report-filings {
   display: flex;
   flex-direction: column;
@@ -206,6 +206,11 @@
 
 .report-filing .badge {
   margin-left: 0;
+}
+
+.report-filing-note {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .report-filing-time {

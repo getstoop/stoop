@@ -564,6 +564,10 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         queryClient.removeQueries({
           queryKey: ["invites", payload.value.spaceId],
         });
+        // And whether we moderate it, which the Reports lists need.
+        queryClient.removeQueries({
+          queryKey: ["reports", payload.value.spaceId],
+        });
       }
       break;
     case "memberUpdated":

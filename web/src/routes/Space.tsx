@@ -36,7 +36,11 @@ import { SpaceWelcome } from "../components/SpaceWelcome";
 import { Tooltip } from "../components/Tooltip";
 import { VoiceBar } from "../components/VoiceBar";
 import { VoiceChannel } from "../components/VoiceChannel";
-import { canCreateInvites, canManageChannels } from "../core/permissions";
+import {
+  canCreateInvites,
+  canDeleteAnyMessage,
+  canManageChannels,
+} from "../core/permissions";
 import { badgeCount } from "../core/unreads";
 import { type Channel, ChannelKind } from "../gen/stoop/chat/v1/channel_pb";
 import { type Space, SpaceRole } from "../gen/stoop/chat/v1/space_pb";
@@ -60,7 +64,13 @@ export function SpaceLayout() {
   const space = spaces?.find((s) => s.id === spaceId);
   const textChannels = sidebarTextChannels(channels, openChannelId);
   const manage = !!space && canManageChannels(space);
-  const reportsWaiting = manage && (space?.openReportCount ?? 0) > 0;
+  // Open reports wait behind Space settings, for those who moderate and
+  // have that item in the menu.
+  const reportsWaiting =
+    manage &&
+    !!space &&
+    canDeleteAnyMessage(space) &&
+    space.openReportCount > 0;
   const voiceChannels =
     channels?.filter((c) => c.kind === ChannelKind.VOICE) ?? [];
   // With voice off the server lists no voice channels; this hides the
