@@ -13,11 +13,12 @@ type ActivityItem struct {
 	UserID    string
 	Kind      string
 	SpaceID   *string
-	ChannelID string
+	ChannelID *string
 	MessageID *string
 	ActorID   string
 	CreatedAt time.Time
 	ReadAt    *time.Time
+	ReportID  *string
 }
 
 type Channel struct {

@@ -46,6 +46,8 @@ type Chat interface {
 	// PlaceNames is the channel's name and its space's; both empty for a
 	// direct message.
 	PlaceNames(ctx context.Context, channelID string) (space, channel string, err error)
+	// SpaceName is a space's name, for a report, which has no channel.
+	SpaceName(ctx context.Context, spaceID string) (string, error)
 	// WaitingTotal is what this server puts on the person's app icon.
 	WaitingTotal(ctx context.Context, userID string) (int, error)
 	// PendingActivity is the item as the feed shows it now (its actor and

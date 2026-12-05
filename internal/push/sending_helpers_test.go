@@ -90,6 +90,8 @@ type fakeChat struct {
 	err            error
 	// stale holds the items no longer pending (read, replaced, gone).
 	stale map[string]bool
+	// pending is the item chat answers with; the rig's mention when nil.
+	pending func() *chatv1.ActivityItem
 }
 
 // PendingActivity answers as chat would for the rig's mention: its
@@ -99,9 +101,14 @@ func (f fakeChat) PendingActivity(_ context.Context, _, itemID string) (*chatv1.
 		return nil, nil
 	}
 	item := mention()
+	if f.pending != nil {
+		item = f.pending()
+	}
 	item.Id = itemID
 	return item, nil
 }
+
+func (f fakeChat) SpaceName(context.Context, string) (string, error) { return f.space, f.err }
 
 func (f fakeChat) PlaceNames(context.Context, string) (string, string, error) {
 	return f.space, f.channel, f.err
@@ -236,6 +243,18 @@ func mention() *chatv1.ActivityItem {
 		MessageId: "0193a5b2-0000-7000-8000-0000000000e1",
 		Actor:     &chatv1.MessageAuthor{Username: "bea", DisplayName: "Bea Marsh"},
 		Preview:   "@ada can you look at the build?",
+	}
+}
+
+// report is an unread report of a message in a space ada moderates, as
+// chat renders it: no channel, no message, and a preview the push must
+// not carry.
+func report() *chatv1.ActivityItem {
+	return &chatv1.ActivityItem{
+		Id: "0193a5b2-0000-7000-8000-000000000005", Kind: chatv1.ActivityKind_ACTIVITY_KIND_REPORT,
+		SpaceId: "0193a5b2-0000-7000-8000-0000000000a1",
+		Actor:   &chatv1.MessageAuthor{Username: "bea", DisplayName: "Bea Marsh"},
+		Preview: "the reported message's text",
 	}
 }
 

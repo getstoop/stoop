@@ -1,5 +1,6 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import type { QueryClient } from "@tanstack/react-query";
+import { activityPath } from "../core/activity";
 import { addressesMe } from "../core/alerts";
 import { isPollRow } from "../core/polls";
 import { isOwnSend, withArrival } from "../core/unreads";
@@ -568,6 +569,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         queryClient.removeQueries({
           queryKey: ["reports", payload.value.spaceId],
         });
+        // A moderator made a member loses the space's report items.
+        queryClient.invalidateQueries({ queryKey: ["activity"] });
       }
       break;
     case "memberUpdated":
@@ -645,6 +648,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       queryClient.invalidateQueries({
         queryKey: ["reports", payload.value.spaceId],
       });
+      // A later report refreshes a moderator's activity item and a closed
+      // case deletes it, neither with an event of its own.
+      queryClient.invalidateQueries({ queryKey: ["activity"] });
       break;
     case "spaceDeleted": {
       const id = payload.value.spaceId;
@@ -667,13 +673,6 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
 function fromBlocked(queryClient: QueryClient, message: Message): boolean {
   const blocked = queryClient.getQueryData<MessageAuthor[]>(["blocked"]);
   return !!blocked?.some((user) => user.id === message.author?.id);
-}
-
-// Where an activity item points: a space channel, or a direct message.
-function activityPath(item: { spaceId: string; channelId: string }): string {
-  return item.spaceId
-    ? `/s/${item.spaceId}/c/${item.channelId}`
-    : `/dm/${item.channelId}`;
 }
 
 // Kicked from, or lost, the space we're talking in.

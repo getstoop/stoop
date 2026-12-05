@@ -17,7 +17,10 @@ const AVATAR = 40;
 // (or @channel, @here) lit while it is new. A new row is a card; a read
 // one is flat with a rule under it, the first of its day carrying the
 // day, so its time needs only the time of day. A direct message names no
-// place, the verb already does. A press opens where it happened.
+// place, the verb already does. A press opens where it happened. A
+// report (a message reported in a space the reader moderates) carries no
+// channel, so it names none; its own row and what a press opens come
+// with the Reports screen.
 export default memo(function ActivityRow({
   item,
   unread,
@@ -51,7 +54,7 @@ export default memo(function ActivityRow({
   const who = item.actor?.displayName || item.actor?.username || "Someone";
   const when = item.createdAt ? activityTime(timestampDate(item.createdAt), unread) : "";
   const verb = activityVerb(item.kind);
-  const dm = item.kind === ActivityKind.DM || !item.spaceId;
+  const dm = item.kind === ActivityKind.DM || item.kind === ActivityKind.REPORT || !item.spaceId;
   const channel = channelName ? `#${channelName}` : "…";
   const place = dm ? "" : ` · ${channel}${spaceName ? ` · ${spaceName}` : ""}`;
   const said = item.preview || "Message deleted";

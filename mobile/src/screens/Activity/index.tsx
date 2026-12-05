@@ -1,5 +1,5 @@
 import { withOlderPages } from "@stoop/core/activity";
-import type { ActivityItem } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import { type ActivityItem, ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
@@ -73,6 +73,9 @@ export default function Activity({ server }: { server: SavedServer }) {
     (item: ActivityItem) => {
       // Read on the way; a refusal doesn't hold the channel back.
       if (!item.readAt) markRead([item.id]).catch(() => {});
+      // A report names no channel or message, so there is nothing here
+      // to open until the Reports screen exists.
+      if (item.kind === ActivityKind.REPORT) return;
       // A direct message has no space: its conversation's route.
       const { spaceId, channelId, threadRootId, messageId } = item;
       pushOnce(() =>

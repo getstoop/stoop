@@ -37,18 +37,27 @@ RETURNING *;
 -- which words a poll's, and the recipient's effective mute for where
 -- each item happened. An item from
 -- a channel the recipient can no longer read is left out: its preview
--- shows the message as it now reads.
+-- shows the message as it now reads. A report item has no channel and no
+-- message: it is listed for as long as it exists (it is deleted when its
+-- case closes or its moderator stops being one), is never muted, and
+-- carries the case's copy of the message for the preview (report_text,
+-- report_first_file).
 -- name: ListActivity :many
 SELECT sqlc.embed(a), m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
     m.thread_root_id AS message_thread_root_id,
     COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = m.id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
-    (EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
-        OR EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
-        OR EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id))::bool AS muted
+    (a.report_id IS NULL
+        AND (EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
+            OR EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
+            OR EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)))::bool AS muted,
+    rp.snapshot_text AS report_text,
+    COALESCE(rp.snapshot_files[1], '')::text AS report_first_file
 FROM activity_items a
 LEFT JOIN messages m ON m.id = a.message_id
+LEFT JOIN message_reports rp ON rp.id = a.report_id
 WHERE a.user_id = $1
-  AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+  AND (a.report_id IS NOT NULL
+       OR EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id))
   AND (sqlc.narg('before_id')::uuid IS NULL OR a.id < sqlc.narg('before_id')::uuid)
 ORDER BY a.id DESC
 LIMIT $2;
@@ -57,7 +66,8 @@ LIMIT $2;
 -- name: CountUnreadActivity :one
 SELECT count(*) FROM activity_items a
 WHERE a.user_id = $1 AND a.read_at IS NULL
-  AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id);
+  AND (a.report_id IS NOT NULL
+       OR EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id));
 
 -- MarkActivityRead reads the named items. An id that no longer exists is
 -- skipped: a refreshed entry takes a new id (UpsertUnreadActivityItems),
@@ -80,7 +90,7 @@ WHERE user_id = $1 AND read_at IS NULL;
 -- name: MarkChannelActivityRead :exec
 UPDATE activity_items a SET read_at = now()
 FROM channel_reads r, messages m
-WHERE a.user_id = sqlc.arg(user_id) AND a.channel_id = sqlc.arg(channel_id)
+WHERE a.user_id = sqlc.arg(user_id) AND a.channel_id = sqlc.arg(channel_id)::uuid
   AND a.read_at IS NULL AND a.kind <> 'thread_reply'
   AND r.user_id = a.user_id AND r.channel_id = a.channel_id
   AND m.id = a.message_id AND m.in_channel
@@ -93,7 +103,7 @@ WHERE a.user_id = sqlc.arg(user_id) AND a.channel_id = sqlc.arg(channel_id)
 -- name: MarkThreadActivityRead :exec
 UPDATE activity_items a SET read_at = now()
 FROM thread_reads r, messages m
-WHERE a.user_id = sqlc.arg(user_id) AND a.channel_id = sqlc.arg(channel_id)
+WHERE a.user_id = sqlc.arg(user_id) AND a.channel_id = sqlc.arg(channel_id)::uuid
   AND a.read_at IS NULL
   AND r.user_id = a.user_id AND r.root_message_id = sqlc.arg(root_id)::uuid
   AND m.id = a.message_id AND m.thread_root_id = r.root_message_id
@@ -157,7 +167,7 @@ WITH live AS (
                        THEN now() END
     FROM unread u, recipient r, live m
     WHERE a.id = u.id AND r.user_id = u.user_id
-    RETURNING a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at
+    RETURNING a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at, a.report_id
 ), created AS (
     INSERT INTO activity_items (id, user_id, kind, space_id, channel_id, message_id, actor_id, read_at)
     SELECT r.id, r.user_id, sqlc.arg('kind')::text, sqlc.narg('space_id')::uuid,
@@ -173,11 +183,11 @@ WITH live AS (
              THEN now() END
     FROM recipient r, live m
     WHERE NOT EXISTS (SELECT 1 FROM unread u WHERE u.user_id = r.user_id)
-    RETURNING id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at
+    RETURNING id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id
 )
-SELECT id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at FROM refreshed
+SELECT id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id FROM refreshed
 UNION ALL
-SELECT id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at FROM created;
+SELECT id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id FROM created;
 
 -- DeleteReadActivityBefore drops read items older than the
 -- retention window; unread ones stay however old (see chat.SweepActivity).
@@ -188,10 +198,12 @@ DELETE FROM activity_items WHERE read_at IS NOT NULL AND read_at < sqlc.arg(befo
 -- anything the blocked person caused, and anything in a direct message
 -- they are part of. Without it a block leaves a badge nobody can clear —
 -- the conversation is hidden from the blocker's list, so there is nothing
--- left to open and mark read.
+-- left to open and mark read. A report item stays: a moderator hears of
+-- a report whoever filed it.
 -- name: DeleteActivityForBlocked :execrows
 DELETE FROM activity_items a
 WHERE a.user_id = sqlc.arg(user_id)
+  AND a.report_id IS NULL
   AND (a.actor_id = sqlc.arg(blocked_id)
     OR EXISTS (
       SELECT 1 FROM dm_members d
@@ -201,7 +213,7 @@ WHERE a.user_id = sqlc.arg(user_id)
 -- DeleteActivityForChannel drops a person's alerts from a channel they
 -- can no longer read: each keeps a preview of the message.
 -- name: DeleteActivityForChannel :exec
-DELETE FROM activity_items WHERE user_id = sqlc.arg(user_id) AND channel_id = sqlc.arg(channel_id);
+DELETE FROM activity_items WHERE user_id = sqlc.arg(user_id) AND channel_id = sqlc.arg(channel_id)::uuid;
 
 -- DeleteActivityForPrivateChannels drops a person's alerts from a space's
 -- private channels when they leave the space. An alert shows its message
@@ -220,10 +232,45 @@ WHERE a.user_id = sqlc.arg(user_id) AND c.id = a.channel_id
 SELECT sqlc.embed(a), m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
     m.thread_root_id AS message_thread_root_id,
     COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = m.id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
-    (EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
-        OR EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
-        OR EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id))::bool AS muted
+    (a.report_id IS NULL
+        AND (EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
+            OR EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
+            OR EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)))::bool AS muted,
+    rp.snapshot_text AS report_text,
+    COALESCE(rp.snapshot_files[1], '')::text AS report_first_file
 FROM activity_items a
 LEFT JOIN messages m ON m.id = a.message_id
+LEFT JOIN message_reports rp ON rp.id = a.report_id
 WHERE a.id = sqlc.arg(id)::uuid AND a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
-  AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id);
+  AND (a.report_id IS NOT NULL
+       OR EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id));
+
+-- RefreshReportActivityItems is a later filing on an open case, for the
+-- moderators who still hold its item unread: the item names the newest
+-- reporter and time, under the id it has, so nothing that points at it
+-- (a client's copy, a push waiting to be sent) goes stale. An item
+-- already read is left as it is. Run under the channel row, as every
+-- write to a case is (chat.recordReportActivity).
+-- name: RefreshReportActivityItems :exec
+UPDATE activity_items SET actor_id = sqlc.arg(actor_id)::uuid, created_at = now()
+WHERE report_id = sqlc.arg(report_id)::uuid
+  AND user_id = ANY(sqlc.arg(user_ids)::uuid[])
+  AND read_at IS NULL;
+
+-- CreateReportActivityItems writes a case's item for each moderator who
+-- has none, and returns those: one item per case per moderator
+-- (activity_items_report_idx). It carries the space and the reporter and
+-- no channel or message.
+-- name: CreateReportActivityItems :many
+INSERT INTO activity_items (id, user_id, kind, space_id, report_id, actor_id)
+SELECT r.id, r.user_id, 'report', sqlc.arg('space_id')::uuid, sqlc.arg('report_id')::uuid, sqlc.arg('actor_id')::uuid
+FROM (SELECT unnest(sqlc.arg('ids')::uuid[]) AS id, unnest(sqlc.arg('user_ids')::uuid[]) AS user_id) r
+ON CONFLICT (report_id, user_id) WHERE report_id IS NOT NULL DO NOTHING
+RETURNING *;
+
+-- DeleteReportActivityForSpace drops a person's report items for a space
+-- they no longer moderate: each previews a message they may have no way
+-- to read.
+-- name: DeleteReportActivityForSpace :exec
+DELETE FROM activity_items
+WHERE user_id = sqlc.arg(user_id) AND space_id = sqlc.arg(space_id)::uuid AND report_id IS NOT NULL;

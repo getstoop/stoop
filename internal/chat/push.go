@@ -18,7 +18,8 @@ import (
 // activity item chat already addressed to the recipient.
 
 // PlaceNames is a channel's name and its space's, both empty for a
-// direct message.
+// direct message. A report has no channel; push asks SpaceName (bots.go)
+// for its space.
 func (s *Service) PlaceNames(ctx context.Context, channelID string) (space, channel string, err error) {
 	row, err := s.q.GetChannel(ctx, channelID)
 	if err != nil {
@@ -48,7 +49,9 @@ func (s *Service) PendingActivity(ctx context.Context, userID, itemID string) (*
 	if err != nil {
 		return nil, fmt.Errorf("get activity item: %w", err)
 	}
-	if row.Muted || row.MessageContent == nil {
+	// A report keeps its own copy of the message, so it is pending for
+	// as long as it exists.
+	if row.Muted || (row.MessageContent == nil && row.ActivityItem.ReportID == nil) {
 		return nil, nil
 	}
 	items, err := s.renderActivity(ctx, []dbgen.ListActivityRow{dbgen.ListActivityRow(row)})

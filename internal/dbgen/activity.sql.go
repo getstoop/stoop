@@ -13,7 +13,8 @@ import (
 const countUnreadActivity = `-- name: CountUnreadActivity :one
 SELECT count(*) FROM activity_items a
 WHERE a.user_id = $1 AND a.read_at IS NULL
-  AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+  AND (a.report_id IS NOT NULL
+       OR EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id))
 `
 
 // CountUnreadActivity counts what ListActivity would list.
@@ -45,7 +46,7 @@ SELECT r.id, r.user_id, $1::text,
                              AND tr.last_read_message_id >= m.id))
          THEN now() END
 FROM recipient r, live m
-RETURNING id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at
+RETURNING id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id
 `
 
 type CreateActivityItemsParams struct {
@@ -96,6 +97,64 @@ func (q *Queries) CreateActivityItems(ctx context.Context, arg CreateActivityIte
 			&i.ActorID,
 			&i.CreatedAt,
 			&i.ReadAt,
+			&i.ReportID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const createReportActivityItems = `-- name: CreateReportActivityItems :many
+INSERT INTO activity_items (id, user_id, kind, space_id, report_id, actor_id)
+SELECT r.id, r.user_id, 'report', $1::uuid, $2::uuid, $3::uuid
+FROM (SELECT unnest($4::uuid[]) AS id, unnest($5::uuid[]) AS user_id) r
+ON CONFLICT (report_id, user_id) WHERE report_id IS NOT NULL DO NOTHING
+RETURNING id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id
+`
+
+type CreateReportActivityItemsParams struct {
+	SpaceID  string
+	ReportID string
+	ActorID  string
+	Ids      []string
+	UserIds  []string
+}
+
+// CreateReportActivityItems writes a case's item for each moderator who
+// has none, and returns those: one item per case per moderator
+// (activity_items_report_idx). It carries the space and the reporter and
+// no channel or message.
+func (q *Queries) CreateReportActivityItems(ctx context.Context, arg CreateReportActivityItemsParams) ([]ActivityItem, error) {
+	rows, err := q.db.Query(ctx, createReportActivityItems,
+		arg.SpaceID,
+		arg.ReportID,
+		arg.ActorID,
+		arg.Ids,
+		arg.UserIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ActivityItem
+	for rows.Next() {
+		var i ActivityItem
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Kind,
+			&i.SpaceID,
+			&i.ChannelID,
+			&i.MessageID,
+			&i.ActorID,
+			&i.CreatedAt,
+			&i.ReadAt,
+			&i.ReportID,
 		); err != nil {
 			return nil, err
 		}
@@ -110,6 +169,7 @@ func (q *Queries) CreateActivityItems(ctx context.Context, arg CreateActivityIte
 const deleteActivityForBlocked = `-- name: DeleteActivityForBlocked :execrows
 DELETE FROM activity_items a
 WHERE a.user_id = $1
+  AND a.report_id IS NULL
   AND (a.actor_id = $2
     OR EXISTS (
       SELECT 1 FROM dm_members d
@@ -126,7 +186,8 @@ type DeleteActivityForBlockedParams struct {
 // anything the blocked person caused, and anything in a direct message
 // they are part of. Without it a block leaves a badge nobody can clear —
 // the conversation is hidden from the blocker's list, so there is nothing
-// left to open and mark read.
+// left to open and mark read. A report item stays: a moderator hears of
+// a report whoever filed it.
 func (q *Queries) DeleteActivityForBlocked(ctx context.Context, arg DeleteActivityForBlockedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteActivityForBlocked, arg.UserID, arg.BlockedID)
 	if err != nil {
@@ -136,7 +197,7 @@ func (q *Queries) DeleteActivityForBlocked(ctx context.Context, arg DeleteActivi
 }
 
 const deleteActivityForChannel = `-- name: DeleteActivityForChannel :exec
-DELETE FROM activity_items WHERE user_id = $1 AND channel_id = $2
+DELETE FROM activity_items WHERE user_id = $1 AND channel_id = $2::uuid
 `
 
 type DeleteActivityForChannelParams struct {
@@ -184,17 +245,40 @@ func (q *Queries) DeleteReadActivityBefore(ctx context.Context, before time.Time
 	return result.RowsAffected(), nil
 }
 
+const deleteReportActivityForSpace = `-- name: DeleteReportActivityForSpace :exec
+DELETE FROM activity_items
+WHERE user_id = $1 AND space_id = $2::uuid AND report_id IS NOT NULL
+`
+
+type DeleteReportActivityForSpaceParams struct {
+	UserID  string
+	SpaceID string
+}
+
+// DeleteReportActivityForSpace drops a person's report items for a space
+// they no longer moderate: each previews a message they may have no way
+// to read.
+func (q *Queries) DeleteReportActivityForSpace(ctx context.Context, arg DeleteReportActivityForSpaceParams) error {
+	_, err := q.db.Exec(ctx, deleteReportActivityForSpace, arg.UserID, arg.SpaceID)
+	return err
+}
+
 const getPendingActivityItem = `-- name: GetPendingActivityItem :one
-SELECT a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at, m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
+SELECT a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at, a.report_id, m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
     m.thread_root_id AS message_thread_root_id,
     COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = m.id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
-    (EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
-        OR EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
-        OR EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id))::bool AS muted
+    (a.report_id IS NULL
+        AND (EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
+            OR EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
+            OR EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)))::bool AS muted,
+    rp.snapshot_text AS report_text,
+    COALESCE(rp.snapshot_files[1], '')::text AS report_first_file
 FROM activity_items a
 LEFT JOIN messages m ON m.id = a.message_id
+LEFT JOIN message_reports rp ON rp.id = a.report_id
 WHERE a.id = $1::uuid AND a.user_id = $2::uuid AND a.read_at IS NULL
-  AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+  AND (a.report_id IS NOT NULL
+       OR EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id))
 `
 
 type GetPendingActivityItemParams struct {
@@ -209,6 +293,8 @@ type GetPendingActivityItemRow struct {
 	MessageThreadRootID *string
 	MessageFirstFileID  string
 	Muted               bool
+	ReportText          *string
+	ReportFirstFile     string
 }
 
 // GetPendingActivityItem is one of ListActivity's rows, while the item
@@ -229,26 +315,34 @@ func (q *Queries) GetPendingActivityItem(ctx context.Context, arg GetPendingActi
 		&i.ActivityItem.ActorID,
 		&i.ActivityItem.CreatedAt,
 		&i.ActivityItem.ReadAt,
+		&i.ActivityItem.ReportID,
 		&i.MessageContent,
 		&i.MessageKind,
 		&i.MessageThreadRootID,
 		&i.MessageFirstFileID,
 		&i.Muted,
+		&i.ReportText,
+		&i.ReportFirstFile,
 	)
 	return i, err
 }
 
 const listActivity = `-- name: ListActivity :many
-SELECT a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at, m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
+SELECT a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at, a.report_id, m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
     m.thread_root_id AS message_thread_root_id,
     COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = m.id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
-    (EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
-        OR EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
-        OR EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id))::bool AS muted
+    (a.report_id IS NULL
+        AND (EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
+            OR EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
+            OR EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)))::bool AS muted,
+    rp.snapshot_text AS report_text,
+    COALESCE(rp.snapshot_files[1], '')::text AS report_first_file
 FROM activity_items a
 LEFT JOIN messages m ON m.id = a.message_id
+LEFT JOIN message_reports rp ON rp.id = a.report_id
 WHERE a.user_id = $1
-  AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+  AND (a.report_id IS NOT NULL
+       OR EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id))
   AND ($3::uuid IS NULL OR a.id < $3::uuid)
 ORDER BY a.id DESC
 LIMIT $2
@@ -267,6 +361,8 @@ type ListActivityRow struct {
 	MessageThreadRootID *string
 	MessageFirstFileID  string
 	Muted               bool
+	ReportText          *string
+	ReportFirstFile     string
 }
 
 // ListActivity returns newest first with the message text for a
@@ -274,7 +370,11 @@ type ListActivityRow struct {
 // which words a poll's, and the recipient's effective mute for where
 // each item happened. An item from
 // a channel the recipient can no longer read is left out: its preview
-// shows the message as it now reads.
+// shows the message as it now reads. A report item has no channel and no
+// message: it is listed for as long as it exists (it is deleted when its
+// case closes or its moderator stops being one), is never muted, and
+// carries the case's copy of the message for the preview (report_text,
+// report_first_file).
 func (q *Queries) ListActivity(ctx context.Context, arg ListActivityParams) ([]ListActivityRow, error) {
 	rows, err := q.db.Query(ctx, listActivity, arg.UserID, arg.Limit, arg.BeforeID)
 	if err != nil {
@@ -294,11 +394,14 @@ func (q *Queries) ListActivity(ctx context.Context, arg ListActivityParams) ([]L
 			&i.ActivityItem.ActorID,
 			&i.ActivityItem.CreatedAt,
 			&i.ActivityItem.ReadAt,
+			&i.ActivityItem.ReportID,
 			&i.MessageContent,
 			&i.MessageKind,
 			&i.MessageThreadRootID,
 			&i.MessageFirstFileID,
 			&i.Muted,
+			&i.ReportText,
+			&i.ReportFirstFile,
 		); err != nil {
 			return nil, err
 		}
@@ -365,7 +468,7 @@ func (q *Queries) MarkAllActivityRead(ctx context.Context, userID string) error 
 const markChannelActivityRead = `-- name: MarkChannelActivityRead :exec
 UPDATE activity_items a SET read_at = now()
 FROM channel_reads r, messages m
-WHERE a.user_id = $1 AND a.channel_id = $2
+WHERE a.user_id = $1 AND a.channel_id = $2::uuid
   AND a.read_at IS NULL AND a.kind <> 'thread_reply'
   AND r.user_id = a.user_id AND r.channel_id = a.channel_id
   AND m.id = a.message_id AND m.in_channel
@@ -391,7 +494,7 @@ func (q *Queries) MarkChannelActivityRead(ctx context.Context, arg MarkChannelAc
 const markThreadActivityRead = `-- name: MarkThreadActivityRead :exec
 UPDATE activity_items a SET read_at = now()
 FROM thread_reads r, messages m
-WHERE a.user_id = $1 AND a.channel_id = $2
+WHERE a.user_id = $1 AND a.channel_id = $2::uuid
   AND a.read_at IS NULL
   AND r.user_id = a.user_id AND r.root_message_id = $3::uuid
   AND m.id = a.message_id AND m.thread_root_id = r.root_message_id
@@ -410,6 +513,30 @@ type MarkThreadActivityReadParams struct {
 // so the channel and thread are filters over them.
 func (q *Queries) MarkThreadActivityRead(ctx context.Context, arg MarkThreadActivityReadParams) error {
 	_, err := q.db.Exec(ctx, markThreadActivityRead, arg.UserID, arg.ChannelID, arg.RootID)
+	return err
+}
+
+const refreshReportActivityItems = `-- name: RefreshReportActivityItems :exec
+UPDATE activity_items SET actor_id = $1::uuid, created_at = now()
+WHERE report_id = $2::uuid
+  AND user_id = ANY($3::uuid[])
+  AND read_at IS NULL
+`
+
+type RefreshReportActivityItemsParams struct {
+	ActorID  string
+	ReportID string
+	UserIds  []string
+}
+
+// RefreshReportActivityItems is a later filing on an open case, for the
+// moderators who still hold its item unread: the item names the newest
+// reporter and time, under the id it has, so nothing that points at it
+// (a client's copy, a push waiting to be sent) goes stale. An item
+// already read is left as it is. Run under the channel row, as every
+// write to a case is (chat.recordReportActivity).
+func (q *Queries) RefreshReportActivityItems(ctx context.Context, arg RefreshReportActivityItemsParams) error {
+	_, err := q.db.Exec(ctx, refreshReportActivityItems, arg.ActorID, arg.ReportID, arg.UserIds)
 	return err
 }
 
@@ -444,7 +571,7 @@ WITH live AS (
                        THEN now() END
     FROM unread u, recipient r, live m
     WHERE a.id = u.id AND r.user_id = u.user_id
-    RETURNING a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at
+    RETURNING a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at, a.report_id
 ), created AS (
     INSERT INTO activity_items (id, user_id, kind, space_id, channel_id, message_id, actor_id, read_at)
     SELECT r.id, r.user_id, $5::text, $8::uuid,
@@ -460,11 +587,11 @@ WITH live AS (
              THEN now() END
     FROM recipient r, live m
     WHERE NOT EXISTS (SELECT 1 FROM unread u WHERE u.user_id = r.user_id)
-    RETURNING id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at
+    RETURNING id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id
 )
-SELECT id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at FROM refreshed
+SELECT id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id FROM refreshed
 UNION ALL
-SELECT id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at FROM created
+SELECT id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id FROM created
 `
 
 type UpsertUnreadActivityItemsParams struct {
@@ -483,11 +610,12 @@ type UpsertUnreadActivityItemsRow struct {
 	UserID    string
 	Kind      string
 	SpaceID   *string
-	ChannelID string
+	ChannelID *string
 	MessageID *string
 	ActorID   string
 	CreatedAt time.Time
 	ReadAt    *time.Time
+	ReportID  *string
 }
 
 // UpsertUnreadActivityItems is CreateActivityItems for a kind that
@@ -528,6 +656,7 @@ func (q *Queries) UpsertUnreadActivityItems(ctx context.Context, arg UpsertUnrea
 			&i.ActorID,
 			&i.CreatedAt,
 			&i.ReadAt,
+			&i.ReportID,
 		); err != nil {
 			return nil, err
 		}
