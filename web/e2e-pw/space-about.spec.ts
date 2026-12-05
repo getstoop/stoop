@@ -1,4 +1,4 @@
-import { expect, pastGate, seed, signIn, test } from "./lib";
+import { expect, pastGate, pastTerms, seed, signIn, test } from "./lib";
 
 // A space says what it is: the description under its name and on an
 // invite, and the welcome a new member lands on (STOOP-108).
@@ -155,6 +155,7 @@ test("what a space says about itself", async ({ browser }) => {
   await B.getByLabel("Password", { exact: true }).fill("correct horse battery");
   await B.getByLabel("Confirm password").fill("correct horse battery");
   await B.locator('button[type="submit"]').click();
+  await pastTerms(B);
 
   // ---- The welcome: once, then never again
   const welcome = B.locator(".space-welcome");

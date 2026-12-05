@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { TERMS, TERMS_VERSION } from "../src/core/terms";
 import { expect, gotoShared, live, pastTerms, reload, seed, test } from "./lib";
 
 // The terms gate (STOOP-629): an account that has accepted nothing meets
@@ -33,10 +34,12 @@ test("a new account accepts the terms once; declining logs out", async ({
     gate(B).getByRole("heading", { name: "Terms of use" }),
     "a new account is shown the terms",
   ).toBeVisible();
+  // Read from the terms file, so new wording does not break the spec.
+  const firstHeading = TERMS.sections[0].heading;
   await expect(
     gate(B).locator(".terms-box"),
-    "the terms say who moderates",
-  ).toContainText("does not moderate");
+    "the gate shows the bundled terms",
+  ).toContainText(firstHeading);
   await expect(B.locator(".app-shell"), "no app behind the gate").toHaveCount(
     0,
   );
@@ -59,8 +62,8 @@ test("a new account accepts the terms once; declining logs out", async ({
   await live(B);
   await expect(B.locator(".settings-title")).toHaveText("Terms of use");
   const again = B.locator(".terms-read");
-  await expect(again).toContainText("Version 1");
-  await expect(again).toContainText("does not moderate");
+  await expect(again).toContainText(`Version ${TERMS_VERSION}`);
+  await expect(again).toContainText(firstHeading);
   await expect(again.locator("button")).toHaveCount(0);
 
   // ---- C: declines, is logged out, and meets the gate again on return.

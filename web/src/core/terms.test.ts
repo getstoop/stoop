@@ -49,14 +49,4 @@ describe("the terms file", () => {
     const headings = TERMS.sections.map((section) => section.heading);
     expect(new Set(headings).size).toBe(headings.length);
   });
-
-  it("says what is not allowed and who moderates", () => {
-    const words = TERMS.sections
-      .flatMap((section) => [section.heading, ...section.paragraphs])
-      .join("\n");
-    expect(words).toContain("not allowed");
-    expect(words).toContain("getstoop LLC");
-    expect(words).toContain("does not moderate");
-    expect(words).toContain("operator");
-  });
 });

@@ -100,8 +100,8 @@ out" ends the session the way Log out does (`api/logout.ts`) and goes to
 leaves the window (`styles/terms.css`); below 768px the box takes
 whatever the stacked panel has left.
 
-**The wording is one file, `web/src/core/terms.ts`,** which the phone app
-bundles too: `TERMS_VERSION`, and `TERMS` as plain data (a title and
+**The wording is one file, `web/src/core/terms.ts`,** in `core/` so the
+mobile app can bundle the same file: `TERMS_VERSION`, and `TERMS` as plain data (a title and
 sections of a heading and paragraphs) that `components/TermsText.tsx`
 draws without a Markdown parser. It is placeholder wording until a lawyer
 supplies the real text, and says so in a tag over the text while

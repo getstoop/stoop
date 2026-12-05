@@ -33,7 +33,7 @@ export function TermsGate({ changed }: { changed: boolean }) {
     try {
       const res = await authClient.acceptTerms({ version: TERMS_VERSION });
       // The cached account now says so, which is what lets the app in.
-      queryClient.setQueryData<GetMeResponse>(["me"], (old) =>
+      const cached = queryClient.setQueryData<GetMeResponse>(["me"], (old) =>
         old?.user
           ? {
               ...old,
@@ -44,6 +44,10 @@ export function TermsGate({ changed }: { changed: boolean }) {
             }
           : old,
       );
+      // Nothing cached to write onto: ask the server, which now says so.
+      if (!cached?.user) {
+        await queryClient.invalidateQueries({ queryKey: ["me"] });
+      }
     } catch (err) {
       failed(err);
     }
