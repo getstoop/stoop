@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import Animated, { useSharedValue } from "react-native-reanimated";
+import Animated, { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { initialWindowMetrics, SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSheet } from "../hooks/useSheet";
 import { type Theme, tokens, useTheme } from "../theme";
@@ -14,7 +14,11 @@ import SheetFrame from "./SheetFrame";
 // slid out. What it holds is the caller's: a menu's items (MenuSheet),
 // or something to read. The modal covers the whole window, the tab bar
 // included, so it measures its own safe area: the one around the
-// screen that opened it can count the tab bar in.
+// screen that opened it can count the tab bar in. Another sheet can
+// take this one's place under the same scrim and card (`instead`), as
+// the report sheet takes a menu's: it is drawn on the modal's `shown`
+// and closes itself, and the scrim, Android's back and the screen
+// reader's escape close it rather than the sheet it replaced.
 
 export type SheetControls = {
   // Slides the sheet out, then onClose.
@@ -33,6 +37,7 @@ export default function Sheet({
   menu = false,
   closeTestID,
   card,
+  instead,
   onClose,
   children,
 }: {
@@ -43,6 +48,7 @@ export default function Sheet({
   // The scrim's, for the flows.
   closeTestID: string;
   card?: ReactNode;
+  instead?: { render: (shown: SharedValue<number>) => ReactNode; dismiss: () => void };
   onClose: () => void;
   children: ReactNode | ((sheet: SheetControls) => ReactNode);
 }) {
@@ -50,18 +56,19 @@ export default function Sheet({
   const shown = useSharedValue(0);
   const sheet = useSheet(shown, onClose);
   const { dismiss, closing, hold, fade } = sheet;
+  const close = instead ? instead.dismiss : dismiss;
 
   return (
-    <Modal transparent visible animationType="none" onRequestClose={dismiss} statusBarTranslucent navigationBarTranslucent>
+    <Modal transparent visible animationType="none" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <GestureHandlerRootView style={styles.fill} onAccessibilityEscape={dismiss}>
+        <GestureHandlerRootView style={styles.fill} onAccessibilityEscape={close}>
           <Animated.View style={[styles.scrim, fade]} pointerEvents="none" />
           <View style={styles.above}>
             <Pressable
               style={StyleSheet.absoluteFill}
               accessibilityRole="button"
               accessibilityLabel="Close"
-              onPress={dismiss}
+              onPress={close}
               testID={closeTestID}
             />
             {card && (
@@ -70,16 +77,20 @@ export default function Sheet({
               </Animated.View>
             )}
           </View>
-          <SheetFrame
-            sheet={sheet}
-            style={styles.sheet}
-            accessibilityRole={menu ? "menu" : undefined}
-            accessibilityLabel={label}
-          >
-            <View style={styles.handle} />
-            {typeof children === "function" ? children({ dismiss, closing, hold }) : children}
-            <SheetFoot />
-          </SheetFrame>
+          {instead ? (
+            instead.render(shown)
+          ) : (
+            <SheetFrame
+              sheet={sheet}
+              style={styles.sheet}
+              accessibilityRole={menu ? "menu" : undefined}
+              accessibilityLabel={label}
+            >
+              <View style={styles.handle} />
+              {typeof children === "function" ? children({ dismiss, closing, hold }) : children}
+              <SheetFoot />
+            </SheetFrame>
+          )}
         </GestureHandlerRootView>
       </SafeAreaProvider>
     </Modal>

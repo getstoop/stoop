@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { recentEmoji } from "../../api/emoji";
 import {
   CopyIcon,
+  FlagIcon,
   LinkIcon,
   PencilIcon,
   PinIcon,
@@ -24,6 +25,7 @@ import { useSheet } from "../../hooks/useSheet";
 import { type Theme, tokens, useTheme } from "../../theme";
 import EmojiPicker, { type EmojiPickerHandle } from "./EmojiPicker";
 import MessageRow from "./MessageRow";
+import ReportSheet, { type ReportSheetHandle } from "./ReportSheet";
 
 // The message menu, opened by a long press on a row: a scrim over the
 // channel, the message drawn once more as a card above a sheet of the
@@ -48,7 +50,11 @@ import MessageRow from "./MessageRow";
 // Delete message asks first, and the confirm's Delete sends it; Delete
 // thread, under it where the screen gives one (onDeleteThread: a
 // thread's first message, to a moderator), asks in web's words and takes
-// every reply too. What a
+// every reply too. Report message, above the deletes where the screen
+// gives it (`report`: someone else's message in a space, as web decides
+// it, core/permissions canReportMessage), puts the report sheet
+// (ReportSheet) in the menu's place as More reactions puts the picker,
+// and the screen says when it is sent (`report.onSent`). What a
 // toggle or a delete does to the log is the screen's (useChannelLog
 // react and remove), and so is saying when one is refused. Reply in
 // thread hands the message to the screen (onThread), which opens its
@@ -76,6 +82,7 @@ export default function MessageMenu({
   onEdit,
   onDelete,
   onDeleteThread,
+  report,
   onClose,
 }: {
   message: Message;
@@ -100,6 +107,11 @@ export default function MessageMenu({
   // Only on a thread's first message, on the thread's screen, where the
   // reader moderates the space (Thread/deleteThread.ts).
   onDeleteThread?: () => void;
+  // Only where the reader may report the message (core/permissions
+  // canReportMessage): the space it is in, for the sheet's line about
+  // who will see it, and what the screen says once it is sent or, after
+  // the sheet has gone, refused.
+  report?: { spaceName: string; onSent: () => void; onLateFailure: (text: string) => void };
   onClose: () => void;
 }) {
   const theme = useTheme();
@@ -113,7 +125,12 @@ export default function MessageMenu({
   // The picker in the menu's place, with the recent emoji it opens on.
   const [picking, setPicking] = useState<string[] | null>(null);
   const picker = useRef<EmojiPickerHandle>(null);
-  const close = () => (picking ? picker.current?.dismiss() : dismiss());
+  // The report sheet in the menu's place.
+  const [askedToReport, setReporting] = useState(false);
+  const reporting = askedToReport && !!report;
+  const reportSheet = useRef<ReportSheetHandle>(null);
+  const close = () =>
+    reporting ? reportSheet.current?.dismiss() : picking ? picker.current?.dismiss() : dismiss();
   const openPicker = () => {
     if (closing()) return;
     recentEmoji().then((recent) => {
@@ -227,6 +244,16 @@ export default function MessageMenu({
     });
   }
   if (mine && onEdit) items.push({ label: "Edit message", icon: <PencilIcon color={theme.textMuted} />, onPress: edit });
+  if (report) {
+    items.push({
+      label: "Report message",
+      icon: <FlagIcon color={theme.textMuted} />,
+      testID: "menu-report",
+      onPress: () => {
+        if (!closing()) setReporting(true);
+      },
+    });
+  }
   if (mine || canModerate) {
     items.push({
       label: "Delete message",
@@ -261,7 +288,19 @@ export default function MessageMenu({
             <MessageRow message={message} continued={false} myUserId={myUserId} origin={origin} token={token} card />
           </Animated.View>
         </View>
-        {picking ? (
+        {reporting && report ? (
+          <ReportSheet
+            ref={reportSheet}
+            shown={shown}
+            message={message}
+            spaceName={report.spaceName}
+            origin={origin}
+            token={token}
+            onSent={report.onSent}
+            onLateFailure={report.onLateFailure}
+            onClose={onClose}
+          />
+        ) : picking ? (
           <EmojiPicker ref={picker} shown={shown} recent={picking} reacted={reacted} onPick={onReact} onClose={onClose} />
         ) : (
           <SheetFrame

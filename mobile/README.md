@@ -824,7 +824,8 @@ import a screen; the screens themselves live in `src/screens`, so
   already given filled in) with More reactions, then Reply in thread
   (with the reply count), Quote in reply, Copy text, Copy link, Pin
   message where the reader may pin (below), Edit
-  message on the reader's own, and Delete message on their own or, where
+  message on the reader's own, Report message on someone else's in a
+  space (below), and Delete message on their own or, where
   they moderate the space, anyone's (`core/permissions`
   `canDeleteAnyMessage`, as web decides it). A tap on the scrim, a swipe
   down or Android's back closes it, as does the message being deleted or
@@ -832,7 +833,7 @@ import a screen; the screens themselves live in `src/screens`, so
   (`expo-haptics`). While the keyboard is up a long press first puts it
   away (the list takes that first touch), and a second one opens the
   menu. A screen reader can't open it yet: an accessibility action on
-  the row is a follow-up. All nine of its items work. A quick reaction
+  the row is a follow-up. All ten of its items work. A quick reaction
   toggles itself on the message and closes the sheet, as web does it:
   the held row takes the reader's toggle at once (`core/reactions`
   `toggledReactions`, through the screen reducer's `reacted`, at the
@@ -914,6 +915,30 @@ import a screen; the screens themselves live in `src/screens`, so
   yet. As on web it is only where the reader may start a thread
   (`core/permissions` `canStartThreads`: not in an announcement
   channel) and not on a reply also sent to the channel.
+- Report message (a flag, above the deletes) sends the message to its
+  space's moderators. It is on someone else's message or poll in a
+  space's channel or thread, never in a direct message, on a
+  placeholder or on another system row (`core/permissions`
+  `canReportMessage`, web's and the server's rule), on the message
+  menu and the poll menu alike, with no check of the server's version.
+  It puts the report sheet in the menu's place, as More reactions puts
+  the picker (`src/screens/Channel/ReportSheet.tsx`; the poll menu
+  through `Sheet`'s `instead`), under the same scrim and card: "Report
+  message", the five reasons of web's dialog (`core/reports`), Send
+  report off until one is picked, an optional note of up to 500
+  characters counted as the server counts them (`reportNote.ts`), the
+  line saying the space's admins will see the message and who reported
+  it and that its author is not told, then Send report and Cancel. The
+  sheet sits on the keyboard while the note has it, the buttons with
+  it, the note scrolled into view. While `ReportMessage` is out Send
+  report reads "Sending…" and a second press sends nothing; sent, the
+  sheet goes and "Report sent" shows over the composer, and nothing
+  more comes of it for the reporter. A refusal is said over Send report
+  (`reportRefusal.ts`: the hourly limit and a message no longer there
+  in web's words), everything chosen kept until the reason or the note
+  changes; Cancel works while the request is out, and an answer after
+  the sheet has gone is said over the composer. A moderator's Delete
+  message closes any open report on it, on the server.
 - Pin message pins the message to its channel, and Unpin message, on
   one already pinned, takes it off again. The item is where web puts
   the pin: in the channel (not in a thread), on a message that is not a
@@ -1428,8 +1453,9 @@ results: the reader's own vote ticked, the winner or each tied option
 badged with its bar in the accent. A long press opens `PollMenu.tsx`:
 the card over a sheet with Copy link, Pin message (where the reader
 pins, never in a conversation), Close poll (its author, or a moderator
-in a space; the one place mobile offers it) and Delete poll (the same
-people), each asking first where it can't be undone, in web's words;
+in a space; the one place mobile offers it), Report message (someone
+else's poll in a space, as a message's, above) and Delete poll (the
+same people as Close poll), each asking first where it can't be undone, in web's words;
 no reactions, reply, thread, quote, edit or Copy text. A screen reader
 reaches the menu from the question, one element with a Poll actions
 action, open or closed, voted or not; the menu's card is cut at its
