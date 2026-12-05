@@ -207,6 +207,15 @@ const (
 	// ChatServiceMarkActivityReadProcedure is the fully-qualified name of the ChatService's
 	// MarkActivityRead RPC.
 	ChatServiceMarkActivityReadProcedure = "/stoop.chat.v1.ChatService/MarkActivityRead"
+	// ChatServiceReportMessageProcedure is the fully-qualified name of the ChatService's ReportMessage
+	// RPC.
+	ChatServiceReportMessageProcedure = "/stoop.chat.v1.ChatService/ReportMessage"
+	// ChatServiceListMessageReportsProcedure is the fully-qualified name of the ChatService's
+	// ListMessageReports RPC.
+	ChatServiceListMessageReportsProcedure = "/stoop.chat.v1.ChatService/ListMessageReports"
+	// ChatServiceResolveMessageReportProcedure is the fully-qualified name of the ChatService's
+	// ResolveMessageReport RPC.
+	ChatServiceResolveMessageReportProcedure = "/stoop.chat.v1.ChatService/ResolveMessageReport"
 )
 
 // ChatServiceClient is a client for the stoop.chat.v1.ChatService service.
@@ -431,6 +440,25 @@ type ChatServiceClient interface {
 	// MarkActivityRead marks the given activity items (or all of them)
 	// read and returns the new unread count.
 	MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error)
+	// ReportMessage reports a message in a space's channel to the space's
+	// moderators, with a reason and an optional note. Whoever can read the
+	// channel may, in a private channel too; the moderators are then shown
+	// a copy of that one message. Refused for the caller's own message, a
+	// direct message, a system message other than a poll, and a deleted
+	// message. Reporting the same message again succeeds and changes
+	// nothing, and the answer never says whether anyone else reported it.
+	// At most 10 an hour per person.
+	ReportMessage(context.Context, *connect.Request[v1.ReportMessageRequest]) (*connect.Response[v1.ReportMessageResponse], error)
+	// ListMessageReports is a space's cases, newest first, open or closed.
+	// Requires messages.moderate. Cases about the caller's own messages
+	// are left out.
+	ListMessageReports(context.Context, *connect.Request[v1.ListMessageReportsRequest]) (*connect.Response[v1.ListMessageReportsResponse], error)
+	// ResolveMessageReport closes a case: remove deletes the message, as
+	// DeleteMessage would but without the moderator having to be in a
+	// private channel, and dismiss leaves it. Requires messages.moderate
+	// in the case's space. A case about the caller's own message is not
+	// found. Closing a closed case succeeds and changes nothing.
+	ResolveMessageReport(context.Context, *connect.Request[v1.ResolveMessageReportRequest]) (*connect.Response[v1.ResolveMessageReportResponse], error)
 }
 
 // NewChatServiceClient constructs a client for the stoop.chat.v1.ChatService service. By default,
@@ -846,6 +874,24 @@ func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(chatServiceMethods.ByName("MarkActivityRead")),
 			connect.WithClientOptions(opts...),
 		),
+		reportMessage: connect.NewClient[v1.ReportMessageRequest, v1.ReportMessageResponse](
+			httpClient,
+			baseURL+ChatServiceReportMessageProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("ReportMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		listMessageReports: connect.NewClient[v1.ListMessageReportsRequest, v1.ListMessageReportsResponse](
+			httpClient,
+			baseURL+ChatServiceListMessageReportsProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("ListMessageReports")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveMessageReport: connect.NewClient[v1.ResolveMessageReportRequest, v1.ResolveMessageReportResponse](
+			httpClient,
+			baseURL+ChatServiceResolveMessageReportProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("ResolveMessageReport")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -918,6 +964,9 @@ type chatServiceClient struct {
 	markThreadRead              *connect.Client[v1.MarkThreadReadRequest, v1.MarkThreadReadResponse]
 	listActivity                *connect.Client[v1.ListActivityRequest, v1.ListActivityResponse]
 	markActivityRead            *connect.Client[v1.MarkActivityReadRequest, v1.MarkActivityReadResponse]
+	reportMessage               *connect.Client[v1.ReportMessageRequest, v1.ReportMessageResponse]
+	listMessageReports          *connect.Client[v1.ListMessageReportsRequest, v1.ListMessageReportsResponse]
+	resolveMessageReport        *connect.Client[v1.ResolveMessageReportRequest, v1.ResolveMessageReportResponse]
 }
 
 // CreateSpace calls stoop.chat.v1.ChatService.CreateSpace.
@@ -1255,6 +1304,21 @@ func (c *chatServiceClient) MarkActivityRead(ctx context.Context, req *connect.R
 	return c.markActivityRead.CallUnary(ctx, req)
 }
 
+// ReportMessage calls stoop.chat.v1.ChatService.ReportMessage.
+func (c *chatServiceClient) ReportMessage(ctx context.Context, req *connect.Request[v1.ReportMessageRequest]) (*connect.Response[v1.ReportMessageResponse], error) {
+	return c.reportMessage.CallUnary(ctx, req)
+}
+
+// ListMessageReports calls stoop.chat.v1.ChatService.ListMessageReports.
+func (c *chatServiceClient) ListMessageReports(ctx context.Context, req *connect.Request[v1.ListMessageReportsRequest]) (*connect.Response[v1.ListMessageReportsResponse], error) {
+	return c.listMessageReports.CallUnary(ctx, req)
+}
+
+// ResolveMessageReport calls stoop.chat.v1.ChatService.ResolveMessageReport.
+func (c *chatServiceClient) ResolveMessageReport(ctx context.Context, req *connect.Request[v1.ResolveMessageReportRequest]) (*connect.Response[v1.ResolveMessageReportResponse], error) {
+	return c.resolveMessageReport.CallUnary(ctx, req)
+}
+
 // ChatServiceHandler is an implementation of the stoop.chat.v1.ChatService service.
 type ChatServiceHandler interface {
 	CreateSpace(context.Context, *connect.Request[v1.CreateSpaceRequest]) (*connect.Response[v1.CreateSpaceResponse], error)
@@ -1477,6 +1541,25 @@ type ChatServiceHandler interface {
 	// MarkActivityRead marks the given activity items (or all of them)
 	// read and returns the new unread count.
 	MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error)
+	// ReportMessage reports a message in a space's channel to the space's
+	// moderators, with a reason and an optional note. Whoever can read the
+	// channel may, in a private channel too; the moderators are then shown
+	// a copy of that one message. Refused for the caller's own message, a
+	// direct message, a system message other than a poll, and a deleted
+	// message. Reporting the same message again succeeds and changes
+	// nothing, and the answer never says whether anyone else reported it.
+	// At most 10 an hour per person.
+	ReportMessage(context.Context, *connect.Request[v1.ReportMessageRequest]) (*connect.Response[v1.ReportMessageResponse], error)
+	// ListMessageReports is a space's cases, newest first, open or closed.
+	// Requires messages.moderate. Cases about the caller's own messages
+	// are left out.
+	ListMessageReports(context.Context, *connect.Request[v1.ListMessageReportsRequest]) (*connect.Response[v1.ListMessageReportsResponse], error)
+	// ResolveMessageReport closes a case: remove deletes the message, as
+	// DeleteMessage would but without the moderator having to be in a
+	// private channel, and dismiss leaves it. Requires messages.moderate
+	// in the case's space. A case about the caller's own message is not
+	// found. Closing a closed case succeeds and changes nothing.
+	ResolveMessageReport(context.Context, *connect.Request[v1.ResolveMessageReportRequest]) (*connect.Response[v1.ResolveMessageReportResponse], error)
 }
 
 // NewChatServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -1888,6 +1971,24 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(chatServiceMethods.ByName("MarkActivityRead")),
 		connect.WithHandlerOptions(opts...),
 	)
+	chatServiceReportMessageHandler := connect.NewUnaryHandler(
+		ChatServiceReportMessageProcedure,
+		svc.ReportMessage,
+		connect.WithSchema(chatServiceMethods.ByName("ReportMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chatServiceListMessageReportsHandler := connect.NewUnaryHandler(
+		ChatServiceListMessageReportsProcedure,
+		svc.ListMessageReports,
+		connect.WithSchema(chatServiceMethods.ByName("ListMessageReports")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chatServiceResolveMessageReportHandler := connect.NewUnaryHandler(
+		ChatServiceResolveMessageReportProcedure,
+		svc.ResolveMessageReport,
+		connect.WithSchema(chatServiceMethods.ByName("ResolveMessageReport")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/stoop.chat.v1.ChatService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ChatServiceCreateSpaceProcedure:
@@ -2024,6 +2125,12 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 			chatServiceListActivityHandler.ServeHTTP(w, r)
 		case ChatServiceMarkActivityReadProcedure:
 			chatServiceMarkActivityReadHandler.ServeHTTP(w, r)
+		case ChatServiceReportMessageProcedure:
+			chatServiceReportMessageHandler.ServeHTTP(w, r)
+		case ChatServiceListMessageReportsProcedure:
+			chatServiceListMessageReportsHandler.ServeHTTP(w, r)
+		case ChatServiceResolveMessageReportProcedure:
+			chatServiceResolveMessageReportHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2299,4 +2406,16 @@ func (UnimplementedChatServiceHandler) ListActivity(context.Context, *connect.Re
 
 func (UnimplementedChatServiceHandler) MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.MarkActivityRead is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) ReportMessage(context.Context, *connect.Request[v1.ReportMessageRequest]) (*connect.Response[v1.ReportMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.ReportMessage is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) ListMessageReports(context.Context, *connect.Request[v1.ListMessageReportsRequest]) (*connect.Response[v1.ListMessageReportsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.ListMessageReports is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) ResolveMessageReport(context.Context, *connect.Request[v1.ResolveMessageReportRequest]) (*connect.Response[v1.ResolveMessageReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.ResolveMessageReport is not implemented"))
 }

@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package stoop.chat.v1;
+
+import "google/protobuf/timestamp.proto";
+import "stoop/chat/v1/message.proto";
+
+// ReportReason is why someone reported a message: a closed list.
+enum ReportReason {
+  REPORT_REASON_UNSPECIFIED = 0;
+  // Harassment or bullying.
+  REPORT_REASON_HARASSMENT = 1;
+  REPORT_REASON_SPAM = 2;
+  // Explicit or violent content.
+  REPORT_REASON_EXPLICIT = 3;
+  // Illegal or dangerous.
+  REPORT_REASON_ILLEGAL = 4;
+  // Something else.
+  REPORT_REASON_OTHER = 5;
+}
+
+// MessageReportStatus is where a case stands.
+enum MessageReportStatus {
+  MESSAGE_REPORT_STATUS_UNSPECIFIED = 0;
+  MESSAGE_REPORT_STATUS_OPEN = 1;
+  // Closed: the message was deleted, through the report or in its
+  // channel.
+  MESSAGE_REPORT_STATUS_REMOVED = 2;
+  // Closed: a moderator dismissed the report and the message stayed.
+  MESSAGE_REPORT_STATUS_DISMISSED = 3;
+}
+
+// MessageReportOutcome is what a moderator does with an open case.
+enum MessageReportOutcome {
+  MESSAGE_REPORT_OUTCOME_UNSPECIFIED = 0;
+  // Delete the message, as a moderator's delete in the channel would.
+  MESSAGE_REPORT_OUTCOME_REMOVE = 1;
+  // Close the case and leave the message.
+  MESSAGE_REPORT_OUTCOME_DISMISS = 2;
+}
+
+// MessageReportFiling is one person's report of a message.
+message MessageReportFiling {
+  MessageAuthor reporter = 1;
+  ReportReason reason = 2;
+  // What they added, at most 500 characters; may be empty.
+  string note = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// MessageReport is one case: a reported message, a copy of it as first
+// reported, and everyone who reported it. Only the space's moderators
+// (messages.moderate) are sent one, and never one about their own
+// message.
+message MessageReport {
+  string id = 1;
+  string space_id = 2;
+  string channel_id = 3;
+  string channel_name = 4;
+  // The reported message, while it exists and the caller can read its
+  // channel. Empty otherwise: a moderator outside a private channel gets
+  // the copy and no way into the channel.
+  string message_id = 5;
+  // Who wrote the message.
+  MessageAuthor author = 6;
+  google.protobuf.Timestamp message_sent_at = 7;
+  // The message's text when it was first reported, as Message.content
+  // holds it.
+  string snapshot_text = 8;
+  // The names of the files it carried then. The files are not copied.
+  repeated string snapshot_files = 9;
+  // The message's text now, set only while the message exists and its
+  // text differs from snapshot_text: the author edited it since.
+  optional string current_text = 10;
+  MessageReportStatus status = 11;
+  // Oldest first. Empty when every reporter's account is gone.
+  repeated MessageReportFiling filings = 12;
+  // Who closed the case and when; unset while it is open.
+  MessageAuthor closed_by = 13;
+  google.protobuf.Timestamp closed_at = 14;
+  // When the case opened.
+  google.protobuf.Timestamp created_at = 15;
+}

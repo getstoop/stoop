@@ -275,6 +275,29 @@ type MessageReaction struct {
 	CreatedAt time.Time
 }
 
+type MessageReport struct {
+	ID            string
+	SpaceID       string
+	ChannelID     string
+	MessageID     *string
+	AuthorID      *string
+	MessageSentAt time.Time
+	SnapshotText  string
+	SnapshotFiles []string
+	Status        int16
+	ClosedBy      *string
+	ClosedAt      *time.Time
+	CreatedAt     time.Time
+}
+
+type MessageReportFiling struct {
+	ReportID   string
+	ReporterID string
+	Reason     int16
+	Note       string
+	CreatedAt  time.Time
+}
+
 type MessageWithReply struct {
 	ID                    string
 	ChannelID             string
