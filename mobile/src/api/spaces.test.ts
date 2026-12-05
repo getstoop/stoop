@@ -18,6 +18,11 @@ describe("touchesSpaces", () => {
     expect(touchesSpaces(event("spaceUpdated", { space: { id: "books" } }))).toBe(true);
   });
 
+  it("reloads for a space's open reports and a role changing, which carry the count", () => {
+    expect(touchesSpaces(event("reportsChanged", { spaceId: "books" }))).toBe(true);
+    expect(touchesSpaces(event("memberRoleChanged", { spaceId: "books", userId: "ada" }))).toBe(true);
+  });
+
   it("leaves direct messages and other kinds alone", () => {
     expect(touchesSpaces(event("messageCreated", { spaceId: "" }))).toBe(false);
     expect(touchesSpaces(event("channelRead", { spaceId: "" }))).toBe(false);

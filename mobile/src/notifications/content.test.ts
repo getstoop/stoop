@@ -20,6 +20,9 @@ const item = (over: Partial<ActivityItem> = {}): ActivityItem =>
 
 const dm = (over: Partial<ActivityItem> = {}) => item({ kind: ActivityKind.DM, spaceId: "", channelId: "d1", ...over });
 
+const report = (over: Partial<ActivityItem> = {}) =>
+  item({ kind: ActivityKind.REPORT, channelId: "", messageId: "", preview: "Concert tickets for sale", ...over });
+
 describe("notificationContent", () => {
   it("titles a mention with who did what, and says the preview", () => {
     const content = notificationContent(item(), server, {}, { manyServers: false });
@@ -87,6 +90,34 @@ describe("notificationContent", () => {
   });
 });
 
+describe("a report's notification", () => {
+  it("says who reported a message and names the space, never the message", () => {
+    const content = notificationContent(report(), server, { space: "Neighbours" }, { manyServers: false });
+    expect(content.title).toBe("Priya Shah reported a message");
+    expect(content.subtitle).toBeUndefined();
+    expect(content.body).toBe("Neighbours");
+  });
+
+  it("names the server when more than one is saved", () => {
+    expect(notificationContent(report(), server, { space: "Neighbours" }, { manyServers: true }).subtitle).toBe(
+      "Elm Street",
+    );
+  });
+
+  it("names nobody with the text hidden, and still the space", () => {
+    const content = notificationContent(report(), server, { space: "Neighbours" }, { manyServers: false, showText: false });
+    expect(content.title).toBe("Someone reported a message");
+    expect(content.body).toBe("Neighbours");
+  });
+
+  it("is its own item, and carries its space with no channel or message", () => {
+    const content = notificationContent(report(), server, {}, { manyServers: false });
+    expect(content.identifier).toBe("abc123:i1");
+    expect(content.body).toBe("");
+    expect(notificationData({ ...content.data })).toEqual(content.data);
+  });
+});
+
 describe("notificationData", () => {
   const sent = notificationContent(item(), server, {}, { manyServers: false }).data;
 
@@ -108,6 +139,15 @@ describe("notificationData", () => {
     expect(notificationData({ ...sent, threadRootId: null })).toBeNull();
     expect(notificationData({ ...sent, spaceId: undefined })).toBeNull();
     expect(notificationData({ ...sent, kind: "mention" })).toBeNull();
+  });
+
+  it("takes a report with no channel or message, and never without its space", () => {
+    const reported = { ...sent, kind: ActivityKind.REPORT, channelId: "", messageId: "" };
+    expect(notificationData(reported)).toEqual(reported);
+    expect(notificationData({ ...reported, spaceId: "" })).toBeNull();
+    // Only a report goes without them.
+    expect(notificationData({ ...sent, channelId: "" })).toBeNull();
+    expect(notificationData({ ...sent, messageId: "" })).toBeNull();
   });
 });
 

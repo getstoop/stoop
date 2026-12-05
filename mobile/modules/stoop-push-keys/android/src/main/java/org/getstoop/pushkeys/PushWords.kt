@@ -25,6 +25,16 @@ internal data class PushWords(
   companion object {
     fun of(payload: PushPayload, settings: PushSettings): PushWords {
       val who = if (settings.showText && payload.actorName.isNotEmpty()) payload.actorName else "Someone"
+      // A report says who reported a message and names the space, never
+      // the message's words, whatever the switch; the server only when
+      // more than one is saved.
+      if (payload.kind == PushPayload.REPORT) {
+        return PushWords(
+          title = "$who reported a message",
+          subtitle = if (settings.manyServers) settings.serverName else "",
+          body = payload.spaceName,
+        )
+      }
       val title = if (payload.kind == PushPayload.DIRECT_MESSAGE) {
         if (settings.showText) who else "New direct message"
       } else {

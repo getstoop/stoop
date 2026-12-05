@@ -41,7 +41,9 @@ import {
 // could have read something held (core readMayClearActivity), a message
 // that may have an item was deleted (the server deletes its items and
 // says nothing of them; a thread's root takes its replies' items too), or a mute or a deleted channel made what is
-// held stale. CredentialRevoked says the session has ended. Reading
+// held stale, or the space's reports changed (ReportsChanged: a report's
+// item is refreshed and deleted with no event of its own) or the
+// reader's role in a space, or their membership, did. CredentialRevoked says the session has ended. Reading
 // through markRead stamps the items here as the server answers, since
 // MarkActivityRead sends no event, and takes their notifications out of
 // the system's list (src/notifications/clear.ts).
@@ -326,6 +328,17 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
         else refresh();
         break;
       }
+      // A report's item is refreshed by a later report and deleted as
+      // its case closes, neither with an event of its own; and losing
+      // the moderator's role, or the space, takes its report items with
+      // it (the server hides them; the feed is only asked again).
+      case "reportsChanged":
+        refresh();
+        break;
+      case "memberRoleChanged":
+      case "memberRemoved":
+        if (payload.value.userId === reader.current?.id) refresh();
+        break;
       // The mute stamps on the items held are stale, or a space's
       // items went with it.
       case "channelMuted":

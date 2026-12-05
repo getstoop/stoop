@@ -1,4 +1,4 @@
-import type { ActivityItem } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import { type ActivityItem, ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -7,7 +7,8 @@ import { loadChannelList, loadSpaceList } from "../../api/activity";
 export type Places = {
   // A row's channel's name, or undefined while it isn't known.
   channelName: (item: ActivityItem) => string | undefined;
-  // A row's space's name, only when the account is in more than one.
+  // A row's space's name, only when the account is in more than one,
+  // and always for a report, which names no channel.
   spaceName: (item: ActivityItem) => string | undefined;
 };
 
@@ -64,6 +65,8 @@ export function usePlaces(origin: string, token: string | null, items: ActivityI
     if (!spaces || missingSpaces.length > 0) ask("", missingSpaces);
     const bySpace = new Map<string, string[]>();
     for (const item of placed) {
+      // A report names no channel.
+      if (!item.channelId) continue;
       if (channels[item.spaceId]?.some((channel) => channel.id === item.channelId)) continue;
       bySpace.set(item.spaceId, [...(bySpace.get(item.spaceId) ?? []), item.channelId]);
     }
@@ -76,7 +79,9 @@ export function usePlaces(origin: string, token: string | null, items: ActivityI
   );
   const spaceName = useCallback(
     (item: ActivityItem) =>
-      spaces && spaces.length > 1 ? spaces.find((space) => space.id === item.spaceId)?.name : undefined,
+      spaces && (spaces.length > 1 || item.kind === ActivityKind.REPORT)
+        ? spaces.find((space) => space.id === item.spaceId)?.name
+        : undefined,
     [spaces],
   );
   return { channelName, spaceName };

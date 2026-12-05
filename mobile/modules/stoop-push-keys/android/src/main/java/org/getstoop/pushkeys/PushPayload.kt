@@ -51,9 +51,15 @@ internal data class PushPayload(
     const val DIRECT_MESSAGE = 3
     const val THREAD_REPLY = 4
 
+    // A message reported to a space's moderators, which names the space
+    // and no channel or message.
+    const val REPORT = 5
+
     // Null for anything that is not a whole version 1 payload: not JSON, a
     // missing or mistyped field, or an ID a tap can't do without left
-    // empty (as the app's notificationData refuses it).
+    // empty (as the app's notificationData refuses it): the channel and
+    // the message, or for a report, which opens its space's Reports, the
+    // space.
     fun parse(json: String): PushPayload? {
       val fields = try {
         JSONObject(json)
@@ -61,20 +67,26 @@ internal data class PushPayload(
         return null
       }
       if (JsonValues.integer(fields.opt("v")) != VERSION) return null
-      return PushPayload(
+      val payload = PushPayload(
         serverId = filled(fields, "serverId") ?: return null,
         itemId = filled(fields, "itemId") ?: return null,
         kind = JsonValues.integer(fields.opt("kind")) ?: return null,
         spaceId = fields.opt("spaceId") as? String ?: return null,
-        channelId = filled(fields, "channelId") ?: return null,
+        channelId = fields.opt("channelId") as? String ?: return null,
         threadRootId = fields.opt("threadRootId") as? String ?: return null,
-        messageId = filled(fields, "messageId") ?: return null,
+        messageId = fields.opt("messageId") as? String ?: return null,
         actorName = fields.opt("actorName") as? String ?: return null,
         preview = fields.opt("preview") as? String ?: return null,
         spaceName = fields.opt("spaceName") as? String ?: return null,
         channelName = fields.opt("channelName") as? String ?: return null,
         waiting = JsonValues.integer(fields.opt("waiting")) ?: return null,
       )
+      val whole = if (payload.kind == REPORT) {
+        payload.spaceId.isNotEmpty()
+      } else {
+        payload.channelId.isNotEmpty() && payload.messageId.isNotEmpty()
+      }
+      return payload.takeIf { whole }
     }
 
     private fun filled(fields: JSONObject, name: String): String? =

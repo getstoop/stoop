@@ -12,7 +12,7 @@ import { usePushOnce } from "../../hooks/usePushOnce";
 import { useServerChipRoom } from "../../hooks/useServerChipRoom";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import type { SavedServer } from "../../servers";
-import { channelRoute, threadRoute } from "../Channel/routes";
+import { channelRoute, reportsRoute, threadRoute } from "../Channel/routes";
 import { type Theme, tokens, useTheme } from "../../theme";
 import ActivityRow from "./ActivityRow";
 import { type FeedRow, feedRows } from "./rows";
@@ -29,7 +29,7 @@ import { usePlaces } from "./usePlaces";
 // the list reaches its end (held there too, so a read stamps them), and
 // a pull loads the feed again. Opening a row reads it and opens the
 // channel (a direct message's conversation) at the message, or its
-// thread at the reply.
+// thread at the reply; a report's opens its space's Reports.
 
 export default function Activity({ server }: { server: SavedServer }) {
   const theme = useTheme();
@@ -73,9 +73,11 @@ export default function Activity({ server }: { server: SavedServer }) {
     (item: ActivityItem) => {
       // Read on the way; a refusal doesn't hold the channel back.
       if (!item.readAt) markRead([item.id]).catch(() => {});
-      // A report names no channel or message, so there is nothing here
-      // to open until the Reports screen exists.
-      if (item.kind === ActivityKind.REPORT) return;
+      // A report names no channel or message: its space's Reports.
+      if (item.kind === ActivityKind.REPORT) {
+        pushOnce(() => router.push(reportsRoute(server.id, item.spaceId)));
+        return;
+      }
       // A direct message has no space: its conversation's route.
       const { spaceId, channelId, threadRootId, messageId } = item;
       pushOnce(() =>

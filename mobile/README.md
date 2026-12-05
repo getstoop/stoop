@@ -28,9 +28,10 @@ for everyone in it, live, over a Join that does nothing yet; a long
 press on either opens its menu, Mute or Unmute, Copy link and, for a channel with a topic,
 About this channel, which opens the topic in a sheet); Activity, what
 has happened to you there (mentions, replies, thread replies and direct
-messages), new above read, with the server's count of what is addressed
+messages, and for a space's moderators a message reported there), new
+above read, with the server's count of what is addressed
 to you in the spaces past your read markers on its tab, each opening its
-channel or thread at the message;
+channel or thread at the message (a report its space's Reports);
 Messages, this account's direct messages and groups, newest first, each
 opening its conversation, with New message picking who to talk to (Your
 notes, a button above the people, opens the conversation with nobody
@@ -939,6 +940,53 @@ import a screen; the screens themselves live in `src/screens`, so
   changes; Cancel works while the request is out, and an answer after
   the sheet has gone is said over the composer. A moderator's Delete
   message closes any open report on it, on the server.
+
+### Reports
+
+A space's moderators (`messages.moderate`, its admins and owner) review
+the messages members reported there on the Reports screen
+(`s/[id]/space/[spaceId]/reports`, `src/screens/Reports`), web's Space
+settings → Reports, Open, as a screen of its own, since mobile has no
+Space settings (`docs/architecture/messaging.md` → Reports). Closed
+cases are web's alone.
+
+- The way in is a Reports row at the head of the space's channels
+  (`src/screens/Spaces/ReportsRow.tsx`): a flag, "Reports" and the
+  count, drawn only while `Space.openReportCount` is above zero, which
+  the server fills for a moderator alone. The count is the rail's
+  list's, which ReportsChanged and MemberRoleChanged reload
+  (`api/spaces.ts` `touchesSpaces`; a promotion or a demotion sends no
+  ReportsChanged). A report's Activity row and its notification open
+  the same screen.
+- The screen loads the space, its channels and its open cases together
+  (`api/reports.ts` `loadOpenReports`, `ListMessageReports`, at most a
+  hundred: a full page says "Showing the latest 100."), and again when
+  it comes back to the front, on a pull, after each of the moderator's
+  own actions, and, while it is in front, on ReportsChanged for the
+  space, a role or a member removed in it, the space or one of its
+  channels changed, a held case's message edited, and Ready
+  (`reportRules.ts` `reportsStaleAfter`; `useReports.ts`). Its title's
+  pill says "Reports" over the space and how many are open.
+- One card per case (`ReportCard.tsx`), newest first: the author, the
+  channel (a lock for a private one: one in the reader's list, or one
+  the server gave no way into) and when it was sent; the copy in a well
+  (`ReportCopy.tsx`), drawn by `MessageBody` with no channel links, so
+  nothing opens a channel from it, and its files' names; with
+  `currentText` set, "As reported" and "As it reads now, edited since";
+  a copy the retention sweep emptied says "This message is no longer
+  kept on this server." and offers only Dismiss; then each reporter with
+  the reason as a badge and the note (`ReportFilings.tsx`), or
+  "Whoever reported this has since deleted their account." View in
+  channel is there when the server sent the message's id, and pushes
+  the channel opened at it; a private channel the moderator is not in
+  says "You are not in this private channel, so there is no link to it."
+- Dismiss and Remove message go through `ResolveMessageReport`; Remove
+  asks first with the system's alert. While a case's action is out its
+  buttons are off and a second press sends nothing; a refusal is said
+  on its card, and the list is asked again either way. The last case
+  closed leaves "Nothing is waiting for review." The sign-in ended, the
+  reports no longer the reader's (`NotFound`, `PermissionDenied`) and
+  the server out of reach are said in the list's place.
 - Pin message pins the message to its channel, and Unpin message, on
   one already pinned, takes it off again. The item is where web puts
   the pin: in the channel (not in a thread), on a message that is not a
@@ -1319,7 +1367,10 @@ Activity tab: the first page, loaded on
 opening, on coming back to the app and on Ready, with
 ActivityItemCreated laid on it, and loaded again when a read marker
 moves where it could have read something held (`core/activity`
-`readMayClearActivity`) or a mute or a deletion makes it stale. The
+`readMayClearActivity`) or a mute or a deletion makes it stale, or a
+space's reports, or the reader's role or membership in one, changed
+(ReportsChanged: a report's item is refreshed and deleted with no event
+of its own). The
 older pages the tab scrolls to are held beside it, and while the server
 counts more unread than the pages held show, the next older page is
 loaded without a scroll until New holds everything counted, up to ten
@@ -1619,7 +1670,7 @@ send the app died during comes back as a draft once it has had its time
 
 While the app is in front, each activity item a saved server's socket
 delivers (ActivityItemCreated: a mention, a reply, a thread's reply, a
-direct message) is shown as a system notification, a banner with the
+direct message, a report for a moderator) is shown as a system notification, a banner with the
 default sound that stays in the notification list
 (`src/notifications`, `expo-notifications`, a native module with a
 config plugin, so a build on the phone needs `make mobile-prebuild` and
@@ -1641,7 +1692,11 @@ push (below), in a build with a relay set.
   (`core/activity` `activityEntryKey`), so a conversation or a thread
   holds one notification, each message replacing the last, and a
   mention or a reply is its own. Its data (`NotificationData`) says
-  where it points, the one shape a tap reads, a push's included.
+  where it points, the one shape a tap reads, a push's included. A
+  report reads "Bea Marsh reported a message" with the space as its
+  body, the server as its subtitle only when several are saved, and
+  never the message's words; its data has the space and no channel or
+  message, and a tap opens that space's Reports (`open.ts`).
 - The names come from lists kept per session (`places.ts`), asked for
   when an item first needs them and once more for a channel made since;
   a notification waits two seconds for them at most, then goes out
@@ -1991,8 +2046,11 @@ Android, below). The points here are iOS's unless they say otherwise.
   ID, which is how the extension knows which server a push is for.
 - The kinds a server is told are the Notifications screen's switches
   (`record.ts` `wantedKinds`): mentions and replies, direct messages,
-  thread replies, and none while that server's switch is off, which
-  keeps the subscription and has the server send nothing. Nothing is
+  thread replies, and reports, which have no switch of their own and
+  follow the server's (only a space's moderators get one; the server
+  pushes a report only to a subscription that lists it); none while
+  that server's switch is off, which keeps the subscription and has the
+  server send nothing. Nothing is
   sent until the saved switches have been read.
 - What the phone keeps per server (`record.ts`) is in the keychain
   (on Android, expo-secure-store's encrypted preferences)

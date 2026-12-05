@@ -1,16 +1,24 @@
-import { channelRoute, threadRoute } from "../screens/Channel/routes";
+import { ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import { channelRoute, reportsRoute, threadRoute } from "../screens/Channel/routes";
 import type { Tap } from "./pendingTap";
 
 // What a tapped notification opens, and how: the route its data names,
 // as an Activity row's (its thread at the reply when it has a thread,
 // else its channel, or a direct message's conversation, which has no
-// space, at the message), and what the server layout that finds the tap
-// waiting does about it (OpenTappedNotification.tsx performs it).
+// space, at the message; a report its space's Reports), and what the
+// server layout that finds the tap waiting does about it
+// (OpenTappedNotification.tsx performs it).
 
-export type NotificationRoute = ReturnType<typeof channelRoute> | ReturnType<typeof threadRoute>;
+export type NotificationRoute =
+  | ReturnType<typeof channelRoute>
+  | ReturnType<typeof threadRoute>
+  | ReturnType<typeof reportsRoute>;
+
+const isReport = (tap: Tap) => tap.kind === ActivityKind.REPORT;
 
 export function notificationRoute(data: Tap): NotificationRoute {
   const { serverId, spaceId, channelId, threadRootId, messageId } = data;
+  if (isReport(data)) return reportsRoute(serverId, spaceId);
   return threadRootId
     ? threadRoute(serverId, spaceId, channelId, threadRootId, messageId)
     : channelRoute(serverId, spaceId, channelId, messageId);
@@ -79,7 +87,7 @@ export function tapAction(tap: Tap, scene: TapScene): TapAction {
   if (tap.serverId !== scene.serverId) {
     return scene.saved.includes(tap.serverId) ? { do: "swap", serverId: tap.serverId } : { do: "drop" };
   }
-  if (!tap.channelId) return { do: "space", spaceId: tap.spaceId, shown: scene.mounting };
+  if (!tap.channelId && !isReport(tap)) return { do: "space", spaceId: tap.spaceId, shown: scene.mounting };
   const route = notificationRoute(tap);
   if (scene.mounting || scene.segments[0] !== "s") return { do: "open", route, close: "over", how: "push" };
   if (SHEETS.has(scene.segments[2])) return { do: "open", route, close: "sheet", how: "push" };
