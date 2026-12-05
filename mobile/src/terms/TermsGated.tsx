@@ -27,7 +27,14 @@ import { type Gate, gateFor, gateShown, hasPassed, markPassed } from "./gateRule
 export default function TermsGated({ server, children }: { server: SavedServer; children: ReactNode }) {
   const theme = useTheme();
   const session = sessionKey(server);
-  const [gate, setGate] = useState<Gate>(() => (hasPassed(session) ? "open" : "loading"));
+  const [gate, showGate] = useState<Gate>(() => (hasPassed(session) ? "open" : "loading"));
+  // The gate as it was last set, ahead of the render that shows it: a
+  // Ready can arrive between the two, and must not read the old one.
+  const gateNow = useRef(gate);
+  const setGate = useCallback((next: Gate) => {
+    gateNow.current = next;
+    showGate(next);
+  }, []);
 
   // The saved server is a new object whenever its name or icon is
   // refreshed; the question only needs its ID and origin, which stay.
@@ -51,7 +58,7 @@ export default function TermsGated({ server, children }: { server: SavedServer; 
     if (next === "open") markPassed(session);
     setGate(next);
     if (answer.state === "failed" && readyMeanwhile.current) ask();
-  }, [session]);
+  }, [session, setGate]);
 
   useEffect(() => {
     if (!hasPassed(session)) ask();
@@ -63,7 +70,7 @@ export default function TermsGated({ server, children }: { server: SavedServer; 
   useServerEvents(server.id, (event) => {
     if (event.payload.case !== "ready") return;
     if (asking.current) readyMeanwhile.current = true;
-    else if (gate === "unchecked") ask();
+    else if (gateNow.current === "unchecked") ask();
   });
 
   if (gate === "loading") {
