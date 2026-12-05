@@ -41,9 +41,11 @@ import { NavBackdrop } from "../components/NavBackdrop";
 import { ScreenRecordingHost } from "../components/Recorder/ScreenRecordingHost";
 import { SidePanel } from "../components/SidePanel";
 import { SpaceIcon } from "../components/SpaceIcon";
+import { TermsGate } from "../components/TermsGate";
 import { Tooltip } from "../components/Tooltip";
 import { dmUnreadTotal } from "../core/dms";
 import { presenceClass, presenceLabel } from "../core/presence";
+import { termsGate } from "../core/terms";
 import { badgeCount } from "../core/unreads";
 import { Permission } from "../gen/stoop/access/v1/access_pb";
 import { SpaceCreationPolicy } from "../gen/stoop/instance/v1/instance_pb";
@@ -51,17 +53,17 @@ import { useConnectionStore } from "../stores/connection";
 import { prompt } from "../stores/dialogs";
 import { useLayoutStore } from "../stores/layout";
 
-// AppShell guards every authenticated route: it verifies the session, owns
-// the realtime connection's lifecycle, and renders the space rail.
+// AppShell guards every authenticated route: it verifies the session and
+// asks for the terms of use before anything of the app mounts. Shell, the
+// app itself, starts only once both have passed, so nothing connects or
+// loads behind the login redirect or the terms gate.
 export function AppShell() {
   const { data: me, isLoading, error } = useMe();
   // Only the server saying there is no session signs a person out; any
   // other failure is retried by the me query (api/queries.ts).
   const signedOut = isSignedOut(error);
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const router = useRouter();
-  const drawerOpen = useLayoutStore((s) => s.drawerOpen);
 
   useEffect(() => {
     if (!signedOut) return;
@@ -80,42 +82,6 @@ export function AppShell() {
     });
   }, [signedOut, navigate, router]);
 
-  // Keyed on who is signed in rather than on the user object, which do not
-  // disturb and profile edits replace without anyone signing in or out.
-  const userId = me?.id;
-
-  // Connected as the shell mounts, alongside the me query rather than
-  // after it, so the queries the pages make start once the socket is
-  // subscribed and the refetch Ready triggers (api/ws.ts) has nothing to
-  // redo. Signed out, the upgrade is refused once before me sends us to
-  // login.
-  useEffect(() => startRealtime(queryClient), [queryClient]);
-
-  useEffect(() => {
-    if (!userId) return;
-    return startVoiceBridge(queryClient, (spaceId, channelId) =>
-      navigate({
-        to: "/s/$spaceId/c/$channelId",
-        params: { spaceId, channelId },
-      }),
-    );
-  }, [userId, queryClient, navigate]);
-
-  useEffect(() => {
-    if (!userId) return;
-    return startDndBridge(queryClient);
-  }, [userId, queryClient]);
-
-  // Signing out closes the draft store (api/drafts.ts); the next sign-in,
-  // which may be within the same page load, opens it again here.
-  useEffect(() => {
-    if (userId) openDrafts();
-  }, [userId]);
-
-  // Held for the session: the realtime client reads it off the cache to
-  // leave a blocked author's mention out of the badges (api/ws.ts).
-  useBlocked(!!userId);
-
   if (isLoading || signedOut || !me) {
     return (
       <div className="centered muted">
@@ -123,6 +89,46 @@ export function AppShell() {
       </div>
     );
   }
+
+  const terms = termsGate(me.acceptedTermsVersion);
+  if (terms !== "accepted") return <TermsGate changed={terms === "changed"} />;
+  // Keyed on who is signed in, so another account starts everything
+  // afresh, and not on the user object, which do not disturb and profile
+  // edits replace without anyone signing in or out.
+  return <Shell key={me.id} />;
+}
+
+// The signed-in app: it owns the realtime connection's lifecycle and
+// renders the space rail.
+function Shell() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const drawerOpen = useLayoutStore((s) => s.drawerOpen);
+
+  // Connected as the shell mounts, with the pages' first queries; those
+  // that land before the gateway's Ready are refetched (api/ws.ts).
+  useEffect(() => startRealtime(queryClient), [queryClient]);
+
+  useEffect(
+    () =>
+      startVoiceBridge(queryClient, (spaceId, channelId) =>
+        navigate({
+          to: "/s/$spaceId/c/$channelId",
+          params: { spaceId, channelId },
+        }),
+      ),
+    [queryClient, navigate],
+  );
+
+  useEffect(() => startDndBridge(queryClient), [queryClient]);
+
+  // Signing out closes the draft store (api/drafts.ts); the next sign-in,
+  // which may be within the same page load, opens it again here.
+  useEffect(() => openDrafts(), []);
+
+  // Held for the session: the realtime client reads it off the cache to
+  // leave a blocked author's mention out of the badges (api/ws.ts).
+  useBlocked(true);
 
   return (
     <>

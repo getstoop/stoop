@@ -3,6 +3,7 @@ import {
   expect,
   menuItems,
   pastGate,
+  pastTerms,
   reload,
   say,
   test,
@@ -218,6 +219,7 @@ test("the first-run wizard and the first invited member", async ({
     .toBe(link);
 
   await A.getByRole("button", { name: "Go to Stoop HQ" }).click();
+  await pastTerms(A);
   await expect(A, "Go to the space lands in #general").toHaveURL(
     /\/s\/[^/]+\/c\/[^/]+$/,
   );
@@ -272,6 +274,7 @@ test("the first-run wizard and the first invited member", async ({
   await B.getByLabel("Password", { exact: true }).fill(password);
   await B.getByLabel("Confirm password").fill(password);
   await B.locator('button[type="submit"]').click();
+  await pastTerms(B);
   await expect(B.locator(".space-name"), "B lands in the space").toHaveText(
     "Stoop HQ",
   );

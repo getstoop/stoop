@@ -166,7 +166,9 @@ the other writes to a person's own account, so a session covers it and a
 narrower personal token does not; a bot is refused, since a bot never
 accepts terms. The server refuses
 nothing on account of terms: posting, bots and personal tokens work the
-same whatever the version. The test seeds (`web/e2e/seed.mjs`, which the
+same whatever the version. The web app's gate, and the file that holds
+the terms and their version, are in
+[web.md](web.md#the-terms-gate). The test seeds (`web/e2e/seed.mjs`, which the
 mobile seed uses, and `scripts/dev-reset.mjs`) accept a very large
 version for every seeded person.
 

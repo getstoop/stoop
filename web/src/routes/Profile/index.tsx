@@ -3,6 +3,7 @@ import { isDesktop, shellDnd } from "../../api/platform";
 import { useInstanceStatus, useMe } from "../../api/queries";
 import { useThemeStore } from "../../api/theme";
 import { SettingsFrame } from "../../components/SettingsFrame";
+import { TERMS } from "../../core/terms";
 import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
 import { PasswordSignIn } from "../../gen/stoop/instance/v1/instance_pb";
 import { AppearanceSection } from "./AppearanceSection";
@@ -21,15 +22,16 @@ import { PersonalTokensSection } from "./PersonalTokensSection";
 import { ProfileHeader } from "./ProfileHeader";
 import { PushToTalkSection } from "./PushToTalkSection";
 import { SessionsSection } from "./SessionsSection";
+import { TermsSection } from "./TermsSection";
 import { VoiceSoundsSection } from "./VoiceSoundsSection";
 import { VolumeKeysSection } from "./VolumeKeysSection";
 
-// Your account, in six sections under one header: who other people see
+// Your account, in seven sections under one header: who other people see
 // (Profile: your profile page as they see it, with Edit profile on it), how Stoop looks to you (Appearance), what is allowed to
 // interrupt you, do not disturb included (Notifications), how your mic
 // behaves in a call (Voice), what you have silenced (Muted), and how you
 // get in and who you keep out (Security, where the email address
-// lives too).
+// lives too), and the terms of use to read again (Terms, on every host).
 // Log out is the last entry of the nav.
 //
 // Inside the desktop app, Appearance and — once the app has its own do not
@@ -46,7 +48,8 @@ type Tab =
   | "notifications"
   | "voice"
   | "muted"
-  | "security";
+  | "security"
+  | "terms";
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "profile", label: "Profile" },
@@ -55,6 +58,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "voice", label: "Voice" },
   { key: "muted", label: "Muted" },
   { key: "security", label: "Security" },
+  { key: "terms", label: "Terms" },
 ];
 
 export function ProfilePage() {
@@ -100,7 +104,14 @@ export function ProfilePage() {
       title={
         active === "profile"
           ? undefined
-          : tabs.find((t) => t.key === active)?.label
+          : active === "terms"
+            ? TERMS.title
+            : tabs.find((t) => t.key === active)?.label
+      }
+      hint={
+        active === "terms"
+          ? "getstoop LLC's terms for using Stoop. They are the same on every server."
+          : undefined
       }
       tabs={tabs.map((t) => (
         <Link
@@ -147,6 +158,7 @@ export function ProfilePage() {
           <DeleteAccountSection />
         </>
       )}
+      {active === "terms" && <TermsSection />}
     </SettingsFrame>
   );
 }

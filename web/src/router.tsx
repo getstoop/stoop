@@ -229,7 +229,13 @@ const profileRoute = createRoute({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    tab?: "appearance" | "notifications" | "voice" | "muted" | "security";
+    tab?:
+      | "appearance"
+      | "notifications"
+      | "voice"
+      | "muted"
+      | "security"
+      | "terms";
     linked?: string;
     error?: string;
     // The Profile section with its fields open: where Edit profile on
@@ -242,7 +248,8 @@ const profileRoute = createRoute({
       search.tab === "notifications" ||
       search.tab === "voice" ||
       search.tab === "muted" ||
-      search.tab === "security"
+      search.tab === "security" ||
+      search.tab === "terms"
         ? search.tab
         : undefined,
     linked:
