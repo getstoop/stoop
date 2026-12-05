@@ -59,17 +59,28 @@ export default function ServersSection({
     });
   };
 
-  // Server info is about the server pressed, which need not be this one.
-  const info = (server: SavedServer) => {
-    openRow.current?.close();
-    openRow.current = null;
-    pushOnce(() => router.push({ pathname: "/server-info/[id]", params: { id: server.id } }));
-  };
-
   // A refusal is said once the sheet has gone: on iOS an alert over a
   // modal goes with it (as the Messages tab holds its own).
   const menuOpen = useRef(false);
   const unsaid = useRef<string | null>(null);
+
+  // Server info is about the server pressed, which need not be this one.
+  // From the menu it opens when the sheet has gone (closeMenu), as a
+  // channel's About does; from a screen reader's action on the row, at
+  // once.
+  const infoNext = useRef<string | null>(null);
+  const openInfo = (id: string) =>
+    pushOnce(() => router.push({ pathname: "/server-info/[id]", params: { id } }));
+  const info = (server: SavedServer) => {
+    if (menuOpen.current) {
+      infoNext.current = server.id;
+      return;
+    }
+    openRow.current?.close();
+    openRow.current = null;
+    openInfo(server.id);
+  };
+
   const remove = (server: SavedServer) => {
     leave(server).catch(() => {
       const title = `Couldn't remove ${server.name}`;
@@ -83,6 +94,7 @@ export default function ServersSection({
     openRow.current = null;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     menuOpen.current = true;
+    infoNext.current = null;
     setMenuFor(server);
   };
   const closeMenu = () => {
@@ -91,6 +103,9 @@ export default function ServersSection({
     const held = unsaid.current;
     unsaid.current = null;
     if (held) Alert.alert(held);
+    const next = infoNext.current;
+    infoNext.current = null;
+    if (next) openInfo(next);
   };
 
   return (

@@ -50,7 +50,10 @@ export default function ServerEntry({
       accessibilityRole={onPress ? "button" : undefined}
       accessibilityLabel={label}
       accessibilityActions={actions.length > 0 ? actions : undefined}
-      onAccessibilityAction={(event) => (event.nativeEvent.actionName === "info" ? onInfo?.() : onRemove?.())}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === "info") onInfo?.();
+        if (event.nativeEvent.actionName === "remove") onRemove?.();
+      }}
       disabled={!onPress}
       onPress={onPress}
       onLongPress={onLongPress}

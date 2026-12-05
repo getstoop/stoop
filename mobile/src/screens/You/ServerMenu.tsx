@@ -13,7 +13,8 @@ import ServerEntry from "./ServerEntry";
 
 // A server's menu, opened by a long press on its row, as a conversation's
 // is: a scrim, the row drawn once more as a card, and a sheet holding
-// Server info, which opens that screen as the sheet closes, and Remove.
+// Server info, which opens that screen once the sheet has gone
+// (ServersSection's closeMenu), and Remove.
 // Remove's confirm shows over the sheet, and Cancel leaves the sheet
 // open. A tap on the scrim, a swipe down or Android's back closes it with
 // nothing (useSheet).
