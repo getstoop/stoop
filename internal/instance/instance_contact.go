@@ -3,6 +3,7 @@ package instance
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -86,7 +87,17 @@ func validContact(contact string) bool {
 	}
 	if strings.HasPrefix(contact, "https://") {
 		link, ok := config.HTTPURL(contact)
-		return ok && link.Scheme == "https" && link.Hostname() != "" && link.User == nil
+		return ok && link.Scheme == "https" && link.Hostname() != "" && link.User == nil && validPort(link.Port())
 	}
 	return !strings.ContainsAny(contact, "?#%&") && bareAddress(contact)
+}
+
+// validPort reports whether port, as a link writes it, is absent or one a
+// browser will open: Go parses any run of digits as a port.
+func validPort(port string) bool {
+	if port == "" {
+		return true
+	}
+	number, err := strconv.Atoi(port)
+	return err == nil && number >= 1 && number <= 65535
 }

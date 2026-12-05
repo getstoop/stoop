@@ -74,6 +74,8 @@ func TestInstanceContact(t *testing.T) {
 		"admin\u200b@example.com",
 		"admin@example.com\u00ad",
 		"HTTPS://example.com/contact",
+		"https://example.com:99999/contact",
+		"https://example.com:0/contact",
 		"Https://example.com/contact",
 		"admin@example.com?subject=hello",
 		"admin?cc=other@example.com",
