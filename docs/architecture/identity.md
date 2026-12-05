@@ -161,8 +161,10 @@ starts at 0 (none accepted) and reaches the person as
 `User.accepted_terms_version` on `GetMe` and `Login`.
 `AuthService.AcceptTerms(version)` sets it to the larger of the stored
 version and the one sent, so it only moves forward and a repeat is
-harmless; a version below 1 is refused. Any signed-in person may call it;
-a bot is refused, since a bot never accepts terms. The server refuses
+harmless; a version below 1 is refused. It needs `profile.manage`, like
+the other writes to a person's own account, so a session covers it and a
+narrower personal token does not; a bot is refused, since a bot never
+accepts terms. The server refuses
 nothing on account of terms: posting, bots and personal tokens work the
 same whatever the version. The test seeds (`web/e2e/seed.mjs`, which the
 mobile seed uses, and `scripts/dev-reset.mjs`) accept a very large

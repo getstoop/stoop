@@ -71,7 +71,14 @@ func TestE2EAcceptTerms(t *testing.T) {
 	// It needs a signed-in caller.
 	server.rpc("", accept, map[string]any{"version": 1}).expect(t, "unauthenticated")
 
+	// A personal token needs profile.manage, as other own-account writes do.
+	server.rpc(server.pat(casey, "messages.read"), accept, map[string]any{"version": 1}).expect(t, "permission_denied")
+	if got := acceptedOnMe(casey); got != 0 {
+		t.Errorf("a narrow token recorded version %v", got)
+	}
+	server.rpc(server.pat(casey, "profile.manage"), accept, map[string]any{"version": 1}).expect(t, "ok")
+
 	// A bot never accepts terms.
 	botID := server.bot(casey, "uptime")
-	server.rpc(server.botToken(casey, botID, "messages.read"), accept, map[string]any{"version": 1}).expect(t, "failed_precondition")
+	server.rpc(server.botToken(casey, botID, "profile.manage"), accept, map[string]any{"version": 1}).expect(t, "failed_precondition")
 }

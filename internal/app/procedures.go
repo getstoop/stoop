@@ -40,7 +40,7 @@ var procedures = map[string]authctx.Rule{
 	authv1connect.AuthServiceUpdateProfileProcedure:           needs(authctx.ProfileManage),
 	authv1connect.AuthServiceSetDoNotDisturbProcedure:         needs(authctx.ProfileManage),
 	authv1connect.AuthServiceReportTimeZoneProcedure:          needs(authctx.ProfileManage),
-	authv1connect.AuthServiceAcceptTermsProcedure:             anyCaller,
+	authv1connect.AuthServiceAcceptTermsProcedure:             needs(authctx.ProfileManage),
 	authv1connect.AuthServiceChangePasswordProcedure:          needs(authctx.AccountSecurity),
 	authv1connect.AuthServiceRequestEmailChangeProcedure:      needs(authctx.AccountSecurity),
 	authv1connect.AuthServiceResendEmailConfirmationProcedure: needs(authctx.AccountSecurity),
