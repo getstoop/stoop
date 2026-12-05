@@ -36,10 +36,19 @@ test("report a message", async ({ browser }) => {
     channels: ["general"],
   });
   const beaName = `bea${suffix}`;
-  await sendMessage(
+  const { message: tickets } = (await sendMessage(
     tokens.bea,
     channels.general,
     "Concert tickets for sale, cheap, message me now",
+  )) as { message: { id: string } };
+  await rpc(
+    "SendMessage",
+    {
+      channelId: channels.general,
+      threadRootId: tickets.id,
+      content: "Still have four tickets left",
+    },
+    tokens.bea,
   );
   await sendMessage(
     tokens.cal,
@@ -114,6 +123,24 @@ test("report a message", async ({ browser }) => {
       note: "Third time this week in this channel",
     }),
   ]);
+
+  // In a thread the dialog sits inside the side panel's component tree:
+  // Escape closes the dialog and leaves the panel open.
+  await rowByText(C, "Concert tickets").locator(".thread-summary").click();
+  const panel = C.locator(".side-panel");
+  const reply = panel.locator(".message", {
+    has: C.locator(".message-content", { hasText: "four tickets left" }),
+  });
+  await reply.hover();
+  await reply.locator('.message-action[aria-label="Report"]').click();
+  await expect(dialog, "Report opens from a thread reply").toBeVisible();
+  await C.keyboard.press("Escape");
+  await expect(dialog, "Escape closes the dialog").toHaveCount(0);
+  // That the panel stays is something not happening, so it waits rather
+  // than polls: a closing panel slides out for a moment before it goes.
+  await C.waitForTimeout(600);
+  await expect(panel, "and leaves the thread open").toHaveCount(1);
+  await expect(panel).not.toHaveClass(/leaving/);
 
   // A direct message has no Report.
   const { directMessage } = await rpc<{

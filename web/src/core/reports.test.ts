@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ReportReason } from "../gen/stoop/chat/v1/report_pb";
-import { REPORT_REASONS, reportAudience } from "./reports";
+import {
+  capReportNote,
+  REPORT_NOTE_MAX,
+  REPORT_REASONS,
+  reportAudience,
+  reportNoteLength,
+} from "./reports";
 
 describe("REPORT_REASONS", () => {
   it("offers every reason the server takes, once, and never none", () => {
@@ -24,5 +30,18 @@ describe("reportAudience", () => {
     expect(reportAudience("Elm Street", "Dev")).toBe(
       "The admins of Elm Street will see this message and that you reported it. Dev is not told.",
     );
+  });
+});
+
+describe("the note's limit", () => {
+  it("counts an emoji as one character, as the server does", () => {
+    expect(reportNoteLength("spam 😡😡")).toBe(7);
+  });
+
+  it("keeps a note at the limit and cuts one past it", () => {
+    const full = "😡".repeat(REPORT_NOTE_MAX);
+    expect(capReportNote(full)).toBe(full);
+    expect(capReportNote(`${full}😡a`)).toBe(full);
+    expect(reportNoteLength(capReportNote(`${full}😡a`))).toBe(REPORT_NOTE_MAX);
   });
 });
