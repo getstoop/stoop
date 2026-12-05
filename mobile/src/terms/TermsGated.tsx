@@ -35,13 +35,22 @@ export default function TermsGated({ server, children }: { server: SavedServer; 
   asked.current = server;
   // Only the latest question's answer counts, and none after leaving.
   const latest = useRef(0);
+  // A Ready that arrives while a question is out: the server was in
+  // reach, so an answer of "couldn't reach it" is asked about once more
+  // rather than left until the socket next reconnects.
+  const asking = useRef(false);
+  const readyMeanwhile = useRef(false);
   const ask = useCallback(async () => {
     const mine = ++latest.current;
+    asking.current = true;
+    readyMeanwhile.current = false;
     const answer = await loadSignedInMe(asked.current);
     if (mine !== latest.current) return;
+    asking.current = false;
     const next = gateFor(answer);
     if (next === "open") markPassed(session);
     setGate(next);
+    if (answer.state === "failed" && readyMeanwhile.current) ask();
   }, [session]);
 
   useEffect(() => {
@@ -52,13 +61,15 @@ export default function TermsGated({ server, children }: { server: SavedServer; 
   }, [ask, session]);
 
   useServerEvents(server.id, (event) => {
-    if (gate === "unchecked" && event.payload.case === "ready") ask();
+    if (event.payload.case !== "ready") return;
+    if (asking.current) readyMeanwhile.current = true;
+    else if (gate === "unchecked") ask();
   });
 
   if (gate === "loading") {
     return (
       <View style={[styles.loading, { backgroundColor: theme.surface }]}>
-        <ActivityIndicator color={theme.textMuted} />
+        <ActivityIndicator color={theme.textMuted} accessibilityLabel="Loading" />
       </View>
     );
   }

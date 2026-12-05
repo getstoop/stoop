@@ -28,9 +28,9 @@ import { useTheme } from "../../../theme";
 // (src/call/OpenCallRoom.tsx).
 //
 // All of that waits behind the terms gate (src/terms/TermsGated.tsx):
-// until this session's account has accepted the terms of use, the gate
-// (src/screens/TermsGate) stands in place of the stack, and nothing
-// above is mounted or asked.
+// while this session's account has still to accept the terms of use,
+// the gate (src/screens/TermsGate) stands in place of the stack, and
+// nothing above is mounted or asked.
 export const unstable_settings = { anchor: "(tabs)" };
 
 // A channel, its pinned messages, a voice room, a conversation, a thread and a profile draw their own

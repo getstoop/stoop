@@ -127,14 +127,17 @@ import a screen; the screens themselves live in `src/screens`, so
     tag while `TERMS.placeholder` is true), Accept and "Decline and sign
     out". Accept is never held back; it records the bundled version
     (`api/terms.ts`, `AuthService.AcceptTerms`) and the stack mounts. A
-    failure is a line over the buttons. Decline signs out of that
+    failure is a line over the buttons, read out too. The terms grow
+    with the system's text size; the words around them stop at one and
+    a half times, so the box keeps its room. Decline signs out of that
     server as You's Sign out does (`useLeaveServer`), which takes the
     server off the list, and the layout's guard leaves for the next
     server or the start;
   - with no answer (the sign-in has ended, or the server can't be
     reached) the screens show, as before there was a gate: they already
     say which it is and what to do, and the gate has nothing true to
-    show. It asks again when the server's socket next says Ready, and
+    show. It asks again when the server's socket next says Ready (or
+    at once, when a Ready came while the failed question was out), and
     the gate takes the screens' place then if it must.
 
   Everything the layout starts is under it, so none of it runs before
@@ -144,7 +147,9 @@ import a screen; the screens themselves live in `src/screens`, so
   ask to notify (`useAskToNotify`). What the root holds for every saved
   server is not behind it: the socket, the badges and the alerts that
   ring from it (`src/app/_layout.tsx`). The gate has no way to another
-  server: someone with several accepts or declines first. On Android
+  server: someone with several accepts or declines first, and a
+  notification or a link tapped meanwhile, for this server or another,
+  opens once they have. On Android
   the system's back leaves the app from the gate, as from an app's
   first screen, and never uncovers the server. A server older than
   `AcceptTerms` would show the gate and refuse Accept.

@@ -1,7 +1,7 @@
 import { TERMS } from "@stoop/core/terms";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { acceptTerms } from "../../api/terms";
 import ServerTile from "../../components/ServerTile";
@@ -60,6 +60,13 @@ export default function TermsGate({
     }, []),
   );
 
+  // Said aloud as well as shown: iOS reads out nothing that only appears.
+  const fail = (message: string) => {
+    setError(message);
+    setBusy(false);
+    AccessibilityInfo.announceForAccessibility(message);
+  };
+
   const accept = async () => {
     setBusy(true);
     setError(null);
@@ -67,8 +74,7 @@ export default function TermsGate({
     if (!here.current) return;
     if (outcome.state === "accepted") return onAccepted();
     if (outcome.state === "ended") return onEnded();
-    setError(outcome.message);
-    setBusy(false);
+    fail(outcome.message);
   };
 
   const decline = async () => {
@@ -79,8 +85,7 @@ export default function TermsGate({
       await leave(server);
     } catch {
       if (!here.current) return;
-      setError(`Couldn't sign out of ${server.name}.`);
-      setBusy(false);
+      fail(`Couldn't sign out of ${server.name}.`);
     }
   };
 
@@ -93,21 +98,23 @@ export default function TermsGate({
     >
       <View style={styles.server}>
         <ServerTile name={server.name} origin={server.origin} iconFileId={server.iconFileId} />
-        <Text style={styles.serverName} numberOfLines={1}>
+        <Text style={styles.serverName} maxFontSizeMultiplier={FRAME_SCALE} numberOfLines={1}>
           {server.name}
         </Text>
       </View>
       <View style={styles.headings}>
-        <Text style={styles.heading} accessibilityRole="header">
+        <Text style={styles.heading} maxFontSizeMultiplier={FRAME_SCALE} accessibilityRole="header">
           {changed ? "The terms have changed" : TERMS.title}
         </Text>
-        <Text style={styles.sub}>{changed ? "Accept the new terms to carry on." : "Accept these to carry on."}</Text>
+        <Text style={styles.sub} maxFontSizeMultiplier={FRAME_SCALE}>
+          {changed ? "Accept the new terms to carry on." : "Accept these to carry on."}
+        </Text>
       </View>
       <ScrollView style={styles.box} contentContainerStyle={styles.boxContent} testID="terms-text">
         <TermsText />
       </ScrollView>
       {error && (
-        <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+        <Text style={styles.error} maxFontSizeMultiplier={FRAME_SCALE} accessibilityRole="alert">
           {error}
         </Text>
       )}
@@ -121,7 +128,7 @@ export default function TermsGate({
           testID="terms-accept"
           style={({ pressed }) => [styles.button, styles.accept, pressed && styles.pressed, busy && styles.busy]}
         >
-          <Text style={[styles.label, styles.acceptLabel]}>Accept</Text>
+          <Text style={[styles.label, styles.acceptLabel]} maxFontSizeMultiplier={FRAME_SCALE}>Accept</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -132,7 +139,7 @@ export default function TermsGate({
           testID="terms-decline"
           style={({ pressed }) => [styles.button, styles.decline, pressed && styles.declinePressed, busy && styles.busy]}
         >
-          <Text style={[styles.label, styles.declineLabel]}>Decline and sign out</Text>
+          <Text style={[styles.label, styles.declineLabel]} maxFontSizeMultiplier={FRAME_SCALE}>Decline and sign out</Text>
         </Pressable>
       </View>
     </View>
@@ -140,6 +147,12 @@ export default function TermsGate({
 }
 
 const PADDING = 16;
+
+// The terms grow with the system's text size as far as it goes. What
+// frames them (the server, the headings, the buttons) stops here, so at
+// the largest sizes the box of terms still has room and Decline stays
+// on the screen.
+const FRAME_SCALE = 1.5;
 
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
