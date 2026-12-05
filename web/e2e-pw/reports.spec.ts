@@ -1,0 +1,138 @@
+import { BASE } from "../e2e/seed.mjs";
+import {
+  COMPOSER,
+  expect,
+  gotoShared,
+  rowByText,
+  seed,
+  sendMessage,
+  signIn,
+  test,
+} from "./lib";
+
+// A ChatService call as the token's account; a refusal fails the spec.
+async function rpc<Out>(proc: string, body: object, token: string) {
+  const answer = await fetch(`${BASE}/stoop.chat.v1.ChatService/${proc}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  });
+  expect(answer.ok, `${proc} answered`).toBe(true);
+  return (await answer.json()) as Out;
+}
+
+// Reporting a message (STOOP-619): Report is on someone else's message in
+// a space's channel, never on the reader's own and never in a direct
+// message; the dialog takes a reason and a note, says who will see it,
+// and a sent report is confirmed and lands in the space's queue.
+test("report a message", async ({ browser }) => {
+  // Ada owns the space and reads its queue; Bea wrote the message and Cal
+  // reports it. A moderator who wrote it would not see its case.
+  const { suffix, tokens, ids, space, channels } = await seed({
+    users: ["ada", "bea", "cal"],
+    channels: ["general"],
+  });
+  const beaName = `bea${suffix}`;
+  await sendMessage(
+    tokens.bea,
+    channels.general,
+    "Concert tickets for sale, cheap, message me now",
+  );
+  await sendMessage(
+    tokens.cal,
+    channels.general,
+    "Is anyone else getting the street cleaning notice?",
+  );
+
+  const C = await (await browser.newContext()).newPage();
+  await signIn(C, tokens.cal);
+  await C.locator(COMPOSER).waitFor();
+  const report = (text: string) =>
+    rowByText(C, text).locator('.message-action[aria-label="Report"]');
+
+  // Cal's own message has a toolbar, and no Report in it.
+  const own = rowByText(C, "street cleaning");
+  await own.hover();
+  await expect(
+    own.locator('.message-action[aria-label="Reply"]'),
+    "the own message's toolbar is showing",
+  ).toBeVisible();
+  await expect(report("street cleaning"), "no Report on one's own").toHaveCount(
+    0,
+  );
+
+  // Bea's has it.
+  await rowByText(C, "Concert tickets").hover();
+  await report("Concert tickets").click();
+  const dialog = C.locator(".modal", { hasText: "Report message" });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.locator(".report-quote"),
+    "the dialog quotes the message and its author",
+  ).toContainText(beaName);
+  await expect(dialog.locator(".report-quote")).toContainText(
+    "Concert tickets for sale",
+  );
+  await expect(
+    dialog.locator(".report-audience"),
+    "it says who will see the report and that the author is not told",
+  ).toHaveText(
+    `The admins of ${space.name} will see this message and that you reported it. ${beaName} is not told.`,
+  );
+  const send = dialog.getByRole("button", { name: "Send report" });
+  await expect(send, "Send report waits for a reason").toBeDisabled();
+  await dialog.getByLabel("Spam").check();
+  await expect(send).toBeEnabled();
+  await dialog
+    .getByLabel("Note (optional)")
+    .fill("Third time this week in this channel");
+  await send.click();
+
+  const confirmed = C.locator('.modal[data-dialog="notice"]');
+  await expect(confirmed, "the report is confirmed").toContainText(
+    "Report sent",
+  );
+  await expect(dialog, "and the dialog has closed").toHaveCount(0);
+  await confirmed.getByRole("button", { name: "OK" }).click();
+  await expect(confirmed).toHaveCount(0);
+
+  // It is in the space's queue, as Cal sent it.
+  const { reports } = await rpc<{
+    reports?: {
+      snapshotText: string;
+      filings: { reason: string; note: string }[];
+    }[];
+  }>("ListMessageReports", { spaceId: space.id }, tokens.ada);
+  expect(reports, "one open case").toHaveLength(1);
+  expect(reports?.[0].snapshotText).toContain("Concert tickets for sale");
+  expect(reports?.[0].filings).toEqual([
+    expect.objectContaining({
+      reason: "REPORT_REASON_SPAM",
+      note: "Third time this week in this channel",
+    }),
+  ]);
+
+  // A direct message has no Report.
+  const { directMessage } = await rpc<{
+    directMessage: { channel: { id: string } };
+  }>("OpenDirectMessage", { userIds: [ids.cal] }, tokens.bea);
+  await sendMessage(
+    tokens.bea,
+    directMessage.channel.id,
+    "Selling tickets to you directly",
+  );
+  await gotoShared(C, `/dm/${directMessage.channel.id}`);
+  const inDM = rowByText(C, "Selling tickets");
+  await inDM.hover();
+  await expect(
+    inDM.locator('.message-action[aria-label="Reply"]'),
+    "the direct message's toolbar is showing",
+  ).toBeVisible();
+  await expect(
+    report("Selling tickets"),
+    "no Report in a direct message",
+  ).toHaveCount(0);
+});

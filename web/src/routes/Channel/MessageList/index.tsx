@@ -39,11 +39,13 @@ import { GalleryMedia, galleryMedia } from "../../../components/Attachments";
 import { EmojiPicker } from "../../../components/EmojiPicker";
 import { GroupCard } from "../../../components/GroupCard";
 import { UserCard } from "../../../components/UserCard";
+import { authorShown } from "../../../core/author";
 import { firstNewMessageId } from "../../../core/grouping";
-import { mentionMembers } from "../../../core/mentions";
+import { type MentionMembers, mentionMembers } from "../../../core/mentions";
 import {
   canDeleteAnyMessage,
   canManageChannels,
+  canReportMessage,
 } from "../../../core/permissions";
 import { pollPermissions } from "../../../core/polls";
 import { mayDeleteReminder } from "../../../core/reminders";
@@ -51,6 +53,7 @@ import { withoutHiddenSystemRows } from "../../../core/systemMessages";
 import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
 import { openSidePanel, useSidePanelStore } from "../../../stores/sidePanel";
 import { MessageRow } from "../MessageRow";
+import { ReportMessageModal } from "../ReportMessageModal";
 import {
   type Anchor,
   anchorMoved,
@@ -699,6 +702,9 @@ export function MessageList({
       onOpenOrigin={
         threadRootId || !message.threadRootId ? undefined : rows.openOrigin
       }
+      onReport={
+        canReportMessage(message, me, { spaceId }) ? rows.report : undefined
+      }
       alsoSentTo={
         threadRootId && message.inChannel && message.id !== threadRootId
           ? dm
@@ -838,6 +844,11 @@ export function MessageList({
                       onCard={rows.showCard}
                       onDelete={rows.removePoll}
                       onTogglePin={rows.togglePin}
+                      onReport={
+                        canReportMessage(item.message, me, { spaceId })
+                          ? rows.report
+                          : undefined
+                      }
                     />
                   );
                 }
@@ -930,10 +941,24 @@ export function MessageList({
               onClose={() => rows.setPicker(null)}
             />
           )}
+          {rows.reporting && (
+            <ReportMessageModal
+              message={rows.reporting}
+              authorName={reportedName(rows.reporting, membersById)}
+              spaceName={spaceForPerms?.name || "this space"}
+              onClose={() => rows.setReporting(null)}
+            />
+          )}
         </div>
       </div>
     </GalleryMedia.Provider>
   );
+}
+
+// The reported message's author as the row names them.
+function reportedName(message: Message, members: MentionMembers): string {
+  const author = authorShown(message.author, members);
+  return author?.displayName || author?.username || "The author";
 }
 
 // Flash a row the view has been brought to.

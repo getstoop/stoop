@@ -3,6 +3,7 @@ import {
   type Channel,
   ChannelPostPolicy,
 } from "../gen/stoop/chat/v1/channel_pb";
+import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import { type Space, SpaceRole } from "../gen/stoop/chat/v1/space_pb";
 
 // What the caller may do is the server's answer, not a table kept here:
@@ -58,6 +59,21 @@ export function canStartThreads(
   return (
     canPost(space, channel) && channel?.postPolicy !== ChannelPostPolicy.ADMINS
   );
+}
+
+// Reporting a message to the space's moderators: anyone who reads the
+// channel, for someone else's message in a space's channel or thread.
+// Never a direct message (no space), a deleted message or placeholder, or
+// a system row other than a poll. The server holds the same rule
+// (internal/chat/reports.go).
+export function canReportMessage(
+  message: Message,
+  me: { id: string } | null | undefined,
+  channel: Pick<Channel, "spaceId"> | undefined,
+): boolean {
+  if (!me || !channel?.spaceId || message.deleted) return false;
+  if (message.event && message.event.kind.case !== "poll") return false;
+  return message.author?.id !== me.id;
 }
 
 const rank: Record<SpaceRole, number> = {

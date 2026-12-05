@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { copyShareLink } from "../../api/shareLinks";
 import {
+  FlagIcon,
   LinkIcon,
   PencilIcon,
   PinIcon,
@@ -20,6 +21,7 @@ export function MessageActions({
   onReact,
   onTogglePin,
   onThread,
+  onReport,
 }: {
   message: Message;
   // The message's permalink, ready to copy.
@@ -35,6 +37,9 @@ export function MessageActions({
   onTogglePin: () => void;
   // Open this message's thread; only on a message that can have one.
   onThread?: () => void;
+  // Report it to the space's moderators; only where it may be reported
+  // (core/permissions canReportMessage).
+  onReport?: () => void;
 }) {
   // The tick that stands in for the icon once the link is copied.
   const [copied, setCopied] = useState(false);
@@ -97,6 +102,17 @@ export function MessageActions({
       >
         <ReplyIcon />
       </button>
+      {onReport && (
+        <button
+          type="button"
+          className="message-action"
+          onClick={onReport}
+          title="Report"
+          aria-label="Report"
+        >
+          <FlagIcon />
+        </button>
+      )}
       {mine && (
         <button
           type="button"

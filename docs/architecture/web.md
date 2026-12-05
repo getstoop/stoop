@@ -799,7 +799,8 @@ window" is what the view's range holds.
   stop, named with their count and "your vote"; not native inputs,
   whose arrow keys would send a vote at every step. "N others" opens
   everyone who chose that option, anchored as a user card is. The
-  toolbar has Copy link, Pin (whoever pins here) and Delete (the author,
+  toolbar has Copy link, Pin (whoever pins here), Report (as a message's)
+  and Delete (the author,
   or `messages.moderate` in a space), and no reaction, reply, thread or
   edit; Close poll is in the card's foot, with its question in a
   popover under it. A vote's `message_updated` does not refetch a
@@ -1021,6 +1022,19 @@ above the actions. On the
   answer arrives when no composer is on screen (the conversation list,
   search, a channel the person can't post in) is a notice dialog naming
   the place, with no Undo. A reminder is never set without a word.
+- **Reporting a message** (`routes/Channel/ReportMessageModal.tsx`,
+  `styles/reports.css`). Report, a flag in the toolbar, is on a message
+  or a poll in a space's channel or thread that is not the reader's own,
+  and never in a conversation, on a placeholder or on another system row:
+  `canReportMessage` in `core/permissions.ts`, the server's rule, shared
+  with the phone. The dialog, a `<Modal small>` rendered on the body,
+  quotes the message, takes one of five reasons (`core/reports.ts`;
+  Send report is off until one is picked) and an optional note of up to
+  500 characters, and always says that the space's admins will see the
+  message and who reported it, and that the author is not told. Sent, it
+  closes and a notice says "Report sent", the same whether or not the
+  message had been reported before; a refusal (the hourly limit, a
+  message deleted meanwhile) is a line above the actions.
 - **Transient notices** (`components/TransientNotice.tsx`,
   `styles/transient-notice.css`): a line over the bottom of a view that
   goes away on its own, with at most one icon button. It stays while

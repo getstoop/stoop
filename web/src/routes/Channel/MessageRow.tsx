@@ -63,6 +63,7 @@ export const MessageRow = memo(function MessageRow({
   onTogglePin,
   onThread,
   onOpenOrigin,
+  onReport,
   alsoSentTo,
 }: {
   message: Message;
@@ -110,6 +111,9 @@ export const MessageRow = memo(function MessageRow({
   // In the channel, a reply also sent there opens its thread from the line
   // naming it.
   onOpenOrigin?: (message: Message) => void;
+  // Reports it to the space's moderators; absent where it can't be
+  // reported (core/permissions canReportMessage).
+  onReport?: (message: Message) => void;
   // In its thread, where such a reply was also sent: "#general".
   alsoSentTo?: ReactNode;
 }) {
@@ -268,6 +272,7 @@ export const MessageRow = memo(function MessageRow({
           onThread={
             canStartThread && onThread ? () => onThread(message) : undefined
           }
+          onReport={onReport ? () => onReport(message) : undefined}
         />
       </div>
       {continued && (
