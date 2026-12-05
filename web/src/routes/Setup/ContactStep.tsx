@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { instanceClient } from "../../api/clients";
+import { errorText } from "../../api/errors";
 import {
   CONTACT_INVALID,
   CONTACT_NOT_REMOVED,
   CONTACT_PLACEHOLDER,
-  MAX_CONTACT_LENGTH,
 } from "../../api/instanceContact";
 import { instanceContactQuery, useInstanceContact } from "../../api/queries";
 import { Field } from "../../components/Field";
@@ -23,7 +23,7 @@ export function ContactStep({
   onBack?: () => void;
 }) {
   const queryClient = useQueryClient();
-  const { data: saved, isLoading } = useInstanceContact();
+  const { data: saved, isLoading, error, refetch } = useInstanceContact();
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const form = useFieldErrors(["instanceContact"]);
@@ -53,6 +53,21 @@ export function ContactStep({
   };
 
   if (isLoading) return <p className="muted">Loading…</p>;
+  // No form: one built on an empty field could save over the server's.
+  if (saved === undefined) {
+    return (
+      <div className="setup-step">
+        <p className="error front-door-error" role="alert">
+          Could not read the contact{error ? `: ${errorText(error)}` : "."}
+        </p>
+        <WizardActions
+          label="Try again"
+          onBack={onBack}
+          onNext={() => void refetch()}
+        />
+      </div>
+    );
+  }
 
   return (
     <form
@@ -70,7 +85,6 @@ export function ContactStep({
         <input
           value={draft ?? saved ?? ""}
           placeholder={CONTACT_PLACEHOLDER}
-          maxLength={MAX_CONTACT_LENGTH}
           autoComplete="off"
           spellCheck={false}
           disabled={busy}

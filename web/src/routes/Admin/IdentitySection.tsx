@@ -2,10 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { instanceClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
-import {
-  CONTACT_PLACEHOLDER,
-  MAX_CONTACT_LENGTH,
-} from "../../api/instanceContact";
+import { CONTACT_PLACEHOLDER } from "../../api/instanceContact";
 import {
   instanceContactQuery,
   instanceStatusQuery,
@@ -156,7 +153,7 @@ export function IdentitySection() {
         description="How members reach whoever runs this server: an https link, to a form for example, or one email address. Members see it once they have signed in. It is never shown before that."
         error={
           form.errors.instanceContact ??
-          (contactError
+          (contactError && savedContact === undefined
             ? `Could not read the contact: ${errorText(contactError)}`
             : undefined)
         }
@@ -165,7 +162,6 @@ export function IdentitySection() {
           id="instance-contact"
           value={contactDraft ?? savedContact ?? ""}
           placeholder={CONTACT_PLACEHOLDER}
-          maxLength={MAX_CONTACT_LENGTH}
           autoComplete="off"
           spellCheck={false}
           disabled={busy || savedContact === undefined}

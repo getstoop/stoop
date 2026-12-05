@@ -26,6 +26,8 @@ export function serverContact(contact: string): ServerContact | null {
 
 // The address escaped so nothing in it can start a query (a subject, a
 // second recipient) or end the address early; the "@" stays readable.
+// Half of a surrogate pair, which cannot be escaped, becomes U+FFFD.
 function mailtoHref(address: string): string {
-  return `mailto:${encodeURIComponent(address).replace(/%40/g, "@")}`;
+  const whole = address.replace(/[\uD800-\uDFFF]/gu, "�");
+  return `mailto:${encodeURIComponent(whole).replace(/%40/g, "@")}`;
 }

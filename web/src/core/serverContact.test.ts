@@ -46,6 +46,15 @@ describe("serverContact", () => {
     );
   });
 
+  it("builds a mailto from an address holding half a surrogate pair", () => {
+    expect(serverContact("a\uD83Db@b.example")?.href).toBe(
+      "mailto:a%EF%BF%BDb@b.example",
+    );
+    expect(serverContact("a🌳@b.example")?.href).toBe(
+      "mailto:a%F0%9F%8C%B3@b.example",
+    );
+  });
+
   it("takes only the lowercase https scheme for a link", () => {
     expect(serverContact("HTTPS://elmstreet.example")?.kind).toBe("email");
     expect(serverContact("http://elmstreet.example")?.kind).toBe("email");

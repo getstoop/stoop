@@ -1249,7 +1249,9 @@ while there is none). Where the web app sets and shows it:
   just before the invite. It has no "Set up later", since the invite it
   leads to is no use without a contact; Continue saves it (the wizard's
   only `UpdateSettings` call) and a contact the server already has fills
-  the field, so a resumed setup walks straight through.
+  the field, so a resumed setup passes it with Continue alone. A contact
+  that could not be read shows the failure and Try again in place of the
+  field: an empty one would be typed over what the server has.
 - **About this server** (above): a link opens in a new tab, an address
   starts an email, and with none it says "No contact set." Which of the
   two a contact is, and what opening it opens, is `serverContact` in
