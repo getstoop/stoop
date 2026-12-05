@@ -10,7 +10,8 @@ import { type ReportsLoad, reportsFailure, reportsStaleAfter } from "./reportRul
 // on opening, again whenever the screen comes back to the front (back
 // from a channel opened from a case), and, while it is in front, on each
 // event that may have changed it (reportRules reportsStaleAfter:
-// ReportsChanged above all). `refresh` asks again, after the moderator's
+// ReportsChanged above all; while a request is out, any edit in the
+// space). `refresh` asks again, after the moderator's
 // own action and on a pull, and resolves once the answer has landed.
 // The latest request is the one that counts; an answer to an earlier
 // one is dropped. A load that fails keeps the list already shown, as the
@@ -19,9 +20,12 @@ import { type ReportsLoad, reportsFailure, reportsStaleAfter } from "./reportRul
 export function useReports(server: SavedServer, spaceId: string, focused: boolean) {
   const [load, setLoad] = useState<ReportsLoad>({ state: "loading" });
   const latest = useRef(0);
+  // Whether the latest request is still out.
+  const pending = useRef(false);
   const { id: serverId, origin } = server;
   const ask = useCallback(async () => {
     const mine = ++latest.current;
+    pending.current = true;
     const token = await sessionToken(serverId).catch(() => null);
     let next: ReportsLoad;
     if (!token) {
@@ -34,6 +38,7 @@ export function useReports(server: SavedServer, spaceId: string, focused: boolea
       }
     }
     if (mine !== latest.current) return;
+    pending.current = false;
     setLoad((shown) => afterLoad(shown, next));
   }, [serverId, origin, spaceId]);
 
@@ -41,17 +46,19 @@ export function useReports(server: SavedServer, spaceId: string, focused: boolea
     if (focused) void ask();
     return () => {
       latest.current++;
+      pending.current = false;
     };
   }, [focused, ask]);
 
   useServerEvents(serverId, ({ payload }) => {
     if (payload.case === "credentialRevoked") {
       latest.current++;
+      pending.current = false;
       setLoad({ state: "ended" });
       return;
     }
     const held = load.state === "ready" ? load.data.reports : [];
-    if (focused && reportsStaleAfter(payload, spaceId, held)) void ask();
+    if (focused && reportsStaleAfter(payload, spaceId, held, pending.current)) void ask();
   });
 
   const retry = useCallback(() => {

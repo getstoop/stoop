@@ -1,4 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import { type MessageReport, MessageReportOutcome } from "@stoop/gen/stoop/chat/v1/report_pb";
 import { useIsFocused, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import { useSignInAgain } from "../../hooks/useSignInAgain";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import EdgeFade from "../Channel/EdgeFade";
-import { channelRoute } from "../Channel/routes";
+import { channelRoute, roomRoute } from "../Channel/routes";
 import ScreenHeader, { useHeaderClearance } from "../Channel/ScreenHeader";
 import Unavailable from "../Channel/Unavailable";
 import ReportCard from "./ReportCard";
@@ -38,8 +39,9 @@ import { useReports } from "./useReports";
 // card, and the list is asked for again after every action, failed or
 // not, since the case may have closed or gone meanwhile. View in channel
 // pushes the channel opened at the message, as a pin or a search result
-// does. The list is kept current by useReports (ReportsChanged above
-// all) and a pull loads it again; the last case closed leaves the empty
+// does (a voice room's chat on the room's screen). The list is kept
+// current by useReports (ReportsChanged above all) and a pull loads it
+// again; the last case closed leaves the empty
 // state. The sign-in ended, the reports not the reader's to see (no
 // longer a moderator, or no longer in the space) and the server out of
 // reach are said in the list's place.
@@ -135,14 +137,20 @@ export default function Reports({ server, spaceId }: { server: SavedServer; spac
 
   // Counts the taps, should one go nowhere and another follow.
   const asks = useRef(0);
+  // A voice room's chat opens on the room's own screen, its Chat side,
+  // as a search result there does.
   const view = useCallback(
-    (report: MessageReport) =>
+    (report: MessageReport) => {
+      const voice = channels?.find((channel) => channel.id === report.channelId)?.kind === ChannelKind.VOICE;
       pushOnce(() =>
         router.push(
-          channelRoute(server.id, spaceId, report.channelId, report.messageId, `${Date.now()}.${++asks.current}`),
+          voice
+            ? roomRoute(server.id, spaceId, report.channelId, report.messageId)
+            : channelRoute(server.id, spaceId, report.channelId, report.messageId, `${Date.now()}.${++asks.current}`),
         ),
-      ),
-    [pushOnce, router, server.id, spaceId],
+      );
+    },
+    [channels, pushOnce, router, server.id, spaceId],
   );
 
   const pull = async () => {

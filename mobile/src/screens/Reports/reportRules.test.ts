@@ -100,6 +100,24 @@ describe("reportsStaleAfter", () => {
     expect(reportsStaleAfter(payload({ case: "messageUpdated", value: other }), "s1", held)).toBe(false);
   });
 
+  it("asks again when the reader joins or leaves one of the space's private channels", () => {
+    const joined = create(ChannelSchema, { id: "c3", spaceId: "s1", private: true });
+    expect(reportsStaleAfter(payload({ case: "channelCreated", value: joined }), "s1", held)).toBe(true);
+    expect(reportsStaleAfter(payload({ case: "channelDeleted", value: { spaceId: "s1" } as never }), "s1", held)).toBe(
+      true,
+    );
+    const elsewhere = create(ChannelSchema, { id: "c4", spaceId: "s2" });
+    expect(reportsStaleAfter(payload({ case: "channelCreated", value: elsewhere }), "s1", held)).toBe(false);
+  });
+
+  it("while a request is out, asks again for any edit in the space, which its answer may predate", () => {
+    const edited = create(MessageSchema, { id: "m9", spaceId: "s1" });
+    expect(reportsStaleAfter(payload({ case: "messageUpdated", value: edited }), "s1", [], true)).toBe(true);
+    expect(reportsStaleAfter(payload({ case: "messageUpdated", value: edited }), "s1", [], false)).toBe(false);
+    const elsewhere = create(MessageSchema, { id: "m9", spaceId: "s2" });
+    expect(reportsStaleAfter(payload({ case: "messageUpdated", value: elsewhere }), "s1", [], true)).toBe(false);
+  });
+
   it("leaves everything else alone", () => {
     const created = create(MessageSchema, { id: "m3", spaceId: "s1" });
     expect(reportsStaleAfter(payload({ case: "messageCreated", value: created }), "s1", held)).toBe(false);

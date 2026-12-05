@@ -964,7 +964,9 @@ cases are web's alone.
   it comes back to the front, on a pull, after each of the moderator's
   own actions, and, while it is in front, on ReportsChanged for the
   space, a role or a member removed in it, the space or one of its
-  channels changed, a held case's message edited, and Ready
+  channels changed (the reader added to or taken out of a private one
+  among them), a held case's message edited (while a request is out,
+  any edit in the space), and Ready
   (`reportRules.ts` `reportsStaleAfter`; `useReports.ts`). Its title's
   pill says "Reports" over the space and how many are open.
 - One card per case (`ReportCard.tsx`), newest first: the author, the
@@ -978,7 +980,7 @@ cases are web's alone.
   the reason as a badge and the note (`ReportFilings.tsx`), or
   "Whoever reported this has since deleted their account." View in
   channel is there when the server sent the message's id, and pushes
-  the channel opened at it; a private channel the moderator is not in
+  the channel opened at it (a voice room's chat on the room's screen); a private channel the moderator is not in
   says "You are not in this private channel, so there is no link to it."
 - Dismiss and Remove message go through `ResolveMessageReport`; Remove
   asks first with the system's alert. While a case's action is out its

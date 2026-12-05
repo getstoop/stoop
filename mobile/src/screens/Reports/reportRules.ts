@@ -50,13 +50,18 @@ export const channelText = (name: string, isPrivate: boolean): string => (isPriv
 // (ReportsChanged, which a channel deleted with open cases sends too);
 // the reader's part in the space, or the space, changed (a role, a
 // member removed, the space renamed or deleted); a channel of it
-// renamed or made private; a held case's message edited, which changes
-// how it reads now and sends no ReportsChanged; and Ready after a
-// reconnect, when anything may have been missed.
+// renamed or made private, or the reader added to or taken out of a
+// private one (ChannelCreated, ChannelDeleted), which changes whether a
+// case has a way into it; a held case's message edited, which changes
+// how it reads now and sends no ReportsChanged, and while a request is
+// out (`pending`) any message of the space edited, since the answer on
+// its way may predate it; and Ready after a reconnect, when anything
+// may have been missed.
 export function reportsStaleAfter(
   payload: ServerEvent["payload"],
   spaceId: string,
   reports: readonly MessageReport[],
+  pending = false,
 ): boolean {
   switch (payload.case) {
     case "ready":
@@ -65,12 +70,15 @@ export function reportsStaleAfter(
     case "memberRoleChanged":
     case "memberRemoved":
     case "channelUpdated":
+    case "channelCreated":
+    case "channelDeleted":
     case "spaceDeleted":
       return payload.value.spaceId === spaceId;
     case "spaceUpdated":
       return payload.value.space?.id === spaceId;
     case "messageUpdated": {
       const messageId = payload.value.id;
+      if (pending && payload.value.spaceId === spaceId) return true;
       return reports.some((report) => report.messageId === messageId);
     }
     default:
