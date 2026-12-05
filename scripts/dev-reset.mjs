@@ -204,6 +204,12 @@ function wipe() {
   }
 }
 
+// Seeded people accept the terms (STOOP-628) at a version above any the
+// apps bundle, so a client's terms gate never stops them.
+async function acceptTerms(token) {
+  await rpc("auth.v1.AuthService/AcceptTerms", { version: 1000000 }, token);
+}
+
 async function seedUsers(users, ids = {}, tokens = {}) {
   for (const user of users) {
     // Every account after the first is created by the admin, which the
@@ -214,6 +220,7 @@ async function seedUsers(users, ids = {}, tokens = {}) {
       { username: user.username, password: PASSWORD });
     ids[user.username] = login.user.id;
     tokens[user.username] = login.token;
+    await acceptTerms(login.token);
     await rpc("auth.v1.AuthService/UpdateProfile", {
       displayName: user.name,
       pronouns: user.pronouns ?? "",
