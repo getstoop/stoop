@@ -1,8 +1,12 @@
+import type { Page } from "@playwright/test";
 import { BASE } from "../e2e/seed.mjs";
 import {
+  acceptDialog,
   COMPOSER,
   expect,
   gotoShared,
+  live,
+  menuItems,
   rowByText,
   seed,
   sendMessage,
@@ -162,4 +166,150 @@ test("report a message", async ({ browser }) => {
     report("Selling tickets"),
     "no Report in a direct message",
   ).toHaveCount(0);
+});
+
+// The moderators' queue (STOOP-620): a case set up over RPC, read and
+// closed by the space's owner in Space settings → Reports.
+async function queueCase() {
+  const seeded = await seed({
+    users: ["ada", "bea", "cal"],
+    channels: ["general"],
+  });
+  const { tokens, channels } = seeded;
+  const { message } = (await sendMessage(
+    tokens.bea,
+    channels.general,
+    "Concert tickets for sale, cheap, message me now",
+  )) as { message: { id: string } };
+  return { ...seeded, messageId: message.id };
+}
+
+const reportIt = (messageId: string, token: string) =>
+  rpc(
+    "ReportMessage",
+    {
+      messageId,
+      reason: "REPORT_REASON_SPAM",
+      note: "Third time this week",
+    },
+    token,
+  );
+
+const reportsTab = (page: Page) =>
+  page.locator('.settings-tab[data-tab="reports"]');
+
+test("remove a reported message from the queue", async ({ browser }) => {
+  const { suffix, tokens, space, channels, messageId } = await queueCase();
+  const A = await (await browser.newContext()).newPage();
+  const C = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada);
+  await gotoShared(A, `/s/${space.id}/c/${channels.general}`);
+  await live(A);
+  await signIn(C, tokens.cal);
+  await gotoShared(C, `/s/${space.id}/c/${channels.general}`);
+  await live(C);
+  await expect(rowByText(C, "Concert tickets")).toHaveCount(1);
+  const dot = A.locator(".sidebar-header .space-menu.reports-waiting");
+  await expect(dot, "no dot before anything is reported").toHaveCount(0);
+
+  // Reported while Ada is in the space: the dot arrives over the socket.
+  await reportIt(messageId, tokens.cal);
+  await expect(dot, "the space menu carries a dot").toHaveCount(1);
+
+  await gotoShared(A, `/s/${space.id}/settings?tab=reports`);
+  await expect(reportsTab(A).locator(".channel-badge")).toHaveText(/1$/);
+  const card = A.locator(".report-card");
+  await expect(card).toHaveCount(1);
+  await expect(card.locator(".report-card-head")).toContainText(`bea${suffix}`);
+  await expect(card.locator(".report-card-head")).toContainText("#general");
+  await expect(card.locator(".report-copy")).toHaveText(
+    "Concert tickets for sale, cheap, message me now",
+  );
+  await expect(card.locator(".report-filing")).toContainText(`cal${suffix}`);
+  await expect(card.locator(".report-filing .badge")).toHaveText("Spam");
+  await expect(card.locator(".report-filing")).toContainText(
+    "Third time this week",
+  );
+  await expect(
+    card.getByRole("button", { name: "View in channel" }),
+    "the owner can read the channel, so there is a way in",
+  ).toBeVisible();
+
+  await card.getByRole("button", { name: "Remove message" }).click();
+  await acceptDialog(A);
+  await expect(card, "the case leaves the open list").toHaveCount(0);
+  await expect(A.locator(".reports-section")).toContainText(
+    "Nothing is waiting for review.",
+  );
+  await expect(
+    reportsTab(A).locator(".channel-badge"),
+    "and the count goes",
+  ).toHaveCount(0);
+  await expect(
+    rowByText(C, "Concert tickets"),
+    "the message is gone from the channel for the reporter",
+  ).toHaveCount(0);
+
+  await A.getByRole("button", { name: "Closed", exact: true }).click();
+  const row = A.locator("tr[data-report]");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Concert tickets for sale");
+  await expect(row.locator(".badge")).toHaveText("Removed");
+  await expect(row).toContainText(`ada${suffix}`);
+
+  await gotoShared(A, `/s/${space.id}/c/${channels.general}`);
+  await expect(dot, "and the space menu's dot").toHaveCount(0);
+});
+
+test("dismiss a report and keep the message", async ({ browser }) => {
+  const { suffix, tokens, space, channels, messageId } = await queueCase();
+  await reportIt(messageId, tokens.cal);
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada);
+  await gotoShared(A, `/s/${space.id}/settings?tab=reports`);
+  const card = A.locator(".report-card");
+  await expect(card).toHaveCount(1);
+  // View in channel opens the channel at the message.
+  await card.getByRole("button", { name: "View in channel" }).click();
+  await expect(A).toHaveURL(new RegExp(`/c/${channels.general}`));
+  await expect(rowByText(A, "Concert tickets")).toHaveCount(1);
+  await gotoShared(A, `/s/${space.id}/settings?tab=reports`);
+  await card.getByRole("button", { name: "Dismiss" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(reportsTab(A).locator(".channel-badge")).toHaveCount(0);
+
+  await A.getByRole("button", { name: "Closed", exact: true }).click();
+  const row = A.locator("tr[data-report]");
+  await expect(row.locator(".badge")).toHaveText("Dismissed");
+  // Opening the row shows who reported it and why.
+  await row.getByRole("button", { name: /Who reported/ }).click();
+  const detail = A.locator("tr.dt-detail .report-filing");
+  await expect(detail).toContainText(`cal${suffix}`);
+  await expect(detail).toContainText("Spam");
+  await expect(detail).toContainText("Third time this week");
+
+  const C = await (await browser.newContext()).newPage();
+  await signIn(C, tokens.cal);
+  await gotoShared(C, `/s/${space.id}/c/${channels.general}`);
+  await expect(
+    rowByText(C, "Concert tickets"),
+    "the message stays in the channel",
+  ).toHaveCount(1);
+});
+
+test("a member has no Reports in Space settings", async ({ browser }) => {
+  const { tokens, space, channels, messageId } = await queueCase();
+  await reportIt(messageId, tokens.cal);
+  const B = await (await browser.newContext()).newPage();
+  await signIn(B, tokens.bea);
+  await gotoShared(B, `/s/${space.id}/c/${channels.general}`);
+  expect(await menuItems(B), "no way into Space settings").not.toContain(
+    "Space settings",
+  );
+  await expect(B.locator(".space-menu.reports-waiting")).toHaveCount(0);
+  await gotoShared(B, `/s/${space.id}/settings?tab=integrations`);
+  await expect(
+    B.locator('.settings-tab[data-tab="integrations"]'),
+  ).toBeVisible();
+  await expect(reportsTab(B), "and no Reports entry").toHaveCount(0);
 });

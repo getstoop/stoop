@@ -334,6 +334,7 @@ const SPACE_SETTINGS_TABS = [
   "members",
   "groups",
   "invites",
+  "reports",
   "banned",
   "integrations",
   "owner",

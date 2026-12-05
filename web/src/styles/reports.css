@@ -77,3 +77,162 @@
 .report-form textarea {
   resize: vertical;
 }
+
+/* ---- The moderators' queue: Space settings → Reports
+   (routes/SpaceSettings/ReportsSection/). ---- */
+
+/* The count on the nav entry, at the row's end. */
+.settings-tab:has(.channel-badge) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-tab .channel-badge {
+  margin-left: auto;
+}
+
+/* A dot on the space's ⋮ while reports wait in its settings. */
+.space-menu.reports-waiting .dots-menu-button {
+  position: relative;
+}
+
+.space-menu.reports-waiting .dots-menu-button::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+.reports-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.reports-section > p {
+  margin: 0;
+}
+
+.reports-views {
+  display: flex;
+  gap: 8px;
+}
+
+.report-card {
+  gap: 12px;
+}
+
+.report-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-ui);
+}
+
+.report-card-head .channel-name-text svg {
+  vertical-align: -0.1em;
+}
+
+/* The copy: cut into the card, as a field is. */
+.report-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.report-copy h4 {
+  margin: 0;
+}
+
+.report-files {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-ui);
+}
+
+.report-files li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.report-files svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.report-filings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.report-filings h4 {
+  margin: 0;
+}
+
+.report-filings ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-filing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-ui);
+}
+
+.report-filing .badge {
+  margin-left: 0;
+}
+
+.report-filing-time {
+  margin-left: auto;
+}
+
+.report-filings-none {
+  margin: 0;
+}
+
+.report-card > .error {
+  margin: 0;
+}
+
+.report-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.report-card-way {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Who reported a closed case, in its opened row. */
+.dt-detail .report-filings {
+  padding: 8px 0;
+}

@@ -1,7 +1,13 @@
-import { ReportReason } from "../gen/stoop/chat/v1/report_pb";
+import {
+  type MessageReport,
+  MessageReportStatus,
+  ReportReason,
+} from "../gen/stoop/chat/v1/report_pb";
+import { plainText } from "./markdown";
 
 // Reporting a message to the space's moderators: what the report form
-// offers and says, on web and on the phone.
+// offers and says, and how the moderators' queue reads a case, on web and
+// on the phone.
 
 // The longest note the server keeps (internal/chat/reports.go), in
 // characters as it counts them: code points, so an emoji is one.
@@ -32,4 +38,30 @@ export const REPORT_REASONS: { reason: ReportReason; label: string }[] = [
 // channel and a private one alike.
 export function reportAudience(spaceName: string, authorName: string): string {
   return `The admins of ${spaceName} will see this message and that you reported it. ${authorName} is not told.`;
+}
+
+// A reason as the form lists it.
+export function reasonLabel(reason: ReportReason): string {
+  return REPORT_REASONS.find((item) => item.reason === reason)?.label ?? "";
+}
+
+// Whether nothing of the message is kept: the retention sweep deleted it
+// and blanked the copy.
+export const reportCopyGone = (report: MessageReport): boolean =>
+  report.snapshotText === "" && report.snapshotFiles.length === 0;
+
+// An open case whose message still exists that the reader has no way
+// into: a private channel they are not in. The server sends the copy
+// and withholds the message's id.
+export const reportOutsideChannel = (report: MessageReport): boolean =>
+  report.status === MessageReportStatus.OPEN &&
+  report.messageId === "" &&
+  !reportCopyGone(report);
+
+// One line for a case: the copy's words, else its first file's name.
+export function reportPreview(report: MessageReport): string {
+  const text = plainText(report.snapshotText);
+  if (text) return text;
+  const first = report.snapshotFiles[0];
+  return first ? `📎 ${first}` : "";
 }

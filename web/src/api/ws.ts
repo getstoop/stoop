@@ -633,6 +633,15 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       }
       break;
     }
+    case "reportsChanged":
+      // A case opened, gained a report or closed. The count is per reader
+      // (their own messages are left out), so it comes from the spaces
+      // list; the Reports page's lists are asked again if on screen.
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
+      queryClient.invalidateQueries({
+        queryKey: ["reports", payload.value.spaceId],
+      });
+      break;
     case "spaceDeleted": {
       const id = payload.value.spaceId;
       queryClient.setQueryData<Space[]>(["spaces"], (old) =>
