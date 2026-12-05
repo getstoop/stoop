@@ -18,7 +18,9 @@ import SwipeToRemove from "./SwipeToRemove";
 
 // Every server on this phone. A tap opens one on its Spaces tab, or its
 // sign-in if that has ended; a swipe left or a long press offers Remove,
-// on the current server too, where it is the same as signing out.
+// on the current server too, where it is the same as signing out. The
+// long press's menu also opens Server info (/server-info/<id>), as does
+// the row's own action for a screen reader.
 export default function ServersSection({
   current,
   waiting,
@@ -55,6 +57,13 @@ export default function ServersSection({
         switchTo(server.id);
       }
     });
+  };
+
+  // Server info is about the server pressed, which need not be this one.
+  const info = (server: SavedServer) => {
+    openRow.current?.close();
+    openRow.current = null;
+    pushOnce(() => router.push({ pathname: "/server-info/[id]", params: { id: server.id } }));
   };
 
   // A refusal is said once the sheet has gone: on iOS an alert over a
@@ -100,6 +109,7 @@ export default function ServersSection({
             divided={index > 0}
             onPress={() => open(server)}
             onLongPress={() => openMenu(server)}
+            onInfo={() => info(server)}
             onRemove={() => confirmRemove(server, () => remove(server))}
           />
         </SwipeToRemove>
@@ -117,6 +127,7 @@ export default function ServersSection({
           server={menuFor}
           current={menuFor.id === current.id}
           waiting={waiting[menuFor.id]}
+          onInfo={() => info(menuFor)}
           onRemove={() => remove(menuFor)}
           onClose={closeMenu}
         />

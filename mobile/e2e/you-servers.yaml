@@ -57,8 +57,10 @@ name: See every server on You, switch, remove from a swipe and a long press, sig
 - extendedWaitUntil:
     visible: ".*, 127\\.0\\.0\\.1:\\d+, 1 new"
     timeout: 15000
-# A long press offers Remove; Cancel leaves the server and the menu.
+# A long press offers Server info and Remove; Cancel leaves the server
+# and the menu.
 - longPressOn: ".*, 127\\.0\\.0\\.1:\\d+, 1 new"
+- assertVisible: "Server info"
 - tapOn: "Remove from this phone"
 - extendedWaitUntil:
     visible: "Remove .* from this phone\\?"
