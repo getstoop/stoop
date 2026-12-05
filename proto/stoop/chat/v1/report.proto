@@ -69,8 +69,9 @@ message MessageReport {
   string snapshot_text = 8;
   // The names of the files it carried then. The files are not copied.
   repeated string snapshot_files = 9;
-  // The message's text now, set only while the message exists and its
-  // text differs from snapshot_text: the author edited it since.
+  // The message's text now, set only while the message exists, the
+  // caller can read its channel and the text differs from snapshot_text:
+  // the author edited it since.
   optional string current_text = 10;
   MessageReportStatus status = 11;
   // Oldest first. Empty when every reporter's account is gone.

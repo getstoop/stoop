@@ -447,7 +447,8 @@ type ChatServiceClient interface {
 	// direct message, a system message other than a poll, and a deleted
 	// message. Reporting the same message again succeeds and changes
 	// nothing, and the answer never says whether anyone else reported it.
-	// At most 10 an hour per person.
+	// At most 10 an hour per person: 10 at once, then one more every 6
+	// minutes.
 	ReportMessage(context.Context, *connect.Request[v1.ReportMessageRequest]) (*connect.Response[v1.ReportMessageResponse], error)
 	// ListMessageReports is a space's cases, newest first, open or closed.
 	// Requires messages.moderate. Cases about the caller's own messages
@@ -456,8 +457,9 @@ type ChatServiceClient interface {
 	// ResolveMessageReport closes a case: remove deletes the message, as
 	// DeleteMessage would but without the moderator having to be in a
 	// private channel, and dismiss leaves it. Requires messages.moderate
-	// in the case's space. A case about the caller's own message is not
-	// found. Closing a closed case succeeds and changes nothing.
+	// in the case's space; without it, and for a case about the caller's
+	// own message, the case is not found. Closing a closed case succeeds
+	// and changes nothing.
 	ResolveMessageReport(context.Context, *connect.Request[v1.ResolveMessageReportRequest]) (*connect.Response[v1.ResolveMessageReportResponse], error)
 }
 
@@ -1548,7 +1550,8 @@ type ChatServiceHandler interface {
 	// direct message, a system message other than a poll, and a deleted
 	// message. Reporting the same message again succeeds and changes
 	// nothing, and the answer never says whether anyone else reported it.
-	// At most 10 an hour per person.
+	// At most 10 an hour per person: 10 at once, then one more every 6
+	// minutes.
 	ReportMessage(context.Context, *connect.Request[v1.ReportMessageRequest]) (*connect.Response[v1.ReportMessageResponse], error)
 	// ListMessageReports is a space's cases, newest first, open or closed.
 	// Requires messages.moderate. Cases about the caller's own messages
@@ -1557,8 +1560,9 @@ type ChatServiceHandler interface {
 	// ResolveMessageReport closes a case: remove deletes the message, as
 	// DeleteMessage would but without the moderator having to be in a
 	// private channel, and dismiss leaves it. Requires messages.moderate
-	// in the case's space. A case about the caller's own message is not
-	// found. Closing a closed case succeeds and changes nothing.
+	// in the case's space; without it, and for a case about the caller's
+	// own message, the case is not found. Closing a closed case succeeds
+	// and changes nothing.
 	ResolveMessageReport(context.Context, *connect.Request[v1.ResolveMessageReportRequest]) (*connect.Response[v1.ResolveMessageReportResponse], error)
 }
 

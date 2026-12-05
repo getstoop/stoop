@@ -285,8 +285,9 @@ type MessageReport struct {
 	SnapshotText string `protobuf:"bytes,8,opt,name=snapshot_text,json=snapshotText,proto3" json:"snapshot_text,omitempty"`
 	// The names of the files it carried then. The files are not copied.
 	SnapshotFiles []string `protobuf:"bytes,9,rep,name=snapshot_files,json=snapshotFiles,proto3" json:"snapshot_files,omitempty"`
-	// The message's text now, set only while the message exists and its
-	// text differs from snapshot_text: the author edited it since.
+	// The message's text now, set only while the message exists, the
+	// caller can read its channel and the text differs from snapshot_text:
+	// the author edited it since.
 	CurrentText *string             `protobuf:"bytes,10,opt,name=current_text,json=currentText,proto3,oneof" json:"current_text,omitempty"`
 	Status      MessageReportStatus `protobuf:"varint,11,opt,name=status,proto3,enum=stoop.chat.v1.MessageReportStatus" json:"status,omitempty"`
 	// Oldest first. Empty when every reporter's account is gone.

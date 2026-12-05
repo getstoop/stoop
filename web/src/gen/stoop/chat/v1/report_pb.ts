@@ -118,8 +118,9 @@ export type MessageReport = Message<"stoop.chat.v1.MessageReport"> & {
   snapshotFiles: string[];
 
   /**
-   * The message's text now, set only while the message exists and its
-   * text differs from snapshot_text: the author edited it since.
+   * The message's text now, set only while the message exists, the
+   * caller can read its channel and the text differs from snapshot_text:
+   * the author edited it since.
    *
    * @generated from field: optional string current_text = 10;
    */

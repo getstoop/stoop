@@ -459,6 +459,26 @@ func TestReportsInAPrivateChannel(t *testing.T) {
 	if report.MessageId != "" {
 		t.Errorf("a moderator outside the channel is handed message id %q", report.MessageId)
 	}
+	// An edit since: the new text is for the people in the channel.
+	if _, err := svc.EditMessage(fixture.bea, connect.NewRequest(&chatv1.EditMessageRequest{MessageId: messageID, Content: "the plan is back on"})); err != nil {
+		t.Fatal(err)
+	}
+	list, err = svc.ListMessageReports(fixture.owner, connect.NewRequest(&chatv1.ListMessageReportsRequest{SpaceId: fixture.spaceID}))
+	if err != nil || len(list.Msg.Reports) != 1 {
+		t.Fatalf("the owner's list after an edit: %v", err)
+	}
+	if outside := list.Msg.Reports[0]; outside.CurrentText != nil || outside.SnapshotText != "the plan is off" {
+		t.Errorf("a moderator outside the channel is handed the edit: %+v", outside)
+	}
+	fixture.add(t, fixture.owner)
+	list, err = svc.ListMessageReports(fixture.owner, connect.NewRequest(&chatv1.ListMessageReportsRequest{SpaceId: fixture.spaceID}))
+	if err != nil || len(list.Msg.Reports) != 1 {
+		t.Fatalf("the owner's list from inside: %v", err)
+	}
+	if inside := list.Msg.Reports[0]; inside.GetCurrentText() != "the plan is back on" || inside.MessageId != messageID {
+		t.Errorf("a moderator in the channel: %+v", inside)
+	}
+	fixture.remove(t, fixture.owner)
 
 	// Deleting from the channel keeps its rule; removing through the
 	// report does not need the moderator in the channel.

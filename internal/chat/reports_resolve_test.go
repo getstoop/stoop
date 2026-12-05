@@ -21,7 +21,7 @@ func TestResolveMessageReportDismiss(t *testing.T) {
 	reportID := fixture.list(fixture.owner, false)[0].Id
 
 	// A member can't close it, and an unknown outcome is refused.
-	if err := fixture.resolve(fixture.ada, reportID, dismiss); code(err) != connect.CodePermissionDenied {
+	if err := fixture.resolve(fixture.ada, reportID, dismiss); code(err) != connect.CodeNotFound {
 		t.Fatalf("a member dismissing: %v", err)
 	}
 	if err := fixture.resolve(fixture.owner, reportID, chatv1.MessageReportOutcome_MESSAGE_REPORT_OUTCOME_UNSPECIFIED); code(err) != connect.CodeInvalidArgument {

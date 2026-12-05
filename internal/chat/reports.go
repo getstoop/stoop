@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -31,6 +32,14 @@ const (
 	reportDismissed int16 = 3
 )
 
+// ReportsPerHour is how many reports one person files in an hour. The
+// limiter is a bucket: all of them at once, then one back every
+// reportRefill.
+const ReportsPerHour = 10
+
+// reportRefill is the Retry-After of a limited report, in seconds.
+const reportRefill = 3600 / ReportsPerHour
+
 const (
 	maxReportNote     = 500
 	defaultReportPage = 50
@@ -38,7 +47,8 @@ const (
 )
 
 // errReportNotFound is also the answer for a case about the caller's own
-// message, so the refusal does not tell them it was reported.
+// message, so the refusal does not tell them it was reported, and for a
+// case the caller may not moderate, so it does not confirm the id.
 func errReportNotFound() error {
 	return connect.NewError(connect.CodeNotFound, errors.New("report not found"))
 }
@@ -163,7 +173,7 @@ func (s *Service) allowReport(ctx context.Context, userID string) error {
 	}
 	if !allowed {
 		refusal := connect.NewError(connect.CodeResourceExhausted, errors.New("too many reports; try again later"))
-		refusal.Meta().Set("Retry-After", "60")
+		refusal.Meta().Set("Retry-After", strconv.Itoa(reportRefill))
 		return refusal
 	}
 	return nil
@@ -292,11 +302,10 @@ func (s *Service) renderReports(ctx context.Context, rows []dbgen.ListMessageRep
 		if report.ClosedBy != nil {
 			item.ClosedBy = authorOrUnknown(people, *report.ClosedBy)
 		}
-		// current_text is null once the message is deleted or swept.
-		if row.CurrentText != nil {
-			if row.ViewerReads && report.MessageID != nil {
-				item.MessageId = *report.MessageID
-			}
+		// The message as it is now is for someone who can read its
+		// channel; current_text is null once it is deleted or swept.
+		if row.ViewerReads && row.CurrentText != nil && report.MessageID != nil {
+			item.MessageId = *report.MessageID
 			if *row.CurrentText != report.SnapshotText {
 				item.CurrentText = row.CurrentText
 			}
@@ -319,6 +328,9 @@ func (s *Service) ResolveMessageReport(ctx context.Context, req *connect.Request
 		return nil, apierr.NotFoundOr(err, "report")
 	}
 	if err := s.requirePermission(ctx, report.SpaceID, authctx.MessagesModerate); err != nil {
+		if connect.CodeOf(err) == connect.CodePermissionDenied {
+			return nil, errReportNotFound()
+		}
 		return nil, err
 	}
 	userID := authctx.UserID(ctx)
@@ -330,19 +342,33 @@ func (s *Service) ResolveMessageReport(ctx context.Context, req *connect.Request
 		return done, nil
 	}
 	if outcome == chatv1.MessageReportOutcome_MESSAGE_REPORT_OUTCOME_DISMISS {
-		_, err := s.q.CloseMessageReport(ctx, dbgen.CloseMessageReportParams{
-			ID: report.ID, Status: reportDismissed, ClosedBy: userID,
-		})
-		// No row: someone closed it in between, which is the same answer.
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("dismiss report: %w", err)
-		}
-		return done, nil
+		err = s.dismissReport(ctx, report, userID)
+	} else {
+		err = s.removeReported(ctx, report, userID)
 	}
-	if err := s.removeReported(ctx, report, userID); err != nil {
+	if err != nil {
 		return nil, err
 	}
 	return done, nil
+}
+
+// dismissReport closes a case as dismissed, under the channel row like
+// every other write to a case, so a report of the same message joins the
+// case before the dismissal or opens a new one after it.
+func (s *Service) dismissReport(ctx context.Context, report dbgen.MessageReport, dismissedBy string) error {
+	return s.inTx(ctx, func(qtx *dbgen.Queries) error {
+		if _, err := qtx.LockChannel(ctx, report.ChannelID); err != nil {
+			return fmt.Errorf("lock channel: %w", err)
+		}
+		_, err := qtx.CloseMessageReport(ctx, dbgen.CloseMessageReportParams{
+			ID: report.ID, Status: reportDismissed, ClosedBy: dismissedBy,
+		})
+		// No row: someone closed it in between, which is the same answer.
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("dismiss report: %w", err)
+		}
+		return nil
+	})
 }
 
 // removeReported closes a case as removed and deletes its message, in one

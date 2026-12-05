@@ -98,10 +98,14 @@ func TestE2EReportsPermissions(t *testing.T) {
 	for _, outcome := range []string{"MESSAGE_REPORT_OUTCOME_DISMISS", "MESSAGE_REPORT_OUTCOME_REMOVE"} {
 		site.rpc(dee, chatService+"ResolveMessageReport", map[string]any{"reportId": aboutDee["id"], "outcome": outcome}).expect(t, "not_found")
 	}
-	// A member can't close anything.
+	// A member can't close anything, and is told no more than for an id
+	// that names no case.
 	site.rpc(ada, chatService+"ResolveMessageReport", map[string]any{
 		"reportId": aboutBea["id"], "outcome": "MESSAGE_REPORT_OUTCOME_DISMISS",
-	}).expect(t, "permission_denied")
+	}).expect(t, "not_found")
+	site.rpc(ada, chatService+"ResolveMessageReport", map[string]any{
+		"reportId": "018f0000-0000-7000-8000-000000000000", "outcome": "MESSAGE_REPORT_OUTCOME_DISMISS",
+	}).expect(t, "not_found")
 
 	// Dee removes bea's message: the channel sees an ordinary deletion.
 	site.rpc(dee, chatService+"ResolveMessageReport", map[string]any{
@@ -242,8 +246,9 @@ func TestE2EReportsRateLimit(t *testing.T) {
 	}
 	eleventh := site.send(casey, general, "one more").expect(t, "ok").str("message.id")
 	refused := site.reportMessage(ada, eleventh).expect(t, "resource_exhausted", "too many reports")
-	if refused.header.Get("Retry-After") == "" {
-		t.Errorf("no Retry-After on the refusal")
+	// One report comes back every six minutes.
+	if got := refused.header.Get("Retry-After"); got != "360" {
+		t.Errorf("Retry-After = %q, want 360", got)
 	}
 	// Someone else is not held to ada's count.
 	site.reportMessage(bea, eleventh).expect(t, "ok")
