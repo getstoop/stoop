@@ -39,9 +39,8 @@ import { GalleryMedia, galleryMedia } from "../../../components/Attachments";
 import { EmojiPicker } from "../../../components/EmojiPicker";
 import { GroupCard } from "../../../components/GroupCard";
 import { UserCard } from "../../../components/UserCard";
-import { authorShown } from "../../../core/author";
 import { firstNewMessageId } from "../../../core/grouping";
-import { type MentionMembers, mentionMembers } from "../../../core/mentions";
+import { mentionMembers } from "../../../core/mentions";
 import {
   canDeleteAnyMessage,
   canManageChannels,
@@ -944,7 +943,7 @@ export function MessageList({
           {rows.reporting && (
             <ReportMessageModal
               message={rows.reporting}
-              authorName={reportedName(rows.reporting, membersById)}
+              members={membersById}
               spaceName={spaceForPerms?.name || "this space"}
               onClose={() => rows.setReporting(null)}
             />
@@ -953,12 +952,6 @@ export function MessageList({
       </div>
     </GalleryMedia.Provider>
   );
-}
-
-// The reported message's author as the row names them.
-function reportedName(message: Message, members: MentionMembers): string {
-  const author = authorShown(message.author, members);
-  return author?.displayName || author?.username || "The author";
 }
 
 // Flash a row the view has been brought to.
