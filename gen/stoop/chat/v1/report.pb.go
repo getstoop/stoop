@@ -274,7 +274,8 @@ type MessageReport struct {
 	ChannelId   string                 `protobuf:"bytes,3,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
 	ChannelName string                 `protobuf:"bytes,4,opt,name=channel_name,json=channelName,proto3" json:"channel_name,omitempty"`
 	// The reported message, while it exists and the caller can read its
-	// channel. Empty otherwise: a moderator outside a private channel gets
+	// channel (with a credential that covers messages.read there). Empty
+	// otherwise: a moderator outside a private channel gets
 	// the copy and no way into the channel.
 	MessageId string `protobuf:"bytes,5,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	// Who wrote the message.
