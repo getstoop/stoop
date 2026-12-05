@@ -2,6 +2,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useAuthorShown } from "../../api/authors";
 import { chatClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
 import { Avatar } from "../../components/Avatar";
@@ -9,6 +10,7 @@ import { Field } from "../../components/Field";
 import { Modal } from "../../components/Modal";
 import { PollPreview } from "../../components/PollPreview";
 import { fullDateTime, shortDateTime } from "../../core/dates";
+import type { MentionMembers } from "../../core/mentions";
 import { messagePreview } from "../../core/messagePreview";
 import { isPollRow } from "../../core/polls";
 import {
@@ -31,16 +33,18 @@ import { notice } from "../../stores/dialogs";
 // cannot place it.
 export function ReportMessageModal({
   message,
-  authorName,
+  members,
   spaceName,
   onClose,
 }: {
   message: Message;
-  // The author as the row shows them.
-  authorName: string;
+  // The space's members, so the author is shown as their row shows them.
+  members: MentionMembers;
   spaceName: string;
   onClose: () => void;
 }) {
+  const author = useAuthorShown(message.author, members);
+  const authorName = author?.displayName || author?.username || "The author";
   const formId = useId();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");

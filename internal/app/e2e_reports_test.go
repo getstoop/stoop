@@ -66,6 +66,13 @@ func TestE2EReportsPermissions(t *testing.T) {
 	site.reportMessage(site.pat(ada, "messages.post"), byBea).expect(t, "permission_denied")
 	site.rpc(site.pat(casey, "messages.read"), chatService+"ListMessageReports", map[string]any{"spaceId": stoop}).expect(t, "permission_denied")
 
+	// A token that moderates and does not read lists the copies, with no
+	// message to open.
+	for _, report := range site.reports(site.pat(casey, "messages.moderate"), stoop, false) {
+		if report["snapshotText"] == "" || report["messageId"] != nil || report["currentText"] != nil {
+			t.Errorf("a token without messages.read is shown %v", report)
+		}
+	}
 	// Members can't list or close, the reporter included.
 	for _, member := range []string{ada, bea} {
 		site.rpc(member, chatService+"ListMessageReports", map[string]any{"spaceId": stoop}).expect(t, "permission_denied")
