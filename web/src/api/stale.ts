@@ -19,6 +19,19 @@ export function refetch(queryClient: QueryClient, query: Query) {
   return again();
 }
 
+// Refetches every query under a key, first loads included (refetch).
+export function refetchMatching(
+  queryClient: QueryClient,
+  queryKey: readonly unknown[],
+) {
+  return Promise.all(
+    queryClient
+      .getQueryCache()
+      .findAll({ queryKey })
+      .map((q) => refetch(queryClient, q)),
+  );
+}
+
 // Refetches every query whose data landed before `at`, in-flight ones
 // included. Called when the gateway's Ready arrives: it is sent after the
 // socket is subscribed, so anything fetched earlier may predate an event

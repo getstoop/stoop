@@ -241,3 +241,14 @@
 .dt-detail .report-filings {
   padding: 8px 0;
 }
+
+.reports-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.reports-failed .error {
+  margin: 0;
+}

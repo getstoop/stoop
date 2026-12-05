@@ -7,6 +7,7 @@ import { isOwnSend, withArrival } from "../core/unreads";
 import { ActivityKind } from "../gen/stoop/chat/v1/activity_pb";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Message, MessageAuthor } from "../gen/stoop/chat/v1/message_pb";
+import type { MessageReport } from "../gen/stoop/chat/v1/report_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import {
   type ClientEvent,
@@ -40,7 +41,7 @@ import { socketUrl } from "./origin";
 import { invalidatePins } from "./pins";
 import { myDnd, patchMyDnd } from "./presence";
 import { linkedMessageKey } from "./queries";
-import { refetchOlderThan } from "./stale";
+import { refetch, refetchMatching, refetchOlderThan } from "./stale";
 import {
   applyThreadChanged,
   applyThreadMuted,
@@ -370,6 +371,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // question), and every vote is an update: no refetch for a poll.
       if (!isPollRow(payload.value)) {
         refetchCopy(queryClient, payload.value.channelId, payload.value.id);
+        refetchReportsShowing(queryClient, payload.value.id);
         if (payload.value.spaceId === "") {
           refetchIfPreviewShows(
             queryClient,
@@ -647,13 +649,11 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // A case opened, gained a report or closed. The count is per reader
       // (their own messages are left out), so it comes from the spaces
       // list; the Reports page's lists are asked again if on screen.
-      queryClient.invalidateQueries({ queryKey: ["spaces"] });
-      queryClient.invalidateQueries({
-        queryKey: ["reports", payload.value.spaceId],
-      });
+      refetchMatching(queryClient, ["spaces"]);
+      refetchMatching(queryClient, ["reports", payload.value.spaceId]);
       // A later report refreshes a moderator's activity item and a closed
       // case deletes it, neither with an event of its own.
-      queryClient.invalidateQueries({ queryKey: ["activity"] });
+      refetchMatching(queryClient, ["activity"]);
       break;
     case "spaceDeleted": {
       const id = payload.value.spaceId;
@@ -676,6 +676,19 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
 function fromBlocked(queryClient: QueryClient, message: Message): boolean {
   const blocked = queryClient.getQueryData<MessageAuthor[]>(["blocked"]);
   return !!blocked?.some((user) => user.id === message.author?.id);
+}
+
+// A Reports list holding a case about this message shows its text as it
+// reads now, which an edit changes without a ReportsChanged.
+function refetchReportsShowing(queryClient: QueryClient, messageId: string) {
+  for (const query of queryClient
+    .getQueryCache()
+    .findAll({ queryKey: ["reports"] })) {
+    const reports = query.state.data as MessageReport[] | undefined;
+    if (reports?.some((report) => report.messageId === messageId)) {
+      refetch(queryClient, query);
+    }
+  }
 }
 
 // Kicked from, or lost, the space we're talking in.
