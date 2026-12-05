@@ -79,12 +79,5 @@ SELECT user_id FROM space_members
 WHERE space_id = $1 AND role = 'admin'
 ORDER BY joined_at LIMIT 1;
 
--- ListSpaceModeratorIDs is the members of a space whose role holds
--- messages.moderate: its admins and its owner. A server admin who has not
--- joined is not among them.
--- name: ListSpaceModeratorIDs :many
-SELECT user_id FROM space_members
-WHERE space_id = $1 AND role IN ('admin', 'owner');
-
 -- name: ListOwnedSpaceIDs :many
 SELECT id FROM spaces WHERE owner_id = $1;

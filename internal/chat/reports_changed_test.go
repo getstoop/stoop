@@ -252,3 +252,187 @@ func TestSpaceOpenReportCount(t *testing.T) {
 		}
 	}
 }
+
+// A moderator hears nothing about a case of their own message, as they
+// see nothing of it: not when it is reported, closed, or closed by their
+// own delete. The other moderators hear each.
+func TestReportsChangedLeavesOutTheAuthor(t *testing.T) {
+	fixture := newReportsFixture(t)
+	own := func(person context.Context) *events.Subscription {
+		sub := fixture.bus.Subscribe(events.UserTopic(authctx.UserID(person)))
+		t.Cleanup(sub.Close)
+		return sub
+	}
+	owner, dee := own(fixture.owner), own(fixture.dee)
+	expect := func(after string, wantOwner, wantDee int) {
+		t.Helper()
+		if got := reportsChanged(t, owner, fixture.spaceID); got != wantOwner {
+			t.Errorf("after %s, the owner heard reports_changed %d times, want %d", after, got, wantOwner)
+		}
+		if got := reportsChanged(t, dee, fixture.spaceID); got != wantDee {
+			t.Errorf("after %s, the admin heard reports_changed %d times, want %d", after, got, wantDee)
+		}
+	}
+	deleteThread := func(rootID string) {
+		t.Helper()
+		if _, err := fixture.svc.DeleteThread(fixture.owner, connect.NewRequest(&chatv1.DeleteThreadRequest{MessageId: rootID})); err != nil {
+			t.Fatalf("delete thread: %v", err)
+		}
+	}
+
+	dismissed := fixture.send(fixture.dee, "an admin's joke", "")
+	fixture.mustReport(fixture.ada, dismissed)
+	expect("the admin's message being reported", 1, 0)
+	fixture.mustReport(fixture.cal, dismissed)
+	expect("a second report of it", 1, 0)
+	if err := fixture.resolve(fixture.owner, fixture.list(fixture.owner, false)[0].Id, dismiss); err != nil {
+		t.Fatal(err)
+	}
+	expect("its dismissal", 1, 0)
+
+	removed := fixture.send(fixture.dee, "another", "")
+	fixture.mustReport(fixture.ada, removed)
+	if err := fixture.resolve(fixture.owner, fixture.list(fixture.owner, false)[0].Id, remove); err != nil {
+		t.Fatal(err)
+	}
+	expect("its report and removal", 2, 0)
+
+	retracted := fixture.send(fixture.dee, "never mind", "")
+	fixture.mustReport(fixture.ada, retracted)
+	if _, err := fixture.svc.DeleteMessage(fixture.dee, connect.NewRequest(&chatv1.DeleteMessageRequest{MessageId: retracted})); err != nil {
+		t.Fatal(err)
+	}
+	expect("the admin deleting their own reported message", 2, 0)
+
+	// A thread whose reported messages are all the admin's.
+	theirs := fixture.send(fixture.dee, "a root", "")
+	theirReply := fixture.send(fixture.dee, "a reply", theirs)
+	fixture.mustReport(fixture.ada, theirs)
+	fixture.mustReport(fixture.ada, theirReply)
+	deleteThread(theirs)
+	expect("a thread of only the admin's reported messages going", 3, 0)
+
+	// One with someone else's too: that case is theirs to hear about.
+	mixed := fixture.send(fixture.dee, "another root", "")
+	othersReply := fixture.send(fixture.bea, "a reply", mixed)
+	fixture.mustReport(fixture.ada, mixed)
+	expect("the admin's root being reported", 1, 0)
+	fixture.mustReport(fixture.ada, othersReply)
+	expect("a member's reply being reported", 1, 1)
+	deleteThread(mixed)
+	expect("a thread with both going", 1, 1)
+}
+
+// A server admin who joined the space as a member moderates it, so they
+// hear reports_changed like its admins.
+func TestReportsChangedReachesAServerAdminWhoJoined(t *testing.T) {
+	fixture := newReportsFixture(t)
+	serverAdmin := newUser(t, fixture.pool, "root", authctx.RoleAdmin)
+	if _, err := fixture.svc.JoinSpace(serverAdmin, connect.NewRequest(&chatv1.JoinSpaceRequest{SpaceId: fixture.spaceID})); err != nil {
+		t.Fatalf("join: %v", err)
+	}
+	member, err := fixture.svc.GetMember(serverAdmin, connect.NewRequest(&chatv1.GetMemberRequest{
+		SpaceId: fixture.spaceID, UserId: authctx.UserID(serverAdmin),
+	}))
+	if err != nil || member.Msg.Member.Role != chatv1.SpaceRole_SPACE_ROLE_MEMBER {
+		t.Fatalf("the server admin joined as %v (%v), want a member", member.Msg.GetMember().GetRole(), err)
+	}
+	sub := fixture.bus.Subscribe(events.UserTopic(authctx.UserID(serverAdmin)))
+	defer sub.Close()
+
+	fixture.mustReport(fixture.ada, fixture.send(fixture.bea, "buy my coins", ""))
+	if got := reportsChanged(t, sub, fixture.spaceID); got != 1 {
+		t.Errorf("a server admin in the space heard reports_changed %d times, want 1", got)
+	}
+	moderators, err := fixture.svc.ReportModerators(context.Background(), fixture.spaceID, authctx.UserID(fixture.dee))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{authctx.UserID(fixture.owner): true, authctx.UserID(serverAdmin): true}
+	if len(moderators) != len(want) {
+		t.Fatalf("moderators without the admin = %v, want the owner and the server admin", moderators)
+	}
+	for _, id := range moderators {
+		if !want[id] {
+			t.Errorf("moderators include %s", id)
+		}
+	}
+}
+
+// Deleting a channel takes its cases with it, so the moderators are told
+// to count again when open ones went.
+func TestReportsChangedOnChannelDelete(t *testing.T) {
+	fixture := newReportsFixture(t)
+	serverAdmin := newUser(t, fixture.pool, "root", authctx.RoleAdmin)
+	channel := func(name string) string {
+		t.Helper()
+		res, err := fixture.svc.CreateChannel(fixture.owner, connect.NewRequest(&chatv1.CreateChannelRequest{
+			SpaceId: fixture.spaceID, Name: name, Kind: chatv1.ChannelKind_CHANNEL_KIND_TEXT,
+		}))
+		if err != nil {
+			t.Fatalf("create channel: %v", err)
+		}
+		return res.Msg.Channel.Id
+	}
+	remove := func(channelID string) {
+		t.Helper()
+		if _, err := fixture.svc.DeleteChannel(fixture.owner, connect.NewRequest(&chatv1.DeleteChannelRequest{ChannelId: channelID})); err != nil {
+			t.Fatalf("delete channel: %v", err)
+		}
+	}
+	reported, closedOnly, quiet := channel("reported"), channel("closed-only"), channel("quiet")
+	post := func(channelID, content string) string {
+		t.Helper()
+		res, err := fixture.svc.SendMessage(fixture.bea, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: content}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Message.Id
+	}
+	fixture.mustReport(fixture.ada, post(closedOnly, "a bad joke"))
+	if err := fixture.resolve(fixture.owner, fixture.list(fixture.owner, false)[0].Id, dismiss); err != nil {
+		t.Fatal(err)
+	}
+	fixture.mustReport(fixture.ada, post(reported, "buy my coins"))
+	post(quiet, "hello")
+	listeners := fixture.listen(serverAdmin)
+
+	remove(quiet)
+	listeners.expect(t, fixture.spaceID, 0, "deleting a channel with no reports")
+	remove(closedOnly)
+	listeners.expect(t, fixture.spaceID, 0, "deleting a channel with only closed cases")
+	remove(reported)
+	listeners.expect(t, fixture.spaceID, 1, "deleting a channel with an open case")
+
+	res, err := fixture.svc.GetSpace(fixture.owner, connect.NewRequest(&chatv1.GetSpaceRequest{SpaceId: fixture.spaceID}))
+	if err != nil || res.Msg.Space.OpenReportCount != 0 {
+		t.Errorf("open reports after the delete = %d (%v), want 0", res.Msg.GetSpace().GetOpenReportCount(), err)
+	}
+}
+
+// A credential that withholds messages.moderate gets no count, as it
+// gets no list.
+func TestSpaceOpenReportCountNeedsTheCredential(t *testing.T) {
+	fixture := newReportsFixture(t)
+	fixture.mustReport(fixture.ada, fixture.send(fixture.bea, "buy my coins", ""))
+	token := func(grants ...authctx.Action) context.Context {
+		return authctx.WithIdentity(context.Background(), authctx.Identity{
+			UserID: authctx.UserID(fixture.owner), Role: authctx.RoleMember,
+			Credential: authctx.Credential{ID: "token", Kind: authctx.CredentialPersonalToken, Grants: grants},
+		})
+	}
+	count := func(person context.Context) int32 {
+		t.Helper()
+		res, err := fixture.svc.GetSpace(person, connect.NewRequest(&chatv1.GetSpaceRequest{SpaceId: fixture.spaceID}))
+		if err != nil {
+			t.Fatalf("get space: %v", err)
+		}
+		return res.Msg.Space.OpenReportCount
+	}
+	if got := count(token(authctx.SpaceRead, authctx.MessagesRead)); got != 0 {
+		t.Errorf("a read-only token of the owner's counts %d, want 0", got)
+	}
+	if got := count(token(authctx.SpaceRead, authctx.MessagesModerate)); got != 1 {
+		t.Errorf("a token with messages.moderate counts %d, want 1", got)
+	}
+}

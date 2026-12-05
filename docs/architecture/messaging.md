@@ -2188,11 +2188,15 @@ Built: the server side. The web and mobile screens are not.
   `GetSpace` fill it, as they do the caller's other counts; a broadcast
   and the answer to a change leave it zero.
 - **Realtime.** `ReportsChanged` carries the space's id and nothing
-  else, to the own topic of each member of the space who is an admin or
-  the owner, when a case opens, gains a filing or closes
-  ([realtime.md](realtime.md#serverevent)). It is published after the
-  commit, and not at all for a call that changed nothing. Clients
-  refetch their spaces for the count and the list if it is on screen.
+  else, to the own topic of each member who moderates the space
+  (`ReportModerators`: its admins, its owner and a server admin who
+  joined), when a case opens, gains a filing or closes
+  ([realtime.md](realtime.md#serverevent)). Whoever wrote the reported
+  message is left out ([permissions.md](permissions.md#reports)). It is
+  published after the commit, and not at all for a call that changed
+  nothing. Deleting a channel takes its cases by cascade and publishes
+  it when open ones went, so the count is asked again. Clients refetch
+  their spaces for the count and the list if it is on screen.
 - **Account deletion** deletes the reports a person filed; the cases
   stay, and one left with no filings still shows, with no reporter. A
   kick, a ban or leaving changes nothing: a filing and an author

@@ -307,34 +307,6 @@ func (q *Queries) ListSpaceMembers(ctx context.Context, spaceID string) ([]Space
 	return items, nil
 }
 
-const listSpaceModeratorIDs = `-- name: ListSpaceModeratorIDs :many
-SELECT user_id FROM space_members
-WHERE space_id = $1 AND role IN ('admin', 'owner')
-`
-
-// ListSpaceModeratorIDs is the members of a space whose role holds
-// messages.moderate: its admins and its owner. A server admin who has not
-// joined is not among them.
-func (q *Queries) ListSpaceModeratorIDs(ctx context.Context, spaceID string) ([]string, error) {
-	rows, err := q.db.Query(ctx, listSpaceModeratorIDs, spaceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var user_id string
-		if err := rows.Scan(&user_id); err != nil {
-			return nil, err
-		}
-		items = append(items, user_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const lockSpaceMember = `-- name: LockSpaceMember :one
 SELECT user_id FROM space_members WHERE space_id = $1 AND user_id = $2 FOR UPDATE
 `

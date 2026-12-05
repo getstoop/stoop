@@ -31,11 +31,20 @@ WHERE id = sqlc.arg(id) AND status = 1
 RETURNING *;
 
 -- CloseReportsOfDeletedMessages closes the open cases about messages
--- being deleted, as removed (2) by whoever deleted them, and counts them.
--- Run by the tombstone path, under the channel row.
--- name: CloseReportsOfDeletedMessages :execrows
+-- being deleted, as removed (2) by whoever deleted them, and returns the
+-- author of each case's message, one row per case closed. Run by the
+-- tombstone path, under the channel row.
+-- name: CloseReportsOfDeletedMessages :many
 UPDATE message_reports SET status = 2, closed_by = sqlc.arg(closed_by)::uuid, closed_at = now()
-WHERE message_id = ANY(sqlc.arg(message_ids)::uuid[]) AND status = 1;
+WHERE message_id = ANY(sqlc.arg(message_ids)::uuid[]) AND status = 1
+RETURNING author_id;
+
+-- ListOpenReportAuthorsInChannel is the author of each open case's
+-- message in a channel, one row per case, read before the channel's
+-- delete takes the cases with it. No index leads with channel_id: the
+-- table is small (data.md).
+-- name: ListOpenReportAuthorsInChannel :many
+SELECT author_id FROM message_reports WHERE channel_id = $1 AND status = 1;
 
 -- ListMessageReports is a page of a space's cases for a moderator, newest
 -- first, without the cases about the viewer's own messages. It reads the
@@ -82,7 +91,8 @@ GROUP BY space_id;
 -- BlankSweptMessageReports empties the copy a case keeps of a message the
 -- retention sweep has hard-deleted (message_id went null by its foreign
 -- key), so the text and file names do not outlive the retention period.
--- Run by the sweep in the channel's transaction.
+-- Run by the sweep in the channel's transaction. No index leads with
+-- channel_id: the table is small (data.md).
 -- name: BlankSweptMessageReports :exec
 UPDATE message_reports SET snapshot_text = '', snapshot_files = '{}'
 WHERE channel_id = $1 AND message_id IS NULL

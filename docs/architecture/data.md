@@ -324,7 +324,10 @@ NULL` for the foreign key, for cases of any status
 ([below](#foreign-keys)); and `(space_id, status, id DESC)` for a
 space's queue and its open count. `closed_at` has no index: the hourly
 sweep of cases closed 90 days ago reads a table that holds only the
-open cases and the last 90 days of closed ones.
+open cases and the last 90 days of closed ones. Nor does an index lead
+with `channel_id`: the retention sweep's emptying of the copies in a
+channel, and a channel delete's read of its open cases, scan the same
+small table.
 
 **`message_report_filings`** — `(report_id, reporter_id)`, the primary
 key, so one person reports a message once, with `reason` (1 to 5,

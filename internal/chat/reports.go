@@ -141,7 +141,7 @@ func (s *Service) ReportMessage(ctx context.Context, req *connect.Request[chatv1
 		return nil, err
 	}
 	if opened || filed {
-		s.publishReportsChanged(ctx, *channel.SpaceID)
+		s.publishReportsChanged(ctx, *channel.SpaceID, msg.AuthorID)
 	}
 	return connect.NewResponse(&chatv1.ReportMessageResponse{}), nil
 }
@@ -216,27 +216,94 @@ func (s *Service) attachmentNames(ctx context.Context, messageID string) ([]stri
 	return names, nil
 }
 
+// reportsChange is what a write did to a space's open cases, for
+// reports_changed once it has committed: whether any case changed, and
+// the one person who wrote every message concerned, "" when they are by
+// several people or the author is not known.
+type reportsChange struct {
+	changed    bool
+	soleAuthor string
+}
+
+// changeToCases is the reportsChange for cases about messages by these
+// authors, one entry per case.
+func changeToCases(authors []*string) reportsChange {
+	change := reportsChange{changed: len(authors) > 0}
+	for index, author := range authors {
+		if author == nil || (index > 0 && *author != change.soleAuthor) {
+			change.soleAuthor = ""
+			return change
+		}
+		change.soleAuthor = *author
+	}
+	return change
+}
+
+// reportedAuthor is who wrote a case's message, "" once their row is gone.
+func reportedAuthor(report dbgen.MessageReport) string {
+	if report.AuthorID == nil {
+		return ""
+	}
+	return *report.AuthorID
+}
+
 // closeReportsOfDeleted closes the open cases about messages the tombstone
-// path is deleting, as removed by whoever deleted them, and says whether
-// any closed, for the caller to publish reports_changed once it has
+// path is deleting, as removed by whoever deleted them, and says what
+// closed, for the caller to publish reports_changed once it has
 // committed. The caller holds the channel row.
-func closeReportsOfDeleted(ctx context.Context, qtx *dbgen.Queries, messageIDs []string, deletedBy string) (bool, error) {
-	closed, err := qtx.CloseReportsOfDeletedMessages(ctx, dbgen.CloseReportsOfDeletedMessagesParams{
+func closeReportsOfDeleted(ctx context.Context, qtx *dbgen.Queries, messageIDs []string, deletedBy string) (reportsChange, error) {
+	authors, err := qtx.CloseReportsOfDeletedMessages(ctx, dbgen.CloseReportsOfDeletedMessagesParams{
 		MessageIds: messageIDs, ClosedBy: deletedBy,
 	})
 	if err != nil {
-		return false, fmt.Errorf("close reports: %w", err)
+		return reportsChange{}, fmt.Errorf("close reports: %w", err)
 	}
-	return closed > 0, nil
+	return changeToCases(authors), nil
+}
+
+// ReportModerators is who reviews a space's reports and hears about
+// them: its members who hold messages.moderate, which is its admins, its
+// owner and any member who is a server admin, without the ids in except.
+// A server admin who has not joined is not among them, as with every
+// other event of a space.
+func (s *Service) ReportModerators(ctx context.Context, spaceID string, except ...string) ([]string, error) {
+	members, err := s.q.ListSpaceMembers(ctx, spaceID)
+	if err != nil {
+		return nil, fmt.Errorf("list members: %w", err)
+	}
+	var moderators, plain []string
+	for _, member := range members {
+		switch {
+		case slices.Contains(except, member.UserID):
+		case Role(member.Role) == RoleMember:
+			plain = append(plain, member.UserID)
+		default:
+			moderators = append(moderators, member.UserID)
+		}
+	}
+	// A server admin holds admin in a space they joined as a member.
+	users, err := s.usersByID(ctx, plain)
+	if err != nil {
+		return nil, fmt.Errorf("resolve members: %w", err)
+	}
+	for _, id := range plain {
+		if users[id].InstanceAdmin {
+			moderators = append(moderators, id)
+		}
+	}
+	return moderators, nil
 }
 
 // publishReportsChanged tells the space's moderators that its reports
 // changed: a case opened, gained a filing or closed. It goes to the own
-// topic of each member who is an admin or the owner and never to the
-// space's, which every member hears. It carries no count, since each
-// moderator's leaves out their own messages. Called after the commit.
-func (s *Service) publishReportsChanged(ctx context.Context, spaceID string) {
-	moderators, err := s.q.ListSpaceModeratorIDs(ctx, spaceID)
+// topic of each of them and never to the space's, which every member
+// hears. author is who wrote the reported message, or every message
+// concerned ("" when there is no one such person): they are left out,
+// since a moderator sees nothing of a case about their own message. It
+// carries no count, since each moderator's leaves out their own
+// messages. Called after the commit.
+func (s *Service) publishReportsChanged(ctx context.Context, spaceID, author string) {
+	moderators, err := s.ReportModerators(ctx, spaceID, author)
 	if err != nil {
 		slog.Default().Warn("could not list a space's moderators for an event", "space_id", spaceID, "err", err)
 		return
@@ -436,7 +503,7 @@ func (s *Service) dismissReport(ctx context.Context, report dbgen.MessageReport,
 		return err
 	}
 	if closed {
-		s.publishReportsChanged(ctx, report.SpaceID)
+		s.publishReportsChanged(ctx, report.SpaceID, reportedAuthor(report))
 	}
 	return nil
 }
@@ -502,6 +569,6 @@ func (s *Service) removeReported(ctx context.Context, report dbgen.MessageReport
 		s.deleteMessageFiles(ctx, fileIDs)
 		s.publishTombstone(ctx, msg, channel, result)
 	}
-	s.publishReportsChanged(ctx, report.SpaceID)
+	s.publishReportsChanged(ctx, report.SpaceID, reportedAuthor(report))
 	return nil
 }

@@ -47,7 +47,8 @@ WHERE channel_id = $1 AND message_id IS NULL
 // BlankSweptMessageReports empties the copy a case keeps of a message the
 // retention sweep has hard-deleted (message_id went null by its foreign
 // key), so the text and file names do not outlive the retention period.
-// Run by the sweep in the channel's transaction.
+// Run by the sweep in the channel's transaction. No index leads with
+// channel_id: the table is small (data.md).
 func (q *Queries) BlankSweptMessageReports(ctx context.Context, channelID string) error {
 	_, err := q.db.Exec(ctx, blankSweptMessageReports, channelID)
 	return err
@@ -87,9 +88,10 @@ func (q *Queries) CloseMessageReport(ctx context.Context, arg CloseMessageReport
 	return i, err
 }
 
-const closeReportsOfDeletedMessages = `-- name: CloseReportsOfDeletedMessages :execrows
+const closeReportsOfDeletedMessages = `-- name: CloseReportsOfDeletedMessages :many
 UPDATE message_reports SET status = 2, closed_by = $1::uuid, closed_at = now()
 WHERE message_id = ANY($2::uuid[]) AND status = 1
+RETURNING author_id
 `
 
 type CloseReportsOfDeletedMessagesParams struct {
@@ -98,14 +100,27 @@ type CloseReportsOfDeletedMessagesParams struct {
 }
 
 // CloseReportsOfDeletedMessages closes the open cases about messages
-// being deleted, as removed (2) by whoever deleted them, and counts them.
-// Run by the tombstone path, under the channel row.
-func (q *Queries) CloseReportsOfDeletedMessages(ctx context.Context, arg CloseReportsOfDeletedMessagesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, closeReportsOfDeletedMessages, arg.ClosedBy, arg.MessageIds)
+// being deleted, as removed (2) by whoever deleted them, and returns the
+// author of each case's message, one row per case closed. Run by the
+// tombstone path, under the channel row.
+func (q *Queries) CloseReportsOfDeletedMessages(ctx context.Context, arg CloseReportsOfDeletedMessagesParams) ([]*string, error) {
+	rows, err := q.db.Query(ctx, closeReportsOfDeletedMessages, arg.ClosedBy, arg.MessageIds)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	var items []*string
+	for rows.Next() {
+		var author_id *string
+		if err := rows.Scan(&author_id); err != nil {
+			return nil, err
+		}
+		items = append(items, author_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countOpenMessageReports = `-- name: CountOpenMessageReports :many
@@ -315,6 +330,34 @@ func (q *Queries) ListMessageReports(ctx context.Context, arg ListMessageReports
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOpenReportAuthorsInChannel = `-- name: ListOpenReportAuthorsInChannel :many
+SELECT author_id FROM message_reports WHERE channel_id = $1 AND status = 1
+`
+
+// ListOpenReportAuthorsInChannel is the author of each open case's
+// message in a channel, one row per case, read before the channel's
+// delete takes the cases with it. No index leads with channel_id: the
+// table is small (data.md).
+func (q *Queries) ListOpenReportAuthorsInChannel(ctx context.Context, channelID string) ([]*string, error) {
+	rows, err := q.db.Query(ctx, listOpenReportAuthorsInChannel, channelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []*string
+	for rows.Next() {
+		var author_id *string
+		if err := rows.Scan(&author_id); err != nil {
+			return nil, err
+		}
+		items = append(items, author_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

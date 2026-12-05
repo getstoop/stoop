@@ -102,14 +102,14 @@ func (s *Service) publishRemoved(ctx context.Context, channel dbgen.Channel, row
 // tombstoned is what deleting one message did, for the events that follow
 // the commit: its position, whether a root is kept as a placeholder (its
 // thread has live replies), what a reply's delete did to its thread, the
-// rows about a top-level message that went with it, and whether an open
-// report of it closed.
+// rows about a top-level message that went with it, and what it did to an
+// open report of it.
 type tombstoned struct {
-	seq          int64
-	placeholder  bool
-	reply        replyTombstone
-	about        []removedRow
-	reportClosed bool
+	seq         int64
+	placeholder bool
+	reply       replyTombstone
+	about       []removedRow
+	reports     reportsChange
 }
 
 // tombstoneMessage deletes one message, in the channel's transaction, and
@@ -134,8 +134,8 @@ func (s *Service) tombstoneMessage(ctx context.Context, msg messageRow, channel 
 	}
 	s.deleteMessageFiles(ctx, fileIDs)
 	s.publishTombstone(ctx, msg, channel, done)
-	if done.reportClosed {
-		s.publishReportsChanged(ctx, spaceOf(channel))
+	if done.reports.changed {
+		s.publishReportsChanged(ctx, spaceOf(channel), done.reports.soleAuthor)
 	}
 	return nil
 }
@@ -155,7 +155,7 @@ func tombstoneLocked(ctx context.Context, qtx *dbgen.Queries, msg messageRow, de
 	if err != nil {
 		return done, err
 	}
-	done.reportClosed, err = closeReportsOfDeleted(ctx, qtx, []string{msg.ID}, deletedBy)
+	done.reports, err = closeReportsOfDeleted(ctx, qtx, []string{msg.ID}, deletedBy)
 	return done, err
 }
 
@@ -296,11 +296,11 @@ func hideRoot(ctx context.Context, qtx *dbgen.Queries, channelID, rootID string)
 
 // threadTombstone is what Delete thread did, for the events that follow
 // the commit: the root's position, its pin rows that went with it, and
-// whether an open report of the root or a reply closed.
+// what it did to the open reports of the root and the replies.
 type threadTombstone struct {
-	rootSeq      int64
-	pinRows      []removedRow
-	reportClosed bool
+	rootSeq int64
+	pinRows []removedRow
+	reports reportsChange
 }
 
 // tombstoneThread is Delete thread's transaction: every live reply and
@@ -309,7 +309,7 @@ type threadTombstone struct {
 // placeholder already is only stamped, since it vanishes; its pin rows
 // usually went when it became one, and any still live go now. Open
 // reports of the rows close as removed by deletedBy. It returns the
-// root's position, the pin rows and whether a report closed.
+// root's position, the pin rows and the reports that closed.
 func tombstoneThread(ctx context.Context, qtx *dbgen.Queries, channelID string, root messageRow, deletedBy string) (threadTombstone, error) {
 	var out threadTombstone
 	if _, err := qtx.LockChannel(ctx, channelID); err != nil {
@@ -335,7 +335,7 @@ func tombstoneThread(ctx context.Context, qtx *dbgen.Queries, channelID string, 
 	if err != nil {
 		return out, err
 	}
-	if out.reportClosed, err = closeReportsOfDeleted(ctx, qtx, append(replies, root.ID), deletedBy); err != nil {
+	if out.reports, err = closeReportsOfDeleted(ctx, qtx, append(replies, root.ID), deletedBy); err != nil {
 		return out, err
 	}
 	if out.pinRows, err = removeRowsAbout(ctx, qtx, channelID, root.ID); err != nil {

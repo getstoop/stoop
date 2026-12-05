@@ -229,10 +229,16 @@ admins, and a server admin acting on the space
 - **The count is the caller's own.** `Space.open_report_count` is filled
   only when the caller's `my_permissions` holds `messages.moderate`, so
   a credential that withholds the action gets zero as a member does.
-- **`ReportsChanged` goes to members only.** It is published to each
-  admin's and the owner's own topic. A server admin who has not joined
-  the space hears nothing, as with every other event of a space, and
-  reads the count from `ListSpaces` with `all`.
+- **`ReportsChanged` goes to the moderators who are members.** It is
+  published to the own topic of each admin, the owner, and a server
+  admin who joined the space as a member (`ReportModerators`). A server
+  admin who has not joined hears nothing, as with every other event of a
+  space, and reads the count from `ListSpaces` with `all`.
+- **And never to the author.** A moderator who wrote the reported
+  message is not sent the event, when it is reported or when the case
+  closes, their own delete included. When one delete closes several
+  cases (a thread, a channel), a moderator is left out only if every
+  one of those messages is theirs.
 
 ### Enforcement
 

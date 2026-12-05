@@ -172,8 +172,8 @@ func (s *Service) DeleteThread(ctx context.Context, req *connect.Request[chatv1.
 	s.deleteMessageFiles(ctx, fileIDs)
 	s.publishChannel(ctx, channel, messageDeleted(root.ID, channel, "", done.rootSeq))
 	s.publishRemoved(ctx, channel, done.pinRows)
-	if done.reportClosed {
-		s.publishReportsChanged(ctx, spaceOf(channel))
+	if done.reports.changed {
+		s.publishReportsChanged(ctx, spaceOf(channel), done.reports.soleAuthor)
 	}
 	return connect.NewResponse(&chatv1.DeleteThreadResponse{}), nil
 }

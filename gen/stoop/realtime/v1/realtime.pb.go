@@ -2788,10 +2788,13 @@ func (x *GroupsChanged) GetSpaceId() string {
 }
 
 // ReportsChanged is delivered on the personal topic of each member of the
-// space whose role is admin or owner, never to the space, when a report of
-// a message opens, gains another person's report, or closes. It carries
-// no count, since the count differs per moderator: clients refetch their
-// spaces for Space.open_report_count, and the list if they are showing it.
+// space who moderates it (its admins, its owner, and a server admin who
+// has joined), never to the space, when a report of a message opens,
+// gains another person's report, or closes, and when a channel's delete
+// takes open reports with it. Whoever wrote the reported message is not
+// sent it. It carries no count, since the count differs per moderator:
+// clients refetch their spaces for Space.open_report_count, and the list
+// if they are showing it.
 type ReportsChanged struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
