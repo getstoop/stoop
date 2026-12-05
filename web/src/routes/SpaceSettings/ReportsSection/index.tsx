@@ -6,6 +6,7 @@ import { chatClient } from "../../../api/clients";
 import { errorText } from "../../../api/errors";
 import { useChannels, useMe, useMembers } from "../../../api/queries";
 import { messageSearch } from "../../../api/shareLinks";
+import { refetchMatching } from "../../../api/stale";
 import { mentionMembers } from "../../../core/mentions";
 import { canDeleteAnyMessage } from "../../../core/permissions";
 import { reportOutsideChannel } from "../../../core/reports";
@@ -39,7 +40,11 @@ export function ReportsSection({ space }: { space: Space }) {
   const navigate = useNavigate();
   const [closed, setClosed] = useState(false);
   const moderates = canDeleteAnyMessage(space);
-  const { data: reports } = useQuery({
+  const {
+    data: reports,
+    error: listError,
+    refetch: retry,
+  } = useQuery({
     queryKey: [...reportsKey(space.id), closed ? "closed" : "open"],
     queryFn: async () =>
       (
@@ -93,8 +98,8 @@ export function ReportsSection({ space }: { space: Space }) {
     // The count on the nav and the space menu, and both lists: after a
     // failure too, since the case may have closed or gone meanwhile.
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["spaces"] }),
-      queryClient.invalidateQueries({ queryKey: reportsKey(space.id) }),
+      refetchMatching(queryClient, ["spaces"]),
+      refetchMatching(queryClient, reportsKey(space.id)),
     ]);
     setBusy((ids) => {
       const next = new Set(ids);
@@ -132,7 +137,16 @@ export function ReportsSection({ space }: { space: Space }) {
           Closed
         </button>
       </div>
-      {closed ? (
+      {listError && !reports ? (
+        <div className="reports-failed">
+          <p className="error" role="alert">
+            Couldn't load the reports: {errorText(listError)}
+          </p>
+          <button type="button" className="chip" onClick={() => retry()}>
+            Try again
+          </button>
+        </div>
+      ) : closed ? (
         <>
           <ClosedReports reports={reports} />
           {reports?.length === PAGE && <LatestOnly />}

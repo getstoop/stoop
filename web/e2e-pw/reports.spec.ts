@@ -269,10 +269,20 @@ test("dismiss a report and keep the message", async ({ browser }) => {
   await gotoShared(A, `/s/${space.id}/settings?tab=reports`);
   const card = A.locator(".report-card");
   await expect(card).toHaveCount(1);
+  // The author edits it while the queue is open: the card shows both.
+  await rpc(
+    "EditMessage",
+    { messageId, content: "Tickets all gone, thanks" },
+    tokens.bea,
+  );
+  await expect(card.locator(".report-copy")).toHaveCount(2);
+  await expect(card.locator(".report-copy").nth(1)).toContainText(
+    "Tickets all gone, thanks",
+  );
   // View in channel opens the channel at the message.
   await card.getByRole("button", { name: "View in channel" }).click();
   await expect(A).toHaveURL(new RegExp(`/c/${channels.general}`));
-  await expect(rowByText(A, "Concert tickets")).toHaveCount(1);
+  await expect(rowByText(A, "Tickets all gone")).toHaveCount(1);
   await gotoShared(A, `/s/${space.id}/settings?tab=reports`);
   await card.getByRole("button", { name: "Dismiss" }).click();
   await expect(card).toHaveCount(0);
@@ -292,7 +302,7 @@ test("dismiss a report and keep the message", async ({ browser }) => {
   await signIn(C, tokens.cal);
   await gotoShared(C, `/s/${space.id}/c/${channels.general}`);
   await expect(
-    rowByText(C, "Concert tickets"),
+    rowByText(C, "Tickets all gone"),
     "the message stays in the channel",
   ).toHaveCount(1);
 });
