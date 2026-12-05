@@ -4,6 +4,7 @@ import {
   expect,
   pastGate,
   reload,
+  setServerContact,
   skipReachability,
   test,
 } from "./lib";
@@ -51,6 +52,7 @@ test("registration policy, invites and accounts", async ({ browser }) => {
     A.locator('a[aria-label="Server admin"]'),
     "admin sees the Server admin pill",
   ).toBeVisible();
+  await setServerContact(A);
 
   // Default policy is invite: an anonymous visitor must supply a code.
   const B = await (await browser.newContext()).newPage();

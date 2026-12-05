@@ -57,6 +57,9 @@ A change reaches a tab that is already open when the person comes back to
 it, or when its connection to the server is re-established. Nobody has to
 reload.
 
+The server's contact is not among them. It is shown only to people who
+are signed in ([Who can create accounts](#who-can-create-accounts)).
+
 ## Keeping people out
 
 Two tools, at two levels:
@@ -82,6 +85,17 @@ during setup, is exempt and becomes the server admin). The admin can change
 this at runtime under **Server admin**: *Invite only*,
 *Open*, or *Closed* (admin-created accounts only). `STOOP_REGISTRATION=open|invite|closed`
 only seeds the initial value on first boot.
+
+**New people cannot join until the server has a contact.** The contact
+is how a member reaches whoever runs the server: a link that starts with
+`https://` (a form, for example) or one email address. Until one is set,
+the first account is the only one the server will create. Everyone else
+is told "This server isn't accepting new accounts yet.", whether they
+come with an invite, by open registration or through a login provider,
+and an admin cannot create accounts for them either. People who already
+have accounts are not affected. Once set, the contact can be changed but
+not removed. It is shown only to signed-in members, never on the login
+page or to anyone who has not signed in.
 
 An invite link works for newcomers and existing accounts alike: the
 landing page asks "new here, or already have an account?", and someone

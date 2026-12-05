@@ -5,6 +5,7 @@ import {
   pastGate,
   reload,
   say,
+  setServerContact,
   test,
 } from "./lib";
 
@@ -252,6 +253,10 @@ test("the first-run wizard and the first invited member", async ({
   await expect(setupInvite, "setup invite listed").toHaveCount(1);
   await expect(setupInvite.locator("td").nth(3), "unused").toHaveText("0");
   await A.getByRole("link", { name: "Back to space" }).click();
+
+  // The wizard does not ask for the server's contact yet, and nobody
+  // else can sign up until it has one.
+  await setServerContact(A);
 
   // Once set up: /setup bounces to /login, and so does / for a visitor.
   const B = await (await browser.newContext()).newPage();

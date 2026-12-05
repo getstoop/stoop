@@ -146,6 +146,25 @@ export async function signIn(page: Page, token: string, path = "/") {
   await live(page);
 }
 
+// Gives the server a contact, as the admin signed in on page. Until it
+// has one, the first account is the only one the server will create.
+// seed() does this itself; a spec that makes its admin through the setup
+// wizard calls this before anyone else signs up.
+export async function setServerContact(page: Page) {
+  const status = await page.evaluate(async () => {
+    const response = await fetch(
+      "/stoop.instance.v1.InstanceService/UpdateSettings",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ instanceContact: "admin@stoop.test" }),
+      },
+    );
+    return response.status;
+  });
+  expect(status, "the admin sets the server's contact").toBe(200);
+}
+
 // Whether this server has voice, asked of the server itself: the
 // signalling proxy is the one voice route without a session on it, and it
 // answers 503 while voice is off or LiveKit is unconfigured.

@@ -204,6 +204,16 @@ function wipe() {
   }
 }
 
+// Until the server has a contact, the first account is the only one it
+// will create.
+async function ensureContact(adminToken) {
+  const { contact } = await rpc(
+    "instance.v1.InstanceService/GetInstanceContact", {}, adminToken);
+  if (contact) return;
+  await rpc("instance.v1.InstanceService/UpdateSettings",
+    { instanceContact: `${ADMIN}@stoop.test` }, adminToken);
+}
+
 async function seedUsers(users, ids = {}, tokens = {}) {
   for (const user of users) {
     // Every account after the first is created by the admin, which the
@@ -214,6 +224,7 @@ async function seedUsers(users, ids = {}, tokens = {}) {
       { username: user.username, password: PASSWORD });
     ids[user.username] = login.user.id;
     tokens[user.username] = login.token;
+    if (user.username === ADMIN) await ensureContact(login.token);
     await rpc("auth.v1.AuthService/UpdateProfile", {
       displayName: user.name,
       pronouns: user.pronouns ?? "",
@@ -278,6 +289,7 @@ async function appendExtras() {
   const present = new Set(members.map((m) => m.username));
   const missing = EXTRAS.filter((u) => !present.has(u.username));
   console.log(`adding ${missing.length} extras to ${stoop.name}…`);
+  await ensureContact(admin.token);
   const { ids, tokens } = await seedUsers(missing, {}, { [ADMIN]: admin.token });
   for (const user of missing) {
     await rpc("chat.v1.ChatService/AddMember",

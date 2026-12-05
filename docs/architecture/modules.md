@@ -109,6 +109,7 @@ rather than by what the provider happens to expose, and it stays small.
 | `chat` | `PreviewImages` | files | Store a fetched preview image as a file. |
 | `chat` | `VoiceRooms` | voice | Clear a voice room when its channel or space goes, or a member is removed. |
 | `auth` | `RegistrationPolicy` | instance | May this registration proceed? |
+| `auth` | `ServerContact` | instance | The server's contact; while there is none, only the first account is created. |
 | `auth` | `InviteRedeemer` | chat | Validate a code before creating an account; redeem it after. |
 | `auth` | `ProviderSource` | instance | The effective OIDC provider config and its exact callback URL. |
 | `auth` | `PasswordPolicy` | instance | Whether the password form is open to this account. |
@@ -190,6 +191,7 @@ authSvc.UsePasswordPolicy(instSvc)
 Every port wired this way has a documented nil behaviour, so a module works
 before its optional ports arrive and in tests that never wire them: no
 `RegistrationPolicy` means registration behaves as open, no
+`ServerContact` means accounts are created without one, no
 `PresenceLister` means `@here` reaches nobody, no `FileDirectory` means
 `SendMessage` refuses attachments, no `Policy` means uploads are unlimited,
 no `InstanceIcon` means the server has no icon.

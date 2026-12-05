@@ -43,7 +43,7 @@ or a token — unless it is listed as public below.
 
 | Procedure | Notes |
 | --------- | ----- |
-| `Register` | **Public.** Subject to the registration policy; may carry an invite code. Honours a session when one is present, which is how an admin creates accounts under a closed policy. |
+| `Register` | **Public.** Subject to the registration policy; may carry an invite code. Honours a session when one is present, which is how an admin creates accounts under a closed policy. After the first account, refused with `PermissionDenied` ("This server isn't accepting new accounts yet.") for everyone, an admin included, until the server has a contact. |
 | `Login` | **Public.** Username and password; rate-limited per client IP. |
 | `Logout` | Revokes the current session immediately. |
 | `GetMe` | The signed-in user, including instance role, and the instance and own-account permissions their credential covers. |
@@ -100,8 +100,9 @@ people who joined.
 
 | Procedure | Notes |
 | --------- | ----- |
-| `GetInstanceStatus` | **Public.** What the setup and login screens need before anyone has an account: `needs_setup`, the registration and space-creation policies, the public URL invite links are built from, the login-provider summaries, whether the password form is offered, the server's name, description and icon file id, and the effective upload caps (so a client refuses an oversized file before sending it). |
-| `UpdateSettings` | Admins. Registration policy, space-creation policy, upload limit, storage quota, password sign-in, personal tokens, session lifetime, instance name, self-deletion, message and attachment retention, the webhook switches. |
+| `GetInstanceStatus` | **Public.** What the setup and login screens need before anyone has an account: `needs_setup`, the registration and space-creation policies, the public URL invite links are built from, the login-provider summaries, whether the password form is offered, the server's name, description and icon file id, and the effective upload caps (so a client refuses an oversized file before sending it). It does not carry the server's contact. |
+| `GetInstanceContact` | Any signed-in caller. The server's contact, an https link or one email address; empty while none is set. Never public. |
+| `UpdateSettings` | Admins. Registration policy, space-creation policy, upload limit, storage quota, password sign-in, personal tokens, session lifetime, instance name, description and contact, self-deletion, message and attachment retention, the webhook switches. |
 | `PreviewRetention` | Admins. How many messages or attachments a retention setting would delete, before it is saved. |
 | `ListUsers`, `SetUserRole`, `SetUserActive`, `ResetUserPassword`, `RenameUser`, `SetUsernameFrozen`, `ClearUserProfile` | Admins. The user administration tab; each is backed by the `UserAdmin` port into auth. Each user carries its `kind` and whether it is the `owner`; a password reset or a username freeze on a bot is refused, and demoting, deactivating or resetting the owner is refused. `RenameUser` and `ClearUserProfile` need the caller to outrank the account: the owner over admins, admins over members. |
 | `TransferOwnership` | The owner only, to an active admin. See [identity.md](identity.md#the-server-owner). |
