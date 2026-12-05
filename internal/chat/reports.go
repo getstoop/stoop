@@ -161,7 +161,7 @@ func (s *Service) ReportMessage(ctx context.Context, req *connect.Request[chatv1
 		return nil, err
 	}
 	if opened || filed {
-		s.publishReportActivity(ctx, told, reported.SnapshotText, reported.SnapshotFiles)
+		s.publishReportActivity(ctx, *channel.SpaceID, told, reported.SnapshotText, reported.SnapshotFiles)
 		s.publishReportsChanged(ctx, *channel.SpaceID, msg.AuthorID)
 	}
 	return connect.NewResponse(&chatv1.ReportMessageResponse{}), nil

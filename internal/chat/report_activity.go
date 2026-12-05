@@ -77,11 +77,22 @@ func recordReportActivity(ctx context.Context, qtx *dbgen.Queries, reportID, spa
 // feed shows it: previewed from the case's copy of the message
 // (snapshotText, snapshotFiles), never from the message as it reads now. The report is saved by now, so a failure here is logged
 // and the report still succeeds: the item is in the feed on its next
-// fetch.
-func (s *Service) publishReportActivity(ctx context.Context, items []dbgen.ActivityItem, snapshotText string, snapshotFiles []string) {
+// fetch. The recipients were listed before the transaction, so they are
+// checked again here: someone who stopped moderating the space in between
+// is sent nothing (their row is one the feed never shows). A change
+// landing after this check is not ordered against the publish.
+func (s *Service) publishReportActivity(ctx context.Context, spaceID string, items []dbgen.ActivityItem, snapshotText string, snapshotFiles []string) {
 	if len(items) == 0 {
 		return
 	}
+	moderators, err := s.ReportModerators(ctx, spaceID)
+	if err != nil {
+		slog.Default().Warn("activity: could not publish a report's items", "err", err)
+		return
+	}
+	items = slices.DeleteFunc(slices.Clone(items), func(item dbgen.ActivityItem) bool {
+		return !slices.Contains(moderators, item.UserID)
+	})
 	firstFile := ""
 	if len(snapshotFiles) > 0 {
 		firstFile = snapshotFiles[0]

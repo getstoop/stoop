@@ -625,6 +625,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // If it was us, the spaces list shrinks and SpaceLayout bounces home.
       if (payload.value.userId === useConnectionStore.getState().userId) {
         queryClient.invalidateQueries({ queryKey: ["spaces"] });
+        // A moderator who left or was removed loses the space's report
+        // items.
+        queryClient.invalidateQueries({ queryKey: ["activity"] });
         leaveVoiceIn(payload.value.spaceId);
       }
       break;
@@ -661,6 +664,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         old?.filter((s) => s.id !== id),
       );
       queryClient.invalidateQueries({ queryKey: ["spaces"] });
+      // Its activity went with it on the server.
+      queryClient.invalidateQueries({ queryKey: ["activity"] });
       leaveVoiceIn(id);
       break;
     }
