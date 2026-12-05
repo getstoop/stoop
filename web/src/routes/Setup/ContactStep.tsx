@@ -43,6 +43,10 @@ export function ContactStep({
     setBusy(true);
     try {
       await instanceClient.updateSettings({ instanceContact: contact });
+      // A read still out would land after this and put the old one back.
+      await queryClient.cancelQueries({
+        queryKey: instanceContactQuery.queryKey,
+      });
       queryClient.setQueryData(instanceContactQuery.queryKey, contact);
       onDone();
     } catch (err) {
