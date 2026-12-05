@@ -926,7 +926,7 @@ import a screen; the screens themselves live in `src/screens`, so
   through `Sheet`'s `instead`), under the same scrim and card: "Report
   message", the five reasons of web's dialog (`core/reports`), Send
   report off until one is picked, an optional note of up to 500
-  characters counted as the server counts them (`reportNote.ts`), the
+  characters counted as the server counts them (`core/reports`), the
   line saying the space's admins will see the message and who reported
   it and that its author is not told, then Send report and Cancel. The
   sheet sits on the keyboard while the note has it, the buttons with

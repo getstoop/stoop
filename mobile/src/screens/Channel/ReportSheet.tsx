@@ -1,4 +1,10 @@
-import { REPORT_NOTE_MAX, REPORT_REASONS, reportAudience } from "@stoop/core/reports";
+import {
+  capReportNote,
+  REPORT_NOTE_MAX,
+  REPORT_REASONS,
+  reportAudience,
+  reportNoteLength,
+} from "@stoop/core/reports";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { ReportReason } from "@stoop/gen/stoop/chat/v1/report_pb";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
@@ -21,7 +27,6 @@ import SheetFrame from "../../components/SheetFrame";
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSheet } from "../../hooks/useSheet";
 import { type Theme, tokens, useTheme } from "../../theme";
-import { clampNote, noteLength } from "./reportNote";
 import { reportRefusal } from "./reportRefusal";
 
 // Report message, in a menu's place (MessageMenu, PollMenu) as the emoji
@@ -30,7 +35,7 @@ import { reportRefusal } from "./reportRefusal";
 // `shown`). Web's report dialog as a sheet: "Report message", one of
 // five reasons (core/reports; Send report is off until one is picked),
 // an optional note of up to 500 characters (counted as the server
-// counts them, reportNote), and the line saying the
+// counts them, core/reports), and the line saying the
 // space's admins will see the message and who reported it and that its
 // author is not told, then Send report and Cancel. While the request is
 // out Send report reads "Sending…", the reasons and the note are locked
@@ -178,13 +183,13 @@ export default forwardRef<
             <View style={styles.noteHead}>
               <Text style={styles.label}>Note (optional)</Text>
               <Text style={styles.count}>
-                {noteLength(note)}/{REPORT_NOTE_MAX}
+                {reportNoteLength(note)}/{REPORT_NOTE_MAX}
               </Text>
             </View>
             <TextInput
               value={note}
               onChangeText={(text) => {
-                setNote(clampNote(text));
+                setNote(capReportNote(text));
                 setFailure(null);
               }}
               editable={!sending}
@@ -254,7 +259,7 @@ function makeStyles(theme: Theme) {
       backgroundColor: theme.border,
     },
     heading: {
-      marginHorizontal: 12,
+      marginHorizontal: 8,
       marginBottom: 12,
       color: theme.text,
       fontSize: 17,
