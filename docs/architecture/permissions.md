@@ -246,7 +246,9 @@ admins, and a server admin acting on the space
   and no message id, so it is no way into a private channel either. A
   block does not hide it and no mute silences it; do not disturb does.
   It is deleted when the case closes, and when its holder leaves the
-  space or loses the role.
+  space or loses the role; and the feed shows it only to someone who
+  moderates the space now, through a credential that covers
+  `messages.moderate`.
 
 ### Enforcement
 

@@ -138,7 +138,11 @@ export function ActivityRow({
           )}
         </span>
       ) : (
-        <span className="activity-preview gone">Message deleted</span>
+        // A report with no preview is one whose copy the retention sweep
+        // emptied: the message was not deleted, so the row says nothing.
+        !report && (
+          <span className="activity-preview gone">Message deleted</span>
+        )
       )}
     </button>
   );

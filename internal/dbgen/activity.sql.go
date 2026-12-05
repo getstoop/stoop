@@ -13,13 +13,24 @@ import (
 const countUnreadActivity = `-- name: CountUnreadActivity :one
 SELECT count(*) FROM activity_items a
 WHERE a.user_id = $1 AND a.read_at IS NULL
-  AND (a.report_id IS NOT NULL
-       OR EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id))
+  AND CASE WHEN a.report_id IS NULL
+           THEN EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+           ELSE $2::bool
+                AND EXISTS (SELECT 1 FROM space_members sm
+                            WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
+                              AND (sm.role <> 'member' OR $3::bool))
+      END
 `
 
+type CountUnreadActivityParams struct {
+	UserID       string
+	ReadsReports bool
+	ServerAdmin  bool
+}
+
 // CountUnreadActivity counts what ListActivity would list.
-func (q *Queries) CountUnreadActivity(ctx context.Context, userID string) (int64, error) {
-	row := q.db.QueryRow(ctx, countUnreadActivity, userID)
+func (q *Queries) CountUnreadActivity(ctx context.Context, arg CountUnreadActivityParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countUnreadActivity, arg.UserID, arg.ReadsReports, arg.ServerAdmin)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -277,13 +288,20 @@ FROM activity_items a
 LEFT JOIN messages m ON m.id = a.message_id
 LEFT JOIN message_reports rp ON rp.id = a.report_id
 WHERE a.id = $1::uuid AND a.user_id = $2::uuid AND a.read_at IS NULL
-  AND (a.report_id IS NOT NULL
-       OR EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id))
+  AND CASE WHEN a.report_id IS NULL
+           THEN EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+           ELSE $3::bool
+                AND EXISTS (SELECT 1 FROM space_members sm
+                            WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
+                              AND (sm.role <> 'member' OR $4::bool))
+      END
 `
 
 type GetPendingActivityItemParams struct {
-	ID     string
-	UserID string
+	ID           string
+	UserID       string
+	ReadsReports bool
+	ServerAdmin  bool
 }
 
 type GetPendingActivityItemRow struct {
@@ -303,7 +321,12 @@ type GetPendingActivityItemRow struct {
 // read, refreshed under a new id, deleted, or out of reach since it was
 // heard. Same columns as ListActivity, so it renders the same way.
 func (q *Queries) GetPendingActivityItem(ctx context.Context, arg GetPendingActivityItemParams) (GetPendingActivityItemRow, error) {
-	row := q.db.QueryRow(ctx, getPendingActivityItem, arg.ID, arg.UserID)
+	row := q.db.QueryRow(ctx, getPendingActivityItem,
+		arg.ID,
+		arg.UserID,
+		arg.ReadsReports,
+		arg.ServerAdmin,
+	)
 	var i GetPendingActivityItemRow
 	err := row.Scan(
 		&i.ActivityItem.ID,
@@ -341,17 +364,24 @@ FROM activity_items a
 LEFT JOIN messages m ON m.id = a.message_id
 LEFT JOIN message_reports rp ON rp.id = a.report_id
 WHERE a.user_id = $1
-  AND (a.report_id IS NOT NULL
-       OR EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id))
-  AND ($3::uuid IS NULL OR a.id < $3::uuid)
+  AND CASE WHEN a.report_id IS NULL
+           THEN EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+           ELSE $3::bool
+                AND EXISTS (SELECT 1 FROM space_members sm
+                            WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
+                              AND (sm.role <> 'member' OR $4::bool))
+      END
+  AND ($5::uuid IS NULL OR a.id < $5::uuid)
 ORDER BY a.id DESC
 LIMIT $2
 `
 
 type ListActivityParams struct {
-	UserID   string
-	Limit    int32
-	BeforeID *string
+	UserID       string
+	Limit        int32
+	ReadsReports bool
+	ServerAdmin  bool
+	BeforeID     *string
 }
 
 type ListActivityRow struct {
@@ -371,12 +401,22 @@ type ListActivityRow struct {
 // each item happened. An item from
 // a channel the recipient can no longer read is left out: its preview
 // shows the message as it now reads. A report item has no channel and no
-// message: it is listed for as long as it exists (it is deleted when its
-// case closes or its moderator stops being one), is never muted, and
-// carries the case's copy of the message for the preview (report_text,
-// report_first_file).
+// message: it is listed while its holder moderates its space, which is
+// chat.ReportModerators' rule (a member whose role is not member, or a
+// member who is a server admin, which the caller says in server_admin
+// since the users table is auth's) and while the caller's credential
+// covers messages.moderate (reads_reports), as ListMessageReports asks.
+// It is never muted, and carries the case's copy of the message for the
+// preview (report_text, report_first_file). CountUnreadActivity and
+// GetPendingActivityItem apply the same condition.
 func (q *Queries) ListActivity(ctx context.Context, arg ListActivityParams) ([]ListActivityRow, error) {
-	rows, err := q.db.Query(ctx, listActivity, arg.UserID, arg.Limit, arg.BeforeID)
+	rows, err := q.db.Query(ctx, listActivity,
+		arg.UserID,
+		arg.Limit,
+		arg.ReadsReports,
+		arg.ServerAdmin,
+		arg.BeforeID,
+	)
 	if err != nil {
 		return nil, err
 	}

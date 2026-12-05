@@ -71,6 +71,13 @@ test("a report shows in a moderator's activity", async ({ browser }) => {
   await expect(A).toHaveURL(
     new RegExp(`/s/${space.id}/settings\\?tab=reports$`),
   );
+  await expect(
+    A.locator(".reports-section"),
+    "the Reports section is showing",
+  ).toContainText("Concert tickets for sale");
+  await expect(A.locator('.settings-tab[data-tab="reports"]')).toHaveClass(
+    /active/,
+  );
   await A.goBack();
   await expect(A).toHaveURL(/\/activity$/);
   await expect(

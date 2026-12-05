@@ -38,10 +38,14 @@ RETURNING *;
 -- each item happened. An item from
 -- a channel the recipient can no longer read is left out: its preview
 -- shows the message as it now reads. A report item has no channel and no
--- message: it is listed for as long as it exists (it is deleted when its
--- case closes or its moderator stops being one), is never muted, and
--- carries the case's copy of the message for the preview (report_text,
--- report_first_file).
+-- message: it is listed while its holder moderates its space, which is
+-- chat.ReportModerators' rule (a member whose role is not member, or a
+-- member who is a server admin, which the caller says in server_admin
+-- since the users table is auth's) and while the caller's credential
+-- covers messages.moderate (reads_reports), as ListMessageReports asks.
+-- It is never muted, and carries the case's copy of the message for the
+-- preview (report_text, report_first_file). CountUnreadActivity and
+-- GetPendingActivityItem apply the same condition.
 -- name: ListActivity :many
 SELECT sqlc.embed(a), m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
     m.thread_root_id AS message_thread_root_id,
@@ -56,8 +60,13 @@ FROM activity_items a
 LEFT JOIN messages m ON m.id = a.message_id
 LEFT JOIN message_reports rp ON rp.id = a.report_id
 WHERE a.user_id = $1
-  AND (a.report_id IS NOT NULL
-       OR EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id))
+  AND CASE WHEN a.report_id IS NULL
+           THEN EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+           ELSE sqlc.arg(reads_reports)::bool
+                AND EXISTS (SELECT 1 FROM space_members sm
+                            WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
+                              AND (sm.role <> 'member' OR sqlc.arg(server_admin)::bool))
+      END
   AND (sqlc.narg('before_id')::uuid IS NULL OR a.id < sqlc.narg('before_id')::uuid)
 ORDER BY a.id DESC
 LIMIT $2;
@@ -66,8 +75,13 @@ LIMIT $2;
 -- name: CountUnreadActivity :one
 SELECT count(*) FROM activity_items a
 WHERE a.user_id = $1 AND a.read_at IS NULL
-  AND (a.report_id IS NOT NULL
-       OR EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id));
+  AND CASE WHEN a.report_id IS NULL
+           THEN EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+           ELSE sqlc.arg(reads_reports)::bool
+                AND EXISTS (SELECT 1 FROM space_members sm
+                            WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
+                              AND (sm.role <> 'member' OR sqlc.arg(server_admin)::bool))
+      END;
 
 -- MarkActivityRead reads the named items. An id that no longer exists is
 -- skipped: a refreshed entry takes a new id (UpsertUnreadActivityItems),
@@ -242,8 +256,13 @@ FROM activity_items a
 LEFT JOIN messages m ON m.id = a.message_id
 LEFT JOIN message_reports rp ON rp.id = a.report_id
 WHERE a.id = sqlc.arg(id)::uuid AND a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
-  AND (a.report_id IS NOT NULL
-       OR EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id));
+  AND CASE WHEN a.report_id IS NULL
+           THEN EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+           ELSE sqlc.arg(reads_reports)::bool
+                AND EXISTS (SELECT 1 FROM space_members sm
+                            WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
+                              AND (sm.role <> 'member' OR sqlc.arg(server_admin)::bool))
+      END;
 
 -- RefreshReportActivityItems is a later filing on an open case, for the
 -- moderators who still hold its item unread: the item names the newest

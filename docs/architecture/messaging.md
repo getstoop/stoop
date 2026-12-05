@@ -2151,7 +2151,9 @@ dismiss the report. The code is `internal/chat/reports.go`,
 `reports_sweep.go` and `queries/chat/reports.sql`
 ([permissions.md](permissions.md#reports) has who sees what).
 
-Built: the server side. The web and mobile screens are not.
+Built: the server side; on web, reporting a message, the Reports queue
+in Space settings and the Activity row; on mobile, reporting a message.
+The mobile Reports screen and its Activity row are not.
 
 - **One case per message.** `message_reports` is the case and
   `message_report_filings` one row per person who reported it
@@ -2225,7 +2227,10 @@ as the fifth kind, `report` (`report_activity.go`,
   private channel reads only what was reported. `channel_id`,
   `message_id` and `thread_root_id` are empty on the wire and the row
   has no channel: a moderator outside a private channel gets no pointer
-  into it. Once the retention sweep has emptied the copy
+  into it. The live `ActivityItemCreated` is rendered from the same
+  copy, read in the report's transaction, so a filing that joins a case
+  after an edit still sends what was first reported. Once the retention
+  sweep has emptied the copy
   ([Report retention](#report-retention)) the preview is empty.
 - **Who gets one.** `ReportModerators`, the same people
   `ReportsChanged` goes to (the space's admins, its owner, a server
@@ -2262,11 +2267,23 @@ as the fifth kind, `report` (`report_activity.go`,
   its channel by its author, by a moderator or with its thread. The
   foreign key takes the items when the case itself goes, with its
   channel or space. Nobody is sent to a case that is already handled.
+- **Only a moderator is shown it.** The feed, its unread count and
+  what push asks (`ListActivity`, `CountUnreadActivity`,
+  `GetPendingActivityItem`) admit a report item only while its holder
+  moderates its space by `ReportModerators`' rule (a member whose role
+  is admin or owner, or a member who is a server admin) and only for a
+  credential that covers `messages.moderate`, as `ListMessageReports`
+  requires: a token narrowed to reading gets none. So an item is never
+  shown past the role, whatever left its row behind (a server admin who
+  stops being one, a role change racing the report).
 - **Losing the role deletes it.** Leaving the space, a kick or a ban
-  deletes the person's report items for it (`removeMember`), and so
-  does `SetMemberRole` when it leaves them outside `ReportModerators`.
-  Not covered: a server admin who joined as a member and then stops
-  being a server admin keeps their items until each case closes.
+  deletes the person's report items for it (`removeMember`), and so do
+  `SetMemberRole` and a bot's admin role being cleared when they leave
+  the person outside `ReportModerators`. This is tidying behind the
+  rule above; a row it misses is unseen and goes when its case closes.
+- **An empty preview is not a deletion.** A report item whose copy the
+  retention sweep emptied has no preview, and a client shows no preview
+  line for it rather than "Message deleted".
 - **How clients keep up.** A refresh and a close send no activity event.
   Both send `ReportsChanged` to every moderator, and a client fetches
   the feed again on it. Reading is the feed's own: opening the row or

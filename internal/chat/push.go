@@ -42,7 +42,16 @@ func (s *Service) PlaceNames(ctx context.Context, channelID string) (space, chan
 // a block, or a channel they lost), in a channel they can no longer read,
 // or muted for them now.
 func (s *Service) PendingActivity(ctx context.Context, userID, itemID string) (*chatv1.ActivityItem, error) {
-	row, err := s.q.GetPendingActivityItem(ctx, dbgen.GetPendingActivityItemParams{ID: itemID, UserID: userID})
+	// Push speaks for a signed-in device, whose session covers every
+	// action; whether the person is a server admin is the directory's to
+	// say, since no caller's identity is in ctx here.
+	people, err := s.usersByID(ctx, []string{userID})
+	if err != nil {
+		return nil, fmt.Errorf("resolve recipient: %w", err)
+	}
+	row, err := s.q.GetPendingActivityItem(ctx, dbgen.GetPendingActivityItemParams{
+		ID: itemID, UserID: userID, ReadsReports: true, ServerAdmin: people[userID].InstanceAdmin,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

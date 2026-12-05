@@ -244,7 +244,10 @@ func (s *Service) ListActivity(ctx context.Context, req *connect.Request[chatv1.
 	if !authctx.Covers(ctx, authctx.MessagesRead) || !authctx.Covers(ctx, authctx.DMsRead) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errActivityNeedsReads)
 	}
-	rows, err := s.q.ListActivity(ctx, dbgen.ListActivityParams{UserID: userID, BeforeID: before, Limit: limit})
+	readsReports, serverAdmin := reportReader(ctx)
+	rows, err := s.q.ListActivity(ctx, dbgen.ListActivityParams{
+		UserID: userID, BeforeID: before, Limit: limit, ReadsReports: readsReports, ServerAdmin: serverAdmin,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
 	}
@@ -252,7 +255,9 @@ func (s *Service) ListActivity(ctx context.Context, req *connect.Request[chatv1.
 	if err != nil {
 		return nil, err
 	}
-	unread, err := s.q.CountUnreadActivity(ctx, userID)
+	unread, err := s.q.CountUnreadActivity(ctx, dbgen.CountUnreadActivityParams{
+		UserID: userID, ReadsReports: readsReports, ServerAdmin: serverAdmin,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("count unread: %w", err)
 	}
@@ -329,7 +334,10 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 			return nil, fmt.Errorf("mark read: %w", err)
 		}
 	}
-	unread, err := s.q.CountUnreadActivity(ctx, userID)
+	readsReports, serverAdmin := reportReader(ctx)
+	unread, err := s.q.CountUnreadActivity(ctx, dbgen.CountUnreadActivityParams{
+		UserID: userID, ReadsReports: readsReports, ServerAdmin: serverAdmin,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("count unread: %w", err)
 	}

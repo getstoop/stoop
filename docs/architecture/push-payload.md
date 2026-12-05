@@ -66,8 +66,9 @@ when:
    or refreshed away, when its message is deleted, when the recipient
    blocks its author or loses a private channel (chat deletes their
    items there), and when the channel is deleted. A report's item is
-   gone once its case closes or its moderator stops being one, and is
-   otherwise pending for as long as it exists, never muted. A direct message's or
+   gone once its case closes, is not pending once its holder stops
+   moderating the space, and is otherwise pending for as long as it
+   exists, never muted. A direct message's or
    thread reply's entry is refreshed under a new id by the next message,
    so an older delivery retried after the newer one sends nothing and
    does not replace it under their shared topic. (Two attempts in flight

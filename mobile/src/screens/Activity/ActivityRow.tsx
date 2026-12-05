@@ -54,10 +54,13 @@ export default memo(function ActivityRow({
   const who = item.actor?.displayName || item.actor?.username || "Someone";
   const when = item.createdAt ? activityTime(timestampDate(item.createdAt), unread) : "";
   const verb = activityVerb(item.kind);
-  const dm = item.kind === ActivityKind.DM || item.kind === ActivityKind.REPORT || !item.spaceId;
+  // A report with no preview is one whose copy the server's retention
+  // emptied: nothing was deleted, so the row says nothing there.
+  const report = item.kind === ActivityKind.REPORT;
+  const dm = item.kind === ActivityKind.DM || report || !item.spaceId;
   const channel = channelName ? `#${channelName}` : "…";
   const place = dm ? "" : ` · ${channel}${spaceName ? ` · ${spaceName}` : ""}`;
-  const said = item.preview || "Message deleted";
+  const said = item.preview || (report ? "" : "Message deleted");
   const label = [
     day,
     `${who} ${verb}${dm ? "" : ` in ${channel}${spaceName ? `, ${spaceName}` : ""}`}`,
@@ -109,7 +112,7 @@ export default memo(function ActivityRow({
               : item.preview}
           </Text>
         ) : (
-          <Text style={[styles.preview, styles.gone]}>Message deleted</Text>
+          !report && <Text style={[styles.preview, styles.gone]}>Message deleted</Text>
         )}
       </View>
     </>
@@ -130,7 +133,7 @@ export default memo(function ActivityRow({
     <Pressable
       accessible
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${said}`}
+      accessibilityLabel={said ? `${label}: ${said}` : label}
       onPress={() => onPress(item)}
       style={({ pressed }) => [content, ...shape, pressed && (unread ? styles.cardPressed : styles.flatPressed)]}
     >

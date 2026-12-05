@@ -27,7 +27,8 @@ CREATE UNIQUE INDEX activity_items_report_idx ON activity_items (report_id, user
     WHERE report_id IS NOT NULL;
 
 -- +goose Down
--- Every report item is lost; the cases stay.
+-- Every report item is lost; the cases stay. The kind constraint goes
+-- back NOT VALID, as 00059 left it: nothing has validated it since.
 DELETE FROM activity_items WHERE kind = 'report';
 DROP INDEX activity_items_report_idx;
 ALTER TABLE activity_items

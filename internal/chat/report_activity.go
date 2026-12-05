@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
+	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/dbgen"
 	"github.com/getstoop/stoop/internal/events"
 	"github.com/getstoop/stoop/internal/rowid"
@@ -35,6 +36,17 @@ import (
 // case goes with its channel or space.
 // docs/architecture/messaging.md → Reports.
 
+// reportReader is what the feed's queries are told about the caller, to
+// admit report items: whether the credential covers messages.moderate,
+// as ListMessageReports requires, and whether the caller is a server
+// admin, who moderates any space they have joined. Whether they still
+// moderate the item's space is the queries' own check (ListActivity), so
+// an item outlives neither the role nor the membership, whatever missed
+// deleting it.
+func reportReader(ctx context.Context) (readsReports, serverAdmin bool) {
+	return authctx.Covers(ctx, authctx.MessagesModerate), authctx.IsAdmin(ctx)
+}
+
 // recordReportActivity writes a filing's activity inside the report's own
 // transaction, which holds the channel row, so it is ordered against
 // another filing and against the case closing. It returns the items it
@@ -62,7 +74,8 @@ func recordReportActivity(ctx context.Context, qtx *dbgen.Queries, reportID, spa
 }
 
 // publishReportActivity delivers a case's new items live, each as the
-// feed shows it. The report is saved by now, so a failure here is logged
+// feed shows it: previewed from the case's copy of the message
+// (snapshotText, snapshotFiles), never from the message as it reads now. The report is saved by now, so a failure here is logged
 // and the report still succeeds: the item is in the feed on its next
 // fetch.
 func (s *Service) publishReportActivity(ctx context.Context, items []dbgen.ActivityItem, snapshotText string, snapshotFiles []string) {
@@ -95,7 +108,8 @@ func (s *Service) publishReportActivity(ctx context.Context, items []dbgen.Activ
 // space once they no longer moderate it (a role taken away): each
 // previews a message they may have no way to read. Someone still among
 // ReportModerators keeps theirs. Leaving the space deletes them in
-// removeMember.
+// removeMember. This is tidying: the feed's queries already leave out an
+// item whose holder does not moderate its space.
 func (s *Service) dropReportActivityUnlessModerator(ctx context.Context, spaceID, userID string) error {
 	moderators, err := s.ReportModerators(ctx, spaceID)
 	if err != nil {

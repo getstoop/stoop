@@ -537,6 +537,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
             item.muted ||
             readingThread ||
             (reading && item.kind === ActivityKind.DM),
+          queryClient
+            .getQueryData<Space[]>(["spaces"])
+            ?.find((space) => space.id === item.spaceId)?.name,
         );
       }
       break;

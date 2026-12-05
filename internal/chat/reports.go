@@ -111,10 +111,11 @@ func (s *Service) ReportMessage(ctx context.Context, req *connect.Request[chatv1
 	// Whether this report opened a case, or added the caller's filing to
 	// one: a repeat by the same person does neither.
 	var opened, filed bool
-	// The activity items the filing created, and the case's copy of the
-	// message they preview.
+	// The activity items the filing created, and the case they preview:
+	// its copy of the message, which for a filing that joins a case is
+	// not the message as it reads now.
 	var told []dbgen.ActivityItem
-	var snapshotText string
+	var reported dbgen.MessageReport
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		told = nil
 		// The channel row orders this against a delete of the message,
@@ -150,7 +151,9 @@ func (s *Service) ReportMessage(ctx context.Context, req *connect.Request[chatv1
 		if !filed {
 			return nil
 		}
-		snapshotText = live.Content
+		if reported, err = qtx.GetMessageReport(ctx, reportID); err != nil {
+			return fmt.Errorf("read report: %w", err)
+		}
 		told, err = recordReportActivity(ctx, qtx, reportID, *channel.SpaceID, userID, moderators)
 		return err
 	})
@@ -158,7 +161,7 @@ func (s *Service) ReportMessage(ctx context.Context, req *connect.Request[chatv1
 		return nil, err
 	}
 	if opened || filed {
-		s.publishReportActivity(ctx, told, snapshotText, files)
+		s.publishReportActivity(ctx, told, reported.SnapshotText, reported.SnapshotFiles)
 		s.publishReportsChanged(ctx, *channel.SpaceID, msg.AuthorID)
 	}
 	return connect.NewResponse(&chatv1.ReportMessageResponse{}), nil

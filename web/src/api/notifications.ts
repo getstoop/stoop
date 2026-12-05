@@ -45,19 +45,20 @@ export async function requestDesktopPermission(): Promise<DesktopPermission> {
 // window is focused — a native banner is still the clearest cue) unless
 // the caller says to keep quiet (Do not disturb, a muted space, a DM being
 // read as it arrives). Clicking it focuses the tab and jumps there. A
-// report's banner says who reported a message and not what the message
-// said, as its push does.
+// report's banner says who reported a message and in which space
+// (spaceName), never what the message said, as its push does.
 export function maybeDesktopNotify(
   item: ActivityItem,
   path: string,
   quiet = false,
+  spaceName = "",
 ) {
   if (desktopPermission() !== "granted") return;
   if (quiet) return;
   const who = item.actor?.displayName || item.actor?.username || "Someone";
   showDesktopNotification(
     `${who} ${activityVerb(item.kind)}`,
-    item.kind === ActivityKind.REPORT ? "" : item.preview,
+    item.kind === ActivityKind.REPORT ? spaceName : item.preview,
     activityEntryKey(item),
     path,
   );
