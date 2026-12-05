@@ -57,6 +57,18 @@ export function useLoadedInstanceStatus() {
   return useQuery({ ...instanceStatusQuery, retryOnMount: false });
 }
 
+// How to reach whoever runs this server: an https link, an email address,
+// or "" while there is none. Signed-in callers only; the public status
+// does not carry it.
+export const instanceContactQuery = queryOptions({
+  queryKey: ["instance-contact"],
+  queryFn: async () => (await instanceClient.getInstanceContact({})).contact,
+});
+
+export function useInstanceContact() {
+  return useQuery(instanceContactQuery);
+}
+
 // The origins a link to this server may carry: the one this tab is on,
 // and the configured public address.
 export function useServerOrigins(): string[] {

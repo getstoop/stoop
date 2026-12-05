@@ -1,12 +1,23 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { instanceClient } from "../../api/clients";
-import { instanceStatusQuery, useInstanceStatus } from "../../api/queries";
+import { errorText } from "../../api/errors";
+import {
+  CONTACT_PLACEHOLDER,
+  MAX_CONTACT_LENGTH,
+} from "../../api/instanceContact";
+import {
+  instanceContactQuery,
+  instanceStatusQuery,
+  useInstanceContact,
+  useInstanceStatus,
+} from "../../api/queries";
 import { controlAttrs } from "../../components/fieldControl";
 import { SettingRow } from "../../components/SettingRow";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
 import { ServerIconSetting } from "./ServerIconSetting";
 import {
+  contactChanged,
   descriptionLength,
   identitySave,
   MAX_DESCRIPTION_LENGTH,
@@ -17,15 +28,23 @@ import {
 const COUNT_ID = "instance-description-count";
 
 // The Identity group: what this server shows of itself. The icon applies
-// as it uploads; the name and the description wait for this card's Save.
+// as it uploads; the name, the description and the contact wait for this
+// card's Save. The contact is read on its own: the public status, where
+// the other two come from, does not carry it.
 export function IdentitySection() {
   const queryClient = useQueryClient();
   const { data: status } = useInstanceStatus();
+  const { data: savedContact, error: contactError } = useInstanceContact();
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null);
+  const [contactDraft, setContactDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
-  const form = useFieldErrors(["instanceName", "instanceDescription"]);
+  const form = useFieldErrors([
+    "instanceName",
+    "instanceDescription",
+    "instanceContact",
+  ]);
 
   const shownName = nameDraft ?? status?.instanceName ?? "";
   const shownDescription =
@@ -34,12 +53,18 @@ export function IdentitySection() {
   const changed =
     (nameDraft !== null && nameDraft.trim() !== status?.instanceName) ||
     (descriptionDraft !== null &&
-      oneLine(descriptionDraft) !== status?.instanceDescription);
+      oneLine(descriptionDraft) !== status?.instanceDescription) ||
+    contactChanged(contactDraft, savedContact);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     form.begin();
-    const result = identitySave(nameDraft, descriptionDraft);
+    const result = identitySave(
+      nameDraft,
+      descriptionDraft,
+      contactDraft,
+      savedContact,
+    );
     if ("field" in result) {
       form.set(result.field, result.message);
       return;
@@ -50,9 +75,23 @@ export function IdentitySection() {
       await instanceClient.updateSettings(result.request);
       setNameDraft(null);
       setDescriptionDraft(null);
-      await queryClient.invalidateQueries({
-        queryKey: instanceStatusQuery.queryKey,
-      });
+      setContactDraft(null);
+      const { instanceContact } = result.request;
+      if (instanceContact !== undefined) {
+        // What was saved shows at once; the read after it has the last word.
+        queryClient.setQueryData(
+          instanceContactQuery.queryKey,
+          instanceContact,
+        );
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: instanceStatusQuery.queryKey,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: instanceContactQuery.queryKey,
+        }),
+      ]);
       setSaved(true);
     } catch (err) {
       form.fail(err);
@@ -109,6 +148,33 @@ export function IdentitySection() {
               {descriptionCount} / {MAX_DESCRIPTION_LENGTH}
             </span>
           </div>
+        )}
+      </SettingRow>
+      <SettingRow
+        id="instance-contact"
+        title="Contact"
+        description="How members reach whoever runs this server: an https link, to a form for example, or one email address. Members see it once they have signed in. It is never shown before that."
+        error={
+          form.errors.instanceContact ??
+          (contactError
+            ? `Could not read the contact: ${errorText(contactError)}`
+            : undefined)
+        }
+      >
+        <input
+          id="instance-contact"
+          value={contactDraft ?? savedContact ?? ""}
+          placeholder={CONTACT_PLACEHOLDER}
+          maxLength={MAX_CONTACT_LENGTH}
+          autoComplete="off"
+          spellCheck={false}
+          disabled={busy || savedContact === undefined}
+          onChange={(e) => setContactDraft(e.target.value)}
+        />
+        {savedContact === "" && (
+          <p className="callout warn">
+            New people can't join until a contact is set.
+          </p>
         )}
       </SettingRow>
       {form.formError && (

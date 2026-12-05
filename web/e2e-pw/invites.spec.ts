@@ -4,7 +4,6 @@ import {
   COMPOSER,
   expect,
   pastGate,
-  setServerContact,
   skipReachability,
   test,
 } from "./lib";
@@ -67,7 +66,6 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   await expect(A, "A completes setup and lands in a space").toHaveURL(
     /\/s\/[^/]+\/c\/[^/]+$/,
   );
-  await setServerContact(A);
   const base = new URL(A.url()).origin;
 
   await A.locator('button[aria-label="Add a space"]').click();

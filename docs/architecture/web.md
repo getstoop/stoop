@@ -1207,10 +1207,16 @@ so they are there signed out. Where the web app shows them:
   `routes/DesktopAuthComplete.tsx`) and the shared-link gate
   (`components/LinkHandoff.tsx`). Each carries the same nameplate, and
   its own heading on the panel.
+- **About this server**, the entry after Security in account settings
+  (`routes/Profile/AboutServerSection.tsx`, `?tab=about`): the icon, the
+  name and the description, then the server's contact
+  ([below](#the-servers-contact)). It is the one place the signed-in app
+  shows them, and every host offers it, the desktop shell included.
 
 `<ServerIcon>` (`components/ServerIcon.tsx`, `.server-icon` in the kit)
 draws the icon, or the name's first letter (`serverInitial`) when there is
-none, while the image loads and when it will not load. The signed-in app shows them nowhere else, on purpose.
+none, while the image loads and when it will not load. Apart from About
+this server, the signed-in app shows them nowhere else, on purpose.
 
 The status query never goes stale on its own. It is read again when Server
 admin saves, when the gateway's Ready arrives (every query is, on a
@@ -1222,6 +1228,37 @@ arrives: a failed read leaves the query as it was, so no page shows an
 error for it. An answer that says the same keeps the object already held
 (`keepUnchangedStatus`, also the query's `structuralSharing`), so nothing
 renders again. There is no timer and no realtime event for it.
+
+### The server's contact
+
+How a member reaches whoever runs the server: an https link or one email
+address ([identity.md](identity.md#no-new-accounts-without-a-contact)).
+It is not in the public status, so it has a query of its own,
+`useInstanceContact()` (`GetInstanceContact`, any signed-in caller; `""`
+while there is none). Where the web app sets and shows it:
+
+- **Server admin → Server → Identity** (`routes/Admin/IdentitySection.tsx`):
+  a Contact row under Description, saved by the card's one Save in the
+  same `UpdateSettings` call as the name and the description
+  (`identitySave` in `serverIdentity.ts`). While the server has none the
+  row says "New people can't join until a contact is set." Once it has
+  one, an emptied field is refused before asking, in the server's words;
+  what a contact may be is left to the server, whose refusal lands on the
+  field. A save writes the contact into the query and reads it again.
+- **First-run setup** (`routes/Setup/ContactStep.tsx`): the Contact step,
+  just before the invite. It has no "Set up later", since the invite it
+  leads to is no use without a contact; Continue saves it (the wizard's
+  only `UpdateSettings` call) and a contact the server already has fills
+  the field, so a resumed setup walks straight through.
+- **About this server** (above): a link opens in a new tab, an address
+  starts an email, and with none it says "No contact set." Which of the
+  two a contact is, and what opening it opens, is `serverContact` in
+  `core/serverContact.ts`, shared with the mobile app.
+- **The front door never shows it**, and does not say whether there is
+  one. A person the server refuses for want of a contact reads "This
+  server isn't accepting new accounts yet." in the form's error line after
+  submitting (`routes/Login/`), or on the way back from a login provider
+  (`not_yet` in `api/loginErrors.ts`).
 
 ## The platform seam
 
