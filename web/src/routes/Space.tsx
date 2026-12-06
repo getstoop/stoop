@@ -36,7 +36,11 @@ import { SpaceWelcome } from "../components/SpaceWelcome";
 import { Tooltip } from "../components/Tooltip";
 import { VoiceBar } from "../components/VoiceBar";
 import { VoiceChannel } from "../components/VoiceChannel";
-import { canCreateInvites, canManageChannels } from "../core/permissions";
+import {
+  canCreateInvites,
+  canDeleteAnyMessage,
+  canManageChannels,
+} from "../core/permissions";
 import { badgeCount } from "../core/unreads";
 import { type Channel, ChannelKind } from "../gen/stoop/chat/v1/channel_pb";
 import { type Space, SpaceRole } from "../gen/stoop/chat/v1/space_pb";
@@ -60,6 +64,13 @@ export function SpaceLayout() {
   const space = spaces?.find((s) => s.id === spaceId);
   const textChannels = sidebarTextChannels(channels, openChannelId);
   const manage = !!space && canManageChannels(space);
+  // Open reports wait behind Space settings, for those who moderate and
+  // have that item in the menu.
+  const reportsWaiting =
+    manage &&
+    !!space &&
+    canDeleteAnyMessage(space) &&
+    space.openReportCount > 0;
   const voiceChannels =
     channels?.filter((c) => c.kind === ChannelKind.VOICE) ?? [];
   // With voice off the server lists no voice channels; this hides the
@@ -212,10 +223,16 @@ export function SpaceLayout() {
               </Tooltip>
             )}
             {space && (
+              // Open reports wait in Space settings, which this menu
+              // leads to: a dot on it while there are any.
               <DotsMenu
-                label={`Options for ${space.name}`}
+                label={
+                  reportsWaiting
+                    ? `Options for ${space.name}, reports to review`
+                    : `Options for ${space.name}`
+                }
                 items={spaceActions}
-                className="space-menu"
+                className={`space-menu ${reportsWaiting ? "reports-waiting" : ""}`}
               />
             )}
           </div>
