@@ -17,7 +17,8 @@ export interface ActivityData {
 }
 
 // What an item is an entry for: a direct message's its conversation, a
-// thread's its thread, anything else itself. The server keeps one
+// thread's its thread, anything else itself (a report keeps its id
+// when a later report of the same message refreshes it). The server keeps one
 // unread entry per conversation and per thread, refreshed under a new
 // id as messages arrive (messaging.md → The DM feed collapses), so a
 // client coalesces by this key, never by id; it is also the desktop
@@ -198,9 +199,25 @@ export function activityVerb(kind: ActivityKind): string {
       return "sent you a direct message";
     case ActivityKind.THREAD_REPLY:
       return "replied in a thread";
+    case ActivityKind.REPORT:
+      return "reported a message";
     default:
       return "mentioned you";
   }
+}
+
+// Where an item points, as a path in the web app: a report at its
+// space's Reports (it carries no channel and no message), anything else
+// at its space channel or its direct message.
+export function activityPath(
+  item: Pick<ActivityItem, "kind" | "spaceId" | "channelId">,
+): string {
+  if (item.kind === ActivityKind.REPORT) {
+    return `/s/${item.spaceId}/settings?tab=reports`;
+  }
+  return item.spaceId
+    ? `/s/${item.spaceId}/c/${item.channelId}`
+    : `/dm/${item.channelId}`;
 }
 
 // A row's time. A recent row says how long ago. Past a day, a dated row

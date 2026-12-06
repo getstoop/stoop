@@ -55,9 +55,14 @@ func (q *Queries) BlankSweptMessageReports(ctx context.Context, channelID string
 }
 
 const closeMessageReport = `-- name: CloseMessageReport :one
-UPDATE message_reports SET status = $1, closed_by = $2::uuid, closed_at = now()
-WHERE id = $3 AND status = 1
-RETURNING id, space_id, channel_id, message_id, author_id, message_sent_at, snapshot_text, snapshot_files, status, closed_by, closed_at, created_at
+WITH closed AS (
+    UPDATE message_reports r SET status = $1, closed_by = $2::uuid, closed_at = now()
+    WHERE r.id = $3 AND r.status = 1
+    RETURNING r.id, r.space_id, r.channel_id, r.message_id, r.author_id, r.message_sent_at, r.snapshot_text, r.snapshot_files, r.status, r.closed_by, r.closed_at, r.created_at
+), told AS (
+    DELETE FROM activity_items a WHERE a.report_id IN (SELECT closed.id FROM closed)
+)
+SELECT id, space_id, channel_id, message_id, author_id, message_sent_at, snapshot_text, snapshot_files, status, closed_by, closed_at, created_at FROM closed
 `
 
 type CloseMessageReportParams struct {
@@ -66,11 +71,28 @@ type CloseMessageReportParams struct {
 	ID       string
 }
 
-// CloseMessageReport closes an open case with the given outcome. No row
+type CloseMessageReportRow struct {
+	ID            string
+	SpaceID       string
+	ChannelID     string
+	MessageID     *string
+	AuthorID      *string
+	MessageSentAt time.Time
+	SnapshotText  string
+	SnapshotFiles []string
+	Status        int16
+	ClosedBy      *string
+	ClosedAt      *time.Time
+	CreatedAt     time.Time
+}
+
+// CloseMessageReport closes an open case with the given outcome, and
+// deletes every moderator's activity item for it in the same statement,
+// so no path closes a case and leaves an item pointing at it. No row
 // means it was closed already.
-func (q *Queries) CloseMessageReport(ctx context.Context, arg CloseMessageReportParams) (MessageReport, error) {
+func (q *Queries) CloseMessageReport(ctx context.Context, arg CloseMessageReportParams) (CloseMessageReportRow, error) {
 	row := q.db.QueryRow(ctx, closeMessageReport, arg.Status, arg.ClosedBy, arg.ID)
-	var i MessageReport
+	var i CloseMessageReportRow
 	err := row.Scan(
 		&i.ID,
 		&i.SpaceID,
@@ -89,9 +111,14 @@ func (q *Queries) CloseMessageReport(ctx context.Context, arg CloseMessageReport
 }
 
 const closeReportsOfDeletedMessages = `-- name: CloseReportsOfDeletedMessages :many
-UPDATE message_reports SET status = 2, closed_by = $1::uuid, closed_at = now()
-WHERE message_id = ANY($2::uuid[]) AND status = 1
-RETURNING author_id
+WITH closed AS (
+    UPDATE message_reports r SET status = 2, closed_by = $1::uuid, closed_at = now()
+    WHERE r.message_id = ANY($2::uuid[]) AND r.status = 1
+    RETURNING r.id, r.author_id
+), told AS (
+    DELETE FROM activity_items a WHERE a.report_id IN (SELECT closed.id FROM closed)
+)
+SELECT author_id FROM closed
 `
 
 type CloseReportsOfDeletedMessagesParams struct {
@@ -101,8 +128,10 @@ type CloseReportsOfDeletedMessagesParams struct {
 
 // CloseReportsOfDeletedMessages closes the open cases about messages
 // being deleted, as removed (2) by whoever deleted them, and returns the
-// author of each case's message, one row per case closed. Run by the
-// tombstone path, under the channel row.
+// author of each case's message, one row per case closed. It deletes
+// the moderators' activity items for those cases in the same statement,
+// as CloseMessageReport does. Run by the tombstone path, under the
+// channel row.
 func (q *Queries) CloseReportsOfDeletedMessages(ctx context.Context, arg CloseReportsOfDeletedMessagesParams) ([]*string, error) {
 	rows, err := q.db.Query(ctx, closeReportsOfDeletedMessages, arg.ClosedBy, arg.MessageIds)
 	if err != nil {

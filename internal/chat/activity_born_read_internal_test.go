@@ -143,7 +143,7 @@ func TestActivityItemBornReadBehindTheMarker(t *testing.T) {
 	if read != 4 || unread != 1 || list.Msg.UnreadCount != 1 {
 		t.Errorf("feed: %d read, %d unread, unread_count %d; want 4, 1 and 1", read, unread, list.Msg.UnreadCount)
 	}
-	if count, err := queries.CountUnreadActivity(ctx, beaID); err != nil || int(count) != unread {
+	if count, err := queries.CountUnreadActivity(ctx, dbgen.CountUnreadActivityParams{UserID: beaID}); err != nil || int(count) != unread {
 		t.Errorf("CountUnreadActivity = %d (%v), want %d", count, err, unread)
 	}
 

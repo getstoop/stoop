@@ -8,7 +8,12 @@ import { messageSearch } from "../../api/shareLinks";
 import { Avatar } from "../../components/Avatar";
 import { ChannelName } from "../../components/ChannelName";
 import { DeletedMark } from "../../components/DeletedMark";
-import { ChatBubbleIcon, MailIcon, ReplyIcon } from "../../components/Icons";
+import {
+  ChatBubbleIcon,
+  FlagIcon,
+  MailIcon,
+  ReplyIcon,
+} from "../../components/Icons";
 import { MutedMark } from "../../components/MutedMark";
 import { activityTime, activityVerb } from "../../core/activity";
 import { splitPreview } from "../../core/activityPreview";
@@ -23,6 +28,9 @@ import {
 // name; and a two-line preview with your handle lit. A direct message
 // names no place: the verb already does, and a thread's channel is
 // enough beside its verb. Opening it reads it and jumps to the message.
+// A report names its space and Reports, never a channel (it carries
+// none), previews the message as it was reported, and opens the space's
+// settings at Reports.
 // `dated` is for a row with no day divider above it (the New section):
 // its time carries the date once it is more than a day old.
 export function ActivityRow({
@@ -46,9 +54,17 @@ export function ActivityRow({
   const who = item.actor?.displayName || item.actor?.username || "Someone";
   const when = item.createdAt ? timestampDate(item.createdAt) : undefined;
 
+  const report = item.kind === ActivityKind.REPORT;
+
   const open = async () => {
     if (!item.readAt) await markActivityRead(queryClient, [item.id]);
-    if (item.spaceId) {
+    if (report) {
+      navigate({
+        to: "/s/$spaceId/settings",
+        params: { spaceId: item.spaceId },
+        search: { tab: "reports" },
+      });
+    } else if (item.spaceId) {
       navigate({
         to: "/s/$spaceId/c/$channelId",
         params: { spaceId: item.spaceId, channelId: item.channelId },
@@ -85,7 +101,14 @@ export function ActivityRow({
         {item.muted && <MutedMark />}{" "}
         <span className="activity-meta">
           <span className="activity-verb">{activityVerb(item.kind)}</span>
-          {item.spaceId && (
+          {report && (
+            <span className="activity-place">
+              {" · "}
+              {space ? space.name : "…"}
+              {" · Reports"}
+            </span>
+          )}
+          {!report && item.spaceId && (
             <span className="activity-place">
               {" · "}
               {channel ? <ChannelName channel={channel} /> : "…"}
@@ -115,14 +138,19 @@ export function ActivityRow({
           )}
         </span>
       ) : (
-        <span className="activity-preview gone">Message deleted</span>
+        // A report with no preview is one whose copy the retention sweep
+        // emptied: the message was not deleted, so the row says nothing.
+        !report && (
+          <span className="activity-preview gone">Message deleted</span>
+        )
       )}
     </button>
   );
 }
 
 // The kind, as a mark on the avatar's corner: @ for a mention, an arrow
-// for a reply, a bubble for a thread, an envelope for a direct message.
+// for a reply, a bubble for a thread, an envelope for a direct message,
+// a flag for a report.
 function KindGlyph({ kind }: { kind: ActivityKind }) {
   const [label, glyph] = (() => {
     switch (kind) {
@@ -132,6 +160,8 @@ function KindGlyph({ kind }: { kind: ActivityKind }) {
         return ["Direct message", <MailIcon key="d" />];
       case ActivityKind.THREAD_REPLY:
         return ["Thread reply", <ChatBubbleIcon key="t" />];
+      case ActivityKind.REPORT:
+        return ["Report", <FlagIcon key="f" />];
       default:
         return ["Mention", "@"];
     }

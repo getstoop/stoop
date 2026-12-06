@@ -18,7 +18,8 @@ import (
 // activity item chat already addressed to the recipient.
 
 // PlaceNames is a channel's name and its space's, both empty for a
-// direct message.
+// direct message. A report has no channel; push asks SpaceName (bots.go)
+// for its space.
 func (s *Service) PlaceNames(ctx context.Context, channelID string) (space, channel string, err error) {
 	row, err := s.q.GetChannel(ctx, channelID)
 	if err != nil {
@@ -41,14 +42,25 @@ func (s *Service) PlaceNames(ctx context.Context, channelID string) (space, chan
 // a block, or a channel they lost), in a channel they can no longer read,
 // or muted for them now.
 func (s *Service) PendingActivity(ctx context.Context, userID, itemID string) (*chatv1.ActivityItem, error) {
-	row, err := s.q.GetPendingActivityItem(ctx, dbgen.GetPendingActivityItemParams{ID: itemID, UserID: userID})
+	// Push speaks for a signed-in device, whose session covers every
+	// action; whether the person is a server admin is the directory's to
+	// say, since no caller's identity is in ctx here.
+	people, err := s.usersByID(ctx, []string{userID})
+	if err != nil {
+		return nil, fmt.Errorf("resolve recipient: %w", err)
+	}
+	row, err := s.q.GetPendingActivityItem(ctx, dbgen.GetPendingActivityItemParams{
+		ID: itemID, UserID: userID, ReadsReports: true, ServerAdmin: people[userID].InstanceAdmin,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("get activity item: %w", err)
 	}
-	if row.Muted || row.MessageContent == nil {
+	// A report keeps its own copy of the message, so it is pending for
+	// as long as it exists.
+	if row.Muted || (row.MessageContent == nil && row.ActivityItem.ReportID == nil) {
 		return nil, nil
 	}
 	items, err := s.renderActivity(ctx, []dbgen.ListActivityRow{dbgen.ListActivityRow(row)})

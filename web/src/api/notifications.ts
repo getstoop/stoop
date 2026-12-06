@@ -1,5 +1,8 @@
 import { activityEntryKey, activityVerb } from "../core/activity";
-import type { ActivityItem } from "../gen/stoop/chat/v1/activity_pb";
+import {
+  type ActivityItem,
+  ActivityKind,
+} from "../gen/stoop/chat/v1/activity_pb";
 import { isDesktop, shellNotifications } from "./platform";
 
 // Desktop banners: the browser's Notification API, and the rules for when
@@ -41,18 +44,21 @@ export async function requestDesktopPermission(): Promise<DesktopPermission> {
 // Shows a desktop notification for an activity item (whether or not this
 // window is focused — a native banner is still the clearest cue) unless
 // the caller says to keep quiet (Do not disturb, a muted space, a DM being
-// read as it arrives). Clicking it focuses the tab and jumps there.
+// read as it arrives). Clicking it focuses the tab and jumps there. A
+// report's banner says who reported a message and in which space
+// (spaceName), never what the message said, as its push does.
 export function maybeDesktopNotify(
   item: ActivityItem,
   path: string,
   quiet = false,
+  spaceName = "",
 ) {
   if (desktopPermission() !== "granted") return;
   if (quiet) return;
   const who = item.actor?.displayName || item.actor?.username || "Someone";
   showDesktopNotification(
     `${who} ${activityVerb(item.kind)}`,
-    item.preview,
+    item.kind === ActivityKind.REPORT ? spaceName : item.preview,
     activityEntryKey(item),
     path,
   );
@@ -99,6 +105,11 @@ function showDesktopNotification(
     note.close();
     if (location.pathname === path) return;
     const { router } = await import("../router");
-    await router.navigate({ to: path });
+    // A path may carry a query (a report's, to its settings tab).
+    const [to, query] = path.split("?");
+    await router.navigate({
+      to,
+      search: query ? Object.fromEntries(new URLSearchParams(query)) : {},
+    });
   };
 }

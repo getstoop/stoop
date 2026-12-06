@@ -26,7 +26,9 @@ const (
 	activityKindDM      = "dm"
 	// Thread replies, one unread entry per thread (messaging.md → Threads).
 	activityKindThreadReply = "thread_reply"
-	previewLen              = 140
+	// A report of a message, for the space's moderators (report_activity.go).
+	activityKindReport = "report"
+	previewLen         = 140
 )
 
 // recordActivity tells the people a new message concerns: mentions, then
@@ -242,7 +244,10 @@ func (s *Service) ListActivity(ctx context.Context, req *connect.Request[chatv1.
 	if !authctx.Covers(ctx, authctx.MessagesRead) || !authctx.Covers(ctx, authctx.DMsRead) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errActivityNeedsReads)
 	}
-	rows, err := s.q.ListActivity(ctx, dbgen.ListActivityParams{UserID: userID, BeforeID: before, Limit: limit})
+	readsReports, serverAdmin := reportReader(ctx)
+	rows, err := s.q.ListActivity(ctx, dbgen.ListActivityParams{
+		UserID: userID, BeforeID: before, Limit: limit, ReadsReports: readsReports, ServerAdmin: serverAdmin,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
 	}
@@ -250,7 +255,9 @@ func (s *Service) ListActivity(ctx context.Context, req *connect.Request[chatv1.
 	if err != nil {
 		return nil, err
 	}
-	unread, err := s.q.CountUnreadActivity(ctx, userID)
+	unread, err := s.q.CountUnreadActivity(ctx, dbgen.CountUnreadActivityParams{
+		UserID: userID, ReadsReports: readsReports, ServerAdmin: serverAdmin,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("count unread: %w", err)
 	}
@@ -287,8 +294,8 @@ func (s *Service) renderActivity(ctx context.Context, rows []dbgen.ListActivityR
 	}
 	var contents []string
 	for _, row := range rows {
-		if row.MessageContent != nil && holdsTokens(row.MessageKind) {
-			contents = append(contents, *row.MessageContent)
+		if content, _ := activityExcerpt(row, files); content != nil && holdsTokens(row.MessageKind) {
+			contents = append(contents, *content)
 		}
 	}
 	names, err := s.mentionNames(ctx, contents...)
@@ -297,13 +304,23 @@ func (s *Service) renderActivity(ctx context.Context, rows []dbgen.ListActivityR
 	}
 	for i, r := range rows {
 		var preview *string
-		if r.MessageContent != nil {
-			shown := names.preview(r.MessageKind, *r.MessageContent, files[r.MessageFirstFileID].label())
+		if content, firstAttachment := activityExcerpt(r, files); content != nil {
+			shown := names.preview(r.MessageKind, *content, firstAttachment)
 			preview = &shown
 		}
 		out[i] = toProtoActivityItem(r.ActivityItem, preview, r.MessageThreadRootID, actors[r.ActivityItem.ActorID], r.Muted)
 	}
 	return out, nil
+}
+
+// activityExcerpt is what a feed row's preview is made from: its
+// message's text as it now reads (nil once deleted) and first
+// attachment, or for a report the case's copy of both.
+func activityExcerpt(row dbgen.ListActivityRow, files map[string]FileRecord) (content *string, firstAttachment string) {
+	if row.ActivityItem.ReportID != nil {
+		return row.ReportText, row.ReportFirstFile
+	}
+	return row.MessageContent, files[row.MessageFirstFileID].label()
 }
 
 func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[chatv1.MarkActivityReadRequest]) (*connect.Response[chatv1.MarkActivityReadResponse], error) {
@@ -317,7 +334,10 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 			return nil, fmt.Errorf("mark read: %w", err)
 		}
 	}
-	unread, err := s.q.CountUnreadActivity(ctx, userID)
+	readsReports, serverAdmin := reportReader(ctx)
+	unread, err := s.q.CountUnreadActivity(ctx, dbgen.CountUnreadActivityParams{
+		UserID: userID, ReadsReports: readsReports, ServerAdmin: serverAdmin,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("count unread: %w", err)
 	}
@@ -340,12 +360,17 @@ func toProtoActivityItem(item dbgen.ActivityItem, preview, threadRootID *string,
 		kind = chatv1.ActivityKind_ACTIVITY_KIND_DM
 	case activityKindThreadReply:
 		kind = chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY
+	case activityKindReport:
+		kind = chatv1.ActivityKind_ACTIVITY_KIND_REPORT
 	}
 	out := &chatv1.ActivityItem{
-		Id: item.ID, Kind: kind,
-		ChannelId: item.ChannelID, Actor: actor,
+		Id: item.ID, Kind: kind, Actor: actor,
 		CreatedAt: timestamppb.New(item.CreatedAt),
 		Muted:     muted,
+	}
+	// A report has no channel: it points at no message.
+	if item.ChannelID != nil {
+		out.ChannelId = *item.ChannelID
 	}
 	if item.SpaceID != nil {
 		out.SpaceId = *item.SpaceID

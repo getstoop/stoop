@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stoop/chat/v1/activity.proto.
  */
 export const file_stoop_chat_v1_activity: GenFile = /*@__PURE__*/
-  fileDesc("ChxzdG9vcC9jaGF0L3YxL2FjdGl2aXR5LnByb3RvEg1zdG9vcC5jaGF0LnYxIsECCgxBY3Rpdml0eUl0ZW0SCgoCaWQYASABKAkSKQoEa2luZBgCIAEoDjIbLnN0b29wLmNoYXQudjEuQWN0aXZpdHlLaW5kEhAKCHNwYWNlX2lkGAMgASgJEhIKCmNoYW5uZWxfaWQYBCABKAkSEgoKbWVzc2FnZV9pZBgFIAEoCRIrCgVhY3RvchgGIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvchIPCgdwcmV2aWV3GAcgASgJEi4KCmNyZWF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3JlYWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBW11dGVkGAogASgIEhYKDnRocmVhZF9yb290X2lkGAsgASgJKpcBCgxBY3Rpdml0eUtpbmQSHQoZQUNUSVZJVFlfS0lORF9VTlNQRUNJRklFRBAAEhkKFUFDVElWSVRZX0tJTkRfTUVOVElPThABEhcKE0FDVElWSVRZX0tJTkRfUkVQTFkQAhIUChBBQ1RJVklUWV9LSU5EX0RNEAMSHgoaQUNUSVZJVFlfS0lORF9USFJFQURfUkVQTFkQBEKsAQoRY29tLnN0b29wLmNoYXQudjFCDUFjdGl2aXR5UHJvdG9QAVoyZ2l0aHViLmNvbS9nZXRzdG9vcC9zdG9vcC9nZW4vc3Rvb3AvY2hhdC92MTtjaGF0djGiAgNTQ1iqAg1TdG9vcC5DaGF0LlYxygINU3Rvb3BcQ2hhdFxWMeICGVN0b29wXENoYXRcVjFcR1BCTWV0YWRhdGHqAg9TdG9vcDo6Q2hhdDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_stoop_chat_v1_message]);
+  fileDesc("ChxzdG9vcC9jaGF0L3YxL2FjdGl2aXR5LnByb3RvEg1zdG9vcC5jaGF0LnYxIsECCgxBY3Rpdml0eUl0ZW0SCgoCaWQYASABKAkSKQoEa2luZBgCIAEoDjIbLnN0b29wLmNoYXQudjEuQWN0aXZpdHlLaW5kEhAKCHNwYWNlX2lkGAMgASgJEhIKCmNoYW5uZWxfaWQYBCABKAkSEgoKbWVzc2FnZV9pZBgFIAEoCRIrCgVhY3RvchgGIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvchIPCgdwcmV2aWV3GAcgASgJEi4KCmNyZWF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3JlYWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBW11dGVkGAogASgIEhYKDnRocmVhZF9yb290X2lkGAsgASgJKrEBCgxBY3Rpdml0eUtpbmQSHQoZQUNUSVZJVFlfS0lORF9VTlNQRUNJRklFRBAAEhkKFUFDVElWSVRZX0tJTkRfTUVOVElPThABEhcKE0FDVElWSVRZX0tJTkRfUkVQTFkQAhIUChBBQ1RJVklUWV9LSU5EX0RNEAMSHgoaQUNUSVZJVFlfS0lORF9USFJFQURfUkVQTFkQBBIYChRBQ1RJVklUWV9LSU5EX1JFUE9SVBAFQqwBChFjb20uc3Rvb3AuY2hhdC52MUINQWN0aXZpdHlQcm90b1ABWjJnaXRodWIuY29tL2dldHN0b29wL3N0b29wL2dlbi9zdG9vcC9jaGF0L3YxO2NoYXR2MaICA1NDWKoCDVN0b29wLkNoYXQuVjHKAg1TdG9vcFxDaGF0XFYx4gIZU3Rvb3BcQ2hhdFxWMVxHUEJNZXRhZGF0YeoCD1N0b29wOjpDaGF0OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_stoop_chat_v1_message]);
 
 /**
  * ActivityItem is something that happened to the recipient. It points at
@@ -41,6 +41,8 @@ export type ActivityItem = Message<"stoop.chat.v1.ActivityItem"> & {
   spaceId: string;
 
   /**
+   * channel_id and message_id are empty for a report.
+   *
    * @generated from field: string channel_id = 4;
    */
   channelId: string;
@@ -81,7 +83,8 @@ export type ActivityItem = Message<"stoop.chat.v1.ActivityItem"> & {
   /**
    * The recipient's effective mute for where this happened: their own
    * channel_mutes row OR their own space_mutes row. Computed by the
-   * server; the feed itself is never filtered by it.
+   * server; the feed itself is never filtered by it. Never set for a
+   * report.
    *
    * @generated from field: bool muted = 10;
    */
@@ -139,6 +142,17 @@ export enum ActivityKind {
    * @generated from enum value: ACTIVITY_KIND_THREAD_REPLY = 4;
    */
   THREAD_REPLY = 4,
+
+  /**
+   * Someone reported a message in a space you moderate. One item per
+   * open case; it names the space and nothing else: channel_id,
+   * message_id and thread_root_id are empty, the actor is the latest
+   * person to report it and the preview is of the message as it was
+   * first reported. The item is deleted when the case closes.
+   *
+   * @generated from enum value: ACTIVITY_KIND_REPORT = 5;
+   */
+  REPORT = 5,
 }
 
 /**

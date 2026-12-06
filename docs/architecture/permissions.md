@@ -240,6 +240,16 @@ admins, and a server admin acting on the space
   closes, their own delete included. When one delete closes several
   cases (a thread, a channel), a moderator is left out only if every
   one of those messages is theirs.
+- **The Activity item and the push go to the same moderators**, less
+  the person who filed the report and less the author
+  ([messaging.md](messaging.md#report-activity)). The item names the
+  space, the reporter and a preview of the copy; it carries no channel
+  and no message id, so it is no way into a private channel either. A
+  block does not hide it and no mute silences it; do not disturb does.
+  It is deleted when the case closes, and when its holder leaves the
+  space or loses the role; and the feed shows it only to someone who
+  moderates the space now, through a credential that covers
+  `messages.moderate`.
 
 ### Enforcement
 

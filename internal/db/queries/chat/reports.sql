@@ -23,21 +23,35 @@ ON CONFLICT (report_id, reporter_id) DO NOTHING;
 -- name: GetMessageReport :one
 SELECT * FROM message_reports WHERE id = $1;
 
--- CloseMessageReport closes an open case with the given outcome. No row
+-- CloseMessageReport closes an open case with the given outcome, and
+-- deletes every moderator's activity item for it in the same statement,
+-- so no path closes a case and leaves an item pointing at it. No row
 -- means it was closed already.
 -- name: CloseMessageReport :one
-UPDATE message_reports SET status = sqlc.arg(status), closed_by = sqlc.arg(closed_by)::uuid, closed_at = now()
-WHERE id = sqlc.arg(id) AND status = 1
-RETURNING *;
+WITH closed AS (
+    UPDATE message_reports r SET status = sqlc.arg(status), closed_by = sqlc.arg(closed_by)::uuid, closed_at = now()
+    WHERE r.id = sqlc.arg(id) AND r.status = 1
+    RETURNING r.*
+), told AS (
+    DELETE FROM activity_items a WHERE a.report_id IN (SELECT closed.id FROM closed)
+)
+SELECT * FROM closed;
 
 -- CloseReportsOfDeletedMessages closes the open cases about messages
 -- being deleted, as removed (2) by whoever deleted them, and returns the
--- author of each case's message, one row per case closed. Run by the
--- tombstone path, under the channel row.
+-- author of each case's message, one row per case closed. It deletes
+-- the moderators' activity items for those cases in the same statement,
+-- as CloseMessageReport does. Run by the tombstone path, under the
+-- channel row.
 -- name: CloseReportsOfDeletedMessages :many
-UPDATE message_reports SET status = 2, closed_by = sqlc.arg(closed_by)::uuid, closed_at = now()
-WHERE message_id = ANY(sqlc.arg(message_ids)::uuid[]) AND status = 1
-RETURNING author_id;
+WITH closed AS (
+    UPDATE message_reports r SET status = 2, closed_by = sqlc.arg(closed_by)::uuid, closed_at = now()
+    WHERE r.message_id = ANY(sqlc.arg(message_ids)::uuid[]) AND r.status = 1
+    RETURNING r.id, r.author_id
+), told AS (
+    DELETE FROM activity_items a WHERE a.report_id IN (SELECT closed.id FROM closed)
+)
+SELECT author_id FROM closed;
 
 -- ListOpenReportAuthorsInChannel is the author of each open case's
 -- message in a channel, one row per case, read before the channel's

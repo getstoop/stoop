@@ -891,9 +891,13 @@ too often to be worth reading there, and the page header carries it.
 Retention still sweeps *read* items (below); "complete" means "not
 filtered by settings", not "kept forever".
 
-Four kinds: `mention`, `reply`, `dm`, `thread_reply`. Each points at where it happened
-(space, channel, message) so the client can navigate there, and carries the
-actor and a 140-character preview. An item goes read when the feed marks
+Five kinds: `mention`, `reply`, `dm`, `thread_reply`, `report`. The first
+four point at where it happened
+(space, channel, message) so the client can navigate there, and carry the
+actor and a 140-character preview. A `report` is a moderator's item for
+a reported message: it names the space and nothing in it, and has its
+own rules ([Report activity](#report-activity)). What follows is about
+the four that are about a message the reader can read. An item goes read when the feed marks
 it read, or when the read marker of the timeline its message is in passes
 it: the channel's for a message the channel shows, the thread's for a
 reply, and only the thread's for a `thread_reply`
@@ -914,12 +918,16 @@ server counts more unread than the page holds, it loads older pages on
 its own until New holds everything counted, up to ten pages
 (`core/activity` `needsOlderPageForNew`); past that the person scrolls.
 A row is the actor with the kind as a glyph on
-the avatar's corner (@, a reply arrow, a thread bubble, an envelope), a
+the avatar's corner (@, a reply arrow, a thread bubble, an envelope, a
+flag for a report), a
 verb line ("mentioned you", "replied to you", "replied in a thread",
 "sent you a direct message") with the channel beside it, the space
 when the reader belongs to more than one, and the muted bell when they
 silenced the room, then two lines of preview with the reader's handle and
-@channel lit. Mutes never hide a row.
+@channel lit. Mutes never hide a row. A report's row reads "reported a
+message" with the space's name and "Reports" beside it, never a channel,
+and opens the space's settings at Reports
+(`/s/<space>/settings?tab=reports`).
 
 **Each message raises at most one activity item per person.** The ordering
 in `SendMessage` enforces it: mentions first, then the reply target unless
@@ -2143,7 +2151,9 @@ dismiss the report. The code is `internal/chat/reports.go`,
 `reports_sweep.go` and `queries/chat/reports.sql`
 ([permissions.md](permissions.md#reports) has who sees what).
 
-Built: the server side. The web and mobile screens are not.
+Built: the server side; on web, reporting a message, the Reports queue
+in Space settings and the Activity row; on mobile, reporting a message.
+The mobile Reports screen and its Activity row are not.
 
 - **One case per message.** `message_reports` is the case and
   `message_report_filings` one row per person who reported it
@@ -2202,6 +2212,86 @@ Built: the server side. The web and mobile screens are not.
   kick, a ban or leaving changes nothing: a filing and an author
   outlive membership, as authorship does. Deleting the channel or the
   space takes its cases by cascade.
+
+### Report activity
+
+A report reaches each moderator through the [Activity](#activity) feed,
+as the fifth kind, `report` (`report_activity.go`,
+`ActivityKind.REPORT`), and so through the activity dot and push.
+
+- **What the item is.** One `activity_items` row per open case per
+  moderator, pointing at the case (`report_id`) and the space. It
+  carries the reporter as its actor and a 140-character preview made
+  from the case's copy of the message (its text, else its first file's
+  name), so an edit since does not show and a moderator outside a
+  private channel reads only what was reported. `channel_id`,
+  `message_id` and `thread_root_id` are empty on the wire and the row
+  has no channel: a moderator outside a private channel gets no pointer
+  into it. The live `ActivityItemCreated` is rendered from the same
+  copy, read in the report's transaction, so a filing that joins a case
+  after an edit still sends what was first reported. Once the retention
+  sweep has emptied the copy
+  ([Report retention](#report-retention)) the preview is empty.
+- **Who gets one.** `ReportModerators`, the same people
+  `ReportsChanged` goes to (the space's admins, its owner, a server
+  admin who joined), less the person filing and less the message's
+  author. A server admin who has not joined gets none. Someone who
+  becomes a moderator later gets an item at the case's next filing, not
+  for the cases already open; the count shows them those.
+- **Its own path, not `notify`.** `notify`'s rules are about reading a
+  channel, and none of them apply: a moderator who blocked the reporter
+  still gets the item (and a later block leaves it:
+  `DeleteActivityForBlocked` skips reports), channel membership is not
+  required, and the item is never `muted`, whatever the moderator muted.
+  Do not disturb holds the banner and the push as it does for any item.
+  There is no setting for it. The item is written in the report's own
+  transaction, under the channel row, so it is ordered against another
+  filing and against the case closing.
+- **A later filing refreshes, and does not announce.** The first filing
+  a moderator hears of creates their item and publishes
+  `ActivityItemCreated`, which is what push hears. Another person's
+  filing on the same case updates the item while it is unread: the
+  newest reporter and time, **under the same id** (unlike a
+  conversation's or a thread's entry, which takes a new one), so a
+  client's copy, `MarkActivityRead` and a push still waiting to be sent
+  all keep pointing at it, and it keeps its place in the feed. No
+  `ActivityItemCreated` is published for it, so nothing is pushed or
+  bannered twice. An item the moderator already read is left exactly as
+  it is, and stays read. A moderator who files a report themselves gets
+  no item for it and keeps, untouched, the one an earlier filing gave
+  them. The same person reporting again changes nothing.
+- **Closing deletes it.** Every moderator's item for a case, read or
+  not, is deleted in the statement that closes the case
+  (`CloseMessageReport`, `CloseReportsOfDeletedMessages`), so every way
+  of closing does it: a dismissal, a removal, and the message deleted in
+  its channel by its author, by a moderator or with its thread. The
+  foreign key takes the items when the case itself goes, with its
+  channel or space. Nobody is sent to a case that is already handled.
+- **Only a moderator is shown it.** The feed, its unread count and
+  what push asks (`ListActivity`, `CountUnreadActivity`,
+  `GetPendingActivityItem`) admit a report item only while its holder
+  moderates its space by `ReportModerators`' rule (a member whose role
+  is admin or owner, or a member who is a server admin) and only for a
+  credential that covers `messages.moderate`, as `ListMessageReports`
+  requires: a token narrowed to reading gets none. So an item is never
+  shown past the role, whatever left its row behind (a server admin who
+  stops being one, a role change racing the report).
+- **Losing the role deletes it.** Leaving the space, a kick or a ban
+  deletes the person's report items for it (`removeMember`), and so do
+  `SetMemberRole` and a bot's admin role being cleared when they leave
+  the person outside `ReportModerators`. This is tidying behind the
+  rule above; a row it misses is unseen and goes when its case closes.
+- **An empty preview is not a deletion.** A report item whose copy the
+  retention sweep emptied has no preview, and a client shows no preview
+  line for it rather than "Message deleted".
+- **How clients keep up.** A refresh and a close send no activity event.
+  Both send `ReportsChanged` to every moderator, and a client fetches
+  the feed again on it. Reading is the feed's own: opening the row or
+  Mark activity read; no channel or thread marker reads a report.
+- **Push.** A report is pushed like any item, to a device whose
+  subscription lists the kind, and says who reported a message and in
+  which space, never the message's text
+  ([push-payload.md](push-payload.md)).
 
 ### Report retention
 

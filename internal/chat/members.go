@@ -76,6 +76,11 @@ func (s *Service) SetMemberRole(ctx context.Context, req *connect.Request[chatv1
 		return nil, fmt.Errorf("set role: %w", err)
 	}
 	target.Role = string(newRole)
+	// A moderator made a member keeps no report items; the role is
+	// changed by now, so a failure is logged and not returned.
+	if err := s.dropReportActivityUnlessModerator(ctx, req.Msg.SpaceId, req.Msg.UserId); err != nil {
+		slog.Default().Warn("could not drop a former moderator's report activity", "space_id", req.Msg.SpaceId, "err", err)
+	}
 	s.publishRoleChanged(req.Msg.SpaceId, req.Msg.UserId, newRole)
 
 	members, err := s.toProtoMembers(ctx, []dbgen.SpaceMember{target})
@@ -231,6 +236,12 @@ func (s *Service) removeMember(ctx context.Context, spaceID, userID string) ([]l
 			UserID: userID, SpaceID: spaceID,
 		}); err != nil {
 			return fmt.Errorf("drop private channel activity: %w", err)
+		}
+		// And their report items: they moderate nothing here now.
+		if err := qtx.DeleteReportActivityForSpace(ctx, dbgen.DeleteReportActivityForSpaceParams{
+			UserID: userID, SpaceID: spaceID,
+		}); err != nil {
+			return fmt.Errorf("drop report activity: %w", err)
 		}
 		removed, err := qtx.DeleteSpaceMember(ctx, dbgen.DeleteSpaceMemberParams{
 			SpaceID: spaceID, UserID: userID,
