@@ -49,14 +49,24 @@
   background: var(--warn-soft);
 }
 
-/* The warning at full strength, for one that stops the server working as
-   meant: filled with the theme's warning colour, the text in the page's
-   own, which is dark where the warning is bright and light where it is
-   deep. */
-.callout.warn.solid {
-  background: var(--warn);
-  color: var(--surface);
+/* A banner: one line across the top of what it is about, saying that
+   something there is stopped until it is dealt with. Louder than a
+   callout, so a page has at most one. The warning one is filled with the
+   theme's warning colour and written in --on-warn, the colour each theme
+   names as readable on it. */
+.banner {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--text-ui);
   font-weight: 600;
+}
+
+.banner.warn {
+  background: var(--warn);
+  color: var(--on-warn);
 }
 
 /* A secret shown once (components/OneTimeSecret.tsx): the value to copy

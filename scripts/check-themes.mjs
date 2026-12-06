@@ -3,7 +3,8 @@
 // 4.5:1 for --text and --accent (they carry body-size text), 3:1 for
 // --text-muted, each against both --surface and --panel, and 3:1 for
 // --on-accent on --accent (button labels and avatar initials: bold,
-// short, and the UI-component threshold). Run by `make lint` so a
+// short, and the UI-component threshold), and 4.5:1 for --on-warn on
+// --warn (a banner's sentence). Run by `make lint` so a
 // palette that fails never ships.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -34,7 +35,7 @@ for (const [, name, body] of blocks) {
   const tokens = Object.fromEntries(
     [...body.matchAll(/--([a-z-]+):\s*([^;]+);/g)].map(([, k, v]) => [k, v.trim()]),
   );
-  const need = ["canvas", "surface", "panel", "raised", "hover", "border", "text", "text-muted", "accent", "accent-soft", "on-accent", "ok", "warn", "danger", "shadow", "scrim"];
+  const need = ["canvas", "surface", "panel", "raised", "hover", "border", "text", "text-muted", "accent", "accent-soft", "on-accent", "ok", "warn", "on-warn", "danger", "shadow", "scrim"];
   for (const k of need) {
     if (!(k in tokens)) {
       console.error(`${name}: missing --${k}`);
@@ -47,6 +48,7 @@ for (const [, name, body] of blocks) {
     ["accent", "surface", 4.5], ["accent", "panel", 4.5],
     ["text-muted", "surface", 3], ["text-muted", "panel", 3],
     ["on-accent", "accent", 3],
+    ["on-warn", "warn", 4.5],
   ];
   const results = [];
   for (const [fg, bg, min] of checks) {
