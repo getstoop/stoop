@@ -1,17 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { type FormEvent, useId, useState } from "react";
 import { chatClient } from "../../../api/clients";
 import { inviteLink } from "../../../api/invites";
-import {
-  useContactMissing,
-  useInstanceContact,
-  useInstanceStatus,
-  useMyPermissions,
-} from "../../../api/queries";
-import { Banner } from "../../../components/Banner";
+import { useInstanceStatus } from "../../../api/queries";
 import { Field } from "../../../components/Field";
-import { AlertIcon } from "../../../components/Icons";
 import { Input } from "../../../components/Input";
 import { Modal } from "../../../components/Modal";
 import { NumberInput } from "../../../components/NumberInput";
@@ -44,11 +36,6 @@ export function NewInviteModal({
 }) {
   const queryClient = useQueryClient();
   const { data: instanceStatus } = useInstanceStatus();
-  // An invite made now lets nobody in: the server turns new accounts
-  // away until it has a contact. Everyone making one is told; whoever
-  // can set the contact gets the way there.
-  const noContact = useInstanceContact().data === "";
-  const canSetContact = useContactMissing(useMyPermissions().data);
   const formId = useId();
   const [label, setLabel] = useState("");
   const [expiry, setExpiry] = useState(DEFAULT_EXPIRY);
@@ -124,16 +111,6 @@ export function NewInviteModal({
         ref={form.formRef}
         onSubmit={create}
       >
-        {noContact && (
-          <Banner icon={<AlertIcon />}>
-            New people can't join until a contact is set.{" "}
-            {canSetContact ? (
-              <Link to="/admin">Set one in Server settings</Link>
-            ) : (
-              "Ask a server admin to set one."
-            )}
-          </Banner>
-        )}
         <Field
           label="Label (optional)"
           hint="Only people who see the invites list see it. It helps you tell invites apart later."
