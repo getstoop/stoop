@@ -631,6 +631,16 @@ export function TrashIcon({ color, size = 22 }: IconProps) {
   );
 }
 
+// Report message, as web's FlagIcon.
+export function FlagIcon({ color, size = 22 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Path d="M5 21V4" />
+      <Path d="M5 4h12l-2 4 2 4H5" />
+    </Stroke>
+  );
+}
+
 // Attachments, as the attaching mockups draw them: the sheet's photo
 // library, camera and files, the play mark on a video's thumbnail, and
 // the pill's paperclip.

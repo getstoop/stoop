@@ -11,7 +11,8 @@ import type { ComposerHandle } from "./Composer";
 // What a screen of messages does with the message menu and its composer,
 // shared by the channel and a thread: the message whose menu is open, the
 // one the composer quotes and the one it edits, each held by id (never a
-// quote and an edit at once), and a line saying what was refused. The
+// quote and an edit at once), and a line saying what was refused (or
+// that a report was sent). The
 // menu closes with its message (deleted, or left as a placeholder) or
 // with the channel; the quote and the edit go with their message,
 // silently. A quote or an edit picked opens the composer once the menu
@@ -35,7 +36,9 @@ const NOTICE_MS = 4000;
 // (iOS animates the two together, over about a quarter of a second).
 const KEYBOARD_SETTLE_MS = 350;
 
-export type Notice = { title: string; body?: string };
+// A refusal, in the danger colour, unless it is `done`: something that
+// went through (a report sent), in the text colour.
+export type Notice = { title: string; body?: string; done?: boolean };
 
 export function useMessageActions({
   scope,
@@ -103,11 +106,12 @@ export function useMessageActions({
     setMenuFor(message.id);
   }, []);
   const closeMenu = useCallback(() => setMenuFor(null), []);
-  const notify = useCallback((title: string, body?: string) => {
+  const show = useCallback((next: Notice) => {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    setNotice({ title, body });
+    setNotice(next);
     noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS);
   }, []);
+  const notify = useCallback((title: string, body?: string) => show({ title, body }), [show]);
   useEffect(
     () => () => {
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
@@ -149,6 +153,10 @@ export function useMessageActions({
     [pin, notify],
   );
   const linkNotCopied = useCallback(() => notify("Couldn't copy the link"), [notify]);
+  // A report the server has (ReportSheet), and one refused once its sheet
+  // had gone, the refusal already in words.
+  const reportSent = useCallback(() => show({ title: "Report sent", done: true }), [show]);
+  const reportFailedLate = useCallback((text: string) => notify(text), [notify]);
   const dismissPreview = useCallback(
     (message: Message, url: string) =>
       Alert.alert("Remove this preview?", "It's removed for everyone.", [
@@ -290,6 +298,8 @@ export function useMessageActions({
     togglePin,
     dismissPreview,
     linkNotCopied,
+    reportSent,
+    reportFailedLate,
     quote,
     startEdit,
     endEdit,

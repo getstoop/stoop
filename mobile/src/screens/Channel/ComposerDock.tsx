@@ -120,7 +120,7 @@ export default function ComposerDock({
               testID="channel-notice"
               pointerEvents="none"
             >
-              <Text style={styles.toastTitle}>{notice.title}</Text>
+              <Text style={[styles.toastTitle, notice.done && styles.toastDone]}>{notice.title}</Text>
               {notice.body && (
                 <Text style={styles.toastBody} numberOfLines={2}>
                   {notice.body}
@@ -192,6 +192,9 @@ function makeStyles(theme: Theme) {
       color: theme.danger,
       fontSize: tokens.textUi,
       fontWeight: "600",
+    },
+    toastDone: {
+      color: theme.text,
     },
     toastBody: {
       color: theme.text,
