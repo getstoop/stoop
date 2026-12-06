@@ -119,6 +119,14 @@ sections, in this order:
   `web/e2e-pw/lib.ts`, never `page.reload()`: a channel URL meets the
   desktop-app gate on reload and a plain reload walks into it.
 
+- **An account made through the UI meets the terms gate.** `seed()`
+  accepts the terms for its cast, so seeded pages go straight to the app.
+  A spec that registers someone through a form (setup, an invite, open
+  registration) lands on the gate the first time that account enters the
+  app: call `pastTerms(page)` from `web/e2e-pw/lib.ts` right after the
+  step that signs them in. `live()` returns on the gate too, so without
+  it the spec waits on an app that is not there.
+
 - **Reading only counts while a page has attention.** `useMarkChannelRead`,
   `useMarkThreadRead` and the realtime client's handling of a message
   landing in the open channel all gate on `hasAttention()`

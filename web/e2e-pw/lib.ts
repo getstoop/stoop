@@ -122,15 +122,16 @@ export const test = base.extend<{ fresh: undefined }>({
 });
 
 // Waits for the page to be somewhere settled: the shell with its socket
-// live, the login page, or the desktop gate (pastGate takes it from
-// there). The rail's status icon follows the socket, and a page whose
-// socket is not subscribed yet hears nothing another page does until a
-// refetch, so a spec never talks to a page before this. Attached, not
-// visible: below 768px the rail is a drawer.
+// live, the login page, the terms gate (pastTerms takes it from there),
+// or the desktop gate (pastGate takes it from there). The rail's status
+// icon follows the socket, and a page whose socket is not subscribed yet
+// hears nothing another page does until a refetch, so a spec never talks
+// to a page before this. Attached, not visible: below 768px the rail is a
+// drawer.
 export async function live(page: Page) {
   await page
     .locator(
-      ".status-icon.connected, .login-card, .front-door, .open-in-app button",
+      ".status-icon.connected, .login-card, .front-door, .terms-gate, .open-in-app button",
     )
     .first()
     .waitFor({ state: "attached" });
@@ -192,6 +193,17 @@ export async function pastGate(page: Page) {
     await stay.click();
     await live(page);
   }
+}
+
+// An account made through the UI stops on the terms gate the first time
+// it enters the app (components/TermsGate.tsx); seeded people never do,
+// since seed() accepts for them. Accepts, and waits for the app behind
+// it. Unlike pastGate this expects the gate: a new account always meets
+// it, and waiting for it is what keeps the step from racing the sign-in.
+export async function pastTerms(page: Page) {
+  await page.locator(".terms-gate button.primary").click();
+  await expect(page.locator(".terms-gate")).toHaveCount(0);
+  await page.locator(".status-icon.connected").waitFor({ state: "attached" });
 }
 
 // Read-marking gates on hasAttention() — visible *and* focused — so any

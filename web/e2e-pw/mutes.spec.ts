@@ -506,7 +506,7 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
 
   // Muted is a section of its own now. The two the desktop shell takes
   // over are not the shell's here — this suite is a browser — so account
-  // settings must still offer all six, and the frame's own title does
+  // settings must still offer all seven, and the frame's own title does
   // the section's heading for it.
   await expect(
     A.locator(".settings-tabs .settings-tab"),
@@ -518,6 +518,7 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
     "Voice",
     "Muted",
     "Security",
+    "Terms",
     "About this server",
   ]);
   await expect(

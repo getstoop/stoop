@@ -235,6 +235,7 @@ const profileRoute = createRoute({
       | "voice"
       | "muted"
       | "security"
+      | "terms"
       | "about";
     linked?: string;
     error?: string;
@@ -249,6 +250,7 @@ const profileRoute = createRoute({
       search.tab === "voice" ||
       search.tab === "muted" ||
       search.tab === "security" ||
+      search.tab === "terms" ||
       search.tab === "about"
         ? search.tab
         : undefined,

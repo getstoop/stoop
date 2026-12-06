@@ -57,9 +57,15 @@ enough failure to be worth a comment in the config.
 TanStack Router, with a pathless `app` layout route beneath the root.
 `AppShell` is that layout, and **it is where the auth guard lives** — every
 route beneath it is signed-in territory, and there is one place that
-decides so. It also owns the realtime connection's lifecycle (`startRealtime`
-in an effect) and renders the space rail, so the socket exists for exactly
-as long as there is a signed-in session to carry it.
+decides so. It is two components in one file. `AppShell` itself only
+decides: it loads the account, sends a visitor without a session to
+`/login`, and shows the terms gate (below) to an account that has not
+accepted the terms. `Shell`, which it renders once both have passed, owns
+the realtime connection's lifecycle (`startRealtime` in an effect), the
+voice and do not disturb bridges and the blocked list, and renders the
+space rail, so the socket exists for exactly as long as there is a
+signed-in session that may use the app. `Shell` is keyed on the account's
+id, so another account signing in starts all of it afresh.
 
 When the session check says `Unauthenticated` it navigates to `/login`; any
 other failure is retried, and the shell says it can't reach the server
@@ -68,6 +74,44 @@ person was headed — an invite link, say — in `?redirect=`. That location is
 read once rather than subscribed to: the shell stays mounted while the
 transition is in flight, and reacting to the intermediate location would
 loop, nesting the redirect parameter each time.
+
+### The terms gate
+
+A person accepts the terms of use before they reach the app. The server
+only records which version an account accepted
+([identity.md](identity.md#terms-of-use)); the clients decide when to ask.
+`AppShell` compares `me.acceptedTermsVersion` with the version bundled in
+the app (`termsGate` in `core/terms.ts`) and, when the account's is lower,
+renders `components/TermsGate.tsx` **in place of** `Shell`: no socket, no
+bridges, no page and none of their queries exist behind it. Because the
+gate is in the one guard, it covers every way in — registration, an
+invite, a login provider, the desktop app — without the login and
+registration pages knowing about it. The setup wizard is outside the
+guard, so the first admin meets the gate when they leave the wizard for
+the app.
+
+The gate is on the front-door frame. It is headed "Terms of use" for an
+account that has accepted nothing and "The terms have changed" for one
+that accepted an older version. Accept is always enabled: it calls
+`AcceptTerms` with the bundled version and writes the answer onto the
+cached `me`, which is what swaps the gate for the app. "Decline and log
+out" ends the session the way Log out does (`api/logout.ts`) and goes to
+`/login`. The terms scroll in a box that gives up height before Accept
+leaves the window (`styles/terms.css`); below 768px the box takes
+whatever the stacked panel has left.
+
+**The wording is one file, `web/src/core/terms.ts`,** in `core/` so the
+mobile app can bundle the same file: `TERMS_VERSION`, and `TERMS` as plain data (a title and
+sections of a heading and paragraphs) that `components/TermsText.tsx`
+draws without a Markdown parser. It is placeholder wording until a lawyer
+supplies the real text, and says so in a tag over the text while
+`TERMS.placeholder` is true. To change the terms, edit `TERMS` and raise
+`TERMS_VERSION` by one: every account is then asked again at its next
+page load. Changing the wording without raising the number asks nobody.
+
+The same text is read again under Account → Terms
+(`routes/Profile/TermsSection.tsx`), the last entry of the account nav on
+every host, with no buttons.
 
 ```
 /login                          public
@@ -79,7 +123,7 @@ loop, nesting the redirect parameter each time.
     /                           home
     /admin           ?tab=accounts|spaces|hosting|login|storage|integrations
     /activity
-    /profile         ?tab=appearance|notifications|muted|security  ?edit=true
+    /profile         ?tab=appearance|notifications|voice|muted|security|terms  ?edit=true
     /join/$code      ?space=<name>
     /dm
       /                         conversation list
@@ -1342,7 +1386,10 @@ rebuild ships the previous front end.
 `web/e2e-pw/*.spec.ts`, Playwright driving Chromium against a running
 server, with a spec per feature and shared helpers in `lib.ts`. The
 instance each one starts from is built over RPC by `web/e2e/seed.mjs`
-rather than through the signup wizard.
+rather than through the signup wizard. `seed()` accepts the terms for the
+people it makes, so they never meet the terms gate; an account a spec
+makes through the UI does, the first time it enters the app, and
+`pastTerms(page)` from `lib.ts` accepts for it.
 
 It is a real browser because most of what it protects is browser behaviour:
 the drawer's transform containment, iOS's input zoom, the composer
