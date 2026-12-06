@@ -170,9 +170,13 @@ still declares a border, a fill and a radius, it has not adopted the part.
 - **`<Tooltip>`** (`.tooltip`) describes a control. It never takes the
   pointer, so it cannot hold anything clickable.
 - **`.callout`** is a standing message in a box: a note about a setting, a
-  secret shown once. `.callout.warn` when it is a caution, `.callout.danger` when something
-  is stopped until it is dealt with (it matches the alert badge). Not for the
+  secret shown once. `.callout.warn` when it is a caution. Not for the
   result of a submit.
+- **`<Banner>`** (`.banner`) is a line across the top of what it is
+  about, in a status colour's border and tint: `tone="danger"` (the
+  default, the alert badge's colour) when something there is stopped
+  until it is dealt with, `tone="warn"` when it wants care. `icon` leads
+  the line in the tone's colour, `<AlertIcon />` for the usual case.
 
 ### Fields
 

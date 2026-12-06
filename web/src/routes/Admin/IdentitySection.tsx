@@ -9,7 +9,9 @@ import {
   useInstanceContact,
   useInstanceStatus,
 } from "../../api/queries";
+import { Banner } from "../../components/Banner";
 import { controlAttrs } from "../../components/fieldControl";
+import { AlertIcon } from "../../components/Icons";
 import { SettingRow } from "../../components/SettingRow";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
 import { ServerIconSetting } from "./ServerIconSetting";
@@ -148,9 +150,9 @@ export function IdentitySection() {
         )}
       </SettingRow>
       {savedContact === "" && (
-        <p className="callout danger">
+        <Banner icon={<AlertIcon />}>
           New people can't join until a contact is set.
-        </p>
+        </Banner>
       )}
       <SettingRow
         id="instance-contact"

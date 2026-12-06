@@ -1241,7 +1241,7 @@ while there is none). Where the web app sets and shows it:
   a Contact row under Description, saved by the card's one Save in the
   same `UpdateSettings` call as the name and the description
   (`identitySave` in `serverIdentity.ts`). While the server has none a
-  `.callout.danger` across the card, above the row, says "New people can't
+  `<Banner>` with the alert icon across the card, above the row, says "New people can't
   join until a contact is set." Once it has
   one, an emptied field is refused before asking, in the server's words;
   what a contact may be is left to the server, whose refusal lands on the
