@@ -5,9 +5,11 @@ import { SettingsFrame } from "../../components/SettingsFrame";
 import { SpaceIcon } from "../../components/SpaceIcon";
 import {
   canCreateInvites,
+  canDeleteAnyMessage,
   canDeleteSpace,
   canManageChannels,
 } from "../../core/permissions";
+import { badgeCount } from "../../core/unreads";
 import { type Space, SpaceRole } from "../../gen/stoop/chat/v1/space_pb";
 import { BansSection } from "./BansSection";
 import { ChannelsSection } from "./ChannelsSection";
@@ -18,6 +20,7 @@ import { IntegrationsSection } from "./IntegrationsSection";
 import { InvitesSection } from "./InvitesSection";
 import { MembersSection } from "./MembersSection";
 import { ModerationLegend } from "./ModerationLegend";
+import { ReportsSection } from "./ReportsSection";
 
 // Space settings: everything an admin or the owner manages about a space,
 // one section per nav item. Reached from the space menu; members without
@@ -31,6 +34,7 @@ type Tab =
   | "members"
   | "groups"
   | "invites"
+  | "reports"
   | "banned"
   | "integrations"
   | "owner";
@@ -41,6 +45,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "members", label: "Members" },
   { key: "groups", label: "Groups" },
   { key: "invites", label: "Invites" },
+  { key: "reports", label: "Reports" },
   { key: "banned", label: "Banned" },
   { key: "integrations", label: "Integrations" },
 ];
@@ -48,12 +53,13 @@ const TABS: { key: Tab; label: string }[] = [
 // What a member may open: Integrations always
 // (docs/architecture/integrations.md → Who sees what), Invites when they
 // may invite (then only their own are listed); the rest of the page needs
-// channels.manage.
+// channels.manage. Reports needs messages.moderate wherever it is.
 function memberTabs(space: Space) {
   return TABS.filter(
     (t) =>
       t.key === "integrations" ||
-      (t.key === "invites" && canCreateInvites(space)),
+      (t.key === "invites" && canCreateInvites(space)) ||
+      (t.key === "reports" && canDeleteAnyMessage(space)),
   );
 }
 
@@ -80,11 +86,17 @@ export function SpaceSettingsPage() {
     : canDeleteSpace(space)
       ? { key: "owner" as const, label: "Server admin" }
       : null;
+  const moderates = canDeleteAnyMessage(space);
+  const managed = moderates ? TABS : TABS.filter((t) => t.key !== "reports");
   const tabs = !manages
     ? memberTabs(space)
     : ownerTab
-      ? [...TABS, ownerTab]
-      : TABS;
+      ? [...managed, ownerTab]
+      : managed;
+  // Reports for someone who no longer moderates here (a role change).
+  if (active === "reports" && !moderates) {
+    return <Navigate to="/s/$spaceId/settings" params={{ spaceId }} replace />;
+  }
   return (
     <SettingsFrame
       label="Settings sections"
@@ -106,6 +118,11 @@ export function SpaceSettingsPage() {
         </header>
       }
       title={tabs.find((t) => t.key === active)?.label ?? "General"}
+      hint={
+        active === "reports"
+          ? `Messages people in ${space.name} have asked the admins to look at. The author is not told.`
+          : undefined
+      }
       tabs={tabs.map((t) => (
         <Link
           key={t.key}
@@ -117,6 +134,12 @@ export function SpaceSettingsPage() {
           data-tab={t.key}
         >
           {t.label}
+          {t.key === "reports" && space.openReportCount > 0 && (
+            <span className="channel-badge">
+              <span className="visually-hidden">, open: </span>
+              {badgeCount(space.openReportCount)}
+            </span>
+          )}
         </Link>
       ))}
     >
@@ -130,6 +153,7 @@ export function SpaceSettingsPage() {
       )}
       {active === "groups" && <GroupsSection space={space} />}
       {active === "invites" && <InvitesSection space={space} />}
+      {active === "reports" && <ReportsSection space={space} />}
       {active === "banned" && <BansSection space={space} />}
       {active === "integrations" && <IntegrationsSection space={space} />}
       {active === "owner" && owner && <DangerSection space={space} />}
