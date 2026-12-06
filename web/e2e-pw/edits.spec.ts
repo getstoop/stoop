@@ -37,7 +37,8 @@ test("message actions, editing and deleting", async ({ browser }) => {
   // Actions visible (Add reaction, Copy link, Reply in thread and Reply
   // for everyone): B
   // (member) sees Edit/Delete on her own, not on A's; A (owner) sees
-  // Delete on B's, and Pin on any of them (manage_channels).
+  // Delete on B's, and Pin on any of them (manage_channels). Report is on
+  // someone else's message only.
   await expect
     .poll(() => actions(B, 0), {
       message: "member: own message has Reply/Edit/Delete",
@@ -52,12 +53,18 @@ test("message actions, editing and deleting", async ({ browser }) => {
     ]);
   await expect
     .poll(() => actions(B, 1), {
-      message: "member: someone else's has only Reply",
+      message: "member: someone else's has Reply and Report",
     })
-    .toEqual(["Add reaction", "Copy link", "Reply in thread", "Reply"]);
+    .toEqual([
+      "Add reaction",
+      "Copy link",
+      "Reply in thread",
+      "Reply",
+      "Report",
+    ]);
   await expect
     .poll(() => actions(A, 0), {
-      message: "owner: another's message has Pin/Reply/Delete (no Edit)",
+      message: "owner: another's message has Pin/Reply/Report/Delete (no Edit)",
     })
     .toEqual([
       "Add reaction",
@@ -65,6 +72,7 @@ test("message actions, editing and deleting", async ({ browser }) => {
       "Pin",
       "Reply in thread",
       "Reply",
+      "Report",
       "Delete",
     ]);
 

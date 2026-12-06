@@ -1,0 +1,79 @@
+/* ---- Content reports: the dialog that reports a message
+   (routes/Channel/ReportMessageModal.tsx). ---- */
+
+/* The message as it is reported: a card cut into the dialog, the author's
+   avatar beside their name and time, the words under them. */
+.report-quote {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 2px;
+  margin: 0;
+  padding: 12px;
+  background: var(--surface);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+}
+
+.report-quote .avatar {
+  grid-row: span 2;
+}
+
+.report-quote-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* A long message shows its first lines; the moderators get all of it. */
+.report-quote-text {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.report-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.report-reasons > legend {
+  padding: 0 0 6px;
+}
+
+.report-reason {
+  font-size: var(--text-ui);
+  cursor: pointer;
+}
+
+.report-reason input {
+  flex: none;
+  margin: 0;
+}
+
+.report-reason:has(input:disabled) {
+  cursor: default;
+}
+
+.report-audience {
+  margin: 0;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+}
+
+.report-form > .error {
+  margin: 0;
+}
+
+.report-form textarea {
+  resize: vertical;
+}

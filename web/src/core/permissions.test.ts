@@ -1,9 +1,20 @@
+import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { Permission } from "../gen/stoop/access/v1/access_pb";
 import {
   type Channel,
   ChannelPostPolicy,
 } from "../gen/stoop/chat/v1/channel_pb";
+import {
+  type Message,
+  MessageAuthorSchema,
+  MessageSchema,
+  PollClosedSchema,
+  PollSchema,
+  ReminderSchema,
+  SystemEventSchema,
+  TopicChangedSchema,
+} from "../gen/stoop/chat/v1/message_pb";
 import { type Space, SpaceRole } from "../gen/stoop/chat/v1/space_pb";
 import {
   atLeast,
@@ -16,6 +27,7 @@ import {
   canManageMembers,
   canMentionEntireChannel,
   canPost,
+  canReportMessage,
   canStartThreads,
   roleLabel,
 } from "./permissions";
@@ -206,5 +218,90 @@ describe("canStartThreads", () => {
 
   it("starts them while the channel is still loading, as posting does", () => {
     expect(canStartThreads(member, undefined)).toBe(true);
+  });
+});
+
+describe("canReportMessage", () => {
+  const me = { id: "maya" };
+  const inSpace = { spaceId: "elm-street" };
+  const dm = { spaceId: "" };
+  const from = (
+    authorId: string,
+    extra: { threadRootId?: string; deleted?: boolean } = {},
+  ): Message =>
+    create(MessageSchema, {
+      id: "m1",
+      content: "Concert tickets for sale",
+      author: create(MessageAuthorSchema, { id: authorId }),
+      ...extra,
+    });
+  const system = (
+    authorId: string,
+    kind: NonNullable<Message["event"]>["kind"],
+  ): Message => {
+    const message = from(authorId);
+    message.event = create(SystemEventSchema, { kind });
+    return message;
+  };
+
+  it("reports someone else's message in a space's channel", () => {
+    expect(canReportMessage(from("dev"), me, inSpace)).toBe(true);
+  });
+
+  it("reports a thread reply as a message", () => {
+    expect(
+      canReportMessage(from("dev", { threadRootId: "root" }), me, inSpace),
+    ).toBe(true);
+  });
+
+  it("never the reader's own message", () => {
+    expect(canReportMessage(from("maya"), me, inSpace)).toBe(false);
+  });
+
+  it("never in a direct message", () => {
+    expect(canReportMessage(from("dev"), me, dm)).toBe(false);
+  });
+
+  it("never a deleted message or a placeholder", () => {
+    expect(canReportMessage(from("dev", { deleted: true }), me, inSpace)).toBe(
+      false,
+    );
+  });
+
+  it("reports a poll, but no other system row", () => {
+    const poll = create(PollSchema, { question: "Friday?" });
+    expect(
+      canReportMessage(
+        system("dev", { case: "poll", value: poll }),
+        me,
+        inSpace,
+      ),
+    ).toBe(true);
+    for (const kind of [
+      { case: "topicChanged", value: create(TopicChangedSchema) },
+      { case: "pollClosed", value: create(PollClosedSchema) },
+      { case: "reminder", value: create(ReminderSchema) },
+    ] as const) {
+      expect(canReportMessage(system("dev", kind), me, inSpace)).toBe(false);
+    }
+  });
+
+  it("not a poll of the reader's own or a deleted one", () => {
+    const poll = create(PollSchema, { question: "Friday?" });
+    expect(
+      canReportMessage(
+        system("maya", { case: "poll", value: poll }),
+        me,
+        inSpace,
+      ),
+    ).toBe(false);
+    const gone = system("dev", { case: "poll", value: poll });
+    gone.deleted = true;
+    expect(canReportMessage(gone, me, inSpace)).toBe(false);
+  });
+
+  it("nothing until the reader and the channel are known", () => {
+    expect(canReportMessage(from("dev"), undefined, inSpace)).toBe(false);
+    expect(canReportMessage(from("dev"), me, undefined)).toBe(false);
   });
 });
