@@ -49,6 +49,16 @@
   background: var(--warn-soft);
 }
 
+/* The warning at full strength, for one that stops the server working as
+   meant: filled with the theme's warning colour, the text in the page's
+   own, which is dark where the warning is bright and light where it is
+   deep. */
+.callout.warn.solid {
+  background: var(--warn);
+  color: var(--surface);
+  font-weight: 600;
+}
+
 /* A secret shown once (components/OneTimeSecret.tsx): the value to copy
    and its copy icon. */
 .one-time-secret {

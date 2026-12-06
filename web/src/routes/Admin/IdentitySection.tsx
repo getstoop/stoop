@@ -148,7 +148,7 @@ export function IdentitySection() {
         )}
       </SettingRow>
       {savedContact === "" && (
-        <p className="callout warn">
+        <p className="callout warn solid">
           New people can't join until a contact is set.
         </p>
       )}
