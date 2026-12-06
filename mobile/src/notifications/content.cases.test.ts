@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import cut from "../../../internal/push/testdata/payload-cut.json";
 import dm from "../../../internal/push/testdata/payload-dm.json";
 import mention from "../../../internal/push/testdata/payload-mention.json";
+import report from "../../../internal/push/testdata/payload-report.json";
 import threadReply from "../../../internal/push/testdata/payload-thread-reply.json";
 import shared from "../../extensions/notification-service/cases/content.json";
 import { notificationContent } from "./content";
@@ -18,6 +19,7 @@ const fixtures: Record<string, Payload> = {
   "payload-cut.json": cut,
   "payload-dm.json": dm,
   "payload-mention.json": mention,
+  "payload-report.json": report,
   "payload-thread-reply.json": threadReply,
 };
 
@@ -30,8 +32,9 @@ type Case = {
 };
 
 // The payload as the activity item and the names the app would hold
-// for it: a space is named only when the account is in several
-// (places.ts namesIn), and a direct message has no names.
+// for it: a space is named only when the account is in several, or for
+// a report, which names no channel (places.ts namesIn), and a direct
+// message has no names.
 function content({ fixture, change, settings }: Case) {
   const base = fixtures[fixture];
   if (!base) throw new Error(`No fixture ${fixture}`);
@@ -48,7 +51,7 @@ function content({ fixture, change, settings }: Case) {
   } as ActivityItem;
   const names = {
     channel: payload.channelName || undefined,
-    space: settings.manySpaces ? payload.spaceName || undefined : undefined,
+    space: settings.manySpaces || !payload.channelId ? payload.spaceName || undefined : undefined,
   };
   const server = { id: payload.serverId, name: settings.serverName };
   return {

@@ -19,9 +19,15 @@ struct PushPayload: Equatable {
   let channelName: String
   let waiting: Int
 
+  // chat.v1.ActivityKind's report: a message reported to a space's
+  // moderators, which names the space and no channel or message.
+  static let report = 5
+
   // Nil for anything that is not a whole version 1 payload: not JSON, a
   // missing or mistyped field, or an ID a tap can't do without left
-  // empty (as the app's notificationData refuses it).
+  // empty (as the app's notificationData refuses it): the channel and
+  // the message, or for a report, which opens its space's Reports, the
+  // space.
   init?(json: Data) {
     guard let object = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any],
       PushPayload.integer(object["v"]) == PushPayload.version,
@@ -29,15 +35,20 @@ struct PushPayload: Equatable {
       let itemId = object["itemId"] as? String, !itemId.isEmpty,
       let kind = PushPayload.integer(object["kind"]),
       let spaceId = object["spaceId"] as? String,
-      let channelId = object["channelId"] as? String, !channelId.isEmpty,
+      let channelId = object["channelId"] as? String,
       let threadRootId = object["threadRootId"] as? String,
-      let messageId = object["messageId"] as? String, !messageId.isEmpty,
+      let messageId = object["messageId"] as? String,
       let actorName = object["actorName"] as? String,
       let preview = object["preview"] as? String,
       let spaceName = object["spaceName"] as? String,
       let channelName = object["channelName"] as? String,
       let waiting = PushPayload.integer(object["waiting"])
     else { return nil }
+    if kind == PushPayload.report {
+      guard !spaceId.isEmpty else { return nil }
+    } else {
+      guard !channelId.isEmpty, !messageId.isEmpty else { return nil }
+    }
     self.serverId = serverId
     self.itemId = itemId
     self.kind = kind

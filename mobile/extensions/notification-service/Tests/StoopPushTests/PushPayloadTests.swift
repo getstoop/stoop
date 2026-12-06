@@ -3,7 +3,9 @@ import XCTest
 @testable import StoopPush
 
 final class PushPayloadTests: XCTestCase {
-  private let fixtures = ["payload-mention.json", "payload-dm.json", "payload-thread-reply.json", "payload-cut.json"]
+  private let fixtures = [
+    "payload-mention.json", "payload-dm.json", "payload-thread-reply.json", "payload-cut.json", "payload-report.json",
+  ]
 
   // A fixture with fields replaced, or removed by NSNull.
   private func changed(_ name: String, _ change: [String: Any]) throws -> Data {
@@ -43,6 +45,25 @@ final class PushPayloadTests: XCTestCase {
     // As JSON the kind is a number, which the app's notificationData asks for.
     let json = String(decoding: try JSONSerialization.data(withJSONObject: data), as: UTF8.self)
     XCTAssertTrue(json.contains("\"kind\":4"), json)
+  }
+
+  func testReadsAReportWithNoChannelOrMessage() throws {
+    let report = try XCTUnwrap(PushPayload(json: Repo.fixture("payload-report.json")))
+    XCTAssertEqual(report.kind, 5)
+    XCTAssertEqual(report.spaceName, "The Stoop")
+    XCTAssertEqual(
+      report.data as NSDictionary,
+      [
+        "serverId": "k3x9pq",
+        "itemId": "0193a5b2-7c1e-7000-8000-000000000005",
+        "kind": 5,
+        "spaceId": "0193a5b2-7c1e-7000-8000-0000000000a1",
+        "channelId": "",
+        "threadRootId": "",
+        "messageId": "",
+      ] as NSDictionary)
+    // A tap opens its space's Reports, so it can't do without the space.
+    XCTAssertNil(PushPayload(json: try changed("payload-report.json", ["spaceId": ""])))
   }
 
   func testRefusesAVersionItDoesNotKnow() throws {

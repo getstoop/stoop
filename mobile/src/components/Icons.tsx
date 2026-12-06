@@ -788,7 +788,7 @@ export function ShareIcon({ color, size = 24, android = false }: IconProps & { a
 
 // The kinds an activity row marks on its avatar's corner, small and at a
 // heavier stroke so they read at 10px: a reply's arrow, a thread's
-// bubble, a direct message's envelope.
+// bubble, a direct message's envelope, a report's flag.
 function Glyph({ color, size, children }: { color: ColorValue; size: number; children: ReactNode }) {
   return (
     <Svg
@@ -828,6 +828,15 @@ export function MailGlyph({ color, size = 10 }: IconProps) {
     <Glyph color={color} size={size}>
       <Rect x={3} y={5} width={18} height={14} rx={2} />
       <Path d="M3 7l9 6 9-6" />
+    </Glyph>
+  );
+}
+
+export function FlagGlyph({ color, size = 10 }: IconProps) {
+  return (
+    <Glyph color={color} size={size}>
+      <Path d="M5 21V4" />
+      <Path d="M5 4h12l-2 4 2 4H5" />
     </Glyph>
   );
 }

@@ -14,6 +14,7 @@ const mention: NotificationData = {
 };
 const reply = { ...mention, threadRootId: "root" };
 const dm = { ...mention, kind: ActivityKind.DM, spaceId: "" };
+const report = { ...mention, kind: ActivityKind.REPORT, channelId: "", messageId: "" };
 
 const channel = ["s", "[id]", "space", "[spaceId]", "channel", "[channelId]"];
 const thread = [...channel, "thread", "[rootId]"];
@@ -45,6 +46,21 @@ describe("a notification's route", () => {
       pathname: "/s/[id]/dm/[channelId]/thread/[rootId]",
       params: { id: "a", channelId: "general", rootId: "root", focus: "m1" },
     });
+  });
+});
+
+describe("a report's route", () => {
+  it("is its space's Reports, which names no channel or message", () => {
+    expect(notificationRoute(report)).toEqual({
+      pathname: "/s/[id]/space/[spaceId]/reports",
+      params: { id: "a", spaceId: "space" },
+    });
+  });
+
+  it("is here on that space's Reports, and elsewhere on another's", () => {
+    const reports = ["s", "[id]", "space", "[spaceId]", "reports"];
+    expect(placeOf(notificationRoute(report), reports, { id: "a", spaceId: "space" })).toBe("here");
+    expect(placeOf(notificationRoute(report), reports, { id: "a", spaceId: "other" })).toBe("elsewhere");
   });
 });
 
@@ -173,6 +189,20 @@ describe("what a tap does", () => {
     expect(tapAction(mention, scene({ mounting: true }))).toEqual(mounting);
     expect(tapAction(mention, scene({ mounting: true, segments: channel, params: onChannel }))).toEqual(mounting);
     expect(tapAction(mention, scene({ mounting: true, segments: ["s", "[id]", "new-message"] }))).toEqual(mounting);
+  });
+
+  it("pushes a report's Reports rather than showing its space, which names no channel", () => {
+    const reports = notificationRoute(report);
+    expect(tapAction(report, scene())).toEqual({ do: "open", route: reports, how: "push" });
+    expect(tapAction(report, scene({ mounting: true }))).toEqual({
+      do: "open",
+      route: reports,
+      close: "over",
+      how: "push",
+    });
+    expect(
+      tapAction(report, scene({ segments: ["s", "[id]", "space", "[spaceId]", "reports"], params: { id: "a", spaceId: "space" } })),
+    ).toEqual({ do: "open", route: reports, how: "focus" });
   });
 
   it("swaps to another saved server, mounting or not", () => {

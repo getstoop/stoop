@@ -21,6 +21,12 @@ describe("namesIn", () => {
     expect(namesIn({ ...lists, spaces: [space("s1", "Neighbours")] }, mention).space).toBeUndefined();
   });
 
+  it("names a report's space, and no channel, even when it is the only space", () => {
+    const report = { spaceId: "s1", channelId: "" };
+    expect(namesIn(lists, report)).toEqual({ space: "Neighbours" });
+    expect(namesIn({ ...lists, spaces: [space("s1", "Neighbours")] }, report).space).toBe("Neighbours");
+  });
+
   it("has no names for a direct message, or for what the lists lack", () => {
     expect(namesIn(lists, { spaceId: "", channelId: "d1" })).toEqual({});
     expect(namesIn(lists, { spaceId: "s1", channelId: "c9" }).channel).toBeUndefined();
@@ -52,6 +58,12 @@ describe("placesCache", () => {
     const load = loaders();
     expect(await placesCache(load).names({ spaceId: "", channelId: "d1" })).toEqual({});
     expect(load.spaces).not.toHaveBeenCalled();
+  });
+
+  it("asks for no channels for a report, which names none", async () => {
+    const load = loaders();
+    expect(await placesCache(load).names({ spaceId: "s1", channelId: "" })).toEqual({ space: "Neighbours" });
+    expect(load.channels).not.toHaveBeenCalled();
   });
 
   it("asks once more for a channel its list lacks", async () => {

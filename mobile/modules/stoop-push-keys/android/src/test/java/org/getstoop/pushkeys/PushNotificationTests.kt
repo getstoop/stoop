@@ -51,6 +51,29 @@ class PushNotificationTests {
   }
 
   @Test
+  fun aReportNamesItsSpaceAndOpensItsReports() {
+    assertEquals(
+      PushNotification(
+        identifier = "k3x9pq:0193a5b2-7c1e-7000-8000-000000000005",
+        title = "Bea Marsh reported a message",
+        // Among two servers, the server; the space is the body, and the
+        // message is never said.
+        subtitle = "Elm Street",
+        body = "The Stoop",
+        data = mapOf(
+          "serverId" to "k3x9pq",
+          "itemId" to "0193a5b2-7c1e-7000-8000-000000000005",
+          "kind" to 5,
+          "spaceId" to "0193a5b2-7c1e-7000-8000-0000000000a1",
+          "channelId" to "",
+          "threadRootId" to "",
+          "messageId" to "",
+        ),
+      ),
+      pushed("payload-report.json"))
+  }
+
+  @Test
   fun aDirectMessageIsHeldUnderItsConversation() {
     val shown = checkNotNull(pushed("payload-dm.json"))
     assertEquals("home_server-2:0193a5b2-7c1e-7000-8000-0000000000d1", shown.identifier)

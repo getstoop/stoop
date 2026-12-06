@@ -13,7 +13,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class PushPayloadTests {
-  private val fixtures = listOf("payload-mention.json", "payload-dm.json", "payload-thread-reply.json", "payload-cut.json")
+  private val fixtures = listOf(
+    "payload-mention.json", "payload-dm.json", "payload-thread-reply.json", "payload-cut.json", "payload-report.json")
 
   private fun changed(change: Map<String, Any>) = PushPayload.parse(Repo.changed("payload-mention.json", change))
 
@@ -47,6 +48,28 @@ class PushPayloadTests {
     // As JSON the kind is a number, which the app's notificationData asks for.
     val json = JSONObject(reply.data).toString()
     assertTrue(json, json.contains("\"kind\":4"))
+  }
+
+  @Test
+  fun readsAReportWithNoChannelOrMessage() {
+    val report = checkNotNull(PushPayload.parse(Repo.fixture("payload-report.json")))
+    assertEquals(5, report.kind)
+    assertEquals("The Stoop", report.spaceName)
+    assertEquals(
+      mapOf(
+        "serverId" to "k3x9pq",
+        "itemId" to "0193a5b2-7c1e-7000-8000-000000000005",
+        "kind" to 5,
+        "spaceId" to "0193a5b2-7c1e-7000-8000-0000000000a1",
+        "channelId" to "",
+        "threadRootId" to "",
+        "messageId" to "",
+      ),
+      report.data)
+    // Its own item: a later report of the same message keeps the id.
+    assertEquals("0193a5b2-7c1e-7000-8000-000000000005", report.entryKey)
+    // A tap opens its space's Reports, so it can't do without the space.
+    assertNull(PushPayload.parse(Repo.changed("payload-report.json", mapOf("spaceId" to ""))))
   }
 
   @Test

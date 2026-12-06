@@ -39,6 +39,13 @@ export function pinsRoute(serverId: string, spaceId: string, channelId: string) 
   } as const;
 }
 
+// A space's open reports, for its moderators (screens/Reports): from
+// the Reports row of the space's channels, a report's Activity row and
+// its notification.
+export function reportsRoute(serverId: string, spaceId: string) {
+  return { pathname: "/s/[id]/space/[spaceId]/reports", params: { id: serverId, spaceId } } as const;
+}
+
 // Who is in a space channel, pushed over it.
 export function membersRoute(serverId: string, spaceId: string, channelId: string) {
   return {

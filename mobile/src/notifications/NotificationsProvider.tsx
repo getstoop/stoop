@@ -1,4 +1,4 @@
-import { type ActivityItem, ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import type { ActivityItem } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { serverAlerts } from "../alertPrefs/prefs";
@@ -22,9 +22,11 @@ import { useNotificationTaps } from "./taps";
 
 // Rings for what happens to the person while the app is in front: a
 // system notification for each activity item a saved server's socket
-// delivers (a mention, a reply, a thread's reply, a direct message), on
-// every server, not only the one on screen. Only ActivityItemCreated
-// rings: what a load of the feed brings after a reconnect is history.
+// delivers (a mention, a reply, a thread's reply, a direct message, and
+// for a moderator a report, which names its space and never the
+// message), on every server, not only the one on screen. Only
+// ActivityItemCreated rings: what a load of the feed brings after a
+// reconnect is history.
 // Nothing is said for what is muted, read, or being read as it arrives,
 // or while do not disturb holds that server's banners: the phone's
 // switch, or the server's account set from another device (quiet.ts,
@@ -88,10 +90,6 @@ function ServerNotifications({ server, manyServers }: { server: SavedServer; man
   const dndHolds = useDndHolds();
   const alertPrefs = useAlertPrefsNow();
   const ring = (item: ActivityItem) => {
-    // A report names no channel or message for a tap to open, and its
-    // banner must not say the message: none until the Reports screen
-    // gives it somewhere to go.
-    if (item.kind === ActivityKind.REPORT) return;
     const { channelId, threadRootId, muted } = item;
     // Asked each time: do not disturb may turn on, or end, in between.
     const quiet = () =>
