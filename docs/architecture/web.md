@@ -1246,6 +1246,10 @@ while there is none). Where the web app sets and shows it:
   one, an emptied field is refused before asking, in the server's words;
   what a contact may be is left to the server, whose refusal lands on the
   field. A save writes the contact into the query and reads it again.
+- **Space settings → Invites without a contact:** the page shows the
+  same `<Banner>` and disables New invite, since an invite made then lets
+  nobody in. Everyone who may invite sees it; whoever can set the contact
+  gets a link to Server admin, anyone else is told to ask an admin.
 - **The badges for a missing contact:** the alert badge that counts
   mentions, holding "!" in place of a number: `.pill-badge` on the rail's
   Server admin entry (`routes/AppShell.tsx`; it takes the place of the
