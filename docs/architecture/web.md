@@ -1240,11 +1240,27 @@ while there is none). Where the web app sets and shows it:
 - **Server admin → Server → Identity** (`routes/Admin/IdentitySection.tsx`):
   a Contact row under Description, saved by the card's one Save in the
   same `UpdateSettings` call as the name and the description
-  (`identitySave` in `serverIdentity.ts`). While the server has none the
-  row says "New people can't join until a contact is set." Once it has
+  (`identitySave` in `serverIdentity.ts`). While the server has none a
+  `<Banner>` with the alert icon across the card, above the row, says "New people can't
+  join until a contact is set." Once it has
   one, an emptied field is refused before asking, in the server's words;
   what a contact may be is left to the server, whose refusal lands on the
   field. A save writes the contact into the query and reads it again.
+- **Space settings → Invites without a contact:** the page shows the
+  same `<Banner>` and disables New invite, since an invite made then lets
+  nobody in. Everyone who may invite sees it; whoever can set the contact
+  gets a link to Server admin, anyone else is told to ask an admin.
+- **The badges for a missing contact:** the alert badge that counts
+  mentions, holding "!" in place of a number: `.pill-badge` on the rail's
+  Server admin entry (`routes/AppShell.tsx`; it takes the place of the
+  amber dot for an unsupported build, and the entry's label says "no
+  contact set") and `.channel-badge` at the end of the admin page's Server
+  tab, named "No contact set". Both
+  ask `useContactMissing(permissions)` in `api/queries.ts`: true only for
+  someone holding `INSTANCE_READ` and `INSTANCE_SETTINGS_MANAGE`, and only
+  once the read has answered with no contact. The contact is not read for
+  anyone else until they open About this server. Both go as the card
+  saves, since they read the query the save writes.
 - **First-run setup** (`routes/Setup/ContactStep.tsx`): the Contact step,
   just before the invite. It has no "Set up later", since the invite it
   leads to is no use without a contact; Continue saves it (the wizard's

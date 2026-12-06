@@ -9,7 +9,9 @@ import {
   useInstanceContact,
   useInstanceStatus,
 } from "../../api/queries";
+import { Banner } from "../../components/Banner";
 import { controlAttrs } from "../../components/fieldControl";
+import { AlertIcon } from "../../components/Icons";
 import { SettingRow } from "../../components/SettingRow";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
 import { ServerIconSetting } from "./ServerIconSetting";
@@ -147,6 +149,11 @@ export function IdentitySection() {
           </div>
         )}
       </SettingRow>
+      {savedContact === "" && (
+        <Banner icon={<AlertIcon />}>
+          New people can't join until a contact is set.
+        </Banner>
+      )}
       <SettingRow
         id="instance-contact"
         title="Contact"
@@ -167,11 +174,6 @@ export function IdentitySection() {
           disabled={busy || savedContact === undefined}
           onChange={(e) => setContactDraft(e.target.value)}
         />
-        {savedContact === "" && (
-          <p className="callout warn">
-            New people can't join until a contact is set.
-          </p>
-        )}
       </SettingRow>
       {form.formError && (
         <p className="error" role="alert">
