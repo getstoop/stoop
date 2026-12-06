@@ -192,6 +192,22 @@ test("nobody new can join until the server has a contact", async ({
     "About this server says there is none",
   ).toContainText("No contact set.");
 
+  // --- the Invites page says the same and makes none: an invite made
+  // now would let nobody in. An admin gets the way to the setting.
+  await admin.goto(`/s/${spaceId}/settings?tab=invites`);
+  const invitesCard = admin.locator(".card", { hasText: "Invites" });
+  const newInvite = invitesCard.getByRole("button", { name: "New invite" });
+  const invitesBanner = invitesCard.locator(".banner.danger");
+  await expect(
+    invitesBanner,
+    "the Invites page says why nobody can join",
+  ).toContainText("New people can't join until a contact is set.");
+  await expect(
+    invitesBanner.getByRole("link", { name: "Set one in Server settings" }),
+    "and links whoever can set it to Server admin",
+  ).toHaveAttribute("href", "/admin");
+  await expect(newInvite, "New invite waits for a contact").toBeDisabled();
+
   // --- an invite link: refused in the form's error line, after submitting
   const invited = await (await browser.newContext()).newPage();
   await gotoShared(invited, `/join/${code}`);
@@ -235,6 +251,9 @@ test("nobody new can join until the server has a contact", async ({
     "and the Server tab's",
   ).toHaveCount(0);
   await expect(notice, "and the notice").toHaveCount(0);
+  await admin.goto(`/s/${spaceId}/settings?tab=invites`);
+  await expect(newInvite, "New invite is back").toBeEnabled();
+  await expect(invitesBanner, "and the Invites banner is gone").toHaveCount(0);
   await invited.locator('button[type="submit"]').click();
   await expect(
     invited.locator(".space-name"),
