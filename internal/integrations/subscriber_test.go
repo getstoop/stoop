@@ -79,3 +79,14 @@ func TestSystemMessagesAreNotDelivered(t *testing.T) {
 		t.Errorf("a written message: %v %+v, want message.created", ok, out)
 	}
 }
+
+// A report of a message is between the reporter and the space's
+// moderators: hooks never hear reports_changed.
+func TestReportsChangedIsNotDelivered(t *testing.T) {
+	fixture := setup(t)
+	if out, ok := fixture.svc.translate(context.Background(), events.Stamp(&realtimev1.ServerEvent{
+		Payload: &realtimev1.ServerEvent_ReportsChanged{ReportsChanged: &realtimev1.ReportsChanged{SpaceId: fixture.space}},
+	})); ok {
+		t.Errorf("reports_changed went to hooks as %+v", out)
+	}
+}

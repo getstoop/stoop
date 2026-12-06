@@ -105,6 +105,9 @@ func (s *Service) ListSpaces(ctx context.Context, req *connect.Request[chatv1.Li
 		space.Muted = r.Muted
 		spaces = append(spaces, space)
 	}
+	if err := s.fillOpenReportCounts(ctx, userID, spaces...); err != nil {
+		return nil, err
+	}
 	return connect.NewResponse(&chatv1.ListSpacesResponse{Spaces: spaces}), nil
 }
 
@@ -127,6 +130,11 @@ func (s *Service) listAllSpaces(ctx context.Context) (*connect.Response[chatv1.L
 			return nil, err
 		}
 		spaces = append(spaces, toProtoSpace(space, a, cred))
+	}
+	// A server admin moderates every space, joined or not, and this is
+	// the one list that shows them the ones they have not joined.
+	if err := s.fillOpenReportCounts(ctx, authctx.UserID(ctx), spaces...); err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&chatv1.ListSpacesResponse{Spaces: spaces}), nil
 }
@@ -193,6 +201,9 @@ func (s *Service) GetSpace(ctx context.Context, req *connect.Request[chatv1.GetS
 	out.Muted, err = s.q.SpaceMutedBy(ctx, dbgen.SpaceMutedByParams{UserID: authctx.UserID(ctx), SpaceID: space.ID})
 	if err != nil {
 		return nil, fmt.Errorf("space mute: %w", err)
+	}
+	if err := s.fillOpenReportCounts(ctx, authctx.UserID(ctx), out); err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&chatv1.GetSpaceResponse{Space: out}), nil
 }

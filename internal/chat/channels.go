@@ -310,6 +310,7 @@ func (s *Service) DeleteChannel(ctx context.Context, req *connect.Request[chatv1
 	var people []string
 	var cleared dbgen.Space
 	var wasDefault bool
+	var reports reportsChange
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// Who to tell is read before the delete takes a private channel's
 		// people list with it, and under the channel's lock, so someone
@@ -328,6 +329,13 @@ func (s *Service) DeleteChannel(ctx context.Context, req *connect.Request[chatv1
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("clear default channel: %w", err)
 		}
+		// The delete takes the channel's reports with it; the moderators
+		// are told when open ones went, so their count is asked again.
+		authors, err := qtx.ListOpenReportAuthorsInChannel(ctx, channel.ID)
+		if err != nil {
+			return fmt.Errorf("list open reports: %w", err)
+		}
+		reports = changeToCases(authors)
 		if err := qtx.DeleteChannel(ctx, channel.ID); err != nil {
 			return fmt.Errorf("delete channel: %w", err)
 		}
@@ -354,6 +362,9 @@ func (s *Service) DeleteChannel(ctx context.Context, req *connect.Request[chatv1
 				SpaceUpdated: &realtimev1.SpaceUpdated{Space: toProtoSpace(cleared, actor{}, authctx.Credential{})},
 			},
 		}))
+	}
+	if reports.changed {
+		s.publishReportsChanged(ctx, spaceOf(channel), reports.soleAuthor)
 	}
 	return connect.NewResponse(&chatv1.DeleteChannelResponse{}), nil
 }

@@ -153,7 +153,7 @@ Ownership is transferable, and the owner cannot leave without transferring
 | `members.manage` (kick, ban, set role ≤ admin) | ✓ | ✓ | |
 | `space.manage` (name, icon, description, welcome, settings) | ✓ | ✓ | |
 | `messages.notify_entire_channel` (`@channel`, `@here`) | ✓ | ✓ | |
-| `messages.moderate` (delete others' messages, and any [system message](messaging.md#system-messages); own always, a [poll](messaging.md#polls) among them; close others' polls) | ✓ | ✓ | |
+| `messages.moderate` (delete others' messages, and any [system message](messaging.md#system-messages); own always, a [poll](messaging.md#polls) among them; close others' polls; review [reports](#reports)) | ✓ | ✓ | |
 | `space.transfer`, `space.delete` | ✓ | | |
 
 Reading, posting and joining voice need membership and nothing else.
@@ -194,10 +194,52 @@ The rule is one view, `channel_readers` ([data.md](data.md#chat)).
   removal reads exactly as a leave; nothing records who removed them
   ([messaging.md](messaging.md#system-messages)).
 - Pinning, deleting someone else's message and deleting a thread need
-  the role and being in the channel.
+  the role and being in the channel. The one exception is a message
+  someone in the channel reported ([Reports](#reports)).
 - An instance admin has no bypass, as with a direct message: no RPC
   reads it for them, and its files are served only to its people. It is
   the same *application* boundary; the rows are plaintext in Postgres.
+
+### Reports
+
+Reporting a message adds no permission. Anyone who can read a channel
+may report a message in it (`messages.read`), and the people who review
+reports are the holders of `messages.moderate`: the space's owner and
+admins, and a server admin acting on the space
+([messaging.md](messaging.md#reports)).
+
+| Person | Sees |
+| ------ | ---- |
+| The reporter | That the report was sent. Nothing afterwards. |
+| The author of the message | Nothing. A removal reads as any moderator's delete. |
+| Other members | Nothing. No event about reports reaches the space's topic. |
+| A moderator | The copy of the message, its channel and author, who reported it with each reason and note, and the outcome once closed. |
+| A moderator who wrote the message | Nothing. The case is left out of their list and their count, and closing it answers as a case that does not exist. |
+
+- **A report shows one message of a private channel to the space's
+  moderators.** A moderator who is not in a private channel still reads
+  nothing in it, but the reporter is in it and chooses to show that one
+  message: the moderator gets the copy and the channel's name, and may
+  remove the message through the report. They get no message id, so no
+  way into the channel, and deleting from the channel itself keeps the
+  rule above.
+- **Nobody reviews a report of their own message.** On a space whose
+  only moderator is the author, the case waits for a server admin, who
+  inherits admin on every space. If that is the same person, nobody
+  reviews it.
+- **The count is the caller's own.** `Space.open_report_count` is filled
+  only when the caller's `my_permissions` holds `messages.moderate`, so
+  a credential that withholds the action gets zero as a member does.
+- **`ReportsChanged` goes to the moderators who are members.** It is
+  published to the own topic of each admin, the owner, and a server
+  admin who joined the space as a member (`ReportModerators`). A server
+  admin who has not joined hears nothing, as with every other event of a
+  space, and reads the count from `ListSpaces` with `all`.
+- **And never to the author.** A moderator who wrote the reported
+  message is not sent the event, when it is reported or when the case
+  closes, their own delete included. When one delete closes several
+  cases (a thread, a channel), a moderator is left out only if every
+  one of those messages is theirs.
 
 ### Enforcement
 

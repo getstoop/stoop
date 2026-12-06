@@ -22,9 +22,11 @@ import (
 // its root's age, replies and all. Tombstones past the cutoff are rows
 // like any other. This is the one hard delete of message rows outside
 // deleting a channel or a space, and it holds the channel row like every
-// other message write (seq.go). No events are published; clients see the
-// gap on their next load, and the retention floor on ListMessages and
-// ListChanges tells a client which held rows went. See docs/architecture/messaging.md#message-retention.
+// other message write (seq.go). A report of a swept message stays, with
+// its copy of the text and file names emptied. No events are published;
+// clients see the gap on their next load, and the retention floor on
+// ListMessages and ListChanges tells a client which held rows went. See
+// docs/architecture/messaging.md#message-retention.
 
 const (
 	retentionBatch = 1000
@@ -122,6 +124,11 @@ func (s *Service) sweepChannel(ctx context.Context, channelID string, rootIDs []
 			return fmt.Errorf("delete expired messages: %w", err)
 		}
 		removed = count
+		// A report of a message that just went keeps its case and loses
+		// its copy of the message (reports.go).
+		if err := qtx.BlankSweptMessageReports(ctx, channelID); err != nil {
+			return fmt.Errorf("blank swept reports: %w", err)
+		}
 		if err := qtx.RecomputeChannelLastMessage(ctx, channelID); err != nil {
 			return fmt.Errorf("recompute last message: %w", err)
 		}

@@ -19,7 +19,7 @@ the Go and SQL trees follow (`docs/conventions.md`).
 proto/stoop/
   access/v1/access.proto      the Permission and IdentityKind enums, shared by every service
   auth/v1/auth.proto
-  chat/v1/{chat,space,channel,message,member,reaction,invite,activity,pin}.proto
+  chat/v1/{chat,space,channel,message,member,reaction,invite,activity,pin,report}.proto
   common/v1/field_violation.proto   an error detail, attached by any service (see Errors)
   files/v1/files.proto
   instance/v1/{instance,email,providers,reachability,user}.proto
@@ -86,6 +86,10 @@ Grouped by what they touch rather than declaration order:
   channel log from a seq, for catching up; same gate as `ListMessages`),
   `SearchMessages`, `EditMessage`, `DeleteMessage`, `DismissLinkPreview`,
   `ToggleReaction`, `SetMessagePinned`, `ListPinnedMessages`
+- **Reports** — `ReportMessage` (anyone who reads the channel; ten an
+  hour), `ListMessageReports` and `ResolveMessageReport` (remove the
+  message or dismiss the report; both need `messages.moderate` on the
+  space). See [messaging.md](messaging.md#reports).
 - **Direct messages** — `OpenDirectMessage`, `ListDirectMessages`,
   `ListDirectMessageCandidates`, `SetDirectMessageClosed`
 - **Attention** — `MarkChannelRead`, `ListActivity`,
