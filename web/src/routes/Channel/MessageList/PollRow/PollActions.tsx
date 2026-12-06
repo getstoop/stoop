@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { copyShareLink } from "../../../../api/shareLinks";
 import {
   CheckIcon,
+  FlagIcon,
   LinkIcon,
   PinIcon,
   TrashIcon,
@@ -9,8 +10,9 @@ import {
 import type { Message } from "../../../../gen/stoop/chat/v1/message_pb";
 
 // A poll's toolbar: Copy link for everyone, Pin for whoever pins here,
-// Delete for its author and moderators. Nothing else a message offers: a
-// poll takes no reaction, reply, thread, quote or edit.
+// Report for whoever may report it, Delete for its author and moderators.
+// Nothing else a message offers: a poll takes no reaction, reply, thread,
+// quote or edit.
 export function PollActions({
   message,
   link,
@@ -18,6 +20,7 @@ export function PollActions({
   canDelete,
   onTogglePin,
   onDelete,
+  onReport,
 }: {
   message: Message;
   link: string;
@@ -25,6 +28,8 @@ export function PollActions({
   canDelete: boolean;
   onTogglePin: () => void;
   onDelete: () => void;
+  // Only where it may be reported (core/permissions canReportMessage).
+  onReport?: () => void;
 }) {
   // The tick that stands in for the icon once the link is copied.
   const [copied, setCopied] = useState(false);
@@ -56,6 +61,17 @@ export function PollActions({
           aria-label={message.pinned ? "Unpin" : "Pin"}
         >
           <PinIcon size={15} filled={message.pinned} />
+        </button>
+      )}
+      {onReport && (
+        <button
+          type="button"
+          className="message-action"
+          onClick={onReport}
+          title="Report poll"
+          aria-label="Report poll"
+        >
+          <FlagIcon />
         </button>
       )}
       {canDelete && (

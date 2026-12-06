@@ -692,6 +692,26 @@ export function LinkIcon() {
   );
 }
 
+// A flag on a pole: "report this".
+export function FlagIcon() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 21V4" />
+      <path d="M5 4h12l-2 4 2 4H5" />
+    </svg>
+  );
+}
+
 // An arrow leaving a box: "this opens somewhere else".
 export function ExternalLinkIcon() {
   return (

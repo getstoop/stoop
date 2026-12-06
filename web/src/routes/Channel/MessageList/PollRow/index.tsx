@@ -43,8 +43,8 @@ import { PollOption } from "./PollOption";
 // which zone that is, and marks a time that has gone by while it is open;
 // that is worked out as the card draws, with no timer, so the mark comes
 // with the next redraw.
-// The toolbar has Copy link, Pin and Delete for those who may; Close is
-// in the card's foot. Memoised as MessageRow is.
+// The toolbar has Copy link, Pin, Report and Delete for those who may;
+// Close is in the card's foot. Memoised as MessageRow is.
 export const PollRow = memo(function PollRow({
   message,
   index,
@@ -60,6 +60,7 @@ export const PollRow = memo(function PollRow({
   onCard,
   onDelete,
   onTogglePin,
+  onReport,
 }: {
   message: Message;
   // Its place in the virtualised list, as a MessageRow's.
@@ -77,6 +78,8 @@ export const PollRow = memo(function PollRow({
   onCard: (userId: string, anchor: DOMRect) => void;
   onDelete: (message: Message) => void;
   onTogglePin: (message: Message) => void;
+  // Absent where it can't be reported (core/permissions canReportMessage).
+  onReport?: (message: Message) => void;
 }) {
   const questionId = useId();
   // The option pressed, until the server answers (api/polls.ts holds it,
@@ -194,6 +197,7 @@ export const PollRow = memo(function PollRow({
           canDelete={canDelete}
           onTogglePin={() => onTogglePin(message)}
           onDelete={() => onDelete(message)}
+          onReport={onReport ? () => onReport(message) : undefined}
         />
       </div>
       <section className="poll" aria-labelledby={questionId}>

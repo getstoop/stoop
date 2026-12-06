@@ -44,6 +44,7 @@ import { mentionMembers } from "../../../core/mentions";
 import {
   canDeleteAnyMessage,
   canManageChannels,
+  canReportMessage,
 } from "../../../core/permissions";
 import { pollPermissions } from "../../../core/polls";
 import { mayDeleteReminder } from "../../../core/reminders";
@@ -51,6 +52,7 @@ import { withoutHiddenSystemRows } from "../../../core/systemMessages";
 import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
 import { openSidePanel, useSidePanelStore } from "../../../stores/sidePanel";
 import { MessageRow } from "../MessageRow";
+import { ReportMessageModal } from "../ReportMessageModal";
 import {
   type Anchor,
   anchorMoved,
@@ -699,6 +701,9 @@ export function MessageList({
       onOpenOrigin={
         threadRootId || !message.threadRootId ? undefined : rows.openOrigin
       }
+      onReport={
+        canReportMessage(message, me, { spaceId }) ? rows.report : undefined
+      }
       alsoSentTo={
         threadRootId && message.inChannel && message.id !== threadRootId
           ? dm
@@ -838,6 +843,11 @@ export function MessageList({
                       onCard={rows.showCard}
                       onDelete={rows.removePoll}
                       onTogglePin={rows.togglePin}
+                      onReport={
+                        canReportMessage(item.message, me, { spaceId })
+                          ? rows.report
+                          : undefined
+                      }
                     />
                   );
                 }
@@ -928,6 +938,14 @@ export function MessageList({
                 toggleReaction(rows.picker.message, emoji, me.id)
               }
               onClose={() => rows.setPicker(null)}
+            />
+          )}
+          {rows.reporting && (
+            <ReportMessageModal
+              message={rows.reporting}
+              members={membersById}
+              spaceName={spaceForPerms?.name || "this space"}
+              onClose={() => rows.setReporting(null)}
             />
           )}
         </div>

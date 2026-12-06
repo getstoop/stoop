@@ -75,8 +75,8 @@ test("pinned messages", async ({ browser }) => {
   await message(B, 0).hover();
   await expect(
     message(B, 0).locator(".message-action"),
-    "a member's actions on someone else's message stop at Reply",
-  ).toHaveCount(4);
+    "a member's actions on someone else's message stop at Report",
+  ).toHaveCount(5);
   await expect(pinAction(B, 0, "Pin"), "and none of them is Pin").toHaveCount(
     0,
   );

@@ -25,6 +25,8 @@ export function useRowHandlers(spaceId: string, channelId: string) {
     message: Message;
     anchor: DOMRect;
   } | null>(null);
+  // The message the report dialog is open for.
+  const [reporting, setReporting] = useState<Message | null>(null);
 
   const remove = useCallback(async (message: Message) => {
     const ok = await confirm({
@@ -127,6 +129,7 @@ export function useRowHandlers(spaceId: string, channelId: string) {
     (message: Message, anchor: DOMRect) => setPicker({ message, anchor }),
     [],
   );
+  const report = useCallback((message: Message) => setReporting(message), []);
   const togglePin = useCallback(
     (message: Message) =>
       setMessagePinned(queryClient, message, !message.pinned),
@@ -155,6 +158,8 @@ export function useRowHandlers(spaceId: string, channelId: string) {
     setGroupCard,
     picker,
     setPicker,
+    reporting,
+    setReporting,
     remove,
     removePoll,
     removeSystem,
@@ -163,6 +168,7 @@ export function useRowHandlers(spaceId: string, channelId: string) {
     showCard,
     showGroup,
     showPicker,
+    report,
     togglePin,
     openThreadOf,
     openOrigin,
