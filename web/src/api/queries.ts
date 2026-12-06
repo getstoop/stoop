@@ -81,7 +81,8 @@ export function useContactMissing(
   const canSet =
     !!permissions?.includes(Permission.INSTANCE_READ) &&
     !!permissions.includes(Permission.INSTANCE_SETTINGS_MANAGE);
-  return useInstanceContact(canSet).data === "";
+  // The cache may hold the contact for another reader (About this server).
+  return useInstanceContact(canSet).data === "" && canSet;
 }
 
 // The origins a link to this server may carry: the one this tab is on,
