@@ -213,12 +213,20 @@
 }
 
 /* ---- The admin nav: a dot on Diagnostics while a check is warn or
-   danger, and a red one on Server while the server has no contact ---- */
+   danger; and the alert badge (.channel-badge, activity.css) on Server
+   while the server has no contact, at the row's end as on a channel
+   row ---- */
 
-.settings-tab:has(.tab-dot) {
+.settings-tab:has(.tab-dot),
+.settings-tab:has(.channel-badge) {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.settings-tab .channel-badge {
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .tab-dot {
@@ -228,8 +236,4 @@
   margin-left: auto;
   border-radius: 50%;
   background: var(--warn);
-}
-
-.tab-dot.danger {
-  background: var(--danger);
 }

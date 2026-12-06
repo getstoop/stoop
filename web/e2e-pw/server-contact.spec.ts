@@ -37,7 +37,7 @@ test("an admin sets the contact and a member sees it", async ({ browser }) => {
     "no notice while a contact is set",
   ).toHaveCount(0);
   await expect(
-    admin.locator('[data-badge="contact"], .settings-tab .tab-dot.danger'),
+    admin.locator('[data-badge="contact"], .settings-tab .channel-badge'),
     "and no badge on the rail or the Server tab",
   ).toHaveCount(0);
 
@@ -151,8 +151,11 @@ test("nobody new can join until the server has a contact", async ({
   // --- the admin is told: a badge on the rail's Server admin entry, one
   // on the Server tab, and the notice over the Contact row
   const railEntry = admin.locator('.space-rail a[href="/admin"]');
-  const railBadge = railEntry.locator('[data-badge="contact"]');
-  await expect(railBadge, "the rail's Server admin is badged").toBeVisible();
+  const railBadge = railEntry.locator('.pill-badge[data-badge="contact"]');
+  await expect(
+    railBadge,
+    "the rail's Server admin wears the alert badge",
+  ).toHaveText("!");
   await expect(railEntry, "and says why").toHaveAttribute(
     "aria-label",
     "Server admin — no contact set",
@@ -161,10 +164,12 @@ test("nobody new can join until the server has a contact", async ({
   const field = admin.locator("#instance-contact");
   await expect(field, "no contact yet").toHaveValue("");
   const serverTab = admin.locator('.settings-tab[data-tab="server"]');
+  const tabBadge = serverTab.getByRole("img", { name: "No contact set" });
   await expect(
-    serverTab.getByRole("img", { name: "No contact set" }),
+    tabBadge,
     "the Server tab is badged, by name and not colour alone",
   ).toBeVisible();
+  await expect(tabBadge, "with the alert badge").toHaveClass("channel-badge");
   const card = admin.locator("form", { has: field });
   const notice = card.locator(".callout.warn");
   await expect(
@@ -226,7 +231,7 @@ test("nobody new can join until the server has a contact", async ({
   await expect(railBadge, "the rail badge goes as it saves").toHaveCount(0);
   await expect(railEntry).toHaveAttribute("aria-label", "Server admin");
   await expect(
-    serverTab.locator(".tab-dot"),
+    serverTab.locator(".channel-badge"),
     "and the Server tab's",
   ).toHaveCount(0);
   await expect(notice, "and the notice").toHaveCount(0);

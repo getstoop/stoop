@@ -311,14 +311,17 @@ function SpaceRail() {
                 .join(" — ")}
             >
               <ServerAdminIcon />
-              {/* One dot: a missing contact, which keeps people out,
-                  outranks an old build. */}
+              {/* One mark: a missing contact, which keeps people out,
+                  outranks an old build. It wears the alert badge the
+                  space pills count mentions in; the label above names it. */}
               {contactMissing ? (
                 <span
-                  className="pill-dot corner danger"
+                  className="pill-badge"
                   data-badge="contact"
                   aria-hidden="true"
-                />
+                >
+                  !
+                </span>
               ) : (
                 update?.outdated && (
                   <span className="pill-dot corner warn" aria-hidden="true" />

@@ -100,11 +100,14 @@ export function AdminPage() {
             <span className="tab-dot" role="img" aria-label="needs attention" />
           )}
           {t.key === "server" && contactMissing && (
+            // The alert badge a channel row counts mentions in.
             <span
-              className="tab-dot danger"
+              className="channel-badge"
               role="img"
               aria-label="No contact set"
-            />
+            >
+              !
+            </span>
           )}
         </Link>
       ))}

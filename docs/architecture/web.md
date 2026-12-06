@@ -1246,10 +1246,12 @@ while there is none). Where the web app sets and shows it:
   one, an emptied field is refused before asking, in the server's words;
   what a contact may be is left to the server, whose refusal lands on the
   field. A save writes the contact into the query and reads it again.
-- **The badges for a missing contact:** a red dot on the rail's Server
-  admin entry (`routes/AppShell.tsx`; it takes the place of the amber dot
-  for an unsupported build, and the entry's label says "no contact set")
-  and one on the admin page's Server tab, named "No contact set". Both
+- **The badges for a missing contact:** the alert badge that counts
+  mentions, holding "!" in place of a number: `.pill-badge` on the rail's
+  Server admin entry (`routes/AppShell.tsx`; it takes the place of the
+  amber dot for an unsupported build, and the entry's label says "no
+  contact set") and `.channel-badge` at the end of the admin page's Server
+  tab, named "No contact set". Both
   ask `useContactMissing(permissions)` in `api/queries.ts`: true only for
   someone holding `INSTANCE_READ` and `INSTANCE_SETTINGS_MANAGE`, and only
   once the read has answered with no contact. The contact is not read for
