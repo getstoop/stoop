@@ -10,10 +10,30 @@ import (
 	"time"
 )
 
+const acceptTerms = `-- name: AcceptTerms :one
+UPDATE users SET accepted_terms_version = GREATEST(accepted_terms_version, $2)
+WHERE id = $1
+RETURNING accepted_terms_version
+`
+
+type AcceptTermsParams struct {
+	ID                   string
+	AcceptedTermsVersion int32
+}
+
+// AcceptTerms records the terms version a person accepted. It only moves
+// forward: an older version than the one stored leaves it as it is.
+func (q *Queries) AcceptTerms(ctx context.Context, arg AcceptTermsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, acceptTerms, arg.ID, arg.AcceptedTermsVersion)
+	var accepted_terms_version int32
+	err := row.Scan(&accepted_terms_version)
+	return accepted_terms_version, err
+}
+
 const adminSetUsername = `-- name: AdminSetUsername :one
 UPDATE users SET username = $2, username_pending = false
 WHERE id = $1
-RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time
+RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version
 `
 
 type AdminSetUsernameParams struct {
@@ -50,6 +70,7 @@ func (q *Queries) AdminSetUsername(ctx context.Context, arg AdminSetUsernamePara
 		&i.PendingEmailAt,
 		&i.TimeZone,
 		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
 	)
 	return i, err
 }
@@ -93,7 +114,7 @@ const createUser = `-- name: CreateUser :one
 
 INSERT INTO users (id, username, display_name, password_hash, role, username_pending, is_owner)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time
+RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version
 `
 
 type CreateUserParams struct {
@@ -143,6 +164,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.PendingEmailAt,
 		&i.TimeZone,
 		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
 	)
 	return i, err
 }
@@ -160,7 +182,7 @@ SET deleted_at = now(),
     time_zone = '',
     password_hash = NULL
 WHERE id = $1 AND deleted_at IS NULL
-RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time
+RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version
 `
 
 // DeleteAccount is what a person's own deletion leaves: the row, its id
@@ -193,6 +215,7 @@ func (q *Queries) DeleteAccount(ctx context.Context, id string) (User, error) {
 		&i.PendingEmailAt,
 		&i.TimeZone,
 		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
 	)
 	return i, err
 }
@@ -241,7 +264,7 @@ func (q *Queries) GetUserAvatarForUpdate(ctx context.Context, id string) (*strin
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time FROM users WHERE id = $1
+SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id string) (User, error) {
@@ -271,12 +294,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id string) (User, error) {
 		&i.PendingEmailAt,
 		&i.TimeZone,
 		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time FROM users WHERE username = $1
+SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version FROM users WHERE username = $1
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -306,6 +330,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.PendingEmailAt,
 		&i.TimeZone,
 		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
 	)
 	return i, err
 }
@@ -401,7 +426,7 @@ func (q *Queries) GetUsersByIDs(ctx context.Context, dollar_1 []string) ([]GetUs
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time FROM users ORDER BY created_at
+SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version FROM users ORDER BY created_at
 `
 
 func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
@@ -437,6 +462,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.PendingEmailAt,
 			&i.TimeZone,
 			&i.ShowLocalTime,
+			&i.AcceptedTermsVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -513,7 +539,7 @@ func (q *Queries) ReferencedAvatarFileIDs(ctx context.Context, ids []string) ([]
 const setDoNotDisturb = `-- name: SetDoNotDisturb :one
 UPDATE users SET dnd = $2, dnd_until = $3
 WHERE id = $1
-RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time
+RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version
 `
 
 type SetDoNotDisturbParams struct {
@@ -552,12 +578,13 @@ func (q *Queries) SetDoNotDisturb(ctx context.Context, arg SetDoNotDisturbParams
 		&i.PendingEmailAt,
 		&i.TimeZone,
 		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
 	)
 	return i, err
 }
 
 const setOwner = `-- name: SetOwner :one
-UPDATE users SET is_owner = true WHERE id = $1 RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time
+UPDATE users SET is_owner = true WHERE id = $1 RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version
 `
 
 func (q *Queries) SetOwner(ctx context.Context, id string) (User, error) {
@@ -587,6 +614,7 @@ func (q *Queries) SetOwner(ctx context.Context, id string) (User, error) {
 		&i.PendingEmailAt,
 		&i.TimeZone,
 		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
 	)
 	return i, err
 }
@@ -630,7 +658,7 @@ const setUserDeactivated = `-- name: SetUserDeactivated :one
 UPDATE users
 SET deactivated_at = CASE WHEN $2::boolean THEN now() ELSE NULL END
 WHERE id = $1
-RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time
+RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version
 `
 
 type SetUserDeactivatedParams struct {
@@ -665,12 +693,13 @@ func (q *Queries) SetUserDeactivated(ctx context.Context, arg SetUserDeactivated
 		&i.PendingEmailAt,
 		&i.TimeZone,
 		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
 	)
 	return i, err
 }
 
 const setUserRole = `-- name: SetUserRole :one
-UPDATE users SET role = $2 WHERE id = $1 RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time
+UPDATE users SET role = $2 WHERE id = $1 RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version
 `
 
 type SetUserRoleParams struct {
@@ -705,6 +734,7 @@ func (q *Queries) SetUserRole(ctx context.Context, arg SetUserRoleParams) (User,
 		&i.PendingEmailAt,
 		&i.TimeZone,
 		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
 	)
 	return i, err
 }
@@ -712,7 +742,7 @@ func (q *Queries) SetUserRole(ctx context.Context, arg SetUserRoleParams) (User,
 const setUsername = `-- name: SetUsername :one
 UPDATE users SET username = $2, username_pending = false
 WHERE id = $1 AND NOT username_frozen
-RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time
+RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version
 `
 
 type SetUsernameParams struct {
@@ -751,12 +781,13 @@ func (q *Queries) SetUsername(ctx context.Context, arg SetUsernameParams) (User,
 		&i.PendingEmailAt,
 		&i.TimeZone,
 		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
 	)
 	return i, err
 }
 
 const setUsernameFrozen = `-- name: SetUsernameFrozen :one
-UPDATE users SET username_frozen = $2 WHERE id = $1 RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time
+UPDATE users SET username_frozen = $2 WHERE id = $1 RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version
 `
 
 type SetUsernameFrozenParams struct {
@@ -791,6 +822,7 @@ func (q *Queries) SetUsernameFrozen(ctx context.Context, arg SetUsernameFrozenPa
 		&i.PendingEmailAt,
 		&i.TimeZone,
 		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
 	)
 	return i, err
 }
@@ -816,7 +848,7 @@ UPDATE users SET
     bio          = coalesce($4::text,          bio),
     show_local_time = coalesce($5::boolean, show_local_time)
 WHERE id = $1
-RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time
+RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version
 `
 
 type UpdateUserProfileParams struct {
@@ -862,6 +894,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.PendingEmailAt,
 		&i.TimeZone,
 		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
 	)
 	return i, err
 }

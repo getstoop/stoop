@@ -89,4 +89,6 @@
 @import "./front-door.css";
 @import "./open-in-app.css";
 @import "./password-reset.css";
+@import "./terms.css";
+@import "./about-server.css";
 @import "./mobile.css";

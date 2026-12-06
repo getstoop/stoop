@@ -2,7 +2,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { TrashIcon } from "../../components/Icons";
+import { InfoIcon, TrashIcon } from "../../components/Icons";
 import SheetFrame from "../../components/SheetFrame";
 import { useSheet } from "../../hooks/useSheet";
 import type { SavedServer } from "../../servers";
@@ -13,19 +13,23 @@ import ServerEntry from "./ServerEntry";
 
 // A server's menu, opened by a long press on its row, as a conversation's
 // is: a scrim, the row drawn once more as a card, and a sheet holding
-// Remove. Its confirm shows over the sheet, and Cancel leaves the sheet
+// Server info, which opens that screen once the sheet has gone
+// (ServersSection's closeMenu), and Remove.
+// Remove's confirm shows over the sheet, and Cancel leaves the sheet
 // open. A tap on the scrim, a swipe down or Android's back closes it with
 // nothing (useSheet).
 export default function ServerMenu({
   server,
   current,
   waiting,
+  onInfo,
   onRemove,
   onClose,
 }: {
   server: SavedServer;
   current: boolean;
   waiting?: Waiting;
+  onInfo: () => void;
   onRemove: () => void;
   onClose: () => void;
 }) {
@@ -35,6 +39,12 @@ export default function ServerMenu({
   const shown = useSharedValue(0);
   const sheet = useSheet(shown, onClose);
   const { dismiss, closing, fade } = sheet;
+
+  const info = () => {
+    if (closing()) return;
+    onInfo();
+    dismiss();
+  };
 
   const remove = () => {
     if (closing()) return;
@@ -69,12 +79,21 @@ export default function ServerMenu({
           <View style={styles.handle} />
           <Pressable
             accessibilityRole="menuitem"
+            accessibilityLabel="Server info"
+            onPress={info}
+            style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+          >
+            <InfoIcon color={theme.text} size={22} />
+            <Text style={styles.label}>Server info</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="menuitem"
             accessibilityLabel="Remove from this phone"
             onPress={remove}
             style={({ pressed }) => [styles.item, pressed && styles.pressed]}
           >
             <TrashIcon color={theme.danger} size={22} />
-            <Text style={styles.label}>Remove from this phone</Text>
+            <Text style={[styles.label, styles.danger]}>Remove from this phone</Text>
           </Pressable>
         </SheetFrame>
       </GestureHandlerRootView>
@@ -133,8 +152,12 @@ function makeStyles(theme: Theme) {
     },
     label: {
       flex: 1,
-      color: theme.danger,
+      color: theme.text,
       fontSize: tokens.textBody,
+    },
+    // Remove's, which takes the server off this device.
+    danger: {
+      color: theme.danger,
     },
   });
 }

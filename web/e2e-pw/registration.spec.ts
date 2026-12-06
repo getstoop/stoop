@@ -3,6 +3,7 @@ import {
   acceptDialog,
   expect,
   pastGate,
+  pastTerms,
   reload,
   skipReachability,
   test,
@@ -47,6 +48,7 @@ test("registration policy, invites and accounts", async ({ browser }) => {
   await skipReachability(A);
   const link = await A.locator(".link-box code").innerText();
   await A.getByRole("button", { name: "Go to Stoop HQ" }).click();
+  await pastTerms(A);
   await expect(
     A.locator('a[aria-label="Server admin"]'),
     "admin sees the Server admin pill",
@@ -88,6 +90,7 @@ test("registration policy, invites and accounts", async ({ browser }) => {
     (await registered).postDataJSON().inviteCode,
     "…but the link's code is sent on register",
   ).toBe(new URL(link, "http://stoop.invalid").pathname.split("/").pop());
+  await pastTerms(B);
   await expect(
     B.locator(".space-name"),
     "invited signup lands in the space",
@@ -140,6 +143,7 @@ test("registration policy, invites and accounts", async ({ browser }) => {
   ).toHaveText("The passwords don't match.");
   await C.getByLabel("Confirm password").fill(password);
   await C.locator('button[type="submit"]').click();
+  await pastTerms(C);
   await atPath(C, "/", "open signup works and lands home");
   await C.locator(".space-pill.avatar").waitFor();
   const addSpace = C.locator('button[aria-label="Add a space"]');

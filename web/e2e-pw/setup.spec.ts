@@ -3,6 +3,7 @@ import {
   expect,
   menuItems,
   pastGate,
+  pastTerms,
   reload,
   say,
   test,
@@ -54,7 +55,7 @@ test("the first-run wizard and the first invited member", async ({
   await expect(
     card.locator(".setup-where"),
     "the step count instead",
-  ).toHaveText(/^Step 1 of [67]$/);
+  ).toHaveText(/^Step 1 of [78]$/);
   await A.setViewportSize({ width: 1280, height: 720 });
   await expect(
     card.locator(".setup-where"),
@@ -104,7 +105,7 @@ test("the first-run wizard and the first invited member", async ({
   await expect(
     card.locator(".setup-where"),
     "on a phone the resume page says where setup picks up",
-  ).toHaveText(/^Step 3 of [67]Optional$/);
+  ).toHaveText(/^Step 3 of [78]Optional$/);
   await A.setViewportSize({ width: 1280, height: 720 });
   await A.getByRole("button", { name: "Continue setup" }).click();
   await expect(current, "resumes at remote access").toHaveText(/Remote access/);
@@ -138,6 +139,37 @@ test("the first-run wizard and the first invited member", async ({
     "Continue with no host is refused beside the field",
   ).toHaveText("Enter a host, or set this up later.");
   await A.getByRole("button", { name: "Set up later" }).click();
+
+  // The contact cannot be left for later: nobody new could join.
+  await expect(current, "the contact comes before the invite").toHaveText(
+    /Contact/,
+  );
+  await expect(
+    card.getByRole("heading", { level: 2 }),
+    "the step asks how members reach the admin",
+  ).toHaveText("How can members reach you?");
+  await expect(
+    A.getByRole("button", { name: "Set up later" }),
+    "the contact step has no Set up later",
+  ).toHaveCount(0);
+  const contact = A.getByLabel("Contact", { exact: true });
+  await expect(contact, "nothing set yet").toHaveValue("");
+  await A.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    card.locator(".field-error"),
+    "Continue with no contact is refused beside the field",
+  ).toHaveText("Enter a link that starts with https://, or one email address.");
+  await contact.fill("forms.example/stoop-hq");
+  await A.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    card.locator(".field-error"),
+    "the server refuses what is neither a link nor an address",
+  ).toHaveText("Enter a link that starts with https://, or one email address.");
+  await expect(current, "and the wizard stays on the contact").toHaveText(
+    /Contact/,
+  );
+  await contact.fill("https://forms.example/stoop-hq");
+  await A.getByRole("button", { name: "Continue" }).click();
   await expect(current, "advances to the invite").toHaveText(/Invite people/);
   const summary = card.locator(".setup-summary");
   await expect(summary, "the summary names the account").toContainText(
@@ -185,6 +217,12 @@ test("the first-run wizard and the first invited member", async ({
   await A.getByLabel("Host", { exact: true }).fill("smtp.example.net");
   await A.getByLabel("From address", { exact: true }).fill("stoop@example.net");
   await A.getByRole("button", { name: "Continue" }).click();
+  await expect(current, "then the contact again").toHaveText(/Contact/);
+  await expect(
+    A.getByLabel("Contact", { exact: true }),
+    "filled with what the server has",
+  ).toHaveValue("https://forms.example/stoop-hq");
+  await A.getByRole("button", { name: "Continue" }).click();
   await expect(current, "back at the invite").toHaveText(/Invite people/);
   await expect(summary, "the summary names the email host").toContainText(
     "Email via smtp.example.net",
@@ -218,6 +256,7 @@ test("the first-run wizard and the first invited member", async ({
     .toBe(link);
 
   await A.getByRole("button", { name: "Go to Stoop HQ" }).click();
+  await pastTerms(A);
   await expect(A, "Go to the space lands in #general").toHaveURL(
     /\/s\/[^/]+\/c\/[^/]+$/,
   );
@@ -272,6 +311,7 @@ test("the first-run wizard and the first invited member", async ({
   await B.getByLabel("Password", { exact: true }).fill(password);
   await B.getByLabel("Confirm password").fill(password);
   await B.locator('button[type="submit"]').click();
+  await pastTerms(B);
   await expect(B.locator(".space-name"), "B lands in the space").toHaveText(
     "Stoop HQ",
   );

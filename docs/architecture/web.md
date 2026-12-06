@@ -57,9 +57,15 @@ enough failure to be worth a comment in the config.
 TanStack Router, with a pathless `app` layout route beneath the root.
 `AppShell` is that layout, and **it is where the auth guard lives** — every
 route beneath it is signed-in territory, and there is one place that
-decides so. It also owns the realtime connection's lifecycle (`startRealtime`
-in an effect) and renders the space rail, so the socket exists for exactly
-as long as there is a signed-in session to carry it.
+decides so. It is two components in one file. `AppShell` itself only
+decides: it loads the account, sends a visitor without a session to
+`/login`, and shows the terms gate (below) to an account that has not
+accepted the terms. `Shell`, which it renders once both have passed, owns
+the realtime connection's lifecycle (`startRealtime` in an effect), the
+voice and do not disturb bridges and the blocked list, and renders the
+space rail, so the socket exists for exactly as long as there is a
+signed-in session that may use the app. `Shell` is keyed on the account's
+id, so another account signing in starts all of it afresh.
 
 When the session check says `Unauthenticated` it navigates to `/login`; any
 other failure is retried, and the shell says it can't reach the server
@@ -68,6 +74,45 @@ person was headed — an invite link, say — in `?redirect=`. That location is
 read once rather than subscribed to: the shell stays mounted while the
 transition is in flight, and reacting to the intermediate location would
 loop, nesting the redirect parameter each time.
+
+### The terms gate
+
+A person accepts the terms of use before they reach the app. The server
+only records which version an account accepted
+([identity.md](identity.md#terms-of-use)); the clients decide when to ask.
+`AppShell` compares `me.acceptedTermsVersion` with the version bundled in
+the app (`termsGate` in `core/terms.ts`) and, when the account's is lower,
+renders `components/TermsGate.tsx` **in place of** `Shell`: no socket, no
+bridges, no page and none of their queries exist behind it. Because the
+gate is in the one guard, it covers every way in — registration, an
+invite, a login provider, the desktop app — without the login and
+registration pages knowing about it. The setup wizard is outside the
+guard, so the first admin meets the gate when they leave the wizard for
+the app.
+
+The gate is on the front-door frame. It is headed "Terms of use" for an
+account that has accepted nothing and "The terms have changed" for one
+that accepted an older version. Accept is always enabled: it calls
+`AcceptTerms` with the bundled version and writes the answer onto the
+cached `me`, which is what swaps the gate for the app. "Decline and log
+out" ends the session the way Log out does (`api/logout.ts`) and goes to
+`/login`. The terms scroll in a box that gives up height before Accept
+leaves the window (`styles/terms.css`); below 768px the box takes
+whatever the stacked panel has left.
+
+**The wording is one file, `web/src/core/terms.ts`,** in `core/` so the
+mobile app can bundle the same file (its gate is per server:
+`mobile/README.md` → Screens and routes): `TERMS_VERSION`, and `TERMS` as plain data (a title and
+sections of a heading and paragraphs) that `components/TermsText.tsx`
+draws without a Markdown parser. It is placeholder wording until a lawyer
+supplies the real text, and says so in a tag over the text while
+`TERMS.placeholder` is true. To change the terms, edit `TERMS` and raise
+`TERMS_VERSION` by one: every account is then asked again at its next
+page load. Changing the wording without raising the number asks nobody.
+
+The same text is read again under Account → Terms
+(`routes/Profile/TermsSection.tsx`), the last entry of the account nav on
+every host, with no buttons.
 
 ```
 /login                          public
@@ -79,7 +124,7 @@ loop, nesting the redirect parameter each time.
     /                           home
     /admin           ?tab=accounts|spaces|hosting|login|storage|integrations
     /activity
-    /profile         ?tab=appearance|notifications|muted|security  ?edit=true
+    /profile         ?tab=appearance|notifications|voice|muted|security|terms  ?edit=true
     /join/$code      ?space=<name>
     /dm
       /                         conversation list
@@ -1207,10 +1252,16 @@ so they are there signed out. Where the web app shows them:
   `routes/DesktopAuthComplete.tsx`) and the shared-link gate
   (`components/LinkHandoff.tsx`). Each carries the same nameplate, and
   its own heading on the panel.
+- **About this server**, the entry after Security in account settings
+  (`routes/Profile/AboutServerSection.tsx`, `?tab=about`): the icon, the
+  name and the description, then the server's contact
+  ([below](#the-servers-contact)). It is the one place the signed-in app
+  shows them, and every host offers it, the desktop shell included.
 
 `<ServerIcon>` (`components/ServerIcon.tsx`, `.server-icon` in the kit)
 draws the icon, or the name's first letter (`serverInitial`) when there is
-none, while the image loads and when it will not load. The signed-in app shows them nowhere else, on purpose.
+none, while the image loads and when it will not load. Apart from About
+this server, the signed-in app shows them nowhere else, on purpose.
 
 The status query never goes stale on its own. It is read again when Server
 admin saves, when the gateway's Ready arrives (every query is, on a
@@ -1222,6 +1273,55 @@ arrives: a failed read leaves the query as it was, so no page shows an
 error for it. An answer that says the same keeps the object already held
 (`keepUnchangedStatus`, also the query's `structuralSharing`), so nothing
 renders again. There is no timer and no realtime event for it.
+
+### The server's contact
+
+How a member reaches whoever runs the server: an https link or one email
+address ([identity.md](identity.md#no-new-accounts-without-a-contact)).
+It is not in the public status, so it has a query of its own,
+`useInstanceContact()` (`GetInstanceContact`, any signed-in caller; `""`
+while there is none). Where the web app sets and shows it:
+
+- **Server admin → Server → Identity** (`routes/Admin/IdentitySection.tsx`):
+  a Contact row under Description, saved by the card's one Save in the
+  same `UpdateSettings` call as the name and the description
+  (`identitySave` in `serverIdentity.ts`). While the server has none a
+  `<Banner>` with the alert icon across the card, above the row, says "New people can't
+  join until a contact is set." Once it has
+  one, an emptied field is refused before asking, in the server's words;
+  what a contact may be is left to the server, whose refusal lands on the
+  field. A save writes the contact into the query and reads it again.
+- **Space settings → Invites without a contact:** the page shows the
+  same `<Banner>` and disables New invite, since an invite made then lets
+  nobody in. Everyone who may invite sees it; whoever can set the contact
+  gets a link to Server admin, anyone else is told to ask an admin.
+- **The badges for a missing contact:** the alert badge that counts
+  mentions, holding "!" in place of a number: `.pill-badge` on the rail's
+  Server admin entry (`routes/AppShell.tsx`; it takes the place of the
+  amber dot for an unsupported build, and the entry's label says "no
+  contact set") and `.channel-badge` at the end of the admin page's Server
+  tab, named "No contact set". Both
+  ask `useContactMissing(permissions)` in `api/queries.ts`: true only for
+  someone holding `INSTANCE_READ` and `INSTANCE_SETTINGS_MANAGE`, and only
+  once the read has answered with no contact. The contact is not read for
+  anyone else until they open About this server. Both go as the card
+  saves, since they read the query the save writes.
+- **First-run setup** (`routes/Setup/ContactStep.tsx`): the Contact step,
+  just before the invite. It has no "Set up later", since the invite it
+  leads to is no use without a contact; Continue saves it (the wizard's
+  only `UpdateSettings` call) and a contact the server already has fills
+  the field, so a resumed setup passes it with Continue alone. A contact
+  that could not be read shows the failure and Try again in place of the
+  field: an empty one would be typed over what the server has.
+- **About this server** (above): a link opens in a new tab, an address
+  starts an email, and with none it says "No contact set." Which of the
+  two a contact is, and what opening it opens, is `serverContact` in
+  `core/serverContact.ts`, shared with the mobile app.
+- **The front door never shows it**, and does not say whether there is
+  one. A person the server refuses for want of a contact reads "This
+  server isn't accepting new accounts yet." in the form's error line after
+  submitting (`routes/Login/`), or on the way back from a login provider
+  (`not_yet` in `api/loginErrors.ts`).
 
 ## The platform seam
 
@@ -1287,7 +1387,10 @@ rebuild ships the previous front end.
 `web/e2e-pw/*.spec.ts`, Playwright driving Chromium against a running
 server, with a spec per feature and shared helpers in `lib.ts`. The
 instance each one starts from is built over RPC by `web/e2e/seed.mjs`
-rather than through the signup wizard.
+rather than through the signup wizard. `seed()` accepts the terms for the
+people it makes, so they never meet the terms gate; an account a spec
+makes through the UI does, the first time it enters the app, and
+`pastTerms(page)` from `lib.ts` accepts for it.
 
 It is a real browser because most of what it protects is browser behaviour:
 the drawer's transform containment, iOS's input zoom, the composer
