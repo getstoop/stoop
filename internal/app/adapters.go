@@ -210,6 +210,14 @@ func (p providerSource) CallbackURL(ctx context.Context, id string) (string, err
 	return p.instance.CallbackURL(ctx, id)
 }
 
+// serverContact adapts instance's contact setting to auth's ServerContact
+// port (auth cannot import instance).
+type serverContact struct{ instance *instance.Service }
+
+func (c serverContact) ServerContact(ctx context.Context) (string, error) {
+	return c.instance.InstanceContact(ctx)
+}
+
 // tailscaleController adapts tailnet.Manager to the instance module's port.
 type tailscaleController struct{ m *tailnet.Manager }
 

@@ -49,6 +49,40 @@
   background: var(--warn-soft);
 }
 
+/* A banner (components/Banner.tsx): a callout's box across the top of
+   what it is about, in a status colour, with an icon leading the line if
+   it has one. Danger is the colour of the alert badge that points at
+   it. */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-md);
+  background: var(--warn-soft);
+  font-size: var(--text-ui);
+}
+
+.banner.danger {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.banner p {
+  margin: 0;
+}
+
+.banner-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--warn);
+}
+
+.banner.danger .banner-icon {
+  color: var(--danger);
+}
+
 /* A secret shown once (components/OneTimeSecret.tsx): the value to copy
    and its copy icon. */
 .one-time-secret {

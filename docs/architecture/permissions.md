@@ -97,6 +97,7 @@ setting once or acts as its fallback, depending on the setting — see
 | --- | ------- |
 | `instance_name` | The server's name: the browser tab and the Server admin page. |
 | `instance_description` | A short public line about the server, one line of at most 160 characters with no control characters or direction overrides; empty by default. Published with the name by `GetInstanceStatus`, which needs no session. |
+| `instance_contact` | How to reach whoever runs the server: a link that starts with `https://`, or one email address; one line of at most 500 characters. Unset by default, and once saved it can be changed but not emptied. While there is none, only the first account can be created ([identity.md](identity.md#no-new-accounts-without-a-contact)). Not published by `GetInstanceStatus`: `GetInstanceContact` returns it to any signed-in caller. |
 | `instance_icon` | The file id of the server's icon; empty or unset means none. Not part of `UpdateSettings`: the files module sets it once an upload is normalised (`UploadInstanceIcon`) and clears it (`RemoveInstanceIcon`), both needing `instance.settings.manage`. Published by `GetInstanceStatus`, and the file itself is served without a session ([files.md](files.md#serving)). |
 | `registration_policy` | `invite` (default), `open`, or `closed`. |
 | `space_creation` | Whether members may create spaces, or only admins. |

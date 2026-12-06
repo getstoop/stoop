@@ -1,4 +1,4 @@
-import { expect, skipReachability, test } from "./lib";
+import { expect, pastTerms, skipReachability, test } from "./lib";
 
 // Login providers: the admin tab saves an OIDC provider, the login page
 // grows a "Continue with X" button, errors surface, and the profile shows
@@ -22,6 +22,7 @@ test("configuring an OIDC login provider", async ({ browser }) => {
   await P.locator('button[type="submit"]').click();
   await skipReachability(P);
   await P.getByRole("button", { name: "Go to Stoop HQ" }).click();
+  await pastTerms(P);
   await expect(P).toHaveURL(/\/s\/[^/]+\/c\/[^/]+$/);
 
   // ---- Admin: add a Google provider from the preset -----------------------

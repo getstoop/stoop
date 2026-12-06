@@ -16,6 +16,7 @@ export default function ServerEntry({
   divided,
   onPress,
   onLongPress,
+  onInfo,
   onRemove,
 }: {
   server: SavedServer;
@@ -24,6 +25,9 @@ export default function ServerEntry({
   divided?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
+  // What the long press's menu offers, as the row's own actions for a
+  // screen reader.
+  onInfo?: () => void;
   onRemove?: () => void;
 }) {
   const styles = makeStyles(useTheme());
@@ -36,13 +40,20 @@ export default function ServerEntry({
   ]
     .filter(Boolean)
     .join(", ");
+  const actions = [
+    ...(onInfo ? [{ name: "info", label: "Server info" }] : []),
+    ...(onRemove ? [{ name: "remove", label: "Remove from this phone" }] : []),
+  ];
 
   return (
     <Pressable
       accessibilityRole={onPress ? "button" : undefined}
       accessibilityLabel={label}
-      accessibilityActions={onRemove ? [{ name: "remove", label: "Remove from this phone" }] : undefined}
-      onAccessibilityAction={onRemove}
+      accessibilityActions={actions.length > 0 ? actions : undefined}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === "info") onInfo?.();
+        if (event.nativeEvent.actionName === "remove") onRemove?.();
+      }}
       disabled={!onPress}
       onPress={onPress}
       onLongPress={onLongPress}

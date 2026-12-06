@@ -1,3 +1,5 @@
+import { CONTACT_NOT_REMOVED } from "../../api/instanceContact";
+
 // The Identity card's logic that does not render: what a Save sends, and
 // the wait for an uploaded icon to become the server's.
 
@@ -6,14 +8,25 @@ export const MAX_NAME_LENGTH = 100;
 // Mirrors the server's cap (internal/instance/instance_description.go).
 export const MAX_DESCRIPTION_LENGTH = 160;
 
-export type IdentitySave =
-  | { request: { instanceName?: string; instanceDescription?: string } }
-  | { field: "instanceName" | "instanceDescription"; message: string };
+type IdentityField = "instanceName" | "instanceDescription" | "instanceContact";
 
-// What Save sends for the two drafts; null is a field nobody edited.
+export type IdentitySave =
+  | {
+      request: {
+        instanceName?: string;
+        instanceDescription?: string;
+        instanceContact?: string;
+      };
+    }
+  | { field: IdentityField; message: string };
+
+// What Save sends for the drafts; null is a field nobody edited.
+// savedContact is the contact the server holds, "" when it has none.
 export function identitySave(
   nameDraft: string | null,
   descriptionDraft: string | null,
+  contactDraft: string | null = null,
+  savedContact = "",
 ): IdentitySave {
   const name = nameDraft?.trim();
   if (name === "") {
@@ -28,14 +41,28 @@ export function identitySave(
       message: `The description must be ${MAX_DESCRIPTION_LENGTH} characters or fewer.`,
     };
   }
+  const contact = contactDraft?.trim();
+  if (contact === "" && savedContact !== "") {
+    return { field: "instanceContact", message: CONTACT_NOT_REMOVED };
+  }
   return {
     request: {
       ...(name !== undefined && { instanceName: name }),
       ...(descriptionDraft !== null && {
         instanceDescription: descriptionDraft,
       }),
+      // An empty contact where there was none is nothing to save.
+      ...(contact && { instanceContact: contact }),
     },
   };
+}
+
+// Whether the contact field holds something Save would change.
+export function contactChanged(
+  contactDraft: string | null,
+  savedContact: string | undefined,
+): boolean {
+  return contactDraft !== null && contactDraft.trim() !== (savedContact ?? "");
 }
 
 // The description as the server will keep it: one line, single spaces.
