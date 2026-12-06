@@ -1,10 +1,4 @@
-import {
-  expect,
-  reload,
-  seed,
-  signIn,
-  test,
-} from "./lib";
+import { expect, reload, seed, signIn, test } from "./lib";
 
 // The server's contact (STOOP-627): the admin sets it on Server admin's
 // Identity card and a member finds it under About this server. What the
