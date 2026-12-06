@@ -1,17 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { chatClient } from "../../../api/clients";
 import { errorText } from "../../../api/errors";
-import {
-  useContactMissing,
-  useInstanceContact,
-  useInvites,
-  useMe,
-  useMyPermissions,
-} from "../../../api/queries";
-import { Banner } from "../../../components/Banner";
-import { AlertIcon, PlusIcon } from "../../../components/Icons";
+import { useInvites, useMe } from "../../../api/queries";
+import { PlusIcon } from "../../../components/Icons";
 import { canManageInvites } from "../../../core/permissions";
 import type { Invite } from "../../../gen/stoop/chat/v1/invite_pb";
 import { type Space, SpaceRole } from "../../../gen/stoop/chat/v1/space_pb";
@@ -33,11 +25,6 @@ export function InvitesSection({ space }: { space: Space }) {
     null,
   );
   const manages = canManageInvites(space);
-  // An invite made now would let nobody in: the server turns new accounts
-  // away until it has a contact. So none is made, everyone here is told
-  // why, and whoever can set the contact gets the way there.
-  const noContact = useInstanceContact().data === "";
-  const canSetContact = useContactMissing(useMyPermissions().data);
 
   const revoke = useCallback(
     async (invite: Invite) => {
@@ -69,7 +56,6 @@ export function InvitesSection({ space }: { space: Space }) {
           <button
             type="button"
             className="primary"
-            disabled={noContact}
             onClick={() => setCreating(true)}
           >
             <PlusIcon />
@@ -83,16 +69,6 @@ export function InvitesSection({ space }: { space: Space }) {
           {invites?.some((invite) => invite.role === SpaceRole.ADMIN) &&
             " An invite marked “joins as admin” is from before admin invites were withdrawn and still grants it."}
         </p>
-        {noContact && (
-          <Banner icon={<AlertIcon />}>
-            New people can't join until a contact is set.{" "}
-            {canSetContact ? (
-              <Link to="/admin">Set one in Server settings</Link>
-            ) : (
-              "Ask a server admin to set one."
-            )}
-          </Banner>
-        )}
         <InviteTable
           invites={invites}
           space={space}

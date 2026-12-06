@@ -7,7 +7,6 @@ import {
 } from "@tanstack/react-query";
 import { type SharedSpace, sharedSpaces } from "../core/profile";
 import { serverOrigins } from "../core/shareLinks";
-import { Permission } from "../gen/stoop/access/v1/access_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import type { GetInstanceStatusResponse } from "../gen/stoop/instance/v1/instance_pb";
 import {
@@ -58,31 +57,13 @@ export function useLoadedInstanceStatus() {
   return useQuery({ ...instanceStatusQuery, retryOnMount: false });
 }
 
-// How to reach whoever runs this server: an https link, an email address,
-// or "" while there is none. Signed-in callers only; the public status
-// does not carry it.
-export const instanceContactQuery = queryOptions({
-  queryKey: ["instance-contact"],
-  queryFn: async () => (await instanceClient.getInstanceContact({})).contact,
-});
-
-export function useInstanceContact(enabled = true) {
-  return useQuery({ ...instanceContactQuery, enabled });
-}
-
-// Whether to tell this person the server has no contact: the badge on
-// the rail's Server admin entry and on the admin page's Server tab. Only
-// someone who can change the server's settings is told, so the contact
-// is read for nobody else, and only an answer that says there is none
-// counts: not a read still out, nor one that failed.
-export function useContactMissing(
-  permissions: readonly Permission[] | undefined,
-): boolean {
-  const canSet =
-    !!permissions?.includes(Permission.INSTANCE_READ) &&
-    !!permissions.includes(Permission.INSTANCE_SETTINGS_MANAGE);
-  // The cache may hold the contact for another reader (About this server).
-  return useInstanceContact(canSet).data === "" && canSet;
+// The people who run this server, the owner first: whom a member
+// messages about anything on it. Signed-in callers only.
+export function useInstanceAdmins() {
+  return useQuery({
+    queryKey: ["instance-admins"],
+    queryFn: async () => (await instanceClient.listInstanceAdmins({})).admins,
+  });
 }
 
 // The origins a link to this server may carry: the one this tab is on,

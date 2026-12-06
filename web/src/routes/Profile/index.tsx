@@ -54,7 +54,7 @@ type Tab =
   | "about";
 
 // About this server comes after the account's own six: what the server
-// is and how to reach whoever runs it. Every host offers it.
+// is and who runs it. Every host offers it.
 const TABS: { key: Tab; label: string }[] = [
   { key: "profile", label: "Profile" },
   { key: "appearance", label: "Appearance" },
