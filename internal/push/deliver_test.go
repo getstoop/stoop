@@ -302,3 +302,39 @@ func TestOlderRetryDoesNotReplaceANewerNotification(t *testing.T) {
 		t.Errorf("%d posts, want the older's failed one and the newer's", posts)
 	}
 }
+
+// A report's push says who reported a message and in which space, and
+// nothing of the message: no text, no channel, no message id, whatever
+// chat's item carries.
+func TestReportCarriesNoMessageText(t *testing.T) {
+	bench := newRig(t)
+	bench.updateKinds(t, chatv1.ActivityKind_ACTIVITY_KIND_MENTION, chatv1.ActivityKind_ACTIVITY_KIND_REPORT)
+	bench.svc.UseSending(nil, bench.accounts, fakeChat{space: "The Stoop", channel: "general", waiting: 3, pending: report}, bench.jobs, nil)
+	args := bench.heard(t, report())
+	verdict, err := bench.svc.DeliverPush(context.Background(), args, 1)
+	if err != nil || verdict != (Verdict{Done: true}) {
+		t.Fatalf("verdict %+v, err %v", verdict, err)
+	}
+	got := bench.relay.received()
+	if len(got) != 1 {
+		t.Fatalf("%d posts, want 1", len(got))
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(decryptBody(t, bench.device, bench.auth, got[0].body), &payload); err != nil {
+		t.Fatalf("payload is not JSON: %v", err)
+	}
+	want := map[string]any{
+		"v": 1.0, "serverId": "k3x9pq", "itemId": args.Item.ID, "kind": 5.0,
+		"spaceId": report().SpaceId, "channelId": "", "threadRootId": "", "messageId": "",
+		"actorName": "Bea Marsh", "preview": "", "previewCut": false,
+		"spaceName": "The Stoop", "channelName": "", "waiting": 3.0,
+	}
+	for field, value := range want {
+		if payload[field] != value {
+			t.Errorf("%s = %v, want %v", field, payload[field], value)
+		}
+	}
+	if len(payload) != len(want) {
+		t.Errorf("payload has %d fields, want %d: %v", len(payload), len(want), payload)
+	}
+}

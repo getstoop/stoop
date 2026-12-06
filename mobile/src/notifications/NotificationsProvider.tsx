@@ -1,4 +1,4 @@
-import type { ActivityItem } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import { type ActivityItem, ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { serverAlerts } from "../alertPrefs/prefs";
@@ -88,6 +88,10 @@ function ServerNotifications({ server, manyServers }: { server: SavedServer; man
   const dndHolds = useDndHolds();
   const alertPrefs = useAlertPrefsNow();
   const ring = (item: ActivityItem) => {
+    // A report names no channel or message for a tap to open, and its
+    // banner must not say the message: none until the Reports screen
+    // gives it somewhere to go.
+    if (item.kind === ActivityKind.REPORT) return;
     const { channelId, threadRootId, muted } = item;
     // Asked each time: do not disturb may turn on, or end, in between.
     const quiet = () =>

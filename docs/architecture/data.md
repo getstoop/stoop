@@ -346,12 +346,18 @@ a position; the preview is cached per URL and shared by every message that
 links it, with a `state` of `pending`/`ok`/`failed`. Failures are cached
 too, so a dead link isn't refetched once per message that mentions it.
 
-**`activity_items`** — `kind` (`mention` | `reply` | `dm` | `thread_reply`,
-by constraint),
+**`activity_items`** — `kind` (`mention` | `reply` | `dm` | `thread_reply`
+| `report`, by constraint),
 pointers at space/channel/message, `actor_id`, `read_at`. `space_id` is
-nullable because a DM has no space. Three indexes: `(user_id, id DESC)`
-for the feed, a partial index on unread rows for the badge, and
-`message_id` for the foreign key ([below](#foreign-keys)).
+nullable because a DM has no space. A `report` row (00084) has
+`report_id` → `message_reports(id) ON DELETE CASCADE` and no channel or
+message, which a second constraint holds it to
+([messaging.md](messaging.md#report-activity)); every other row has a
+channel and no `report_id`. Four indexes: `(user_id, id DESC)`
+for the feed, a partial index on unread rows for the badge,
+`message_id` for the foreign key ([below](#foreign-keys)), and a unique
+partial `(report_id, user_id)`, which is one item per case per moderator
+and the foreign key to `message_reports`.
 
 **`invites`** — `code UNIQUE`, `expires_at` (NULL = never), `max_uses`
 (NULL = unlimited), `use_count`, `revoked_at`, a `label` for the people

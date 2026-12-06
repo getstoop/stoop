@@ -7,6 +7,7 @@ import {
 import {
   type ActivityData,
   activityEntryKey,
+  activityPath,
   activityTime,
   activityVerb,
   NEW_AUTO_PAGES,
@@ -49,6 +50,7 @@ describe("activityVerb", () => {
     expect(activityVerb(ActivityKind.REPLY)).toBe("replied to you");
     expect(activityVerb(ActivityKind.DM)).toBe("sent you a direct message");
     expect(activityVerb(ActivityKind.THREAD_REPLY)).toBe("replied in a thread");
+    expect(activityVerb(ActivityKind.REPORT)).toBe("reported a message");
   });
 
   // A kind this build does not know about still reads as something that
@@ -56,6 +58,49 @@ describe("activityVerb", () => {
   it("falls back to a mention", () => {
     expect(activityVerb(ActivityKind.UNSPECIFIED)).toBe("mentioned you");
     expect(activityVerb(99 as ActivityKind)).toBe("mentioned you");
+  });
+});
+
+describe("activityPath", () => {
+  it("points a report at its space's Reports, with no channel", () => {
+    const report = item("r1", {
+      kind: ActivityKind.REPORT,
+      channelId: "",
+      messageId: "",
+    });
+    expect(activityPath(report)).toBe("/s/s1/settings?tab=reports");
+  });
+
+  it("points anything else at its channel or conversation", () => {
+    expect(activityPath(item("a"))).toBe("/s/s1/c/general");
+    expect(
+      activityPath(
+        item("b", { kind: ActivityKind.DM, spaceId: "", channelId: "dm1" }),
+      ),
+    ).toBe("/dm/dm1");
+  });
+});
+
+describe("a report item in the feed", () => {
+  const report = (id: string, over: Partial<ActivityItem> = {}) =>
+    item(id, {
+      kind: ActivityKind.REPORT,
+      channelId: "",
+      messageId: "",
+      ...over,
+    });
+
+  it("is its own entry: two cases in one space are two rows", () => {
+    const held = data([report("r1")]);
+    const next = withActivityItem(held, report("r2"));
+    expect(next.items.map((row) => row.id)).toEqual(["r2", "r1"]);
+    expect(next.unreadCount).toBe(2);
+  });
+
+  it("is not read by a channel's or a thread's marker", () => {
+    const held = data([report("r1")]);
+    expect(readMayClearActivity(held, { channelId: "general" })).toBe(false);
+    expect(readMayClearActivity(held, { threadRootId: "t1" })).toBe(false);
   });
 });
 

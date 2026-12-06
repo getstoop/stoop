@@ -101,10 +101,23 @@ func (s *Service) ReportMessage(ctx context.Context, req *connect.Request[chatv1
 		return nil, err
 	}
 
+	// Who hears of it: the space's moderators, less the reporter and the
+	// message's author (report_activity.go).
+	moderators, err := s.ReportModerators(ctx, *channel.SpaceID, userID, msg.AuthorID)
+	if err != nil {
+		return nil, err
+	}
+
 	// Whether this report opened a case, or added the caller's filing to
 	// one: a repeat by the same person does neither.
 	var opened, filed bool
+	// The activity items the filing created, and the case they preview:
+	// its copy of the message, which for a filing that joins a case is
+	// not the message as it reads now.
+	var told []dbgen.ActivityItem
+	var reported dbgen.MessageReport
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
+		told = nil
 		// The channel row orders this against a delete of the message,
 		// which closes its case: a report lands before it or finds the
 		// message gone.
@@ -135,12 +148,20 @@ func (s *Service) ReportMessage(ctx context.Context, req *connect.Request[chatv1
 			return fmt.Errorf("add filing: %w", err)
 		}
 		filed = added > 0
-		return nil
+		if !filed {
+			return nil
+		}
+		if reported, err = qtx.GetMessageReport(ctx, reportID); err != nil {
+			return fmt.Errorf("read report: %w", err)
+		}
+		told, err = recordReportActivity(ctx, qtx, reportID, *channel.SpaceID, userID, moderators)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	if opened || filed {
+		s.publishReportActivity(ctx, *channel.SpaceID, told, reported.SnapshotText, reported.SnapshotFiles)
 		s.publishReportsChanged(ctx, *channel.SpaceID, msg.AuthorID)
 	}
 	return connect.NewResponse(&chatv1.ReportMessageResponse{}), nil

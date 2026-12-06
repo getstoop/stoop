@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -127,6 +128,10 @@ func (s *Service) SetBotAdmin(ctx context.Context, spaceID, userID string, admin
 		SpaceID: spaceID, UserID: userID, Role: string(role),
 	}); err != nil {
 		return fmt.Errorf("set role: %w", err)
+	}
+	// As SetMemberRole: a bot no longer an admin keeps no report items.
+	if err := s.dropReportActivityUnlessModerator(ctx, spaceID, userID); err != nil {
+		slog.Default().Warn("could not drop a former moderator's report activity", "space_id", spaceID, "err", err)
 	}
 	s.publishRoleChanged(spaceID, userID, role)
 	return nil

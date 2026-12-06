@@ -18,7 +18,7 @@ import (
 // the phone can be tested against the same files.
 func TestPayloadFixtures(t *testing.T) {
 	files, err := filepath.Glob("testdata/payload-*.json")
-	if err != nil || len(files) < 4 {
+	if err != nil || len(files) < 5 {
 		t.Fatalf("fixtures: %v, %v", files, err)
 	}
 	for _, file := range files {
@@ -34,7 +34,16 @@ func TestPayloadFixtures(t *testing.T) {
 			if err := decoder.Decode(&payload); err != nil {
 				t.Fatalf("does not decode as a Payload: %v", err)
 			}
-			if payload.V != PayloadVersion || payload.ServerID == "" || payload.ItemID == "" || payload.ChannelID == "" || payload.MessageID == "" {
+			if payload.V != PayloadVersion || payload.ServerID == "" || payload.ItemID == "" {
+				t.Errorf("fixture lacks a required field: %+v", payload)
+			}
+			// A report names its space and nothing in it; anything else
+			// names its channel and message.
+			if report := payload.Kind == int32(chatv1.ActivityKind_ACTIVITY_KIND_REPORT); report {
+				if payload.ChannelID != "" || payload.MessageID != "" || payload.ThreadRootID != "" || payload.Preview != "" || payload.ChannelName != "" || payload.SpaceID == "" {
+					t.Errorf("a report fixture points into a channel or carries text: %+v", payload)
+				}
+			} else if payload.ChannelID == "" || payload.MessageID == "" {
 				t.Errorf("fixture lacks a required field: %+v", payload)
 			}
 			var fields map[string]any

@@ -87,7 +87,7 @@ func (s *Service) DeliverPush(ctx context.Context, args DeliveryArgs, attempt in
 	}
 	payload, err := s.buildPayload(ctx, sub.LocalServerID, args.Item, now)
 	if connect.CodeOf(err) == connect.CodeNotFound {
-		// The channel went since: there is nothing to open.
+		// The channel (a report's space) went since: there is nothing to open.
 		return Verdict{Done: true}, nil
 	}
 	if err != nil {
@@ -197,7 +197,16 @@ func (s *Service) buildPayload(ctx context.Context, serverID string, item ItemFa
 		return nil, errors.New("push is not wired to chat")
 	}
 	var err error
-	if payload.SpaceName, payload.ChannelName, err = s.chat.PlaceNames(ctx, item.ChannelID); err != nil {
+	if chatv1.ActivityKind(item.Kind) == chatv1.ActivityKind_ACTIVITY_KIND_REPORT {
+		// A report says that a message was reported, who reported it and
+		// in which space: never the message's text, and it has no channel
+		// or message to name.
+		payload.Preview = ""
+		payload.SpaceName, err = s.chat.SpaceName(ctx, item.SpaceID)
+	} else {
+		payload.SpaceName, payload.ChannelName, err = s.chat.PlaceNames(ctx, item.ChannelID)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("place names: %w", err)
 	}
 	if payload.Waiting, err = s.chat.WaitingTotal(ctx, item.UserID); err != nil {

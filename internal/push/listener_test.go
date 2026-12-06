@@ -216,3 +216,38 @@ func waitFor(t *testing.T, done func() bool) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// A report is pushed to a device that lists the kind, and held by do not
+// disturb like any item; a device that does not list it (an app from
+// before reports) is sent nothing.
+func TestReportRules(t *testing.T) {
+	wantsReports := func(bench *rig) {
+		bench.updateKinds(t, chatv1.ActivityKind_ACTIVITY_KIND_MENTION, chatv1.ActivityKind_ACTIVITY_KIND_REPORT)
+	}
+	cases := []struct {
+		name   string
+		edit   func(*rig)
+		queued int
+	}{
+		{"wanted", wantsReports, 1},
+		{"do not disturb", func(bench *rig) { wantsReports(bench); bench.accounts.dnd = true }, 0},
+		{"active elsewhere", func(bench *rig) { wantsReports(bench); bench.sockets.active["session:laptop"] = bench.user }, 0},
+		{"kind not listed", func(*rig) {}, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bench := newRig(t)
+			tc.edit(bench)
+			if err := bench.svc.itemHeard(context.Background(), bench.user, report()); err != nil {
+				t.Fatal(err)
+			}
+			queued := bench.jobs.taken()
+			if len(queued) != tc.queued {
+				t.Fatalf("%d deliveries queued, want %d", len(queued), tc.queued)
+			}
+			if tc.queued == 1 && (queued[0].Item.ChannelID != "" || queued[0].Item.MessageID != "" || queued[0].Item.SpaceID != report().SpaceId) {
+				t.Errorf("item facts = %+v", queued[0].Item)
+			}
+		})
+	}
+}

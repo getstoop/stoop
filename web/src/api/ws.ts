@@ -1,5 +1,6 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import type { QueryClient } from "@tanstack/react-query";
+import { activityPath } from "../core/activity";
 import { addressesMe } from "../core/alerts";
 import { isPollRow } from "../core/polls";
 import { isOwnSend, withArrival } from "../core/unreads";
@@ -538,6 +539,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
             item.muted ||
             readingThread ||
             (reading && item.kind === ActivityKind.DM),
+          queryClient
+            .getQueryData<Space[]>(["spaces"])
+            ?.find((space) => space.id === item.spaceId)?.name,
         );
       }
       break;
@@ -570,6 +574,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         queryClient.removeQueries({
           queryKey: ["reports", payload.value.spaceId],
         });
+        // A moderator made a member loses the space's report items.
+        queryClient.invalidateQueries({ queryKey: ["activity"] });
       }
       break;
     case "memberUpdated":
@@ -619,6 +625,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // If it was us, the spaces list shrinks and SpaceLayout bounces home.
       if (payload.value.userId === useConnectionStore.getState().userId) {
         queryClient.invalidateQueries({ queryKey: ["spaces"] });
+        // A moderator who left or was removed loses the space's report
+        // items.
+        queryClient.invalidateQueries({ queryKey: ["activity"] });
         leaveVoiceIn(payload.value.spaceId);
       }
       break;
@@ -645,6 +654,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // list; the Reports page's lists are asked again if on screen.
       refetchMatching(queryClient, ["spaces"]);
       refetchMatching(queryClient, ["reports", payload.value.spaceId]);
+      // A later report refreshes a moderator's activity item and a closed
+      // case deletes it, neither with an event of its own.
+      refetchMatching(queryClient, ["activity"]);
       break;
     case "spaceDeleted": {
       const id = payload.value.spaceId;
@@ -652,6 +664,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         old?.filter((s) => s.id !== id),
       );
       queryClient.invalidateQueries({ queryKey: ["spaces"] });
+      // Its activity went with it on the server.
+      queryClient.invalidateQueries({ queryKey: ["activity"] });
       leaveVoiceIn(id);
       break;
     }
@@ -667,13 +681,6 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
 function fromBlocked(queryClient: QueryClient, message: Message): boolean {
   const blocked = queryClient.getQueryData<MessageAuthor[]>(["blocked"]);
   return !!blocked?.some((user) => user.id === message.author?.id);
-}
-
-// Where an activity item points: a space channel, or a direct message.
-function activityPath(item: { spaceId: string; channelId: string }): string {
-  return item.spaceId
-    ? `/s/${item.spaceId}/c/${item.channelId}`
-    : `/dm/${item.channelId}`;
 }
 
 // A Reports list holding a case about this message shows its text as it
