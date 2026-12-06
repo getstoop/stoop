@@ -5,6 +5,7 @@ import { useThemeStore } from "../../api/theme";
 import { SettingsFrame } from "../../components/SettingsFrame";
 import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
 import { PasswordSignIn } from "../../gen/stoop/instance/v1/instance_pb";
+import { AboutServerSection } from "./AboutServerSection";
 import { AppearanceSection } from "./AppearanceSection";
 import { BlockedSection } from "./BlockedSection";
 import { ConfirmBanner } from "./ConfirmBanner";
@@ -46,8 +47,11 @@ type Tab =
   | "notifications"
   | "voice"
   | "muted"
-  | "security";
+  | "security"
+  | "about";
 
+// About this server comes after the account's own six: what the server
+// is and how to reach whoever runs it. Every host offers it.
 const TABS: { key: Tab; label: string }[] = [
   { key: "profile", label: "Profile" },
   { key: "appearance", label: "Appearance" },
@@ -55,6 +59,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "voice", label: "Voice" },
   { key: "muted", label: "Muted" },
   { key: "security", label: "Security" },
+  { key: "about", label: "About this server" },
 ];
 
 export function ProfilePage() {
@@ -147,6 +152,7 @@ export function ProfilePage() {
           <DeleteAccountSection />
         </>
       )}
+      {active === "about" && <AboutServerSection />}
     </SettingsFrame>
   );
 }

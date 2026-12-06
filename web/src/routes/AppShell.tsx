@@ -17,6 +17,7 @@ import { parseInviteCode } from "../api/invites";
 import { useDndActive } from "../api/presence";
 import {
   useActivity,
+  useContactMissing,
   useInstanceStatus,
   useMe,
   useMyPermissions,
@@ -149,6 +150,7 @@ function SpaceRail() {
   const { data: update } = useUpdate(
     permissions?.includes(Permission.INSTANCE_READ) ?? false,
   );
+  const contactMissing = useContactMissing(permissions);
   // The activity pill's dot is the feed's; the space pills' badges below
   // are the server's alert counts.
   const { data: activity } = useActivity();
@@ -300,15 +302,30 @@ function SpaceRail() {
               to="/admin"
               className="space-pill add"
               activeProps={{ className: "space-pill add active" }}
-              aria-label={
-                update?.outdated
-                  ? "Server admin — this server is no longer supported"
-                  : "Server admin"
-              }
+              aria-label={[
+                "Server admin",
+                update?.outdated && "this server is no longer supported",
+                contactMissing && "no contact set",
+              ]
+                .filter(Boolean)
+                .join(" — ")}
             >
               <ServerAdminIcon />
-              {update?.outdated && (
-                <span className="pill-dot corner warn" aria-hidden="true" />
+              {/* One mark: a missing contact, which keeps people out,
+                  outranks an old build. It wears the alert badge the
+                  space pills count mentions in; the label above names it. */}
+              {contactMissing ? (
+                <span
+                  className="pill-badge"
+                  data-badge="contact"
+                  aria-hidden="true"
+                >
+                  !
+                </span>
+              ) : (
+                update?.outdated && (
+                  <span className="pill-dot corner warn" aria-hidden="true" />
+                )
               )}
             </Link>
           </Tooltip>

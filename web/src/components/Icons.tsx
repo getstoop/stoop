@@ -692,6 +692,27 @@ export function LinkIcon() {
   );
 }
 
+// An arrow leaving a box: "this opens somewhere else".
+export function ExternalLinkIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14 5h5v5" />
+      <path d="M19 5l-8 8" />
+      <path d="M18 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4" />
+    </svg>
+  );
+}
+
 // One speech bubble: "a message". Threads use two. Three corners round
 // like the logo's, the tail where its steps come off.
 export function ChatBubbleIcon() {
@@ -943,6 +964,27 @@ export function GlobeIcon() {
     >
       <circle cx="12" cy="12" r="9" />
       <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+    </svg>
+  );
+}
+
+// An exclamation mark in a ring: leads a Banner about something stopped.
+export function AlertIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 7.5v5.5" />
+      <path d="M12 16.5h.01" />
     </svg>
   );
 }
