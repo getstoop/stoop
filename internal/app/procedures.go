@@ -211,6 +211,12 @@ var procedures = map[string]authctx.Rule{
 	chatv1connect.ChatServiceSetDirectMessageClosedProcedure:      needs(authctx.PreferencesManage),
 	chatv1connect.ChatServiceListDirectMessageCandidatesProcedure: needs(authctx.DMsRead),
 
+	// Reporting a message needs only the grant to read it; the handler
+	// refuses a direct message.
+	chatv1connect.ChatServiceReportMessageProcedure:        needs(authctx.MessagesRead),
+	chatv1connect.ChatServiceListMessageReportsProcedure:   needs(authctx.MessagesModerate),
+	chatv1connect.ChatServiceResolveMessageReportProcedure: needs(authctx.MessagesModerate),
+
 	chatv1connect.ChatServiceListActivityProcedure:     needs(authctx.ActivityRead),
 	chatv1connect.ChatServiceMarkActivityReadProcedure: needs(authctx.ActivityRead),
 }
