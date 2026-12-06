@@ -50,6 +50,8 @@ const (
 	// AuthServiceReportTimeZoneProcedure is the fully-qualified name of the AuthService's
 	// ReportTimeZone RPC.
 	AuthServiceReportTimeZoneProcedure = "/stoop.auth.v1.AuthService/ReportTimeZone"
+	// AuthServiceAcceptTermsProcedure is the fully-qualified name of the AuthService's AcceptTerms RPC.
+	AuthServiceAcceptTermsProcedure = "/stoop.auth.v1.AuthService/AcceptTerms"
 	// AuthServiceGetUserProfileProcedure is the fully-qualified name of the AuthService's
 	// GetUserProfile RPC.
 	AuthServiceGetUserProfileProcedure = "/stoop.auth.v1.AuthService/GetUserProfile"
@@ -129,6 +131,13 @@ type AuthServiceClient interface {
 	// nothing. Others see it only as the time on the person's profile, and
 	// only while show_local_time is on.
 	ReportTimeZone(context.Context, *connect.Request[v1.ReportTimeZoneRequest]) (*connect.Response[v1.ReportTimeZoneResponse], error)
+	// AcceptTerms records that the caller accepted a version of the terms
+	// of use. The stored version only moves forward: accepting an older one
+	// than the account already has changes nothing, and accepting the same
+	// one again is harmless. The server refuses nothing on account of
+	// terms; the clients ask while the account's version is below their
+	// own. Refused for a bot, which never accepts terms.
+	AcceptTerms(context.Context, *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error)
 	// GetUserProfile is one person's public face, for their profile card.
 	// Any signed-in caller may read any profile — the same line drawn for
 	// avatars in docs/architecture/files.md; there is no shared-space test.
@@ -249,6 +258,12 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+AuthServiceReportTimeZoneProcedure,
 			connect.WithSchema(authServiceMethods.ByName("ReportTimeZone")),
+			connect.WithClientOptions(opts...),
+		),
+		acceptTerms: connect.NewClient[v1.AcceptTermsRequest, v1.AcceptTermsResponse](
+			httpClient,
+			baseURL+AuthServiceAcceptTermsProcedure,
+			connect.WithSchema(authServiceMethods.ByName("AcceptTerms")),
 			connect.WithClientOptions(opts...),
 		),
 		getUserProfile: connect.NewClient[v1.GetUserProfileRequest, v1.GetUserProfileResponse](
@@ -377,6 +392,7 @@ type authServiceClient struct {
 	updateProfile           *connect.Client[v1.UpdateProfileRequest, v1.UpdateProfileResponse]
 	setDoNotDisturb         *connect.Client[v1.SetDoNotDisturbRequest, v1.SetDoNotDisturbResponse]
 	reportTimeZone          *connect.Client[v1.ReportTimeZoneRequest, v1.ReportTimeZoneResponse]
+	acceptTerms             *connect.Client[v1.AcceptTermsRequest, v1.AcceptTermsResponse]
 	getUserProfile          *connect.Client[v1.GetUserProfileRequest, v1.GetUserProfileResponse]
 	changePassword          *connect.Client[v1.ChangePasswordRequest, v1.ChangePasswordResponse]
 	requestEmailChange      *connect.Client[v1.RequestEmailChangeRequest, v1.RequestEmailChangeResponse]
@@ -431,6 +447,11 @@ func (c *authServiceClient) SetDoNotDisturb(ctx context.Context, req *connect.Re
 // ReportTimeZone calls stoop.auth.v1.AuthService.ReportTimeZone.
 func (c *authServiceClient) ReportTimeZone(ctx context.Context, req *connect.Request[v1.ReportTimeZoneRequest]) (*connect.Response[v1.ReportTimeZoneResponse], error) {
 	return c.reportTimeZone.CallUnary(ctx, req)
+}
+
+// AcceptTerms calls stoop.auth.v1.AuthService.AcceptTerms.
+func (c *authServiceClient) AcceptTerms(ctx context.Context, req *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error) {
+	return c.acceptTerms.CallUnary(ctx, req)
 }
 
 // GetUserProfile calls stoop.auth.v1.AuthService.GetUserProfile.
@@ -549,6 +570,13 @@ type AuthServiceHandler interface {
 	// nothing. Others see it only as the time on the person's profile, and
 	// only while show_local_time is on.
 	ReportTimeZone(context.Context, *connect.Request[v1.ReportTimeZoneRequest]) (*connect.Response[v1.ReportTimeZoneResponse], error)
+	// AcceptTerms records that the caller accepted a version of the terms
+	// of use. The stored version only moves forward: accepting an older one
+	// than the account already has changes nothing, and accepting the same
+	// one again is harmless. The server refuses nothing on account of
+	// terms; the clients ask while the account's version is below their
+	// own. Refused for a bot, which never accepts terms.
+	AcceptTerms(context.Context, *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error)
 	// GetUserProfile is one person's public face, for their profile card.
 	// Any signed-in caller may read any profile — the same line drawn for
 	// avatars in docs/architecture/files.md; there is no shared-space test.
@@ -665,6 +693,12 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		AuthServiceReportTimeZoneProcedure,
 		svc.ReportTimeZone,
 		connect.WithSchema(authServiceMethods.ByName("ReportTimeZone")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceAcceptTermsHandler := connect.NewUnaryHandler(
+		AuthServiceAcceptTermsProcedure,
+		svc.AcceptTerms,
+		connect.WithSchema(authServiceMethods.ByName("AcceptTerms")),
 		connect.WithHandlerOptions(opts...),
 	)
 	authServiceGetUserProfileHandler := connect.NewUnaryHandler(
@@ -797,6 +831,8 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceSetDoNotDisturbHandler.ServeHTTP(w, r)
 		case AuthServiceReportTimeZoneProcedure:
 			authServiceReportTimeZoneHandler.ServeHTTP(w, r)
+		case AuthServiceAcceptTermsProcedure:
+			authServiceAcceptTermsHandler.ServeHTTP(w, r)
 		case AuthServiceGetUserProfileProcedure:
 			authServiceGetUserProfileHandler.ServeHTTP(w, r)
 		case AuthServiceChangePasswordProcedure:
@@ -870,6 +906,10 @@ func (UnimplementedAuthServiceHandler) SetDoNotDisturb(context.Context, *connect
 
 func (UnimplementedAuthServiceHandler) ReportTimeZone(context.Context, *connect.Request[v1.ReportTimeZoneRequest]) (*connect.Response[v1.ReportTimeZoneResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.auth.v1.AuthService.ReportTimeZone is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) AcceptTerms(context.Context, *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.auth.v1.AuthService.AcceptTerms is not implemented"))
 }
 
 func (UnimplementedAuthServiceHandler) GetUserProfile(context.Context, *connect.Request[v1.GetUserProfileRequest]) (*connect.Response[v1.GetUserProfileResponse], error) {

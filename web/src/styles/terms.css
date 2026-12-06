@@ -1,0 +1,70 @@
+/* ---- Terms of use: the wording (components/TermsText), the gate that
+   asks for it (components/TermsGate, on the front-door frame) and the
+   account settings entry that shows it again. ---- */
+
+.terms-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  line-height: var(--leading-body);
+}
+
+.terms-text section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.terms-text h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.terms-text p {
+  margin: 0;
+}
+
+.terms-placeholder {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border: 1px dashed var(--warn);
+  border-radius: var(--radius-pill);
+  color: var(--warn);
+}
+
+.terms-version {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* The gate fits the window: it takes the panel's height, and the terms
+   box takes what the rest leaves, up to a comfortable reading height, so
+   Accept stays in view. A window too short for the box's least height
+   scrolls as a page, like any front-door form. */
+.terms-gate {
+  flex: 1 1 auto;
+  justify-content: safe center;
+}
+
+.terms-gate > * {
+  flex-shrink: 0;
+}
+
+.terms-gate > .terms-box {
+  flex: 1 1 160px;
+  min-height: 160px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.terms-read {
+  max-width: 600px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}

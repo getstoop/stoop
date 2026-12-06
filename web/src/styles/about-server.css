@@ -1,0 +1,50 @@
+/* ---- About this server (routes/Profile/AboutServerSection.tsx): the
+   server's icon, name and description, then the contact as a link. ---- */
+
+.settings-content > .card.about-server {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.about-server .server-icon {
+  --server-icon-size: 64px;
+  border-radius: var(--radius-lg);
+  font-size: var(--text-display);
+}
+
+.about-server-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.about-server-text h3 {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.about-server-text p {
+  margin: 0;
+}
+
+.about-server-contact {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.about-server-contact:hover {
+  text-decoration: underline;
+}
+
+.about-server-contact svg {
+  flex: none;
+}

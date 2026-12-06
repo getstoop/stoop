@@ -29,6 +29,13 @@ service AuthService {
   // nothing. Others see it only as the time on the person's profile, and
   // only while show_local_time is on.
   rpc ReportTimeZone(ReportTimeZoneRequest) returns (ReportTimeZoneResponse) {}
+  // AcceptTerms records that the caller accepted a version of the terms
+  // of use. The stored version only moves forward: accepting an older one
+  // than the account already has changes nothing, and accepting the same
+  // one again is harmless. The server refuses nothing on account of
+  // terms; the clients ask while the account's version is below their
+  // own. Refused for a bot, which never accepts terms.
+  rpc AcceptTerms(AcceptTermsRequest) returns (AcceptTermsResponse) {}
   // GetUserProfile is one person's public face, for their profile card.
   // Any signed-in caller may read any profile — the same line drawn for
   // avatars in docs/architecture/files.md; there is no shared-space test.
@@ -143,6 +150,9 @@ message User {
   // Whether the person's profile says what time it is for them. On by
   // default.
   bool show_local_time = 15;
+  // The highest version of the terms of use the person has accepted
+  // (AcceptTerms); 0 when they have accepted none.
+  int32 accepted_terms_version = 16;
 }
 
 message RegisterRequest {
@@ -231,6 +241,17 @@ message ReportTimeZoneRequest {
 }
 
 message ReportTimeZoneResponse {}
+
+message AcceptTermsRequest {
+  // The version of the terms the person accepted; 1 or more.
+  int32 version = 1;
+}
+
+message AcceptTermsResponse {
+  // The account's accepted version after the call: the one sent, or a
+  // higher one it had already accepted.
+  int32 accepted_terms_version = 1;
+}
 
 // PublicProfile is one user as anyone signed in may see them: identity
 // only. Their standing in a space (role, join date) comes from
