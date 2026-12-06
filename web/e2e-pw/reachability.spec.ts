@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { BASE } from "../e2e/seed.mjs";
-import { currentStep, expect, pastGate, reload, test } from "./lib";
+import { currentStep, expect, pastGate, pastTerms, reload, test } from "./lib";
 
 declare global {
   interface Window {
@@ -92,8 +92,11 @@ test("reaching your server, in setup and on the admin page", async ({
   if ((await current.innerText()).includes("Voice")) {
     await A.getByRole("button", { name: "Set up later" }).click();
   }
-  await expect(current, "email, then the invite").toHaveText(/Email/);
+  await expect(current, "email, then the contact").toHaveText(/Email/);
   await A.getByRole("button", { name: "Set up later" }).click();
+  await expect(current, "the contact, then the invite").toHaveText(/Contact/);
+  await A.getByLabel("Contact", { exact: true }).fill("admin@stoop.test");
+  await A.getByRole("button", { name: "Continue" }).click();
 
   // Step 4: the invite link uses the saved public address.
   await expect(
@@ -101,6 +104,7 @@ test("reaching your server, in setup and on the admin page", async ({
     "invite link uses the public address",
   ).toHaveText(/^https:\/\/chat\.example\.test\/join\//);
   await A.getByRole("button", { name: "Go to Stoop HQ" }).click();
+  await pastTerms(A);
 
   // Admin page: same form, saved values shown; a static relay reaches the
   // voice join through the API; a cleared address leaves links on the

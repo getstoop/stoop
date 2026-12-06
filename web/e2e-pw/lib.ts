@@ -122,15 +122,16 @@ export const test = base.extend<{ fresh: undefined }>({
 });
 
 // Waits for the page to be somewhere settled: the shell with its socket
-// live, the login page, or the desktop gate (pastGate takes it from
-// there). The rail's status icon follows the socket, and a page whose
-// socket is not subscribed yet hears nothing another page does until a
-// refetch, so a spec never talks to a page before this. Attached, not
-// visible: below 768px the rail is a drawer.
+// live, the login page, the terms gate (pastTerms takes it from there),
+// or the desktop gate (pastGate takes it from there). The rail's status
+// icon follows the socket, and a page whose socket is not subscribed yet
+// hears nothing another page does until a refetch, so a spec never talks
+// to a page before this. Attached, not visible: below 768px the rail is a
+// drawer.
 export async function live(page: Page) {
   await page
     .locator(
-      ".status-icon.connected, .login-card, .front-door, .open-in-app button",
+      ".status-icon.connected, .login-card, .front-door, .terms-gate, .open-in-app button",
     )
     .first()
     .waitFor({ state: "attached" });
@@ -144,6 +145,26 @@ export async function signIn(page: Page, token: string, path = "/") {
     .addCookies([{ name: SESSION_COOKIE, value: token, url: BASE }]);
   await page.goto(path);
   await live(page);
+}
+
+// Gives the server a contact, as the admin signed in on page. Until it
+// has one, the first account is the only one the server will create.
+// seed() does this itself, and so does the setup wizard's Contact step
+// (skipReachability); this is for a spec whose admin left the wizard
+// before that step.
+export async function setServerContact(page: Page) {
+  const status = await page.evaluate(async () => {
+    const response = await fetch(
+      "/stoop.instance.v1.InstanceService/UpdateSettings",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ instanceContact: "admin@stoop.test" }),
+      },
+    );
+    return response.status;
+  });
+  expect(status, "the admin sets the server's contact").toBe(200);
 }
 
 // Whether this server has voice, asked of the server itself: the
@@ -172,6 +193,17 @@ export async function pastGate(page: Page) {
     await stay.click();
     await live(page);
   }
+}
+
+// An account made through the UI stops on the terms gate the first time
+// it enters the app (components/TermsGate.tsx); seeded people never do,
+// since seed() accepts for them. Accepts, and waits for the app behind
+// it. Unlike pastGate this expects the gate: a new account always meets
+// it, and waiting for it is what keeps the step from racing the sign-in.
+export async function pastTerms(page: Page) {
+  await page.locator(".terms-gate button.primary").click();
+  await expect(page.locator(".terms-gate")).toHaveCount(0);
+  await page.locator(".status-icon.connected").waitFor({ state: "attached" });
 }
 
 // Read-marking gates on hasAttention() — visible *and* focused — so any
@@ -330,8 +362,8 @@ export const currentStep = (page: Page) =>
   page.locator('.setup-steps li[aria-current="step"]');
 
 // Setup's settings steps (remote access, address, voice when the server
-// has it, email) all left for Server admin: from the space step to the
-// invite step.
+// has it, email) all left for Server admin, and the contact, which
+// cannot be left, filled in: from the space step to the invite step.
 export async function skipReachability(page: Page) {
   const current = currentStep(page);
   await expect(current).toHaveText(/Remote access/);
@@ -344,5 +376,8 @@ export async function skipReachability(page: Page) {
   }
   await expect(current).toHaveText(/Email/);
   await page.getByRole("button", { name: "Set up later" }).click();
+  await expect(current).toHaveText(/Contact/);
+  await page.getByLabel("Contact", { exact: true }).fill("admin@stoop.test");
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(current).toHaveText(/Invite people/);
 }

@@ -4,8 +4,9 @@ import OpenCallRoom from "../../../call/OpenCallRoom";
 import OpenInviteHere from "../../../links/OpenInviteHere";
 import OpenTappedNotification from "../../../notifications/OpenTappedNotification";
 import { useAskToNotify } from "../../../notifications/permission";
-import { CurrentServer, useServer } from "../../../servers";
+import { CurrentServer, type SavedServer, useServer } from "../../../servers";
 import { sessionKey } from "../../../servers/sessionKey";
+import TermsGated from "../../../terms/TermsGated";
 import { useTheme } from "../../../theme";
 
 // Everything under /s/<id> is one saved server; an ID this phone doesn't
@@ -25,6 +26,11 @@ import { useTheme } from "../../../theme";
 // (src/notifications/OpenTappedNotification.tsx). So is the call's
 // room, when the call bar asked for it from another server
 // (src/call/OpenCallRoom.tsx).
+//
+// All of that waits behind the terms gate (src/terms/TermsGated.tsx):
+// while this session's account has still to accept the terms of use,
+// the gate (src/screens/TermsGate) stands in place of the stack, and
+// nothing above is mounted or asked.
 export const unstable_settings = { anchor: "(tabs)" };
 
 // A channel, its pinned messages, a voice room, a conversation, a thread and a profile draw their own
@@ -36,10 +42,21 @@ const floating = { headerShown: false };
 
 export default function ServerLayout() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const theme = useTheme();
   const server = useServer(id);
-  useAskToNotify(!!server);
   if (!server) return <Redirect href="/" />;
+
+  return (
+    <TermsGated key={sessionKey(server)} server={server}>
+      <ServerStack server={server} />
+    </TermsGated>
+  );
+}
+
+// The server's screens and what is started with them, once the terms
+// gate has let this session through.
+function ServerStack({ server }: { server: SavedServer }) {
+  const theme = useTheme();
+  useAskToNotify(true);
 
   return (
     <CurrentServer server={server}>

@@ -79,6 +79,13 @@ RETURNING *;
 UPDATE users SET time_zone = $2
 WHERE id = $1 AND time_zone <> $2 AND deleted_at IS NULL;
 
+-- AcceptTerms records the terms version a person accepted. It only moves
+-- forward: an older version than the one stored leaves it as it is.
+-- name: AcceptTerms :one
+UPDATE users SET accepted_terms_version = GREATEST(accepted_terms_version, $2)
+WHERE id = $1
+RETURNING accepted_terms_version;
+
 -- SetDoNotDisturb turns do not disturb on, with an optional end, or off.
 -- Turning it off passes a null end, which users_dnd_until_needs_dnd
 -- requires.
