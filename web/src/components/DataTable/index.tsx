@@ -338,7 +338,8 @@ export function DataTable<T extends RowData>({
             </button>
           </p>
         )}
-        {matched > pageSize && (
+        {/* An ordered table is one page however long it is. */}
+        {!ordered && matched > pageSize && (
           <Footer
             from={from + 1}
             to={from + pageRows.length}
