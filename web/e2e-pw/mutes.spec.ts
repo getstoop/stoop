@@ -518,6 +518,7 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
     "Voice",
     "Muted",
     "Security",
+    "About this server",
   ]);
   await expect(
     A.locator(".settings-title"),

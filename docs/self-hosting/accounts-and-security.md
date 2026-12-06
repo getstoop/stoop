@@ -97,6 +97,12 @@ have accounts are not affected. Once set, the contact can be changed but
 not removed. It is shown only to signed-in members, never on the login
 page or to anyone who has not signed in.
 
+First-run setup asks for the contact just before it hands you an invite
+link. Change it later under **Server admin → Server → Identity**, which
+also says so while there is none. Members find it in their account
+settings, under **About this server**, beside the server's name and
+description.
+
 An invite link works for newcomers and existing accounts alike: the
 landing page asks "new here, or already have an account?", and someone
 who is a member of another space on the server just logs in and joins.

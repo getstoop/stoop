@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Banner } from "../components/Banner";
+import { AlertIcon } from "../components/Icons";
 
 const meta: Meta = { title: "Kit/Surfaces" };
 export default meta;
@@ -25,6 +27,21 @@ export const Card: StoryObj = {
           </button>
         </div>
       </div>
+    </div>
+  ),
+};
+
+export const BannerStory: StoryObj = {
+  name: "Banner",
+  render: () => (
+    <div className="kit-section">
+      <Banner icon={<AlertIcon />}>
+        New people can't join until a contact is set.
+      </Banner>
+      <Banner tone="warn" icon={<AlertIcon />}>
+        This build is no longer supported.
+      </Banner>
+      <Banner>A banner without an icon.</Banner>
     </div>
   ),
 };
