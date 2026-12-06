@@ -95,7 +95,13 @@ export function ContactStep({
           onChange={(e) => setDraft(e.target.value)}
         />
       </Field>
-      <WizardActions label="Continue" busy={busy} onBack={onBack} />
+      {/* No Back while it saves: the answer would walk on from wherever
+          Back had gone. */}
+      <WizardActions
+        label="Continue"
+        busy={busy}
+        onBack={busy ? undefined : onBack}
+      />
     </form>
   );
 }
