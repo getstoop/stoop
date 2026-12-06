@@ -29,7 +29,15 @@ import (
 type harness struct {
 	t   *testing.T
 	srv *httptest.Server
+	// noContact leaves the server without a contact, for a test of the
+	// rule that only the first account can be created until it has one.
+	// Otherwise person() sets one as soon as there is an admin to do it.
+	noContact  bool
+	contactSet bool
 }
+
+// harnessContact is the contact person() gives the server.
+const harnessContact = "admin@stoop.test"
 
 // newHarness boots the binary on a fresh database; env is extra STOOP_*
 // settings as key/value pairs, over the defaults a test needs.
@@ -239,7 +247,17 @@ func (h *harness) person(name string) string {
 	h.t.Helper()
 	h.rpc("", "stoop.auth.v1.AuthService/Register", map[string]any{"username": name, "password": password}).expect(h.t, "ok")
 	login := h.rpc("", "stoop.auth.v1.AuthService/Login", map[string]any{"username": name, "password": password}).expect(h.t, "ok")
-	return login.str("token")
+	token := login.str("token")
+	// The first person is the admin; nobody else can be created until the
+	// server has a contact. On a database that already holds an instance
+	// the caller is not an admin and the contact is already there.
+	if !h.noContact && !h.contactSet {
+		h.contactSet = true
+		if h.rpc(token, "stoop.auth.v1.AuthService/GetMe", map[string]any{}).expect(h.t, "ok").str("user.role") == "INSTANCE_ROLE_ADMIN" {
+			h.rpc(token, "stoop.instance.v1.InstanceService/UpdateSettings", map[string]any{"instanceContact": harnessContact}).expect(h.t, "ok")
+		}
+	}
+	return token
 }
 
 // userID is the id behind a session or token.

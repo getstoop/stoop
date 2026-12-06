@@ -9,6 +9,7 @@ const LOGIN_ERRORS: Record<string, string> = {
   provider_error:
     "The login provider didn't respond as expected. Try again, or tell the server admin.",
   closed: "This server isn't accepting new accounts.",
+  not_yet: "This server isn't accepting new accounts yet.",
   invite_required: "Creating an account here needs an invite link.",
   invite_invalid: "That invite is no longer valid.",
   deactivated: "This account has been deactivated.",
