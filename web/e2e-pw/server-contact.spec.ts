@@ -3,6 +3,7 @@ import {
   currentStep,
   expect,
   gotoShared,
+  pastTerms,
   reload,
   seed,
   signIn,
@@ -135,6 +136,7 @@ test("nobody new can join until the server has a contact", async ({
   await admin.locator('button[type="submit"]').click();
   await expect(currentStep(admin)).toHaveText(/Remote access/);
   await gotoShared(admin, "/");
+  await pastTerms(admin);
   await expect(admin, "the admin walks off into the space").toHaveURL(
     /\/s\/[^/]+\/c\/[^/]+$/,
   );
@@ -255,11 +257,13 @@ test("nobody new can join until the server has a contact", async ({
   await expect(newInvite, "New invite is back").toBeEnabled();
   await expect(invitesBanner, "and the Invites banner is gone").toHaveCount(0);
   await invited.locator('button[type="submit"]').click();
+  await pastTerms(invited);
   await expect(
     invited.locator(".space-name"),
     "the invited person lands in the space",
   ).toHaveText("Stoop HQ");
   await walkIn.locator('button[type="submit"]').click();
+  await pastTerms(walkIn);
   await expect(
     walkIn.locator(".space-name"),
     "and so does the one who typed the code",
