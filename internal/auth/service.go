@@ -57,7 +57,6 @@ type Service struct {
 	hashWait  time.Duration
 	policy    RegistrationPolicy
 	invites   InviteRedeemer
-	contact   ServerContact
 	providers ProviderSource
 	passwords PasswordPolicy
 	tokens    TokenPolicy

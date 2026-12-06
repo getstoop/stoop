@@ -69,6 +69,20 @@ func (a userAdmin) ListUsers(ctx context.Context) ([]instance.UserSummary, error
 	}
 	return out, nil
 }
+func (a userAdmin) ListAdmins(ctx context.Context) ([]instance.AdminSummary, error) {
+	admins, err := a.auth.ListAdmins(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]instance.AdminSummary, len(admins))
+	for index, admin := range admins {
+		out[index] = instance.AdminSummary{
+			ID: admin.ID, Username: admin.Username, DisplayName: admin.DisplayName,
+			AvatarFileID: admin.AvatarFileID, IsOwner: admin.IsOwner,
+		}
+	}
+	return out, nil
+}
 func (a userAdmin) SetUserRole(ctx context.Context, userID string, role authctx.Role) (instance.UserSummary, error) {
 	u, err := a.auth.SetAccountRole(ctx, userID, role)
 	return toUserSummary(u), err
@@ -208,14 +222,6 @@ func (p providerSource) LoginProvider(ctx context.Context, id string) (auth.Prov
 
 func (p providerSource) CallbackURL(ctx context.Context, id string) (string, error) {
 	return p.instance.CallbackURL(ctx, id)
-}
-
-// serverContact adapts instance's contact setting to auth's ServerContact
-// port (auth cannot import instance).
-type serverContact struct{ instance *instance.Service }
-
-func (c serverContact) ServerContact(ctx context.Context) (string, error) {
-	return c.instance.InstanceContact(ctx)
 }
 
 // tailscaleController adapts tailnet.Manager to the instance module's port.

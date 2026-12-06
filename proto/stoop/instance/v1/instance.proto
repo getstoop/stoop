@@ -18,6 +18,11 @@ service InstanceService {
   // GetInstanceContact returns how to reach whoever runs this server. Any
   // signed-in caller; it is not part of the public status.
   rpc GetInstanceContact(GetInstanceContactRequest) returns (GetInstanceContactResponse) {}
+  // ListInstanceAdmins lists the people who run this server: active
+  // person accounts with the instance admin role, the owner first, then
+  // by display name. Any signed-in caller; a member reaches any of them
+  // by direct message (ChatService.OpenDirectMessage).
+  rpc ListInstanceAdmins(ListInstanceAdminsRequest) returns (ListInstanceAdminsResponse) {}
   // UpdateSettings changes runtime settings. Instance admins only.
   rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse) {}
   // PreviewRetention counts what the retention settings would delete now,
@@ -267,8 +272,7 @@ message UpdateSettingsRequest {
   // How to reach whoever runs this server: a link that starts with
   // https://, or one email address. One line, trimmed, at most 500
   // characters. Once one is saved it can be changed but not emptied.
-  // While none is saved, only the first account can be created. Read
-  // back by GetInstanceContact, never by GetInstanceStatus.
+  // Read back by GetInstanceContact, never by GetInstanceStatus.
   optional string instance_contact = 19;
 }
 
@@ -295,6 +299,12 @@ message PreviewRetentionResponse {
 
 message UpdateSettingsResponse {
   GetInstanceStatusResponse status = 1;
+}
+
+message ListInstanceAdminsRequest {}
+
+message ListInstanceAdminsResponse {
+  repeated InstanceAdmin admins = 1;
 }
 
 message ListUsersRequest {}

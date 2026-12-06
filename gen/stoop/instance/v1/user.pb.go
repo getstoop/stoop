@@ -24,6 +24,87 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// InstanceAdmin is one of the people who run the server, as any member
+// sees them: enough to draw a row and open their profile or a direct
+// message, and nothing the admin page alone shows.
+type InstanceAdmin struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	UserId      string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Username    string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	DisplayName string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	// The avatar file id (GET /files/{id}); empty for initials.
+	AvatarFileId string `protobuf:"bytes,4,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
+	// The server owner. At most one row has it.
+	Owner         bool `protobuf:"varint,5,opt,name=owner,proto3" json:"owner,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InstanceAdmin) Reset() {
+	*x = InstanceAdmin{}
+	mi := &file_stoop_instance_v1_user_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InstanceAdmin) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InstanceAdmin) ProtoMessage() {}
+
+func (x *InstanceAdmin) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_instance_v1_user_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InstanceAdmin.ProtoReflect.Descriptor instead.
+func (*InstanceAdmin) Descriptor() ([]byte, []int) {
+	return file_stoop_instance_v1_user_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *InstanceAdmin) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *InstanceAdmin) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *InstanceAdmin) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *InstanceAdmin) GetAvatarFileId() string {
+	if x != nil {
+		return x.AvatarFileId
+	}
+	return ""
+}
+
+func (x *InstanceAdmin) GetOwner() bool {
+	if x != nil {
+		return x.Owner
+	}
+	return false
+}
+
 // InstanceUser is an account as the admin page sees it.
 type InstanceUser struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
@@ -62,7 +143,7 @@ type InstanceUser struct {
 
 func (x *InstanceUser) Reset() {
 	*x = InstanceUser{}
-	mi := &file_stoop_instance_v1_user_proto_msgTypes[0]
+	mi := &file_stoop_instance_v1_user_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -74,7 +155,7 @@ func (x *InstanceUser) String() string {
 func (*InstanceUser) ProtoMessage() {}
 
 func (x *InstanceUser) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_user_proto_msgTypes[0]
+	mi := &file_stoop_instance_v1_user_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -87,7 +168,7 @@ func (x *InstanceUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceUser.ProtoReflect.Descriptor instead.
 func (*InstanceUser) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_user_proto_rawDescGZIP(), []int{0}
+	return file_stoop_instance_v1_user_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *InstanceUser) GetId() string {
@@ -199,7 +280,13 @@ var File_stoop_instance_v1_user_proto protoreflect.FileDescriptor
 
 const file_stoop_instance_v1_user_proto_rawDesc = "" +
 	"\n" +
-	"\x1cstoop/instance/v1/user.proto\x12\x11stoop.instance.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cstoop/access/v1/access.proto\x1a\x18stoop/auth/v1/auth.proto\"\xd2\x04\n" +
+	"\x1cstoop/instance/v1/user.proto\x12\x11stoop.instance.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cstoop/access/v1/access.proto\x1a\x18stoop/auth/v1/auth.proto\"\xa3\x01\n" +
+	"\rInstanceAdmin\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1a\n" +
+	"\busername\x18\x02 \x01(\tR\busername\x12!\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12$\n" +
+	"\x0eavatar_file_id\x18\x04 \x01(\tR\favatarFileId\x12\x14\n" +
+	"\x05owner\x18\x05 \x01(\bR\x05owner\"\xd2\x04\n" +
 	"\fInstanceUser\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12!\n" +
@@ -233,19 +320,20 @@ func file_stoop_instance_v1_user_proto_rawDescGZIP() []byte {
 	return file_stoop_instance_v1_user_proto_rawDescData
 }
 
-var file_stoop_instance_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_stoop_instance_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_stoop_instance_v1_user_proto_goTypes = []any{
-	(*InstanceUser)(nil),          // 0: stoop.instance.v1.InstanceUser
-	(v1.InstanceRole)(0),          // 1: stoop.auth.v1.InstanceRole
-	(*timestamppb.Timestamp)(nil), // 2: google.protobuf.Timestamp
-	(v11.IdentityKind)(0),         // 3: stoop.access.v1.IdentityKind
+	(*InstanceAdmin)(nil),         // 0: stoop.instance.v1.InstanceAdmin
+	(*InstanceUser)(nil),          // 1: stoop.instance.v1.InstanceUser
+	(v1.InstanceRole)(0),          // 2: stoop.auth.v1.InstanceRole
+	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
+	(v11.IdentityKind)(0),         // 4: stoop.access.v1.IdentityKind
 }
 var file_stoop_instance_v1_user_proto_depIdxs = []int32{
-	1, // 0: stoop.instance.v1.InstanceUser.role:type_name -> stoop.auth.v1.InstanceRole
-	2, // 1: stoop.instance.v1.InstanceUser.created_at:type_name -> google.protobuf.Timestamp
-	2, // 2: stoop.instance.v1.InstanceUser.deactivated_at:type_name -> google.protobuf.Timestamp
-	3, // 3: stoop.instance.v1.InstanceUser.kind:type_name -> stoop.access.v1.IdentityKind
-	2, // 4: stoop.instance.v1.InstanceUser.deleted_at:type_name -> google.protobuf.Timestamp
+	2, // 0: stoop.instance.v1.InstanceUser.role:type_name -> stoop.auth.v1.InstanceRole
+	3, // 1: stoop.instance.v1.InstanceUser.created_at:type_name -> google.protobuf.Timestamp
+	3, // 2: stoop.instance.v1.InstanceUser.deactivated_at:type_name -> google.protobuf.Timestamp
+	4, // 3: stoop.instance.v1.InstanceUser.kind:type_name -> stoop.access.v1.IdentityKind
+	3, // 4: stoop.instance.v1.InstanceUser.deleted_at:type_name -> google.protobuf.Timestamp
 	5, // [5:5] is the sub-list for method output_type
 	5, // [5:5] is the sub-list for method input_type
 	5, // [5:5] is the sub-list for extension type_name
@@ -264,7 +352,7 @@ func file_stoop_instance_v1_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_instance_v1_user_proto_rawDesc), len(file_stoop_instance_v1_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   1,
+			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

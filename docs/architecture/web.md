@@ -1291,7 +1291,7 @@ renders again. There is no timer and no realtime event for it.
 ### The server's contact
 
 How a member reaches whoever runs the server: an https link or one email
-address ([identity.md](identity.md#no-new-accounts-without-a-contact)).
+address ([permissions.md](permissions.md)).
 It is not in the public status, so it has a query of its own,
 `useInstanceContact()` (`GetInstanceContact`, any signed-in caller; `""`
 while there is none). Where the web app sets and shows it:

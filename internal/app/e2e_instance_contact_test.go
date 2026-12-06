@@ -9,8 +9,6 @@ const (
 	contactRead     = "stoop.instance.v1.InstanceService/GetInstanceContact"
 	contactSettings = "stoop.instance.v1.InstanceService/UpdateSettings"
 	contactStatus   = "stoop.instance.v1.InstanceService/GetInstanceStatus"
-	contactRegister = "stoop.auth.v1.AuthService/Register"
-	noAccountsYet   = "This server isn't accepting new accounts yet."
 )
 
 // The server's contact is for the people on it: any signed-in member
@@ -24,9 +22,9 @@ func TestE2EInstanceContact(t *testing.T) {
 		return site.rpc(token, contactRead, map[string]any{}).expect(t, "ok").str("contact")
 	}
 
-	// The harness set one so that ada could be created.
-	if got := read(ada); got != harnessContact {
-		t.Errorf("a member reads the contact as %q, want %q", got, harnessContact)
+	// A server starts with none, and takes accounts all the same.
+	if got := read(ada); got != "" {
+		t.Errorf("a new server's contact = %q, want none", got)
 	}
 	site.rpc("", contactRead, map[string]any{}).expect(t, "unauthenticated")
 
@@ -67,54 +65,4 @@ func TestE2EInstanceContact(t *testing.T) {
 	if got := read(ada); got != link {
 		t.Errorf("refused saves left the contact %q", got)
 	}
-}
-
-// Until the server has a contact, the first account is the only one: an
-// open sign-up, an invited one and one an admin makes are all refused with
-// the same words. People, bots and sign-in that exist carry on.
-func TestE2ENoAccountsWithoutAContact(t *testing.T) {
-	site := newHarness(t)
-	site.noContact = true
-	// The first account is created with no contact set.
-	casey := site.person("casey")
-	if got := site.rpc(casey, contactRead, map[string]any{}).expect(t, "ok").str("contact"); got != "" {
-		t.Errorf("a new server's contact = %q, want none", got)
-	}
-	spaceID, _ := site.space(casey, "The Stoop")
-	code := site.invite(casey, spaceID)
-	refused := func(token string, req map[string]any) {
-		t.Helper()
-		reply := site.rpc(token, contactRegister, req).expect(t, "permission_denied", noAccountsYet)
-		if got := reply.field(); got != "" {
-			t.Errorf("the refusal names the field %q, want none", got)
-		}
-	}
-	ada := map[string]any{"username": "ada", "password": password}
-	invited := map[string]any{"username": "ada", "password": password, "inviteCode": code}
-
-	// Open registration, with and without an invite, and as the admin.
-	refused("", ada)
-	refused("", invited)
-	refused(casey, ada)
-	// Invite only: the same words whether the code is good, bad or absent.
-	site.rpc(casey, contactSettings, map[string]any{"registrationPolicy": "REGISTRATION_POLICY_INVITE"}).expect(t, "ok")
-	refused("", ada)
-	refused("", invited)
-	refused("", map[string]any{"username": "ada", "password": password, "inviteCode": "nope12345X"})
-	refused(casey, ada)
-	site.rpc("", "stoop.auth.v1.AuthService/Login", ada).expect(t, "unauthenticated")
-
-	// What exists carries on: the admin signs in again, and makes a bot.
-	site.rpc("", "stoop.auth.v1.AuthService/Login", map[string]any{"username": "casey", "password": password}).expect(t, "ok")
-	site.bot(casey, "helper_bot")
-
-	// With a contact, each way in works, and the invite was not spent.
-	site.rpc(casey, contactSettings, map[string]any{"instanceContact": "casey@example.com"}).expect(t, "ok")
-	joined := site.rpc("", contactRegister, invited).expect(t, "ok")
-	if got := joined.str("joinedSpaceId"); got != spaceID {
-		t.Errorf("the invited sign-up joined %q, want %q", got, spaceID)
-	}
-	site.rpc(casey, contactRegister, map[string]any{"username": "bea", "password": password}).expect(t, "ok")
-	site.rpc(casey, contactSettings, map[string]any{"registrationPolicy": "REGISTRATION_POLICY_OPEN"}).expect(t, "ok")
-	site.rpc("", contactRegister, map[string]any{"username": "cal", "password": password}).expect(t, "ok")
 }

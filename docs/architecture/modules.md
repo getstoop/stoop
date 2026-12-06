@@ -101,7 +101,7 @@ rather than by what the provider happens to expose, and it stays small.
 
 | Consumer | Port | Backed by | What it buys |
 | -------- | ---- | --------- | ------------ |
-| `chat` | `UserDirectory` | auth | Author and member records for rendering messages and rosters; whether an account is deleted or deactivated, which reminder delivery asks before it posts in someone's name. |
+| `chat` | `UserDirectory` | auth | Author and member records for rendering messages and rosters; whether an account is an active instance admin, whom anyone may message directly; whether an account is deleted or deactivated, which reminder delivery asks before it posts in someone's name. |
 | `chat` | `PresenceLister` | realtime | Which of these users are connected — the whole of `@here`. |
 | `chat` | `InstancePolicy` | instance | Whether members may create spaces, and whether voice is available. |
 | `chat` | `FileDirectory` | files | Verify an attachment claim; delete a deleted message's files. |
@@ -109,7 +109,6 @@ rather than by what the provider happens to expose, and it stays small.
 | `chat` | `PreviewImages` | files | Store a fetched preview image as a file. |
 | `chat` | `VoiceRooms` | voice | Clear a voice room when its channel or space goes, or a member is removed. |
 | `auth` | `RegistrationPolicy` | instance | May this registration proceed? |
-| `auth` | `ServerContact` | instance | The server's contact; while there is none, only the first account is created. |
 | `auth` | `InviteRedeemer` | chat | Validate a code before creating an account; redeem it after. |
 | `auth` | `ProviderSource` | instance | The effective OIDC provider config and its exact callback URL. |
 | `auth` | `PasswordPolicy` | instance | Whether the password form is open to this account. |
@@ -117,7 +116,7 @@ rather than by what the provider happens to expose, and it stays small.
 | `auth` | `SessionPolicy` | instance | How long a sign-in lasts. |
 | `auth` | `DeletionPolicy` | instance | Whether people may delete their own accounts. |
 | `auth` | `AccountDeparture` | chat | Hand on the spaces a deleted account owns, and take it out of every space. |
-| `instance` | `UserAdmin` | auth | List, promote, deactivate, rename, reset — the admin page's user tab. |
+| `instance` | `UserAdmin` | auth | List, promote, deactivate, rename, reset — the admin page's user tab. Also the active admins, for `ListInstanceAdmins`. |
 | `instance` | `TailscaleController` | `internal/tailnet` | Apply saved settings to the embedded node; report its status. |
 | `instance` | `CloudflareTunnelController` | `internal/cftunnel` | Apply saved settings to the cloudflared child process; report its status. |
 | `instance` | `LiveKitReporter` | `internal/app` | What the Hosting page can say about the voice sidecar. |
@@ -191,7 +190,6 @@ authSvc.UsePasswordPolicy(instSvc)
 Every port wired this way has a documented nil behaviour, so a module works
 before its optional ports arrive and in tests that never wire them: no
 `RegistrationPolicy` means registration behaves as open, no
-`ServerContact` means accounts are created without one, no
 `PresenceLister` means `@here` reaches nobody, no `FileDirectory` means
 `SendMessage` refuses attachments, no `Policy` means uploads are unlimited,
 no `InstanceIcon` means the server has no icon.

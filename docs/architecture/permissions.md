@@ -39,6 +39,15 @@ they are a member — the full space-admin permission set below, plus
 
 They do **not** inherit `owner`. Ownership only moves by transfer.
 
+**Reachable by everyone.** An instance admin can open a direct message
+with anyone on the server (`dms.reach_anyone`), and anyone on the server
+can open one with an active instance admin, whether or not they share a
+space: a member with a problem always has somebody to write to. Who that
+is comes from `ListInstanceAdmins`, which any signed-in caller may ask:
+the active person accounts holding the role, the owner first, each as a
+member row and no more (no email, no dates). A block still stands between
+the two, either way round ([Blocks](#blocks)).
+
 A bot never holds the role: the schema refuses it, and both promote
 paths (the admin page and `stoop admin promote`) say so. A bot's reach is
 the spaces an instance admin has put it in, and the server actions belong
@@ -97,7 +106,7 @@ setting once or acts as its fallback, depending on the setting — see
 | --- | ------- |
 | `instance_name` | The server's name: the browser tab and the Server admin page. |
 | `instance_description` | A short public line about the server, one line of at most 160 characters with no control characters or direction overrides; empty by default. Published with the name by `GetInstanceStatus`, which needs no session. |
-| `instance_contact` | How to reach whoever runs the server: a link that starts with `https://`, or one email address; one line of at most 500 characters. Unset by default, and once saved it can be changed but not emptied. While there is none, only the first account can be created ([identity.md](identity.md#no-new-accounts-without-a-contact)). Not published by `GetInstanceStatus`: `GetInstanceContact` returns it to any signed-in caller. |
+| `instance_contact` | How to reach whoever runs the server: a link that starts with `https://`, or one email address; one line of at most 500 characters. Unset by default, and once saved it can be changed but not emptied. Not published by `GetInstanceStatus`: `GetInstanceContact` returns it to any signed-in caller. |
 | `instance_icon` | The file id of the server's icon; empty or unset means none. Not part of `UpdateSettings`: the files module sets it once an upload is normalised (`UploadInstanceIcon`) and clears it (`RemoveInstanceIcon`), both needing `instance.settings.manage`. Published by `GetInstanceStatus`, and the file itself is served without a session ([files.md](files.md#serving)). |
 | `registration_policy` | `invite` (default), `open`, or `closed`. |
 | `space_creation` | Whether members may create spaces, or only admins. |

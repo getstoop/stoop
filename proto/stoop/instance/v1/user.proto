@@ -6,6 +6,19 @@ import "google/protobuf/timestamp.proto";
 import "stoop/access/v1/access.proto";
 import "stoop/auth/v1/auth.proto";
 
+// InstanceAdmin is one of the people who run the server, as any member
+// sees them: enough to draw a row and open their profile or a direct
+// message, and nothing the admin page alone shows.
+message InstanceAdmin {
+  string user_id = 1;
+  string username = 2;
+  string display_name = 3;
+  // The avatar file id (GET /files/{id}); empty for initials.
+  string avatar_file_id = 4;
+  // The server owner. At most one row has it.
+  bool owner = 5;
+}
+
 // InstanceUser is an account as the admin page sees it.
 message InstanceUser {
   string id = 1;

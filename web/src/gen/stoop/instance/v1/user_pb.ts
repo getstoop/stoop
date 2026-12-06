@@ -16,7 +16,52 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stoop/instance/v1/user.proto.
  */
 export const file_stoop_instance_v1_user: GenFile = /*@__PURE__*/
-  fileDesc("ChxzdG9vcC9pbnN0YW5jZS92MS91c2VyLnByb3RvEhFzdG9vcC5pbnN0YW5jZS52MSK4AwoMSW5zdGFuY2VVc2VyEgoKAmlkGAEgASgJEhAKCHVzZXJuYW1lGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRIpCgRyb2xlGAQgASgOMhsuc3Rvb3AuYXV0aC52MS5JbnN0YW5jZVJvbGUSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoOZGVhY3RpdmF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKD3VzZXJuYW1lX2Zyb3plbhgHIAEoCBIUCgxoYXNfcGFzc3dvcmQYCCABKAgSEAoIcHJvbm91bnMYCSABKAkSCwoDYmlvGAogASgJEhwKFHBlcnNvbmFsX3Rva2VuX2NvdW50GAsgASgFEisKBGtpbmQYDCABKA4yHS5zdG9vcC5hY2Nlc3MudjEuSWRlbnRpdHlLaW5kEi4KCmRlbGV0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBW93bmVyGA4gASgIEg0KBWVtYWlsGA8gASgJQsQBChVjb20uc3Rvb3AuaW5zdGFuY2UudjFCCVVzZXJQcm90b1ABWjpnaXRodWIuY29tL2dldHN0b29wL3N0b29wL2dlbi9zdG9vcC9pbnN0YW5jZS92MTtpbnN0YW5jZXYxogIDU0lYqgIRU3Rvb3AuSW5zdGFuY2UuVjHKAhFTdG9vcFxJbnN0YW5jZVxWMeICHVN0b29wXEluc3RhbmNlXFYxXEdQQk1ldGFkYXRh6gITU3Rvb3A6Okluc3RhbmNlOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_stoop_access_v1_access, file_stoop_auth_v1_auth]);
+  fileDesc("ChxzdG9vcC9pbnN0YW5jZS92MS91c2VyLnByb3RvEhFzdG9vcC5pbnN0YW5jZS52MSJvCg1JbnN0YW5jZUFkbWluEg8KB3VzZXJfaWQYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEhYKDmF2YXRhcl9maWxlX2lkGAQgASgJEg0KBW93bmVyGAUgASgIIrgDCgxJbnN0YW5jZVVzZXISCgoCaWQYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEikKBHJvbGUYBCABKA4yGy5zdG9vcC5hdXRoLnYxLkluc3RhbmNlUm9sZRIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIyCg5kZWFjdGl2YXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoPdXNlcm5hbWVfZnJvemVuGAcgASgIEhQKDGhhc19wYXNzd29yZBgIIAEoCBIQCghwcm9ub3VucxgJIAEoCRILCgNiaW8YCiABKAkSHAoUcGVyc29uYWxfdG9rZW5fY291bnQYCyABKAUSKwoEa2luZBgMIAEoDjIdLnN0b29wLmFjY2Vzcy52MS5JZGVudGl0eUtpbmQSLgoKZGVsZXRlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFb3duZXIYDiABKAgSDQoFZW1haWwYDyABKAlCxAEKFWNvbS5zdG9vcC5pbnN0YW5jZS52MUIJVXNlclByb3RvUAFaOmdpdGh1Yi5jb20vZ2V0c3Rvb3Avc3Rvb3AvZ2VuL3N0b29wL2luc3RhbmNlL3YxO2luc3RhbmNldjGiAgNTSViqAhFTdG9vcC5JbnN0YW5jZS5WMcoCEVN0b29wXEluc3RhbmNlXFYx4gIdU3Rvb3BcSW5zdGFuY2VcVjFcR1BCTWV0YWRhdGHqAhNTdG9vcDo6SW5zdGFuY2U6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_stoop_access_v1_access, file_stoop_auth_v1_auth]);
+
+/**
+ * InstanceAdmin is one of the people who run the server, as any member
+ * sees them: enough to draw a row and open their profile or a direct
+ * message, and nothing the admin page alone shows.
+ *
+ * @generated from message stoop.instance.v1.InstanceAdmin
+ */
+export type InstanceAdmin = Message<"stoop.instance.v1.InstanceAdmin"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: string username = 2;
+   */
+  username: string;
+
+  /**
+   * @generated from field: string display_name = 3;
+   */
+  displayName: string;
+
+  /**
+   * The avatar file id (GET /files/{id}); empty for initials.
+   *
+   * @generated from field: string avatar_file_id = 4;
+   */
+  avatarFileId: string;
+
+  /**
+   * The server owner. At most one row has it.
+   *
+   * @generated from field: bool owner = 5;
+   */
+  owner: boolean;
+};
+
+/**
+ * Describes the message stoop.instance.v1.InstanceAdmin.
+ * Use `create(InstanceAdminSchema)` to create a new message.
+ */
+export const InstanceAdminSchema: GenMessage<InstanceAdmin> = /*@__PURE__*/
+  messageDesc(file_stoop_instance_v1_user, 0);
 
 /**
  * InstanceUser is an account as the admin page sees it.
@@ -128,5 +173,5 @@ export type InstanceUser = Message<"stoop.instance.v1.InstanceUser"> & {
  * Use `create(InstanceUserSchema)` to create a new message.
  */
 export const InstanceUserSchema: GenMessage<InstanceUser> = /*@__PURE__*/
-  messageDesc(file_stoop_instance_v1_user, 0);
+  messageDesc(file_stoop_instance_v1_user, 1);
 
