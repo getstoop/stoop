@@ -15,9 +15,6 @@ service InstanceService {
   // GetInstanceStatus is public (no session required): the web app calls it
   // before login to decide what to show.
   rpc GetInstanceStatus(GetInstanceStatusRequest) returns (GetInstanceStatusResponse) {}
-  // GetInstanceContact returns how to reach whoever runs this server. Any
-  // signed-in caller; it is not part of the public status.
-  rpc GetInstanceContact(GetInstanceContactRequest) returns (GetInstanceContactResponse) {}
   // ListInstanceAdmins lists the people who run this server: active
   // person accounts with the instance admin role, the owner first, then
   // by display name. Any signed-in caller; a member reaches any of them
@@ -269,19 +266,10 @@ message UpdateSettingsRequest {
   // it. Refused with a control character or a text direction override, or
   // with no visible character.
   optional string instance_description = 18;
-  // How to reach whoever runs this server: a link that starts with
-  // https://, or one email address. One line, trimmed, at most 500
-  // characters. Once one is saved it can be changed but not emptied.
-  // Read back by GetInstanceContact, never by GetInstanceStatus.
-  optional string instance_contact = 19;
-}
-
-message GetInstanceContactRequest {}
-
-message GetInstanceContactResponse {
-  // The saved contact, an https link or an email address; empty when the
-  // server has none yet.
-  string contact = 1;
+  // The server's admins are listed instead (ListInstanceAdmins,
+  // 2026-12-06).
+  reserved 19;
+  reserved "instance_contact";
 }
 
 message PreviewRetentionRequest {

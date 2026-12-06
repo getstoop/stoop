@@ -62,7 +62,6 @@ var procedures = map[string]authctx.Rule{
 
 	// The setup and login screens need it before anyone has an account.
 	instancev1connect.InstanceServiceGetInstanceStatusProcedure:    public,
-	instancev1connect.InstanceServiceGetInstanceContactProcedure:   anyCaller,
 	instancev1connect.InstanceServiceListInstanceAdminsProcedure:   anyCaller,
 	instancev1connect.InstanceServiceGetBuildInfoProcedure:         needs(authctx.InstanceRead),
 	instancev1connect.InstanceServiceGetUpdateProcedure:            needs(authctx.InstanceRead),
