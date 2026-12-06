@@ -49,6 +49,7 @@ or a token — unless it is listed as public below.
 | `GetMe` | The signed-in user, including instance role, and the instance and own-account permissions their credential covers. |
 | `UpdateProfile` | Display name, username, pronouns, bio, and the `show_local_time` switch. |
 | `ReportTimeZone` | A device's IANA zone, sent when it connects; stored on the account (`users.time_zone`), the latest report from any device winning, and nothing written when it is unchanged. Refused for an unknown zone and for bots. |
+| `AcceptTerms` | Records the terms version the caller accepted (`users.accepted_terms_version`, on `User` as `accepted_terms_version`). Only moves forward; needs `profile.manage`; refused below 1 and for bots. See [identity.md](identity.md#terms-of-use). |
 | `SetDoNotDisturb` | Turns do not disturb on, with an optional end in the future, or off. Stored on the account (`users.dnd`, `users.dnd_until`) and published to the person's own topic as `DoNotDisturbChanged`, so every device follows. Refused for bots. |
 | `GetUserProfile` | One account's public profile, with its `kind` (person or bot), when the account was created (unset once deleted), and its `time_zone` (empty while the person's `show_local_time` is off, and for a bot or a deleted account). Visible to any signed-in user. |
 | `ChangePassword` | Sets the first password or changes it. Needs a recent sign-in, not the current password (see [identity.md](identity.md#confirm-its-you)). |

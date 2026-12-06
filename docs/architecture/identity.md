@@ -180,6 +180,23 @@ tab, open the page again, or reconnect, once their copy is more than 30
 seconds old (the query cache's defaults and the profile query's stale
 time).
 
+### Terms of use
+
+The server records which version of the terms of use each account
+accepted; the clients decide when to ask. `users.accepted_terms_version`
+starts at 0 (none accepted) and reaches the person as
+`User.accepted_terms_version` on `GetMe` and `Login`.
+`AuthService.AcceptTerms(version)` sets it to the larger of the stored
+version and the one sent, so it only moves forward and a repeat is
+harmless; a version below 1 is refused. It needs `profile.manage`, like
+the other writes to a person's own account, so a session covers it and a
+narrower personal token does not; a bot is refused, since a bot never
+accepts terms. The server refuses
+nothing on account of terms: posting, bots and personal tokens work the
+same whatever the version. The test seeds (`web/e2e/seed.mjs`, which the
+mobile seed uses, and `scripts/dev-reset.mjs`) accept a very large
+version for every seeded person.
+
 ### Email address
 
 Optional, one per account: `users.email` holds a confirmed address,
@@ -636,7 +653,8 @@ must be the origin the person added, as in the shell.
 
 Password sign-in on the phone is `Login`, whose response carries the
 token for bearer clients; a new account is `Register` and then `Login`,
-since `Register` sets only a cookie.
+since `Register` signs no one in: it returns neither a token nor a
+cookie.
 
 Signing in to a server already saved replaces its session, whichever
 account it is. Once the new token is kept, the app sends `Logout` with the
