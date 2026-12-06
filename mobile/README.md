@@ -38,7 +38,8 @@ else in it) and the count of unread messages on its tab; and
 You, which says who you are, opens Edit
 profile (your names, pronouns, bio and avatar; leaving with unsaved edits
 asks first), picks the theme, turns on do not disturb, lists the phone's
-servers and signs out.
+servers, each with a Server info screen that says how to reach whoever
+runs it, and signs out.
 A channel or a conversation is read and written in: messages with their
 Markdown, reactions, replies, threads, files and pins, a composer that
 formats, mentions, attaches, records a voice or a camera clip and keeps
@@ -1292,6 +1293,38 @@ import a screen; the screens themselves live in `src/screens`, so
   part of it, below the screen. The system tab bar is told never to
   shrink on a scroll, which would shrink the slot into it. In a voice
   call the call bar has the chip's place (Voice, below).
+- Server info (`/server-info/<id>`, `src/screens/ServerInfo`) says what
+  a saved server is and how to reach whoever runs it; web's is About
+  this server in account settings. It opens from a server's long-press
+  menu on the You tab (`src/screens/You/ServerMenu.tsx`: Server info,
+  in the menu's plain style, over Remove in its danger one), and from
+  the row's own action for a screen reader. The route is at the app's
+  root, as `/theme` is, and takes the saved server's ID, so it works
+  for a server other than the current one. The icon, name and
+  description are the saved ones, so they show whatever the server
+  answers. The contact is the only place the app shows it: the server
+  tells it to a signed-in caller alone (`GetInstanceContact`, never the
+  public status), so `src/api/contact.ts` asks with that server's own
+  session. `instanceClient(origin, token)` in `src/api/clients.ts`
+  carries it as the chat and account clients carry theirs; called with
+  no token, as the probe, sign-in and the identity refresh call it, it
+  sends no credential. What the server answers is read by the formatter
+  web uses (`@stoop/core/serverContact`): an https link opens in the
+  browser and anything else starts an email, each through
+  `Linking.openURL`, under a mark that says which. A server with none
+  says "No contact set." While the contact loads the group holds a
+  spinner; a sign-in to that server that has ended (no session kept, or
+  the server saying it is over) says "Sign in to (server) to see its
+  contact." with Sign in again, which pushes sign-in as the other
+  ended-sign-in notices do; anything else (the server out of reach, a
+  server from before the call, a keychain that won't give up the
+  session) says "Couldn't load the contact." with Try again.
+- A server with no contact set makes no account but its first, and
+  says "This server isn't accepting new accounts yet." The Invite
+  screen and sign-in's Create account show a refusal in the server's
+  own words under the form (`signInErrorText`), and a login provider's
+  sign-up comes back with `not_yet`, which `src/api/loginErrors.ts`
+  words the same; nothing is added to the sentence.
 - The app tells the system it is light or dark as the theme is
   (`Appearance.setColorScheme`), so what the system draws matches. The
   navigator is told as well (its own theme, set in `src/app/_layout.tsx`):
@@ -3070,7 +3103,10 @@ presence in words),
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,
 `shouldAsk.ts`, `links/sharedLink.ts`, `pendingLink.ts` and
-`pendingInvite.ts`, `api/invites.ts`, `push/keys.ts`, `push/subscriber.ts`
+`pendingInvite.ts`, `api/invites.ts`, `api/contact.ts` (which state
+Server info shows), `api/clients.ts` (the instance client with a
+session and without), `api/signIn.ts` (the no-contact refusal reaching
+the person as sent), `push/keys.ts`, `push/subscriber.ts`
 and `push/renewal.ts`,
 Add a space's `pasted.ts` and `landed.ts`, and the terms gate's
 `terms/gateRules.ts` (which of the gate, the screens and the spinner an
@@ -3118,7 +3154,7 @@ picked through Files from On My iPhone (`e2e/media`, which
 server from You, see the first one's count on the server chip, and
 switch back from the switcher (the same server by
 `127.0.0.1`, which the app counts as another), see every server on You,
-switch, remove one from a swipe and a long press and see its session end,
+switch, see Server info in a server's menu, remove one from a swipe and a long press and see its session end,
 sign in again to one signed out, and sign out onto the next, edit a profile and see a taken
 username refused, a rename from elsewhere arrive live and a locked username
 held, pick and crop an avatar from the library and see it arrive on Edit
@@ -3209,7 +3245,8 @@ which reads the Connect code, with its words kept once in
   (`core/linkPreviews.ts`), a
   message's one-line preview (`core/messagePreview.ts`), whether do
   not disturb is on and how long it is turned on for
-  (`core/doNotDisturb.ts`), badge
+  (`core/doNotDisturb.ts`), a server's contact as a link or an address
+  to open (`core/serverContact.ts`), badge
   counts, which
   messages run together and where the "New" line goes, the channel log
   web's timeline runs on (`core/channelLog`, which this app's channel

@@ -91,7 +91,7 @@ test("the account page, password change and log out", async ({ browser }) => {
   // suite is a browser.
   await expect(
     P.locator(".settings-tab"),
-    "the account page has seven tabs",
+    "the account page has eight tabs",
   ).toHaveText([
     "Profile",
     "Appearance",
@@ -100,6 +100,7 @@ test("the account page, password change and log out", async ({ browser }) => {
     "Muted",
     "Security",
     "Terms",
+    "About this server",
   ]);
   await P.locator('.settings-tab[data-tab="notifications"]').click();
   await expect(P, "the Notifications tab is a URL you can link to").toHaveURL(

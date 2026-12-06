@@ -6,6 +6,7 @@ import { SettingsFrame } from "../../components/SettingsFrame";
 import { TERMS } from "../../core/terms";
 import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
 import { PasswordSignIn } from "../../gen/stoop/instance/v1/instance_pb";
+import { AboutServerSection } from "./AboutServerSection";
 import { AppearanceSection } from "./AppearanceSection";
 import { BlockedSection } from "./BlockedSection";
 import { ConfirmBanner } from "./ConfirmBanner";
@@ -49,8 +50,11 @@ type Tab =
   | "voice"
   | "muted"
   | "security"
-  | "terms";
+  | "terms"
+  | "about";
 
+// About this server comes after the account's own six: what the server
+// is and how to reach whoever runs it. Every host offers it.
 const TABS: { key: Tab; label: string }[] = [
   { key: "profile", label: "Profile" },
   { key: "appearance", label: "Appearance" },
@@ -59,6 +63,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "muted", label: "Muted" },
   { key: "security", label: "Security" },
   { key: "terms", label: "Terms" },
+  { key: "about", label: "About this server" },
 ];
 
 export function ProfilePage() {
@@ -159,6 +164,7 @@ export function ProfilePage() {
         </>
       )}
       {active === "terms" && <TermsSection />}
+      {active === "about" && <AboutServerSection />}
     </SettingsFrame>
   );
 }

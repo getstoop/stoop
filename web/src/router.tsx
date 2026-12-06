@@ -235,7 +235,8 @@ const profileRoute = createRoute({
       | "voice"
       | "muted"
       | "security"
-      | "terms";
+      | "terms"
+      | "about";
     linked?: string;
     error?: string;
     // The Profile section with its fields open: where Edit profile on
@@ -249,7 +250,8 @@ const profileRoute = createRoute({
       search.tab === "voice" ||
       search.tab === "muted" ||
       search.tab === "security" ||
-      search.tab === "terms"
+      search.tab === "terms" ||
+      search.tab === "about"
         ? search.tab
         : undefined,
     linked:
