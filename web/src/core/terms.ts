@@ -53,7 +53,7 @@ export const TERMS: Terms = {
     {
       heading: "4. Problems on a server",
       paragraphs: [
-        "A problem with something on a server goes to that server's operator. Their contact is shown in the app once you have signed in.",
+        "A problem with something on a server goes to the people who run that server. The app lists them once you have signed in, and you can message them there.",
       ],
     },
     {
