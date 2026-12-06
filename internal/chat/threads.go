@@ -160,19 +160,21 @@ func (s *Service) DeleteThread(ctx context.Context, req *connect.Request[chatv1.
 	if err != nil {
 		return nil, fmt.Errorf("list attachments: %w", err)
 	}
-	var rootSeq int64
-	var pinRows []removedRow
+	var done threadTombstone
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		var err error
-		rootSeq, pinRows, err = tombstoneThread(ctx, qtx, channel.ID, root, authctx.UserID(ctx))
+		done, err = tombstoneThread(ctx, qtx, channel.ID, root, authctx.UserID(ctx))
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	s.deleteMessageFiles(ctx, fileIDs)
-	s.publishChannel(ctx, channel, messageDeleted(root.ID, channel, "", rootSeq))
-	s.publishRemoved(ctx, channel, pinRows)
+	s.publishChannel(ctx, channel, messageDeleted(root.ID, channel, "", done.rootSeq))
+	s.publishRemoved(ctx, channel, done.pinRows)
+	if done.reports.changed {
+		s.publishReportsChanged(ctx, spaceOf(channel), done.reports.soleAuthor)
+	}
 	return connect.NewResponse(&chatv1.DeleteThreadResponse{}), nil
 }
 

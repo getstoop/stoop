@@ -61,6 +61,13 @@ message Space {
   // what the space's badge shows. Their own; never set on broadcast
   // events.
   int32 alert_count = 15;
+  // How many reports of messages here are open (ListMessageReports), for
+  // a caller who holds MESSAGES_MODERATE; zero for everyone else. Cases
+  // about the caller's own messages are left out, as that list leaves
+  // them out. Their own: set by ListSpaces and GetSpace, never on
+  // broadcast events or in the answer to a change. ReportsChanged says
+  // when to ask again.
+  int32 open_report_count = 16;
 }
 
 // SpaceSummary is one row of the server admin's Spaces list: a space the

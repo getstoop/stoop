@@ -101,13 +101,15 @@ func (s *Service) publishRemoved(ctx context.Context, channel dbgen.Channel, row
 
 // tombstoned is what deleting one message did, for the events that follow
 // the commit: its position, whether a root is kept as a placeholder (its
-// thread has live replies), what a reply's delete did to its thread, and
-// the rows about a top-level message that went with it.
+// thread has live replies), what a reply's delete did to its thread, the
+// rows about a top-level message that went with it, and what it did to an
+// open report of it.
 type tombstoned struct {
 	seq         int64
 	placeholder bool
 	reply       replyTombstone
 	about       []removedRow
+	reports     reportsChange
 }
 
 // tombstoneMessage deletes one message, in the channel's transaction, and
@@ -132,6 +134,9 @@ func (s *Service) tombstoneMessage(ctx context.Context, msg messageRow, channel 
 	}
 	s.deleteMessageFiles(ctx, fileIDs)
 	s.publishTombstone(ctx, msg, channel, done)
+	if done.reports.changed {
+		s.publishReportsChanged(ctx, spaceOf(channel), done.reports.soleAuthor)
+	}
 	return nil
 }
 
@@ -150,7 +155,8 @@ func tombstoneLocked(ctx context.Context, qtx *dbgen.Queries, msg messageRow, de
 	if err != nil {
 		return done, err
 	}
-	return done, closeReportsOfDeleted(ctx, qtx, []string{msg.ID}, deletedBy)
+	done.reports, err = closeReportsOfDeleted(ctx, qtx, []string{msg.ID}, deletedBy)
+	return done, err
 }
 
 // publishTombstone tells the channel what the old client expects of a
@@ -288,47 +294,55 @@ func hideRoot(ctx context.Context, qtx *dbgen.Queries, channelID, rootID string)
 	return nil
 }
 
+// threadTombstone is what Delete thread did, for the events that follow
+// the commit: the root's position, its pin rows that went with it, and
+// what it did to the open reports of the root and the replies.
+type threadTombstone struct {
+	rootSeq int64
+	pinRows []removedRow
+	reports reportsChange
+}
+
 // tombstoneThread is Delete thread's transaction: every live reply and
 // then the root, each with its own seq, then the root's pin rows, the
 // summary dropped, the thread's viewer rows gone. A root that is a
 // placeholder already is only stamped, since it vanishes; its pin rows
 // usually went when it became one, and any still live go now. Open
 // reports of the rows close as removed by deletedBy. It returns the
-// root's position and the pin rows.
-func tombstoneThread(ctx context.Context, qtx *dbgen.Queries, channelID string, root messageRow, deletedBy string) (int64, []removedRow, error) {
+// root's position, the pin rows and the reports that closed.
+func tombstoneThread(ctx context.Context, qtx *dbgen.Queries, channelID string, root messageRow, deletedBy string) (threadTombstone, error) {
+	var out threadTombstone
 	if _, err := qtx.LockChannel(ctx, channelID); err != nil {
-		return 0, nil, fmt.Errorf("lock channel: %w", err)
+		return out, fmt.Errorf("lock channel: %w", err)
 	}
 	if _, err := qtx.LockThread(ctx, root.ID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return 0, nil, fmt.Errorf("lock thread: %w", err)
+		return out, fmt.Errorf("lock thread: %w", err)
 	}
 	replies, err := qtx.ListLiveThreadReplies(ctx, root.ID)
 	if err != nil {
-		return 0, nil, fmt.Errorf("list replies: %w", err)
+		return out, fmt.Errorf("list replies: %w", err)
 	}
 	for _, replyID := range replies {
 		if _, err := tombstoneRow(ctx, qtx, channelID, replyID); err != nil {
-			return 0, nil, err
+			return out, err
 		}
 	}
-	var rootSeq int64
 	if root.DeletedAt == nil {
-		rootSeq, err = tombstoneRow(ctx, qtx, channelID, root.ID)
+		out.rootSeq, err = tombstoneRow(ctx, qtx, channelID, root.ID)
 	} else {
-		rootSeq, err = stampMessage(ctx, qtx, channelID, root.ID)
+		out.rootSeq, err = stampMessage(ctx, qtx, channelID, root.ID)
 	}
 	if err != nil {
-		return 0, nil, err
+		return out, err
 	}
-	if err := closeReportsOfDeleted(ctx, qtx, append(replies, root.ID), deletedBy); err != nil {
-		return 0, nil, err
+	if out.reports, err = closeReportsOfDeleted(ctx, qtx, append(replies, root.ID), deletedBy); err != nil {
+		return out, err
 	}
-	pinRows, err := removeRowsAbout(ctx, qtx, channelID, root.ID)
-	if err != nil {
-		return 0, nil, err
+	if out.pinRows, err = removeRowsAbout(ctx, qtx, channelID, root.ID); err != nil {
+		return out, err
 	}
 	if err := qtx.DeleteThreadSummary(ctx, root.ID); err != nil {
-		return 0, nil, fmt.Errorf("delete thread summary: %w", err)
+		return out, fmt.Errorf("delete thread summary: %w", err)
 	}
-	return rootSeq, pinRows, hideRoot(ctx, qtx, channelID, root.ID)
+	return out, hideRoot(ctx, qtx, channelID, root.ID)
 }

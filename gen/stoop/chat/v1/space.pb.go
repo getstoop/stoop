@@ -124,9 +124,16 @@ type Space struct {
 	// The sum of the caller's Channel.alert_count over the channels here:
 	// what the space's badge shows. Their own; never set on broadcast
 	// events.
-	AlertCount    int32 `protobuf:"varint,15,opt,name=alert_count,json=alertCount,proto3" json:"alert_count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AlertCount int32 `protobuf:"varint,15,opt,name=alert_count,json=alertCount,proto3" json:"alert_count,omitempty"`
+	// How many reports of messages here are open (ListMessageReports), for
+	// a caller who holds MESSAGES_MODERATE; zero for everyone else. Cases
+	// about the caller's own messages are left out, as that list leaves
+	// them out. Their own: set by ListSpaces and GetSpace, never on
+	// broadcast events or in the answer to a change. ReportsChanged says
+	// when to ask again.
+	OpenReportCount int32 `protobuf:"varint,16,opt,name=open_report_count,json=openReportCount,proto3" json:"open_report_count,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Space) Reset() {
@@ -260,6 +267,13 @@ func (x *Space) GetVoiceEnabled() bool {
 func (x *Space) GetAlertCount() int32 {
 	if x != nil {
 		return x.AlertCount
+	}
+	return 0
+}
+
+func (x *Space) GetOpenReportCount() int32 {
+	if x != nil {
+		return x.OpenReportCount
 	}
 	return 0
 }
@@ -401,7 +415,7 @@ var File_stoop_chat_v1_space_proto protoreflect.FileDescriptor
 
 const file_stoop_chat_v1_space_proto_rawDesc = "" +
 	"\n" +
-	"\x19stoop/chat/v1/space.proto\x12\rstoop.chat.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cstoop/access/v1/access.proto\"\xad\x04\n" +
+	"\x19stoop/chat/v1/space.proto\x12\rstoop.chat.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cstoop/access/v1/access.proto\"\xd9\x04\n" +
 	"\x05Space\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x19\n" +
@@ -422,7 +436,8 @@ const file_stoop_chat_v1_space_proto_rawDesc = "" +
 	"\x0emy_permissions\x18\r \x03(\x0e2\x1b.stoop.access.v1.PermissionR\rmyPermissions\x12#\n" +
 	"\rvoice_enabled\x18\x0e \x01(\bR\fvoiceEnabled\x12\x1f\n" +
 	"\valert_count\x18\x0f \x01(\x05R\n" +
-	"alertCount\"\x93\x03\n" +
+	"alertCount\x12*\n" +
+	"\x11open_report_count\x18\x10 \x01(\x05R\x0fopenReportCount\"\x93\x03\n" +
 	"\fSpaceSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
