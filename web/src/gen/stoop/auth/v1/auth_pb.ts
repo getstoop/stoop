@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stoop/auth/v1/auth.proto.
  */
 export const file_stoop_auth_v1_auth: GenFile = /*@__PURE__*/
-  fileDesc("ChhzdG9vcC9hdXRoL3YxL2F1dGgucHJvdG8SDXN0b29wLmF1dGgudjEilwMKBFVzZXISCgoCaWQYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBHJvbGUYBSABKA4yGy5zdG9vcC5hdXRoLnYxLkluc3RhbmNlUm9sZRIWCg5hdmF0YXJfZmlsZV9pZBgGIAEoCRIUCgxoYXNfcGFzc3dvcmQYByABKAgSGAoQdXNlcm5hbWVfcGVuZGluZxgIIAEoCBIXCg91c2VybmFtZV9mcm96ZW4YCSABKAgSEAoIcHJvbm91bnMYCiABKAkSCwoDYmlvGAsgASgJEisKBGtpbmQYDCABKA4yHS5zdG9vcC5hY2Nlc3MudjEuSWRlbnRpdHlLaW5kEgsKA2RuZBgNIAEoCBItCglkbmRfdW50aWwYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKD3Nob3dfbG9jYWxfdGltZRgPIAEoCCJKCg9SZWdpc3RlclJlcXVlc3QSEAoIdXNlcm5hbWUYASABKAkSEAoIcGFzc3dvcmQYAiABKAkSEwoLaW52aXRlX2NvZGUYAyABKAkiTgoQUmVnaXN0ZXJSZXNwb25zZRIhCgR1c2VyGAEgASgLMhMuc3Rvb3AuYXV0aC52MS5Vc2VyEhcKD2pvaW5lZF9zcGFjZV9pZBgCIAEoCSIyCgxMb2dpblJlcXVlc3QSEAoIdXNlcm5hbWUYASABKAkSEAoIcGFzc3dvcmQYAiABKAkiQQoNTG9naW5SZXNwb25zZRIhCgR1c2VyGAEgASgLMhMuc3Rvb3AuYXV0aC52MS5Vc2VyEg0KBXRva2VuGAIgASgJIg8KDUxvZ291dFJlcXVlc3QiEAoOTG9nb3V0UmVzcG9uc2UiDgoMR2V0TWVSZXF1ZXN0IosBCg1HZXRNZVJlc3BvbnNlEiEKBHVzZXIYASABKAsyEy5zdG9vcC5hdXRoLnYxLlVzZXISMAoLcGVybWlzc2lvbnMYAiADKA4yGy5zdG9vcC5hY2Nlc3MudjEuUGVybWlzc2lvbhIlCgVlbWFpbBgDIAEoCzIWLnN0b29wLmF1dGgudjEuTXlFbWFpbCIzCgdNeUVtYWlsEg8KB2FkZHJlc3MYASABKAkSFwoPcGVuZGluZ19hZGRyZXNzGAIgASgJIsABChRVcGRhdGVQcm9maWxlUmVxdWVzdBIUCgxkaXNwbGF5X25hbWUYASABKAkSFQoIdXNlcm5hbWUYAiABKAlIAIgBARIVCghwcm9ub3VucxgDIAEoCUgBiAEBEhAKA2JpbxgEIAEoCUgCiAEBEhwKD3Nob3dfbG9jYWxfdGltZRgFIAEoCEgDiAEBQgsKCV91c2VybmFtZUILCglfcHJvbm91bnNCBgoEX2Jpb0ISChBfc2hvd19sb2NhbF90aW1lIjoKFVVwZGF0ZVByb2ZpbGVSZXNwb25zZRIhCgR1c2VyGAEgASgLMhMuc3Rvb3AuYXV0aC52MS5Vc2VyIk8KFlNldERvTm90RGlzdHVyYlJlcXVlc3QSCgoCb24YASABKAgSKQoFdW50aWwYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIjwKF1NldERvTm90RGlzdHVyYlJlc3BvbnNlEiEKBHVzZXIYASABKAsyEy5zdG9vcC5hdXRoLnYxLlVzZXIiKgoVUmVwb3J0VGltZVpvbmVSZXF1ZXN0EhEKCXRpbWVfem9uZRgBIAEoCSIYChZSZXBvcnRUaW1lWm9uZVJlc3BvbnNlIogCCg1QdWJsaWNQcm9maWxlEgoKAmlkGAEgASgJEhAKCHVzZXJuYW1lGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRIWCg5hdmF0YXJfZmlsZV9pZBgEIAEoCRIQCghwcm9ub3VucxgFIAEoCRILCgNiaW8YBiABKAkSKwoEa2luZBgHIAEoDjIdLnN0b29wLmFjY2Vzcy52MS5JZGVudGl0eUtpbmQSCwoDZG5kGAggASgIEg8KB2RlbGV0ZWQYCSABKAgSLgoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGltZV96b25lGAsgASgJIigKFUdldFVzZXJQcm9maWxlUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIkcKFkdldFVzZXJQcm9maWxlUmVzcG9uc2USLQoHcHJvZmlsZRgBIAEoCzIcLnN0b29wLmF1dGgudjEuUHVibGljUHJvZmlsZSJCChlSZXF1ZXN0RW1haWxDaGFuZ2VSZXF1ZXN0Eg8KB2FkZHJlc3MYASABKAkSFAoIcGFzc3dvcmQYAiABKAlCAhgBIkMKGlJlcXVlc3RFbWFpbENoYW5nZVJlc3BvbnNlEiUKBWVtYWlsGAEgASgLMhYuc3Rvb3AuYXV0aC52MS5NeUVtYWlsIiAKHlJlc2VuZEVtYWlsQ29uZmlybWF0aW9uUmVxdWVzdCIhCh9SZXNlbmRFbWFpbENvbmZpcm1hdGlvblJlc3BvbnNlIhoKGENhbmNlbEVtYWlsQ2hhbmdlUmVxdWVzdCJCChlDYW5jZWxFbWFpbENoYW5nZVJlc3BvbnNlEiUKBWVtYWlsGAEgASgLMhYuc3Rvb3AuYXV0aC52MS5NeUVtYWlsIioKElJlbW92ZUVtYWlsUmVxdWVzdBIUCghwYXNzd29yZBgBIAEoCUICGAEiFQoTUmVtb3ZlRW1haWxSZXNwb25zZSIkChNDb25maXJtRW1haWxSZXF1ZXN0Eg0KBXRva2VuGAEgASgJIhYKFENvbmZpcm1FbWFpbFJlc3BvbnNlIiwKG1JlcXVlc3RQYXNzd29yZFJlc2V0UmVxdWVzdBINCgVlbWFpbBgBIAEoCSIeChxSZXF1ZXN0UGFzc3dvcmRSZXNldFJlc3BvbnNlIigKF0dldFBhc3N3b3JkUmVzZXRSZXF1ZXN0Eg0KBXRva2VuGAEgASgJIiwKGEdldFBhc3N3b3JkUmVzZXRSZXNwb25zZRIQCgh1c2VybmFtZRgBIAEoCSJjChxDb21wbGV0ZVBhc3N3b3JkUmVzZXRSZXF1ZXN0Eg0KBXRva2VuGAEgASgJEhQKDG5ld19wYXNzd29yZBgCIAEoCRIeChZyZXZva2VfcGVyc29uYWxfdG9rZW5zGAMgASgIIh8KHUNvbXBsZXRlUGFzc3dvcmRSZXNldFJlc3BvbnNlImsKFUNoYW5nZVBhc3N3b3JkUmVxdWVzdBIcChBjdXJyZW50X3Bhc3N3b3JkGAEgASgJQgIYARIUCgxuZXdfcGFzc3dvcmQYAiABKAkSHgoWcmV2b2tlX3BlcnNvbmFsX3Rva2VucxgDIAEoCCIYChZDaGFuZ2VQYXNzd29yZFJlc3BvbnNlIlsKCElkZW50aXR5EhAKCHByb3ZpZGVyGAEgASgJEg0KBWVtYWlsGAIgASgJEi4KCmNyZWF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhcKFUxpc3RJZGVudGl0aWVzUmVxdWVzdCJFChZMaXN0SWRlbnRpdGllc1Jlc3BvbnNlEisKCmlkZW50aXRpZXMYASADKAsyFy5zdG9vcC5hdXRoLnYxLklkZW50aXR5IikKFVVubGlua0lkZW50aXR5UmVxdWVzdBIQCghwcm92aWRlchgBIAEoCSIYChZVbmxpbmtJZGVudGl0eVJlc3BvbnNlIiwKFERlbGV0ZUFjY291bnRSZXF1ZXN0EhQKCHBhc3N3b3JkGAEgASgJQgIYASIXChVEZWxldGVBY2NvdW50UmVzcG9uc2UizAEKB1Nlc3Npb24SCgoCaWQYASABKAkSLgoKY3JlYXRlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF91c2VkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpleHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgp1c2VyX2FnZW50GAUgASgJEg8KB2N1cnJlbnQYBiABKAgiFQoTTGlzdFNlc3Npb25zUmVxdWVzdCJAChRMaXN0U2Vzc2lvbnNSZXNwb25zZRIoCghzZXNzaW9ucxgBIAMoCzIWLnN0b29wLmF1dGgudjEuU2Vzc2lvbiIaChhTaWduT3V0RXZlcnl3aGVyZVJlcXVlc3QiPQoZU2lnbk91dEV2ZXJ5d2hlcmVSZXNwb25zZRIQCghzZXNzaW9ucxgBIAEoBRIOCgZ0b2tlbnMYAiABKAUiKQoVUmVhdXRoZW50aWNhdGVSZXF1ZXN0EhAKCHBhc3N3b3JkGAEgASgJIicKFlJlYXV0aGVudGljYXRlUmVzcG9uc2USDQoFdG9rZW4YASABKAkirAIKDVBlcnNvbmFsVG9rZW4SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIwCgtwZXJtaXNzaW9ucxgDIAMoDjIbLnN0b29wLmFjY2Vzcy52MS5QZXJtaXNzaW9uEi4KCmNyZWF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEaGludBgJIAEoCRIPCgdibG9ja2VkGAogASgISgQIBBAFSgQIBRAGUgdsaW1pdGVkUglzcGFjZV9pZHMilQEKGkNyZWF0ZVBlcnNvbmFsVG9rZW5SZXF1ZXN0EgwKBG5hbWUYASABKAkSMAoLcGVybWlzc2lvbnMYAiADKA4yGy5zdG9vcC5hY2Nlc3MudjEuUGVybWlzc2lvbhIXCg9leHBpcmVzX2luX2RheXMYBSABKAVKBAgDEARKBAgEEAVSB2xpbWl0ZWRSCXNwYWNlX2lkcyJaChtDcmVhdGVQZXJzb25hbFRva2VuUmVzcG9uc2USKwoFdG9rZW4YASABKAsyHC5zdG9vcC5hdXRoLnYxLlBlcnNvbmFsVG9rZW4SDgoGc2VjcmV0GAIgASgJIhsKGUxpc3RQZXJzb25hbFRva2Vuc1JlcXVlc3QiSgoaTGlzdFBlcnNvbmFsVG9rZW5zUmVzcG9uc2USLAoGdG9rZW5zGAEgAygLMhwuc3Rvb3AuYXV0aC52MS5QZXJzb25hbFRva2VuIi4KGlJldm9rZVBlcnNvbmFsVG9rZW5SZXF1ZXN0EhAKCHRva2VuX2lkGAEgASgJIh0KG1Jldm9rZVBlcnNvbmFsVG9rZW5SZXNwb25zZSpgCgxJbnN0YW5jZVJvbGUSHQoZSU5TVEFOQ0VfUk9MRV9VTlNQRUNJRklFRBAAEhgKFElOU1RBTkNFX1JPTEVfTUVNQkVSEAESFwoTSU5TVEFOQ0VfUk9MRV9BRE1JThACMv8TCgtBdXRoU2VydmljZRJNCghSZWdpc3RlchIeLnN0b29wLmF1dGgudjEuUmVnaXN0ZXJSZXF1ZXN0Gh8uc3Rvb3AuYXV0aC52MS5SZWdpc3RlclJlc3BvbnNlIgASRAoFTG9naW4SGy5zdG9vcC5hdXRoLnYxLkxvZ2luUmVxdWVzdBocLnN0b29wLmF1dGgudjEuTG9naW5SZXNwb25zZSIAEkcKBkxvZ291dBIcLnN0b29wLmF1dGgudjEuTG9nb3V0UmVxdWVzdBodLnN0b29wLmF1dGgudjEuTG9nb3V0UmVzcG9uc2UiABJECgVHZXRNZRIbLnN0b29wLmF1dGgudjEuR2V0TWVSZXF1ZXN0Ghwuc3Rvb3AuYXV0aC52MS5HZXRNZVJlc3BvbnNlIgASXAoNVXBkYXRlUHJvZmlsZRIjLnN0b29wLmF1dGgudjEuVXBkYXRlUHJvZmlsZVJlcXVlc3QaJC5zdG9vcC5hdXRoLnYxLlVwZGF0ZVByb2ZpbGVSZXNwb25zZSIAEmIKD1NldERvTm90RGlzdHVyYhIlLnN0b29wLmF1dGgudjEuU2V0RG9Ob3REaXN0dXJiUmVxdWVzdBomLnN0b29wLmF1dGgudjEuU2V0RG9Ob3REaXN0dXJiUmVzcG9uc2UiABJfCg5SZXBvcnRUaW1lWm9uZRIkLnN0b29wLmF1dGgudjEuUmVwb3J0VGltZVpvbmVSZXF1ZXN0GiUuc3Rvb3AuYXV0aC52MS5SZXBvcnRUaW1lWm9uZVJlc3BvbnNlIgASXwoOR2V0VXNlclByb2ZpbGUSJC5zdG9vcC5hdXRoLnYxLkdldFVzZXJQcm9maWxlUmVxdWVzdBolLnN0b29wLmF1dGgudjEuR2V0VXNlclByb2ZpbGVSZXNwb25zZSIAEl8KDkNoYW5nZVBhc3N3b3JkEiQuc3Rvb3AuYXV0aC52MS5DaGFuZ2VQYXNzd29yZFJlcXVlc3QaJS5zdG9vcC5hdXRoLnYxLkNoYW5nZVBhc3N3b3JkUmVzcG9uc2UiABJrChJSZXF1ZXN0RW1haWxDaGFuZ2USKC5zdG9vcC5hdXRoLnYxLlJlcXVlc3RFbWFpbENoYW5nZVJlcXVlc3QaKS5zdG9vcC5hdXRoLnYxLlJlcXVlc3RFbWFpbENoYW5nZVJlc3BvbnNlIgASegoXUmVzZW5kRW1haWxDb25maXJtYXRpb24SLS5zdG9vcC5hdXRoLnYxLlJlc2VuZEVtYWlsQ29uZmlybWF0aW9uUmVxdWVzdBouLnN0b29wLmF1dGgudjEuUmVzZW5kRW1haWxDb25maXJtYXRpb25SZXNwb25zZSIAEmgKEUNhbmNlbEVtYWlsQ2hhbmdlEicuc3Rvb3AuYXV0aC52MS5DYW5jZWxFbWFpbENoYW5nZVJlcXVlc3QaKC5zdG9vcC5hdXRoLnYxLkNhbmNlbEVtYWlsQ2hhbmdlUmVzcG9uc2UiABJWCgtSZW1vdmVFbWFpbBIhLnN0b29wLmF1dGgudjEuUmVtb3ZlRW1haWxSZXF1ZXN0GiIuc3Rvb3AuYXV0aC52MS5SZW1vdmVFbWFpbFJlc3BvbnNlIgASWQoMQ29uZmlybUVtYWlsEiIuc3Rvb3AuYXV0aC52MS5Db25maXJtRW1haWxSZXF1ZXN0GiMuc3Rvb3AuYXV0aC52MS5Db25maXJtRW1haWxSZXNwb25zZSIAEnEKFFJlcXVlc3RQYXNzd29yZFJlc2V0Eiouc3Rvb3AuYXV0aC52MS5SZXF1ZXN0UGFzc3dvcmRSZXNldFJlcXVlc3QaKy5zdG9vcC5hdXRoLnYxLlJlcXVlc3RQYXNzd29yZFJlc2V0UmVzcG9uc2UiABJlChBHZXRQYXNzd29yZFJlc2V0EiYuc3Rvb3AuYXV0aC52MS5HZXRQYXNzd29yZFJlc2V0UmVxdWVzdBonLnN0b29wLmF1dGgudjEuR2V0UGFzc3dvcmRSZXNldFJlc3BvbnNlIgASdAoVQ29tcGxldGVQYXNzd29yZFJlc2V0Eisuc3Rvb3AuYXV0aC52MS5Db21wbGV0ZVBhc3N3b3JkUmVzZXRSZXF1ZXN0Giwuc3Rvb3AuYXV0aC52MS5Db21wbGV0ZVBhc3N3b3JkUmVzZXRSZXNwb25zZSIAEl8KDkxpc3RJZGVudGl0aWVzEiQuc3Rvb3AuYXV0aC52MS5MaXN0SWRlbnRpdGllc1JlcXVlc3QaJS5zdG9vcC5hdXRoLnYxLkxpc3RJZGVudGl0aWVzUmVzcG9uc2UiABJfCg5VbmxpbmtJZGVudGl0eRIkLnN0b29wLmF1dGgudjEuVW5saW5rSWRlbnRpdHlSZXF1ZXN0GiUuc3Rvb3AuYXV0aC52MS5VbmxpbmtJZGVudGl0eVJlc3BvbnNlIgASXAoNRGVsZXRlQWNjb3VudBIjLnN0b29wLmF1dGgudjEuRGVsZXRlQWNjb3VudFJlcXVlc3QaJC5zdG9vcC5hdXRoLnYxLkRlbGV0ZUFjY291bnRSZXNwb25zZSIAElkKDExpc3RTZXNzaW9ucxIiLnN0b29wLmF1dGgudjEuTGlzdFNlc3Npb25zUmVxdWVzdBojLnN0b29wLmF1dGgudjEuTGlzdFNlc3Npb25zUmVzcG9uc2UiABJoChFTaWduT3V0RXZlcnl3aGVyZRInLnN0b29wLmF1dGgudjEuU2lnbk91dEV2ZXJ5d2hlcmVSZXF1ZXN0Giguc3Rvb3AuYXV0aC52MS5TaWduT3V0RXZlcnl3aGVyZVJlc3BvbnNlIgASXwoOUmVhdXRoZW50aWNhdGUSJC5zdG9vcC5hdXRoLnYxLlJlYXV0aGVudGljYXRlUmVxdWVzdBolLnN0b29wLmF1dGgudjEuUmVhdXRoZW50aWNhdGVSZXNwb25zZSIAEm4KE0NyZWF0ZVBlcnNvbmFsVG9rZW4SKS5zdG9vcC5hdXRoLnYxLkNyZWF0ZVBlcnNvbmFsVG9rZW5SZXF1ZXN0Giouc3Rvb3AuYXV0aC52MS5DcmVhdGVQZXJzb25hbFRva2VuUmVzcG9uc2UiABJrChJMaXN0UGVyc29uYWxUb2tlbnMSKC5zdG9vcC5hdXRoLnYxLkxpc3RQZXJzb25hbFRva2Vuc1JlcXVlc3QaKS5zdG9vcC5hdXRoLnYxLkxpc3RQZXJzb25hbFRva2Vuc1Jlc3BvbnNlIgASbgoTUmV2b2tlUGVyc29uYWxUb2tlbhIpLnN0b29wLmF1dGgudjEuUmV2b2tlUGVyc29uYWxUb2tlblJlcXVlc3QaKi5zdG9vcC5hdXRoLnYxLlJldm9rZVBlcnNvbmFsVG9rZW5SZXNwb25zZSIAQqgBChFjb20uc3Rvb3AuYXV0aC52MUIJQXV0aFByb3RvUAFaMmdpdGh1Yi5jb20vZ2V0c3Rvb3Avc3Rvb3AvZ2VuL3N0b29wL2F1dGgvdjE7YXV0aHYxogIDU0FYqgINU3Rvb3AuQXV0aC5WMcoCDVN0b29wXEF1dGhcVjHiAhlTdG9vcFxBdXRoXFYxXEdQQk1ldGFkYXRh6gIPU3Rvb3A6OkF1dGg6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_stoop_access_v1_access]);
+  fileDesc("ChhzdG9vcC9hdXRoL3YxL2F1dGgucHJvdG8SDXN0b29wLmF1dGgudjEitwMKBFVzZXISCgoCaWQYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBHJvbGUYBSABKA4yGy5zdG9vcC5hdXRoLnYxLkluc3RhbmNlUm9sZRIWCg5hdmF0YXJfZmlsZV9pZBgGIAEoCRIUCgxoYXNfcGFzc3dvcmQYByABKAgSGAoQdXNlcm5hbWVfcGVuZGluZxgIIAEoCBIXCg91c2VybmFtZV9mcm96ZW4YCSABKAgSEAoIcHJvbm91bnMYCiABKAkSCwoDYmlvGAsgASgJEisKBGtpbmQYDCABKA4yHS5zdG9vcC5hY2Nlc3MudjEuSWRlbnRpdHlLaW5kEgsKA2RuZBgNIAEoCBItCglkbmRfdW50aWwYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKD3Nob3dfbG9jYWxfdGltZRgPIAEoCBIeChZhY2NlcHRlZF90ZXJtc192ZXJzaW9uGBAgASgFIkoKD1JlZ2lzdGVyUmVxdWVzdBIQCgh1c2VybmFtZRgBIAEoCRIQCghwYXNzd29yZBgCIAEoCRITCgtpbnZpdGVfY29kZRgDIAEoCSJOChBSZWdpc3RlclJlc3BvbnNlEiEKBHVzZXIYASABKAsyEy5zdG9vcC5hdXRoLnYxLlVzZXISFwoPam9pbmVkX3NwYWNlX2lkGAIgASgJIjIKDExvZ2luUmVxdWVzdBIQCgh1c2VybmFtZRgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSJBCg1Mb2dpblJlc3BvbnNlEiEKBHVzZXIYASABKAsyEy5zdG9vcC5hdXRoLnYxLlVzZXISDQoFdG9rZW4YAiABKAkiDwoNTG9nb3V0UmVxdWVzdCIQCg5Mb2dvdXRSZXNwb25zZSIOCgxHZXRNZVJlcXVlc3QiiwEKDUdldE1lUmVzcG9uc2USIQoEdXNlchgBIAEoCzITLnN0b29wLmF1dGgudjEuVXNlchIwCgtwZXJtaXNzaW9ucxgCIAMoDjIbLnN0b29wLmFjY2Vzcy52MS5QZXJtaXNzaW9uEiUKBWVtYWlsGAMgASgLMhYuc3Rvb3AuYXV0aC52MS5NeUVtYWlsIjMKB015RW1haWwSDwoHYWRkcmVzcxgBIAEoCRIXCg9wZW5kaW5nX2FkZHJlc3MYAiABKAkiwAEKFFVwZGF0ZVByb2ZpbGVSZXF1ZXN0EhQKDGRpc3BsYXlfbmFtZRgBIAEoCRIVCgh1c2VybmFtZRgCIAEoCUgAiAEBEhUKCHByb25vdW5zGAMgASgJSAGIAQESEAoDYmlvGAQgASgJSAKIAQESHAoPc2hvd19sb2NhbF90aW1lGAUgASgISAOIAQFCCwoJX3VzZXJuYW1lQgsKCV9wcm9ub3Vuc0IGCgRfYmlvQhIKEF9zaG93X2xvY2FsX3RpbWUiOgoVVXBkYXRlUHJvZmlsZVJlc3BvbnNlEiEKBHVzZXIYASABKAsyEy5zdG9vcC5hdXRoLnYxLlVzZXIiTwoWU2V0RG9Ob3REaXN0dXJiUmVxdWVzdBIKCgJvbhgBIAEoCBIpCgV1bnRpbBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiPAoXU2V0RG9Ob3REaXN0dXJiUmVzcG9uc2USIQoEdXNlchgBIAEoCzITLnN0b29wLmF1dGgudjEuVXNlciIqChVSZXBvcnRUaW1lWm9uZVJlcXVlc3QSEQoJdGltZV96b25lGAEgASgJIhgKFlJlcG9ydFRpbWVab25lUmVzcG9uc2UiJQoSQWNjZXB0VGVybXNSZXF1ZXN0Eg8KB3ZlcnNpb24YASABKAUiNQoTQWNjZXB0VGVybXNSZXNwb25zZRIeChZhY2NlcHRlZF90ZXJtc192ZXJzaW9uGAEgASgFIogCCg1QdWJsaWNQcm9maWxlEgoKAmlkGAEgASgJEhAKCHVzZXJuYW1lGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRIWCg5hdmF0YXJfZmlsZV9pZBgEIAEoCRIQCghwcm9ub3VucxgFIAEoCRILCgNiaW8YBiABKAkSKwoEa2luZBgHIAEoDjIdLnN0b29wLmFjY2Vzcy52MS5JZGVudGl0eUtpbmQSCwoDZG5kGAggASgIEg8KB2RlbGV0ZWQYCSABKAgSLgoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGltZV96b25lGAsgASgJIigKFUdldFVzZXJQcm9maWxlUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIkcKFkdldFVzZXJQcm9maWxlUmVzcG9uc2USLQoHcHJvZmlsZRgBIAEoCzIcLnN0b29wLmF1dGgudjEuUHVibGljUHJvZmlsZSJCChlSZXF1ZXN0RW1haWxDaGFuZ2VSZXF1ZXN0Eg8KB2FkZHJlc3MYASABKAkSFAoIcGFzc3dvcmQYAiABKAlCAhgBIkMKGlJlcXVlc3RFbWFpbENoYW5nZVJlc3BvbnNlEiUKBWVtYWlsGAEgASgLMhYuc3Rvb3AuYXV0aC52MS5NeUVtYWlsIiAKHlJlc2VuZEVtYWlsQ29uZmlybWF0aW9uUmVxdWVzdCIhCh9SZXNlbmRFbWFpbENvbmZpcm1hdGlvblJlc3BvbnNlIhoKGENhbmNlbEVtYWlsQ2hhbmdlUmVxdWVzdCJCChlDYW5jZWxFbWFpbENoYW5nZVJlc3BvbnNlEiUKBWVtYWlsGAEgASgLMhYuc3Rvb3AuYXV0aC52MS5NeUVtYWlsIioKElJlbW92ZUVtYWlsUmVxdWVzdBIUCghwYXNzd29yZBgBIAEoCUICGAEiFQoTUmVtb3ZlRW1haWxSZXNwb25zZSIkChNDb25maXJtRW1haWxSZXF1ZXN0Eg0KBXRva2VuGAEgASgJIhYKFENvbmZpcm1FbWFpbFJlc3BvbnNlIiwKG1JlcXVlc3RQYXNzd29yZFJlc2V0UmVxdWVzdBINCgVlbWFpbBgBIAEoCSIeChxSZXF1ZXN0UGFzc3dvcmRSZXNldFJlc3BvbnNlIigKF0dldFBhc3N3b3JkUmVzZXRSZXF1ZXN0Eg0KBXRva2VuGAEgASgJIiwKGEdldFBhc3N3b3JkUmVzZXRSZXNwb25zZRIQCgh1c2VybmFtZRgBIAEoCSJjChxDb21wbGV0ZVBhc3N3b3JkUmVzZXRSZXF1ZXN0Eg0KBXRva2VuGAEgASgJEhQKDG5ld19wYXNzd29yZBgCIAEoCRIeChZyZXZva2VfcGVyc29uYWxfdG9rZW5zGAMgASgIIh8KHUNvbXBsZXRlUGFzc3dvcmRSZXNldFJlc3BvbnNlImsKFUNoYW5nZVBhc3N3b3JkUmVxdWVzdBIcChBjdXJyZW50X3Bhc3N3b3JkGAEgASgJQgIYARIUCgxuZXdfcGFzc3dvcmQYAiABKAkSHgoWcmV2b2tlX3BlcnNvbmFsX3Rva2VucxgDIAEoCCIYChZDaGFuZ2VQYXNzd29yZFJlc3BvbnNlIlsKCElkZW50aXR5EhAKCHByb3ZpZGVyGAEgASgJEg0KBWVtYWlsGAIgASgJEi4KCmNyZWF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhcKFUxpc3RJZGVudGl0aWVzUmVxdWVzdCJFChZMaXN0SWRlbnRpdGllc1Jlc3BvbnNlEisKCmlkZW50aXRpZXMYASADKAsyFy5zdG9vcC5hdXRoLnYxLklkZW50aXR5IikKFVVubGlua0lkZW50aXR5UmVxdWVzdBIQCghwcm92aWRlchgBIAEoCSIYChZVbmxpbmtJZGVudGl0eVJlc3BvbnNlIiwKFERlbGV0ZUFjY291bnRSZXF1ZXN0EhQKCHBhc3N3b3JkGAEgASgJQgIYASIXChVEZWxldGVBY2NvdW50UmVzcG9uc2UizAEKB1Nlc3Npb24SCgoCaWQYASABKAkSLgoKY3JlYXRlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF91c2VkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpleHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgp1c2VyX2FnZW50GAUgASgJEg8KB2N1cnJlbnQYBiABKAgiFQoTTGlzdFNlc3Npb25zUmVxdWVzdCJAChRMaXN0U2Vzc2lvbnNSZXNwb25zZRIoCghzZXNzaW9ucxgBIAMoCzIWLnN0b29wLmF1dGgudjEuU2Vzc2lvbiIaChhTaWduT3V0RXZlcnl3aGVyZVJlcXVlc3QiPQoZU2lnbk91dEV2ZXJ5d2hlcmVSZXNwb25zZRIQCghzZXNzaW9ucxgBIAEoBRIOCgZ0b2tlbnMYAiABKAUiKQoVUmVhdXRoZW50aWNhdGVSZXF1ZXN0EhAKCHBhc3N3b3JkGAEgASgJIicKFlJlYXV0aGVudGljYXRlUmVzcG9uc2USDQoFdG9rZW4YASABKAkirAIKDVBlcnNvbmFsVG9rZW4SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIwCgtwZXJtaXNzaW9ucxgDIAMoDjIbLnN0b29wLmFjY2Vzcy52MS5QZXJtaXNzaW9uEi4KCmNyZWF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEaGludBgJIAEoCRIPCgdibG9ja2VkGAogASgISgQIBBAFSgQIBRAGUgdsaW1pdGVkUglzcGFjZV9pZHMilQEKGkNyZWF0ZVBlcnNvbmFsVG9rZW5SZXF1ZXN0EgwKBG5hbWUYASABKAkSMAoLcGVybWlzc2lvbnMYAiADKA4yGy5zdG9vcC5hY2Nlc3MudjEuUGVybWlzc2lvbhIXCg9leHBpcmVzX2luX2RheXMYBSABKAVKBAgDEARKBAgEEAVSB2xpbWl0ZWRSCXNwYWNlX2lkcyJaChtDcmVhdGVQZXJzb25hbFRva2VuUmVzcG9uc2USKwoFdG9rZW4YASABKAsyHC5zdG9vcC5hdXRoLnYxLlBlcnNvbmFsVG9rZW4SDgoGc2VjcmV0GAIgASgJIhsKGUxpc3RQZXJzb25hbFRva2Vuc1JlcXVlc3QiSgoaTGlzdFBlcnNvbmFsVG9rZW5zUmVzcG9uc2USLAoGdG9rZW5zGAEgAygLMhwuc3Rvb3AuYXV0aC52MS5QZXJzb25hbFRva2VuIi4KGlJldm9rZVBlcnNvbmFsVG9rZW5SZXF1ZXN0EhAKCHRva2VuX2lkGAEgASgJIh0KG1Jldm9rZVBlcnNvbmFsVG9rZW5SZXNwb25zZSpgCgxJbnN0YW5jZVJvbGUSHQoZSU5TVEFOQ0VfUk9MRV9VTlNQRUNJRklFRBAAEhgKFElOU1RBTkNFX1JPTEVfTUVNQkVSEAESFwoTSU5TVEFOQ0VfUk9MRV9BRE1JThACMtcUCgtBdXRoU2VydmljZRJNCghSZWdpc3RlchIeLnN0b29wLmF1dGgudjEuUmVnaXN0ZXJSZXF1ZXN0Gh8uc3Rvb3AuYXV0aC52MS5SZWdpc3RlclJlc3BvbnNlIgASRAoFTG9naW4SGy5zdG9vcC5hdXRoLnYxLkxvZ2luUmVxdWVzdBocLnN0b29wLmF1dGgudjEuTG9naW5SZXNwb25zZSIAEkcKBkxvZ291dBIcLnN0b29wLmF1dGgudjEuTG9nb3V0UmVxdWVzdBodLnN0b29wLmF1dGgudjEuTG9nb3V0UmVzcG9uc2UiABJECgVHZXRNZRIbLnN0b29wLmF1dGgudjEuR2V0TWVSZXF1ZXN0Ghwuc3Rvb3AuYXV0aC52MS5HZXRNZVJlc3BvbnNlIgASXAoNVXBkYXRlUHJvZmlsZRIjLnN0b29wLmF1dGgudjEuVXBkYXRlUHJvZmlsZVJlcXVlc3QaJC5zdG9vcC5hdXRoLnYxLlVwZGF0ZVByb2ZpbGVSZXNwb25zZSIAEmIKD1NldERvTm90RGlzdHVyYhIlLnN0b29wLmF1dGgudjEuU2V0RG9Ob3REaXN0dXJiUmVxdWVzdBomLnN0b29wLmF1dGgudjEuU2V0RG9Ob3REaXN0dXJiUmVzcG9uc2UiABJfCg5SZXBvcnRUaW1lWm9uZRIkLnN0b29wLmF1dGgudjEuUmVwb3J0VGltZVpvbmVSZXF1ZXN0GiUuc3Rvb3AuYXV0aC52MS5SZXBvcnRUaW1lWm9uZVJlc3BvbnNlIgASVgoLQWNjZXB0VGVybXMSIS5zdG9vcC5hdXRoLnYxLkFjY2VwdFRlcm1zUmVxdWVzdBoiLnN0b29wLmF1dGgudjEuQWNjZXB0VGVybXNSZXNwb25zZSIAEl8KDkdldFVzZXJQcm9maWxlEiQuc3Rvb3AuYXV0aC52MS5HZXRVc2VyUHJvZmlsZVJlcXVlc3QaJS5zdG9vcC5hdXRoLnYxLkdldFVzZXJQcm9maWxlUmVzcG9uc2UiABJfCg5DaGFuZ2VQYXNzd29yZBIkLnN0b29wLmF1dGgudjEuQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0GiUuc3Rvb3AuYXV0aC52MS5DaGFuZ2VQYXNzd29yZFJlc3BvbnNlIgASawoSUmVxdWVzdEVtYWlsQ2hhbmdlEiguc3Rvb3AuYXV0aC52MS5SZXF1ZXN0RW1haWxDaGFuZ2VSZXF1ZXN0Gikuc3Rvb3AuYXV0aC52MS5SZXF1ZXN0RW1haWxDaGFuZ2VSZXNwb25zZSIAEnoKF1Jlc2VuZEVtYWlsQ29uZmlybWF0aW9uEi0uc3Rvb3AuYXV0aC52MS5SZXNlbmRFbWFpbENvbmZpcm1hdGlvblJlcXVlc3QaLi5zdG9vcC5hdXRoLnYxLlJlc2VuZEVtYWlsQ29uZmlybWF0aW9uUmVzcG9uc2UiABJoChFDYW5jZWxFbWFpbENoYW5nZRInLnN0b29wLmF1dGgudjEuQ2FuY2VsRW1haWxDaGFuZ2VSZXF1ZXN0Giguc3Rvb3AuYXV0aC52MS5DYW5jZWxFbWFpbENoYW5nZVJlc3BvbnNlIgASVgoLUmVtb3ZlRW1haWwSIS5zdG9vcC5hdXRoLnYxLlJlbW92ZUVtYWlsUmVxdWVzdBoiLnN0b29wLmF1dGgudjEuUmVtb3ZlRW1haWxSZXNwb25zZSIAElkKDENvbmZpcm1FbWFpbBIiLnN0b29wLmF1dGgudjEuQ29uZmlybUVtYWlsUmVxdWVzdBojLnN0b29wLmF1dGgudjEuQ29uZmlybUVtYWlsUmVzcG9uc2UiABJxChRSZXF1ZXN0UGFzc3dvcmRSZXNldBIqLnN0b29wLmF1dGgudjEuUmVxdWVzdFBhc3N3b3JkUmVzZXRSZXF1ZXN0Gisuc3Rvb3AuYXV0aC52MS5SZXF1ZXN0UGFzc3dvcmRSZXNldFJlc3BvbnNlIgASZQoQR2V0UGFzc3dvcmRSZXNldBImLnN0b29wLmF1dGgudjEuR2V0UGFzc3dvcmRSZXNldFJlcXVlc3QaJy5zdG9vcC5hdXRoLnYxLkdldFBhc3N3b3JkUmVzZXRSZXNwb25zZSIAEnQKFUNvbXBsZXRlUGFzc3dvcmRSZXNldBIrLnN0b29wLmF1dGgudjEuQ29tcGxldGVQYXNzd29yZFJlc2V0UmVxdWVzdBosLnN0b29wLmF1dGgudjEuQ29tcGxldGVQYXNzd29yZFJlc2V0UmVzcG9uc2UiABJfCg5MaXN0SWRlbnRpdGllcxIkLnN0b29wLmF1dGgudjEuTGlzdElkZW50aXRpZXNSZXF1ZXN0GiUuc3Rvb3AuYXV0aC52MS5MaXN0SWRlbnRpdGllc1Jlc3BvbnNlIgASXwoOVW5saW5rSWRlbnRpdHkSJC5zdG9vcC5hdXRoLnYxLlVubGlua0lkZW50aXR5UmVxdWVzdBolLnN0b29wLmF1dGgudjEuVW5saW5rSWRlbnRpdHlSZXNwb25zZSIAElwKDURlbGV0ZUFjY291bnQSIy5zdG9vcC5hdXRoLnYxLkRlbGV0ZUFjY291bnRSZXF1ZXN0GiQuc3Rvb3AuYXV0aC52MS5EZWxldGVBY2NvdW50UmVzcG9uc2UiABJZCgxMaXN0U2Vzc2lvbnMSIi5zdG9vcC5hdXRoLnYxLkxpc3RTZXNzaW9uc1JlcXVlc3QaIy5zdG9vcC5hdXRoLnYxLkxpc3RTZXNzaW9uc1Jlc3BvbnNlIgASaAoRU2lnbk91dEV2ZXJ5d2hlcmUSJy5zdG9vcC5hdXRoLnYxLlNpZ25PdXRFdmVyeXdoZXJlUmVxdWVzdBooLnN0b29wLmF1dGgudjEuU2lnbk91dEV2ZXJ5d2hlcmVSZXNwb25zZSIAEl8KDlJlYXV0aGVudGljYXRlEiQuc3Rvb3AuYXV0aC52MS5SZWF1dGhlbnRpY2F0ZVJlcXVlc3QaJS5zdG9vcC5hdXRoLnYxLlJlYXV0aGVudGljYXRlUmVzcG9uc2UiABJuChNDcmVhdGVQZXJzb25hbFRva2VuEikuc3Rvb3AuYXV0aC52MS5DcmVhdGVQZXJzb25hbFRva2VuUmVxdWVzdBoqLnN0b29wLmF1dGgudjEuQ3JlYXRlUGVyc29uYWxUb2tlblJlc3BvbnNlIgASawoSTGlzdFBlcnNvbmFsVG9rZW5zEiguc3Rvb3AuYXV0aC52MS5MaXN0UGVyc29uYWxUb2tlbnNSZXF1ZXN0Gikuc3Rvb3AuYXV0aC52MS5MaXN0UGVyc29uYWxUb2tlbnNSZXNwb25zZSIAEm4KE1Jldm9rZVBlcnNvbmFsVG9rZW4SKS5zdG9vcC5hdXRoLnYxLlJldm9rZVBlcnNvbmFsVG9rZW5SZXF1ZXN0Giouc3Rvb3AuYXV0aC52MS5SZXZva2VQZXJzb25hbFRva2VuUmVzcG9uc2UiAEKoAQoRY29tLnN0b29wLmF1dGgudjFCCUF1dGhQcm90b1ABWjJnaXRodWIuY29tL2dldHN0b29wL3N0b29wL2dlbi9zdG9vcC9hdXRoL3YxO2F1dGh2MaICA1NBWKoCDVN0b29wLkF1dGguVjHKAg1TdG9vcFxBdXRoXFYx4gIZU3Rvb3BcQXV0aFxWMVxHUEJNZXRhZGF0YeoCD1N0b29wOjpBdXRoOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_stoop_access_v1_access]);
 
 /**
  * @generated from message stoop.auth.v1.User
@@ -124,6 +124,14 @@ export type User = Message<"stoop.auth.v1.User"> & {
    * @generated from field: bool show_local_time = 15;
    */
   showLocalTime: boolean;
+
+  /**
+   * The highest version of the terms of use the person has accepted
+   * (AcceptTerms); 0 when they have accepted none.
+   *
+   * @generated from field: int32 accepted_terms_version = 16;
+   */
+  acceptedTermsVersion: number;
 };
 
 /**
@@ -474,6 +482,45 @@ export const ReportTimeZoneResponseSchema: GenMessage<ReportTimeZoneResponse> = 
   messageDesc(file_stoop_auth_v1_auth, 15);
 
 /**
+ * @generated from message stoop.auth.v1.AcceptTermsRequest
+ */
+export type AcceptTermsRequest = Message<"stoop.auth.v1.AcceptTermsRequest"> & {
+  /**
+   * The version of the terms the person accepted; 1 or more.
+   *
+   * @generated from field: int32 version = 1;
+   */
+  version: number;
+};
+
+/**
+ * Describes the message stoop.auth.v1.AcceptTermsRequest.
+ * Use `create(AcceptTermsRequestSchema)` to create a new message.
+ */
+export const AcceptTermsRequestSchema: GenMessage<AcceptTermsRequest> = /*@__PURE__*/
+  messageDesc(file_stoop_auth_v1_auth, 16);
+
+/**
+ * @generated from message stoop.auth.v1.AcceptTermsResponse
+ */
+export type AcceptTermsResponse = Message<"stoop.auth.v1.AcceptTermsResponse"> & {
+  /**
+   * The account's accepted version after the call: the one sent, or a
+   * higher one it had already accepted.
+   *
+   * @generated from field: int32 accepted_terms_version = 1;
+   */
+  acceptedTermsVersion: number;
+};
+
+/**
+ * Describes the message stoop.auth.v1.AcceptTermsResponse.
+ * Use `create(AcceptTermsResponseSchema)` to create a new message.
+ */
+export const AcceptTermsResponseSchema: GenMessage<AcceptTermsResponse> = /*@__PURE__*/
+  messageDesc(file_stoop_auth_v1_auth, 17);
+
+/**
  * PublicProfile is one user as anyone signed in may see them: identity
  * only. Their standing in a space (role, join date) comes from
  * stoop.chat.v1.Member instead.
@@ -558,7 +605,7 @@ export type PublicProfile = Message<"stoop.auth.v1.PublicProfile"> & {
  * Use `create(PublicProfileSchema)` to create a new message.
  */
 export const PublicProfileSchema: GenMessage<PublicProfile> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 16);
+  messageDesc(file_stoop_auth_v1_auth, 18);
 
 /**
  * @generated from message stoop.auth.v1.GetUserProfileRequest
@@ -575,7 +622,7 @@ export type GetUserProfileRequest = Message<"stoop.auth.v1.GetUserProfileRequest
  * Use `create(GetUserProfileRequestSchema)` to create a new message.
  */
 export const GetUserProfileRequestSchema: GenMessage<GetUserProfileRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 17);
+  messageDesc(file_stoop_auth_v1_auth, 19);
 
 /**
  * @generated from message stoop.auth.v1.GetUserProfileResponse
@@ -592,7 +639,7 @@ export type GetUserProfileResponse = Message<"stoop.auth.v1.GetUserProfileRespon
  * Use `create(GetUserProfileResponseSchema)` to create a new message.
  */
 export const GetUserProfileResponseSchema: GenMessage<GetUserProfileResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 18);
+  messageDesc(file_stoop_auth_v1_auth, 20);
 
 /**
  * @generated from message stoop.auth.v1.RequestEmailChangeRequest
@@ -617,7 +664,7 @@ export type RequestEmailChangeRequest = Message<"stoop.auth.v1.RequestEmailChang
  * Use `create(RequestEmailChangeRequestSchema)` to create a new message.
  */
 export const RequestEmailChangeRequestSchema: GenMessage<RequestEmailChangeRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 19);
+  messageDesc(file_stoop_auth_v1_auth, 21);
 
 /**
  * @generated from message stoop.auth.v1.RequestEmailChangeResponse
@@ -634,7 +681,7 @@ export type RequestEmailChangeResponse = Message<"stoop.auth.v1.RequestEmailChan
  * Use `create(RequestEmailChangeResponseSchema)` to create a new message.
  */
 export const RequestEmailChangeResponseSchema: GenMessage<RequestEmailChangeResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 20);
+  messageDesc(file_stoop_auth_v1_auth, 22);
 
 /**
  * @generated from message stoop.auth.v1.ResendEmailConfirmationRequest
@@ -647,7 +694,7 @@ export type ResendEmailConfirmationRequest = Message<"stoop.auth.v1.ResendEmailC
  * Use `create(ResendEmailConfirmationRequestSchema)` to create a new message.
  */
 export const ResendEmailConfirmationRequestSchema: GenMessage<ResendEmailConfirmationRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 21);
+  messageDesc(file_stoop_auth_v1_auth, 23);
 
 /**
  * @generated from message stoop.auth.v1.ResendEmailConfirmationResponse
@@ -660,7 +707,7 @@ export type ResendEmailConfirmationResponse = Message<"stoop.auth.v1.ResendEmail
  * Use `create(ResendEmailConfirmationResponseSchema)` to create a new message.
  */
 export const ResendEmailConfirmationResponseSchema: GenMessage<ResendEmailConfirmationResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 22);
+  messageDesc(file_stoop_auth_v1_auth, 24);
 
 /**
  * @generated from message stoop.auth.v1.CancelEmailChangeRequest
@@ -673,7 +720,7 @@ export type CancelEmailChangeRequest = Message<"stoop.auth.v1.CancelEmailChangeR
  * Use `create(CancelEmailChangeRequestSchema)` to create a new message.
  */
 export const CancelEmailChangeRequestSchema: GenMessage<CancelEmailChangeRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 23);
+  messageDesc(file_stoop_auth_v1_auth, 25);
 
 /**
  * @generated from message stoop.auth.v1.CancelEmailChangeResponse
@@ -690,7 +737,7 @@ export type CancelEmailChangeResponse = Message<"stoop.auth.v1.CancelEmailChange
  * Use `create(CancelEmailChangeResponseSchema)` to create a new message.
  */
 export const CancelEmailChangeResponseSchema: GenMessage<CancelEmailChangeResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 24);
+  messageDesc(file_stoop_auth_v1_auth, 26);
 
 /**
  * @generated from message stoop.auth.v1.RemoveEmailRequest
@@ -710,7 +757,7 @@ export type RemoveEmailRequest = Message<"stoop.auth.v1.RemoveEmailRequest"> & {
  * Use `create(RemoveEmailRequestSchema)` to create a new message.
  */
 export const RemoveEmailRequestSchema: GenMessage<RemoveEmailRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 25);
+  messageDesc(file_stoop_auth_v1_auth, 27);
 
 /**
  * @generated from message stoop.auth.v1.RemoveEmailResponse
@@ -723,7 +770,7 @@ export type RemoveEmailResponse = Message<"stoop.auth.v1.RemoveEmailResponse"> &
  * Use `create(RemoveEmailResponseSchema)` to create a new message.
  */
 export const RemoveEmailResponseSchema: GenMessage<RemoveEmailResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 26);
+  messageDesc(file_stoop_auth_v1_auth, 28);
 
 /**
  * @generated from message stoop.auth.v1.ConfirmEmailRequest
@@ -740,7 +787,7 @@ export type ConfirmEmailRequest = Message<"stoop.auth.v1.ConfirmEmailRequest"> &
  * Use `create(ConfirmEmailRequestSchema)` to create a new message.
  */
 export const ConfirmEmailRequestSchema: GenMessage<ConfirmEmailRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 27);
+  messageDesc(file_stoop_auth_v1_auth, 29);
 
 /**
  * @generated from message stoop.auth.v1.ConfirmEmailResponse
@@ -753,7 +800,7 @@ export type ConfirmEmailResponse = Message<"stoop.auth.v1.ConfirmEmailResponse">
  * Use `create(ConfirmEmailResponseSchema)` to create a new message.
  */
 export const ConfirmEmailResponseSchema: GenMessage<ConfirmEmailResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 28);
+  messageDesc(file_stoop_auth_v1_auth, 30);
 
 /**
  * @generated from message stoop.auth.v1.RequestPasswordResetRequest
@@ -770,7 +817,7 @@ export type RequestPasswordResetRequest = Message<"stoop.auth.v1.RequestPassword
  * Use `create(RequestPasswordResetRequestSchema)` to create a new message.
  */
 export const RequestPasswordResetRequestSchema: GenMessage<RequestPasswordResetRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 29);
+  messageDesc(file_stoop_auth_v1_auth, 31);
 
 /**
  * @generated from message stoop.auth.v1.RequestPasswordResetResponse
@@ -783,7 +830,7 @@ export type RequestPasswordResetResponse = Message<"stoop.auth.v1.RequestPasswor
  * Use `create(RequestPasswordResetResponseSchema)` to create a new message.
  */
 export const RequestPasswordResetResponseSchema: GenMessage<RequestPasswordResetResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 30);
+  messageDesc(file_stoop_auth_v1_auth, 32);
 
 /**
  * @generated from message stoop.auth.v1.GetPasswordResetRequest
@@ -800,7 +847,7 @@ export type GetPasswordResetRequest = Message<"stoop.auth.v1.GetPasswordResetReq
  * Use `create(GetPasswordResetRequestSchema)` to create a new message.
  */
 export const GetPasswordResetRequestSchema: GenMessage<GetPasswordResetRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 31);
+  messageDesc(file_stoop_auth_v1_auth, 33);
 
 /**
  * @generated from message stoop.auth.v1.GetPasswordResetResponse
@@ -817,7 +864,7 @@ export type GetPasswordResetResponse = Message<"stoop.auth.v1.GetPasswordResetRe
  * Use `create(GetPasswordResetResponseSchema)` to create a new message.
  */
 export const GetPasswordResetResponseSchema: GenMessage<GetPasswordResetResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 32);
+  messageDesc(file_stoop_auth_v1_auth, 34);
 
 /**
  * @generated from message stoop.auth.v1.CompletePasswordResetRequest
@@ -849,7 +896,7 @@ export type CompletePasswordResetRequest = Message<"stoop.auth.v1.CompletePasswo
  * Use `create(CompletePasswordResetRequestSchema)` to create a new message.
  */
 export const CompletePasswordResetRequestSchema: GenMessage<CompletePasswordResetRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 33);
+  messageDesc(file_stoop_auth_v1_auth, 35);
 
 /**
  * @generated from message stoop.auth.v1.CompletePasswordResetResponse
@@ -862,7 +909,7 @@ export type CompletePasswordResetResponse = Message<"stoop.auth.v1.CompletePassw
  * Use `create(CompletePasswordResetResponseSchema)` to create a new message.
  */
 export const CompletePasswordResetResponseSchema: GenMessage<CompletePasswordResetResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 34);
+  messageDesc(file_stoop_auth_v1_auth, 36);
 
 /**
  * @generated from message stoop.auth.v1.ChangePasswordRequest
@@ -897,7 +944,7 @@ export type ChangePasswordRequest = Message<"stoop.auth.v1.ChangePasswordRequest
  * Use `create(ChangePasswordRequestSchema)` to create a new message.
  */
 export const ChangePasswordRequestSchema: GenMessage<ChangePasswordRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 35);
+  messageDesc(file_stoop_auth_v1_auth, 37);
 
 /**
  * @generated from message stoop.auth.v1.ChangePasswordResponse
@@ -910,7 +957,7 @@ export type ChangePasswordResponse = Message<"stoop.auth.v1.ChangePasswordRespon
  * Use `create(ChangePasswordResponseSchema)` to create a new message.
  */
 export const ChangePasswordResponseSchema: GenMessage<ChangePasswordResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 36);
+  messageDesc(file_stoop_auth_v1_auth, 38);
 
 /**
  * Identity is one linked sign-in provider on the caller's account.
@@ -943,7 +990,7 @@ export type Identity = Message<"stoop.auth.v1.Identity"> & {
  * Use `create(IdentitySchema)` to create a new message.
  */
 export const IdentitySchema: GenMessage<Identity> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 37);
+  messageDesc(file_stoop_auth_v1_auth, 39);
 
 /**
  * @generated from message stoop.auth.v1.ListIdentitiesRequest
@@ -956,7 +1003,7 @@ export type ListIdentitiesRequest = Message<"stoop.auth.v1.ListIdentitiesRequest
  * Use `create(ListIdentitiesRequestSchema)` to create a new message.
  */
 export const ListIdentitiesRequestSchema: GenMessage<ListIdentitiesRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 38);
+  messageDesc(file_stoop_auth_v1_auth, 40);
 
 /**
  * @generated from message stoop.auth.v1.ListIdentitiesResponse
@@ -973,7 +1020,7 @@ export type ListIdentitiesResponse = Message<"stoop.auth.v1.ListIdentitiesRespon
  * Use `create(ListIdentitiesResponseSchema)` to create a new message.
  */
 export const ListIdentitiesResponseSchema: GenMessage<ListIdentitiesResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 39);
+  messageDesc(file_stoop_auth_v1_auth, 41);
 
 /**
  * @generated from message stoop.auth.v1.UnlinkIdentityRequest
@@ -990,7 +1037,7 @@ export type UnlinkIdentityRequest = Message<"stoop.auth.v1.UnlinkIdentityRequest
  * Use `create(UnlinkIdentityRequestSchema)` to create a new message.
  */
 export const UnlinkIdentityRequestSchema: GenMessage<UnlinkIdentityRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 40);
+  messageDesc(file_stoop_auth_v1_auth, 42);
 
 /**
  * @generated from message stoop.auth.v1.UnlinkIdentityResponse
@@ -1003,7 +1050,7 @@ export type UnlinkIdentityResponse = Message<"stoop.auth.v1.UnlinkIdentityRespon
  * Use `create(UnlinkIdentityResponseSchema)` to create a new message.
  */
 export const UnlinkIdentityResponseSchema: GenMessage<UnlinkIdentityResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 41);
+  messageDesc(file_stoop_auth_v1_auth, 43);
 
 /**
  * @generated from message stoop.auth.v1.DeleteAccountRequest
@@ -1023,7 +1070,7 @@ export type DeleteAccountRequest = Message<"stoop.auth.v1.DeleteAccountRequest">
  * Use `create(DeleteAccountRequestSchema)` to create a new message.
  */
 export const DeleteAccountRequestSchema: GenMessage<DeleteAccountRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 42);
+  messageDesc(file_stoop_auth_v1_auth, 44);
 
 /**
  * @generated from message stoop.auth.v1.DeleteAccountResponse
@@ -1036,7 +1083,7 @@ export type DeleteAccountResponse = Message<"stoop.auth.v1.DeleteAccountResponse
  * Use `create(DeleteAccountResponseSchema)` to create a new message.
  */
 export const DeleteAccountResponseSchema: GenMessage<DeleteAccountResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 43);
+  messageDesc(file_stoop_auth_v1_auth, 45);
 
 /**
  * Session is one place a person is signed in. Never the token.
@@ -1086,7 +1133,7 @@ export type Session = Message<"stoop.auth.v1.Session"> & {
  * Use `create(SessionSchema)` to create a new message.
  */
 export const SessionSchema: GenMessage<Session> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 44);
+  messageDesc(file_stoop_auth_v1_auth, 46);
 
 /**
  * @generated from message stoop.auth.v1.ListSessionsRequest
@@ -1099,7 +1146,7 @@ export type ListSessionsRequest = Message<"stoop.auth.v1.ListSessionsRequest"> &
  * Use `create(ListSessionsRequestSchema)` to create a new message.
  */
 export const ListSessionsRequestSchema: GenMessage<ListSessionsRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 45);
+  messageDesc(file_stoop_auth_v1_auth, 47);
 
 /**
  * @generated from message stoop.auth.v1.ListSessionsResponse
@@ -1116,7 +1163,7 @@ export type ListSessionsResponse = Message<"stoop.auth.v1.ListSessionsResponse">
  * Use `create(ListSessionsResponseSchema)` to create a new message.
  */
 export const ListSessionsResponseSchema: GenMessage<ListSessionsResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 46);
+  messageDesc(file_stoop_auth_v1_auth, 48);
 
 /**
  * @generated from message stoop.auth.v1.SignOutEverywhereRequest
@@ -1129,7 +1176,7 @@ export type SignOutEverywhereRequest = Message<"stoop.auth.v1.SignOutEverywhereR
  * Use `create(SignOutEverywhereRequestSchema)` to create a new message.
  */
 export const SignOutEverywhereRequestSchema: GenMessage<SignOutEverywhereRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 47);
+  messageDesc(file_stoop_auth_v1_auth, 49);
 
 /**
  * @generated from message stoop.auth.v1.SignOutEverywhereResponse
@@ -1155,7 +1202,7 @@ export type SignOutEverywhereResponse = Message<"stoop.auth.v1.SignOutEverywhere
  * Use `create(SignOutEverywhereResponseSchema)` to create a new message.
  */
 export const SignOutEverywhereResponseSchema: GenMessage<SignOutEverywhereResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 48);
+  messageDesc(file_stoop_auth_v1_auth, 50);
 
 /**
  * @generated from message stoop.auth.v1.ReauthenticateRequest
@@ -1172,7 +1219,7 @@ export type ReauthenticateRequest = Message<"stoop.auth.v1.ReauthenticateRequest
  * Use `create(ReauthenticateRequestSchema)` to create a new message.
  */
 export const ReauthenticateRequestSchema: GenMessage<ReauthenticateRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 49);
+  messageDesc(file_stoop_auth_v1_auth, 51);
 
 /**
  * @generated from message stoop.auth.v1.ReauthenticateResponse
@@ -1192,7 +1239,7 @@ export type ReauthenticateResponse = Message<"stoop.auth.v1.ReauthenticateRespon
  * Use `create(ReauthenticateResponseSchema)` to create a new message.
  */
 export const ReauthenticateResponseSchema: GenMessage<ReauthenticateResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 50);
+  messageDesc(file_stoop_auth_v1_auth, 52);
 
 /**
  * PersonalToken is one of a person's tokens, as its holder or an admin sees
@@ -1255,7 +1302,7 @@ export type PersonalToken = Message<"stoop.auth.v1.PersonalToken"> & {
  * Use `create(PersonalTokenSchema)` to create a new message.
  */
 export const PersonalTokenSchema: GenMessage<PersonalToken> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 51);
+  messageDesc(file_stoop_auth_v1_auth, 53);
 
 /**
  * @generated from message stoop.auth.v1.CreatePersonalTokenRequest
@@ -1289,7 +1336,7 @@ export type CreatePersonalTokenRequest = Message<"stoop.auth.v1.CreatePersonalTo
  * Use `create(CreatePersonalTokenRequestSchema)` to create a new message.
  */
 export const CreatePersonalTokenRequestSchema: GenMessage<CreatePersonalTokenRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 52);
+  messageDesc(file_stoop_auth_v1_auth, 54);
 
 /**
  * @generated from message stoop.auth.v1.CreatePersonalTokenResponse
@@ -1313,7 +1360,7 @@ export type CreatePersonalTokenResponse = Message<"stoop.auth.v1.CreatePersonalT
  * Use `create(CreatePersonalTokenResponseSchema)` to create a new message.
  */
 export const CreatePersonalTokenResponseSchema: GenMessage<CreatePersonalTokenResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 53);
+  messageDesc(file_stoop_auth_v1_auth, 55);
 
 /**
  * @generated from message stoop.auth.v1.ListPersonalTokensRequest
@@ -1326,7 +1373,7 @@ export type ListPersonalTokensRequest = Message<"stoop.auth.v1.ListPersonalToken
  * Use `create(ListPersonalTokensRequestSchema)` to create a new message.
  */
 export const ListPersonalTokensRequestSchema: GenMessage<ListPersonalTokensRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 54);
+  messageDesc(file_stoop_auth_v1_auth, 56);
 
 /**
  * @generated from message stoop.auth.v1.ListPersonalTokensResponse
@@ -1343,7 +1390,7 @@ export type ListPersonalTokensResponse = Message<"stoop.auth.v1.ListPersonalToke
  * Use `create(ListPersonalTokensResponseSchema)` to create a new message.
  */
 export const ListPersonalTokensResponseSchema: GenMessage<ListPersonalTokensResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 55);
+  messageDesc(file_stoop_auth_v1_auth, 57);
 
 /**
  * @generated from message stoop.auth.v1.RevokePersonalTokenRequest
@@ -1360,7 +1407,7 @@ export type RevokePersonalTokenRequest = Message<"stoop.auth.v1.RevokePersonalTo
  * Use `create(RevokePersonalTokenRequestSchema)` to create a new message.
  */
 export const RevokePersonalTokenRequestSchema: GenMessage<RevokePersonalTokenRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 56);
+  messageDesc(file_stoop_auth_v1_auth, 58);
 
 /**
  * @generated from message stoop.auth.v1.RevokePersonalTokenResponse
@@ -1373,7 +1420,7 @@ export type RevokePersonalTokenResponse = Message<"stoop.auth.v1.RevokePersonalT
  * Use `create(RevokePersonalTokenResponseSchema)` to create a new message.
  */
 export const RevokePersonalTokenResponseSchema: GenMessage<RevokePersonalTokenResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_auth_v1_auth, 57);
+  messageDesc(file_stoop_auth_v1_auth, 59);
 
 /**
  * InstanceRole is a user's server-level type. Admins operate the instance
@@ -1485,6 +1532,21 @@ export const AuthService: GenService<{
     methodKind: "unary";
     input: typeof ReportTimeZoneRequestSchema;
     output: typeof ReportTimeZoneResponseSchema;
+  },
+  /**
+   * AcceptTerms records that the caller accepted a version of the terms
+   * of use. The stored version only moves forward: accepting an older one
+   * than the account already has changes nothing, and accepting the same
+   * one again is harmless. The server refuses nothing on account of
+   * terms; the clients ask while the account's version is below their
+   * own. Refused for a bot, which never accepts terms.
+   *
+   * @generated from rpc stoop.auth.v1.AuthService.AcceptTerms
+   */
+  acceptTerms: {
+    methodKind: "unary";
+    input: typeof AcceptTermsRequestSchema;
+    output: typeof AcceptTermsResponseSchema;
   },
   /**
    * GetUserProfile is one person's public face, for their profile card.

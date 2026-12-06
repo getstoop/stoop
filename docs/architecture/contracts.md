@@ -43,12 +43,13 @@ or a token — unless it is listed as public below.
 
 | Procedure | Notes |
 | --------- | ----- |
-| `Register` | **Public.** Subject to the registration policy; may carry an invite code. Honours a session when one is present, which is how an admin creates accounts under a closed policy. |
+| `Register` | **Public.** Subject to the registration policy; may carry an invite code. Honours a session when one is present, which is how an admin creates accounts under a closed policy. After the first account, refused with `PermissionDenied` ("This server isn't accepting new accounts yet.") for everyone, an admin included, until the server has a contact. |
 | `Login` | **Public.** Username and password; rate-limited per client IP. |
 | `Logout` | Revokes the current session immediately. |
 | `GetMe` | The signed-in user, including instance role, and the instance and own-account permissions their credential covers. |
 | `UpdateProfile` | Display name, username, pronouns, bio, and the `show_local_time` switch. |
 | `ReportTimeZone` | A device's IANA zone, sent when it connects; stored on the account (`users.time_zone`), the latest report from any device winning, and nothing written when it is unchanged. Refused for an unknown zone and for bots. |
+| `AcceptTerms` | Records the terms version the caller accepted (`users.accepted_terms_version`, on `User` as `accepted_terms_version`). Only moves forward; needs `profile.manage`; refused below 1 and for bots. See [identity.md](identity.md#terms-of-use). |
 | `SetDoNotDisturb` | Turns do not disturb on, with an optional end in the future, or off. Stored on the account (`users.dnd`, `users.dnd_until`) and published to the person's own topic as `DoNotDisturbChanged`, so every device follows. Refused for bots. |
 | `GetUserProfile` | One account's public profile, with its `kind` (person or bot), when the account was created (unset once deleted), and its `time_zone` (empty while the person's `show_local_time` is off, and for a bot or a deleted account). Visible to any signed-in user. |
 | `ChangePassword` | Sets the first password or changes it. Needs a recent sign-in, not the current password (see [identity.md](identity.md#confirm-its-you)). |
@@ -104,8 +105,9 @@ people who joined.
 
 | Procedure | Notes |
 | --------- | ----- |
-| `GetInstanceStatus` | **Public.** What the setup and login screens need before anyone has an account: `needs_setup`, the registration and space-creation policies, the public URL invite links are built from, the login-provider summaries, whether the password form is offered, the server's name, description and icon file id, and the effective upload caps (so a client refuses an oversized file before sending it). |
-| `UpdateSettings` | Admins. Registration policy, space-creation policy, upload limit, storage quota, password sign-in, personal tokens, session lifetime, instance name, self-deletion, message and attachment retention, the webhook switches. |
+| `GetInstanceStatus` | **Public.** What the setup and login screens need before anyone has an account: `needs_setup`, the registration and space-creation policies, the public URL invite links are built from, the login-provider summaries, whether the password form is offered, the server's name, description and icon file id, and the effective upload caps (so a client refuses an oversized file before sending it). It does not carry the server's contact. |
+| `GetInstanceContact` | Any signed-in caller. The server's contact, an https link or one email address; empty while none is set. Never public. |
+| `UpdateSettings` | Admins. Registration policy, space-creation policy, upload limit, storage quota, password sign-in, personal tokens, session lifetime, instance name, description and contact, self-deletion, message and attachment retention, the webhook switches. |
 | `PreviewRetention` | Admins. How many messages or attachments a retention setting would delete, before it is saved. |
 | `ListUsers`, `SetUserRole`, `SetUserActive`, `ResetUserPassword`, `RenameUser`, `SetUsernameFrozen`, `ClearUserProfile` | Admins. The user administration tab; each is backed by the `UserAdmin` port into auth. Each user carries its `kind` and whether it is the `owner`; a password reset or a username freeze on a bot is refused, and demoting, deactivating or resetting the owner is refused. `RenameUser` and `ClearUserProfile` need the caller to outrank the account: the owner over admins, admins over members. |
 | `TransferOwnership` | The owner only, to an active admin. See [identity.md](identity.md#the-server-owner). |

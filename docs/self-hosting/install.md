@@ -19,7 +19,10 @@ newer (`docker compose version`).
 
 Open http://localhost:8080. A fresh instance walks you through setup: create
 the admin account (the first account operates the server), create your first
-space, and copy an invite link for your people. Later, the Invite button in a
+space, say how members can reach you (a link or an email address; nobody
+else can join until the server has one, see
+[Who can create accounts](accounts-and-security.md#who-can-create-accounts)),
+and copy an invite link for your people. Later, the Invite button in a
 space's header makes more.
 
 `docker compose ps` shows `stoop` as healthy once it has migrated the

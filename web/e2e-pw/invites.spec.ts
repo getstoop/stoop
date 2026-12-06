@@ -4,6 +4,7 @@ import {
   COMPOSER,
   expect,
   pastGate,
+  pastTerms,
   skipReachability,
   test,
 } from "./lib";
@@ -63,6 +64,7 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   await A.locator('button[type="submit"]').click();
   await skipReachability(A);
   await A.getByRole("button", { name: `Go to First ${suffix}` }).click();
+  await pastTerms(A);
   await expect(A, "A completes setup and lands in a space").toHaveURL(
     /\/s\/[^/]+\/c\/[^/]+$/,
   );
@@ -288,6 +290,7 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
     (await registered).postDataJSON().inviteCode,
     "the link's code is still redeemed on register, unshown",
   ).toBe(code);
+  await pastTerms(B);
   await expect
     .poll(() => B.evaluate(() => localStorage.getItem("stoop.hasAccount")), {
       message: "a successful login marks this browser as having an account",

@@ -18,7 +18,9 @@ import SwipeToRemove from "./SwipeToRemove";
 
 // Every server on this phone. A tap opens one on its Spaces tab, or its
 // sign-in if that has ended; a swipe left or a long press offers Remove,
-// on the current server too, where it is the same as signing out.
+// on the current server too, where it is the same as signing out. The
+// long press's menu also opens Server info (/server-info/<id>), as does
+// the row's own action for a screen reader.
 export default function ServersSection({
   current,
   waiting,
@@ -61,6 +63,24 @@ export default function ServersSection({
   // modal goes with it (as the Messages tab holds its own).
   const menuOpen = useRef(false);
   const unsaid = useRef<string | null>(null);
+
+  // Server info is about the server pressed, which need not be this one.
+  // From the menu it opens when the sheet has gone (closeMenu), as a
+  // channel's About does; from a screen reader's action on the row, at
+  // once.
+  const infoNext = useRef<string | null>(null);
+  const openInfo = (id: string) =>
+    pushOnce(() => router.push({ pathname: "/server-info/[id]", params: { id } }));
+  const info = (server: SavedServer) => {
+    if (menuOpen.current) {
+      infoNext.current = server.id;
+      return;
+    }
+    openRow.current?.close();
+    openRow.current = null;
+    openInfo(server.id);
+  };
+
   const remove = (server: SavedServer) => {
     leave(server).catch(() => {
       const title = `Couldn't remove ${server.name}`;
@@ -74,6 +94,7 @@ export default function ServersSection({
     openRow.current = null;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     menuOpen.current = true;
+    infoNext.current = null;
     setMenuFor(server);
   };
   const closeMenu = () => {
@@ -82,6 +103,9 @@ export default function ServersSection({
     const held = unsaid.current;
     unsaid.current = null;
     if (held) Alert.alert(held);
+    const next = infoNext.current;
+    infoNext.current = null;
+    if (next) openInfo(next);
   };
 
   return (
@@ -100,6 +124,7 @@ export default function ServersSection({
             divided={index > 0}
             onPress={() => open(server)}
             onLongPress={() => openMenu(server)}
+            onInfo={() => info(server)}
             onRemove={() => confirmRemove(server, () => remove(server))}
           />
         </SwipeToRemove>
@@ -117,6 +142,7 @@ export default function ServersSection({
           server={menuFor}
           current={menuFor.id === current.id}
           waiting={waiting[menuFor.id]}
+          onInfo={() => info(menuFor)}
           onRemove={() => remove(menuFor)}
           onClose={closeMenu}
         />

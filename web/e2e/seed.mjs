@@ -31,6 +31,12 @@ async function rpc(proc, body, token) {
   return out;
 }
 
+// Seeded people accept the terms (STOOP-628) at a version above any the
+// apps bundle, so a client's terms gate never stops a spec.
+async function acceptTerms(token) {
+  await rpc("auth.v1.AuthService/AcceptTerms", { version: 1000000 }, token);
+}
+
 // Registers the cast (the first account becomes the server admin), makes
 // one space owned by the first, renames its default channel and adds the
 // rest. Returns the tokens and ids the spec needs, plus the suffix that
@@ -64,6 +70,16 @@ export async function seed({
     });
     tokens[users[i]] = login.token;
     ids[users[i]] = login.user.id;
+    await acceptTerms(login.token);
+    // Until the server has a contact, the first account is the only one
+    // it will create.
+    if (i === 0) {
+      await rpc(
+        "instance.v1.InstanceService/UpdateSettings",
+        { instanceContact: "admin@stoop.test" },
+        login.token,
+      );
+    }
   }
   const owner = tokens[users[0]];
   const { space: made, defaultChannel } = await rpc(
