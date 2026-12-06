@@ -30,8 +30,11 @@ function transport(origin: string, token?: string) {
   });
 }
 
-export function instanceClient(origin: string): Client<typeof InstanceService> {
-  return createClient(InstanceService, transport(origin));
+// Without a token for what the server tells anyone (its status, read
+// before sign-in); with one for what it tells only an account
+// (GetInstanceContact, api/contact.ts).
+export function instanceClient(origin: string, token?: string): Client<typeof InstanceService> {
+  return createClient(InstanceService, transport(origin, token));
 }
 
 export function authClient(origin: string, token?: string): Client<typeof AuthService> {

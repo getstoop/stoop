@@ -15,6 +15,9 @@ service InstanceService {
   // GetInstanceStatus is public (no session required): the web app calls it
   // before login to decide what to show.
   rpc GetInstanceStatus(GetInstanceStatusRequest) returns (GetInstanceStatusResponse) {}
+  // GetInstanceContact returns how to reach whoever runs this server. Any
+  // signed-in caller; it is not part of the public status.
+  rpc GetInstanceContact(GetInstanceContactRequest) returns (GetInstanceContactResponse) {}
   // UpdateSettings changes runtime settings. Instance admins only.
   rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse) {}
   // PreviewRetention counts what the retention settings would delete now,
@@ -261,6 +264,20 @@ message UpdateSettingsRequest {
   // it. Refused with a control character or a text direction override, or
   // with no visible character.
   optional string instance_description = 18;
+  // How to reach whoever runs this server: a link that starts with
+  // https://, or one email address. One line, trimmed, at most 500
+  // characters. Once one is saved it can be changed but not emptied.
+  // While none is saved, only the first account can be created. Read
+  // back by GetInstanceContact, never by GetInstanceStatus.
+  optional string instance_contact = 19;
+}
+
+message GetInstanceContactRequest {}
+
+message GetInstanceContactResponse {
+  // The saved contact, an https link or an email address; empty when the
+  // server has none yet.
+  string contact = 1;
 }
 
 message PreviewRetentionRequest {

@@ -121,15 +121,16 @@ func toProtoUser(u dbgen.User) *authv1.User {
 		Role:         toProtoRole(authctx.Role(u.Role)),
 		AvatarFileId: deref(u.AvatarFileID),
 		// A provider-created account has no password until it sets one.
-		HasPassword:     u.PasswordHash != nil,
-		UsernamePending: u.UsernamePending,
-		UsernameFrozen:  u.UsernameFrozen,
-		Pronouns:        u.Pronouns,
-		Bio:             u.Bio,
-		Kind:            accesswire.KindToProto(authctx.IdentityKind(u.Kind)),
-		Dnd:             dnd,
-		DndUntil:        pbtime.OrNil(dndUntil),
-		ShowLocalTime:   u.ShowLocalTime,
+		HasPassword:          u.PasswordHash != nil,
+		UsernamePending:      u.UsernamePending,
+		UsernameFrozen:       u.UsernameFrozen,
+		Pronouns:             u.Pronouns,
+		Bio:                  u.Bio,
+		Kind:                 accesswire.KindToProto(authctx.IdentityKind(u.Kind)),
+		Dnd:                  dnd,
+		DndUntil:             pbtime.OrNil(dndUntil),
+		ShowLocalTime:        u.ShowLocalTime,
+		AcceptedTermsVersion: u.AcceptedTermsVersion,
 	}
 }
 

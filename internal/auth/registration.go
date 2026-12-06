@@ -48,6 +48,54 @@ type InviteRedeemer interface {
 	RedeemInvite(ctx context.Context, code, userID string) (spaceID string, err error)
 }
 
+// ServerContact is auth's port for the instance's contact setting; backed
+// by the instance module, wired in internal/app.
+type ServerContact interface {
+	// ServerContact is how to reach whoever runs the server, or empty
+	// while none is set.
+	ServerContact(ctx context.Context) (string, error)
+}
+
+// UseServerContact wires the contact port. Set once at startup; without
+// it accounts are created whether or not the server has a contact.
+func (s *Service) UseServerContact(contact ServerContact) { s.contact = contact }
+
+// errNoServerContact refuses a new account while the server has no
+// contact. It says nothing of why: the person joining can do nothing about
+// it.
+var errNoServerContact = errors.New("This server isn't accepting new accounts yet.")
+
+// hasServerContact reports whether accounts after the first may be
+// created: the server has a contact, or no port is wired.
+func (s *Service) hasServerContact(ctx context.Context) (bool, error) {
+	if s.contact == nil {
+		return true, nil
+	}
+	contact, err := s.contact.ServerContact(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read server contact: %w", err)
+	}
+	return contact != "", nil
+}
+
+// requireServerContact refuses an account after the first while the
+// server has no contact, whoever asks, an admin included. Register and
+// registerSocial call it before doing any work; createAccount decides
+// again under its lock.
+func (s *Service) requireServerContact(ctx context.Context, existingUsers int64) error {
+	if existingUsers == 0 {
+		return nil
+	}
+	allowed, err := s.hasServerContact(ctx)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return connect.NewError(connect.CodePermissionDenied, errNoServerContact)
+	}
+	return nil
+}
+
 // UseRegistrationPorts wires the policy and invite ports. Set once at
 // startup; without them registration behaves as "open" with no invites.
 func (s *Service) UseRegistrationPorts(policy RegistrationPolicy, invites InviteRedeemer) {
@@ -130,6 +178,9 @@ func (s *Service) Register(ctx context.Context, req *connect.Request[authv1.Regi
 	if err != nil {
 		return nil, fmt.Errorf("count users: %w", err)
 	}
+	if err := s.requireServerContact(ctx, existing); err != nil {
+		return nil, err
+	}
 	inviteRequired, err := s.checkRegistrationAllowed(ctx, inviteCode, existing)
 	if err != nil {
 		return nil, err
@@ -194,8 +245,16 @@ type identitySeed struct {
 // createAccount inserts the user (and optional identity) in one
 // transaction. The first account on a fresh instance becomes the admin:
 // the count and insert run under an advisory lock so two simultaneous
-// first registrations can't both observe an empty table.
+// first registrations can't both observe an empty table. Every account
+// after the first is refused while the server has no contact, decided on
+// the same count, so the first account is never refused and a second
+// never slips through as one.
 func (s *Service) createAccount(ctx context.Context, params createAccountParams) (dbgen.User, error) {
+	// Read before the transaction, which holds a connection: a contact
+	// can be set but never removed, so an answer of "set" cannot go stale.
+	// A failed read matters only once the count says this is not the
+	// first account, which needs no contact.
+	hasContact, contactErr := s.hasServerContact(ctx)
 	id := rowid.New()
 	var user dbgen.User
 	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
@@ -205,6 +264,12 @@ func (s *Service) createAccount(ctx context.Context, params createAccountParams)
 		underLock, err := qtx.CountUsers(ctx)
 		if err != nil {
 			return fmt.Errorf("count users: %w", err)
+		}
+		if underLock > 0 && contactErr != nil {
+			return contactErr
+		}
+		if underLock > 0 && !hasContact {
+			return connect.NewError(connect.CodePermissionDenied, errNoServerContact)
 		}
 		role := authctx.RoleMember
 		if underLock == 0 {

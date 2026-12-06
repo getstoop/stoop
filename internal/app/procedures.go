@@ -40,6 +40,7 @@ var procedures = map[string]authctx.Rule{
 	authv1connect.AuthServiceUpdateProfileProcedure:           needs(authctx.ProfileManage),
 	authv1connect.AuthServiceSetDoNotDisturbProcedure:         needs(authctx.ProfileManage),
 	authv1connect.AuthServiceReportTimeZoneProcedure:          needs(authctx.ProfileManage),
+	authv1connect.AuthServiceAcceptTermsProcedure:             needs(authctx.ProfileManage),
 	authv1connect.AuthServiceChangePasswordProcedure:          needs(authctx.AccountSecurity),
 	authv1connect.AuthServiceRequestEmailChangeProcedure:      needs(authctx.AccountSecurity),
 	authv1connect.AuthServiceResendEmailConfirmationProcedure: needs(authctx.AccountSecurity),
@@ -61,6 +62,7 @@ var procedures = map[string]authctx.Rule{
 
 	// The setup and login screens need it before anyone has an account.
 	instancev1connect.InstanceServiceGetInstanceStatusProcedure:    public,
+	instancev1connect.InstanceServiceGetInstanceContactProcedure:   anyCaller,
 	instancev1connect.InstanceServiceGetBuildInfoProcedure:         needs(authctx.InstanceRead),
 	instancev1connect.InstanceServiceGetUpdateProcedure:            needs(authctx.InstanceRead),
 	instancev1connect.InstanceServiceListUsersProcedure:            needs(authctx.InstanceRead),

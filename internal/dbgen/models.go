@@ -444,29 +444,30 @@ type ThreadRead struct {
 }
 
 type User struct {
-	ID               string
-	Username         string
-	DisplayName      string
-	PasswordHash     *string
-	CreatedAt        time.Time
-	Role             string
-	DeactivatedAt    *time.Time
-	AvatarFileID     *string
-	UsernamePending  bool
-	UsernameFrozen   bool
-	Pronouns         string
-	Bio              string
-	Kind             string
-	Dnd              bool
-	DndUntil         *time.Time
-	DeletedAt        *time.Time
-	IsOwner          bool
-	Email            *string
-	EmailConfirmedAt *time.Time
-	PendingEmail     *string
-	PendingEmailAt   *time.Time
-	TimeZone         string
-	ShowLocalTime    bool
+	ID                   string
+	Username             string
+	DisplayName          string
+	PasswordHash         *string
+	CreatedAt            time.Time
+	Role                 string
+	DeactivatedAt        *time.Time
+	AvatarFileID         *string
+	UsernamePending      bool
+	UsernameFrozen       bool
+	Pronouns             string
+	Bio                  string
+	Kind                 string
+	Dnd                  bool
+	DndUntil             *time.Time
+	DeletedAt            *time.Time
+	IsOwner              bool
+	Email                *string
+	EmailConfirmedAt     *time.Time
+	PendingEmail         *string
+	PendingEmailAt       *time.Time
+	TimeZone             string
+	ShowLocalTime        bool
+	AcceptedTermsVersion int32
 }
 
 type UserBlock struct {

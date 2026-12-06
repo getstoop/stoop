@@ -204,7 +204,7 @@ func (s *Service) SaveSettings(ctx context.Context, msg *instancev1.UpdateSettin
 	// save changes nothing. The first refusal in this order is reported.
 	save := &settingSave{}
 	for _, stage := range []func(context.Context, *instancev1.UpdateSettingsRequest, *settingSave) error{
-		stageSessionLifetime, stageRetention, stageInstanceName, stageInstanceDescription,
+		stageSessionLifetime, stageRetention, stageInstanceName, stageInstanceDescription, s.stageInstanceContact,
 		stageRegistrationPolicy,
 		stageSpaceCreation, s.stageStorageLimits, s.stagePasswordSignIn, stagePersonalTokens,
 		stageWebhooks, stageSelfDeletion, stageLinkPreviews,

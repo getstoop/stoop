@@ -652,6 +652,11 @@
     border-top: 1px solid var(--border);
   }
 
+  /* The terms gate's box takes all the height the stacked panel has. */
+  .terms-gate > .terms-box {
+    max-height: none;
+  }
+
   /* Setup: the left pane scrolls away with the page, and the step list
      gives way to a "Step 2 of 7" line over the step. */
   .front-door-plate:has(.setup-aside) {

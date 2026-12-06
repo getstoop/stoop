@@ -35,6 +35,33 @@ a provider claim that its owner hasn't confirmed, so the client can nudge
 them once. `username_frozen` is an admin lock on self-service renames,
 for after an offensive handle has been cleaned up; admin renames bypass it.
 
+### No new accounts without a contact
+
+Until the server has a contact (the `instance_contact` setting, an https
+link or an email address: [permissions.md](permissions.md)), the first
+account is the only one it creates. Every other person account is refused,
+whichever way it arrives: `Register` with or without an invite, an admin
+creating one, a first sign-in through a login provider. The refusal is
+`PermissionDenied` with "This server isn't accepting new accounts yet."
+(`/login?error=not_yet` from a provider sign-in), the same words whatever
+the registration policy or the invite, and it says nothing of why: the
+person joining can do nothing about it. It comes before the policy and the
+invite are looked at, so a refused sign-up spends no invite.
+
+The check sits in `createAccount`, which every person account goes
+through, and asks the instance module through the consumer-owned
+`auth.ServerContact` port. It is decided on the count of accounts taken
+under the same advisory lock that makes the first account the admin, so
+the first account is never refused and a second cannot slip in as one.
+`Register` and the provider callback ask once earlier too, to refuse
+before hashing a password or deriving a handle.
+
+Accounts that exist, sign-in, and bots are not affected. A contact can be
+changed but never removed, so the rule cannot come back once it is met.
+The contact is for the people on the server: `GetInstanceContact` returns
+it to any signed-in caller, and the public `GetInstanceStatus` does not
+carry it.
+
 ### The server owner
 
 One account owns the server: `users.is_owner`, set on the first account in
@@ -152,6 +179,25 @@ next fetches that profile. That is when they come back to the window or
 tab, open the page again, or reconnect, once their copy is more than 30
 seconds old (the query cache's defaults and the profile query's stale
 time).
+
+### Terms of use
+
+The server records which version of the terms of use each account
+accepted; the clients decide when to ask. `users.accepted_terms_version`
+starts at 0 (none accepted) and reaches the person as
+`User.accepted_terms_version` on `GetMe` and `Login`.
+`AuthService.AcceptTerms(version)` sets it to the larger of the stored
+version and the one sent, so it only moves forward and a repeat is
+harmless; a version below 1 is refused. It needs `profile.manage`, like
+the other writes to a person's own account, so a session covers it and a
+narrower personal token does not; a bot is refused, since a bot never
+accepts terms. The server refuses
+nothing on account of terms: posting, bots and personal tokens work the
+same whatever the version. The web app's gate, and the file that holds
+the terms and their version, are in
+[web.md](web.md#the-terms-gate). The test seeds (`web/e2e/seed.mjs`, which the
+mobile seed uses, and `scripts/dev-reset.mjs`) accept a very large
+version for every seeded person.
 
 ### Email address
 
@@ -512,7 +558,8 @@ identities link by subject, a rename breaks nothing.
 reaching auth through the consumer-owned `auth.ProviderSource` port. The
 registration policy and invites apply to a provider sign-up through exactly
 the same ports as `Register` does, so there is no second policy path to
-keep in sync.
+keep in sync. So does the rule that a server with no contact creates no
+accounts after the first ([above](#no-new-accounts-without-a-contact)).
 
 **The redirect URI is always built from the effective public URL, never the
 request `Host`.** A redirect URI derived from an attacker-controlled header
@@ -608,7 +655,8 @@ must be the origin the person added, as in the shell.
 
 Password sign-in on the phone is `Login`, whose response carries the
 token for bearer clients; a new account is `Register` and then `Login`,
-since `Register` sets only a cookie.
+since `Register` signs no one in: it returns neither a token nor a
+cookie.
 
 Signing in to a server already saved replaces its session, whichever
 account it is. Once the new token is kept, the app sends `Logout` with the
