@@ -164,7 +164,7 @@ func (s *Service) DeleteThread(ctx context.Context, req *connect.Request[chatv1.
 	var pinRows []removedRow
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		var err error
-		rootSeq, pinRows, err = tombstoneThread(ctx, qtx, channel.ID, root)
+		rootSeq, pinRows, err = tombstoneThread(ctx, qtx, channel.ID, root, authctx.UserID(ctx))
 		return err
 	})
 	if err != nil {

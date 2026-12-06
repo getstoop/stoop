@@ -15,7 +15,8 @@ import (
 // (the longest-serving instance admin) when it has none; then they leave
 // every space, and the spaces left are returned for AnnounceDeparture.
 // Conversations are left as they are: a deleted person's messages stay,
-// and so does the other side's view of them.
+// and so does the other side's view of them. The reports they filed are
+// deleted; the cases stay (reports.go).
 func (s *Service) RemovePerson(ctx context.Context, userID, fallbackOwnerID string) ([]string, error) {
 	owned, err := s.q.ListOwnedSpaceIDs(ctx, userID)
 	if err != nil {
@@ -54,6 +55,12 @@ func (s *Service) RemovePerson(ctx context.Context, userID, fallbackOwnerID stri
 		// clients correct it through the profile once AnnounceDeparture
 		// has them refetch it.
 		s.announceLeftChannels(ctx, userID, left)
+	}
+	// Once they are out of every space and can file no more. On a
+	// failure the spaces hear of the leave, as above.
+	if err := s.q.DeleteMessageReportFilingsBy(ctx, userID); err != nil {
+		s.AnnounceDeparture(ctx, userID, spaces)
+		return nil, fmt.Errorf("delete report filings: %w", err)
 	}
 	return spaces, nil
 }

@@ -10,6 +10,7 @@ import "stoop/chat/v1/invite.proto";
 import "stoop/chat/v1/member.proto";
 import "stoop/chat/v1/message.proto";
 import "stoop/chat/v1/pin.proto";
+import "stoop/chat/v1/report.proto";
 import "stoop/chat/v1/activity.proto";
 import "stoop/chat/v1/space.proto";
 
@@ -238,6 +239,27 @@ service ChatService {
   // MarkActivityRead marks the given activity items (or all of them)
   // read and returns the new unread count.
   rpc MarkActivityRead(MarkActivityReadRequest) returns (MarkActivityReadResponse) {}
+  // ReportMessage reports a message in a space's channel to the space's
+  // moderators, with a reason and an optional note. Whoever can read the
+  // channel may, in a private channel too; the moderators are then shown
+  // a copy of that one message. Refused for the caller's own message, a
+  // direct message, a system message other than a poll, and a deleted
+  // message. Reporting the same message again succeeds and changes
+  // nothing, and the answer never says whether anyone else reported it.
+  // At most 10 an hour per person: 10 at once, then one more every 6
+  // minutes.
+  rpc ReportMessage(ReportMessageRequest) returns (ReportMessageResponse) {}
+  // ListMessageReports is a space's cases, newest first, open or closed.
+  // Requires messages.moderate. Cases about the caller's own messages
+  // are left out.
+  rpc ListMessageReports(ListMessageReportsRequest) returns (ListMessageReportsResponse) {}
+  // ResolveMessageReport closes a case: remove deletes the message, as
+  // DeleteMessage would but without the moderator having to be in a
+  // private channel, and dismiss leaves it. Requires messages.moderate
+  // in the case's space; without it, and for a case about the caller's
+  // own message, the case is not found. Closing a closed case succeeds
+  // and changes nothing.
+  rpc ResolveMessageReport(ResolveMessageReportRequest) returns (ResolveMessageReportResponse) {}
 }
 
 message CreateSpaceRequest {
@@ -1052,3 +1074,37 @@ message ListDirectMessageCandidatesRequest {}
 message ListDirectMessageCandidatesResponse {
   repeated MessageAuthor users = 1;
 }
+
+message ReportMessageRequest {
+  string message_id = 1;
+  // One of the listed reasons; UNSPECIFIED is refused.
+  ReportReason reason = 2;
+  // Optional, at most 500 characters.
+  string note = 3;
+}
+
+message ReportMessageResponse {}
+
+message ListMessageReportsRequest {
+  string space_id = 1;
+  // False lists the open cases; true the closed ones, removed and
+  // dismissed together.
+  bool closed = 2;
+  // Return cases strictly older than this id. Empty means newest.
+  string before_id = 3;
+  // Max to return; server clamps to [1, 100]. 0 means default (50).
+  int32 limit = 4;
+}
+
+message ListMessageReportsResponse {
+  // Ordered newest → oldest, by when the case opened.
+  repeated MessageReport reports = 1;
+}
+
+message ResolveMessageReportRequest {
+  string report_id = 1;
+  // REMOVE or DISMISS; UNSPECIFIED is refused.
+  MessageReportOutcome outcome = 2;
+}
+
+message ResolveMessageReportResponse {}

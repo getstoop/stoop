@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
+	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/dbgen"
 	"github.com/getstoop/stoop/internal/events"
 )
@@ -98,55 +99,79 @@ func (s *Service) publishRemoved(ctx context.Context, channel dbgen.Channel, row
 	}
 }
 
+// tombstoned is what deleting one message did, for the events that follow
+// the commit: its position, whether a root is kept as a placeholder (its
+// thread has live replies), what a reply's delete did to its thread, and
+// the rows about a top-level message that went with it.
+type tombstoned struct {
+	seq         int64
+	placeholder bool
+	reply       replyTombstone
+	about       []removedRow
+}
+
 // tombstoneMessage deletes one message, in the channel's transaction, and
-// tells the channel what the old client expects: message_deleted where
-// the row vanished, message_updated for a root kept as a placeholder, and
-// thread_changed when a reply's root keeps its summary; then
-// message_deleted for the rows about a top-level message (its pin rows,
-// a poll's closing row). The files go through the port once the
-// transaction has committed.
+// tells the channel (publishTombstone). The files go through the port
+// once the transaction has committed.
 func (s *Service) tombstoneMessage(ctx context.Context, msg messageRow, channel dbgen.Channel) error {
 	fileIDs, err := s.q.ListAttachmentFileIDsForMessage(ctx, msg.ID)
 	if err != nil {
 		return fmt.Errorf("list attachments: %w", err)
 	}
-	var (
-		seq         int64 // the tombstone's position
-		placeholder bool  // a root kept, since its thread has live replies
-		reply       replyTombstone
-		about       []removedRow
-	)
+	var done tombstoned
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		if _, err := qtx.LockChannel(ctx, channel.ID); err != nil {
 			return fmt.Errorf("lock channel: %w", err)
 		}
 		var err error
-		if msg.ThreadRootID == nil {
-			seq, placeholder, about, err = tombstoneTopLevel(ctx, qtx, channel.ID, msg.ID)
-			return err
-		}
-		reply, err = tombstoneReply(ctx, qtx, channel.ID, msg)
-		seq = reply.seq
+		done, err = tombstoneLocked(ctx, qtx, msg, authctx.UserID(ctx))
 		return err
 	})
 	if err != nil {
 		return err
 	}
 	s.deleteMessageFiles(ctx, fileIDs)
+	s.publishTombstone(ctx, msg, channel, done)
+	return nil
+}
 
+// tombstoneLocked deletes one message inside a transaction that already
+// holds the channel row, and closes an open report of it as removed by
+// deletedBy (reports.go).
+func tombstoneLocked(ctx context.Context, qtx *dbgen.Queries, msg messageRow, deletedBy string) (tombstoned, error) {
+	var done tombstoned
+	var err error
 	if msg.ThreadRootID == nil {
-		s.publishTopLevelDelete(ctx, channel, msg.ID, seq, placeholder)
-		s.publishRemoved(ctx, channel, about)
-		return nil
+		done.seq, done.placeholder, done.about, err = tombstoneTopLevel(ctx, qtx, msg.ChannelID, msg.ID)
+	} else {
+		done.reply, err = tombstoneReply(ctx, qtx, msg.ChannelID, msg)
+		done.seq = done.reply.seq
+	}
+	if err != nil {
+		return done, err
+	}
+	return done, closeReportsOfDeleted(ctx, qtx, []string{msg.ID}, deletedBy)
+}
+
+// publishTombstone tells the channel what the old client expects of a
+// delete: message_deleted where the row vanished, message_updated for a
+// root kept as a placeholder, and thread_changed when a reply's root
+// keeps its summary; then message_deleted for the rows about a top-level
+// message (its pin rows, a poll's closing row).
+func (s *Service) publishTombstone(ctx context.Context, msg messageRow, channel dbgen.Channel, done tombstoned) {
+	if msg.ThreadRootID == nil {
+		s.publishTopLevelDelete(ctx, channel, msg.ID, done.seq, done.placeholder)
+		s.publishRemoved(ctx, channel, done.about)
+		return
 	}
 	rootID := *msg.ThreadRootID
-	s.publishChannel(ctx, channel, messageDeleted(msg.ID, channel, rootID, seq))
+	reply := done.reply
+	s.publishChannel(ctx, channel, messageDeleted(msg.ID, channel, rootID, done.seq))
 	if reply.rootGone {
 		s.publishChannel(ctx, channel, messageDeleted(rootID, channel, "", reply.rootSeq))
 	} else if ev := s.threadChanged(ctx, channel, rootID, reply.thread, reply.rootSeq); ev != nil {
 		s.publishChannel(ctx, channel, ev)
 	}
-	return nil
 }
 
 // publishTopLevelDelete is message_deleted for a top-level row that
@@ -267,9 +292,10 @@ func hideRoot(ctx context.Context, qtx *dbgen.Queries, channelID, rootID string)
 // then the root, each with its own seq, then the root's pin rows, the
 // summary dropped, the thread's viewer rows gone. A root that is a
 // placeholder already is only stamped, since it vanishes; its pin rows
-// usually went when it became one, and any still live go now. It returns
-// the root's position and the pin rows.
-func tombstoneThread(ctx context.Context, qtx *dbgen.Queries, channelID string, root messageRow) (int64, []removedRow, error) {
+// usually went when it became one, and any still live go now. Open
+// reports of the rows close as removed by deletedBy. It returns the
+// root's position and the pin rows.
+func tombstoneThread(ctx context.Context, qtx *dbgen.Queries, channelID string, root messageRow, deletedBy string) (int64, []removedRow, error) {
 	if _, err := qtx.LockChannel(ctx, channelID); err != nil {
 		return 0, nil, fmt.Errorf("lock channel: %w", err)
 	}
@@ -292,6 +318,9 @@ func tombstoneThread(ctx context.Context, qtx *dbgen.Queries, channelID string, 
 		rootSeq, err = stampMessage(ctx, qtx, channelID, root.ID)
 	}
 	if err != nil {
+		return 0, nil, err
+	}
+	if err := closeReportsOfDeleted(ctx, qtx, append(replies, root.ID), deletedBy); err != nil {
 		return 0, nil, err
 	}
 	pinRows, err := removeRowsAbout(ctx, qtx, channelID, root.ID)

@@ -125,6 +125,7 @@ type Service struct {
 	rooms    VoiceRooms
 
 	searchThrottle Throttle
+	reportThrottle Throttle
 
 	unfurler      Unfurler
 	previewImages PreviewImages
