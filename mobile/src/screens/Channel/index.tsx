@@ -4,7 +4,13 @@ import { channelItems } from "@stoop/core/channelLog";
 import type { CommandName } from "@stoop/core/commands";
 import { type GroupedRow, groupedRows } from "@stoop/core/grouping";
 import { withoutHiddenSystemRows } from "@stoop/core/systemMessages";
-import { canDeleteAnyMessage, canManageChannels, canPost, canStartThreads } from "@stoop/core/permissions";
+import {
+  canDeleteAnyMessage,
+  canManageChannels,
+  canPost,
+  canReportMessage,
+  canStartThreads,
+} from "@stoop/core/permissions";
 import type { PollRequest } from "@stoop/core/pollForm";
 import { isPollRow, pollPermissions } from "@stoop/core/polls";
 import { type ReminderRequest, reminderPlace, reminderSetText } from "@stoop/core/reminderForm";
@@ -672,6 +678,12 @@ export default function Channel({
   const pollMay = menuMessage
     ? pollPermissions({ message: menuMessage, myUserId, inSpace: !!space, canModerate: moderates, canPin: pins })
     : undefined;
+  // Report message on someone else's message or poll in a space, as web
+  // decides it.
+  const report =
+    menuMessage && space && canReportMessage(menuMessage, { id: myUserId }, channel)
+      ? { spaceName: space.name, onSent: actions.reportSent, onLateFailure: actions.reportFailedLate }
+      : undefined;
 
   return (
     <View style={styles.screen}>
@@ -862,6 +874,7 @@ export default function Channel({
             onPin={pollMay.pin ? () => actions.togglePin(menuMessage) : undefined}
             onClosePoll={pollMay.close ? () => polls.close(menuMessage) : undefined}
             onDelete={pollMay.delete ? () => polls.deletePoll(menuMessage) : undefined}
+            report={report}
             onClose={actions.closeMenu}
           />
         ) : menuMessage && isReminderRow(menuMessage) ? (
@@ -910,6 +923,7 @@ export default function Channel({
             onQuote={posting ? () => actions.quote(menuMessage) : undefined}
             onEdit={posting ? () => actions.startEdit(menuMessage) : undefined}
             onDelete={() => actions.deleteMessage(menuMessage)}
+            report={report}
             onClose={actions.closeMenu}
           />
         ) : null}

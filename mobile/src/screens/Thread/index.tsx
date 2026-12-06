@@ -1,7 +1,7 @@
 import { headerPlace } from "@stoop/core/channelHeader";
 import { isShown, threadItems } from "@stoop/core/channelLog";
 import { firstUnreadReplyId, type GroupedRow, threadRows } from "@stoop/core/grouping";
-import { canDeleteAnyMessage } from "@stoop/core/permissions";
+import { canDeleteAnyMessage, canReportMessage } from "@stoop/core/permissions";
 import { threadRepliesClosed } from "@stoop/core/threadReplies";
 import { useIsFocused, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -486,6 +486,11 @@ export default function Thread({
             onEdit={closed ? undefined : () => actions.startEdit(menuMessage)}
             onDelete={() => actions.deleteMessage(menuMessage)}
             onDeleteThread={mayDeleteThread({ message: menuMessage, rootId, space }) ? deleteThread : undefined}
+            report={
+              space && canReportMessage(menuMessage, { id: myUserId }, channel)
+                ? { spaceName: space.name, onSent: actions.reportSent, onLateFailure: actions.reportFailedLate }
+                : undefined
+            }
             onClose={actions.closeMenu}
           />
         )}
