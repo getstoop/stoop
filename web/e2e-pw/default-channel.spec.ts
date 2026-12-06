@@ -5,6 +5,7 @@ import {
   expect,
   hasVoice,
   pastGate,
+  pastTerms,
   seed,
   signIn,
   test,
@@ -48,6 +49,7 @@ test("the channel a space opens in", async ({ browser, request }) => {
     await p.getByLabel("Password", { exact: true }).fill(password);
     await p.getByLabel("Confirm password").fill(password);
     await p.locator('button[type="submit"]').click();
+    await pastTerms(p);
     await p.locator(".composer .rich-editor-content").waitFor();
   };
 
