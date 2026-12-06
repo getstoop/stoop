@@ -6,7 +6,6 @@ import { FrontDoor } from "../../components/FrontDoor";
 import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
 import { AccountStep } from "./AccountStep";
 import { AddressStep } from "./AddressStep";
-import { ContactStep } from "./ContactStep";
 import { EmailStep } from "./EmailStep";
 import { InviteStep } from "./InviteStep";
 import { clearProgress, loadProgress, saveProgress } from "./progress";
@@ -178,12 +177,6 @@ export function SetupPage() {
                 onDone={() => mark("email", "done")}
                 onBack={goBack}
                 onLater={() => mark("email", "skipped")}
-              />
-            )}
-            {current.id === "contact" && (
-              <ContactStep
-                onDone={() => mark("contact", "done")}
-                onBack={goBack}
               />
             )}
             {current.id === "invite" && (

@@ -96,36 +96,7 @@ describe("nextStep", () => {
           email: "skipped",
         },
       }).id,
-    ).toBe("contact");
-    expect(
-      nextStep(STEPS, {
-        steps: {
-          account: "done",
-          space: "done",
-          remote: "skipped",
-          address: "done",
-          voice: "skipped",
-          email: "skipped",
-          contact: "done",
-        },
-      }).id,
     ).toBe("invite");
-  });
-
-  it("has the contact to do after a record saved before it existed", () => {
-    const saved = parseProgress(
-      JSON.stringify({
-        steps: {
-          account: "done",
-          space: "done",
-          remote: "done",
-          address: "done",
-          voice: "done",
-          email: "done",
-        },
-      }),
-    );
-    expect(saved && nextStep(STEPS, saved).id).toBe("contact");
   });
 
   it("has email to do after a record saved before it existed", () => {
@@ -153,7 +124,6 @@ describe("nextStep", () => {
           address: "done",
           voice: "done",
           email: "done",
-          contact: "done",
           invite: "done",
         },
       }).id,
@@ -171,8 +141,7 @@ describe("previousStep", () => {
   it("goes back to a settings step", () => {
     expect(previousStep(STEPS, "address")?.id).toBe("remote");
     expect(previousStep(STEPS, "email")?.id).toBe("voice");
-    expect(previousStep(STEPS, "contact")?.id).toBe("email");
-    expect(previousStep(STEPS, "invite")?.id).toBe("contact");
+    expect(previousStep(STEPS, "invite")?.id).toBe("email");
   });
 
   it("skips a step that isn't shown", () => {
@@ -182,7 +151,7 @@ describe("previousStep", () => {
 });
 
 describe("visibleSteps", () => {
-  it("puts email and the contact between voice and the invite", () => {
+  it("puts email between voice and the invite, voice or not", () => {
     expect(visibleSteps({ voiceAvailable: true }).map((s) => s.id)).toEqual([
       "account",
       "space",
@@ -190,7 +159,6 @@ describe("visibleSteps", () => {
       "address",
       "voice",
       "email",
-      "contact",
       "invite",
     ]);
   });
@@ -202,7 +170,6 @@ describe("visibleSteps", () => {
       "remote",
       "address",
       "email",
-      "contact",
       "invite",
     ]);
   });
@@ -246,7 +213,6 @@ describe("stepMark", () => {
       "skipped",
       "done",
       "current",
-      "ahead",
       "ahead",
       "ahead",
     ]);

@@ -36,7 +36,7 @@ export const BannerStory: StoryObj = {
   render: () => (
     <div className="kit-section">
       <Banner icon={<AlertIcon />}>
-        New people can't join until a contact is set.
+        Invites are turned off on this server.
       </Banner>
       <Banner tone="warn" icon={<AlertIcon />}>
         This build is no longer supported.

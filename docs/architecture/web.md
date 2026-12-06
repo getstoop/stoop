@@ -1268,8 +1268,8 @@ so they are there signed out. Where the web app shows them:
   its own heading on the panel.
 - **About this server**, the entry after Security in account settings
   (`routes/Profile/AboutServerSection.tsx`, `?tab=about`): the icon, the
-  name and the description, then the server's contact
-  ([below](#the-servers-contact)). It is the one place the signed-in app
+  name and the description, then the server's admins
+  ([below](#the-servers-admins)). It is the one place the signed-in app
   shows them, and every host offers it, the desktop shell included.
 
 `<ServerIcon>` (`components/ServerIcon.tsx`, `.server-icon` in the kit)
@@ -1288,53 +1288,29 @@ error for it. An answer that says the same keeps the object already held
 (`keepUnchangedStatus`, also the query's `structuralSharing`), so nothing
 renders again. There is no timer and no realtime event for it.
 
-### The server's contact
+### The server's admins
 
-How a member reaches whoever runs the server: an https link or one email
-address ([permissions.md](permissions.md)).
-It is not in the public status, so it has a query of its own,
-`useInstanceContact()` (`GetInstanceContact`, any signed-in caller; `""`
-while there is none). Where the web app sets and shows it:
+Whom a member asks about anything on the server: the people who run it,
+reached by direct message. About this server lists them under the
+server's card (`ListInstanceAdmins`, any signed-in caller;
+`useInstanceAdmins()` in `api/queries.ts`): active person admins, the
+owner first and then by name, in the order the server gives.
 
-- **Server admin → Server → Identity** (`routes/Admin/IdentitySection.tsx`):
-  a Contact row under Description, saved by the card's one Save in the
-  same `UpdateSettings` call as the name and the description
-  (`identitySave` in `serverIdentity.ts`). While the server has none a
-  `<Banner>` with the alert icon across the card, above the row, says "New people can't
-  join until a contact is set." Once it has
-  one, an emptied field is refused before asking, in the server's words;
-  what a contact may be is left to the server, whose refusal lands on the
-  field. A save writes the contact into the query and reads it again.
-- **Space settings → Invites without a contact:** the page shows the
-  same `<Banner>` and disables New invite, since an invite made then lets
-  nobody in. Everyone who may invite sees it; whoever can set the contact
-  gets a link to Server admin, anyone else is told to ask an admin.
-- **The badges for a missing contact:** the alert badge that counts
-  mentions, holding "!" in place of a number: `.pill-badge` on the rail's
-  Server admin entry (`routes/AppShell.tsx`; it takes the place of the
-  amber dot for an unsupported build, and the entry's label says "no
-  contact set") and `.channel-badge` at the end of the admin page's Server
-  tab, named "No contact set". Both
-  ask `useContactMissing(permissions)` in `api/queries.ts`: true only for
-  someone holding `INSTANCE_READ` and `INSTANCE_SETTINGS_MANAGE`, and only
-  once the read has answered with no contact. The contact is not read for
-  anyone else until they open About this server. Both go as the card
-  saves, since they read the query the save writes.
-- **First-run setup** (`routes/Setup/ContactStep.tsx`): the Contact step,
-  just before the invite. It has no "Set up later", since the invite it
-  leads to is no use without a contact; Continue saves it (the wizard's
-  only `UpdateSettings` call) and a contact the server already has fills
-  the field, so a resumed setup passes it with Continue alone. A contact
-  that could not be read shows the failure and Try again in place of the
-  field: an empty one would be typed over what the server has.
-- **About this server** (above): a link opens in a new tab, an address
-  starts an email, and with none it says "No contact set." Which of the
-  two a contact is, and what opening it opens, is `serverContact` in
-  `core/serverContact.ts`, shared with the mobile app.
-- **The front door never shows it**, and does not say whether there is
-  one. The server creates accounts whether or not it has a contact, so
-  the banners above and the disabled New invite are the web app's own,
-  and `not_yet` in `api/loginErrors.ts` is no longer sent.
+- **The list** is a `<DataTable>` kept in that order, each row a
+  `<PersonCell>` (avatar, name, `@username`) with the `owner` badge on the
+  owner. While it loads the table shows its skeleton rows; a read that
+  failed says so in place of the table.
+- **Message**, on every row but the reader's own, opens the conversation
+  the way a person's card does: `message` from `hooks/useUserActions.ts`,
+  which calls `OpenDirectMessage` and goes to `/dm/$channelId`. The
+  server lets any member open one with a server admin, a shared space or
+  not ([permissions.md](permissions.md)).
+- **Blocks still apply.** The list includes an admin the reader has
+  blocked or is blocked by; Message is then refused and the refusal is
+  shown as it is from a card, in a "Couldn't start a conversation"
+  notice.
+- **The front door never shows the list.** Nothing about the admins is
+  given to anyone who has not signed in.
 
 ## The platform seam
 
