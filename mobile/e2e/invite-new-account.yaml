@@ -28,6 +28,18 @@ name: Paste an invite link and create an account with it
 - inputText: ${PASSWORD}
 - tapOn: "Create your account"
 - tapOn: "Create account & join"
+# A new account has accepted no terms, so the server opens on the terms
+# gate (the seeded accounts accepted theirs in seed.mjs and never see
+# it). Its buttons are found by ID: their labels say more than their
+# words.
+- extendedWaitUntil:
+    visible: "Terms of use"
+    timeout: 15000
+- assertVisible: "Accept these to carry on."
+- assertVisible:
+    id: "terms-decline"
+- tapOn:
+    id: "terms-accept"
 # The Spaces tab's rail has the invite's space: the account joined it.
 - extendedWaitUntil:
     visible:

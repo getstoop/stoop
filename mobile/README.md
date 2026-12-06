@@ -105,6 +105,55 @@ import a screen; the screens themselves live in `src/screens`, so
   another server swaps the same way (Notifications, below).
 - Typed routes are off for now: Expo generates their types only while
   Metro runs, and `make mobile-typecheck` runs without it.
+- A server shows nothing of itself until its account has accepted the
+  terms of use: the terms gate. The wording and its version are
+  `web/src/core/terms.ts`, bundled into this app and web alike
+  (`docs/architecture/web.md` → The terms gate); the server only
+  records the version an account accepted
+  (`docs/architecture/identity.md` → Terms of use), so a person accepts
+  once per server, not once per device. The server's layout
+  (`src/app/s/[id]/_layout.tsx`) wraps its stack in `TermsGated`
+  (`src/terms/TermsGated.tsx`), mounted per session
+  (`servers/sessionKey.ts`), which asks the server who is signed in
+  (`api/me.ts`; the app keeps no account of its own to read) under a
+  spinner, and then (`src/terms/gateRules.ts`):
+  - an account that accepted the bundled version or a later one gets
+    the server's screens, and that session is not asked about again
+    while the app runs;
+  - one that accepted none, or an older version, gets the gate
+    (`src/screens/TermsGate`) in place of the stack: the server's tile
+    and name, "Terms of use" or "The terms have changed", the terms
+    scrolling in a box (`src/components/TermsText.tsx`, the renderer
+    any screen that shows the terms uses, with a "Placeholder wording"
+    tag while `TERMS.placeholder` is true), Accept and "Decline and sign
+    out". Accept is never held back; it records the bundled version
+    (`api/terms.ts`, `AuthService.AcceptTerms`) and the stack mounts. A
+    failure is a line over the buttons, read out too. The terms grow
+    with the system's text size; the words around them stop at one and
+    a half times, so the box keeps its room. Decline signs out of that
+    server as You's Sign out does (`useLeaveServer`), which takes the
+    server off the list, and the layout's guard leaves for the next
+    server or the start;
+  - with no answer (the sign-in has ended, or the server can't be
+    reached) the screens show, as before there was a gate: they already
+    say which it is and what to do, and the gate has nothing true to
+    show. It asks again when the server's socket next says Ready (or
+    at once, when a Ready came while the failed question was out), and
+    the gate takes the screens' place then if it must.
+
+  Everything the layout starts is under it, so none of it runs before
+  the terms are accepted: the activity feed (`ActivityProvider`),
+  opening a tapped notification, an invite or the call's room
+  (`OpenTappedNotification`, `OpenInviteHere`, `OpenCallRoom`), and the
+  ask to notify (`useAskToNotify`). What the root holds for every saved
+  server is not behind it: the socket, the badges and the alerts that
+  ring from it (`src/app/_layout.tsx`). The gate has no way to another
+  server: someone with several accepts or declines first, and a
+  notification or a link tapped meanwhile, for this server or another,
+  opens once they have. On Android
+  the system's back leaves the app from the gate, as from an app's
+  first screen, and never uncovers the server. A server older than
+  `AcceptTerms` would show the gate and refuse Accept.
 - A server (`src/app/s/[id]/_layout.tsx`) is a stack with its tabs at
   the bottom, in the `(tabs)` group, so the URLs don't name it. The
   Spaces tab is one screen (`src/screens/Spaces`), in a stack of its own
@@ -1717,7 +1766,8 @@ push (below), in a build with a relay set.
   (`useLeaveServer`), so a later server never inherits it; a session
   that only ended keeps it. There is no admin-disabled variant: nothing
   on the server says so yet.
-- The app asks to notify the first time a signed-in server shows
+- The app asks to notify the first time a signed-in server shows, past
+  its terms gate
   (`permission.ts`, from `src/app/s/[id]/_layout.tsx`), with the
   system's prompt alone, and only while the person hasn't answered
   (`shouldAsk.ts`). On
@@ -3058,7 +3108,9 @@ Server info shows), `api/clients.ts` (the instance client with a
 session and without), `api/signIn.ts` (the no-contact refusal reaching
 the person as sent), `push/keys.ts`, `push/subscriber.ts`
 and `push/renewal.ts`,
-and Add a space's `pasted.ts` and `landed.ts`) has unit tests beside it (`*.test.ts`), run by web's Vitest with web's
+Add a space's `pasted.ts` and `landed.ts`, and the terms gate's
+`terms/gateRules.ts` (which of the gate, the screens and the spinner an
+answer gives) and `api/terms.ts` (what an Accept came to)) has unit tests beside it (`*.test.ts`), run by web's Vitest with web's
 own (`make test`, `web/vitest.config.ts`).
 
 The happy paths are [Maestro](https://maestro.dev) flows in `mobile/e2e/`,
@@ -3107,7 +3159,8 @@ sign in again to one signed out, and sign out onto the next, edit a profile and 
 username refused, a rename from elsewhere arrive live and a locked username
 held, pick and crop an avatar from the library and see it arrive on Edit
 profile and You, create an account from a
-pasted invite link,
+pasted invite link and accept the terms on the gate it lands on (the
+only flow that meets it: the seed accepts for every account it makes),
 open an invite the way the web's open-in-app page does, then sign in and
 join, and see a mention arrive in Activity with the tab's badge, open
 it in its channel and come back to it read with the badge gone.
@@ -3199,7 +3252,9 @@ which reads the Connect code, with its words kept once in
   web's timeline runs on (`core/channelLog`, which this app's channel
   screen runs on too), a channel's header
   beside it (`core/channelHeader.ts`) and the channel screen's state over
-  both (`core/channelScreen.ts`). Its tests run with web's (`make test`).
+  both (`core/channelScreen.ts`), and the terms of use with their
+  version and who is asked to accept them (`core/terms.ts`). Its tests
+  run with web's (`make test`).
 
 Both mappings are in `tsconfig.json`; Metro reads them too, and
 `metro.config.js` watches both folders. `metro.config.js` also makes every
