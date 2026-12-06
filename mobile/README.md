@@ -39,8 +39,8 @@ else in it) and the count of unread messages on its tab; and
 You, which says who you are, opens Edit
 profile (your names, pronouns, bio and avatar; leaving with unsaved edits
 asks first), picks the theme, turns on do not disturb, lists the phone's
-servers, each with a Server info screen that says how to reach whoever
-runs it, and signs out.
+servers, each with a Server info screen that lists the people who run
+it, each a Message away, and signs out.
 A channel or a conversation is read and written in: messages with their
 Markdown, reactions, replies, threads, files and pins, a composer that
 formats, mentions, attaches, records a voice or a camera clip and keeps
@@ -1369,37 +1369,44 @@ cases are web's alone.
   shrink on a scroll, which would shrink the slot into it. In a voice
   call the call bar has the chip's place (Voice, below).
 - Server info (`/server-info/<id>`, `src/screens/ServerInfo`) says what
-  a saved server is and how to reach whoever runs it; web's is About
-  this server in account settings. It opens from a server's long-press
+  a saved server is and who runs it; web's is About this server in
+  account settings. It opens from a server's long-press
   menu on the You tab (`src/screens/You/ServerMenu.tsx`: Server info,
   in the menu's plain style, over Remove in its danger one), and from
   the row's own action for a screen reader. The route is at the app's
   root, as `/theme` is, and takes the saved server's ID, so it works
   for a server other than the current one. The icon, name and
   description are the saved ones, so they show whatever the server
-  answers. The contact is the only place the app shows it: the server
-  tells it to a signed-in caller alone (`GetInstanceContact`, never the
-  public status), so `src/api/contact.ts` asks with that server's own
-  session. `instanceClient(origin, token)` in `src/api/clients.ts`
-  carries it as the chat and account clients carry theirs; called with
-  no token, as the probe, sign-in and the identity refresh call it, it
-  sends no credential. What the server answers is read by the formatter
-  web uses (`@stoop/core/serverContact`): an https link opens in the
-  browser and anything else starts an email, each through
-  `Linking.openURL`, under a mark that says which. A server with none
-  says "No contact set." While the contact loads the group holds a
-  spinner; a sign-in to that server that has ended (no session kept, or
-  the server saying it is over) says "Sign in to (server) to see its
-  contact." with Sign in again, which pushes sign-in as the other
-  ended-sign-in notices do; anything else (the server out of reach, a
-  server from before the call, a keychain that won't give up the
-  session) says "Couldn't load the contact." with Try again.
-- A server with no contact set makes no account but its first, and
-  says "This server isn't accepting new accounts yet." The Invite
-  screen and sign-in's Create account show a refusal in the server's
-  own words under the form (`signInErrorText`), and a login provider's
-  sign-up comes back with `not_yet`, which `src/api/loginErrors.ts`
-  words the same; nothing is added to the sentence.
+  answers. Under them, Server admins lists the people who run the
+  server, the owner first, as the server lists them: the server tells
+  a signed-in caller alone (`ListInstanceAdmins`), so
+  `src/api/admins.ts` asks with that server's own session, and asks who
+  is signed in with it. `instanceClient(origin, token)` in
+  `src/api/clients.ts` carries the session as the chat and account
+  clients carry theirs; called with no token, as the probe, sign-in and
+  the identity refresh call it, it sends no credential. A row
+  (`AdminRow.tsx`) is drawn as a row of the Members screen is: the
+  avatar, the name, "you" after the reader's own, an Owner badge, the
+  handle under it. Every row but the reader's own ends in Message
+  (`useMessageAdmin.ts`), which asks that server for the conversation
+  with that admin (a server admin can be messaged with no space in
+  common) and opens it as a shared link to a conversation is opened:
+  left as a tap for the server's layout
+  (`notifications/OpenTappedNotification.tsx`), which closes Server
+  info and pushes the conversation, swapping to that server first when
+  the app is on another. As any tap, it waits ten seconds for that
+  layout and is then let go: a server swapped to that stops at its terms
+  gate shows no conversation, though the server has made it, and it is
+  on the Messages tab after. Under the list a caption says who they are
+  and, when any can be messaged, what for. A refusal (a block either way: blocked admins
+  are still listed) is an alert in the server's words, and Server info
+  stays. While the list loads the group holds a spinner; a sign-in to
+  that server that has ended (no session kept, or the server saying it
+  is over) says "Sign in to (server) to see its admins." with Sign in
+  again, which pushes sign-in as the other ended-sign-in notices do;
+  anything else (the server out of reach, a server from before the
+  call, a keychain that won't give up the session) says "Couldn't load
+  the server admins." with Try again.
 - The app tells the system it is light or dark as the theme is
   (`Appearance.setColorScheme`), so what the system draws matches. The
   navigator is told as well (its own theme, set in `src/app/_layout.tsx`):
@@ -3189,10 +3196,10 @@ presence in words),
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,
 `shouldAsk.ts`, `links/sharedLink.ts`, `pendingLink.ts` and
-`pendingInvite.ts`, `api/invites.ts`, `api/contact.ts` (which state
+`pendingInvite.ts`, `api/invites.ts`, `api/admins.ts` (which state
 Server info shows), `api/clients.ts` (the instance client with a
-session and without), `api/signIn.ts` (the no-contact refusal reaching
-the person as sent), `push/keys.ts`, `push/subscriber.ts`
+session and without), `api/signIn.ts` (a closed server's refusal
+reaching the person as sent), `push/keys.ts`, `push/subscriber.ts`
 and `push/renewal.ts`,
 Add a space's `pasted.ts` and `landed.ts`, and the terms gate's
 `terms/gateRules.ts` (which of the gate, the screens and the spinner an
@@ -3331,8 +3338,7 @@ which reads the Connect code, with its words kept once in
   (`core/linkPreviews.ts`), a
   message's one-line preview (`core/messagePreview.ts`), whether do
   not disturb is on and how long it is turned on for
-  (`core/doNotDisturb.ts`), a server's contact as a link or an address
-  to open (`core/serverContact.ts`), badge
+  (`core/doNotDisturb.ts`), badge
   counts, which
   messages run together and where the "New" line goes, the channel log
   web's timeline runs on (`core/channelLog`, which this app's channel
