@@ -147,6 +147,11 @@ export function IdentitySection() {
           </div>
         )}
       </SettingRow>
+      {savedContact === "" && (
+        <p className="callout warn contact-notice">
+          New people can't join until a contact is set.
+        </p>
+      )}
       <SettingRow
         id="instance-contact"
         title="Contact"
@@ -167,11 +172,6 @@ export function IdentitySection() {
           disabled={busy || savedContact === undefined}
           onChange={(e) => setContactDraft(e.target.value)}
         />
-        {savedContact === "" && (
-          <p className="callout warn">
-            New people can't join until a contact is set.
-          </p>
-        )}
       </SettingRow>
       {form.formError && (
         <p className="error" role="alert">

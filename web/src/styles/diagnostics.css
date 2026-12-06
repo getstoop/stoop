@@ -213,7 +213,7 @@
 }
 
 /* ---- The admin nav: a dot on Diagnostics while a check is warn or
-   danger ---- */
+   danger, and a red one on Server while the server has no contact ---- */
 
 .settings-tab:has(.tab-dot) {
   display: flex;
@@ -228,4 +228,8 @@
   margin-left: auto;
   border-radius: 50%;
   background: var(--warn);
+}
+
+.tab-dot.danger {
+  background: var(--danger);
 }

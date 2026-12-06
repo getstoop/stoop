@@ -5,7 +5,6 @@ import {
   gotoShared,
   reload,
   seed,
-  setServerContact,
   signIn,
   test,
 } from "./lib";
@@ -37,6 +36,10 @@ test("an admin sets the contact and a member sees it", async ({ browser }) => {
     card.locator(".callout"),
     "no notice while a contact is set",
   ).toHaveCount(0);
+  await expect(
+    admin.locator('[data-badge="contact"], .settings-tab .tab-dot.danger'),
+    "and no badge on the rail or the Server tab",
+  ).toHaveCount(0);
 
   // --- once set it cannot be emptied, and it has to be a link or an address
   await field.fill("");
@@ -60,8 +63,16 @@ test("an admin sets the contact and a member sees it", async ({ browser }) => {
     "https://forms.example/elm-street",
   );
 
+  // A member is not asked to set it, so the contact is not read for them
+  // until they open About this server.
   const member = await (await browser.newContext()).newPage();
+  let contactReads = 0;
+  member.on("request", (request) => {
+    if (request.url().endsWith("/GetInstanceContact")) contactReads++;
+  });
   await signIn(member, tokens.bea, "/profile");
+  await expect(member.locator(".settings-tab").first()).toBeVisible();
+  expect(contactReads, "no read of the contact for the rail").toBe(0);
   await member.locator('.settings-tab[data-tab="about"]').click();
   await expect(member, "About this server is a URL").toHaveURL(/\?tab=about$/);
   await expect(member.locator(".settings-title")).toHaveText(
@@ -137,19 +148,39 @@ test("nobody new can join until the server has a contact", async ({
     return (await response.json()).invite.code as string;
   }, spaceId);
 
-  // --- the admin is told, and a member would be too
-  await admin.goto("/admin");
+  // --- the admin is told: a badge on the rail's Server admin entry, one
+  // on the Server tab, and the notice over the Contact row
+  const railEntry = admin.locator('.space-rail a[href="/admin"]');
+  const railBadge = railEntry.locator('[data-badge="contact"]');
+  await expect(railBadge, "the rail's Server admin is badged").toBeVisible();
+  await expect(railEntry, "and says why").toHaveAttribute(
+    "aria-label",
+    "Server admin — no contact set",
+  );
+  await railEntry.click();
+  const field = admin.locator("#instance-contact");
+  await expect(field, "no contact yet").toHaveValue("");
+  const serverTab = admin.locator('.settings-tab[data-tab="server"]');
   await expect(
-    admin.locator("#instance-contact"),
-    "no contact yet",
-  ).toHaveValue("");
-  const notice = admin.locator("form", {
-    has: admin.locator("#instance-contact"),
-  });
+    serverTab.getByRole("img", { name: "No contact set" }),
+    "the Server tab is badged, by name and not colour alone",
+  ).toBeVisible();
+  const card = admin.locator("form", { has: field });
+  const notice = card.locator(".callout.warn");
   await expect(
-    notice.locator(".callout.warn"),
+    notice,
     "Server admin says what an empty contact costs",
   ).toHaveText("New people can't join until a contact is set.");
+  const row = card.locator(".setting-row", { has: field });
+  const [noticeBox, rowBox] = [
+    await notice.boundingBox(),
+    await row.boundingBox(),
+  ];
+  expect(
+    (noticeBox?.y ?? 0) + (noticeBox?.height ?? 0),
+    "the notice sits above the Contact row",
+  ).toBeLessThanOrEqual(rowBox?.y ?? 0);
+  expect(noticeBox?.width, "and runs the row's full width").toBe(rowBox?.width);
   await admin.goto("/profile?tab=about");
   await expect(
     admin.locator(".settings-content"),
@@ -185,16 +216,20 @@ test("nobody new can join until the server has a contact", async ({
     "the create-account form says the same",
   ).toHaveText(REFUSAL);
 
-  // --- once there is a contact, the same two submits go through
-  await setServerContact(admin);
+  // --- saving a contact takes the badges and the notice away, with no
+  // reload, and the same two submits go through
   await admin.goto("/admin");
-  await expect(admin.locator("#instance-contact")).toHaveValue(
-    "admin@stoop.test",
-  );
+  await expect(railBadge).toBeVisible();
+  await field.fill("admin@stoop.test");
+  await card.locator(".setting-actions button.primary").click();
+  await expect(card.locator(".setting-actions .hint")).toHaveText("Saved.");
+  await expect(railBadge, "the rail badge goes as it saves").toHaveCount(0);
+  await expect(railEntry).toHaveAttribute("aria-label", "Server admin");
   await expect(
-    notice.locator(".callout"),
-    "the notice goes with the contact set",
+    serverTab.locator(".tab-dot"),
+    "and the Server tab's",
   ).toHaveCount(0);
+  await expect(notice, "and the notice").toHaveCount(0);
   await invited.locator('button[type="submit"]').click();
   await expect(
     invited.locator(".space-name"),

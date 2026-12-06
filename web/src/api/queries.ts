@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { type SharedSpace, sharedSpaces } from "../core/profile";
 import { serverOrigins } from "../core/shareLinks";
+import { Permission } from "../gen/stoop/access/v1/access_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import type { GetInstanceStatusResponse } from "../gen/stoop/instance/v1/instance_pb";
 import {
@@ -65,8 +66,22 @@ export const instanceContactQuery = queryOptions({
   queryFn: async () => (await instanceClient.getInstanceContact({})).contact,
 });
 
-export function useInstanceContact() {
-  return useQuery(instanceContactQuery);
+export function useInstanceContact(enabled = true) {
+  return useQuery({ ...instanceContactQuery, enabled });
+}
+
+// Whether to tell this person the server has no contact: the badge on
+// the rail's Server admin entry and on the admin page's Server tab. Only
+// someone who can change the server's settings is told, so the contact
+// is read for nobody else, and only an answer that says there is none
+// counts: not a read still out, nor one that failed.
+export function useContactMissing(
+  permissions: readonly Permission[] | undefined,
+): boolean {
+  const canSet =
+    !!permissions?.includes(Permission.INSTANCE_READ) &&
+    !!permissions.includes(Permission.INSTANCE_SETTINGS_MANAGE);
+  return useInstanceContact(canSet).data === "";
 }
 
 // The origins a link to this server may carry: the one this tab is on,
