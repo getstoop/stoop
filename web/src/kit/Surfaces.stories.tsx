@@ -29,16 +29,6 @@ export const Card: StoryObj = {
   ),
 };
 
-export const Banner: StoryObj = {
-  render: () => (
-    <div className="kit-section">
-      <p className="banner warn">
-        New people can't join until a contact is set.
-      </p>
-    </div>
-  ),
-};
-
 export const Callout: StoryObj = {
   render: () => (
     <div className="kit-section">
@@ -48,6 +38,9 @@ export const Callout: StoryObj = {
       </div>
       <p className="callout warn">
         Copy it now. This is the only time it will be shown.
+      </p>
+      <p className="callout danger">
+        New people can't join until a contact is set.
       </p>
     </div>
   ),

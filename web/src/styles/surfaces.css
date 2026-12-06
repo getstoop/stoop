@@ -49,24 +49,11 @@
   background: var(--warn-soft);
 }
 
-/* A banner: one line across the top of what it is about, saying that
-   something there is stopped until it is dealt with. Louder than a
-   callout, so a page has at most one. The warning one is filled with the
-   theme's warning colour and written in --on-warn, the colour each theme
-   names as readable on it. */
-.banner {
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: var(--radius-md);
-  background: var(--raised);
-  color: var(--text);
-  font-size: var(--text-ui);
-  font-weight: 600;
-}
-
-.banner.warn {
-  background: var(--warn);
-  color: var(--on-warn);
+/* Something here is stopped until it is dealt with: the colour of the
+   alert badge that points at it. */
+.callout.danger {
+  border-color: var(--danger);
+  background: var(--danger-soft);
 }
 
 /* A secret shown once (components/OneTimeSecret.tsx): the value to copy

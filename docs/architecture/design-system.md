@@ -64,9 +64,7 @@ The rest of the colour contract follows from that:
 - **`--ok`, `--warn`, `--danger` are status.** As text or a border they are
   used directly. As a fill they are too strong, so `tokens.css` derives
   `--ok-soft`, `--warn-soft`, `--danger-soft` and `--danger-border` with
-  `color-mix()`, and a sheet uses those rather than mixing its own. The
-  one full-strength fill is a warning `.banner`, written in `--on-warn`:
-  the colour each theme names as readable on its `--warn`.
+  `color-mix()`, and a sheet uses those rather than mixing its own.
 
 The tints are declared on `:root, [data-theme]`, not on the root alone. A
 custom property resolves its `var()` where it is declared, so a tint
@@ -77,7 +75,7 @@ every theme scope makes each card derive its own.
 
 `scripts/check-themes.mjs` checks the contract where it matters most:
 `--text`, `--accent` and `--text-muted` against both `--surface` and
-`--panel`, `--on-accent` on `--accent`, and `--on-warn` on `--warn`.
+`--panel`, and `--on-accent` on `--accent`.
 
 ## Type, spacing, shape, motion, stacking
 
@@ -172,13 +170,9 @@ still declares a border, a fill and a radius, it has not adopted the part.
 - **`<Tooltip>`** (`.tooltip`) describes a control. It never takes the
   pointer, so it cannot hold anything clickable.
 - **`.callout`** is a standing message in a box: a note about a setting, a
-  secret shown once. `.callout.warn` when it is a caution. Not for the
+  secret shown once. `.callout.warn` when it is a caution, `.callout.danger` when something
+  is stopped until it is dealt with (it matches the alert badge). Not for the
   result of a submit.
-- **`.banner`** is one line across the top of what it is about, for
-  something there that is stopped until it is dealt with: `.banner.warn`
-  over the Contact row while a server without one turns new people away.
-  It is filled with `--warn` and written in `--on-warn`, so it is louder
-  than a callout; a page has at most one.
 
 ### Fields
 
@@ -362,7 +356,7 @@ Four scripts, all line-based and run by `make lint` and by CI's Web job
 
 - **`scripts/check-themes.mjs`** — every theme block passes WCAG contrast
   for text, muted text and accent on `--surface` and `--panel`, and for
-  `--on-accent` on `--accent` and `--on-warn` on `--warn`.
+  `--on-accent` on `--accent`.
 - **`scripts/check-styles.mjs`** — every sheet under `styles/` builds on
   the tokens: no literal radius, font family, size, weight, line height,
   opacity, z-index, duration or colour; `gap` and `padding` on the spacing

@@ -33,7 +33,7 @@ test("an admin sets the contact and a member sees it", async ({ browser }) => {
     "admin@stoop.test",
   );
   await expect(
-    card.locator(".banner"),
+    card.locator(".callout"),
     "no notice while a contact is set",
   ).toHaveCount(0);
   await expect(
@@ -171,7 +171,7 @@ test("nobody new can join until the server has a contact", async ({
   ).toBeVisible();
   await expect(tabBadge, "with the alert badge").toHaveClass("channel-badge");
   const card = admin.locator("form", { has: field });
-  const notice = card.locator(".banner.warn");
+  const notice = card.locator(".callout.danger");
   await expect(
     notice,
     "Server admin says what an empty contact costs",
