@@ -22,13 +22,16 @@ const text = (value: unknown): value is string => typeof value === "string";
 
 // The payload read back from the system, which hands over whatever was
 // stored: nothing for data that isn't whole, every field present and
-// the IDs a tap can't do without not empty.
+// the IDs a tap can't do without not empty. A report names no channel
+// and no message, and a tap opens its space's Reports, so it needs the
+// space instead.
 export function notificationData(data: unknown): NotificationData | null {
   if (typeof data !== "object" || data === null) return null;
   const { serverId, itemId, kind, spaceId, channelId, threadRootId, messageId } = data as Record<string, unknown>;
   if (!text(serverId) || !text(itemId) || !text(channelId) || !text(messageId)) return null;
-  if (!serverId || !itemId || !channelId || !messageId) return null;
   if (!text(spaceId) || !text(threadRootId) || typeof kind !== "number") return null;
+  if (!serverId || !itemId) return null;
+  if (kind === ActivityKind.REPORT ? !spaceId : !channelId || !messageId) return null;
   return { serverId, itemId, kind, spaceId, channelId, threadRootId, messageId };
 }
 
@@ -48,7 +51,10 @@ export type NotificationContent = {
 // server's name only when more than one is saved. With the text hidden
 // (src/alertPrefs) it names neither who nor what: "Someone mentioned
 // you", a direct message just "New direct message", no body; where it
-// happened is still said, and the data is what it always is.
+// happened is still said, and the data is what it always is. A report
+// says who reported a message and, as its body, the space (`names.space`,
+// which places.ts gives a report always), never the message's words,
+// whatever the switch; the server only when more than one is saved.
 export function notificationContent(
   item: ActivityItem,
   server: { id: string; name: string },
@@ -58,24 +64,35 @@ export function notificationContent(
   const who = showText ? item.actor?.displayName || item.actor?.username || "Someone" : "Someone";
   let title = `${who} ${activityVerb(item.kind)}`;
   if (item.kind === ActivityKind.DM) title = showText ? who : "New direct message";
+  const data = {
+    serverId: server.id,
+    itemId: item.id,
+    kind: item.kind,
+    spaceId: item.spaceId,
+    channelId: item.channelId,
+    threadRootId: item.threadRootId,
+    messageId: item.messageId,
+  };
+  const identifier = `${server.id}:${activityEntryKey(item)}`;
+  if (item.kind === ActivityKind.REPORT) {
+    return {
+      identifier,
+      title,
+      subtitle: manyServers && server.name ? server.name : undefined,
+      body: names.space ?? "",
+      data,
+    };
+  }
   const where = [
     names.channel ? `#${names.channel}` : undefined,
     names.space,
     manyServers ? server.name : undefined,
   ].filter(Boolean);
   return {
-    identifier: `${server.id}:${activityEntryKey(item)}`,
+    identifier,
     title,
     subtitle: where.length > 0 ? where.join(" · ") : undefined,
     body: showText ? item.preview : "",
-    data: {
-      serverId: server.id,
-      itemId: item.id,
-      kind: item.kind,
-      spaceId: item.spaceId,
-      channelId: item.channelId,
-      threadRootId: item.threadRootId,
-      messageId: item.messageId,
-    },
+    data,
   };
 }

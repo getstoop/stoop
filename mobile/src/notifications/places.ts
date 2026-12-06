@@ -11,7 +11,8 @@ import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 
 export type PlaceNames = {
   channel?: string;
-  // Only when the account is in more than one space.
+  // Only when the account is in more than one space, and for a report,
+  // which names no channel and says its space, always.
   space?: string;
 };
 
@@ -23,13 +24,18 @@ export type Lists = {
 
 type Where = Pick<ActivityItem, "spaceId" | "channelId">;
 
-// A direct message has no space, and so no names.
+// A direct message has no space, and so no names; a report (a space and
+// no channel) has its space's.
 export function namesIn(lists: Lists, item: Where): PlaceNames {
   if (!item.spaceId) return {};
   const { spaces } = lists;
+  const report = !item.channelId;
   return {
-    channel: lists.channels.get(item.spaceId)?.find((channel) => channel.id === item.channelId)?.name,
-    space: spaces && spaces.length > 1 ? spaces.find((space) => space.id === item.spaceId)?.name : undefined,
+    channel: report
+      ? undefined
+      : lists.channels.get(item.spaceId)?.find((channel) => channel.id === item.channelId)?.name,
+    space:
+      spaces && (spaces.length > 1 || report) ? spaces.find((space) => space.id === item.spaceId)?.name : undefined,
   };
 }
 
@@ -106,7 +112,7 @@ export function placesCache(load: Loaders, waitMs = NAMES_WAIT_MS): Places {
 
   const names = async (item: Where): Promise<PlaceNames> => {
     if (!item.spaceId) return {};
-    const loads = [spacesFor(item.spaceId), channelsFor(item.spaceId, item.channelId)].filter(
+    const loads = [spacesFor(item.spaceId), item.channelId ? channelsFor(item.spaceId, item.channelId) : undefined].filter(
       (loading) => loading !== undefined,
     );
     if (loads.length > 0) {

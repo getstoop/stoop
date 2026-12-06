@@ -2,8 +2,8 @@ import type { NotificationData } from "./content";
 
 // What a tap opens: a notification's data, or the place a shared link
 // names (links/OpenSharedLink.tsx), which has no activity item to mark
-// read and, for a link to a space, no channel.
-export type Tap = Omit<NotificationData, "itemId" | "kind"> & { itemId?: string };
+// read, no kind and, for a link to a space, no channel.
+export type Tap = Omit<NotificationData, "itemId" | "kind"> & { itemId?: string; kind?: number };
 
 // The one tapped notification waiting to be opened, left by whoever
 // heard the tap (taps.ts) for the server layout that opens it

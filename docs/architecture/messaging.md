@@ -927,7 +927,8 @@ silenced the room, then two lines of preview with the reader's handle and
 @channel lit. Mutes never hide a row. A report's row reads "reported a
 message" with the space's name and "Reports" beside it, never a channel,
 and opens the space's settings at Reports
-(`/s/<space>/settings?tab=reports`).
+(`/s/<space>/settings?tab=reports`); on mobile, the space's Reports
+screen.
 
 **Each message raises at most one activity item per person.** The ordering
 in `SendMessage` enforces it: mentions first, then the reply target unless
@@ -2152,8 +2153,11 @@ dismiss the report. The code is `internal/chat/reports.go`,
 ([permissions.md](permissions.md#reports) has who sees what).
 
 Built: the server side; on web, reporting a message, the Reports queue
-in Space settings and the Activity row; on mobile, reporting a message.
-The mobile Reports screen and its Activity row are not.
+in Space settings and the Activity row; on mobile, reporting a message,
+the Reports screen of a space's open cases (reached from a Reports row
+at the head of the space's channels), the Activity row, the in-app
+banner and the push ([mobile/README.md](../../mobile/README.md#reports)).
+Closed cases are shown on web alone.
 
 - **One case per message.** `message_reports` is the case and
   `message_report_filings` one row per person who reported it

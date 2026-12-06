@@ -1,6 +1,6 @@
 import { ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { StyleSheet, Text, View } from "react-native";
-import { BubbleGlyph, MailGlyph, ReplyGlyph } from "../../components/Icons";
+import { BubbleGlyph, FlagGlyph, MailGlyph, ReplyGlyph } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 
 // What happened, on the corner of the avatar of who did it: @ for a
@@ -24,6 +24,8 @@ export default function KindGlyph({ kind, unread, ring }: { kind: ActivityKind; 
         <MailGlyph color={color} />
       ) : kind === ActivityKind.THREAD_REPLY ? (
         <BubbleGlyph color={color} />
+      ) : kind === ActivityKind.REPORT ? (
+        <FlagGlyph color={color} />
       ) : (
         <Text style={[styles.at, { color }]}>@</Text>
       )}

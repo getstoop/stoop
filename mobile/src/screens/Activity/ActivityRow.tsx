@@ -18,9 +18,12 @@ const AVATAR = 40;
 // one is flat with a rule under it, the first of its day carrying the
 // day, so its time needs only the time of day. A direct message names no
 // place, the verb already does. A press opens where it happened. A
-// report (a message reported in a space the reader moderates) carries no
-// channel, so it names none; its own row and what a press opens come
-// with the Reports screen.
+// report (a message reported in a space the reader moderates) has a flag
+// on the reporter's avatar and reads "reported a message" with the
+// space's name and "Reports" beside it, never a channel, since it
+// carries none; a press opens that space's Reports. Its preview is the
+// case's copy, and with none (the server's retention emptied it) there
+// is no preview line.
 export default memo(function ActivityRow({
   item,
   unread,
@@ -41,7 +44,8 @@ export default memo(function ActivityRow({
   last?: boolean;
   // The channel's name, undefined while it isn't known.
   channelName?: string;
-  // The space's name, when the account is in more than one.
+  // The space's name, when the account is in more than one, and for a
+  // report always; undefined while it isn't known.
   spaceName?: string;
   // The reader's username, which the preview lights.
   handle: string;
@@ -57,13 +61,15 @@ export default memo(function ActivityRow({
   // A report with no preview is one whose copy the server's retention
   // emptied: nothing was deleted, so the row says nothing there.
   const report = item.kind === ActivityKind.REPORT;
-  const dm = item.kind === ActivityKind.DM || report || !item.spaceId;
+  const dm = item.kind === ActivityKind.DM || !item.spaceId;
   const channel = channelName ? `#${channelName}` : "…";
-  const place = dm ? "" : ` · ${channel}${spaceName ? ` · ${spaceName}` : ""}`;
+  const space = spaceName ?? "…";
+  const place = report ? ` · ${space} · Reports` : dm ? "" : ` · ${channel}${spaceName ? ` · ${spaceName}` : ""}`;
   const said = item.preview || (report ? "" : "Message deleted");
+  const where = report ? ` in ${space}, Reports` : dm ? "" : ` in ${channel}${spaceName ? `, ${spaceName}` : ""}`;
   const label = [
     day,
-    `${who} ${verb}${dm ? "" : ` in ${channel}${spaceName ? `, ${spaceName}` : ""}`}`,
+    `${who} ${verb}${where}`,
     item.muted && "muted",
     unread && "unread",
     when,
@@ -135,6 +141,7 @@ export default memo(function ActivityRow({
       accessibilityRole="button"
       accessibilityLabel={said ? `${label}: ${said}` : label}
       onPress={() => onPress(item)}
+      testID={report ? "activity-report-row" : undefined}
       style={({ pressed }) => [content, ...shape, pressed && (unread ? styles.cardPressed : styles.flatPressed)]}
     >
       {inner}

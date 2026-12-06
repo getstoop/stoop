@@ -27,9 +27,18 @@ export function mentionLabel(n: number): string {
 // channels show (`eventSpaceId`), in any space, since each is also what
 // the space's mark and badge are counted from. Ready follows a
 // reconnect, when anything may have been missed. An event in a direct
-// message is no space's.
+// message is no space's. A space's reports changing (ReportsChanged, to
+// its moderators alone) and a role changing in it reload too, for the
+// space's count of open reports (`openReportCount`, a moderator's
+// alone): a promotion or a demotion sends no ReportsChanged.
 export function touchesSpaces(event: ServerEvent): boolean {
-  if (event.payload.case === "ready" || event.payload.case === "spaceJoined") return true;
+  switch (event.payload.case) {
+    case "ready":
+    case "spaceJoined":
+    case "reportsChanged":
+    case "memberRoleChanged":
+      return true;
+  }
   const spaceId = eventSpaceId(event);
   return spaceId !== undefined && spaceId !== "";
 }
