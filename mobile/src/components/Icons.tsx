@@ -423,6 +423,16 @@ export function ExternalIcon({ color, size = 16 }: IconProps) {
   );
 }
 
+// An email address, where ExternalIcon marks a link.
+export function MailIcon({ color, size = 16 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Rect x={3} y={5} width={18} height={14} rx={2} />
+      <Path d="M3 7l9 6 9-6" />
+    </Stroke>
+  );
+}
+
 export function LinkIcon({ color, size = 20 }: IconProps) {
   return (
     <Format color={color} size={size}>

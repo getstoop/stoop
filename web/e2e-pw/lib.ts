@@ -147,6 +147,26 @@ export async function signIn(page: Page, token: string, path = "/") {
   await live(page);
 }
 
+// Gives the server a contact, as the admin signed in on page. Until it
+// has one, the first account is the only one the server will create.
+// seed() does this itself, and so does the setup wizard's Contact step
+// (skipReachability); this is for a spec whose admin left the wizard
+// before that step.
+export async function setServerContact(page: Page) {
+  const status = await page.evaluate(async () => {
+    const response = await fetch(
+      "/stoop.instance.v1.InstanceService/UpdateSettings",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ instanceContact: "admin@stoop.test" }),
+      },
+    );
+    return response.status;
+  });
+  expect(status, "the admin sets the server's contact").toBe(200);
+}
+
 // Whether this server has voice, asked of the server itself: the
 // signalling proxy is the one voice route without a session on it, and it
 // answers 503 while voice is off or LiveKit is unconfigured.
@@ -342,8 +362,8 @@ export const currentStep = (page: Page) =>
   page.locator('.setup-steps li[aria-current="step"]');
 
 // Setup's settings steps (remote access, address, voice when the server
-// has it, email) all left for Server admin: from the space step to the
-// invite step.
+// has it, email) all left for Server admin, and the contact, which
+// cannot be left, filled in: from the space step to the invite step.
 export async function skipReachability(page: Page) {
   const current = currentStep(page);
   await expect(current).toHaveText(/Remote access/);
@@ -356,5 +376,8 @@ export async function skipReachability(page: Page) {
   }
   await expect(current).toHaveText(/Email/);
   await page.getByRole("button", { name: "Set up later" }).click();
+  await expect(current).toHaveText(/Contact/);
+  await page.getByLabel("Contact", { exact: true }).fill("admin@stoop.test");
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(current).toHaveText(/Invite people/);
 }
