@@ -1332,10 +1332,9 @@ while there is none). Where the web app sets and shows it:
   two a contact is, and what opening it opens, is `serverContact` in
   `core/serverContact.ts`, shared with the mobile app.
 - **The front door never shows it**, and does not say whether there is
-  one. A person the server refuses for want of a contact reads "This
-  server isn't accepting new accounts yet." in the form's error line after
-  submitting (`routes/Login/`), or on the way back from a login provider
-  (`not_yet` in `api/loginErrors.ts`).
+  one. The server creates accounts whether or not it has a contact, so
+  the banners above and the disabled New invite are the web app's own,
+  and `not_yet` in `api/loginErrors.ts` is no longer sent.
 
 ## The platform seam
 
