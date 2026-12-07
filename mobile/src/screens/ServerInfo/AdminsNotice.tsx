@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { type Theme, tokens, useTheme } from "../../theme";
 
-// Why Server info can't show the contact, in the Contact group where the
-// contact would be, with the one thing to do about it.
-export default function ContactNotice({
+// Why Server info can't show the server's admins, in the group where
+// they would be, with the one thing to do about it.
+export default function AdminsNotice({
   message,
   action,
   onPress,

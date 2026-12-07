@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { type ContactView, loadContact } from "../../api/contact";
+import { type AdminsView, loadAdmins } from "../../api/admins";
 import Section from "../../components/Section";
 import ServerTile from "../../components/ServerTile";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
-import ContactCard from "./ContactCard";
+import AdminsCard from "./AdminsCard";
+import { useMessageAdmin } from "./useMessageAdmin";
 
-// What a saved server is and how to reach whoever runs it, from the
-// server's menu on the You tab; web's is About this server
-// (web/src/routes/Profile/AboutServerSection.tsx). The icon, name and
-// description are the ones kept with the saved server, so they show
-// whatever the server answers; the contact is asked of the server with
-// its own sign-in (api/contact.ts), which need not be the server the app
-// is on.
+// What a saved server is and who runs it, from the server's menu on the
+// You tab; web's is About this server. The icon, name and description
+// are the ones kept with the saved server, so they show whatever the
+// server answers; its admins are asked of the server with its own
+// sign-in (api/admins.ts), which need not be the server the app is on,
+// and each but the reader can be messaged (useMessageAdmin.ts).
 
-type State = { state: "loading" } | ContactView;
+type State = { state: "loading" } | AdminsView;
 
 export default function ServerInfo({ server }: { server: SavedServer }) {
   const insets = useSafeAreaInsets();
@@ -34,7 +34,7 @@ export default function ServerInfo({ server }: { server: SavedServer }) {
   const load = useCallback(async () => {
     const mine = ++latest.current;
     setView({ state: "loading" });
-    const next = await loadContact({ id, origin });
+    const next = await loadAdmins({ id, origin });
     if (mine === latest.current) setView(next);
   }, [id, origin]);
   useEffect(() => {
@@ -43,6 +43,12 @@ export default function ServerInfo({ server }: { server: SavedServer }) {
       latest.current++;
     };
   }, [load]);
+
+  const { busy, message } = useMessageAdmin(id, origin);
+  const token = view.state === "ready" ? view.token : "";
+
+  // Nobody to message when the reader is the only admin.
+  const others = view.state === "ready" && view.admins.some((admin) => admin.userId !== view.readerId);
 
   const ended = view.state === "ended";
   return (
@@ -54,13 +60,23 @@ export default function ServerInfo({ server }: { server: SavedServer }) {
         </Text>
         {!!server.description && <Text style={styles.description}>{server.description}</Text>}
       </View>
-      <View style={styles.contact}>
-        <Section title="Contact">
-          <ContactCard view={view} name={server.name} onSignIn={signInAgain} onRetry={load} />
+      <View style={styles.admins}>
+        <Section title="Server admins">
+          <AdminsCard
+            view={view}
+            name={server.name}
+            origin={origin}
+            busy={busy}
+            onMessage={(admin) => void message(token, admin)}
+            onSignIn={signInAgain}
+            onRetry={load}
+          />
         </Section>
-        {view.state === "ready" && view.contact && (
+        {view.state === "ready" && view.admins.length > 0 && (
           <Text style={styles.caption}>
-            Whoever runs this server. Ask them about anything on it: its people, its messages, your account.
+            {others
+              ? "The people who run this server. Message them about anything on it: its people, its messages, your account."
+              : "The people who run this server."}
           </Text>
         )}
       </View>
@@ -99,7 +115,7 @@ function makeStyles(theme: Theme) {
       lineHeight: tokens.textBody * tokens.leadingBody,
       textAlign: "center",
     },
-    contact: {
+    admins: {
       gap: 8,
     },
     caption: {

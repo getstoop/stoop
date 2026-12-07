@@ -32,7 +32,7 @@ function transport(origin: string, token?: string) {
 
 // Without a token for what the server tells anyone (its status, read
 // before sign-in); with one for what it tells only an account
-// (GetInstanceContact, api/contact.ts).
+// (ListInstanceAdmins, api/admins.ts).
 export function instanceClient(origin: string, token?: string): Client<typeof InstanceService> {
   return createClient(InstanceService, transport(origin, token));
 }
