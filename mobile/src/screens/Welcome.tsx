@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type Theme, tokens, useTheme } from "../theme";
 
@@ -13,8 +13,9 @@ export default function Welcome() {
   const styles = makeStyles(theme);
 
   return (
-    <View
-      style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}
     >
       <View style={styles.hero}>
         <Image
@@ -51,7 +52,7 @@ export default function Welcome() {
           invite link.
         </Text>
         <Pressable
-          accessibilityRole="link"
+          accessibilityRole="button"
           testID="about-link"
           onPress={() => router.push("/about")}
           style={({ pressed }) => [styles.about, pressed && styles.pressed]}
@@ -59,7 +60,7 @@ export default function Welcome() {
           <Text style={styles.aboutLabel}>About Stoop</Text>
         </Pressable>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -68,10 +69,14 @@ function makeStyles(theme: Theme) {
     screen: {
       flex: 1,
       backgroundColor: theme.surface,
+    },
+    // Fills the screen, and scrolls when large text makes it taller.
+    content: {
+      flexGrow: 1,
       paddingHorizontal: 24,
     },
     hero: {
-      flex: 1,
+      flexGrow: 1,
       alignItems: "center",
       justifyContent: "center",
       gap: 16,
@@ -130,7 +135,7 @@ function makeStyles(theme: Theme) {
       textAlign: "center",
     },
     about: {
-      minHeight: 44,
+      minHeight: 48,
       alignItems: "center",
       justifyContent: "center",
     },
