@@ -19,6 +19,7 @@ describe("openChipLabel", () => {
   it("shows the count only when there is one", () => {
     expect(openChipLabel(0)).toBe("Open");
     expect(openChipLabel(3)).toBe("Open · 3");
+    expect(openChipLabel(100)).toBe("Open · 99+");
   });
 });
 
@@ -57,6 +58,20 @@ describe("earlierReportLines", () => {
       earlierReportLines({ ...none, reportedMessagesOpenCount: 1 }),
     ).toEqual([
       "1 of their messages was reported in the last 90 days: 1 still open.",
+    ]);
+  });
+
+  it("counts a deactivated-only history", () => {
+    expect(earlierReportLines({ ...none, earlierDeactivatedCount: 2 })).toEqual(
+      ["Reported 2 times before in the last 90 days: 2 deactivated."],
+    );
+  });
+
+  it("says were for several messages that share one outcome", () => {
+    expect(
+      earlierReportLines({ ...none, reportedMessagesRemovedCount: 2 }),
+    ).toEqual([
+      "2 of their messages were reported in the last 90 days: 2 removed.",
     ]);
   });
 

@@ -48,7 +48,13 @@ export function UserReportCard({
           </strong>
           <span className="muted small">
             @{subject?.username}
-            {since && <> · Member since {since.toLocaleDateString()}</>}
+            {since && (
+              <>
+                {" "}
+                · Member since{" "}
+                {since.toLocaleDateString(undefined, { dateStyle: "long" })}
+              </>
+            )}
           </span>
         </div>
         {subject && (
@@ -56,7 +62,7 @@ export function UserReportCard({
             spaceId=""
             userId={subject.id}
             self={false}
-            className="link"
+            className="user-report-profile"
           >
             View profile
           </ProfileLink>

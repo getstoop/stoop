@@ -13,21 +13,32 @@ import { ReportFilings } from "../../SpaceSettings/ReportsSection/ReportFilings"
 const personName = (person: UserReport["subject"] | UserReport["closedBy"]) =>
   person?.displayName || person?.username || "";
 
-// The closed cases, newest first: the person, how it ended, who closed
+// The closed cases, the latest closed first: the person, how it ended, who closed
 // it and when. Opening a row shows who reported them and why, and for a
 // deactivation whose account is still off, the way to turn it back on.
 export function ClosedUserReports({
   reports,
   busy,
-  error,
+  errors,
   onReactivate,
 }: {
   reports: UserReport[] | undefined;
   busy: ReadonlySet<string>;
-  // The case whose reactivation last failed.
-  error: { id: string; text: string } | null;
+  // What the server said to each case's last failed reactivation.
+  errors: Readonly<Record<string, string>>;
   onReactivate: (report: UserReport) => void;
 }) {
+  // The server orders by when a case opened; this list reads by when it
+  // closed.
+  const latestClosed = useMemo(
+    () =>
+      reports &&
+      [...reports].sort(
+        (a, b) =>
+          Number(b.closedAt?.seconds ?? 0n) - Number(a.closedAt?.seconds ?? 0n),
+      ),
+    [reports],
+  );
   const columns = useMemo<TableColumn<UserReport>[]>(
     () => [
       {
@@ -96,7 +107,7 @@ export function ClosedUserReports({
 
   return (
     <DataTable
-      rows={reports}
+      rows={latestClosed}
       columns={columns}
       rowId={(report) => report.id}
       noun={["report", "reports"]}
@@ -127,9 +138,9 @@ export function ClosedUserReports({
                       Reactivate account
                     </button>
                   )}
-                  {error?.id === report.id && (
+                  {errors[report.id] && (
                     <p className="error" role="alert">
-                      {error.text}
+                      {errors[report.id]}
                     </p>
                   )}
                 </div>

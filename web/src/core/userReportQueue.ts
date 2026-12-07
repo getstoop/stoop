@@ -1,11 +1,13 @@
 import { UserReportStatus } from "../gen/stoop/chat/v1/report_pb";
+import { badgeCount } from "./unreads";
 
 // How the server admins' queue of reports about people reads a case
 // (Server admin → Reports): the counts it carries, said as sentences.
 
-// The tab's Open chip: the count of open cases, none when there are none.
+// The tab's Open chip: the count of open cases as the tab's badge says
+// it, none when there are none.
 export function openChipLabel(count: number): string {
-  return count > 0 ? `Open · ${count}` : "Open";
+  return count > 0 ? `Open · ${badgeCount(count)}` : "Open";
 }
 
 // "1 removed, 2 dismissed": the parts of a tally that are above zero.

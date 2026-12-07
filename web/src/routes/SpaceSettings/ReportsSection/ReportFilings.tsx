@@ -5,15 +5,16 @@ import { fullDateTime, shortDateTime } from "../../../core/dates";
 import { reasonLabel } from "../../../core/reports";
 import type { MessageReportFiling } from "../../../gen/stoop/chat/v1/report_pb";
 
-// Who reported a message and why, oldest first: each reporter with their
-// reason, their note and when. A case whose reporters all deleted their
-// accounts has no filings left and says so.
-// The same for a message and for a person: it reads only what both carry.
+// What a filing of a message and a filing of a person share: all that
+// ReportFilings reads.
 type Filing = Pick<
   MessageReportFiling,
   "reporter" | "reason" | "note" | "createdAt"
 >;
 
+// Who reported a message or a person and why, oldest first: each reporter with their
+// reason, their note and when. A case whose reporters all deleted their
+// accounts has no filings left and says so.
 export function ReportFilings({ filings }: { filings: Filing[] }) {
   if (filings.length === 0) {
     return (

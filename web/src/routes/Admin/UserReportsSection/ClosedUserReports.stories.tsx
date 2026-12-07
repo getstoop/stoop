@@ -62,7 +62,7 @@ const meta: Meta<typeof ClosedUserReports> = {
   args: {
     reports,
     busy: new Set<string>(),
-    error: null,
+    errors: {},
     onReactivate: () => {},
   },
 };

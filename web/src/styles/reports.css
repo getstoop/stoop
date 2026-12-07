@@ -315,3 +315,8 @@
   flex-basis: 100%;
   margin: 0;
 }
+
+.user-report-profile {
+  color: var(--accent);
+  text-decoration: underline;
+}

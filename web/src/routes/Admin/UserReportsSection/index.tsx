@@ -14,7 +14,7 @@ import {
   type UserReport,
   UserReportOutcome,
 } from "../../../gen/stoop/chat/v1/report_pb";
-import { confirm } from "../../../stores/dialogs";
+import { confirm, notice } from "../../../stores/dialogs";
 import { ClosedUserReports } from "./ClosedUserReports";
 import { UserReportCard } from "./UserReportCard";
 
@@ -38,25 +38,35 @@ export function UserReportsSection() {
   } = closed ? closedList : open;
   // The cases an action is out for, and the last one that failed.
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
-  const [failed, setFailed] = useState<{ id: string; text: string } | null>(
-    null,
-  );
+  // What the server said to each case's last failed action.
+  const [failed, setFailed] = useState<Readonly<Record<string, string>>>({});
+  const openCount = open.data?.length ?? 0;
 
   // Runs an action on a case; after it, whether it failed or not, both
   // lists and the accounts list are read again, since the case may have
   // closed or gone meanwhile.
   const act = async (report: UserReport, run: () => Promise<unknown>) => {
     setBusy((ids) => new Set(ids).add(report.id));
-    setFailed(null);
+    setFailed(({ [report.id]: _, ...rest }) => rest);
+    let said = "";
     try {
       await run();
     } catch (err) {
-      setFailed({ id: report.id, text: errorText(err) });
+      said = errorText(err);
+      setFailed((all) => ({ ...all, [report.id]: said }));
     }
     await Promise.all([
       refetchMatching(queryClient, USER_REPORTS_KEY),
       refetchMatching(queryClient, ["instance-users"]),
     ]);
+    // Another admin may have closed the case meanwhile: its card is gone
+    // now, and with it the line under it, so the sentence is a notice.
+    const stillOpen = queryClient
+      .getQueryData<UserReport[]>(userReportsQuery(false).queryKey)
+      ?.some((other) => other.id === report.id);
+    if (said && !stillOpen) {
+      await notice({ title: "Couldn't update the report", body: said });
+    }
     setBusy((ids) => {
       const next = new Set(ids);
       next.delete(report.id);
@@ -89,7 +99,7 @@ export function UserReportsSection() {
 
   const show = (wantClosed: boolean) => {
     setClosed(wantClosed);
-    setFailed(null);
+    setFailed({});
   };
 
   return (
@@ -101,7 +111,7 @@ export function UserReportsSection() {
           aria-pressed={!closed}
           onClick={() => show(false)}
         >
-          {openChipLabel(open.data?.length ?? 0)}
+          {openChipLabel(openCount)}
         </button>
         <button
           type="button"
@@ -126,7 +136,7 @@ export function UserReportsSection() {
           <ClosedUserReports
             reports={reports}
             busy={busy}
-            error={failed}
+            errors={failed}
             onReactivate={reactivate}
           />
           {reports?.length === USER_REPORTS_PAGE && <LatestOnly />}
@@ -147,7 +157,7 @@ export function UserReportsSection() {
               key={report.id}
               report={report}
               busy={busy.has(report.id)}
-              error={failed?.id === report.id ? failed.text : null}
+              error={failed[report.id] ?? null}
               onDismiss={() => resolve(report, UserReportOutcome.DISMISS)}
               onDeactivate={() => resolve(report, UserReportOutcome.DEACTIVATE)}
             />
