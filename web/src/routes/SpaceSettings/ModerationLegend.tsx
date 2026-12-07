@@ -19,9 +19,9 @@ export function ModerationLegend() {
         <dt>Block</dt>
         <dd>
           Not a space setting, and the one thing that is on a profile card.
-          Anyone can block a person: no direct messages either way, and no
-          mention or reply alerts from them, everywhere on this server. Undo it
-          from your profile page.
+          Anyone can block a person: their messages in channels are hidden from
+          you, there are no direct messages either way, and no alerts from them,
+          everywhere on this server. Undo it from your profile page.
         </dd>
       </dl>
     </aside>

@@ -64,7 +64,8 @@ export function BlockedSection() {
     <section className="card blocked-section">
       <h3>Blocked people</h3>
       <p className="muted small">
-        No direct messages either way, and no mention or reply alerts from them.
+        Their messages in channels are hidden from you, there are no direct
+        messages either way, and no alerts from them.
       </p>
       <DataTable
         rows={blocked}
