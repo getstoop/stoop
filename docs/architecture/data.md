@@ -309,7 +309,7 @@ transaction's start, and orders an option's voters. An
 account's deletion is a soft delete, so the cascade on `user_id` never
 fires for one and its votes stay.
 
-**`message_reports`** — one case per reported message (00083;
+**`message_reports`** — one case per reported message (00084;
 [messaging.md](messaging.md#reports)): `space_id` and `channel_id`,
 which cascade, so a deleted channel or space takes its cases;
 `message_id`, `author_id` and `closed_by`, which go `NULL` when their
@@ -337,6 +337,24 @@ keys cascade. An account's deletion is a soft delete, so the cascade on
 `reporter_id` never fires for one: deleting an account deletes its
 filings itself.
 
+**`user_reports`** — one case per reported person at a time (00086;
+[messaging.md](messaging.md#person-reports)): `subject_id`, the person,
+which cascades; `status` (1 open, 2 deactivated, 3 dismissed, by
+constraint); `closed_by`, which goes `NULL` with its row; `closed_at`
+and `created_at`. Nothing is copied. Three indexes: a unique partial
+index on `subject_id WHERE status = 1` is the rule that a person has one
+open case, and what a second report loses to; `subject_id` for a
+person's earlier cases, which the queue counts, and the foreign key; and
+`(status, id DESC)` for the server's queue. An account's deletion is a
+soft delete, so the cascade on `subject_id` never fires for one:
+deleting an account deletes the cases about it itself. `closed_at` has
+no index, for the same reason as `message_reports`'.
+
+**`user_report_filings`** — `(report_id, reporter_id)`, the primary key,
+so one person reports a person once per case, with `reason` (1 to 5,
+`chat.v1.ReportReason`), `note` and `created_at`. Both keys cascade;
+account deletion deletes a person's filings itself, as for messages.
+
 **`message_attachments`** — `(message_id, file_id)` with `file_id UNIQUE`.
 That `UNIQUE` is what makes "this upload is already attached elsewhere" a
 database fact instead of a check-then-act race.
@@ -349,7 +367,7 @@ too, so a dead link isn't refetched once per message that mentions it.
 **`activity_items`** — `kind` (`mention` | `reply` | `dm` | `thread_reply`
 | `report`, by constraint),
 pointers at space/channel/message, `actor_id`, `read_at`. `space_id` is
-nullable because a DM has no space. A `report` row (00084) has
+nullable because a DM has no space. A `report` row (00085) has
 `report_id` → `message_reports(id) ON DELETE CASCADE` and no channel or
 message, which a second constraint holds it to
 ([messaging.md](messaging.md#report-activity)); every other row has a

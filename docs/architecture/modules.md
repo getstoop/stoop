@@ -101,13 +101,15 @@ rather than by what the provider happens to expose, and it stays small.
 
 | Consumer | Port | Backed by | What it buys |
 | -------- | ---- | --------- | ------------ |
-| `chat` | `UserDirectory` | auth | Author and member records for rendering messages and rosters; whether an account is an active instance admin, whom anyone may message directly; whether an account is deleted or deactivated, which reminder delivery asks before it posts in someone's name. |
+| `chat` | `UserDirectory` | auth | Author and member records for rendering messages and rosters; whether an account is an active instance admin, whom anyone may message directly; whether an account is deleted or deactivated, which reminder delivery asks before it posts in someone's name; whether an account owns the server and when it was made, for a report of the person. |
 | `chat` | `PresenceLister` | realtime | Which of these users are connected — the whole of `@here`. |
 | `chat` | `InstancePolicy` | instance | Whether members may create spaces, and whether voice is available. |
 | `chat` | `FileDirectory` | files | Verify an attachment claim; delete a deleted message's files. |
 | `chat` | `Unfurler` | `internal/unfurl` | Fetch a URL's Open Graph metadata, through `internal/netguard`. |
 | `chat` | `PreviewImages` | files | Store a fetched preview image as a file. |
 | `chat` | `VoiceRooms` | voice | Clear a voice room when its channel or space goes, or a member is removed. |
+| `chat` | `ServerAdmins` | auth | The active server admins, who review reports of a person and hear `user_reports_changed`. |
+| `chat` | `AccountDeactivator` | auth | Deactivate an account through a report of the person: auth's own `SetAccountActive`, with its refusals (the owner, the last active admin). |
 | `auth` | `RegistrationPolicy` | instance | May this registration proceed? |
 | `auth` | `InviteRedeemer` | chat | Validate a code before creating an account; redeem it after. |
 | `auth` | `ProviderSource` | instance | The effective OIDC provider config and its exact callback URL. |
@@ -201,7 +203,7 @@ module's tests construct it alone.
 | Module | Tables |
 | ------ | ------ |
 | `auth` | `users`, `credentials`, `credential_bounds`, `user_identities` |
-| `chat` | `spaces`, `space_members`, `space_bans`, `user_blocks`, `channels`, `channel_reads`, `channel_mutes`, `space_mutes`, `channel_pins`, `dm_members`, `messages`, `message_mentions`, `message_reactions`, `message_attachments`, `message_links`, `link_previews`, `activity_items`, `invites`, `invite_uses`, `reminders`, `message_reports`, `message_report_filings` |
+| `chat` | `spaces`, `space_members`, `space_bans`, `user_blocks`, `channels`, `channel_reads`, `channel_mutes`, `space_mutes`, `channel_pins`, `dm_members`, `messages`, `message_mentions`, `message_reactions`, `message_attachments`, `message_links`, `link_previews`, `activity_items`, `invites`, `invite_uses`, `reminders`, `message_reports`, `message_report_filings`, `user_reports`, `user_report_filings` |
 | `instance` | `instance_settings` |
 | `files` | `files` |
 | `integrations` | `incoming_webhooks`, `outgoing_webhooks`, `webhook_deliveries` |
