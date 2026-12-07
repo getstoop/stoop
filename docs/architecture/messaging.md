@@ -2152,10 +2152,11 @@ dismiss the report. The code is `internal/chat/reports.go`,
 `reports_sweep.go` and `queries/chat/reports.sql`
 ([permissions.md](permissions.md#reports) has who sees what).
 
-Built: the server side; on web, reporting a message with a block of
-its author offered once it is sent, the Reports queue
+Built: the server side; on web, reporting a message with an "Also block"
+checkbox in the form, the Reports queue
 in Space settings and the Activity row; on mobile, reporting a message
-with the same offer of a block once it is sent,
+with the same offer of a block once it is sent (moving to the
+same checkbox in the form),
 the Reports screen of a space's open cases (reached from a Reports row
 at the head of the space's channels), the Activity row, the in-app
 banner and the push ([mobile/README.md](../../mobile/README.md#reports)).
@@ -2181,12 +2182,13 @@ Closed cases are shown on web alone.
   report against a delete of the message: it lands before the delete or
   finds the message gone. Ten reports an hour per person
   (`internal/ratelimit`), then `ResourceExhausted`.
-- **A block offered after a report.** On web, a sent report offers a
-  block of the message's author in the same dialog
-  ([web.md](web.md) → Reporting a message). It is the client's ordinary
-  `BlockUser`, asked for by the reporter: the server ties nothing
+- **A block asked for with a report.** On web, both report forms have
+  an "Also block {name}" checkbox, off by default
+  ([web.md](web.md) → Reporting a message). Send report sends the
+  report first and blocks only after it succeeds. It is the client's
+  ordinary `BlockUser`, asked for by the reporter: the server ties nothing
   between a report and a block, and the report stands whether or not
-  the block is taken. The wording and the rule for when to offer
+  the block is taken. The wording and the rule for when to show the box
   (`reportOffersBlock`) are in `web/src/core/reports.ts`, for mobile
   to share.
 - **The queue.** `ListMessageReports` pages a space's open or closed
@@ -2307,6 +2309,44 @@ as the fifth kind, `report` (`report_activity.go`,
   which space, never the message's text
   ([push-payload.md](push-payload.md)).
 
+A report of a person reaches the server's admins the same way, as the
+sixth kind, `user_report` (`user_report_activity.go`,
+`ActivityKind.USER_REPORT`). It follows the rules above, with these
+differences:
+
+- **What the item is.** One row per open case per admin, pointing at the
+  case (`user_report_id`) and nothing else: no space, channel or message,
+  and no preview. Its actor is the latest person to report. It never
+  names the person reported, so their name never reaches a device's
+  notification store; the admin opens Reports to see whom.
+- **Who gets one.** `UserReportAdmins`, the same people
+  `UserReportsChanged` goes to (every active server admin), less the
+  person filing and less the person reported. Written in the filing's
+  transaction, which holds the case row.
+- **Refresh and close** as above: a later filing by someone else
+  refreshes an unread item under the same id with no event, and
+  `CloseUserReport` deletes the items in the statement that closes the
+  case (dismissed or deactivated). The foreign key takes them when the
+  case goes (the retention sweep, the account deleted). Blocks leave it,
+  and it is never muted.
+- **Only an admin is shown it.** The feed, its count and what push asks
+  admit a person report item only while its holder is a server admin and
+  the credential covers `instance.users.manage`, as `ListUserReports`
+  requires. An admin who steps down stops seeing theirs; nothing deletes
+  them.
+- **How clients keep up.** Clients fetch the feed again on
+  `UserReportsChanged`. Web shows the row as "reported a person", with
+  the server's name and Reports, and opens the server admin's Reports.
+- **Push** carries the reporter alone: the device titles it "{reporter}
+  reported a person" and names the server itself
+  ([push-payload.md](push-payload.md)).
+- **Known and accepted.** A mobile app from before this kind mishandles
+  the item: with no space it takes it for a direct message, previews it
+  as "Message deleted", opens an empty direct message on tap, and counts
+  it in the Activity unread badge. It is never pushed one, since it
+  never asks for kind `6`. The mobile app handles the kind from the
+  release that carries the server admins' Reports screen (STOOPMOBIL-126).
+
 ### Person reports
 
 A person reports another person, from that person's profile, to the
@@ -2315,8 +2355,9 @@ moderators), who deactivate the account or dismiss the report. The code
 is `internal/chat/user_reports.go` and `queries/chat/user_reports.sql`
 ([permissions.md](permissions.md#person-reports) has who sees what).
 
-Built: the server side only. No Activity item, no push, no web or mobile
-screen yet.
+Built: the server side, and each admin's Activity item, push and web
+Activity row ([Report activity](#report-activity)). No web or mobile
+screen to report or review yet.
 
 - **One case per person at a time.** `user_reports` is the case and
   `user_report_filings` one row per person who reported them in it

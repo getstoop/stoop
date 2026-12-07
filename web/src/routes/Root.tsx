@@ -10,6 +10,7 @@ import { toggleDeafen, toggleMute } from "../api/voice";
 import { stepVolume, useVoiceVolumeStore } from "../api/voiceVolume";
 import { DialogHost } from "../components/DialogHost";
 import { LinkGate } from "../components/LinkGate";
+import { UserReportHost } from "../components/UserReportHost";
 import { alertingTotal } from "../core/alerts";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
@@ -112,6 +113,7 @@ export function Root() {
         </LinkGate>
       </div>
       <DialogHost />
+      <UserReportHost />
     </>
   );
 }

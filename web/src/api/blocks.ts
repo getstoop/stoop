@@ -2,6 +2,7 @@ import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { type BlockedIds, blockedIds } from "../core/blocks";
 import { chatClient } from "./clients";
+import { errorText } from "./errors";
 
 const blockedQuery = {
   queryKey: ["blocked"],
@@ -53,4 +54,18 @@ export async function setBlocked(
   await queryClient.invalidateQueries({ queryKey: ["activity"] });
   await queryClient.invalidateQueries({ queryKey: ["spaces"] });
   await queryClient.invalidateQueries({ queryKey: ["channels"] });
+}
+
+// A block that rides on another action (the report forms' "Also block"):
+// the server's reason when it fails, else null, never a throw.
+export async function blockQuietly(
+  queryClient: QueryClient,
+  userId: string,
+): Promise<string | null> {
+  try {
+    await setBlocked(queryClient, userId, true);
+    return null;
+  } catch (err) {
+    return errorText(err);
+  }
 }

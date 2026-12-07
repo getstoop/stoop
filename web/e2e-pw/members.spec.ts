@@ -79,8 +79,8 @@ test("the member list, roles, kicking and leaving", async ({ browser }) => {
     "Leave space",
   );
 
-  // The card is profile-only now: Message as the button, Copy mention
-  // and Block in its menu, never roles or removal — those live in the
+  // The card is profile-only now: Message as the button, Copy mention,
+  // Report and Block in its menu, never roles or removal — those live in the
   // space's settings, which the menu links to.
   await A.locator(".message-author")
     .filter({ hasText: `bea${suffix}` })
@@ -92,8 +92,13 @@ test("the member list, roles, kicking and leaving", async ({ browser }) => {
   await A.locator(".user-card .dots-menu-button").click();
   await expect(
     A.locator(".user-card .dots-menu button"),
-    "the owner's menu: Copy mention, the settings link, Block",
-  ).toHaveText(["Copy mention", "Manage members in space settings", "Block"]);
+    "the owner's menu: Copy mention, the settings link, Report, Block",
+  ).toHaveText([
+    "Copy mention",
+    "Manage members in space settings",
+    "Report",
+    "Block",
+  ]);
   await A.keyboard.press("Escape");
   await expect(A.locator(".user-card")).toHaveCount(0);
 

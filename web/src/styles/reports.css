@@ -1,5 +1,6 @@
 /* ---- Content reports: the dialog that reports a message
-   (routes/Channel/ReportMessageModal.tsx). ---- */
+   (routes/Channel/ReportMessageModal.tsx) and a person
+   (components/UserReportModal.tsx). ---- */
 
 /* The message as it is reported: a card cut into the dialog, the author's
    avatar beside their name and time, the words under them. */
@@ -24,6 +25,18 @@
   align-items: baseline;
   gap: 8px;
   min-width: 0;
+}
+
+/* The person as they are reported: name over @username. */
+.report-person {
+  row-gap: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-person .report-quote-meta {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
 }
 
 /* A long message shows its first lines; the moderators get all of it. */
@@ -64,6 +77,10 @@
   cursor: default;
 }
 
+.report-also-block .hint {
+  display: block;
+}
+
 .report-audience {
   margin: 0;
   font-size: var(--text-ui);
@@ -78,8 +95,9 @@
   resize: vertical;
 }
 
-/* ---- The dialog once the report is sent: it says so and offers a block
-   of the author (routes/Channel/ReportSentModal.tsx). ---- */
+/* ---- The dialog once the report is sent: it says so, and how the block
+   went when the form's "Also block" box was ticked
+   (components/ReportSentModal.tsx). ---- */
 
 .report-sent-mark {
   display: inline-flex;
@@ -98,13 +116,6 @@
 
 .report-sent > p {
   margin: 0;
-}
-
-.report-sent > hr {
-  width: 100%;
-  margin: 0;
-  border: none;
-  border-top: 1px solid var(--border);
 }
 
 /* ---- The moderators' queue: Space settings → Reports

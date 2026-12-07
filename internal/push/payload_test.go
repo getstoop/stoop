@@ -37,14 +37,23 @@ func TestPayloadFixtures(t *testing.T) {
 			if payload.V != PayloadVersion || payload.ServerID == "" || payload.ItemID == "" {
 				t.Errorf("fixture lacks a required field: %+v", payload)
 			}
-			// A report names its space and nothing in it; anything else
-			// names its channel and message.
-			if report := payload.Kind == int32(chatv1.ActivityKind_ACTIVITY_KIND_REPORT); report {
+			// A report names its space and nothing in it; a person report
+			// names nothing but its reporter; anything else names its
+			// channel and message.
+			switch payload.Kind {
+			case int32(chatv1.ActivityKind_ACTIVITY_KIND_USER_REPORT):
+				if payload.SpaceID != "" || payload.ChannelID != "" || payload.MessageID != "" || payload.ThreadRootID != "" ||
+					payload.Preview != "" || payload.SpaceName != "" || payload.ChannelName != "" || payload.ActorName == "" {
+					t.Errorf("a person report fixture names a place or carries text: %+v", payload)
+				}
+			case int32(chatv1.ActivityKind_ACTIVITY_KIND_REPORT):
 				if payload.ChannelID != "" || payload.MessageID != "" || payload.ThreadRootID != "" || payload.Preview != "" || payload.ChannelName != "" || payload.SpaceID == "" {
 					t.Errorf("a report fixture points into a channel or carries text: %+v", payload)
 				}
-			} else if payload.ChannelID == "" || payload.MessageID == "" {
-				t.Errorf("fixture lacks a required field: %+v", payload)
+			default:
+				if payload.ChannelID == "" || payload.MessageID == "" {
+					t.Errorf("fixture lacks a required field: %+v", payload)
+				}
 			}
 			var fields map[string]any
 			_ = json.Unmarshal(raw, &fields)

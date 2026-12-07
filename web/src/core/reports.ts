@@ -49,8 +49,9 @@ export function reportSentAudience(
   return `The admins of ${spaceName} will look at it. ${authorName} is not told.`;
 }
 
-// Whether a sent report offers a block of the message's author: only for
-// a known account that still exists and is not blocked already. A list
+// Whether the report form shows the "Also block" box for the message's
+// author: only for a known account that still exists and is not blocked
+// already. A list
 // of blocks not yet loaded counts as none: blocking twice changes nothing.
 export function reportOffersBlock(
   author: Pick<MessageAuthor, "id" | "deleted"> | undefined,
@@ -60,12 +61,25 @@ export function reportOffersBlock(
   return !blocked?.some((user) => user.id === author.id);
 }
 
-// The offer's question, what a block does, and its button.
+// The checkbox in the report form, and the lines the confirmation adds
+// when it was ticked.
+export const alsoBlockLabel = (name: string): string => `Also block ${name}`;
+
+export const reportSentBlocked = (name: string): string =>
+  `${name} is blocked.`;
+
+export const reportSentBlockFailed = (name: string): string =>
+  `Couldn't block ${name}.`;
+
+// The old "Report sent" step's block offer: its question and button.
+// Unused once web and mobile drop the two-button step (the checkbox
+// replaced it); kept only until mobile stops importing them.
 export const blockOfferTitle = (authorName: string): string =>
   `Block ${authorName} too?`;
 
 // What a block does, the same on every client, then where that client
-// undoes one: web from a profile, mobile from Blocked people.
+// undoes one: web from a profile, mobile from Blocked people. The
+// checkbox's helper line.
 const BLOCK_OFFER_EFFECT =
   "Their messages in channels are hidden from you, there are no direct messages either way, and no alerts from them.";
 
@@ -73,6 +87,7 @@ export const BLOCK_OFFER_BODY = `${BLOCK_OFFER_EFFECT} You can undo this from yo
 
 export const BLOCK_OFFER_BODY_MOBILE = `${BLOCK_OFFER_EFFECT} You can undo this under Blocked people on the You tab.`;
 
+// Unused, like blockOfferTitle: kept only until mobile stops importing it.
 export const blockOfferAction = (authorName: string): string =>
   `Block ${authorName}`;
 

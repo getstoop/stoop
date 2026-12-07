@@ -8,14 +8,17 @@ import type { MenuItem } from "../components/DotsMenu";
 import { isBot } from "../core/identity";
 import { mentionToken } from "../core/mentions";
 import { canManageMembers } from "../core/permissions";
+import { canReportUser } from "../core/userReports";
 import { InstanceRole, type PublicProfile } from "../gen/stoop/auth/v1/auth_pb";
 import { confirm, notice } from "../stores/dialogs";
+import { useUserReportStore } from "../stores/userReport";
 
 // What the reader can do about one person, wherever that person is
 // shown in full: their card and their profile page. Message opens the
 // conversation with them (the reader's own notes, for themselves); the
-// rest are the ⋮ menu's items. `beforeLeaving` runs just before an action
-// navigates away, which is how the card closes itself.
+// rest are the ⋮ menu's items (Report opens a dialog kept at the root,
+// components/UserReportHost.tsx). `beforeLeaving` runs just before an
+// action navigates away, which is how the card closes itself.
 export function useUserActions({
   spaceId,
   userId,
@@ -112,6 +115,15 @@ export function useUserActions({
           params: { spaceId },
           search: { tab: "members" },
         });
+      },
+    });
+  // Neutral, and above Block: the lighter step comes first.
+  if (canReportUser(profile, me))
+    items.push({
+      label: "Report",
+      onSelect: () => {
+        beforeLeaving?.();
+        useUserReportStore.getState().open(userId);
       },
     });
   if (!isSelf)

@@ -6,6 +6,7 @@ import {
   ReportReason,
 } from "../gen/stoop/chat/v1/report_pb";
 import {
+  alsoBlockLabel,
   BLOCK_OFFER_BODY,
   BLOCK_OFFER_BODY_MOBILE,
   blockOfferAction,
@@ -21,6 +22,8 @@ import {
   reportOutsideChannel,
   reportPreview,
   reportSentAudience,
+  reportSentBlocked,
+  reportSentBlockFailed,
 } from "./reports";
 
 describe("REPORT_REASONS", () => {
@@ -61,6 +64,12 @@ describe("a sent report", () => {
     expect(BLOCK_OFFER_BODY).toBe(
       "Their messages in channels are hidden from you, there are no direct messages either way, and no alerts from them. You can undo this from your profile.",
     );
+  });
+
+  it("words the checkbox and what the confirmation adds", () => {
+    expect(alsoBlockLabel("Dev")).toBe("Also block Dev");
+    expect(reportSentBlocked("Dev")).toBe("Dev is blocked.");
+    expect(reportSentBlockFailed("Dev")).toBe("Couldn't block Dev.");
   });
 
   it("says on mobile where mobile undoes a block", () => {

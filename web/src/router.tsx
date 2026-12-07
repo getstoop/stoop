@@ -186,7 +186,8 @@ const adminRoute = createRoute({
   // people) / ?tab=spaces (every space on the
   // server) / ?tab=hosting (how people reach the server) / ?tab=login
   // (sign-in providers) / ?tab=storage (uploads) / ?tab=previews (link
-  // previews) / ?tab=diagnostics (health and load).
+  // previews) / ?tab=diagnostics (health and load) / ?tab=reports (cases
+  // about people).
   validateSearch: (
     search: Record<string, unknown>,
   ): {
