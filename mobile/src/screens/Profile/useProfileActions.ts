@@ -94,29 +94,33 @@ export function useProfileActions({
   // A block hides every conversation the person is in, and no event says
   // so: the server's held block list (src/blocks), the Messages tab, the
   // badges and the activity feed are told here, and the conversation
-  // under this screen goes with it.
+  // under this screen goes with it. Throws what the server refuses; the
+  // report sheet's block offer asks it too.
+  const blockNow = async () => {
+    if (!profile) return;
+    await blockPerson(server.origin, token, profile.id);
+    blocks.noteBlocked(server.id, blockedRow(profile));
+    conversationsChanged({ serverId: server.id, goneId: dmId, blockedId: profile.id });
+    void refreshAlerts();
+    void reloadActivity();
+    if (dmId) {
+      void dismissNotifications({ serverId: server.id, goneChannelId: dmId });
+      // Otherwise the conversation leaves by itself (useConversationMenu).
+      if (inFront.current) router.dismiss(overPeople ? 3 : 2);
+    }
+  };
+
+  const unblockNow = async () => {
+    if (!profile) return;
+    await unblockPerson(server.origin, token, profile.id);
+    blocks.noteUnblocked(server.id, profile.id);
+    conversationsChanged({ serverId: server.id, unblockedId: profile.id });
+    void refreshAlerts();
+    void reloadActivity();
+  };
+
   const setBlocked = (blocked: boolean) =>
-    ask(
-      async () => {
-        if (!profile) return;
-        await (blocked ? blockPerson : unblockPerson)(server.origin, token, profile.id);
-        if (blocked) blocks.noteBlocked(server.id, blockedRow(profile));
-        else blocks.noteUnblocked(server.id, profile.id);
-        conversationsChanged({
-          serverId: server.id,
-          goneId: blocked ? dmId : undefined,
-          ...(blocked ? { blockedId: profile.id } : { unblockedId: profile.id }),
-        });
-        void refreshAlerts();
-        void reloadActivity();
-        if (blocked && dmId) {
-          void dismissNotifications({ serverId: server.id, goneChannelId: dmId });
-          // Otherwise the conversation leaves by itself (useConversationMenu).
-          if (inFront.current) router.dismiss(overPeople ? 3 : 2);
-        }
-      },
-      blocked ? `Couldn't block ${name}` : `Couldn't unblock ${name}`,
-    );
+    ask(blocked ? blockNow : unblockNow, blocked ? `Couldn't block ${name}` : `Couldn't unblock ${name}`);
 
   const block = () => {
     const { title, body, action } = blockConfirm(name);
@@ -126,5 +130,5 @@ export function useProfileActions({
     ]);
   };
 
-  return { busy, message, edit, copyMention, block, unblock: () => void setBlocked(false) };
+  return { busy, name, message, edit, copyMention, block, blockNow, unblock: () => void setBlocked(false) };
 }

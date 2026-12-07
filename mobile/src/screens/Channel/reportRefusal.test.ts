@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
-import { reportRefusal } from "./reportRefusal";
+import { reportRefusal, userReportFailure } from "./reportRefusal";
 
 describe("reportRefusal", () => {
   it("says the hourly limit in plain words", () => {
@@ -27,5 +27,23 @@ describe("reportRefusal", () => {
   it("asks to try again when the server never answered", () => {
     expect(reportRefusal(new ConnectError("fetch failed", Code.Unavailable))).toBe("Couldn't send the report. Try again.");
     expect(reportRefusal(new TypeError("Network request failed"))).toBe("Couldn't send the report. Try again.");
+  });
+});
+
+describe("userReportFailure", () => {
+  it("says the hourly limit and a person gone in plain words", () => {
+    expect(userReportFailure(new ConnectError("too many", Code.ResourceExhausted))).toBe(
+      "You've sent too many reports in the last hour. Try again later.",
+    );
+    expect(userReportFailure(new ConnectError("user not found", Code.NotFound))).toBe(
+      "This person is no longer available, so they can't be reported.",
+    );
+  });
+
+  it("gives the server's own words, or asks to try again, for anything else", () => {
+    expect(userReportFailure(new ConnectError("you can't report yourself", Code.FailedPrecondition))).toBe(
+      "Couldn't send the report. You can't report yourself.",
+    );
+    expect(userReportFailure(new TypeError("Network request failed"))).toBe("Couldn't send the report. Try again.");
   });
 });
