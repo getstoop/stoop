@@ -77,6 +77,10 @@
   cursor: default;
 }
 
+.report-also-block .hint {
+  display: block;
+}
+
 .report-audience {
   margin: 0;
   font-size: var(--text-ui);
@@ -111,13 +115,6 @@
 
 .report-sent > p {
   margin: 0;
-}
-
-.report-sent > hr {
-  width: 100%;
-  margin: 0;
-  border: none;
-  border-top: 1px solid var(--border);
 }
 
 /* ---- The moderators' queue: Space settings → Reports

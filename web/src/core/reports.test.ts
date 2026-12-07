@@ -6,8 +6,8 @@ import {
   ReportReason,
 } from "../gen/stoop/chat/v1/report_pb";
 import {
-  BLOCK_OFFER_BODY,
   alsoBlockLabel,
+  BLOCK_OFFER_BODY,
   BLOCK_OFFER_BODY_MOBILE,
   blockOfferAction,
   blockOfferTitle,
@@ -22,8 +22,8 @@ import {
   reportOutsideChannel,
   reportPreview,
   reportSentAudience,
-  reportSentBlockFailed,
   reportSentBlocked,
+  reportSentBlockFailed,
 } from "./reports";
 
 describe("REPORT_REASONS", () => {
