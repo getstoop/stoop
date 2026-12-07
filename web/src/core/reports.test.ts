@@ -24,6 +24,7 @@ import {
   reportSentAudience,
   reportSentBlocked,
   reportSentBlockFailed,
+  sendReportLabel,
 } from "./reports";
 
 describe("REPORT_REASONS", () => {
@@ -70,6 +71,11 @@ describe("a sent report", () => {
     expect(alsoBlockLabel("Dev")).toBe("Also block Dev");
     expect(reportSentBlocked("Dev")).toBe("Dev is blocked.");
     expect(reportSentBlockFailed("Dev")).toBe("Couldn't block Dev.");
+  });
+
+  it("says on the send button when it also blocks", () => {
+    expect(sendReportLabel(false)).toBe("Send report");
+    expect(sendReportLabel(true)).toBe("Send report and block");
   });
 
   it("says on mobile where mobile undoes a block", () => {

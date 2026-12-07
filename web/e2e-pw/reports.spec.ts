@@ -231,8 +231,12 @@ test("block the author with the report", async ({ browser }) => {
   await dialog.getByLabel("Spam").check();
   const box = dialog.getByLabel(`Also block ${beaName}`);
   await expect(box, "off by default").not.toBeChecked();
-  await expect(dialog.locator(".report-also-block")).toContainText(
-    "You can undo this from your profile.",
+  await expect(
+    dialog.getByRole("button", { name: "Send report", exact: true }),
+    "a plain send while it is off",
+  ).toBeEnabled();
+  await expect(dialog.locator(".report-also-block")).not.toContainText(
+    "You can undo this",
   );
 
   // A refused report: nothing is blocked and the form keeps the tick.
@@ -244,7 +248,11 @@ test("block the author with the report", async ({ browser }) => {
     }),
   );
   await box.check();
-  await dialog.getByRole("button", { name: "Send report" }).click();
+  await expect(
+    dialog.locator(".report-also-block"),
+    "ticked, the row says what a block does",
+  ).toContainText("You can undo this from your profile.");
+  await dialog.getByRole("button", { name: "Send report and block" }).click();
   await expect(dialog.getByRole("alert")).toHaveText("reporting broke");
   await expect(box, "the tick is kept").toBeChecked();
   await expect(dialog.getByLabel("Spam")).toBeChecked();
@@ -259,7 +267,7 @@ test("block the author with the report", async ({ browser }) => {
       body: JSON.stringify({ code: "internal", message: "blocking broke" }),
     }),
   );
-  await dialog.getByRole("button", { name: "Send report" }).click();
+  await dialog.getByRole("button", { name: "Send report and block" }).click();
   const failed = sentStep(C);
   await expect(failed.locator(".report-sent")).toContainText(
     `Couldn't block ${beaName}.`,
@@ -282,7 +290,7 @@ test("block the author with the report", async ({ browser }) => {
   const again = C.locator(".modal", { hasText: "Report message" });
   await again.getByLabel("Spam").check();
   await again.getByLabel(`Also block ${beaName}`).check();
-  await again.getByRole("button", { name: "Send report" }).click();
+  await again.getByRole("button", { name: "Send report and block" }).click();
   const sent = sentStep(C);
   await expect(sent.locator(".report-sent")).toContainText(
     `${beaName} is blocked.`,

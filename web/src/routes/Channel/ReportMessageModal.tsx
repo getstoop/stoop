@@ -27,6 +27,7 @@ import {
   reportSentAudience,
   reportSentBlocked,
   reportSentBlockFailed,
+  sendReportLabel,
 } from "../../core/reports";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import type { ReportReason } from "../../gen/stoop/chat/v1/report_pb";
@@ -172,11 +173,13 @@ export function ReportMessageModal({
               <button
                 type="submit"
                 form={formId}
-                className="primary"
+                className={`primary${offersBlock && alsoBlock ? " danger" : ""}`}
                 disabled={reason === null || sending}
                 aria-busy={sending || undefined}
               >
-                {sending ? "Sending…" : "Send report"}
+                {sending
+                  ? "Sending…"
+                  : sendReportLabel(offersBlock && alsoBlock)}
               </button>
             </>
           }

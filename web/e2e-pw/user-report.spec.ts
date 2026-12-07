@@ -101,7 +101,7 @@ test("report a person from their profile", async ({ browser }) => {
   const refused = C.locator(".modal", { hasText: `Report ${beaName}` });
   await refused.getByLabel("Spam").check();
   await refused.getByLabel(`Also block ${beaName}`).check();
-  await refused.getByRole("button", { name: "Send report" }).click();
+  await refused.getByRole("button", { name: "Send report and block" }).click();
   const failed = C.locator(".modal:has(.report-sent)");
   await expect(failed.locator(".report-sent")).toContainText(
     `Couldn't block ${beaName}.`,
@@ -119,7 +119,7 @@ test("report a person from their profile", async ({ browser }) => {
   const again = C.locator(".modal", { hasText: `Report ${beaName}` });
   await again.getByLabel("Spam").check();
   await again.getByLabel(`Also block ${beaName}`).check();
-  await again.getByRole("button", { name: "Send report" }).click();
+  await again.getByRole("button", { name: "Send report and block" }).click();
   const done = C.locator(".modal:has(.report-sent)");
   await expect(done.locator(".report-sent")).toContainText(
     `${beaName} is blocked.`,

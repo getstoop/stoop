@@ -1102,9 +1102,11 @@ above the actions. On the
   (`components/ReportSentModal.tsx`, its own `<Modal>` so focus lands in it and
   the form cannot be reached or sent again): "Report sent", that the
   admins will look at it and the author is not told. Below the note the
-  form has an "Also block {name}" checkbox (`ReportAlsoBlock`, a kit
-  toggle row with the block's effect as its helper line, in
-  `core/reports.ts`'s words), off by default and not rendered for an
+  form has an "Also block {name}" checkbox (`ReportAlsoBlock`): a quiet
+  dashed row with the block icon; ticked, it turns danger-coloured, says
+  what a block does (`core/reports.ts`'s words) inside the row, and the
+  send button becomes the danger variant reading "Send report and
+  block" (`sendReportLabel`). It is off by default and not rendered for an
   author blocked already, a deleted account or a row with no author
   (`reportOffersBlock`). Send report sends the report first; only once
   it is in, and only if the box is ticked, does it block (`blockQuietly`,

@@ -12,6 +12,7 @@ import {
   reportNoteLength,
   reportSentBlocked,
   reportSentBlockFailed,
+  sendReportLabel,
 } from "../core/reports";
 import {
   USER_REPORT_PROMPT,
@@ -139,11 +140,11 @@ export function UserReportModal({
           <button
             type="submit"
             form={formId}
-            className="primary"
+            className={`primary${offersBlock && alsoBlock ? " danger" : ""}`}
             disabled={reason === null || sending}
             aria-busy={sending || undefined}
           >
-            {sending ? "Sending…" : "Send report"}
+            {sending ? "Sending…" : sendReportLabel(offersBlock && alsoBlock)}
           </button>
         </>
       }
