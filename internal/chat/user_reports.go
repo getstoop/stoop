@@ -300,7 +300,9 @@ func userReportSubject(id string, users map[string]UserRecord) *chatv1.UserRepor
 }
 
 // ResolveUserReport closes an open case: dismissed, or deactivated with
-// the account deactivated first.
+// the account deactivated first. A closed case is answered by how it
+// closed: the same outcome again succeeds and changes nothing, another
+// is refused, and never deactivates anyone.
 func (s *Service) ResolveUserReport(ctx context.Context, req *connect.Request[chatv1.ResolveUserReportRequest]) (*connect.Response[chatv1.ResolveUserReportResponse], error) {
 	outcome := req.Msg.Outcome
 	if outcome != chatv1.UserReportOutcome_USER_REPORT_OUTCOME_DEACTIVATE &&
@@ -313,36 +315,56 @@ func (s *Service) ResolveUserReport(ctx context.Context, req *connect.Request[ch
 	if err := rowid.Require(req.Msg.ReportId, "report"); err != nil {
 		return nil, err
 	}
-	report, err := s.q.GetUserReport(ctx, req.Msg.ReportId)
-	if err != nil {
-		return nil, apierr.NotFoundOr(err, "report")
-	}
-	userID := authctx.UserID(ctx)
-	if report.SubjectID == userID {
-		return nil, errUserReportNotFound()
-	}
-	done := connect.NewResponse(&chatv1.ResolveUserReportResponse{})
-	if report.Status != userReportOpen {
-		return done, nil
-	}
 	status := userReportDismissed
 	if outcome == chatv1.UserReportOutcome_USER_REPORT_OUTCOME_DEACTIVATE {
 		status = userReportDeactivated
-		if err := s.deactivateReported(ctx, report.SubjectID); err != nil {
-			return nil, err
-		}
 	}
-	if err := s.closeUserReport(ctx, report, status, userID); err != nil {
+	userID := authctx.UserID(ctx)
+	var closed dbgen.CloseUserReportRow
+	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
+		closed = dbgen.CloseUserReportRow{}
+		// The case stays locked from here to the close, so a second admin
+		// acting on it at once waits, then finds it closed.
+		report, err := qtx.LockUserReport(ctx, req.Msg.ReportId)
+		if err != nil {
+			return apierr.NotFoundOr(err, "report")
+		}
+		if report.SubjectID == userID {
+			return errUserReportNotFound()
+		}
+		if report.Status != userReportOpen {
+			if report.Status != status {
+				return connect.NewError(connect.CodeFailedPrecondition, errors.New("another admin already closed this report"))
+			}
+			return nil
+		}
+		// Deactivated first, through auth and its refusals: a refusal
+		// rolls back and leaves the case open, and a failure after it is
+		// retried by resolving again.
+		if status == userReportDeactivated {
+			if err := s.deactivateReported(ctx, report.SubjectID); err != nil {
+				return err
+			}
+		}
+		if closed, err = qtx.CloseUserReport(ctx, dbgen.CloseUserReportParams{
+			ID: report.ID, Status: status, ClosedBy: userID,
+		}); err != nil {
+			return fmt.Errorf("close report: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
-	return done, nil
+	if closed.ID != "" {
+		s.publishUserReportsChanged(ctx, closed.SubjectID)
+	}
+	return connect.NewResponse(&chatv1.ResolveUserReportResponse{}), nil
 }
 
 // deactivateReported deactivates the account a case is about, through
-// auth, before the case closes: a refusal leaves the case open, and a
-// failure between the two steps is retried by resolving again. An
-// account deactivated already (elsewhere, or by that earlier try) is
-// left as it is, with its deactivation time.
+// auth. An account deactivated already (elsewhere, or by an earlier try
+// whose close failed) is left as it is, with its deactivation time.
 func (s *Service) deactivateReported(ctx context.Context, subjectID string) error {
 	if s.deactivator == nil {
 		return connect.NewError(connect.CodeUnavailable, errors.New("deactivating an account is unavailable here"))
@@ -355,23 +377,6 @@ func (s *Service) deactivateReported(ctx context.Context, subjectID string) erro
 		return nil
 	}
 	return s.deactivator.DeactivateAccount(ctx, subjectID)
-}
-
-// closeUserReport closes an open case with the given status and tells the
-// server's admins. A case closed in between is the same answer and tells
-// no one.
-func (s *Service) closeUserReport(ctx context.Context, report dbgen.UserReport, status int16, closedBy string) error {
-	_, err := s.q.CloseUserReport(ctx, dbgen.CloseUserReportParams{
-		ID: report.ID, Status: status, ClosedBy: closedBy,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("close report: %w", err)
-	}
-	s.publishUserReportsChanged(ctx, report.SubjectID)
-	return nil
 }
 
 // UserReportAdmins is who reviews reports of a person and hears about

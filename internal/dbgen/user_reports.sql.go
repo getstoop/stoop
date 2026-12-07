@@ -289,6 +289,27 @@ func (q *Queries) LockOpenUserReport(ctx context.Context, subjectID string) (str
 	return id, err
 }
 
+const lockUserReport = `-- name: LockUserReport :one
+SELECT id, subject_id, status, closed_by, closed_at, created_at FROM user_reports WHERE id = $1 FOR UPDATE
+`
+
+// LockUserReport is a case, locked until the end of the transaction:
+// closing one reads where it stands and writes the outcome under the
+// lock, so two admins acting at once take turns.
+func (q *Queries) LockUserReport(ctx context.Context, id string) (UserReport, error) {
+	row := q.db.QueryRow(ctx, lockUserReport, id)
+	var i UserReport
+	err := row.Scan(
+		&i.ID,
+		&i.SubjectID,
+		&i.Status,
+		&i.ClosedBy,
+		&i.ClosedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const openUserReport = `-- name: OpenUserReport :one
 
 INSERT INTO user_reports (id, subject_id, status)

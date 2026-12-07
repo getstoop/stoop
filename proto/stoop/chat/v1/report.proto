@@ -149,8 +149,8 @@ message UserReport {
   google.protobuf.Timestamp closed_at = 6;
   // When the case opened.
   google.protobuf.Timestamp created_at = 7;
-  // Earlier cases about the same person that closed in the last 90 days,
-  // by outcome. This case is not counted.
+  // Earlier cases about the same person (opened before this one) that
+  // closed in the last 90 days, by outcome.
   int32 earlier_deactivated_count = 8;
   int32 earlier_dismissed_count = 9;
   // The person's messages reported in the last 90 days (one per case,
