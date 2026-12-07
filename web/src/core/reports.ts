@@ -64,8 +64,14 @@ export function reportOffersBlock(
 export const blockOfferTitle = (authorName: string): string =>
   `Block ${authorName} too?`;
 
-export const BLOCK_OFFER_BODY =
-  "Their messages in channels are hidden from you, there are no direct messages either way, and no alerts from them. You can undo this from your profile.";
+// What a block does, the same on every client, then where that client
+// undoes one: web from a profile, mobile from Blocked people.
+const BLOCK_OFFER_EFFECT =
+  "Their messages in channels are hidden from you, there are no direct messages either way, and no alerts from them.";
+
+export const BLOCK_OFFER_BODY = `${BLOCK_OFFER_EFFECT} You can undo this from your profile.`;
+
+export const BLOCK_OFFER_BODY_MOBILE = `${BLOCK_OFFER_EFFECT} You can undo this under Blocked people on the You tab.`;
 
 export const blockOfferAction = (authorName: string): string =>
   `Block ${authorName}`;

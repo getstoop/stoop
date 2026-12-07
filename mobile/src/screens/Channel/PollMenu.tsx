@@ -55,7 +55,7 @@ export default function PollMenu({
   // which they opened, Hide message puts its placeholder back.
   onHide?: () => void;
   // As the message menu's.
-  report?: { spaceName: string; onSent: () => void; onLateFailure: (text: string) => void };
+  report?: { serverId: string; spaceName: string; onSent: () => void; onLateFailure: (text: string) => void };
   onClose: () => void;
 }) {
   const theme = useTheme();
@@ -82,6 +82,7 @@ export default function PollMenu({
                   ref={reportSheet}
                   shown={shown}
                   message={message}
+                  serverId={report.serverId}
                   spaceName={report.spaceName}
                   origin={origin}
                   token={token}

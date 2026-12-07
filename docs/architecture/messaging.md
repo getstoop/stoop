@@ -2154,7 +2154,8 @@ dismiss the report. The code is `internal/chat/reports.go`,
 
 Built: the server side; on web, reporting a message with a block of
 its author offered once it is sent, the Reports queue
-in Space settings and the Activity row; on mobile, reporting a message,
+in Space settings and the Activity row; on mobile, reporting a message
+with the same offer of a block once it is sent,
 the Reports screen of a space's open cases (reached from a Reports row
 at the head of the space's channels), the Activity row, the in-app
 banner and the push ([mobile/README.md](../../mobile/README.md#reports)).
