@@ -16,8 +16,9 @@ import { useUserReportStore } from "../stores/userReport";
 // What the reader can do about one person, wherever that person is
 // shown in full: their card and their profile page. Message opens the
 // conversation with them (the reader's own notes, for themselves); the
-// rest are the ⋮ menu's items (Report opens the dialog at the root, components/UserReportHost.tsx). `beforeLeaving` runs just before an action
-// navigates away, which is how the card closes itself.
+// rest are the ⋮ menu's items (Report opens a dialog kept at the root,
+// components/UserReportHost.tsx). `beforeLeaving` runs just before an
+// action navigates away, which is how the card closes itself.
 export function useUserActions({
   spaceId,
   userId,

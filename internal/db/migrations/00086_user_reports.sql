@@ -23,9 +23,9 @@ CREATE TABLE user_reports (
 -- and joins the first case.
 CREATE UNIQUE INDEX user_reports_open_subject_idx ON user_reports (subject_id)
     WHERE status = 1;
--- A person's cases of any status: their earlier cases for the queue's
--- counts, and the foreign key to users (docs/architecture/data.md →
--- Foreign keys).
+-- A person's cases of any status: the queue counts each listed case's
+-- earlier ones by person, and account deletion deletes every case about
+-- the person.
 CREATE INDEX user_reports_subject_idx ON user_reports (subject_id);
 -- The server's queue, newest first.
 CREATE INDEX user_reports_queue_idx ON user_reports (status, id DESC);

@@ -13,6 +13,7 @@ const (
 	ForeignKeyViolation       = "23503"
 	InvalidTextRepresentation = "22P02"
 	QueryCanceled             = "57014"
+	LockNotAvailable          = "55P03"
 )
 
 // HasCode reports whether err is, or wraps, a Postgres error with one of codes.

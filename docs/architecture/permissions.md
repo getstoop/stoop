@@ -259,6 +259,35 @@ admins, and a server admin acting on the space
   moderates the space now, through a credential that covers
   `messages.moderate`.
 
+### Person reports
+
+Reporting a person adds no permission either
+([messaging.md](messaging.md#person-reports)). Any signed-in person
+files: the gate is `preferences.manage`, the one `BlockUser` uses, so a
+session or a personal token carrying it may; a bot may not, whatever
+its token carries, since a report is a person's word. The people who
+review are the holders of `instance.users.manage`, the server's admins
+(the gate the Accounts page's `SetUserActive` uses): a space's own admins
+and owner have no part in it.
+
+| Person | Sees |
+| ------ | ---- |
+| The reporter | That the report was sent. Nothing afterwards, and the same answer whether the account was reported before, by anyone, or is deactivated already. |
+| The person reported | Nothing, unless they are deactivated. |
+| A server admin | The person, who reported them with each reason and note, the outcome once closed, and the counts of what came before about them. |
+| A server admin who is the person reported | Nothing. The case is left out of their list and closing it answers as a case that does not exist. |
+
+- **Deactivating through a report is the Accounts page's
+  deactivation.** It runs under auth's same guard, so the owner and the
+  last active admin are refused there as on that page
+  ([identity.md](identity.md)), and the case stays open.
+- **An admin may close a case they filed**, and may report another
+  admin; the admin reported is the one who cannot see or close it. A
+  case about the only active admin waits until there is another.
+- **`UserReportsChanged` goes to every active server admin** but the
+  person the case is about, on their own topic; nobody else hears it,
+  hooks included.
+
 ### Enforcement
 
 One helper, `requirePermission(ctx, spaceID, action)` in
@@ -407,8 +436,9 @@ menu (`mobile/README.md` → Screens and routes).
 
 Role changes, kicks and bans are all reached from **Space settings →
 Members**. The profile card is profile-only: message, report, block, and a
-link to that tab. Report and block are the reader's own say about a person;
-neither changes anything for anyone else.
+link to that tab. Block is the reader's own say about a person and
+changes nothing for anyone else; Report only puts a case in the server
+admins' queue and changes nothing for the person.
 
 This is deliberate. A destructive action belongs next to the copy that
 explains it and the list that shows its consequences, not one click from a
