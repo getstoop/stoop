@@ -1,10 +1,10 @@
 import { useRouter } from "expo-router";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type Theme, tokens, useTheme } from "../theme";
 
 // The first screen someone sees with no server added: the mark, a line
-// on what Stoop is, and the two ways in.
+// on what Stoop is, the two ways in, and About (screens/About).
 
 export default function Welcome() {
   const theme = useTheme();
@@ -13,8 +13,9 @@ export default function Welcome() {
   const styles = makeStyles(theme);
 
   return (
-    <View
-      style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}
     >
       <View style={styles.hero}>
         <Image
@@ -50,8 +51,16 @@ export default function Welcome() {
           Whoever runs your community's server can give you its address or an
           invite link.
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          testID="about-link"
+          onPress={() => router.push("/about")}
+          style={({ pressed }) => [styles.about, pressed && styles.pressed]}
+        >
+          <Text style={styles.aboutLabel}>About Stoop</Text>
+        </Pressable>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -60,10 +69,14 @@ function makeStyles(theme: Theme) {
     screen: {
       flex: 1,
       backgroundColor: theme.surface,
+    },
+    // Fills the screen, and scrolls when large text makes it taller.
+    content: {
+      flexGrow: 1,
       paddingHorizontal: 24,
     },
     hero: {
-      flex: 1,
+      flexGrow: 1,
       alignItems: "center",
       justifyContent: "center",
       gap: 16,
@@ -120,6 +133,17 @@ function makeStyles(theme: Theme) {
       fontSize: tokens.textUi,
       lineHeight: tokens.textUi * tokens.leadingUi,
       textAlign: "center",
+    },
+    about: {
+      minHeight: 48,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    aboutLabel: {
+      color: theme.textMuted,
+      fontSize: tokens.textUi,
+      fontWeight: "600",
+      textDecorationLine: "underline",
     },
   });
 }

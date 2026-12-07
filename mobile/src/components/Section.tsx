@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { type Theme, tokens, useTheme } from "../theme";
 
-// A titled group of rows, on the You tab and the Notifications screen.
+// A titled group of rows, as on the You tab.
 // Dimmed, its rows are drawn faded: the group alone, not its title.
 export default function Section({ title, dimmed, children }: { title: string; dimmed?: boolean; children: ReactNode }) {
   const styles = makeStyles(useTheme());

@@ -4,6 +4,7 @@ import { ActivityIndicator, AppState, RefreshControl, ScrollView, StyleSheet, Vi
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadSignedInMe, type SignedInMe } from "../../api/me";
 import { hostOf } from "../../api/probe";
+import { APP_VERSION } from "../../appVersion";
 import Section from "../../components/Section";
 import TabRowOverlay from "../../components/TabRowOverlay";
 import TabNotice from "../../components/TabNotice";
@@ -188,6 +189,13 @@ export default function You({ server }: { server: SavedServer }) {
             divided
             testID="notifications-row"
             onPress={() => pushOnce(() => router.push("/notifications"))}
+          />
+          <SettingRow
+            label="About"
+            value={APP_VERSION}
+            divided
+            testID="about-row"
+            onPress={() => pushOnce(() => router.push("/about"))}
           />
         </Section>
         <SignOutButton server={server} />

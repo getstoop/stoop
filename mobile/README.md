@@ -41,7 +41,9 @@ profile (your names, pronouns, bio and avatar; leaving with unsaved edits
 asks first), picks the theme, turns on do not disturb, lists the phone's
 servers, each with a Server info screen that lists the people who run
 it, each a Message away, lists the people blocked on the current server,
-each with an Unblock, and signs out.
+each with an Unblock, opens About (who publishes the app, how to reach
+them, the terms of use and the version; Welcome opens it too), and signs
+out.
 A channel or a conversation is read and written in: messages with their
 Markdown, reactions, replies, threads, files and pins, a composer that
 formats, mentions, attaches, records a voice or a camera clip and keeps
@@ -1512,6 +1514,21 @@ cases are web's alone.
   anything else (the server out of reach, a server from before the
   call, a keychain that won't give up the session) says "Couldn't load
   the server admins." with Try again.
+- About (`/about`, `src/screens/About`) is about the app, not a server,
+  so it is at the app's root, as `/theme` is, and opens with no server
+  added: from "About Stoop", a text link at the foot of Welcome, and
+  from the About row of the You tab's This phone, whose value is the
+  app's version (`src/appVersion.ts`, the version in `app.json`). It
+  says the app is by getstoop LLC, and that getstoop LLC does not run
+  the person's server or see what is on it. "Contact getstoop LLC"
+  opens the publisher's contact page in the browser
+  (`Linking.openURL`): the app holds no address to write to, only the
+  page's, `CONTACT_URL` in `web/src/core/contact.ts`, shared with web.
+  The page is in the website repository and is the Support URL of the
+  store listings. A matter on a server is pointed to Server info
+  instead. Terms of use pushes `/terms` (`src/screens/Terms`): the
+  bundled terms through `TermsText`, to read, with nothing to answer.
+  The last row is the version.
 - The app tells the system it is light or dark as the theme is
   (`Appearance.setColorScheme`), so what the system draws matches. The
   navigator is told as well (its own theme, set in `src/app/_layout.tsx`):
@@ -3455,7 +3472,8 @@ which reads the Connect code, with its words kept once in
   screen runs on too), a channel's header
   beside it (`core/channelHeader.ts`) and the channel screen's state over
   both (`core/channelScreen.ts`), and the terms of use with their
-  version and who is asked to accept them (`core/terms.ts`). Its tests
+  version and who is asked to accept them (`core/terms.ts`), and the
+publisher's contact page (`core/contact.ts`). Its tests
   run with web's (`make test`).
 
 Both mappings are in `tsconfig.json`; Metro reads them too, and
