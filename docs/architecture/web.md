@@ -104,9 +104,11 @@ whatever the stacked panel has left.
 mobile app can bundle the same file (its gate is per server:
 `mobile/README.md` → Screens and routes): `TERMS_VERSION`, and `TERMS` as plain data (a title and
 sections of a heading and paragraphs) that `components/TermsText.tsx`
-draws without a Markdown parser. It is placeholder wording until a lawyer
-supplies the real text, and says so in a tag over the text while
-`TERMS.placeholder` is true. To change the terms, edit `TERMS` and raise
+draws without a Markdown parser. The wording is a draft awaiting a lawyer's
+review: its conduct rules and standard clauses are adapted from GitHub's
+site policies (CC0-1.0, so the text carries no credit), and the sections
+on who runs what are our own. `TERMS.placeholder` is false; while it is
+true a "Placeholder wording" tag is drawn over the text. To change the terms, edit `TERMS` and raise
 `TERMS_VERSION` by one: every account is then asked again at its next
 page load. Changing the wording without raising the number asks nobody.
 
