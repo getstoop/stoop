@@ -1,4 +1,3 @@
-import { Code } from "@connectrpc/connect";
 import type { PublicProfile } from "../gen/stoop/auth/v1/auth_pb";
 import { isBot } from "./identity";
 import { reportOffersBlock } from "./reports";
@@ -43,11 +42,19 @@ export const USER_REPORT_TOO_MANY =
 export const USER_REPORT_GONE =
   "This person is no longer available, so they can't be reported.";
 
+// Connect's codes for the two refusals worth plain words (core does not
+// import the Connect library): Code.NotFound and Code.ResourceExhausted.
+export const REFUSAL_NOT_FOUND = 5;
+export const REFUSAL_RESOURCE_EXHAUSTED = 8;
+
 // Plain words for a refusal worth them (the hourly limit; a person gone
 // meanwhile), else undefined: the caller shows the server's own text.
-export function userReportRefusal(code: Code | undefined): string | undefined {
-  if (code === Code.ResourceExhausted) return USER_REPORT_TOO_MANY;
-  if (code === Code.NotFound) return USER_REPORT_GONE;
+// Takes a ConnectError's code.
+export function userReportRefusal(
+  code: number | undefined,
+): string | undefined {
+  if (code === REFUSAL_RESOURCE_EXHAUSTED) return USER_REPORT_TOO_MANY;
+  if (code === REFUSAL_NOT_FOUND) return USER_REPORT_GONE;
   return undefined;
 }
 

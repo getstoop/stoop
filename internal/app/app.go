@@ -156,6 +156,7 @@ func newModules(ctx context.Context, cfg config.Config, log *slog.Logger, newBus
 	chatSvc.UseInstancePolicy(instanceSvc)
 	chatSvc.UseSearchThrottle(ratelimit.New(stores, "ratelimit_search", cfg.SearchRateLimit, cfg.SearchRateLimit))
 	chatSvc.UseReportThrottle(ratelimit.NewPer(stores, "ratelimit_reports", chat.ReportsPerHour, time.Hour))
+	chatSvc.UseUserReportPorts(userReportAccounts{authSvc}, userReportAccounts{authSvc})
 	filesSvc := files.New(pool, store, bus, authSvc, chatSvc, identityVerifier{authSvc}, log)
 	filesSvc.UsePolicy(instanceSvc)
 	filesSvc.UseInstanceIcon(instanceSvc)

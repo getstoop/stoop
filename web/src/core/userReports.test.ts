@@ -1,8 +1,9 @@
-import { Code } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
 import { IdentityKind } from "../gen/stoop/access/v1/access_pb";
 import {
   canReportUser,
+  REFUSAL_NOT_FOUND,
+  REFUSAL_RESOURCE_EXHAUSTED,
   USER_REPORT_GONE,
   USER_REPORT_TOO_MANY,
   userReportAudience,
@@ -13,7 +14,7 @@ import {
 } from "./userReports";
 
 const me = { id: "me" };
-const person = { id: "u1", kind: IdentityKind.USER, deleted: false };
+const person = { id: "u1", kind: IdentityKind.PERSON, deleted: false };
 
 describe("canReportUser", () => {
   it("offers Report on another person", () => {
@@ -46,11 +47,11 @@ describe("wording", () => {
 
 describe("userReportRefusal", () => {
   it("words the limit and a person gone, leaves the rest", () => {
-    expect(userReportRefusal(Code.ResourceExhausted)).toBe(
+    expect(userReportRefusal(REFUSAL_RESOURCE_EXHAUSTED)).toBe(
       USER_REPORT_TOO_MANY,
     );
-    expect(userReportRefusal(Code.NotFound)).toBe(USER_REPORT_GONE);
-    expect(userReportRefusal(Code.Internal)).toBeUndefined();
+    expect(userReportRefusal(REFUSAL_NOT_FOUND)).toBe(USER_REPORT_GONE);
+    expect(userReportRefusal(13)).toBeUndefined();
     expect(userReportRefusal(undefined)).toBeUndefined();
   });
 });

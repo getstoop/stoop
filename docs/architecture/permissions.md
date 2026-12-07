@@ -406,8 +406,9 @@ menu (`mobile/README.md` → Screens and routes).
 ## Where destructive actions live in the UI
 
 Role changes, kicks and bans are all reached from **Space settings →
-Members**. The profile card is profile-only: message, block, and a link to
-that tab.
+Members**. The profile card is profile-only: message, report, block, and a
+link to that tab. Report and block are the reader's own say about a person;
+neither changes anything for anyone else.
 
 This is deliberate. A destructive action belongs next to the copy that
 explains it and the list that shows its consequences, not one click from a
