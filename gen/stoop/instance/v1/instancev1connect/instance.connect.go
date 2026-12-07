@@ -36,9 +36,6 @@ const (
 	// InstanceServiceGetInstanceStatusProcedure is the fully-qualified name of the InstanceService's
 	// GetInstanceStatus RPC.
 	InstanceServiceGetInstanceStatusProcedure = "/stoop.instance.v1.InstanceService/GetInstanceStatus"
-	// InstanceServiceGetInstanceContactProcedure is the fully-qualified name of the InstanceService's
-	// GetInstanceContact RPC.
-	InstanceServiceGetInstanceContactProcedure = "/stoop.instance.v1.InstanceService/GetInstanceContact"
 	// InstanceServiceListInstanceAdminsProcedure is the fully-qualified name of the InstanceService's
 	// ListInstanceAdmins RPC.
 	InstanceServiceListInstanceAdminsProcedure = "/stoop.instance.v1.InstanceService/ListInstanceAdmins"
@@ -127,9 +124,6 @@ type InstanceServiceClient interface {
 	// GetInstanceStatus is public (no session required): the web app calls it
 	// before login to decide what to show.
 	GetInstanceStatus(context.Context, *connect.Request[v1.GetInstanceStatusRequest]) (*connect.Response[v1.GetInstanceStatusResponse], error)
-	// GetInstanceContact returns how to reach whoever runs this server. Any
-	// signed-in caller; it is not part of the public status.
-	GetInstanceContact(context.Context, *connect.Request[v1.GetInstanceContactRequest]) (*connect.Response[v1.GetInstanceContactResponse], error)
 	// ListInstanceAdmins lists the people who run this server: active
 	// person accounts with the instance admin role, the owner first, then
 	// by display name. Any signed-in caller; a member reaches any of them
@@ -236,12 +230,6 @@ func NewInstanceServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+InstanceServiceGetInstanceStatusProcedure,
 			connect.WithSchema(instanceServiceMethods.ByName("GetInstanceStatus")),
-			connect.WithClientOptions(opts...),
-		),
-		getInstanceContact: connect.NewClient[v1.GetInstanceContactRequest, v1.GetInstanceContactResponse](
-			httpClient,
-			baseURL+InstanceServiceGetInstanceContactProcedure,
-			connect.WithSchema(instanceServiceMethods.ByName("GetInstanceContact")),
 			connect.WithClientOptions(opts...),
 		),
 		listInstanceAdmins: connect.NewClient[v1.ListInstanceAdminsRequest, v1.ListInstanceAdminsResponse](
@@ -412,7 +400,6 @@ func NewInstanceServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 // instanceServiceClient implements InstanceServiceClient.
 type instanceServiceClient struct {
 	getInstanceStatus    *connect.Client[v1.GetInstanceStatusRequest, v1.GetInstanceStatusResponse]
-	getInstanceContact   *connect.Client[v1.GetInstanceContactRequest, v1.GetInstanceContactResponse]
 	listInstanceAdmins   *connect.Client[v1.ListInstanceAdminsRequest, v1.ListInstanceAdminsResponse]
 	updateSettings       *connect.Client[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse]
 	previewRetention     *connect.Client[v1.PreviewRetentionRequest, v1.PreviewRetentionResponse]
@@ -445,11 +432,6 @@ type instanceServiceClient struct {
 // GetInstanceStatus calls stoop.instance.v1.InstanceService.GetInstanceStatus.
 func (c *instanceServiceClient) GetInstanceStatus(ctx context.Context, req *connect.Request[v1.GetInstanceStatusRequest]) (*connect.Response[v1.GetInstanceStatusResponse], error) {
 	return c.getInstanceStatus.CallUnary(ctx, req)
-}
-
-// GetInstanceContact calls stoop.instance.v1.InstanceService.GetInstanceContact.
-func (c *instanceServiceClient) GetInstanceContact(ctx context.Context, req *connect.Request[v1.GetInstanceContactRequest]) (*connect.Response[v1.GetInstanceContactResponse], error) {
-	return c.getInstanceContact.CallUnary(ctx, req)
 }
 
 // ListInstanceAdmins calls stoop.instance.v1.InstanceService.ListInstanceAdmins.
@@ -592,9 +574,6 @@ type InstanceServiceHandler interface {
 	// GetInstanceStatus is public (no session required): the web app calls it
 	// before login to decide what to show.
 	GetInstanceStatus(context.Context, *connect.Request[v1.GetInstanceStatusRequest]) (*connect.Response[v1.GetInstanceStatusResponse], error)
-	// GetInstanceContact returns how to reach whoever runs this server. Any
-	// signed-in caller; it is not part of the public status.
-	GetInstanceContact(context.Context, *connect.Request[v1.GetInstanceContactRequest]) (*connect.Response[v1.GetInstanceContactResponse], error)
 	// ListInstanceAdmins lists the people who run this server: active
 	// person accounts with the instance admin role, the owner first, then
 	// by display name. Any signed-in caller; a member reaches any of them
@@ -697,12 +676,6 @@ func NewInstanceServiceHandler(svc InstanceServiceHandler, opts ...connect.Handl
 		InstanceServiceGetInstanceStatusProcedure,
 		svc.GetInstanceStatus,
 		connect.WithSchema(instanceServiceMethods.ByName("GetInstanceStatus")),
-		connect.WithHandlerOptions(opts...),
-	)
-	instanceServiceGetInstanceContactHandler := connect.NewUnaryHandler(
-		InstanceServiceGetInstanceContactProcedure,
-		svc.GetInstanceContact,
-		connect.WithSchema(instanceServiceMethods.ByName("GetInstanceContact")),
 		connect.WithHandlerOptions(opts...),
 	)
 	instanceServiceListInstanceAdminsHandler := connect.NewUnaryHandler(
@@ -871,8 +844,6 @@ func NewInstanceServiceHandler(svc InstanceServiceHandler, opts ...connect.Handl
 		switch r.URL.Path {
 		case InstanceServiceGetInstanceStatusProcedure:
 			instanceServiceGetInstanceStatusHandler.ServeHTTP(w, r)
-		case InstanceServiceGetInstanceContactProcedure:
-			instanceServiceGetInstanceContactHandler.ServeHTTP(w, r)
 		case InstanceServiceListInstanceAdminsProcedure:
 			instanceServiceListInstanceAdminsHandler.ServeHTTP(w, r)
 		case InstanceServiceUpdateSettingsProcedure:
@@ -938,10 +909,6 @@ type UnimplementedInstanceServiceHandler struct{}
 
 func (UnimplementedInstanceServiceHandler) GetInstanceStatus(context.Context, *connect.Request[v1.GetInstanceStatusRequest]) (*connect.Response[v1.GetInstanceStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.instance.v1.InstanceService.GetInstanceStatus is not implemented"))
-}
-
-func (UnimplementedInstanceServiceHandler) GetInstanceContact(context.Context, *connect.Request[v1.GetInstanceContactRequest]) (*connect.Response[v1.GetInstanceContactResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.instance.v1.InstanceService.GetInstanceContact is not implemented"))
 }
 
 func (UnimplementedInstanceServiceHandler) ListInstanceAdmins(context.Context, *connect.Request[v1.ListInstanceAdminsRequest]) (*connect.Response[v1.ListInstanceAdminsResponse], error) {

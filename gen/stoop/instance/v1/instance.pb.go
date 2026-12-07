@@ -610,13 +610,8 @@ type UpdateSettingsRequest struct {
 	// it. Refused with a control character or a text direction override, or
 	// with no visible character.
 	InstanceDescription *string `protobuf:"bytes,18,opt,name=instance_description,json=instanceDescription,proto3,oneof" json:"instance_description,omitempty"`
-	// How to reach whoever runs this server: a link that starts with
-	// https://, or one email address. One line, trimmed, at most 500
-	// characters. Once one is saved it can be changed but not emptied.
-	// Read back by GetInstanceContact, never by GetInstanceStatus.
-	InstanceContact *string `protobuf:"bytes,19,opt,name=instance_contact,json=instanceContact,proto3,oneof" json:"instance_contact,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *UpdateSettingsRequest) Reset() {
@@ -775,95 +770,6 @@ func (x *UpdateSettingsRequest) GetInstanceDescription() string {
 	return ""
 }
 
-func (x *UpdateSettingsRequest) GetInstanceContact() string {
-	if x != nil && x.InstanceContact != nil {
-		return *x.InstanceContact
-	}
-	return ""
-}
-
-type GetInstanceContactRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetInstanceContactRequest) Reset() {
-	*x = GetInstanceContactRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetInstanceContactRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetInstanceContactRequest) ProtoMessage() {}
-
-func (x *GetInstanceContactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetInstanceContactRequest.ProtoReflect.Descriptor instead.
-func (*GetInstanceContactRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{3}
-}
-
-type GetInstanceContactResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The saved contact, an https link or an email address; empty when the
-	// server has none yet.
-	Contact       string `protobuf:"bytes,1,opt,name=contact,proto3" json:"contact,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetInstanceContactResponse) Reset() {
-	*x = GetInstanceContactResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetInstanceContactResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetInstanceContactResponse) ProtoMessage() {}
-
-func (x *GetInstanceContactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetInstanceContactResponse.ProtoReflect.Descriptor instead.
-func (*GetInstanceContactResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *GetInstanceContactResponse) GetContact() string {
-	if x != nil {
-		return x.Contact
-	}
-	return ""
-}
-
 type PreviewRetentionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The values being considered; 0 means that setting deletes nothing.
@@ -875,7 +781,7 @@ type PreviewRetentionRequest struct {
 
 func (x *PreviewRetentionRequest) Reset() {
 	*x = PreviewRetentionRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[5]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -887,7 +793,7 @@ func (x *PreviewRetentionRequest) String() string {
 func (*PreviewRetentionRequest) ProtoMessage() {}
 
 func (x *PreviewRetentionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[5]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -900,7 +806,7 @@ func (x *PreviewRetentionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewRetentionRequest.ProtoReflect.Descriptor instead.
 func (*PreviewRetentionRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{5}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *PreviewRetentionRequest) GetMessageRetentionDays() int32 {
@@ -929,7 +835,7 @@ type PreviewRetentionResponse struct {
 
 func (x *PreviewRetentionResponse) Reset() {
 	*x = PreviewRetentionResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[6]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -941,7 +847,7 @@ func (x *PreviewRetentionResponse) String() string {
 func (*PreviewRetentionResponse) ProtoMessage() {}
 
 func (x *PreviewRetentionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[6]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -954,7 +860,7 @@ func (x *PreviewRetentionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewRetentionResponse.ProtoReflect.Descriptor instead.
 func (*PreviewRetentionResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{6}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PreviewRetentionResponse) GetMessages() int64 {
@@ -987,7 +893,7 @@ type UpdateSettingsResponse struct {
 
 func (x *UpdateSettingsResponse) Reset() {
 	*x = UpdateSettingsResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[7]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -999,7 +905,7 @@ func (x *UpdateSettingsResponse) String() string {
 func (*UpdateSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[7]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1012,7 +918,7 @@ func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{7}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *UpdateSettingsResponse) GetStatus() *GetInstanceStatusResponse {
@@ -1030,7 +936,7 @@ type ListInstanceAdminsRequest struct {
 
 func (x *ListInstanceAdminsRequest) Reset() {
 	*x = ListInstanceAdminsRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[8]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1042,7 +948,7 @@ func (x *ListInstanceAdminsRequest) String() string {
 func (*ListInstanceAdminsRequest) ProtoMessage() {}
 
 func (x *ListInstanceAdminsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[8]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1055,7 +961,7 @@ func (x *ListInstanceAdminsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInstanceAdminsRequest.ProtoReflect.Descriptor instead.
 func (*ListInstanceAdminsRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{8}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{6}
 }
 
 type ListInstanceAdminsResponse struct {
@@ -1067,7 +973,7 @@ type ListInstanceAdminsResponse struct {
 
 func (x *ListInstanceAdminsResponse) Reset() {
 	*x = ListInstanceAdminsResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[9]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1079,7 +985,7 @@ func (x *ListInstanceAdminsResponse) String() string {
 func (*ListInstanceAdminsResponse) ProtoMessage() {}
 
 func (x *ListInstanceAdminsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[9]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1092,7 +998,7 @@ func (x *ListInstanceAdminsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInstanceAdminsResponse.ProtoReflect.Descriptor instead.
 func (*ListInstanceAdminsResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{9}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListInstanceAdminsResponse) GetAdmins() []*InstanceAdmin {
@@ -1110,7 +1016,7 @@ type ListUsersRequest struct {
 
 func (x *ListUsersRequest) Reset() {
 	*x = ListUsersRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[10]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1122,7 +1028,7 @@ func (x *ListUsersRequest) String() string {
 func (*ListUsersRequest) ProtoMessage() {}
 
 func (x *ListUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[10]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1135,7 +1041,7 @@ func (x *ListUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersRequest.ProtoReflect.Descriptor instead.
 func (*ListUsersRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{10}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{8}
 }
 
 type ListUsersResponse struct {
@@ -1147,7 +1053,7 @@ type ListUsersResponse struct {
 
 func (x *ListUsersResponse) Reset() {
 	*x = ListUsersResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[11]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1159,7 +1065,7 @@ func (x *ListUsersResponse) String() string {
 func (*ListUsersResponse) ProtoMessage() {}
 
 func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[11]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1172,7 +1078,7 @@ func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersResponse.ProtoReflect.Descriptor instead.
 func (*ListUsersResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{11}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListUsersResponse) GetUsers() []*InstanceUser {
@@ -1192,7 +1098,7 @@ type SetUserRoleRequest struct {
 
 func (x *SetUserRoleRequest) Reset() {
 	*x = SetUserRoleRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[12]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1204,7 +1110,7 @@ func (x *SetUserRoleRequest) String() string {
 func (*SetUserRoleRequest) ProtoMessage() {}
 
 func (x *SetUserRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[12]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1217,7 +1123,7 @@ func (x *SetUserRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUserRoleRequest.ProtoReflect.Descriptor instead.
 func (*SetUserRoleRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{12}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SetUserRoleRequest) GetUserId() string {
@@ -1243,7 +1149,7 @@ type SetUserRoleResponse struct {
 
 func (x *SetUserRoleResponse) Reset() {
 	*x = SetUserRoleResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[13]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1255,7 +1161,7 @@ func (x *SetUserRoleResponse) String() string {
 func (*SetUserRoleResponse) ProtoMessage() {}
 
 func (x *SetUserRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[13]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1268,7 +1174,7 @@ func (x *SetUserRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUserRoleResponse.ProtoReflect.Descriptor instead.
 func (*SetUserRoleResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{13}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SetUserRoleResponse) GetUser() *InstanceUser {
@@ -1288,7 +1194,7 @@ type SetUserActiveRequest struct {
 
 func (x *SetUserActiveRequest) Reset() {
 	*x = SetUserActiveRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[14]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1300,7 +1206,7 @@ func (x *SetUserActiveRequest) String() string {
 func (*SetUserActiveRequest) ProtoMessage() {}
 
 func (x *SetUserActiveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[14]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1313,7 +1219,7 @@ func (x *SetUserActiveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUserActiveRequest.ProtoReflect.Descriptor instead.
 func (*SetUserActiveRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{14}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SetUserActiveRequest) GetUserId() string {
@@ -1339,7 +1245,7 @@ type SetUserActiveResponse struct {
 
 func (x *SetUserActiveResponse) Reset() {
 	*x = SetUserActiveResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[15]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1351,7 +1257,7 @@ func (x *SetUserActiveResponse) String() string {
 func (*SetUserActiveResponse) ProtoMessage() {}
 
 func (x *SetUserActiveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[15]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1364,7 +1270,7 @@ func (x *SetUserActiveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUserActiveResponse.ProtoReflect.Descriptor instead.
 func (*SetUserActiveResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{15}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetUserActiveResponse) GetUser() *InstanceUser {
@@ -1383,7 +1289,7 @@ type ResetUserPasswordRequest struct {
 
 func (x *ResetUserPasswordRequest) Reset() {
 	*x = ResetUserPasswordRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[16]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1395,7 +1301,7 @@ func (x *ResetUserPasswordRequest) String() string {
 func (*ResetUserPasswordRequest) ProtoMessage() {}
 
 func (x *ResetUserPasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[16]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1408,7 +1314,7 @@ func (x *ResetUserPasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetUserPasswordRequest.ProtoReflect.Descriptor instead.
 func (*ResetUserPasswordRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{16}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ResetUserPasswordRequest) GetUserId() string {
@@ -1429,7 +1335,7 @@ type ResetUserPasswordResponse struct {
 
 func (x *ResetUserPasswordResponse) Reset() {
 	*x = ResetUserPasswordResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[17]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1441,7 +1347,7 @@ func (x *ResetUserPasswordResponse) String() string {
 func (*ResetUserPasswordResponse) ProtoMessage() {}
 
 func (x *ResetUserPasswordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[17]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1454,7 +1360,7 @@ func (x *ResetUserPasswordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetUserPasswordResponse.ProtoReflect.Descriptor instead.
 func (*ResetUserPasswordResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{17}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ResetUserPasswordResponse) GetUser() *InstanceUser {
@@ -1484,7 +1390,7 @@ type RenameUserRequest struct {
 
 func (x *RenameUserRequest) Reset() {
 	*x = RenameUserRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[18]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1496,7 +1402,7 @@ func (x *RenameUserRequest) String() string {
 func (*RenameUserRequest) ProtoMessage() {}
 
 func (x *RenameUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[18]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1509,7 +1415,7 @@ func (x *RenameUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameUserRequest.ProtoReflect.Descriptor instead.
 func (*RenameUserRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{18}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RenameUserRequest) GetUserId() string {
@@ -1542,7 +1448,7 @@ type RenameUserResponse struct {
 
 func (x *RenameUserResponse) Reset() {
 	*x = RenameUserResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[19]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1554,7 +1460,7 @@ func (x *RenameUserResponse) String() string {
 func (*RenameUserResponse) ProtoMessage() {}
 
 func (x *RenameUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[19]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1567,7 +1473,7 @@ func (x *RenameUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameUserResponse.ProtoReflect.Descriptor instead.
 func (*RenameUserResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{19}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RenameUserResponse) GetUser() *InstanceUser {
@@ -1587,7 +1493,7 @@ type SetUsernameFrozenRequest struct {
 
 func (x *SetUsernameFrozenRequest) Reset() {
 	*x = SetUsernameFrozenRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[20]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1599,7 +1505,7 @@ func (x *SetUsernameFrozenRequest) String() string {
 func (*SetUsernameFrozenRequest) ProtoMessage() {}
 
 func (x *SetUsernameFrozenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[20]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1612,7 +1518,7 @@ func (x *SetUsernameFrozenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUsernameFrozenRequest.ProtoReflect.Descriptor instead.
 func (*SetUsernameFrozenRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{20}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SetUsernameFrozenRequest) GetUserId() string {
@@ -1638,7 +1544,7 @@ type SetUsernameFrozenResponse struct {
 
 func (x *SetUsernameFrozenResponse) Reset() {
 	*x = SetUsernameFrozenResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[21]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1650,7 +1556,7 @@ func (x *SetUsernameFrozenResponse) String() string {
 func (*SetUsernameFrozenResponse) ProtoMessage() {}
 
 func (x *SetUsernameFrozenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[21]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1663,7 +1569,7 @@ func (x *SetUsernameFrozenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUsernameFrozenResponse.ProtoReflect.Descriptor instead.
 func (*SetUsernameFrozenResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{21}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SetUsernameFrozenResponse) GetUser() *InstanceUser {
@@ -1685,7 +1591,7 @@ type ClearUserProfileRequest struct {
 
 func (x *ClearUserProfileRequest) Reset() {
 	*x = ClearUserProfileRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[22]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1697,7 +1603,7 @@ func (x *ClearUserProfileRequest) String() string {
 func (*ClearUserProfileRequest) ProtoMessage() {}
 
 func (x *ClearUserProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[22]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1710,7 +1616,7 @@ func (x *ClearUserProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearUserProfileRequest.ProtoReflect.Descriptor instead.
 func (*ClearUserProfileRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{22}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ClearUserProfileRequest) GetUserId() string {
@@ -1743,7 +1649,7 @@ type ClearUserProfileResponse struct {
 
 func (x *ClearUserProfileResponse) Reset() {
 	*x = ClearUserProfileResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[23]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1755,7 +1661,7 @@ func (x *ClearUserProfileResponse) String() string {
 func (*ClearUserProfileResponse) ProtoMessage() {}
 
 func (x *ClearUserProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[23]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1768,7 +1674,7 @@ func (x *ClearUserProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearUserProfileResponse.ProtoReflect.Descriptor instead.
 func (*ClearUserProfileResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{23}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ClearUserProfileResponse) GetUser() *InstanceUser {
@@ -1787,7 +1693,7 @@ type TransferOwnershipRequest struct {
 
 func (x *TransferOwnershipRequest) Reset() {
 	*x = TransferOwnershipRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[24]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1799,7 +1705,7 @@ func (x *TransferOwnershipRequest) String() string {
 func (*TransferOwnershipRequest) ProtoMessage() {}
 
 func (x *TransferOwnershipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[24]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1812,7 +1718,7 @@ func (x *TransferOwnershipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferOwnershipRequest.ProtoReflect.Descriptor instead.
 func (*TransferOwnershipRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{24}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *TransferOwnershipRequest) GetUserId() string {
@@ -1832,7 +1738,7 @@ type TransferOwnershipResponse struct {
 
 func (x *TransferOwnershipResponse) Reset() {
 	*x = TransferOwnershipResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[25]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1844,7 +1750,7 @@ func (x *TransferOwnershipResponse) String() string {
 func (*TransferOwnershipResponse) ProtoMessage() {}
 
 func (x *TransferOwnershipResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[25]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1857,7 +1763,7 @@ func (x *TransferOwnershipResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferOwnershipResponse.ProtoReflect.Descriptor instead.
 func (*TransferOwnershipResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{25}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *TransferOwnershipResponse) GetUser() *InstanceUser {
@@ -1875,7 +1781,7 @@ type GetReachabilityRequest struct {
 
 func (x *GetReachabilityRequest) Reset() {
 	*x = GetReachabilityRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[26]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1887,7 +1793,7 @@ func (x *GetReachabilityRequest) String() string {
 func (*GetReachabilityRequest) ProtoMessage() {}
 
 func (x *GetReachabilityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[26]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1900,7 +1806,7 @@ func (x *GetReachabilityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReachabilityRequest.ProtoReflect.Descriptor instead.
 func (*GetReachabilityRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{26}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{24}
 }
 
 type GetReachabilityResponse struct {
@@ -1929,7 +1835,7 @@ type GetReachabilityResponse struct {
 
 func (x *GetReachabilityResponse) Reset() {
 	*x = GetReachabilityResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[27]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1941,7 +1847,7 @@ func (x *GetReachabilityResponse) String() string {
 func (*GetReachabilityResponse) ProtoMessage() {}
 
 func (x *GetReachabilityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[27]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1954,7 +1860,7 @@ func (x *GetReachabilityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReachabilityResponse.ProtoReflect.Descriptor instead.
 func (*GetReachabilityResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{27}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetReachabilityResponse) GetReachability() *Reachability {
@@ -2034,7 +1940,7 @@ type UpdateReachabilityRequest struct {
 
 func (x *UpdateReachabilityRequest) Reset() {
 	*x = UpdateReachabilityRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[28]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2046,7 +1952,7 @@ func (x *UpdateReachabilityRequest) String() string {
 func (*UpdateReachabilityRequest) ProtoMessage() {}
 
 func (x *UpdateReachabilityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[28]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2059,7 +1965,7 @@ func (x *UpdateReachabilityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateReachabilityRequest.ProtoReflect.Descriptor instead.
 func (*UpdateReachabilityRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{28}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UpdateReachabilityRequest) GetPublicUrl() string {
@@ -2113,7 +2019,7 @@ type UpdateReachabilityResponse struct {
 
 func (x *UpdateReachabilityResponse) Reset() {
 	*x = UpdateReachabilityResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[29]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2125,7 +2031,7 @@ func (x *UpdateReachabilityResponse) String() string {
 func (*UpdateReachabilityResponse) ProtoMessage() {}
 
 func (x *UpdateReachabilityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[29]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2138,7 +2044,7 @@ func (x *UpdateReachabilityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateReachabilityResponse.ProtoReflect.Descriptor instead.
 func (*UpdateReachabilityResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{29}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *UpdateReachabilityResponse) GetReachability() *GetReachabilityResponse {
@@ -2156,7 +2062,7 @@ type GetBuildInfoRequest struct {
 
 func (x *GetBuildInfoRequest) Reset() {
 	*x = GetBuildInfoRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[30]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2168,7 +2074,7 @@ func (x *GetBuildInfoRequest) String() string {
 func (*GetBuildInfoRequest) ProtoMessage() {}
 
 func (x *GetBuildInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[30]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2181,7 +2087,7 @@ func (x *GetBuildInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBuildInfoRequest.ProtoReflect.Descriptor instead.
 func (*GetBuildInfoRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{30}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{28}
 }
 
 type GetBuildInfoResponse struct {
@@ -2200,7 +2106,7 @@ type GetBuildInfoResponse struct {
 
 func (x *GetBuildInfoResponse) Reset() {
 	*x = GetBuildInfoResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[31]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2212,7 +2118,7 @@ func (x *GetBuildInfoResponse) String() string {
 func (*GetBuildInfoResponse) ProtoMessage() {}
 
 func (x *GetBuildInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[31]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2225,7 +2131,7 @@ func (x *GetBuildInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBuildInfoResponse.ProtoReflect.Descriptor instead.
 func (*GetBuildInfoResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{31}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetBuildInfoResponse) GetVersion() string {
@@ -2264,7 +2170,7 @@ type GetUpdateRequest struct {
 
 func (x *GetUpdateRequest) Reset() {
 	*x = GetUpdateRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[32]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2276,7 +2182,7 @@ func (x *GetUpdateRequest) String() string {
 func (*GetUpdateRequest) ProtoMessage() {}
 
 func (x *GetUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[32]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2289,7 +2195,7 @@ func (x *GetUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUpdateRequest.ProtoReflect.Descriptor instead.
 func (*GetUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{32}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{30}
 }
 
 type GetUpdateResponse struct {
@@ -2309,7 +2215,7 @@ type GetUpdateResponse struct {
 
 func (x *GetUpdateResponse) Reset() {
 	*x = GetUpdateResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[33]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2321,7 +2227,7 @@ func (x *GetUpdateResponse) String() string {
 func (*GetUpdateResponse) ProtoMessage() {}
 
 func (x *GetUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[33]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2334,7 +2240,7 @@ func (x *GetUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUpdateResponse.ProtoReflect.Descriptor instead.
 func (*GetUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{33}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetUpdateResponse) GetLatest() string {
@@ -2367,7 +2273,7 @@ type ListUserTokensRequest struct {
 
 func (x *ListUserTokensRequest) Reset() {
 	*x = ListUserTokensRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[34]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2379,7 +2285,7 @@ func (x *ListUserTokensRequest) String() string {
 func (*ListUserTokensRequest) ProtoMessage() {}
 
 func (x *ListUserTokensRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[34]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2392,7 +2298,7 @@ func (x *ListUserTokensRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUserTokensRequest.ProtoReflect.Descriptor instead.
 func (*ListUserTokensRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{34}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListUserTokensRequest) GetUserId() string {
@@ -2411,7 +2317,7 @@ type ListUserTokensResponse struct {
 
 func (x *ListUserTokensResponse) Reset() {
 	*x = ListUserTokensResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[35]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2423,7 +2329,7 @@ func (x *ListUserTokensResponse) String() string {
 func (*ListUserTokensResponse) ProtoMessage() {}
 
 func (x *ListUserTokensResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[35]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2436,7 +2342,7 @@ func (x *ListUserTokensResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUserTokensResponse.ProtoReflect.Descriptor instead.
 func (*ListUserTokensResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{35}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListUserTokensResponse) GetTokens() []*v1.PersonalToken {
@@ -2456,7 +2362,7 @@ type RevokeUserTokenRequest struct {
 
 func (x *RevokeUserTokenRequest) Reset() {
 	*x = RevokeUserTokenRequest{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[36]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2468,7 +2374,7 @@ func (x *RevokeUserTokenRequest) String() string {
 func (*RevokeUserTokenRequest) ProtoMessage() {}
 
 func (x *RevokeUserTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[36]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2481,7 +2387,7 @@ func (x *RevokeUserTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeUserTokenRequest.ProtoReflect.Descriptor instead.
 func (*RevokeUserTokenRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{36}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RevokeUserTokenRequest) GetUserId() string {
@@ -2506,7 +2412,7 @@ type RevokeUserTokenResponse struct {
 
 func (x *RevokeUserTokenResponse) Reset() {
 	*x = RevokeUserTokenResponse{}
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[37]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2518,7 +2424,7 @@ func (x *RevokeUserTokenResponse) String() string {
 func (*RevokeUserTokenResponse) ProtoMessage() {}
 
 func (x *RevokeUserTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_instance_v1_instance_proto_msgTypes[37]
+	mi := &file_stoop_instance_v1_instance_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2531,7 +2437,7 @@ func (x *RevokeUserTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeUserTokenResponse.ProtoReflect.Descriptor instead.
 func (*RevokeUserTokenResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{37}
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{35}
 }
 
 var File_stoop_instance_v1_instance_proto protoreflect.FileDescriptor
@@ -2570,7 +2476,7 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\rlink_previews\x18\x17 \x01(\bR\flinkPreviews\x12*\n" +
 	"\x11upload_part_bytes\x18\x18 \x01(\x03R\x0fuploadPartBytes\x121\n" +
 	"\x14instance_description\x18\x19 \x01(\tR\x13instanceDescription\x121\n" +
-	"\x15instance_icon_file_id\x18\x1a \x01(\tR\x12instanceIconFileId\"\xb8\f\n" +
+	"\x15instance_icon_file_id\x18\x1a \x01(\tR\x12instanceIconFileId\"\x8b\f\n" +
 	"\x15UpdateSettingsRequest\x12[\n" +
 	"\x13registration_policy\x18\x01 \x01(\x0e2%.stoop.instance.v1.RegistrationPolicyH\x00R\x12registrationPolicy\x88\x01\x01\x12R\n" +
 	"\x0espace_creation\x18\x02 \x01(\x0e2&.stoop.instance.v1.SpaceCreationPolicyH\x01R\rspaceCreation\x88\x01\x01\x123\n" +
@@ -2591,8 +2497,7 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x14link_preview_html_mb\x18\x0f \x01(\x05H\x0eR\x11linkPreviewHtmlMb\x88\x01\x01\x12(\n" +
 	"\rlink_previews\x18\x10 \x01(\bH\x0fR\flinkPreviews\x88\x01\x01\x121\n" +
 	"\x12link_preview_proxy\x18\x11 \x01(\tH\x10R\x10linkPreviewProxy\x88\x01\x01\x126\n" +
-	"\x14instance_description\x18\x12 \x01(\tH\x11R\x13instanceDescription\x88\x01\x01\x12.\n" +
-	"\x10instance_contact\x18\x13 \x01(\tH\x12R\x0finstanceContact\x88\x01\x01B\x16\n" +
+	"\x14instance_description\x18\x12 \x01(\tH\x11R\x13instanceDescription\x88\x01\x01B\x16\n" +
 	"\x14_registration_policyB\x11\n" +
 	"\x0f_space_creationB\x16\n" +
 	"\x14_storage_quota_bytesB\x13\n" +
@@ -2610,11 +2515,7 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x15_link_preview_html_mbB\x10\n" +
 	"\x0e_link_previewsB\x15\n" +
 	"\x13_link_preview_proxyB\x17\n" +
-	"\x15_instance_descriptionB\x13\n" +
-	"\x11_instance_contact\"\x1b\n" +
-	"\x19GetInstanceContactRequest\"6\n" +
-	"\x1aGetInstanceContactResponse\x12\x18\n" +
-	"\acontact\x18\x01 \x01(\tR\acontact\"\x8b\x01\n" +
+	"\x15_instance_descriptionJ\x04\b\x13\x10\x14R\x10instance_contact\"\x8b\x01\n" +
 	"\x17PreviewRetentionRequest\x124\n" +
 	"\x16message_retention_days\x18\x01 \x01(\x05R\x14messageRetentionDays\x12:\n" +
 	"\x19attachment_retention_days\x18\x02 \x01(\x05R\x17attachmentRetentionDays\"\x83\x01\n" +
@@ -2735,10 +2636,9 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x13SpaceCreationPolicy\x12%\n" +
 	"!SPACE_CREATION_POLICY_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cSPACE_CREATION_POLICY_ADMINS\x10\x01\x12\"\n" +
-	"\x1eSPACE_CREATION_POLICY_EVERYONE\x10\x022\xa3\x18\n" +
+	"\x1eSPACE_CREATION_POLICY_EVERYONE\x10\x022\xae\x17\n" +
 	"\x0fInstanceService\x12p\n" +
 	"\x11GetInstanceStatus\x12+.stoop.instance.v1.GetInstanceStatusRequest\x1a,.stoop.instance.v1.GetInstanceStatusResponse\"\x00\x12s\n" +
-	"\x12GetInstanceContact\x12,.stoop.instance.v1.GetInstanceContactRequest\x1a-.stoop.instance.v1.GetInstanceContactResponse\"\x00\x12s\n" +
 	"\x12ListInstanceAdmins\x12,.stoop.instance.v1.ListInstanceAdminsRequest\x1a-.stoop.instance.v1.ListInstanceAdminsResponse\"\x00\x12g\n" +
 	"\x0eUpdateSettings\x12(.stoop.instance.v1.UpdateSettingsRequest\x1a).stoop.instance.v1.UpdateSettingsResponse\"\x00\x12m\n" +
 	"\x10PreviewRetention\x12*.stoop.instance.v1.PreviewRetentionRequest\x1a+.stoop.instance.v1.PreviewRetentionResponse\"\x00\x12X\n" +
@@ -2782,7 +2682,7 @@ func file_stoop_instance_v1_instance_proto_rawDescGZIP() []byte {
 }
 
 var file_stoop_instance_v1_instance_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_stoop_instance_v1_instance_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_stoop_instance_v1_instance_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_stoop_instance_v1_instance_proto_goTypes = []any{
 	(RegistrationPolicy)(0),              // 0: stoop.instance.v1.RegistrationPolicy
 	(PasswordSignIn)(0),                  // 1: stoop.instance.v1.PasswordSignIn
@@ -2791,80 +2691,78 @@ var file_stoop_instance_v1_instance_proto_goTypes = []any{
 	(*GetInstanceStatusRequest)(nil),     // 4: stoop.instance.v1.GetInstanceStatusRequest
 	(*GetInstanceStatusResponse)(nil),    // 5: stoop.instance.v1.GetInstanceStatusResponse
 	(*UpdateSettingsRequest)(nil),        // 6: stoop.instance.v1.UpdateSettingsRequest
-	(*GetInstanceContactRequest)(nil),    // 7: stoop.instance.v1.GetInstanceContactRequest
-	(*GetInstanceContactResponse)(nil),   // 8: stoop.instance.v1.GetInstanceContactResponse
-	(*PreviewRetentionRequest)(nil),      // 9: stoop.instance.v1.PreviewRetentionRequest
-	(*PreviewRetentionResponse)(nil),     // 10: stoop.instance.v1.PreviewRetentionResponse
-	(*UpdateSettingsResponse)(nil),       // 11: stoop.instance.v1.UpdateSettingsResponse
-	(*ListInstanceAdminsRequest)(nil),    // 12: stoop.instance.v1.ListInstanceAdminsRequest
-	(*ListInstanceAdminsResponse)(nil),   // 13: stoop.instance.v1.ListInstanceAdminsResponse
-	(*ListUsersRequest)(nil),             // 14: stoop.instance.v1.ListUsersRequest
-	(*ListUsersResponse)(nil),            // 15: stoop.instance.v1.ListUsersResponse
-	(*SetUserRoleRequest)(nil),           // 16: stoop.instance.v1.SetUserRoleRequest
-	(*SetUserRoleResponse)(nil),          // 17: stoop.instance.v1.SetUserRoleResponse
-	(*SetUserActiveRequest)(nil),         // 18: stoop.instance.v1.SetUserActiveRequest
-	(*SetUserActiveResponse)(nil),        // 19: stoop.instance.v1.SetUserActiveResponse
-	(*ResetUserPasswordRequest)(nil),     // 20: stoop.instance.v1.ResetUserPasswordRequest
-	(*ResetUserPasswordResponse)(nil),    // 21: stoop.instance.v1.ResetUserPasswordResponse
-	(*RenameUserRequest)(nil),            // 22: stoop.instance.v1.RenameUserRequest
-	(*RenameUserResponse)(nil),           // 23: stoop.instance.v1.RenameUserResponse
-	(*SetUsernameFrozenRequest)(nil),     // 24: stoop.instance.v1.SetUsernameFrozenRequest
-	(*SetUsernameFrozenResponse)(nil),    // 25: stoop.instance.v1.SetUsernameFrozenResponse
-	(*ClearUserProfileRequest)(nil),      // 26: stoop.instance.v1.ClearUserProfileRequest
-	(*ClearUserProfileResponse)(nil),     // 27: stoop.instance.v1.ClearUserProfileResponse
-	(*TransferOwnershipRequest)(nil),     // 28: stoop.instance.v1.TransferOwnershipRequest
-	(*TransferOwnershipResponse)(nil),    // 29: stoop.instance.v1.TransferOwnershipResponse
-	(*GetReachabilityRequest)(nil),       // 30: stoop.instance.v1.GetReachabilityRequest
-	(*GetReachabilityResponse)(nil),      // 31: stoop.instance.v1.GetReachabilityResponse
-	(*UpdateReachabilityRequest)(nil),    // 32: stoop.instance.v1.UpdateReachabilityRequest
-	(*UpdateReachabilityResponse)(nil),   // 33: stoop.instance.v1.UpdateReachabilityResponse
-	(*GetBuildInfoRequest)(nil),          // 34: stoop.instance.v1.GetBuildInfoRequest
-	(*GetBuildInfoResponse)(nil),         // 35: stoop.instance.v1.GetBuildInfoResponse
-	(*GetUpdateRequest)(nil),             // 36: stoop.instance.v1.GetUpdateRequest
-	(*GetUpdateResponse)(nil),            // 37: stoop.instance.v1.GetUpdateResponse
-	(*ListUserTokensRequest)(nil),        // 38: stoop.instance.v1.ListUserTokensRequest
-	(*ListUserTokensResponse)(nil),       // 39: stoop.instance.v1.ListUserTokensResponse
-	(*RevokeUserTokenRequest)(nil),       // 40: stoop.instance.v1.RevokeUserTokenRequest
-	(*RevokeUserTokenResponse)(nil),      // 41: stoop.instance.v1.RevokeUserTokenResponse
-	(*LoginProviderSummary)(nil),         // 42: stoop.instance.v1.LoginProviderSummary
-	(*InstanceAdmin)(nil),                // 43: stoop.instance.v1.InstanceAdmin
-	(*InstanceUser)(nil),                 // 44: stoop.instance.v1.InstanceUser
-	(v1.InstanceRole)(0),                 // 45: stoop.auth.v1.InstanceRole
-	(*Reachability)(nil),                 // 46: stoop.instance.v1.Reachability
-	(*TailscaleStatus)(nil),              // 47: stoop.instance.v1.TailscaleStatus
-	(*LiveKitStatus)(nil),                // 48: stoop.instance.v1.LiveKitStatus
-	(*CloudflareTunnelStatus)(nil),       // 49: stoop.instance.v1.CloudflareTunnelStatus
-	(*TurnRelay)(nil),                    // 50: stoop.instance.v1.TurnRelay
-	(*CloudflareTurn)(nil),               // 51: stoop.instance.v1.CloudflareTurn
-	(*TailscaleSettings)(nil),            // 52: stoop.instance.v1.TailscaleSettings
-	(*TrustedProxies)(nil),               // 53: stoop.instance.v1.TrustedProxies
-	(*CloudflareTunnelSettings)(nil),     // 54: stoop.instance.v1.CloudflareTunnelSettings
-	(*v1.PersonalToken)(nil),             // 55: stoop.auth.v1.PersonalToken
-	(*GetLoginProvidersRequest)(nil),     // 56: stoop.instance.v1.GetLoginProvidersRequest
-	(*UpdateLoginProvidersRequest)(nil),  // 57: stoop.instance.v1.UpdateLoginProvidersRequest
-	(*GetEmailSettingsRequest)(nil),      // 58: stoop.instance.v1.GetEmailSettingsRequest
-	(*UpdateEmailSettingsRequest)(nil),   // 59: stoop.instance.v1.UpdateEmailSettingsRequest
-	(*SendTestEmailRequest)(nil),         // 60: stoop.instance.v1.SendTestEmailRequest
-	(*GetHealthRequest)(nil),             // 61: stoop.instance.v1.GetHealthRequest
-	(*GetLiveStatsRequest)(nil),          // 62: stoop.instance.v1.GetLiveStatsRequest
-	(*GetDatabaseStatsRequest)(nil),      // 63: stoop.instance.v1.GetDatabaseStatsRequest
-	(*GetRequestStatsRequest)(nil),       // 64: stoop.instance.v1.GetRequestStatsRequest
-	(*ListJobsRequest)(nil),              // 65: stoop.instance.v1.ListJobsRequest
-	(*GetLoginProvidersResponse)(nil),    // 66: stoop.instance.v1.GetLoginProvidersResponse
-	(*UpdateLoginProvidersResponse)(nil), // 67: stoop.instance.v1.UpdateLoginProvidersResponse
-	(*GetEmailSettingsResponse)(nil),     // 68: stoop.instance.v1.GetEmailSettingsResponse
-	(*UpdateEmailSettingsResponse)(nil),  // 69: stoop.instance.v1.UpdateEmailSettingsResponse
-	(*SendTestEmailResponse)(nil),        // 70: stoop.instance.v1.SendTestEmailResponse
-	(*GetHealthResponse)(nil),            // 71: stoop.instance.v1.GetHealthResponse
-	(*GetLiveStatsResponse)(nil),         // 72: stoop.instance.v1.GetLiveStatsResponse
-	(*GetDatabaseStatsResponse)(nil),     // 73: stoop.instance.v1.GetDatabaseStatsResponse
-	(*GetRequestStatsResponse)(nil),      // 74: stoop.instance.v1.GetRequestStatsResponse
-	(*ListJobsResponse)(nil),             // 75: stoop.instance.v1.ListJobsResponse
+	(*PreviewRetentionRequest)(nil),      // 7: stoop.instance.v1.PreviewRetentionRequest
+	(*PreviewRetentionResponse)(nil),     // 8: stoop.instance.v1.PreviewRetentionResponse
+	(*UpdateSettingsResponse)(nil),       // 9: stoop.instance.v1.UpdateSettingsResponse
+	(*ListInstanceAdminsRequest)(nil),    // 10: stoop.instance.v1.ListInstanceAdminsRequest
+	(*ListInstanceAdminsResponse)(nil),   // 11: stoop.instance.v1.ListInstanceAdminsResponse
+	(*ListUsersRequest)(nil),             // 12: stoop.instance.v1.ListUsersRequest
+	(*ListUsersResponse)(nil),            // 13: stoop.instance.v1.ListUsersResponse
+	(*SetUserRoleRequest)(nil),           // 14: stoop.instance.v1.SetUserRoleRequest
+	(*SetUserRoleResponse)(nil),          // 15: stoop.instance.v1.SetUserRoleResponse
+	(*SetUserActiveRequest)(nil),         // 16: stoop.instance.v1.SetUserActiveRequest
+	(*SetUserActiveResponse)(nil),        // 17: stoop.instance.v1.SetUserActiveResponse
+	(*ResetUserPasswordRequest)(nil),     // 18: stoop.instance.v1.ResetUserPasswordRequest
+	(*ResetUserPasswordResponse)(nil),    // 19: stoop.instance.v1.ResetUserPasswordResponse
+	(*RenameUserRequest)(nil),            // 20: stoop.instance.v1.RenameUserRequest
+	(*RenameUserResponse)(nil),           // 21: stoop.instance.v1.RenameUserResponse
+	(*SetUsernameFrozenRequest)(nil),     // 22: stoop.instance.v1.SetUsernameFrozenRequest
+	(*SetUsernameFrozenResponse)(nil),    // 23: stoop.instance.v1.SetUsernameFrozenResponse
+	(*ClearUserProfileRequest)(nil),      // 24: stoop.instance.v1.ClearUserProfileRequest
+	(*ClearUserProfileResponse)(nil),     // 25: stoop.instance.v1.ClearUserProfileResponse
+	(*TransferOwnershipRequest)(nil),     // 26: stoop.instance.v1.TransferOwnershipRequest
+	(*TransferOwnershipResponse)(nil),    // 27: stoop.instance.v1.TransferOwnershipResponse
+	(*GetReachabilityRequest)(nil),       // 28: stoop.instance.v1.GetReachabilityRequest
+	(*GetReachabilityResponse)(nil),      // 29: stoop.instance.v1.GetReachabilityResponse
+	(*UpdateReachabilityRequest)(nil),    // 30: stoop.instance.v1.UpdateReachabilityRequest
+	(*UpdateReachabilityResponse)(nil),   // 31: stoop.instance.v1.UpdateReachabilityResponse
+	(*GetBuildInfoRequest)(nil),          // 32: stoop.instance.v1.GetBuildInfoRequest
+	(*GetBuildInfoResponse)(nil),         // 33: stoop.instance.v1.GetBuildInfoResponse
+	(*GetUpdateRequest)(nil),             // 34: stoop.instance.v1.GetUpdateRequest
+	(*GetUpdateResponse)(nil),            // 35: stoop.instance.v1.GetUpdateResponse
+	(*ListUserTokensRequest)(nil),        // 36: stoop.instance.v1.ListUserTokensRequest
+	(*ListUserTokensResponse)(nil),       // 37: stoop.instance.v1.ListUserTokensResponse
+	(*RevokeUserTokenRequest)(nil),       // 38: stoop.instance.v1.RevokeUserTokenRequest
+	(*RevokeUserTokenResponse)(nil),      // 39: stoop.instance.v1.RevokeUserTokenResponse
+	(*LoginProviderSummary)(nil),         // 40: stoop.instance.v1.LoginProviderSummary
+	(*InstanceAdmin)(nil),                // 41: stoop.instance.v1.InstanceAdmin
+	(*InstanceUser)(nil),                 // 42: stoop.instance.v1.InstanceUser
+	(v1.InstanceRole)(0),                 // 43: stoop.auth.v1.InstanceRole
+	(*Reachability)(nil),                 // 44: stoop.instance.v1.Reachability
+	(*TailscaleStatus)(nil),              // 45: stoop.instance.v1.TailscaleStatus
+	(*LiveKitStatus)(nil),                // 46: stoop.instance.v1.LiveKitStatus
+	(*CloudflareTunnelStatus)(nil),       // 47: stoop.instance.v1.CloudflareTunnelStatus
+	(*TurnRelay)(nil),                    // 48: stoop.instance.v1.TurnRelay
+	(*CloudflareTurn)(nil),               // 49: stoop.instance.v1.CloudflareTurn
+	(*TailscaleSettings)(nil),            // 50: stoop.instance.v1.TailscaleSettings
+	(*TrustedProxies)(nil),               // 51: stoop.instance.v1.TrustedProxies
+	(*CloudflareTunnelSettings)(nil),     // 52: stoop.instance.v1.CloudflareTunnelSettings
+	(*v1.PersonalToken)(nil),             // 53: stoop.auth.v1.PersonalToken
+	(*GetLoginProvidersRequest)(nil),     // 54: stoop.instance.v1.GetLoginProvidersRequest
+	(*UpdateLoginProvidersRequest)(nil),  // 55: stoop.instance.v1.UpdateLoginProvidersRequest
+	(*GetEmailSettingsRequest)(nil),      // 56: stoop.instance.v1.GetEmailSettingsRequest
+	(*UpdateEmailSettingsRequest)(nil),   // 57: stoop.instance.v1.UpdateEmailSettingsRequest
+	(*SendTestEmailRequest)(nil),         // 58: stoop.instance.v1.SendTestEmailRequest
+	(*GetHealthRequest)(nil),             // 59: stoop.instance.v1.GetHealthRequest
+	(*GetLiveStatsRequest)(nil),          // 60: stoop.instance.v1.GetLiveStatsRequest
+	(*GetDatabaseStatsRequest)(nil),      // 61: stoop.instance.v1.GetDatabaseStatsRequest
+	(*GetRequestStatsRequest)(nil),       // 62: stoop.instance.v1.GetRequestStatsRequest
+	(*ListJobsRequest)(nil),              // 63: stoop.instance.v1.ListJobsRequest
+	(*GetLoginProvidersResponse)(nil),    // 64: stoop.instance.v1.GetLoginProvidersResponse
+	(*UpdateLoginProvidersResponse)(nil), // 65: stoop.instance.v1.UpdateLoginProvidersResponse
+	(*GetEmailSettingsResponse)(nil),     // 66: stoop.instance.v1.GetEmailSettingsResponse
+	(*UpdateEmailSettingsResponse)(nil),  // 67: stoop.instance.v1.UpdateEmailSettingsResponse
+	(*SendTestEmailResponse)(nil),        // 68: stoop.instance.v1.SendTestEmailResponse
+	(*GetHealthResponse)(nil),            // 69: stoop.instance.v1.GetHealthResponse
+	(*GetLiveStatsResponse)(nil),         // 70: stoop.instance.v1.GetLiveStatsResponse
+	(*GetDatabaseStatsResponse)(nil),     // 71: stoop.instance.v1.GetDatabaseStatsResponse
+	(*GetRequestStatsResponse)(nil),      // 72: stoop.instance.v1.GetRequestStatsResponse
+	(*ListJobsResponse)(nil),             // 73: stoop.instance.v1.ListJobsResponse
 }
 var file_stoop_instance_v1_instance_proto_depIdxs = []int32{
 	0,  // 0: stoop.instance.v1.GetInstanceStatusResponse.registration_policy:type_name -> stoop.instance.v1.RegistrationPolicy
 	3,  // 1: stoop.instance.v1.GetInstanceStatusResponse.space_creation:type_name -> stoop.instance.v1.SpaceCreationPolicy
-	42, // 2: stoop.instance.v1.GetInstanceStatusResponse.login_providers:type_name -> stoop.instance.v1.LoginProviderSummary
+	40, // 2: stoop.instance.v1.GetInstanceStatusResponse.login_providers:type_name -> stoop.instance.v1.LoginProviderSummary
 	1,  // 3: stoop.instance.v1.GetInstanceStatusResponse.password_sign_in:type_name -> stoop.instance.v1.PasswordSignIn
 	2,  // 4: stoop.instance.v1.GetInstanceStatusResponse.personal_tokens:type_name -> stoop.instance.v1.PersonalTokens
 	0,  // 5: stoop.instance.v1.UpdateSettingsRequest.registration_policy:type_name -> stoop.instance.v1.RegistrationPolicy
@@ -2872,87 +2770,85 @@ var file_stoop_instance_v1_instance_proto_depIdxs = []int32{
 	1,  // 7: stoop.instance.v1.UpdateSettingsRequest.password_sign_in:type_name -> stoop.instance.v1.PasswordSignIn
 	2,  // 8: stoop.instance.v1.UpdateSettingsRequest.personal_tokens:type_name -> stoop.instance.v1.PersonalTokens
 	5,  // 9: stoop.instance.v1.UpdateSettingsResponse.status:type_name -> stoop.instance.v1.GetInstanceStatusResponse
-	43, // 10: stoop.instance.v1.ListInstanceAdminsResponse.admins:type_name -> stoop.instance.v1.InstanceAdmin
-	44, // 11: stoop.instance.v1.ListUsersResponse.users:type_name -> stoop.instance.v1.InstanceUser
-	45, // 12: stoop.instance.v1.SetUserRoleRequest.role:type_name -> stoop.auth.v1.InstanceRole
-	44, // 13: stoop.instance.v1.SetUserRoleResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	44, // 14: stoop.instance.v1.SetUserActiveResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	44, // 15: stoop.instance.v1.ResetUserPasswordResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	44, // 16: stoop.instance.v1.RenameUserResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	44, // 17: stoop.instance.v1.SetUsernameFrozenResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	44, // 18: stoop.instance.v1.ClearUserProfileResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	44, // 19: stoop.instance.v1.TransferOwnershipResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	46, // 20: stoop.instance.v1.GetReachabilityResponse.reachability:type_name -> stoop.instance.v1.Reachability
-	47, // 21: stoop.instance.v1.GetReachabilityResponse.tailscale:type_name -> stoop.instance.v1.TailscaleStatus
-	48, // 22: stoop.instance.v1.GetReachabilityResponse.livekit:type_name -> stoop.instance.v1.LiveKitStatus
-	49, // 23: stoop.instance.v1.GetReachabilityResponse.cloudflare_tunnel:type_name -> stoop.instance.v1.CloudflareTunnelStatus
-	50, // 24: stoop.instance.v1.UpdateReachabilityRequest.turn:type_name -> stoop.instance.v1.TurnRelay
-	51, // 25: stoop.instance.v1.UpdateReachabilityRequest.cloudflare:type_name -> stoop.instance.v1.CloudflareTurn
-	52, // 26: stoop.instance.v1.UpdateReachabilityRequest.tailscale:type_name -> stoop.instance.v1.TailscaleSettings
-	53, // 27: stoop.instance.v1.UpdateReachabilityRequest.trusted_proxies:type_name -> stoop.instance.v1.TrustedProxies
-	54, // 28: stoop.instance.v1.UpdateReachabilityRequest.cloudflare_tunnel:type_name -> stoop.instance.v1.CloudflareTunnelSettings
-	31, // 29: stoop.instance.v1.UpdateReachabilityResponse.reachability:type_name -> stoop.instance.v1.GetReachabilityResponse
-	55, // 30: stoop.instance.v1.ListUserTokensResponse.tokens:type_name -> stoop.auth.v1.PersonalToken
+	41, // 10: stoop.instance.v1.ListInstanceAdminsResponse.admins:type_name -> stoop.instance.v1.InstanceAdmin
+	42, // 11: stoop.instance.v1.ListUsersResponse.users:type_name -> stoop.instance.v1.InstanceUser
+	43, // 12: stoop.instance.v1.SetUserRoleRequest.role:type_name -> stoop.auth.v1.InstanceRole
+	42, // 13: stoop.instance.v1.SetUserRoleResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	42, // 14: stoop.instance.v1.SetUserActiveResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	42, // 15: stoop.instance.v1.ResetUserPasswordResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	42, // 16: stoop.instance.v1.RenameUserResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	42, // 17: stoop.instance.v1.SetUsernameFrozenResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	42, // 18: stoop.instance.v1.ClearUserProfileResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	42, // 19: stoop.instance.v1.TransferOwnershipResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	44, // 20: stoop.instance.v1.GetReachabilityResponse.reachability:type_name -> stoop.instance.v1.Reachability
+	45, // 21: stoop.instance.v1.GetReachabilityResponse.tailscale:type_name -> stoop.instance.v1.TailscaleStatus
+	46, // 22: stoop.instance.v1.GetReachabilityResponse.livekit:type_name -> stoop.instance.v1.LiveKitStatus
+	47, // 23: stoop.instance.v1.GetReachabilityResponse.cloudflare_tunnel:type_name -> stoop.instance.v1.CloudflareTunnelStatus
+	48, // 24: stoop.instance.v1.UpdateReachabilityRequest.turn:type_name -> stoop.instance.v1.TurnRelay
+	49, // 25: stoop.instance.v1.UpdateReachabilityRequest.cloudflare:type_name -> stoop.instance.v1.CloudflareTurn
+	50, // 26: stoop.instance.v1.UpdateReachabilityRequest.tailscale:type_name -> stoop.instance.v1.TailscaleSettings
+	51, // 27: stoop.instance.v1.UpdateReachabilityRequest.trusted_proxies:type_name -> stoop.instance.v1.TrustedProxies
+	52, // 28: stoop.instance.v1.UpdateReachabilityRequest.cloudflare_tunnel:type_name -> stoop.instance.v1.CloudflareTunnelSettings
+	29, // 29: stoop.instance.v1.UpdateReachabilityResponse.reachability:type_name -> stoop.instance.v1.GetReachabilityResponse
+	53, // 30: stoop.instance.v1.ListUserTokensResponse.tokens:type_name -> stoop.auth.v1.PersonalToken
 	4,  // 31: stoop.instance.v1.InstanceService.GetInstanceStatus:input_type -> stoop.instance.v1.GetInstanceStatusRequest
-	7,  // 32: stoop.instance.v1.InstanceService.GetInstanceContact:input_type -> stoop.instance.v1.GetInstanceContactRequest
-	12, // 33: stoop.instance.v1.InstanceService.ListInstanceAdmins:input_type -> stoop.instance.v1.ListInstanceAdminsRequest
-	6,  // 34: stoop.instance.v1.InstanceService.UpdateSettings:input_type -> stoop.instance.v1.UpdateSettingsRequest
-	9,  // 35: stoop.instance.v1.InstanceService.PreviewRetention:input_type -> stoop.instance.v1.PreviewRetentionRequest
-	14, // 36: stoop.instance.v1.InstanceService.ListUsers:input_type -> stoop.instance.v1.ListUsersRequest
-	16, // 37: stoop.instance.v1.InstanceService.SetUserRole:input_type -> stoop.instance.v1.SetUserRoleRequest
-	18, // 38: stoop.instance.v1.InstanceService.SetUserActive:input_type -> stoop.instance.v1.SetUserActiveRequest
-	20, // 39: stoop.instance.v1.InstanceService.ResetUserPassword:input_type -> stoop.instance.v1.ResetUserPasswordRequest
-	22, // 40: stoop.instance.v1.InstanceService.RenameUser:input_type -> stoop.instance.v1.RenameUserRequest
-	24, // 41: stoop.instance.v1.InstanceService.SetUsernameFrozen:input_type -> stoop.instance.v1.SetUsernameFrozenRequest
-	26, // 42: stoop.instance.v1.InstanceService.ClearUserProfile:input_type -> stoop.instance.v1.ClearUserProfileRequest
-	28, // 43: stoop.instance.v1.InstanceService.TransferOwnership:input_type -> stoop.instance.v1.TransferOwnershipRequest
-	30, // 44: stoop.instance.v1.InstanceService.GetReachability:input_type -> stoop.instance.v1.GetReachabilityRequest
-	32, // 45: stoop.instance.v1.InstanceService.UpdateReachability:input_type -> stoop.instance.v1.UpdateReachabilityRequest
-	56, // 46: stoop.instance.v1.InstanceService.GetLoginProviders:input_type -> stoop.instance.v1.GetLoginProvidersRequest
-	57, // 47: stoop.instance.v1.InstanceService.UpdateLoginProviders:input_type -> stoop.instance.v1.UpdateLoginProvidersRequest
-	58, // 48: stoop.instance.v1.InstanceService.GetEmailSettings:input_type -> stoop.instance.v1.GetEmailSettingsRequest
-	59, // 49: stoop.instance.v1.InstanceService.UpdateEmailSettings:input_type -> stoop.instance.v1.UpdateEmailSettingsRequest
-	60, // 50: stoop.instance.v1.InstanceService.SendTestEmail:input_type -> stoop.instance.v1.SendTestEmailRequest
-	34, // 51: stoop.instance.v1.InstanceService.GetBuildInfo:input_type -> stoop.instance.v1.GetBuildInfoRequest
-	36, // 52: stoop.instance.v1.InstanceService.GetUpdate:input_type -> stoop.instance.v1.GetUpdateRequest
-	38, // 53: stoop.instance.v1.InstanceService.ListUserTokens:input_type -> stoop.instance.v1.ListUserTokensRequest
-	40, // 54: stoop.instance.v1.InstanceService.RevokeUserToken:input_type -> stoop.instance.v1.RevokeUserTokenRequest
-	61, // 55: stoop.instance.v1.InstanceService.GetHealth:input_type -> stoop.instance.v1.GetHealthRequest
-	62, // 56: stoop.instance.v1.InstanceService.GetLiveStats:input_type -> stoop.instance.v1.GetLiveStatsRequest
-	63, // 57: stoop.instance.v1.InstanceService.GetDatabaseStats:input_type -> stoop.instance.v1.GetDatabaseStatsRequest
-	64, // 58: stoop.instance.v1.InstanceService.GetRequestStats:input_type -> stoop.instance.v1.GetRequestStatsRequest
-	65, // 59: stoop.instance.v1.InstanceService.ListJobs:input_type -> stoop.instance.v1.ListJobsRequest
-	5,  // 60: stoop.instance.v1.InstanceService.GetInstanceStatus:output_type -> stoop.instance.v1.GetInstanceStatusResponse
-	8,  // 61: stoop.instance.v1.InstanceService.GetInstanceContact:output_type -> stoop.instance.v1.GetInstanceContactResponse
-	13, // 62: stoop.instance.v1.InstanceService.ListInstanceAdmins:output_type -> stoop.instance.v1.ListInstanceAdminsResponse
-	11, // 63: stoop.instance.v1.InstanceService.UpdateSettings:output_type -> stoop.instance.v1.UpdateSettingsResponse
-	10, // 64: stoop.instance.v1.InstanceService.PreviewRetention:output_type -> stoop.instance.v1.PreviewRetentionResponse
-	15, // 65: stoop.instance.v1.InstanceService.ListUsers:output_type -> stoop.instance.v1.ListUsersResponse
-	17, // 66: stoop.instance.v1.InstanceService.SetUserRole:output_type -> stoop.instance.v1.SetUserRoleResponse
-	19, // 67: stoop.instance.v1.InstanceService.SetUserActive:output_type -> stoop.instance.v1.SetUserActiveResponse
-	21, // 68: stoop.instance.v1.InstanceService.ResetUserPassword:output_type -> stoop.instance.v1.ResetUserPasswordResponse
-	23, // 69: stoop.instance.v1.InstanceService.RenameUser:output_type -> stoop.instance.v1.RenameUserResponse
-	25, // 70: stoop.instance.v1.InstanceService.SetUsernameFrozen:output_type -> stoop.instance.v1.SetUsernameFrozenResponse
-	27, // 71: stoop.instance.v1.InstanceService.ClearUserProfile:output_type -> stoop.instance.v1.ClearUserProfileResponse
-	29, // 72: stoop.instance.v1.InstanceService.TransferOwnership:output_type -> stoop.instance.v1.TransferOwnershipResponse
-	31, // 73: stoop.instance.v1.InstanceService.GetReachability:output_type -> stoop.instance.v1.GetReachabilityResponse
-	33, // 74: stoop.instance.v1.InstanceService.UpdateReachability:output_type -> stoop.instance.v1.UpdateReachabilityResponse
-	66, // 75: stoop.instance.v1.InstanceService.GetLoginProviders:output_type -> stoop.instance.v1.GetLoginProvidersResponse
-	67, // 76: stoop.instance.v1.InstanceService.UpdateLoginProviders:output_type -> stoop.instance.v1.UpdateLoginProvidersResponse
-	68, // 77: stoop.instance.v1.InstanceService.GetEmailSettings:output_type -> stoop.instance.v1.GetEmailSettingsResponse
-	69, // 78: stoop.instance.v1.InstanceService.UpdateEmailSettings:output_type -> stoop.instance.v1.UpdateEmailSettingsResponse
-	70, // 79: stoop.instance.v1.InstanceService.SendTestEmail:output_type -> stoop.instance.v1.SendTestEmailResponse
-	35, // 80: stoop.instance.v1.InstanceService.GetBuildInfo:output_type -> stoop.instance.v1.GetBuildInfoResponse
-	37, // 81: stoop.instance.v1.InstanceService.GetUpdate:output_type -> stoop.instance.v1.GetUpdateResponse
-	39, // 82: stoop.instance.v1.InstanceService.ListUserTokens:output_type -> stoop.instance.v1.ListUserTokensResponse
-	41, // 83: stoop.instance.v1.InstanceService.RevokeUserToken:output_type -> stoop.instance.v1.RevokeUserTokenResponse
-	71, // 84: stoop.instance.v1.InstanceService.GetHealth:output_type -> stoop.instance.v1.GetHealthResponse
-	72, // 85: stoop.instance.v1.InstanceService.GetLiveStats:output_type -> stoop.instance.v1.GetLiveStatsResponse
-	73, // 86: stoop.instance.v1.InstanceService.GetDatabaseStats:output_type -> stoop.instance.v1.GetDatabaseStatsResponse
-	74, // 87: stoop.instance.v1.InstanceService.GetRequestStats:output_type -> stoop.instance.v1.GetRequestStatsResponse
-	75, // 88: stoop.instance.v1.InstanceService.ListJobs:output_type -> stoop.instance.v1.ListJobsResponse
-	60, // [60:89] is the sub-list for method output_type
-	31, // [31:60] is the sub-list for method input_type
+	10, // 32: stoop.instance.v1.InstanceService.ListInstanceAdmins:input_type -> stoop.instance.v1.ListInstanceAdminsRequest
+	6,  // 33: stoop.instance.v1.InstanceService.UpdateSettings:input_type -> stoop.instance.v1.UpdateSettingsRequest
+	7,  // 34: stoop.instance.v1.InstanceService.PreviewRetention:input_type -> stoop.instance.v1.PreviewRetentionRequest
+	12, // 35: stoop.instance.v1.InstanceService.ListUsers:input_type -> stoop.instance.v1.ListUsersRequest
+	14, // 36: stoop.instance.v1.InstanceService.SetUserRole:input_type -> stoop.instance.v1.SetUserRoleRequest
+	16, // 37: stoop.instance.v1.InstanceService.SetUserActive:input_type -> stoop.instance.v1.SetUserActiveRequest
+	18, // 38: stoop.instance.v1.InstanceService.ResetUserPassword:input_type -> stoop.instance.v1.ResetUserPasswordRequest
+	20, // 39: stoop.instance.v1.InstanceService.RenameUser:input_type -> stoop.instance.v1.RenameUserRequest
+	22, // 40: stoop.instance.v1.InstanceService.SetUsernameFrozen:input_type -> stoop.instance.v1.SetUsernameFrozenRequest
+	24, // 41: stoop.instance.v1.InstanceService.ClearUserProfile:input_type -> stoop.instance.v1.ClearUserProfileRequest
+	26, // 42: stoop.instance.v1.InstanceService.TransferOwnership:input_type -> stoop.instance.v1.TransferOwnershipRequest
+	28, // 43: stoop.instance.v1.InstanceService.GetReachability:input_type -> stoop.instance.v1.GetReachabilityRequest
+	30, // 44: stoop.instance.v1.InstanceService.UpdateReachability:input_type -> stoop.instance.v1.UpdateReachabilityRequest
+	54, // 45: stoop.instance.v1.InstanceService.GetLoginProviders:input_type -> stoop.instance.v1.GetLoginProvidersRequest
+	55, // 46: stoop.instance.v1.InstanceService.UpdateLoginProviders:input_type -> stoop.instance.v1.UpdateLoginProvidersRequest
+	56, // 47: stoop.instance.v1.InstanceService.GetEmailSettings:input_type -> stoop.instance.v1.GetEmailSettingsRequest
+	57, // 48: stoop.instance.v1.InstanceService.UpdateEmailSettings:input_type -> stoop.instance.v1.UpdateEmailSettingsRequest
+	58, // 49: stoop.instance.v1.InstanceService.SendTestEmail:input_type -> stoop.instance.v1.SendTestEmailRequest
+	32, // 50: stoop.instance.v1.InstanceService.GetBuildInfo:input_type -> stoop.instance.v1.GetBuildInfoRequest
+	34, // 51: stoop.instance.v1.InstanceService.GetUpdate:input_type -> stoop.instance.v1.GetUpdateRequest
+	36, // 52: stoop.instance.v1.InstanceService.ListUserTokens:input_type -> stoop.instance.v1.ListUserTokensRequest
+	38, // 53: stoop.instance.v1.InstanceService.RevokeUserToken:input_type -> stoop.instance.v1.RevokeUserTokenRequest
+	59, // 54: stoop.instance.v1.InstanceService.GetHealth:input_type -> stoop.instance.v1.GetHealthRequest
+	60, // 55: stoop.instance.v1.InstanceService.GetLiveStats:input_type -> stoop.instance.v1.GetLiveStatsRequest
+	61, // 56: stoop.instance.v1.InstanceService.GetDatabaseStats:input_type -> stoop.instance.v1.GetDatabaseStatsRequest
+	62, // 57: stoop.instance.v1.InstanceService.GetRequestStats:input_type -> stoop.instance.v1.GetRequestStatsRequest
+	63, // 58: stoop.instance.v1.InstanceService.ListJobs:input_type -> stoop.instance.v1.ListJobsRequest
+	5,  // 59: stoop.instance.v1.InstanceService.GetInstanceStatus:output_type -> stoop.instance.v1.GetInstanceStatusResponse
+	11, // 60: stoop.instance.v1.InstanceService.ListInstanceAdmins:output_type -> stoop.instance.v1.ListInstanceAdminsResponse
+	9,  // 61: stoop.instance.v1.InstanceService.UpdateSettings:output_type -> stoop.instance.v1.UpdateSettingsResponse
+	8,  // 62: stoop.instance.v1.InstanceService.PreviewRetention:output_type -> stoop.instance.v1.PreviewRetentionResponse
+	13, // 63: stoop.instance.v1.InstanceService.ListUsers:output_type -> stoop.instance.v1.ListUsersResponse
+	15, // 64: stoop.instance.v1.InstanceService.SetUserRole:output_type -> stoop.instance.v1.SetUserRoleResponse
+	17, // 65: stoop.instance.v1.InstanceService.SetUserActive:output_type -> stoop.instance.v1.SetUserActiveResponse
+	19, // 66: stoop.instance.v1.InstanceService.ResetUserPassword:output_type -> stoop.instance.v1.ResetUserPasswordResponse
+	21, // 67: stoop.instance.v1.InstanceService.RenameUser:output_type -> stoop.instance.v1.RenameUserResponse
+	23, // 68: stoop.instance.v1.InstanceService.SetUsernameFrozen:output_type -> stoop.instance.v1.SetUsernameFrozenResponse
+	25, // 69: stoop.instance.v1.InstanceService.ClearUserProfile:output_type -> stoop.instance.v1.ClearUserProfileResponse
+	27, // 70: stoop.instance.v1.InstanceService.TransferOwnership:output_type -> stoop.instance.v1.TransferOwnershipResponse
+	29, // 71: stoop.instance.v1.InstanceService.GetReachability:output_type -> stoop.instance.v1.GetReachabilityResponse
+	31, // 72: stoop.instance.v1.InstanceService.UpdateReachability:output_type -> stoop.instance.v1.UpdateReachabilityResponse
+	64, // 73: stoop.instance.v1.InstanceService.GetLoginProviders:output_type -> stoop.instance.v1.GetLoginProvidersResponse
+	65, // 74: stoop.instance.v1.InstanceService.UpdateLoginProviders:output_type -> stoop.instance.v1.UpdateLoginProvidersResponse
+	66, // 75: stoop.instance.v1.InstanceService.GetEmailSettings:output_type -> stoop.instance.v1.GetEmailSettingsResponse
+	67, // 76: stoop.instance.v1.InstanceService.UpdateEmailSettings:output_type -> stoop.instance.v1.UpdateEmailSettingsResponse
+	68, // 77: stoop.instance.v1.InstanceService.SendTestEmail:output_type -> stoop.instance.v1.SendTestEmailResponse
+	33, // 78: stoop.instance.v1.InstanceService.GetBuildInfo:output_type -> stoop.instance.v1.GetBuildInfoResponse
+	35, // 79: stoop.instance.v1.InstanceService.GetUpdate:output_type -> stoop.instance.v1.GetUpdateResponse
+	37, // 80: stoop.instance.v1.InstanceService.ListUserTokens:output_type -> stoop.instance.v1.ListUserTokensResponse
+	39, // 81: stoop.instance.v1.InstanceService.RevokeUserToken:output_type -> stoop.instance.v1.RevokeUserTokenResponse
+	69, // 82: stoop.instance.v1.InstanceService.GetHealth:output_type -> stoop.instance.v1.GetHealthResponse
+	70, // 83: stoop.instance.v1.InstanceService.GetLiveStats:output_type -> stoop.instance.v1.GetLiveStatsResponse
+	71, // 84: stoop.instance.v1.InstanceService.GetDatabaseStats:output_type -> stoop.instance.v1.GetDatabaseStatsResponse
+	72, // 85: stoop.instance.v1.InstanceService.GetRequestStats:output_type -> stoop.instance.v1.GetRequestStatsResponse
+	73, // 86: stoop.instance.v1.InstanceService.ListJobs:output_type -> stoop.instance.v1.ListJobsResponse
+	59, // [59:87] is the sub-list for method output_type
+	31, // [31:59] is the sub-list for method input_type
 	31, // [31:31] is the sub-list for extension type_name
 	31, // [31:31] is the sub-list for extension extendee
 	0,  // [0:31] is the sub-list for field type_name
@@ -2969,15 +2865,15 @@ func file_stoop_instance_v1_instance_proto_init() {
 	file_stoop_instance_v1_reachability_proto_init()
 	file_stoop_instance_v1_user_proto_init()
 	file_stoop_instance_v1_instance_proto_msgTypes[2].OneofWrappers = []any{}
-	file_stoop_instance_v1_instance_proto_msgTypes[18].OneofWrappers = []any{}
-	file_stoop_instance_v1_instance_proto_msgTypes[28].OneofWrappers = []any{}
+	file_stoop_instance_v1_instance_proto_msgTypes[16].OneofWrappers = []any{}
+	file_stoop_instance_v1_instance_proto_msgTypes[26].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_instance_v1_instance_proto_rawDesc), len(file_stoop_instance_v1_instance_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   38,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
