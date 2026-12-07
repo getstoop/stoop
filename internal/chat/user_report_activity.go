@@ -3,9 +3,13 @@ package chat
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"slices"
 
+	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
 	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/dbgen"
+	"github.com/getstoop/stoop/internal/events"
 	"github.com/getstoop/stoop/internal/rowid"
 )
 
@@ -39,7 +43,7 @@ import (
 // credential covers instance.users.manage, as ListUserReports requires.
 // A deactivated account has no credential to ask with.
 func userReportReader(ctx context.Context) bool {
-	return authctx.IsAdmin(ctx) && authctx.Covers(ctx, authctx.InstanceUsersManage)
+	return authctx.Allows(ctx, authctx.InstanceUsersManage)
 }
 
 // recordUserReportActivity writes a filing's activity inside the
@@ -68,4 +72,42 @@ func recordUserReportActivity(ctx context.Context, qtx *dbgen.Queries, reportID,
 		return nil, fmt.Errorf("create person report activity: %w", err)
 	}
 	return created, nil
+}
+
+// publishUserReportActivity delivers a case's new items live, each as the
+// feed shows it: the reporter, no preview. The report is saved by now, so
+// a failure here is logged and the report still succeeds: the item is in
+// the feed on its next fetch. The recipients were listed before the
+// transaction, so they are checked again here: someone who stopped being
+// an admin in between is sent nothing (their row is one the feed never
+// shows). A change landing after this check is not ordered against the
+// publish.
+func (s *Service) publishUserReportActivity(ctx context.Context, subjectID string, items []dbgen.ActivityItem) {
+	if len(items) == 0 {
+		return
+	}
+	admins, err := s.UserReportAdmins(ctx, subjectID)
+	if err != nil {
+		slog.Default().Warn("activity: could not publish a person report's items", "err", err)
+		return
+	}
+	items = slices.DeleteFunc(slices.Clone(items), func(item dbgen.ActivityItem) bool {
+		return !slices.Contains(admins, item.UserID)
+	})
+	rows := make([]dbgen.ListActivityRow, len(items))
+	for index, item := range items {
+		rows[index] = dbgen.ListActivityRow{ActivityItem: item}
+	}
+	rendered, err := s.renderActivity(ctx, rows)
+	if err != nil {
+		slog.Default().Warn("activity: could not publish a person report's items", "err", err)
+		return
+	}
+	for index, item := range items {
+		s.bus.Publish(events.UserTopic(item.UserID), events.Stamp(&realtimev1.ServerEvent{
+			Payload: &realtimev1.ServerEvent_ActivityItemCreated{
+				ActivityItemCreated: &realtimev1.ActivityItemCreated{Item: rendered[index], UserId: item.UserID},
+			},
+		}))
+	}
 }

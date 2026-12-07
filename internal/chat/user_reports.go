@@ -112,9 +112,17 @@ func (s *Service) ReportUser(ctx context.Context, req *connect.Request[chatv1.Re
 		return connect.NewResponse(&chatv1.ReportUserResponse{}), nil
 	}
 
+	admins, err := s.UserReportAdmins(ctx, userID, subjectID)
+	if err != nil {
+		return nil, err
+	}
 	var filed userReportFiled
+	var told []dbgen.ActivityItem
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
-		filed, err = fileUserReport(ctx, qtx, subjectID, userID, int16(reason), note)
+		if filed, err = fileUserReport(ctx, qtx, subjectID, userID, int16(reason), note); err != nil || !filed.added {
+			return err
+		}
+		told, err = recordUserReportActivity(ctx, qtx, filed.reportID, userID, admins)
 		return err
 	})
 	if err != nil {
@@ -123,6 +131,7 @@ func (s *Service) ReportUser(ctx context.Context, req *connect.Request[chatv1.Re
 	if filed.opened || filed.added {
 		s.publishUserReportsChanged(ctx, subjectID)
 	}
+	s.publishUserReportActivity(ctx, subjectID, told)
 	return connect.NewResponse(&chatv1.ReportUserResponse{}), nil
 }
 

@@ -26,12 +26,19 @@ ON CONFLICT (report_id, reporter_id) DO NOTHING;
 -- name: GetUserReport :one
 SELECT * FROM user_reports WHERE id = $1;
 
--- CloseUserReport closes an open case with the given outcome. No row
--- means it was closed already.
+-- CloseUserReport closes an open case with the given outcome, and
+-- deletes every admin's activity item for it in the same statement, so
+-- no path closes a case and leaves an item pointing at it. No row means
+-- it was closed already.
 -- name: CloseUserReport :one
-UPDATE user_reports SET status = sqlc.arg(status), closed_by = sqlc.arg(closed_by)::uuid, closed_at = now()
-WHERE id = sqlc.arg(id) AND status = 1
-RETURNING *;
+WITH closed AS (
+    UPDATE user_reports r SET status = sqlc.arg(status), closed_by = sqlc.arg(closed_by)::uuid, closed_at = now()
+    WHERE r.id = sqlc.arg(id) AND r.status = 1
+    RETURNING r.*
+), told AS (
+    DELETE FROM activity_items a WHERE a.user_report_id IN (SELECT closed.id FROM closed)
+)
+SELECT * FROM closed;
 
 -- ListUserReports is a page of the server's cases for an admin, newest
 -- first, without the cases about the viewer, each with the counts of what
