@@ -49,8 +49,9 @@ export function reportSentAudience(
   return `The admins of ${spaceName} will look at it. ${authorName} is not told.`;
 }
 
-// Whether a sent report offers a block of the message's author: only for
-// a known account that still exists and is not blocked already. A list
+// Whether the report form shows the "Also block" box for the message's
+// author: only for a known account that still exists and is not blocked
+// already. A list
 // of blocks not yet loaded counts as none: blocking twice changes nothing.
 export function reportOffersBlock(
   author: Pick<MessageAuthor, "id" | "deleted"> | undefined,
@@ -86,6 +87,7 @@ export const BLOCK_OFFER_BODY = `${BLOCK_OFFER_EFFECT} You can undo this from yo
 
 export const BLOCK_OFFER_BODY_MOBILE = `${BLOCK_OFFER_EFFECT} You can undo this under Blocked people on the You tab.`;
 
+// Unused, like blockOfferTitle: kept only until mobile stops importing it.
 export const blockOfferAction = (authorName: string): string =>
   `Block ${authorName}`;
 

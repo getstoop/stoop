@@ -34,11 +34,11 @@ import { notice } from "../../stores/dialogs";
 
 // Report a message to the space's moderators: a copy of it, a reason
 // (Send report stays off until one is picked), an optional note, and who
-// will see it, and an "Also block" box (off by default; left out when there is
-// nobody to block: blocked already, a deleted account). Sent, the dialog
-// says so in the form's place (ReportSentModal), after the block when the
-// box was ticked; closed meanwhile, a notice says so instead. The answer is the same whether or not others
-// reported it first. A refusal is said above the actions and leaves
+// will see it, and an "Also block" box (off by default; left out when
+// there is nobody to block: blocked already, a deleted account). Sent, the
+// dialog says so in the form's place (ReportSentModal), after the block
+// when the box was ticked; closed meanwhile, a notice says so instead. The
+// answer is the same whether or not others reported it first. A refusal is said above the actions and leaves
 // everything as chosen. Rendered on the body, so a transformed parent
 // (the thread panel, the phone drawer) cannot place it.
 export function ReportMessageModal({

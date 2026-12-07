@@ -31,11 +31,11 @@ import { ReportSentModal } from "./ReportSentModal";
 
 // Report a person to the server's admins from their profile: a reason
 // (Send report stays off until one is picked), an optional note, and who
-// will see it, and an "Also block" box (off by default; left out when there is
-// nobody to block: blocked already, a deleted account). Sent, the dialog
-// says so in the form's place (ReportSentModal), after the block when the
-// box was ticked; closed meanwhile, a notice says so instead. A refusal is said above the actions and leaves
-// everything as chosen.
+// will see it, and an "Also block" box (off by default; left out when
+// there is nobody to block: blocked already, a deleted account). Sent, the
+// dialog says so in the form's place (ReportSentModal), after the block
+// when the box was ticked; closed meanwhile, a notice says so instead. A
+// refusal is said above the actions and leaves everything as chosen.
 export function UserReportModal({
   userId,
   onClose,
