@@ -26,6 +26,7 @@ import {
   votersLabel,
 } from "../../../../core/polls";
 import type { Message, Poll } from "../../../../gen/stoop/chat/v1/message_pb";
+import { BlockedTag } from "../../BlockedTag";
 import { ClosePoll } from "./ClosePoll";
 import { PollActions } from "./PollActions";
 import { PollOption } from "./PollOption";
@@ -61,6 +62,7 @@ export const PollRow = memo(function PollRow({
   onDelete,
   onTogglePin,
   onReport,
+  onHide,
 }: {
   message: Message;
   // Its place in the virtualised list, as a MessageRow's.
@@ -80,6 +82,8 @@ export const PollRow = memo(function PollRow({
   onTogglePin: (message: Message) => void;
   // Absent where it can't be reported (core/permissions canReportMessage).
   onReport?: (message: Message) => void;
+  // Its author is blocked and the reader opened it (MessageRow's onHide).
+  onHide?: (messageId: string) => void;
 }) {
   const questionId = useId();
   // The option pressed, until the server answers (api/polls.ts holds it,
@@ -188,6 +192,7 @@ export const PollRow = memo(function PollRow({
               })
             : ""}
         </span>
+        {onHide && <BlockedTag onHide={() => onHide(message.id)} />}
       </div>
       <div className="message-toolbar">
         <PollActions

@@ -66,13 +66,25 @@ export function ReportMessageModal({
   const sendingRef = useRef(false);
   // Whether the dialog is still open when the answer comes.
   const open = useRef(true);
+  // The row Report was pressed on. A block swaps it for a placeholder,
+  // and the button the focus would go back to goes with it: the row
+  // takes the focus then.
+  const [rowId] = useState(
+    () => document.activeElement?.closest(".message")?.id ?? "",
+  );
   useEffect(() => {
     // Set again on mount: StrictMode unmounts and mounts it once more.
     open.current = true;
     return () => {
       open.current = false;
+      if (!rowId) return;
+      // After the Modal's own cleanup has tried the opener.
+      setTimeout(() => {
+        if (document.activeElement === document.body)
+          document.getElementById(rowId)?.focus({ preventScroll: true });
+      });
     };
-  }, []);
+  }, [rowId]);
 
   const send = async (event: FormEvent) => {
     event.preventDefault();

@@ -1,0 +1,59 @@
+/* A row by someone the reader blocked: the placeholder that stands for
+   it, and the mark on the row once opened (core/blocks.ts). */
+
+.message.blocked-message {
+  padding-block: 4px;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+/* Centred in the avatar column, level with the line. */
+.blocked-glyph {
+  position: absolute;
+  top: 4px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* off-scale: the avatar's width */
+  width: 40px;
+  height: 20px;
+}
+
+.blocked-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* off-scale: one line, the row's height less its padding */
+  min-height: 20px;
+  line-height: var(--leading-ui);
+}
+
+.blocked-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-style: italic;
+}
+
+.blocked-line button.link,
+button.link.blocked-hide {
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.blocked-line button.link:hover,
+button.link.blocked-hide:hover {
+  color: var(--text);
+}
+
+.blocked-tag {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}

@@ -70,7 +70,9 @@ Two tools, at two levels:
   channels.
 - **Block** (anyone): from a person's card, undone from your profile
   page. No direct messages either way, and no mention, reply or DM
-  alerts from them. Their messages in shared channels still show.
+  alerts from them. In the web app their messages in shared channels
+  are hidden behind a line with a Show button; nobody else sees a
+  difference, and the blocked person cannot tell.
 
 Neither tells the other person why. Deleting someone's account outright
 is the server admin's job on the admin page.
