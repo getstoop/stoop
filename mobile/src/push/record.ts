@@ -53,7 +53,8 @@ export function parseRecord(raw: string | null): PushRecord | null {
 // switches (src/alertPrefs), the same ones that hold a banner in the app:
 // none while that server's switch is off, which keeps the subscription
 // and has the server send nothing. A report, which only a space's
-// moderators get, has no switch of its own and follows the server's:
+// moderators get, and a report about a person, which only server admins
+// get, have no switch of their own and follow the server's:
 // the server pushes it only to a subscription that lists it, which is
 // how it knows this app can read one (docs/architecture/push-payload.md).
 export function wantedKinds(prefs: AlertPrefs, serverId: string): ActivityKind[] {
@@ -62,7 +63,7 @@ export function wantedKinds(prefs: AlertPrefs, serverId: string): ActivityKind[]
   if (prefs.mentions) kinds.push(ActivityKind.MENTION, ActivityKind.REPLY);
   if (prefs.directMessages) kinds.push(ActivityKind.DM);
   if (prefs.threads) kinds.push(ActivityKind.THREAD_REPLY);
-  kinds.push(ActivityKind.REPORT);
+  kinds.push(ActivityKind.REPORT, ActivityKind.USER_REPORT);
   return kinds;
 }
 

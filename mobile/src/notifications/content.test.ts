@@ -118,6 +118,36 @@ describe("a report's notification", () => {
   });
 });
 
+describe("a person report's notification", () => {
+  const userReport = (over: Partial<ActivityItem> = {}) =>
+    item({ kind: ActivityKind.USER_REPORT, spaceId: "", channelId: "", messageId: "", preview: "", ...over });
+
+  it("says who reported a person and names the server, never the person", () => {
+    const content = notificationContent(userReport(), server, {}, { manyServers: true });
+    expect(content.title).toBe("Priya Shah reported a person");
+    expect(content.subtitle).toBeUndefined();
+    expect(content.body).toBe("Elm Street");
+  });
+
+  it("never says a preview, whatever the server sends", () => {
+    expect(notificationContent(userReport({ preview: "Dev Okafor" }), server, {}, { manyServers: false }).body).toBe(
+      "Elm Street",
+    );
+  });
+
+  it("names nobody with the text hidden", () => {
+    const content = notificationContent(userReport(), server, {}, { manyServers: false, showText: false });
+    expect(content.title).toBe("Someone reported a person");
+    expect(content.body).toBe("Elm Street");
+  });
+
+  it("carries no space, channel or message, and comes back as it was sent", () => {
+    const { data } = notificationContent(userReport(), server, {}, { manyServers: false });
+    expect(data).toMatchObject({ kind: ActivityKind.USER_REPORT, spaceId: "", channelId: "", messageId: "" });
+    expect(notificationData({ ...data })).toEqual(data);
+  });
+});
+
 describe("notificationData", () => {
   const sent = notificationContent(item(), server, {}, { manyServers: false }).data;
 
