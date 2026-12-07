@@ -258,6 +258,15 @@ func report() *chatv1.ActivityItem {
 	}
 }
 
+// userReport is an unread report of a person, for ada as a server
+// admin, as chat renders it: the reporter and nothing else.
+func userReport() *chatv1.ActivityItem {
+	return &chatv1.ActivityItem{
+		Id: "0193a5b2-0000-7000-8000-000000000006", Kind: chatv1.ActivityKind_ACTIVITY_KIND_USER_REPORT,
+		Actor: &chatv1.MessageAuthor{Username: "bea", DisplayName: "Bea Marsh"},
+	}
+}
+
 // record reads the subscription's delivery record; ok is false when
 // the row is gone.
 func (bench *rig) record(t *testing.T) (failures int32, lastFailure string, succeeded, ok bool) {

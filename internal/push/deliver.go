@@ -197,13 +197,19 @@ func (s *Service) buildPayload(ctx context.Context, serverID string, item ItemFa
 		return nil, errors.New("push is not wired to chat")
 	}
 	var err error
-	if chatv1.ActivityKind(item.Kind) == chatv1.ActivityKind_ACTIVITY_KIND_REPORT {
+	switch chatv1.ActivityKind(item.Kind) {
+	case chatv1.ActivityKind_ACTIVITY_KIND_USER_REPORT:
+		// A person report says who reported a person and nothing else:
+		// never whom, so the name never sits in a device's notification
+		// store. The app names the server itself.
+		payload.Preview = ""
+	case chatv1.ActivityKind_ACTIVITY_KIND_REPORT:
 		// A report says that a message was reported, who reported it and
 		// in which space: never the message's text, and it has no channel
 		// or message to name.
 		payload.Preview = ""
 		payload.SpaceName, err = s.chat.SpaceName(ctx, item.SpaceID)
-	} else {
+	default:
 		payload.SpaceName, payload.ChannelName, err = s.chat.PlaceNames(ctx, item.ChannelID)
 	}
 	if err != nil {
