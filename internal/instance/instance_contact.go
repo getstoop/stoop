@@ -16,16 +16,14 @@ import (
 )
 
 // keyInstanceContact: how to reach whoever runs the server, an https link
-// or one email address. Nothing seeds it, and while there is none only the
-// first account can be created (auth's ServerContact port). Shown to
-// signed-in callers only: it is not part of the public status.
+// or one email address. Nothing seeds it. Shown to signed-in callers
+// only: it is not part of the public status.
 const keyInstanceContact = "instance_contact"
 
 // MaxInstanceContactRunes bounds the contact in characters, not bytes.
 const MaxInstanceContactRunes = 500
 
-// InstanceContact is the saved contact, or empty when there is none. It
-// also satisfies the auth module's ServerContact port.
+// InstanceContact is the saved contact, or empty when there is none.
 func (s *Service) InstanceContact(ctx context.Context) (string, error) {
 	return s.readSetting(ctx, keyInstanceContact, "")
 }

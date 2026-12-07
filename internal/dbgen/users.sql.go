@@ -425,6 +425,48 @@ func (q *Queries) GetUsersByIDs(ctx context.Context, dollar_1 []string) ([]GetUs
 	return items, nil
 }
 
+const listActiveAdmins = `-- name: ListActiveAdmins :many
+SELECT id, username, display_name, avatar_file_id, is_owner FROM users
+WHERE role = 'admin' AND kind = 'person' AND deactivated_at IS NULL
+ORDER BY is_owner DESC, lower(display_name), username
+`
+
+type ListActiveAdminsRow struct {
+	ID           string
+	Username     string
+	DisplayName  string
+	AvatarFileID *string
+	IsOwner      bool
+}
+
+// ListActiveAdmins is who runs the server: the people CountAdmins counts,
+// the owner first, then by display name.
+func (q *Queries) ListActiveAdmins(ctx context.Context) ([]ListActiveAdminsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveAdmins)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveAdminsRow
+	for rows.Next() {
+		var i ListActiveAdminsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarFileID,
+			&i.IsOwner,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUsers = `-- name: ListUsers :many
 SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version FROM users ORDER BY created_at
 `

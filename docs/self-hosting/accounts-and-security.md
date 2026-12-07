@@ -86,16 +86,15 @@ this at runtime under **Server admin**: *Invite only*,
 *Open*, or *Closed* (admin-created accounts only). `STOOP_REGISTRATION=open|invite|closed`
 only seeds the initial value on first boot.
 
-**New people cannot join until the server has a contact.** The contact
-is how a member reaches whoever runs the server: a link that starts with
-`https://` (a form, for example) or one email address. Until one is set,
-the first account is the only one the server will create. Everyone else
-is told "This server isn't accepting new accounts yet.", whether they
-come with an invite, by open registration or through a login provider,
-and an admin cannot create accounts for them either. People who already
-have accounts are not affected. Once set, the contact can be changed but
-not removed. It is shown only to signed-in members, never on the login
-page or to anyone who has not signed in.
+**Members can always write to the people who run the server.** Anyone
+signed in can send a direct message to a server admin, even when the two
+share no space. Blocking works there as it does everywhere else.
+
+The server also has a contact: a link that starts with `https://` (a
+form, for example) or one email address. The server creates accounts
+whether or not one is set. Once set, the contact can be changed but not
+removed. It is shown only to signed-in members, never on the login page
+or to anyone who has not signed in.
 
 First-run setup asks for the contact just before it hands you an invite
 link. Change it later under **Server admin → Server → Identity**, which

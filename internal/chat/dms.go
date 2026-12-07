@@ -220,13 +220,20 @@ func (s *Service) dmTargets(ctx context.Context, me string, ids []string) ([]str
 		}
 	}
 	// Eligibility before existence: someone you don't share a space with
-	// is "not reachable" whether or not the id is real.
+	// is "not reachable" whether or not the id is real. An active instance
+	// admin is the exception: anyone on the server may message them.
 	if !authctx.Allows(ctx, authctx.DMsReachAnyone) {
-		reachable, err := s.q.SharesSpaceAmong(ctx, dbgen.SharesSpaceAmongParams{UserID: me, Ids: out})
+		needSharedSpace := make([]string, 0, len(out))
+		for _, id := range out {
+			if user := users[id]; !user.InstanceAdmin || user.Deactivated {
+				needSharedSpace = append(needSharedSpace, id)
+			}
+		}
+		reachable, err := s.q.SharesSpaceAmong(ctx, dbgen.SharesSpaceAmongParams{UserID: me, Ids: needSharedSpace})
 		if err != nil {
 			return nil, fmt.Errorf("check shared spaces: %w", err)
 		}
-		if len(reachable) != len(out) {
+		if len(reachable) != len(needSharedSpace) {
 			return nil, connect.NewError(connect.CodePermissionDenied,
 				errors.New("you can only message people you share a space with"))
 		}

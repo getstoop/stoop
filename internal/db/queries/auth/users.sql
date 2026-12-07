@@ -131,6 +131,13 @@ SET deleted_at = now(),
 WHERE id = $1 AND deleted_at IS NULL
 RETURNING *;
 
+-- ListActiveAdmins is who runs the server: the people CountAdmins counts,
+-- the owner first, then by display name.
+-- name: ListActiveAdmins :many
+SELECT id, username, display_name, avatar_file_id, is_owner FROM users
+WHERE role = 'admin' AND kind = 'person' AND deactivated_at IS NULL
+ORDER BY is_owner DESC, lower(display_name), username;
+
 -- OldestOtherAdmin is the instance admin who has served longest, apart
 -- from one person: where a deleted owner's space goes when no space admin
 -- can take it.

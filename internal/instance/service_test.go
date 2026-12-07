@@ -47,6 +47,15 @@ func (f *fakeUsers) ListUsers(context.Context) ([]instance.UserSummary, error) {
 	}
 	return out, nil
 }
+func (f *fakeUsers) ListAdmins(context.Context) ([]instance.AdminSummary, error) {
+	out := []instance.AdminSummary{}
+	for _, user := range f.users {
+		if user.Role == authctx.RoleAdmin && user.Kind != authctx.KindBot && user.DeactivatedAt == nil {
+			out = append(out, instance.AdminSummary{ID: user.ID, Username: user.Username, DisplayName: user.DisplayName, IsOwner: user.IsOwner})
+		}
+	}
+	return out, nil
+}
 func (f *fakeUsers) SetUserRole(_ context.Context, id string, role authctx.Role) (instance.UserSummary, error) {
 	user, ok := f.users[id]
 	if !ok {

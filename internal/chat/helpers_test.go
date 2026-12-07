@@ -35,7 +35,7 @@ type dbDirectory struct{ pool *pgxpool.Pool }
 
 func (d dbDirectory) GetUsers(ctx context.Context, ids []string) ([]chat.UserRecord, error) {
 	rows, err := d.pool.Query(ctx,
-		`SELECT id, username, COALESCE(display_name, ''), role, deleted_at IS NOT NULL
+		`SELECT id, username, COALESCE(display_name, ''), role, deleted_at IS NOT NULL, deactivated_at IS NOT NULL
 		 FROM users WHERE id = ANY($1::uuid[])`, ids)
 	if err != nil {
 		return nil, err
@@ -45,7 +45,7 @@ func (d dbDirectory) GetUsers(ctx context.Context, ids []string) ([]chat.UserRec
 	for rows.Next() {
 		var record chat.UserRecord
 		var role string
-		if err := rows.Scan(&record.ID, &record.Username, &record.DisplayName, &role, &record.Deleted); err != nil {
+		if err := rows.Scan(&record.ID, &record.Username, &record.DisplayName, &role, &record.Deleted, &record.Deactivated); err != nil {
 			return nil, err
 		}
 		record.InstanceAdmin = role == "admin"

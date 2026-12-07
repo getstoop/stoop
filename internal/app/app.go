@@ -140,7 +140,6 @@ func newModules(ctx context.Context, cfg config.Config, log *slog.Logger, newBus
 	// auth ↔ instance/chat is the one cyclic pair of ports; it's closed
 	// with a setter after both sides exist.
 	authSvc.UseRegistrationPorts(instanceSvc, chatSvc)
-	authSvc.UseServerContact(serverContact{instanceSvc})
 	authSvc.UseProviders(providerSource{instanceSvc})
 	authSvc.UsePasswordPolicy(instanceSvc)
 	authSvc.UseTokenPolicy(instanceSvc)

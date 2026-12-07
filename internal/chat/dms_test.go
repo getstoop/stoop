@@ -286,6 +286,68 @@ func TestDirectMessages(t *testing.T) {
 	}
 }
 
+// An active instance admin is reachable by anyone on the server; every
+// other rule of a conversation still holds.
+func TestDirectMessageReachesAdmins(t *testing.T) {
+	pool, _, svc := newTestService(t)
+
+	alice := newUser(t, pool, "alice", authctx.RoleMember)
+	friend := newUser(t, pool, "friend", authctx.RoleMember)
+	stranger := newUser(t, pool, "stranger", authctx.RoleMember)
+	operator := newUser(t, pool, "operator", authctx.RoleAdmin)
+	second := newUser(t, pool, "second", authctx.RoleAdmin)
+	former := newUser(t, pool, "former", authctx.RoleAdmin)
+	operatorID, secondID := authctx.UserID(operator), authctx.UserID(second)
+	if _, err := pool.Exec(context.Background(),
+		`UPDATE users SET deactivated_at = now() WHERE id = $1`, authctx.UserID(former)); err != nil {
+		t.Fatal(err)
+	}
+	sp, err := svc.CreateSpace(alice, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	joinSpace(t, svc, alice, sp.Msg.Space.Id, friend)
+
+	open := func(who context.Context, ids ...string) error {
+		_, err := svc.OpenDirectMessage(who, connect.NewRequest(&chatv1.OpenDirectMessageRequest{UserIds: ids}))
+		return err
+	}
+	for _, tc := range []struct {
+		name string
+		ids  []string
+		want connect.Code
+	}{
+		{"an admin with no shared space", []string{operatorID}, 0},
+		{"two admins", []string{operatorID, secondID}, 0},
+		{"an admin and someone in a shared space", []string{operatorID, authctx.UserID(friend)}, 0},
+		{"a stranger who is no admin", []string{authctx.UserID(stranger)}, connect.CodePermissionDenied},
+		{"an admin and a stranger", []string{operatorID, authctx.UserID(stranger)}, connect.CodePermissionDenied},
+		{"a deactivated admin", []string{authctx.UserID(former)}, connect.CodePermissionDenied},
+	} {
+		err := open(alice, tc.ids...)
+		if tc.want == 0 && err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+		if tc.want != 0 && code(err) != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, err, tc.want)
+		}
+	}
+
+	// A block still refuses, whichever of the two made it.
+	if _, err := svc.BlockUser(second, connect.NewRequest(&chatv1.BlockUserRequest{UserId: authctx.UserID(stranger)})); err != nil {
+		t.Fatal(err)
+	}
+	if err := open(stranger, secondID); code(err) != connect.CodePermissionDenied {
+		t.Errorf("a member the admin blocked: want permission_denied, got %v", err)
+	}
+	if _, err := svc.BlockUser(stranger, connect.NewRequest(&chatv1.BlockUserRequest{UserId: operatorID})); err != nil {
+		t.Fatal(err)
+	}
+	if err := open(stranger, operatorID); code(err) != connect.CodePermissionDenied {
+		t.Errorf("a member who blocked the admin: want permission_denied, got %v", err)
+	}
+}
+
 func drainEvents(sub *events.Subscription) {
 	for {
 		select {

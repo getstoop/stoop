@@ -180,13 +180,6 @@ func (s *Service) registerSocial(ctx context.Context, providerID string, claims 
 		slog.Error("count users", "err", err)
 		return flowResult{}, &flowErr{code: "provider_error"}
 	}
-	if err := s.requireServerContact(ctx, existing); err != nil {
-		if errors.Is(err, errNoServerContact) {
-			return flowResult{}, &flowErr{code: "not_yet"}
-		}
-		slog.Error("check server contact", "err", err)
-		return flowResult{}, &flowErr{code: "provider_error"}
-	}
 	inviteRequired, err := s.checkRegistrationAllowed(ctx, st.Invite, existing)
 	var refusal *connect.Error
 	if err != nil && !errors.As(err, &refusal) {
@@ -223,9 +216,6 @@ func (s *Service) registerSocial(ctx context.Context, providerID string, claims 
 		// Lost a race for the handle: once more with a random suffix.
 		params.Username = randomSuffix(username)
 		user, err = s.createAccount(ctx, params)
-	}
-	if errors.Is(err, errNoServerContact) {
-		return flowResult{}, &flowErr{code: "not_yet"}
 	}
 	if err != nil {
 		slog.Error("create account from provider login", "err", err)

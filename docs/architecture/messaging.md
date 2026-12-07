@@ -2494,13 +2494,17 @@ DMs have no manager: they are never renamed, reordered or deleted, and each
 person deletes only their own messages. Mentions resolve against
 participants; `@channel` and `@here` are plain text.
 
-**Who may open one:** people who share a space, or an instance admin with
-anyone — checked between the caller and each person named. It follows that
+**Who may open one:** people who share a space, an instance admin with
+anyone, or anyone with an active instance admin — checked between the
+caller and each person named, so a group holding an admin and a stranger
+is refused for the stranger. It follows that
 a conversation can hold two people who share no space, introduced by
 somebody who shares one with each; that is what an introduction is.
 Nothing else about instance admins reaches into DMs — see
 [permissions.md](permissions.md) for the boundary and its honest limits.
-`ListDirectMessageCandidates` is that rule as a list, for the picker.
+`ListDirectMessageCandidates` is the shared-space part of that rule as a
+list, for the picker; the admins anyone may write to are
+`ListInstanceAdmins` ([permissions.md](permissions.md)).
 
 **Blocks are the whole safety story**, since nothing can be left. One rule,
 two people or ten: a conversation holding somebody you blocked cannot be
