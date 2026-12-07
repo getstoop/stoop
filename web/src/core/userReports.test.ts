@@ -13,7 +13,7 @@ import {
 } from "./userReports";
 
 const me = { id: "me" };
-const person = { id: "u1", kind: IdentityKind.USER, deleted: false };
+const person = { id: "u1", kind: IdentityKind.PERSON, deleted: false };
 
 describe("canReportUser", () => {
   it("offers Report on another person", () => {

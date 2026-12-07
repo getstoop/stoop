@@ -1,0 +1,86 @@
+import { BASE } from "../e2e/seed.mjs";
+import { expect, seed, signIn, test } from "./lib";
+
+// A ChatService call as the token's account; a refusal fails the spec.
+async function rpc<Out>(proc: string, body: object, token: string) {
+  const answer = await fetch(`${BASE}/stoop.chat.v1.ChatService/${proc}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  });
+  expect(answer.ok, `${proc} answered`).toBe(true);
+  return (await answer.json()) as Out;
+}
+
+// Reporting a person (STOOP-638): Report sits in the ⋮ menu of their
+// profile, above Block and never on one's own; the dialog takes a reason
+// and a note and says who will see it; a sent report offers a block,
+// which acts at once.
+test("report a person from their profile", async ({ browser }) => {
+  const { suffix, tokens, ids, space } = await seed({
+    users: ["ada", "bea", "cal"],
+    channels: ["general"],
+  });
+  const beaName = `bea${suffix}`;
+
+  const C = await (await browser.newContext()).newPage();
+  await signIn(C, tokens.cal, `/u/${ids.cal}`);
+  const items = C.getByRole("menuitem");
+  const openMenu = async () => {
+    await C.getByRole("button", { name: /^More actions for/ }).click();
+    await items.first().waitFor();
+    return (await items.allTextContents()).map((t) => t.trim());
+  };
+
+  // Cal's own profile has no Report.
+  expect(await openMenu(), "no Report on one's own profile").not.toContain(
+    "Report",
+  );
+  await C.keyboard.press("Escape");
+
+  // Bea's has it, right above Block.
+  await C.goto(`/u/${ids.bea}`);
+  const labels = await openMenu();
+  expect(labels.indexOf("Report"), "Report is offered").toBeGreaterThan(-1);
+  expect(labels.indexOf("Block"), "directly above Block").toBe(
+    labels.indexOf("Report") + 1,
+  );
+  await C.getByRole("menuitem", { name: "Report", exact: true }).click();
+
+  const dialog = C.locator(".modal", { hasText: `Report ${beaName}` });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(".report-person")).toContainText(`@${beaName}`);
+  await expect(dialog.locator(".report-audience")).toHaveText(
+    `The admins of ${space.name} will see that you reported ${beaName}, and why. ${beaName} is not told.`,
+  );
+  const send = dialog.getByRole("button", { name: "Send report" });
+  await expect(send, "Send report waits for a reason").toBeDisabled();
+  await dialog.getByLabel("Spam").check();
+  await dialog.getByLabel("Note (optional)").fill("Keeps posting ads");
+  await send.click();
+
+  // Sent: the dialog says so and offers a block.
+  const sent = C.locator(".modal:has(.report-sent)");
+  await expect(sent.locator(".modal-header h2")).toHaveText("Report sent");
+  await expect(sent.locator(".report-sent")).toContainText(
+    `The admins of ${space.name} will look at it. ${beaName} is not told.`,
+  );
+  await expect(sent.locator(".report-sent")).toContainText(
+    `Block ${beaName} too?`,
+  );
+  await sent.getByRole("button", { name: `Block ${beaName}` }).click();
+  await expect(sent, "blocking closes the dialog").toHaveCount(0);
+
+  const { users } = await rpc<{ users?: { id: string }[] }>(
+    "ListBlockedUsers",
+    {},
+    tokens.cal,
+  );
+  expect(
+    (users ?? []).map((user) => user.id),
+    "Bea is blocked",
+  ).toEqual([ids.bea]);
+});

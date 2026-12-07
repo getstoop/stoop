@@ -1099,7 +1099,7 @@ above the actions. On the
   refusal (the hourly limit, a message deleted meanwhile) is a line
   above the actions. Sent, the same whether or not the message had been
   reported before, the form gives way to a second dialog in its place
-  (`ReportSentModal.tsx`, its own `<Modal>` so focus lands in it and
+  (`components/ReportSentModal.tsx`, its own `<Modal>` so focus lands in it and
   the form cannot be reached or sent again): "Report sent", that the
   admins will look at it and the author is not told, and an offer to
   block the author, in `core/reports.ts`'s words. Block acts at once,
@@ -1112,6 +1112,21 @@ above the actions. On the
   a deleted account or a row with no author (`reportOffersBlock`), nor
   for a report answered after its dialog was closed: then the dialog
   closes and a notice says "Report sent".
+- **Reporting a person** (`components/UserReportModal.tsx`,
+  `UserReportHost.tsx`, `stores/userReport.ts`, `core/userReports.ts`).
+  Report is a plain (not danger) item in the shared ⋮ menu of the
+  profile page and the user card (`hooks/useUserActions.ts`), directly
+  above Block, offered by `canReportUser` (not oneself, a bot or a
+  deleted account; the server's rule, shared with mobile). It opens a
+  dialog rendered at the root, so the card can close itself and leave it
+  standing: the person, the same five reasons, an optional note and the
+  line that the server's admins will see the report and the person is
+  not told. Sent, it becomes the same "Report sent" step as the message
+  report's (`ReportSentModal`, given the audience line) with the block
+  offer ("Block {name} too?", none when blocked already or deleted).
+  The hourly limit and a person gone meanwhile have their own words
+  (`userReportRefusal`); the admins' queue is in the server admin's
+  Reports tab.
 - **Transient notices** (`components/TransientNotice.tsx`,
   `styles/transient-notice.css`): a line over the bottom of a view that
   goes away on its own, with at most one icon button. It stays while

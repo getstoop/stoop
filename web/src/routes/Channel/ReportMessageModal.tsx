@@ -10,6 +10,7 @@ import { Avatar } from "../../components/Avatar";
 import { Field } from "../../components/Field";
 import { Modal } from "../../components/Modal";
 import { PollPreview } from "../../components/PollPreview";
+import { ReportSentModal } from "../../components/ReportSentModal";
 import { fullDateTime, shortDateTime } from "../../core/dates";
 import type { MentionMembers } from "../../core/mentions";
 import { messagePreview } from "../../core/messagePreview";
@@ -21,11 +22,11 @@ import {
   reportAudience,
   reportNoteLength,
   reportOffersBlock,
+  reportSentAudience,
 } from "../../core/reports";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import type { ReportReason } from "../../gen/stoop/chat/v1/report_pb";
 import { notice } from "../../stores/dialogs";
-import { ReportSentModal } from "./ReportSentModal";
 
 // Report a message to the space's moderators: a copy of it, a reason
 // (Send report stays off until one is picked), an optional note, and who
@@ -134,7 +135,7 @@ export function ReportMessageModal({
         <ReportSentModal
           authorId={author?.id ?? ""}
           authorName={authorName}
-          spaceName={spaceName}
+          audience={reportSentAudience(spaceName, authorName)}
           onClose={onClose}
         />
       ) : (
