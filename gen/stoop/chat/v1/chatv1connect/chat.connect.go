@@ -480,8 +480,8 @@ type ChatServiceClient interface {
 	// ReportMessage's limit: at most 10 reports an hour per person across
 	// both kinds.
 	ReportUser(context.Context, *connect.Request[v1.ReportUserRequest]) (*connect.Response[v1.ReportUserResponse], error)
-	// ListUserReports is the server's cases about people, newest first,
-	// open or closed. Requires instance.users.manage. Cases about the
+	// ListUserReports is the server's cases about people, open (newest
+	// opened first) or closed (newest closed first). Requires instance.users.manage. Cases about the
 	// caller are left out.
 	ListUserReports(context.Context, *connect.Request[v1.ListUserReportsRequest]) (*connect.Response[v1.ListUserReportsResponse], error)
 	// ResolveUserReport closes a case: deactivate deactivates the account
@@ -489,8 +489,11 @@ type ChatServiceClient interface {
 	// the last active admin, the caller), and leaves the case open when
 	// refused; dismiss leaves the account. Requires instance.users.manage;
 	// without it, and for a case about the caller, the case is not found.
-	// An admin may resolve a case they filed. Closing a closed case
-	// succeeds and changes nothing.
+	// An admin may resolve a case they filed. A case already closed is
+	// answered by how it closed: the same outcome succeeds and changes
+	// nothing; the other fails with FAILED_PRECONDITION (another admin
+	// closed it first) and changes nothing, so a stale deactivate never
+	// deactivates anyone.
 	ResolveUserReport(context.Context, *connect.Request[v1.ResolveUserReportRequest]) (*connect.Response[v1.ResolveUserReportResponse], error)
 }
 
@@ -1642,8 +1645,8 @@ type ChatServiceHandler interface {
 	// ReportMessage's limit: at most 10 reports an hour per person across
 	// both kinds.
 	ReportUser(context.Context, *connect.Request[v1.ReportUserRequest]) (*connect.Response[v1.ReportUserResponse], error)
-	// ListUserReports is the server's cases about people, newest first,
-	// open or closed. Requires instance.users.manage. Cases about the
+	// ListUserReports is the server's cases about people, open (newest
+	// opened first) or closed (newest closed first). Requires instance.users.manage. Cases about the
 	// caller are left out.
 	ListUserReports(context.Context, *connect.Request[v1.ListUserReportsRequest]) (*connect.Response[v1.ListUserReportsResponse], error)
 	// ResolveUserReport closes a case: deactivate deactivates the account
@@ -1651,8 +1654,11 @@ type ChatServiceHandler interface {
 	// the last active admin, the caller), and leaves the case open when
 	// refused; dismiss leaves the account. Requires instance.users.manage;
 	// without it, and for a case about the caller, the case is not found.
-	// An admin may resolve a case they filed. Closing a closed case
-	// succeeds and changes nothing.
+	// An admin may resolve a case they filed. A case already closed is
+	// answered by how it closed: the same outcome succeeds and changes
+	// nothing; the other fails with FAILED_PRECONDITION (another admin
+	// closed it first) and changes nothing, so a stale deactivate never
+	// deactivates anyone.
 	ResolveUserReport(context.Context, *connect.Request[v1.ResolveUserReportRequest]) (*connect.Response[v1.ResolveUserReportResponse], error)
 }
 
