@@ -10,6 +10,7 @@ import ThreadLine from "./ThreadLine";
 // where an avatar does and the words where a message's do.
 const AVATAR = 36;
 const GAP = 10;
+const IGNORED = () => {};
 
 // The placeholder for a message, poll or delivered reminder by someone
 // the reader blocked (core/blocks.ts, core/grouping's "blocked" row), as
@@ -47,6 +48,8 @@ export default memo(function BlockedMessage({
         accessibilityLabel="Message from someone you blocked, show"
         testID={`blocked-message-${message.id}`}
         onPress={() => onShow(message.id)}
+        // Taken and dropped: without a handler, a hold let go is a press.
+        onLongPress={IGNORED}
         style={({ pressed }) => [styles.line, pressed && styles.pressed]}
       >
         <View style={styles.glyph}>

@@ -28,6 +28,9 @@ export function useBlockedRows(serverId: string, scope: string, hide: boolean) {
   const ready = !hide || answered.current === serverId;
 
   const [held, setHeld] = useState<OpenedRows>({ scope, ids: NONE_OPENED });
+  // Another channel or thread shown in place drops what was opened, so
+  // coming back to the first starts with its placeholders.
+  if (held.scope !== scope) setHeld({ scope, ids: NONE_OPENED });
   const opened = openedIn(held, scope);
   const show = useCallback((messageId: string) => setHeld((was) => withRow(was, scope, messageId, true)), [scope]);
   const unshow = useCallback((messageId: string) => setHeld((was) => withRow(was, scope, messageId, false)), [scope]);
