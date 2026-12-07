@@ -1,4 +1,4 @@
-import { useBlockedIds } from "../../api/blocks";
+import { useBlockedIds, useBlockedLoaded } from "../../api/blocks";
 import { usePeople } from "../../api/dms";
 import { useConnectionStore } from "../../stores/connection";
 
@@ -15,7 +15,9 @@ export function TypingIndicator({
   const typing = useConnectionStore((s) => s.typing[channelId]);
   const members = usePeople(spaceId, channelId);
   const blocked = useBlockedIds();
-  const names = Object.keys(typing ?? {})
+  // Nobody is named before the block list has had its answer.
+  const loaded = useBlockedLoaded();
+  const names = Object.keys((loaded && typing) || {})
     .filter((id) => !blocked.has(id))
     .map((id) => members?.find((m) => m.userId === id))
     .filter((m): m is NonNullable<typeof m> => !!m)
