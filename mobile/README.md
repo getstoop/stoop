@@ -127,7 +127,7 @@ import a screen; the screens themselves live in `src/screens`, so
     and name, "Terms of use" or "The terms have changed", the terms
     scrolling in a box (`src/components/TermsText.tsx`, the renderer
     any screen that shows the terms uses, with a "Placeholder wording"
-    tag while `TERMS.placeholder` is true), Accept and "Decline and sign
+    tag while `TERMS.placeholder` is true; it is false), Accept and "Decline and sign
     out". Accept is never held back; it records the bundled version
     (`api/terms.ts`, `AuthService.AcceptTerms`) and the stack mounts. A
     failure is a line over the buttons, read out too. The terms grow
