@@ -132,6 +132,11 @@ func (s *Service) SetAccountActive(ctx context.Context, userID string, active bo
 	if err := s.revokeAll(ctx, userID); err != nil {
 		return AccountSummary{}, err
 	}
+	// The sockets are closed; the media room is the SFU's, so the person
+	// is put out of it too, or they would keep talking and listening.
+	if s.voice != nil {
+		s.voice.EvictFromVoice(ctx, userID)
+	}
 	return toSummary(u), nil
 }
 
