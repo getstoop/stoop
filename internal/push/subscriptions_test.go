@@ -65,6 +65,15 @@ func TestRegisterReplacesAndUpdateChangesKinds(t *testing.T) {
 	if endpoint, _, kinds, _ := fix.stored(t, session); !slices.Equal(kinds, []int32{4}) || endpoint != second.Endpoint {
 		t.Errorf("after update: kinds %v endpoint %q", kinds, endpoint)
 	}
+	// A person report is a kind a device may list.
+	if _, err := fix.svc.UpdatePushSubscription(ctx, connect.NewRequest(&pushv1.UpdatePushSubscriptionRequest{
+		Kinds: []chatv1.ActivityKind{chatv1.ActivityKind_ACTIVITY_KIND_USER_REPORT, chatv1.ActivityKind_ACTIVITY_KIND_REPORT},
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, kinds, _ := fix.stored(t, session); !slices.Equal(kinds, []int32{5, 6}) {
+		t.Errorf("after a person-report update: kinds %v, want [5 6]", kinds)
+	}
 	// Empty is allowed: none wanted.
 	if _, err := fix.svc.UpdatePushSubscription(ctx, connect.NewRequest(&pushv1.UpdatePushSubscriptionRequest{})); err != nil {
 		t.Fatal(err)
