@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stoop/chat/v1/report.proto.
  */
 export const file_stoop_chat_v1_report: GenFile = /*@__PURE__*/
-  fileDesc("ChpzdG9vcC9jaGF0L3YxL3JlcG9ydC5wcm90bxINc3Rvb3AuY2hhdC52MSKwAQoTTWVzc2FnZVJlcG9ydEZpbGluZxIuCghyZXBvcnRlchgBIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvchIrCgZyZWFzb24YAiABKA4yGy5zdG9vcC5jaGF0LnYxLlJlcG9ydFJlYXNvbhIMCgRub3RlGAMgASgJEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIqIECg1NZXNzYWdlUmVwb3J0EgoKAmlkGAEgASgJEhAKCHNwYWNlX2lkGAIgASgJEhIKCmNoYW5uZWxfaWQYAyABKAkSFAoMY2hhbm5lbF9uYW1lGAQgASgJEhIKCm1lc3NhZ2VfaWQYBSABKAkSLAoGYXV0aG9yGAYgASgLMhwuc3Rvb3AuY2hhdC52MS5NZXNzYWdlQXV0aG9yEjMKD21lc3NhZ2Vfc2VudF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNc25hcHNob3RfdGV4dBgIIAEoCRIWCg5zbmFwc2hvdF9maWxlcxgJIAMoCRIZCgxjdXJyZW50X3RleHQYCiABKAlIAIgBARIyCgZzdGF0dXMYCyABKA4yIi5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VSZXBvcnRTdGF0dXMSMwoHZmlsaW5ncxgMIAMoCzIiLnN0b29wLmNoYXQudjEuTWVzc2FnZVJlcG9ydEZpbGluZxIvCgljbG9zZWRfYnkYDSABKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3ISLQoJY2xvc2VkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIPCg1fY3VycmVudF90ZXh0KrMBCgxSZXBvcnRSZWFzb24SHQoZUkVQT1JUX1JFQVNPTl9VTlNQRUNJRklFRBAAEhwKGFJFUE9SVF9SRUFTT05fSEFSQVNTTUVOVBABEhYKElJFUE9SVF9SRUFTT05fU1BBTRACEhoKFlJFUE9SVF9SRUFTT05fRVhQTElDSVQQAxIZChVSRVBPUlRfUkVBU09OX0lMTEVHQUwQBBIXChNSRVBPUlRfUkVBU09OX09USEVSEAUqpAEKE01lc3NhZ2VSZXBvcnRTdGF0dXMSJQohTUVTU0FHRV9SRVBPUlRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASHgoaTUVTU0FHRV9SRVBPUlRfU1RBVFVTX09QRU4QARIhCh1NRVNTQUdFX1JFUE9SVF9TVEFUVVNfUkVNT1ZFRBACEiMKH01FU1NBR0VfUkVQT1JUX1NUQVRVU19ESVNNSVNTRUQQAyqFAQoUTWVzc2FnZVJlcG9ydE91dGNvbWUSJgoiTUVTU0FHRV9SRVBPUlRfT1VUQ09NRV9VTlNQRUNJRklFRBAAEiEKHU1FU1NBR0VfUkVQT1JUX09VVENPTUVfUkVNT1ZFEAESIgoeTUVTU0FHRV9SRVBPUlRfT1VUQ09NRV9ESVNNSVNTEAJCqgEKEWNvbS5zdG9vcC5jaGF0LnYxQgtSZXBvcnRQcm90b1ABWjJnaXRodWIuY29tL2dldHN0b29wL3N0b29wL2dlbi9zdG9vcC9jaGF0L3YxO2NoYXR2MaICA1NDWKoCDVN0b29wLkNoYXQuVjHKAg1TdG9vcFxDaGF0XFYx4gIZU3Rvb3BcQ2hhdFxWMVxHUEJNZXRhZGF0YeoCD1N0b29wOjpDaGF0OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_stoop_chat_v1_message]);
+  fileDesc("ChpzdG9vcC9jaGF0L3YxL3JlcG9ydC5wcm90bxINc3Rvb3AuY2hhdC52MSKwAQoTTWVzc2FnZVJlcG9ydEZpbGluZxIuCghyZXBvcnRlchgBIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvchIrCgZyZWFzb24YAiABKA4yGy5zdG9vcC5jaGF0LnYxLlJlcG9ydFJlYXNvbhIMCgRub3RlGAMgASgJEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIqIECg1NZXNzYWdlUmVwb3J0EgoKAmlkGAEgASgJEhAKCHNwYWNlX2lkGAIgASgJEhIKCmNoYW5uZWxfaWQYAyABKAkSFAoMY2hhbm5lbF9uYW1lGAQgASgJEhIKCm1lc3NhZ2VfaWQYBSABKAkSLAoGYXV0aG9yGAYgASgLMhwuc3Rvb3AuY2hhdC52MS5NZXNzYWdlQXV0aG9yEjMKD21lc3NhZ2Vfc2VudF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNc25hcHNob3RfdGV4dBgIIAEoCRIWCg5zbmFwc2hvdF9maWxlcxgJIAMoCRIZCgxjdXJyZW50X3RleHQYCiABKAlIAIgBARIyCgZzdGF0dXMYCyABKA4yIi5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VSZXBvcnRTdGF0dXMSMwoHZmlsaW5ncxgMIAMoCzIiLnN0b29wLmNoYXQudjEuTWVzc2FnZVJlcG9ydEZpbGluZxIvCgljbG9zZWRfYnkYDSABKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3ISLQoJY2xvc2VkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIPCg1fY3VycmVudF90ZXh0Iq0BChBVc2VyUmVwb3J0RmlsaW5nEi4KCHJlcG9ydGVyGAEgASgLMhwuc3Rvb3AuY2hhdC52MS5NZXNzYWdlQXV0aG9yEisKBnJlYXNvbhgCIAEoDjIbLnN0b29wLmNoYXQudjEuUmVwb3J0UmVhc29uEgwKBG5vdGUYAyABKAkSLgoKY3JlYXRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiwgEKEVVzZXJSZXBvcnRTdWJqZWN0EgoKAmlkGAEgASgJEhAKCHVzZXJuYW1lGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRIWCg5hdmF0YXJfZmlsZV9pZBgEIAEoCRIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVvd25lchgGIAEoCBINCgVhZG1pbhgHIAEoCBITCgtkZWFjdGl2YXRlZBgIIAEoCCL8AwoKVXNlclJlcG9ydBIKCgJpZBgBIAEoCRIxCgdzdWJqZWN0GAIgASgLMiAuc3Rvb3AuY2hhdC52MS5Vc2VyUmVwb3J0U3ViamVjdBIvCgZzdGF0dXMYAyABKA4yHy5zdG9vcC5jaGF0LnYxLlVzZXJSZXBvcnRTdGF0dXMSMAoHZmlsaW5ncxgEIAMoCzIfLnN0b29wLmNoYXQudjEuVXNlclJlcG9ydEZpbGluZxIvCgljbG9zZWRfYnkYBSABKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3ISLQoJY2xvc2VkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIhChllYXJsaWVyX2RlYWN0aXZhdGVkX2NvdW50GAggASgFEh8KF2VhcmxpZXJfZGlzbWlzc2VkX2NvdW50GAkgASgFEicKH3JlcG9ydGVkX21lc3NhZ2VzX3JlbW92ZWRfY291bnQYCiABKAUSKQohcmVwb3J0ZWRfbWVzc2FnZXNfZGlzbWlzc2VkX2NvdW50GAsgASgFEiQKHHJlcG9ydGVkX21lc3NhZ2VzX29wZW5fY291bnQYDCABKAUqswEKDFJlcG9ydFJlYXNvbhIdChlSRVBPUlRfUkVBU09OX1VOU1BFQ0lGSUVEEAASHAoYUkVQT1JUX1JFQVNPTl9IQVJBU1NNRU5UEAESFgoSUkVQT1JUX1JFQVNPTl9TUEFNEAISGgoWUkVQT1JUX1JFQVNPTl9FWFBMSUNJVBADEhkKFVJFUE9SVF9SRUFTT05fSUxMRUdBTBAEEhcKE1JFUE9SVF9SRUFTT05fT1RIRVIQBSqkAQoTTWVzc2FnZVJlcG9ydFN0YXR1cxIlCiFNRVNTQUdFX1JFUE9SVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIeChpNRVNTQUdFX1JFUE9SVF9TVEFUVVNfT1BFThABEiEKHU1FU1NBR0VfUkVQT1JUX1NUQVRVU19SRU1PVkVEEAISIwofTUVTU0FHRV9SRVBPUlRfU1RBVFVTX0RJU01JU1NFRBADKoUBChRNZXNzYWdlUmVwb3J0T3V0Y29tZRImCiJNRVNTQUdFX1JFUE9SVF9PVVRDT01FX1VOU1BFQ0lGSUVEEAASIQodTUVTU0FHRV9SRVBPUlRfT1VUQ09NRV9SRU1PVkUQARIiCh5NRVNTQUdFX1JFUE9SVF9PVVRDT01FX0RJU01JU1MQAiqZAQoQVXNlclJlcG9ydFN0YXR1cxIiCh5VU0VSX1JFUE9SVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIbChdVU0VSX1JFUE9SVF9TVEFUVVNfT1BFThABEiIKHlVTRVJfUkVQT1JUX1NUQVRVU19ERUFDVElWQVRFRBACEiAKHFVTRVJfUkVQT1JUX1NUQVRVU19ESVNNSVNTRUQQAyp9ChFVc2VyUmVwb3J0T3V0Y29tZRIjCh9VU0VSX1JFUE9SVF9PVVRDT01FX1VOU1BFQ0lGSUVEEAASIgoeVVNFUl9SRVBPUlRfT1VUQ09NRV9ERUFDVElWQVRFEAESHwobVVNFUl9SRVBPUlRfT1VUQ09NRV9ESVNNSVNTEAJCqgEKEWNvbS5zdG9vcC5jaGF0LnYxQgtSZXBvcnRQcm90b1ABWjJnaXRodWIuY29tL2dldHN0b29wL3N0b29wL2dlbi9zdG9vcC9jaGF0L3YxO2NoYXR2MaICA1NDWKoCDVN0b29wLkNoYXQuVjHKAg1TdG9vcFxDaGF0XFYx4gIZU3Rvb3BcQ2hhdFxWMVxHUEJNZXRhZGF0YeoCD1N0b29wOjpDaGF0OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_stoop_chat_v1_message]);
 
 /**
  * MessageReportFiling is one person's report of a message.
@@ -167,6 +167,199 @@ export const MessageReportSchema: GenMessage<MessageReport> = /*@__PURE__*/
   messageDesc(file_stoop_chat_v1_report, 1);
 
 /**
+ * UserReportFiling is one person's report of another person.
+ *
+ * @generated from message stoop.chat.v1.UserReportFiling
+ */
+export type UserReportFiling = Message<"stoop.chat.v1.UserReportFiling"> & {
+  /**
+   * @generated from field: stoop.chat.v1.MessageAuthor reporter = 1;
+   */
+  reporter?: MessageAuthor | undefined;
+
+  /**
+   * @generated from field: stoop.chat.v1.ReportReason reason = 2;
+   */
+  reason: ReportReason;
+
+  /**
+   * What they added, at most 500 characters; may be empty.
+   *
+   * @generated from field: string note = 3;
+   */
+  note: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 4;
+   */
+  createdAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message stoop.chat.v1.UserReportFiling.
+ * Use `create(UserReportFilingSchema)` to create a new message.
+ */
+export const UserReportFilingSchema: GenMessage<UserReportFiling> = /*@__PURE__*/
+  messageDesc(file_stoop_chat_v1_report, 2);
+
+/**
+ * UserReportSubject is the reported person, as a server admin reviewing
+ * the case needs to see them.
+ *
+ * @generated from message stoop.chat.v1.UserReportSubject
+ */
+export type UserReportSubject = Message<"stoop.chat.v1.UserReportSubject"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string username = 2;
+   */
+  username: string;
+
+  /**
+   * @generated from field: string display_name = 3;
+   */
+  displayName: string;
+
+  /**
+   * Their current avatar (served at /files/{id}), if any.
+   *
+   * @generated from field: string avatar_file_id = 4;
+   */
+  avatarFileId: string;
+
+  /**
+   * When the account was made: member of this server since.
+   *
+   * @generated from field: google.protobuf.Timestamp created_at = 5;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * They own the server; deactivation is refused for the owner.
+   *
+   * @generated from field: bool owner = 6;
+   */
+  owner: boolean;
+
+  /**
+   * They are a server admin.
+   *
+   * @generated from field: bool admin = 7;
+   */
+  admin: boolean;
+
+  /**
+   * The account is deactivated now, through this case or otherwise (the
+   * Accounts page). A case stays open when the account is deactivated
+   * elsewhere.
+   *
+   * @generated from field: bool deactivated = 8;
+   */
+  deactivated: boolean;
+};
+
+/**
+ * Describes the message stoop.chat.v1.UserReportSubject.
+ * Use `create(UserReportSubjectSchema)` to create a new message.
+ */
+export const UserReportSubjectSchema: GenMessage<UserReportSubject> = /*@__PURE__*/
+  messageDesc(file_stoop_chat_v1_report, 3);
+
+/**
+ * UserReport is one case: a reported person and everyone who reported
+ * them. Only server admins (instance.users.manage) are sent one, and
+ * never one about themselves.
+ *
+ * @generated from message stoop.chat.v1.UserReport
+ */
+export type UserReport = Message<"stoop.chat.v1.UserReport"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Who was reported.
+   *
+   * @generated from field: stoop.chat.v1.UserReportSubject subject = 2;
+   */
+  subject?: UserReportSubject | undefined;
+
+  /**
+   * @generated from field: stoop.chat.v1.UserReportStatus status = 3;
+   */
+  status: UserReportStatus;
+
+  /**
+   * Oldest first. Empty when every reporter's account is gone.
+   *
+   * @generated from field: repeated stoop.chat.v1.UserReportFiling filings = 4;
+   */
+  filings: UserReportFiling[];
+
+  /**
+   * Who closed the case and when; unset while it is open.
+   *
+   * @generated from field: stoop.chat.v1.MessageAuthor closed_by = 5;
+   */
+  closedBy?: MessageAuthor | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp closed_at = 6;
+   */
+  closedAt?: Timestamp | undefined;
+
+  /**
+   * When the case opened.
+   *
+   * @generated from field: google.protobuf.Timestamp created_at = 7;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * Earlier cases about the same person that closed in the last 90 days,
+   * by outcome. This case is not counted.
+   *
+   * @generated from field: int32 earlier_deactivated_count = 8;
+   */
+  earlierDeactivatedCount: number;
+
+  /**
+   * @generated from field: int32 earlier_dismissed_count = 9;
+   */
+  earlierDismissedCount: number;
+
+  /**
+   * The person's messages reported in the last 90 days (one per case,
+   * across every space), by where each case stands now.
+   *
+   * @generated from field: int32 reported_messages_removed_count = 10;
+   */
+  reportedMessagesRemovedCount: number;
+
+  /**
+   * @generated from field: int32 reported_messages_dismissed_count = 11;
+   */
+  reportedMessagesDismissedCount: number;
+
+  /**
+   * @generated from field: int32 reported_messages_open_count = 12;
+   */
+  reportedMessagesOpenCount: number;
+};
+
+/**
+ * Describes the message stoop.chat.v1.UserReport.
+ * Use `create(UserReportSchema)` to create a new message.
+ */
+export const UserReportSchema: GenMessage<UserReport> = /*@__PURE__*/
+  messageDesc(file_stoop_chat_v1_report, 4);
+
+/**
  * ReportReason is why someone reported a message: a closed list.
  *
  * @generated from enum stoop.chat.v1.ReportReason
@@ -286,4 +479,75 @@ export enum MessageReportOutcome {
  */
 export const MessageReportOutcomeSchema: GenEnum<MessageReportOutcome> = /*@__PURE__*/
   enumDesc(file_stoop_chat_v1_report, 2);
+
+/**
+ * UserReportStatus is where a case about a person stands.
+ *
+ * @generated from enum stoop.chat.v1.UserReportStatus
+ */
+export enum UserReportStatus {
+  /**
+   * @generated from enum value: USER_REPORT_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: USER_REPORT_STATUS_OPEN = 1;
+   */
+  OPEN = 1,
+
+  /**
+   * Closed: a server admin deactivated the account through the report.
+   *
+   * @generated from enum value: USER_REPORT_STATUS_DEACTIVATED = 2;
+   */
+  DEACTIVATED = 2,
+
+  /**
+   * Closed: a server admin dismissed the report and the account stayed.
+   *
+   * @generated from enum value: USER_REPORT_STATUS_DISMISSED = 3;
+   */
+  DISMISSED = 3,
+}
+
+/**
+ * Describes the enum stoop.chat.v1.UserReportStatus.
+ */
+export const UserReportStatusSchema: GenEnum<UserReportStatus> = /*@__PURE__*/
+  enumDesc(file_stoop_chat_v1_report, 3);
+
+/**
+ * UserReportOutcome is what a server admin does with an open case about
+ * a person.
+ *
+ * @generated from enum stoop.chat.v1.UserReportOutcome
+ */
+export enum UserReportOutcome {
+  /**
+   * @generated from enum value: USER_REPORT_OUTCOME_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Deactivate the account, as the Accounts page would, then close the
+   * case.
+   *
+   * @generated from enum value: USER_REPORT_OUTCOME_DEACTIVATE = 1;
+   */
+  DEACTIVATE = 1,
+
+  /**
+   * Close the case and leave the account.
+   *
+   * @generated from enum value: USER_REPORT_OUTCOME_DISMISS = 2;
+   */
+  DISMISS = 2,
+}
+
+/**
+ * Describes the enum stoop.chat.v1.UserReportOutcome.
+ */
+export const UserReportOutcomeSchema: GenEnum<UserReportOutcome> = /*@__PURE__*/
+  enumDesc(file_stoop_chat_v1_report, 4);
 

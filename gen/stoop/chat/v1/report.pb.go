@@ -193,6 +193,115 @@ func (MessageReportOutcome) EnumDescriptor() ([]byte, []int) {
 	return file_stoop_chat_v1_report_proto_rawDescGZIP(), []int{2}
 }
 
+// UserReportStatus is where a case about a person stands.
+type UserReportStatus int32
+
+const (
+	UserReportStatus_USER_REPORT_STATUS_UNSPECIFIED UserReportStatus = 0
+	UserReportStatus_USER_REPORT_STATUS_OPEN        UserReportStatus = 1
+	// Closed: a server admin deactivated the account through the report.
+	UserReportStatus_USER_REPORT_STATUS_DEACTIVATED UserReportStatus = 2
+	// Closed: a server admin dismissed the report and the account stayed.
+	UserReportStatus_USER_REPORT_STATUS_DISMISSED UserReportStatus = 3
+)
+
+// Enum value maps for UserReportStatus.
+var (
+	UserReportStatus_name = map[int32]string{
+		0: "USER_REPORT_STATUS_UNSPECIFIED",
+		1: "USER_REPORT_STATUS_OPEN",
+		2: "USER_REPORT_STATUS_DEACTIVATED",
+		3: "USER_REPORT_STATUS_DISMISSED",
+	}
+	UserReportStatus_value = map[string]int32{
+		"USER_REPORT_STATUS_UNSPECIFIED": 0,
+		"USER_REPORT_STATUS_OPEN":        1,
+		"USER_REPORT_STATUS_DEACTIVATED": 2,
+		"USER_REPORT_STATUS_DISMISSED":   3,
+	}
+)
+
+func (x UserReportStatus) Enum() *UserReportStatus {
+	p := new(UserReportStatus)
+	*p = x
+	return p
+}
+
+func (x UserReportStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UserReportStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_stoop_chat_v1_report_proto_enumTypes[3].Descriptor()
+}
+
+func (UserReportStatus) Type() protoreflect.EnumType {
+	return &file_stoop_chat_v1_report_proto_enumTypes[3]
+}
+
+func (x UserReportStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UserReportStatus.Descriptor instead.
+func (UserReportStatus) EnumDescriptor() ([]byte, []int) {
+	return file_stoop_chat_v1_report_proto_rawDescGZIP(), []int{3}
+}
+
+// UserReportOutcome is what a server admin does with an open case about
+// a person.
+type UserReportOutcome int32
+
+const (
+	UserReportOutcome_USER_REPORT_OUTCOME_UNSPECIFIED UserReportOutcome = 0
+	// Deactivate the account, as the Accounts page would, then close the
+	// case.
+	UserReportOutcome_USER_REPORT_OUTCOME_DEACTIVATE UserReportOutcome = 1
+	// Close the case and leave the account.
+	UserReportOutcome_USER_REPORT_OUTCOME_DISMISS UserReportOutcome = 2
+)
+
+// Enum value maps for UserReportOutcome.
+var (
+	UserReportOutcome_name = map[int32]string{
+		0: "USER_REPORT_OUTCOME_UNSPECIFIED",
+		1: "USER_REPORT_OUTCOME_DEACTIVATE",
+		2: "USER_REPORT_OUTCOME_DISMISS",
+	}
+	UserReportOutcome_value = map[string]int32{
+		"USER_REPORT_OUTCOME_UNSPECIFIED": 0,
+		"USER_REPORT_OUTCOME_DEACTIVATE":  1,
+		"USER_REPORT_OUTCOME_DISMISS":     2,
+	}
+)
+
+func (x UserReportOutcome) Enum() *UserReportOutcome {
+	p := new(UserReportOutcome)
+	*p = x
+	return p
+}
+
+func (x UserReportOutcome) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UserReportOutcome) Descriptor() protoreflect.EnumDescriptor {
+	return file_stoop_chat_v1_report_proto_enumTypes[4].Descriptor()
+}
+
+func (UserReportOutcome) Type() protoreflect.EnumType {
+	return &file_stoop_chat_v1_report_proto_enumTypes[4]
+}
+
+func (x UserReportOutcome) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UserReportOutcome.Descriptor instead.
+func (UserReportOutcome) EnumDescriptor() ([]byte, []int) {
+	return file_stoop_chat_v1_report_proto_rawDescGZIP(), []int{4}
+}
+
 // MessageReportFiling is one person's report of a message.
 type MessageReportFiling struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
@@ -437,6 +546,328 @@ func (x *MessageReport) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+// UserReportFiling is one person's report of another person.
+type UserReportFiling struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Reporter *MessageAuthor         `protobuf:"bytes,1,opt,name=reporter,proto3" json:"reporter,omitempty"`
+	Reason   ReportReason           `protobuf:"varint,2,opt,name=reason,proto3,enum=stoop.chat.v1.ReportReason" json:"reason,omitempty"`
+	// What they added, at most 500 characters; may be empty.
+	Note          string                 `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UserReportFiling) Reset() {
+	*x = UserReportFiling{}
+	mi := &file_stoop_chat_v1_report_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserReportFiling) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserReportFiling) ProtoMessage() {}
+
+func (x *UserReportFiling) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_chat_v1_report_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserReportFiling.ProtoReflect.Descriptor instead.
+func (*UserReportFiling) Descriptor() ([]byte, []int) {
+	return file_stoop_chat_v1_report_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *UserReportFiling) GetReporter() *MessageAuthor {
+	if x != nil {
+		return x.Reporter
+	}
+	return nil
+}
+
+func (x *UserReportFiling) GetReason() ReportReason {
+	if x != nil {
+		return x.Reason
+	}
+	return ReportReason_REPORT_REASON_UNSPECIFIED
+}
+
+func (x *UserReportFiling) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *UserReportFiling) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+// UserReportSubject is the reported person, as a server admin reviewing
+// the case needs to see them.
+type UserReportSubject struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Username    string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	DisplayName string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	// Their current avatar (served at /files/{id}), if any.
+	AvatarFileId string `protobuf:"bytes,4,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
+	// When the account was made: member of this server since.
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// They own the server; deactivation is refused for the owner.
+	Owner bool `protobuf:"varint,6,opt,name=owner,proto3" json:"owner,omitempty"`
+	// They are a server admin.
+	Admin bool `protobuf:"varint,7,opt,name=admin,proto3" json:"admin,omitempty"`
+	// The account is deactivated now, through this case or otherwise (the
+	// Accounts page). A case stays open when the account is deactivated
+	// elsewhere.
+	Deactivated   bool `protobuf:"varint,8,opt,name=deactivated,proto3" json:"deactivated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UserReportSubject) Reset() {
+	*x = UserReportSubject{}
+	mi := &file_stoop_chat_v1_report_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserReportSubject) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserReportSubject) ProtoMessage() {}
+
+func (x *UserReportSubject) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_chat_v1_report_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserReportSubject.ProtoReflect.Descriptor instead.
+func (*UserReportSubject) Descriptor() ([]byte, []int) {
+	return file_stoop_chat_v1_report_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *UserReportSubject) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UserReportSubject) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *UserReportSubject) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *UserReportSubject) GetAvatarFileId() string {
+	if x != nil {
+		return x.AvatarFileId
+	}
+	return ""
+}
+
+func (x *UserReportSubject) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *UserReportSubject) GetOwner() bool {
+	if x != nil {
+		return x.Owner
+	}
+	return false
+}
+
+func (x *UserReportSubject) GetAdmin() bool {
+	if x != nil {
+		return x.Admin
+	}
+	return false
+}
+
+func (x *UserReportSubject) GetDeactivated() bool {
+	if x != nil {
+		return x.Deactivated
+	}
+	return false
+}
+
+// UserReport is one case: a reported person and everyone who reported
+// them. Only server admins (instance.users.manage) are sent one, and
+// never one about themselves.
+type UserReport struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Who was reported.
+	Subject *UserReportSubject `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	Status  UserReportStatus   `protobuf:"varint,3,opt,name=status,proto3,enum=stoop.chat.v1.UserReportStatus" json:"status,omitempty"`
+	// Oldest first. Empty when every reporter's account is gone.
+	Filings []*UserReportFiling `protobuf:"bytes,4,rep,name=filings,proto3" json:"filings,omitempty"`
+	// Who closed the case and when; unset while it is open.
+	ClosedBy *MessageAuthor         `protobuf:"bytes,5,opt,name=closed_by,json=closedBy,proto3" json:"closed_by,omitempty"`
+	ClosedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
+	// When the case opened.
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Earlier cases about the same person that closed in the last 90 days,
+	// by outcome. This case is not counted.
+	EarlierDeactivatedCount int32 `protobuf:"varint,8,opt,name=earlier_deactivated_count,json=earlierDeactivatedCount,proto3" json:"earlier_deactivated_count,omitempty"`
+	EarlierDismissedCount   int32 `protobuf:"varint,9,opt,name=earlier_dismissed_count,json=earlierDismissedCount,proto3" json:"earlier_dismissed_count,omitempty"`
+	// The person's messages reported in the last 90 days (one per case,
+	// across every space), by where each case stands now.
+	ReportedMessagesRemovedCount   int32 `protobuf:"varint,10,opt,name=reported_messages_removed_count,json=reportedMessagesRemovedCount,proto3" json:"reported_messages_removed_count,omitempty"`
+	ReportedMessagesDismissedCount int32 `protobuf:"varint,11,opt,name=reported_messages_dismissed_count,json=reportedMessagesDismissedCount,proto3" json:"reported_messages_dismissed_count,omitempty"`
+	ReportedMessagesOpenCount      int32 `protobuf:"varint,12,opt,name=reported_messages_open_count,json=reportedMessagesOpenCount,proto3" json:"reported_messages_open_count,omitempty"`
+	unknownFields                  protoimpl.UnknownFields
+	sizeCache                      protoimpl.SizeCache
+}
+
+func (x *UserReport) Reset() {
+	*x = UserReport{}
+	mi := &file_stoop_chat_v1_report_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserReport) ProtoMessage() {}
+
+func (x *UserReport) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_chat_v1_report_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserReport.ProtoReflect.Descriptor instead.
+func (*UserReport) Descriptor() ([]byte, []int) {
+	return file_stoop_chat_v1_report_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *UserReport) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UserReport) GetSubject() *UserReportSubject {
+	if x != nil {
+		return x.Subject
+	}
+	return nil
+}
+
+func (x *UserReport) GetStatus() UserReportStatus {
+	if x != nil {
+		return x.Status
+	}
+	return UserReportStatus_USER_REPORT_STATUS_UNSPECIFIED
+}
+
+func (x *UserReport) GetFilings() []*UserReportFiling {
+	if x != nil {
+		return x.Filings
+	}
+	return nil
+}
+
+func (x *UserReport) GetClosedBy() *MessageAuthor {
+	if x != nil {
+		return x.ClosedBy
+	}
+	return nil
+}
+
+func (x *UserReport) GetClosedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ClosedAt
+	}
+	return nil
+}
+
+func (x *UserReport) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *UserReport) GetEarlierDeactivatedCount() int32 {
+	if x != nil {
+		return x.EarlierDeactivatedCount
+	}
+	return 0
+}
+
+func (x *UserReport) GetEarlierDismissedCount() int32 {
+	if x != nil {
+		return x.EarlierDismissedCount
+	}
+	return 0
+}
+
+func (x *UserReport) GetReportedMessagesRemovedCount() int32 {
+	if x != nil {
+		return x.ReportedMessagesRemovedCount
+	}
+	return 0
+}
+
+func (x *UserReport) GetReportedMessagesDismissedCount() int32 {
+	if x != nil {
+		return x.ReportedMessagesDismissedCount
+	}
+	return 0
+}
+
+func (x *UserReport) GetReportedMessagesOpenCount() int32 {
+	if x != nil {
+		return x.ReportedMessagesOpenCount
+	}
+	return 0
+}
+
 var File_stoop_chat_v1_report_proto protoreflect.FileDescriptor
 
 const file_stoop_chat_v1_report_proto_rawDesc = "" +
@@ -468,7 +899,39 @@ const file_stoop_chat_v1_report_proto_rawDesc = "" +
 	"\tclosed_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\bclosedAt\x129\n" +
 	"\n" +
 	"created_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAtB\x0f\n" +
-	"\r_current_text*\xb3\x01\n" +
+	"\r_current_text\"\xd0\x01\n" +
+	"\x10UserReportFiling\x128\n" +
+	"\breporter\x18\x01 \x01(\v2\x1c.stoop.chat.v1.MessageAuthorR\breporter\x123\n" +
+	"\x06reason\x18\x02 \x01(\x0e2\x1b.stoop.chat.v1.ReportReasonR\x06reason\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\x129\n" +
+	"\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x91\x02\n" +
+	"\x11UserReportSubject\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\busername\x18\x02 \x01(\tR\busername\x12!\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12$\n" +
+	"\x0eavatar_file_id\x18\x04 \x01(\tR\favatarFileId\x129\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x14\n" +
+	"\x05owner\x18\x06 \x01(\bR\x05owner\x12\x14\n" +
+	"\x05admin\x18\a \x01(\bR\x05admin\x12 \n" +
+	"\vdeactivated\x18\b \x01(\bR\vdeactivated\"\xc2\x05\n" +
+	"\n" +
+	"UserReport\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12:\n" +
+	"\asubject\x18\x02 \x01(\v2 .stoop.chat.v1.UserReportSubjectR\asubject\x127\n" +
+	"\x06status\x18\x03 \x01(\x0e2\x1f.stoop.chat.v1.UserReportStatusR\x06status\x129\n" +
+	"\afilings\x18\x04 \x03(\v2\x1f.stoop.chat.v1.UserReportFilingR\afilings\x129\n" +
+	"\tclosed_by\x18\x05 \x01(\v2\x1c.stoop.chat.v1.MessageAuthorR\bclosedBy\x127\n" +
+	"\tclosed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\bclosedAt\x129\n" +
+	"\n" +
+	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12:\n" +
+	"\x19earlier_deactivated_count\x18\b \x01(\x05R\x17earlierDeactivatedCount\x126\n" +
+	"\x17earlier_dismissed_count\x18\t \x01(\x05R\x15earlierDismissedCount\x12E\n" +
+	"\x1freported_messages_removed_count\x18\n" +
+	" \x01(\x05R\x1creportedMessagesRemovedCount\x12I\n" +
+	"!reported_messages_dismissed_count\x18\v \x01(\x05R\x1ereportedMessagesDismissedCount\x12?\n" +
+	"\x1creported_messages_open_count\x18\f \x01(\x05R\x19reportedMessagesOpenCount*\xb3\x01\n" +
 	"\fReportReason\x12\x1d\n" +
 	"\x19REPORT_REASON_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18REPORT_REASON_HARASSMENT\x10\x01\x12\x16\n" +
@@ -484,7 +947,16 @@ const file_stoop_chat_v1_report_proto_rawDesc = "" +
 	"\x14MessageReportOutcome\x12&\n" +
 	"\"MESSAGE_REPORT_OUTCOME_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dMESSAGE_REPORT_OUTCOME_REMOVE\x10\x01\x12\"\n" +
-	"\x1eMESSAGE_REPORT_OUTCOME_DISMISS\x10\x02B\xaa\x01\n" +
+	"\x1eMESSAGE_REPORT_OUTCOME_DISMISS\x10\x02*\x99\x01\n" +
+	"\x10UserReportStatus\x12\"\n" +
+	"\x1eUSER_REPORT_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17USER_REPORT_STATUS_OPEN\x10\x01\x12\"\n" +
+	"\x1eUSER_REPORT_STATUS_DEACTIVATED\x10\x02\x12 \n" +
+	"\x1cUSER_REPORT_STATUS_DISMISSED\x10\x03*}\n" +
+	"\x11UserReportOutcome\x12#\n" +
+	"\x1fUSER_REPORT_OUTCOME_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1eUSER_REPORT_OUTCOME_DEACTIVATE\x10\x01\x12\x1f\n" +
+	"\x1bUSER_REPORT_OUTCOME_DISMISS\x10\x02B\xaa\x01\n" +
 	"\x11com.stoop.chat.v1B\vReportProtoP\x01Z2github.com/getstoop/stoop/gen/stoop/chat/v1;chatv1\xa2\x02\x03SCX\xaa\x02\rStoop.Chat.V1\xca\x02\rStoop\\Chat\\V1\xe2\x02\x19Stoop\\Chat\\V1\\GPBMetadata\xea\x02\x0fStoop::Chat::V1b\x06proto3"
 
 var (
@@ -499,33 +971,48 @@ func file_stoop_chat_v1_report_proto_rawDescGZIP() []byte {
 	return file_stoop_chat_v1_report_proto_rawDescData
 }
 
-var file_stoop_chat_v1_report_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_stoop_chat_v1_report_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_stoop_chat_v1_report_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_stoop_chat_v1_report_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_stoop_chat_v1_report_proto_goTypes = []any{
 	(ReportReason)(0),             // 0: stoop.chat.v1.ReportReason
 	(MessageReportStatus)(0),      // 1: stoop.chat.v1.MessageReportStatus
 	(MessageReportOutcome)(0),     // 2: stoop.chat.v1.MessageReportOutcome
-	(*MessageReportFiling)(nil),   // 3: stoop.chat.v1.MessageReportFiling
-	(*MessageReport)(nil),         // 4: stoop.chat.v1.MessageReport
-	(*MessageAuthor)(nil),         // 5: stoop.chat.v1.MessageAuthor
-	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
+	(UserReportStatus)(0),         // 3: stoop.chat.v1.UserReportStatus
+	(UserReportOutcome)(0),        // 4: stoop.chat.v1.UserReportOutcome
+	(*MessageReportFiling)(nil),   // 5: stoop.chat.v1.MessageReportFiling
+	(*MessageReport)(nil),         // 6: stoop.chat.v1.MessageReport
+	(*UserReportFiling)(nil),      // 7: stoop.chat.v1.UserReportFiling
+	(*UserReportSubject)(nil),     // 8: stoop.chat.v1.UserReportSubject
+	(*UserReport)(nil),            // 9: stoop.chat.v1.UserReport
+	(*MessageAuthor)(nil),         // 10: stoop.chat.v1.MessageAuthor
+	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
 }
 var file_stoop_chat_v1_report_proto_depIdxs = []int32{
-	5,  // 0: stoop.chat.v1.MessageReportFiling.reporter:type_name -> stoop.chat.v1.MessageAuthor
+	10, // 0: stoop.chat.v1.MessageReportFiling.reporter:type_name -> stoop.chat.v1.MessageAuthor
 	0,  // 1: stoop.chat.v1.MessageReportFiling.reason:type_name -> stoop.chat.v1.ReportReason
-	6,  // 2: stoop.chat.v1.MessageReportFiling.created_at:type_name -> google.protobuf.Timestamp
-	5,  // 3: stoop.chat.v1.MessageReport.author:type_name -> stoop.chat.v1.MessageAuthor
-	6,  // 4: stoop.chat.v1.MessageReport.message_sent_at:type_name -> google.protobuf.Timestamp
+	11, // 2: stoop.chat.v1.MessageReportFiling.created_at:type_name -> google.protobuf.Timestamp
+	10, // 3: stoop.chat.v1.MessageReport.author:type_name -> stoop.chat.v1.MessageAuthor
+	11, // 4: stoop.chat.v1.MessageReport.message_sent_at:type_name -> google.protobuf.Timestamp
 	1,  // 5: stoop.chat.v1.MessageReport.status:type_name -> stoop.chat.v1.MessageReportStatus
-	3,  // 6: stoop.chat.v1.MessageReport.filings:type_name -> stoop.chat.v1.MessageReportFiling
-	5,  // 7: stoop.chat.v1.MessageReport.closed_by:type_name -> stoop.chat.v1.MessageAuthor
-	6,  // 8: stoop.chat.v1.MessageReport.closed_at:type_name -> google.protobuf.Timestamp
-	6,  // 9: stoop.chat.v1.MessageReport.created_at:type_name -> google.protobuf.Timestamp
-	10, // [10:10] is the sub-list for method output_type
-	10, // [10:10] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	5,  // 6: stoop.chat.v1.MessageReport.filings:type_name -> stoop.chat.v1.MessageReportFiling
+	10, // 7: stoop.chat.v1.MessageReport.closed_by:type_name -> stoop.chat.v1.MessageAuthor
+	11, // 8: stoop.chat.v1.MessageReport.closed_at:type_name -> google.protobuf.Timestamp
+	11, // 9: stoop.chat.v1.MessageReport.created_at:type_name -> google.protobuf.Timestamp
+	10, // 10: stoop.chat.v1.UserReportFiling.reporter:type_name -> stoop.chat.v1.MessageAuthor
+	0,  // 11: stoop.chat.v1.UserReportFiling.reason:type_name -> stoop.chat.v1.ReportReason
+	11, // 12: stoop.chat.v1.UserReportFiling.created_at:type_name -> google.protobuf.Timestamp
+	11, // 13: stoop.chat.v1.UserReportSubject.created_at:type_name -> google.protobuf.Timestamp
+	8,  // 14: stoop.chat.v1.UserReport.subject:type_name -> stoop.chat.v1.UserReportSubject
+	3,  // 15: stoop.chat.v1.UserReport.status:type_name -> stoop.chat.v1.UserReportStatus
+	7,  // 16: stoop.chat.v1.UserReport.filings:type_name -> stoop.chat.v1.UserReportFiling
+	10, // 17: stoop.chat.v1.UserReport.closed_by:type_name -> stoop.chat.v1.MessageAuthor
+	11, // 18: stoop.chat.v1.UserReport.closed_at:type_name -> google.protobuf.Timestamp
+	11, // 19: stoop.chat.v1.UserReport.created_at:type_name -> google.protobuf.Timestamp
+	20, // [20:20] is the sub-list for method output_type
+	20, // [20:20] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_stoop_chat_v1_report_proto_init() }
@@ -540,8 +1027,8 @@ func file_stoop_chat_v1_report_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_chat_v1_report_proto_rawDesc), len(file_stoop_chat_v1_report_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   2,
+			NumEnums:      5,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
