@@ -51,8 +51,8 @@ func registerSweeps(registry *jobs.Registry, cfg config.Config, log *slog.Logger
 		return err
 	}, jobs.Options{})
 	jobs.Register(registry, chat.SweepReportsKind, func(ctx context.Context, job *jobs.Job, _ jobs.NoArgs) error {
-		removed, err := chatSvc.SweepReports(ctx, time.Now())
-		job.Record(jobs.Counters{"reports_removed": removed})
+		swept, err := chatSvc.SweepReports(ctx, time.Now())
+		job.Record(jobs.Counters{"reports_removed": swept.MessageReports, "person_reports_removed": swept.UserReports})
 		return err
 	}, jobs.Options{})
 	// One try: a retry's backoff would hold up the next run, which takes
