@@ -149,12 +149,19 @@ func (s *Service) EnsureDeactivated(ctx context.Context, userID string) error {
 }
 
 // deactivate is every deactivation by an admin: the write under the
-// admin guard, then every credential revoked. What else deactivating
-// must do belongs here, so both callers do it.
+// admin guard, then the person out of their calls and every credential
+// revoked. What else deactivating must do belongs here, so both callers
+// (the Accounts page, a report of the person) do it.
 func (s *Service) deactivate(ctx context.Context, userID string, write func(qtx *dbgen.Queries) (dbgen.User, error)) (dbgen.User, error) {
 	written, err := s.underAdminGuard(ctx, userID, write)
 	if err != nil {
 		return dbgen.User{}, err
+	}
+	// The account is deactivated from here on, so the person leaves their
+	// calls whether or not revoking the credentials below succeeds. The
+	// media room is the SFU's: closing sockets does not end a call.
+	if s.voice != nil {
+		defer s.voice.EvictFromVoice(ctx, userID)
 	}
 	if err := s.revokeAll(ctx, userID); err != nil {
 		return dbgen.User{}, err
