@@ -1125,8 +1125,9 @@ above the actions. On the
   worded from the case's counts in `core/userReportQueue.ts`) to
   Dismiss, or Deactivate account after a confirm; the owner and an
   account already deactivated get no Deactivate, and a refusal (the
-  last active admin) is a line on the card. Closed cases are a
-  `DataTable`; a deactivated person who is still deactivated can be
+  last active admin, or another admin closing it at that moment) is a
+  line on the card. Closed cases are a `DataTable`, in the order the
+  server sends them: by closing time, newest first; a deactivated person who is still deactivated can be
   reactivated from the opened row through `setUserActive`, the call
   Accounts makes. Every action refetches both report lists and
   `["instance-users"]`.

@@ -13,7 +13,8 @@ import {
 const personName = (person: UserReport["subject"] | UserReport["closedBy"]) =>
   person?.displayName || person?.username || "";
 
-// The closed cases, the latest closed first: the person, how it ended, who closed
+// The closed cases, in the order the server sends them (the latest closed
+// first): the person, how it ended, who closed
 // it and when. Opening a row shows who reported them and why, and for a
 // deactivation whose account is still off, the way to turn it back on.
 export function ClosedUserReports({
@@ -28,17 +29,6 @@ export function ClosedUserReports({
   errors: Readonly<Record<string, string>>;
   onReactivate: (report: UserReport) => void;
 }) {
-  // The server orders by when a case opened; this list reads by when it
-  // closed.
-  const latestClosed = useMemo(
-    () =>
-      reports &&
-      [...reports].sort(
-        (a, b) =>
-          Number(b.closedAt?.seconds ?? 0n) - Number(a.closedAt?.seconds ?? 0n),
-      ),
-    [reports],
-  );
   const columns = useMemo<TableColumn<UserReport>[]>(
     () => [
       {
@@ -107,7 +97,7 @@ export function ClosedUserReports({
 
   return (
     <DataTable
-      rows={latestClosed}
+      rows={reports}
       columns={columns}
       rowId={(report) => report.id}
       noun={["report", "reports"]}
