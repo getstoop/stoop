@@ -4229,8 +4229,11 @@ export const ChatService: GenService<{
    * the last active admin, the caller), and leaves the case open when
    * refused; dismiss leaves the account. Requires instance.users.manage;
    * without it, and for a case about the caller, the case is not found.
-   * An admin may resolve a case they filed. Closing a closed case
-   * succeeds and changes nothing.
+   * An admin may resolve a case they filed. A case already closed is
+   * answered by how it closed: the same outcome succeeds and changes
+   * nothing; the other fails with FAILED_PRECONDITION (another admin
+   * closed it first) and changes nothing, so a stale deactivate never
+   * deactivates anyone.
    *
    * @generated from rpc stoop.chat.v1.ChatService.ResolveUserReport
    */
