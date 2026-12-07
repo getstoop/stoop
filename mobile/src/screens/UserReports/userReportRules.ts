@@ -28,10 +28,10 @@ export function userReportsStaleAfter(payload: ServerEvent["payload"]): boolean 
   return payload.case === "ready" || payload.case === "userReportsChanged";
 }
 
-// Where a failed action is said once the list has loaded again: on its
-// card while the case is still listed (a refusal: the owner, the last
-// active admin; or the reload failed and the card stays), or in the
-// screen's notice when the reload took the card away (another admin
+// Where a failed action is said, going by the list shown: on its card
+// while the case is still listed (a refusal: the owner, the last active
+// admin; or a reload failed and the card stays), or in the screen's
+// notice once a reload has taken the card away (another admin
 // closed the case meanwhile), so the admin still learns it failed.
 export function failureShownOn(reportId: string, after: UserReportsLoad): "card" | "notice" {
   return after.state === "ready" && !after.reports.some((report) => report.id === reportId) ? "notice" : "card";

@@ -90,7 +90,6 @@ export default function UserReports({ server }: { server: SavedServer }) {
       acting.current.add(report.id);
       setBusy(new Set(acting.current));
       setFailed(null);
-      let failure: string | null = null;
       try {
         await resolveUserReport(server.origin, token, report.id, outcome);
         if (alive.current && outcome === UserReportOutcome.DEACTIVATE) {
@@ -99,25 +98,30 @@ export default function UserReports({ server }: { server: SavedServer }) {
       } catch (err) {
         if (!alive.current) return;
         const ended = err instanceof ConnectError && err.code === Code.Unauthenticated;
-        failure = ended
-          ? `Your sign-in to ${server.name} has ended.`
-          : unreached(err)
-            ? `Couldn't reach ${hostOf(server.origin)}.`
-            : errorText(err);
-        setFailed({ id: report.id, text: failure });
+        setFailed({
+          id: report.id,
+          text: ended
+            ? `Your sign-in to ${server.name} has ended.`
+            : unreached(err)
+              ? `Couldn't reach ${hostOf(server.origin)}.`
+              : errorText(err),
+        });
       }
-      const after = await refresh();
-      // A case another admin closed meanwhile leaves with its card, so
-      // the failure is said where it can still be read.
-      if (alive.current && failure && failureShownOn(report.id, after) === "notice") {
-        setFailed(null);
-        show(failure, false);
-      }
+      await refresh();
       acting.current.delete(report.id);
       if (alive.current) setBusy(new Set(acting.current));
     },
     [token, server.origin, server.name, refresh, show],
   );
+
+  // A failure whose card the list shown no longer holds (another admin
+  // closed the case meanwhile, whichever reload said so) is said in the
+  // notice instead, where it can still be read.
+  useEffect(() => {
+    if (!failed || !ready || failureShownOn(failed.id, ready) === "card") return;
+    setFailed(null);
+    show(failed.text, false);
+  }, [failed, ready, show]);
 
   const dismiss = useCallback((report: UserReport) => void act(report, UserReportOutcome.DISMISS), [act]);
 
