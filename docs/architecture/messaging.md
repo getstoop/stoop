@@ -2338,8 +2338,11 @@ screen yet.
   case (`LockOpenUserReport`), so it lands before a close or finds the
   case closed and opens a new one. It shares message reports' limit:
   ten an hour per person across both kinds, one bucket.
-- **The queue.** `ListUserReports` pages the server's open or closed
-  cases, newest first, without the cases about the caller. Each carries
+- **The queue.** `ListUserReports` pages the server's open cases, newest
+  opened first, or its closed cases, newest closed first (`closed_at`,
+  then id), so a case that opened long ago and closed today heads the
+  closed list; `before_id` pages in the same order, from that case's
+  own closing time. It leaves out the cases about the caller. Each carries
   the person as an admin needs them (name, avatar, member since, owner,
   admin, deactivated now), the filings, who closed it and how, and what
   came before about the same person in the last 90 days: their earlier

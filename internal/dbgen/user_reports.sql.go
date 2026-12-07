@@ -158,11 +158,18 @@ func (q *Queries) ListUserReportFilings(ctx context.Context, reportIds []string)
 
 const listUserReports = `-- name: ListUserReports :many
 WITH page AS (
-    SELECT id, subject_id, status, closed_by, closed_at, created_at FROM user_reports r
-    WHERE r.status = ANY($2::smallint[])
-      AND r.subject_id <> $3::uuid
-      AND ($4::uuid IS NULL OR r.id < $4::uuid)
-    ORDER BY r.id DESC
+    SELECT r.id, r.subject_id, r.status, r.closed_by, r.closed_at, r.created_at FROM user_reports r
+    -- The cursor case's closing time; none for an open one (paging by id
+    -- alone), and none for one swept since.
+    LEFT JOIN LATERAL (
+        SELECT c.closed_at FROM user_reports c WHERE c.id = $2::uuid
+    ) pivot ON true
+    WHERE r.status = ANY($3::smallint[])
+      AND r.subject_id <> $4::uuid
+      AND ($2::uuid IS NULL
+           OR (pivot.closed_at IS NULL AND r.id < $2::uuid)
+           OR (r.closed_at, r.id) < (pivot.closed_at, $2::uuid))
+    ORDER BY r.closed_at DESC NULLS LAST, r.id DESC
     LIMIT $5
 ), messages AS (
     SELECT m.author_id,
@@ -189,14 +196,14 @@ CROSS JOIN LATERAL (
       AND e.status <> 1 AND e.closed_at >= $1::timestamptz
 ) earlier
 LEFT JOIN messages ON messages.author_id = p.subject_id
-ORDER BY p.id DESC
+ORDER BY p.closed_at DESC NULLS LAST, p.id DESC
 `
 
 type ListUserReportsParams struct {
 	Since    time.Time
+	BeforeID *string
 	Statuses []int16
 	ViewerID string
-	BeforeID *string
 	Lim      int32
 }
 
@@ -214,19 +221,25 @@ type ListUserReportsRow struct {
 	MessagesOpen       int32
 }
 
-// ListUserReports is a page of the server's cases for an admin, newest
-// first, without the cases about the viewer, each with the counts of what
-// came before about the same person since the given time: their cases
-// that opened before this one and closed since, by outcome, and the
-// reports of their messages filed since, by where each case stands now.
-// No index leads message_reports with author_id: the table is small
-// (data.md), and it is read once for the page.
+// ListUserReports is a page of the server's cases for an admin, without
+// the cases about the viewer: open ones newest opened first, closed ones
+// newest closed first (closed_at, then id). before_id pages in the same
+// order, from the cursor case's own closed_at. An open case has no
+// closed_at, so one ORDER BY serves both lists. No index leads with
+// closed_at: closed cases are kept only 90 days.
+//
+// Each case comes with the counts of what came before about the same
+// person since the given time: their cases that opened before this one
+// and closed since, by outcome, and the reports of their messages filed
+// since, by where each case stands now. No index leads message_reports
+// with author_id: the table is small (data.md), and it is read once for
+// the page.
 func (q *Queries) ListUserReports(ctx context.Context, arg ListUserReportsParams) ([]ListUserReportsRow, error) {
 	rows, err := q.db.Query(ctx, listUserReports,
 		arg.Since,
+		arg.BeforeID,
 		arg.Statuses,
 		arg.ViewerID,
-		arg.BeforeID,
 		arg.Lim,
 	)
 	if err != nil {

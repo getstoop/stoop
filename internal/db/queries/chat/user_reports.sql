@@ -39,20 +39,33 @@ UPDATE user_reports SET status = sqlc.arg(status), closed_by = sqlc.arg(closed_b
 WHERE id = sqlc.arg(id) AND status = 1
 RETURNING *;
 
--- ListUserReports is a page of the server's cases for an admin, newest
--- first, without the cases about the viewer, each with the counts of what
--- came before about the same person since the given time: their cases
--- that opened before this one and closed since, by outcome, and the
--- reports of their messages filed since, by where each case stands now.
--- No index leads message_reports with author_id: the table is small
--- (data.md), and it is read once for the page.
+-- ListUserReports is a page of the server's cases for an admin, without
+-- the cases about the viewer: open ones newest opened first, closed ones
+-- newest closed first (closed_at, then id). before_id pages in the same
+-- order, from the cursor case's own closed_at. An open case has no
+-- closed_at, so one ORDER BY serves both lists. No index leads with
+-- closed_at: closed cases are kept only 90 days.
+--
+-- Each case comes with the counts of what came before about the same
+-- person since the given time: their cases that opened before this one
+-- and closed since, by outcome, and the reports of their messages filed
+-- since, by where each case stands now. No index leads message_reports
+-- with author_id: the table is small (data.md), and it is read once for
+-- the page.
 -- name: ListUserReports :many
 WITH page AS (
-    SELECT * FROM user_reports r
+    SELECT r.* FROM user_reports r
+    -- The cursor case's closing time; none for an open one (paging by id
+    -- alone), and none for one swept since.
+    LEFT JOIN LATERAL (
+        SELECT c.closed_at FROM user_reports c WHERE c.id = sqlc.narg(before_id)::uuid
+    ) pivot ON true
     WHERE r.status = ANY(sqlc.arg(statuses)::smallint[])
       AND r.subject_id <> sqlc.arg(viewer_id)::uuid
-      AND (sqlc.narg(before_id)::uuid IS NULL OR r.id < sqlc.narg(before_id)::uuid)
-    ORDER BY r.id DESC
+      AND (sqlc.narg(before_id)::uuid IS NULL
+           OR (pivot.closed_at IS NULL AND r.id < sqlc.narg(before_id)::uuid)
+           OR (r.closed_at, r.id) < (pivot.closed_at, sqlc.narg(before_id)::uuid))
+    ORDER BY r.closed_at DESC NULLS LAST, r.id DESC
     LIMIT sqlc.arg(lim)
 ), messages AS (
     SELECT m.author_id,
@@ -79,7 +92,7 @@ CROSS JOIN LATERAL (
       AND e.status <> 1 AND e.closed_at >= sqlc.arg(since)::timestamptz
 ) earlier
 LEFT JOIN messages ON messages.author_id = p.subject_id
-ORDER BY p.id DESC;
+ORDER BY p.closed_at DESC NULLS LAST, p.id DESC;
 
 -- name: ListUserReportFilings :many
 SELECT * FROM user_report_filings
