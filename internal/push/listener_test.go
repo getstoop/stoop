@@ -251,3 +251,45 @@ func TestReportRules(t *testing.T) {
 		})
 	}
 }
+
+// A person report goes by the same rules: pushed to a device that lists
+// its kind, held by do not disturb, a connected socket and use on another
+// device, and sent nothing where the kind is not listed (an app from
+// before person reports).
+func TestUserReportRules(t *testing.T) {
+	wantsUserReports := func(bench *rig) {
+		bench.updateKinds(t, chatv1.ActivityKind_ACTIVITY_KIND_MENTION, chatv1.ActivityKind_ACTIVITY_KIND_USER_REPORT)
+	}
+	cases := []struct {
+		name   string
+		edit   func(*rig)
+		queued int
+	}{
+		{"wanted", wantsUserReports, 1},
+		{"do not disturb", func(bench *rig) { wantsUserReports(bench); bench.accounts.dnd = true }, 0},
+		{"connected", func(bench *rig) { wantsUserReports(bench); bench.sockets.connected[bench.sessionID] = true }, 0},
+		{"active elsewhere", func(bench *rig) { wantsUserReports(bench); bench.sockets.active["session:laptop"] = bench.user }, 0},
+		{"kind not listed", func(bench *rig) {
+			bench.updateKinds(t, chatv1.ActivityKind_ACTIVITY_KIND_MENTION, chatv1.ActivityKind_ACTIVITY_KIND_REPORT)
+		}, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bench := newRig(t)
+			tc.edit(bench)
+			if err := bench.svc.itemHeard(context.Background(), bench.user, userReport()); err != nil {
+				t.Fatal(err)
+			}
+			queued := bench.jobs.taken()
+			if len(queued) != tc.queued {
+				t.Fatalf("%d deliveries queued, want %d", len(queued), tc.queued)
+			}
+			if tc.queued == 1 {
+				facts := queued[0].Item
+				if facts.Kind != 6 || facts.SpaceID != "" || facts.ChannelID != "" || facts.MessageID != "" || facts.ThreadRootID != "" {
+					t.Errorf("item facts = %+v", facts)
+				}
+			}
+		})
+	}
+}
