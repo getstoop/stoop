@@ -741,8 +741,8 @@ type UserReport struct {
 	ClosedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
 	// When the case opened.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// Earlier cases about the same person that closed in the last 90 days,
-	// by outcome. This case is not counted.
+	// Earlier cases about the same person (opened before this one) that
+	// closed in the last 90 days, by outcome.
 	EarlierDeactivatedCount int32 `protobuf:"varint,8,opt,name=earlier_deactivated_count,json=earlierDeactivatedCount,proto3" json:"earlier_deactivated_count,omitempty"`
 	EarlierDismissedCount   int32 `protobuf:"varint,9,opt,name=earlier_dismissed_count,json=earlierDismissedCount,proto3" json:"earlier_dismissed_count,omitempty"`
 	// The person's messages reported in the last 90 days (one per case,
