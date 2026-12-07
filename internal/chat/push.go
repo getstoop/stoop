@@ -49,8 +49,10 @@ func (s *Service) PendingActivity(ctx context.Context, userID, itemID string) (*
 	if err != nil {
 		return nil, fmt.Errorf("resolve recipient: %w", err)
 	}
+	recipient := people[userID]
 	row, err := s.q.GetPendingActivityItem(ctx, dbgen.GetPendingActivityItemParams{
-		ID: itemID, UserID: userID, ReadsReports: true, ServerAdmin: people[userID].InstanceAdmin,
+		ID: itemID, UserID: userID, ReadsReports: true, ServerAdmin: recipient.InstanceAdmin,
+		ReadsUserReports: recipient.InstanceAdmin && !recipient.Deactivated,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -59,8 +61,9 @@ func (s *Service) PendingActivity(ctx context.Context, userID, itemID string) (*
 		return nil, fmt.Errorf("get activity item: %w", err)
 	}
 	// A report keeps its own copy of the message, so it is pending for
-	// as long as it exists.
-	if row.Muted || (row.MessageContent == nil && row.ActivityItem.ReportID == nil) {
+	// as long as it exists; a person report has no message at all, so the
+	// same holds.
+	if row.Muted || (row.MessageContent == nil && row.ActivityItem.ReportID == nil && row.ActivityItem.UserReportID == nil) {
 		return nil, nil
 	}
 	items, err := s.renderActivity(ctx, []dbgen.ListActivityRow{dbgen.ListActivityRow(row)})

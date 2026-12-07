@@ -39,9 +39,14 @@ func (q *Queries) AddUserReportFiling(ctx context.Context, arg AddUserReportFili
 }
 
 const closeUserReport = `-- name: CloseUserReport :one
-UPDATE user_reports SET status = $1, closed_by = $2::uuid, closed_at = now()
-WHERE id = $3 AND status = 1
-RETURNING id, subject_id, status, closed_by, closed_at, created_at
+WITH closed AS (
+    UPDATE user_reports r SET status = $1, closed_by = $2::uuid, closed_at = now()
+    WHERE r.id = $3 AND r.status = 1
+    RETURNING r.id, r.subject_id, r.status, r.closed_by, r.closed_at, r.created_at
+), told AS (
+    DELETE FROM activity_items a WHERE a.user_report_id IN (SELECT closed.id FROM closed)
+)
+SELECT id, subject_id, status, closed_by, closed_at, created_at FROM closed
 `
 
 type CloseUserReportParams struct {
@@ -50,11 +55,22 @@ type CloseUserReportParams struct {
 	ID       string
 }
 
-// CloseUserReport closes an open case with the given outcome. No row
-// means it was closed already.
-func (q *Queries) CloseUserReport(ctx context.Context, arg CloseUserReportParams) (UserReport, error) {
+type CloseUserReportRow struct {
+	ID        string
+	SubjectID string
+	Status    int16
+	ClosedBy  *string
+	ClosedAt  *time.Time
+	CreatedAt time.Time
+}
+
+// CloseUserReport closes an open case with the given outcome, and
+// deletes every admin's activity item for it in the same statement, so
+// no path closes a case and leaves an item pointing at it. No row means
+// it was closed already.
+func (q *Queries) CloseUserReport(ctx context.Context, arg CloseUserReportParams) (CloseUserReportRow, error) {
 	row := q.db.QueryRow(ctx, closeUserReport, arg.Status, arg.ClosedBy, arg.ID)
-	var i UserReport
+	var i CloseUserReportRow
 	err := row.Scan(
 		&i.ID,
 		&i.SubjectID,

@@ -185,7 +185,8 @@ const adminRoute = createRoute({
   // ?tab=accounts (the account list) / ?tab=spaces (every space on the
   // server) / ?tab=hosting (how people reach the server) / ?tab=login
   // (sign-in providers) / ?tab=storage (uploads) / ?tab=previews (link
-  // previews) / ?tab=diagnostics (health and load).
+  // previews) / ?tab=diagnostics (health and load) / ?tab=reports (cases
+  // about people).
   validateSearch: (
     search: Record<string, unknown>,
   ): {
@@ -198,7 +199,8 @@ const adminRoute = createRoute({
       | "storage"
       | "integrations"
       | "previews"
-      | "diagnostics";
+      | "diagnostics"
+      | "reports";
   } => ({
     tab:
       search.tab === "accounts" ||
@@ -209,7 +211,8 @@ const adminRoute = createRoute({
       search.tab === "storage" ||
       search.tab === "integrations" ||
       search.tab === "previews" ||
-      search.tab === "diagnostics"
+      search.tab === "diagnostics" ||
+      search.tab === "reports"
         ? search.tab
         : undefined,
   }),
