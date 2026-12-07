@@ -2307,12 +2307,112 @@ as the fifth kind, `report` (`report_activity.go`,
   which space, never the message's text
   ([push-payload.md](push-payload.md)).
 
+A report of a person reaches the server's admins the same way, as the
+sixth kind, `user_report` (`user_report_activity.go`,
+`ActivityKind.USER_REPORT`). It follows the rules above, with these
+differences:
+
+- **What the item is.** One row per open case per admin, pointing at the
+  case (`user_report_id`) and nothing else: no space, channel or message,
+  and no preview. Its actor is the latest person to report. It never
+  names the person reported, so their name never reaches a device's
+  notification store; the admin opens Reports to see whom.
+- **Who gets one.** `UserReportAdmins`, the same people
+  `UserReportsChanged` goes to (every active server admin), less the
+  person filing and less the person reported. Written in the filing's
+  transaction, which holds the case row.
+- **Refresh and close** as above: a later filing by someone else
+  refreshes an unread item under the same id with no event, and
+  `CloseUserReport` deletes the items in the statement that closes the
+  case (dismissed or deactivated). The foreign key takes them when the
+  case goes (the retention sweep, the account deleted). Blocks leave it,
+  and it is never muted.
+- **Only an admin is shown it.** The feed, its count and what push asks
+  admit a person report item only while its holder is a server admin and
+  the credential covers `instance.users.manage`, as `ListUserReports`
+  requires. An admin who steps down stops seeing theirs; nothing deletes
+  them.
+- **How clients keep up.** Clients fetch the feed again on
+  `UserReportsChanged`. Web shows the row as "reported a person", with
+  the server's name and Reports, and opens the server admin's Reports.
+- **Push** carries the reporter alone: the device titles it "{reporter}
+  reported a person" and names the server itself
+  ([push-payload.md](push-payload.md)).
+- **Known and accepted.** A mobile app from before this kind shows it as
+  a row that does nothing.
+
+### Person reports
+
+A person reports another person, from that person's profile, to the
+server's admins (the holders of `instance.users.manage`, not a space's
+moderators), who deactivate the account or dismiss the report. The code
+is `internal/chat/user_reports.go` and `queries/chat/user_reports.sql`
+([permissions.md](permissions.md#person-reports) has who sees what).
+
+Built: the server side, and each admin's Activity item, push and web
+Activity row ([Report activity](#report-activity)). No web or mobile
+screen to report or review yet.
+
+- **One case per person at a time.** `user_reports` is the case and
+  `user_report_filings` one row per person who reported them in it
+  ([data.md](data.md#chat)). A partial unique index allows one *open*
+  case per person; a second person's report joins it, and a report after
+  the case closed opens a new one. Nothing is copied: the case points at
+  the account.
+- **Reporting.** `ReportUser` takes a user id, a reason from the same
+  list of five and a note of up to 500 characters, checked as
+  `ReportMessage` checks them. Any signed-in person may report anyone
+  whose profile they can open: blocks and shared spaces play no part.
+  Refused for the caller themselves and for a bot (`FailedPrecondition`),
+  for a bot's own token (`PermissionDenied`), and for an unknown or
+  deleted account (`NotFound`). An account already deactivated is
+  answered as any other and nothing is written, so the caller does not
+  learn its state. The same person reporting again while the case is
+  open succeeds and changes nothing, and the answer never says whether
+  anyone else reported them. A filing that joins a case locks the open
+  case (`LockOpenUserReport`), so it lands before a close or finds the
+  case closed and opens a new one. It shares message reports' limit:
+  ten an hour per person across both kinds, one bucket.
+- **The queue.** `ListUserReports` pages the server's open or closed
+  cases, newest first, without the cases about the caller. Each carries
+  the person as an admin needs them (name, avatar, member since, owner,
+  admin, deactivated now), the filings, who closed it and how, and what
+  came before about the same person in the last 90 days: their earlier
+  cases (opened before this one) closed in that time, by outcome, and the
+  reports of their messages filed in that time, across every space, by
+  where each stands. One query for the page.
+- **Closing.** `ResolveUserReport` locks the case and reads it. On an
+  open case, dismiss closes it; deactivate deactivates the account first,
+  through chat's `AccountDeactivator` port, which is auth's own
+  `SetAccountActive` with every refusal it makes (the owner, the last
+  active admin), and then closes the case, in the transaction that holds
+  the lock. A refusal is returned and the case stays open. An account
+  deactivated already (from the Accounts page, or by a try whose close
+  failed) is left as it is. On a closed case, the outcome it closed with
+  succeeds and changes nothing; the other answers `FailedPrecondition`
+  ("another admin already closed this report") and changes nothing, so
+  an admin on a stale view never deactivates on the strength of a
+  dismissed case. Two admins at once take turns on the lock, and the
+  second gets one of those answers. An admin may close a case they filed.
+  A case whose account is deactivated from the Accounts page stays open
+  and says so (`subject.deactivated`); nothing closes it by itself.
+- **Realtime.** `UserReportsChanged` carries nothing, to the own topic
+  of each active server admin (`ServerAdmins.ActiveAdminIDs`, less the
+  person the case is about) when a case opens, gains a filing or closes,
+  and when account deletion takes cases with it
+  ([realtime.md](realtime.md#serverevent)). Published after the commit,
+  never for a call that changed nothing. Hooks never hear it.
+- **Account deletion** deletes the filings the person made (their cases
+  stay, perhaps with no filing left) and every case about them, open or
+  closed (`RemovePerson`). A deleted account is never reported.
+
 ### Report retention
 
 A closed case is deleted 90 days after it closed, with its filings, by
 the `sweep_reports` job, hourly ([runtime.md](runtime.md#background-work)).
-The period is fixed. An open case is never swept, however long it
-waits.
+The same holds for a closed [person report](#person-reports), in the
+same job. The period is fixed. An open case is never swept, however long
+it waits.
 
 A case also must not keep a message past the server's
 [message retention](#message-retention). When that sweep hard-deletes a

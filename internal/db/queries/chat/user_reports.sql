@@ -26,6 +26,12 @@ ON CONFLICT (report_id, reporter_id) DO NOTHING;
 -- name: GetUserReport :one
 SELECT * FROM user_reports WHERE id = $1;
 
+-- LockUserReport is a case, locked until the end of the transaction:
+-- closing one reads where it stands and writes the outcome under the
+-- lock, so two admins acting at once take turns.
+-- name: LockUserReport :one
+SELECT * FROM user_reports WHERE id = $1 FOR UPDATE;
+
 -- CloseUserReport closes an open case with the given outcome, and
 -- deletes every admin's activity item for it in the same statement, so
 -- no path closes a case and leaves an item pointing at it. No row means

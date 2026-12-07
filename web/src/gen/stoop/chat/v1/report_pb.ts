@@ -321,8 +321,8 @@ export type UserReport = Message<"stoop.chat.v1.UserReport"> & {
   createdAt?: Timestamp | undefined;
 
   /**
-   * Earlier cases about the same person that closed in the last 90 days,
-   * by outcome. This case is not counted.
+   * Earlier cases about the same person (opened before this one) that
+   * closed in the last 90 days, by outcome.
    *
    * @generated from field: int32 earlier_deactivated_count = 8;
    */

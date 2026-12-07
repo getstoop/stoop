@@ -90,6 +90,11 @@ Grouped by what they touch rather than declaration order:
   hour), `ListMessageReports` and `ResolveMessageReport` (remove the
   message or dismiss the report; both need `messages.moderate` on the
   space). See [messaging.md](messaging.md#reports).
+  `ReportUser` (any signed-in person, not a bot; `preferences.manage`;
+  the same ten an hour, shared), `ListUserReports` and
+  `ResolveUserReport` (deactivate the account or dismiss the report;
+  both need `instance.users.manage`). See
+  [messaging.md](messaging.md#person-reports).
 - **Direct messages** — `OpenDirectMessage`, `ListDirectMessages`,
   `ListDirectMessageCandidates`, `SetDirectMessageClosed`
 - **Attention** — `MarkChannelRead`, `ListActivity`,

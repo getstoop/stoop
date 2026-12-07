@@ -1,7 +1,8 @@
 # Push: what is sent, and the payload a device decrypts
 
 The server sends each activity item (a mention, a reply, a direct message,
-a thread reply, a report of a message to a moderator) to the recipient's
+a thread reply, a report of a message to a moderator, a report of a person
+to a server admin) to the recipient's
 registered devices as a Web Push message. This document is the contract a device's decryption is written
 against: the payload's fields, the headers the push service is given, and
 when nothing is sent. The code is `internal/push` (`listener.go`,
@@ -28,9 +29,10 @@ check first, when:
 and drops one device when:
 
 4. the device's subscription does **not want the kind** (`kinds`). A
-   report (`5`) has no switch on the device, and is still sent only to
-   a subscription that lists it, so an app from before reports, which
-   never lists it, is never sent a payload it cannot read;
+   report (`5`) or a person report (`6`) has no switch on the device,
+   and is still sent only to a subscription that lists it, so an app
+   from before that kind, which never lists it, is never sent a payload
+   it cannot read;
 5. the device's session has a **live socket** now
    (`Gateway.SessionConnected`; a silently dead socket reads as open for
    up to about 40 seconds, and an item in that window is not pushed);
@@ -67,7 +69,8 @@ when:
    blocks its author or loses a private channel (chat deletes their
    items there), and when the channel is deleted. A report's item is
    gone once its case closes, is not pending once its holder stops
-   moderating the space, and is otherwise pending for as long as it
+   moderating the space (a person report's, once its holder stops being
+   a server admin), and is otherwise pending for as long as it
    exists, never muted. A direct message's or
    thread reply's entry is refreshed under a new id by the next message,
    so an older delivery retried after the newer one sends nothing and
@@ -112,16 +115,16 @@ does not know, and refuse a `v` it does not know.
 | `v` | integer | The payload version: `1`. Raised only for a change a version 1 reader would misread. |
 | `serverId` | string | The device's own name for this server: the `local_server_id` it registered with. Never empty. |
 | `itemId` | string | The activity item's id (a UUID). Never empty. |
-| `kind` | integer | `chat.v1.ActivityKind`: `1` mention, `2` reply, `3` direct message, `4` thread reply, `5` report. |
-| `spaceId` | string | The space; `""` for a direct message. |
-| `channelId` | string | The channel or conversation. `""` for a report, never otherwise. |
-| `threadRootId` | string | The thread the message is in; `""` when it is in no thread, and for a report. |
-| `messageId` | string | The message. `""` for a report, never otherwise. |
+| `kind` | integer | `chat.v1.ActivityKind`: `1` mention, `2` reply, `3` direct message, `4` thread reply, `5` report, `6` person report. |
+| `spaceId` | string | The space; `""` for a direct message and for a person report. |
+| `channelId` | string | The channel or conversation. `""` for a report and a person report, never otherwise. |
+| `threadRootId` | string | The thread the message is in; `""` when it is in no thread, and for either report. |
+| `messageId` | string | The message. `""` for a report and a person report, never otherwise. |
 | `actorName` | string | Who did it: their display name, else their username, read when the job ran. An account the server cannot find reads as `unknown`; `""` only when neither name is set. |
-| `preview` | string | The message excerpt as the Activity feed shows it when the job ran (an edit since is in it, mentions under each person's current name), at most 140 characters as chat makes it (an attachment's name, or a clip's kind and length, when there is no text, "Poll: " and the question for a poll); may be `""`. Always `""` for a report: the reported message's text is never pushed, though the feed's item previews it. |
+| `preview` | string | The message excerpt as the Activity feed shows it when the job ran (an edit since is in it, mentions under each person's current name), at most 140 characters as chat makes it (an attachment's name, or a clip's kind and length, when there is no text, "Poll: " and the question for a poll); may be `""`. Always `""` for a report: the reported message's text is never pushed, though the feed's item previews it. Always `""` for a person report. |
 | `previewCut` | boolean | `true` when the server shortened `preview` further to fit the limit below. |
-| `spaceName` | string | The space's name; `""` for a direct message. |
-| `channelName` | string | The channel's name, without `#`; `""` for a direct message and for a report. |
+| `spaceName` | string | The space's name; `""` for a direct message and for a person report. |
+| `channelName` | string | The channel's name, without `#`; `""` for a direct message and for either report. |
 | `waiting` | integer | The recipient's total on this server, what the app's icon counts for it (`alertingTotal`: alerts over every space plus one per open, unmuted conversation with unread messages), read when the job ran. |
 
 The first seven of these, less `v`, are the app's `NotificationData`
@@ -135,7 +138,8 @@ A report's payload has no `channelId` and no `messageId`, which a reader
 written before reports refuses as unreadable (iOS shows its plain
 "unreadable" notification, Android shows nothing). It is not sent one:
 rule 4 above holds it to subscriptions that list kind `5`, which only
-an app that reads it does.
+an app that reads it does. A person report's payload has no space either,
+and is held to subscriptions that list kind `6` the same way.
 
 **The limit.** The payload is at most `webpush.MaxPayloadBytes` (2559)
 bytes. When the whole would be longer, `preview` alone is cut: as many
@@ -176,6 +180,16 @@ which a later report of the same message does not change.
 
 ```json
 {"v":1,"serverId":"k3x9pq","itemId":"0193a5b2-7c1e-7000-8000-000000000005","kind":5,"spaceId":"0193a5b2-7c1e-7000-8000-0000000000a1","channelId":"","threadRootId":"","messageId":"","actorName":"Bea Marsh","preview":"","previewCut":false,"spaceName":"The Stoop","channelName":"","waiting":3}
+```
+
+A person report (`testdata/payload-user-report.json`): who reported and
+nothing else, no space, no names, no text, and never whom. The device
+titles it "{actorName} reported a person" and uses its own name for the
+server as the body. `actorName` is the newest person to report; the
+collapse key is its own `itemId`.
+
+```json
+{"v":1,"serverId":"k3x9pq","itemId":"0193a5b2-7c1e-7000-8000-000000000006","kind":6,"spaceId":"","channelId":"","threadRootId":"","messageId":"","actorName":"Bea Marsh","preview":"","previewCut":false,"spaceName":"","channelName":"","waiting":3}
 ```
 
 A reply whose preview was cut, from an actor with no name known
