@@ -1,4 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import type { BlockedIds } from "@stoop/core/blocks";
 import { shownPreviews } from "@stoop/core/linkPreviews";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { memo, useContext } from "react";
@@ -11,6 +12,7 @@ import LinkPreviews from "../../components/LinkPreviews";
 import { LinkPreviewsContext } from "../../components/LinkPreviews/context";
 import MessageBody from "../../components/MessageBody";
 import { type Theme, tokens, useTheme } from "../../theme";
+import BlockedTag from "./BlockedTag";
 import { messageTime } from "./messageTime";
 import Reactions from "./Reactions";
 import ThreadLine from "./ThreadLine";
@@ -53,7 +55,10 @@ const GAP = 10;
 // pinned-marker eyebrow does, in the muted small style of the reply
 // line; not on the card, which is for acting on the message. The row
 // is not one element to a screen reader, so that line is what it hears
-// first, as the words say.
+// first, as the words say. A message by someone the reader blocked,
+// once they opened it (`opened`; BlockedMessage is its placeholder),
+// says "Blocked" after its time (BlockedTag); the thread's line leaves
+// out the faces of the people blocked (`blocked`).
 export default memo(function MessageRow({
   message,
   continued,
@@ -68,6 +73,8 @@ export default memo(function MessageRow({
   onOpenOrigin,
   onReact,
   alsoSentTo,
+  opened = false,
+  blocked,
 }: {
   message: Message;
   continued: boolean;
@@ -84,13 +91,23 @@ export default memo(function MessageRow({
   onReact?: (message: Message, emoji: string) => void;
   // In its thread, a reply also sent to the channel: "#general".
   alsoSentTo?: string;
+  // By someone the reader blocked, and opened by the reader.
+  opened?: boolean;
+  // The people the reader blocked, for the thread line's faces.
+  blocked?: BlockedIds;
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
   const previews = useContext(LinkPreviewsContext);
   const thread =
     !card && onOpenThread && message.thread && message.thread.replyCount > 0 ? (
-      <ThreadLine thread={message.thread} origin={origin} token={token} onPress={() => onOpenThread(message)} />
+      <ThreadLine
+        thread={message.thread}
+        origin={origin}
+        token={token}
+        blocked={blocked}
+        onPress={() => onOpenThread(message)}
+      />
     ) : null;
 
   if (message.deleted) {
@@ -210,6 +227,7 @@ export default memo(function MessageRow({
                 {author?.deleted && <Text style={styles.muted}> (deleted)</Text>}
               </Text>
               {created && <Text style={styles.time}>{messageTime(created, card || withDay)}</Text>}
+              {opened && !card && <BlockedTag />}
             </View>
             {body}
           </View>

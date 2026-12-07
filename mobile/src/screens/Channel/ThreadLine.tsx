@@ -1,4 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { type BlockedIds, unblockedFaces } from "@stoop/core/blocks";
 import { shortDateTime } from "@stoop/core/dates";
 import type { ThreadSummary } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -10,16 +11,20 @@ const FACE = 22;
 
 // The line under a root that has replies, as the server summarises them:
 // the two who replied last, how many replies, how many are new to the
-// reader, and when the last came. One press opens the thread.
+// reader, and when the last came. One press opens the thread. Nobody the
+// reader blocked is among the faces (`blocked`, core/blocks
+// unblockedFaces); the count of replies is the server's all the same.
 export default function ThreadLine({
   thread,
   origin,
   token,
+  blocked,
   onPress,
 }: {
   thread: ThreadSummary;
   origin: string;
   token: string;
+  blocked?: BlockedIds;
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -27,6 +32,7 @@ export default function ThreadLine({
   const count = `${thread.replyCount} ${thread.replyCount === 1 ? "reply" : "replies"}`;
   const unread = thread.unreadCount;
   const last = thread.lastReplyAt ? timestampDate(thread.lastReplyAt) : undefined;
+  const faces = (blocked ? unblockedFaces(thread.recentAuthors, blocked) : thread.recentAuthors).slice(0, 2);
   return (
     <Pressable
       accessibilityRole="button"
@@ -34,19 +40,21 @@ export default function ThreadLine({
       onPress={onPress}
       style={({ pressed }) => [styles.line, pressed && styles.pressed]}
     >
-      <View style={styles.faces}>
-        {thread.recentAuthors.slice(0, 2).map((author, index) => (
-          <Avatar
-            key={author.id}
-            name={authorName(author)}
-            fileId={author.avatarFileId}
-            origin={origin}
-            token={token}
-            size={FACE}
-            style={[styles.face, index > 0 && styles.overlap]}
-          />
-        ))}
-      </View>
+      {faces.length > 0 && (
+        <View style={styles.faces}>
+          {faces.map((author, index) => (
+            <Avatar
+              key={author.id}
+              name={authorName(author)}
+              fileId={author.avatarFileId}
+              origin={origin}
+              token={token}
+              size={FACE}
+              style={[styles.face, index > 0 && styles.overlap]}
+            />
+          ))}
+        </View>
+      )}
       <Text style={styles.count}>{count}</Text>
       {unread > 0 && (
         <View style={styles.badge}>

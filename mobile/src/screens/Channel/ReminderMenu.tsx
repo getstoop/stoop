@@ -3,7 +3,7 @@ import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { Alert, Pressable, StyleSheet, Text } from "react-native";
-import { CopyIcon, TrashIcon } from "../../components/Icons";
+import { BlockIcon, CopyIcon, TrashIcon } from "../../components/Icons";
 import Sheet from "../../components/Sheet";
 import { type Theme, tokens, useTheme } from "../../theme";
 import ReminderRow from "./ReminderRow";
@@ -15,16 +15,20 @@ import ReminderRow from "./ReminderRow";
 // and Delete where the screen gives it (onDelete: the person who set it,
 // and a moderator in a space, core/reminders mayDeleteReminder), which
 // asks first, in web's words. Nothing else: a reminder takes no
-// reaction, reply, thread, quote, edit or pin.
+// reaction, reply, thread, quote, edit or pin. But Hide message, between
+// the two, on one set by someone the reader blocked that they opened
+// (onHide), which puts its placeholder back (BlockedMessage).
 export default function ReminderMenu({
   message,
   myUserId,
   onDelete,
+  onHide,
   onClose,
 }: {
   message: Message;
   myUserId: string;
   onDelete?: () => void;
+  onHide?: () => void;
   onClose: () => void;
 }) {
   const theme = useTheme();
@@ -54,6 +58,22 @@ export default function ReminderMenu({
             <CopyIcon color={theme.textMuted} />
             <Text style={styles.label}>Copy text</Text>
           </Pressable>
+          {onHide && (
+            <Pressable
+              accessibilityRole="menuitem"
+              accessibilityLabel="Hide message"
+              testID="reminder-menu-hide"
+              onPress={() => {
+                if (closing()) return;
+                onHide();
+                dismiss();
+              }}
+              style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+            >
+              <BlockIcon color={theme.textMuted} />
+              <Text style={styles.label}>Hide message</Text>
+            </Pressable>
+          )}
           {onDelete && (
             <Pressable
               accessibilityRole="menuitem"

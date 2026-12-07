@@ -1,5 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
+import { type BlockedIds, blockView } from "./blocks";
 import { dayLabel, sameDay } from "./dates";
 import { isPollRow } from "./polls";
 import { isReminderRow } from "./reminders";
@@ -75,18 +76,74 @@ export const continues = (
 // as it was on opening (null for no "New" line). The
 // mobile app's channel screen draws these; web's list has a form of its
 // own with a thread's rules (routes/Channel/MessageList/items.ts).
+//
+// A message, poll or delivered reminder by someone the reader blocked
+// (core/blocks.ts) is a "blocked" row, a placeholder: one for each,
+// never run together, under a key of its own so that a list does not
+// take the row opened for the placeholder grown. Once the reader opened
+// it (its id is in `opened`) it is its own kind again with `opened` set,
+// and never continues the row before. The day lines and the "New" line
+// go where they would with nobody blocked.
 export type GroupedRow =
-  | { kind: "message"; key: string; message: Message; continued: boolean }
-  | { kind: "poll"; key: string; message: Message }
-  | { kind: "reminder"; key: string; message: Message }
+  | {
+      kind: "message";
+      key: string;
+      message: Message;
+      continued: boolean;
+      opened?: true;
+    }
+  | { kind: "poll"; key: string; message: Message; opened?: true }
+  | { kind: "reminder"; key: string; message: Message; opened?: true }
   | { kind: "system"; key: string; message: Message }
+  | { kind: "blocked"; key: string; message: Message }
   | { kind: "day" | "new"; key: string; label: string };
+
+const NOBODY: ReadonlySet<string> = new Set();
+
+// The row a message is drawn as, apart from the lines above it.
+// `continued` is asked only where a message's own row is drawn. A
+// thread draws every reply as a message: none there is a system row.
+function messageRow(
+  message: Message,
+  continued: () => boolean,
+  inThread: boolean,
+  blocked: BlockedIds,
+  opened: ReadonlySet<string>,
+): GroupedRow {
+  const view = blockView(message, blocked, opened);
+  if (view === "hidden")
+    return { kind: "blocked", key: `blocked-${message.id}`, message };
+  const mark = view === "opened" ? { opened: true as const } : {};
+  if (!inThread) {
+    // A poll is a system message on the wire but a card under its
+    // author on screen (core/polls), so it is asked about first.
+    if (isPollRow(message))
+      return { kind: "poll", key: message.id, message, ...mark };
+    if (isReminderRow(message))
+      return { kind: "reminder", key: message.id, message, ...mark };
+    if (isSystemRow(message))
+      return { kind: "system", key: message.id, message };
+  }
+  return {
+    kind: "message",
+    key: message.id,
+    message,
+    // An opened row never runs on. Nor does the row after a placeholder:
+    // its author is someone else, or it is a placeholder or opened too.
+    continued: view !== "opened" && continued(),
+    ...mark,
+  };
+}
 
 export function groupedRows(
   messages: Message[],
   newAfter: string | null,
   myUserId: string,
   now: Date = new Date(),
+  // The people the reader blocked, and the ids of the rows of theirs the
+  // reader opened: nobody and none unless given.
+  blocked: BlockedIds = NOBODY,
+  opened: ReadonlySet<string> = NOBODY,
 ): GroupedRow[] {
   const firstNew = firstNewMessageId(messages, newAfter, myUserId);
   const rows: GroupedRow[] = [];
@@ -107,20 +164,13 @@ export function groupedRows(
       rows.push({ kind: "day", key: `day-${message.id}`, label: day });
     }
     rows.push(
-      // A poll is a system message on the wire but a card under its
-      // author on screen (core/polls), so it is asked about first.
-      isPollRow(message)
-        ? { kind: "poll", key: message.id, message }
-        : isReminderRow(message)
-          ? { kind: "reminder", key: message.id, message }
-          : isSystemRow(message)
-            ? { kind: "system", key: message.id, message }
-            : {
-                kind: "message",
-                key: message.id,
-                message,
-                continued: continues(message, previous, firstNew, false),
-              },
+      messageRow(
+        message,
+        () => continues(message, previous, firstNew, false),
+        false,
+        blocked,
+        opened,
+      ),
     );
   });
   return rows;
@@ -144,21 +194,27 @@ export function firstUnreadReplyId(
 
 // A thread's replies for a list, oldest first, by a thread's rules: no
 // day lines (each reply's time carries its day), and the "New" line above
-// firstNewId.
+// firstNewId. A reply by someone blocked is a placeholder until opened,
+// as in the channel (`blocked`, `opened`: nobody and none unless given).
 export function threadRows(
   replies: Message[],
   firstNewId: string | undefined,
+  blocked: BlockedIds = NOBODY,
+  opened: ReadonlySet<string> = NOBODY,
 ): GroupedRow[] {
   const rows: GroupedRow[] = [];
   replies.forEach((reply, index) => {
     if (reply.id === firstNewId)
       rows.push({ kind: "new", key: `new-${reply.id}`, label: "New" });
-    rows.push({
-      kind: "message",
-      key: reply.id,
-      message: reply,
-      continued: continues(reply, replies[index - 1], firstNewId, true),
-    });
+    rows.push(
+      messageRow(
+        reply,
+        () => continues(reply, replies[index - 1], firstNewId, true),
+        true,
+        blocked,
+        opened,
+      ),
+    );
   });
   return rows;
 }

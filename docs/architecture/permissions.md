@@ -395,9 +395,13 @@ blocked person cannot tell:
   the `["blocked"]` query.
 
 Read markers, unread counts and bolding are untouched, and so are search
-results, pins, quotes of their messages, their reactions and voice. The
-mobile app does not hide them yet; `core/blocks.ts` is shared so that it
-can by the same rule.
+results, pins, quotes of their messages, their reactions and voice.
+
+The mobile app hides them by the same rule (`core/blocks.ts`), from the
+block list it holds per server, on its channel and thread screens: the
+placeholder is a row kind of `core/grouping.ts`, **Show** is the whole
+placeholder, and **Hide message** is in the opened row's long-press
+menu (`mobile/README.md` → Screens and routes).
 
 ## Where destructive actions live in the UI
 
