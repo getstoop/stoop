@@ -281,3 +281,37 @@
 .reports-failed .error {
   margin: 0;
 }
+
+/* ---- The admins' queue of reports about people: Server admin → Reports
+   (routes/Admin/UserReportsSection/). It reuses the cards above. ---- */
+
+.user-report-who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.user-report-earlier p {
+  margin: 0;
+  font-size: var(--text-ui);
+}
+
+.user-report-person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.user-report-reactivate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.user-report-reactivate .error {
+  flex-basis: 100%;
+  margin: 0;
+}

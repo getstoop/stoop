@@ -658,6 +658,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // case deletes it, neither with an event of its own.
       refetchMatching(queryClient, ["activity"]);
       break;
+    case "userReportsChanged":
+      refetchMatching(queryClient, ["user-reports"]);
+      break;
     case "spaceDeleted": {
       const id = payload.value.spaceId;
       queryClient.setQueryData<Space[]>(["spaces"], (old) =>

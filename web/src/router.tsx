@@ -182,7 +182,8 @@ const adminRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin",
   component: AdminPage,
-  // ?tab=accounts (the account list) / ?tab=spaces (every space on the
+  // ?tab=accounts (the account list) / ?tab=reports (reports about
+  // people) / ?tab=spaces (every space on the
   // server) / ?tab=hosting (how people reach the server) / ?tab=login
   // (sign-in providers) / ?tab=storage (uploads) / ?tab=previews (link
   // previews) / ?tab=diagnostics (health and load).
@@ -191,6 +192,7 @@ const adminRoute = createRoute({
   ): {
     tab?:
       | "accounts"
+      | "reports"
       | "spaces"
       | "hosting"
       | "login"
@@ -202,6 +204,7 @@ const adminRoute = createRoute({
   } => ({
     tab:
       search.tab === "accounts" ||
+      search.tab === "reports" ||
       search.tab === "spaces" ||
       search.tab === "hosting" ||
       search.tab === "login" ||

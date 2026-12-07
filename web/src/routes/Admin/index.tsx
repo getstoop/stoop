@@ -1,7 +1,14 @@
 import { Link, Navigate, useSearch } from "@tanstack/react-router";
-import { useDiagHealthOnce, useMe, useMyPermissions } from "../../api/queries";
+import {
+  useDiagHealthOnce,
+  useInstanceStatus,
+  useMe,
+  useMyPermissions,
+} from "../../api/queries";
+import { useOpenUserReports } from "../../api/userReports";
 import { MenuButton } from "../../components/MenuButton";
 import { SettingsFrame } from "../../components/SettingsFrame";
+import { badgeCount } from "../../core/unreads";
 import { Permission } from "../../gen/stoop/access/v1/access_pb";
 import { CheckState } from "../../gen/stoop/instance/v1/diagnostics_pb";
 import { AboutSection } from "./AboutSection";
@@ -22,6 +29,7 @@ import { ServerSection } from "./ServerSection";
 import { SessionLifetimeSetting } from "./SessionLifetimeSetting";
 import { SpacesSection } from "./SpacesSection";
 import { StorageSection } from "./StorageSection";
+import { UserReportsSection } from "./UserReportsSection";
 import { UsersSection } from "./UsersSection";
 
 // Server administration: the server's name, icon and description, who may
@@ -34,6 +42,7 @@ import { UsersSection } from "./UsersSection";
 type Tab =
   | "server"
   | "accounts"
+  | "reports"
   | "spaces"
   | "hosting"
   | "login"
@@ -46,6 +55,7 @@ type Tab =
 const TABS: { key: Tab; label: string }[] = [
   { key: "server", label: "Server" },
   { key: "accounts", label: "Accounts" },
+  { key: "reports", label: "Reports" },
   { key: "spaces", label: "Spaces" },
   { key: "hosting", label: "Hosting" },
   { key: "login", label: "Login" },
@@ -65,8 +75,16 @@ export function AdminPage() {
   const active: Tab = tab ?? "server";
   const admin = permissions?.includes(Permission.INSTANCE_READ) ?? false;
   const attention = useNeedsAttention(admin);
+  // Reports about people go to those who manage accounts.
+  const manages = permissions?.includes(Permission.INSTANCE_USERS_MANAGE);
+  const { data: openReports } = useOpenUserReports(!!manages);
+  const { data: status } = useInstanceStatus();
+  const tabs = manages ? TABS : TABS.filter((t) => t.key !== "reports");
   if (!me) return <div className="centered muted">Loading…</div>;
   if (!admin) return <Navigate to="/" replace />;
+  if (active === "reports" && !manages) {
+    return <Navigate to="/admin" replace />;
+  }
   return (
     <SettingsFrame
       label="Server admin sections"
@@ -79,8 +97,13 @@ export function AdminPage() {
           </div>
         </header>
       }
-      title={TABS.find((t) => t.key === active)?.label ?? "Server"}
-      tabs={TABS.map((t) => (
+      title={tabs.find((t) => t.key === active)?.label ?? "Server"}
+      hint={
+        active === "reports"
+          ? `People on ${status?.instanceName ?? "this server"} that someone has asked the admins to look at. The person reported is not told.`
+          : undefined
+      }
+      tabs={tabs.map((t) => (
         <Link
           key={t.key}
           to="/admin"
@@ -92,6 +115,12 @@ export function AdminPage() {
           {t.label}
           {t.key === "diagnostics" && attention && (
             <span className="tab-dot" role="img" aria-label="needs attention" />
+          )}
+          {t.key === "reports" && !!openReports?.length && (
+            <span className="channel-badge">
+              <span className="visually-hidden">, open: </span>
+              {badgeCount(openReports.length)}
+            </span>
           )}
         </Link>
       ))}
@@ -111,6 +140,7 @@ export function AdminPage() {
           <UsersSection meId={me.id} />
         </>
       )}
+      {active === "reports" && <UserReportsSection />}
       {active === "spaces" && <SpacesSection />}
       {active === "hosting" && <ReachabilitySection />}
       {active === "login" && (

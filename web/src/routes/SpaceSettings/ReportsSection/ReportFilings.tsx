@@ -8,7 +8,13 @@ import type { MessageReportFiling } from "../../../gen/stoop/chat/v1/report_pb";
 // Who reported a message and why, oldest first: each reporter with their
 // reason, their note and when. A case whose reporters all deleted their
 // accounts has no filings left and says so.
-export function ReportFilings({ filings }: { filings: MessageReportFiling[] }) {
+// The same for a message and for a person: it reads only what both carry.
+type Filing = Pick<
+  MessageReportFiling,
+  "reporter" | "reason" | "note" | "createdAt"
+>;
+
+export function ReportFilings({ filings }: { filings: Filing[] }) {
   if (filings.length === 0) {
     return (
       <p className="report-filings-none muted small">
