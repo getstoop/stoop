@@ -7,7 +7,8 @@ import { BlockIcon, FlagIcon, LinkIcon, LockIcon, PinIcon, TrashIcon } from "../
 import Sheet from "../../components/Sheet";
 import { type Theme, tokens, useTheme } from "../../theme";
 import PollRow from "./PollRow";
-import ReportSheet, { type ReportSheetHandle } from "./ReportSheet";
+import MessageReportSheet from "./MessageReportSheet";
+import type { ReportSheetHandle } from "./ReportSheet";
 
 // A poll's menu, opened by a long press on its row: the poll drawn once
 // more as a card over a sheet (Sheet) of what the reader may do to it, as
@@ -78,7 +79,7 @@ export default function PollMenu({
         reporting && report
           ? {
               render: (shown) => (
-                <ReportSheet
+                <MessageReportSheet
                   ref={reportSheet}
                   shown={shown}
                   message={message}

@@ -1,11 +1,5 @@
-import {
-  capReportNote,
-  REPORT_NOTE_MAX,
-  REPORT_REASONS,
-  reportAudience,
-  reportNoteLength,
-} from "@stoop/core/reports";
-import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
+import { capReportNote, REPORT_NOTE_MAX, REPORT_REASONS, reportNoteLength } from "@stoop/core/reports";
+import type { MessageAuthor } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { ReportReason } from "@stoop/gen/stoop/chat/v1/report_pb";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
@@ -22,21 +16,19 @@ import {
 } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useActivity } from "../../activity/ActivityProvider";
-import { useAlerts } from "../../alerts/AlertsProvider";
-import { authorName } from "../../api/authors";
-import { blockPerson, conversationsChanged } from "../../api/conversations";
-import { reportMessage } from "../../api/reports";
-import { useBlockedIds, useBlocks } from "../../blocks/BlocksProvider";
+import { useBlockedIds } from "../../blocks/BlocksProvider";
 import { CheckIcon } from "../../components/Icons";
 import SheetFrame from "../../components/SheetFrame";
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSheet } from "../../hooks/useSheet";
 import { type Theme, tokens, useTheme } from "../../theme";
-import { reportRefusal } from "./reportRefusal";
 import ReportSentStep from "./ReportSentStep";
 import { afterReportSent, blockRefusal } from "./reportSent";
 
+// The report form as a sheet, for a message (MessageReportSheet) and for
+// a person (Profile/ProfileReportSheet), which pass in their words, what
+// is sent and what a block does; the rest below is the same for both.
+//
 // Report message, in a menu's place (MessageMenu, PollMenu) as the emoji
 // picker takes the message menu's: the menu's modal, scrim and card
 // stay, and this sheet comes up under them (useSheet, on the menu's
@@ -78,6 +70,10 @@ import { afterReportSent, blockRefusal } from "./reportSent";
 
 export type ReportSheetHandle = { dismiss: () => void };
 
+// Who a report is about, as the block offer needs them: nobody when the
+// message has no known author.
+export type ReportedPerson = Pick<MessageAuthor, "id" | "deleted">;
+
 // What the sheet leaves above itself, over the keyboard, of the card.
 const ABOVE = 48;
 // The note's tallest before it scrolls within itself.
@@ -87,17 +83,50 @@ export default forwardRef<
   ReportSheetHandle,
   {
     shown: SharedValue<number>;
-    message: Message;
-    // The server the message is on, for its held block list.
+    // The sheet's title ("Report message") and the label over the
+    // reasons.
+    title: string;
+    prompt: string;
+    // Who will see the report, said before it is sent and once it is.
+    audience: string;
+    sentAudience: string;
+    // The test IDs' start: "report" or "user-report".
+    testPrefix: string;
+    // The server the report is on, for its held block list.
     serverId: string;
-    spaceName: string;
-    origin: string;
-    token: string;
+    // Who is reported and how the step names them.
+    person: ReportedPerson | undefined;
+    personName: string;
+    // Sends the report; a refusal is said by `refusal`.
+    send: (reason: ReportReason, note: string) => Promise<void>;
+    refusal: (err: unknown) => string;
+    // Blocks the person and tells what a block tells; throws when the
+    // server refuses.
+    block: (person: ReportedPerson) => Promise<void>;
     onSent: () => void;
     onLateFailure: (text: string) => void;
     onClose: () => void;
   }
->(function ReportSheet({ shown, message, serverId, spaceName, origin, token, onSent, onLateFailure, onClose }, ref) {
+>(function ReportSheet(
+  {
+    shown,
+    title,
+    prompt,
+    audience,
+    sentAudience,
+    testPrefix,
+    serverId,
+    person,
+    personName,
+    send: sendReport,
+    refusal,
+    block: blockPerson,
+    onSent,
+    onLateFailure,
+    onClose,
+  },
+  ref,
+) {
   const theme = useTheme();
   const styles = makeStyles(theme);
   const insets = useSafeAreaInsets();
@@ -118,9 +147,6 @@ export default forwardRef<
   // for one block.
   const sendingRef = useRef(false);
   const blockingRef = useRef(false);
-  const blocks = useBlocks();
-  const { refresh: refreshAlerts } = useAlerts();
-  const { reload: reloadActivity } = useActivity();
   // Who is blocked as the report's answer lands, not as it was sent:
   // by ID, which holds a block noted before the list ever loaded too.
   const blockedIds = useBlockedIds(serverId);
@@ -142,9 +168,9 @@ export default forwardRef<
     setSending(true);
     setFailure(null);
     try {
-      await reportMessage(origin, token, message.id, reason, note.trim());
+      await sendReport(reason, note.trim());
     } catch (err) {
-      const text = reportRefusal(err);
+      const text = refusal(err);
       if (!mounted.current || closing()) {
         onLateFailure(text);
         return;
@@ -156,7 +182,7 @@ export default forwardRef<
     }
     const sheetUp = mounted.current && !closing();
     const blockedNow = Array.from(blocked.current, (id) => ({ id }));
-    if (afterReportSent({ sheetUp, author: message.author, blocked: blockedNow }) === "offer") {
+    if (afterReportSent({ sheetUp, author: person, blocked: blockedNow }) === "offer") {
       // The form's fields no longer keep swipes for themselves; the
       // step says whether its words do.
       hold(null);
@@ -169,17 +195,16 @@ export default forwardRef<
     if (sheetUp) dismiss();
   };
   const block = async () => {
-    const person = message.author;
     if (!person || blockingRef.current || closing()) return;
     blockingRef.current = true;
     setBlocking(true);
     setFailure(null);
     try {
-      await blockPerson(origin, token, person.id);
+      await blockPerson(person);
     } catch (err) {
       const refusal = blockRefusal({
         sheetUp: mounted.current && !closing(),
-        authorName: authorName(person),
+        authorName: personName,
         err,
       });
       if (refusal.where === "screen") {
@@ -191,19 +216,12 @@ export default forwardRef<
       setFailure(refusal.text);
       return;
     }
-    // What a block from the profile tells, whether or not the sheet is
-    // still here.
-    blocks.noteBlocked(serverId, person);
-    conversationsChanged({ serverId, blockedId: person.id });
-    void refreshAlerts();
-    void reloadActivity();
     if (mounted.current && !closing()) dismiss();
   };
   const cancel = () => {
     if (!closing()) dismiss();
   };
 
-  const author = message.author ? authorName(message.author) : "The author";
   const bottom = keyboard > 0 ? 8 : Math.max(insets.bottom, 8) + 8;
   const most = window.height - keyboard - insets.top - ABOVE;
   const sendable = reason !== null && !sending;
@@ -213,13 +231,14 @@ export default forwardRef<
       <SheetFrame
         sheet={sheet}
         style={[styles.sheet, { maxHeight: most, paddingBottom: bottom }]}
-        accessibilityLabel={sent ? "Report sent" : "Report message"}
+        accessibilityLabel={sent ? "Report sent" : title}
       >
         <View style={styles.handle} />
         {sent ? (
           <ReportSentStep
-            spaceName={spaceName}
-            authorName={author}
+            sentAudience={sentAudience}
+            personName={personName}
+            testPrefix={testPrefix}
             blocking={blocking}
             failure={failure}
             onBlock={block}
@@ -229,7 +248,7 @@ export default forwardRef<
         ) : (
           <>
             <Text style={styles.heading} accessibilityRole="header">
-              Report message
+              {title}
             </Text>
             <ScrollView
               ref={scroll}
@@ -246,8 +265,8 @@ export default forwardRef<
               }}
             >
               <View style={styles.field}>
-                <Text style={styles.label}>What is wrong with it?</Text>
-                <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel="What is wrong with it?">
+                <Text style={styles.label}>{prompt}</Text>
+                <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel={prompt}>
                   {REPORT_REASONS.map((item) => {
                     const on = reason === item.reason;
                     return (
@@ -256,7 +275,7 @@ export default forwardRef<
                         accessibilityRole="radio"
                         accessibilityLabel={item.label}
                         accessibilityState={{ checked: on, selected: on, disabled: sending }}
-                        testID={`report-reason-${item.reason}`}
+                        testID={`${testPrefix}-reason-${item.reason}`}
                         disabled={sending}
                         onPress={() => {
                           setReason(item.reason);
@@ -291,7 +310,7 @@ export default forwardRef<
                   placeholder="Anything the admins should know"
                   placeholderTextColor={theme.textMuted}
                   accessibilityLabel="Note (optional)"
-                  testID="report-note"
+                  testID={`${testPrefix}-note`}
                   onFocus={() => {
                     setNoteFocused(true);
                     scroll.current?.scrollToEnd({ animated: true });
@@ -300,7 +319,7 @@ export default forwardRef<
                   style={[styles.input, noteFocused && styles.inputFocused]}
                 />
               </View>
-              <Text style={styles.audience}>{reportAudience(spaceName, author)}</Text>
+              <Text style={styles.audience}>{audience}</Text>
             </ScrollView>
             <View style={styles.foot}>
               {failure && (
@@ -313,7 +332,7 @@ export default forwardRef<
                 accessibilityLabel={sending ? "Sending" : "Send report"}
                 accessibilityState={{ disabled: !sendable, busy: sending }}
                 disabled={!sendable}
-                testID="report-send"
+                testID={`${testPrefix}-send`}
                 onPress={send}
                 style={({ pressed }) => [styles.send, !sendable && styles.off, pressed && styles.sendPressed]}
               >
@@ -322,7 +341,7 @@ export default forwardRef<
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Cancel"
-                testID="report-cancel"
+                testID={`${testPrefix}-cancel`}
                 onPress={cancel}
                 style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}
               >

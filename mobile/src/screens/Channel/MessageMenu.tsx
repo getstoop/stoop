@@ -26,7 +26,8 @@ import { useSheet } from "../../hooks/useSheet";
 import { type Theme, tokens, useTheme } from "../../theme";
 import EmojiPicker, { type EmojiPickerHandle } from "./EmojiPicker";
 import MessageRow from "./MessageRow";
-import ReportSheet, { type ReportSheetHandle } from "./ReportSheet";
+import MessageReportSheet from "./MessageReportSheet";
+import type { ReportSheetHandle } from "./ReportSheet";
 
 // The message menu, opened by a long press on a row: a scrim over the
 // channel, the message drawn once more as a card above a sheet of the
@@ -312,7 +313,7 @@ export default function MessageMenu({
           </Animated.View>
         </View>
         {reporting && report ? (
-          <ReportSheet
+          <MessageReportSheet
             ref={reportSheet}
             shown={shown}
             message={message}
