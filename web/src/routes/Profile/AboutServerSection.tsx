@@ -43,8 +43,8 @@ export function AboutServerSection() {
       <section className="card about-app">
         <h3>The app</h3>
         <p className="muted small">
-          Stoop is published by getstoop LLC. This server is run by the people
-          above. For anything about the app itself, contact getstoop LLC at{" "}
+          Stoop is published by getstoop LLC. For anything about the app
+          itself, contact them at{" "}
           <a href={CONTACT_URL} target="_blank" rel="noopener noreferrer">
             {CONTACT_LABEL}
           </a>
