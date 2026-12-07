@@ -33,7 +33,7 @@ export const TERMS: Terms = {
       heading: "1. Who runs what",
       paragraphs: [
         "Stoop is an app published by getstoop LLC. Every Stoop server is run by its own operator: a person or a group who set it up and look after it.",
-        "getstoop LLC does not run this server or any other Stoop server. It does not host what is posted here, cannot see or remove it, and does not moderate it. The server's operator is responsible for the server and for what is on it.",
+        "getstoop LLC does not run this server. It does not host what is posted here, cannot see or remove it, and does not moderate it. The server's operator is responsible for the server and for what is on it.",
         "These terms are between you and getstoop LLC. They are the same on every Stoop server, and each server's operator applies them there.",
       ],
     },
