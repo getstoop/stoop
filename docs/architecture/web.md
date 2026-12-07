@@ -111,6 +111,9 @@ on who runs what are our own. `TERMS.placeholder` is false; while it is
 true a "Placeholder wording" tag is drawn over the text. To change the terms, edit `TERMS` and raise
 `TERMS_VERSION` by one: every account is then asked again at its next
 page load. Changing the wording without raising the number asks nobody.
+The last section names the publisher's contact page,
+`getstoop.org/contact`, as plain text; the page is in the website
+repository.
 
 The same text is read again under Account → Terms
 (`routes/Profile/TermsSection.tsx`), the last entry of the account nav on
