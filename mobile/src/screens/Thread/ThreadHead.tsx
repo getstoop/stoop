@@ -1,10 +1,15 @@
+import type { BlockedIds, BlockView } from "@stoop/core/blocks";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { StyleSheet, Text, View } from "react-native";
 import { type Theme, tokens, useTheme } from "../../theme";
+import BlockedMessage from "../Channel/BlockedMessage";
 import MessageRow from "../Channel/MessageRow";
 
 // The top of a thread, once nothing older is left to load: its root,
-// ruled off, and how many replies it has.
+// ruled off, and how many replies it has. A root by someone the reader
+// blocked (`view`, core/blocks blockView) is its placeholder here as in
+// the channel (BlockedMessage), until the reader opens it (`onShow`);
+// the count under it is the same either way.
 export default function ThreadHead({
   root,
   myUserId,
@@ -13,6 +18,9 @@ export default function ThreadHead({
   onLongPress,
   onReact,
   target,
+  view,
+  blocked,
+  onShow,
 }: {
   root: Message;
   myUserId: string;
@@ -21,23 +29,31 @@ export default function ThreadHead({
   onLongPress: (message: Message) => void;
   onReact: (message: Message, emoji: string) => void;
   target?: "reply" | "edit";
+  view: BlockView | undefined;
+  blocked: BlockedIds;
+  onShow: (messageId: string) => void;
 }) {
   const styles = makeStyles(useTheme());
   const replyCount = root.thread?.replyCount ?? 0;
   return (
     <View>
       <View style={styles.root}>
-        <MessageRow
-          message={root}
-          continued={false}
-          myUserId={myUserId}
-          origin={origin}
-          token={token}
-          onLongPress={onLongPress}
-          onReact={onReact}
-          target={target}
-          withDay
-        />
+        {view === "hidden" ? (
+          <BlockedMessage message={root} origin={origin} token={token} blocked={blocked} onShow={onShow} />
+        ) : (
+          <MessageRow
+            message={root}
+            continued={false}
+            myUserId={myUserId}
+            origin={origin}
+            token={token}
+            onLongPress={onLongPress}
+            onReact={onReact}
+            target={target}
+            opened={view === "opened"}
+            withDay
+          />
+        )}
       </View>
       <View style={styles.rule} />
       <Text style={styles.count}>

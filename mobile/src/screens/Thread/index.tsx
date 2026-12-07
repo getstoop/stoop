@@ -1,3 +1,4 @@
+import { blockView, isByBlocked, isHidden } from "@stoop/core/blocks";
 import { headerPlace } from "@stoop/core/channelHeader";
 import { isShown, threadItems } from "@stoop/core/channelLog";
 import { firstUnreadReplyId, type GroupedRow, threadRows } from "@stoop/core/grouping";
@@ -16,11 +17,13 @@ import RowCell from "../../components/RowCell";
 import Viewer from "../../components/Viewer";
 import { itemKey } from "../../components/Viewer/items";
 import { useViewer } from "../../components/Viewer/useViewer";
+import { useBlockedRows } from "../../blocks/useBlockedRows";
 import { useAppActive } from "../../hooks/useAppActive";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useFocusedPlace } from "../../notifications/focus";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
+import BlockedMessage from "../Channel/BlockedMessage";
 import CallPill, { useCallPill } from "../Channel/CallPill";
 import { olderFits } from "../Channel/channelEngine";
 import ChannelOutcome from "../Channel/ChannelOutcome";
@@ -78,7 +81,12 @@ import { threadReadDue } from "./threadReadDue";
 // channel isn't muted, which silences it already. Before the bell, Search
 // pushes the space's search screen narrowed to the thread's channel, as
 // the channel's header does. While the app is in a call, the call pill
-// floats under the header, as the channel's (CallPill).
+// floats under the header, as the channel's (CallPill). In a space, the
+// root and each reply by someone the reader blocked is a placeholder, as
+// in the channel (BlockedMessage, useBlockedRows): Show opens the one,
+// Hide message in its menu puts it back, and what is opened here is
+// forgotten when the screen is left. Nothing is drawn, decided or read
+// before the server's block list has answered.
 
 // How long after a failed read it is asked for again.
 const READ_RETRY_MS = 5000;
@@ -138,12 +146,15 @@ export default function Thread({
   const items = threadItems(log, rootId);
   const replies = useMemo(() => (root ? items.slice(1) : items), [root, items]);
   const opened = !!view && view.generation > 0;
+  // Who is hidden here, and which of their rows the reader opened: in a
+  // space's thread only.
+  const blocks = useBlockedRows(server.id, rootId, spaceId !== "");
 
   // Where the "New" line goes, decided once, when the replies first show:
   // the read that follows clears the count it is worked out from.
   const [firstNew, setFirstNew] = useState<string | undefined | null>(null);
   const decided = firstNew !== null;
-  if (!decided && opened && root && header) {
+  if (!decided && opened && root && header && blocks.ready) {
     setFirstNew(firstUnreadReplyId(replies, root.thread?.unreadCount ?? 0, header.myUserId));
   }
 
@@ -177,8 +188,8 @@ export default function Thread({
 
   // Newest first, for a list drawn from the bottom up.
   const rows = useMemo(
-    () => (decided ? threadRows(replies, firstNew ?? undefined).reverse() : []),
-    [decided, replies, firstNew],
+    () => (decided ? threadRows(replies, firstNew ?? undefined, blocks.blocked, blocks.opened).reverse() : []),
+    [decided, replies, firstNew, blocks.blocked, blocks.opened],
   );
   // A row scrolled to goes in the middle, or by its top under the header
   // when it is taller than the room (useRowPlacement). The row the
@@ -201,7 +212,7 @@ export default function Thread({
   // else the "New" line, once. The list has laid nothing out by then, so
   // a scroll to a row past the first fails, and its retry brings the list
   // near enough to draw the row.
-  const focusIndex = focusId ? rows.findIndex((row) => row.kind === "message" && row.message.id === focusId) : -1;
+  const focusIndex = focusId ? rows.findIndex((row) => "message" in row && row.message.id === focusId) : -1;
   const landIndex = focusIndex >= 0 ? focusIndex : rows.findIndex((row) => row.kind === "new");
   useEffect(() => {
     if (landed.current || rows.length === 0) return;
@@ -230,7 +241,12 @@ export default function Thread({
   const { send, edit, muteThread } = engine;
   const links = useChannelLinks(server, spaceId, channelId, header, true);
   const mentionNames = useMentionNames(header);
-  const viewer = useViewer(shown);
+  // What the viewer steps through: not a hidden row's pictures.
+  const viewable = useMemo(
+    () => shown.filter((message) => !isHidden(message, blocks.blocked, blocks.opened)),
+    [shown, blocks.blocked, blocks.opened],
+  );
+  const viewer = useViewer(viewable);
   // Audio stops when the screen is covered or left, the app leaves the
   // front, or the viewer opens.
   const audio = useAudioPlayback(focused && active && !viewer.viewing);
@@ -393,6 +409,15 @@ export default function Thread({
               renderItem={({ item }) =>
                 item.kind === "system" ? (
                   <SystemRow message={item.message} />
+                ) : item.kind === "blocked" ? (
+                  <BlockedMessage
+                    message={item.message}
+                    origin={server.origin}
+                    token={token}
+                    blocked={blocks.blocked}
+                    flashed={item.message.id === flashId}
+                    onShow={blocks.show}
+                  />
                 ) : item.kind === "message" ? (
                   <MessageRow
                     message={item.message}
@@ -404,6 +429,7 @@ export default function Thread({
                     onReact={actions.reactTo}
                     target={actions.targetOf(item.message) ?? (item.message.id === flashId ? "focus" : undefined)}
                     alsoSentTo={item.message.inChannel ? headerPlace(header) : undefined}
+                    opened={item.opened}
                     withDay
                   />
                 ) : item.kind === "day" || item.kind === "new" ? (
@@ -431,6 +457,9 @@ export default function Thread({
                     onLongPress={actions.openMenu}
                     onReact={actions.reactTo}
                     target={actions.targetOf(root)}
+                    view={blockView(root, blocks.blocked, blocks.opened)}
+                    blocked={blocks.blocked}
+                    onShow={blocks.show}
                   />
                 ) : thread && thread.olderFailedAt !== null ? (
                   <PageRetry onPress={() => engine.retryOlderReplies(rootId)} />
@@ -486,6 +515,7 @@ export default function Thread({
             onEdit={closed ? undefined : () => actions.startEdit(menuMessage)}
             onDelete={() => actions.deleteMessage(menuMessage)}
             onDeleteThread={mayDeleteThread({ message: menuMessage, rootId, space }) ? deleteThread : undefined}
+            onHide={isByBlocked(menuMessage, blocks.blocked) ? () => blocks.hide(menuMessage.id) : undefined}
             report={
               space && canReportMessage(menuMessage, { id: myUserId }, channel)
                 ? {

@@ -3,7 +3,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { type ReactNode, useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { FlagIcon, LinkIcon, LockIcon, PinIcon, TrashIcon } from "../../components/Icons";
+import { BlockIcon, FlagIcon, LinkIcon, LockIcon, PinIcon, TrashIcon } from "../../components/Icons";
 import Sheet from "../../components/Sheet";
 import { type Theme, tokens, useTheme } from "../../theme";
 import PollRow from "./PollRow";
@@ -37,6 +37,7 @@ export default function PollMenu({
   onPin,
   onClosePoll,
   onDelete,
+  onHide,
   report,
   onClose,
 }: {
@@ -50,6 +51,9 @@ export default function PollMenu({
   onPin?: () => void;
   onClosePoll?: () => void;
   onDelete?: () => void;
+  // As the message menu's: on a poll by someone the reader blocked,
+  // which they opened, Hide message puts its placeholder back.
+  onHide?: () => void;
   // As the message menu's.
   report?: { serverId: string; spaceName: string; onSent: () => void; onLateFailure: (text: string) => void };
   onClose: () => void;
@@ -134,6 +138,17 @@ export default function PollMenu({
                   },
                 },
               ]),
+          });
+        }
+        if (onHide) {
+          items.push({
+            label: "Hide message",
+            icon: <BlockIcon color={theme.textMuted} />,
+            testID: "poll-menu-hide",
+            onPress: () => {
+              onHide();
+              dismiss();
+            },
           });
         }
         if (report) {

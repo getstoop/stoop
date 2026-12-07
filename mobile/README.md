@@ -1204,6 +1204,43 @@ cases are web's alone.
   undefined before the first load), `useBlockedIds(serverId)` (a set
   that stays the same object while who is blocked does) and
   `useBlockedLoadFailure(serverId)` (what the latest load failed with).
+- What a blocked person wrote is hidden by the app, from that list
+  (`docs/architecture/permissions.md` → Blocks; the rule is
+  `core/blocks.ts`, shared with web): nothing the server is asked or
+  told changes, so the reader's marker, the badges and the counts are as
+  they were and the blocked person cannot tell. On the channel screen
+  and the thread screen of a space (not in a direct message or a group
+  conversation, where a conversation with someone blocked is not shown
+  at all), each message, poll or delivered reminder of theirs is a
+  placeholder (`src/screens/Channel/BlockedMessage.tsx`, the `blocked`
+  row of `core/grouping.ts`): a 44pt line, one button, with a muted
+  circle and bar where an avatar goes, "Message from someone you
+  blocked" in muted italics and Show; no name, avatar or time, one row
+  for each message, and nothing on a long press. Their other system
+  rows (joined, renamed, pinned, poll closed) and a deleted root's
+  placeholder are as before. Show opens that one message as its own
+  row, never run on from the row before, with a small bordered
+  "Blocked" after its time (`BlockedTag.tsx`); its long-press menu is
+  its usual one plus Hide message (`MessageMenu.tsx`, `PollMenu.tsx`,
+  `ReminderMenu.tsx`), which puts the placeholder back. Which rows are
+  opened is held by the screen (`src/blocks/useBlockedRows.ts`, the
+  rules in `openedRows.ts`), since a list's rows come and go, in memory
+  only: for the channel or the thread shown, and gone when the screen
+  is left. A root of theirs keeps its thread's line under the
+  placeholder, with the server's reply count, and the line leaves
+  blocked people's faces out wherever it is drawn (`ThreadLine.tsx`);
+  on the thread screen the root is a placeholder too
+  (`src/screens/Thread/ThreadHead.tsx`). A jump to a hidden message (a
+  reply's quote, a link, a search result, a pin) lands on its
+  placeholder and rings it, and the viewer does not step through a
+  hidden message's pictures. A block or an unblock, made in the app or
+  arriving with a Ready's reload, redraws the open screens at once.
+  Neither screen draws a row, or marks anything read, before the
+  server's block list has answered (`useBlockedRows` `ready`), so a
+  cold start never shows theirs for the length of a request; a load
+  that failed counts as an answer and everything shows. Search results,
+  the pins list, quotes of their messages, their reactions, the menu's
+  card of an opened message, Activity and notifications are as before.
 - Blocked people (`s/[id]/blocked-people`, `src/screens/BlockedPeople`)
   is pushed from the You tab, whose section named for the current
   server, between Servers and This phone, has the one row: "Blocked
@@ -3263,7 +3300,9 @@ presence in words),
 `alerts/loader.ts`, `alerts/store.ts`, `blocks/store.ts` (a load, a
 later load after Ready, a block or an unblock noted at once, a load
 already out not undoing either, a failed load keeping the list, a
-session gone), `call/call.ts`, `call/callBar.ts`,
+session gone), `blocks/openedRows.ts` (a blocked person's row opened
+and put back, none carried to another channel or thread, and when the
+block list counts as answered), `call/call.ts`, `call/callBar.ts`,
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,
 `shouldAsk.ts`, `links/sharedLink.ts`, `pendingLink.ts` and

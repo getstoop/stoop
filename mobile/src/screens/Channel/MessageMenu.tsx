@@ -10,6 +10,7 @@ import Animated, { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { recentEmoji } from "../../api/emoji";
 import {
+  BlockIcon,
   CopyIcon,
   FlagIcon,
   LinkIcon,
@@ -55,7 +56,9 @@ import ReportSheet, { type ReportSheetHandle } from "./ReportSheet";
 // it, core/permissions canReportMessage), puts the report sheet
 // (ReportSheet) in the menu's place as More reactions puts the picker;
 // sent, the sheet offers a block of the author, or goes and the screen
-// says so (`report.onSent`) where there is nobody to offer. What a
+// says so (`report.onSent`) where there is nobody to offer. Hide message,
+// before it on a message by someone the reader blocked that they opened
+// (onHide), puts its placeholder back (BlockedMessage). What a
 // toggle or a delete does to the log is the screen's (useChannelLog
 // react and remove), and so is saying when one is refused. Reply in
 // thread hands the message to the screen (onThread), which opens its
@@ -83,6 +86,7 @@ export default function MessageMenu({
   onEdit,
   onDelete,
   onDeleteThread,
+  onHide,
   report,
   onClose,
 }: {
@@ -108,6 +112,9 @@ export default function MessageMenu({
   // Only on a thread's first message, on the thread's screen, where the
   // reader moderates the space (Thread/deleteThread.ts).
   onDeleteThread?: () => void;
+  // Only on a message by someone the reader blocked, which is open
+  // because they asked to see it.
+  onHide?: () => void;
   // Only where the reader may report the message (core/permissions
   // canReportMessage): the space it is in, for the sheet's line about
   // who will see it, its server for the block the sheet offers once the
@@ -189,6 +196,11 @@ export default function MessageMenu({
     onPin?.();
     dismiss();
   };
+  const hide = () => {
+    if (closing()) return;
+    onHide?.();
+    dismiss();
+  };
   // The system's confirm over the sheet; Cancel leaves the sheet open.
   const confirmDelete = () =>
     Alert.alert("Delete this message?", "It's removed for everyone and can't be undone.", [
@@ -247,6 +259,14 @@ export default function MessageMenu({
     });
   }
   if (mine && onEdit) items.push({ label: "Edit message", icon: <PencilIcon color={theme.textMuted} />, onPress: edit });
+  if (onHide) {
+    items.push({
+      label: "Hide message",
+      icon: <BlockIcon color={theme.textMuted} />,
+      testID: "menu-hide",
+      onPress: hide,
+    });
+  }
   if (report) {
     items.push({
       label: "Report message",

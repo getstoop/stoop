@@ -1,3 +1,4 @@
+import { isByBlocked, isHidden } from "@stoop/core/blocks";
 import { headerBeginning, headerPlace } from "@stoop/core/channelHeader";
 import { dmIsNotes } from "@stoop/core/dms";
 import { channelItems } from "@stoop/core/channelLog";
@@ -32,11 +33,13 @@ import RowCell from "../../components/RowCell";
 import Viewer from "../../components/Viewer";
 import { itemKey } from "../../components/Viewer/items";
 import { useViewer } from "../../components/Viewer/useViewer";
+import { useBlockedRows } from "../../blocks/useBlockedRows";
 import { useAppActive } from "../../hooks/useAppActive";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useFocusedPlace } from "../../notifications/focus";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
+import BlockedMessage from "./BlockedMessage";
 import CallPill, { useCallPill } from "./CallPill";
 import ChannelOutcome from "./ChannelOutcome";
 import ChannelTitle from "./ChannelTitle";
@@ -144,6 +147,18 @@ import { useScrollRetry } from "./useScrollRetry";
 // server has set it, a notice over the composer (ReminderNotice) says
 // when, with Undo, until the channel changes.
 //
+// In a space, a message, poll or delivered reminder by someone the
+// reader blocked is a placeholder (BlockedMessage; the rule is
+// core/blocks, the rows core/grouping's): the app's own doing, from the
+// server's held block list (src/blocks), so nothing the server is asked
+// or told changes and the marker moves past a placeholder as past any
+// message. Show opens that one message as its own row, marked Blocked,
+// and Hide message in its menu puts the placeholder back; which are
+// opened is held here (useBlockedRows), for this channel, until the
+// screen is left. A jump to a hidden message lands on its placeholder.
+// No row is drawn, and nothing is marked read, before the block list has
+// answered. Not in a direct message, where nobody is hidden.
+//
 // A direct message is this screen with no space (an empty spaceId, its
 // route under /dm): titled by who it is with (ConversationTitle), with
 // no Search and no pins, as on web, and nobody's messages to moderate;
@@ -198,6 +213,9 @@ export default function Channel({
   const { older, newer, retry, send, edit } = engine;
   const { log, header, outcome, token, newAfter, loadingOlder, landOn } = state;
   const { hasNewer } = log.channel;
+  // Who is hidden here, and which of their rows the reader opened: in a
+  // space only (a direct message has an empty spaceId).
+  const blocks = useBlockedRows(server.id, channelId, spaceId !== "");
   const active = useAppActive();
   // What arrives here while it is being read rings nothing.
   useFocusedPlace({ serverId: server.id, channelId }, focused && active);
@@ -292,7 +310,7 @@ export default function Channel({
     void readShown(
       { marked },
       {
-        loaded: !!newestId && !!token && !!header,
+        loaded: !!newestId && !!token && !!header && blocks.ready,
         newestId,
         readTo: header?.channel.lastReadMessageId ?? "",
         onScreen: focused && active,
@@ -300,17 +318,22 @@ export default function Channel({
       },
       () => markRead(server.origin, token, channelId, newestId),
     );
-  }, [newestId, token, focused, active, server.origin, channelId, header, hasNewer]);
+  }, [newestId, token, focused, active, server.origin, channelId, header, hasNewer, blocks.ready]);
 
   // Newest first, for a list drawn from the bottom up. Of the header only
   // who is reading matters here, so a member joining doesn't regroup. The
   // day lines ("Today") read the clock, so a new day does: on the first
   // render after midnight, which coming back to the app always brings.
-  const readerId = header?.myUserId;
+  // No rows before the block list has answered (useBlockedRows `ready`):
+  // the screen waits as it does for the header.
+  const readerId = blocks.ready ? header?.myUserId : undefined;
   const today = new Date().toDateString();
   const items = useMemo(
-    () => (readerId !== undefined ? groupedRows(messages, newAfter, readerId).reverse() : []),
-    [messages, newAfter, readerId, today],
+    () =>
+      readerId !== undefined
+        ? groupedRows(messages, newAfter, readerId, new Date(), blocks.blocked, blocks.opened).reverse()
+        : [],
+    [messages, newAfter, readerId, today, blocks.blocked, blocks.opened],
   );
   // Whether the reader may post here: otherwise there is no composer, and
   // nothing to quote or edit into.
@@ -362,7 +385,7 @@ export default function Channel({
     rows: items,
     landOn,
     mount,
-    ready: !!header,
+    ready: !!header && blocks.ready,
     onTop: focused,
     head: headerHeight + EDGE,
     shows: showsMessage,
@@ -378,7 +401,12 @@ export default function Channel({
   useEffect(() => setFollowing(!hasNewer), [hasNewer]);
   const links = useChannelLinks(server, spaceId, channelId, header);
   const mentionNames = useMentionNames(header);
-  const viewer = useViewer(messages);
+  // What the viewer steps through: not a hidden row's pictures.
+  const viewable = useMemo(
+    () => messages.filter((message) => !isHidden(message, blocks.blocked, blocks.opened)),
+    [messages, blocks.blocked, blocks.opened],
+  );
+  const viewer = useViewer(viewable);
   // Audio stops when the screen is covered or left, the app leaves the
   // front, or the viewer opens.
   const audio = useAudioPlayback(focused && active && !viewer.viewing);
@@ -650,7 +678,7 @@ export default function Channel({
       </View>
     );
   }
-  if (!header) {
+  if (!header || !blocks.ready) {
     return (
       <View style={styles.screen}>
         {top}
@@ -689,6 +717,9 @@ export default function Channel({
           onLateFailure: actions.reportFailedLate,
         }
       : undefined;
+  // Hide message, on a row by someone blocked that the reader opened.
+  const hide =
+    menuMessage && isByBlocked(menuMessage, blocks.blocked) ? () => blocks.hide(menuMessage.id) : undefined;
 
   return (
     <View style={styles.screen}>
@@ -729,6 +760,7 @@ export default function Channel({
                     origin={server.origin}
                     token={token}
                     flashed={item.message.id === flashId}
+                    opened={item.opened}
                     onVote={polls.vote}
                     onViewVotes={polls.viewVotes}
                     onLongPress={actions.openMenu}
@@ -738,7 +770,18 @@ export default function Channel({
                     message={item.message}
                     myUserId={myUserId}
                     flashed={item.message.id === flashId}
+                    opened={item.opened}
                     onLongPress={actions.openMenu}
+                  />
+                ) : item.kind === "blocked" ? (
+                  <BlockedMessage
+                    message={item.message}
+                    origin={server.origin}
+                    token={token}
+                    blocked={blocks.blocked}
+                    flashed={item.message.id === flashId}
+                    onShow={blocks.show}
+                    onOpenThread={openThread}
                   />
                 ) : item.kind === "system" ? (
                   <SystemRow
@@ -758,6 +801,8 @@ export default function Channel({
                     onOpenOrigin={openOrigin}
                     onReact={actions.reactTo}
                     target={actions.targetOf(item.message) ?? (item.message.id === flashId ? "focus" : undefined)}
+                    opened={item.opened}
+                    blocked={blocks.blocked}
                   />
                 ) : item.kind === "day" || item.kind === "new" ? (
                   <Divider label={item.label} fresh={item.kind === "new"} />
@@ -879,6 +924,7 @@ export default function Channel({
             onPin={pollMay.pin ? () => actions.togglePin(menuMessage) : undefined}
             onClosePoll={pollMay.close ? () => polls.close(menuMessage) : undefined}
             onDelete={pollMay.delete ? () => polls.deletePoll(menuMessage) : undefined}
+            onHide={hide}
             report={report}
             onClose={actions.closeMenu}
           />
@@ -891,6 +937,7 @@ export default function Channel({
                 ? () => actions.deleteReminder(menuMessage)
                 : undefined
             }
+            onHide={hide}
             onClose={actions.closeMenu}
           />
         ) : menuMessage?.event ? (
@@ -928,6 +975,7 @@ export default function Channel({
             onQuote={posting ? () => actions.quote(menuMessage) : undefined}
             onEdit={posting ? () => actions.startEdit(menuMessage) : undefined}
             onDelete={() => actions.deleteMessage(menuMessage)}
+            onHide={hide}
             report={report}
             onClose={actions.closeMenu}
           />
