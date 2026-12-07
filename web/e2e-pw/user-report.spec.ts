@@ -87,6 +87,31 @@ test("report a person from their profile", async ({ browser }) => {
     ).map((user) => user.id);
   expect(await blocked(), "nobody is blocked").toEqual([]);
 
+  // Ticked, the block refused: the report is in, the confirmation says so.
+  await C.route("**/stoop.chat.v1.ChatService/BlockUser", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "internal", message: "blocking broke" }),
+    }),
+  );
+  await C.goto(`/s/${space.id}/u/${ids.bea}`);
+  await openMenu();
+  await C.getByRole("menuitem", { name: "Report", exact: true }).click();
+  const refused = C.locator(".modal", { hasText: `Report ${beaName}` });
+  await refused.getByLabel("Spam").check();
+  await refused.getByLabel(`Also block ${beaName}`).check();
+  await refused.getByRole("button", { name: "Send report" }).click();
+  const failed = C.locator(".modal:has(.report-sent)");
+  await expect(failed.locator(".report-sent")).toContainText(
+    `Couldn't block ${beaName}.`,
+  );
+  await expect(failed.locator(".report-sent")).toContainText("blocking broke");
+  await failed.getByRole("button", { name: "Done" }).click();
+  await expect(failed).toHaveCount(0);
+  expect(await blocked(), "nobody is blocked").toEqual([]);
+  await C.unroute("**/stoop.chat.v1.ChatService/BlockUser");
+
   // Ticked: the report goes, then the block.
   await C.goto(`/s/${space.id}/u/${ids.bea}`);
   await openMenu();

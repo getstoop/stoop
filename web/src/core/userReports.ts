@@ -4,7 +4,7 @@ import { reportOffersBlock } from "./reports";
 
 // Reporting a person to the server's admins, from their profile: the
 // rules and wording shared by web and mobile. The reasons, the note's
-// limit and the block offer's words are the message report's
+// limit and the "Also block" box's words are the message report's
 // (./reports).
 
 type Reportable = Pick<PublicProfile, "id" | "kind" | "deleted">;
@@ -58,8 +58,8 @@ export function userReportRefusal(
   return undefined;
 }
 
-// Whether a sent report offers a block of the person: not a deleted
-// account, not one blocked already.
+// Whether the report form shows the "Also block" box for the person: not
+// a deleted account, not one blocked already.
 export function userReportOffersBlock(
   profile: Pick<PublicProfile, "id" | "deleted"> | null | undefined,
   blocked: readonly { id: string }[] | undefined,

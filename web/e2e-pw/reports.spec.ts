@@ -235,6 +235,22 @@ test("block the author with the report", async ({ browser }) => {
     "You can undo this from your profile.",
   );
 
+  // A refused report: nothing is blocked and the form keeps the tick.
+  await C.route("**/stoop.chat.v1.ChatService/ReportMessage", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "internal", message: "reporting broke" }),
+    }),
+  );
+  await box.check();
+  await dialog.getByRole("button", { name: "Send report" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("reporting broke");
+  await expect(box, "the tick is kept").toBeChecked();
+  await expect(dialog.getByLabel("Spam")).toBeChecked();
+  expect(await blockedIds(tokens.cal), "nobody is blocked").toEqual([]);
+  await C.unroute("**/stoop.chat.v1.ChatService/ReportMessage");
+
   // A refused block: the report is in, the confirmation says so.
   await C.route("**/stoop.chat.v1.ChatService/BlockUser", (route) =>
     route.fulfill({
@@ -243,7 +259,6 @@ test("block the author with the report", async ({ browser }) => {
       body: JSON.stringify({ code: "internal", message: "blocking broke" }),
     }),
   );
-  await box.check();
   await dialog.getByRole("button", { name: "Send report" }).click();
   const failed = sentStep(C);
   await expect(failed.locator(".report-sent")).toContainText(
@@ -278,10 +293,16 @@ test("block the author with the report", async ({ browser }) => {
     rowByText(C, "Concert tickets"),
     "the reported message is hidden",
   ).toHaveCount(0);
+  const placeholder = C.locator(".message-list .blocked-message");
+  await expect(placeholder, "a placeholder in its place").toHaveCount(1);
   await expect(
-    C.locator(".message-list .blocked-message"),
-    "a placeholder in its place",
-  ).toHaveCount(1);
+    placeholder,
+    "which takes the focus the Report button had",
+  ).toBeFocused();
+  await expect(
+    C.locator('.modal[data-dialog="notice"]'),
+    "with no notice after it",
+  ).toHaveCount(0);
   await gotoShared(C, "/profile?tab=security");
   await expect(
     C.locator(".blocked-section"),
