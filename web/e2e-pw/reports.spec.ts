@@ -251,6 +251,16 @@ test("block the author after reporting", async ({ browser }) => {
   await expect(sent, "blocked, the dialog closes").toHaveCount(0);
   expect(await blockedIds(tokens.cal), "Bea is blocked").toEqual([ids.bea]);
   await expect(
+    rowByText(C, "Concert tickets"),
+    "the reported message is hidden at once",
+  ).toHaveCount(0);
+  const placeholder = C.locator(".message-list .blocked-message");
+  await expect(placeholder, "a placeholder in its place").toHaveCount(1);
+  await expect(
+    placeholder,
+    "which takes the focus the Report button had",
+  ).toBeFocused();
+  await expect(
     C.locator('.modal[data-dialog="notice"]'),
     "with no notice after it",
   ).toHaveCount(0);
@@ -271,13 +281,17 @@ test("block the author after reporting", async ({ browser }) => {
 });
 
 // Someone blocked already is not offered again: the dialog closes and a
-// notice says the report was sent, as before the offer existed.
+// notice says the report was sent, as before the offer existed. Their
+// message is a placeholder, reported once Show has opened it.
 test("no block offer for an author already blocked", async ({ browser }) => {
   const { tokens, ids } = await queueCase();
   await rpc("BlockUser", { userId: ids.bea }, tokens.cal);
   const C = await (await browser.newContext()).newPage();
   await signIn(C, tokens.cal);
   await C.locator(COMPOSER).waitFor();
+  await C.locator(".message-list .blocked-message")
+    .getByRole("button", { name: "Show", exact: true })
+    .click();
   await sendFromDialog(C);
 
   const confirmed = C.locator('.modal[data-dialog="notice"]');

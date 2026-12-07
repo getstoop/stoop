@@ -1100,7 +1100,9 @@ above the actions. On the
   block the author, in `core/reports.ts`'s words. Block acts at once,
   with no second question, through `setBlocked` and closes the dialog;
   while it is out the button reads "Blocking…", and a refusal is a line
-  in the dialog, which stays. Done, Escape, the close button and the
+  in the dialog, which stays. The block turns the reported row into a
+  placeholder, so the Report button the focus would go back to is gone:
+  the row itself takes it. Done, Escape, the close button and the
   scrim just close. There is no offer for an author blocked already,
   a deleted account or a row with no author (`reportOffersBlock`), nor
   for a report answered after its dialog was closed: then the dialog
