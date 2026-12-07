@@ -39,8 +39,3 @@ export async function loadSharedSpaces(
   );
   return sharedSpaces(spaces, members);
 }
-
-export async function isBlocked(origin: string, token: string, userId: string): Promise<boolean> {
-  const { users } = await chatClient(origin, token).listBlockedUsers({}, { timeoutMs: TIMEOUT_MS });
-  return users.some((user) => user.id === userId);
-}

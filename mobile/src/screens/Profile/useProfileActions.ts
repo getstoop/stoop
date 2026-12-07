@@ -9,6 +9,8 @@ import { useActivity } from "../../activity/ActivityProvider";
 import { useAlerts } from "../../alerts/AlertsProvider";
 import { blockPerson, conversationsChanged, openConversation, unblockPerson } from "../../api/conversations";
 import { errorText } from "../../api/errors";
+import { useBlocks } from "../../blocks/BlocksProvider";
+import { blockedRow } from "../../blocks/blockedRow";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { dismissNotifications } from "../../notifications/dismiss";
 import type { SavedServer } from "../../servers";
@@ -27,7 +29,6 @@ export function useProfileActions({
   dmId,
   overPeople,
   focused,
-  onBlocked,
 }: {
   server: SavedServer;
   token: string;
@@ -38,13 +39,12 @@ export function useProfileActions({
   dmId: string | undefined;
   overPeople: boolean;
   focused: boolean;
-  // Told what the server has taken.
-  onBlocked: (blocked: boolean) => void;
 }) {
   const router = useRouter();
   const pushOnce = usePushOnce();
   const { refresh: refreshAlerts } = useAlerts();
   const { reload: reloadActivity } = useActivity();
+  const blocks = useBlocks();
   const [busy, setBusy] = useState(false);
   const asking = useRef(false);
   const inFront = useRef(focused);
@@ -92,14 +92,16 @@ export function useProfileActions({
   };
 
   // A block hides every conversation the person is in, and no event says
-  // so: the Messages tab, the badges and the activity feed are told here,
-  // and the conversation under this screen goes with it.
+  // so: the server's held block list (src/blocks), the Messages tab, the
+  // badges and the activity feed are told here, and the conversation
+  // under this screen goes with it.
   const setBlocked = (blocked: boolean) =>
     ask(
       async () => {
         if (!profile) return;
         await (blocked ? blockPerson : unblockPerson)(server.origin, token, profile.id);
-        onBlocked(blocked);
+        if (blocked) blocks.noteBlocked(server.id, blockedRow(profile));
+        else blocks.noteUnblocked(server.id, profile.id);
         conversationsChanged({
           serverId: server.id,
           goneId: blocked ? dmId : undefined,

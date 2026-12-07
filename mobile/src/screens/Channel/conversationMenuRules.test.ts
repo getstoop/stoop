@@ -105,7 +105,7 @@ describe("the block's words", () => {
   it("asks first, in web's words, with the groups it hides and where it is undone", () => {
     expect(blockConfirm("June Lee")).toEqual({
       title: "Block June Lee?",
-      body: "No direct messages either way, and no alerts from them. Group conversations with them are hidden too. You can undo this from their profile, or from yours in the web app.",
+      body: "Their messages in channels are hidden from you, there are no direct messages either way, and no alerts from them. Group conversations with them are hidden too. You can undo this from their profile, or from Blocked people on the You tab.",
       action: "Block",
     });
   });

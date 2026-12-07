@@ -66,12 +66,13 @@ export function blockName(dm: DirectMessage, meId: string | undefined): string {
 export const blockLabel = (name: string): string => `Block ${name}`;
 
 // The confirm before a block, web's (components/UserCard) but for the
-// groups it hides and where a block is undone: here that is the person's profile, reached from a
-// member list; the list of everyone blocked is web's.
+// groups it hides and where a block is undone: here that is the
+// person's profile, or Blocked people on the You tab
+// (screens/BlockedPeople), whose own line its first sentence is.
 export function blockConfirm(name: string): { title: string; body: string; action: string } {
   return {
     title: `Block ${name}?`,
-    body: "No direct messages either way, and no alerts from them. Group conversations with them are hidden too. You can undo this from their profile, or from yours in the web app.",
+    body: "Their messages in channels are hidden from you, there are no direct messages either way, and no alerts from them. Group conversations with them are hidden too. You can undo this from their profile, or from Blocked people on the You tab.",
     action: "Block",
   };
 }

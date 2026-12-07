@@ -1,8 +1,9 @@
 import type { SharedSpace } from "@stoop/core/profile";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadMe } from "../../api/me";
-import { isBlocked, loadProfile, loadSharedSpaces } from "../../api/profiles";
+import { loadProfile, loadSharedSpaces } from "../../api/profiles";
 import { sessionToken } from "../../api/servers";
+import { useBlockedIds, useBlockedPeople, useBlocks } from "../../blocks/BlocksProvider";
 import { useServerEvents } from "../../realtime/RealtimeProvider";
 import type { SavedServer } from "../../servers";
 import { afterFailure, NOTHING_YET, profileFailure, type ProfileState, staleAfter } from "./profileRules";
@@ -11,15 +12,22 @@ const RELOAD_DELAY_MS = 300;
 
 // Someone's profile, loaded whenever the screen comes to the front and,
 // while it is there, on the events that may have changed it. The spaces
-// shared and the block are asked for beside it and drawn as they come;
-// one that fails leaves what was known. Only the latest load counts.
+// shared are asked for beside it and drawn as they come; a load that
+// fails leaves what was known. Only the latest load counts. Whether the
+// person is blocked is read from the server's held list (src/blocks),
+// asked for here only while it has never loaded.
 export function useProfile(server: SavedServer, userId: string, focused: boolean) {
   const [state, setState] = useState<ProfileState>(NOTHING_YET);
   const [spaces, setSpaces] = useState<SharedSpace[]>([]);
-  // Undefined until known.
-  const [blocked, setBlocked] = useState<boolean | undefined>(undefined);
+  const blocks = useBlocks();
+  const blockedPeople = useBlockedPeople(server.id);
+  const blockedIds = useBlockedIds(server.id);
+  // Undefined until known: the list has loaded, or the block was made
+  // in this app.
+  const blocked = blockedIds.has(userId) ? true : blockedPeople ? false : undefined;
+  const blocksUnknown = useRef(true);
+  blocksUnknown.current = !blockedPeople;
   const latest = useRef(0);
-  const blockAsk = useRef(0);
   const known = useRef(spaces);
   known.current = spaces;
 
@@ -34,11 +42,7 @@ export function useProfile(server: SavedServer, userId: string, focused: boolean
       (next) => current() && setSpaces(next),
       () => {},
     );
-    const myBlockAsk = ++blockAsk.current;
-    isBlocked(origin, token, userId).then(
-      (next) => current() && myBlockAsk === blockAsk.current && setBlocked(next),
-      () => {},
-    );
+    if (blocksUnknown.current) void blocks.load(server.id);
     try {
       const [profile, me] = await Promise.all([loadProfile(origin, token, userId), loadMe(origin, token)]);
       if (!current()) return;
@@ -48,7 +52,7 @@ export function useProfile(server: SavedServer, userId: string, focused: boolean
     } catch (err) {
       if (current()) setState((before) => afterFailure(before, profileFailure(err)));
     }
-  }, [server, userId]);
+  }, [server, userId, blocks]);
 
   const reload = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
@@ -70,10 +74,5 @@ export function useProfile(server: SavedServer, userId: string, focused: boolean
     setState(NOTHING_YET);
     void load();
   }, [load]);
-  // A block the server has just taken: a load still out may be older.
-  const onBlocked = useCallback((next: boolean) => {
-    blockAsk.current++;
-    setBlocked(next);
-  }, []);
-  return { state, spaces, blocked, onBlocked, retry };
+  return { state, spaces, blocked, retry };
 }

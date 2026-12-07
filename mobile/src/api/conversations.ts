@@ -38,7 +38,9 @@ export async function closeConversation(origin: string, token: string, channelId
 // Blocking the other person in a conversation, from its title's menu
 // (BlockUser): no direct messages either way, every conversation they
 // are in hidden from the caller, and their alerts dropped. Undone by
-// unblockPerson, from their profile.
+// unblockPerson, from their profile or the Blocked people screen. Who
+// is blocked is held per server in src/blocks, which the screen that
+// did either tells as well.
 export async function blockPerson(origin: string, token: string, userId: string) {
   await chatClient(origin, token).blockUser({ userId }, { timeoutMs: TIMEOUT_MS });
 }

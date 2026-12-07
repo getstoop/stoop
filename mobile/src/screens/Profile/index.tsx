@@ -44,12 +44,12 @@ export default function Profile({
   const headerHeight = useHeaderClearance();
   const focused = useIsFocused();
   const signInAgain = useSignInAgain(server.origin);
-  const { state, spaces, blocked, onBlocked, retry } = useProfile(server, userId, focused);
+  const { state, spaces, blocked, retry } = useProfile(server, userId, focused);
   const { person, failure } = state;
   const profile = person?.profile;
   const token = person?.token ?? "";
   const self = !!person && person.me.id === person.profile.id;
-  const actions = useProfileActions({ server, token, profile, self, dmId, overPeople, focused, onBlocked });
+  const actions = useProfileActions({ server, token, profile, self, dmId, overPeople, focused });
   const [menuOpen, setMenuOpen] = useState(false);
 
   let body: ReactNode;
