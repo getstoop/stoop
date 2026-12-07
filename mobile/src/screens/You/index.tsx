@@ -7,6 +7,7 @@ import { hostOf } from "../../api/probe";
 import Section from "../../components/Section";
 import TabRowOverlay from "../../components/TabRowOverlay";
 import TabNotice from "../../components/TabNotice";
+import { useBlockedPeople } from "../../blocks/BlocksProvider";
 import { useDndSwitch } from "../../dnd/DndProvider";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useServerChipRoom } from "../../hooks/useServerChipRoom";
@@ -22,7 +23,8 @@ import SettingRow from "./SettingRow";
 import SignOutButton from "./SignOutButton";
 
 // The You tab: who you are on the current server, every server on this
-// phone, what is set on it, and signing out. Loaded on opening, on a pull,
+// phone, the people blocked on the current one, what is set on the
+// phone, and signing out. Loaded on opening, on a pull,
 // on coming back to it or the app, and a moment after the socket says this
 // account's username or avatar changed (a server sends no event for its
 // name or pronouns). It stays mounted under the other tabs and anything
@@ -50,6 +52,7 @@ export default function You({ server }: { server: SavedServer }) {
   const themeLabel = themeList.find((t) => t.name === themeName)?.label ?? themeName;
   const [dnd] = useDndSwitch();
   const refused = useRefused();
+  const blockedCount = useBlockedPeople(server.id)?.length ?? 0;
 
   const { servers } = useServers();
   const { waiting, refresh: refreshWaiting } = useWaiting(servers, server.id);
@@ -159,6 +162,18 @@ export default function You({ server }: { server: SavedServer }) {
           />
         )}
         <ServersSection current={server} waiting={waiting} />
+        {/* What is set on the current server alone, under its name. */}
+        <Section title={server.name}>
+          <SettingRow
+            label="Blocked people"
+            // The count once anyone is; nothing for none, or not yet known.
+            value={blockedCount > 0 ? String(blockedCount) : ""}
+            testID="blocked-people-row"
+            onPress={() =>
+              pushOnce(() => router.push({ pathname: "/s/[id]/blocked-people", params: { id: server.id } }))
+            }
+          />
+        </Section>
         <Section title="This phone">
           <SettingRow
             label="Theme"

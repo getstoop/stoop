@@ -40,7 +40,8 @@ You, which says who you are, opens Edit
 profile (your names, pronouns, bio and avatar; leaving with unsaved edits
 asks first), picks the theme, turns on do not disturb, lists the phone's
 servers, each with a Server info screen that lists the people who run
-it, each a Message away, and signs out.
+it, each a Message away, lists the people blocked on the current server,
+each with an Unblock, and signs out.
 A channel or a conversation is read and written in: messages with their
 Markdown, reactions, replies, threads, files and pins, a composer that
 formats, mentions, attaches, records a voice or a camera clip and keeps
@@ -314,11 +315,12 @@ import a screen; the screens themselves live in `src/screens`, so
   again as a channel's is: a new name or face shows when the conversation
   is next loaded. Close conversation is the
   Messages tab's; Block asks first (the system's confirm, in web's
-  words, plus the groups it hides and where it is undone) and calls `BlockUser`. Neither shows before the server has
+  words, plus the channel messages and the groups it hides and where it is undone) and calls `BlockUser`. Neither shows before the server has
   answered: the menu stays open meanwhile, the row pressed turning a
   spinner and no row taking a press. Then the Messages tab under the
   screen drops the row and asks for its list again (`api/conversations`
-  `conversationsChanged`; no event says a close or a block), the badges are
+  `conversationsChanged`; no event says a close or a block), a block is
+  noted in the server's held block list (`src/blocks`, below), the badges are
   asked for again, the conversation's notifications leave the system's
   list, its threads' replies too (`notifications/clear.ts`
   `goneChannelId`), and after a block the activity feed is loaded afresh, older
@@ -328,8 +330,8 @@ import a screen; the screens themselves live in `src/screens`, so
   front: under another screen the answer waits for the reader to be
   back to it, and on another conversation by then it is dropped
   (`conversationMenuRules.ts` `answerDue`). A block is undone from the person's
-  profile (below) where a member list still reaches it, or from the list
-  of everyone blocked on web, which is the only way for a deleted account
+  profile (below) where a member list still reaches it, or from Blocked
+  people on the You tab (below), which is the only way for a deleted account
   or someone the reader shares no space with. No Search and no pins in a conversation, which
   has no space. What each conversation is offered and what it says are
   `conversationMenuRules.ts`. While the app is in a call, the call
@@ -1149,7 +1151,9 @@ cases are web's alone.
   `core/profile`). The reader's own has Edit profile and Your notes in
   Message's place, and lists all their spaces; a bot has no Message; a
   deleted account has no buttons. The rest (`ProfileMenu.tsx`) is Copy
-  mention, and Block or Unblock once `ListBlockedUsers` has said which.
+  mention, and Block or Unblock once the server's held block list
+  (`src/blocks`, below) says which: neither is drawn before that list
+  has loaded, and the profile asks for it only while it never has.
   Message opens the conversation, going back to it when the profile was
   opened from it (`dmId`); a block from there, or from a group's
   people (`overPeople`), leaves the conversation too, which the server
@@ -1157,6 +1161,47 @@ cases are web's alone.
   events about that person or the reader's spaces (`useProfile.ts`, `profileRules.ts`
   `staleAfter`). A notification tapped while it is in front is pushed
   over it.
+- Who the account has blocked is held per server (`src/blocks`), at the
+  root of the app inside the realtime provider
+  (`BlocksProvider.tsx`; the rules are `store.ts`): the rows
+  `ListBlockedUsers` returns, newest block first. A server's list is
+  asked for when it is signed in to and on every Ready of its socket,
+  which is how a block made on another device arrives (no event says
+  one). A load that fails keeps what was held and the next Ready tries
+  again; only the latest load asked counts. A block or an unblock made
+  in the app is noted by the screen that made it (`useBlocks`
+  `noteBlocked`, `noteUnblocked`: the conversation's title menu, the
+  profile, the Blocked people screen) and shows at once, a blocked
+  person's row going first (the profile makes one with
+  `blockedRow.ts`) and an unblocked person's leaving; where the list
+  has never loaded only the ID is held. The list is then asked for
+  again and the server's answer stands; a load already out when the
+  change was noted is dropped, so it can't put the old state back.
+  A session's list goes when its server is forgotten or signed in to
+  again. Screens read it with `useBlockedPeople(serverId)` (the rows,
+  undefined before the first load), `useBlockedIds(serverId)` (a set
+  that stays the same object while who is blocked does) and
+  `useBlockedLoadFailed(serverId)`.
+- Blocked people (`s/[id]/blocked-people`, `src/screens/BlockedPeople`)
+  is pushed from the You tab, whose section named for the current
+  server, between Servers and This phone, has the one row: "Blocked
+  people", with the count once anyone is blocked and nothing before the
+  list has loaded or for none. Under the floating header (the title
+  over the server's name), one muted line says what a block does
+  ("Their messages in channels are hidden from you, there are no direct
+  messages either way, and no alerts from them."), then one card lists
+  the held block list: each person's avatar, name and handle, a deleted
+  account marked "(deleted)" as a message's author is, and Unblock
+  (`BlockedRow.tsx`). Unblock asks nothing first, as web's list:
+  `UnblockUser`, the button a spinner meanwhile and a second press
+  ignored; then the row leaves, and the Messages tab, the badges and
+  the activity feed are told as after a profile's Unblock. A refusal is
+  one line under that row in the danger colour, until the next press
+  there. "You haven't blocked anyone." stands in for an empty card. The
+  list is asked for again each time the screen comes to the front and
+  on a pull; before it has ever loaded the screen is a spinner, or
+  "Couldn't reach" the server with Try again once that load has failed,
+  and a sign-in that has ended says so with Sign in again.
 - Leave channel, last in a private channel's title menu, is web's
   People panel's: anyone in a private text channel of a space can
   leave it (`leaveRules.ts` `offersLeave`; web offers it in a private
@@ -3192,7 +3237,10 @@ groups with their counts, the role badge, a row's label),
 the profile's `profileRules.ts` (why it can't be shown, what stays
 after a failure, which events ask again, who is a server admin, the
 presence in words),
-`alerts/loader.ts`, `alerts/store.ts`, `call/call.ts`, `call/callBar.ts`,
+`alerts/loader.ts`, `alerts/store.ts`, `blocks/store.ts` (a load, a
+later load after Ready, a block or an unblock noted at once, a load
+already out not undoing either, a failed load keeping the list, a
+session gone), `call/call.ts`, `call/callBar.ts`,
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,
 `shouldAsk.ts`, `links/sharedLink.ts`, `pendingLink.ts` and

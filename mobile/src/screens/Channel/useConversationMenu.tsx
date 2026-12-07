@@ -8,6 +8,7 @@ import { useAlerts } from "../../alerts/AlertsProvider";
 import { blockPerson, closeConversation, conversationsChanged, onConversationsChanged } from "../../api/conversations";
 import { errorText } from "../../api/errors";
 import { conversationLink } from "../../api/shareLinks";
+import { useBlocks } from "../../blocks/BlocksProvider";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { dismissNotifications } from "../../notifications/dismiss";
 import type { SavedServer } from "../../servers";
@@ -24,7 +25,8 @@ import { usePronouns } from "./usePronouns";
 // Close conversation is the Messages tab's (its row's menu), and Block
 // is BlockUser after a confirm; neither shows before the server has
 // answered. The menu stays open meanwhile, the row pressed turning a
-// spinner and no row taking a press. Once the server has done it, the
+// spinner and no row taking a press. Once the server has done it, a
+// block is noted in the server's held block list (src/blocks), the
 // Messages tab under this screen is told (api/conversations
 // conversationsChanged: no event says either), the badges are asked for
 // again, the conversation's notifications leave the system's list (its
@@ -65,6 +67,7 @@ export function useConversationMenu({
   const pushOnce = usePushOnce();
   const { refresh: refreshAlerts } = useAlerts();
   const { reload: reloadActivity } = useActivity();
+  const blocks = useBlocks();
   const other = dm && !dmIsGroup(dm) && !dmIsNotes(dm) ? dmOther(dm, myUserId) : undefined;
   const pronouns = usePronouns(server.origin, token, other?.id);
 
@@ -119,6 +122,7 @@ export function useConversationMenu({
       ask()
         .then(
           () => {
+            if (row === "block" && other) blocks.noteBlocked(server.id, other);
             conversationsChanged({ serverId: server.id, goneId: id, blockedId: row === "block" ? other?.id : undefined });
             void refreshAlerts();
             void dismissNotifications({ serverId: server.id, goneChannelId: id });
@@ -134,7 +138,7 @@ export function useConversationMenu({
           if (alive.current) setAsked(null);
         });
     },
-    [channelId, server.id, other?.id, refreshAlerts, reloadActivity],
+    [channelId, server.id, other, blocks, refreshAlerts, reloadActivity],
   );
 
   if (!dm || myUserId === undefined || !mute) return undefined;

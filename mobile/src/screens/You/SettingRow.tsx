@@ -2,8 +2,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ChevronRightIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 
-// A setting on the You tab: its name, its value and a chevron. With no
-// onPress it only shows, until the screen it opens is built.
+// A setting on the You tab: its name, its value (none when empty) and a
+// chevron. With no onPress it only shows, until the screen it opens is
+// built.
 export default function SettingRow({
   label,
   value,
@@ -20,17 +21,18 @@ export default function SettingRow({
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
+  const read = value ? `${label}, ${value}` : label;
   const content = (
     <>
       <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
+      {value !== "" && <Text style={styles.value}>{value}</Text>}
       <ChevronRightIcon color={theme.textMuted} />
     </>
   );
 
   if (!onPress) {
     return (
-      <View accessible accessibilityLabel={`${label}, ${value}`} testID={testID} style={[styles.row, divided && styles.divided]}>
+      <View accessible accessibilityLabel={read} testID={testID} style={[styles.row, divided && styles.divided]}>
         {content}
       </View>
     );
@@ -38,7 +40,7 @@ export default function SettingRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}, ${value}`}
+      accessibilityLabel={read}
       testID={testID}
       onPress={onPress}
       style={({ pressed }) => [styles.row, divided && styles.divided, pressed && styles.pressed]}
