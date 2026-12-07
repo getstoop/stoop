@@ -9,6 +9,7 @@ import type { BodyContext } from "../../components/MessageBody/context";
 import { mentionWords, spoken, tokenLine } from "../../components/MessageBody/lines";
 import Paragraph from "../../components/MessageBody/Paragraph";
 import { type Theme, tokens, useTheme } from "../../theme";
+import BlockedTag from "./BlockedTag";
 import { messageTime } from "./messageTime";
 
 // The bell's column, as wide as a message's avatar and its gap
@@ -35,11 +36,15 @@ const NOTHING = () => {};
 // runs on from the rows round it (core/grouping). A long press opens its
 // menu (ReminderMenu: Copy text, and Delete for whoever may); a screen
 // reader hears it as one element, with that menu as an action. On the
-// menu's card (`card`) it is drawn again with the time's day.
+// menu's card (`card`) it is drawn again with the time's day. One set by
+// someone the reader blocked, once they opened it (`opened`), says
+// "Blocked" after its time, as a message does (BlockedTag), and in its
+// label.
 export default memo(function ReminderRow({
   message,
   myUserId,
   flashed = false,
+  opened = false,
   onLongPress,
   card = false,
 }: {
@@ -47,6 +52,8 @@ export default memo(function ReminderRow({
   myUserId: string;
   // A jump landed on it.
   flashed?: boolean;
+  // By someone the reader blocked, and opened by the reader.
+  opened?: boolean;
   onLongPress?: (message: Message) => void;
   card?: boolean;
 }) {
@@ -56,6 +63,7 @@ export default memo(function ReminderRow({
   const name = authorName(message.author);
   const created = message.createdAt ? timestampDate(message.createdAt) : undefined;
   const time = created ? messageTime(created, card) : "";
+  const tagged = opened && !card;
   const hold = useMemo(() => onLongPress && (() => onLongPress(message)), [onLongPress, message]);
   const links = useContext(ChannelLinksContext);
   const lines = useMemo(() => [tokenLine(message.content)], [message.content]);
@@ -78,7 +86,7 @@ export default memo(function ReminderRow({
     <Pressable
       onLongPress={hold}
       accessible
-      accessibilityLabel={[`Reminder from ${name}`, time, words].filter(Boolean).join(", ")}
+      accessibilityLabel={[`Reminder from ${name}`, time, tagged ? "Blocked" : "", words].filter(Boolean).join(", ")}
       accessibilityHint={hold ? `Has a ${MENU_ACTION.label} action` : undefined}
       accessibilityActions={hold ? [MENU_ACTION] : undefined}
       onAccessibilityAction={(event: AccessibilityActionEvent) => {
@@ -101,6 +109,7 @@ export default memo(function ReminderRow({
             {message.author?.deleted && <Text style={styles.mark}> (deleted)</Text>}
           </Text>
           {time !== "" && <Text style={styles.time}>{time}</Text>}
+          {tagged && <BlockedTag />}
         </View>
         {message.content !== "" && <Paragraph lines={lines} indent={0} body={body} />}
       </View>

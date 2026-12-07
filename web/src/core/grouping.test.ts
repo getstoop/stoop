@@ -229,7 +229,8 @@ describe("groupedRows", () => {
         ? `${row.key}${row.continued ? " +" : ""}`
         : row.kind === "system" ||
             row.kind === "poll" ||
-            row.kind === "reminder"
+            row.kind === "reminder" ||
+            row.kind === "blocked"
           ? `${row.key} (${row.kind})`
           : `[${row.label}]`,
     );
@@ -395,7 +396,8 @@ describe("threadRows", () => {
         ? `${row.key}${row.continued ? " +" : ""}`
         : row.kind === "system" ||
             row.kind === "poll" ||
-            row.kind === "reminder"
+            row.kind === "reminder" ||
+            row.kind === "blocked"
           ? `${row.key} (${row.kind})`
           : `[${row.label}]`,
     );
@@ -420,5 +422,225 @@ describe("threadRows", () => {
       "03",
       "04 +",
     ]);
+  });
+});
+
+describe("rows by someone blocked", () => {
+  const now = new Date(2026, 9, 21, 12, 0);
+  const blocked = new Set(["bo"]);
+  const none: ReadonlySet<string> = new Set();
+  const dated = (
+    id: string,
+    second: number,
+    authorId: string,
+    extra: MessageInitShape<typeof MessageSchema> = {},
+  ): Message => {
+    const made = create(MessageSchema, extra);
+    made.id = id;
+    made.channelId = "c1";
+    made.author = create(MessageAuthorSchema, { id: authorId });
+    made.createdAt = timestampFromDate(new Date(2026, 9, 21, 9, 0, second));
+    return made;
+  };
+  const event = (
+    id: string,
+    second: number,
+    authorId: string,
+    kind: MessageInitShape<typeof SystemEventSchema>["kind"],
+  ): Message => {
+    const made = dated(id, second, authorId);
+    made.event = create(SystemEventSchema, { kind });
+    return made;
+  };
+  const drawn = (rows: ReturnType<typeof groupedRows>) =>
+    rows.map((row) =>
+      row.kind === "day" || row.kind === "new"
+        ? `[${row.label}]`
+        : [
+            row.key,
+            row.kind === "message" ? "" : ` (${row.kind})`,
+            row.kind === "message" && row.continued ? " +" : "",
+            "opened" in row && row.opened ? " opened" : "",
+          ].join(""),
+    );
+
+  it("draws a placeholder for each, under a key of its own, never run together", () => {
+    const messages = [
+      dated("01", 0, "dee"),
+      dated("02", 10, "bo"),
+      dated("03", 20, "bo"),
+      dated("04", 30, "bo"),
+      dated("05", 40, "dee"),
+    ];
+    const rows = groupedRows(messages, null, "me", now, blocked);
+    expect(drawn(rows)).toEqual([
+      "[Today]",
+      "01",
+      "blocked-02 (blocked)",
+      "blocked-03 (blocked)",
+      "blocked-04 (blocked)",
+      "05",
+    ]);
+    expect(rows[2]).toEqual({
+      kind: "blocked",
+      key: "blocked-02",
+      message: messages[1],
+    });
+  });
+
+  it("groups the rows round a placeholder as they were", () => {
+    const messages = [
+      dated("01", 0, "dee"),
+      dated("02", 10, "dee"),
+      dated("03", 20, "bo"),
+      dated("04", 30, "dee"),
+      dated("05", 40, "dee"),
+    ];
+    expect(drawn(groupedRows(messages, null, "me", now, blocked))).toEqual([
+      "[Today]",
+      "01",
+      "02 +",
+      "blocked-03 (blocked)",
+      "04",
+      "05 +",
+    ]);
+  });
+
+  it("opens one as its own row, marked and never run on", () => {
+    const messages = [
+      dated("01", 0, "bo"),
+      dated("02", 10, "bo"),
+      dated("03", 20, "bo"),
+    ];
+    expect(
+      drawn(groupedRows(messages, null, "me", now, blocked, new Set(["02"]))),
+    ).toEqual([
+      "[Today]",
+      "blocked-01 (blocked)",
+      "02 opened",
+      "blocked-03 (blocked)",
+    ]);
+    // Two opened in a row each head their own.
+    expect(
+      drawn(
+        groupedRows(messages, null, "me", now, blocked, new Set(["01", "02"])),
+      ),
+    ).toEqual(["[Today]", "01 opened", "02 opened", "blocked-03 (blocked)"]);
+  });
+
+  it("keeps the day line and the New line above a placeholder", () => {
+    const messages = [
+      dated("01", 0, "dee"),
+      dated("02", 10, "bo"),
+      dated("03", 20, "dee"),
+    ];
+    expect(drawn(groupedRows(messages, "01", "me", now, blocked))).toEqual([
+      "[Today]",
+      "01",
+      "[New]",
+      "blocked-02 (blocked)",
+      "03",
+    ]);
+    expect(
+      drawn(groupedRows(messages.slice(1), null, "me", now, blocked)),
+    ).toEqual(["[Today]", "blocked-02 (blocked)", "03"]);
+  });
+
+  it("draws a root of theirs as a placeholder that carries its thread", () => {
+    const root = dated("01", 0, "bo", {
+      thread: create(ThreadSummarySchema, { replyCount: 3 }),
+    });
+    const rows = groupedRows(
+      [root, dated("02", 10, "dee")],
+      null,
+      "me",
+      now,
+      blocked,
+    );
+    expect(drawn(rows)).toEqual(["[Today]", "blocked-01 (blocked)", "02"]);
+    const placeholder = rows[1];
+    expect(
+      placeholder.kind === "blocked" && placeholder.message.thread?.replyCount,
+    ).toBe(3);
+  });
+
+  it("hides a poll and a delivered reminder of theirs, and opens each as its kind", () => {
+    const messages = [
+      event("01", 0, "bo", {
+        case: "poll",
+        value: { question: "Friday?", options: [{ id: 1, text: "A" }] },
+      }),
+      event("02", 10, "bo", { case: "reminder", value: {} }),
+    ];
+    expect(drawn(groupedRows(messages, null, "me", now, blocked))).toEqual([
+      "[Today]",
+      "blocked-01 (blocked)",
+      "blocked-02 (blocked)",
+    ]);
+    expect(
+      drawn(
+        groupedRows(messages, null, "me", now, blocked, new Set(["01", "02"])),
+      ),
+    ).toEqual(["[Today]", "01 (poll) opened", "02 (reminder) opened"]);
+  });
+
+  it("leaves their other system rows and a deleted root as they are", () => {
+    const messages = [
+      event("01", 0, "bo", { case: "memberLeft", value: {} }),
+      event("02", 10, "bo", {
+        case: "pollClosed",
+        value: { question: "Friday?" },
+      }),
+      dated("03", 20, "bo", {
+        deleted: true,
+        thread: create(ThreadSummarySchema, { replyCount: 1 }),
+      }),
+    ];
+    expect(drawn(groupedRows(messages, null, "me", now, blocked))).toEqual([
+      "[Today]",
+      "01 (system)",
+      "02 (system)",
+      "03",
+    ]);
+  });
+
+  it("changes nothing when nobody is blocked or none is given", () => {
+    const messages = [
+      dated("01", 0, "bo"),
+      dated("02", 10, "bo"),
+      dated("03", 20, "dee"),
+    ];
+    const plain = groupedRows(messages, null, "me", now);
+    expect(drawn(plain)).toEqual(["[Today]", "01", "02 +", "03"]);
+    expect(plain.some((row) => "opened" in row)).toBe(false);
+    expect(groupedRows(messages, null, "me", now, none, none)).toEqual(plain);
+    // An id opened means nothing once its author is not blocked.
+    expect(
+      groupedRows(messages, null, "me", now, none, new Set(["01"])),
+    ).toEqual(plain);
+    expect(threadRows(messages, undefined, none, none)).toEqual(
+      threadRows(messages, undefined),
+    );
+  });
+
+  it("draws a thread's replies the same way", () => {
+    const replies = [
+      dated("01", 0, "dee"),
+      dated("02", 10, "bo"),
+      dated("03", 20, "bo"),
+      dated("04", 30, "dee"),
+      dated("05", 40, "dee"),
+    ];
+    expect(drawn(threadRows(replies, "03", blocked))).toEqual([
+      "01",
+      "blocked-02 (blocked)",
+      "[New]",
+      "blocked-03 (blocked)",
+      "04",
+      "05 +",
+    ]);
+    expect(
+      drawn(threadRows(replies, undefined, blocked, new Set(["03"]))),
+    ).toEqual(["01", "blocked-02 (blocked)", "03 opened", "04", "05 +"]);
   });
 });

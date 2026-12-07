@@ -8,6 +8,7 @@ import { authorName } from "../../api/authors";
 import Avatar from "../../components/Avatar";
 import { CalendarIcon, GlobeIcon, LockIcon, PinIcon, PollIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
+import BlockedTag from "./BlockedTag";
 import { messageTime } from "./messageTime";
 import PollOption, { voterName } from "./PollOption";
 import { usePendingVote } from "./pendingVotes";
@@ -45,7 +46,9 @@ const LARGE_TEXT = 1.3;
 // zone its times are in (the reader's own), and words each option as its
 // time in that zone (core/polls pollResults label); a time gone by while
 // it is open is marked Passed (PollOption), worked out as the card draws,
-// with no timer, so the mark comes with the next redraw.
+// with no timer, so the mark comes with the next redraw. A poll by
+// someone the reader blocked, once they opened it (`opened`), says
+// "Blocked" after its time, as a message does (BlockedTag).
 export default memo(function PollRow({
   message,
   myUserId,
@@ -53,6 +56,7 @@ export default memo(function PollRow({
   token,
   card = false,
   flashed = false,
+  opened = false,
   onVote,
   onViewVotes,
   onLongPress,
@@ -63,6 +67,8 @@ export default memo(function PollRow({
   token: string;
   card?: boolean;
   flashed?: boolean;
+  // By someone the reader blocked, and opened by the reader.
+  opened?: boolean;
   onVote?: (message: Message, optionId: number) => void;
   onViewVotes?: (message: Message) => void;
   onLongPress?: (message: Message) => void;
@@ -129,6 +135,7 @@ export default memo(function PollRow({
               {author?.deleted && <Text style={styles.mutedName}> (deleted)</Text>}
             </Text>
             {created && <Text style={styles.time}>{messageTime(created, card)}</Text>}
+            {opened && !card && <BlockedTag />}
           </View>
           <View
             style={styles.head}
