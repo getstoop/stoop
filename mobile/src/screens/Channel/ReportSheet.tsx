@@ -3,6 +3,7 @@ import type { MessageAuthor } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { ReportReason } from "@stoop/gen/stoop/chat/v1/report_pb";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -67,8 +68,8 @@ import { alsoBlockShown, reportSentNotice } from "./reportSent";
 
 export type ReportSheetHandle = { dismiss: () => void };
 
-// Who a report is about, as the block offer needs them: nobody when the
-// message has no known author.
+// Who a report is about, as the "Also block" box needs them: nobody when
+// the message has no known author.
 export type ReportedPerson = Pick<MessageAuthor, "id" | "deleted">;
 
 // What the sheet leaves above itself, over the keyboard, of the card.
@@ -144,7 +145,11 @@ export default forwardRef<
   const blockedIds = useBlockedIds(serverId);
   const blocked = useRef(blockedIds);
   blocked.current = blockedIds;
-  const canBlock = alsoBlockShown(person, blockedIds);
+  // Held as it was when Send report was pressed, so the row does not
+  // go, and the sheet shrink, as the block lands while it still says
+  // "Sending…".
+  const rowAtSend = useRef<boolean | null>(null);
+  const canBlock = rowAtSend.current ?? alsoBlockShown(person, blockedIds);
   const ticked = alsoBlock && canBlock;
   const tickedRef = useRef(ticked);
   tickedRef.current = ticked;
@@ -161,6 +166,7 @@ export default forwardRef<
   const send = async () => {
     if (reason === null || sendingRef.current || closing()) return;
     sendingRef.current = true;
+    rowAtSend.current = canBlock;
     setSending(true);
     setFailure(null);
     try {
@@ -172,6 +178,7 @@ export default forwardRef<
         return;
       }
       sendingRef.current = false;
+      rowAtSend.current = null;
       setSending(false);
       setFailure(text);
       return;
@@ -187,7 +194,9 @@ export default forwardRef<
         outcome = "failed";
       }
     }
-    onSent(reportSentNotice(personName, outcome));
+    const notice = reportSentNotice(personName, outcome);
+    AccessibilityInfo.announceForAccessibility(notice);
+    onSent(notice);
     if (mounted.current && !closing()) dismiss();
   };
   const cancel = () => {

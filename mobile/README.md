@@ -1009,7 +1009,9 @@ import a screen; the screens themselves live in `src/screens`, so
   sent", with "<author> is blocked." or "Couldn't block <author>." after
   it when the box was ticked; a refused block leaves the report sent and
   the sheet gone. A refused report blocks nobody and leaves the sheet as
-  filled in, tick included. The sheet's fields scroll where the box and a
+  filled in, tick included. The notice is also announced to screen
+  readers (`announceForAccessibility`), and the box stays put while the
+  sheet reads "Sending…". The sheet's fields scroll where the box and a
   large text size leave them no room, over Send report and Cancel.
 - Report on a person's profile (the menu's flag above Block; the server's
   admins see it, not a space's moderators) puts the same sheet in the
@@ -1028,9 +1030,10 @@ import a screen; the screens themselves live in `src/screens`, so
   message report's refusals. The same "Also block <name>" box is in it
   (test ID `user-report-also-block`), and its block does what Block on the
   profile does (`useProfileActions` `blockNow`), leaving the conversation
-  under it too, but a few seconds late (`linger`) so the profile's
+  under it too, but 1.8 seconds late (`linger`) so the profile's
   notice, "Report sent. <name> is blocked.", is read before the screens
-  go; the profile (`ProfileNotice.tsx`) says "Report sent" the same way
+  go, its actions held busy meanwhile and the exit cancelled by an
+  Unblock or by leaving; the profile (`ProfileNotice.tsx`) says "Report sent" the same way
   when the box is off or absent, and a report or block refused after the
   sheet has gone.
 

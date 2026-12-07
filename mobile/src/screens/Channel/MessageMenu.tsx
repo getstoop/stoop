@@ -118,10 +118,10 @@ export default function MessageMenu({
   onHide?: () => void;
   // Only where the reader may report the message (core/permissions
   // canReportMessage): the space it is in, for the sheet's line about
-  // who will see it, its server for the block the sheet offers once the
-  // report is sent, and what the screen says when it is sent with no
-  // such offer or, after the sheet has gone, refused (the report, or
-  // the block).
+  // who will see it, its server for the block list behind the sheet's
+  // "Also block" box, what the screen says once the report is sent
+  // (with what became of the block, if asked for) and what it says of a
+  // report refused after the sheet has gone.
   report?: {
     serverId: string;
     spaceName: string;
