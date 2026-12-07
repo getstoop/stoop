@@ -97,7 +97,7 @@ export function useProfileActions({
   // under this screen goes with it. Throws what the server refuses; the
   // report sheet's block offer asks it too.
   const blockNow = async () => {
-    if (!profile) return;
+    if (!profile) throw new Error("This profile isn't loaded.");
     await blockPerson(server.origin, token, profile.id);
     blocks.noteBlocked(server.id, blockedRow(profile));
     conversationsChanged({ serverId: server.id, goneId: dmId, blockedId: profile.id });

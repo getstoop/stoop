@@ -26,47 +26,50 @@ import ReportSentStep from "./ReportSentStep";
 import { afterReportSent, blockRefusal } from "./reportSent";
 
 // The report form as a sheet, for a message (MessageReportSheet) and for
-// a person (Profile/ProfileReportSheet), which pass in their words, what
-// is sent and what a block does; the rest below is the same for both.
+// a person (Profile/ProfileReportSheet). Each passes in its title, the
+// line over the reasons, the lines saying who will see the report and
+// that the reported is not told (core/reports, core/userReports), what
+// is sent, how a refusal reads and what a block does; the rest below is
+// the same for both.
 //
-// Report message, in a menu's place (MessageMenu, PollMenu) as the emoji
-// picker takes the message menu's: the menu's modal, scrim and card
+// It takes a menu's place (MessageMenu, PollMenu, ProfileMenu) as the
+// emoji picker takes the message menu's: the menu's modal and scrim
 // stay, and this sheet comes up under them (useSheet, on the menu's
-// `shown`). Web's report dialog as a sheet: "Report message", one of
-// five reasons (core/reports; Send report is off until one is picked),
-// an optional note of up to 500 characters (counted as the server
-// counts them, core/reports), and the line saying the
-// space's admins will see the message and who reported it and that its
-// author is not told, then Send report and Cancel. While the request is
-// out Send report reads "Sending…", the reasons and the note are locked
-// and a second press sends nothing. A refusal is said over Send report
-// in plain words (reportRefusal), everything chosen kept, until the
-// reason or the note changes. Cancel still works while the request is
-// out: a refusal landing after the sheet has gone is the screen's to say
-// (onLateFailure), as is a late "sent" (onSent). The sheet sits on the
-// keyboard while the note has it, the buttons with it, and what does
-// not fit scrolls, the note brought into view; a swipe down on the
-// fields scrolls them, so only the sheet's top drags it away.
-// `ref.dismiss` closes it from the menu's scrim and Android's back, and
-// with it the modal.
+// `shown`). Web's report dialog as a sheet: the title ("Report message",
+// "Report <name>"), one of five reasons (core/reports; Send report is
+// off until one is picked), an optional note of up to 500 characters
+// (counted as the server counts them, core/reports), and the line
+// saying who will see the report, then Send report and Cancel. While
+// the request is out Send report reads "Sending…", the reasons and the
+// note are locked and a second press sends nothing. A refusal is said
+// over Send report in plain words (`refusal`), everything chosen kept,
+// until the reason or the note changes. Cancel still works while the
+// request is out: a refusal landing after the sheet has gone is the
+// screen's to say (onLateFailure), as is a late "sent" (onSent). The
+// sheet sits on the keyboard while the note has it, the buttons with
+// it, and what does not fit scrolls, the note brought into view; a
+// swipe down on the fields scrolls them, so only the sheet's top drags
+// it away. `ref.dismiss` closes it from the menu's scrim and Android's
+// back, and with it the modal.
 //
 // Sent, the same whether or not someone reported it first, the sheet
 // stays and the form gives way to the "Report sent" step
-// (ReportSentStep), which offers a block of the message's author as
-// web's dialog does; the keyboard goes, the step is announced, and the
-// reasons and the note are gone with the form, so nothing is sent
-// twice. There is no step, and the sheet goes with the screen saying
-// "Report sent" (onSent), when there is nobody to offer (reportSent.ts
-// afterReportSent: blocked already on this server's held list,
-// src/blocks, a deleted account, no author). The step's words scroll
-// where a large text size leaves them no room over its buttons. "Block <author>" asks the
-// server at once and then tells what a block from the profile tells
-// (useProfileActions): the held block list, the Messages tab, the
-// badges and the activity feed; then the sheet goes. A refusal is one
-// line in the step; Done, the scrim, back and a drag down just close,
-// while the block is out too, and then its answer still counts: a
-// block that went through is told all the same, a refusal is the
-// screen's to say (onLateFailure, "Couldn't block <author>").
+// (ReportSentStep), which offers a block of the person reported (a
+// message's author, the profile's person) as web's dialog does; the
+// keyboard goes, the step is announced, and the reasons and the note
+// are gone with the form, so nothing is sent twice. There is no step,
+// and the sheet goes with the screen saying "Report sent" (onSent),
+// when there is nobody to offer (reportSent.ts afterReportSent:
+// blocked already on this server's held list, src/blocks, a deleted
+// account, no author). The step's words scroll where a large text size
+// leaves them no room over its buttons. "Block <name>" asks the server
+// at once (`block`, which also tells what a block from the profile
+// tells: the held block list, the Messages tab, the badges and the
+// activity feed) and then the sheet goes. A refusal is one line in the
+// step; Done, the scrim, back and a drag down just close, while the
+// block is out too, and then its answer still counts: a block that went
+// through is told all the same, a refusal is the screen's to say
+// (onLateFailure, "Couldn't block <name>").
 
 export type ReportSheetHandle = { dismiss: () => void };
 

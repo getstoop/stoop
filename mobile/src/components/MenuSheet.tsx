@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { SharedValue } from "react-native-reanimated";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { type Theme, tokens, useTheme } from "../theme";
 import { CheckIcon } from "./Icons";
@@ -22,6 +23,8 @@ export type MenuSheetItem = {
   selected?: boolean;
   // For the flows.
   testID?: string;
+  // Picking it leaves the sheet up, for the `instead` sheet it opens.
+  stays?: boolean;
 };
 
 export default function MenuSheet({
@@ -29,6 +32,7 @@ export default function MenuSheet({
   closeTestID,
   card,
   items,
+  instead,
   onClose,
 }: {
   // What a screen reader calls the sheet.
@@ -37,13 +41,15 @@ export default function MenuSheet({
   closeTestID: string;
   card?: ReactNode;
   items: MenuSheetItem[];
+  // Another sheet in the menu's place, under the same scrim (Sheet).
+  instead?: { render: (shown: SharedValue<number>) => ReactNode; dismiss: () => void };
   onClose: () => void;
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
 
   return (
-    <Sheet label={label} menu closeTestID={closeTestID} card={card} onClose={onClose}>
+    <Sheet label={label} menu closeTestID={closeTestID} card={card} instead={instead} onClose={onClose}>
       {({ dismiss, closing }) =>
         items.map((item) => (
           <Pressable
@@ -56,7 +62,7 @@ export default function MenuSheet({
             onPress={() => {
               if (closing()) return;
               item.onPress?.();
-              dismiss();
+              if (!item.stays) dismiss();
             }}
             style={({ pressed }) => [styles.item, item.disabled && styles.disabled, pressed && styles.pressed]}
           >

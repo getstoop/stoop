@@ -1016,9 +1016,10 @@ import a screen; the screens themselves live in `src/screens`, so
   or the report's answer lands after the sheet has gone; a block list
   not loaded yet counts as nobody blocked.
 - Report on a person's profile (the menu's flag above Block; the server's
-  admins see it, not a space's moderators) puts the same sheet up under
-  a scrim of its own (`src/screens/Profile/ProfileReportSheet.tsx`, the
-  menu's pick run once the menu has closed). `ReportSheet.tsx` is the
+  admins see it, not a space's moderators) puts the same sheet in the
+  menu's place, under the menu's own scrim, as the message menu does
+  (`src/screens/Profile/ProfileReportSheet.tsx`, through `MenuSheet`'s
+  `instead`: no second modal opens while the menu's is closing). `ReportSheet.tsx` is the
   shared form: `MessageReportSheet.tsx` and `ProfileReportSheet.tsx`
   give it their words, what it sends and what its block does. The
   words are `core/userReports`: "Report <name>", "What is wrong?", and

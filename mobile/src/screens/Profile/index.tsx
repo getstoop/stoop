@@ -1,7 +1,7 @@
 import { isBot } from "@stoop/core/identity";
 import { canReportUser } from "@stoop/core/userReports";
 import { useIsFocused } from "expo-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hostOf } from "../../api/probe";
@@ -55,8 +55,12 @@ export default function Profile({
   const self = !!person && person.me.id === person.profile.id;
   const actions = useProfileActions({ server, token, profile, self, dmId, overPeople, focused });
   const [menuOpen, setMenuOpen] = useState(false);
-  const [reporting, setReporting] = useState(false);
   const { notice, show } = useProfileNotice();
+  // A reload that leaves no profile takes the menu (and a report sheet in
+  // it) away without its onClose.
+  useEffect(() => {
+    if (!profile) setMenuOpen(false);
+  }, [profile]);
 
   let body: ReactNode;
   if (failure === "ended") {
@@ -126,27 +130,26 @@ export default function Profile({
       {body}
       <EdgeFade edge="top" height={insets.top + 20} />
       <ScreenHeader title={<ProfileTitle />} />
-      {menuOpen && (
+      {menuOpen && profile && (
         <ProfileMenu
           blocked={self ? undefined : blocked}
-          canReport={canReportUser(profile, person?.me)}
+          report={
+            profile && canReportUser(profile, person?.me)
+              ? {
+                  server,
+                  token,
+                  profile,
+                  name: actions.name,
+                  block: actions.blockNow,
+                  onSent: () => show({ text: "Report sent", done: true }),
+                  onLateFailure: (text) => show({ text }),
+                }
+              : undefined
+          }
           onCopyMention={actions.copyMention}
-          onReport={() => setReporting(true)}
           onBlock={actions.block}
           onUnblock={actions.unblock}
           onClose={() => setMenuOpen(false)}
-        />
-      )}
-      {reporting && profile && (
-        <ProfileReportSheet
-          server={server}
-          token={token}
-          profile={profile}
-          name={actions.name}
-          block={actions.blockNow}
-          onSent={() => show({ text: "Report sent", done: true })}
-          onLateFailure={(text) => show({ text })}
-          onClose={() => setReporting(false)}
         />
       )}
       {notice && <ProfileNotice notice={notice} />}
