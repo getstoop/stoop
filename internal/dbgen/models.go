@@ -484,6 +484,23 @@ type UserIdentity struct {
 	CreatedAt time.Time
 }
 
+type UserReport struct {
+	ID        string
+	SubjectID string
+	Status    int16
+	ClosedBy  *string
+	ClosedAt  *time.Time
+	CreatedAt time.Time
+}
+
+type UserReportFiling struct {
+	ReportID   string
+	ReporterID string
+	Reason     int16
+	Note       string
+	CreatedAt  time.Time
+}
+
 type WebhookDelivery struct {
 	ID         string
 	WebhookID  string
