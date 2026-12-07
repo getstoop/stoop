@@ -1,11 +1,18 @@
 import { alsoBlockLabel, BLOCK_OFFER_BODY_MOBILE } from "@stoop/core/reports";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { CheckIcon } from "../../components/Icons";
+import { BlockIcon, CheckIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 
-// The report sheet's "Also block <name>" checkbox (ReportSheet), off
-// until ticked, with what a block does and where mobile undoes one
-// under it, in web's words (core/reports).
+// What a block does, in a few words, for a screen reader while the
+// row's explanation is hidden (unticked).
+const HINT = "Hides their messages and direct messages, and silences alerts from them.";
+
+// The report sheet's "Also block <name>" checkbox (ReportSheet): one
+// quiet dashed row, set apart from the form, until it is ticked; ticked,
+// it turns danger-coloured and says what a block does and where mobile
+// undoes one (BLOCK_OFFER_BODY_MOBILE, core/reports) inside it. Every
+// border is one width and one colour in both states, which is what
+// React Native draws dashed, alike on iOS and Android.
 export default function AlsoBlockRow({
   name,
   checked,
@@ -22,48 +29,59 @@ export default function AlsoBlockRow({
   const theme = useTheme();
   const styles = makeStyles(theme);
   return (
-    <View style={styles.field}>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityLabel={alsoBlockLabel(name)}
-        accessibilityState={{ checked, disabled }}
-        testID={testID}
-        disabled={disabled}
-        onPress={() => onChange(!checked)}
-        style={({ pressed }) => [styles.row, checked && styles.rowOn, pressed && styles.pressed]}
-      >
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={checked ? `${alsoBlockLabel(name)}. ${BLOCK_OFFER_BODY_MOBILE}` : alsoBlockLabel(name)}
+      accessibilityHint={checked ? undefined : HINT}
+      accessibilityState={{ checked, disabled }}
+      testID={testID}
+      disabled={disabled}
+      onPress={() => onChange(!checked)}
+      style={({ pressed }) => [styles.row, checked ? styles.rowOn : styles.rowOff, pressed && styles.pressed]}
+    >
+      <View style={styles.line}>
         <View style={[styles.mark, checked && styles.markOn]}>
           {checked && <CheckIcon color={theme.onAccent} size={13} />}
         </View>
         <Text style={styles.label}>{alsoBlockLabel(name)}</Text>
-      </Pressable>
-      <Text style={styles.muted}>{BLOCK_OFFER_BODY_MOBILE}</Text>
-    </View>
+        <BlockIcon color={checked ? theme.danger : theme.textMuted} size={20} />
+      </View>
+      {checked && <Text style={styles.body}>{BLOCK_OFFER_BODY_MOBILE}</Text>}
+    </Pressable>
   );
 }
 
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
-    field: {
-      gap: 6,
-    },
     row: {
+      gap: 8,
+      minHeight: 52,
+      marginTop: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 12,
+      justifyContent: "center",
+      borderRadius: tokens.radiusLg,
+      borderWidth: 1,
+    },
+    // No token is a step stronger than the fields' border: the muted
+    // text colour is the closest.
+    rowOff: {
+      borderStyle: "dashed",
+      borderColor: theme.textMuted,
+      backgroundColor: "transparent",
+    },
+    rowOn: {
+      borderStyle: "solid",
+      borderColor: theme.danger,
+      backgroundColor: theme.dangerSoft,
+    },
+    pressed: {
+      opacity: 0.85,
+    },
+    line: {
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
-      minHeight: 48,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: tokens.radiusLg,
-      borderWidth: 1,
-      borderColor: theme.border,
-      backgroundColor: theme.surface,
-    },
-    rowOn: {
-      borderColor: theme.accent,
-    },
-    pressed: {
-      backgroundColor: theme.raised,
     },
     mark: {
       width: 22,
@@ -75,16 +93,17 @@ function makeStyles(theme: Theme) {
       justifyContent: "center",
     },
     markOn: {
-      borderColor: theme.accent,
-      backgroundColor: theme.accent,
+      borderColor: theme.danger,
+      backgroundColor: theme.danger,
     },
     label: {
       flex: 1,
       color: theme.text,
       fontSize: 16,
+      fontWeight: "600",
     },
-    muted: {
-      color: theme.textMuted,
+    body: {
+      color: theme.text,
       fontSize: tokens.textUi,
       lineHeight: tokens.textUi * tokens.leadingUi,
     },

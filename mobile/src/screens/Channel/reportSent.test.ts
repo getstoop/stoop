@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alsoBlockShown, reportSentNotice } from "./reportSent";
+import { alsoBlockShown, reportSentNotice, sendLabel } from "./reportSent";
 
 const dev = { id: "dev", deleted: false };
 
@@ -32,5 +32,17 @@ describe("reportSentNotice", () => {
 
   it("adds that the block failed, the report still sent", () => {
     expect(reportSentNotice("Dev", "failed")).toBe("Report sent. Couldn't block Dev.");
+  });
+});
+
+describe("sendLabel", () => {
+  it("names the block when the box is ticked", () => {
+    expect(sendLabel(false, false)).toBe("Send report");
+    expect(sendLabel(true, false)).toBe("Send report and block");
+  });
+
+  it("reads Sending… whichever way the box is", () => {
+    expect(sendLabel(false, true)).toBe("Sending…");
+    expect(sendLabel(true, true)).toBe("Sending…");
   });
 });

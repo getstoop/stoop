@@ -22,7 +22,7 @@ import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSheet } from "../../hooks/useSheet";
 import { type Theme, tokens, useTheme } from "../../theme";
 import AlsoBlockRow from "./AlsoBlockRow";
-import { alsoBlockShown, reportSentNotice } from "./reportSent";
+import { alsoBlockShown, reportSentNotice, sendLabel } from "./reportSent";
 
 // The report form as a sheet, for a message (MessageReportSheet) and for
 // a person (Profile/ProfileReportSheet). Each passes in its title, the
@@ -154,6 +154,9 @@ export default forwardRef<
   const tickedRef = useRef(ticked);
   tickedRef.current = ticked;
   const scroll = useRef<ScrollViewInstance>(null);
+  // Set when the row is ticked; the next growth of the fields scrolls them
+  // to the end, where the row and the line under it are.
+  const followGrowth = useRef(false);
   // Whether the sheet is still there to say what became of the request.
   const mounted = useRef(true);
   useEffect(
@@ -227,6 +230,11 @@ export default forwardRef<
           // Swipes on the fields are the fields', from where they start;
           // shrunk for the keyboard with the note focused, the note and
           // the line under it are brought into view.
+          onContentSizeChange={() => {
+            if (!followGrowth.current) return;
+            followGrowth.current = false;
+            scroll.current?.scrollToEnd({ animated: true });
+          }}
           onLayout={(event) => {
             hold(event.nativeEvent.layout.y);
             if (noteFocused) scroll.current?.scrollToEnd({ animated: true });
@@ -293,7 +301,11 @@ export default forwardRef<
               checked={alsoBlock}
               disabled={sending}
               testID={`${testPrefix}-also-block`}
-              onChange={setAlsoBlock}
+              onChange={(next) => {
+                setAlsoBlock(next);
+                // The row grows when ticked: keep all of it in view once it has.
+                if (next) followGrowth.current = true;
+              }}
             />
           )}
           <Text style={styles.audience}>{audience}</Text>
@@ -306,14 +318,19 @@ export default forwardRef<
           )}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={sending ? "Sending" : "Send report"}
+            accessibilityLabel={sending ? "Sending" : sendLabel(ticked, false)}
             accessibilityState={{ disabled: !sendable, busy: sending }}
             disabled={!sendable}
             testID={`${testPrefix}-send`}
             onPress={send}
-            style={({ pressed }) => [styles.send, !sendable && styles.off, pressed && styles.sendPressed]}
+            style={({ pressed }) => [
+              styles.send,
+              ticked && styles.sendDanger,
+              !sendable && styles.off,
+              pressed && styles.sendPressed,
+            ]}
           >
-            <Text style={styles.sendText}>{sending ? "Sending…" : "Send report"}</Text>
+            <Text style={styles.sendText}>{sendLabel(ticked, sending)}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -455,6 +472,9 @@ function makeStyles(theme: Theme) {
       justifyContent: "center",
       borderRadius: tokens.radiusLg,
       backgroundColor: theme.accent,
+    },
+    sendDanger: {
+      backgroundColor: theme.danger,
     },
     sendPressed: {
       opacity: 0.85,

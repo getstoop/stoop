@@ -22,3 +22,10 @@ export function reportSentNotice(name: string, block: "none" | "blocked" | "fail
   if (block === "failed") return `Report sent. ${reportSentBlockFailed(name)}`;
   return "Report sent";
 }
+
+// What Send report reads: "Sending…" while either request is out,
+// "Send report and block" with the box ticked.
+export function sendLabel(ticked: boolean, sending: boolean): string {
+  if (sending) return "Sending…";
+  return ticked ? "Send report and block" : "Send report";
+}

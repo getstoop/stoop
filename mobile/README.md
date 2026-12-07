@@ -994,10 +994,16 @@ import a screen; the screens themselves live in `src/screens`, so
   composer. A moderator's Delete message closes any open report on it,
   on the server.
 - Below the note, above the line saying who will see the report, the sheet
-  has a checkbox, "Also block <author>", off until ticked, with what a
-  block does and where mobile undoes one (Blocked people on the You tab)
-  under it, in web's words but for that last sentence (`core/reports`;
-  `AlsoBlockRow.tsx`, test ID `report-also-block`). It is not there where
+  has a checkbox row, "Also block <author>", off until ticked
+  (`AlsoBlockRow.tsx`, test ID `report-also-block`). Unticked it is one
+  quiet row set apart from the form, a dashed border, an empty mark and a
+  block icon, with no explanation on screen (a screen reader gets a
+  hint). Ticked it turns solid and danger-coloured and says inside it what
+  a block does and where mobile undoes one (Blocked people on the You
+  tab), in web's words but for that last sentence (`core/reports`), the
+  fields scrolling so the whole row is in view; Send report turns the
+  danger colour and reads "Send report and block" (`reportSent.ts`
+  `sendLabel`; mobile's own wording). It is not there where
   there is nobody to block (`reportSent.ts` `alsoBlockShown`, `core/reports`
   `reportOffersBlock`: the author is blocked already, their account is
   deleted, or the message has none); a block list not loaded yet counts as
