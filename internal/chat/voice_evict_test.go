@@ -51,6 +51,22 @@ func TestEvictFromVoiceLeavesEverySpace(t *testing.T) {
 		t.Errorf("removed %v, want %v", rooms.removed, want)
 	}
 
+	// A caller that hung up after the commit does not cancel it, and the
+	// lookup and every room share one deadline.
+	cancelled, hangUp := context.WithCancel(context.Background())
+	hangUp()
+	rooms.removed, rooms.ctxErrs = nil, nil
+	svc.EvictFromVoice(cancelled, beaID)
+	slices.Sort(rooms.removed)
+	if !slices.Equal(rooms.removed, want) {
+		t.Errorf("with the caller gone, removed %v, want %v", rooms.removed, want)
+	}
+	for _, err := range rooms.ctxErrs {
+		if err != nil {
+			t.Errorf("a room call saw a cancelled context: %v", err)
+		}
+	}
+
 	rooms.removed, rooms.err = nil, errors.New("connection refused")
 	svc.EvictFromVoice(context.Background(), beaID) // must return
 	if len(rooms.removed) != 2 {
