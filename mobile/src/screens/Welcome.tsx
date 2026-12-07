@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type Theme, tokens, useTheme } from "../theme";
 
 // The first screen someone sees with no server added: the mark, a line
-// on what Stoop is, and the two ways in.
+// on what Stoop is, the two ways in, and About (screens/About).
 
 export default function Welcome() {
   const theme = useTheme();
@@ -50,6 +50,14 @@ export default function Welcome() {
           Whoever runs your community's server can give you its address or an
           invite link.
         </Text>
+        <Pressable
+          accessibilityRole="link"
+          testID="about-link"
+          onPress={() => router.push("/about")}
+          style={({ pressed }) => [styles.about, pressed && styles.pressed]}
+        >
+          <Text style={styles.aboutLabel}>About Stoop</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -120,6 +128,17 @@ function makeStyles(theme: Theme) {
       fontSize: tokens.textUi,
       lineHeight: tokens.textUi * tokens.leadingUi,
       textAlign: "center",
+    },
+    about: {
+      minHeight: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    aboutLabel: {
+      color: theme.textMuted,
+      fontSize: tokens.textUi,
+      fontWeight: "600",
+      textDecorationLine: "underline",
     },
   });
 }
