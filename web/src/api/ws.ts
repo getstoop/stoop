@@ -9,6 +9,7 @@ import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Message, MessageAuthor } from "../gen/stoop/chat/v1/message_pb";
 import type { MessageReport } from "../gen/stoop/chat/v1/report_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
+import type { GetInstanceStatusResponse } from "../gen/stoop/instance/v1/instance_pb";
 import {
   type ClientEvent,
   ClientEventSchema,
@@ -35,6 +36,7 @@ import {
 } from "./dms";
 import { isSignedOut } from "./errors";
 import { groupsKey } from "./groups";
+import { INSTANCE_STATUS_KEY } from "./instanceStatus";
 import { isMuted } from "./mutes";
 import { hasAttention, maybeDesktopNotify } from "./notifications";
 import { socketUrl } from "./origin";
@@ -539,9 +541,13 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
             item.muted ||
             readingThread ||
             (reading && item.kind === ActivityKind.DM),
-          queryClient
-            .getQueryData<Space[]>(["spaces"])
-            ?.find((space) => space.id === item.spaceId)?.name,
+          item.kind === ActivityKind.USER_REPORT
+            ? queryClient.getQueryData<GetInstanceStatusResponse>(
+                INSTANCE_STATUS_KEY,
+              )?.instanceName || "Stoop"
+            : queryClient
+                .getQueryData<Space[]>(["spaces"])
+                ?.find((space) => space.id === item.spaceId)?.name,
         );
       }
       break;
@@ -656,6 +662,12 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       refetchMatching(queryClient, ["reports", payload.value.spaceId]);
       // A later report refreshes a moderator's activity item and a closed
       // case deletes it, neither with an event of its own.
+      refetchMatching(queryClient, ["activity"]);
+      break;
+    case "userReportsChanged":
+      // A case about a person opened, gained a report or closed: a later
+      // report refreshes an admin's activity item and a closed case
+      // deletes it, neither with an event of its own.
       refetchMatching(queryClient, ["activity"]);
       break;
     case "spaceDeleted": {

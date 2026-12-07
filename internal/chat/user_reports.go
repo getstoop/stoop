@@ -124,9 +124,17 @@ func (s *Service) ReportUser(ctx context.Context, req *connect.Request[chatv1.Re
 		return connect.NewResponse(&chatv1.ReportUserResponse{}), nil
 	}
 
+	admins, err := s.UserReportAdmins(ctx, userID, subjectID)
+	if err != nil {
+		return nil, err
+	}
 	var filed userReportFiled
+	var told []dbgen.ActivityItem
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
-		filed, err = fileUserReport(ctx, qtx, subjectID, userID, int16(reason), note)
+		if filed, err = fileUserReport(ctx, qtx, subjectID, userID, int16(reason), note); err != nil || !filed.added {
+			return err
+		}
+		told, err = recordUserReportActivity(ctx, qtx, filed.reportID, userID, admins)
 		return err
 	})
 	if err != nil {
@@ -135,6 +143,7 @@ func (s *Service) ReportUser(ctx context.Context, req *connect.Request[chatv1.Re
 	if filed.opened || filed.added {
 		s.publishUserReportsChanged(ctx, subjectID)
 	}
+	s.publishUserReportActivity(ctx, subjectID, told)
 	return connect.NewResponse(&chatv1.ReportUserResponse{}), nil
 }
 
@@ -323,9 +332,9 @@ func (s *Service) ResolveUserReport(ctx context.Context, req *connect.Request[ch
 		status = userReportDeactivated
 	}
 	userID := authctx.UserID(ctx)
-	var closed dbgen.UserReport
+	var closed dbgen.CloseUserReportRow
 	resolve := func(qtx *dbgen.Queries) error {
-		closed = dbgen.UserReport{}
+		closed = dbgen.CloseUserReportRow{}
 		// The case stays locked from here to the close, so a second admin
 		// acting on it at once tries again, then finds it closed.
 		report, err := qtx.LockUserReport(ctx, req.Msg.ReportId)
