@@ -2,9 +2,11 @@ package db_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
@@ -52,24 +54,23 @@ func TestUserReportActivityMigration(t *testing.T) {
 			 VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $1)`, admin, kind, spaceID, channelID, userReportID)
 		return err
 	}
+	// refused checks that err is a refusal by the named constraint, so a
+	// weakened shape check is not hidden behind the unique index.
+	refused := func(what string, err error, constraint string) {
+		t.Helper()
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.ConstraintName != constraint {
+			t.Errorf("%s: got %v, want a refusal by %s", what, err, constraint)
+		}
+	}
 	if err := insert("user_report", nil, nil, report); err != nil {
 		t.Fatalf("a person report item: %v", err)
 	}
-	if err := insert("user_report", nil, nil, report); err == nil {
-		t.Error("a second item for the same case and admin was stored")
-	}
-	if err := insert("user_report", space, nil, report); err == nil {
-		t.Error("a person report item with a space was stored")
-	}
-	if err := insert("user_report", nil, nil, nil); err == nil {
-		t.Error("a person report item with no case was stored")
-	}
-	if err := insert("dm", nil, channel, report); err == nil {
-		t.Error("a direct message item pointing at a case was stored")
-	}
-	if err := insert("user_report", nil, channel, report); err == nil {
-		t.Error("a person report item with a channel was stored")
-	}
+	refused("a second item for the same case and admin", insert("user_report", nil, nil, report), "activity_items_user_report_idx")
+	refused("a person report item with a space", insert("user_report", space, nil, report), "activity_items_shape")
+	refused("a person report item with no case", insert("user_report", nil, nil, nil), "activity_items_shape")
+	refused("a direct message item pointing at a case", insert("dm", nil, channel, report), "activity_items_shape")
+	refused("a person report item with a channel", insert("user_report", nil, channel, report), "activity_items_shape")
 	if err := insert("dm", nil, channel, nil); err != nil {
 		t.Fatalf("a direct message item: %v", err)
 	}
@@ -79,9 +80,7 @@ func TestUserReportActivityMigration(t *testing.T) {
 			 VALUES (gen_random_uuid(), $1, 'report', $2, $3, $4, $1)`, admin, space, messageReport, userReportID)
 		return err
 	}
-	if err := insertReport(report); err == nil {
-		t.Error("a message report item pointing at a case about a person was stored")
-	}
+	refused("a message report item pointing at a case about a person", insertReport(report), "activity_items_shape")
 	if err := insertReport(nil); err != nil {
 		t.Fatalf("a message report item after 00087: %v", err)
 	}
