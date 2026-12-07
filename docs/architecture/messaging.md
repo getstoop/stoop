@@ -2338,8 +2338,12 @@ differences:
 - **Push** carries the reporter alone: the device titles it "{reporter}
   reported a person" and names the server itself
   ([push-payload.md](push-payload.md)).
-- **Known and accepted.** A mobile app from before this kind shows it as
-  a row that does nothing.
+- **Known and accepted.** A mobile app from before this kind mishandles
+  the item: with no space it takes it for a direct message, previews it
+  as "Message deleted", opens an empty direct message on tap, and counts
+  it in the Activity unread badge. It is never pushed one, since it
+  never asks for kind `6`. The mobile app handles the kind from the
+  release that carries the server admins' Reports screen (STOOPMOBIL-126).
 
 ### Person reports
 

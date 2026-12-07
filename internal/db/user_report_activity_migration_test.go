@@ -13,7 +13,8 @@ import (
 
 // 00087 lets an activity item point at a case about a person, and only
 // in a person report's shape: no space, channel, message or message
-// report. Its Down deletes those items and leaves every other row.
+// report, and keeps a message report's item to its own shape. Its Down
+// deletes the person report items and leaves every other row.
 func TestUserReportActivityMigration(t *testing.T) {
 	pool := dbtest.New(t)
 	ctx := context.Background()
@@ -36,8 +37,13 @@ func TestUserReportActivityMigration(t *testing.T) {
 		`INSERT INTO channels (id, space_id, name, kind, dm_key) VALUES (gen_random_uuid(), NULL, '', 3, 'pair') RETURNING id`).Scan(&channel); err != nil {
 		t.Fatal(err)
 	}
-	const report = "00000000-0000-7000-8000-000000000001"
+	const report, messageReport = "00000000-0000-7000-8000-000000000001", "00000000-0000-7000-8000-000000000002"
 	if _, err := pool.Exec(ctx, `INSERT INTO user_reports (id, subject_id, status) VALUES ($1, $2, 1)`, report, subject); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO message_reports (id, space_id, channel_id, message_sent_at, snapshot_text, snapshot_files, status)
+		 VALUES ($1, $2, $3, now(), 'buy my coins', '{}', 1)`, messageReport, space, channel); err != nil {
 		t.Fatal(err)
 	}
 	insert := func(kind string, spaceID, channelID, userReportID any) error {
@@ -61,8 +67,23 @@ func TestUserReportActivityMigration(t *testing.T) {
 	if err := insert("dm", nil, channel, report); err == nil {
 		t.Error("a direct message item pointing at a case was stored")
 	}
+	if err := insert("user_report", nil, channel, report); err == nil {
+		t.Error("a person report item with a channel was stored")
+	}
 	if err := insert("dm", nil, channel, nil); err != nil {
 		t.Fatalf("a direct message item: %v", err)
+	}
+	insertReport := func(userReportID any) error {
+		_, err := pool.Exec(ctx,
+			`INSERT INTO activity_items (id, user_id, kind, space_id, report_id, user_report_id, actor_id)
+			 VALUES (gen_random_uuid(), $1, 'report', $2, $3, $4, $1)`, admin, space, messageReport, userReportID)
+		return err
+	}
+	if err := insertReport(report); err == nil {
+		t.Error("a message report item pointing at a case about a person was stored")
+	}
+	if err := insertReport(nil); err != nil {
+		t.Fatalf("a message report item after 00087: %v", err)
 	}
 
 	if err := goose.DownToContext(ctx, sqlDB, "migrations", 86); err != nil {
@@ -76,8 +97,8 @@ func TestUserReportActivityMigration(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE kind = 'user_report'), count(*) FILTER (WHERE kind <> 'user_report') FROM activity_items`).Scan(&personItems, &others); err != nil {
 		t.Fatal(err)
 	}
-	if columns != 0 || personItems != 0 || others != 1 {
-		t.Errorf("after 00087's Down: %d user_report_id columns, %d person report items, %d others; want 0, 0 and 1", columns, personItems, others)
+	if columns != 0 || personItems != 0 || others != 2 {
+		t.Errorf("after 00087's Down: %d user_report_id columns, %d person report items, %d others; want 0, 0 and 2", columns, personItems, others)
 	}
 
 	if err := goose.UpContext(ctx, sqlDB, "migrations"); err != nil {
