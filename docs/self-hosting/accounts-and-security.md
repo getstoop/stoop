@@ -92,7 +92,10 @@ share no space. Blocking works there as it does everywhere else.
 Members find the server's admins in their account settings, under
 **About this server**, beside the server's name and description: the
 owner first, each with a **Message** button. The list is shown only to
-signed-in members, never on the login page.
+signed-in members, never on the login page. Under the list,
+**The app** says Stoop is published by getstoop LLC and links its
+contact page, for matters about the app itself and not about your
+server.
 
 An invite link works for newcomers and existing accounts alike: the
 landing page asks "new here, or already have an account?", and someone
