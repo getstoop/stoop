@@ -17,6 +17,7 @@ import (
 	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
 	"github.com/getstoop/stoop/internal/apierr"
 	"github.com/getstoop/stoop/internal/authctx"
+	"github.com/getstoop/stoop/internal/db"
 	"github.com/getstoop/stoop/internal/dbgen"
 	"github.com/getstoop/stoop/internal/events"
 	"github.com/getstoop/stoop/internal/pbtime"
@@ -34,6 +35,14 @@ const (
 	userReportOpen        int16 = 1
 	userReportDeactivated int16 = 2
 	userReportDismissed   int16 = 3
+)
+
+// resolveLockTries and resolveLockPause are how long ResolveUserReport
+// waits for another admin's close of the same case: about ten seconds,
+// which a deactivation takes far less than.
+const (
+	resolveLockTries = 100
+	resolveLockPause = 100 * time.Millisecond
 )
 
 // userReportHistory is how far back a case's counts of what came before
@@ -55,6 +64,9 @@ type ServerAdmins interface {
 // refusal it makes (the owner, the last active admin), wired in
 // internal/app.
 type AccountDeactivator interface {
+	// DeactivateAccount deactivates the account, keeping the time of an
+	// earlier deactivation, and revokes every credential it holds either
+	// way, so it may be called again after a failure.
 	DeactivateAccount(ctx context.Context, userID string) error
 }
 
@@ -312,10 +324,10 @@ func (s *Service) ResolveUserReport(ctx context.Context, req *connect.Request[ch
 	}
 	userID := authctx.UserID(ctx)
 	var closed dbgen.UserReport
-	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
+	resolve := func(qtx *dbgen.Queries) error {
 		closed = dbgen.UserReport{}
 		// The case stays locked from here to the close, so a second admin
-		// acting on it at once waits, then finds it closed.
+		// acting on it at once tries again, then finds it closed.
 		report, err := qtx.LockUserReport(ctx, req.Msg.ReportId)
 		if err != nil {
 			return apierr.NotFoundOr(err, "report")
@@ -343,7 +355,22 @@ func (s *Service) ResolveUserReport(ctx context.Context, req *connect.Request[ch
 			return fmt.Errorf("close report: %w", err)
 		}
 		return nil
-	})
+	}
+	err := s.inTx(ctx, resolve)
+	// Another admin is closing the case. Wait for them with no connection
+	// held, since they may need one from the pool to deactivate, then read
+	// how it closed.
+	for wait := 0; db.HasCode(err, db.LockNotAvailable) && wait < resolveLockTries; wait++ {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(resolveLockPause):
+		}
+		err = s.inTx(ctx, resolve)
+	}
+	if db.HasCode(err, db.LockNotAvailable) {
+		return nil, connect.NewError(connect.CodeAborted, errors.New("another admin is closing this report; try again"))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -355,17 +382,11 @@ func (s *Service) ResolveUserReport(ctx context.Context, req *connect.Request[ch
 
 // deactivateReported deactivates the account a case is about, through
 // auth. An account deactivated already (elsewhere, or by an earlier try
-// whose close failed) is left as it is, with its deactivation time.
+// whose close or revocation failed) keeps its deactivation time and has
+// its credentials revoked again, so a retry always ends signed out.
 func (s *Service) deactivateReported(ctx context.Context, subjectID string) error {
 	if s.deactivator == nil {
 		return connect.NewError(connect.CodeUnavailable, errors.New("deactivating an account is unavailable here"))
-	}
-	subject, found, err := s.lookupUser(ctx, subjectID)
-	if err != nil {
-		return fmt.Errorf("look up user: %w", err)
-	}
-	if found && subject.Deactivated {
-		return nil
 	}
 	return s.deactivator.DeactivateAccount(ctx, subjectID)
 }
@@ -384,12 +405,12 @@ func (s *Service) UserReportAdmins(ctx context.Context, except ...string) ([]str
 }
 
 // publishUserReportsChanged tells the server's admins that the cases
-// about people changed: one opened, gained a filing, closed, or went with
-// the account it was about. It goes to the own topic of each active
-// admin, never to the person the case is about, who sees nothing of it.
-// Called after the commit.
-func (s *Service) publishUserReportsChanged(ctx context.Context, subjectID string) {
-	admins, err := s.UserReportAdmins(ctx, subjectID)
+// about people changed: one opened, gained or lost a filing, closed, or
+// went with the account it was about. It goes to the own topic of each
+// active admin, never to a person the cases concerned are about
+// (subjectIDs), who sees nothing of them. Called after the commit.
+func (s *Service) publishUserReportsChanged(ctx context.Context, subjectIDs ...string) {
+	admins, err := s.UserReportAdmins(ctx, subjectIDs...)
 	if err != nil {
 		slog.Default().Warn("could not list the server's admins for an event", "err", err)
 		return

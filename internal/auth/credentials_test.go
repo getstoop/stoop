@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -167,6 +168,52 @@ func TestDeactivationRevokesEveryCredential(t *testing.T) {
 	}
 	if credentials != 0 {
 		t.Errorf("%d credentials left after deactivation", credentials)
+	}
+}
+
+// EnsureDeactivated, a report's deactivation, may be a retry after a
+// deactivation whose revocation failed: it keeps the time the account
+// was deactivated and revokes what is left. It refuses the owner as
+// SetAccountActive does.
+func TestEnsureDeactivatedRevokesOnRetry(t *testing.T) {
+	pool := dbtest.New(t)
+	svc := auth.New(pool, auth.Options{Argon2Params: testArgon2})
+	signedInCasey, _ := signIn(t, svc, "casey", "correct horse battery")
+	casey, _ := authctx.From(signedInCasey)
+	signedIn, session := signIn(t, svc, "ada", "correct horse battery")
+	ada, _ := authctx.From(signedIn)
+	ctx := context.Background()
+	mintToken(t, pool, ada.UserID, []string{"messages.read"}, false)
+	// Deactivated an hour ago, with every credential still there.
+	var deactivatedAt time.Time
+	if err := pool.QueryRow(ctx,
+		`UPDATE users SET deactivated_at = date_trunc('second', now()) - interval '1 hour' WHERE id = $1 RETURNING deactivated_at`,
+		ada.UserID).Scan(&deactivatedAt); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := svc.EnsureDeactivated(ctx, ada.UserID); err != nil {
+		t.Fatal(err)
+	}
+	var credentials int
+	var kept time.Time
+	if err := pool.QueryRow(ctx,
+		`SELECT (SELECT count(*) FROM credentials WHERE holder_id = $1), deactivated_at FROM users WHERE id = $1`,
+		ada.UserID).Scan(&credentials, &kept); err != nil {
+		t.Fatal(err)
+	}
+	if credentials != 0 {
+		t.Errorf("%d credentials left after the retry", credentials)
+	}
+	if _, err := svc.VerifyToken(ctx, session); err == nil {
+		t.Error("the session still verifies")
+	}
+	if !kept.Equal(deactivatedAt) {
+		t.Errorf("deactivated_at moved from %v to %v", deactivatedAt, kept)
+	}
+
+	if err := svc.EnsureDeactivated(ctx, casey.UserID); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("deactivating the owner: %v", err)
 	}
 }
 

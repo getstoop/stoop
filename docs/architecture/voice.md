@@ -239,7 +239,10 @@ from nothing else: they go on hearing and publishing until they hang up.
 
 Ending a call therefore has to be said out loud, to the SFU, on every path
 that ends a right to be in one — `KickMember`, `BanMember`, `LeaveSpace`,
-`DeleteChannel`, and `DeleteSpace`. Chat does that through
+`DeleteChannel`, `DeleteSpace`, the departure at account deletion, and an
+admin deactivating an account, from the Accounts page or through a
+[report of the person](messaging.md#person-reports) (auth's
+`VoiceEviction` port, which chat implements). Chat does that through
 `chat.VoiceRooms`, a port backed by `internal/voice` and wired in
 `internal/app`, so the direction of the dependency matches every other pair
 of modules and neither imports the other.
@@ -263,7 +266,8 @@ of modules and neither imports the other.
   window would otherwise cancel the enforcement and leave the person in
   the call — silently, since the reply they would have retried is gone
   too. `cleanupCtx` detaches the work and puts a single deadline over it,
-  however many rooms it covers, so an unreachable sidecar costs one
+  however many rooms it covers (a deactivation's space lookup and every
+  space's rooms share it), so an unreachable sidecar costs one
   timeout rather than one per channel.
 - **Every room call happens twice.** LiveKit has no revocation, so a kick
   does not invalidate a token already in someone's hand: they could

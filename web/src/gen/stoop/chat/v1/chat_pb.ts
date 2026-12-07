@@ -3276,7 +3276,8 @@ export type ListUserReportsRequest = Message<"stoop.chat.v1.ListUserReportsReque
   closed: boolean;
 
   /**
-   * Return cases strictly older than this id. Empty means newest.
+   * Return the cases after this one in the list's order (the id of the
+   * last case of the page before). Empty means from the start.
    *
    * @generated from field: string before_id = 2;
    */
@@ -3302,7 +3303,8 @@ export const ListUserReportsRequestSchema: GenMessage<ListUserReportsRequest> = 
  */
 export type ListUserReportsResponse = Message<"stoop.chat.v1.ListUserReportsResponse"> & {
   /**
-   * Ordered newest → oldest, by when the case opened.
+   * Open cases newest → oldest by when the case opened; closed cases
+   * newest → oldest by when the case closed.
    *
    * @generated from field: repeated stoop.chat.v1.UserReport reports = 1;
    */
@@ -4212,8 +4214,8 @@ export const ChatService: GenService<{
     output: typeof ReportUserResponseSchema;
   },
   /**
-   * ListUserReports is the server's cases about people, newest first,
-   * open or closed. Requires instance.users.manage. Cases about the
+   * ListUserReports is the server's cases about people, open (newest
+   * opened first) or closed (newest closed first). Requires instance.users.manage. Cases about the
    * caller are left out.
    *
    * @generated from rpc stoop.chat.v1.ChatService.ListUserReports

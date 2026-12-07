@@ -296,7 +296,7 @@ except `sweep_jobs`, which the module owns. Nine are sweeps:
 | `sweep_credentials` | `STOOP_FILE_SWEEP_INTERVAL` | expired sessions at once, expired personal tokens a month after expiry |
 | `sweep_hooks` | `STOOP_FILE_SWEEP_INTERVAL` | hook credentials whose hook a channel or space delete cascaded away, bots left with nothing, finished deliveries older than `STOOP_WEBHOOK_DELIVERY_RETENTION`; also finishes deliveries whose job is discarded or gone as dead |
 | `sweep_messages` | hourly | messages past `message_retention_days` ([messaging.md](messaging.md#message-retention)) |
-| `sweep_reports` | hourly | closed reports of messages, 90 days after they closed; never an open one ([messaging.md](messaging.md#report-retention)) |
+| `sweep_reports` | hourly | closed reports of messages and of people, 90 days after they closed; never an open one ([messaging.md](messaging.md#report-retention)); counters `reports_removed` (messages) and `person_reports_removed` |
 | `sweep_attachments` | hourly | attachments past `attachment_retention_days` ([files.md](files.md#retention)) |
 | `reap_uploads` | every 15 minutes | chunked uploads that have received nothing for an hour ([files.md](files.md#chunked-uploads)) |
 | `sweep_jobs` | hourly | finished `jobs` rows older than `STOOP_JOBS_RETENTION`, and dispatcher rows not seen for an hour |
