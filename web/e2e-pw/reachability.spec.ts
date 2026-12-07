@@ -92,11 +92,8 @@ test("reaching your server, in setup and on the admin page", async ({
   if ((await current.innerText()).includes("Voice")) {
     await A.getByRole("button", { name: "Set up later" }).click();
   }
-  await expect(current, "email, then the contact").toHaveText(/Email/);
+  await expect(current, "email, then the invite").toHaveText(/Email/);
   await A.getByRole("button", { name: "Set up later" }).click();
-  await expect(current, "the contact, then the invite").toHaveText(/Contact/);
-  await A.getByLabel("Contact", { exact: true }).fill("admin@stoop.test");
-  await A.getByRole("button", { name: "Continue" }).click();
 
   // Step 4: the invite link uses the saved public address.
   await expect(

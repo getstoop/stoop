@@ -1,5 +1,6 @@
 /* ---- About this server (routes/Profile/AboutServerSection.tsx): the
-   server's icon, name and description, then the contact as a link. ---- */
+   server's icon, name and description, then its admins in a table
+   (data-table.css). ---- */
 
 .settings-content > .card.about-server {
   flex-direction: row;
@@ -28,23 +29,4 @@
 
 .about-server-text p {
   margin: 0;
-}
-
-.about-server-contact {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.about-server-contact:hover {
-  text-decoration: underline;
-}
-
-.about-server-contact svg {
-  flex: none;
 }

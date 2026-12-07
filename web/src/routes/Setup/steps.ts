@@ -8,7 +8,6 @@ export type StepId =
   | "address"
   | "voice"
   | "email"
-  | "contact"
   | "invite";
 
 // What the server knows that decides which steps apply.
@@ -37,8 +36,6 @@ export const STEPS: readonly Step[] = [
     shown: (ctx) => ctx.voiceAvailable,
   },
   { id: "email", title: "Email", optional: true },
-  // Not optional: nobody the invite reaches can join until it is set.
-  { id: "contact", title: "Contact" },
   { id: "invite", title: "Invite people" },
 ];
 

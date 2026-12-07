@@ -1,10 +1,5 @@
 import { Link, Navigate, useSearch } from "@tanstack/react-router";
-import {
-  useContactMissing,
-  useDiagHealthOnce,
-  useMe,
-  useMyPermissions,
-} from "../../api/queries";
+import { useDiagHealthOnce, useMe, useMyPermissions } from "../../api/queries";
 import { MenuButton } from "../../components/MenuButton";
 import { SettingsFrame } from "../../components/SettingsFrame";
 import { Permission } from "../../gen/stoop/access/v1/access_pb";
@@ -70,7 +65,6 @@ export function AdminPage() {
   const active: Tab = tab ?? "server";
   const admin = permissions?.includes(Permission.INSTANCE_READ) ?? false;
   const attention = useNeedsAttention(admin);
-  const contactMissing = useContactMissing(permissions);
   if (!me) return <div className="centered muted">Loading…</div>;
   if (!admin) return <Navigate to="/" replace />;
   return (
@@ -98,16 +92,6 @@ export function AdminPage() {
           {t.label}
           {t.key === "diagnostics" && attention && (
             <span className="tab-dot" role="img" aria-label="needs attention" />
-          )}
-          {t.key === "server" && contactMissing && (
-            // The alert badge a channel row counts mentions in.
-            <span
-              className="channel-badge"
-              role="img"
-              aria-label="No contact set"
-            >
-              !
-            </span>
           )}
         </Link>
       ))}

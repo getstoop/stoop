@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  contactChanged,
   descriptionLength,
   identitySave,
   oneLine,
@@ -34,62 +33,6 @@ describe("identitySave", () => {
     expect(identitySave(null, "")).toEqual({
       request: { instanceDescription: "" },
     });
-  });
-});
-
-describe("identitySave: the contact", () => {
-  it("sends an edited contact, trimmed, beside the other fields", () => {
-    expect(
-      identitySave("Maple Street", null, " hello@maple.example ", ""),
-    ).toEqual({
-      request: {
-        instanceName: "Maple Street",
-        instanceContact: "hello@maple.example",
-      },
-    });
-  });
-
-  it("leaves the contact out when nobody edited it", () => {
-    expect(identitySave("Maple Street", null, null, "a@b.example")).toEqual({
-      request: { instanceName: "Maple Street" },
-    });
-  });
-
-  it("refuses to empty a contact the server has, on its field", () => {
-    expect(identitySave(null, null, "  ", "hello@maple.example")).toEqual({
-      field: "instanceContact",
-      message: "A contact can be changed, but not removed.",
-    });
-  });
-
-  it("sends nothing for an empty contact where there was none", () => {
-    expect(identitySave("Maple Street", null, " ", "")).toEqual({
-      request: { instanceName: "Maple Street" },
-    });
-  });
-
-  it("leaves what a contact may be to the server", () => {
-    expect(identitySave(null, null, "maple.example/form", "")).toEqual({
-      request: { instanceContact: "maple.example/form" },
-    });
-  });
-});
-
-describe("contactChanged", () => {
-  it("is false until the field is edited", () => {
-    expect(contactChanged(null, "hello@maple.example")).toBe(false);
-    expect(contactChanged(null, undefined)).toBe(false);
-  });
-
-  it("compares what would be saved with what the server has", () => {
-    expect(contactChanged(" hello@maple.example ", "hello@maple.example")).toBe(
-      false,
-    );
-    expect(contactChanged("https://maple.example", "hello@maple.example")).toBe(
-      true,
-    );
-    expect(contactChanged("", "hello@maple.example")).toBe(true);
-    expect(contactChanged("  ", "")).toBe(false);
   });
 });
 

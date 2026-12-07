@@ -1,13 +1,17 @@
 import { errorText } from "../../api/errors";
-import { useInstanceContact, useInstanceStatus } from "../../api/queries";
-import { ExternalLinkIcon, MailIcon } from "../../components/Icons";
+import { useInstanceAdmins, useInstanceStatus } from "../../api/queries";
+import {
+  DataTable,
+  PersonCell,
+  type TableColumn,
+} from "../../components/DataTable";
 import { ServerIcon } from "../../components/ServerIcon";
-import { SettingRow } from "../../components/SettingRow";
-import { serverContact } from "../../core/serverContact";
+import type { InstanceAdmin } from "../../gen/stoop/instance/v1/user_pb";
+import { useUserActions } from "../../hooks/useUserActions";
 
-// What this server is and how to reach whoever runs it: the icon, name
-// and description from the public status, and the contact, which only a
-// signed-in reader is given.
+// What this server is and who runs it: the icon, name and description
+// from the public status, and its admins, whom a member reaches by
+// direct message. Only a signed-in reader is given the list.
 export function AboutServerSection() {
   const { data: status } = useInstanceStatus();
   return (
@@ -26,42 +30,85 @@ export function AboutServerSection() {
           )}
         </div>
       </section>
-      <section className="card">
-        <SettingRow
-          title="Contact"
-          description="Whoever runs this server. Ask them about anything on it: its people, its messages, your account."
-        >
-          <Contact />
-        </SettingRow>
+      <section className="card server-admins">
+        <h3>Server admins</h3>
+        <p className="muted small">
+          The people who run this server. Message them about anything on it: its
+          people, its messages, your account.
+        </p>
+        <Admins />
       </section>
     </>
   );
 }
 
-function Contact() {
-  const { data, error } = useInstanceContact();
-  if (data === undefined) {
-    return error ? (
+// The server's order is kept: the owner first, then by name.
+function Admins() {
+  const { data: admins, error } = useInstanceAdmins();
+  if (admins === undefined && error) {
+    return (
       <p className="error" role="alert">
-        Could not read the contact: {errorText(error)}
+        Could not read the admins: {errorText(error)}
       </p>
-    ) : (
-      <p className="muted">Loading…</p>
     );
   }
-  const contact = serverContact(data);
-  if (!contact) return <p className="muted">No contact set.</p>;
   return (
-    <a
-      className="about-server-contact"
-      href={contact.href}
-      {...(contact.kind === "link" && {
-        target: "_blank",
-        rel: "noopener noreferrer",
-      })}
+    <DataTable
+      rows={admins}
+      columns={COLUMNS}
+      rowId={(admin) => admin.userId}
+      noun={["admin", "admins"]}
+      empty="This server has no admins."
+      ordered
+    />
+  );
+}
+
+const COLUMNS: TableColumn<InstanceAdmin>[] = [
+  {
+    id: "person",
+    header: "Person",
+    cell: ({ row: { original: admin } }) => (
+      <PersonCell
+        name={admin.displayName}
+        username={admin.username}
+        avatarFileId={admin.avatarFileId}
+        badges={
+          admin.owner && (
+            <span className="badge" title="Owns this server">
+              owner
+            </span>
+          )
+        }
+      />
+    ),
+  },
+  {
+    id: "actions",
+    header: "",
+    meta: { width: 110, actions: true },
+    cell: ({ row: { original: admin } }) => <MessageAdmin admin={admin} />,
+  },
+];
+
+// Opens the conversation the way a person's card does
+// (hooks/useUserActions.ts), a refusal such as a block included. Nothing
+// on the reader's own row.
+function MessageAdmin({ admin }: { admin: InstanceAdmin }) {
+  const { isSelf, message } = useUserActions({
+    spaceId: "",
+    userId: admin.userId,
+    profile: undefined,
+  });
+  if (isSelf) return null;
+  return (
+    <button
+      type="button"
+      className="chip"
+      aria-label={`Message ${admin.displayName || admin.username}`}
+      onClick={message}
     >
-      {contact.text}
-      {contact.kind === "link" ? <ExternalLinkIcon /> : <MailIcon />}
-    </a>
+      Message
+    </button>
   );
 }

@@ -57,9 +57,6 @@ A change reaches a tab that is already open when the person comes back to
 it, or when its connection to the server is re-established. Nobody has to
 reload.
 
-The server's contact is not among them. It is shown only to people who
-are signed in ([Who can create accounts](#who-can-create-accounts)).
-
 ## Keeping people out
 
 Two tools, at two levels:
@@ -90,17 +87,10 @@ only seeds the initial value on first boot.
 signed in can send a direct message to a server admin, even when the two
 share no space. Blocking works there as it does everywhere else.
 
-The server also has a contact: a link that starts with `https://` (a
-form, for example) or one email address. The server creates accounts
-whether or not one is set. Once set, the contact can be changed but not
-removed. It is shown only to signed-in members, never on the login page
-or to anyone who has not signed in.
-
-First-run setup asks for the contact just before it hands you an invite
-link. Change it later under **Server admin → Server → Identity**, which
-also says so while there is none. Members find it in their account
-settings, under **About this server**, beside the server's name and
-description.
+Members find the server's admins in their account settings, under
+**About this server**, beside the server's name and description: the
+owner first, each with a **Message** button. The list is shown only to
+signed-in members, never on the login page.
 
 An invite link works for newcomers and existing accounts alike: the
 landing page asks "new here, or already have an account?", and someone
