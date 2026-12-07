@@ -9,16 +9,17 @@ import (
 )
 
 type ActivityItem struct {
-	ID        string
-	UserID    string
-	Kind      string
-	SpaceID   *string
-	ChannelID *string
-	MessageID *string
-	ActorID   string
-	CreatedAt time.Time
-	ReadAt    *time.Time
-	ReportID  *string
+	ID           string
+	UserID       string
+	Kind         string
+	SpaceID      *string
+	ChannelID    *string
+	MessageID    *string
+	ActorID      string
+	CreatedAt    time.Time
+	ReadAt       *time.Time
+	ReportID     *string
+	UserReportID *string
 }
 
 type Channel struct {

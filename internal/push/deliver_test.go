@@ -338,3 +338,45 @@ func TestReportCarriesNoMessageText(t *testing.T) {
 		t.Errorf("payload has %d fields, want %d: %v", len(payload), len(want), payload)
 	}
 }
+
+// A person report's push says who reported a person and nothing else:
+// no place names (the app names the server) and no preview, so the
+// reported person's name never reaches the device, whatever chat's item
+// or names would give.
+func TestUserReportCarriesOnlyItsReporter(t *testing.T) {
+	bench := newRig(t)
+	bench.updateKinds(t, chatv1.ActivityKind_ACTIVITY_KIND_MENTION, chatv1.ActivityKind_ACTIVITY_KIND_USER_REPORT)
+	leaky := func() *chatv1.ActivityItem {
+		item := userReport()
+		item.Preview = "Cal Rivers"
+		return item
+	}
+	bench.svc.UseSending(nil, bench.accounts, fakeChat{space: "The Stoop", channel: "general", waiting: 3, pending: leaky}, bench.jobs, nil)
+	args := bench.heard(t, userReport())
+	verdict, err := bench.svc.DeliverPush(context.Background(), args, 1)
+	if err != nil || verdict != (Verdict{Done: true}) {
+		t.Fatalf("verdict %+v, err %v", verdict, err)
+	}
+	got := bench.relay.received()
+	if len(got) != 1 {
+		t.Fatalf("%d posts, want 1", len(got))
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(decryptBody(t, bench.device, bench.auth, got[0].body), &payload); err != nil {
+		t.Fatalf("payload is not JSON: %v", err)
+	}
+	want := map[string]any{
+		"v": 1.0, "serverId": "k3x9pq", "itemId": args.Item.ID, "kind": 6.0,
+		"spaceId": "", "channelId": "", "threadRootId": "", "messageId": "",
+		"actorName": "Bea Marsh", "preview": "", "previewCut": false,
+		"spaceName": "", "channelName": "", "waiting": 3.0,
+	}
+	for field, value := range want {
+		if payload[field] != value {
+			t.Errorf("%s = %v, want %v", field, payload[field], value)
+		}
+	}
+	if len(payload) != len(want) {
+		t.Errorf("payload has %d fields, want %d: %v", len(payload), len(want), payload)
+	}
+}

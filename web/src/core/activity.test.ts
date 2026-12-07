@@ -51,6 +51,7 @@ describe("activityVerb", () => {
     expect(activityVerb(ActivityKind.DM)).toBe("sent you a direct message");
     expect(activityVerb(ActivityKind.THREAD_REPLY)).toBe("replied in a thread");
     expect(activityVerb(ActivityKind.REPORT)).toBe("reported a message");
+    expect(activityVerb(ActivityKind.USER_REPORT)).toBe("reported a person");
   });
 
   // A kind this build does not know about still reads as something that
@@ -69,6 +70,16 @@ describe("activityPath", () => {
       messageId: "",
     });
     expect(activityPath(report)).toBe("/s/s1/settings?tab=reports");
+  });
+
+  it("points a person report at the server admin's Reports", () => {
+    const report = item("u1", {
+      kind: ActivityKind.USER_REPORT,
+      spaceId: "",
+      channelId: "",
+      messageId: "",
+    });
+    expect(activityPath(report)).toBe("/admin?tab=reports");
   });
 
   it("points anything else at its channel or conversation", () => {

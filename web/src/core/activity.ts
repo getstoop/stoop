@@ -201,20 +201,24 @@ export function activityVerb(kind: ActivityKind): string {
       return "replied in a thread";
     case ActivityKind.REPORT:
       return "reported a message";
+    case ActivityKind.USER_REPORT:
+      return "reported a person";
     default:
       return "mentioned you";
   }
 }
 
 // Where an item points, as a path in the web app: a report at its
-// space's Reports (it carries no channel and no message), anything else
-// at its space channel or its direct message.
+// space's Reports (it carries no channel and no message), a person report
+// at the server admin's Reports (it carries nothing but its reporter),
+// anything else at its space channel or its direct message.
 export function activityPath(
   item: Pick<ActivityItem, "kind" | "spaceId" | "channelId">,
 ): string {
   if (item.kind === ActivityKind.REPORT) {
     return `/s/${item.spaceId}/settings?tab=reports`;
   }
+  if (item.kind === ActivityKind.USER_REPORT) return "/admin?tab=reports";
   return item.spaceId
     ? `/s/${item.spaceId}/c/${item.channelId}`
     : `/dm/${item.channelId}`;
