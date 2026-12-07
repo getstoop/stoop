@@ -154,9 +154,10 @@ export default forwardRef<
   const tickedRef = useRef(ticked);
   tickedRef.current = ticked;
   const scroll = useRef<ScrollViewInstance>(null);
-  // Set when the row is ticked; the next growth of the fields scrolls them
-  // to the end, where the row and the line under it are.
+  // Set when the row is ticked; its next layout scrolls the fields
+  // so that all of it shows (its top, if it is taller than what shows).
   const followGrowth = useRef(false);
+  const view = useRef({ offset: 0, height: 0 });
   // Whether the sheet is still there to say what became of the request.
   const mounted = useRef(true);
   useEffect(
@@ -230,12 +231,12 @@ export default forwardRef<
           // Swipes on the fields are the fields', from where they start;
           // shrunk for the keyboard with the note focused, the note and
           // the line under it are brought into view.
-          onContentSizeChange={() => {
-            if (!followGrowth.current) return;
-            followGrowth.current = false;
-            scroll.current?.scrollToEnd({ animated: true });
+          onScroll={(event) => {
+            view.current.offset = event.nativeEvent.contentOffset.y;
           }}
+          scrollEventThrottle={16}
           onLayout={(event) => {
+            view.current.height = event.nativeEvent.layout.height;
             hold(event.nativeEvent.layout.y);
             if (noteFocused) scroll.current?.scrollToEnd({ animated: true });
           }}
@@ -296,17 +297,33 @@ export default forwardRef<
             />
           </View>
           {canBlock && (
-            <AlsoBlockRow
-              name={personName}
-              checked={alsoBlock}
-              disabled={sending}
-              testID={`${testPrefix}-also-block`}
-              onChange={(next) => {
-                setAlsoBlock(next);
-                // The row grows when ticked: keep all of it in view once it has.
-                if (next) followGrowth.current = true;
+            <View
+              onLayout={(event) => {
+                if (!followGrowth.current) return;
+                followGrowth.current = false;
+                // Once the row has its new size: its top if it is taller
+                // than what shows, else its bottom edge at the foot of what
+                // shows, if it is below that.
+                const { y, height } = event.nativeEvent.layout;
+                const { offset, height: shown } = view.current;
+                if (shown <= 0) return;
+                const target = height > shown ? y : y + height - shown;
+                const moves = height > shown ? offset !== y : y + height > offset + shown || y < offset;
+                if (moves) scroll.current?.scrollTo({ y: Math.max(0, target), animated: true });
               }}
-            />
+            >
+              <AlsoBlockRow
+                name={personName}
+                checked={alsoBlock}
+                disabled={sending}
+                testID={`${testPrefix}-also-block`}
+                onChange={(next) => {
+                  setAlsoBlock(next);
+                  // The row grows when ticked: show all of it once it has.
+                  followGrowth.current = next;
+                }}
+              />
+            </View>
           )}
           <Text style={styles.audience}>{audience}</Text>
         </ScrollView>
