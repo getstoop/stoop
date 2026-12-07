@@ -4,6 +4,7 @@ import cut from "../../../internal/push/testdata/payload-cut.json";
 import dm from "../../../internal/push/testdata/payload-dm.json";
 import mention from "../../../internal/push/testdata/payload-mention.json";
 import report from "../../../internal/push/testdata/payload-report.json";
+import userReport from "../../../internal/push/testdata/payload-user-report.json";
 import threadReply from "../../../internal/push/testdata/payload-thread-reply.json";
 import shared from "../../extensions/notification-service/cases/content.json";
 import { notificationContent } from "./content";
@@ -21,6 +22,7 @@ const fixtures: Record<string, Payload> = {
   "payload-mention.json": mention,
   "payload-report.json": report,
   "payload-thread-reply.json": threadReply,
+  "payload-user-report.json": userReport,
 };
 
 type Case = {

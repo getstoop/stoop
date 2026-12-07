@@ -14,7 +14,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class PushPayloadTests {
   private val fixtures = listOf(
-    "payload-mention.json", "payload-dm.json", "payload-thread-reply.json", "payload-cut.json", "payload-report.json")
+    "payload-mention.json", "payload-dm.json", "payload-thread-reply.json", "payload-cut.json", "payload-report.json",
+    "payload-user-report.json")
 
   private fun changed(change: Map<String, Any>) = PushPayload.parse(Repo.changed("payload-mention.json", change))
 
@@ -70,6 +71,17 @@ class PushPayloadTests {
     assertEquals("0193a5b2-7c1e-7000-8000-000000000005", report.entryKey)
     // A tap opens its space's Reports, so it can't do without the space.
     assertNull(PushPayload.parse(Repo.changed("payload-report.json", mapOf("spaceId" to ""))))
+  }
+
+  @Test
+  fun readsAPersonReportThatNamesNothing() {
+    val report = checkNotNull(PushPayload.parse(Repo.fixture("payload-user-report.json")))
+    assertEquals(6, report.kind)
+    assertEquals("", report.data["spaceId"])
+    assertEquals("", report.data["channelId"])
+    assertEquals("", report.data["messageId"])
+    // Its own item.
+    assertEquals("0193a5b2-7c1e-7000-8000-000000000006", report.entryKey)
   }
 
   @Test

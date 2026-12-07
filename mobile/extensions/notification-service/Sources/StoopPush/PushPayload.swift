@@ -22,6 +22,9 @@ struct PushPayload: Equatable {
   // chat.v1.ActivityKind's report: a message reported to a space's
   // moderators, which names the space and no channel or message.
   static let report = 5
+  // A person reported to the server's admins, which names nothing: a tap
+  // opens the server's Reports.
+  static let userReport = 6
 
   // Nil for anything that is not a whole version 1 payload: not JSON, a
   // missing or mistyped field, or an ID a tap can't do without left
@@ -44,7 +47,9 @@ struct PushPayload: Equatable {
       let channelName = object["channelName"] as? String,
       let waiting = PushPayload.integer(object["waiting"])
     else { return nil }
-    if kind == PushPayload.report {
+    if kind == PushPayload.userReport {
+      // Nothing to require beyond the server and the item.
+    } else if kind == PushPayload.report {
       guard !spaceId.isEmpty else { return nil }
     } else {
       guard !channelId.isEmpty, !messageId.isEmpty else { return nil }
