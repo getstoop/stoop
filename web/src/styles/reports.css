@@ -28,6 +28,11 @@
 }
 
 /* The person as they are reported: name over @username. */
+.report-person {
+  row-gap: 0;
+  overflow-wrap: anywhere;
+}
+
 .report-person .report-quote-meta {
   flex-direction: column;
   align-items: flex-start;
