@@ -1,5 +1,9 @@
 import { useId } from "react";
-import { alsoBlockLabel, BLOCK_OFFER_BODY } from "../core/reports";
+import {
+  ALSO_BLOCK_HINT,
+  alsoBlockLabel,
+  BLOCK_OFFER_BODY,
+} from "../core/reports";
 import { BlockedIcon } from "./Icons";
 
 // The report forms' "Also block" row: block the one reported once the
@@ -38,8 +42,8 @@ export function ReportAlsoBlock({
           {BLOCK_OFFER_BODY}
         </p>
       ) : (
-        <span className="visually-hidden" id={hintId}>
-          Hides their messages and direct messages from you.
+        <span hidden id={hintId}>
+          {ALSO_BLOCK_HINT}
         </span>
       )}
     </div>

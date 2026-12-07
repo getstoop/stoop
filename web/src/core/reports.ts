@@ -71,6 +71,11 @@ export const reportSentBlocked = (name: string): string =>
 export const reportSentBlockFailed = (name: string): string =>
   `Couldn't block ${name}.`;
 
+// What a screen reader hears of the unticked box, in place of the
+// explanation that shows once it is ticked.
+export const ALSO_BLOCK_HINT =
+  "Hides their messages and direct messages from you.";
+
 // The form's send button: it says when sending also blocks.
 export const sendReportLabel = (alsoBlock: boolean): string =>
   alsoBlock ? "Send report and block" : "Send report";

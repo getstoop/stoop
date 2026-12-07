@@ -6,6 +6,7 @@ import {
   ReportReason,
 } from "../gen/stoop/chat/v1/report_pb";
 import {
+  ALSO_BLOCK_HINT,
   alsoBlockLabel,
   BLOCK_OFFER_BODY,
   BLOCK_OFFER_BODY_MOBILE,
@@ -74,6 +75,9 @@ describe("a sent report", () => {
   });
 
   it("says on the send button when it also blocks", () => {
+    expect(ALSO_BLOCK_HINT).toBe(
+      "Hides their messages and direct messages from you.",
+    );
     expect(sendReportLabel(false)).toBe("Send report");
     expect(sendReportLabel(true)).toBe("Send report and block");
   });
