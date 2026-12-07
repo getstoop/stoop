@@ -984,14 +984,35 @@ import a screen; the screens themselves live in `src/screens`, so
   it and that its author is not told, then Send report and Cancel. The
   sheet sits on the keyboard while the note has it, the buttons with
   it, the note scrolled into view. While `ReportMessage` is out Send
-  report reads "Sending…" and a second press sends nothing; sent, the
-  sheet goes and "Report sent" shows over the composer, and nothing
-  more comes of it for the reporter. A refusal is said over Send report
-  (`reportRefusal.ts`: the hourly limit and a message no longer there
-  in web's words), everything chosen kept until the reason or the note
-  changes; Cancel works while the request is out, and an answer after
-  the sheet has gone is said over the composer. A moderator's Delete
-  message closes any open report on it, on the server.
+  report reads "Sending…" and a second press sends nothing. A refusal
+  is said over Send report (`reportRefusal.ts`: the hourly limit and a
+  message no longer there in web's words), everything chosen kept until
+  the reason or the note changes; Cancel works while the request is
+  out, and an answer after the sheet has gone is said over the
+  composer. A moderator's Delete message closes any open report on it,
+  on the server.
+- Sent, the report sheet stays and its form gives way to a "Report
+  sent" step (`ReportSentStep.tsx`), from the message menu, the poll
+  menu and a thread alike: a check beside "Report sent", the line
+  saying the space's admins will look at it and that the author is not
+  told, then "Block <author> too?" with what a block does and where
+  mobile undoes one (Blocked people on the You tab), in web's words
+  but for that last sentence (`core/reports`). The keyboard goes, the
+  step is announced, and the reasons and the note are gone with the
+  form. "Block <author>" asks the server at once, with no second
+  question, and then tells what a block from the profile tells (the
+  held block list, the Messages tab, the badges, the activity feed)
+  before the sheet goes; while it is out it reads "Blocking…" and
+  takes no second press. A refusal is one line over the buttons and
+  the step stays. Done, the scrim, Android's back and a drag down just
+  close, while the block is out too: a block that then goes through is
+  still told, and one refused is said over the composer ("Couldn't
+  block <author>"). There is no step, and the sheet goes with "Report
+  sent" over the composer as before, where there is nobody to offer
+  (`reportSent.ts`, `core/reports` `reportOffersBlock`: the author is
+  blocked already, their account is deleted, or the message has none)
+  or the report's answer lands after the sheet has gone; a block list
+  not loaded yet counts as nobody blocked.
 
 ### Reports
 
@@ -1171,9 +1192,10 @@ cases are web's alone.
   again; only the latest load asked counts. A block or an unblock made
   in the app is noted by the screen that made it (`useBlocks`
   `noteBlocked`, `noteUnblocked`: the conversation's title menu, the
-  profile, the Blocked people screen) and shows at once, a blocked
-  person's row going first (the profile makes one with
-  `blockedRow.ts`) and an unblocked person's leaving; where the list
+  profile, the Blocked people screen, the report sheet's offer) and
+  shows at once, a blocked person's row going first (the profile makes
+  one with `blockedRow.ts`; the report sheet has the message's author)
+  and an unblocked person's leaving; where the list
   has never loaded only the ID is held. The list is then asked for
   again and the server's answer stands; a load already out when the
   change was noted is dropped, so it can't put the old state back.

@@ -682,7 +682,12 @@ export default function Channel({
   // decides it.
   const report =
     menuMessage && space && canReportMessage(menuMessage, { id: myUserId }, channel)
-      ? { spaceName: space.name, onSent: actions.reportSent, onLateFailure: actions.reportFailedLate }
+      ? {
+          serverId: server.id,
+          spaceName: space.name,
+          onSent: actions.reportSent,
+          onLateFailure: actions.reportFailedLate,
+        }
       : undefined;
 
   return (

@@ -7,6 +7,7 @@ import {
 } from "../gen/stoop/chat/v1/report_pb";
 import {
   BLOCK_OFFER_BODY,
+  BLOCK_OFFER_BODY_MOBILE,
   blockOfferAction,
   blockOfferTitle,
   capReportNote,
@@ -59,6 +60,12 @@ describe("a sent report", () => {
     expect(blockOfferAction("Dev")).toBe("Block Dev");
     expect(BLOCK_OFFER_BODY).toBe(
       "Their messages in channels are hidden from you, there are no direct messages either way, and no alerts from them. You can undo this from your profile.",
+    );
+  });
+
+  it("says on mobile where mobile undoes a block", () => {
+    expect(BLOCK_OFFER_BODY_MOBILE).toBe(
+      "Their messages in channels are hidden from you, there are no direct messages either way, and no alerts from them. You can undo this under Blocked people on the You tab.",
     );
   });
 });

@@ -488,7 +488,12 @@ export default function Thread({
             onDeleteThread={mayDeleteThread({ message: menuMessage, rootId, space }) ? deleteThread : undefined}
             report={
               space && canReportMessage(menuMessage, { id: myUserId }, channel)
-                ? { spaceName: space.name, onSent: actions.reportSent, onLateFailure: actions.reportFailedLate }
+                ? {
+                    serverId: server.id,
+                    spaceName: space.name,
+                    onSent: actions.reportSent,
+                    onLateFailure: actions.reportFailedLate,
+                  }
                 : undefined
             }
             onClose={actions.closeMenu}
