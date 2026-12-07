@@ -153,10 +153,10 @@ export function useMessageActions({
     [pin, notify],
   );
   const linkNotCopied = useCallback(() => notify("Couldn't copy the link"), [notify]);
-  // A report the server has, where its sheet offered no block of the
-  // author (ReportSheet), and a report, or the block the sheet offered,
+  // A report the server has, said with what became of the block its
+  // sheet's box asked for (ReportSheet, reportSentNotice), and a report
   // refused once the sheet had gone, the refusal already in words.
-  const reportSent = useCallback(() => show({ title: "Report sent", done: true }), [show]);
+  const reportSent = useCallback((text: string) => show({ title: text, done: true }), [show]);
   const reportFailedLate = useCallback((text: string) => notify(text), [notify]);
   const dismissPreview = useCallback(
     (message: Message, url: string) =>

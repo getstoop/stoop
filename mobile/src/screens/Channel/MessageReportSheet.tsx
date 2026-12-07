@@ -1,4 +1,4 @@
-import { reportAudience, reportSentAudience } from "@stoop/core/reports";
+import { reportAudience } from "@stoop/core/reports";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { forwardRef } from "react";
 import type { SharedValue } from "react-native-reanimated";
@@ -25,7 +25,7 @@ export default forwardRef<
     spaceName: string;
     origin: string;
     token: string;
-    onSent: () => void;
+    onSent: (text: string) => void;
     onLateFailure: (text: string) => void;
     onClose: () => void;
   }
@@ -41,7 +41,6 @@ export default forwardRef<
       title="Report message"
       prompt="What is wrong with it?"
       audience={reportAudience(spaceName, author)}
-      sentAudience={reportSentAudience(spaceName, author)}
       testPrefix="report"
       serverId={serverId}
       person={message.author}

@@ -1,7 +1,6 @@
 import {
   USER_REPORT_PROMPT,
   userReportAudience,
-  userReportSentAudience,
   userReportTitle,
 } from "@stoop/core/userReports";
 import type { PublicProfile } from "@stoop/gen/stoop/auth/v1/auth_pb";
@@ -16,8 +15,8 @@ export type ProfileReportHandle = ReportSheetHandle;
 
 // Report <name>, from a profile's menu: the report sheet (ReportSheet)
 // in the menu's place (ProfileMenu `instead`), saying the server's admins
-// will see it, and sending ReportUser. Sent, it offers a block of the
-// person, which does what a block from the profile does (`block`,
+// will see it, and sending ReportUser. With its "Also block" box ticked it
+// then blocks the person, as a block from the profile does (`block`,
 // useProfileActions).
 export default forwardRef<
   ProfileReportHandle,
@@ -28,7 +27,7 @@ export default forwardRef<
     profile: PublicProfile;
     name: string;
     block: (person: ReportedPerson) => Promise<void>;
-    onSent: () => void;
+    onSent: (text: string) => void;
     onLateFailure: (text: string) => void;
     onClose: () => void;
   }
@@ -40,7 +39,6 @@ export default forwardRef<
       title={userReportTitle(name)}
       prompt={USER_REPORT_PROMPT}
       audience={userReportAudience(server.name, name)}
-      sentAudience={userReportSentAudience(server.name, name)}
       testPrefix="user-report"
       serverId={server.id}
       person={profile}

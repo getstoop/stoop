@@ -2152,10 +2152,10 @@ dismiss the report. The code is `internal/chat/reports.go`,
 `reports_sweep.go` and `queries/chat/reports.sql`
 ([permissions.md](permissions.md#reports) has who sees what).
 
-Built: the server side; on web, reporting a message with a block of
-its author offered once it is sent, the Reports queue
+Built: the server side; on web, reporting a message with an "Also block"
+checkbox for its author, the Reports queue
 in Space settings and the Activity row; on mobile, reporting a message
-with the same offer of a block once it is sent,
+with the same checkbox, "Also block",
 the Reports screen of a space's open cases (reached from a Reports row
 at the head of the space's channels), the Activity row, the in-app
 banner and the push ([mobile/README.md](../../mobile/README.md#reports)).
@@ -2181,8 +2181,8 @@ Closed cases are shown on web alone.
   report against a delete of the message: it lands before the delete or
   finds the message gone. Ten reports an hour per person
   (`internal/ratelimit`), then `ResourceExhausted`.
-- **A block offered after a report.** On web, a sent report offers a
-  block of the message's author in the same dialog
+- **A block offered with a report.** On web and mobile, the report form has an
+  "Also block" checkbox for the message's author, off until ticked, in the same dialog
   ([web.md](web.md) → Reporting a message). It is the client's ordinary
   `BlockUser`, asked for by the reporter: the server ties nothing
   between a report and a block, and the report stands whether or not

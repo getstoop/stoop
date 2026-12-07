@@ -17,6 +17,10 @@ import type { SavedServer } from "../../servers";
 import { blockConfirm } from "../Channel/conversationMenuRules";
 import { channelRoute } from "../Channel/routes";
 
+// How long a profile opened from a conversation stays after a block
+// from the report sheet, for its notice to be read.
+const LINGER_MS = 1800;
+
 // What the reader can do from a profile, as web's useUserActions. `busy`
 // while the server is asked for a conversation or a block; nothing more
 // is asked meanwhile. An answer that lands once the screen has gone, or
@@ -95,8 +99,11 @@ export function useProfileActions({
   // so: the server's held block list (src/blocks), the Messages tab, the
   // badges and the activity feed are told here, and the conversation
   // under this screen goes with it. Throws what the server refuses; the
-  // report sheet's block offer asks it too.
-  const blockNow = async () => {
+  // report sheet's "Also block" box asks it too, with `linger`: the
+  // screens leave after LINGER_MS rather than at once, so the notice the
+  // sheet then says ("Report sent. <name> is blocked.", on this screen)
+  // is seen first.
+  const blockNow = async ({ linger = false }: { linger?: boolean } = {}) => {
     if (!profile) throw new Error("This profile isn't loaded.");
     await blockPerson(server.origin, token, profile.id);
     blocks.noteBlocked(server.id, blockedRow(profile));
@@ -106,7 +113,11 @@ export function useProfileActions({
     if (dmId) {
       void dismissNotifications({ serverId: server.id, goneChannelId: dmId });
       // Otherwise the conversation leaves by itself (useConversationMenu).
-      if (inFront.current) router.dismiss(overPeople ? 3 : 2);
+      const leave = () => {
+        if (inFront.current) router.dismiss(overPeople ? 3 : 2);
+      };
+      if (linger) setTimeout(leave, LINGER_MS);
+      else leave();
     }
   };
 

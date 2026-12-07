@@ -56,8 +56,8 @@ import type { ReportSheetHandle } from "./ReportSheet";
 // gives it (`report`: someone else's message in a space, as web decides
 // it, core/permissions canReportMessage), puts the report sheet
 // (ReportSheet) in the menu's place as More reactions puts the picker;
-// sent, the sheet offers a block of the author, or goes and the screen
-// says so (`report.onSent`) where there is nobody to offer. Hide message,
+// sent, the sheet goes and the screen says so (`report.onSent`), with a
+// block of the author too if the sheet's box was ticked. Hide message,
 // before it on a message by someone the reader blocked that they opened
 // (onHide), puts its placeholder back (BlockedMessage). What a
 // toggle or a delete does to the log is the screen's (useChannelLog
@@ -122,7 +122,12 @@ export default function MessageMenu({
   // report is sent, and what the screen says when it is sent with no
   // such offer or, after the sheet has gone, refused (the report, or
   // the block).
-  report?: { serverId: string; spaceName: string; onSent: () => void; onLateFailure: (text: string) => void };
+  report?: {
+    serverId: string;
+    spaceName: string;
+    onSent: (text: string) => void;
+    onLateFailure: (text: string) => void;
+  };
   onClose: () => void;
 }) {
   const theme = useTheme();
