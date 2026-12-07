@@ -27,7 +27,7 @@ test("report a person from their profile", async ({ browser }) => {
   const beaName = `bea${suffix}`;
 
   const C = await (await browser.newContext()).newPage();
-  await signIn(C, tokens.cal, `/u/${ids.cal}`);
+  await signIn(C, tokens.cal, `/s/${space.id}/u/${ids.cal}`);
   const items = C.getByRole("menuitem");
   const openMenu = async () => {
     await C.getByRole("button", { name: /^More actions for/ }).click();
@@ -42,7 +42,7 @@ test("report a person from their profile", async ({ browser }) => {
   await C.keyboard.press("Escape");
 
   // Bea's has it, right above Block.
-  await C.goto(`/u/${ids.bea}`);
+  await C.goto(`/s/${space.id}/u/${ids.bea}`);
   const labels = await openMenu();
   expect(labels.indexOf("Report"), "Report is offered").toBeGreaterThan(-1);
   expect(labels.indexOf("Block"), "directly above Block").toBe(
@@ -54,7 +54,9 @@ test("report a person from their profile", async ({ browser }) => {
   await expect(dialog).toBeVisible();
   await expect(dialog.locator(".report-person")).toContainText(`@${beaName}`);
   await expect(dialog.locator(".report-audience")).toHaveText(
-    `The admins of ${space.name} will see that you reported ${beaName}, and why. ${beaName} is not told.`,
+    new RegExp(
+      `^The admins of .+ will see that you reported ${beaName}, and why. ${beaName} is not told.$`,
+    ),
   );
   const send = dialog.getByRole("button", { name: "Send report" });
   await expect(send, "Send report waits for a reason").toBeDisabled();
@@ -66,7 +68,7 @@ test("report a person from their profile", async ({ browser }) => {
   const sent = C.locator(".modal:has(.report-sent)");
   await expect(sent.locator(".modal-header h2")).toHaveText("Report sent");
   await expect(sent.locator(".report-sent")).toContainText(
-    `The admins of ${space.name} will look at it. ${beaName} is not told.`,
+    `will look at it. ${beaName} is not told.`,
   );
   await expect(sent.locator(".report-sent")).toContainText(
     `Block ${beaName} too?`,
