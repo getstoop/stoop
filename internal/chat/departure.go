@@ -65,7 +65,8 @@ func (s *Service) RemovePerson(ctx context.Context, userID, fallbackOwnerID stri
 	}
 	// The same for reports of people, and the cases about them go too: a
 	// deleted account is beyond an admin's review (user_reports.go).
-	if err := s.q.DeleteUserReportFilingsBy(ctx, userID); err != nil {
+	subjects, err := s.q.DeleteUserReportFilingsBy(ctx, userID)
+	if err != nil {
 		s.AnnounceDeparture(ctx, userID, spaces)
 		return nil, fmt.Errorf("delete person report filings: %w", err)
 	}
@@ -74,8 +75,10 @@ func (s *Service) RemovePerson(ctx context.Context, userID, fallbackOwnerID stri
 		s.AnnounceDeparture(ctx, userID, spaces)
 		return nil, fmt.Errorf("delete reports about them: %w", err)
 	}
-	if removed > 0 {
-		s.publishUserReportsChanged(ctx, userID)
+	// The admins' queue changed, less for the people those cases are
+	// about and for the person going.
+	if removed > 0 || len(subjects) > 0 {
+		s.publishUserReportsChanged(ctx, append(subjects, userID)...)
 	}
 	return spaces, nil
 }

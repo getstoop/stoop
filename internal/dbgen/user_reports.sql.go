@@ -81,15 +81,33 @@ func (q *Queries) DeleteClosedUserReportsBefore(ctx context.Context, closedAt *t
 	return result.RowsAffected(), nil
 }
 
-const deleteUserReportFilingsBy = `-- name: DeleteUserReportFilingsBy :exec
-DELETE FROM user_report_filings WHERE reporter_id = $1
+const deleteUserReportFilingsBy = `-- name: DeleteUserReportFilingsBy :many
+WITH gone AS (
+    DELETE FROM user_report_filings WHERE reporter_id = $1 RETURNING report_id
+)
+SELECT r.subject_id FROM user_reports r JOIN gone ON gone.report_id = r.id
 `
 
 // DeleteUserReportFilingsBy removes every report of a person a deleted
-// account filed. The cases stay.
-func (q *Queries) DeleteUserReportFilingsBy(ctx context.Context, reporterID string) error {
-	_, err := q.db.Exec(ctx, deleteUserReportFilingsBy, reporterID)
-	return err
+// account filed, and returns whom each was about. The cases stay.
+func (q *Queries) DeleteUserReportFilingsBy(ctx context.Context, reporterID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, deleteUserReportFilingsBy, reporterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var subject_id string
+		if err := rows.Scan(&subject_id); err != nil {
+			return nil, err
+		}
+		items = append(items, subject_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deleteUserReportsAbout = `-- name: DeleteUserReportsAbout :execrows
@@ -287,12 +305,15 @@ func (q *Queries) LockOpenUserReport(ctx context.Context, subjectID string) (str
 }
 
 const lockUserReport = `-- name: LockUserReport :one
-SELECT id, subject_id, status, closed_by, closed_at, created_at FROM user_reports WHERE id = $1 FOR UPDATE
+SELECT id, subject_id, status, closed_by, closed_at, created_at FROM user_reports WHERE id = $1 FOR UPDATE NOWAIT
 `
 
 // LockUserReport is a case, locked until the end of the transaction:
 // closing one reads where it stands and writes the outcome under the
-// lock, so two admins acting at once take turns.
+// lock, so two admins acting at once take turns. NOWAIT: a close that
+// finds the case locked lets go of its connection and tries again,
+// rather than wait holding one while the holder asks the pool for
+// another (the deactivation).
 func (q *Queries) LockUserReport(ctx context.Context, id string) (UserReport, error) {
 	row := q.db.QueryRow(ctx, lockUserReport, id)
 	var i UserReport

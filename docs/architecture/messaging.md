@@ -2362,13 +2362,17 @@ screen yet.
   ("another admin already closed this report") and changes nothing, so
   an admin on a stale view never deactivates on the strength of a
   dismissed case. Two admins at once take turns on the lock, and the
-  second gets one of those answers. An admin may close a case they filed.
+  second gets one of those answers. The lock is taken with `NOWAIT`: the
+  second lets go of its connection and tries again every 100 ms for up
+  to ten seconds (then `Aborted`), since waiting while holding one could
+  starve the first, which asks the pool for another to deactivate. An admin may close a case they filed.
   A case whose account is deactivated from the Accounts page stays open
   and says so (`subject.deactivated`); nothing closes it by itself.
 - **Realtime.** `UserReportsChanged` carries nothing, to the own topic
   of each active server admin (`ServerAdmins.ActiveAdminIDs`, less the
-  person the case is about) when a case opens, gains a filing or closes,
-  and when account deletion takes cases with it
+  people the cases concerned are about) when a case opens, gains a
+  filing or closes, and when account deletion takes cases or filings
+  with it
   ([realtime.md](realtime.md#serverevent)). Published after the commit,
   never for a call that changed nothing. Hooks never hear it.
 - **Account deletion** deletes the filings the person made (their cases

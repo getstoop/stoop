@@ -28,9 +28,12 @@ SELECT * FROM user_reports WHERE id = $1;
 
 -- LockUserReport is a case, locked until the end of the transaction:
 -- closing one reads where it stands and writes the outcome under the
--- lock, so two admins acting at once take turns.
+-- lock, so two admins acting at once take turns. NOWAIT: a close that
+-- finds the case locked lets go of its connection and tries again,
+-- rather than wait holding one while the holder asks the pool for
+-- another (the deactivation).
 -- name: LockUserReport :one
-SELECT * FROM user_reports WHERE id = $1 FOR UPDATE;
+SELECT * FROM user_reports WHERE id = $1 FOR UPDATE NOWAIT;
 
 -- CloseUserReport closes an open case with the given outcome. No row
 -- means it was closed already.
@@ -100,9 +103,12 @@ WHERE report_id = ANY(sqlc.arg(report_ids)::uuid[])
 ORDER BY created_at, reporter_id;
 
 -- DeleteUserReportFilingsBy removes every report of a person a deleted
--- account filed. The cases stay.
--- name: DeleteUserReportFilingsBy :exec
-DELETE FROM user_report_filings WHERE reporter_id = $1;
+-- account filed, and returns whom each was about. The cases stay.
+-- name: DeleteUserReportFilingsBy :many
+WITH gone AS (
+    DELETE FROM user_report_filings WHERE reporter_id = $1 RETURNING report_id
+)
+SELECT r.subject_id FROM user_reports r JOIN gone ON gone.report_id = r.id;
 
 -- DeleteUserReportsAbout removes every case about a deleted account, open
 -- or closed, with their filings by cascade.

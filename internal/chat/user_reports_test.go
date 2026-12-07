@@ -842,6 +842,27 @@ func TestListUserReportsClosedOrder(t *testing.T) {
 	}
 }
 
+// A deleted account's filings going changes the admins' queue even when
+// no case is about the person: the admins hear it, less the person the
+// case is about.
+func TestDeletedReporterTellsTheAdmins(t *testing.T) {
+	fixture := newUserReportsFixture(t)
+	fixture.mustReport(fixture.ada, fixture.dee)
+	owner := fixture.bus.Subscribe(events.UserTopic(authctx.UserID(fixture.owner)))
+	t.Cleanup(owner.Close)
+	dee := fixture.bus.Subscribe(events.UserTopic(authctx.UserID(fixture.dee)))
+	t.Cleanup(dee.Close)
+	if _, err := fixture.svc.RemovePerson(context.Background(), authctx.UserID(fixture.ada), ""); err != nil {
+		t.Fatal(err)
+	}
+	if heard := userReportsChanged(t, owner); heard != 1 {
+		t.Errorf("the owner heard %d, want 1", heard)
+	}
+	if heard := userReportsChanged(t, dee); heard != 0 {
+		t.Errorf("dee, the case's subject, heard %d, want 0", heard)
+	}
+}
+
 // Two people reporting someone at once, with no case yet, join one case.
 func TestReportUserConcurrentReportersJoinOneCase(t *testing.T) {
 	for round := range 5 {
