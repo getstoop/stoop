@@ -39,6 +39,7 @@ import { GalleryMedia, galleryMedia } from "../../../components/Attachments";
 import { EmojiPicker } from "../../../components/EmojiPicker";
 import { GroupCard } from "../../../components/GroupCard";
 import { UserCard } from "../../../components/UserCard";
+import { blockView, isHidden } from "../../../core/blocks";
 import { firstNewMessageId } from "../../../core/grouping";
 import { mentionMembers } from "../../../core/mentions";
 import {
@@ -53,6 +54,7 @@ import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
 import { openSidePanel, useSidePanelStore } from "../../../stores/sidePanel";
 import { MessageRow } from "../MessageRow";
 import { ReportMessageModal } from "../ReportMessageModal";
+import { BlockedRow } from "./BlockedRow";
 import {
   type Anchor,
   anchorMoved,
@@ -72,6 +74,7 @@ import { MessageSkeleton } from "./MessageSkeleton";
 import { PollRow } from "./PollRow";
 import { ReminderRow } from "./ReminderRow";
 import { SystemRow } from "./SystemRow";
+import { useBlockedRows } from "./useBlockedRows";
 import { useRowHandlers } from "./useRowHandlers";
 
 // Rows rendered beyond the visible ones at each end, so a scroll has
@@ -85,6 +88,7 @@ const EDGE_LEAD = 4;
 // Within this of the bottom counts as at it: arrivals follow, the pill
 // hides, and a row growing (an image arriving) keeps the view at the end.
 const NEAR_BOTTOM = 120;
+const NO_MESSAGES: Message[] = [];
 
 // A view's rows, virtualised: only the rows near the viewport are in the
 // DOM, positioned by the virtualiser from measured heights, inside a body
@@ -173,12 +177,17 @@ export function MessageList({
   const threadRows = useThreadItems(channelId, threadRootId ?? "");
   // System rows of a kind this app does not know and that are quiet show
   // nothing, so they are left out here, before grouping.
+  // Rows by people the reader blocked are placeholders, but for the ones
+  // opened here. Until the block list has had its answer no message is
+  // drawn, as before the first page: theirs would show meanwhile.
+  const blocks = useBlockedRows(!dm, rowIdPrefix);
   const messages = useMemo(() => {
+    if (!blocks.loaded) return NO_MESSAGES;
     if (!threadRootId) return withoutHiddenSystemRows(channelRows);
     return withoutHiddenSystemRows(
       threadRows[0]?.id === threadRootId ? threadRows.slice(1) : threadRows,
     );
-  }, [threadRootId, channelRows, threadRows]);
+  }, [blocks.loaded, threadRootId, channelRows, threadRows]);
   const range = useView(channelId, threadRootId);
   const status = useViewStatus(view);
   // Before its first page a view says nothing about its edges: not at its
@@ -196,8 +205,17 @@ export function MessageList({
         firstNewId,
         inThread: !!threadRootId,
         rootShownId: rootShown ? threadRootId : undefined,
+        blocked: blocks.blocked,
+        opened: blocks.opened,
       }),
-    [messages, firstNewId, threadRootId, rootShown],
+    [
+      messages,
+      firstNewId,
+      threadRootId,
+      rootShown,
+      blocks.blocked,
+      blocks.opened,
+    ],
   );
   // For the handlers rows keep across renders, and the edge check.
   const itemsRef = useRef(items);
@@ -648,16 +666,19 @@ export function MessageList({
   }, [newestId, firstNewId]);
 
   // One message's row: in the timeline (positioned by the virtualiser),
-  // and a thread's root on the head.
+  // and a thread's root on the head. shownBlocked for one by someone
+  // blocked that the reader opened.
   const row = (
     message: Message,
     continued: boolean,
+    shownBlocked: boolean,
     position?: { index: number; top: number },
   ) => (
     <MessageRow
       key={message.id}
       message={message}
       continued={continued}
+      onHide={shownBlocked ? blocks.hide : undefined}
       index={position?.index}
       top={position?.top}
       measure={position ? virtualizer.measureElement : undefined}
@@ -714,12 +735,20 @@ export function MessageList({
     />
   );
 
+  // A thread's root on the head, when its author is blocked.
+  const rootView = threadRoot
+    ? blockView(threadRoot, blocks.blocked, blocks.opened)
+    : undefined;
+
+  // What the preview pages through: not a hidden row's attachments.
   const media = useMemo(
     () =>
       galleryMedia(
-        rootShown && threadRoot ? [threadRoot, ...messages] : messages,
+        (rootShown && threadRoot ? [threadRoot, ...messages] : messages).filter(
+          (message) => !isHidden(message, blocks.blocked, blocks.opened),
+        ),
       ),
-    [messages, threadRoot, rootShown],
+    [messages, threadRoot, rootShown, blocks.blocked, blocks.opened],
   );
 
   return (
@@ -753,7 +782,19 @@ export function MessageList({
                       atStart={atStart}
                       loading={status.loading}
                       threadRoot={threadRoot}
-                      rootRow={threadRoot && row(threadRoot, false)}
+                      rootRow={
+                        threadRoot &&
+                        blocks.loaded &&
+                        (rootView === "hidden" ? (
+                          <BlockedRow
+                            message={threadRoot}
+                            rowIdPrefix={rowIdPrefix}
+                            onShow={blocks.show}
+                          />
+                        ) : (
+                          row(threadRoot, false, rootView === "opened")
+                        ))
+                      }
                       replyCount={
                         threadRoot?.thread?.replyCount ?? messages.length
                       }
@@ -811,7 +852,27 @@ export function MessageList({
                     </div>
                   );
                 case "message":
-                  return row(item.message, item.continued, position);
+                  return row(
+                    item.message,
+                    item.continued,
+                    item.blocked,
+                    position,
+                  );
+                case "blocked":
+                  return (
+                    <BlockedRow
+                      key={item.key}
+                      message={item.message}
+                      {...position}
+                      measure={virtualizer.measureElement}
+                      threadOpen={
+                        !threadRootId && openThread === item.message.id
+                      }
+                      rowIdPrefix={rowIdPrefix}
+                      onShow={blocks.show}
+                      onThread={threadRootId ? undefined : rows.openThreadOf}
+                    />
+                  );
                 case "poll": {
                   const may = pollPermissions({
                     message: item.message,
@@ -848,6 +909,7 @@ export function MessageList({
                           ? rows.report
                           : undefined
                       }
+                      onHide={item.blocked ? blocks.hide : undefined}
                     />
                   );
                 }
@@ -895,6 +957,7 @@ export function MessageList({
                       onCard={rows.showCard}
                       onGroup={rows.showGroup}
                       onDelete={rows.removeReminder}
+                      onHide={item.blocked ? blocks.hide : undefined}
                     />
                   );
                 default:

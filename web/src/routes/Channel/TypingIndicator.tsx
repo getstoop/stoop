@@ -1,8 +1,10 @@
+import { useBlockedIds, useBlockedLoaded } from "../../api/blocks";
 import { usePeople } from "../../api/dms";
 import { useConnectionStore } from "../../stores/connection";
 
 // "bea is typing…" under the composer, so it never covers the newest
-// rows — names resolved from the members list.
+// rows — names resolved from the members list. Nobody the reader blocked
+// is named.
 export function TypingIndicator({
   channelId,
   spaceId,
@@ -12,7 +14,11 @@ export function TypingIndicator({
 }) {
   const typing = useConnectionStore((s) => s.typing[channelId]);
   const members = usePeople(spaceId, channelId);
-  const names = Object.keys(typing ?? {})
+  const blocked = useBlockedIds();
+  // Nobody is named before the block list has had its answer.
+  const loaded = useBlockedLoaded();
+  const names = Object.keys((loaded && typing) || {})
+    .filter((id) => !blocked.has(id))
     .map((id) => members?.find((m) => m.userId === id))
     .filter((m): m is NonNullable<typeof m> => !!m)
     .map((m) => m.displayName || m.username);

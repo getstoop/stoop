@@ -10,6 +10,7 @@ import type {
 } from "../../../core/mentions";
 import type { Group } from "../../../gen/stoop/chat/v1/group_pb";
 import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
+import { BlockedTag } from "../BlockedTag";
 import { ReminderBell } from "./ReminderBell";
 import { SystemPerson } from "./SystemPerson";
 
@@ -40,6 +41,7 @@ export const ReminderRow = memo(function ReminderRow({
   onCard,
   onGroup,
   onDelete,
+  onHide,
 }: {
   message: Message;
   // Its place in the virtualised list, as a MessageRow's.
@@ -58,6 +60,8 @@ export const ReminderRow = memo(function ReminderRow({
   onCard: (userId: string, anchor: DOMRect) => void;
   onGroup: (group: Group, anchor: DOMRect) => void;
   onDelete: (message: Message) => void;
+  // Its author is blocked and the reader opened it (MessageRow's onHide).
+  onHide?: (messageId: string) => void;
 }) {
   const created = message.createdAt
     ? timestampDate(message.createdAt)
@@ -96,6 +100,7 @@ export const ReminderRow = memo(function ReminderRow({
         >
           {time}
         </span>
+        {onHide && <BlockedTag onHide={() => onHide(message.id)} />}
       </div>
       <div className="reminder-text">
         <MessageBody

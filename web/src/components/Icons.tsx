@@ -967,6 +967,26 @@ export function GlobeIcon() {
   );
 }
 
+// A circle with a slash: stands where a blocked person's message is hidden.
+export function BlockedIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M4.9 4.9l14.2 14.2" />
+    </svg>
+  );
+}
+
 // An exclamation mark in a ring: leads a Banner about something stopped.
 export function AlertIcon() {
   return (
