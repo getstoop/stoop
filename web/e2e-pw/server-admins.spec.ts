@@ -47,6 +47,10 @@ test("a member finds the server's admins and messages one", async ({
     member.locator(".server-admins h3"),
     "the list has its heading",
   ).toHaveText("Server admins");
+  await expect(
+    member.locator(".about-app a"),
+    "the publisher's contact page is linked",
+  ).toHaveAttribute("href", "https://getstoop.org/contact");
   await expect(rows(member), "both admins, and nobody else").toHaveCount(2);
   await expect(rows(member).nth(0), "the owner comes first").toContainText(
     `ada${suffix}`,

@@ -1,6 +1,6 @@
 /* ---- About this server (routes/Profile/AboutServerSection.tsx): the
    server's icon, name and description, then its admins in a table
-   (data-table.css). ---- */
+   (data-table.css), then who publishes the app. ---- */
 
 .settings-content > .card.about-server {
   flex-direction: row;
@@ -29,4 +29,8 @@
 
 .about-server-text p {
   margin: 0;
+}
+
+.about-app a {
+  color: var(--accent);
 }

@@ -1299,7 +1299,11 @@ so they are there signed out. Where the web app shows them:
   (`routes/Profile/AboutServerSection.tsx`, `?tab=about`): the icon, the
   name and the description, then the server's admins
   ([below](#the-servers-admins)). It is the one place the signed-in app
-  shows them, and every host offers it, the desktop shell included.
+  shows them, and every host offers it, the desktop shell included. A
+  last card, The app, says Stoop is published by getstoop LLC and links
+  the publisher's contact page for matters about the app itself
+  (`CONTACT_URL` in `core/contact.ts`, which the mobile app's About
+  screen opens too; the page is in the website repository).
 
 `<ServerIcon>` (`components/ServerIcon.tsx`, `.server-icon` in the kit)
 draws the icon, or the name's first letter (`serverInitial`) when there is

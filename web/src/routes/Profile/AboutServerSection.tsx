@@ -6,12 +6,14 @@ import {
   type TableColumn,
 } from "../../components/DataTable";
 import { ServerIcon } from "../../components/ServerIcon";
+import { CONTACT_LABEL, CONTACT_URL } from "../../core/contact";
 import type { InstanceAdmin } from "../../gen/stoop/instance/v1/user_pb";
 import { useUserActions } from "../../hooks/useUserActions";
 
 // What this server is and who runs it: the icon, name and description
 // from the public status, and its admins, whom a member reaches by
-// direct message. Only a signed-in reader is given the list.
+// direct message. Only a signed-in reader is given the list. Last, who
+// publishes the app and their contact page (core/contact.ts).
 export function AboutServerSection() {
   const { data: status } = useInstanceStatus();
   return (
@@ -37,6 +39,17 @@ export function AboutServerSection() {
           people, its messages, your account.
         </p>
         <Admins />
+      </section>
+      <section className="card about-app">
+        <h3>The app</h3>
+        <p className="muted small">
+          Stoop is published by getstoop LLC. This server is run by the people
+          above. For anything about the app itself, contact getstoop LLC at{" "}
+          <a href={CONTACT_URL} target="_blank" rel="noopener noreferrer">
+            {CONTACT_LABEL}
+          </a>
+          .
+        </p>
       </section>
     </>
   );
