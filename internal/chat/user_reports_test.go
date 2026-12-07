@@ -3,6 +3,7 @@ package chat_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -790,6 +791,75 @@ func TestResolveUserReportRace(t *testing.T) {
 		if failed != 1 {
 			t.Errorf("round %d: %v, want one refusal", round, errs)
 		}
+	}
+}
+
+// The closed list runs newest closed first, whenever a case opened, and
+// pages in that order; the open list runs newest opened first.
+func TestListUserReportsClosedOrder(t *testing.T) {
+	fixture := newUserReportsFixture(t)
+	// Opened in the order bea, cal, ada; closed cal, ada, bea.
+	for _, subject := range []context.Context{fixture.bea, fixture.cal, fixture.ada} {
+		fixture.mustReport(fixture.dee, subject)
+	}
+	open := fixture.list(fixture.owner, false)
+	if len(open) != 3 || open[0].Subject.Username != "ada" || open[2].Subject.Username != "bea" {
+		t.Fatalf("open: %+v", open)
+	}
+	for _, subject := range []context.Context{fixture.cal, fixture.ada, fixture.bea} {
+		if err := fixture.resolve(fixture.owner, fixture.about(fixture.owner, subject).Id, dismissPerson); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	page := func(before string) []string {
+		t.Helper()
+		res, err := fixture.svc.ListUserReports(fixture.owner, connect.NewRequest(&chatv1.ListUserReportsRequest{
+			Closed: true, BeforeId: before, Limit: 2,
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, report := range res.Msg.Reports {
+			names = append(names, report.Subject.Username+"@"+report.Id)
+		}
+		return names
+	}
+	nameOf := func(entry string) string { return entry[:strings.Index(entry, "@")] }
+	idOf := func(entry string) string { return entry[strings.Index(entry, "@")+1:] }
+
+	first := page("")
+	if len(first) != 2 || nameOf(first[0]) != "bea" || nameOf(first[1]) != "ada" {
+		t.Fatalf("first closed page: %v, want bea (opened first, closed last) then ada", first)
+	}
+	second := page(idOf(first[1]))
+	if len(second) != 1 || nameOf(second[0]) != "cal" {
+		t.Fatalf("second closed page: %v, want cal", second)
+	}
+	if rest := page(idOf(second[0])); len(rest) != 0 {
+		t.Errorf("after the last closed case: %v", rest)
+	}
+}
+
+// A deleted account's filings going changes the admins' queue even when
+// no case is about the person: the admins hear it, less the person the
+// case is about.
+func TestDeletedReporterTellsTheAdmins(t *testing.T) {
+	fixture := newUserReportsFixture(t)
+	fixture.mustReport(fixture.ada, fixture.dee)
+	owner := fixture.bus.Subscribe(events.UserTopic(authctx.UserID(fixture.owner)))
+	t.Cleanup(owner.Close)
+	dee := fixture.bus.Subscribe(events.UserTopic(authctx.UserID(fixture.dee)))
+	t.Cleanup(dee.Close)
+	if _, err := fixture.svc.RemovePerson(context.Background(), authctx.UserID(fixture.ada), ""); err != nil {
+		t.Fatal(err)
+	}
+	if heard := userReportsChanged(t, owner); heard != 1 {
+		t.Errorf("the owner heard %d, want 1", heard)
+	}
+	if heard := userReportsChanged(t, dee); heard != 0 {
+		t.Errorf("dee, the case's subject, heard %d, want 0", heard)
 	}
 }
 

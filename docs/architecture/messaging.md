@@ -2377,8 +2377,11 @@ screen to report or review yet.
   case (`LockOpenUserReport`), so it lands before a close or finds the
   case closed and opens a new one. It shares message reports' limit:
   ten an hour per person across both kinds, one bucket.
-- **The queue.** `ListUserReports` pages the server's open or closed
-  cases, newest first, without the cases about the caller. Each carries
+- **The queue.** `ListUserReports` pages the server's open cases, newest
+  opened first, or its closed cases, newest closed first (`closed_at`,
+  then id), so a case that opened long ago and closed today heads the
+  closed list; `before_id` pages in the same order, from that case's
+  own closing time. It leaves out the cases about the caller. Each carries
   the person as an admin needs them (name, avatar, member since, owner,
   admin, deactivated now), the filings, who closed it and how, and what
   came before about the same person in the last 90 days: their earlier
@@ -2398,13 +2401,17 @@ screen to report or review yet.
   ("another admin already closed this report") and changes nothing, so
   an admin on a stale view never deactivates on the strength of a
   dismissed case. Two admins at once take turns on the lock, and the
-  second gets one of those answers. An admin may close a case they filed.
+  second gets one of those answers. The lock is taken with `NOWAIT`: the
+  second lets go of its connection and tries again every 100 ms for up
+  to ten seconds (then `Aborted`), since waiting while holding one could
+  starve the first, which asks the pool for another to deactivate. An admin may close a case they filed.
   A case whose account is deactivated from the Accounts page stays open
   and says so (`subject.deactivated`); nothing closes it by itself.
 - **Realtime.** `UserReportsChanged` carries nothing, to the own topic
   of each active server admin (`ServerAdmins.ActiveAdminIDs`, less the
-  person the case is about) when a case opens, gains a filing or closes,
-  and when account deletion takes cases with it
+  people the cases concerned are about) when a case opens, gains a
+  filing or closes, and when account deletion takes cases or filings
+  with it
   ([realtime.md](realtime.md#serverevent)). Published after the commit,
   never for a call that changed nothing. Hooks never hear it.
 - **Account deletion** deletes the filings the person made (their cases
