@@ -7411,7 +7411,8 @@ type ListUserReportsRequest struct {
 	// False lists the open cases; true the closed ones, deactivated and
 	// dismissed together.
 	Closed bool `protobuf:"varint,1,opt,name=closed,proto3" json:"closed,omitempty"`
-	// Return cases strictly older than this id. Empty means newest.
+	// Return the cases after this one in the list's order (the id of the
+	// last case of the page before). Empty means from the start.
 	BeforeId string `protobuf:"bytes,2,opt,name=before_id,json=beforeId,proto3" json:"before_id,omitempty"`
 	// Max to return; server clamps to [1, 100]. 0 means default (50).
 	Limit         int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
@@ -7472,7 +7473,8 @@ func (x *ListUserReportsRequest) GetLimit() int32 {
 
 type ListUserReportsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Ordered newest → oldest, by when the case opened.
+	// Open cases newest → oldest by when the case opened; closed cases
+	// newest → oldest by when the case closed.
 	Reports       []*UserReport `protobuf:"bytes,1,rep,name=reports,proto3" json:"reports,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

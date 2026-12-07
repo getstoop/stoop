@@ -101,6 +101,13 @@ func (s *Service) evictFromSpaceVoice(ctx context.Context, spaceID, userID strin
 	}
 	ctx, cancel := cleanupCtx(ctx)
 	defer cancel()
+	s.removeFromSpaceRooms(ctx, spaceID, userID)
+}
+
+// removeFromSpaceRooms is evictFromSpaceVoice's work, on a context the
+// caller has already detached and bounded, so a sweep over many spaces
+// can share one deadline.
+func (s *Service) removeFromSpaceRooms(ctx context.Context, spaceID, userID string) {
 	for _, channelID := range s.voiceChannelIDs(ctx, spaceID) {
 		if err := s.rooms.RemoveParticipant(ctx, channelID, userID); err != nil {
 			slog.Default().Warn("could not remove a departed member from a voice room",

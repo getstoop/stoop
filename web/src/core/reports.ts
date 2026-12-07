@@ -60,12 +60,25 @@ export function reportOffersBlock(
   return !blocked?.some((user) => user.id === author.id);
 }
 
-// The offer's question, what a block does, and its button.
+// The checkbox in the report form, and the lines the confirmation adds
+// when it was ticked.
+export const alsoBlockLabel = (name: string): string => `Also block ${name}`;
+
+export const reportSentBlocked = (name: string): string =>
+  `${name} is blocked.`;
+
+export const reportSentBlockFailed = (name: string): string =>
+  `Couldn't block ${name}.`;
+
+// The old "Report sent" step's block offer: its question and button.
+// Unused once web and mobile drop the two-button step (the checkbox
+// replaced it); kept only until mobile stops importing them.
 export const blockOfferTitle = (authorName: string): string =>
   `Block ${authorName} too?`;
 
 // What a block does, the same on every client, then where that client
-// undoes one: web from a profile, mobile from Blocked people.
+// undoes one: web from a profile, mobile from Blocked people. The
+// checkbox's helper line.
 const BLOCK_OFFER_EFFECT =
   "Their messages in channels are hidden from you, there are no direct messages either way, and no alerts from them.";
 
