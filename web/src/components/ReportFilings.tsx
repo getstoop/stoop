@@ -1,9 +1,9 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { Avatar } from "../../../components/Avatar";
-import { DeletedMark } from "../../../components/DeletedMark";
-import { fullDateTime, shortDateTime } from "../../../core/dates";
-import { reasonLabel } from "../../../core/reports";
-import type { MessageReportFiling } from "../../../gen/stoop/chat/v1/report_pb";
+import { fullDateTime, shortDateTime } from "../core/dates";
+import { reasonLabel } from "../core/reports";
+import type { MessageReportFiling } from "../gen/stoop/chat/v1/report_pb";
+import { Avatar } from "./Avatar";
+import { DeletedMark } from "./DeletedMark";
 
 // What a filing of a message and a filing of a person share: all that
 // ReportFilings reads.

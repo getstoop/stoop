@@ -1,9 +1,9 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Avatar } from "../../../components/Avatar";
 import { ProfileLink } from "../../../components/ProfileLink";
+import { ReportFilings } from "../../../components/ReportFilings";
 import { earlierReportLines } from "../../../core/userReportQueue";
 import type { UserReport } from "../../../gen/stoop/chat/v1/report_pb";
-import { ReportFilings } from "../../SpaceSettings/ReportsSection/ReportFilings";
 
 // One open case about a person: who they are, who reported them and
 // why, what the same person was reported for in the last 90 days, and

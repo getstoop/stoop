@@ -1121,7 +1121,7 @@ above the actions. On the
   on the tab (the space Reports tab's `.channel-badge`) and the queue
   itself; `userReportsChanged` refetches everything under
   `["user-reports"]` (`api/ws.ts`). Open cases are cards (the space
-  queue's `ReportFilings` shared, plus an "Earlier reports" block
+  queue's `components/ReportFilings` shared, plus an "Earlier reports" block
   worded from the case's counts in `core/userReportQueue.ts`) to
   Dismiss, or Deactivate account after a confirm; the owner and an
   account already deactivated get no Deactivate, and a refusal (the

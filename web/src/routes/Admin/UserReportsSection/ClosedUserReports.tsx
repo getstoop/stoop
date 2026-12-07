@@ -2,13 +2,13 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useMemo } from "react";
 import { Avatar } from "../../../components/Avatar";
 import { DataTable, type TableColumn } from "../../../components/DataTable";
+import { ReportFilings } from "../../../components/ReportFilings";
 import { dateAndTime, shortDateTime } from "../../../core/dates";
 import { reactivationOffer } from "../../../core/userReportQueue";
 import {
   type UserReport,
   UserReportStatus,
 } from "../../../gen/stoop/chat/v1/report_pb";
-import { ReportFilings } from "../../SpaceSettings/ReportsSection/ReportFilings";
 
 const personName = (person: UserReport["subject"] | UserReport["closedBy"]) =>
   person?.displayName || person?.username || "";
