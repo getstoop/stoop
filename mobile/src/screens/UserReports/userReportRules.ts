@@ -28,6 +28,15 @@ export function userReportsStaleAfter(payload: ServerEvent["payload"]): boolean 
   return payload.case === "ready" || payload.case === "userReportsChanged";
 }
 
+// Where a failed action is said once the list has loaded again: on its
+// card while the case is still listed (a refusal: the owner, the last
+// active admin; or the reload failed and the card stays), or in the
+// screen's notice when the reload took the card away (another admin
+// closed the case meanwhile), so the admin still learns it failed.
+export function failureShownOn(reportId: string, after: UserReportsLoad): "card" | "notice" {
+  return after.state === "ready" && !after.reports.some((report) => report.id === reportId) ? "notice" : "card";
+}
+
 // What a card offers besides Dismiss: Deactivate, unless the person owns
 // the server (refused by the server) or is deactivated already.
 export function canDeactivate(subject: UserReportSubject | undefined): boolean {

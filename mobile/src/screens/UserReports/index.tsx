@@ -18,7 +18,13 @@ import Unavailable from "../Channel/Unavailable";
 import { LIST_PAD } from "../Reports/ReportCopy";
 import ReportsTitle from "../Reports/ReportsTitle";
 import UserReportCard from "./UserReportCard";
-import { DEACTIVATE_BODY, deactivatedNotice, deactivateTitle, userReportsSubtitle } from "./userReportRules";
+import {
+  DEACTIVATE_BODY,
+  deactivatedNotice,
+  deactivateTitle,
+  failureShownOn,
+  userReportsSubtitle,
+} from "./userReportRules";
 import { useUserReports } from "./useUserReports";
 
 // How long the notice after a deactivation stays, as the channel's.
@@ -58,7 +64,8 @@ export default function UserReports({ server }: { server: SavedServer }) {
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
   const asking = useRef(false);
   const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // A notice is a failure, in the danger colour, unless it is `done`.
+  const [notice, setNotice] = useState<{ text: string; done: boolean } | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // An answer can come after the screen has gone.
   const alive = useRef(true);
@@ -71,36 +78,45 @@ export default function UserReports({ server }: { server: SavedServer }) {
   );
   const token = ready?.token ?? "";
 
+  const show = useCallback((text: string, done: boolean) => {
+    clearTimeout(noticeTimer.current);
+    setNotice({ text, done });
+    noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS);
+  }, []);
+
   const act = useCallback(
     async (report: UserReport, outcome: UserReportOutcome) => {
       if (!token || acting.current.has(report.id)) return;
       acting.current.add(report.id);
       setBusy(new Set(acting.current));
       setFailed(null);
+      let failure: string | null = null;
       try {
         await resolveUserReport(server.origin, token, report.id, outcome);
         if (alive.current && outcome === UserReportOutcome.DEACTIVATE) {
-          clearTimeout(noticeTimer.current);
-          setNotice(deactivatedNotice(report.subject?.username ?? ""));
-          noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS);
+          show(deactivatedNotice(report.subject?.username ?? ""), true);
         }
       } catch (err) {
         if (!alive.current) return;
         const ended = err instanceof ConnectError && err.code === Code.Unauthenticated;
-        setFailed({
-          id: report.id,
-          text: ended
-            ? `Your sign-in to ${server.name} has ended.`
-            : unreached(err)
-              ? `Couldn't reach ${hostOf(server.origin)}.`
-              : errorText(err),
-        });
+        failure = ended
+          ? `Your sign-in to ${server.name} has ended.`
+          : unreached(err)
+            ? `Couldn't reach ${hostOf(server.origin)}.`
+            : errorText(err);
+        setFailed({ id: report.id, text: failure });
       }
-      await refresh();
+      const after = await refresh();
+      // A case another admin closed meanwhile leaves with its card, so
+      // the failure is said where it can still be read.
+      if (alive.current && failure && failureShownOn(report.id, after) === "notice") {
+        setFailed(null);
+        show(failure, false);
+      }
       acting.current.delete(report.id);
       if (alive.current) setBusy(new Set(acting.current));
     },
-    [token, server.origin, server.name, refresh],
+    [token, server.origin, server.name, refresh, show],
   );
 
   const dismiss = useCallback((report: UserReport) => void act(report, UserReportOutcome.DISMISS), [act]);
@@ -216,7 +232,7 @@ export default function UserReports({ server }: { server: SavedServer }) {
           testID="user-reports-notice"
           pointerEvents="none"
         >
-          <Text style={styles.toastTitle}>{notice}</Text>
+          <Text style={[styles.toastTitle, !notice.done && styles.toastFailed]}>{notice.text}</Text>
         </View>
       )}
     </View>
@@ -270,6 +286,9 @@ function makeStyles(theme: Theme) {
       color: theme.text,
       fontSize: tokens.textUi,
       fontWeight: "600",
+    },
+    toastFailed: {
+      color: theme.danger,
     },
   });
 }

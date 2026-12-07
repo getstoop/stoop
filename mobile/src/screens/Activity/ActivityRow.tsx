@@ -66,8 +66,9 @@ export default memo(function ActivityRow({
   const when = item.createdAt ? activityTime(timestampDate(item.createdAt), unread) : "";
   const verb = activityVerb(item.kind);
   // A report about a person names no space, only the server, and never
-  // has a preview.
+  // has a preview, whatever a server sends there, as its notification.
   const userReport = item.kind === ActivityKind.USER_REPORT;
+  const preview = userReport ? "" : item.preview;
   // A report with no preview is one whose copy the server's retention
   // emptied: nothing was deleted, so the row says nothing there.
   const report = item.kind === ActivityKind.REPORT || userReport;
@@ -75,7 +76,7 @@ export default memo(function ActivityRow({
   const channel = channelName ? `#${channelName}` : "…";
   const space = userReport ? serverName : (spaceName ?? "…");
   const place = report ? ` · ${space} · Reports` : dm ? "" : ` · ${channel}${spaceName ? ` · ${spaceName}` : ""}`;
-  const said = item.preview || (report ? "" : "Message deleted");
+  const said = preview || (report ? "" : "Message deleted");
   const where = report ? ` in ${space}, Reports` : dm ? "" : ` in ${channel}${spaceName ? `, ${spaceName}` : ""}`;
   const label = [
     day,
@@ -112,10 +113,10 @@ export default memo(function ActivityRow({
           </Text>
           <Text style={styles.time}>{when}</Text>
         </View>
-        {item.preview ? (
+        {preview ? (
           <Text style={styles.preview} numberOfLines={2}>
             {unread
-              ? splitPreview(item.preview, handle).map((part, i) =>
+              ? splitPreview(preview, handle).map((part, i) =>
                   part.mention ? (
                     // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder
                     <Text key={i} style={styles.mention}>
@@ -125,7 +126,7 @@ export default memo(function ActivityRow({
                     part.text
                   ),
                 )
-              : item.preview}
+              : preview}
           </Text>
         ) : (
           !report && <Text style={[styles.preview, styles.gone]}>Message deleted</Text>

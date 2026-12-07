@@ -12,7 +12,7 @@ import { type UserReportsLoad, userReportsStaleAfter } from "./userReportRules";
 // Asked for when `enabled` (the reader is a server admin) and the screen
 // comes to the front, and, while it is in front, on UserReportsChanged
 // and Ready. `refresh` asks again and resolves once the answer has
-// landed. The latest request is the one that counts; a load that fails
+// landed, with what it loaded. The latest request is the one that counts; a load that fails
 // keeps the list already shown (Spaces/reloads afterLoad); `retry`
 // starts over from the spinner. CredentialRevoked says the session has
 // ended.
@@ -20,7 +20,8 @@ export function useUserReports(server: SavedServer, enabled: boolean, focused: b
   const [load, setLoad] = useState<UserReportsLoad>({ state: "loading" });
   const latest = useRef(0);
   const { id: serverId, origin } = server;
-  const ask = useCallback(async () => {
+  // Resolves with what this ask loaded, even when a later one supersedes it.
+  const ask = useCallback(async (): Promise<UserReportsLoad> => {
     const mine = ++latest.current;
     const token = await sessionToken(serverId).catch(() => null);
     let next: UserReportsLoad;
@@ -33,8 +34,8 @@ export function useUserReports(server: SavedServer, enabled: boolean, focused: b
         next = { state: reportsFailure(err) };
       }
     }
-    if (mine !== latest.current) return;
-    setLoad((shown) => afterLoad(shown, next));
+    if (mine === latest.current) setLoad((shown) => afterLoad(shown, next));
+    return next;
   }, [serverId, origin]);
 
   useEffect(() => {

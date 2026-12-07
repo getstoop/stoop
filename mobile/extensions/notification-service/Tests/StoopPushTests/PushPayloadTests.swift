@@ -70,9 +70,17 @@ final class PushPayloadTests: XCTestCase {
   func testReadsAPersonReportThatNamesNothing() throws {
     let report = try XCTUnwrap(PushPayload(json: Repo.fixture("payload-user-report.json")))
     XCTAssertEqual(report.kind, 6)
-    XCTAssertEqual(report.data["spaceId"] as? String, "")
-    XCTAssertEqual(report.data["channelId"] as? String, "")
-    XCTAssertEqual(report.data["messageId"] as? String, "")
+    XCTAssertEqual(
+      report.data as NSDictionary,
+      [
+        "serverId": "k3x9pq",
+        "itemId": "0193a5b2-7c1e-7000-8000-000000000006",
+        "kind": 6,
+        "spaceId": "",
+        "channelId": "",
+        "threadRootId": "",
+        "messageId": "",
+      ])
   }
 
   func testRefusesAVersionItDoesNotKnow() throws {

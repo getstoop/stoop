@@ -93,7 +93,9 @@ export function tapAction(tap: Tap, scene: TapScene): TapAction {
   if (tap.serverId !== scene.serverId) {
     return scene.saved.includes(tap.serverId) ? { do: "swap", serverId: tap.serverId } : { do: "drop" };
   }
-  if (!tap.channelId && !isReport(tap) && !isUserReport(tap)) return { do: "space", spaceId: tap.spaceId, shown: scene.mounting };
+  if (!tap.channelId && !isReport(tap) && !isUserReport(tap)) {
+    return { do: "space", spaceId: tap.spaceId, shown: scene.mounting };
+  }
   const route = notificationRoute(tap);
   if (scene.mounting || scene.segments[0] !== "s") return { do: "open", route, close: "over", how: "push" };
   if (SHEETS.has(scene.segments[2])) return { do: "open", route, close: "sheet", how: "push" };

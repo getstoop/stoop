@@ -25,9 +25,6 @@ struct PushWords: Equatable {
 
   init(_ payload: PushPayload, _ settings: PushSettings) {
     let who = settings.showText && !payload.actorName.isEmpty ? payload.actorName : "Someone"
-    // A report says who reported a message and names the space, never
-    // the message's words, whatever the switch; the server only when
-    // more than one is saved.
     // A report about a person says who reported a person and names the
     // server, never the person reported, whatever the switch.
     if payload.kind == PushPayload.userReport {
@@ -36,6 +33,9 @@ struct PushWords: Equatable {
       body = settings.serverName
       return
     }
+    // A report says who reported a message and names the space, never
+    // the message's words, whatever the switch; the server only when
+    // more than one is saved.
     if payload.kind == PushPayload.report {
       title = "\(who) reported a message"
       subtitle = settings.manyServers ? settings.serverName : ""

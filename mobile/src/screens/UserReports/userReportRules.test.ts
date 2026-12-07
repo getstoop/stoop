@@ -13,6 +13,7 @@ import {
   deactivatedNotice,
   deactivateTitle,
   earlierReportsLine,
+  failureShownOn,
   subjectName,
   subjectRole,
   userReportsStaleAfter,
@@ -43,6 +44,21 @@ describe("userReportsStaleAfter", () => {
     expect(userReportsStaleAfter(payload({ case: "userReportsChanged", value: {} as never }))).toBe(true);
     expect(userReportsStaleAfter(payload({ case: "ready", value: {} as never }))).toBe(true);
     expect(userReportsStaleAfter(payload({ case: "reportsChanged", value: {} as never }))).toBe(false);
+  });
+});
+
+describe("failureShownOn", () => {
+  it("says a failure on the card while the case is still listed", () => {
+    expect(failureShownOn("r1", { state: "ready", token: "t", reports: [report()] })).toBe("card");
+  });
+
+  it("says it in the notice when the reload took the card away", () => {
+    expect(failureShownOn("r1", { state: "ready", token: "t", reports: [report({ id: "r2" })] })).toBe("notice");
+    expect(failureShownOn("r1", { state: "ready", token: "t", reports: [] })).toBe("notice");
+  });
+
+  it("keeps it on the card when the reload failed and the list stays", () => {
+    expect(failureShownOn("r1", { state: "failed" })).toBe("card");
   });
 });
 

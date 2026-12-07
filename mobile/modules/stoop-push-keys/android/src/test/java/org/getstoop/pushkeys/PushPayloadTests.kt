@@ -77,9 +77,17 @@ class PushPayloadTests {
   fun readsAPersonReportThatNamesNothing() {
     val report = checkNotNull(PushPayload.parse(Repo.fixture("payload-user-report.json")))
     assertEquals(6, report.kind)
-    assertEquals("", report.data["spaceId"])
-    assertEquals("", report.data["channelId"])
-    assertEquals("", report.data["messageId"])
+    assertEquals(
+      mapOf(
+        "serverId" to "k3x9pq",
+        "itemId" to "0193a5b2-7c1e-7000-8000-000000000006",
+        "kind" to 6,
+        "spaceId" to "",
+        "channelId" to "",
+        "threadRootId" to "",
+        "messageId" to "",
+      ),
+      report.data)
     // Its own item.
     assertEquals("0193a5b2-7c1e-7000-8000-000000000006", report.entryKey)
   }

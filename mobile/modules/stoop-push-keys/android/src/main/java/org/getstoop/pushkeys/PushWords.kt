@@ -25,14 +25,14 @@ internal data class PushWords(
   companion object {
     fun of(payload: PushPayload, settings: PushSettings): PushWords {
       val who = if (settings.showText && payload.actorName.isNotEmpty()) payload.actorName else "Someone"
-      // A report says who reported a message and names the space, never
-      // the message's words, whatever the switch; the server only when
-      // more than one is saved.
       // A report about a person says who reported a person and names the
       // server, never the person reported, whatever the switch.
       if (payload.kind == PushPayload.USER_REPORT) {
         return PushWords(title = "$who reported a person", subtitle = "", body = settings.serverName)
       }
+      // A report says who reported a message and names the space, never
+      // the message's words, whatever the switch; the server only when
+      // more than one is saved.
       if (payload.kind == PushPayload.REPORT) {
         return PushWords(
           title = "$who reported a message",
