@@ -3,6 +3,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuthorShown } from "../../api/authors";
+import { useBlocked } from "../../api/blocks";
 import { chatClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
 import { Avatar } from "../../components/Avatar";
@@ -19,18 +20,22 @@ import {
   REPORT_REASONS,
   reportAudience,
   reportNoteLength,
+  reportOffersBlock,
 } from "../../core/reports";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import type { ReportReason } from "../../gen/stoop/chat/v1/report_pb";
 import { notice } from "../../stores/dialogs";
+import { ReportSentModal } from "./ReportSentModal";
 
 // Report a message to the space's moderators: a copy of it, a reason
 // (Send report stays off until one is picked), an optional note, and who
-// will see it. Sent, the dialog closes and a notice says so; the answer
-// is the same whether or not others reported it first. A refusal is said
-// above the actions and leaves everything as chosen. Rendered on the
-// body, so a transformed parent (the thread panel, the phone drawer)
-// cannot place it.
+// will see it. Sent, the dialog says so in the form's place and offers a
+// block of the author (ReportSentModal); with nobody to block (blocked
+// already, a deleted account) or the dialog closed meanwhile, it closes
+// and a notice says so. The answer is the same whether or not others
+// reported it first. A refusal is said above the actions and leaves
+// everything as chosen. Rendered on the body, so a transformed parent
+// (the thread panel, the phone drawer) cannot place it.
 export function ReportMessageModal({
   message,
   members,
@@ -50,6 +55,12 @@ export function ReportMessageModal({
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  // Whether a sent report offers a block, as things are when the answer
+  // comes rather than when it was asked.
+  const { data: blocked } = useBlocked();
+  const offersBlock = useRef(false);
+  offersBlock.current = reportOffersBlock(author, blocked);
   // The guard against a second request, set at once: state alone lets two
   // submits in one task both through.
   const sendingRef = useRef(false);
@@ -85,6 +96,10 @@ export function ReportMessageModal({
       setSending(false);
       return;
     }
+    if (open.current && offersBlock.current) {
+      setSent(true);
+      return;
+    }
     if (open.current) onClose();
     notice({ title: "Report sent" });
   };
@@ -103,104 +118,113 @@ export function ReportMessageModal({
         if (event.key === "Escape") event.preventDefault();
       }}
     >
-      <Modal
-        title="Report message"
-        onClose={onClose}
-        small
-        footer={
-          <>
-            <button type="button" className="chip" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form={formId}
-              className="primary"
-              disabled={reason === null || sending}
-              aria-busy={sending || undefined}
-            >
-              {sending ? "Sending…" : "Send report"}
-            </button>
-          </>
-        }
-      >
-        <form
-          id={formId}
-          className="modal-form report-form"
-          onSubmit={send}
-          noValidate
+      {sent ? (
+        <ReportSentModal
+          authorId={author?.id ?? ""}
+          authorName={authorName}
+          spaceName={spaceName}
+          onClose={onClose}
+        />
+      ) : (
+        <Modal
+          title="Report message"
+          onClose={onClose}
+          small
+          footer={
+            <>
+              <button type="button" className="chip" onClick={onClose}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form={formId}
+                className="primary"
+                disabled={reason === null || sending}
+                aria-busy={sending || undefined}
+              >
+                {sending ? "Sending…" : "Send report"}
+              </button>
+            </>
+          }
         >
-          <figure className="card report-quote">
-            <Avatar
-              name={authorName}
-              fileId={message.author?.avatarFileId ?? ""}
-              kind={message.author?.kind}
-              size="small"
-            />
-            <figcaption className="report-quote-meta">
-              <strong>{authorName}</strong>
-              <span
-                className="muted small"
-                title={created ? fullDateTime(created) : undefined}
-              >
-                {created ? shortDateTime(created) : ""}
-              </span>
-            </figcaption>
-            <blockquote className="report-quote-text">
-              {isPollRow(message) ? (
-                <PollPreview message={message} />
-              ) : (
-                messagePreview(message)
-              )}
-            </blockquote>
-          </figure>
-          <fieldset className="report-reasons">
-            <legend className="eyebrow">What is wrong with it?</legend>
-            {REPORT_REASONS.map((item) => (
-              <label
-                key={item.reason}
-                className={`option report-reason${reason === item.reason ? " selected" : ""}`}
-              >
-                <input
-                  type="radio"
-                  name={formId}
-                  value={item.reason}
-                  checked={reason === item.reason}
-                  disabled={sending}
-                  onChange={() => {
-                    setReason(item.reason);
-                    setFailure(null);
-                  }}
-                />
-                {item.label}
-              </label>
-            ))}
-          </fieldset>
-          <Field
-            label="Note (optional)"
-            counter={`${reportNoteLength(note)}/${REPORT_NOTE_MAX}`}
+          <form
+            id={formId}
+            className="modal-form report-form"
+            onSubmit={send}
+            noValidate
           >
-            <textarea
-              rows={2}
-              value={note}
-              placeholder="Anything the admins should know"
-              readOnly={sending}
-              onChange={(event) => {
-                setNote(capReportNote(event.target.value));
-                setFailure(null);
-              }}
-            />
-          </Field>
-          <p className="report-audience muted">
-            {reportAudience(spaceName, authorName)}
-          </p>
-          {failure && (
-            <p className="error" role="alert">
-              {failure}
+            <figure className="card report-quote">
+              <Avatar
+                name={authorName}
+                fileId={message.author?.avatarFileId ?? ""}
+                kind={message.author?.kind}
+                size="small"
+              />
+              <figcaption className="report-quote-meta">
+                <strong>{authorName}</strong>
+                <span
+                  className="muted small"
+                  title={created ? fullDateTime(created) : undefined}
+                >
+                  {created ? shortDateTime(created) : ""}
+                </span>
+              </figcaption>
+              <blockquote className="report-quote-text">
+                {isPollRow(message) ? (
+                  <PollPreview message={message} />
+                ) : (
+                  messagePreview(message)
+                )}
+              </blockquote>
+            </figure>
+            <fieldset className="report-reasons">
+              <legend className="eyebrow">What is wrong with it?</legend>
+              {REPORT_REASONS.map((item) => (
+                <label
+                  key={item.reason}
+                  className={`option report-reason${reason === item.reason ? " selected" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name={formId}
+                    value={item.reason}
+                    checked={reason === item.reason}
+                    disabled={sending}
+                    onChange={() => {
+                      setReason(item.reason);
+                      setFailure(null);
+                    }}
+                  />
+                  {item.label}
+                </label>
+              ))}
+            </fieldset>
+            <Field
+              label="Note (optional)"
+              counter={`${reportNoteLength(note)}/${REPORT_NOTE_MAX}`}
+            >
+              <textarea
+                rows={2}
+                value={note}
+                placeholder="Anything the admins should know"
+                readOnly={sending}
+                onChange={(event) => {
+                  setNote(capReportNote(event.target.value));
+                  setFailure(null);
+                }}
+              />
+            </Field>
+            <p className="report-audience muted">
+              {reportAudience(spaceName, authorName)}
             </p>
-          )}
-        </form>
-      </Modal>
+            {failure && (
+              <p className="error" role="alert">
+                {failure}
+              </p>
+            )}
+          </form>
+        </Modal>
+      )}
     </div>,
     document.body,
   );

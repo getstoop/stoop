@@ -31,7 +31,8 @@ async function rpc<Out>(proc: string, body: object, token: string) {
 // Reporting a message (STOOP-619): Report is on someone else's message in
 // a space's channel, never on the reader's own and never in a direct
 // message; the dialog takes a reason and a note, says who will see it,
-// and a sent report is confirmed and lands in the space's queue.
+// and a sent report is confirmed and lands in the space's queue. The
+// confirmation offers a block of the author (STOOP-634), declined here.
 test("report a message", async ({ browser }) => {
   // Ada owns the space and reads its queue; Bea wrote the message and Cal
   // reports it. A moderator who wrote it would not see its case.
@@ -139,13 +140,28 @@ test("report a message", async ({ browser }) => {
   }
   await send.click();
 
-  const confirmed = C.locator('.modal[data-dialog="notice"]');
-  await expect(confirmed, "the report is confirmed").toContainText(
-    "Report sent",
+  // Sent, the dialog says so and offers a block; the form is gone.
+  const sent = sentStep(C);
+  await expect(sent, "the report is confirmed in the dialog").toBeVisible();
+  await expect(sent.locator(".modal-header h2")).toHaveText("Report sent");
+  await expect(sent.locator(".report-sent")).toContainText(
+    `The admins of ${space.name} will look at it. ${beaName} is not told.`,
   );
-  await expect(dialog, "and the dialog has closed").toHaveCount(0);
-  await confirmed.getByRole("button", { name: "OK" }).click();
-  await expect(confirmed).toHaveCount(0);
+  await expect(sent.locator(".report-sent")).toContainText(
+    `Block ${beaName} too?`,
+  );
+  await expect(dialog, "the form is not reachable again").toHaveCount(0);
+  await expect(C.locator(".report-form")).toHaveCount(0);
+  await expect(
+    C.locator('.modal[data-dialog="notice"]'),
+    "no notice beside the dialog",
+  ).toHaveCount(0);
+  await expect(
+    sent.getByRole("button", { name: `Block ${beaName}` }),
+  ).toBeVisible();
+  await sent.getByRole("button", { name: "Done" }).click();
+  await expect(sent, "Done closes it").toHaveCount(0);
+  expect(await blockedIds(tokens.cal), "and blocks nobody").toEqual([]);
 
   // It is in the space's queue, as Cal sent it.
   const { reports } = await rpc<{
@@ -203,6 +219,79 @@ test("report a message", async ({ browser }) => {
   ).toHaveCount(0);
 });
 
+// The block offered once a report is sent (STOOP-634): Block acts at
+// once and the author is on the reporter's Blocked people list; a
+// refusal is said in the dialog and the offer stays.
+test("block the author after reporting", async ({ browser }) => {
+  const { suffix, tokens, ids, space } = await queueCase();
+  const beaName = `bea${suffix}`;
+  const C = await (await browser.newContext()).newPage();
+  await signIn(C, tokens.cal);
+  await C.locator(COMPOSER).waitFor();
+  await sendFromDialog(C);
+
+  const sent = sentStep(C);
+  const block = sent.getByRole("button", { name: `Block ${beaName}` });
+  await C.route("**/stoop.chat.v1.ChatService/BlockUser", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "internal", message: "blocking broke" }),
+    }),
+  );
+  await block.click();
+  await expect(sent.locator(".error"), "a refusal is said").toHaveText(
+    "blocking broke",
+  );
+  await expect(block, "and the block can go again").toBeEnabled();
+  await C.unroute("**/stoop.chat.v1.ChatService/BlockUser");
+  expect(await blockedIds(tokens.cal)).toEqual([]);
+
+  await block.click();
+  await expect(sent, "blocked, the dialog closes").toHaveCount(0);
+  expect(await blockedIds(tokens.cal), "Bea is blocked").toEqual([ids.bea]);
+  await expect(
+    C.locator('.modal[data-dialog="notice"]'),
+    "with no notice after it",
+  ).toHaveCount(0);
+  await gotoShared(C, "/profile?tab=security");
+  await expect(
+    C.locator(".blocked-section"),
+    "the profile lists the blocked author",
+  ).toContainText(beaName);
+
+  // The report went in once.
+  const { reports } = await rpc<{ reports?: { filings: object[] }[] }>(
+    "ListMessageReports",
+    { spaceId: space.id },
+    tokens.ada,
+  );
+  expect(reports).toHaveLength(1);
+  expect(reports?.[0].filings).toHaveLength(1);
+});
+
+// Someone blocked already is not offered again: the dialog closes and a
+// notice says the report was sent, as before the offer existed.
+test("no block offer for an author already blocked", async ({ browser }) => {
+  const { tokens, ids } = await queueCase();
+  await rpc("BlockUser", { userId: ids.bea }, tokens.cal);
+  const C = await (await browser.newContext()).newPage();
+  await signIn(C, tokens.cal);
+  await C.locator(COMPOSER).waitFor();
+  await sendFromDialog(C);
+
+  const confirmed = C.locator('.modal[data-dialog="notice"]');
+  await expect(confirmed, "the report is confirmed").toContainText(
+    "Report sent",
+  );
+  await expect(sentStep(C), "with no offer").toHaveCount(0);
+  await expect(C.locator(".report-form"), "and the dialog closed").toHaveCount(
+    0,
+  );
+  await confirmed.getByRole("button", { name: "OK" }).click();
+  await expect(confirmed).toHaveCount(0);
+});
+
 // The moderators' queue (STOOP-620): a case set up over RPC, read and
 // closed by the space's owner in Space settings → Reports.
 async function queueCase() {
@@ -229,6 +318,29 @@ const reportIt = (messageId: string, token: string) =>
     },
     token,
   );
+
+// The report dialog once the report is sent.
+const sentStep = (page: Page) => page.locator(".modal:has(.report-sent)");
+
+// Who the token's account has blocked.
+async function blockedIds(token: string) {
+  const { users } = await rpc<{ users?: { id: string }[] }>(
+    "ListBlockedUsers",
+    {},
+    token,
+  );
+  return (users ?? []).map((user) => user.id);
+}
+
+// Reports queueCase's message from its row, as spam.
+async function sendFromDialog(page: Page) {
+  const row = rowByText(page, "Concert tickets");
+  await row.hover();
+  await row.locator('.message-action[aria-label="Report"]').click();
+  const dialog = page.locator(".modal", { hasText: "Report message" });
+  await dialog.getByLabel("Spam").check();
+  await dialog.getByRole("button", { name: "Send report" }).click();
+}
 
 const reportsTab = (page: Page) =>
   page.locator('.settings-tab[data-tab="reports"]');

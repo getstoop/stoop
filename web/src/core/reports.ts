@@ -1,3 +1,4 @@
+import type { MessageAuthor } from "../gen/stoop/chat/v1/message_pb";
 import {
   type MessageReport,
   MessageReportStatus,
@@ -39,6 +40,35 @@ export const REPORT_REASONS: { reason: ReportReason; label: string }[] = [
 export function reportAudience(spaceName: string, authorName: string): string {
   return `The admins of ${spaceName} will see this message and that you reported it. ${authorName} is not told.`;
 }
+
+// What a sent report says, in place of the form.
+export function reportSentAudience(
+  spaceName: string,
+  authorName: string,
+): string {
+  return `The admins of ${spaceName} will look at it. ${authorName} is not told.`;
+}
+
+// Whether a sent report offers a block of the message's author: only for
+// a known account that still exists and is not blocked already. A list
+// of blocks not yet loaded counts as none: blocking twice changes nothing.
+export function reportOffersBlock(
+  author: Pick<MessageAuthor, "id" | "deleted"> | undefined,
+  blocked: readonly { id: string }[] | undefined,
+): boolean {
+  if (!author?.id || author.deleted) return false;
+  return !blocked?.some((user) => user.id === author.id);
+}
+
+// The offer's question, what a block does, and its button.
+export const blockOfferTitle = (authorName: string): string =>
+  `Block ${authorName} too?`;
+
+export const BLOCK_OFFER_BODY =
+  "Their messages in channels are hidden from you, there are no direct messages either way, and no alerts from them. You can undo this from your profile.";
+
+export const blockOfferAction = (authorName: string): string =>
+  `Block ${authorName}`;
 
 // A reason as the form lists it.
 export function reasonLabel(reason: ReportReason): string {

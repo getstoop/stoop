@@ -6,6 +6,9 @@ import {
   ReportReason,
 } from "../gen/stoop/chat/v1/report_pb";
 import {
+  BLOCK_OFFER_BODY,
+  blockOfferAction,
+  blockOfferTitle,
   capReportNote,
   REPORT_NOTE_MAX,
   REPORT_REASONS,
@@ -13,8 +16,10 @@ import {
   reportAudience,
   reportCopyGone,
   reportNoteLength,
+  reportOffersBlock,
   reportOutsideChannel,
   reportPreview,
+  reportSentAudience,
 } from "./reports";
 
 describe("REPORT_REASONS", () => {
@@ -39,6 +44,48 @@ describe("reportAudience", () => {
     expect(reportAudience("Elm Street", "Dev")).toBe(
       "The admins of Elm Street will see this message and that you reported it. Dev is not told.",
     );
+  });
+});
+
+describe("a sent report", () => {
+  it("says who will look at it and that the author is not told", () => {
+    expect(reportSentAudience("Elm Street", "Dev")).toBe(
+      "The admins of Elm Street will look at it. Dev is not told.",
+    );
+  });
+
+  it("offers a block of the author by name", () => {
+    expect(blockOfferTitle("Dev")).toBe("Block Dev too?");
+    expect(blockOfferAction("Dev")).toBe("Block Dev");
+    expect(BLOCK_OFFER_BODY).toBe(
+      "Their messages in channels are hidden from you, there are no direct messages either way, and no alerts from them. You can undo this from your profile.",
+    );
+  });
+});
+
+describe("reportOffersBlock", () => {
+  const dev = { id: "dev", deleted: false };
+
+  it("offers for an author who is not blocked", () => {
+    expect(reportOffersBlock(dev, [])).toBe(true);
+    expect(reportOffersBlock(dev, [{ id: "someone-else" }])).toBe(true);
+  });
+
+  it("offers while the blocks are not loaded", () => {
+    expect(reportOffersBlock(dev, undefined)).toBe(true);
+  });
+
+  it("does not offer for an author blocked already", () => {
+    expect(reportOffersBlock(dev, [{ id: "dev" }])).toBe(false);
+  });
+
+  it("does not offer for a deleted account", () => {
+    expect(reportOffersBlock({ id: "dev", deleted: true }, [])).toBe(false);
+  });
+
+  it("does not offer without an author or an id", () => {
+    expect(reportOffersBlock(undefined, [])).toBe(false);
+    expect(reportOffersBlock({ id: "", deleted: false }, [])).toBe(false);
   });
 });
 
