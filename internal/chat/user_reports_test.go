@@ -142,11 +142,11 @@ func (f *userReportsFixture) about(viewer, subject context.Context) *chatv1.User
 
 func (f *userReportsFixture) count(sql string, args ...any) int {
 	f.t.Helper()
-	var n int
-	if err := f.pool.QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+	var counted int
+	if err := f.pool.QueryRow(context.Background(), sql, args...).Scan(&counted); err != nil {
 		f.t.Fatal(err)
 	}
-	return n
+	return counted
 }
 
 const (
@@ -214,9 +214,9 @@ func TestReportUserRefusals(t *testing.T) {
 		{"nobody", fixture.ada, uuid.NewString(), spam, "", connect.CodeNotFound},
 		{"not an id", fixture.ada, "bea", spam, "", connect.CodeNotFound},
 	}
-	for _, c := range cases {
-		if err := fixture.report(c.person, c.subject, c.reason, c.note); code(err) != c.want {
-			t.Errorf("%s: %v, want %v", c.name, err, c.want)
+	for _, refusal := range cases {
+		if err := fixture.report(refusal.person, refusal.subject, refusal.reason, refusal.note); code(err) != refusal.want {
+			t.Errorf("%s: %v, want %v", refusal.name, err, refusal.want)
 		}
 	}
 	long := ""
