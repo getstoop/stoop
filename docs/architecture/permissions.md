@@ -365,10 +365,39 @@ While a block stands:
 - The blocked person's mentions, replies and DMs raise no activity for
   the blocker.
 
-Their messages in shared channels still show. Hiding them client-side is a
-later refinement; hiding them server-side would mean rewriting history for
-one reader, which breaks reply threading and message counts for everyone
-else.
+Their messages in shared channels are still sent to the blocker: hiding
+them server-side would mean rewriting history for one reader, which breaks
+reply threading and message counts for everyone else. The web app hides
+them itself, from the block list it already holds (`useBlocked`, held by
+the app shell from sign-in), so no request says who hid what and the
+blocked person cannot tell:
+
+- In a channel's timeline and in a thread, a message, a poll or a
+  delivered reminder by someone blocked is a placeholder row, "Message
+  from someone you blocked", one per message, with nothing of the row
+  shown (`core/blocks.ts` decides, `MessageList/items.ts` makes the row).
+  Other system rows about them (joined, left, renamed, pinned, poll
+  closed) and a deleted root's placeholder are as before.
+- **Show** opens that one message as its full row, marked "Blocked", and
+  **Hide** puts the placeholder back. What is opened is held in memory by
+  the list and forgotten on leaving the channel or the thread.
+- A root by someone blocked keeps the line that opens its thread, with
+  the server's reply count; the line's faces leave blocked people out.
+  The thread panel draws the root as a placeholder too.
+- The typing line leaves them out.
+- A timeline draws no message until the block list has had its answer
+  (`useBlockedLoaded`), so theirs never show for the length of a request
+  on a cold load. A list that could not be fetched counts as answered,
+  and everything shows.
+- Not in a direct message: one with someone blocked is hidden whole, so
+  a conversation's timeline hides nothing.
+- Blocking or unblocking redraws open timelines at once: the rows follow
+  the `["blocked"]` query.
+
+Read markers, unread counts and bolding are untouched, and so are search
+results, pins, quotes of their messages, their reactions and voice. The
+mobile app does not hide them yet; `core/blocks.ts` is shared so that it
+can by the same rule.
 
 ## Where destructive actions live in the UI
 

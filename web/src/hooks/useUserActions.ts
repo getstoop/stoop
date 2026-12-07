@@ -60,7 +60,7 @@ export function useUserActions({
       !isBlocked &&
       !(await confirm({
         title: `Block ${name}?`,
-        body: "No direct messages either way, and no alerts from them. You can undo this from your profile.",
+        body: "Their messages in channels are hidden from you, there are no direct messages either way, and no alerts from them. You can undo this from your profile.",
         action: "Block",
         danger: true,
       }))
