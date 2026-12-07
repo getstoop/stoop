@@ -12,6 +12,7 @@ const openModals: symbol[] = [];
 // ends it, for content too costly to lose to a stray key.
 export function Modal({
   title,
+  icon,
   onClose,
   children,
   footer,
@@ -20,6 +21,8 @@ export function Modal({
   dismissable = true,
 }: {
   title: string;
+  // A decorative mark before the title.
+  icon?: ReactNode;
   // Not called while dismissable is false.
   onClose: () => void;
   dismissable?: boolean;
@@ -108,7 +111,10 @@ export function Modal({
         tabIndex={-1}
       >
         <header className="modal-header">
-          <h2 id={titleId}>{title}</h2>
+          <h2 id={titleId}>
+            {icon}
+            {title}
+          </h2>
           {dismissable && (
             <button
               type="button"

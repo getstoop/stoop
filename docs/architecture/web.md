@@ -1090,10 +1090,23 @@ above the actions. On the
   quotes the message, takes one of five reasons (`core/reports.ts`;
   Send report is off until one is picked) and an optional note of up to
   500 characters, and always says that the space's admins will see the
-  message and who reported it, and that the author is not told. Sent, it
-  closes and a notice says "Report sent", the same whether or not the
-  message had been reported before; a refusal (the hourly limit, a
-  message deleted meanwhile) is a line above the actions.
+  message and who reported it, and that the author is not told. A
+  refusal (the hourly limit, a message deleted meanwhile) is a line
+  above the actions. Sent, the same whether or not the message had been
+  reported before, the form gives way to a second dialog in its place
+  (`ReportSentModal.tsx`, its own `<Modal>` so focus lands in it and
+  the form cannot be reached or sent again): "Report sent", that the
+  admins will look at it and the author is not told, and an offer to
+  block the author, in `core/reports.ts`'s words. Block acts at once,
+  with no second question, through `setBlocked` and closes the dialog;
+  while it is out the button reads "Blocking…", and a refusal is a line
+  in the dialog, which stays. The block turns the reported row into a
+  placeholder, so the Report button the focus would go back to is gone:
+  the row itself takes it. Done, Escape, the close button and the
+  scrim just close. There is no offer for an author blocked already,
+  a deleted account or a row with no author (`reportOffersBlock`), nor
+  for a report answered after its dialog was closed: then the dialog
+  closes and a notice says "Report sent".
 - **Transient notices** (`components/TransientNotice.tsx`,
   `styles/transient-notice.css`): a line over the bottom of a view that
   goes away on its own, with at most one icon button. It stays while

@@ -78,6 +78,35 @@
   resize: vertical;
 }
 
+/* ---- The dialog once the report is sent: it says so and offers a block
+   of the author (routes/Channel/ReportSentModal.tsx). ---- */
+
+.report-sent-mark {
+  display: inline-flex;
+  margin-right: 6px;
+  color: var(--ok);
+  vertical-align: middle;
+}
+
+.report-sent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+}
+
+.report-sent > p {
+  margin: 0;
+}
+
+.report-sent > hr {
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
 /* ---- The moderators' queue: Space settings → Reports
    (routes/SpaceSettings/ReportsSection/). ---- */
 
