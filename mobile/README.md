@@ -1181,7 +1181,7 @@ cases are web's alone.
   again. Screens read it with `useBlockedPeople(serverId)` (the rows,
   undefined before the first load), `useBlockedIds(serverId)` (a set
   that stays the same object while who is blocked does) and
-  `useBlockedLoadFailed(serverId)`.
+  `useBlockedLoadFailure(serverId)` (what the latest load failed with).
 - Blocked people (`s/[id]/blocked-people`, `src/screens/BlockedPeople`)
   is pushed from the You tab, whose section named for the current
   server, between Servers and This phone, has the one row: "Blocked
@@ -1201,7 +1201,8 @@ cases are web's alone.
   list is asked for again each time the screen comes to the front and
   on a pull; before it has ever loaded the screen is a spinner, or
   "Couldn't reach" the server with Try again once that load has failed,
-  and a sign-in that has ended says so with Sign in again.
+  and a sign-in that has ended (the socket, the list's load or an
+  Unblock said so) says so with Sign in again in the list's place.
 - Leave channel, last in a private channel's title menu, is web's
   People panel's: anyone in a private text channel of a space can
   leave it (`leaveRules.ts` `offersLeave`; web offers it in a private

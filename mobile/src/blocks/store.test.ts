@@ -42,7 +42,7 @@ describe("loading", () => {
     await store.load("elm");
     expect(ids(store.get("elm").people)).toEqual(["june", "theo"]);
     expect([...store.get("elm").ids]).toEqual(["june", "theo"]);
-    expect(store.get("elm").failed).toBe(false);
+    expect(store.get("elm").failure).toBeUndefined();
     expect(told).toHaveBeenCalled();
   });
 
@@ -79,22 +79,22 @@ describe("loading", () => {
     list.mockRejectedValueOnce(new Error("no network"));
     await store.load("elm");
     expect(ids(store.get("elm").people)).toEqual(["june"]);
-    expect(store.get("elm").failed).toBe(true);
+    expect(store.get("elm").failure).toEqual(new Error("no network"));
     list.mockResolvedValue([JUNE, THEO]);
     await store.load("elm");
     expect(ids(store.get("elm").people)).toEqual(["june", "theo"]);
-    expect(store.get("elm").failed).toBe(false);
+    expect(store.get("elm").failure).toBeUndefined();
   });
 
   it("says a first load failed, until the next one starts", async () => {
     const { list, store } = setup();
     list.mockRejectedValueOnce(new Error("no network"));
     await store.load("elm");
-    expect(store.get("elm")).toMatchObject({ people: undefined, failed: true });
+    expect(store.get("elm")).toMatchObject({ people: undefined, failure: new Error("no network") });
     const again = held();
     list.mockReturnValueOnce(again.call);
     const loading = store.load("elm");
-    expect(store.get("elm")).toMatchObject({ people: undefined, failed: false });
+    expect(store.get("elm")).toMatchObject({ people: undefined, failure: undefined });
     again.answer([]);
     await loading;
     expect(store.get("elm").people).toEqual([]);
@@ -122,7 +122,7 @@ describe("loading", () => {
     await store.load("elm");
     slow.refuse(new Error("timed out"));
     await first;
-    expect(store.get("elm")).toMatchObject({ failed: false });
+    expect(store.get("elm")).toMatchObject({ failure: undefined });
     expect(ids(store.get("elm").people)).toEqual(["theo"]);
   });
 });
@@ -264,7 +264,7 @@ describe("a session gone", () => {
     await Promise.all([store.load("elm"), store.load("oak")]);
     told.mockClear();
     store.forget("elm");
-    expect(store.get("elm")).toMatchObject({ people: undefined, failed: false });
+    expect(store.get("elm")).toMatchObject({ people: undefined, failure: undefined });
     expect(store.get("elm").ids.size).toBe(0);
     expect(ids(store.get("oak").people)).toEqual(["priya"]);
     expect(told).toHaveBeenCalled();

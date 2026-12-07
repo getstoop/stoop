@@ -25,8 +25,10 @@ export type BlockList = {
   // this app while the list had still to load. The same set while it
   // holds the same IDs.
   ids: ReadonlySet<string>;
-  // The latest load failed. It says so only until the next one starts.
-  failed: boolean;
+  // What the latest load failed with, for a screen to tell a sign-in
+  // that has ended from a server out of reach; undefined when it did
+  // not fail, and from the moment the next one starts.
+  failure: unknown;
 };
 
 export type BlocksDeps = {
@@ -50,7 +52,7 @@ export type BlocksStore = {
 };
 
 const NO_IDS: ReadonlySet<string> = new Set();
-const NOTHING_KNOWN: BlockList = { people: undefined, ids: NO_IDS, failed: false };
+const NOTHING_KNOWN: BlockList = { people: undefined, ids: NO_IDS, failure: undefined };
 
 function sameIds(held: ReadonlySet<string>, next: ReadonlySet<string>): boolean {
   if (held.size !== next.size) return false;
@@ -71,26 +73,26 @@ export function blocksStore({ list }: BlocksDeps): BlocksStore {
 
   const get = (serverId: string) => lists.get(serverId) ?? NOTHING_KNOWN;
 
-  const set = (serverId: string, people: readonly MessageAuthor[] | undefined, failed: boolean) => {
+  const set = (serverId: string, people: readonly MessageAuthor[] | undefined, failure?: unknown) => {
     const held = get(serverId);
     const ids = new Set(people?.map((person) => person.id));
     for (const id of awaited.get(serverId) ?? []) ids.add(id);
-    lists.set(serverId, { people, ids: sameIds(held.ids, ids) ? held.ids : ids, failed });
+    lists.set(serverId, { people, ids: sameIds(held.ids, ids) ? held.ids : ids, failure });
     for (const listener of listeners) listener();
   };
 
   const load = async (serverId: string) => {
     const mine = ++asks;
     latest.set(serverId, mine);
-    if (get(serverId).failed) set(serverId, get(serverId).people, false);
+    if (get(serverId).failure !== undefined) set(serverId, get(serverId).people);
     try {
       const people = await list(serverId);
       if (latest.get(serverId) !== mine) return;
       // Asked after every change noted, so the answer has them all.
       awaited.delete(serverId);
-      set(serverId, people, false);
-    } catch {
-      if (latest.get(serverId) === mine) set(serverId, get(serverId).people, true);
+      set(serverId, people);
+    } catch (err) {
+      if (latest.get(serverId) === mine) set(serverId, get(serverId).people, err ?? new Error("The load failed."));
     }
   };
 
@@ -109,7 +111,7 @@ export function blocksStore({ list }: BlocksDeps): BlocksStore {
       awaited.set(serverId, waiting.add(person.id));
       const { people } = get(serverId);
       // Newest first, and once only should they be in it already.
-      set(serverId, people && [person, ...people.filter((each) => each.id !== person.id)], false);
+      set(serverId, people && [person, ...people.filter((each) => each.id !== person.id)]);
       void load(serverId);
     },
     noteUnblocked: (serverId, userId) => {
@@ -117,7 +119,6 @@ export function blocksStore({ list }: BlocksDeps): BlocksStore {
       set(
         serverId,
         get(serverId).people?.filter((person) => person.id !== userId),
-        false,
       );
       void load(serverId);
     },

@@ -83,9 +83,10 @@ export function useBlockedIds(serverId: string): ReadonlySet<string> {
   return useSyncExternalStore(store.subscribe, () => store.get(serverId).ids);
 }
 
-// Whether the latest load of a server's list failed, for a screen with
-// nothing to show in its place.
-export function useBlockedLoadFailed(serverId: string): boolean {
+// What the latest load of a server's list failed with, or undefined
+// when it did not fail: for a screen to say the server is out of reach
+// or the sign-in has ended.
+export function useBlockedLoadFailure(serverId: string): unknown {
   const store = useBlocksStore();
-  return useSyncExternalStore(store.subscribe, () => store.get(serverId).failed);
+  return useSyncExternalStore(store.subscribe, () => store.get(serverId).failure);
 }

@@ -1,3 +1,4 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import type { MessageAuthor } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { useIsFocused } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -9,7 +10,7 @@ import { conversationsChanged, unblockPerson } from "../../api/conversations";
 import { errorText } from "../../api/errors";
 import { hostOf } from "../../api/probe";
 import { sessionToken } from "../../api/servers";
-import { useBlockedLoadFailed, useBlockedPeople, useBlocks } from "../../blocks/BlocksProvider";
+import { useBlockedLoadFailure, useBlockedPeople, useBlocks } from "../../blocks/BlocksProvider";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import { useServerEvents } from "../../realtime/RealtimeProvider";
 import type { SavedServer } from "../../servers";
@@ -31,7 +32,9 @@ import BlockedRow from "./BlockedRow";
 // server has taken it, and the Messages tab, the badges and the
 // activity feed are told as after a profile's Unblock, since the
 // conversations with that person are back. One ask per person at a
-// time; a refusal is said under their row until the next press.
+// time; a refusal is said under their row until the next press. A
+// sign-in that has ended, as the socket, the list's load or an Unblock
+// says, takes the list's place: nothing on it would work.
 export default function BlockedPeople({ server }: { server: SavedServer }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
@@ -43,7 +46,7 @@ export default function BlockedPeople({ server }: { server: SavedServer }) {
   const { reload: reloadActivity } = useActivity();
   const blocks = useBlocks();
   const people = useBlockedPeople(server.id);
-  const loadFailed = useBlockedLoadFailed(server.id);
+  const loadFailure = useBlockedLoadFailure(server.id);
   // The session's token, for the faces and the unblock: undefined until
   // read, null once the sign-in has ended.
   const [token, setToken] = useState<string | null | undefined>(undefined);
@@ -97,7 +100,9 @@ export default function BlockedPeople({ server }: { server: SavedServer }) {
         void refreshAlerts();
         void reloadActivity();
       } catch (err) {
-        if (alive.current) refuse(person.id, errorText(err));
+        if (!alive.current) return;
+        if (unauthenticated(err)) setToken(null);
+        else refuse(person.id, errorText(err));
       } finally {
         acting.current.delete(person.id);
         if (alive.current) setBusy(new Set(acting.current));
@@ -113,14 +118,14 @@ export default function BlockedPeople({ server }: { server: SavedServer }) {
   };
 
   let body: ReactNode;
-  if (token === null) {
+  if (token === null || unauthenticated(loadFailure)) {
     body = (
       <Unavailable
         message={`Your sign-in to ${server.name} has ended. Sign in again to carry on.`}
         action={{ label: "Sign in again", onPress: signInAgain }}
       />
     );
-  } else if (people === undefined && loadFailed) {
+  } else if (people === undefined && loadFailure !== undefined) {
     body = (
       <Unavailable
         message={`Couldn't reach ${hostOf(server.origin)}.`}
@@ -177,6 +182,11 @@ export default function BlockedPeople({ server }: { server: SavedServer }) {
       <ScreenHeader title={<BlockedPeopleTitle serverName={server.name} />} />
     </View>
   );
+}
+
+// The server's own word that the session is over.
+function unauthenticated(err: unknown): boolean {
+  return err instanceof ConnectError && err.code === Code.Unauthenticated;
 }
 
 function makeStyles(theme: Theme) {
