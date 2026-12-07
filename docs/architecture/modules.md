@@ -109,7 +109,7 @@ rather than by what the provider happens to expose, and it stays small.
 | `chat` | `PreviewImages` | files | Store a fetched preview image as a file. |
 | `chat` | `VoiceRooms` | voice | Clear a voice room when its channel or space goes, or a member is removed. |
 | `chat` | `ServerAdmins` | auth | The active server admins, who review reports of a person and hear `user_reports_changed`. |
-| `chat` | `AccountDeactivator` | auth | Deactivate an account through a report of the person: auth's own `SetAccountActive`, with its refusals (the owner, the last active admin). |
+| `chat` | `AccountDeactivator` | auth | Deactivate an account through a report of the person: `auth.EnsureDeactivated`, the Accounts page's refusals (the owner, the last active admin), safe to retry (keeps an earlier deactivation's time, revokes every credential again). |
 | `auth` | `RegistrationPolicy` | instance | May this registration proceed? |
 | `auth` | `InviteRedeemer` | chat | Validate a code before creating an account; redeem it after. |
 | `auth` | `ProviderSource` | instance | The effective OIDC provider config and its exact callback URL. |
@@ -118,6 +118,7 @@ rather than by what the provider happens to expose, and it stays small.
 | `auth` | `SessionPolicy` | instance | How long a sign-in lasts. |
 | `auth` | `DeletionPolicy` | instance | Whether people may delete their own accounts. |
 | `auth` | `AccountDeparture` | chat | Hand on the spaces a deleted account owns, and take it out of every space. |
+| `auth` | `VoiceEviction` | chat | Take a deactivated account out of the voice rooms of every space it is in. Best-effort. |
 | `instance` | `UserAdmin` | auth | List, promote, deactivate, rename, reset — the admin page's user tab. Also the active admins, for `ListInstanceAdmins`. |
 | `instance` | `TailscaleController` | `internal/tailnet` | Apply saved settings to the embedded node; report its status. |
 | `instance` | `CloudflareTunnelController` | `internal/cftunnel` | Apply saved settings to the cloudflared child process; report its status. |

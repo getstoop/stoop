@@ -72,10 +72,9 @@ func (a userReportAccounts) ActiveAdminIDs(ctx context.Context) ([]string, error
 }
 
 // DeactivateAccount is the Accounts page's deactivation, with its
-// refusals: the owner, the last active admin.
+// refusals (the owner, the last active admin), made safe to retry.
 func (a userReportAccounts) DeactivateAccount(ctx context.Context, userID string) error {
-	_, err := a.auth.SetAccountActive(ctx, userID, false)
-	return err
+	return a.auth.EnsureDeactivated(ctx, userID)
 }
 
 // userAdmin adapts auth's account administration onto instance's port.

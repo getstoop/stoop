@@ -344,8 +344,9 @@ constraint); `closed_by`, which goes `NULL` with its row; `closed_at`
 and `created_at`. Nothing is copied. Three indexes: a unique partial
 index on `subject_id WHERE status = 1` is the rule that a person has one
 open case, and what a second report loses to; `subject_id` for a
-person's earlier cases, which the queue counts, and the foreign key; and
-`(status, id DESC)` for the server's queue. An account's deletion is a
+person's earlier cases, which the queue counts, and for account
+deletion's delete of the cases about a person; and `(status, id DESC)`
+for the server's queue. An account's deletion is a
 soft delete, so the cascade on `subject_id` never fires for one:
 deleting an account deletes the cases about it itself. `closed_at` has
 no index, for the same reason as `message_reports`'.

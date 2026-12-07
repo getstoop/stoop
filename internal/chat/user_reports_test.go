@@ -3,6 +3,7 @@ package chat_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -49,8 +50,23 @@ func (a dbAccounts) DeactivateAccount(ctx context.Context, userID string) error 
 	if owner {
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("that's the server owner"))
 	}
-	_, err := a.pool.Exec(ctx, `UPDATE users SET deactivated_at = now() WHERE id = $1`, userID)
+	_, err := a.pool.Exec(ctx, `UPDATE users SET deactivated_at = COALESCE(deactivated_at, now()) WHERE id = $1`, userID)
 	return err
+}
+
+// countedAccounts is dbAccounts counting the deactivations asked of it,
+// each of which revokes credentials on the real port.
+type countedAccounts struct {
+	dbAccounts
+	lock  *sync.Mutex
+	asked map[string]int
+}
+
+func (a countedAccounts) DeactivateAccount(ctx context.Context, userID string) error {
+	a.lock.Lock()
+	a.asked[userID]++
+	a.lock.Unlock()
+	return a.dbAccounts.DeactivateAccount(ctx, userID)
 }
 
 // userReportsFixture is a server owned by the owner, with dee a second
@@ -404,9 +420,12 @@ func TestResolveUserReportDismiss(t *testing.T) {
 }
 
 // Deactivating deactivates the account first; a refusal leaves the case
-// open; an account deactivated elsewhere is closed over as it is.
+// open; an account deactivated elsewhere keeps its time and still goes
+// through the port, which revokes what it holds.
 func TestResolveUserReportDeactivate(t *testing.T) {
 	fixture := newUserReportsFixture(t)
+	accounts := countedAccounts{dbAccounts{fixture.pool}, &sync.Mutex{}, map[string]int{}}
+	fixture.svc.UseUserReportPorts(accounts, accounts)
 	fixture.mustReport(fixture.ada, fixture.bea)
 	fixture.mustReport(fixture.ada, fixture.owner)
 	fixture.mustReport(fixture.ada, fixture.cal)
@@ -473,6 +492,11 @@ func TestResolveUserReportDeactivate(t *testing.T) {
 	}
 	if !kept.Equal(deactivatedAt) {
 		t.Errorf("cal's deactivation moved from %v to %v", deactivatedAt, kept)
+	}
+	// Each deactivation went through the port, cal's included, and so did
+	// the owner's stale-card retry on bea's closed case: none.
+	if accounts.asked[authctx.UserID(fixture.cal)] != 1 || accounts.asked[authctx.UserID(fixture.bea)] != 1 {
+		t.Errorf("deactivations asked of auth: %v", accounts.asked)
 	}
 
 	closed := fixture.list(fixture.dee, true)
@@ -767,5 +791,136 @@ func TestResolveUserReportRace(t *testing.T) {
 		if failed != 1 {
 			t.Errorf("round %d: %v, want one refusal", round, errs)
 		}
+	}
+}
+
+// The closed list runs newest closed first, whenever a case opened, and
+// pages in that order; the open list runs newest opened first.
+func TestListUserReportsClosedOrder(t *testing.T) {
+	fixture := newUserReportsFixture(t)
+	// Opened in the order bea, cal, ada; closed cal, ada, bea.
+	for _, subject := range []context.Context{fixture.bea, fixture.cal, fixture.ada} {
+		fixture.mustReport(fixture.dee, subject)
+	}
+	open := fixture.list(fixture.owner, false)
+	if len(open) != 3 || open[0].Subject.Username != "ada" || open[2].Subject.Username != "bea" {
+		t.Fatalf("open: %+v", open)
+	}
+	for _, subject := range []context.Context{fixture.cal, fixture.ada, fixture.bea} {
+		if err := fixture.resolve(fixture.owner, fixture.about(fixture.owner, subject).Id, dismissPerson); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	page := func(before string) []string {
+		t.Helper()
+		res, err := fixture.svc.ListUserReports(fixture.owner, connect.NewRequest(&chatv1.ListUserReportsRequest{
+			Closed: true, BeforeId: before, Limit: 2,
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, report := range res.Msg.Reports {
+			names = append(names, report.Subject.Username+"@"+report.Id)
+		}
+		return names
+	}
+	nameOf := func(entry string) string { return entry[:strings.Index(entry, "@")] }
+	idOf := func(entry string) string { return entry[strings.Index(entry, "@")+1:] }
+
+	first := page("")
+	if len(first) != 2 || nameOf(first[0]) != "bea" || nameOf(first[1]) != "ada" {
+		t.Fatalf("first closed page: %v, want bea (opened first, closed last) then ada", first)
+	}
+	second := page(idOf(first[1]))
+	if len(second) != 1 || nameOf(second[0]) != "cal" {
+		t.Fatalf("second closed page: %v, want cal", second)
+	}
+	if rest := page(idOf(second[0])); len(rest) != 0 {
+		t.Errorf("after the last closed case: %v", rest)
+	}
+}
+
+// A deleted account's filings going changes the admins' queue even when
+// no case is about the person: the admins hear it, less the person the
+// case is about.
+func TestDeletedReporterTellsTheAdmins(t *testing.T) {
+	fixture := newUserReportsFixture(t)
+	fixture.mustReport(fixture.ada, fixture.dee)
+	owner := fixture.bus.Subscribe(events.UserTopic(authctx.UserID(fixture.owner)))
+	t.Cleanup(owner.Close)
+	dee := fixture.bus.Subscribe(events.UserTopic(authctx.UserID(fixture.dee)))
+	t.Cleanup(dee.Close)
+	if _, err := fixture.svc.RemovePerson(context.Background(), authctx.UserID(fixture.ada), ""); err != nil {
+		t.Fatal(err)
+	}
+	if heard := userReportsChanged(t, owner); heard != 1 {
+		t.Errorf("the owner heard %d, want 1", heard)
+	}
+	if heard := userReportsChanged(t, dee); heard != 0 {
+		t.Errorf("dee, the case's subject, heard %d, want 0", heard)
+	}
+}
+
+// Two people reporting someone at once, with no case yet, join one case.
+func TestReportUserConcurrentReportersJoinOneCase(t *testing.T) {
+	for round := range 5 {
+		fixture := newUserReportsFixture(t)
+		var wait sync.WaitGroup
+		errs := make([]error, 2)
+		for index, reporter := range []context.Context{fixture.ada, fixture.cal} {
+			wait.Add(1)
+			go func() {
+				defer wait.Done()
+				errs[index] = fixture.report(reporter, authctx.UserID(fixture.bea), chatv1.ReportReason_REPORT_REASON_SPAM, "")
+			}()
+		}
+		wait.Wait()
+		if errs[0] != nil || errs[1] != nil {
+			t.Fatalf("round %d: %v", round, errs)
+		}
+		if report := fixture.only(fixture.owner, fixture.bea); len(report.Filings) != 2 {
+			t.Errorf("round %d: filings %+v, want both", round, report.Filings)
+		}
+		if cases := fixture.count(`SELECT count(*) FROM user_reports`); cases != 1 {
+			t.Errorf("round %d: %d cases, want 1", round, cases)
+		}
+	}
+}
+
+// A report of a deactivated account writes nothing but still takes one
+// of the reporter's reports for the hour, so the limit says nothing of
+// the account's state either.
+func TestReportUserDeactivatedCostsAReport(t *testing.T) {
+	fixture := newUserReportsFixture(t)
+	fixture.svc.UseReportThrottle(&hourly{left: map[string]int{authctx.UserID(fixture.ada): 1}})
+	fixture.exec(`UPDATE users SET deactivated_at = now() WHERE id = $1`, authctx.UserID(fixture.cal))
+	if err := fixture.report(fixture.ada, authctx.UserID(fixture.cal), chatv1.ReportReason_REPORT_REASON_SPAM, ""); err != nil {
+		t.Fatalf("reporting a deactivated account: %v", err)
+	}
+	if err := fixture.report(fixture.ada, authctx.UserID(fixture.bea), chatv1.ReportReason_REPORT_REASON_SPAM, ""); code(err) != connect.CodeResourceExhausted {
+		t.Errorf("the next report: %v, want resource exhausted", err)
+	}
+}
+
+// A report that raced the account's deletion can leave an open case
+// about a deleted account (ReportUser reads the account through a port,
+// before its transaction). An admin can still close it either way.
+func TestResolveUserReportAboutDeletedAccount(t *testing.T) {
+	fixture := newUserReportsFixture(t)
+	fixture.mustReport(fixture.ada, fixture.bea)
+	fixture.mustReport(fixture.ada, fixture.cal)
+	for _, person := range []context.Context{fixture.bea, fixture.cal} {
+		fixture.exec(`UPDATE users SET deleted_at = now(), deactivated_at = now() WHERE id = $1`, authctx.UserID(person))
+	}
+	if err := fixture.resolve(fixture.owner, fixture.about(fixture.owner, fixture.bea).Id, dismissPerson); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.resolve(fixture.owner, fixture.only(fixture.owner, fixture.cal).Id, deactivate); err != nil {
+		t.Fatal(err)
+	}
+	if open := fixture.count(`SELECT count(*) FROM user_reports WHERE status = 1`); open != 0 {
+		t.Errorf("%d cases still open", open)
 	}
 }

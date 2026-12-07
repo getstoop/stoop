@@ -20,18 +20,25 @@ still an admin action or a CLI command.
 
 `users` rows are never deleted. Deactivation (`deactivated_at`) prevents
 login and revokes every session immediately, but keeps the row so old
-messages keep an author. Deleting the row would either orphan authorship or
+messages keep an author. It also puts the person out of every voice room
+they are in, through auth's `VoiceEviction` port, which chat implements
+(best-effort, like every voice eviction: an unreachable media server does
+not fail the deactivation). Deleting the row would either orphan authorship or
 destroy other people's conversations; neither is a defensible answer to
 "someone left".
 
 An admin deactivates an account from the Accounts page
 (`InstanceService.SetUserActive`) or by closing a
 [report of the person](messaging.md#person-reports) with deactivate
-(`ChatService.ResolveUserReport`). Both run the same
-`auth.SetAccountActive`, under the admin roster lock, with the same
-refusals: the owner, and the last active admin. The report path reaches
-it through chat's `AccountDeactivator` port and leaves an account that
-is deactivated already as it is.
+(`ChatService.ResolveUserReport`). Both write under the admin roster
+lock (`underAdminGuard`) with the same refusals, the owner and the last
+active admin, and then put the person out of voice and revoke every
+credential: one helper (`deactivate` in `internal/auth/admin.go`) does
+all three for both. The report path, through chat's
+`AccountDeactivator` port, is `auth.EnsureDeactivated`: it may be a
+retry, so an account deactivated already keeps the time it was, is put
+out of voice again (harmless) and has its credentials revoked again,
+which a failed revocation would otherwise leave behind.
 
 **The id is the identity.** `users.id` is what every other table, every
 port and every event references. Usernames are therefore freely renameable

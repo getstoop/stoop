@@ -31,6 +31,19 @@ type AccountDeparture interface {
 	AnnounceDeparture(ctx context.Context, userID string, spaceIDs []string)
 }
 
+// VoiceEviction is auth's port onto chat for a deactivated account's
+// calls: it takes the person out of every voice room they are in. It is
+// best-effort and reports nothing, since the deactivation has already
+// committed.
+type VoiceEviction interface {
+	EvictFromVoice(ctx context.Context, userID string)
+}
+
+// UseVoiceEviction wires the port. Set once at startup; nil does nothing.
+func (s *Service) UseVoiceEviction(voice VoiceEviction) {
+	s.voice = voice
+}
+
 // UseDeletionPorts wires both. Set once at startup.
 func (s *Service) UseDeletionPorts(policy DeletionPolicy, departure AccountDeparture) {
 	s.deletion = policy

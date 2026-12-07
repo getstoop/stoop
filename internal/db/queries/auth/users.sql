@@ -146,6 +146,13 @@ SELECT id FROM users
 WHERE role = 'admin' AND kind = 'person' AND deactivated_at IS NULL AND id <> $1
 ORDER BY created_at LIMIT 1;
 
+-- EnsureUserDeactivated deactivates an account that is not deactivated
+-- yet, and keeps the time of one that is.
+-- name: EnsureUserDeactivated :one
+UPDATE users SET deactivated_at = COALESCE(deactivated_at, now())
+WHERE id = $1
+RETURNING *;
+
 -- name: SetUserDeactivated :one
 UPDATE users
 SET deactivated_at = CASE WHEN sqlc.arg(deactivated)::boolean THEN now() ELSE NULL END

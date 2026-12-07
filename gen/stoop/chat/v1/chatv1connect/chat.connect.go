@@ -480,8 +480,8 @@ type ChatServiceClient interface {
 	// ReportMessage's limit: at most 10 reports an hour per person across
 	// both kinds.
 	ReportUser(context.Context, *connect.Request[v1.ReportUserRequest]) (*connect.Response[v1.ReportUserResponse], error)
-	// ListUserReports is the server's cases about people, newest first,
-	// open or closed. Requires instance.users.manage. Cases about the
+	// ListUserReports is the server's cases about people, open (newest
+	// opened first) or closed (newest closed first). Requires instance.users.manage. Cases about the
 	// caller are left out.
 	ListUserReports(context.Context, *connect.Request[v1.ListUserReportsRequest]) (*connect.Response[v1.ListUserReportsResponse], error)
 	// ResolveUserReport closes a case: deactivate deactivates the account
@@ -1645,8 +1645,8 @@ type ChatServiceHandler interface {
 	// ReportMessage's limit: at most 10 reports an hour per person across
 	// both kinds.
 	ReportUser(context.Context, *connect.Request[v1.ReportUserRequest]) (*connect.Response[v1.ReportUserResponse], error)
-	// ListUserReports is the server's cases about people, newest first,
-	// open or closed. Requires instance.users.manage. Cases about the
+	// ListUserReports is the server's cases about people, open (newest
+	// opened first) or closed (newest closed first). Requires instance.users.manage. Cases about the
 	// caller are left out.
 	ListUserReports(context.Context, *connect.Request[v1.ListUserReportsRequest]) (*connect.Response[v1.ListUserReportsResponse], error)
 	// ResolveUserReport closes a case: deactivate deactivates the account
