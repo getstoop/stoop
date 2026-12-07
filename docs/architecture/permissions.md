@@ -278,7 +278,7 @@ and owner have no part in it.
 | A server admin who is the person reported | Nothing. The case is left out of their list and closing it answers as a case that does not exist. |
 
 - **Deactivating through a report is the Accounts page's
-  deactivation.** It runs auth's `SetAccountActive`, so the owner and the
+  deactivation.** It runs under auth's same guard, so the owner and the
   last active admin are refused there as on that page
   ([identity.md](identity.md)), and the case stays open.
 - **An admin may close a case they filed**, and may report another

@@ -135,6 +135,24 @@ func (s *Service) SetAccountActive(ctx context.Context, userID string, active bo
 	return toSummary(u), nil
 }
 
+// EnsureDeactivated is SetAccountActive's deactivation, with the same
+// refusals under the same guard, for a caller that may be retrying: an
+// account deactivated already keeps the time it was, and every
+// credential is revoked either way, so a retry after a failed revocation
+// still ends with the person signed out everywhere. Exposed for chat's
+// AccountDeactivator port (a report of the person).
+func (s *Service) EnsureDeactivated(ctx context.Context, userID string) error {
+	if err := rowid.Require(userID, "user"); err != nil {
+		return err
+	}
+	if _, err := s.underAdminGuard(ctx, userID, func(qtx *dbgen.Queries) (dbgen.User, error) {
+		return qtx.EnsureUserDeactivated(ctx, userID)
+	}); err != nil {
+		return err
+	}
+	return s.revokeAll(ctx, userID)
+}
+
 // underAdminGuard runs a write that could remove an admin (a demotion, a
 // deactivation) in one transaction with the count that decides whether
 // it may: the roster lock makes the check and the write one step, so two

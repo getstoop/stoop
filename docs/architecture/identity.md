@@ -27,11 +27,14 @@ destroy other people's conversations; neither is a defensible answer to
 An admin deactivates an account from the Accounts page
 (`InstanceService.SetUserActive`) or by closing a
 [report of the person](messaging.md#person-reports) with deactivate
-(`ChatService.ResolveUserReport`). Both run the same
-`auth.SetAccountActive`, under the admin roster lock, with the same
-refusals: the owner, and the last active admin. The report path reaches
-it through chat's `AccountDeactivator` port and leaves an account that
-is deactivated already as it is.
+(`ChatService.ResolveUserReport`). Both write under the admin roster
+lock (`underAdminGuard`) with the same refusals, the owner and the last
+active admin, and then revoke every credential. The report path,
+through chat's `AccountDeactivator` port, is `auth.EnsureDeactivated`:
+it may be a retry, so an account deactivated already keeps the time it
+was and has its credentials revoked again, which a failed revocation
+would otherwise leave behind. The Accounts page's
+`auth.SetAccountActive` is unchanged.
 
 **The id is the identity.** `users.id` is what every other table, every
 port and every event references. Usernames are therefore freely renameable
