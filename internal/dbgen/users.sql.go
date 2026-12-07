@@ -231,6 +231,46 @@ func (q *Queries) DeleteUser(ctx context.Context, id string) error {
 	return err
 }
 
+const ensureUserDeactivated = `-- name: EnsureUserDeactivated :one
+UPDATE users SET deactivated_at = COALESCE(deactivated_at, now())
+WHERE id = $1
+RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version
+`
+
+// EnsureUserDeactivated deactivates an account that is not deactivated
+// yet, and keeps the time of one that is.
+func (q *Queries) EnsureUserDeactivated(ctx context.Context, id string) (User, error) {
+	row := q.db.QueryRow(ctx, ensureUserDeactivated, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.DisplayName,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.Role,
+		&i.DeactivatedAt,
+		&i.AvatarFileID,
+		&i.UsernamePending,
+		&i.UsernameFrozen,
+		&i.Pronouns,
+		&i.Bio,
+		&i.Kind,
+		&i.Dnd,
+		&i.DndUntil,
+		&i.DeletedAt,
+		&i.IsOwner,
+		&i.Email,
+		&i.EmailConfirmedAt,
+		&i.PendingEmail,
+		&i.PendingEmailAt,
+		&i.TimeZone,
+		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
+	)
+	return i, err
+}
+
 const getDoNotDisturb = `-- name: GetDoNotDisturb :one
 SELECT dnd, dnd_until FROM users WHERE id = $1
 `

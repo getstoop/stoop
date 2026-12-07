@@ -109,7 +109,7 @@ rather than by what the provider happens to expose, and it stays small.
 | `chat` | `PreviewImages` | files | Store a fetched preview image as a file. |
 | `chat` | `VoiceRooms` | voice | Clear a voice room when its channel or space goes, or a member is removed. |
 | `chat` | `ServerAdmins` | auth | The active server admins, who review reports of a person and hear `user_reports_changed`. |
-| `chat` | `AccountDeactivator` | auth | Deactivate an account through a report of the person: auth's own `SetAccountActive`, with its refusals (the owner, the last active admin). |
+| `chat` | `AccountDeactivator` | auth | Deactivate an account through a report of the person: `auth.EnsureDeactivated`, the Accounts page's refusals (the owner, the last active admin), safe to retry (keeps an earlier deactivation's time, revokes every credential again). |
 | `auth` | `RegistrationPolicy` | instance | May this registration proceed? |
 | `auth` | `InviteRedeemer` | chat | Validate a code before creating an account; redeem it after. |
 | `auth` | `ProviderSource` | instance | The effective OIDC provider config and its exact callback URL. |

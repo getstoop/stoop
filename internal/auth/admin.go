@@ -123,16 +123,43 @@ func (s *Service) SetAccountActive(ctx context.Context, userID string, active bo
 		}
 		return toSummary(u), nil
 	}
-	u, err := s.underAdminGuard(ctx, userID, func(qtx *dbgen.Queries) (dbgen.User, error) {
+	deactivated, err := s.deactivate(ctx, userID, func(qtx *dbgen.Queries) (dbgen.User, error) {
 		return qtx.SetUserDeactivated(ctx, dbgen.SetUserDeactivatedParams{ID: userID, Deactivated: true})
 	})
 	if err != nil {
 		return AccountSummary{}, err
 	}
-	if err := s.revokeAll(ctx, userID); err != nil {
-		return AccountSummary{}, err
+	return toSummary(deactivated), nil
+}
+
+// EnsureDeactivated is SetAccountActive's deactivation, with the same
+// refusals under the same guard, for a caller that may be retrying: an
+// account deactivated already keeps the time it was, and every
+// credential is revoked either way, so a retry after a failed revocation
+// still ends with the person signed out everywhere. Exposed for chat's
+// AccountDeactivator port (a report of the person).
+func (s *Service) EnsureDeactivated(ctx context.Context, userID string) error {
+	if err := rowid.Require(userID, "user"); err != nil {
+		return err
 	}
-	return toSummary(u), nil
+	_, err := s.deactivate(ctx, userID, func(qtx *dbgen.Queries) (dbgen.User, error) {
+		return qtx.EnsureUserDeactivated(ctx, userID)
+	})
+	return err
+}
+
+// deactivate is every deactivation by an admin: the write under the
+// admin guard, then every credential revoked. What else deactivating
+// must do belongs here, so both callers do it.
+func (s *Service) deactivate(ctx context.Context, userID string, write func(qtx *dbgen.Queries) (dbgen.User, error)) (dbgen.User, error) {
+	written, err := s.underAdminGuard(ctx, userID, write)
+	if err != nil {
+		return dbgen.User{}, err
+	}
+	if err := s.revokeAll(ctx, userID); err != nil {
+		return dbgen.User{}, err
+	}
+	return written, nil
 }
 
 // underAdminGuard runs a write that could remove an admin (a demotion, a

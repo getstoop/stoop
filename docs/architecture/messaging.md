@@ -2383,12 +2383,13 @@ screen to report or review yet.
   where each stands. One query for the page.
 - **Closing.** `ResolveUserReport` locks the case and reads it. On an
   open case, dismiss closes it; deactivate deactivates the account first,
-  through chat's `AccountDeactivator` port, which is auth's own
-  `SetAccountActive` with every refusal it makes (the owner, the last
-  active admin), and then closes the case, in the transaction that holds
-  the lock. A refusal is returned and the case stays open. An account
-  deactivated already (from the Accounts page, or by a try whose close
-  failed) is left as it is. On a closed case, the outcome it closed with
+  through chat's `AccountDeactivator` port, auth's deactivation with
+  every refusal it makes (the owner, the last active admin), and then
+  closes the case, in the transaction that holds the lock. A refusal is
+  returned and the case stays open. An account deactivated already (from
+  the Accounts page, or by a try whose close or revocation failed) keeps
+  its deactivation time and has its credentials revoked again
+  ([identity.md](identity.md#accounts)). On a closed case, the outcome it closed with
   succeeds and changes nothing; the other answers `FailedPrecondition`
   ("another admin already closed this report") and changes nothing, so
   an admin on a stale view never deactivates on the strength of a

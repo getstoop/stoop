@@ -55,6 +55,9 @@ type ServerAdmins interface {
 // refusal it makes (the owner, the last active admin), wired in
 // internal/app.
 type AccountDeactivator interface {
+	// DeactivateAccount deactivates the account, keeping the time of an
+	// earlier deactivation, and revokes every credential it holds either
+	// way, so it may be called again after a failure.
 	DeactivateAccount(ctx context.Context, userID string) error
 }
 
@@ -364,17 +367,11 @@ func (s *Service) ResolveUserReport(ctx context.Context, req *connect.Request[ch
 
 // deactivateReported deactivates the account a case is about, through
 // auth. An account deactivated already (elsewhere, or by an earlier try
-// whose close failed) is left as it is, with its deactivation time.
+// whose close or revocation failed) keeps its deactivation time and has
+// its credentials revoked again, so a retry always ends signed out.
 func (s *Service) deactivateReported(ctx context.Context, subjectID string) error {
 	if s.deactivator == nil {
 		return connect.NewError(connect.CodeUnavailable, errors.New("deactivating an account is unavailable here"))
-	}
-	subject, found, err := s.lookupUser(ctx, subjectID)
-	if err != nil {
-		return fmt.Errorf("look up user: %w", err)
-	}
-	if found && subject.Deactivated {
-		return nil
 	}
 	return s.deactivator.DeactivateAccount(ctx, subjectID)
 }
