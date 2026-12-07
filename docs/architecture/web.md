@@ -127,7 +127,7 @@ every host, with no buttons.
 /confirm-email   ?token=<t>     public, an email's confirmation link
 └── app (AppShell — auth guard)
     /                           home
-    /admin           ?tab=accounts|spaces|hosting|login|storage|integrations
+    /admin           ?tab=accounts|reports|spaces|hosting|login|storage|integrations
     /activity
     /profile         ?tab=appearance|notifications|voice|muted|security|terms  ?edit=true
     /join/$code      ?space=<name>
@@ -1112,6 +1112,24 @@ above the actions. On the
   a deleted account or a row with no author (`reportOffersBlock`), nor
   for a report answered after its dialog was closed: then the dialog
   closes and a notice says "Report sent".
+- **Reports about people** (`routes/Admin/UserReportsSection/`,
+  `styles/reports.css`): Server admin → Reports, after Accounts, for
+  those with `instance.users.manage`. The server sends no count, so one
+  query for the open list (`api/userReports.ts`, limit 100) serves the
+  rail's danger dot on Server admin (one dot: danger wins over the
+  outdated-server warn dot, whose words stay in the label), the count
+  on the tab (the space Reports tab's `.channel-badge`) and the queue
+  itself; `userReportsChanged` refetches everything under
+  `["user-reports"]` (`api/ws.ts`). Open cases are cards (the space
+  queue's `ReportFilings` shared, plus an "Earlier reports" block
+  worded from the case's counts in `core/userReportQueue.ts`) to
+  Dismiss, or Deactivate account after a confirm; the owner and an
+  account already deactivated get no Deactivate, and a refusal (the
+  last active admin) is a line on the card. Closed cases are a
+  `DataTable`; a deactivated person who is still deactivated can be
+  reactivated from the opened row through `setUserActive`, the call
+  Accounts makes. Every action refetches both report lists and
+  `["instance-users"]`.
 - **Transient notices** (`components/TransientNotice.tsx`,
   `styles/transient-notice.css`): a line over the bottom of a view that
   goes away on its own, with at most one icon button. It stays while
