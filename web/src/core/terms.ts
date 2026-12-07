@@ -109,9 +109,7 @@ export const TERMS: Terms = {
     {
       heading: "10. The app itself",
       paragraphs: [
-        // TODO: name the getstoop contact page here once it exists; its
-        // address is not known yet.
-        "Matters about the app itself, and not about any one server, go to getstoop LLC.",
+        "Matters about the app itself, and not about any one server, go to getstoop LLC, at getstoop.org/contact.",
       ],
     },
   ],
