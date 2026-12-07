@@ -20,6 +20,7 @@ import type {
 } from "../../core/mentions";
 import type { Group } from "../../gen/stoop/chat/v1/group_pb";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
+import { BlockedTag } from "./BlockedTag";
 import { MessageActions } from "./MessageActions";
 import { MessageEditor } from "./MessageEditor";
 import { ThreadSummary } from "./ThreadSummary";
@@ -65,6 +66,7 @@ export const MessageRow = memo(function MessageRow({
   onOpenOrigin,
   onReport,
   alsoSentTo,
+  onHide,
 }: {
   message: Message;
   // Runs on from the message before (core/grouping): no avatar or author line.
@@ -116,6 +118,9 @@ export const MessageRow = memo(function MessageRow({
   onReport?: (message: Message) => void;
   // In its thread, where such a reply was also sent: "#general".
   alsoSentTo?: ReactNode;
+  // Its author is blocked and the reader opened it: the author line says
+  // so, and offers to put the placeholder back.
+  onHide?: (messageId: string) => void;
 }) {
   const editorMentions = useMemo(
     () => ({ members, groups, channels, channelAndHere: false }),
@@ -256,6 +261,7 @@ export const MessageRow = memo(function MessageRow({
         <span className="message-time" title={fullTime}>
           {time}
         </span>
+        {onHide && <BlockedTag onHide={() => onHide(message.id)} />}
       </div>
       <div className="message-toolbar">
         <MessageActions

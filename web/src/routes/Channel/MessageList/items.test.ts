@@ -5,6 +5,7 @@ import {
   type Message,
   MessageSchema,
   SystemEventSchema,
+  ThreadSummarySchema,
 } from "../../../gen/stoop/chat/v1/message_pb";
 import {
   estimateSize,
@@ -29,7 +30,9 @@ const rows = (items: ListItem[]) =>
   items.map((item) => {
     switch (item.kind) {
       case "message":
-        return `${item.key}${item.continued ? " +" : ""}`;
+        return `${item.key}${item.continued ? " +" : ""}${item.blocked ? " (opened)" : ""}`;
+      case "blocked":
+        return `${item.message.id} (blocked)`;
       case "head":
         return item.rootId ? `<head root=${item.rootId}>` : "<head>";
       case "foot":
@@ -37,9 +40,9 @@ const rows = (items: ListItem[]) =>
       case "system":
         return `${item.key} (system)`;
       case "poll":
-        return `${item.key} (poll)`;
+        return `${item.key} (poll)${item.blocked ? " (opened)" : ""}`;
       case "reminder":
-        return `${item.key} (reminder)`;
+        return `${item.key} (reminder)${item.blocked ? " (opened)" : ""}`;
       default:
         return `[${item.label}]`;
     }
@@ -351,5 +354,190 @@ describe("isOwnPost", () => {
     expect(isOwnPost(of("poll", "eve"), "dee")).toBe(false);
     expect(isOwnPost(of(undefined), undefined)).toBe(false);
     expect(isOwnPost(undefined, "dee")).toBe(false);
+  });
+});
+
+describe("rows by someone blocked", () => {
+  // Everything within a minute, so only the block breaks a run.
+  const at = (second: number) => new Date(2026, 9, 21, 9, 0, second);
+  const blocked = new Set(["bea"]);
+  const withEvent = (
+    made: Message,
+    kind: "poll" | "reminder" | "memberLeft" | "pollClosed" | "pin",
+  ): Message => {
+    made.event =
+      kind === "poll" || kind === "pollClosed"
+        ? create(SystemEventSchema, {
+            kind: { case: kind, value: { question: "Friday?" } },
+          })
+        : create(SystemEventSchema, { kind: { case: kind, value: {} } });
+    return made;
+  };
+  const build = (
+    messages: Message[],
+    opened: string[] = [],
+    inThread = false,
+    rootShownId?: string,
+  ) =>
+    listItems({
+      messages,
+      firstNewId: undefined,
+      inThread,
+      rootShownId,
+      blocked,
+      opened: new Set(opened),
+      now,
+    });
+
+  it("are a placeholder each, never collapsed, and nothing runs on round them", () => {
+    const items = build([
+      message("01", at(0)),
+      message("02", at(5)),
+      message("03", at(10), "bea"),
+      message("04", at(15), "bea"),
+      message("05", at(20), "bea"),
+      message("06", at(25)),
+      message("07", at(30)),
+    ]);
+    expect(rows(items)).toEqual([
+      "<head>",
+      "[Today]",
+      "01",
+      "02 +",
+      "03 (blocked)",
+      "04 (blocked)",
+      "05 (blocked)",
+      "06",
+      "07 +",
+      "<foot>",
+    ]);
+  });
+
+  it("an opened one is its full row, never continued, and the next is still hidden", () => {
+    const messages = [
+      message("01", at(0), "bea"),
+      message("02", at(5), "bea"),
+      message("03", at(10), "bea"),
+    ];
+    expect(rows(build(messages, ["02"]))).toEqual([
+      "<head>",
+      "[Today]",
+      "01 (blocked)",
+      "02 (opened)",
+      "03 (blocked)",
+      "<foot>",
+    ]);
+    // Two opened in a row: each heads its own group.
+    expect(rows(build(messages, ["01", "02"]))).toEqual([
+      "<head>",
+      "[Today]",
+      "01 (opened)",
+      "02 (opened)",
+      "03 (blocked)",
+      "<foot>",
+    ]);
+  });
+
+  it("are found by a jump and keep their day and New lines", () => {
+    const items = listItems({
+      messages: [message("01", at(0)), message("02", at(5), "bea")],
+      firstNewId: "02",
+      inThread: false,
+      blocked,
+      now,
+    });
+    expect(rows(items)).toEqual([
+      "<head>",
+      "[Today]",
+      "01",
+      "[New messages]",
+      "02 (blocked)",
+      "<foot>",
+    ]);
+    expect(indexOfMessage(items, "02")).toBe(4);
+    expect(estimateSize(items[4])).toBeLessThan(30);
+    // Not the key its opened row is measured under.
+    expect(items[4].key).not.toBe("02");
+  });
+
+  it("a root with a thread is a placeholder that keeps its message", () => {
+    const root = message("01", at(0), "bea");
+    root.thread = create(ThreadSummarySchema, { replyCount: 3 });
+    const items = build([root, message("02", at(5))]);
+    expect(rows(items)).toEqual([
+      "<head>",
+      "[Today]",
+      "01 (blocked)",
+      "02",
+      "<foot>",
+    ]);
+    const item = items[2];
+    expect(item.kind === "blocked" && item.message.thread?.replyCount).toBe(3);
+  });
+
+  it("replies in a thread are placeholders too", () => {
+    const items = build(
+      [message("01", at(0)), message("02", at(5), "bea")],
+      [],
+      true,
+      "root",
+    );
+    expect(rows(items)).toEqual([
+      "<head root=root>",
+      "01",
+      "02 (blocked)",
+      "<foot>",
+    ]);
+  });
+
+  it("their poll and delivered reminder are placeholders that open to their own rows", () => {
+    const messages = [
+      withEvent(message("01", at(0), "bea"), "poll"),
+      withEvent(message("02", at(5), "bea"), "reminder"),
+    ];
+    expect(rows(build(messages))).toEqual([
+      "<head>",
+      "[Today]",
+      "01 (blocked)",
+      "02 (blocked)",
+      "<foot>",
+    ]);
+    expect(rows(build(messages, ["01", "02"]))).toEqual([
+      "<head>",
+      "[Today]",
+      "01 (poll) (opened)",
+      "02 (reminder) (opened)",
+      "<foot>",
+    ]);
+  });
+
+  it("other system rows about them, and a deleted root, are untouched", () => {
+    const deleted = message("04", at(15), "bea");
+    deleted.deleted = true;
+    const items = build([
+      withEvent(message("01", at(0), "bea"), "memberLeft"),
+      withEvent(message("02", at(5), "bea"), "pollClosed"),
+      withEvent(message("03", at(10), "bea"), "pin"),
+      deleted,
+    ]);
+    expect(rows(items)).toEqual([
+      "<head>",
+      "[Today]",
+      "01 (system)",
+      "02 (system)",
+      "03 (system)",
+      "04",
+      "<foot>",
+    ]);
+  });
+
+  it("nobody blocked changes nothing", () => {
+    const items = listItems({
+      messages: [message("01", at(0), "bea"), message("02", at(5), "bea")],
+      firstNewId: undefined,
+      inThread: false,
+      now,
+    });
+    expect(rows(items)).toEqual(["<head>", "[Today]", "01", "02 +", "<foot>"]);
   });
 });

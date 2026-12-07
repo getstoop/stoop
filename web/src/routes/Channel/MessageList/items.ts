@@ -1,4 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { type BlockedIds, blockView } from "../../../core/blocks";
 import { dayLabel } from "../../../core/dates";
 import { continues, startsDay } from "../../../core/grouping";
 import { pollOf } from "../../../core/polls";
@@ -16,24 +17,45 @@ import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
 // introduces is the next sibling. The mobile app's channel
 // draws core/grouping's groupedRows; this is the web's form, with a
 // thread's rules (no day lines, the root above the oldest reply).
+// A message, poll or delivered reminder by someone the reader blocked is
+// a "blocked" item, a placeholder, until the reader opens it; opened, it
+// is its own kind again with `blocked` set (core/blocks.ts).
 
 export type ListItem =
   | { kind: "head"; key: "head"; rootId?: string }
   | { kind: "foot"; key: "foot" }
   | { kind: "day"; key: string; label: string }
   | { kind: "new"; key: string; label: string; startsDay: boolean }
-  | { kind: "message"; key: string; message: Message; continued: boolean }
+  | {
+      kind: "message";
+      key: string;
+      message: Message;
+      continued: boolean;
+      blocked: boolean;
+    }
   | { kind: "system"; key: string; message: Message }
   // A delivered reminder: a system row of its own look, never grouped.
-  | { kind: "reminder"; key: string; message: Message }
+  | { kind: "reminder"; key: string; message: Message; blocked: boolean }
   // A poll: a card under its author's name, always heading its own group.
-  | { kind: "poll"; key: string; message: Message; options: number };
+  | {
+      kind: "poll";
+      key: string;
+      message: Message;
+      options: number;
+      blocked: boolean;
+    }
+  // The placeholder for a row by someone the reader blocked.
+  | { kind: "blocked"; key: string; message: Message };
+
+const NOTHING: ReadonlySet<string> = new Set();
 
 export function listItems({
   messages,
   firstNewId,
   inThread,
   rootShownId,
+  blocked = NOTHING,
+  opened = NOTHING,
   now = new Date(),
 }: {
   messages: Message[];
@@ -43,6 +65,10 @@ export function listItems({
   // A thread's root, when the head shows it (nothing older than the
   // window): a jump to it lands on the head.
   rootShownId?: string;
+  // The people the reader blocked, and the ids of the rows of theirs the
+  // reader opened.
+  blocked?: BlockedIds;
+  opened?: ReadonlySet<string>;
   now?: Date;
 }): ListItem[] {
   const items: ListItem[] = [
@@ -66,6 +92,14 @@ export function listItems({
     } else if (day) {
       items.push({ kind: "day", key: `day-${message.id}`, label: day });
     }
+    const view = blockView(message, blocked, opened);
+    if (view === "hidden") {
+      // A key of its own: opened, the row is measured as a new one, not
+      // as the placeholder grown.
+      items.push({ kind: "blocked", key: `blocked-${message.id}`, message });
+      return;
+    }
+    const shown = view === "opened";
     const poll = pollOf(message);
     items.push(
       poll
@@ -74,16 +108,21 @@ export function listItems({
             key: message.id,
             message,
             options: poll.options.length,
+            blocked: shown,
           }
         : isReminderRow(message)
-          ? { kind: "reminder", key: message.id, message }
+          ? { kind: "reminder", key: message.id, message, blocked: shown }
           : isSystemRow(message)
             ? { kind: "system", key: message.id, message }
             : {
                 kind: "message",
                 key: message.id,
                 message,
-                continued: continues(message, previous, firstNewId, inThread),
+                // An opened row never runs on. Nor does the row after a
+                // placeholder: its author is someone else.
+                continued:
+                  !shown && continues(message, previous, firstNewId, inThread),
+                blocked: shown,
               },
     );
   });
@@ -99,7 +138,8 @@ export function indexOfMessage(items: ListItem[], messageId: string): number {
       ((item.kind === "message" ||
         item.kind === "system" ||
         item.kind === "reminder" ||
-        item.kind === "poll") &&
+        item.kind === "poll" ||
+        item.kind === "blocked") &&
         item.message.id === messageId) ||
       (item.kind === "head" && item.rootId === messageId),
   );
@@ -126,6 +166,7 @@ export function estimateSize(item: ListItem): number {
     case "message":
       return item.continued ? 24 : 46;
     case "system":
+    case "blocked":
       return 26;
     case "reminder":
       // The head line and one line of text.

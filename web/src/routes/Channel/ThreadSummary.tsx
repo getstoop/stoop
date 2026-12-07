@@ -1,12 +1,15 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { useBlockedIds } from "../../api/blocks";
 import { Avatar } from "../../components/Avatar";
 import { BellOffIcon } from "../../components/Icons";
+import { unblockedFaces } from "../../core/blocks";
 import { fullDateTime, shortDateTime } from "../../core/dates";
 import type { ThreadSummary as Summary } from "../../gen/stoop/chat/v1/message_pb";
 
 // The line under a root that has replies: who replied lately, how many,
 // when the last one came, and how many are new to you or that you muted
-// it. Opens the thread.
+// it. Opens the thread. The faces leave out anyone the reader blocked;
+// the count is the server's, unchanged.
 export function ThreadSummary({
   thread,
   open,
@@ -17,6 +20,7 @@ export function ThreadSummary({
   open: boolean;
   onOpen: () => void;
 }) {
+  const blocked = useBlockedIds();
   const count = thread.replyCount;
   const unread = thread.unreadCount;
   const last = thread.lastReplyAt
@@ -30,7 +34,7 @@ export function ThreadSummary({
       aria-label={`${count} ${count === 1 ? "reply" : "replies"}${unread > 0 ? `, ${unread} new` : ""}${thread.muted ? ", muted" : ""}, open the thread`}
     >
       <span className="thread-faces" aria-hidden="true">
-        {thread.recentAuthors.map((author) => (
+        {unblockedFaces(thread.recentAuthors, blocked).map((author) => (
           <Avatar
             key={author.id}
             name={author.displayName || author.username}
