@@ -90,3 +90,14 @@ func TestReportsChangedIsNotDelivered(t *testing.T) {
 		t.Errorf("reports_changed went to hooks as %+v", out)
 	}
 }
+
+// A report of a person is between the reporter and the server's admins:
+// hooks never hear user_reports_changed.
+func TestUserReportsChangedIsNotDelivered(t *testing.T) {
+	fixture := setup(t)
+	if out, ok := fixture.svc.translate(context.Background(), events.Stamp(&realtimev1.ServerEvent{
+		Payload: &realtimev1.ServerEvent_UserReportsChanged{UserReportsChanged: &realtimev1.UserReportsChanged{}},
+	})); ok {
+		t.Errorf("user_reports_changed went to hooks as %+v", out)
+	}
+}

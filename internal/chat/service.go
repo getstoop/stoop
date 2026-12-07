@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -39,6 +40,10 @@ type UserRecord struct {
 	// Deactivated: an admin turned the account off, or it was deleted. It
 	// signs in nowhere, so nothing is posted in its name (reminders.go).
 	Deactivated bool
+	// Owner: the server owner, whom no admin can deactivate.
+	Owner bool
+	// CreatedAt: when the account was made.
+	CreatedAt time.Time
 }
 
 // UserDirectory is chat's port for looking up users; implemented by the auth
@@ -126,6 +131,9 @@ type Service struct {
 
 	searchThrottle Throttle
 	reportThrottle Throttle
+
+	serverAdmins ServerAdmins
+	deactivator  AccountDeactivator
 
 	unfurler      Unfurler
 	previewImages PreviewImages
