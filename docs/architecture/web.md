@@ -1005,10 +1005,42 @@ above the actions. On the
   edit or a cancel raises it and is refetched). The
   card always heads its own group, the reader's own is followed as a
   send is (`isOwnPost`, which counts the change line too), a blocked
-  person's card is a placeholder (`isByBlocked`), and its toolbar has
-  Copy link and Pin. Where a message is shown in brief (a pin, a search
-  result, a linked message's card) it is "Event:" and the title with
-  the calendar (`components/EventPreview.tsx`).
+  person's card is a placeholder (`isByBlocked`). Where a message is
+  shown in brief (a pin, a search result, a linked message's card, the
+  report form) it is "Event:" and the title with the calendar
+  (`components/EventPreview.tsx`).
+
+  The card's toolbar (`EventRow/EventActions.tsx`) follows
+  `eventPermissions` in `core/eventEdit.ts`: its creator, while it is
+  upcoming or live, has an Edit event button and a ⋮ menu (`DotsMenu`)
+  of Edit event, Copy link and Cancel event, with no Delete (the server
+  refuses it; cancelling tells the people going); once it has ended or
+  been cancelled, Delete event. Whoever moderates (`messages.moderate`)
+  has Copy link, Cancel event while it is open, and Delete event always.
+  Whoever may report a message (`canReportMessage`) has Report message,
+  which opens the report form. Pin sits beside for whoever pins; with
+  nothing but Copy link to offer, that is its own button. Cancel and
+  Delete each ask first (`useRowHandlers`); the delete confirmation says
+  nobody is told. A cancel holds the card that comes back, and the card
+  draws struck through, badged Cancelled, "Cancelled by … · when", with
+  no answers. Edit event opens `EventForm/EditEvent.tsx`, the same form
+  headed "Edit event" with Save, holding the event as it stands
+  (`eventFormOf`) and judged by `checkEventEdit`: a start left as it was
+  is not judged again, and once the event has started the start's
+  picker is locked with a line saying why. It sends the whole event
+  (`updateEvent`), and a save that changes nothing just closes. A
+  refusal that names a field lands on it, as at create.
+
+  Add to calendar (`EventRow/AddToCalendar.tsx`), at the end of the
+  card's actions while it is upcoming or live, opens a menu fixed to the
+  window: Google Calendar and Outlook are links that open a prefilled
+  new event in a new tab, and Download file saves an `.ics` made in the
+  browser. All three come from `core/eventCalendar.ts`, shared core: a
+  voice room is placed by the channel's share link (`shareUrl` of
+  `channelPath`), with "In the … voice room" atop the description; a
+  room the reader cannot see is left out. The file's UID is the card's
+  id and its SEQUENCE the event's `revision`, so a later download
+  replaces an earlier one.
 
   An event is made from Create an event in the plus's menu or by typing
   `/event` with the title after it, only in a space's text channel:
@@ -1037,8 +1069,8 @@ above the actions. On the
   refusal from the server that names a field (`eventFieldOf`) is said
   under that field; any other above the actions. The frame, the keys,
   the pending state and the closing are the poll form's. The form takes
-  its values, its words and its submit as props, so editing can reuse
-  it.
+  its values, its words, its check and its submit as props, so editing
+  reuses it.
 - **Reminders** ([messaging.md](messaging.md#reminders)). A delivered
   reminder is a system row with a look of its own, so it is seen:
   `MessageList/ReminderRow.tsx` (`.system-row.reminder-row`, in

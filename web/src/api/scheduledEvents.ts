@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { EventUpdate } from "../core/eventEdit";
 import type { EventRequest } from "../core/eventForm";
 import {
   myEventResponse,
@@ -90,4 +91,28 @@ export async function createEvent(request: EventRequest): Promise<void> {
   jumpToLatest(view).catch((err) =>
     notice({ title: "Couldn't show the new event", body: errorText(err) }),
   );
+}
+
+// Saves an edit to an event (core/eventEdit eventUpdate). Resolves once
+// the server has answered, and only a refusal of the edit rejects. The
+// card that comes back is held as the reader's own send is; a change
+// line, when the time or place changed, arrives as any new row does.
+export async function updateEvent(
+  channelId: string,
+  update: EventUpdate,
+): Promise<void> {
+  const { message } = await chatClient.updateEvent(update);
+  if (message) holdRow(channelId, message);
+  announce("Event saved");
+}
+
+// Cancels an event. A refusal is said in a notice.
+export async function cancelEvent(message: Message): Promise<void> {
+  try {
+    const answer = await chatClient.cancelEvent({ messageId: message.id });
+    if (answer.message) holdRow(message.channelId, answer.message);
+    announce("Event cancelled");
+  } catch (err) {
+    notice({ title: "Couldn't cancel the event", body: errorText(err) });
+  }
 }

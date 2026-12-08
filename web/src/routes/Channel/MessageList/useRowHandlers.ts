@@ -4,6 +4,12 @@ import { patchOwnDelete, patchRow } from "../../../api/channelLog";
 import { chatClient } from "../../../api/clients";
 import { errorText } from "../../../api/errors";
 import { setMessagePinned } from "../../../api/pins";
+import { cancelEvent } from "../../../api/scheduledEvents";
+import {
+  eventState,
+  scheduledEventOf,
+  takesAnswers,
+} from "../../../core/scheduledEvents";
 import type { Group } from "../../../gen/stoop/chat/v1/group_pb";
 import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
 import { confirm, notice } from "../../../stores/dialogs";
@@ -27,6 +33,8 @@ export function useRowHandlers(spaceId: string, channelId: string) {
   } | null>(null);
   // The message the report dialog is open for.
   const [reporting, setReporting] = useState<Message | null>(null);
+  // The event card whose edit form is open.
+  const [editingEvent, setEditingEvent] = useState<Message | null>(null);
 
   const remove = useCallback(async (message: Message) => {
     const ok = await confirm({
@@ -61,6 +69,43 @@ export function useRowHandlers(spaceId: string, channelId: string) {
     } catch (err) {
       notice({ title: "Couldn't delete the poll", body: errorText(err) });
     }
+  }, []);
+
+  // An event's card, by a moderator or its creator once it is over:
+  // gone with the event, its answers and its lines, and with nobody
+  // told. While it can still be cancelled the question says so.
+  const removeEvent = useCallback(async (message: Message) => {
+    const event = scheduledEventOf(message);
+    const open = !!event && takesAnswers(eventState(event, new Date()));
+    const ok = await confirm({
+      title: "Delete this event?",
+      body: open
+        ? "The event and its card are removed for everyone, with every answer. Nobody is told: to let the people going know, cancel it instead."
+        : "The event and its card are removed for everyone, with every answer.",
+      action: "Delete event",
+      cancel: "Keep event",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await chatClient.deleteMessage({ messageId: message.id });
+      patchOwnDelete(message.channelId, message.id);
+    } catch (err) {
+      notice({ title: "Couldn't delete the event", body: errorText(err) });
+    }
+  }, []);
+
+  // Cancelling keeps the card, struck through, and tells the people
+  // going.
+  const cancelEventOf = useCallback(async (message: Message) => {
+    const ok = await confirm({
+      title: "Cancel this event?",
+      body: "The card stays, marked cancelled, and everyone going is told. A cancelled event can't be brought back.",
+      action: "Cancel event",
+      cancel: "Keep event",
+      danger: true,
+    });
+    if (ok) await cancelEvent(message);
   }, []);
 
   // A system message: a moderator removes the line, not what it records.
@@ -130,6 +175,10 @@ export function useRowHandlers(spaceId: string, channelId: string) {
     [],
   );
   const report = useCallback((message: Message) => setReporting(message), []);
+  const editEvent = useCallback(
+    (message: Message) => setEditingEvent(message),
+    [],
+  );
   const togglePin = useCallback(
     (message: Message) =>
       setMessagePinned(queryClient, message, !message.pinned),
@@ -160,6 +209,11 @@ export function useRowHandlers(spaceId: string, channelId: string) {
     setPicker,
     reporting,
     setReporting,
+    editingEvent,
+    setEditingEvent,
+    editEvent,
+    cancelEvent: cancelEventOf,
+    removeEvent,
     remove,
     removePoll,
     removeSystem,

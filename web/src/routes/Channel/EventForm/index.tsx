@@ -16,6 +16,7 @@ import {
   checkEventForm,
   EVENT_TITLE_MAX,
   type EventField,
+  type EventFormCheck,
   type EventProblem,
   eventCount,
   eventFieldOf,
@@ -74,6 +75,8 @@ export function EventForm({
   onSubmit,
   onClose,
   onDone,
+  checkForm = checkEventForm,
+  startLocked = false,
 }: {
   // The dialog's title: "New event".
   heading: string;
@@ -92,6 +95,12 @@ export function EventForm({
   onClose: () => void;
   // The submit went through.
   onDone: () => void;
+  // How the form is judged before it is sent: as a new event, unless an
+  // edit says otherwise (core/eventEdit checkEventEdit).
+  checkForm?: (form: Form, now: Date) => EventFormCheck;
+  // The start has come and can no longer change (an edit of a live
+  // event): its picker is shown but cannot be opened.
+  startLocked?: boolean;
 }) {
   const formId = useId();
   const id = (field: string) => `${formId}-${field}`;
@@ -116,7 +125,7 @@ export function EventForm({
   } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
-  const check = checkEventForm(form, now);
+  const check = checkForm(form, now);
   // The guard against a second submit, set at once: state alone lets two
   // submits in one task both through.
   const postingRef = useRef(false);
@@ -146,6 +155,13 @@ export function EventForm({
         : { ...current, placeKind: "address" };
     });
   }, [roomsKnown, firstRoom]);
+  // Voice room picked later with none chosen (an edit that opened on In
+  // person or Link): the first room is chosen then, as the select shows.
+  const noRoom = form.placeKind === "voice" && form.voiceChannelId === "";
+  useEffect(() => {
+    if (!noRoom || !firstRoom) return;
+    setForm((current) => ({ ...current, voiceChannelId: firstRoom }));
+  }, [noRoom, firstRoom]);
 
   const change = (next: Form) => {
     setForm(next);
@@ -179,7 +195,7 @@ export function EventForm({
     // Judged again at this moment: the start may have gone by.
     const sentAt = new Date();
     setNow(sentAt);
-    const judged = checkEventForm(form, sentAt);
+    const judged = checkForm(form, sentAt);
     if (!judged.ok) {
       setTried(true);
       const first = ORDER.find((field) => judged.problems[field]);
@@ -295,6 +311,7 @@ export function EventForm({
             ids={{ start: id("start"), end: id("end"), addEnd: id("add-end") }}
             errors={{ start: errorOf("start"), end: errorOf("end") }}
             locked={posting}
+            startLocked={startLocked}
             onChange={change}
             onLeave={leave}
           />
