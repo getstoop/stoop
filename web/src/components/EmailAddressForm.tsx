@@ -1,21 +1,27 @@
 import { type FormEvent, useState } from "react";
-import { authClient } from "../../../api/clients";
-import { useRecentSignIn } from "../../../api/recentSignIn";
-import { Field } from "../../../components/Field";
-import type { MyEmail } from "../../../gen/stoop/auth/v1/auth_pb";
-import { useFieldErrors } from "../../../hooks/useFieldErrors";
+import { needsConfirming } from "../api/askToConfirm";
+import { authClient, confirmInPlace } from "../api/clients";
+import type { MyEmail } from "../gen/stoop/auth/v1/auth_pb";
+import { useFieldErrors } from "../hooks/useFieldErrors";
+import { Field } from "./Field";
 
-// Add or change: the new address. A recent sign-in confirms it's the
-// person (ConfirmBanner). noValidate so a refusal lands under its field,
-// not in a browser bubble.
-export function AddressForm({
+// Add or change an email address: the new address, on the account page's
+// Email card and at the email step (EmailGate). A recent sign-in confirms it's the
+// person: on the account page ConfirmBanner offers one and `blocked` holds
+// the form until then; the email step passes `onNeedsConfirm` and offers
+// it itself when the server asks. noValidate so a refusal lands under its
+// field, not in a browser bubble. Cancel shows only with `onClose`.
+export function EmailAddressForm({
+  blocked = false,
   onSent,
   onClose,
+  onNeedsConfirm,
 }: {
+  blocked?: boolean;
   onSent: (email: MyEmail | undefined) => void;
-  onClose: () => void;
+  onClose?: () => void;
+  onNeedsConfirm?: () => void;
 }) {
-  const recent = useRecentSignIn();
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const form = useFieldErrors(["address"]);
@@ -25,11 +31,18 @@ export function AddressForm({
     form.begin();
     setBusy(true);
     try {
-      const reply = await authClient.requestEmailChange({ address });
+      const reply = await authClient.requestEmailChange(
+        { address },
+        onNeedsConfirm ? { contextValues: confirmInPlace() } : undefined,
+      );
       onSent(reply.email);
     } catch (err) {
-      form.fail(err);
       setBusy(false);
+      if (onNeedsConfirm && needsConfirming(err)) {
+        onNeedsConfirm();
+        return;
+      }
+      form.fail(err);
     }
   };
 
@@ -50,21 +63,19 @@ export function AddressForm({
         </p>
       )}
       <div className="setting-actions">
-        <button
-          type="submit"
-          className="primary"
-          disabled={busy || recent === false}
-        >
+        <button type="submit" className="primary" disabled={busy || blocked}>
           {busy ? "Sending…" : "Send link"}
         </button>
-        <button
-          type="button"
-          className="chip"
-          onClick={onClose}
-          disabled={busy}
-        >
-          Cancel
-        </button>
+        {onClose && (
+          <button
+            type="button"
+            className="chip"
+            onClick={onClose}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+        )}
       </div>
     </form>
   );

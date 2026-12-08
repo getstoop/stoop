@@ -1,0 +1,63 @@
+import { isBot } from "../core/identity";
+import { InstanceRole } from "../gen/stoop/auth/v1/auth_pb";
+import type { GetInstanceStatusResponse } from "../gen/stoop/instance/v1/instance_pb";
+import type { InstanceUser } from "../gen/stoop/instance/v1/user_pb";
+
+// "Require an email address" (Server admin → Accounts). The server is the
+// judge of who is held (GetMe's emailRequired); these only decide what a
+// page offers or says.
+
+type Status = Pick<
+  GetInstanceStatusResponse,
+  "requireEmail" | "passwordResetAvailable"
+>;
+
+// The rule is in force only while the server can send links: email on and
+// a public URL, which is what passwordResetAvailable says.
+export function requireEmailInForce(status: Status | undefined): boolean {
+  return !!status?.requireEmail && status.passwordResetAvailable;
+}
+
+// Whether the rule applies to the signed-in person: never to a server
+// admin. Bots have no account page, so they are not asked about here.
+export function requireEmailApplies(
+  status: Status | undefined,
+  serverAdmin: boolean,
+): boolean {
+  return requireEmailInForce(status) && !serverAdmin;
+}
+
+// What the admin card says under its switch: why it can't be turned on,
+// or that it is on but not in force.
+export type RequireEmailNote = "cannot-send" | "not-in-force" | null;
+
+export function requireEmailNote(status: Status | undefined): RequireEmailNote {
+  if (!status || status.passwordResetAvailable) return null;
+  return status.requireEmail ? "not-in-force" : "cannot-send";
+}
+
+// How many people turning the rule on would ask for an address: people,
+// not bots; not server admins; active; with no confirmed address.
+export function peopleWithoutEmail(
+  users: readonly InstanceUser[] | undefined,
+): number {
+  return (users ?? []).filter(
+    (user) =>
+      !isBot(user.kind) &&
+      !user.owner &&
+      user.role !== InstanceRole.ADMIN &&
+      !user.deactivatedAt &&
+      !user.deletedAt &&
+      !user.email,
+  ).length;
+}
+
+// The one line the switch asks with before turning the rule on.
+export function requireEmailConfirmBody(count: number): string {
+  if (count === 0) {
+    return "Everyone here already has an email address. New accounts will be asked for one.";
+  }
+  const who =
+    count === 1 ? "1 person has" : `${count.toLocaleString()} people have`;
+  return `${who} no email address and will be asked for one. Their links count against this server's hourly email limit.`;
+}
