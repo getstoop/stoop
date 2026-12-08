@@ -1,5 +1,5 @@
 import { isByBlocked, isHidden } from "@stoop/core/blocks";
-import { headerBeginning, headerPlace } from "@stoop/core/channelHeader";
+import { headerBeginning, headerPlace, NO_ROOMS } from "@stoop/core/channelHeader";
 import { dmIsNotes } from "@stoop/core/dms";
 import { channelItems } from "@stoop/core/channelLog";
 import type { CommandName } from "@stoop/core/commands";
@@ -16,6 +16,12 @@ import type { PollRequest } from "@stoop/core/pollForm";
 import { isPollRow, pollPermissions } from "@stoop/core/polls";
 import { type ReminderRequest, reminderPlace, reminderSetText } from "@stoop/core/reminderForm";
 import { isReminderRow, mayDeleteReminder } from "@stoop/core/reminders";
+import {
+  eventPermissions,
+  eventState,
+  scheduledEventOf,
+  takesAnswers,
+} from "@stoop/core/scheduledEvents";
 import type { TimePollRequest } from "@stoop/core/timePollForm";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { useIsFocused, useRouter } from "expo-router";
@@ -48,6 +54,8 @@ import ConversationTitle from "./ConversationTitle";
 import Composer from "./Composer";
 import ComposerDock from "./ComposerDock";
 import Divider from "./Divider";
+import EventMenu from "./EventMenu";
+import EventRow from "./EventRow";
 import JumpToLatest from "./JumpToLatest";
 import MessageMenu from "./MessageMenu";
 import MessageRow from "./MessageRow";
@@ -74,6 +82,7 @@ import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
 import { useConversationMenu } from "./useConversationMenu";
+import { useEventActions } from "./useEventActions";
 import { useFlash } from "./useFlash";
 import { useFollowSend } from "./useFollowSend";
 import { useLanding } from "./useLanding";
@@ -145,10 +154,12 @@ import { useScrollRetry } from "./useScrollRetry";
 // and Delete for whoever may. Reminder in the attach sheet, or /remind
 // in the composer, opens the reminder's form (ReminderForm); once the
 // server has set it, a notice over the composer (ReminderNotice) says
-// when, with Undo, until the channel changes.
+// when, with Undo, until the channel changes. An event's card is a row of
+// its own (EventRow), answered, joined and added to the calendar there
+// (useEventActions); its long press opens its menu (EventMenu).
 //
-// In a space, a message, poll or delivered reminder by someone the
-// reader blocked is a placeholder (BlockedMessage; the rule is
+// In a space, a message, poll, event card or delivered reminder by
+// someone the reader blocked is a placeholder (BlockedMessage; the rule is
 // core/blocks, the rows core/grouping's): the app's own doing, from the
 // server's held block list (src/blocks), so nothing the server is asked
 // or told changes and the marker moves past a placeholder as past any
@@ -221,6 +232,10 @@ export default function Channel({
   useFocusedPlace({ serverId: server.id, channelId }, focused && active);
   // The thread Reply in thread opens once the menu has gone, by its root.
   const threadAfterMenu = useRef<string | null>(null);
+  // The event whose Add to calendar was picked in its menu, opened once
+  // the menu has gone (on iOS once its modal is dismissed, EventMenu):
+  // the system's screen comes up over this one.
+  const calendarAfterMenu = useRef<Message | null>(null);
   const list = useRef<FlatList<GroupedRow>>(null);
   // Whether the reader has scrolled up from the newest message, for the
   // jump back to it.
@@ -239,6 +254,7 @@ export default function Channel({
     landed.current = false;
     jumped.current = null;
     threadAfterMenu.current = null;
+    calendarAfterMenu.current = null;
   }
   // Whether the screen is still mounted, for a jump answering after it
   // has gone.
@@ -352,6 +368,15 @@ export default function Channel({
   });
   const { menuFor, menuMessage, notify } = actions;
   const polls = usePollActions({ scope: channelId, shown: messages, myUserId: readerId, engine, notify });
+  const events = useEventActions({
+    server,
+    spaceId,
+    myUserId: readerId,
+    rooms: header?.rooms ?? NO_ROOMS,
+    voiceOn: !!header?.space?.voiceEnabled,
+    engine,
+    notify,
+  });
   // Going to a message: the log lands on it (channelEngine jumpTo), or on
   // its root, with the thread pushed on the reply; one the server no
   // longer has is said over the composer, the channel staying as it was.
@@ -420,6 +445,13 @@ export default function Channel({
     threadAfterMenu.current = null;
     pushThread(rootId);
   }, [menuFor, pushThread]);
+  // And Add to calendar opens the device's new-event screen then.
+  useEffect(() => {
+    const message = calendarAfterMenu.current;
+    if (menuFor || !message) return;
+    calendarAfterMenu.current = null;
+    events.calendar(message);
+  }, [menuFor, events.calendar]);
   // The poll's form, from Poll in the attach sheet or /poll in the
   // composer (with the words after it as its question), or a time poll's
   // (`times`), from Find a time or /when, held with the
@@ -706,7 +738,11 @@ export default function Channel({
   const pollMay = menuMessage
     ? pollPermissions({ message: menuMessage, myUserId, inSpace: !!space, canModerate: moderates, canPin: pins })
     : undefined;
-  // Report message on someone else's message or poll in a space, as web
+  const eventMay = menuMessage
+    ? eventPermissions({ message: menuMessage, myUserId, canModerate: moderates, canPin: pins, now: new Date() })
+    : undefined;
+  const menuEvent = menuMessage && scheduledEventOf(menuMessage);
+  // Report message on someone else's message, poll or event in a space, as web
   // decides it.
   const report =
     menuMessage && space && canReportMessage(menuMessage, { id: myUserId }, channel)
@@ -763,6 +799,23 @@ export default function Channel({
                     opened={item.opened}
                     onVote={polls.vote}
                     onViewVotes={polls.viewVotes}
+                    onLongPress={actions.openMenu}
+                  />
+                ) : item.kind === "scheduledEvent" ? (
+                  <EventRow
+                    message={item.message}
+                    myUserId={myUserId}
+                    origin={server.origin}
+                    token={token}
+                    rooms={header.rooms}
+                    voiceOn={!!space?.voiceEnabled}
+                    flashed={item.message.id === flashId}
+                    opened={item.opened}
+                    onAnswer={events.answer}
+                    onJoin={events.join}
+                    onOpenLink={events.openLink}
+                    onOpenAddress={events.openAddress}
+                    onAddToCalendar={events.calendar}
                     onLongPress={actions.openMenu}
                   />
                 ) : item.kind === "reminder" ? (
@@ -924,6 +977,29 @@ export default function Channel({
             onPin={pollMay.pin ? () => actions.togglePin(menuMessage) : undefined}
             onClosePoll={pollMay.close ? () => polls.close(menuMessage) : undefined}
             onDelete={pollMay.delete ? () => polls.deletePoll(menuMessage) : undefined}
+            onHide={hide}
+            report={report}
+            onClose={actions.closeMenu}
+          />
+        ) : menuMessage && eventMay && menuEvent ? (
+          <EventMenu
+            message={menuMessage}
+            myUserId={myUserId}
+            origin={server.origin}
+            token={token}
+            rooms={header.rooms}
+            voiceOn={!!space?.voiceEnabled}
+            link={messageLink(server.origin, spaceId, menuMessage)}
+            onCopyFailed={actions.linkNotCopied}
+            onAddToCalendar={
+              takesAnswers(eventState(menuEvent, new Date()))
+                ? () => {
+                    calendarAfterMenu.current = menuMessage;
+                  }
+                : undefined
+            }
+            onPin={eventMay.pin ? () => actions.togglePin(menuMessage) : undefined}
+            onDelete={eventMay.delete ? () => events.deleteEvent(menuMessage) : undefined}
             onHide={hide}
             report={report}
             onClose={actions.closeMenu}

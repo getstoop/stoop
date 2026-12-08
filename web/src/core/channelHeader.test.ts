@@ -17,6 +17,8 @@ import {
   headerMentionNames,
   headerPlace,
   losesChannel,
+  NO_ROOMS,
+  voiceRooms,
   withHeaderEvent,
 } from "./channelHeader";
 import { linkableChannels, NO_CHANNELS } from "./mentions";
@@ -33,6 +35,7 @@ const header = (init: Partial<ChannelHeader> = {}): ChannelHeader => ({
   groups: [],
   myUserId: "me",
   channels: NO_CHANNELS,
+  rooms: NO_ROOMS,
   ...init,
 });
 
@@ -143,7 +146,8 @@ describe("withHeaderEvent", () => {
     expect(own.channel.private).toBe(true);
     expect(names(own)).toEqual([]);
 
-    // Another space's channels and a voice channel change nothing.
+    // Another space's channels change nothing, and a voice channel is
+    // no link.
     const elsewhere = withHeaderEvent(
       start,
       event({
@@ -159,7 +163,54 @@ describe("withHeaderEvent", () => {
         value: text("c8", "lounge", { kind: ChannelKind.VOICE }),
       }),
     );
-    expect(voice).toBe(start);
+    expect(voice.channels).toBe(start.channels);
+  });
+
+  it("keeps the space's voice rooms current", () => {
+    const room = (id: string, name: string, more = {}) =>
+      create(ChannelSchema, {
+        id,
+        spaceId: "s1",
+        name,
+        kind: ChannelKind.VOICE,
+        ...more,
+      });
+    const start = header({
+      rooms: voiceRooms([
+        room("v1", "Lounge"),
+        create(ChannelSchema, { id: "c2", kind: ChannelKind.TEXT }),
+      ]),
+    });
+    const names = (held: ChannelHeader) =>
+      [...held.rooms.values()].map((channel) => channel.name);
+    expect(names(start)).toEqual(["Lounge"]);
+
+    const made = withHeaderEvent(
+      start,
+      event({ case: "channelCreated", value: room("v2", "Stage") }),
+    );
+    expect(names(made)).toEqual(["Lounge", "Stage"]);
+    const renamed = withHeaderEvent(
+      made,
+      event({ case: "channelUpdated", value: room("v1", "Den") }),
+    );
+    expect(names(renamed)).toEqual(["Den", "Stage"]);
+    const deleted = withHeaderEvent(
+      renamed,
+      event({
+        case: "channelDeleted",
+        value: { spaceId: "s1", channelId: "v2" },
+      }),
+    );
+    expect(names(deleted)).toEqual(["Den"]);
+    const elsewhere = withHeaderEvent(
+      start,
+      event({
+        case: "channelCreated",
+        value: room("v9", "Far", { spaceId: "s2" }),
+      }),
+    );
+    expect(elsewhere).toBe(start);
   });
 
   it("keeps the reader's role and permissions through a space update", () => {

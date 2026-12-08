@@ -12,6 +12,7 @@ import {
   PollClosedSchema,
   PollSchema,
   ReminderSchema,
+  ScheduledEventSchema,
   SystemEventSchema,
   TopicChangedSchema,
 } from "../gen/stoop/chat/v1/message_pb";
@@ -268,11 +269,19 @@ describe("canReportMessage", () => {
     );
   });
 
-  it("reports a poll, but no other system row", () => {
+  it("reports a poll or an event's card, but no other system row", () => {
     const poll = create(PollSchema, { question: "Friday?" });
     expect(
       canReportMessage(
         system("dev", { case: "poll", value: poll }),
+        me,
+        inSpace,
+      ),
+    ).toBe(true);
+    const event = create(ScheduledEventSchema, { title: "Movie night" });
+    expect(
+      canReportMessage(
+        system("dev", { case: "scheduledEvent", value: event }),
         me,
         inSpace,
       ),

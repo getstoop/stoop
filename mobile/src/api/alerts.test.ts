@@ -89,6 +89,17 @@ describe("touchesAlerts", () => {
     expect(touchesAlerts(event(payload))).toBe(false);
   });
 
+  it("leaves an event card's update: an answer changes no count", () => {
+    const payload = {
+      case: "messageUpdated",
+      value: create(MessageSchema, {
+        spaceId: "s1",
+        event: { kind: { case: "scheduledEvent", value: { title: "Movie night" } } },
+      }),
+    } as const;
+    expect(touchesAlerts(event(payload))).toBe(false);
+  });
+
   it("leaves what changes no count", () => {
     expect(touchesAlerts(event({ case: "presenceChanged", value: create(PresenceChangedSchema, {}) }))).toBe(false);
     expect(touchesAlerts(event({ case: "memberUpdated", value: create(MemberUpdatedSchema, {}) }))).toBe(false);

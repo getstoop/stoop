@@ -2,9 +2,11 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
 import {
+  EventStartedSchema,
   type Message,
   MessageAuthorSchema,
   MessageSchema,
+  ScheduledEventSchema,
   SystemEventSchema,
   ThreadSummarySchema,
 } from "../gen/stoop/chat/v1/message_pb";
@@ -229,6 +231,7 @@ describe("groupedRows", () => {
         ? `${row.key}${row.continued ? " +" : ""}`
         : row.kind === "system" ||
             row.kind === "poll" ||
+            row.kind === "scheduledEvent" ||
             row.kind === "reminder" ||
             row.kind === "blocked"
           ? `${row.key} (${row.kind})`
@@ -321,6 +324,37 @@ describe("groupedRows", () => {
     ]);
   });
 
+  it("draws an event's card as its own kind, and its start as a line", () => {
+    const withKind = (
+      id: string,
+      when: Date,
+      kind: NonNullable<Message["event"]>["kind"],
+    ): Message => {
+      const made = dated(id, when);
+      made.event = create(SystemEventSchema, { kind });
+      return made;
+    };
+    const messages = [
+      dated("01", new Date(2026, 9, 21, 9, 0)),
+      withKind("02", new Date(2026, 9, 21, 9, 0, 10), {
+        case: "scheduledEvent",
+        value: create(ScheduledEventSchema, { title: "Movie night" }),
+      }),
+      dated("03", new Date(2026, 9, 21, 9, 0, 20)),
+      withKind("04", new Date(2026, 9, 21, 9, 0, 30), {
+        case: "eventStarted",
+        value: create(EventStartedSchema, { title: "Movie night" }),
+      }),
+    ];
+    expect(drawn(groupedRows(messages, null, "me", now))).toEqual([
+      "[Today]",
+      "01",
+      "02 (scheduledEvent)",
+      "03",
+      "04 (system)",
+    ]);
+  });
+
   it("draws a delivered reminder as its own kind, never run on", () => {
     const reminder = (id: string, when: Date): Message => {
       const made = dated(id, when);
@@ -396,6 +430,7 @@ describe("threadRows", () => {
         ? `${row.key}${row.continued ? " +" : ""}`
         : row.kind === "system" ||
             row.kind === "poll" ||
+            row.kind === "scheduledEvent" ||
             row.kind === "reminder" ||
             row.kind === "blocked"
           ? `${row.key} (${row.kind})`
@@ -564,24 +599,44 @@ describe("rows by someone blocked", () => {
     ).toBe(3);
   });
 
-  it("hides a poll and a delivered reminder of theirs, and opens each as its kind", () => {
+  it("hides a poll, an event card and a delivered reminder of theirs, and opens each as its kind", () => {
     const messages = [
       event("01", 0, "bo", {
         case: "poll",
         value: { question: "Friday?", options: [{ id: 1, text: "A" }] },
       }),
       event("02", 10, "bo", { case: "reminder", value: {} }),
+      event("03", 20, "bo", {
+        case: "scheduledEvent",
+        value: { title: "Movie night" },
+      }),
     ];
     expect(drawn(groupedRows(messages, null, "me", now, blocked))).toEqual([
       "[Today]",
       "blocked-01 (blocked)",
       "blocked-02 (blocked)",
+      "blocked-03 (blocked)",
     ]);
+    const opened = new Set(["01", "02", "03"]);
+    expect(
+      drawn(groupedRows(messages, null, "me", now, blocked, opened)),
+    ).toEqual([
+      "[Today]",
+      "01 (poll) opened",
+      "02 (reminder) opened",
+      "03 (scheduledEvent) opened",
+    ]);
+    // Hidden again: out of the opened set, a placeholder once more.
     expect(
       drawn(
         groupedRows(messages, null, "me", now, blocked, new Set(["01", "02"])),
       ),
-    ).toEqual(["[Today]", "01 (poll) opened", "02 (reminder) opened"]);
+    ).toEqual([
+      "[Today]",
+      "01 (poll) opened",
+      "02 (reminder) opened",
+      "blocked-03 (blocked)",
+    ]);
   });
 
   it("leaves their other system rows and a deleted root as they are", () => {

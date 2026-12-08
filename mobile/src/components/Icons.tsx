@@ -600,6 +600,27 @@ export function CalendarIcon({ color, size = 18 }: IconProps) {
   );
 }
 
+// A calendar with a tick: an event, as its system lines' glyph draws it
+// (SystemRow), so it is not taken for a time poll.
+export function EventIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4" />
+      <Path d="m9 15 2 2 4-4" />
+    </Stroke>
+  );
+}
+
+// A map pin: an event's place in person. PinIcon is the pushpin.
+export function MapPinIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" />
+      <Path d="M12 11.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 0 0 0 5z" />
+    </Stroke>
+  );
+}
+
 // A globe: a time poll's line naming the reader's time zone, as web's
 // GlobeIcon.
 export function GlobeIcon({ color, size = 14 }: IconProps) {
