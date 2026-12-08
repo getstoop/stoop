@@ -354,12 +354,13 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
   ).toEqual(["About this space"]);
   expect(
     await spaceButtons(A),
-    "owner's header buttons: Settings, Invite, Copy link, Mute, Reports",
+    "owner's header buttons: Settings, Invite, Copy link, Mute, Events, Reports",
   ).toEqual([
     "Space settings",
     "Invite people",
     "Copy link",
     "Mute space",
+    "Events",
     "Reports",
   ]);
   await setSpaceMuted(A, true, "mute the space from its header button");

@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   CHANNEL_NAME_HINT,
   channelNameText,
+  deleteChannelBody,
   editChannelTopic,
   isAnnouncement,
   setAnnouncement,
@@ -79,7 +80,7 @@ export function ChannelMenu({
     run(async () => {
       const ok = await confirm({
         title: `Delete ${channelNameText(channel)}?`,
-        body: "All its messages go with it.",
+        body: deleteChannelBody(channel),
         action: "Delete",
         danger: true,
       });

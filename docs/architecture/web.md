@@ -139,6 +139,7 @@ every host, with no buttons.
     /s/$spaceId
       /                         space index
       /search        ?q=<words>  message search
+      /events                   the space's events still to come
       /u/$userId                someone's profile page
       /c/$channelId  ?m=<id> ?t=<root>  ChannelView
 ```
@@ -1076,6 +1077,43 @@ above the actions. On the
   the pending state and the closing are the poll form's. The form takes
   its values, its words, its check and its submit as props, so editing
   reuses it.
+
+  A space's events are listed on its Events page, `/s/$spaceId/events`
+  (`routes/Events/`, `styles/events-page.css`), a child of the space
+  route as search is, so the sidebar stays: a channel header ("Events",
+  then "What's coming up in" and the space's name), then the cards
+  `ListEvents` returns, in three groups, Happening now, This week (a
+  start within the next seven days) and Later. The groups are
+  `eventGroups` in `core/eventList.ts`, shared with mobile, against
+  `useMinuteClock`, so an event moves to Happening now and drops off
+  when it ends with the page left open; there is no month grid and no
+  past event. A row is a link to the card in its channel (`?m=`, as a
+  search result is): a date tile (the start's weekday and day), the
+  title, the time in the reader's zone (only the times this week,
+  "Started … · ends …" while live, the day too for Later), the place
+  as words (a voice room by name or "A private room", as the card
+  says; an address; a link without its scheme), the channel
+  (`ChannelName`, a lock for a private one), how many are going and the
+  reader's own answer. A row has no actions of its own, not even Join:
+  every action is on the card, and a button inside a link is not
+  allowed. Nor has the page a way to make an event: it ends with "You
+  see events from public channels and from private channels you belong
+  to. To add one, type /event in a channel.", and with none it says
+  there are no upcoming events above the same line.
+  The one query is `useEvents` in `api/scheduledEvents.ts`
+  (`["events", spaceId]`), which the sidebar's Events button reads too.
+  The realtime client drops it (`invalidateEvents`) when a card
+  arrives (`message_created`) or changes (`message_updated`: an
+  answer, an edit, a cancel), when any message of the space is deleted
+  (the tombstone does not say it was a card), and when a channel enters
+  or leaves the reader's list (`channel_created`, `channel_deleted`:
+  a deleted channel, or a private one joined or left), so the list is
+  fetched again rather than patched. The Events button
+  (`components/SpaceActions.tsx`) sits before Reports for everyone in
+  the space; it is a link, marked `.active` while the page is open,
+  and its tooltip adds "{n} coming up" while there are any. Deleting a
+  text channel says in both of its confirmations that its upcoming
+  events are removed too (`deleteChannelBody` in `api/channels.ts`).
 - **Reminders** ([messaging.md](messaging.md#reminders)). A delivered
   reminder is a system row with a look of its own, so it is seen:
   `MessageList/ReminderRow.tsx` (`.system-row.reminder-row`, in
