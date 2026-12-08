@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { activityPath } from "../core/activity";
 import { addressesMe } from "../core/alerts";
 import { isPollRow } from "../core/polls";
+import { isEventCard } from "../core/scheduledEvents";
 import { isOwnSend, withArrival } from "../core/unreads";
 import { ActivityKind } from "../gen/stoop/chat/v1/activity_pb";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
@@ -371,7 +372,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       applyToLog(event);
       // A vote changes nothing a copy shows (a poll's copy is its
       // question), and every vote is an update: no refetch for a poll.
-      if (!isPollRow(payload.value)) {
+      // Nor for an event's card, whose only update is an answer (its
+      // copy is its title).
+      if (!isPollRow(payload.value) && !isEventCard(payload.value)) {
         refetchCopy(queryClient, payload.value.channelId, payload.value.id);
         refetchReportsShowing(queryClient, payload.value.id);
         if (payload.value.spaceId === "") {

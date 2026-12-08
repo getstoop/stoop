@@ -840,11 +840,10 @@ window" is what the view's range holds.
   from its own snapshot ("Winner: A, 3 votes", "Tied: A and B, 3 votes
   each", "Nobody voted"), with View to the poll while it is there; its
   wording is `systemLine`'s, shared with mobile. A delivered reminder
-  has a row of its own (Reminders, below). An
-  [event](messaging.md#events)'s card and the two lines about it are
-  system rows with a calendar glyph for now ("posted an event:", "is
-  starting", "changed the time of", "cancelled"); the card has no drawing of its
-  own yet.
+  has a row of its own (Reminders, below), and so does an event's card
+  (Events, below). The two lines about an
+  [event](messaging.md#events) are system rows with a calendar glyph
+  ("is starting", "changed the time of", "cancelled").
 - **Polls** ([messaging.md](messaging.md#polls)) are a system message on
   the wire but a card on screen: `pollOf` in `core/polls.ts` picks them
   out before `isSystemRow` would, and `MessageList/PollRow/` draws one
@@ -975,6 +974,69 @@ above the actions. On the
   reader's zone, and left out when they are not all at the same one. A time that has gone by while the poll is open is dimmed and
   badged Passed and still takes votes; that is worked out as the card
   draws, with no timer, so it shows at the next redraw.
+- **Events** ([messaging.md](messaging.md#events)). An event's card is a
+  system message on the wire and a card on screen, as a poll is:
+  `isEventCard` in `core/scheduledEvents.ts` picks it out, `items.ts`
+  gives it an item of its own (`event`), and `MessageList/EventRow/`
+  draws it as a `.message` whose body is the card (`styles/events.css`):
+  a calendar with a tick, the title and a badge (Event, Happening now,
+  Ended, Cancelled, struck through when cancelled); the time in the
+  reader's zone ("Fri, Dec 11, 8:00 PM – 10:30 PM", the end's day too
+  when it is another); the place; the details as plain text; up to four
+  faces and who is going ("You and 3 others are going · 1 can’t");
+  then, while it is live, Join the room (`joinVoice` and the room's
+  page, as the sidebar does) or Open link, and Going and Can't go while
+  it still takes answers. A voice room is named from the reader's
+  channel list; one they cannot see, or any room while voice is off
+  here, is "A private room" with no Join. An in-person place is plain
+  text with a copy button; a link is shown without its scheme and opens
+  in a new tab as a message's link does. Everything that is not drawing
+  is in `core/scheduledEvents.ts`, shared with mobile: the live window
+  (start to end, or an hour with no end), the state, the badge, the
+  reader's answer and the one a press sends (a second press of the
+  same answer clears it), the time line and the going line. The state
+  is worked out against `useMinuteClock`, so a card turns Happening now
+  on the minute with nothing from the server. An answer is not applied
+  ahead of the server: `pressEventAnswer` in `api/scheduledEvents.ts`
+  marks the pressed button pending, holds the answer (`holdRow`) and
+  says a refusal in a notice, as a vote does, and an answer's
+  `message_updated` does not refetch a linked copy (`api/ws.ts`). The
+  card always heads its own group, the reader's own is followed as a
+  send is (`isOwnPost`, which counts the change line too), a blocked
+  person's card is a placeholder (`isByBlocked`), and its toolbar has
+  Copy link and Pin. Where a message is shown in brief (a pin, a search
+  result, a linked message's card) it is "Event:" and the title with
+  the calendar (`components/EventPreview.tsx`).
+
+  An event is made from Create an event in the plus's menu or by typing
+  `/event` with the title after it, only in a space's text channel:
+  `CommandPlace.spaceTextChannel` is set by the channel page alone, so
+  a conversation, a voice room's chat and a thread are offered none.
+  `EventForm/NewEvent.tsx` opens `routes/Channel/EventForm/` in the
+  `Modal`: Title (with its count), Starts (a `DateTimeField` from today
+  to a year ahead), "Add an end time" (an Ends field from the start's
+  day to seven days on, with a button that takes it away), Where (Voice
+  room, In person or Link, a `.segmented` control) with the one field
+  for that kind, Details, and a line on who will see it (the space for
+  a public channel, the channel's members for a private one). The voice
+  rooms offered are `eventRooms` in `core/eventForm.ts`: public rooms
+  for a public channel, any the reader sees for a private one; the
+  first is chosen, and with none the form starts on In person. The
+  rules are `core/eventForm.ts`, shared with mobile, judged by this
+  device's clock every 15 seconds and at Create: a title of 1 to 80
+  characters on one line, a start after now and within a year, an end
+  after the start and at most seven days after it, an address of up to
+  120, a link that starts `http://` or `https://` and names a host, up
+  to 500, and details up to 500. A problem that is a slip (too long, a
+  control character, a time gone by) is said as it happens; an empty
+  field or a link that is not one yet is said once the field is left
+  or Create is pressed, and Create checks everything first, says each
+  problem under its field and focuses the first, sending nothing. A
+  refusal from the server that names a field (`eventFieldOf`) is said
+  under that field; any other above the actions. The frame, the keys,
+  the pending state and the closing are the poll form's. The form takes
+  its values, its words and its submit as props, so editing can reuse
+  it.
 - **Reminders** ([messaging.md](messaging.md#reminders)). A delivered
   reminder is a system row with a look of its own, so it is seen:
   `MessageList/ReminderRow.tsx` (`.system-row.reminder-row`, in

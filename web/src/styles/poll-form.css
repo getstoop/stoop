@@ -30,45 +30,6 @@
   padding: 0;
 }
 
-/* One option or several: two halves of one control. */
-.poll-choice {
-  display: flex;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-
-.poll-choice-half {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: none;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: var(--text-ui);
-  font-weight: 600;
-}
-
-.poll-choice-half:hover {
-  color: var(--text);
-}
-
-.poll-choice-half.on {
-  background: var(--raised);
-  color: var(--text);
-}
-
-.poll-choice-half svg {
-  width: 14px;
-  height: 14px;
-}
-
 .poll-option-field {
   display: flex;
   flex-direction: column;
@@ -108,8 +69,4 @@
 /* The element that keeps Tab inside the dialog takes no box of its own. */
 .poll-form-dialog {
   display: contents;
-}
-
-.poll-choice-half:disabled {
-  cursor: default;
 }

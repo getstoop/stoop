@@ -115,6 +115,10 @@ still declares a border, a fill and a radius, it has not adopted the part.
 - **`.chip`** is everything secondary: the Cancel beside a primary, a
   repeated row action (Copy, Revoke), or one of a choose-one set with
   `.active` on the chosen one. `.chip.danger` for a destructive row action.
+- **`.segmented`** is a choose-one set drawn as one control inside a
+  form: a well holding a `.segment` button per choice, `.on` and
+  `aria-pressed` on the chosen one (a poll's one-or-several, an event's
+  kind of place).
 - **`button.link`** leaves the flow: it reads as a link because it takes
   the user somewhere else (`LinkHandoff`'s way on). Not for an action that
   changes something in place.

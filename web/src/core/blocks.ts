@@ -1,6 +1,7 @@
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import { isPollRow } from "./polls";
 import { isReminderRow } from "./reminders";
+import { isEventCard } from "./scheduledEvents";
 
 // Hiding what a blocked person wrote is the reader's app's doing: the
 // server sends every row, and a timeline draws a placeholder in place of
@@ -13,13 +14,19 @@ export const blockedIds = (
   users: readonly { id: string }[] | undefined,
 ): BlockedIds => new Set(users?.map((user) => user.id));
 
-// Whether a row is one a block hides: a message, a poll or a delivered
-// reminder by someone blocked. Not another system row (joined, renamed,
-// pinned, poll closed), and not a deleted root's placeholder, which
-// shows nothing of theirs.
+// Whether a row is one a block hides: a message, a poll, a delivered
+// reminder or an event's card by someone blocked. Not another system row
+// (joined, renamed, pinned, poll closed, an event's start or change
+// line), and not a deleted root's placeholder, which shows nothing of
+// theirs.
 export function isByBlocked(message: Message, blocked: BlockedIds): boolean {
   if (message.deleted || !message.author) return false;
-  if (message.event && !isPollRow(message) && !isReminderRow(message))
+  if (
+    message.event &&
+    !isPollRow(message) &&
+    !isReminderRow(message) &&
+    !isEventCard(message)
+  )
     return false;
   return blocked.has(message.author.id);
 }

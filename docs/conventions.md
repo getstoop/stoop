@@ -100,7 +100,7 @@ for, and why — is in
   the same marker excuses the one colour literal (the video letterbox).
 - **The kit — `controls.css`, `fields.css`, `surfaces.css`, and
   `date-time-field.css` for `<DateTimeField>` — owns the parts every
-  feature reaches for:** `button.primary`, `.chip`,
+  feature reaches for:** `button.primary`, `.chip`, `.segmented`,
   `button.link`, `.option`, `.icon-button`, `.badge`, `.avatar`,
   `.eyebrow` (the small uppercase heading, in `base.css`); text inputs,
   selects and textareas (styled at zero specificity with `:where()`, so any

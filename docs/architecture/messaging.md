@@ -721,6 +721,12 @@ from a send, so its `/name` goes as an ordinary message.
   ([Polls](#polls)) in the same places, with the question filled and
   cut to its limit; on web Find a time in the plus's menu opens it too,
   on mobile Find a time in the attach sheet, between Poll and Reminder.
+- **`/event [title]`** ("Create an event") opens the event form
+  ([Events](#events)) with the title filled and cut to its limit, only
+  in a space's text channel (`CommandPlace.spaceTextChannel`): not in a
+  conversation, a voice room's chat or a thread. On web Create an event
+  in the plus's menu opens it too, between Find a time and Set a
+  reminder here. Mobile has no form for it yet, so it offers none.
 - **`/remind [what]`** ("Set a reminder here") opens the reminder form
   ([Reminders](#reminders)) in the same places, with the text filled and
   cut to its limit. On web Set a reminder here in the plus's menu opens
@@ -2177,9 +2183,10 @@ event: `internal/chat/scheduled_events.go` and the files beside it
 Built: the server side of creating an event, answering it, editing it,
 cancelling it and listing a space's events, with the card read, pinned,
 searched, reported and deleted over the API, and the line and notices
-at its start. Not built yet: the card, form and Events page on web and
-mobile. Until an app draws the
-card, web and mobile show it and both lines as system lines
+at its start; on web, the card, the form and `/event`
+([web.md](web.md#the-message-list), Events). Not built yet: editing and
+cancelling on web, the Events page, reporting a card from web, and
+everything on mobile. Mobile shows the card and both lines as system lines
 (`systemLine`), and a build from before this shows "Update Stoop to see
 this message."
 
@@ -2441,6 +2448,18 @@ this message."
   and `authorDeletes`, as a poll is; the two lines are neither, so only
   moderation deletes one. A refused write on a card says it is an event
   (`errEventRow`).
+- **On web.** `/event` and Create an event in the composer's plus menu
+  are a [slash command](#slash-commands) offered only in a space's text
+  channel (`CommandPlace.spaceTextChannel`), never in a conversation, a
+  voice room's chat or a thread; the words after it are the title. The
+  form checks what the server checks before it sends
+  (`core/eventForm.ts`), and lands a refusal that names a field on that
+  field. The card works out its state (upcoming, happening now, ended,
+  cancelled) from the times and the app's minute clock
+  (`core/scheduledEvents.ts`, shared with mobile), offers Going and
+  Can't go, and while live Join or Open link. A blocked person's card is
+  hidden as their messages are; the two lines stay. The drawing is
+  [web.md](web.md#the-message-list)'s.
 
 ## Reports
 

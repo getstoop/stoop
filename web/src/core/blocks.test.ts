@@ -54,9 +54,14 @@ describe("isByBlocked", () => {
     expect(isByBlocked(message("m2", "dee"), blocked)).toBe(false);
   });
 
-  it("is true for their poll and their delivered reminder", () => {
+  it("is true for their poll, their delivered reminder and their event", () => {
     expect(isByBlocked(poll("m1", "bea"), blocked)).toBe(true);
     expect(isByBlocked(reminder("m2", "bea"), blocked)).toBe(true);
+    const card = message("m3", "bea");
+    card.event = create(SystemEventSchema, {
+      kind: { case: "scheduledEvent", value: { title: "Movie night" } },
+    });
+    expect(isByBlocked(card, blocked)).toBe(true);
   });
 
   it("is false for the other system rows about them", () => {
@@ -72,7 +77,11 @@ describe("isByBlocked", () => {
     pinned.event = create(SystemEventSchema, {
       kind: { case: "pin", value: {} },
     });
-    for (const row of [left, closed, pinned])
+    const started = message("m4", "bea");
+    started.event = create(SystemEventSchema, {
+      kind: { case: "eventStarted", value: { title: "Movie night" } },
+    });
+    for (const row of [left, closed, pinned, started])
       expect(isByBlocked(row, blocked)).toBe(false);
   });
 

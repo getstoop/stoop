@@ -1,0 +1,185 @@
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { describe, expect, it } from "vitest";
+import {
+  EventResponse,
+  type MessageAuthor,
+  MessageAuthorSchema,
+  MessageSchema,
+  type ScheduledEvent,
+  ScheduledEventSchema,
+} from "../gen/stoop/chat/v1/message_pb";
+import {
+  eventBadge,
+  eventCardPreview,
+  eventState,
+  eventTimeLabel,
+  eventWindow,
+  goingLine,
+  isEventCard,
+  linkShown,
+  myEventResponse,
+  nextEventResponse,
+  scheduledEventOf,
+  takesAnswers,
+} from "./scheduledEvents";
+
+const START = new Date("2026-12-11T20:00:00Z");
+const minutes = (count: number) =>
+  new Date(START.getTime() + count * 60 * 1000);
+const person = (id: string, displayName: string): MessageAuthor =>
+  create(MessageAuthorSchema, { id, displayName, username: id });
+const ANA = person("ana", "Ana");
+const DEV = person("dev", "Dev");
+const PRIYA = person("priya", "Priya");
+const JO = person("jo", "Jo");
+const SAM = person("sam", "Sam");
+
+const event = (
+  more: MessageInitShape<typeof ScheduledEventSchema> = {},
+): ScheduledEvent =>
+  create(ScheduledEventSchema, {
+    title: "Movie night",
+    startsAt: timestampFromDate(START),
+    ...more,
+  });
+
+const card = (value: ScheduledEvent, content = "Movie night") =>
+  create(MessageSchema, {
+    id: "m1",
+    content,
+    event: { kind: { case: "scheduledEvent", value } },
+  });
+
+describe("scheduledEventOf", () => {
+  it("finds the card, and nothing on another row", () => {
+    expect(scheduledEventOf(card(event()))?.title).toBe("Movie night");
+    expect(isEventCard(card(event()))).toBe(true);
+    expect(isEventCard(create(MessageSchema, { content: "hi" }))).toBe(false);
+  });
+});
+
+describe("eventWindow and eventState", () => {
+  it("lasts an hour with no end", () => {
+    expect(eventWindow(event())).toEqual({ start: START, end: minutes(60) });
+    expect(eventState(event(), minutes(-1))).toBe("upcoming");
+    expect(eventState(event(), START)).toBe("live");
+    expect(eventState(event(), minutes(59))).toBe("live");
+    expect(eventState(event(), minutes(60))).toBe("ended");
+  });
+
+  it("lasts to its end when it has one", () => {
+    const long = event({ endsAt: timestampFromDate(minutes(150)) });
+    expect(eventState(long, minutes(149))).toBe("live");
+    expect(eventState(long, minutes(150))).toBe("ended");
+  });
+
+  it("is cancelled whatever the clock says", () => {
+    const off = event({ cancelledAt: timestampFromDate(minutes(-60)) });
+    expect(eventState(off, minutes(-30))).toBe("cancelled");
+    expect(eventState(off, minutes(30))).toBe("cancelled");
+  });
+
+  it("takes answers until it is over or cancelled", () => {
+    expect(takesAnswers("upcoming")).toBe(true);
+    expect(takesAnswers("live")).toBe(true);
+    expect(takesAnswers("ended")).toBe(false);
+    expect(takesAnswers("cancelled")).toBe(false);
+  });
+
+  it("badges each state", () => {
+    expect(eventBadge("upcoming")).toBe("Event");
+    expect(eventBadge("live")).toBe("Happening now");
+    expect(eventBadge("ended")).toBe("Ended");
+    expect(eventBadge("cancelled")).toBe("Cancelled");
+  });
+});
+
+describe("the reader's answer", () => {
+  const answered = event({ going: [ANA], notGoing: [DEV] });
+
+  it("is read from the two lists", () => {
+    expect(myEventResponse(answered, "ana")).toBe(EventResponse.GOING);
+    expect(myEventResponse(answered, "dev")).toBe(EventResponse.NOT_GOING);
+    expect(myEventResponse(answered, "jo")).toBe(EventResponse.UNSPECIFIED);
+    expect(myEventResponse(answered, undefined)).toBe(
+      EventResponse.UNSPECIFIED,
+    );
+  });
+
+  it("is cleared by a second press of the same answer", () => {
+    const { GOING, NOT_GOING, UNSPECIFIED } = EventResponse;
+    expect(nextEventResponse(UNSPECIFIED, GOING)).toBe(GOING);
+    expect(nextEventResponse(GOING, GOING)).toBe(UNSPECIFIED);
+    expect(nextEventResponse(GOING, NOT_GOING)).toBe(NOT_GOING);
+    expect(nextEventResponse(NOT_GOING, NOT_GOING)).toBe(UNSPECIFIED);
+  });
+});
+
+describe("goingLine", () => {
+  const name = (author: MessageAuthor) => author.displayName;
+  const line = (going: MessageAuthor[], notGoing: MessageAuthor[] = []) =>
+    goingLine(event({ going, notGoing }), "ana", name);
+
+  it("names up to three people, the reader first as You", () => {
+    expect(line([])).toBe("Nobody is going yet");
+    expect(line([ANA])).toBe("You are going");
+    expect(line([DEV])).toBe("Dev is going");
+    expect(line([DEV, ANA])).toBe("You and Dev are going");
+    expect(line([DEV, PRIYA, JO])).toBe("Dev, Priya and Jo are going");
+  });
+
+  it("counts the rest past three", () => {
+    expect(line([DEV, ANA, PRIYA, JO])).toBe("You and 3 others are going");
+    expect(line([DEV, PRIYA, JO, SAM])).toBe("Dev and 3 others are going");
+  });
+
+  it("adds how many can't", () => {
+    expect(line([DEV, ANA, PRIYA, JO], [SAM])).toBe(
+      "You and 3 others are going · 1 can’t",
+    );
+    expect(line([], [SAM, DEV])).toBe("Nobody is going yet · 2 can’t");
+  });
+});
+
+describe("eventTimeLabel", () => {
+  const reader = { locale: "en-US", timeZone: "America/New_York" };
+  const now = new Date("2026-12-08T12:00:00Z");
+
+  it("says the start in the reader's zone", () => {
+    expect(eventTimeLabel(event(), now, reader)).toBe("Fri, Dec 11, 3:00 PM");
+    expect(
+      eventTimeLabel(event(), now, { locale: "en-GB", timeZone: "Asia/Tokyo" }),
+    ).toBe("Sat 12 Dec, 5:00");
+  });
+
+  it("adds an end's time on the same day, its day too on another", () => {
+    const evening = event({ endsAt: timestampFromDate(minutes(150)) });
+    expect(eventTimeLabel(evening, now, reader)).toBe(
+      "Fri, Dec 11, 3:00 PM – 5:30 PM",
+    );
+    const overnight = event({ endsAt: timestampFromDate(minutes(600)) });
+    expect(eventTimeLabel(overnight, now, reader)).toBe(
+      "Fri, Dec 11, 3:00 PM – Sat, Dec 12, 1:00 AM",
+    );
+  });
+});
+
+describe("linkShown", () => {
+  it("drops the scheme and a lone trailing slash", () => {
+    expect(linkShown("https://meet.example.org/maple-street")).toBe(
+      "meet.example.org/maple-street",
+    );
+    expect(linkShown("http://example.org/")).toBe("example.org");
+    expect(linkShown("https://example.org/a/")).toBe("example.org/a/");
+  });
+});
+
+describe("eventCardPreview", () => {
+  it("is Event: and the title, as the server words it", () => {
+    expect(eventCardPreview(card(event()))).toBe("Event: Movie night");
+    expect(eventCardPreview(create(MessageSchema, { content: "hi" }))).toBe(
+      null,
+    );
+  });
+});

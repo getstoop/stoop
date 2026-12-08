@@ -18,7 +18,7 @@ export function keepFocusIn(event: KeyboardEvent<HTMLElement>) {
   if (event.key !== "Tab") return;
   const stops = Array.from(
     event.currentTarget.querySelectorAll<HTMLElement>(
-      "input:not(:disabled), button:not(:disabled)",
+      "input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)",
     ),
   );
   if (stops.length === 0) return;

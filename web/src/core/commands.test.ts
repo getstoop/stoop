@@ -9,14 +9,37 @@ import {
   pickedText,
 } from "./commands";
 
-const ALL = ["poll", "when", "remind"] as const;
-const channel: CommandPlace = { thread: false, canPost: true, opens: ALL };
-const thread: CommandPlace = { thread: true, canPost: true, opens: ALL };
-const closed: CommandPlace = { thread: false, canPost: false, opens: ALL };
+const ALL = ["poll", "when", "event", "remind"] as const;
+const channel: CommandPlace = {
+  thread: false,
+  canPost: true,
+  spaceTextChannel: true,
+  opens: ALL,
+};
+const thread: CommandPlace = {
+  thread: true,
+  canPost: true,
+  spaceTextChannel: true,
+  opens: ALL,
+};
+const closed: CommandPlace = {
+  thread: false,
+  canPost: false,
+  spaceTextChannel: true,
+  opens: ALL,
+};
+// A conversation, or a voice room's chat: no event there.
+const conversation: CommandPlace = {
+  thread: false,
+  canPost: true,
+  spaceTextChannel: false,
+  opens: ALL,
+};
 // An app with a form for /poll alone.
 const pollOnly: CommandPlace = {
   thread: false,
   canPost: true,
+  spaceTextChannel: true,
   opens: ["poll"],
 };
 
@@ -26,10 +49,11 @@ const names = (draft: string, place = channel) => {
 };
 
 describe("commandsOffered", () => {
-  it("offers /poll, /when and /remind in a channel", () => {
+  it("offers /poll, /when, /event and /remind in a channel", () => {
     expect(commandsOffered(channel).map((c) => c.name)).toEqual([
       "poll",
       "when",
+      "event",
       "remind",
     ]);
     expect(commandsOffered(channel)[1]).toMatchObject({
@@ -37,9 +61,22 @@ describe("commandsOffered", () => {
       description: "Find a time",
     });
     expect(commandsOffered(channel)[2]).toMatchObject({
+      hint: "[title]",
+      description: "Create an event",
+    });
+    expect(commandsOffered(channel)[3]).toMatchObject({
       hint: "[what]",
       description: "Set a reminder here",
     });
+  });
+
+  it("offers no event outside a space's text channel", () => {
+    expect(commandsOffered(conversation).map((c) => c.name)).toEqual([
+      "poll",
+      "when",
+      "remind",
+    ]);
+    expect(parseCommand("/event Movie night", conversation)).toBeNull();
   });
 
   it("offers only what the app has a form for, and reads only that", () => {
@@ -50,8 +87,14 @@ describe("commandsOffered", () => {
     ).toEqual(["poll"]);
     expect(parseCommand("/remind Call the venue", pollOnly)).toBeNull();
     expect(parseCommand("/when Game night?", pollOnly)).toBeNull();
+    expect(parseCommand("/event Movie night", pollOnly)).toBeNull();
     expect(
-      commandsOffered({ thread: false, canPost: true, opens: [] }),
+      commandsOffered({
+        thread: false,
+        canPost: true,
+        spaceTextChannel: true,
+        opens: [],
+      }),
     ).toEqual([]);
   });
 
@@ -108,7 +151,7 @@ describe("commandQueryAt", () => {
 
 describe("matchingCommands", () => {
   it("lists every command for a lone slash", () => {
-    expect(names("/")).toEqual(["poll", "when", "remind"]);
+    expect(names("/")).toEqual(["poll", "when", "event", "remind"]);
   });
 
   it("filters by the letters typed", () => {
@@ -120,6 +163,8 @@ describe("matchingCommands", () => {
     expect(names("/reminders")).toEqual([]);
     expect(names("/w")).toEqual(["when"]);
     expect(names("/whenever")).toEqual([]);
+    expect(names("/e")).toEqual(["event"]);
+    expect(names("/events")).toEqual([]);
   });
 
   it("after a space keeps only the command so named", () => {
@@ -134,6 +179,7 @@ describe("matchingCommands", () => {
     expect(names("/poll Pizza?", thread)).toEqual([]);
     expect(names("/remind Pizza", thread)).toEqual([]);
     expect(names("/when Pizza", thread)).toEqual([]);
+    expect(names("/event Pizza", thread)).toEqual([]);
   });
 });
 
@@ -153,6 +199,10 @@ describe("parseCommand", () => {
     expect(parsed("/when Game night?")).toEqual({
       name: "when",
       text: "Game night?",
+    });
+    expect(parsed("/event Movie **night**")).toEqual({
+      name: "event",
+      text: "Movie night",
     });
   });
 

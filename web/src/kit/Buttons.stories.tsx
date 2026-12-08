@@ -40,6 +40,26 @@ export const Chip: StoryObj = {
   ),
 };
 
+export const Segmented: StoryObj = {
+  render: () => (
+    <div className="kit-section">
+      <div className="kit-row">
+        <div className="segmented">
+          <button type="button" className="segment on" aria-pressed="true">
+            Voice room
+          </button>
+          <button type="button" className="segment" aria-pressed="false">
+            In person
+          </button>
+          <button type="button" className="segment" aria-pressed="false">
+            Link
+          </button>
+        </div>
+      </div>
+    </div>
+  ),
+};
+
 export const Link: StoryObj = {
   render: () => (
     <div className="kit-section">

@@ -1,0 +1,261 @@
+/* ---- Events: the card in the timeline (routes/Channel/MessageList/
+   EventRow), the form that makes one (routes/Channel/EventForm), and the
+   brief form a card takes in a pin, a search result or a linked message
+   (components/EventPreview). The card is drawn as a poll's is
+   (polls.css): the row itself is a .message, so its avatar, name, hover
+   and toolbar are a message's. ---- */
+
+.event-card {
+  margin-top: 4px;
+  /* off-scale: the approved card's width, a poll's */
+  max-width: 460px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+
+.event-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.event-glyph {
+  display: flex;
+  /* off-scale: centres the glyph on the title's first line */
+  margin-top: 3px;
+  color: var(--text-muted);
+}
+
+.event-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: var(--leading-ui);
+  overflow-wrap: anywhere;
+}
+
+.event-card.cancelled .event-title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.event-head .badge {
+  margin: 2px 0 0;
+}
+
+.event-badge:not(.ok) {
+  background: var(--raised);
+}
+
+/* When, where: a glyph and a line, with a muted word after. */
+.event-line {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+}
+
+.event-line > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+
+.event-line-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.event-line .copy-button {
+  margin-left: -4px;
+}
+
+.event-details {
+  margin: 0;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.event-going {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: var(--leading-ui);
+}
+
+.event-faces {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+}
+
+.event-faces .avatar {
+  /* off-scale: a face in the line, smaller than any avatar size, as a
+     poll voter's */
+  --avatar-size: 20px;
+  font-size: var(--text-xs);
+}
+
+.event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.event-answer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.event-answer svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Pressed, and the server has yet to answer. */
+.event-answer.pending {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.event-answer[aria-disabled="true"] {
+  cursor: progress;
+}
+
+/* Join a room or open a link: the card's main action while it is live,
+   denser than a dialog's. The link is an anchor, drawn as the kit's
+   primary button. */
+.event-actions .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: var(--text-ui);
+}
+
+.event-actions a.primary {
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.event-actions a.primary:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+.event-join svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---- The form ---- */
+
+/* A form of a few short lines: as narrow as a poll's. */
+.modal:has(> .event-form) {
+  width: min(440px, 92vw);
+}
+
+/* The calendar before the dialog's title. */
+.event-form-mark {
+  display: inline-flex;
+  margin-right: 8px;
+  color: var(--text-muted);
+  vertical-align: middle;
+}
+
+/* The element that keeps Tab inside the dialog takes no box of its own. */
+.event-form-dialog {
+  display: contents;
+}
+
+/* Where: the kind of place under its words, laid out as a Field is. */
+.event-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  font-size: var(--text-ui);
+  color: var(--text-muted);
+}
+
+.event-form-legend {
+  /* The legend's own gap below it, which a fieldset does not take from
+     flex. */
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.event-add-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.event-add-end svg {
+  width: 14px;
+  height: 14px;
+}
+
+.event-remove-end {
+  padding: 2px;
+}
+
+.event-form-no-rooms {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.event-form-audience {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--text-sm);
+}
+
+.event-form-audience svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  /* off-scale: centres the glyph on the first line of the words */
+  margin-top: 2px;
+}
+
+.event-form-failure {
+  font-size: var(--text-ui);
+}
+
+/* ---- A card in brief ---- */
+
+.event-preview {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.event-preview > svg {
+  flex: none;
+  align-self: center;
+  color: var(--text-muted);
+}
