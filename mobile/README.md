@@ -144,19 +144,6 @@ import a screen; the screens themselves live in `src/screens`, so
     show. It asks again when the server's socket next says Ready (or
     at once, when a Ready came while the failed question was out), and
     the gate takes the screens' place then if it must.
-- Past the terms gate, a server that requires an email address holds an
-  account without a confirmed one: `EmailGated`
-  (`src/email/EmailGated.tsx`) reads GetMe's `email_required` from the
-  terms gate's answer and puts the email step (`src/screens/EmailGate`)
-  in place of the stack, in the terms gate's look: Send link, then
-  "Check your email" with Resend and Use a different address
-  (`api/accountEmail.ts`), and Sign out of that server. Coming back to
-  the app asks GetMe again, so an address confirmed in the browser lets
-  the person in. Any call refused with `Stoop-Email: required`
-  (`api/emailHeld.ts`, on every signed-in client) asks again too. A
-  sign-in older than five minutes can't change the address, and mobile
-  has no confirm-in-place: the step then offers Sign in again, which
-  opens the server's sign-in; the new sign-in replaces the session.
 
   Everything the layout starts is under it, so none of it runs before
   the terms are accepted: the activity feed (`ActivityProvider`),
@@ -171,6 +158,19 @@ import a screen; the screens themselves live in `src/screens`, so
   the system's back leaves the app from the gate, as from an app's
   first screen, and never uncovers the server. A server older than
   `AcceptTerms` would show the gate and refuse Accept.
+- Past the terms gate, a server that requires an email address holds an
+  account without a confirmed one: `EmailGated`
+  (`src/email/EmailGated.tsx`) reads GetMe's `email_required` from the
+  terms gate's answer and puts the email step (`src/screens/EmailGate`)
+  in place of the stack, in the terms gate's look: Send link, then
+  "Check your email" with Resend and Use a different address
+  (`api/accountEmail.ts`), and Sign out of that server. Coming back to
+  the app asks GetMe again, so an address confirmed in the browser lets
+  the person in. Any call refused with `Stoop-Email: required`
+  (`api/emailHeld.ts`, on every signed-in client) asks again too. A
+  sign-in older than five minutes can't change the address, and mobile
+  has no confirm-in-place: the step then offers Sign in again, which
+  opens the server's sign-in; the new sign-in replaces the session.
 - A server (`src/app/s/[id]/_layout.tsx`) is a stack with its tabs at
   the bottom, in the `(tabs)` group, so the URLs don't name it. The
   Spaces tab is one screen (`src/screens/Spaces`), in a stack of its own
