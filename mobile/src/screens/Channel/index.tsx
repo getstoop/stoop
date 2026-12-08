@@ -3,6 +3,7 @@ import { headerBeginning, headerPlace, NO_ROOMS } from "@stoop/core/channelHeade
 import { dmIsNotes } from "@stoop/core/dms";
 import { channelItems } from "@stoop/core/channelLog";
 import type { CommandName } from "@stoop/core/commands";
+import { eventPermissions as editPermissions } from "@stoop/core/eventEdit";
 import { type GroupedRow, groupedRows } from "@stoop/core/grouping";
 import { withoutHiddenSystemRows } from "@stoop/core/systemMessages";
 import {
@@ -23,6 +24,7 @@ import {
   takesAnswers,
 } from "@stoop/core/scheduledEvents";
 import type { TimePollRequest } from "@stoop/core/timePollForm";
+import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { useIsFocused, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -83,6 +85,7 @@ import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
 import { useConversationMenu } from "./useConversationMenu";
 import { useEventActions } from "./useEventActions";
+import { useEventForm } from "./useEventForm";
 import { useFlash } from "./useFlash";
 import { useFollowSend } from "./useFollowSend";
 import { useLanding } from "./useLanding";
@@ -487,6 +490,12 @@ export default function Channel({
     (text: string) => setRemindFor({ channelId, text, ...placeRef.current }),
     [channelId],
   );
+  const pollPosted = useCallback(() => {
+    if (engine.current().log.channel.hasNewer) void engine.jumpToLatest();
+    else followSend();
+  }, [engine, followSend]);
+  // The event's form, to create one or edit one (useEventForm).
+  const eventForm = useEventForm({ channelId, engine, header, menuOpen: !!menuFor, onPosted: pollPosted, notify });
   // The reminder just set here, for its notice and Undo, which go when
   // the screen shows another channel.
   const [reminderSet, setReminderSet] = useState<(ShownReminder & { channelId: string }) | null>(null);
@@ -498,7 +507,13 @@ export default function Channel({
   // the command is then dropped rather than opened over that.
   const elsewhere = useRef(false);
   elsewhere.current =
-    !focused || !!menuFor || !!pollFor || !!remindFor || !!polls.votesMessage || !!viewer.viewing;
+    !focused ||
+    !!menuFor ||
+    !!pollFor ||
+    !!remindFor ||
+    eventForm.shown ||
+    !!polls.votesMessage ||
+    !!viewer.viewing;
   const openCommand = useCallback(
     (command: CommandName, text: string) => {
       if (elsewhere.current) return;
@@ -509,12 +524,15 @@ export default function Channel({
         case "when":
           openPollForm(text, true);
           break;
+        case "event":
+          eventForm.openNew(text);
+          break;
         case "remind":
           openReminderForm(text);
           break;
       }
     },
-    [openPollForm, openReminderForm],
+    [openPollForm, openReminderForm, eventForm.openNew],
   );
   const closePollForm = useCallback(() => setPollFor(null), []);
   const postPoll = useCallback(
@@ -531,10 +549,6 @@ export default function Channel({
     },
     [pollFor],
   );
-  const pollPosted = useCallback(() => {
-    if (engine.current().log.channel.hasNewer) void engine.jumpToLatest();
-    else followSend();
-  }, [engine, followSend]);
   const pollRefusedLate = useCallback(
     (err: unknown) => {
       if (alive.current) notify("Couldn't post the poll", errorText(err));
@@ -549,7 +563,7 @@ export default function Channel({
   const onTop = useRef(focused);
   onTop.current = focused;
   const covered = useRef(false);
-  covered.current = !!menuFor || !!pollFor || !!polls.votesMessage || !!viewer.viewing;
+  covered.current = !!menuFor || !!pollFor || eventForm.shown || !!polls.votesMessage || !!viewer.viewing;
   const remindOpen = useRef(remindFor);
   remindOpen.current = remindFor;
   const seen = (from: object) =>
@@ -740,6 +754,10 @@ export default function Channel({
     : undefined;
   const eventMay = menuMessage
     ? eventPermissions({ message: menuMessage, myUserId, canModerate: moderates, canPin: pins, now: new Date() })
+    : undefined;
+  // Edit and Cancel, as the server allows them (core/eventEdit).
+  const eventEdits = menuMessage
+    ? editPermissions({ message: menuMessage, myUserId, canModerate: moderates, now: new Date() })
     : undefined;
   const menuEvent = menuMessage && scheduledEventOf(menuMessage);
   // Report message on someone else's message, poll or event in a space, as web
@@ -940,6 +958,7 @@ export default function Channel({
               ref={actions.composer}
               key={channelId}
               place={headerPlace(header)}
+              textChannel={!!space && channel.kind === ChannelKind.TEXT}
               onCommand={openCommand}
               mentionNames={mentionNames}
               origin={server.origin}
@@ -999,6 +1018,8 @@ export default function Channel({
                 : undefined
             }
             onPin={eventMay.pin ? () => actions.togglePin(menuMessage) : undefined}
+            onEdit={eventEdits?.edit ? () => eventForm.editAfterMenu(menuMessage) : undefined}
+            onCancel={eventEdits?.cancel ? () => events.cancelEvent(menuMessage) : undefined}
             onDelete={eventMay.delete ? () => events.deleteEvent(menuMessage) : undefined}
             onHide={hide}
             report={report}
@@ -1081,6 +1102,7 @@ export default function Channel({
           onClose={closePollForm}
         />
       )}
+      {eventForm.form}
       {remindFor && (
         <ReminderForm
           key={remindFor.channelId}

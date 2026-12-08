@@ -18,7 +18,7 @@ import { pressEventAnswer } from "./pendingAnswers";
 // messaging.md → Events): Going and Can't go (pendingAnswers), Join,
 // which opens the voice room as its row on the Spaces tab does, a link
 // or an in-person place opened outside the app, Add to calendar, and
-// Delete event from the card's menu. What fails is said in a line over
+// Cancel event and Delete event from the card's menu. What fails is said in a line over
 // the composer (`notify`), the card left as the server has it.
 export function useEventActions({
   server,
@@ -34,11 +34,11 @@ export function useEventActions({
   myUserId: string | undefined;
   rooms: VoiceRooms;
   voiceOn: boolean;
-  engine: Pick<ChannelEngine, "respond" | "remove">;
+  engine: Pick<ChannelEngine, "respond" | "remove" | "cancelEvent">;
   notify: (title: string, body?: string) => void;
 }) {
   const router = useRouter();
-  const { respond, remove } = engine;
+  const { respond, remove, cancelEvent: cancel } = engine;
 
   const answer = useCallback(
     (message: Message, pressed: EventResponse) => {
@@ -89,7 +89,15 @@ export function useEventActions({
     [remove, notify],
   );
 
-  return { answer, join, openLink, openAddress, calendar, deleteEvent };
+  // The card stays, marked cancelled, and the people going are told.
+  const cancelEvent = useCallback(
+    (message: Message) => {
+      cancel(message).catch((err) => notify("Couldn't cancel the event", answerRefusal(err)));
+    },
+    [cancel, notify],
+  );
+
+  return { answer, join, openLink, openAddress, calendar, cancelEvent, deleteEvent };
 }
 
 // A server added before it carried events is not checked again, and

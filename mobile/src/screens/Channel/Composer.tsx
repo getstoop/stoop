@@ -101,8 +101,9 @@ import { type RecorderProblem, useVoiceRecorder } from "./useVoiceRecorder";
 // send puts its files back with the draft, ahead of any picked since.
 // Where the screen opens command forms (`onCommand`, below), the sheet
 // has the ones offered here under its sources (Poll, Find a time and Reminder in a
-// channel or a conversation, none in a thread), each handing over to
-// the screen once the sheet has gone, with no words.
+// channel or a conversation, Event too in a space's text channel, none in
+// a thread), each handing over to the screen once the sheet has gone,
+// with no words.
 //
 // The microphone in the card's buttons records a voice clip
 // (useVoiceRecorder): once the microphone is open the keyboard goes and
@@ -217,6 +218,9 @@ export default forwardRef<
     token: string;
     // A thread's composer, with Also send to the channel.
     inThread?: boolean;
+    // A space's text channel: not a conversation, nor a voice room's
+    // chat. Only there is an event offered (core/commands).
+    textChannel?: boolean;
     // A command picked or sent, or its form picked in the attach sheet:
     // the screen opens its form, starting with the words typed after the
     // name (core/commands). None, no commands and no forms.
@@ -259,6 +263,7 @@ export default forwardRef<
     origin,
     token,
     inThread = false,
+    textChannel = false,
     onCommand,
     draftAddress,
     onRestoreQuote,
@@ -364,9 +369,8 @@ export default forwardRef<
       mention ? input.current?.insertMention(count, mention, text) : input.current?.replaceBeforeCaret(count, text),
   });
   // Where this composer is, for the commands it offers; none where the
-  // screen opens no forms, and none in an edit. No event either: this app
-  // has no form for one yet, so the place is never a space's text channel.
-  const commandPlace = { thread: inThread, canPost: true, spaceTextChannel: false, opens: MOBILE_FORMS };
+  // screen opens no forms, and none in an edit.
+  const commandPlace = { thread: inThread, canPost: true, spaceTextChannel: textChannel, opens: MOBILE_FORMS };
   const commandsOn = !!onCommand && !editing;
   const commandList = useCommandQuery({
     draft,
@@ -1263,4 +1267,4 @@ function makeStyles(theme: Theme) {
 }
 
 // The commands this composer has a form for (core/commands opens).
-const MOBILE_FORMS: readonly CommandName[] = ["poll", "when", "remind"];
+const MOBILE_FORMS: readonly CommandName[] = ["poll", "when", "event", "remind"];

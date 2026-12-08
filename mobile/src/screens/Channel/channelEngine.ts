@@ -1,6 +1,8 @@
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UploadedFile } from "@stoop/core/attachments";
+import type { EventUpdate } from "@stoop/core/eventEdit";
+import type { EventRequest } from "@stoop/core/eventForm";
 import { changesMentionNames } from "@stoop/core/channelHeader";
 import {
   type ChannelLog,
@@ -21,7 +23,7 @@ import type { EventResponse, Message } from "@stoop/gen/stoop/chat/v1/message_pb
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { AppState } from "react-native";
 import { setChannelMuted } from "../../api/channels";
-import { setEventResponse } from "../../api/events";
+import * as events from "../../api/events";
 import { cancelUpload, type LocalFile, type UploadOptions, uploadAttachment } from "../../api/files";
 import {
   ChannelGone,
@@ -1028,7 +1030,48 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       const mine = life;
       let answer: Message | undefined;
       try {
-        answer = await setEventResponse(server.origin, state.token, message.id, response);
+        answer = await events.setEventResponse(server.origin, state.token, message.id, response);
+      } catch (err) {
+        if (mine.ended) return;
+        if (ended(err)) dispatch({ type: "failed", outcome: "ended" });
+        throw err;
+      }
+      if (answer && !mine.ended) dispatch({ type: "sent", message: answer });
+    },
+
+    // The reader's own event (core/eventForm eventRequest), as their own
+    // poll is (posted, above). The request's channel is this log's.
+    createEvent(request: Omit<EventRequest, "channelId">) {
+      return posted(() => events.createEvent(server.origin, state.token, { ...request, channelId }));
+    },
+
+    // The reader's edit of their own event (core/eventEdit eventUpdate):
+    // nothing is written to the held row before the server answers, and
+    // the answer, the card as it now stands, is merged like a send's; a
+    // change line, when the time or place changed, arrives as its own
+    // message_created. A refusal is thrown for the form to show, as a
+    // create's is.
+    async updateEvent(update: EventUpdate) {
+      const mine = life;
+      let answer: Message | undefined;
+      try {
+        answer = await events.updateEvent(server.origin, state.token, update);
+      } catch (err) {
+        if (!mine.ended && ended(err)) dispatch({ type: "failed", outcome: "ended" });
+        throw err;
+      }
+      if (answer && !mine.ended) dispatch({ type: "sent", message: answer });
+    },
+
+    // Cancels an event, confirmed already, the way a poll is closed: the
+    // answer is the cancelled card, merged like a send's; the line saying
+    // so arrives as its own message_created. A refusal is the caller's to
+    // show, and nothing once the log has gone.
+    async cancelEvent(message: Message) {
+      const mine = life;
+      let answer: Message | undefined;
+      try {
+        answer = await events.cancelEvent(server.origin, state.token, message.id);
       } catch (err) {
         if (mine.ended) return;
         if (ended(err)) dispatch({ type: "failed", outcome: "ended" });
