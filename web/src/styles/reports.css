@@ -1,5 +1,6 @@
 /* ---- Content reports: the dialog that reports a message
-   (routes/Channel/ReportMessageModal.tsx). ---- */
+   (routes/Channel/ReportMessageModal.tsx) and a person
+   (components/UserReportModal.tsx). ---- */
 
 /* The message as it is reported: a card cut into the dialog, the author's
    avatar beside their name and time, the words under them. */
@@ -24,6 +25,18 @@
   align-items: baseline;
   gap: 8px;
   min-width: 0;
+}
+
+/* The person as they are reported: name over @username. */
+.report-person {
+  row-gap: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-person .report-quote-meta {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
 }
 
 /* A long message shows its first lines; the moderators get all of it. */

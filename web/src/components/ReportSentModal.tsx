@@ -1,30 +1,30 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { setBlocked } from "../../api/blocks";
-import { errorText } from "../../api/errors";
-import { CheckIcon } from "../../components/Icons";
-import { Modal } from "../../components/Modal";
+import { setBlocked } from "../api/blocks";
+import { errorText } from "../api/errors";
 import {
   BLOCK_OFFER_BODY,
   blockOfferAction,
   blockOfferTitle,
-  reportSentAudience,
-} from "../../core/reports";
-import { notice } from "../../stores/dialogs";
+} from "../core/reports";
+import { notice } from "../stores/dialogs";
+import { CheckIcon } from "./Icons";
+import { Modal } from "./Modal";
 
 // What the report dialog becomes once the report is in: it says so and
-// offers a block of the message's author. Block acts at once and closes
+// offers a block of the one reported. Block acts at once and closes
 // the dialog; a refusal is said here and the offer stays. Done, Escape,
 // the close button and the scrim just close.
 export function ReportSentModal({
   authorId,
   authorName,
-  spaceName,
+  audience,
   onClose,
 }: {
   authorId: string;
   authorName: string;
-  spaceName: string;
+  // Who will see the report, as its kind words it.
+  audience: string;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -89,7 +89,7 @@ export function ReportSentModal({
       }
     >
       <div className="report-sent">
-        <p className="muted">{reportSentAudience(spaceName, authorName)}</p>
+        <p className="muted">{audience}</p>
         <hr />
         <p>{blockOfferTitle(authorName)}</p>
         <p className="muted">{BLOCK_OFFER_BODY}</p>
