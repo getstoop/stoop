@@ -83,3 +83,79 @@ message MessageReport {
   // When the case opened.
   google.protobuf.Timestamp created_at = 15;
 }
+
+// UserReportStatus is where a case about a person stands.
+enum UserReportStatus {
+  USER_REPORT_STATUS_UNSPECIFIED = 0;
+  USER_REPORT_STATUS_OPEN = 1;
+  // Closed: a server admin deactivated the account through the report.
+  USER_REPORT_STATUS_DEACTIVATED = 2;
+  // Closed: a server admin dismissed the report and the account stayed.
+  USER_REPORT_STATUS_DISMISSED = 3;
+}
+
+// UserReportOutcome is what a server admin does with an open case about
+// a person.
+enum UserReportOutcome {
+  USER_REPORT_OUTCOME_UNSPECIFIED = 0;
+  // Deactivate the account, as the Accounts page would, then close the
+  // case.
+  USER_REPORT_OUTCOME_DEACTIVATE = 1;
+  // Close the case and leave the account.
+  USER_REPORT_OUTCOME_DISMISS = 2;
+}
+
+// UserReportFiling is one person's report of another person.
+message UserReportFiling {
+  MessageAuthor reporter = 1;
+  ReportReason reason = 2;
+  // What they added, at most 500 characters; may be empty.
+  string note = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// UserReportSubject is the reported person, as a server admin reviewing
+// the case needs to see them.
+message UserReportSubject {
+  string id = 1;
+  string username = 2;
+  string display_name = 3;
+  // Their current avatar (served at /files/{id}), if any.
+  string avatar_file_id = 4;
+  // When the account was made: member of this server since.
+  google.protobuf.Timestamp created_at = 5;
+  // They own the server; deactivation is refused for the owner.
+  bool owner = 6;
+  // They are a server admin.
+  bool admin = 7;
+  // The account is deactivated now, through this case or otherwise (the
+  // Accounts page). A case stays open when the account is deactivated
+  // elsewhere.
+  bool deactivated = 8;
+}
+
+// UserReport is one case: a reported person and everyone who reported
+// them. Only server admins (instance.users.manage) are sent one, and
+// never one about themselves.
+message UserReport {
+  string id = 1;
+  // Who was reported.
+  UserReportSubject subject = 2;
+  UserReportStatus status = 3;
+  // Oldest first. Empty when every reporter's account is gone.
+  repeated UserReportFiling filings = 4;
+  // Who closed the case and when; unset while it is open.
+  MessageAuthor closed_by = 5;
+  google.protobuf.Timestamp closed_at = 6;
+  // When the case opened.
+  google.protobuf.Timestamp created_at = 7;
+  // Earlier cases about the same person (opened before this one) that
+  // closed in the last 90 days, by outcome.
+  int32 earlier_deactivated_count = 8;
+  int32 earlier_dismissed_count = 9;
+  // The person's messages reported in the last 90 days (one per case,
+  // across every space), by where each case stands now.
+  int32 reported_messages_removed_count = 10;
+  int32 reported_messages_dismissed_count = 11;
+  int32 reported_messages_open_count = 12;
+}

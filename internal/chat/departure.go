@@ -17,7 +17,8 @@ import (
 // every space, and the spaces left are returned for AnnounceDeparture.
 // Conversations are left as they are: a deleted person's messages stay,
 // and so does the other side's view of them. The reports they filed are
-// deleted; the cases stay (reports.go).
+// deleted; the cases stay (reports.go). The cases about them, as a
+// person reported to the server's admins, are deleted (user_reports.go).
 func (s *Service) RemovePerson(ctx context.Context, userID, fallbackOwnerID string) ([]string, error) {
 	owned, err := s.q.ListOwnedSpaceIDs(ctx, userID)
 	if err != nil {
@@ -62,6 +63,23 @@ func (s *Service) RemovePerson(ctx context.Context, userID, fallbackOwnerID stri
 	if err := s.q.DeleteMessageReportFilingsBy(ctx, userID); err != nil {
 		s.AnnounceDeparture(ctx, userID, spaces)
 		return nil, fmt.Errorf("delete report filings: %w", err)
+	}
+	// The same for reports of people, and the cases about them go too: a
+	// deleted account is beyond an admin's review (user_reports.go).
+	subjects, err := s.q.DeleteUserReportFilingsBy(ctx, userID)
+	if err != nil {
+		s.AnnounceDeparture(ctx, userID, spaces)
+		return nil, fmt.Errorf("delete person report filings: %w", err)
+	}
+	removed, err := s.q.DeleteUserReportsAbout(ctx, userID)
+	if err != nil {
+		s.AnnounceDeparture(ctx, userID, spaces)
+		return nil, fmt.Errorf("delete reports about them: %w", err)
+	}
+	// The admins' queue changed, less for the people those cases are
+	// about and for the person going.
+	if removed > 0 || len(subjects) > 0 {
+		s.publishUserReportsChanged(ctx, append(subjects, userID)...)
 	}
 	return spaces, nil
 }

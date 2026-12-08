@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
+	"github.com/getstoop/stoop/internal/chat"
 )
 
 const day = 24 * time.Hour
@@ -45,7 +46,7 @@ func TestSweepReports(t *testing.T) {
 		return count
 	}
 
-	if swept, err := fixture.svc.SweepReports(ctx, time.Now().Add(89*day)); err != nil || swept != 0 {
+	if swept, err := fixture.svc.SweepReports(ctx, time.Now().Add(89*day)); err != nil || swept != (chat.SweptReports{}) {
 		t.Fatalf("sweep at 89 days: %d %v, want nothing", swept, err)
 	}
 	if closed := fixture.list(fixture.owner, true); len(closed) != 2 || filings() != 6 {
@@ -53,7 +54,7 @@ func TestSweepReports(t *testing.T) {
 	}
 
 	swept, err := fixture.svc.SweepReports(ctx, time.Now().Add(91*day))
-	if err != nil || swept != 2 {
+	if err != nil || swept.MessageReports != 2 {
 		t.Fatalf("sweep at 91 days: %d %v, want 2", swept, err)
 	}
 	if closed := fixture.list(fixture.owner, true); len(closed) != 0 {
@@ -68,7 +69,7 @@ func TestSweepReports(t *testing.T) {
 	}
 
 	// However long it waits, an open case stays.
-	if swept, err := fixture.svc.SweepReports(ctx, time.Now().Add(3650*day)); err != nil || swept != 0 {
+	if swept, err := fixture.svc.SweepReports(ctx, time.Now().Add(3650*day)); err != nil || swept != (chat.SweptReports{}) {
 		t.Errorf("sweep in ten years: %d %v, want nothing", swept, err)
 	}
 	if open := fixture.list(fixture.owner, false); len(open) != 1 {

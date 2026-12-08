@@ -240,8 +240,9 @@ from nothing else: they go on hearing and publishing until they hang up.
 Ending a call therefore has to be said out loud, to the SFU, on every path
 that ends a right to be in one — `KickMember`, `BanMember`, `LeaveSpace`,
 `DeleteChannel`, `DeleteSpace`, the departure at account deletion, and an
-admin deactivating an account (auth's `VoiceEviction` port, which chat
-implements). Chat does that through
+admin deactivating an account, from the Accounts page or through a
+[report of the person](messaging.md#person-reports) (auth's
+`VoiceEviction` port, which chat implements). Chat does that through
 `chat.VoiceRooms`, a port backed by `internal/voice` and wired in
 `internal/app`, so the direction of the dependency matches every other pair
 of modules and neither imports the other.

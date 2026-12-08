@@ -216,6 +216,14 @@ const (
 	// ChatServiceResolveMessageReportProcedure is the fully-qualified name of the ChatService's
 	// ResolveMessageReport RPC.
 	ChatServiceResolveMessageReportProcedure = "/stoop.chat.v1.ChatService/ResolveMessageReport"
+	// ChatServiceReportUserProcedure is the fully-qualified name of the ChatService's ReportUser RPC.
+	ChatServiceReportUserProcedure = "/stoop.chat.v1.ChatService/ReportUser"
+	// ChatServiceListUserReportsProcedure is the fully-qualified name of the ChatService's
+	// ListUserReports RPC.
+	ChatServiceListUserReportsProcedure = "/stoop.chat.v1.ChatService/ListUserReports"
+	// ChatServiceResolveUserReportProcedure is the fully-qualified name of the ChatService's
+	// ResolveUserReport RPC.
+	ChatServiceResolveUserReportProcedure = "/stoop.chat.v1.ChatService/ResolveUserReport"
 )
 
 // ChatServiceClient is a client for the stoop.chat.v1.ChatService service.
@@ -461,6 +469,32 @@ type ChatServiceClient interface {
 	// own message, the case is not found. Closing a closed case succeeds
 	// and changes nothing.
 	ResolveMessageReport(context.Context, *connect.Request[v1.ResolveMessageReportRequest]) (*connect.Response[v1.ResolveMessageReportResponse], error)
+	// ReportUser reports a person to the server's admins, with a reason
+	// and an optional note. Any signed-in person may report anyone whose
+	// profile they can open; blocks and shared spaces do not matter.
+	// Refused for the caller themselves and for a bot; an unknown or
+	// deleted account is not found. Reporting an account that is already
+	// deactivated succeeds and records nothing. Reporting the same person
+	// again while their case is open succeeds and changes nothing, and the
+	// answer never says whether anyone else reported them. Shares
+	// ReportMessage's limit: at most 10 reports an hour per person across
+	// both kinds.
+	ReportUser(context.Context, *connect.Request[v1.ReportUserRequest]) (*connect.Response[v1.ReportUserResponse], error)
+	// ListUserReports is the server's cases about people, open (newest
+	// opened first) or closed (newest closed first). Requires instance.users.manage. Cases about the
+	// caller are left out.
+	ListUserReports(context.Context, *connect.Request[v1.ListUserReportsRequest]) (*connect.Response[v1.ListUserReportsResponse], error)
+	// ResolveUserReport closes a case: deactivate deactivates the account
+	// first, as SetUserActive would, with the same refusals (the owner,
+	// the last active admin, the caller), and leaves the case open when
+	// refused; dismiss leaves the account. Requires instance.users.manage;
+	// without it, and for a case about the caller, the case is not found.
+	// An admin may resolve a case they filed. A case already closed is
+	// answered by how it closed: the same outcome succeeds and changes
+	// nothing; the other fails with FAILED_PRECONDITION (another admin
+	// closed it first) and changes nothing, so a stale deactivate never
+	// deactivates anyone.
+	ResolveUserReport(context.Context, *connect.Request[v1.ResolveUserReportRequest]) (*connect.Response[v1.ResolveUserReportResponse], error)
 }
 
 // NewChatServiceClient constructs a client for the stoop.chat.v1.ChatService service. By default,
@@ -894,6 +928,24 @@ func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(chatServiceMethods.ByName("ResolveMessageReport")),
 			connect.WithClientOptions(opts...),
 		),
+		reportUser: connect.NewClient[v1.ReportUserRequest, v1.ReportUserResponse](
+			httpClient,
+			baseURL+ChatServiceReportUserProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("ReportUser")),
+			connect.WithClientOptions(opts...),
+		),
+		listUserReports: connect.NewClient[v1.ListUserReportsRequest, v1.ListUserReportsResponse](
+			httpClient,
+			baseURL+ChatServiceListUserReportsProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("ListUserReports")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveUserReport: connect.NewClient[v1.ResolveUserReportRequest, v1.ResolveUserReportResponse](
+			httpClient,
+			baseURL+ChatServiceResolveUserReportProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("ResolveUserReport")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -969,6 +1021,9 @@ type chatServiceClient struct {
 	reportMessage               *connect.Client[v1.ReportMessageRequest, v1.ReportMessageResponse]
 	listMessageReports          *connect.Client[v1.ListMessageReportsRequest, v1.ListMessageReportsResponse]
 	resolveMessageReport        *connect.Client[v1.ResolveMessageReportRequest, v1.ResolveMessageReportResponse]
+	reportUser                  *connect.Client[v1.ReportUserRequest, v1.ReportUserResponse]
+	listUserReports             *connect.Client[v1.ListUserReportsRequest, v1.ListUserReportsResponse]
+	resolveUserReport           *connect.Client[v1.ResolveUserReportRequest, v1.ResolveUserReportResponse]
 }
 
 // CreateSpace calls stoop.chat.v1.ChatService.CreateSpace.
@@ -1321,6 +1376,21 @@ func (c *chatServiceClient) ResolveMessageReport(ctx context.Context, req *conne
 	return c.resolveMessageReport.CallUnary(ctx, req)
 }
 
+// ReportUser calls stoop.chat.v1.ChatService.ReportUser.
+func (c *chatServiceClient) ReportUser(ctx context.Context, req *connect.Request[v1.ReportUserRequest]) (*connect.Response[v1.ReportUserResponse], error) {
+	return c.reportUser.CallUnary(ctx, req)
+}
+
+// ListUserReports calls stoop.chat.v1.ChatService.ListUserReports.
+func (c *chatServiceClient) ListUserReports(ctx context.Context, req *connect.Request[v1.ListUserReportsRequest]) (*connect.Response[v1.ListUserReportsResponse], error) {
+	return c.listUserReports.CallUnary(ctx, req)
+}
+
+// ResolveUserReport calls stoop.chat.v1.ChatService.ResolveUserReport.
+func (c *chatServiceClient) ResolveUserReport(ctx context.Context, req *connect.Request[v1.ResolveUserReportRequest]) (*connect.Response[v1.ResolveUserReportResponse], error) {
+	return c.resolveUserReport.CallUnary(ctx, req)
+}
+
 // ChatServiceHandler is an implementation of the stoop.chat.v1.ChatService service.
 type ChatServiceHandler interface {
 	CreateSpace(context.Context, *connect.Request[v1.CreateSpaceRequest]) (*connect.Response[v1.CreateSpaceResponse], error)
@@ -1564,6 +1634,32 @@ type ChatServiceHandler interface {
 	// own message, the case is not found. Closing a closed case succeeds
 	// and changes nothing.
 	ResolveMessageReport(context.Context, *connect.Request[v1.ResolveMessageReportRequest]) (*connect.Response[v1.ResolveMessageReportResponse], error)
+	// ReportUser reports a person to the server's admins, with a reason
+	// and an optional note. Any signed-in person may report anyone whose
+	// profile they can open; blocks and shared spaces do not matter.
+	// Refused for the caller themselves and for a bot; an unknown or
+	// deleted account is not found. Reporting an account that is already
+	// deactivated succeeds and records nothing. Reporting the same person
+	// again while their case is open succeeds and changes nothing, and the
+	// answer never says whether anyone else reported them. Shares
+	// ReportMessage's limit: at most 10 reports an hour per person across
+	// both kinds.
+	ReportUser(context.Context, *connect.Request[v1.ReportUserRequest]) (*connect.Response[v1.ReportUserResponse], error)
+	// ListUserReports is the server's cases about people, open (newest
+	// opened first) or closed (newest closed first). Requires instance.users.manage. Cases about the
+	// caller are left out.
+	ListUserReports(context.Context, *connect.Request[v1.ListUserReportsRequest]) (*connect.Response[v1.ListUserReportsResponse], error)
+	// ResolveUserReport closes a case: deactivate deactivates the account
+	// first, as SetUserActive would, with the same refusals (the owner,
+	// the last active admin, the caller), and leaves the case open when
+	// refused; dismiss leaves the account. Requires instance.users.manage;
+	// without it, and for a case about the caller, the case is not found.
+	// An admin may resolve a case they filed. A case already closed is
+	// answered by how it closed: the same outcome succeeds and changes
+	// nothing; the other fails with FAILED_PRECONDITION (another admin
+	// closed it first) and changes nothing, so a stale deactivate never
+	// deactivates anyone.
+	ResolveUserReport(context.Context, *connect.Request[v1.ResolveUserReportRequest]) (*connect.Response[v1.ResolveUserReportResponse], error)
 }
 
 // NewChatServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -1993,6 +2089,24 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(chatServiceMethods.ByName("ResolveMessageReport")),
 		connect.WithHandlerOptions(opts...),
 	)
+	chatServiceReportUserHandler := connect.NewUnaryHandler(
+		ChatServiceReportUserProcedure,
+		svc.ReportUser,
+		connect.WithSchema(chatServiceMethods.ByName("ReportUser")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chatServiceListUserReportsHandler := connect.NewUnaryHandler(
+		ChatServiceListUserReportsProcedure,
+		svc.ListUserReports,
+		connect.WithSchema(chatServiceMethods.ByName("ListUserReports")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chatServiceResolveUserReportHandler := connect.NewUnaryHandler(
+		ChatServiceResolveUserReportProcedure,
+		svc.ResolveUserReport,
+		connect.WithSchema(chatServiceMethods.ByName("ResolveUserReport")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/stoop.chat.v1.ChatService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ChatServiceCreateSpaceProcedure:
@@ -2135,6 +2249,12 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 			chatServiceListMessageReportsHandler.ServeHTTP(w, r)
 		case ChatServiceResolveMessageReportProcedure:
 			chatServiceResolveMessageReportHandler.ServeHTTP(w, r)
+		case ChatServiceReportUserProcedure:
+			chatServiceReportUserHandler.ServeHTTP(w, r)
+		case ChatServiceListUserReportsProcedure:
+			chatServiceListUserReportsHandler.ServeHTTP(w, r)
+		case ChatServiceResolveUserReportProcedure:
+			chatServiceResolveUserReportHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2422,4 +2542,16 @@ func (UnimplementedChatServiceHandler) ListMessageReports(context.Context, *conn
 
 func (UnimplementedChatServiceHandler) ResolveMessageReport(context.Context, *connect.Request[v1.ResolveMessageReportRequest]) (*connect.Response[v1.ResolveMessageReportResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.ResolveMessageReport is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) ReportUser(context.Context, *connect.Request[v1.ReportUserRequest]) (*connect.Response[v1.ReportUserResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.ReportUser is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) ListUserReports(context.Context, *connect.Request[v1.ListUserReportsRequest]) (*connect.Response[v1.ListUserReportsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.ListUserReports is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) ResolveUserReport(context.Context, *connect.Request[v1.ResolveUserReportRequest]) (*connect.Response[v1.ResolveUserReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.ResolveUserReport is not implemented"))
 }

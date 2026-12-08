@@ -217,6 +217,12 @@ var procedures = map[string]authctx.Rule{
 	chatv1connect.ChatServiceListMessageReportsProcedure:   needs(authctx.MessagesModerate),
 	chatv1connect.ChatServiceResolveMessageReportProcedure: needs(authctx.MessagesModerate),
 
+	// Reporting a person is open to any signed-in person, as blocking is;
+	// the cases go to the server's admins.
+	chatv1connect.ChatServiceReportUserProcedure:        needs(authctx.PreferencesManage),
+	chatv1connect.ChatServiceListUserReportsProcedure:   needs(authctx.InstanceUsersManage),
+	chatv1connect.ChatServiceResolveUserReportProcedure: needs(authctx.InstanceUsersManage),
+
 	chatv1connect.ChatServiceListActivityProcedure:     needs(authctx.ActivityRead),
 	chatv1connect.ChatServiceMarkActivityReadProcedure: needs(authctx.ActivityRead),
 }

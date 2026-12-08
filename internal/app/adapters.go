@@ -38,6 +38,7 @@ func (d userDirectory) GetUsers(ctx context.Context, ids []string) ([]chat.UserR
 			ID: user.ID, Username: user.Username, DisplayName: user.DisplayName,
 			InstanceAdmin: user.Role == authctx.RoleAdmin, Kind: user.Kind, AvatarFileID: user.AvatarFileID,
 			Deleted: user.Deleted, Deactivated: user.Deactivated,
+			Owner: user.IsOwner, CreatedAt: user.CreatedAt,
 		}
 	}
 	return records, nil
@@ -52,6 +53,28 @@ func (d userDirectory) DisplayName(ctx context.Context, userID string) (string, 
 		return "", fmt.Errorf("user %s not found", userID)
 	}
 	return users[0].DisplayName, nil
+}
+
+// userReportAccounts adapts auth's admin list and account deactivation
+// onto chat's ports for reports of a person.
+type userReportAccounts struct{ auth *auth.Service }
+
+func (a userReportAccounts) ActiveAdminIDs(ctx context.Context) ([]string, error) {
+	admins, err := a.auth.ListAdmins(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(admins))
+	for index, admin := range admins {
+		ids[index] = admin.ID
+	}
+	return ids, nil
+}
+
+// DeactivateAccount is the Accounts page's deactivation, with its
+// refusals (the owner, the last active admin), made safe to retry.
+func (a userReportAccounts) DeactivateAccount(ctx context.Context, userID string) error {
+	return a.auth.EnsureDeactivated(ctx, userID)
 }
 
 // userAdmin adapts auth's account administration onto instance's port.

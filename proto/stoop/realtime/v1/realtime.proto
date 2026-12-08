@@ -59,6 +59,7 @@ message ServerEvent {
     ChannelMemberChanged channel_member_left = 38;
     GroupsChanged groups_changed = 39;
     ReportsChanged reports_changed = 40;
+    UserReportsChanged user_reports_changed = 41;
   }
 }
 
@@ -379,6 +380,13 @@ message GroupsChanged {
 message ReportsChanged {
   string space_id = 1;
 }
+
+// UserReportsChanged is delivered on the personal topic of each active
+// server admin (instance.users.manage) when a report of a person opens a
+// case, gains another person's report, or closes. The reported person is
+// not sent it, admin or not. It carries nothing: clients refetch
+// ListUserReports if they are showing it.
+message UserReportsChanged {}
 
 // SpaceDeleted is broadcast to the space; the gateway drops every
 // connection's subscription to it.
