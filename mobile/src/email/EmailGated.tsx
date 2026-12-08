@@ -1,30 +1,32 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, StyleSheet, View } from "react-native";
 import { onEmailHeld } from "../api/emailHeld";
-import { loadSignedInMe, type SignedInMe } from "../api/me";
+import { loadSignedInMe, nextQuestion, type Stamped } from "../api/me";
 import { useServerEvents } from "../realtime/RealtimeProvider";
 import EmailGate from "../screens/EmailGate";
 import type { SavedServer } from "../servers";
 import { sessionKey } from "../servers/sessionKey";
 import { useTheme } from "../theme";
 import {
+  answerWins,
   type EmailGate as Gate,
   emailGateShown,
+  firstGate,
   forgetPassed,
   gateAfterAsking,
   hasPassed,
   heldGate,
   markPassed,
+  type Trigger,
+  shouldAsk,
 } from "./gateRules";
 
 // Inside the terms gate (src/terms/TermsGated.tsx), around a server's
 // screens: while the server holds this account for a confirmed email
 // address (GetMe's email_required), the email step (screens/EmailGate)
 // stands in their place. `asked` is the terms gate's own GetMe answer,
-// or null when it asked nothing. Asked again when the app comes back to
-// the front with the step up (the link was opened in the browser), when
-// any call to the server is refused for want of an address
-// (api/emailHeld.ts), and as the terms gate does on the socket's Ready.
+// or null when it asked nothing. When it asks again is shouldAsk
+// (gateRules.ts); the newest question's answer wins.
 //
 // Mounted per session, as the terms gate is.
 export default function EmailGated({
@@ -33,17 +35,21 @@ export default function EmailGated({
   children,
 }: {
   server: SavedServer;
-  asked: SignedInMe | null;
+  asked: Stamped | null;
   children: ReactNode;
 }) {
   const theme = useTheme();
   const session = sessionKey(server);
-  const [gate, showGate] = useState<Gate>(() =>
-    hasPassed(session) ? { state: "open" } : given ? gateAfterAsking({ state: "loading" }, given) : { state: "loading" },
-  );
+  const [gate, showGate] = useState<Gate>(() => firstGate(hasPassed(session), given?.answer ?? null));
   const gateNow = useRef(gate);
-  const setGate = useCallback(
-    (next: Gate) => {
+  // The number of the question whose answer the gate shows; the terms
+  // gate's first answer is shown through the effect below, which keeps
+  // the session as passed when it is.
+  const shownAt = useRef(0);
+  const show = useCallback(
+    (next: Gate, at: number) => {
+      if (!answerWins(shownAt.current, at)) return;
+      shownAt.current = at;
       if (next.state === "open") markPassed(session);
       gateNow.current = next;
       showGate(next);
@@ -53,31 +59,30 @@ export default function EmailGated({
 
   const asked = useRef(server);
   asked.current = server;
-  const latest = useRef(0);
-  const asking = useRef(false);
-  const ask = useCallback(async () => {
-    if (asking.current) return;
-    const mine = ++latest.current;
-    asking.current = true;
-    const answer = await loadSignedInMe(asked.current);
-    if (mine !== latest.current) return;
-    asking.current = false;
-    setGate(gateAfterAsking(gateNow.current, answer));
-  }, [setGate]);
+  const here = useRef(true);
+  const out = useRef(0);
+  const ask = useCallback(
+    async (trigger: Trigger) => {
+      if (!shouldAsk(trigger, gateNow.current, out.current)) return;
+      const at = nextQuestion();
+      out.current += 1;
+      const answer = await loadSignedInMe(asked.current);
+      out.current -= 1;
+      if (here.current) show(gateAfterAsking(gateNow.current, answer), at);
+    },
+    [show],
+  );
 
-  // The terms gate's answer, first and whenever it asks again.
+  // The terms gate's answer, whenever it asks again.
   useEffect(() => {
-    if (!given) return;
-    latest.current++;
-    asking.current = false;
-    setGate(gateAfterAsking(gateNow.current, given));
-  }, [given, setGate]);
+    if (given) show(gateAfterAsking(gateNow.current, given.answer), given.at);
+  }, [given, show]);
 
   useEffect(() => {
-    if (gateNow.current.state === "loading") ask();
+    here.current = true;
+    ask("mount");
     return () => {
-      latest.current++;
-      asking.current = false;
+      here.current = false;
     };
   }, [ask]);
 
@@ -86,20 +91,20 @@ export default function EmailGated({
       onEmailHeld(server.origin, () => {
         if (emailGateShown(gateNow.current)) return;
         forgetPassed(session);
-        ask();
+        ask("refusal");
       }),
     [server.origin, session, ask],
   );
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active" && emailGateShown(gateNow.current)) ask();
+      if (state === "active") ask("foreground");
     });
     return () => sub.remove();
   }, [ask]);
 
   useServerEvents(server.id, (event) => {
-    if (event.payload.case === "ready" && gateNow.current.state === "unchecked") ask();
+    if (event.payload.case === "ready") ask("ready");
   });
 
   if (gate.state === "loading") {
@@ -114,8 +119,8 @@ export default function EmailGated({
       <EmailGate
         server={server}
         gate={gate}
-        onEmail={(email) => (email ? setGate(heldGate(email)) : ask())}
-        onEnded={() => setGate({ state: "unchecked" })}
+        onEmail={(email) => (email ? show(heldGate(email), nextQuestion()) : ask("changed"))}
+        onEnded={() => show({ state: "unchecked" }, nextQuestion())}
       />
     );
   }

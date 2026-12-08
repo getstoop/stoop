@@ -32,6 +32,17 @@ export async function isSessionOver(origin: string, token: string): Promise<bool
   }
 }
 
+// Numbers each question asked for a gate, in the order asked, so the
+// email step (src/email/gateRules.ts answerWins) keeps the newest answer.
+let questions = 0;
+export function nextQuestion(): number {
+  questions += 1;
+  return questions;
+}
+
+// An answer with the number of the question it answers.
+export type Stamped = { answer: SignedInMe; at: number };
+
 export type SignedInMe =
   // emailRequired and email are for the email step (src/email).
   | { state: "ready"; token: string; user: User; emailRequired: boolean; email?: MyEmail }

@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { loadSignedInMe, type SignedInMe } from "../api/me";
+import { loadSignedInMe, nextQuestion, type Stamped } from "../api/me";
 import { useServerEvents } from "../realtime/RealtimeProvider";
 import TermsGate from "../screens/TermsGate";
 import type { SavedServer } from "../servers";
@@ -32,12 +32,12 @@ export default function TermsGated({
   children,
 }: {
   server: SavedServer;
-  children: (asked: SignedInMe | null) => ReactNode;
+  children: (asked: Stamped | null) => ReactNode;
 }) {
   const theme = useTheme();
   const session = sessionKey(server);
   const [gate, showGate] = useState<Gate>(() => (hasPassed(session) ? "open" : "loading"));
-  const [answer, setAnswer] = useState<SignedInMe | null>(null);
+  const [answer, setAnswer] = useState<Stamped | null>(null);
   // The gate as it was last set, ahead of the render that shows it: a
   // Ready can arrive between the two, and must not read the old one.
   const gateNow = useRef(gate);
@@ -61,12 +61,13 @@ export default function TermsGated({
     const mine = ++latest.current;
     asking.current = true;
     readyMeanwhile.current = false;
+    const at = nextQuestion();
     const answer = await loadSignedInMe(asked.current);
     if (mine !== latest.current) return;
     asking.current = false;
     const next = gateFor(answer);
     if (next === "open") markPassed(session);
-    setAnswer(answer);
+    setAnswer({ answer, at });
     setGate(next);
     if (answer.state === "failed" && readyMeanwhile.current) ask();
   }, [session, setGate]);

@@ -40,6 +40,46 @@ export function emailGateShown(gate: EmailGate): gate is { state: "add" } | { st
   return gate.state === "add" || gate.state === "sent";
 }
 
+// The first gate: a session already seen not held asks nothing; else the
+// terms gate's answer, or a spinner until the step's own.
+export function firstGate(passed: boolean, given: Asked | null): EmailGate {
+  if (passed) return { state: "open" };
+  return given ? emailGateFor(given) : { state: "loading" };
+}
+
+// Every GetMe or change of address is numbered as it is asked
+// (api/me.ts nextQuestion): an answer counts only if it was asked after
+// the one the gate shows, so an older answer landing late can't undo a
+// newer one.
+export function answerWins(shownAt: number, at: number): boolean {
+  return at > shownAt;
+}
+
+// What makes the step ask GetMe again:
+//   mount       nothing known yet.
+//   refusal     a call or the socket was refused for want of an address.
+//   foreground  the app came back (the link may have been opened).
+//   ready       the socket is in again.
+//   changed     an address changed and the server didn't say to what.
+export type Trigger = "mount" | "refusal" | "foreground" | "ready" | "changed";
+
+// Whether to ask, given the gate and how many questions are out. One out
+// already answers for a refusal, a return or a Ready; a change always asks.
+export function shouldAsk(trigger: Trigger, gate: EmailGate, out: number): boolean {
+  if (trigger === "changed") return true;
+  if (out > 0) return false;
+  switch (trigger) {
+    case "mount":
+      return gate.state === "loading";
+    case "refusal":
+      return gate.state === "open" || gate.state === "unchecked";
+    case "foreground":
+      return emailGateShown(gate) || gate.state === "unchecked";
+    case "ready":
+      return gate.state === "unchecked";
+  }
+}
+
 // Sessions seen not held while the app has run, by sessionKey, so coming
 // back to a server asks nothing. Unlike the terms, a hold can come back
 // (the setting turned on, the address removed): a refusal forgets it.

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { emailGateFor, emailGateShown, forgetPassed, gateAfterAsking, hasPassed, heldGate, markPassed } from "./gateRules";
+import {
+  answerWins,
+  emailGateFor,
+  emailGateShown,
+  firstGate,
+  forgetPassed,
+  gateAfterAsking,
+  hasPassed,
+  heldGate,
+  markPassed,
+  shouldAsk,
+} from "./gateRules";
 
 const ready = (emailRequired: boolean, pendingAddress = "") => ({
   state: "ready" as const,
@@ -77,5 +88,84 @@ describe("passed sessions", () => {
     expect(hasPassed("aaaaaa/2")).toBe(false);
     forgetPassed("aaaaaa/1");
     expect(hasPassed("aaaaaa/1")).toBe(false);
+  });
+});
+
+describe("firstGate", () => {
+  it("asks nothing for a session already seen not held", () => {
+    expect(firstGate(true, null)).toEqual({ state: "open" });
+    expect(firstGate(true, ready(true))).toEqual({ state: "open" });
+  });
+
+  it("reads the terms gate's answer when there is one", () => {
+    expect(firstGate(false, ready(true, "ada@example.com"))).toEqual({ state: "sent", address: "ada@example.com" });
+    expect(firstGate(false, ready(false))).toEqual({ state: "open" });
+    expect(firstGate(false, { state: "failed" })).toEqual({ state: "unchecked" });
+  });
+
+  it("waits on its own question without one", () => {
+    expect(firstGate(false, null)).toEqual({ state: "loading" });
+  });
+});
+
+describe("answerWins", () => {
+  // The terms gate asked first (1), the step asked after (2); 2 lands first.
+  it("keeps a newer question's answer over an older one landing late", () => {
+    expect(answerWins(2, 1)).toBe(false);
+  });
+
+  it("takes an answer to a question asked after the one shown", () => {
+    expect(answerWins(1, 2)).toBe(true);
+    expect(answerWins(0, 1)).toBe(true);
+  });
+
+  it("takes no answer twice", () => {
+    expect(answerWins(2, 2)).toBe(false);
+  });
+});
+
+describe("shouldAsk", () => {
+  const open = { state: "open" as const };
+  const unchecked = { state: "unchecked" as const };
+  const add = { state: "add" as const };
+  const loading = { state: "loading" as const };
+
+  it("asks on mount only with nothing known", () => {
+    expect(shouldAsk("mount", loading, 0)).toBe(true);
+    expect(shouldAsk("mount", open, 0)).toBe(false);
+    expect(shouldAsk("mount", add, 0)).toBe(false);
+  });
+
+  it("asks on a refusal while the screens are up, not while the step is", () => {
+    expect(shouldAsk("refusal", open, 0)).toBe(true);
+    expect(shouldAsk("refusal", unchecked, 0)).toBe(true);
+    expect(shouldAsk("refusal", add, 0)).toBe(false);
+    expect(shouldAsk("refusal", loading, 0)).toBe(false);
+  });
+
+  it("asks on coming back with the step up, or with no answer", () => {
+    expect(shouldAsk("foreground", add, 0)).toBe(true);
+    expect(shouldAsk("foreground", { state: "sent", address: "a@b.c" }, 0)).toBe(true);
+    // A held account's socket never says Ready, so this can't wait on one.
+    expect(shouldAsk("foreground", unchecked, 0)).toBe(true);
+    expect(shouldAsk("foreground", open, 0)).toBe(false);
+  });
+
+  it("asks on Ready only with no answer", () => {
+    expect(shouldAsk("ready", unchecked, 0)).toBe(true);
+    expect(shouldAsk("ready", open, 0)).toBe(false);
+    expect(shouldAsk("ready", add, 0)).toBe(false);
+  });
+
+  it("lets a question already out answer for a refusal, a return or a Ready", () => {
+    expect(shouldAsk("refusal", open, 1)).toBe(false);
+    expect(shouldAsk("foreground", add, 1)).toBe(false);
+    expect(shouldAsk("ready", unchecked, 1)).toBe(false);
+    expect(shouldAsk("mount", loading, 1)).toBe(false);
+  });
+
+  it("always asks after a change the server didn't describe", () => {
+    expect(shouldAsk("changed", add, 0)).toBe(true);
+    expect(shouldAsk("changed", { state: "sent", address: "a@b.c" }, 2)).toBe(true);
   });
 });
