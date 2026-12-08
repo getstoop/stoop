@@ -27,7 +27,7 @@ func confirmed(a ...authctx.Action) authctx.Rule {
 }
 
 // whileHeld lets rule serve a caller held for want of an email address:
-// only what it takes to add one, sign in again, leave, or go
+// only what it takes to add one, confirm it's them, leave, or go
 // (identity.md → Email address).
 func whileHeld(rule authctx.Rule) authctx.Rule {
 	rule.WhileHeld = true
@@ -58,10 +58,10 @@ var procedures = map[string]authctx.Rule{
 	authv1connect.AuthServiceRequestPasswordResetProcedure:    public,
 	authv1connect.AuthServiceGetPasswordResetProcedure:        public,
 	authv1connect.AuthServiceCompletePasswordResetProcedure:   public,
-	authv1connect.AuthServiceListIdentitiesProcedure:          needs(authctx.AccountSecurity),
+	authv1connect.AuthServiceListIdentitiesProcedure:          whileHeld(needs(authctx.AccountSecurity)),
 	authv1connect.AuthServiceUnlinkIdentityProcedure:          needs(authctx.AccountSecurity),
 	authv1connect.AuthServiceDeleteAccountProcedure:           whileHeld(needs(authctx.AccountSecurity)),
-	authv1connect.AuthServiceListSessionsProcedure:            needs(authctx.AccountSecurity),
+	authv1connect.AuthServiceListSessionsProcedure:            whileHeld(needs(authctx.AccountSecurity)),
 	authv1connect.AuthServiceSignOutEverywhereProcedure:       needs(authctx.AccountSecurity),
 	authv1connect.AuthServiceReauthenticateProcedure:          whileHeld(needs(authctx.AccountSecurity)),
 	authv1connect.AuthServiceCreatePersonalTokenProcedure:     needs(authctx.AccountSecurity),

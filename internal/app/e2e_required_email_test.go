@@ -75,13 +75,17 @@ func TestE2ERequiredEmailHoldsAndLifts(t *testing.T) {
 		}
 	}
 
-	// Served: who am I, the terms, and adding an address.
+	// Served: who am I, the terms, confirming it's them, and adding an
+	// address.
 	me := site.rpc(riley, accountAuth+"GetMe", map[string]any{}).expect(t, "ok")
 	if !emailRequired(me) {
 		t.Errorf("GetMe email_required = false while held: %s", me.raw)
 	}
 	rileyID := me.str("user.id")
 	site.rpc(riley, accountAuth+"AcceptTerms", map[string]any{"version": 1}).expect(t, "ok")
+	// Confirm it's you reads these before it asks.
+	site.rpc(riley, accountAuth+"ListIdentities", map[string]any{}).expect(t, "ok")
+	site.rpc(riley, accountAuth+"ListSessions", map[string]any{}).expect(t, "ok")
 	site.rpc(riley, accountAuth+"RequestEmailChange", map[string]any{"address": "riley@example.org"}).expect(t, "ok")
 	site.rpc(riley, accountAuth+"ResendEmailConfirmation", map[string]any{}).expect(t, "ok")
 	site.rpc(riley, accountAuth+"CancelEmailChange", map[string]any{}).expect(t, "ok")

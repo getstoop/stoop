@@ -234,6 +234,7 @@ The result is `Identity.Held`:
   `internal/app/procedures.go`: `FailedPrecondition`, "Add an email address
   to carry on.", with a `Stoop-Email: required` header, the same shape as
   `Stoop-Confirm`. `WhileHeld` are `GetMe`, `Logout`, `Reauthenticate`,
+  `ListIdentities` and `ListSessions` (Confirm it's you reads both),
   `RequestEmailChange`, `ResendEmailConfirmation`, `CancelEmailChange`,
   `AcceptTerms` and `DeleteAccount`; their other rules (a recent sign-in)
   still apply. A procedure added later is refused until marked; a test
