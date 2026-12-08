@@ -137,7 +137,7 @@ func TestEventStartIsDelivered(t *testing.T) {
 		!namesOnly(posted, fixture.ada, fixture.bea) {
 		t.Errorf("listed row = %v, want ada's start line about the card naming ada and bea", posted)
 	}
-	heard := everyEvent(space)
+	heard := publishedSoFar(space)
 	if len(heard) != 1 || !proto.Equal(heard[0].GetMessageCreated(), posted) {
 		t.Errorf("the space heard %v, want one message_created of the row as listed", heard)
 	}
@@ -317,15 +317,15 @@ func TestEventStartFollowsChannelReaders(t *testing.T) {
 	if !namesOnly(posted, fixture.ada, fixture.bea) {
 		t.Errorf("the line names %v, want ada and bea", posted.MentionUserIds)
 	}
-	if heard := everyEvent(space); len(heard) != 0 {
+	if heard := publishedSoFar(space); len(heard) != 0 {
 		t.Errorf("a private channel's line reached the space: %v", heard)
 	}
-	if heard := everyEvent(toCat); len(heard) != 0 {
+	if heard := publishedSoFar(toCat); len(heard) != 0 {
 		t.Errorf("someone outside the channel heard %v", heard)
 	}
 	// A member going hears the line and their alert.
 	var line, item int
-	for _, event := range everyEvent(toBea) {
+	for _, event := range publishedSoFar(toBea) {
 		switch {
 		case event.GetMessageCreated().GetId() == posted.Id:
 			line++

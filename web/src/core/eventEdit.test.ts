@@ -191,6 +191,33 @@ describe("sameEvent and eventUpdate", () => {
     });
   });
 
+  it("sends a time left as it was as the event's own instant", () => {
+    // Half a minute past: the picker's text cannot say it, so only the
+    // event's own instant carries it.
+    const odd = event({
+      startsAt: timestampFromDate(new Date(START.getTime() + 30_000)),
+      endsAt: timestampFromDate(new Date(END.getTime() + 30_000)),
+    });
+    const kept = eventFormOf(odd);
+    const update = eventUpdate(
+      withEventField(kept, "title", "Film night"),
+      "card1",
+      odd,
+    );
+    expect(update.startsAt).toBe(odd.startsAt);
+    expect(update.endsAt).toBe(odd.endsAt);
+    // A time that was changed is read from the form.
+    const moved = eventUpdate(
+      withEventField(kept, "start", localInputValue(minutes(START, -60))),
+      "card1",
+      odd,
+    );
+    expect(moved.startsAt && timestampDate(moved.startsAt)).toEqual(
+      minutes(START, -60),
+    );
+    expect(moved.endsAt).toBe(odd.endsAt);
+  });
+
   it("sends the whole event for the card", () => {
     const update = eventUpdate(kept, "card1");
     expect(update.messageId).toBe("card1");
