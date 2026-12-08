@@ -838,7 +838,11 @@ window" is what the view's range holds.
   from its own snapshot ("Winner: A, 3 votes", "Tied: A and B, 3 votes
   each", "Nobody voted"), with View to the poll while it is there; its
   wording is `systemLine`'s, shared with mobile. A delivered reminder
-  has a row of its own (Reminders, below).
+  has a row of its own (Reminders, below). An
+  [event](messaging.md#events)'s card and the two lines about it are
+  system rows with a calendar glyph for now ("posted an event:", "is
+  starting", "moved … to", "cancelled"); the card has no drawing of its
+  own yet.
 - **Polls** ([messaging.md](messaging.md#polls)) are a system message on
   the wire but a card on screen: `pollOf` in `core/polls.ts` picks them
   out before `isSystemRow` would, and `MessageList/PollRow/` draws one

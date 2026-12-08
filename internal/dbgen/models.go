@@ -385,6 +385,28 @@ type Reminder struct {
 	MayNotifyEntireChannel bool
 }
 
+type ScheduledEvent struct {
+	MessageID      string
+	ChannelID      string
+	Details        string
+	StartsAt       time.Time
+	EndsAt         *time.Time
+	VoiceChannelID *string
+	Address        string
+	Link           string
+	CancelledAt    *time.Time
+	CancelledBy    *string
+	StartedAt      *time.Time
+	Revision       int32
+}
+
+type ScheduledEventResponse struct {
+	MessageID string
+	UserID    string
+	Going     bool
+	CreatedAt time.Time
+}
+
 type SchemaFloor struct {
 	MinMigration int64
 }

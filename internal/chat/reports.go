@@ -128,10 +128,14 @@ func (s *Service) ReportMessage(ctx context.Context, req *connect.Request[chatv1
 		if err != nil {
 			return err
 		}
+		copied, err := reportedText(ctx, qtx, live)
+		if err != nil {
+			return err
+		}
 		reportID, err := qtx.OpenMessageReport(ctx, dbgen.OpenMessageReportParams{
 			ID: rowid.New(), SpaceID: *channel.SpaceID, ChannelID: channel.ID,
 			MessageID: &live.ID, AuthorID: &live.AuthorID, MessageSentAt: live.CreatedAt,
-			SnapshotText: live.Content, SnapshotFiles: files,
+			SnapshotText: copied, SnapshotFiles: files,
 		})
 		opened = err == nil
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -182,12 +186,12 @@ func reportNote(raw string) (string, error) {
 }
 
 // refuseUnreportable refuses a report of a deleted message, a system row
-// other than a poll, and the reporter's own message.
+// other than a poll or an event's card, and the reporter's own message.
 func refuseUnreportable(msg messageRow, reporterID string) error {
 	if msg.DeletedAt != nil {
 		return placeholderError()
 	}
-	if msg.Kind != 0 && msg.Kind != kindPoll {
+	if msg.Kind != 0 && msg.Kind != kindPoll && msg.Kind != kindScheduledEvent {
 		return connect.NewError(connect.CodeFailedPrecondition,
 			errors.New("that message records something that happened in the channel; it can't be reported"))
 	}
@@ -457,8 +461,12 @@ func (s *Service) renderReports(ctx context.Context, rows []dbgen.ListMessageRep
 		reads := row.ViewerReads && authctx.CoversChannel(ctx, authctx.MessagesRead, report.SpaceID, report.ChannelID)
 		if reads && row.CurrentText != nil && report.MessageID != nil {
 			item.MessageId = *report.MessageID
-			if *row.CurrentText != report.SnapshotText {
-				item.CurrentText = row.CurrentText
+			current := *row.CurrentText
+			if row.CurrentDetails != nil {
+				current = eventReportText(current, *row.CurrentDetails)
+			}
+			if current != report.SnapshotText {
+				item.CurrentText = &current
 			}
 		}
 		out[index] = item

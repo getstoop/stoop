@@ -18,7 +18,7 @@ import type { Message as Message$1 } from "@bufbuild/protobuf";
  * Describes the file stoop/chat/v1/message.proto.
  */
 export const file_stoop_chat_v1_message: GenFile = /*@__PURE__*/
-  fileDesc("ChtzdG9vcC9jaGF0L3YxL21lc3NhZ2UucHJvdG8SDXN0b29wLmNoYXQudjEimQEKDU1lc3NhZ2VBdXRob3ISCgoCaWQYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEhYKDmF2YXRhcl9maWxlX2lkGAQgASgJEisKBGtpbmQYBSABKA4yHS5zdG9vcC5hY2Nlc3MudjEuSWRlbnRpdHlLaW5kEg8KB2RlbGV0ZWQYBiABKAgiXQoIUmVwbHlSZWYSEgoKbWVzc2FnZV9pZBgBIAEoCRIsCgZhdXRob3IYAiABKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3ISDwoHcHJldmlldxgDIAEoCSLoAQoKQXR0YWNobWVudBIPCgdmaWxlX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSFAoMY29udGVudF90eXBlGAMgASgJEgwKBHNpemUYBCABKAMSDwoHZXhwaXJlZBgFIAEoCBINCgV3aWR0aBgGIAEoBRIOCgZoZWlnaHQYByABKAUSGQoRdGh1bWJuYWlsX2ZpbGVfaWQYCCABKAkSJQoEY2xpcBgJIAEoDjIXLnN0b29wLmNoYXQudjEuQ2xpcEtpbmQSEwoLZHVyYXRpb25fbXMYCiABKAUSEAoId2F2ZWZvcm0YCyABKAwigQYKB01lc3NhZ2USCgoCaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIsCgZhdXRob3IYAyABKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3ISDwoHY29udGVudBgEIAEoCRIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIYChBtZW50aW9uX3VzZXJfaWRzGAYgAygJEhAKCHNwYWNlX2lkGAcgASgJEh8KF21lbnRpb25zX2VudGlyZV9jaGFubmVsGAggASgIEikKCHJlcGx5X3RvGAkgASgLMhcuc3Rvb3AuY2hhdC52MS5SZXBseVJlZhIVCg1tZW50aW9uc19oZXJlGAogASgIEi0KCWVkaXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKgoJcmVhY3Rpb25zGAwgAygLMhcuc3Rvb3AuY2hhdC52MS5SZWFjdGlvbhIuCgthdHRhY2htZW50cxgNIAMoCzIZLnN0b29wLmNoYXQudjEuQXR0YWNobWVudBIxCg1saW5rX3ByZXZpZXdzGA4gAygLMhouc3Rvb3AuY2hhdC52MS5MaW5rUHJldmlldxIOCgZwaW5uZWQYDyABKAgSFgoOdGhyZWFkX3Jvb3RfaWQYECABKAkSLAoGdGhyZWFkGBEgASgLMhwuc3Rvb3AuY2hhdC52MS5UaHJlYWRTdW1tYXJ5Eg8KB2RlbGV0ZWQYEiABKAgSEgoKaW5fY2hhbm5lbBgTIAEoCBIsCgt0aHJlYWRfcm9vdBgUIAEoCzIXLnN0b29wLmNoYXQudjEuUmVwbHlSZWYSCwoDc2VxGBUgASgDEikKBWV2ZW50GBYgASgLMhouc3Rvb3AuY2hhdC52MS5TeXN0ZW1FdmVudBINCgVxdWlldBgXIAEoCBIqCglyZWZlcmVuY2UYGCABKAsyFy5zdG9vcC5jaGF0LnYxLlJlcGx5UmVmItoDCgtTeXN0ZW1FdmVudBI0Cg1tZW1iZXJzX2FkZGVkGAEgASgLMhsuc3Rvb3AuY2hhdC52MS5NZW1iZXJzQWRkZWRIABIwCgttZW1iZXJfbGVmdBgCIAEoCzIZLnN0b29wLmNoYXQudjEuTWVtYmVyTGVmdEgAEjgKD2NoYW5uZWxfcmVuYW1lZBgDIAEoCzIdLnN0b29wLmNoYXQudjEuQ2hhbm5lbFJlbmFtZWRIABI0Cg10b3BpY19jaGFuZ2VkGAQgASgLMhsuc3Rvb3AuY2hhdC52MS5Ub3BpY0NoYW5nZWRIABImCgNwaW4YBSABKAsyFy5zdG9vcC5jaGF0LnYxLlBpbkV2ZW50SAASPwoTcG9zdF9wb2xpY3lfY2hhbmdlZBgGIAEoCzIgLnN0b29wLmNoYXQudjEuUG9zdFBvbGljeUNoYW5nZWRIABIjCgRwb2xsGAcgASgLMhMuc3Rvb3AuY2hhdC52MS5Qb2xsSAASMAoLcG9sbF9jbG9zZWQYCCABKAsyGS5zdG9vcC5jaGF0LnYxLlBvbGxDbG9zZWRIABIrCghyZW1pbmRlchgJIAEoCzIXLnN0b29wLmNoYXQudjEuUmVtaW5kZXJIAEIGCgRraW5kIj0KDE1lbWJlcnNBZGRlZBItCgdtZW1iZXJzGAEgAygLMhwuc3Rvb3AuY2hhdC52MS5NZXNzYWdlQXV0aG9yIgwKCk1lbWJlckxlZnQiNAoOQ2hhbm5lbFJlbmFtZWQSEAoIb2xkX25hbWUYASABKAkSEAoIbmV3X25hbWUYAiABKAkiHQoMVG9waWNDaGFuZ2VkEg0KBXRvcGljGAEgASgJIgoKCFBpbkV2ZW50IkoKEVBvc3RQb2xpY3lDaGFuZ2VkEjUKC3Bvc3RfcG9saWN5GAEgASgOMiAuc3Rvb3AuY2hhdC52MS5DaGFubmVsUG9zdFBvbGljeSLLAQoEUG9sbBIQCghxdWVzdGlvbhgBIAEoCRIqCgdvcHRpb25zGAIgAygLMhkuc3Rvb3AuY2hhdC52MS5Qb2xsT3B0aW9uEhAKCG11bHRpcGxlGAMgASgIEi0KCWNsb3NlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoJY2xvc2VkX2J5GAUgASgLMhwuc3Rvb3AuY2hhdC52MS5NZXNzYWdlQXV0aG9yEhMKC3ZvdGVyX2NvdW50GAYgASgFInwKClBvbGxPcHRpb24SCgoCaWQYASABKAUSDAoEdGV4dBgCIAEoCRIsCgZ2b3RlcnMYAyADKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3ISJgoCYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIl8KClBvbGxDbG9zZWQSEAoIcXVlc3Rpb24YASABKAkSKgoHd2lubmVycxgCIAMoCzIZLnN0b29wLmNoYXQudjEuUG9sbFdpbm5lchITCgt2b3Rlcl9jb3VudBgDIAEoBSJRCgpQb2xsV2lubmVyEgwKBHRleHQYASABKAkSDQoFdm90ZXMYAiABKAUSJgoCYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIgoKCFJlbWluZGVyIskBCg1UaHJlYWRTdW1tYXJ5EhMKC3JlcGx5X2NvdW50GAEgASgFEjEKDWxhc3RfcmVwbHlfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjQKDnJlY2VudF9hdXRob3JzGAMgAygLMhwuc3Rvb3AuY2hhdC52MS5NZXNzYWdlQXV0aG9yEhUKDXBhcnRpY2lwYXRpbmcYBCABKAgSDQoFbXV0ZWQYBSABKAgSFAoMdW5yZWFkX2NvdW50GAYgASgFIpMBCgtMaW5rUHJldmlldxILCgN1cmwYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEQoJc2l0ZV9uYW1lGAQgASgJEhUKDWltYWdlX2ZpbGVfaWQYBSABKAkSEwoLaW1hZ2Vfd2lkdGgYBiABKAUSFAoMaW1hZ2VfaGVpZ2h0GAcgASgFKmYKCENsaXBLaW5kEhkKFUNMSVBfS0lORF9VTlNQRUNJRklFRBAAEhMKD0NMSVBfS0lORF9WT0lDRRABEhQKEENMSVBfS0lORF9DQU1FUkEQAhIUChBDTElQX0tJTkRfU0NSRUVOEANCqwEKEWNvbS5zdG9vcC5jaGF0LnYxQgxNZXNzYWdlUHJvdG9QAVoyZ2l0aHViLmNvbS9nZXRzdG9vcC9zdG9vcC9nZW4vc3Rvb3AvY2hhdC92MTtjaGF0djGiAgNTQ1iqAg1TdG9vcC5DaGF0LlYxygINU3Rvb3BcQ2hhdFxWMeICGVN0b29wXENoYXRcVjFcR1BCTWV0YWRhdGHqAg9TdG9vcDo6Q2hhdDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_stoop_access_v1_access, file_stoop_chat_v1_channel, file_stoop_chat_v1_reaction]);
+  fileDesc("ChtzdG9vcC9jaGF0L3YxL21lc3NhZ2UucHJvdG8SDXN0b29wLmNoYXQudjEimQEKDU1lc3NhZ2VBdXRob3ISCgoCaWQYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEhYKDmF2YXRhcl9maWxlX2lkGAQgASgJEisKBGtpbmQYBSABKA4yHS5zdG9vcC5hY2Nlc3MudjEuSWRlbnRpdHlLaW5kEg8KB2RlbGV0ZWQYBiABKAgiXQoIUmVwbHlSZWYSEgoKbWVzc2FnZV9pZBgBIAEoCRIsCgZhdXRob3IYAiABKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3ISDwoHcHJldmlldxgDIAEoCSLoAQoKQXR0YWNobWVudBIPCgdmaWxlX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSFAoMY29udGVudF90eXBlGAMgASgJEgwKBHNpemUYBCABKAMSDwoHZXhwaXJlZBgFIAEoCBINCgV3aWR0aBgGIAEoBRIOCgZoZWlnaHQYByABKAUSGQoRdGh1bWJuYWlsX2ZpbGVfaWQYCCABKAkSJQoEY2xpcBgJIAEoDjIXLnN0b29wLmNoYXQudjEuQ2xpcEtpbmQSEwoLZHVyYXRpb25fbXMYCiABKAUSEAoId2F2ZWZvcm0YCyABKAwigQYKB01lc3NhZ2USCgoCaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIsCgZhdXRob3IYAyABKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3ISDwoHY29udGVudBgEIAEoCRIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIYChBtZW50aW9uX3VzZXJfaWRzGAYgAygJEhAKCHNwYWNlX2lkGAcgASgJEh8KF21lbnRpb25zX2VudGlyZV9jaGFubmVsGAggASgIEikKCHJlcGx5X3RvGAkgASgLMhcuc3Rvb3AuY2hhdC52MS5SZXBseVJlZhIVCg1tZW50aW9uc19oZXJlGAogASgIEi0KCWVkaXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKgoJcmVhY3Rpb25zGAwgAygLMhcuc3Rvb3AuY2hhdC52MS5SZWFjdGlvbhIuCgthdHRhY2htZW50cxgNIAMoCzIZLnN0b29wLmNoYXQudjEuQXR0YWNobWVudBIxCg1saW5rX3ByZXZpZXdzGA4gAygLMhouc3Rvb3AuY2hhdC52MS5MaW5rUHJldmlldxIOCgZwaW5uZWQYDyABKAgSFgoOdGhyZWFkX3Jvb3RfaWQYECABKAkSLAoGdGhyZWFkGBEgASgLMhwuc3Rvb3AuY2hhdC52MS5UaHJlYWRTdW1tYXJ5Eg8KB2RlbGV0ZWQYEiABKAgSEgoKaW5fY2hhbm5lbBgTIAEoCBIsCgt0aHJlYWRfcm9vdBgUIAEoCzIXLnN0b29wLmNoYXQudjEuUmVwbHlSZWYSCwoDc2VxGBUgASgDEikKBWV2ZW50GBYgASgLMhouc3Rvb3AuY2hhdC52MS5TeXN0ZW1FdmVudBINCgVxdWlldBgXIAEoCBIqCglyZWZlcmVuY2UYGCABKAsyFy5zdG9vcC5jaGF0LnYxLlJlcGx5UmVmIoAFCgtTeXN0ZW1FdmVudBI0Cg1tZW1iZXJzX2FkZGVkGAEgASgLMhsuc3Rvb3AuY2hhdC52MS5NZW1iZXJzQWRkZWRIABIwCgttZW1iZXJfbGVmdBgCIAEoCzIZLnN0b29wLmNoYXQudjEuTWVtYmVyTGVmdEgAEjgKD2NoYW5uZWxfcmVuYW1lZBgDIAEoCzIdLnN0b29wLmNoYXQudjEuQ2hhbm5lbFJlbmFtZWRIABI0Cg10b3BpY19jaGFuZ2VkGAQgASgLMhsuc3Rvb3AuY2hhdC52MS5Ub3BpY0NoYW5nZWRIABImCgNwaW4YBSABKAsyFy5zdG9vcC5jaGF0LnYxLlBpbkV2ZW50SAASPwoTcG9zdF9wb2xpY3lfY2hhbmdlZBgGIAEoCzIgLnN0b29wLmNoYXQudjEuUG9zdFBvbGljeUNoYW5nZWRIABIjCgRwb2xsGAcgASgLMhMuc3Rvb3AuY2hhdC52MS5Qb2xsSAASMAoLcG9sbF9jbG9zZWQYCCABKAsyGS5zdG9vcC5jaGF0LnYxLlBvbGxDbG9zZWRIABIrCghyZW1pbmRlchgJIAEoCzIXLnN0b29wLmNoYXQudjEuUmVtaW5kZXJIABI4Cg9zY2hlZHVsZWRfZXZlbnQYCiABKAsyHS5zdG9vcC5jaGF0LnYxLlNjaGVkdWxlZEV2ZW50SAASNAoNZXZlbnRfc3RhcnRlZBgLIAEoCzIbLnN0b29wLmNoYXQudjEuRXZlbnRTdGFydGVkSAASNAoNZXZlbnRfY2hhbmdlZBgMIAEoCzIbLnN0b29wLmNoYXQudjEuRXZlbnRDaGFuZ2VkSABCBgoEa2luZCI9CgxNZW1iZXJzQWRkZWQSLQoHbWVtYmVycxgBIAMoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvciIMCgpNZW1iZXJMZWZ0IjQKDkNoYW5uZWxSZW5hbWVkEhAKCG9sZF9uYW1lGAEgASgJEhAKCG5ld19uYW1lGAIgASgJIh0KDFRvcGljQ2hhbmdlZBINCgV0b3BpYxgBIAEoCSIKCghQaW5FdmVudCJKChFQb3N0UG9saWN5Q2hhbmdlZBI1Cgtwb3N0X3BvbGljeRgBIAEoDjIgLnN0b29wLmNoYXQudjEuQ2hhbm5lbFBvc3RQb2xpY3kiywEKBFBvbGwSEAoIcXVlc3Rpb24YASABKAkSKgoHb3B0aW9ucxgCIAMoCzIZLnN0b29wLmNoYXQudjEuUG9sbE9wdGlvbhIQCghtdWx0aXBsZRgDIAEoCBItCgljbG9zZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KCWNsb3NlZF9ieRgFIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvchITCgt2b3Rlcl9jb3VudBgGIAEoBSJ8CgpQb2xsT3B0aW9uEgoKAmlkGAEgASgFEgwKBHRleHQYAiABKAkSLAoGdm90ZXJzGAMgAygLMhwuc3Rvb3AuY2hhdC52MS5NZXNzYWdlQXV0aG9yEiYKAmF0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJfCgpQb2xsQ2xvc2VkEhAKCHF1ZXN0aW9uGAEgASgJEioKB3dpbm5lcnMYAiADKAsyGS5zdG9vcC5jaGF0LnYxLlBvbGxXaW5uZXISEwoLdm90ZXJfY291bnQYAyABKAUiUQoKUG9sbFdpbm5lchIMCgR0ZXh0GAEgASgJEg0KBXZvdGVzGAIgASgFEiYKAmF0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIKCghSZW1pbmRlciKMAwoOU2NoZWR1bGVkRXZlbnQSDQoFdGl0bGUYASABKAkSDwoHZGV0YWlscxgCIAEoCRItCglzdGFydHNfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2VuZHNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEigKBXBsYWNlGAUgASgLMhkuc3Rvb3AuY2hhdC52MS5FdmVudFBsYWNlEjAKDGNhbmNlbGxlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoMY2FuY2VsbGVkX2J5GAcgASgLMhwuc3Rvb3AuY2hhdC52MS5NZXNzYWdlQXV0aG9yEisKBWdvaW5nGAggAygLMhwuc3Rvb3AuY2hhdC52MS5NZXNzYWdlQXV0aG9yEi8KCW5vdF9nb2luZxgJIAMoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvchIQCghyZXZpc2lvbhgKIAEoBSJTCgpFdmVudFBsYWNlEhoKEHZvaWNlX2NoYW5uZWxfaWQYASABKAlIABIRCgdhZGRyZXNzGAIgASgJSAASDgoEbGluaxgDIAEoCUgAQgYKBGtpbmQiRwoMRXZlbnRTdGFydGVkEg0KBXRpdGxlGAEgASgJEigKBXBsYWNlGAIgASgLMhkuc3Rvb3AuY2hhdC52MS5FdmVudFBsYWNlIuMBCgxFdmVudENoYW5nZWQSDQoFdGl0bGUYASABKAkSEQoJY2FuY2VsbGVkGAIgASgIEhQKDHRpbWVfY2hhbmdlZBgDIAEoCBIVCg1wbGFjZV9jaGFuZ2VkGAQgASgIEi0KCXN0YXJ0c19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoHZW5kc19hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKAoFcGxhY2UYByABKAsyGS5zdG9vcC5jaGF0LnYxLkV2ZW50UGxhY2UiyQEKDVRocmVhZFN1bW1hcnkSEwoLcmVwbHlfY291bnQYASABKAUSMQoNbGFzdF9yZXBseV9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoOcmVjZW50X2F1dGhvcnMYAyADKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3ISFQoNcGFydGljaXBhdGluZxgEIAEoCBINCgVtdXRlZBgFIAEoCBIUCgx1bnJlYWRfY291bnQYBiABKAUikwEKC0xpbmtQcmV2aWV3EgsKA3VybBgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIRCglzaXRlX25hbWUYBCABKAkSFQoNaW1hZ2VfZmlsZV9pZBgFIAEoCRITCgtpbWFnZV93aWR0aBgGIAEoBRIUCgxpbWFnZV9oZWlnaHQYByABKAUqZgoIQ2xpcEtpbmQSGQoVQ0xJUF9LSU5EX1VOU1BFQ0lGSUVEEAASEwoPQ0xJUF9LSU5EX1ZPSUNFEAESFAoQQ0xJUF9LSU5EX0NBTUVSQRACEhQKEENMSVBfS0lORF9TQ1JFRU4QAypnCg1FdmVudFJlc3BvbnNlEh4KGkVWRU5UX1JFU1BPTlNFX1VOU1BFQ0lGSUVEEAASGAoURVZFTlRfUkVTUE9OU0VfR09JTkcQARIcChhFVkVOVF9SRVNQT05TRV9OT1RfR09JTkcQAkKrAQoRY29tLnN0b29wLmNoYXQudjFCDE1lc3NhZ2VQcm90b1ABWjJnaXRodWIuY29tL2dldHN0b29wL3N0b29wL2dlbi9zdG9vcC9jaGF0L3YxO2NoYXR2MaICA1NDWKoCDVN0b29wLkNoYXQuVjHKAg1TdG9vcFxDaGF0XFYx4gIZU3Rvb3BcQ2hhdFxWMVxHUEJNZXRhZGF0YeoCD1N0b29wOjpDaGF0OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_stoop_access_v1_access, file_stoop_chat_v1_channel, file_stoop_chat_v1_reaction]);
 
 /**
  * MessageAuthor is a denormalized snapshot of the author, resolved by the
@@ -371,8 +371,9 @@ export type Message = Message$1<"stoop.chat.v1.Message"> & {
   /**
    * Set only on a system message: a row that records something that
    * happened in the channel, by author. Its words are the client's, built
-   * from the event; a poll's question and options, and a reminder's
-   * text in content, are the only text in one that a person wrote. A case the client does not know leaves the
+   * from the event; a poll's question and options, a reminder's text in
+   * content, and an event's title, details and place are the only text
+   * in one that a person wrote. A case the client does not know leaves the
    * oneof unset: it hides the row when quiet is set and otherwise asks
    * the reader to update.
    *
@@ -383,7 +384,8 @@ export type Message = Message$1<"stoop.chat.v1.Message"> & {
   /**
    * The row marks nothing unread: it is left out of unread counts and is
    * never a channel's last message. Written once, from the row's kind;
-   * false on a poll, on its closing row and on a reminder.
+   * false on a poll, on its closing row, on a reminder, and on an event's
+   * card and the lines about it.
    *
    * @generated from field: bool quiet = 23;
    */
@@ -469,6 +471,24 @@ export type SystemEvent = Message$1<"stoop.chat.v1.SystemEvent"> & {
      */
     value: Reminder;
     case: "reminder";
+  } | {
+    /**
+     * @generated from field: stoop.chat.v1.ScheduledEvent scheduled_event = 10;
+     */
+    value: ScheduledEvent;
+    case: "scheduledEvent";
+  } | {
+    /**
+     * @generated from field: stoop.chat.v1.EventStarted event_started = 11;
+     */
+    value: EventStarted;
+    case: "eventStarted";
+  } | {
+    /**
+     * @generated from field: stoop.chat.v1.EventChanged event_changed = 12;
+     */
+    value: EventChanged;
+    case: "eventChanged";
   } | { case: undefined; value?: undefined };
 };
 
@@ -774,6 +794,221 @@ export const ReminderSchema: GenMessage<Reminder> = /*@__PURE__*/
   messageDesc(file_stoop_chat_v1_message, 15);
 
 /**
+ * ScheduledEvent: the author planned a gathering for the channel, drawn
+ * as a card. Its title is in Message.content as well, for search and
+ * previews. See docs/architecture/messaging.md → Events.
+ *
+ * @generated from message stoop.chat.v1.ScheduledEvent
+ */
+export type ScheduledEvent = Message$1<"stoop.chat.v1.ScheduledEvent"> & {
+  /**
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * Plain text of up to 500 characters, line breaks kept; may be empty.
+   *
+   * @generated from field: string details = 2;
+   */
+  details: string;
+
+  /**
+   * A whole minute.
+   *
+   * @generated from field: google.protobuf.Timestamp starts_at = 3;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * A whole minute after starts_at. Unset: the event is treated as one
+   * hour long.
+   *
+   * @generated from field: google.protobuf.Timestamp ends_at = 4;
+   */
+  endsAt?: Timestamp | undefined;
+
+  /**
+   * Unset once the voice room it named is deleted.
+   *
+   * @generated from field: stoop.chat.v1.EventPlace place = 5;
+   */
+  place?: EventPlace | undefined;
+
+  /**
+   * Set once the event is cancelled, with who cancelled it.
+   *
+   * @generated from field: google.protobuf.Timestamp cancelled_at = 6;
+   */
+  cancelledAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: stoop.chat.v1.MessageAuthor cancelled_by = 7;
+   */
+  cancelledBy?: MessageAuthor | undefined;
+
+  /**
+   * Who answered Going and who answered Can't go, each in the order they
+   * gave that answer, each as they are now. Only people who can read the
+   * channel now are listed. A client finds its reader in them.
+   *
+   * @generated from field: repeated stoop.chat.v1.MessageAuthor going = 8;
+   */
+  going: MessageAuthor[];
+
+  /**
+   * @generated from field: repeated stoop.chat.v1.MessageAuthor not_going = 9;
+   */
+  notGoing: MessageAuthor[];
+
+  /**
+   * Counts the edits and the cancel, from 0: a calendar entry made from
+   * a later revision replaces one made from an earlier.
+   *
+   * @generated from field: int32 revision = 10;
+   */
+  revision: number;
+};
+
+/**
+ * Describes the message stoop.chat.v1.ScheduledEvent.
+ * Use `create(ScheduledEventSchema)` to create a new message.
+ */
+export const ScheduledEventSchema: GenMessage<ScheduledEvent> = /*@__PURE__*/
+  messageDesc(file_stoop_chat_v1_message, 16);
+
+/**
+ * EventPlace is where an event happens: exactly one kind.
+ *
+ * @generated from message stoop.chat.v1.EventPlace
+ */
+export type EventPlace = Message$1<"stoop.chat.v1.EventPlace"> & {
+  /**
+   * @generated from oneof stoop.chat.v1.EventPlace.kind
+   */
+  kind: {
+    /**
+     * A voice channel of the same space. Only the id is sent: a reader
+     * who cannot see that channel is not told its name.
+     *
+     * @generated from field: string voice_channel_id = 1;
+     */
+    value: string;
+    case: "voiceChannelId";
+  } | {
+    /**
+     * An in-person place as plain text, up to 120 characters on one line.
+     *
+     * @generated from field: string address = 2;
+     */
+    value: string;
+    case: "address";
+  } | {
+    /**
+     * A web address starting http:// or https://, up to 500 characters.
+     *
+     * @generated from field: string link = 3;
+     */
+    value: string;
+    case: "link";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message stoop.chat.v1.EventPlace.
+ * Use `create(EventPlaceSchema)` to create a new message.
+ */
+export const EventPlaceSchema: GenMessage<EventPlace> = /*@__PURE__*/
+  messageDesc(file_stoop_chat_v1_message, 17);
+
+/**
+ * EventStarted: the event in Message.reference reached its start time.
+ * The row is by the event's creator and is a snapshot, so it draws with
+ * no read of the card. The title is in Message.content as well.
+ *
+ * @generated from message stoop.chat.v1.EventStarted
+ */
+export type EventStarted = Message$1<"stoop.chat.v1.EventStarted"> & {
+  /**
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * Unset when the event had no place left.
+   *
+   * @generated from field: stoop.chat.v1.EventPlace place = 2;
+   */
+  place?: EventPlace | undefined;
+};
+
+/**
+ * Describes the message stoop.chat.v1.EventStarted.
+ * Use `create(EventStartedSchema)` to create a new message.
+ */
+export const EventStartedSchema: GenMessage<EventStarted> = /*@__PURE__*/
+  messageDesc(file_stoop_chat_v1_message, 18);
+
+/**
+ * EventChanged: the author moved the event in Message.reference, changed
+ * its place, or cancelled it. A snapshot taken at the change. The title
+ * is in Message.content as well.
+ *
+ * @generated from message stoop.chat.v1.EventChanged
+ */
+export type EventChanged = Message$1<"stoop.chat.v1.EventChanged"> & {
+  /**
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * The event was cancelled; nothing else is set then.
+   *
+   * @generated from field: bool cancelled = 2;
+   */
+  cancelled: boolean;
+
+  /**
+   * The start or the end changed: starts_at and ends_at are the new ones.
+   *
+   * @generated from field: bool time_changed = 3;
+   */
+  timeChanged: boolean;
+
+  /**
+   * The place changed: place is the new one.
+   *
+   * @generated from field: bool place_changed = 4;
+   */
+  placeChanged: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp starts_at = 5;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * Unset when the event has no end.
+   *
+   * @generated from field: google.protobuf.Timestamp ends_at = 6;
+   */
+  endsAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: stoop.chat.v1.EventPlace place = 7;
+   */
+  place?: EventPlace | undefined;
+};
+
+/**
+ * Describes the message stoop.chat.v1.EventChanged.
+ * Use `create(EventChangedSchema)` to create a new message.
+ */
+export const EventChangedSchema: GenMessage<EventChanged> = /*@__PURE__*/
+  messageDesc(file_stoop_chat_v1_message, 19);
+
+/**
  * ThreadSummary is what the line under a root shows, so it renders with no
  * fetch of the thread.
  *
@@ -828,7 +1063,7 @@ export type ThreadSummary = Message$1<"stoop.chat.v1.ThreadSummary"> & {
  * Use `create(ThreadSummarySchema)` to create a new message.
  */
 export const ThreadSummarySchema: GenMessage<ThreadSummary> = /*@__PURE__*/
-  messageDesc(file_stoop_chat_v1_message, 16);
+  messageDesc(file_stoop_chat_v1_message, 20);
 
 /**
  * LinkPreview is the unfurled metadata of a URL in a message.
@@ -879,7 +1114,7 @@ export type LinkPreview = Message$1<"stoop.chat.v1.LinkPreview"> & {
  * Use `create(LinkPreviewSchema)` to create a new message.
  */
 export const LinkPreviewSchema: GenMessage<LinkPreview> = /*@__PURE__*/
-  messageDesc(file_stoop_chat_v1_message, 17);
+  messageDesc(file_stoop_chat_v1_message, 21);
 
 /**
  * ClipKind is what a clip recorded.
@@ -919,4 +1154,34 @@ export enum ClipKind {
  */
 export const ClipKindSchema: GenEnum<ClipKind> = /*@__PURE__*/
   enumDesc(file_stoop_chat_v1_message, 0);
+
+/**
+ * EventResponse is a person's answer to an event.
+ *
+ * @generated from enum stoop.chat.v1.EventResponse
+ */
+export enum EventResponse {
+  /**
+   * No answer.
+   *
+   * @generated from enum value: EVENT_RESPONSE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: EVENT_RESPONSE_GOING = 1;
+   */
+  GOING = 1,
+
+  /**
+   * @generated from enum value: EVENT_RESPONSE_NOT_GOING = 2;
+   */
+  NOT_GOING = 2,
+}
+
+/**
+ * Describes the enum stoop.chat.v1.EventResponse.
+ */
+export const EventResponseSchema: GenEnum<EventResponse> = /*@__PURE__*/
+  enumDesc(file_stoop_chat_v1_message, 1);
 

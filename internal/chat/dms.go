@@ -371,7 +371,8 @@ func (s *Service) dmLastMessages(ctx context.Context, messageIDs []string, autho
 			Deleted: msg.Deleted, CreatedAt: timestamppb.New(msg.CreatedAt),
 		}
 		if !msg.Deleted {
-			last.Preview = names.preview(msg.Kind, msg.Content, files[msg.FirstFileID].label())
+			// No data: an event's change line is never in a conversation.
+			last.Preview = names.preview(msg.Kind, nil, msg.Content, files[msg.FirstFileID].label())
 		}
 		out[msg.ChannelID] = last
 	}

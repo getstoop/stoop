@@ -151,24 +151,31 @@ func (event pollClosed) proto(map[string]*chatv1.MessageAuthor) *chatv1.SystemEv
 
 // typedAsIs says a kind's content is not Markdown: its markup is shown
 // exactly as it was typed. A poll's question, on the poll and on its
-// closing row, and a reminder's text.
+// closing row, a reminder's text, and an event's title, on its card and
+// on the lines about it.
 func typedAsIs(kind int16) bool {
-	return kind == kindPoll || kind == kindPollClosed || kind == kindReminder
+	switch kind {
+	case kindPoll, kindPollClosed, kindReminder, kindScheduledEvent, kindEventStarted, kindEventChanged:
+		return true
+	}
+	return false
 }
 
 // holdsTokens says a kind's content can hold mention tokens: anything
 // that is not typed as is, and a delivered reminder, whose tokens were
-// checked as a message's are (deliverReminder). A poll's question holds
-// none, whatever it looks like.
+// checked as a message's are (deliverReminder). A poll's question and an
+// event's title hold none, whatever they look like.
 func holdsTokens(kind int16) bool {
 	return kind == kindReminder || !typedAsIs(kind)
 }
 
 // previewOf is previewText for a row of any kind: a poll and its closing
-// row are worded from the question and a reminder from its text with
-// each token as its @handle or #name, anything else is its text or
-// first attachment.
-func previewOf(kind int16, content, firstAttachment string) string {
+// row are worded from the question, a reminder from its text with each
+// token as its @handle or #name, and an event's card and the lines about
+// it from the title; anything else is its text or first attachment. data
+// is the row's own, read only for an event's change line, which says
+// there whether it is a cancel; nil reads as a change.
+func previewOf(kind int16, data []byte, content, firstAttachment string) string {
 	switch kind {
 	case kindPoll:
 		return "Poll: " + content
@@ -176,6 +183,15 @@ func previewOf(kind int16, content, firstAttachment string) string {
 		return "Poll closed: " + content
 	case kindReminder:
 		return "Reminder: " + tokensAsText(content)
+	case kindScheduledEvent:
+		return "Event: " + content
+	case kindEventStarted:
+		return "Event starting: " + content
+	case kindEventChanged:
+		if cancelsEvent(data) {
+			return "Event cancelled: " + content
+		}
+		return "Event changed: " + content
 	}
 	return previewText(content, firstAttachment)
 }
@@ -183,11 +199,11 @@ func previewOf(kind int16, content, firstAttachment string) string {
 // preview is a row's one-line excerpt, cut to previewLen: previewOf,
 // with mention tokens under their current names where the kind's
 // content holds any.
-func (n mentionNames) preview(kind int16, content, firstAttachment string) string {
+func (n mentionNames) preview(kind int16, data []byte, content, firstAttachment string) string {
 	if holdsTokens(kind) {
 		content = n.current(content)
 	}
-	return text.Truncate(previewOf(kind, content, firstAttachment), previewLen)
+	return text.Truncate(previewOf(kind, data, content, firstAttachment), previewLen)
 }
 
 // pollLine is one line of a poll as it is stored: value trimmed, and

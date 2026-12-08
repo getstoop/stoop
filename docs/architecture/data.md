@@ -181,9 +181,10 @@ counter, moved the counter past it, and made the column required.
 **Deleting a message leaves a tombstone.** `deleted_at` is set, `content`
 is blanked (so the generated `search` column is empty), the row's
 `message_reactions`, `message_attachments`, `message_mentions`,
-`message_links`, `channel_pins`, `activity_items` and (a poll's)
-`poll_votes` are deleted in the same statement (`TombstoneMessage`), and
-the row is stamped.
+`message_links`, `channel_pins`, `activity_items`, (a poll's)
+`poll_votes` and (an event's) `scheduled_events` row, with the answers
+that cascade from it, are deleted in the same statement
+(`TombstoneMessage`), and the row is stamped.
 `reply_to_message_id`, `thread_root_id` and `in_channel` stay as they
 were, so a quote of it reads as a quote of a deleted message and a
 deleted reply keeps its place in its thread. Only the retention sweep
@@ -226,9 +227,11 @@ CHECK (reference_message_id IS NULL OR kind <> 0)      -- messages_reference_nee
 ```
 
 `content` is empty on a system row, except a [poll](messaging.md#polls)
-and its closing row (kinds 7 and 8), which keep the question there, and
-a delivered [reminder](messaging.md#reminders) (kind 9), which keeps its
-text there, its mention tokens checked as a message's are.
+and its closing row (kinds 7 and 8), which keep the question there, a
+delivered [reminder](messaging.md#reminders) (kind 9), which keeps its
+text there, its mention tokens checked as a message's are, and an
+[event](messaging.md#events)'s card and the lines about it (kinds 10 to
+12), which keep the title there.
 
 **`threads`** — one row per root with live replies: `reply_count`,
 `last_reply_id`, `last_reply_at` and `recent_author_ids`, the summary
@@ -294,6 +297,31 @@ cascades, so a channel's delete takes its waiting reminders; `user_id`
 does not, since an account is never hard-deleted once anything points
 at it. Two indexes: `remind_at` for the delivery job's read of what is
 due, and `(user_id, remind_at)` for the cap's count.
+
+**`scheduled_events`** — one row per [event](messaging.md#events),
+keyed by `message_id`, its card (00088): `channel_id`, `details`,
+`starts_at`, `ends_at` (null for an event with no end, which lasts an
+hour), the place as `voice_channel_id`, `address` and `link`,
+`cancelled_at`, `cancelled_by`, `started_at` (when the start line was
+posted or skipped) and `revision` (the edits and the cancel, counted
+from 0). There is no title or creator column: they are the card's
+`content` and `author_id`. Two checks: an end is after its start, and
+at most one of the three place columns is set. `message_id` and
+`channel_id` cascade, so the retention sweep's hard delete and a
+channel's delete take the event; a tombstone does not cascade, so
+`TombstoneMessage` deletes the row itself. `voice_channel_id` is `ON
+DELETE SET NULL`: an event outlives its voice room with no place.
+`cancelled_by` has no rule, since an account is never hard-deleted once
+anything points at it. Two indexes: `starts_at` where the event has not
+started and is not cancelled, for the start job's read of what is due,
+and `(channel_id, starts_at)` for a channel's cap and a space's list.
+
+**`scheduled_event_responses`** — `(message_id, user_id)` with `going`
+and `created_at` (00088): one answer a person to an event, Going or
+Can't go, with the time that answer was given. `message_id` references
+`scheduled_events` and cascades, as `user_id` does. An answer is never
+removed when its person leaves the channel or the space: reads keep only
+the people in `channel_readers`.
 
 **`poll_votes`** — `(message_id, user_id, option_id)` with `created_at`
 (00078): one row per person and option of a

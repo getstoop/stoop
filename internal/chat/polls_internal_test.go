@@ -590,6 +590,8 @@ func TestPollKindFlags(t *testing.T) {
 			want = systemKind{}
 		case kindReminder:
 			want = systemKind{authorDeletes: true}
+		case kindScheduledEvent, kindEventStarted, kindEventChanged:
+			continue // TestEventKindFlags
 		}
 		if registered.quiet != want.quiet || registered.pinnable != want.pinnable || registered.authorDeletes != want.authorDeletes {
 			t.Errorf("kind %d: quiet %v pinnable %v authorDeletes %v, want %v %v %v", kind,

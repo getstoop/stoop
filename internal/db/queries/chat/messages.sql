@@ -113,13 +113,15 @@ UPDATE messages SET seq = sqlc.arg(seq)::bigint WHERE id = sqlc.arg(id) AND dele
 -- but not its event: data becomes '{}' (the messages_kind_has_data check
 -- wants it non-null) and the reference goes, since the text a row carries
 -- (a topic, a channel name) is usually why it was deleted. A poll's votes
--- go as its reactions would. No row means it was a tombstone already. Its
--- files are deleted through the port afterwards.
+-- go as its reactions would, and an event's row with its answers (the
+-- cascade from scheduled_events). No row means it was a tombstone
+-- already. Its files are deleted through the port afterwards.
 -- name: TombstoneMessage :execrows
 WITH attachments AS (DELETE FROM message_attachments WHERE message_id = sqlc.arg(id)::uuid),
 links AS (DELETE FROM message_links WHERE message_id = sqlc.arg(id)::uuid),
 reactions AS (DELETE FROM message_reactions WHERE message_id = sqlc.arg(id)::uuid),
 votes AS (DELETE FROM poll_votes WHERE message_id = sqlc.arg(id)::uuid),
+scheduled AS (DELETE FROM scheduled_events WHERE message_id = sqlc.arg(id)::uuid),
 mentions AS (DELETE FROM message_mentions WHERE message_id = sqlc.arg(id)::uuid),
 pins AS (DELETE FROM channel_pins WHERE message_id = sqlc.arg(id)::uuid),
 activity AS (DELETE FROM activity_items WHERE message_id = sqlc.arg(id)::uuid)
@@ -129,8 +131,9 @@ UPDATE messages SET content = '', mentions_entire_channel = false, mentions_here
 WHERE id = sqlc.arg(id)::uuid AND deleted_at IS NULL;
 
 -- ListLiveRowsAbout is the live system rows of the given kinds that refer
--- to a message, oldest first: a deleted message's pin rows and a deleted
--- poll's closing row, which go with it.
+-- to a message, oldest first: a deleted message's pin rows, a deleted
+-- poll's closing row and the lines about a deleted event, which go with
+-- it.
 -- name: ListLiveRowsAbout :many
 SELECT id FROM messages
 WHERE reference_message_id = sqlc.arg(message_id)::uuid AND kind = ANY(sqlc.arg(kinds)::smallint[]) AND deleted_at IS NULL
@@ -152,12 +155,16 @@ WHERE c.id = $1;
 -- Message retention: top-level messages older than the cutoff id
 -- (UUIDv7, so id order is time order), less pinned ones, oldest first,
 -- tombstones included. A thread goes by its root's age, so replies are
--- never listed: deleting the root takes them, however recent.
+-- never listed: deleting the root takes them, however recent. An event's
+-- card stays until the event has ended at now, however long ago it was
+-- posted; an event with no end lasts an hour.
 -- name: ListExpiredMessages :many
 SELECT m.id, m.channel_id FROM messages m
 WHERE m.id < sqlc.arg(cutoff)::uuid
   AND m.thread_root_id IS NULL
   AND NOT EXISTS (SELECT 1 FROM channel_pins p WHERE p.message_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM scheduled_events e WHERE e.message_id = m.id
+        AND COALESCE(e.ends_at, e.starts_at + interval '1 hour') > sqlc.arg(now)::timestamptz)
 ORDER BY m.id
 LIMIT sqlc.arg('limit');
 
@@ -169,6 +176,8 @@ WITH expired AS (
     WHERE m.id < sqlc.arg(cutoff)::uuid
       AND m.thread_root_id IS NULL
       AND NOT EXISTS (SELECT 1 FROM channel_pins p WHERE p.message_id = m.id)
+      AND NOT EXISTS (SELECT 1 FROM scheduled_events e WHERE e.message_id = m.id
+            AND COALESCE(e.ends_at, e.starts_at + interval '1 hour') > sqlc.arg(now)::timestamptz)
 )
 SELECT ((SELECT count(*) FROM expired)
     + (SELECT count(*) FROM messages r WHERE r.thread_root_id IN (SELECT id FROM expired)))::bigint;

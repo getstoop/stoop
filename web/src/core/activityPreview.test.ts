@@ -49,6 +49,24 @@ describe("splitPreview", () => {
     ]);
   });
 
+  it("highlights nothing in an event's title, which mentions no one", () => {
+    for (const prefix of [
+      "Event: ",
+      "Event starting: ",
+      "Event changed: ",
+      "Event cancelled: ",
+    ]) {
+      const preview = `${prefix}movies with @ada and @here`;
+      expect(splitPreview(preview, "ada")).toEqual([
+        { text: preview, mention: false },
+      ]);
+    }
+    expect(splitPreview("Event planning: ask @ada", "ada")).toEqual([
+      { text: "Event planning: ask ", mention: false },
+      { text: "@ada", mention: true },
+    ]);
+  });
+
   it("highlights a reminder's mentions, which are real", () => {
     expect(splitPreview("Reminder: ask @ada about @here", "ada")).toEqual([
       { text: "Reminder: ask ", mention: false },
