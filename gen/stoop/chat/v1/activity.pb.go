@@ -41,6 +41,12 @@ const (
 	// person to report it and the preview is of the message as it was
 	// first reported. The item is deleted when the case closes.
 	ActivityKind_ACTIVITY_KIND_REPORT ActivityKind = 5
+	// Someone reported a person to this server's admins. One item per
+	// open case per admin; it names no space, channel, message or person:
+	// space_id, channel_id, message_id and thread_root_id are empty, the
+	// actor is the latest person to report and there is no preview. The
+	// item is deleted when the case closes.
+	ActivityKind_ACTIVITY_KIND_USER_REPORT ActivityKind = 6
 )
 
 // Enum value maps for ActivityKind.
@@ -52,6 +58,7 @@ var (
 		3: "ACTIVITY_KIND_DM",
 		4: "ACTIVITY_KIND_THREAD_REPLY",
 		5: "ACTIVITY_KIND_REPORT",
+		6: "ACTIVITY_KIND_USER_REPORT",
 	}
 	ActivityKind_value = map[string]int32{
 		"ACTIVITY_KIND_UNSPECIFIED":  0,
@@ -60,6 +67,7 @@ var (
 		"ACTIVITY_KIND_DM":           3,
 		"ACTIVITY_KIND_THREAD_REPLY": 4,
 		"ACTIVITY_KIND_REPORT":       5,
+		"ACTIVITY_KIND_USER_REPORT":  6,
 	}
 )
 
@@ -96,16 +104,16 @@ type ActivityItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Kind  ActivityKind           `protobuf:"varint,2,opt,name=kind,proto3,enum=stoop.chat.v1.ActivityKind" json:"kind,omitempty"`
-	// Empty for a direct message.
+	// Empty for a direct message and a person report.
 	SpaceId string `protobuf:"bytes,3,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	// channel_id and message_id are empty for a report.
+	// channel_id and message_id are empty for a report and a person report.
 	ChannelId string `protobuf:"bytes,4,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
 	MessageId string `protobuf:"bytes,5,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	// Who did it, resolved through the user-directory port.
 	Actor *MessageAuthor `protobuf:"bytes,6,opt,name=actor,proto3" json:"actor,omitempty"`
 	// A short excerpt of the message (empty if it was deleted). A poll
 	// reads "Poll: " and its question, its closing row "Poll closed: ", a
-	// reminder "Reminder: " and its text.
+	// reminder "Reminder: " and its text. Always empty for a person report.
 	Preview   string                 `protobuf:"bytes,7,opt,name=preview,proto3" json:"preview,omitempty"`
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Set once read.
@@ -113,7 +121,7 @@ type ActivityItem struct {
 	// The recipient's effective mute for where this happened: their own
 	// channel_mutes row OR their own space_mutes row. Computed by the
 	// server; the feed itself is never filtered by it. Never set for a
-	// report.
+	// report or a person report.
 	Muted bool `protobuf:"varint,10,opt,name=muted,proto3" json:"muted,omitempty"`
 	// Set when the message is a reply in a thread: the thread to open on it.
 	ThreadRootId  string `protobuf:"bytes,11,opt,name=thread_root_id,json=threadRootId,proto3" json:"thread_root_id,omitempty"`
@@ -248,14 +256,15 @@ const file_stoop_chat_v1_activity_proto_rawDesc = "" +
 	"\aread_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\x12\x14\n" +
 	"\x05muted\x18\n" +
 	" \x01(\bR\x05muted\x12$\n" +
-	"\x0ethread_root_id\x18\v \x01(\tR\fthreadRootId*\xb1\x01\n" +
+	"\x0ethread_root_id\x18\v \x01(\tR\fthreadRootId*\xd0\x01\n" +
 	"\fActivityKind\x12\x1d\n" +
 	"\x19ACTIVITY_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ACTIVITY_KIND_MENTION\x10\x01\x12\x17\n" +
 	"\x13ACTIVITY_KIND_REPLY\x10\x02\x12\x14\n" +
 	"\x10ACTIVITY_KIND_DM\x10\x03\x12\x1e\n" +
 	"\x1aACTIVITY_KIND_THREAD_REPLY\x10\x04\x12\x18\n" +
-	"\x14ACTIVITY_KIND_REPORT\x10\x05B\xac\x01\n" +
+	"\x14ACTIVITY_KIND_REPORT\x10\x05\x12\x1d\n" +
+	"\x19ACTIVITY_KIND_USER_REPORT\x10\x06B\xac\x01\n" +
 	"\x11com.stoop.chat.v1B\rActivityProtoP\x01Z2github.com/getstoop/stoop/gen/stoop/chat/v1;chatv1\xa2\x02\x03SCX\xaa\x02\rStoop.Chat.V1\xca\x02\rStoop\\Chat\\V1\xe2\x02\x19Stoop\\Chat\\V1\\GPBMetadata\xea\x02\x0fStoop::Chat::V1b\x06proto3"
 
 var (

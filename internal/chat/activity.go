@@ -28,7 +28,9 @@ const (
 	activityKindThreadReply = "thread_reply"
 	// A report of a message, for the space's moderators (report_activity.go).
 	activityKindReport = "report"
-	previewLen         = 140
+	// A report of a person, for the server's admins (user_report_activity.go).
+	activityKindUserReport = "user_report"
+	previewLen             = 140
 )
 
 // recordActivity tells the people a new message concerns: mentions, then
@@ -245,8 +247,10 @@ func (s *Service) ListActivity(ctx context.Context, req *connect.Request[chatv1.
 		return nil, connect.NewError(connect.CodePermissionDenied, errActivityNeedsReads)
 	}
 	readsReports, serverAdmin := reportReader(ctx)
+	readsUserReports := userReportReader(ctx)
 	rows, err := s.q.ListActivity(ctx, dbgen.ListActivityParams{
 		UserID: userID, BeforeID: before, Limit: limit, ReadsReports: readsReports, ServerAdmin: serverAdmin,
+		ReadsUserReports: readsUserReports,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
@@ -256,7 +260,7 @@ func (s *Service) ListActivity(ctx context.Context, req *connect.Request[chatv1.
 		return nil, err
 	}
 	unread, err := s.q.CountUnreadActivity(ctx, dbgen.CountUnreadActivityParams{
-		UserID: userID, ReadsReports: readsReports, ServerAdmin: serverAdmin,
+		UserID: userID, ReadsReports: readsReports, ServerAdmin: serverAdmin, ReadsUserReports: readsUserReports,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("count unread: %w", err)
@@ -336,7 +340,7 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 	}
 	readsReports, serverAdmin := reportReader(ctx)
 	unread, err := s.q.CountUnreadActivity(ctx, dbgen.CountUnreadActivityParams{
-		UserID: userID, ReadsReports: readsReports, ServerAdmin: serverAdmin,
+		UserID: userID, ReadsReports: readsReports, ServerAdmin: serverAdmin, ReadsUserReports: userReportReader(ctx),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("count unread: %w", err)
@@ -362,13 +366,16 @@ func toProtoActivityItem(item dbgen.ActivityItem, preview, threadRootID *string,
 		kind = chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY
 	case activityKindReport:
 		kind = chatv1.ActivityKind_ACTIVITY_KIND_REPORT
+	case activityKindUserReport:
+		kind = chatv1.ActivityKind_ACTIVITY_KIND_USER_REPORT
 	}
 	out := &chatv1.ActivityItem{
 		Id: item.ID, Kind: kind, Actor: actor,
 		CreatedAt: timestamppb.New(item.CreatedAt),
 		Muted:     muted,
 	}
-	// A report has no channel: it points at no message.
+	// A report has no channel: it points at no message. A person report
+	// has no space either.
 	if item.ChannelID != nil {
 		out.ChannelId = *item.ChannelID
 	}

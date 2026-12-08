@@ -22,6 +22,12 @@ enum ActivityKind {
   // person to report it and the preview is of the message as it was
   // first reported. The item is deleted when the case closes.
   ACTIVITY_KIND_REPORT = 5;
+  // Someone reported a person to this server's admins. One item per
+  // open case per admin; it names no space, channel, message or person:
+  // space_id, channel_id, message_id and thread_root_id are empty, the
+  // actor is the latest person to report and there is no preview. The
+  // item is deleted when the case closes.
+  ACTIVITY_KIND_USER_REPORT = 6;
 }
 
 // ActivityItem is something that happened to the recipient. It points at
@@ -29,16 +35,16 @@ enum ActivityKind {
 message ActivityItem {
   string id = 1;
   ActivityKind kind = 2;
-  // Empty for a direct message.
+  // Empty for a direct message and a person report.
   string space_id = 3;
-  // channel_id and message_id are empty for a report.
+  // channel_id and message_id are empty for a report and a person report.
   string channel_id = 4;
   string message_id = 5;
   // Who did it, resolved through the user-directory port.
   MessageAuthor actor = 6;
   // A short excerpt of the message (empty if it was deleted). A poll
   // reads "Poll: " and its question, its closing row "Poll closed: ", a
-  // reminder "Reminder: " and its text.
+  // reminder "Reminder: " and its text. Always empty for a person report.
   string preview = 7;
   google.protobuf.Timestamp created_at = 8;
   // Set once read.
@@ -46,7 +52,7 @@ message ActivityItem {
   // The recipient's effective mute for where this happened: their own
   // channel_mutes row OR their own space_mutes row. Computed by the
   // server; the feed itself is never filtered by it. Never set for a
-  // report.
+  // report or a person report.
   bool muted = 10;
   // Set when the message is a reply in a thread: the thread to open on it.
   string thread_root_id = 11;
