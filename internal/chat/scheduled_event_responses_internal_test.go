@@ -66,7 +66,7 @@ func TestEventResponses(t *testing.T) {
 		if loaded := fixture.load(card.Id); !proto.Equal(loaded, answered) {
 			t.Errorf("%s: a fresh read = %v, want %v", step.name, loaded, answered)
 		}
-		heard := heardRows(space)
+		heard := rowsSoFar(space)
 		after := fixture.channelRow(fixture.channel.ID).Seq
 		if !step.changes {
 			if after != before || len(heard) != 0 {
@@ -169,10 +169,10 @@ func TestEventResponsesFollowChannelReaders(t *testing.T) {
 	if _, err := fixture.respond(fixture.cat, card.Id, going); err != nil {
 		t.Fatal(err)
 	}
-	if heard := heardRows(space); len(heard) != 0 {
+	if heard := rowsSoFar(space); len(heard) != 0 {
 		t.Errorf("a private channel's answer reached the space: %v", heard)
 	}
-	if heard := heardRows(toBea); len(heard) != 1 || heard[0].kind != "message_updated" {
+	if heard := rowsSoFar(toBea); len(heard) != 1 || heard[0].kind != "message_updated" {
 		t.Errorf("a member of the channel heard %v, want the card once", heard)
 	}
 
