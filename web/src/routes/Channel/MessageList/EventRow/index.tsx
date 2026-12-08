@@ -11,6 +11,7 @@ import { dayAndTime, fullDateTime } from "../../../../core/dates";
 import type { MentionMembers } from "../../../../core/mentions";
 import {
   eventBadge,
+  eventPermissions,
   eventState,
   eventTimeLabel,
   scheduledEventOf,
@@ -41,9 +42,14 @@ export const EventRow = memo(function EventRow({
   myUserId,
   members,
   canPin,
+  canModerate,
   rowIdPrefix = "msg-",
   onCard,
   onTogglePin,
+  onEdit,
+  onCancel,
+  onDelete,
+  onReport,
   onHide,
 }: {
   message: Message;
@@ -56,9 +62,17 @@ export const EventRow = memo(function EventRow({
   myUserId: string | undefined;
   members: MentionMembers;
   canPin: boolean;
+  // messages.moderate in the space: cancel and delete anyone's event.
+  canModerate: boolean;
   rowIdPrefix?: string;
   onCard: (userId: string, anchor: DOMRect) => void;
   onTogglePin: (message: Message) => void;
+  // Each asks first where it has to (useRowHandlers).
+  onEdit: (message: Message) => void;
+  onCancel: (message: Message) => void;
+  onDelete: (message: Message) => void;
+  // Only where it may be reported (core/permissions canReportMessage).
+  onReport?: (message: Message) => void;
   // Its author is blocked and the reader opened it (MessageRow's onHide).
   onHide?: (messageId: string) => void;
 }) {
@@ -71,6 +85,13 @@ export const EventRow = memo(function EventRow({
   const event = scheduledEventOf(message);
   if (!event) return null;
   const state = eventState(event, now);
+  const may = eventPermissions({
+    message,
+    myUserId,
+    canModerate,
+    canPin,
+    now,
+  });
   const place = event.place?.kind;
   // The room as the reader sees it: none when it is not in their list
   // (a private room they are not in) or voice is off here.
@@ -153,7 +174,12 @@ export const EventRow = memo(function EventRow({
           message={message}
           link={link}
           canPin={canPin}
+          may={may}
           onTogglePin={() => onTogglePin(message)}
+          onEdit={() => onEdit(message)}
+          onCancel={() => onCancel(message)}
+          onDelete={() => onDelete(message)}
+          onReport={onReport && (() => onReport(message))}
         />
       </div>
       <section

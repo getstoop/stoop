@@ -15,13 +15,15 @@ import {
 // When: the start, picked with DateTimeField from today to a year ahead,
 // then either "Add an end time" or the end, picked from the start's day
 // to seven days on, with a button that takes it away again. Each picker
-// names the zone its times are read in.
+// names the zone its times are read in. Once an edited event has started
+// its start stays as it is, and says why.
 export function TimeFields({
   form,
   now,
   ids,
   errors,
   locked,
+  startLocked = false,
   onChange,
   onLeave,
 }: {
@@ -31,6 +33,8 @@ export function TimeFields({
   // The words under each field, or null.
   errors: { start: string | null; end: string | null };
   locked: boolean;
+  // The event has started: its start is shown but cannot change.
+  startLocked?: boolean;
   onChange: (form: EventForm) => void;
   // A picker closed: its field has been visited.
   onLeave: (field: EventField) => void;
@@ -59,13 +63,19 @@ export function TimeFields({
 
   return (
     <>
-      <Field label="Starts" error={errors.start}>
+      <Field
+        label="Starts"
+        error={errors.start}
+        hint={
+          startLocked ? "It has started, so the start can't change." : undefined
+        }
+      >
         <DateTimeField
           id={ids.start}
           value={form.start}
           min={start.min}
           max={start.max}
-          readOnly={locked}
+          readOnly={locked || startLocked}
           note={zoneAt(form.start)}
           onChange={(value) => onChange(withEventField(form, "start", value))}
           onOpenChange={openChange("start")}
@@ -103,12 +113,13 @@ export function TimeFields({
           />
         </Field>
       ) : (
-        <div>
+        <div className="event-add-end-group">
           <button
             type="button"
             id={ids.addEnd}
             className="chip event-add-end"
             disabled={locked}
+            aria-describedby={errors.end ? `${ids.addEnd}-error` : undefined}
             onClick={() => {
               setFocusNext(ids.end);
               onChange(withEnd(form, true));
@@ -117,6 +128,15 @@ export function TimeFields({
             <PlusIcon />
             Add an end time
           </button>
+          {errors.end && (
+            <p
+              className="error field-error"
+              id={`${ids.addEnd}-error`}
+              role="alert"
+            >
+              {errors.end}
+            </p>
+          )}
         </div>
       )}
     </>

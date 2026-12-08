@@ -205,10 +205,12 @@ export function goingFaces(
   return [...me, ...others].slice(0, 3);
 }
 
-// Who may delete a card or pin it, as the server allows it; these only
-// hide controls. Delete: whoever moderates messages in the space, in any
-// state; its creator only once it has ended or been cancelled (before
-// that they cancel it). Pin: whoever pins in that place.
+// What the reader may do to a card, as the server allows it; these only
+// hide controls. Edit: its creator, while it is upcoming or live. Cancel:
+// its creator or whoever moderates messages in the space, while it is
+// upcoming or live. Delete: whoever moderates, in any state; its creator
+// only once it has ended or been cancelled (before that they cancel it,
+// which tells the people going). Pin: whoever pins in that place.
 export function eventPermissions({
   message,
   myUserId,
@@ -223,10 +225,16 @@ export function eventPermissions({
   // Whoever pins messages here.
   canPin: boolean;
   now: Date;
-}): { delete: boolean; pin: boolean } {
+}): { edit: boolean; cancel: boolean; delete: boolean; pin: boolean } {
   const event = scheduledEventOf(message);
-  if (!event || message.deleted) return { delete: false, pin: false };
+  if (!event || message.deleted)
+    return { edit: false, cancel: false, delete: false, pin: false };
   const mine = !!myUserId && message.author?.id === myUserId;
-  const over = !takesAnswers(eventState(event, now));
-  return { delete: canModerate || (mine && over), pin: canPin };
+  const open = takesAnswers(eventState(event, now));
+  return {
+    edit: mine && open,
+    cancel: open && (mine || canModerate),
+    delete: canModerate || (mine && !open),
+    pin: canPin,
+  };
 }

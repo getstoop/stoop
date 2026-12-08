@@ -2183,12 +2183,13 @@ event: `internal/chat/scheduled_events.go` and the files beside it
 Built: the server side of creating an event, answering it, editing it,
 cancelling it and listing a space's events, with the card read, pinned,
 searched, reported and deleted over the API, and the line and notices
-at its start; on web, the card, the form and `/event`
+at its start; on web, the card, the form and `/event`, editing,
+cancelling, deleting, reporting a card and Add to calendar
 ([web.md](web.md#the-message-list), Events). Not built yet: editing and
-cancelling on web and mobile, the Events page, reporting a card from
-web, and creating an event on mobile. Both apps show the start and change
-lines as system lines (`systemLine`), and a build from before this shows
-"Update Stoop to see this message." Hiding a blocked person's card is shared core
+cancelling on mobile, the Events page, and creating an event on mobile.
+Both apps show the start and change lines as system lines
+(`systemLine`), and a build from before this shows "Update Stoop to see
+this message." Hiding a blocked person's card is shared core
 (`isByBlocked`), so mobile already shows their card as a blocked
 placeholder, as it does their messages.
 
@@ -2470,9 +2471,24 @@ newer, the release that carries events.
   field. The card works out its state (upcoming, happening now, ended,
   cancelled) from the times and the app's minute clock
   (`core/scheduledEvents.ts`, shared with mobile), offers Going and
-  Can't go, and while live Join or Open link. A blocked person's card is
-  hidden as their messages are; the two lines stay. The drawing is
-  [web.md](web.md#the-message-list)'s.
+  Can't go, and while live Join or Open link. Its creator edits it in
+  the same form (Edit event; once it has started the start is locked)
+  and cancels it; while it is upcoming or live they have no Delete,
+  which the server refuses them. Whoever holds `messages.moderate`
+  cancels and deletes anyone's; the delete confirmation says nobody is
+  told. Whoever may report a message may report a card. Add to calendar
+  (while upcoming or live) offers Google Calendar and Outlook, each a
+  prefilled new-event page in a new tab, and a calendar file built in
+  the browser, all from `core/eventCalendar.ts` (shared core, no server
+  endpoint): the title, the start, the end (an hour after the start with
+  none), the place and the details. A voice room is placed by its link
+  in Stoop (the channel's share link), with "In the … voice room" at the
+  top of the description; a room the reader cannot see is not placed.
+  The file's UID comes from the card's id and its SEQUENCE from the
+  event's `revision`, so a second download after an edit replaces the
+  first entry in most calendars. Neither link format is a documented
+  contract. A blocked person's card is hidden as their messages are; the
+  two lines stay. The drawing is [web.md](web.md#the-message-list)'s.
 
 ## Reports
 

@@ -8,6 +8,7 @@ import { blockQuietly, useBlocked } from "../../api/blocks";
 import { chatClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
 import { Avatar } from "../../components/Avatar";
+import { EventPreview } from "../../components/EventPreview";
 import { Field } from "../../components/Field";
 import { Modal } from "../../components/Modal";
 import { PollPreview } from "../../components/PollPreview";
@@ -29,6 +30,7 @@ import {
   reportSentBlockFailed,
   sendReportLabel,
 } from "../../core/reports";
+import { isEventCard } from "../../core/scheduledEvents";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import type { ReportReason } from "../../gen/stoop/chat/v1/report_pb";
 import { notice } from "../../stores/dialogs";
@@ -209,6 +211,8 @@ export function ReportMessageModal({
               <blockquote className="report-quote-text">
                 {isPollRow(message) ? (
                   <PollPreview message={message} />
+                ) : isEventCard(message) ? (
+                  <EventPreview message={message} />
                 ) : (
                   messagePreview(message)
                 )}

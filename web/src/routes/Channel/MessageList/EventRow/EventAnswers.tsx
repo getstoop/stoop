@@ -22,13 +22,15 @@ import {
   type MessageAuthor,
   type ScheduledEvent,
 } from "../../../../gen/stoop/chat/v1/message_pb";
+import { AddToCalendar } from "./AddToCalendar";
 
 // The faces shown before the line about who is going.
 const FACES = 4;
 
 // Who is going, and the card's actions: while the event is live, Join
 // its voice room (as the sidebar joins one) or Open its link, first;
-// then Going and Can't go while it still takes answers. A second press
+// then Going and Can't go while it still takes answers, and at the end
+// Add to calendar. A second press
 // of the reader's own answer takes it back. The card changes only when
 // the server answers; the pressed button shows it is on its way.
 export function EventAnswers({
@@ -133,6 +135,9 @@ export function EventAnswers({
           )}
           {answers && answer(EventResponse.GOING, "Going")}
           {answers && answer(EventResponse.NOT_GOING, "Can’t go")}
+          {answers && (
+            <AddToCalendar message={message} spaceId={spaceId} room={room} />
+          )}
         </div>
       )}
     </>

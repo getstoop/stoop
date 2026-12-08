@@ -1,9 +1,10 @@
 /* ---- Events: the card in the timeline (routes/Channel/MessageList/
-   EventRow), the form that makes one (routes/Channel/EventForm), and the
-   brief form a card takes in a pin, a search result or a linked message
-   (components/EventPreview). The card is drawn as a poll's is
-   (polls.css): the row itself is a .message, so its avatar, name, hover
-   and toolbar are a message's. ---- */
+   EventRow), the form that makes or edits one (routes/Channel/
+   EventForm), the brief form a card takes in a pin, a search result or a
+   linked message (components/EventPreview), and Add to calendar. The
+   card is drawn as a poll's is (polls.css): the row itself is a
+   .message, so its avatar, name, hover and toolbar are a message's.
+   ---- */
 
 .event-card {
   margin-top: 4px;
@@ -206,6 +207,14 @@
   padding: 0;
 }
 
+/* "Add an end time", with an end's problem under it when there is none. */
+.event-add-end-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
 .event-add-end {
   display: inline-flex;
   align-items: center;
@@ -258,4 +267,57 @@
   flex: none;
   align-self: center;
   color: var(--text-muted);
+}
+
+/* ---- Add to calendar: a chip at the end of the card's actions, and its
+   menu, fixed to the window so the list can't clip it. ---- */
+
+.event-calendar {
+  margin-left: auto;
+  display: flex;
+}
+
+.event-calendar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.event-calendar-button svg {
+  width: 12px;
+  height: 12px;
+}
+
+.event-calendar-menu {
+  position: fixed;
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  font-size: var(--text-ui);
+  white-space: nowrap;
+}
+
+.event-calendar-menu .option {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.event-calendar-menu svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+
+/* The card's ⋮ in its toolbar, sized as the toolbar's other buttons; the
+   toolbar stays while its menu is open. */
+.event-more .dots-menu-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.event-row:has(.event-more.open) .message-toolbar {
+  opacity: 1;
+  pointer-events: auto;
 }

@@ -16,6 +16,7 @@ import {
   checkEventForm,
   EVENT_TITLE_MAX,
   type EventField,
+  type EventFormCheck,
   type EventProblem,
   eventCount,
   eventFieldOf,
@@ -51,7 +52,13 @@ const ORDER: EventField[] = [
 // A problem said as soon as it is there. The rest (a field left empty, a
 // link that is not one yet) wait until the field is left or a submit is
 // tried, so typing is not met with an error at its first letter.
-const AT_ONCE = new Set<EventProblem>(["long", "control", "direction", "past"]);
+const AT_ONCE = new Set<EventProblem>([
+  "long",
+  "control",
+  "direction",
+  "past",
+  "overWithoutEnd",
+]);
 
 // An event's form (docs/architecture/web.md → Events), in a Modal: the
 // title, the start, an optional end, where (a voice room, an in-person
@@ -74,6 +81,9 @@ export function EventForm({
   onSubmit,
   onClose,
   onDone,
+  checkForm = checkEventForm,
+  startLocked = false,
+  keepsNoPlace = false,
 }: {
   // The dialog's title: "New event".
   heading: string;
@@ -92,6 +102,15 @@ export function EventForm({
   onClose: () => void;
   // The submit went through.
   onDone: () => void;
+  // How the form is judged before it is sent: as a new event, unless an
+  // edit says otherwise (core/eventEdit checkEventEdit).
+  checkForm?: (form: Form, now: Date) => EventFormCheck;
+  // The start has come and can no longer change (an edit of a live
+  // event): its picker is shown but cannot be opened.
+  startLocked?: boolean;
+  // An edit of an event whose voice room was deleted: no room is chosen
+  // for the reader, and "No place set" stays on offer.
+  keepsNoPlace?: boolean;
 }) {
   const formId = useId();
   const id = (field: string) => `${formId}-${field}`;
@@ -116,7 +135,7 @@ export function EventForm({
   } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
-  const check = checkEventForm(form, now);
+  const check = checkForm(form, now);
   // The guard against a second submit, set at once: state alone lets two
   // submits in one task both through.
   const postingRef = useRef(false);
@@ -137,7 +156,7 @@ export function EventForm({
   const firstRoom = rooms[0]?.id;
   const roomsKnown = channels !== undefined && spaces !== undefined;
   useEffect(() => {
-    if (!roomsKnown) return;
+    if (!roomsKnown || keepsNoPlace) return;
     setForm((current) => {
       if (current.placeKind !== "voice" || current.voiceChannelId !== "")
         return current;
@@ -145,7 +164,15 @@ export function EventForm({
         ? { ...current, voiceChannelId: firstRoom }
         : { ...current, placeKind: "address" };
     });
-  }, [roomsKnown, firstRoom]);
+  }, [roomsKnown, firstRoom, keepsNoPlace]);
+  // Voice room picked later with none chosen (an edit that opened on In
+  // person or Link): the first room is chosen then, as the select shows.
+  // Not for an event that has no place: "No place set" is a choice there.
+  const noRoom = form.placeKind === "voice" && form.voiceChannelId === "";
+  useEffect(() => {
+    if (!noRoom || !firstRoom || keepsNoPlace) return;
+    setForm((current) => ({ ...current, voiceChannelId: firstRoom }));
+  }, [noRoom, firstRoom, keepsNoPlace]);
 
   const change = (next: Form) => {
     setForm(next);
@@ -165,7 +192,9 @@ export function EventForm({
   };
 
   const focusField = (field: EventField) => {
-    const element = document.getElementById(id(field));
+    // With no end shown, an end's problem is said under "Add an end time".
+    const shown = field === "end" && !form.hasEnd ? "add-end" : field;
+    const element = document.getElementById(id(shown));
     const target =
       element instanceof HTMLFieldSetElement
         ? element.querySelector<HTMLElement>("button")
@@ -179,7 +208,7 @@ export function EventForm({
     // Judged again at this moment: the start may have gone by.
     const sentAt = new Date();
     setNow(sentAt);
-    const judged = checkEventForm(form, sentAt);
+    const judged = checkForm(form, sentAt);
     if (!judged.ok) {
       setTried(true);
       const first = ORDER.find((field) => judged.problems[field]);
@@ -295,10 +324,12 @@ export function EventForm({
             ids={{ start: id("start"), end: id("end"), addEnd: id("add-end") }}
             errors={{ start: errorOf("start"), end: errorOf("end") }}
             locked={posting}
+            startLocked={startLocked}
             onChange={change}
             onLeave={leave}
           />
           <PlaceFields
+            noPlaceOption={keepsNoPlace}
             form={form}
             rooms={rooms}
             ids={{

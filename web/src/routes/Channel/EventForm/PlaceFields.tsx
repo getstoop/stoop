@@ -27,6 +27,7 @@ export function PlaceFields({
   ids,
   errors,
   locked,
+  noPlaceOption = false,
   onChange,
   onLeave,
 }: {
@@ -36,6 +37,9 @@ export function PlaceFields({
   ids: Record<"place" | "room" | "address" | "link", string>;
   errors: Record<"place" | "room" | "address" | "link", string | null>;
   locked: boolean;
+  // The room list offers "No place set" first: an edit of an event
+  // whose voice room was deleted, which may go on having none.
+  noPlaceOption?: boolean;
   onChange: (form: EventForm) => void;
   onLeave: (field: EventField) => void;
 }) {
@@ -82,6 +86,7 @@ export function PlaceFields({
                 )
               }
             >
+              {noPlaceOption && <option value="">No place set</option>}
               {rooms.map((room) => (
                 <option key={room.id} value={room.id}>
                   {room.name}

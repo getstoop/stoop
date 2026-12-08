@@ -52,6 +52,7 @@ import { mayDeleteReminder } from "../../../core/reminders";
 import { withoutHiddenSystemRows } from "../../../core/systemMessages";
 import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
 import { openSidePanel, useSidePanelStore } from "../../../stores/sidePanel";
+import { EditEvent } from "../EventForm/EditEvent";
 import { MessageRow } from "../MessageRow";
 import { ReportMessageModal } from "../ReportMessageModal";
 import { BlockedRow } from "./BlockedRow";
@@ -933,9 +934,20 @@ export function MessageList({
                         !!spaceForPerms &&
                         canManageChannels(spaceForPerms)
                       }
+                      canModerate={
+                        !!spaceForPerms && canDeleteAnyMessage(spaceForPerms)
+                      }
                       rowIdPrefix={rowIdPrefix}
                       onCard={rows.showCard}
                       onTogglePin={rows.togglePin}
+                      onEdit={rows.editEvent}
+                      onCancel={rows.cancelEvent}
+                      onDelete={rows.removeEvent}
+                      onReport={
+                        canReportMessage(item.message, me, { spaceId })
+                          ? rows.report
+                          : undefined
+                      }
                       onHide={item.blocked ? blocks.hide : undefined}
                     />
                   );
@@ -1027,6 +1039,13 @@ export function MessageList({
                 toggleReaction(rows.picker.message, emoji, me.id)
               }
               onClose={() => rows.setPicker(null)}
+            />
+          )}
+          {rows.editingEvent && (
+            <EditEvent
+              message={rows.editingEvent}
+              spaceId={spaceId}
+              onClose={() => rows.setEditingEvent(null)}
             />
           )}
           {rows.reporting && (

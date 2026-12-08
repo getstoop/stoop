@@ -101,7 +101,10 @@ export type EventProblem =
   | "far"
   | "beforeStart"
   | "tooLong"
-  | "notWeb";
+  | "notWeb"
+  // An edit took the end away from an event that an hour from its start
+  // would already be over.
+  | "overWithoutEnd";
 
 export type EventFormCheck = {
   // By field; a field with nothing wrong is absent.
@@ -218,6 +221,8 @@ export function eventProblemText(
       return `An event can last at most ${EVENT_LENGTH_MAX_DAYS} days.`;
     case "notWeb":
       return "Enter a web address starting with http:// or https://.";
+    case "overWithoutEnd":
+      return "Without an end time this event would already be over. Add a later end.";
   }
 }
 
