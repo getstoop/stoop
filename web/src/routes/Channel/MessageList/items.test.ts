@@ -43,6 +43,8 @@ const rows = (items: ListItem[]) =>
         return `${item.key} (poll)${item.blocked ? " (opened)" : ""}`;
       case "reminder":
         return `${item.key} (reminder)${item.blocked ? " (opened)" : ""}`;
+      case "event":
+        return `${item.key} (event)${item.blocked ? " (opened)" : ""}`;
       default:
         return `[${item.label}]`;
     }
@@ -317,10 +319,26 @@ describe("estimateSize", () => {
 describe("isOwnPost", () => {
   const at = new Date(2026, 9, 21, 9, 0);
   const of = (
-    kind: "poll" | "pollClosed" | "memberLeft" | "reminder" | undefined,
+    kind:
+      | "poll"
+      | "pollClosed"
+      | "memberLeft"
+      | "reminder"
+      | "scheduledEvent"
+      | "eventStarted"
+      | "eventChanged"
+      | undefined,
     authorId = "dee",
   ) => {
     const made = message("01", at, authorId);
+    if (
+      kind === "scheduledEvent" ||
+      kind === "eventStarted" ||
+      kind === "eventChanged"
+    )
+      made.event = create(SystemEventSchema, {
+        kind: { case: kind, value: { title: "Movie night" } },
+      });
     if (kind === "poll")
       made.event = create(SystemEventSchema, {
         kind: { case: "poll", value: { question: "Friday?" } },
@@ -344,6 +362,14 @@ describe("isOwnPost", () => {
     expect(isOwnPost(of(undefined), "dee")).toBe(true);
     expect(isOwnPost(of("poll"), "dee")).toBe(true);
     expect(isOwnPost(of("pollClosed"), "dee")).toBe(true);
+  });
+
+  it("is my event and the line about my change to one", () => {
+    expect(isOwnPost(of("scheduledEvent"), "dee")).toBe(true);
+    expect(isOwnPost(of("eventChanged"), "dee")).toBe(true);
+    // The start line is the creator's, posted by the server.
+    expect(isOwnPost(of("eventStarted"), "dee")).toBe(false);
+    expect(isOwnPost(of("scheduledEvent", "eve"), "dee")).toBe(false);
   });
 
   it("is not another system row of mine, nor anyone else's row", () => {
@@ -490,23 +516,30 @@ describe("rows by someone blocked", () => {
     ]);
   });
 
-  it("their poll and delivered reminder are placeholders that open to their own rows", () => {
+  it("their poll, delivered reminder and event are placeholders that open to their own rows", () => {
+    const card = message("03", at(10), "bea");
+    card.event = create(SystemEventSchema, {
+      kind: { case: "scheduledEvent", value: { title: "Movie night" } },
+    });
     const messages = [
       withEvent(message("01", at(0), "bea"), "poll"),
       withEvent(message("02", at(5), "bea"), "reminder"),
+      card,
     ];
     expect(rows(build(messages))).toEqual([
       "<head>",
       "[Today]",
       "01 (blocked)",
       "02 (blocked)",
+      "03 (blocked)",
       "<foot>",
     ]);
-    expect(rows(build(messages, ["01", "02"]))).toEqual([
+    expect(rows(build(messages, ["01", "02", "03"]))).toEqual([
       "<head>",
       "[Today]",
       "01 (poll) (opened)",
       "02 (reminder) (opened)",
+      "03 (event) (opened)",
       "<foot>",
     ]);
   });

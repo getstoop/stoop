@@ -87,6 +87,7 @@ import { useTouchKeyboard } from "../../hooks/useTouchKeyboard";
 import { notice } from "../../stores/dialogs";
 import type { FinishedClip } from "../../stores/recorder";
 import { ComposerActions } from "./ComposerActions";
+import { NewEvent } from "./EventForm/NewEvent";
 import { PollForm } from "./PollForm";
 import { TimePollForm } from "./PollForm/TimePollForm";
 import { ReminderForm } from "./ReminderForm";
@@ -105,6 +106,7 @@ export function Composer({
   group = false,
   notes = false,
   announcement = false,
+  textChannel = false,
   spaceId,
   replyTo,
   onCancelReply,
@@ -124,6 +126,9 @@ export function Composer({
   notes?: boolean;
   // An announcement channel the caller may post in: say so.
   announcement?: boolean;
+  // A space's text channel, not a conversation or a voice room's chat:
+  // the only place an event can be made.
+  textChannel?: boolean;
   spaceId: string;
   replyTo: Message | null;
   onCancelReply: () => void;
@@ -223,6 +228,10 @@ export function Composer({
       : null;
   const remindIn =
     formIn?.command === "remind" && formIn.channelId === channelId
+      ? formIn
+      : null;
+  const eventIn =
+    formIn?.command === "event" && formIn.channelId === channelId
       ? formIn
       : null;
   // The reminder just set, for its notice and Undo. The notice belongs to
@@ -513,6 +522,7 @@ export function Composer({
   const place: CommandPlace = {
     thread: !!threadRootId,
     canPost: true,
+    spaceTextChannel: textChannel,
     opens: WEB_FORMS,
   };
   const commands =
@@ -973,6 +983,19 @@ export function Composer({
           }}
         />
       )}
+      {eventIn && (
+        <NewEvent
+          key={eventIn.channelId}
+          spaceId={spaceId}
+          channelId={eventIn.channelId}
+          title={eventIn.text}
+          onClose={() => setFormIn(null)}
+          onPosted={() => {
+            focusAfterForm.current = true;
+            setFormIn(null);
+          }}
+        />
+      )}
       {remindIn && (
         <ReminderForm
           key={remindIn.channelId}
@@ -1020,4 +1043,4 @@ function reminderSetElsewhere(set: SetReminder, where: string) {
 }
 
 // The commands this composer has a form for: all of them.
-const WEB_FORMS: readonly CommandName[] = ["poll", "when", "remind"];
+const WEB_FORMS: readonly CommandName[] = ["poll", "when", "event", "remind"];

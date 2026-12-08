@@ -21,7 +21,7 @@ export function ChoiceControl({
     return (
       <button
         type="button"
-        className={`poll-choice-half${on ? " on" : ""}`}
+        className={`segment${on ? " on" : ""}`}
         aria-pressed={on}
         disabled={disabled}
         onClick={() => onChange(several)}
@@ -34,7 +34,7 @@ export function ChoiceControl({
   return (
     <fieldset className="poll-form-group">
       <legend className="poll-form-legend">People can choose</legend>
-      <div className="poll-choice">
+      <div className="segmented">
         {half(false, `One ${noun}`)}
         {half(true, `Several ${noun}s`)}
       </div>

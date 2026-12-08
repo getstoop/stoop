@@ -364,8 +364,9 @@ export default forwardRef<
       mention ? input.current?.insertMention(count, mention, text) : input.current?.replaceBeforeCaret(count, text),
   });
   // Where this composer is, for the commands it offers; none where the
-  // screen opens no forms, and none in an edit.
-  const commandPlace = { thread: inThread, canPost: true, opens: MOBILE_FORMS };
+  // screen opens no forms, and none in an edit. No event either: this app
+  // has no form for one yet, so the place is never a space's text channel.
+  const commandPlace = { thread: inThread, canPost: true, spaceTextChannel: false, opens: MOBILE_FORMS };
   const commandsOn = !!onCommand && !editing;
   const commandList = useCommandQuery({
     draft,

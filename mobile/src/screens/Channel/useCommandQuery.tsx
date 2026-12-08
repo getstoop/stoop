@@ -24,10 +24,10 @@ export function useCommandQuery({
   onPick: (command: Command) => void;
 }) {
   const query = open ? commandQueryAt(draft) : null;
-  const { thread, canPost, opens } = place;
+  const { thread, canPost, spaceTextChannel, opens } = place;
   const commands = useMemo(
-    () => (query ? matchingCommands(query, { thread, canPost, opens }) : []),
-    [query?.query, query?.spaced, thread, canPost, opens],
+    () => (query ? matchingCommands(query, { thread, canPost, spaceTextChannel, opens }) : []),
+    [query?.query, query?.spaced, thread, canPost, spaceTextChannel, opens],
   );
 
   // The list keeps one callback, which reads the latest pick.

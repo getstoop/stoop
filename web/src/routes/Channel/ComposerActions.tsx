@@ -3,6 +3,7 @@ import type { RecordableKind } from "../../api/recording";
 import {
   BellIcon,
   CalendarIcon,
+  EventIcon,
   PaperclipIcon,
   PlusIcon,
   PollIcon,
@@ -17,6 +18,7 @@ import type { Command, CommandName } from "../../core/commands";
 const ICONS: Record<CommandName, ReactNode> = {
   poll: <PollIcon />,
   when: <CalendarIcon />,
+  event: <EventIcon />,
   remind: <BellIcon size={16} />,
 };
 

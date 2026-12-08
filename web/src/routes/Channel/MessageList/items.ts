@@ -4,6 +4,7 @@ import { dayLabel } from "../../../core/dates";
 import { continues, startsDay } from "../../../core/grouping";
 import { pollOf } from "../../../core/polls";
 import { isReminderRow } from "../../../core/reminders";
+import { isEventCard } from "../../../core/scheduledEvents";
 import { isSystemRow } from "../../../core/systemMessages";
 import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
 
@@ -11,13 +12,14 @@ import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
 // positions and measures on its own: the head (the window's older edge —
 // skeleton rows, the beginning marker, or a thread's root), a day line above
 // the first message of each day, the "New messages" line above the first
-// unread one, every message (a poll, a delivered reminder and any other
-// system message are items of their own kinds), and the foot (the newer edge). A divider is a row beside the
+// unread one, every message (a poll, an event's card, a delivered
+// reminder and any other system message are items of their own kinds),
+// and the foot (the newer edge). A divider is a row beside the
 // messages, never a wrapper round one: from a divider, the message it
 // introduces is the next sibling. The mobile app's channel
 // draws core/grouping's groupedRows; this is the web's form, with a
 // thread's rules (no day lines, the root above the oldest reply).
-// A message, poll or delivered reminder by someone the reader blocked is
+// A message, poll, event or delivered reminder by someone the reader blocked is
 // a "blocked" item, a placeholder, until the reader opens it; opened, it
 // is its own kind again with `blocked` set (core/blocks.ts).
 
@@ -42,6 +44,14 @@ export type ListItem =
       key: string;
       message: Message;
       options: number;
+      blocked: boolean;
+    }
+  // An event: a card under its author's name, always heading its own
+  // group, as a poll is.
+  | {
+      kind: "event";
+      key: string;
+      message: Message;
       blocked: boolean;
     }
   // The placeholder for a row by someone the reader blocked.
@@ -110,20 +120,23 @@ export function listItems({
             options: poll.options.length,
             blocked: shown,
           }
-        : isReminderRow(message)
-          ? { kind: "reminder", key: message.id, message, blocked: shown }
-          : isSystemRow(message)
-            ? { kind: "system", key: message.id, message }
-            : {
-                kind: "message",
-                key: message.id,
-                message,
-                // An opened row never runs on. Nor does the row after a
-                // placeholder: its author is someone else.
-                continued:
-                  !shown && continues(message, previous, firstNewId, inThread),
-                blocked: shown,
-              },
+        : isEventCard(message)
+          ? { kind: "event", key: message.id, message, blocked: shown }
+          : isReminderRow(message)
+            ? { kind: "reminder", key: message.id, message, blocked: shown }
+            : isSystemRow(message)
+              ? { kind: "system", key: message.id, message }
+              : {
+                  kind: "message",
+                  key: message.id,
+                  message,
+                  // An opened row never runs on. Nor does the row after a
+                  // placeholder: its author is someone else.
+                  continued:
+                    !shown &&
+                    continues(message, previous, firstNewId, inThread),
+                  blocked: shown,
+                },
     );
   });
   items.push({ kind: "foot", key: "foot" });
@@ -139,6 +152,7 @@ export function indexOfMessage(items: ListItem[], messageId: string): number {
         item.kind === "system" ||
         item.kind === "reminder" ||
         item.kind === "poll" ||
+        item.kind === "event" ||
         item.kind === "blocked") &&
         item.message.id === messageId) ||
       (item.kind === "head" && item.rootId === messageId),
@@ -175,18 +189,30 @@ export function estimateSize(item: ListItem): number {
       // The author line, the card's question, kind and foot, and an
       // option with a line of voters each.
       return 150 + 64 * item.options;
+    case "event":
+      // The author line, the card's title, time, place, a line of
+      // details, who is going and the answers.
+      return 230;
   }
 }
 
 // The reader's own row, which the list follows to the bottom as it does
-// their send: a message, a poll they asked, or the closing row of a poll
-// they closed. Not another system row: recording my rename is not my
-// sending, and nor is a reminder of mine that the server delivered.
+// their send: a message, a poll they asked, the closing row of a poll
+// they closed, an event they made or the line about one they changed.
+// Not another system row: recording my rename is not my sending, nor is
+// a reminder of mine that the server delivered, nor the line the server
+// posts at an event's start.
 export function isOwnPost(
   message: Message | undefined,
   myUserId: string | undefined,
 ): boolean {
   if (!message || !myUserId || message.author?.id !== myUserId) return false;
   const kind = message.event?.kind.case;
-  return !message.event || kind === "poll" || kind === "pollClosed";
+  return (
+    !message.event ||
+    kind === "poll" ||
+    kind === "pollClosed" ||
+    kind === "scheduledEvent" ||
+    kind === "eventChanged"
+  );
 }

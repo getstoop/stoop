@@ -8,11 +8,13 @@ import type {
 } from "../../core/mentions";
 import { pinnedByName } from "../../core/pins";
 import { isPollRow } from "../../core/polls";
+import { isEventCard } from "../../core/scheduledEvents";
 import type { PinnedMessage } from "../../gen/stoop/chat/v1/pin_pb";
 import { Attachments } from "../Attachments";
 import { Avatar } from "../Avatar";
 import { BotMark } from "../BotMark";
 import { DeletedMark } from "../DeletedMark";
+import { EventPreview } from "../EventPreview";
 import { MessageBody } from "../MessageBody";
 import { PollPreview } from "../PollPreview";
 
@@ -78,6 +80,8 @@ export function PinRow({
         <span className="pin-row-body message-content">
           {isPollRow(message) ? (
             <PollPreview message={message} />
+          ) : isEventCard(message) ? (
+            <EventPreview message={message} />
           ) : (
             <MessageBody
               content={message.content}

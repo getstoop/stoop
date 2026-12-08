@@ -68,6 +68,51 @@ button.link {
   border-color: var(--danger);
 }
 
+/* A choose-one set drawn as one control: each part a pressed-or-not
+   button (.segment, .on when chosen), side by side in a well. A poll
+   form's one-or-several choice and an event form's kind of place. */
+.segmented {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.segment {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: 600;
+}
+
+.segment:hover {
+  color: var(--text);
+}
+
+.segment.on {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.segment:disabled {
+  cursor: default;
+}
+
+.segment svg {
+  width: 14px;
+  height: 14px;
+}
+
 /* A row that is a button: a menu item, a picker option, a list member.
    .selected is the row the keyboard is on. */
 .option {

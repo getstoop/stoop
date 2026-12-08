@@ -51,7 +51,12 @@ describe("the reminder field", () => {
 // What the composer hands the forms (Composer.tsx: the content, through
 // withTypedMentions, read by parseCommand or pickedText).
 describe("a command from the composer", () => {
-  const place: CommandPlace = { thread: false, canPost: true, opens: ["poll", "when", "remind"] };
+  const place: CommandPlace = {
+    thread: false,
+    canPost: true,
+    spaceTextChannel: true,
+    opens: ["poll", "when", "remind"],
+  };
   const names = { members: mentionMembers([casey]), groups: new Map(), channels: new Map() };
   const pill = `<@u:${CASEY}:casey>`;
   const content = withTypedMentions(`/remind ping ${pill}_ops and @casey`, names);

@@ -207,6 +207,7 @@ export function ChannelView() {
               group={isGroup}
               notes={isNotes}
               announcement={isAnnouncement(channel)}
+              textChannel={!isDM && channel?.kind === ChannelKind.TEXT}
               spaceId={spaceId}
               replyTo={replyTo}
               onCancelReply={() => setReplyTo(null)}

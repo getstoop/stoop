@@ -14,11 +14,13 @@ import { fullDateTime, shortDateTime } from "../../core/dates";
 import { mentionMembers } from "../../core/mentions";
 import { pollPreview } from "../../core/polls";
 import { isReminderRow } from "../../core/reminders";
+import { isEventCard } from "../../core/scheduledEvents";
 import { Attachments } from "../Attachments";
 import { Avatar } from "../Avatar";
 import { BotMark } from "../BotMark";
 import { ChannelName } from "../ChannelName";
 import { DeletedMark } from "../DeletedMark";
+import { EventPreview } from "../EventPreview";
 import { MessageBody } from "../MessageBody";
 import { PollPreview } from "../PollPreview";
 import { ReminderPreview } from "../ReminderPreview";
@@ -83,6 +85,10 @@ export function LinkedMessageCard({ target }: { target: LinkedMessage }) {
       {pollPreview(message) !== null ? (
         <div className="linked-message-body message-content">
           <PollPreview message={message} />
+        </div>
+      ) : isEventCard(message) ? (
+        <div className="linked-message-body message-content">
+          <EventPreview message={message} />
         </div>
       ) : isReminderRow(message) ? (
         <div className="linked-message-body message-content">

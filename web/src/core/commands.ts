@@ -12,6 +12,9 @@ export type CommandPlace = {
   thread: boolean;
   // Whether the person may post here at all.
   canPost: boolean;
+  // A space's text channel: not a conversation and not a voice room's
+  // chat. An event is offered only there.
+  spaceTextChannel: boolean;
   // The commands this app's composer has a form for. A command not named
   // here is neither listed nor read from a send, so an app never offers
   // one it cannot open: its "/name" is sent as an ordinary message.
@@ -20,7 +23,7 @@ export type CommandPlace = {
 
 // Every command's name, typed after "/" in lower case. A new command is a
 // name here and an entry in COMMANDS.
-export type CommandName = "poll" | "when" | "remind";
+export type CommandName = "poll" | "when" | "event" | "remind";
 
 export type Command = {
   name: CommandName;
@@ -53,6 +56,13 @@ export const COMMANDS: readonly Command[] = [
     hint: "[question]",
     description: "Find a time",
     offered: pollPlace,
+  },
+  // A planned gathering, drawn as a card: in a space's text channel only.
+  {
+    name: "event",
+    hint: "[title]",
+    description: "Create an event",
+    offered: (place) => pollPlace(place) && place.spaceTextChannel,
   },
   {
     name: "remind",

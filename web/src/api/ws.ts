@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { activityPath } from "../core/activity";
 import { addressesMe } from "../core/alerts";
 import { isPollRow } from "../core/polls";
+import { isAnswerOnly } from "../core/scheduledEvents";
 import { isOwnSend, withArrival } from "../core/unreads";
 import { ActivityKind } from "../gen/stoop/chat/v1/activity_pb";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
@@ -25,7 +26,12 @@ import {
   refetchActivityAfterRead,
 } from "./activity";
 import { noteAlert, refetchAlerts, refetchAlertsIfAny } from "./alerts";
-import { applyEvent as applyToLog, forget, reconnected } from "./channelLog";
+import {
+  applyEvent as applyToLog,
+  forget,
+  readRow,
+  reconnected,
+} from "./channelLog";
 import { channelPeopleKey } from "./channelPeople";
 import { byPosition, withPositions } from "./channels";
 import { authClient } from "./clients";
@@ -367,11 +373,19 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       );
       break;
     case "messageUpdated": {
+      // The card as held before this update, read before the log takes it.
+      const before =
+        readRow(payload.value.channelId, payload.value.id) ??
+        queryClient.getQueryData<Message[]>(
+          linkedMessageKey(payload.value.channelId, payload.value.id),
+        )?.[0];
       // A root deleted while its thread has replies arrives as an update.
       applyToLog(event);
       // A vote changes nothing a copy shows (a poll's copy is its
       // question), and every vote is an update: no refetch for a poll.
-      if (!isPollRow(payload.value)) {
+      // Nor for an answer on an event's card: an edit or a cancel raises
+      // its revision and is refetched like any change.
+      if (!isPollRow(payload.value) && !isAnswerOnly(before, payload.value)) {
         refetchCopy(queryClient, payload.value.channelId, payload.value.id);
         refetchReportsShowing(queryClient, payload.value.id);
         if (payload.value.spaceId === "") {

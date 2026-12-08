@@ -55,6 +55,7 @@ import { openSidePanel, useSidePanelStore } from "../../../stores/sidePanel";
 import { MessageRow } from "../MessageRow";
 import { ReportMessageModal } from "../ReportMessageModal";
 import { BlockedRow } from "./BlockedRow";
+import { EventRow } from "./EventRow";
 import {
   type Anchor,
   anchorMoved,
@@ -913,6 +914,31 @@ export function MessageList({
                     />
                   );
                 }
+                case "event":
+                  return (
+                    <EventRow
+                      key={item.key}
+                      message={item.message}
+                      {...position}
+                      measure={virtualizer.measureElement}
+                      spaceId={spaceId}
+                      link={shareUrl(
+                        messagePath(spaceId, channelId, item.message.id),
+                        linkOrigin,
+                      )}
+                      myUserId={me?.id}
+                      members={membersById}
+                      canPin={
+                        !threadRootId &&
+                        !!spaceForPerms &&
+                        canManageChannels(spaceForPerms)
+                      }
+                      rowIdPrefix={rowIdPrefix}
+                      onCard={rows.showCard}
+                      onTogglePin={rows.togglePin}
+                      onHide={item.blocked ? blocks.hide : undefined}
+                    />
+                  );
                 case "system":
                   return (
                     <SystemRow
