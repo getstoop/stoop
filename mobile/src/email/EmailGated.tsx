@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, StyleSheet, View } from "react-native";
-import { onEmailHeld } from "../api/emailHeld";
+import { isEmailHeld, noteEmailReleased, onEmailHeld } from "../api/emailHeld";
 import { loadSignedInMe, nextQuestion, type Stamped } from "../api/me";
 import { useServerEvents } from "../realtime/RealtimeProvider";
 import EmailGate from "../screens/EmailGate";
@@ -40,7 +40,10 @@ export default function EmailGated({
 }) {
   const theme = useTheme();
   const session = sessionKey(server);
-  const [gate, showGate] = useState<Gate>(() => firstGate(hasPassed(session), given?.answer ?? null));
+  const origin = server.origin;
+  const [gate, showGate] = useState<Gate>(() =>
+    firstGate(hasPassed(session) && !isEmailHeld(server.origin), given?.answer ?? null),
+  );
   const gateNow = useRef(gate);
   // The number of the question whose answer the gate shows; the terms
   // gate's first answer is shown through the effect below, which keeps
@@ -50,11 +53,15 @@ export default function EmailGated({
     (next: Gate, at: number) => {
       if (!answerWins(shownAt.current, at)) return;
       shownAt.current = at;
-      if (next.state === "open") markPassed(session);
+      if (next.state === "open") {
+        markPassed(session);
+        // A socket held back for the address dials again.
+        noteEmailReleased(origin);
+      }
       gateNow.current = next;
       showGate(next);
     },
-    [session],
+    [session, origin],
   );
 
   const asked = useRef(server);

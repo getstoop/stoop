@@ -1,4 +1,5 @@
-import { fromBinary } from "@bufbuild/protobuf";
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
+import { GetMeResponseSchema } from "@stoop/gen/stoop/auth/v1/auth_pb";
 import { ClientEventSchema } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,6 +31,7 @@ class FakeSocket {
 }
 vi.stubGlobal("WebSocket", FakeSocket);
 const { openRealtime } = await import("./socket");
+const { noteEmailReleased, onEmailHeld } = await import("../api/emailHeld");
 
 // Lets the token's read finish and any backoff run out.
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -61,6 +63,13 @@ const hangs = (_input: RequestInfo | URL, init?: RequestInit) =>
   });
 const proxy401 = (body: string, headers?: Record<string, string>) => () =>
   Promise.resolve(new Response(body, { status: 401, headers }));
+const heldForEmail = () =>
+  Promise.resolve(
+    new Response(toBinary(GetMeResponseSchema, create(GetMeResponseSchema, { emailRequired: true })), {
+      status: 200,
+      headers: { "Content-Type": "application/proto" },
+    }),
+  );
 const CHECK_PATH = "/stoop.auth.v1.AuthService/GetMe";
 const heard = (onEvent: ReturnType<typeof vi.fn>) => onEvent.mock.calls.map(([event]) => event.payload.case);
 
@@ -105,6 +114,52 @@ describe("openRealtime", () => {
     expect(FakeSocket.opened).toHaveLength(1);
     expect(server).not.toHaveBeenCalled();
     socket.close();
+  });
+
+  describe("an account held for an email address", () => {
+    it("stops dialing on a 4002, says so, and dials again once let go", async () => {
+      const held = vi.fn();
+      const stopListening = onEmailHeld("https://a.example", held);
+      const onEvent = vi.fn();
+      const socket = openRealtime("https://a.example", () => Promise.resolve("first"), onEvent, () => {});
+      await wait(0);
+      FakeSocket.opened[0].onopen?.();
+      FakeSocket.opened[0].onclose?.({ code: 4002 });
+      expect(held).toHaveBeenCalledTimes(1);
+      await wait(10 * 60_000);
+      expect(FakeSocket.opened).toHaveLength(1);
+      expect(onEvent).not.toHaveBeenCalled();
+      noteEmailReleased("https://a.example");
+      await wait(0);
+      expect(FakeSocket.opened).toHaveLength(2);
+      stopListening();
+      socket.close();
+    });
+
+    it("finds a refused first dial held, and waits", async () => {
+      FakeSocket.refusing = true;
+      server.mockImplementation(heldForEmail);
+      const held = vi.fn();
+      const stopListening = onEmailHeld("https://a.example", held);
+      const socket = openRealtime("https://a.example", () => Promise.resolve("first"), () => {}, () => {});
+      await wait(60_000);
+      expect(held).toHaveBeenCalledTimes(1);
+      // The first dial, and perhaps one more begun before the answer.
+      expect(FakeSocket.opened.length).toBeLessThanOrEqual(2);
+      expect(server).toHaveBeenCalledTimes(1);
+      stopListening();
+      socket.close();
+    });
+
+    it("waits no more once closed", async () => {
+      const socket = openRealtime("https://a.example", () => Promise.resolve("first"), () => {}, () => {});
+      await wait(0);
+      FakeSocket.opened[0].onclose?.({ code: 4002 });
+      socket.close();
+      noteEmailReleased("https://a.example");
+      await wait(60_000);
+      expect(FakeSocket.opened).toHaveLength(1);
+    });
   });
 
   describe("a dial that never opened", () => {

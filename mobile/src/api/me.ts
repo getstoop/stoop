@@ -12,23 +12,26 @@ export async function loadMe(origin: string, token: string): Promise<User | unde
   return user;
 }
 
-// Whether the server itself says this session is over: Unauthenticated, in
-// a Connect error with a message of its own. An unreachable server, a 5xx
-// or a timeout says nothing about the session, and neither does a 401 from
+// What the server itself says of a session: over (Unauthenticated, in a
+// Connect error with a message of its own), held for an email address
+// (GetMe's email_required), or neither. An unreachable server, a 5xx or a
+// timeout says nothing about the session, and neither does a 401 from
 // something in front of the server, which Connect also reads as
 // Unauthenticated, with the message "HTTP 401", or none from JSON of another
 // shape.
-export async function isSessionOver(origin: string, token: string): Promise<boolean> {
+export type Standing = "over" | "held" | "unsaid";
+
+export async function sessionStanding(origin: string, token: string): Promise<Standing> {
   try {
-    await loadMe(origin, token);
-    return false;
+    const { emailRequired } = await authClient(origin, token).getMe({}, { timeoutMs: TIMEOUT_MS });
+    return emailRequired ? "held" : "unsaid";
   } catch (err) {
-    return (
+    const over =
       err instanceof ConnectError &&
       err.code === Code.Unauthenticated &&
       err.rawMessage !== "" &&
-      !/^HTTP \d+$/.test(err.rawMessage)
-    );
+      !/^HTTP \d+$/.test(err.rawMessage);
+    return over ? "over" : "unsaid";
   }
 }
 

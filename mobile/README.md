@@ -167,7 +167,10 @@ import a screen; the screens themselves live in `src/screens`, so
   (`api/accountEmail.ts`), and Sign out of that server. Coming back to
   the app asks GetMe again, so an address confirmed in the browser lets
   the person in. Any call refused with `Stoop-Email: required`
-  (`api/emailHeld.ts`, on every signed-in client) asks again too. A
+  (`api/emailHeld.ts`, on every signed-in client) asks again too, and
+  so does the server's socket closing with 4002 or refusing a held
+  account's dial; that socket then stops dialing until the step finds
+  the account let go (`src/realtime/socket.ts`). A
   sign-in older than five minutes can't change the address, and mobile
   has no confirm-in-place: the step then offers Sign in again, which
   opens the server's sign-in; the new sign-in replaces the session.
