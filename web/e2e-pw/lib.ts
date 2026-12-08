@@ -77,7 +77,10 @@ export async function reminderTimeComes() {
 // next run forward to now, so the dispatcher's next poll posts each
 // start line through the server's own path. An end moves with its
 // start, so the event keeps its length. Only the clock is moved: nothing
-// is posted from here.
+// is posted from here. It is global, as reminderTimeComes is: every
+// unstarted event in the e2e database becomes due. A spec's event must
+// last at least a few minutes: the start lands one to two minutes back,
+// so a one-minute event would already be over and get no line.
 export async function eventStartComes() {
   const client = new pg.Client({ connectionString: DB });
   await client.connect();

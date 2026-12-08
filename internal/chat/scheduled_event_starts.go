@@ -129,8 +129,10 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		if participants, err = peopleWith(ctx, qtx, channel); err != nil {
 			return fmt.Errorf("list participants: %w", err)
 		}
-		// Under the lock, so nobody leaves the channel between this read
-		// and the row.
+		// The lock holds a private channel's membership still. Leaving a
+		// space takes no public channel's row, so someone going can leave
+		// one after this read and still be named on the line; notify asks
+		// again who can read the channel, so they get no item or push.
 		if goers, err = qtx.ListEventGoers(ctx, due.MessageID); err != nil {
 			return fmt.Errorf("list people going: %w", err)
 		}

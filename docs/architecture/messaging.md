@@ -2287,11 +2287,15 @@ this message."
      claim commits and nothing is posted, so no later run takes the
      event again. A run that is late but inside the window delivers.
   3. It reads who is going among the people who may read the channel
-     now (`ListEventGoers`, through `channel_readers`, under the lock)
-     and records the start line (`recordEvent`) by the event's creator,
-     with the title from the card's `content` and the place as it is
-     now, about the card. Each person going gets a `message_mentions`
-     row on it.
+     now (`ListEventGoers`, through `channel_readers`) and records the
+     start line (`recordEvent`) by the event's creator, with the title
+     from the card's `content` and the place as it is now, about the
+     card. Each person going gets a `message_mentions` row on it. The
+     channel lock holds a private channel's membership still for that
+     read. Leaving a space locks no public channel's row, so in a
+     public channel someone going can leave between the read and the
+     commit and keep their `message_mentions` row; `notify` asks again
+     who can read the channel, so they get no item and no push.
   4. After the commit the line goes out as `message_created` and the
      people going get the `mention` activity item, live event and push
      a message's mention would give them (`recordMentions`).
