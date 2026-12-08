@@ -97,7 +97,7 @@ func TestUpdateEventTitleAndDetails(t *testing.T) {
 		if answered.Seq != before+1 || fixture.channelRow(fixture.channel.ID).Seq != before+1 {
 			t.Errorf("%s: the card's seq = %d, want the channel's next after %d and nothing more", step.name, answered.Seq, before)
 		}
-		heard := heardRows(space)
+		heard := rowsSoFar(space)
 		if len(heard) != 1 || heard[0].kind != "message_updated" || !proto.Equal(heard[0].message, answered) {
 			t.Errorf("%s: published %v, want the card once as answered", step.name, heard)
 		}
@@ -182,7 +182,7 @@ func TestUpdateEventTimeAndPlace(t *testing.T) {
 		if !slices.Equal(line.MentionUserIds, sortedIDs(fixture.ada)) {
 			t.Errorf("%s: mentioned = %v, want ada alone: going, and not the one who changed it", step.name, line.MentionUserIds)
 		}
-		heard := heardRows(space)
+		heard := rowsSoFar(space)
 		if len(heard) != 2 || heard[0].kind != "message_updated" || heard[0].id != card.Id || heard[0].seq != before+1 ||
 			!proto.Equal(heard[0].message, answered) ||
 			heard[1].kind != "message_created" || heard[1].id != line.Id || heard[1].seq != before+2 {
@@ -240,7 +240,7 @@ func TestUpdateEventThatChangesNothing(t *testing.T) {
 	if after := fixture.channelRow(fixture.channel.ID).Seq; after != before {
 		t.Errorf("the channel's seq went from %d to %d on an edit that changed nothing", before, after)
 	}
-	if heard := heardRows(space); len(heard) != 0 {
+	if heard := rowsSoFar(space); len(heard) != 0 {
 		t.Errorf("published %v, want nothing", heard)
 	}
 	if lines := fixture.changeLines(card.Id); len(lines) != 0 {
@@ -477,5 +477,34 @@ func TestStartJobFollowsEditsAndCancels(t *testing.T) {
 	}
 	if lines := fixture.startLines(fixture.channel.ID); len(lines) != 1 {
 		t.Errorf("%d start lines after a cancelled event's start, want the one from before", len(lines))
+	}
+}
+
+// A creator whose channel has since become an announcement channel
+// edits nothing there, as they could not edit a message, and can still
+// call their event off. An admin's own event still edits.
+func TestUpdateEventFollowsThePostPolicy(t *testing.T) {
+	fixture := newSystemRows(t)
+	card := fixture.event(fixture.cat, &chatv1.CreateEventRequest{})
+	own := fixture.event(fixture.ada, &chatv1.CreateEventRequest{})
+	admins := chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_ADMINS
+	if err := fixture.update(fixture.ada, &chatv1.UpdateChannelRequest{PostPolicy: &admins}); err != nil {
+		t.Fatal(err)
+	}
+	req := editOf(fixture.load(card.Id))
+	req.Title = "Film night"
+	if _, err := fixture.updateEvent(fixture.cat, req); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("a member editing their event in an announcement channel: err = %v, want PermissionDenied", err)
+	}
+	if lines := fixture.changeLines(card.Id); len(lines) != 0 || fixture.load(card.Id).Content != "Movie night" {
+		t.Errorf("the refused edit changed the card or posted %d lines", len(lines))
+	}
+	mine := editOf(fixture.load(own.Id))
+	mine.Title = "Film night"
+	if _, err := fixture.updateEvent(fixture.ada, mine); err != nil {
+		t.Errorf("an admin editing their own event there: %v", err)
+	}
+	if _, err := fixture.cancelEvent(fixture.cat, card.Id); err != nil {
+		t.Errorf("a member cancelling their event in an announcement channel: %v", err)
 	}
 }

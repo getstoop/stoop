@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   loadAround,
   loadChannel,
+  loadHeader,
   loadNewer,
   loadOlder,
   loadReplies,
@@ -37,6 +38,7 @@ vi.mock("../../api/messages", () => ({
   PAGE: 50,
   loadAround: vi.fn(),
   loadChannel: vi.fn(),
+  loadHeader: vi.fn(),
   loadNewer: vi.fn(),
   loadOlder: vi.fn(),
   loadPage: vi.fn(),
@@ -533,5 +535,50 @@ describe("closing a poll", () => {
     release();
     refuse(new ConnectError("already closed", Code.FailedPrecondition));
     await expect(late).resolves.toBeUndefined();
+  });
+});
+
+describe("voice turned on or off in the space", () => {
+  async function openListening() {
+    vi.mocked(loadChannel).mockResolvedValue({
+      header,
+      page: page(rows(10, 20), { hasOlder: true, channelSeq: 20 }),
+      found: false,
+    });
+    vi.mocked(loadHeader).mockResolvedValue(header);
+    let say: (event: ServerEvent) => void = () => {};
+    const { engine, release } = holdEngine(
+      channelEngine(SERVER, "s1", CHANNEL, (_serverId, listener) => {
+        say = listener;
+        return () => {};
+      }),
+    );
+    releases.push(release);
+    await vi.waitFor(() => expect(engine.current().header).not.toBeNull());
+    await flush();
+    const spaceUpdated = (voiceEnabled: boolean) =>
+      say(
+        create(ServerEventSchema, {
+          payload: {
+            case: "spaceUpdated",
+            value: { space: { id: "s1", name: "The Porch", voiceEnabled } },
+          },
+        }),
+      );
+    return { spaceUpdated };
+  }
+
+  it("asks for the header again, for the rooms an event's card names", async () => {
+    const { spaceUpdated } = await openListening();
+    spaceUpdated(true);
+    await flush();
+    expect(asked(loadHeader)).toBe(1);
+  });
+
+  it("asks nothing when the space changed something else", async () => {
+    const { spaceUpdated } = await openListening();
+    spaceUpdated(false);
+    await flush();
+    expect(asked(loadHeader)).toBe(0);
   });
 });

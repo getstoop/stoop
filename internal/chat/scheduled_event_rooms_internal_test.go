@@ -59,7 +59,7 @@ func TestDeletingAVoiceRoomClearsItsEvents(t *testing.T) {
 		t.Errorf("the channel's seq = %d, want two more than %d", after, seqs[fixture.channel.ID])
 	}
 	heard := map[string]int64{}
-	for _, row := range heardRows(space) {
+	for _, row := range rowsSoFar(space) {
 		if row.kind == "message_updated" {
 			heard[row.id] = row.seq
 			if row.message.GetEvent().GetScheduledEvent().GetPlace() != nil {
