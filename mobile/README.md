@@ -2037,8 +2037,9 @@ never listed. A row (`EventListRow.tsx`) is a card as an Activity row
 is: a date tile with the start's weekday and day (green while it is
 happening), the title, the time in the device's zone ("Started 6:30
 PM · ends 7:30 PM" while it is on, only the times this week, the day
-too later on, the tile having no month; kept whole, the place giving
-way), the place as the event's card words it (a
+too later on, the tile having no month; never cut short), the place
+(beside the time while both fit, under it otherwise) as the event's
+card words it (a
 voice room by name, "A private room" for one the reader can't see or
 while the space's voice is off, an in-person place, a link without its
 scheme; nothing once its room was deleted), the channel (a lock for a

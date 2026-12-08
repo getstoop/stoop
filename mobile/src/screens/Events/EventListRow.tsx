@@ -98,18 +98,17 @@ export default memo(function EventListRow({
         <Text style={styles.title} numberOfLines={2}>
           {event.title}
         </Text>
-        <View style={styles.line}>
-          <Text style={[styles.muted, styles.time]} numberOfLines={1}>
+        <View style={styles.when}>
+          <Text style={[styles.muted, styles.time]} numberOfLines={2}>
             {time}
-            {where ? " · " : ""}
           </Text>
           {where && (
-            <>
+            <View style={styles.place}>
               {placeIcon(place, theme.textMuted)}
               <Text style={[styles.muted, styles.shrink]} numberOfLines={1}>
                 {where}
               </Text>
-            </>
+            </View>
           )}
         </View>
         {(!!channel || !!count) && (
@@ -229,8 +228,24 @@ function makeStyles(theme: Theme) {
       fontSize: tokens.textUi,
       lineHeight: tokens.textUi * tokens.leadingUi,
     },
-    // The time is kept whole and the place gives way; only a time wider
-    // than the row itself is cut.
+    // When and where: the place beside the time while both fit whole,
+    // otherwise on a line of its own under it (a live row's "Started …
+    // · ends …" beside a tick and Join leaves little room), cut only
+    // when it is wider than the row.
+    when: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      columnGap: 8,
+    },
+    place: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      flexShrink: 1,
+      maxWidth: "100%",
+    },
+    // The time is kept whole, on two lines if the row is that narrow.
     time: {
       flexShrink: 0,
       maxWidth: "100%",
