@@ -24,6 +24,7 @@ import {
   useUpdate,
 } from "../api/queries";
 import { MAX_SPACE_NAME } from "../api/spaces";
+import { useOpenUserReports } from "../api/userReports";
 import { startVoiceBridge } from "../api/voiceBridge";
 import { startRealtime } from "../api/ws";
 import { AddSpaceButton } from "../components/AddSpaceButton";
@@ -155,6 +156,11 @@ function SpaceRail() {
   const { data: update } = useUpdate(
     permissions?.includes(Permission.INSTANCE_READ) ?? false,
   );
+  // Cases about people waiting for a server admin: a dot on Server admin.
+  const { data: openUserReports } = useOpenUserReports(
+    permissions?.includes(Permission.INSTANCE_USERS_MANAGE) ?? false,
+  );
+  const peopleReported = (openUserReports?.length ?? 0) > 0;
   // The activity pill's dot is the feed's; the space pills' badges below
   // are the server's alert counts.
   const { data: activity } = useActivity();
@@ -306,15 +312,20 @@ function SpaceRail() {
               to="/admin"
               className="space-pill add"
               activeProps={{ className: "space-pill add active" }}
-              aria-label={
-                update?.outdated
-                  ? "Server admin — this server is no longer supported"
-                  : "Server admin"
-              }
+              aria-label={[
+                "Server admin",
+                peopleReported && "people reported",
+                update?.outdated && "this server is no longer supported",
+              ]
+                .filter(Boolean)
+                .join(" — ")}
             >
               <ServerAdminIcon />
-              {update?.outdated && (
-                <span className="pill-dot corner warn" aria-hidden="true" />
+              {(peopleReported || update?.outdated) && (
+                <span
+                  className={`pill-dot corner ${peopleReported ? "danger" : "warn"}`}
+                  aria-hidden="true"
+                />
               )}
             </Link>
           </Tooltip>

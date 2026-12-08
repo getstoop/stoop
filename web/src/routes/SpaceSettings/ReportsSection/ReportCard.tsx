@@ -5,11 +5,11 @@ import { ChannelName } from "../../../components/ChannelName";
 import { DeletedMark } from "../../../components/DeletedMark";
 import { PaperclipIcon } from "../../../components/Icons";
 import { MessageBody } from "../../../components/MessageBody";
+import { ReportFilings } from "../../../components/ReportFilings";
 import { fullDateTime, shortDateTime } from "../../../core/dates";
 import type { MentionMembers } from "../../../core/mentions";
 import { reportCopyGone, reportOutsideChannel } from "../../../core/reports";
 import type { MessageReport } from "../../../gen/stoop/chat/v1/report_pb";
-import { ReportFilings } from "./ReportFilings";
 
 // One open case: who wrote the message, where and when, the copy as it
 // was reported (and as it reads now, when the author has edited it), who

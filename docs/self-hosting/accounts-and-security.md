@@ -77,6 +77,18 @@ Two tools, at two levels:
 Neither tells the other person why. Deleting someone's account outright
 is the server admin's job on the admin page.
 
+A member can also report a person from their profile. That goes to the
+server's admins, not a space's: it shows under **Server admin → Reports**,
+with a count on the tab and a red dot on the Server admin icon while any
+case is open. Each case lists who reported the person and why, and what
+they were reported for in the last 90 days. **Dismiss** closes it and
+leaves the account; **Deactivate account** does what deactivating from
+Accounts does (signed out everywhere, no login until reactivated) and
+closes the case. The owner can't be deactivated, nor can the last active
+admin. Closed reports are kept for 90 days, and a deactivation can be
+undone from the Closed list with **Reactivate account**. The person
+reported is never told.
+
 ## Who can create accounts
 
 By default new accounts need a space invite code (the first account, created
