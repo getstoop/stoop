@@ -1,6 +1,15 @@
-import type { Message, ScheduledEvent } from "../gen/stoop/chat/v1/message_pb";
+import {
+  EventResponse,
+  type Message,
+  type ScheduledEvent,
+} from "../gen/stoop/chat/v1/message_pb";
 import { type Reader, slotLabel } from "./dates";
-import { eventState, eventWindow, scheduledEventOf } from "./scheduledEvents";
+import {
+  eventState,
+  eventWindow,
+  myEventResponse,
+  scheduledEventOf,
+} from "./scheduledEvents";
 
 // A space's Events page as both apps read it (docs/architecture/web.md →
 // Events): the cards ListEvents returns, earliest first, put into three
@@ -58,6 +67,24 @@ export function eventGroups(cards: Message[], now: Date): EventGroup[] {
 // sidebar's Events button gives.
 export const eventsComingUp = (cards: Message[], now: Date): number =>
   eventGroups(cards, now).reduce((sum, group) => sum + group.cards.length, 0);
+
+// The cards whose event is happening now and that me is Going to, in the
+// order given: what the Events button badges. Not cancelled, since a
+// cancelled event is never live; with no end, live for its hour.
+export function liveGoingCards(
+  cards: Message[],
+  me: string,
+  now: Date,
+): Message[] {
+  return cards.filter((card) => {
+    const event = scheduledEventOf(card);
+    return (
+      !!event &&
+      eventState(event, now) === "live" &&
+      myEventResponse(event, me) === EventResponse.GOING
+    );
+  });
+}
 
 // The date tile at the start of a row: the start's weekday and day of
 // the month in the reader's zone ("Fri", "11").

@@ -1052,7 +1052,7 @@ above the actions. On the
   `/event` with the title after it, only in a space's text channel:
   `CommandPlace.spaceTextChannel` is set by the channel page alone, so
   a conversation, a voice room's chat and a thread are offered none.
-  `EventForm/NewEvent.tsx` opens `routes/Channel/EventForm/` in the
+  `EventForm/NewEvent.tsx` opens `components/EventForm/` in the
   `Modal`: Title (with its count), Starts (a `DateTimeField` from today
   to a year ahead), "Add an end time" (an Ends field from the start's
   day to seven days on, with a button that takes it away), Where (Voice
@@ -1094,12 +1094,18 @@ above the actions. On the
   as words (a voice room by name or "A private room", as the card
   says; an address; a link without its scheme), the channel
   (`ChannelName`, a lock for a private one), how many are going and the
-  reader's own answer. A row has no actions of its own, not even Join:
-  every action is on the card, and a button inside a link is not
-  allowed. Nor has the page a way to make an event: it ends with "You
-  see events from public channels and from private channels you belong
-  to. To add one, type /event in a channel.", and with none it says
-  there are no upcoming events above the same line.
+  reader's own answer. Every action is on the card, Join included,
+  with one exception: while the event takes answers, its creator's row
+  has Edit event (a pencil, `eventPermissions(...).edit`), a button
+  beside the row's link, since a button cannot sit inside one. It opens
+  the card's own form, `components/EventForm/EditEvent.tsx` (moved out
+  of the channel route so both use it), from the page, so it needs no
+  card on screen; on close the page asks for the list again rather
+  than wait for the card's update. Nor has the page a way to make an
+  event: it ends with "You see events from public channels and from
+  private channels you belong to. To add one, type /event in a
+  channel.", and with none it says there are no upcoming events above
+  the same line.
   The one query is `useEvents` in `api/scheduledEvents.ts`
   (`["events", spaceId]`), which the sidebar's Events button reads too.
   The realtime client drops it (`invalidateEvents`) when a card
@@ -1111,7 +1117,14 @@ above the actions. On the
   fetched again rather than patched. The Events button
   (`components/SpaceActions.tsx`) sits before Reports for everyone in
   the space; it is a link, marked `.active` while the page is open,
-  and its tooltip adds "{n} coming up" while there are any. Deleting a
+  and its tooltip adds "{n} coming up" while there are any. While the
+  reader is Going to an event happening now (`liveGoingCards` in
+  `core/eventList.ts`, shared with mobile, on the minute clock) it
+  carries the Reports button's count badge with how many, its name
+  says so ("…, 1 happening now that you're going to"), and the tooltip
+  adds a line: the event's title ("Happening now: Movie night"), or
+  "2 happening now" for several. It comes when the event starts and
+  goes when it ends or the answer changes, with no reload. Deleting a
   text channel says in both of its confirmations that its upcoming
   events are removed too (`deleteChannelBody` in `api/channels.ts`).
 - **Reminders** ([messaging.md](messaging.md#reminders)). A delivered

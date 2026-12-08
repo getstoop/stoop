@@ -1,5 +1,5 @@
-import { PeopleIcon } from "../../../components/Icons";
-import type { Channel } from "../../../gen/stoop/chat/v1/channel_pb";
+import type { Channel } from "../../gen/stoop/chat/v1/channel_pb";
+import { PeopleIcon } from "../Icons";
 
 // Who will see the event: the whole space for a public channel, the
 // channel's members for a private one. Read from the channel, as the

@@ -99,7 +99,8 @@ export function Tooltip({
   // aria-label is the tip), so a screen reader does not say them twice.
   describes?: boolean;
   // A second, quieter line under the first — a description under a name.
-  detail?: string;
+  // Several are one line each.
+  detail?: string | readonly string[];
   // Whether a change of `text` under the mouse or focus opens the tip
   // again with the new words, though the press that caused it closed it:
   // Copy link turning to Copied!. Off, new words wait for the next hover.
@@ -225,7 +226,13 @@ export function Tooltip({
           style={at ?? undefined}
         >
           <span>{text}</span>
-          {detail && <span className="tooltip-detail">{detail}</span>}
+          {(typeof detail === "string" ? [detail] : (detail ?? []))
+            .filter(Boolean)
+            .map((line) => (
+              <span key={line} className="tooltip-detail">
+                {line}
+              </span>
+            ))}
         </div>
       )}
     </>

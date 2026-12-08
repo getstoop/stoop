@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { updateEvent } from "../../../api/scheduledEvents";
+import { updateEvent } from "../../api/scheduledEvents";
 import {
   checkEventEdit,
   eventFormOf,
@@ -7,9 +7,9 @@ import {
   placeless,
   sameEvent,
   startLocked,
-} from "../../../core/eventEdit";
-import { scheduledEventOf } from "../../../core/scheduledEvents";
-import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
+} from "../../core/eventEdit";
+import { scheduledEventOf } from "../../core/scheduledEvents";
+import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { EventForm } from ".";
 
 // Edit an event (Edit event on its card, for its creator): the event

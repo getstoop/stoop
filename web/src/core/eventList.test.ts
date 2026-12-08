@@ -13,6 +13,7 @@ import {
   eventRowTime,
   eventsComingUp,
   eventTile,
+  liveGoingCards,
 } from "./eventList";
 
 const NOW = new Date("2026-12-08T23:00:00Z");
@@ -127,5 +128,55 @@ describe("eventRowTime", () => {
     expect(eventRowTime(event(hours(24 * 9)), NOW, reader)).toBe(
       "Thu, Dec 17, 6:00 PM",
     );
+  });
+});
+
+describe("liveGoingCards", () => {
+  const ME = "me";
+  const going = { going: [{ id: ME, username: ME }] };
+  const ids = (cards: Message[]) => cards.map((row) => row.id);
+
+  it("takes a live event the reader is going to", () => {
+    expect(
+      ids(liveGoingCards([card("live", event(hours(-0.5), going))], ME, NOW)),
+    ).toEqual(["live"]);
+  });
+
+  it("leaves out a live event the reader is not going to", () => {
+    const cannot = { notGoing: [{ id: ME, username: ME }] };
+    const cards = [
+      card("no answer", event(hours(-0.5))),
+      card("can't go", event(hours(-0.5), cannot)),
+    ];
+    expect(liveGoingCards(cards, ME, NOW)).toEqual([]);
+  });
+
+  it("leaves out one still to come, one ended and one cancelled", () => {
+    const cards = [
+      card("upcoming", event(hours(1), going)),
+      card(
+        "ended",
+        event(hours(-3), { ...going, endsAt: timestampFromDate(hours(-1)) }),
+      ),
+      card(
+        "cancelled",
+        event(hours(-0.5), { ...going, cancelledAt: timestampFromDate(NOW) }),
+      ),
+    ];
+    expect(liveGoingCards(cards, ME, NOW)).toEqual([]);
+  });
+
+  it("counts an event with no end as live for its hour", () => {
+    const cards = [card("hour", event(hours(-0.75), going))];
+    expect(ids(liveGoingCards(cards, ME, NOW))).toEqual(["hour"]);
+    expect(liveGoingCards(cards, ME, hours(0.25))).toEqual([]);
+  });
+
+  it("keeps the order given", () => {
+    const cards = [
+      card("first", event(hours(-0.5), going)),
+      card("second", event(hours(-0.25), going)),
+    ];
+    expect(ids(liveGoingCards(cards, ME, NOW))).toEqual(["first", "second"]);
   });
 });
