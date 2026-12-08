@@ -1048,12 +1048,14 @@ for a person when every one of these holds:
 - it is in a text channel of a space they can read (`channel_readers`)
   and is not deleted — a placeholder root with a living thread counts
   for `unread_count` but not here;
-- someone else wrote it, and not someone they have blocked. The one
-  row of their own that counts is a delivered
-  [reminder](#reminders) that mentions them (`kind = 9`);
+- someone else wrote it, and not someone they have blocked. Two rows
+  of their own count, both posted by the server in their name while
+  they are not at the keyboard: a delivered [reminder](#reminders) that
+  mentions them (`kind = 9`), and the start line of an
+  [event](#events) they planned and are going to (`kind = 11`);
 - it is addressed to them: a `message_mentions` row (which is how
   `@channel` and `@here` reach people, and names the author only on
-  such a reminder), or its `reply_to_message_id` is a message of
+  those two rows), or its `reply_to_message_id` is a message of
   theirs;
 - it is past their marker — the channel's when the channel shows it
   (`in_channel`: a top-level message, or a reply also sent to the
@@ -2106,7 +2108,7 @@ are shared by the two apps.
   is unread for the person who set it as it is for anyone, and both apps
   agree with the server: a delivered reminder is not the reader's own
   send (`isOwnSend` in `core/unreads.ts`, the one question every such
-  place asks). Live, it counts as unread for them and leaves their
+  place asks; an [event](#events)'s start line is the other such row). Live, it counts as unread for them and leaves their
   marker alone unless they are looking at the channel, in which case it
   is read as it lands and the server is told, as for anyone's row; the
   "New messages" line can sit above it; and it reads none of their
@@ -2166,15 +2168,16 @@ quiet. "Event" already means a system message's event in the server
 code and `internal/events` is the bus, so the code says scheduled
 event: `internal/chat/scheduled_events.go` and the files beside it
 (`scheduled_event_create.go`, `scheduled_event_responses.go`,
-`scheduled_event_list.go`), `queries/chat/scheduled_events.sql` and
+`scheduled_event_list.go`, `scheduled_event_starts.go`),
+`queries/chat/scheduled_events.sql` and
 `scheduled_event_responses.sql`.
 
 Built: the server side of creating an event, answering it and listing a
 space's events, with the card read, pinned, searched, reported and
-deleted over the API. Not built yet: the start line being posted and
-its notices, editing and cancelling, and the card, form and Events page
-on web and mobile. The two line kinds are defined, with their wire
-shapes and wording, and nothing writes them. Until an app draws the
+deleted over the API, and the line and notices at its start. Not built
+yet: editing and cancelling, and the card, form and Events page on web
+and mobile. The change line is defined, with its wire shape and
+wording, and nothing writes it. Until an app draws the
 card, web and mobile show it and both lines as system lines
 (`systemLine`), and a build from before this shows "Update Stoop to see
 this message."
@@ -2267,6 +2270,63 @@ this message."
   cancelled, in the channels the caller may read (`channel_readers`),
   earliest start first, at most 100. Each is the card as `ListMessages`
   returns it.
+- **The start** (`DeliverEventStarts`, the `deliver_event_starts` job
+  every 30 seconds, [runtime.md](runtime.md#background-work)). A run
+  reads the events whose start has come, with `started_at` empty, not
+  cancelled and with a live card, without locking them, earliest first
+  and at most 500 (`ListDueEventStarts`, on the `scheduled_events_due`
+  index), and takes each in its own transaction:
+  1. It locks the channel row and only then claims the event by setting
+     `started_at` (`ClaimEventStart`), the order `seq.go` asks for: a
+     channel delete holds the channel and cascades into
+     `scheduled_events`. No channel means its delete took the event; no
+     row back means another run, or a cancel, got there first. Either
+     way there is nothing to do.
+  2. If the live window has already passed at the run's time (the
+     dispatcher was down over the whole event), it stops there: the
+     claim commits and nothing is posted, so no later run takes the
+     event again. A run that is late but inside the window delivers.
+  3. It reads who is going among the people who may read the channel
+     now (`ListEventGoers`, through `channel_readers`) and records the
+     start line (`recordEvent`) by the event's creator, with the title
+     from the card's `content` and the place as it is now, about the
+     card. Each person going gets a `message_mentions` row on it. The
+     channel lock holds a private channel's membership still for that
+     read. Leaving a space locks no public channel's row, so in a
+     public channel someone going can leave between the read and the
+     commit and keep their `message_mentions` row; `notify` asks again
+     who can read the channel, so they get no item and no push.
+  4. After the commit the line goes out as `message_created` and the
+     people going get the `mention` activity item, live event and push
+     a message's mention would give them (`recordMentions`).
+
+  Nothing asks what the creator may do: the line is posted in their
+  name even if they have left the space or may no longer post in the
+  channel. Unlike a reminder there is nothing to drop. A failure rolls
+  the one event's transaction back, claim included, is logged, and the
+  run goes on to the next and ends in an error naming how many failed,
+  so it shows on the Diagnostics tab; the event is taken again at the
+  next run. The job's counters are `event_starts_delivered`,
+  `event_starts_skipped` and `event_starts_failed`. Timing is a
+  reminder's ([Reminders](#reminders) → Timing): never early, normally
+  within about half a minute of the start.
+- **Who is told at the start.** The line is the channel's last message
+  and is unread for everyone, its creator included: nobody's read
+  marker moves, since nobody was at the keyboard, and both apps agree
+  (`isPostedForAuthor` in `core/unreads.ts`, which `isOwnSend` asks).
+  The notice is a mention and nothing else, so there is no activity
+  kind, push subscription or notification setting of its own: the item
+  sits with mentions, its actor is the creator and its preview is
+  "Event starting: " and the title; a muted channel or space holds the
+  alert and the push back, and do not disturb and "active elsewhere"
+  apply as they do to any mention. Someone going raises the channel's
+  [alert count](#alert-counts); the creator, when going, is among them,
+  which is why `CountAlerts` and `addressesMe` let a start line count
+  for its own author. Someone who is not going, or did not answer, gets
+  the unread mark alone. Blocks follow the line's author: someone going
+  who has blocked the creator gets no item, no push and no count
+  (`notify`, `CountAlerts`), which is accepted. Someone who answered
+  and has since left the channel or the space is not named.
 - **The two lines.** A start line (`eventStarted`) stores the title and
   the place as they were; a change line (`eventChanged`) stores the
   title, whether it is a cancel, whether the time and whether the place

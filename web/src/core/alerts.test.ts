@@ -119,4 +119,36 @@ describe("addressesMe", () => {
       "it names Cal",
     ).toBe(true);
   });
+
+  it("is the start line of my own event when I am going", () => {
+    const line = (over: Partial<Message>) =>
+      message({
+        author: author("ada"),
+        event: { kind: { case: "eventStarted", value: { title: "x" } } },
+        ...over,
+      } as Partial<Message>);
+    expect(addressesMe(line({ mentionUserIds: ["ada", "cal"] }), "ada")).toBe(
+      true,
+    );
+    // Planned by me, but I am not going: unread, not an alert.
+    expect(addressesMe(line({ mentionUserIds: ["cal"] }), "ada")).toBe(false);
+    // Someone else going, and someone who is not.
+    expect(addressesMe(line({ mentionUserIds: ["ada", "cal"] }), "cal")).toBe(
+      true,
+    );
+    expect(addressesMe(line({ mentionUserIds: ["ada", "cal"] }), "dee")).toBe(
+      false,
+    );
+  });
+
+  it("is never my own change line or card", () => {
+    for (const kind of ["eventChanged", "scheduledEvent"] as const) {
+      const mine = message({
+        author: author("ada"),
+        mentionUserIds: ["ada"],
+        event: { kind: { case: kind, value: { title: "x" } } },
+      } as Partial<Message>);
+      expect(addressesMe(mine, "ada"), kind).toBe(false);
+    }
+  });
 });

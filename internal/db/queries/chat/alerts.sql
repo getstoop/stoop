@@ -4,9 +4,11 @@
 -- CountAlerts is, per text channel a person can read, how many live
 -- messages addressed to them are past their read marker: a mention of
 -- them (message_mentions, which already holds @channel and @here and
--- never the author, but for a delivered reminder that names the person
--- who set it) or a reply to a message of theirs, by someone they have
--- not blocked. A message the channel shows counts against the
+-- never the author, but for the two rows the server posts in the
+-- author's name: a delivered reminder that names the person who set it,
+-- kind 9, and the start line of an event whose creator is going, kind
+-- 11) or a reply to a message of theirs, by someone they have not
+-- blocked. A message the channel shows counts against the
 -- channel's marker; a reply only its thread shows against the thread's.
 -- Nothing counts in a channel, space or thread they muted. Direct
 -- messages are left out: every message there is addressed to them, and
@@ -37,7 +39,7 @@ LEFT JOIN thread_reads tr ON tr.root_message_id = m.thread_root_id AND tr.user_i
 WHERE c.space_id IS NOT NULL AND c.kind = 1
   AND (sqlc.narg(space_id)::uuid IS NULL OR c.space_id = sqlc.narg(space_id)::uuid)
   AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = c.id AND cr.user_id = sqlc.arg(user_id)::uuid)
-  AND (m.author_id <> sqlc.arg(user_id)::uuid OR m.kind = 9)
+  AND (m.author_id <> sqlc.arg(user_id)::uuid OR m.kind IN (9, 11))
   AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = sqlc.arg(user_id)::uuid AND b.blocked_id = m.author_id)
   AND (CASE WHEN m.in_channel
        THEN r.last_read_message_id IS NULL OR m.id > r.last_read_message_id

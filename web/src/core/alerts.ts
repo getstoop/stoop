@@ -1,7 +1,7 @@
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
-import { isReminderRow } from "./reminders";
+import { isPostedForAuthor } from "./unreads";
 
 // Alerts are the messages addressed to the reader past their read
 // markers, counted by the server on Channel.alertCount and
@@ -36,17 +36,18 @@ export function alertingTotal(
 // Whether a message is addressed to the reader the way the server counts
 // alerts (CountAlerts): it names them (@channel and @here reach everyone
 // there), or it replies to a message of theirs. Their own never is, with
-// one exception: a reminder of theirs that the server delivered and that
-// names them, or says @channel or @here, since whoever set it is not at
-// the keyboard when it posts (docs/architecture/messaging.md →
-// Reminders). One of theirs that names nobody of theirs is unread for
-// them, not an alert.
+// one exception: a row the server posted in their name that names them
+// (isPostedForAuthor), since they are not at the keyboard when it posts.
+// That is a reminder of theirs that names them or says @channel or
+// @here, and the start line of an event they planned and are going to
+// (docs/architecture/messaging.md → Reminders, Events). One of theirs
+// that names nobody of theirs is unread for them, not an alert.
 export function addressesMe(
   message: Message,
   me: string | null | undefined,
 ): boolean {
   if (!me) return false;
-  if (message.author?.id === me && !isReminderRow(message)) return false;
+  if (message.author?.id === me && !isPostedForAuthor(message)) return false;
   return (
     message.mentionUserIds.includes(me) ||
     message.mentionsEntireChannel ||

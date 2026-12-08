@@ -44,9 +44,10 @@ export function tombstoneOf(
 
 // Rows quoting a deleted message and replies in the channel answering its
 // thread read as a deleted message's: no author, no preview. Its pin rows,
-// and a poll's closing row, become tombstones at their own seq, since the
-// server removes them with it and the message_deleted that follows for
-// each replaces them. The server does the same on the next read.
+// a poll's closing row and an event's start line become tombstones at
+// their own seq, since the server removes them with it and the
+// message_deleted that follows for each replaces them. The server does
+// the same on the next read.
 export function withQuotesBlanked(
   rows: ReadonlyMap<string, Message>,
   deletedId: string,
@@ -84,7 +85,8 @@ export function withQuotesBlanked(
 // the held row as a tombstone at its own seq (a root with a thread
 // summary is left to the server's update for it, which fills the
 // placeholder in), and the rows about it changed as the event changes
-// them, its pin rows and a poll's closing row gone.
+// them, its pin rows, a poll's closing row and an event's start line
+// gone.
 export function withOwnDelete(log: ChannelLog, messageId: string): ChannelLog {
   const next = withPatch(log, messageId, (held) =>
     held.deleted || held.thread ? held : { ...held, deleted: true },
@@ -115,6 +117,7 @@ export function withOwnThreadDelete(
 const ROWS_ABOUT: ReadonlySet<string | undefined> = new Set([
   "pin",
   "pollClosed",
+  "eventStarted",
 ]);
 
 const named = (ref: { author?: unknown; preview: string }) =>

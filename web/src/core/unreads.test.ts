@@ -5,7 +5,13 @@ import {
   MessageAuthorSchema,
   MessageSchema,
 } from "../gen/stoop/chat/v1/message_pb";
-import { badgeCount, isOwnSend, isUnread, withArrival } from "./unreads";
+import {
+  badgeCount,
+  isOwnSend,
+  isPostedForAuthor,
+  isUnread,
+  withArrival,
+} from "./unreads";
 
 const row = (init: MessageInitShape<typeof MessageSchema> = {}) => {
   const made = create(MessageSchema, init);
@@ -19,6 +25,41 @@ const reminder = (author = "me") =>
     content: "Order the pizza",
     event: { kind: { case: "reminder", value: {} } },
   });
+const startLine = (author = "me") =>
+  row({
+    author: { id: author },
+    content: "Movie night",
+    event: { kind: { case: "eventStarted", value: { title: "Movie night" } } },
+  });
+
+describe("isPostedForAuthor", () => {
+  it("is a delivered reminder and an event's start line", () => {
+    expect(isPostedForAuthor(reminder())).toBe(true);
+    expect(isPostedForAuthor(startLine())).toBe(true);
+  });
+
+  it("is no row its author was there to post", () => {
+    expect(isPostedForAuthor(row())).toBe(false);
+    for (const kind of ["poll", "pollClosed"] as const) {
+      expect(
+        isPostedForAuthor(
+          row({ event: { kind: { case: kind, value: { question: "?" } } } }),
+        ),
+        kind,
+      ).toBe(false);
+    }
+    // The card, and the line about a change someone just made, are
+    // posted by a person at the keyboard.
+    for (const kind of ["scheduledEvent", "eventChanged"] as const) {
+      expect(
+        isPostedForAuthor(
+          row({ event: { kind: { case: kind, value: { title: "x" } } } }),
+        ),
+        kind,
+      ).toBe(false);
+    }
+  });
+});
 
 describe("isOwnSend", () => {
   it("is a row the reader authored: a message, a poll, its closing row", () => {
@@ -49,6 +90,11 @@ describe("isOwnSend", () => {
   it("is not a reminder the server delivered, the reader's own included", () => {
     expect(isOwnSend(reminder(), "me")).toBe(false);
     expect(isOwnSend(reminder("ada"), "me")).toBe(false);
+  });
+
+  it("is not the start line of an event the reader planned", () => {
+    expect(isOwnSend(startLine(), "me")).toBe(false);
+    expect(isOwnSend(startLine("ada"), "me")).toBe(false);
   });
 });
 
