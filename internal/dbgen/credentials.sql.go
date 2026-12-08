@@ -337,6 +337,7 @@ func (q *Queries) DeleteUserSessions(ctx context.Context, holderID string) ([]De
 const getCredentialByTokenHash = `-- name: GetCredentialByTokenHash :one
 SELECT c.id, c.holder_id, c.kind, c.grants, c.bounded, c.last_used_at,
        u.role AS holder_role, u.kind AS holder_kind,
+       (u.email IS NOT NULL)::boolean AS holder_has_email,
        coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
@@ -345,24 +346,26 @@ LEFT JOIN credential_bounds b ON b.credential_id = c.id
 WHERE c.token_hash = $1
   AND (c.expires_at IS NULL OR c.expires_at > now())
   AND u.deactivated_at IS NULL
-GROUP BY c.id, u.role, u.kind
+GROUP BY c.id, u.role, u.kind, u.email
 `
 
 type GetCredentialByTokenHashRow struct {
-	ID            string
-	HolderID      string
-	Kind          string
-	Grants        []string
-	Bounded       bool
-	LastUsedAt    *time.Time
-	HolderRole    string
-	HolderKind    string
-	BoundSpaces   []string
-	BoundChannels []string
+	ID             string
+	HolderID       string
+	Kind           string
+	Grants         []string
+	Bounded        bool
+	LastUsedAt     *time.Time
+	HolderRole     string
+	HolderKind     string
+	HolderHasEmail bool
+	BoundSpaces    []string
+	BoundChannels  []string
 }
 
 // GetCredentialByTokenHash is the whole of verification: the credential,
-// its holder's role and kind, and its bounds.
+// its holder's role and kind, whether they have a confirmed email
+// address, and its bounds.
 func (q *Queries) GetCredentialByTokenHash(ctx context.Context, tokenHash []byte) (GetCredentialByTokenHashRow, error) {
 	row := q.db.QueryRow(ctx, getCredentialByTokenHash, tokenHash)
 	var i GetCredentialByTokenHashRow
@@ -375,6 +378,7 @@ func (q *Queries) GetCredentialByTokenHash(ctx context.Context, tokenHash []byte
 		&i.LastUsedAt,
 		&i.HolderRole,
 		&i.HolderKind,
+		&i.HolderHasEmail,
 		&i.BoundSpaces,
 		&i.BoundChannels,
 	)

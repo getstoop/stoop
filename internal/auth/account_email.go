@@ -77,33 +77,51 @@ func sessionID(ctx context.Context) string {
 	return id.SessionID
 }
 
-// requireEmailOn refuses while the instance can't send email.
 // UseLinkBase wires the public URL links are built on.
 func (s *Service) UseLinkBase(base func(ctx context.Context) (string, error)) { s.linkBase = base }
 
 // requireEmailOn refuses a request for a link the server can't send: email
 // off, or no public URL to build the link on.
 func (s *Service) requireEmailOn(ctx context.Context) error {
+	reason, err := s.linkBlock(ctx)
+	if err != nil {
+		return err
+	}
+	if reason != "" {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New(reason))
+	}
+	return nil
+}
+
+// canSendLinks reports whether requireEmailOn would let a link through.
+func (s *Service) canSendLinks(ctx context.Context) (bool, error) {
+	reason, err := s.linkBlock(ctx)
+	return reason == "" && err == nil, err
+}
+
+// linkBlock is why the server can't send a link right now, or "" when it
+// can.
+func (s *Service) linkBlock(ctx context.Context) (string, error) {
 	if s.emailEnabled == nil {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("This server doesn't send email."))
+		return "This server doesn't send email.", nil
 	}
 	enabled, err := s.emailEnabled(ctx)
 	if err != nil {
-		return fmt.Errorf("read email setting: %w", err)
+		return "", fmt.Errorf("read email setting: %w", err)
 	}
 	if !enabled {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("This server doesn't send email."))
+		return "This server doesn't send email.", nil
 	}
 	if s.linkBase != nil {
 		base, err := s.linkBase(ctx)
 		if err != nil {
-			return fmt.Errorf("read public URL: %w", err)
+			return "", fmt.Errorf("read public URL: %w", err)
 		}
 		if base == "" {
-			return connect.NewError(connect.CodeFailedPrecondition, errors.New("This server can't send links yet. Ask an admin to set its public address."))
+			return "This server can't send links yet. Ask an admin to set its public address.", nil
 		}
 	}
-	return nil
+	return "", nil
 }
 
 func (s *Service) allowEmailSend(ctx context.Context, userID string) error {
@@ -251,6 +269,9 @@ func (s *Service) CancelEmailChange(ctx context.Context, _ *connect.Request[auth
 
 func (s *Service) RemoveEmail(ctx context.Context, req *connect.Request[authv1.RemoveEmailRequest]) (*connect.Response[authv1.RemoveEmailResponse], error) {
 	userID := authctx.UserID(ctx)
+	if err := s.refuseLeavingHeld(ctx); err != nil {
+		return nil, err
+	}
 	if err := s.requireRecentSignIn(ctx, sessionID(ctx), "remove your email address"); err != nil {
 		return nil, err
 	}

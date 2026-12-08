@@ -26,6 +26,14 @@ func confirmed(a ...authctx.Action) authctx.Rule {
 	return authctx.Rule{AnyOf: a, Recent: true}
 }
 
+// whileHeld lets rule serve a caller held for want of an email address:
+// only what it takes to add one, sign in again, leave, or go
+// (identity.md → Email address).
+func whileHeld(rule authctx.Rule) authctx.Rule {
+	rule.WhileHeld = true
+	return rule
+}
+
 // procedures classifies every Connect procedure for the credential gate. A
 // procedure serving both space channels and direct messages lists both
 // actions; the handler narrows to one once it knows which. The identity
@@ -34,17 +42,17 @@ func confirmed(a ...authctx.Action) authctx.Rule {
 var procedures = map[string]authctx.Rule{
 	authv1connect.AuthServiceRegisterProcedure:                public,
 	authv1connect.AuthServiceLoginProcedure:                   public,
-	authv1connect.AuthServiceLogoutProcedure:                  anyCaller,
-	authv1connect.AuthServiceGetMeProcedure:                   anyCaller,
+	authv1connect.AuthServiceLogoutProcedure:                  whileHeld(anyCaller),
+	authv1connect.AuthServiceGetMeProcedure:                   whileHeld(anyCaller),
 	authv1connect.AuthServiceGetUserProfileProcedure:          anyCaller,
 	authv1connect.AuthServiceUpdateProfileProcedure:           needs(authctx.ProfileManage),
 	authv1connect.AuthServiceSetDoNotDisturbProcedure:         needs(authctx.ProfileManage),
 	authv1connect.AuthServiceReportTimeZoneProcedure:          needs(authctx.ProfileManage),
-	authv1connect.AuthServiceAcceptTermsProcedure:             needs(authctx.ProfileManage),
+	authv1connect.AuthServiceAcceptTermsProcedure:             whileHeld(needs(authctx.ProfileManage)),
 	authv1connect.AuthServiceChangePasswordProcedure:          needs(authctx.AccountSecurity),
-	authv1connect.AuthServiceRequestEmailChangeProcedure:      needs(authctx.AccountSecurity),
-	authv1connect.AuthServiceResendEmailConfirmationProcedure: needs(authctx.AccountSecurity),
-	authv1connect.AuthServiceCancelEmailChangeProcedure:       needs(authctx.AccountSecurity),
+	authv1connect.AuthServiceRequestEmailChangeProcedure:      whileHeld(needs(authctx.AccountSecurity)),
+	authv1connect.AuthServiceResendEmailConfirmationProcedure: whileHeld(needs(authctx.AccountSecurity)),
+	authv1connect.AuthServiceCancelEmailChangeProcedure:       whileHeld(needs(authctx.AccountSecurity)),
 	authv1connect.AuthServiceRemoveEmailProcedure:             needs(authctx.AccountSecurity),
 	authv1connect.AuthServiceConfirmEmailProcedure:            public,
 	authv1connect.AuthServiceRequestPasswordResetProcedure:    public,
@@ -52,10 +60,10 @@ var procedures = map[string]authctx.Rule{
 	authv1connect.AuthServiceCompletePasswordResetProcedure:   public,
 	authv1connect.AuthServiceListIdentitiesProcedure:          needs(authctx.AccountSecurity),
 	authv1connect.AuthServiceUnlinkIdentityProcedure:          needs(authctx.AccountSecurity),
-	authv1connect.AuthServiceDeleteAccountProcedure:           needs(authctx.AccountSecurity),
+	authv1connect.AuthServiceDeleteAccountProcedure:           whileHeld(needs(authctx.AccountSecurity)),
 	authv1connect.AuthServiceListSessionsProcedure:            needs(authctx.AccountSecurity),
 	authv1connect.AuthServiceSignOutEverywhereProcedure:       needs(authctx.AccountSecurity),
-	authv1connect.AuthServiceReauthenticateProcedure:          needs(authctx.AccountSecurity),
+	authv1connect.AuthServiceReauthenticateProcedure:          whileHeld(needs(authctx.AccountSecurity)),
 	authv1connect.AuthServiceCreatePersonalTokenProcedure:     needs(authctx.AccountSecurity),
 	authv1connect.AuthServiceListPersonalTokensProcedure:      needs(authctx.AccountSecurity),
 	authv1connect.AuthServiceRevokePersonalTokenProcedure:     needs(authctx.AccountSecurity),

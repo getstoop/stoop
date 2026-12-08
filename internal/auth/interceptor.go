@@ -47,6 +47,9 @@ func (s *Service) NewInterceptor() connect.UnaryInterceptorFunc {
 				return nil, connect.NewError(connect.CodePermissionDenied,
 					errors.New("this procedure has no access rule"))
 			}
+			if identity.Held && !rule.WhileHeld {
+				return nil, errEmailRequired()
+			}
 			if !rule.CoveredBy(identity.Credential) {
 				return nil, connect.NewError(connect.CodePermissionDenied, authctx.Uncovered(rule.AnyOf[0]))
 			}
