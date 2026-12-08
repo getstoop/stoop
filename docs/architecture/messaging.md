@@ -2188,7 +2188,9 @@ at its start; on web, the card, the form and `/event`
 cancelling on web, the Events page, reporting a card from web, and
 everything on mobile. Mobile shows the card and both lines as system lines
 (`systemLine`), and a build from before this shows "Update Stoop to see
-this message."
+this message." Hiding a blocked person's card is shared core
+(`isByBlocked`), so mobile already shows their card as a blocked
+placeholder, as it does their messages.
 
 - **The card row.** `content` is the title, as plain text, so the search
   column and a preview need nothing else; `data` is `'{}'`. Everything
