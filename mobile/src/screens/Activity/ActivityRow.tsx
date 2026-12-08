@@ -23,7 +23,10 @@ const AVATAR = 40;
 // space's name and "Reports" beside it, never a channel, since it
 // carries none; a press opens that space's Reports. Its preview is the
 // case's copy, and with none (the server's retention emptied it) there
-// is no preview line.
+// is no preview line. A report about a person, to a server admin, has
+// the flag too and reads "reported a person" with the server's name and
+// "Reports", never the person, and no preview; a press opens the
+// server's Reports.
 export default memo(function ActivityRow({
   item,
   unread,
@@ -31,6 +34,7 @@ export default memo(function ActivityRow({
   last = false,
   channelName,
   spaceName,
+  serverName,
   handle,
   origin,
   token,
@@ -47,6 +51,9 @@ export default memo(function ActivityRow({
   // The space's name, when the account is in more than one, and for a
   // report always; undefined while it isn't known.
   spaceName?: string;
+  // The server's name, which a report about a person says in a space's
+  // place.
+  serverName: string;
   // The reader's username, which the preview lights.
   handle: string;
   origin: string;
@@ -58,14 +65,18 @@ export default memo(function ActivityRow({
   const who = item.actor?.displayName || item.actor?.username || "Someone";
   const when = item.createdAt ? activityTime(timestampDate(item.createdAt), unread) : "";
   const verb = activityVerb(item.kind);
+  // A report about a person names no space, only the server, and never
+  // has a preview, whatever a server sends there, as its notification.
+  const userReport = item.kind === ActivityKind.USER_REPORT;
+  const preview = userReport ? "" : item.preview;
   // A report with no preview is one whose copy the server's retention
   // emptied: nothing was deleted, so the row says nothing there.
-  const report = item.kind === ActivityKind.REPORT;
-  const dm = item.kind === ActivityKind.DM || !item.spaceId;
+  const report = item.kind === ActivityKind.REPORT || userReport;
+  const dm = !userReport && (item.kind === ActivityKind.DM || !item.spaceId);
   const channel = channelName ? `#${channelName}` : "…";
-  const space = spaceName ?? "…";
+  const space = userReport ? serverName : (spaceName ?? "…");
   const place = report ? ` · ${space} · Reports` : dm ? "" : ` · ${channel}${spaceName ? ` · ${spaceName}` : ""}`;
-  const said = item.preview || (report ? "" : "Message deleted");
+  const said = preview || (report ? "" : "Message deleted");
   const where = report ? ` in ${space}, Reports` : dm ? "" : ` in ${channel}${spaceName ? `, ${spaceName}` : ""}`;
   const label = [
     day,
@@ -102,10 +113,10 @@ export default memo(function ActivityRow({
           </Text>
           <Text style={styles.time}>{when}</Text>
         </View>
-        {item.preview ? (
+        {preview ? (
           <Text style={styles.preview} numberOfLines={2}>
             {unread
-              ? splitPreview(item.preview, handle).map((part, i) =>
+              ? splitPreview(preview, handle).map((part, i) =>
                   part.mention ? (
                     // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder
                     <Text key={i} style={styles.mention}>
@@ -115,7 +126,7 @@ export default memo(function ActivityRow({
                     part.text
                   ),
                 )
-              : item.preview}
+              : preview}
           </Text>
         ) : (
           !report && <Text style={[styles.preview, styles.gone]}>Message deleted</Text>
@@ -141,7 +152,7 @@ export default memo(function ActivityRow({
       accessibilityRole="button"
       accessibilityLabel={said ? `${label}: ${said}` : label}
       onPress={() => onPress(item)}
-      testID={report ? "activity-report-row" : undefined}
+      testID={userReport ? "activity-user-report-row" : report ? "activity-report-row" : undefined}
       style={({ pressed }) => [content, ...shape, pressed && (unread ? styles.cardPressed : styles.flatPressed)]}
     >
       {inner}

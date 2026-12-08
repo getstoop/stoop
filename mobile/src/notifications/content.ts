@@ -31,6 +31,9 @@ export function notificationData(data: unknown): NotificationData | null {
   if (!text(serverId) || !text(itemId) || !text(channelId) || !text(messageId)) return null;
   if (!text(spaceId) || !text(threadRootId) || typeof kind !== "number") return null;
   if (!serverId || !itemId) return null;
+  // A report about a person names nothing: a tap opens the server's
+  // Reports.
+  if (kind === ActivityKind.USER_REPORT) return { serverId, itemId, kind, spaceId, channelId, threadRootId, messageId };
   if (kind === ActivityKind.REPORT ? !spaceId : !channelId || !messageId) return null;
   return { serverId, itemId, kind, spaceId, channelId, threadRootId, messageId };
 }
@@ -54,7 +57,10 @@ export type NotificationContent = {
 // happened is still said, and the data is what it always is. A report
 // says who reported a message and, as its body, the space (`names.space`,
 // which places.ts gives a report always), never the message's words,
-// whatever the switch; the server only when more than one is saved.
+// whatever the switch; the server only when more than one is saved. A
+// report about a person says who reported a person and, as its body,
+// the server; never the person reported, whatever the switch, so their
+// name stays out of the system's notification store.
 export function notificationContent(
   item: ActivityItem,
   server: { id: string; name: string },
@@ -74,6 +80,9 @@ export function notificationContent(
     messageId: item.messageId,
   };
   const identifier = `${server.id}:${activityEntryKey(item)}`;
+  if (item.kind === ActivityKind.USER_REPORT) {
+    return { identifier, title, subtitle: undefined, body: server.name, data };
+  }
   if (item.kind === ActivityKind.REPORT) {
     return {
       identifier,

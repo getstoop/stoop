@@ -55,6 +55,10 @@ internal data class PushPayload(
     // and no channel or message.
     const val REPORT = 5
 
+    // A person reported to the server's admins, which names nothing: a
+    // tap opens the server's Reports.
+    const val USER_REPORT = 6
+
     // Null for anything that is not a whole version 1 payload: not JSON, a
     // missing or mistyped field, or an ID a tap can't do without left
     // empty (as the app's notificationData refuses it): the channel and
@@ -81,7 +85,9 @@ internal data class PushPayload(
         channelName = fields.opt("channelName") as? String ?: return null,
         waiting = JsonValues.integer(fields.opt("waiting")) ?: return null,
       )
-      val whole = if (payload.kind == REPORT) {
+      val whole = if (payload.kind == USER_REPORT) {
+        true
+      } else if (payload.kind == REPORT) {
         payload.spaceId.isNotEmpty()
       } else {
         payload.channelId.isNotEmpty() && payload.messageId.isNotEmpty()

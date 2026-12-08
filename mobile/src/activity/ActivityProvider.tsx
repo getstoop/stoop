@@ -331,8 +331,10 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
       // A report's item is refreshed by a later report and deleted as
       // its case closes, neither with an event of its own; and losing
       // the moderator's role, or the space, takes its report items with
-      // it (the server hides them; the feed is only asked again).
+      // it (the server hides them; the feed is only asked again). A
+      // report about a person, to a server admin, is the same.
       case "reportsChanged":
+      case "userReportsChanged":
         refresh();
         break;
       case "memberRoleChanged":

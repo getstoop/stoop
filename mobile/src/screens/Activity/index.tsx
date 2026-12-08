@@ -12,7 +12,7 @@ import { usePushOnce } from "../../hooks/usePushOnce";
 import { useServerChipRoom } from "../../hooks/useServerChipRoom";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import type { SavedServer } from "../../servers";
-import { channelRoute, reportsRoute, threadRoute } from "../Channel/routes";
+import { channelRoute, reportsRoute, threadRoute, userReportsRoute } from "../Channel/routes";
 import { type Theme, tokens, useTheme } from "../../theme";
 import ActivityRow from "./ActivityRow";
 import { type FeedRow, feedRows } from "./rows";
@@ -29,7 +29,8 @@ import { usePlaces } from "./usePlaces";
 // the list reaches its end (held there too, so a read stamps them), and
 // a pull loads the feed again. Opening a row reads it and opens the
 // channel (a direct message's conversation) at the message, or its
-// thread at the reply; a report's opens its space's Reports.
+// thread at the reply; a report's opens its space's Reports, and a
+// report about a person's the server's.
 
 export default function Activity({ server }: { server: SavedServer }) {
   const theme = useTheme();
@@ -78,6 +79,11 @@ export default function Activity({ server }: { server: SavedServer }) {
         pushOnce(() => router.push(reportsRoute(server.id, item.spaceId)));
         return;
       }
+      // A report about a person names nothing: the server's Reports.
+      if (item.kind === ActivityKind.USER_REPORT) {
+        pushOnce(() => router.push(userReportsRoute(server.id)));
+        return;
+      }
       // A direct message has no space: its conversation's route.
       const { spaceId, channelId, threadRootId, messageId } = item;
       pushOnce(() =>
@@ -113,6 +119,7 @@ export default function Activity({ server }: { server: SavedServer }) {
           last={row.kind === "read" && row.last}
           channelName={places.channelName(row.item)}
           spaceName={places.spaceName(row.item)}
+          serverName={server.name}
           handle={ready?.reader.username ?? ""}
           origin={server.origin}
           token={token ?? ""}

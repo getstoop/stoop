@@ -96,22 +96,24 @@ describe("wantedKinds", () => {
       ActivityKind.DM,
       ActivityKind.THREAD_REPLY,
       ActivityKind.REPORT,
+      ActivityKind.USER_REPORT,
     ]);
     expect(wantedKinds({ ...DEFAULT_PREFS, mentions: false, threads: false }, "abc123")).toEqual([
       ActivityKind.DM,
       ActivityKind.REPORT,
+      ActivityKind.USER_REPORT,
     ]);
   });
 
-  it("asks for reports whatever the kinds' switches say, having none of its own", () => {
+  it("asks for both kinds of report whatever the kinds' switches say, having none of their own", () => {
     expect(
       wantedKinds({ ...DEFAULT_PREFS, mentions: false, directMessages: false, threads: false }, "abc123"),
-    ).toEqual([ActivityKind.REPORT]);
+    ).toEqual([ActivityKind.REPORT, ActivityKind.USER_REPORT]);
   });
 
   it("is none for a server whose switch is off", () => {
     expect(wantedKinds({ ...DEFAULT_PREFS, servers: { abc123: false } }, "abc123")).toEqual([]);
-    expect(wantedKinds({ ...DEFAULT_PREFS, servers: { other: false } }, "abc123")).toHaveLength(5);
+    expect(wantedKinds({ ...DEFAULT_PREFS, servers: { other: false } }, "abc123")).toHaveLength(6);
   });
 
   it("compares in any order", () => {

@@ -205,6 +205,18 @@ describe("what a tap does", () => {
     ).toEqual({ do: "open", route: reports, how: "focus" });
   });
 
+  it("pushes the server's Reports for a person report, which names nothing", () => {
+    const userReport = { ...mention, kind: ActivityKind.USER_REPORT, spaceId: "", channelId: "", messageId: "" };
+    const route = notificationRoute(userReport);
+    expect(route).toEqual({ pathname: "/s/[id]/user-reports", params: { id: "a" } });
+    expect(tapAction(userReport, scene())).toEqual({ do: "open", route, how: "push" });
+    expect(tapAction(userReport, scene({ segments: ["s", "[id]", "user-reports"], params: { id: "a" } }))).toEqual({
+      do: "open",
+      route,
+      how: "focus",
+    });
+  });
+
   it("swaps to another saved server, mounting or not", () => {
     const other = { ...mention, serverId: "b" };
     expect(tapAction(other, scene())).toEqual({ do: "swap", serverId: "b" });

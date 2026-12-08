@@ -46,6 +46,13 @@ export function reportsRoute(serverId: string, spaceId: string) {
   return { pathname: "/s/[id]/space/[spaceId]/reports", params: { id: serverId, spaceId } } as const;
 }
 
+// The server's open reports about people, for its admins
+// (screens/UserReports): from the You tab, a person report's Activity
+// row and its notification.
+export function userReportsRoute(serverId: string) {
+  return { pathname: "/s/[id]/user-reports", params: { id: serverId } } as const;
+}
+
 // Who is in a space channel, pushed over it.
 export function membersRoute(serverId: string, spaceId: string, channelId: string) {
   return {
