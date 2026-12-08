@@ -16,6 +16,12 @@ export async function loadSpaces(origin: string, token: string, signal?: AbortSi
   return spaces;
 }
 
+// The caller's own mute of a space, which mutes every channel in it.
+// Told to the caller's other devices (SpaceMuted).
+export async function setSpaceMuted(origin: string, token: string, spaceId: string, muted: boolean) {
+  await chatClient(origin, token).setSpaceMuted({ spaceId, muted }, { timeoutMs: TIMEOUT_MS });
+}
+
 // "1 mention", "3 mentions": a badge's count as a screen reader says it.
 export function mentionLabel(n: number): string {
   return n === 1 ? "1 mention" : `${n} mentions`;

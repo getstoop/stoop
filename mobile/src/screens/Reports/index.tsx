@@ -25,8 +25,8 @@ import { useReports } from "./useReports";
 
 // A space's open reports, for its moderators: web's Space settings →
 // Reports, Open, as a screen of its own pushed over the tabs, since
-// mobile has no Space settings. Reached from the Reports row at the head
-// of the space's channels (Spaces/ReportsRow), a report's Activity row
+// mobile has no Space settings. Reached from the Reports button
+// under the space's name (Spaces/SpaceActions), a report's Activity row
 // and a report's notification. The thread's floating header, its title
 // saying the space and how many are open, over one card per case, newest
 // first (ReportCard), all of what the server sends at once (at most a

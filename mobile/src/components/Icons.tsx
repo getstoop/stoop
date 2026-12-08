@@ -118,6 +118,17 @@ export function BotIcon({ color, size = 16 }: IconProps) {
   );
 }
 
+// Invite people, as web's PersonAddIcon.
+export function PersonAddIcon({ color, size = 20 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <Circle cx={9} cy={7} r={4} />
+      <Path d="M19 8v6M22 11h-6" />
+    </Stroke>
+  );
+}
+
 export function MutedIcon({ color, size = 18 }: IconProps) {
   return (
     <Stroke color={color} size={size}>
