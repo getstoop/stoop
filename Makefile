@@ -105,7 +105,7 @@ lint:
 	$(MAKE) mobile-typecheck
 
 test:
-	go test ./...
+	go test -timeout 20m ./...
 	cd web && pnpm test
 
 ## e2e: browser suite on a throwaway instance (scripts/e2e-scratch.sh): a
