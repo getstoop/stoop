@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSend, stepFor } from "./steps";
+import { canSend, chipShown, stepFor } from "./steps";
 
 describe("stepFor", () => {
   it("follows the gate", () => {
@@ -20,5 +20,14 @@ describe("canSend", () => {
     expect(canSend("ada@example.com")).toBe(true);
     // The server says what's wrong with an address, not the app.
     expect(canSend("not an address")).toBe(true);
+  });
+});
+
+describe("chipShown", () => {
+  it("shows the switcher row only with another server to switch to", () => {
+    expect(chipShown(0)).toBe(false);
+    expect(chipShown(1)).toBe(false);
+    expect(chipShown(2)).toBe(true);
+    expect(chipShown(5)).toBe(true);
   });
 });

@@ -7,16 +7,19 @@ import { cancelEmail, type EmailOutcome, requestEmail, resendEmail } from "../..
 import ServerTile from "../../components/ServerTile";
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
-import type { SavedServer } from "../../servers";
+import ServerChip from "../../components/ServerChip";
+import { CurrentServer, type SavedServer, useServers } from "../../servers";
 import { useLeaveServer } from "../../servers/useLeaveServer";
 import { type Theme, tokens, useTheme } from "../../theme";
 import AddressField from "./AddressField";
 import StepButton from "./StepButton";
-import { canSend, stepFor } from "./steps";
+import { canSend, chipShown, stepFor } from "./steps";
 
 // The email step: what a server shows in place of its screens while it
 // holds the account for a confirmed address (src/email/EmailGated.tsx
-// decides). Laid out as the terms gate, with the server named.
+// decides). Laid out as the terms gate, with the server named, and,
+// unlike it, the server switcher row at the foot: the step holds only
+// this server, so the others stay in reach.
 export default function EmailGate({
   server,
   gate,
@@ -35,6 +38,7 @@ export default function EmailGate({
   const keyboard = useKeyboardHeight();
   const styles = makeStyles(theme);
   const leave = useLeaveServer();
+  const { servers } = useServers();
   // The server's own sign-in, over the step. A new sign-in ends this
   // session (servers/replacedSession.ts) and comes back to the step; backing
   // out leaves both as they were.
@@ -98,6 +102,10 @@ export default function EmailGate({
   };
 
   const step = stepFor(gate.state, confirming);
+  // The tabs' server switcher row, at the foot, with more than one server
+  // saved. Put away while the keyboard is up, so it never rides over the
+  // field or the buttons.
+  const docked = chipShown(servers.length) && keyboard === 0;
   const signOutButton = (
     <StepButton
       label="Sign out"
@@ -112,10 +120,13 @@ export default function EmailGate({
     <View
       style={[
         styles.screen,
-        { paddingTop: insets.top + PADDING, paddingBottom: Math.max(keyboard || insets.bottom, PADDING) },
+        { paddingTop: insets.top + PADDING, paddingBottom: docked ? 0 : Math.max(keyboard || insets.bottom, PADDING) },
       ]}
     >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[styles.content, docked && styles.contentOverChip]}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.server}>
           <ServerTile name={server.name} origin={server.origin} iconFileId={server.iconFileId} />
           <Text style={styles.serverName} maxFontSizeMultiplier={FRAME_SCALE} numberOfLines={1}>
@@ -178,6 +189,12 @@ export default function EmailGate({
           {signOutButton}
         </View>
       </ScrollView>
+      {docked && (
+        <CurrentServer server={server}>
+          <ServerChip />
+          <View style={[styles.chipInset, { height: insets.bottom }]} />
+        </CurrentServer>
+      )}
     </View>
   );
 }
@@ -196,6 +213,13 @@ function makeStyles(theme: Theme) {
     content: {
       gap: 16,
       paddingHorizontal: 24,
+    },
+    contentOverChip: {
+      paddingBottom: 20,
+    },
+    // The home indicator's strip under the row, in the row's colour.
+    chipInset: {
+      backgroundColor: theme.panel,
     },
     server: {
       flexDirection: "row",

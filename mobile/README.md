@@ -151,8 +151,9 @@ import a screen; the screens themselves live in `src/screens`, so
   (`OpenTappedNotification`, `OpenInviteHere`, `OpenCallRoom`), and the
   ask to notify (`useAskToNotify`). What the root holds for every saved
   server is not behind it: the socket, the badges and the alerts that
-  ring from it (`src/app/_layout.tsx`). The gate has no way to another
-  server: someone with several accepts or declines first, and a
+  ring from it (`src/app/_layout.tsx`). The terms gate has no way to
+  another server (the email step below has): someone with several
+  accepts or declines first, and a
   notification or a link tapped meanwhile, for this server or another,
   opens once they have. On Android
   the system's back leaves the app from the gate, as from an app's
@@ -174,6 +175,13 @@ import a screen; the screens themselves live in `src/screens`, so
   sign-in older than five minutes can't change the address, and mobile
   has no confirm-in-place: the step then offers Sign in again, which
   opens the server's sign-in; the new sign-in replaces the session.
+  Unlike the terms gate, the step has a way to another server: with
+  more than one saved, the tabs' server switcher row
+  (`components/ServerChip.tsx`) is docked at its foot, under all three
+  of its faces, and opens the same sheet; the held server shows the
+  step again when it is next opened. The row is put away while the
+  keyboard is up, and is never the call bar: the step holds the
+  server's screens, the call's room among them.
 - A server (`src/app/s/[id]/_layout.tsx`) is a stack with its tabs at
   the bottom, in the `(tabs)` group, so the URLs don't name it. The
   Spaces tab is one screen (`src/screens/Spaces`), in a stack of its own
