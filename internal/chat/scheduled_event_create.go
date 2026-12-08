@@ -58,12 +58,9 @@ type eventDraft struct {
 // requestedEvent is the event a request asks for at now, or why it is
 // refused. It runs before the caller's access is known and reads nothing.
 func requestedEvent(req *chatv1.CreateEventRequest, now time.Time) (eventDraft, error) {
-	title, err := pollLine(req.Title, "an event's title", maxEventTitleLen)
+	title, err := eventTitle(req.Title)
 	if err != nil {
-		return eventDraft{}, apierr.WithField(err, "title")
-	}
-	if title == "" {
-		return eventDraft{}, eventField("title", "an event needs a title")
+		return eventDraft{}, err
 	}
 	details, err := eventDetails(req.Details)
 	if err != nil {
@@ -78,6 +75,19 @@ func requestedEvent(req *chatv1.CreateEventRequest, now time.Time) (eventDraft, 
 		return eventDraft{}, err
 	}
 	return eventDraft{title: title, details: details, startsAt: startsAt, endsAt: endsAt, place: place}, nil
+}
+
+// eventTitle is an event's title as stored: one line under a poll
+// question's rules, 1 to maxEventTitleLen characters.
+func eventTitle(raw string) (string, error) {
+	title, err := pollLine(raw, "an event's title", maxEventTitleLen)
+	if err != nil {
+		return "", apierr.WithField(err, "title")
+	}
+	if title == "" {
+		return "", eventField("title", "an event needs a title")
+	}
+	return title, nil
 }
 
 // eventDetails is an event's details as stored: trimmed, line breaks
@@ -134,10 +144,13 @@ func eventTimes(start, end *timestamppb.Timestamp, now time.Time) (time.Time, *t
 func requestedPlace(place *chatv1.EventPlace) (eventPlace, error) {
 	switch kind := place.GetKind().(type) {
 	case *chatv1.EventPlace_VoiceChannelId:
-		if uuid.Validate(kind.VoiceChannelId) != nil {
+		// In the form the database gives ids back in: the id is compared
+		// with stored ones and orders the row locks (lockEventChannels).
+		roomID, err := uuid.Parse(kind.VoiceChannelId)
+		if err != nil {
 			return eventPlace{}, eventField("place.voice_channel_id", "choose a voice room for the event")
 		}
-		return eventPlace{VoiceChannelID: kind.VoiceChannelId}, nil
+		return eventPlace{VoiceChannelID: roomID.String()}, nil
 	case *chatv1.EventPlace_Address:
 		address, err := pollLine(kind.Address, "an event's place", maxEventAddressLen)
 		if err != nil {
@@ -232,11 +245,12 @@ func (s *Service) CreateEvent(ctx context.Context, req *connect.Request[chatv1.C
 	}
 	var row messageRow
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
-		// The channel row before any other (seq.go). It also makes the
-		// count and the insert one step, so two requests cannot both
-		// find room for the last event.
-		if _, err := qtx.LockChannel(ctx, channel.ID); err != nil {
-			return fmt.Errorf("lock channel: %w", err)
+		// The channel row before any other, but for a voice room with a
+		// lower id (seq.go, lockEventChannels). It also makes the count
+		// and the insert one step, so two requests cannot both find room
+		// for the last event.
+		if err := lockEventChannels(ctx, qtx, channel.ID, draft.place.VoiceChannelID); err != nil {
+			return err
 		}
 		upcoming, err := qtx.CountUpcomingEventsInChannel(ctx, dbgen.CountUpcomingEventsInChannelParams{
 			ChannelID: channel.ID, Now: now,

@@ -14,9 +14,11 @@ import (
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	commonv1 "github.com/getstoop/stoop/gen/stoop/common/v1"
+	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
 	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/db/dbtest"
 	"github.com/getstoop/stoop/internal/dbgen"
+	"github.com/getstoop/stoop/internal/events"
 )
 
 // Events (docs/architecture/messaging.md → Events): creating one, reading
@@ -34,6 +36,27 @@ func atLink(link string) *chatv1.EventPlace {
 
 func inRoom(channelID string) *chatv1.EventPlace {
 	return &chatv1.EventPlace{Kind: &chatv1.EventPlace_VoiceChannelId{VoiceChannelId: channelID}}
+}
+
+// publishedSoFar is what a subscription holds now, with no wait. Every
+// events call, the start run included, publishes before it returns, so
+// once the call is back this is all of it; everyEvent's wait for
+// stragglers would only add its 300ms to each look.
+func publishedSoFar(sub *events.Subscription) []*realtimev1.ServerEvent {
+	var got []*realtimev1.ServerEvent
+	for {
+		select {
+		case event := <-sub.Events():
+			got = append(got, event)
+		default:
+			return got
+		}
+	}
+}
+
+// rowsSoFar is heardRows over publishedSoFar.
+func rowsSoFar(sub *events.Subscription) []rowEvent {
+	return rowEvents(publishedSoFar(sub))
 }
 
 // createEvent asks for an event, filling what the request leaves out: the
@@ -180,7 +203,7 @@ func TestCreateEvent(t *testing.T) {
 	if kind != kindScheduledEvent || data != "{}" {
 		t.Errorf("the row is kind %d with data %s, want kind %d and nothing in data", kind, data, kindScheduledEvent)
 	}
-	heard := heardRows(space)
+	heard := rowsSoFar(space)
 	if len(heard) != 1 || heard[0].kind != "message_created" || !proto.Equal(heard[0].message, card) {
 		t.Errorf("published %v, want the card once as answered", heard)
 	}
@@ -470,8 +493,7 @@ func TestEventLines(t *testing.T) {
 }
 
 // A card takes what a poll takes, a pin and a delete, and refuses the
-// rest by saying it is an event. In this version its creator deletes it
-// at any time.
+// rest by saying it is an event.
 func TestEventCardGuards(t *testing.T) {
 	fixture := newSystemRows(t)
 	card := fixture.event(fixture.ada, &chatv1.CreateEventRequest{})
@@ -489,7 +511,8 @@ func TestEventCardGuards(t *testing.T) {
 }
 
 // Deleting a card takes the event, its answers, its pin and the lines
-// about it, and tells the channel of each row that went.
+// about it, and tells the channel of each row that went. Its creator
+// deletes it once it is cancelled (scheduled_event_cancel_internal_test.go).
 func TestDeletingAnEventCard(t *testing.T) {
 	fixture := newSystemRows(t)
 	card := fixture.event(fixture.cat, &chatv1.CreateEventRequest{})
@@ -505,9 +528,10 @@ func TestDeletingAnEventCard(t *testing.T) {
 	if err := fixture.remove(fixture.bea, card.Id); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("another member deleting a card: err = %v, want PermissionDenied", err)
 	}
+	fixture.setEvent(card.Id, "cancelled_at = now()")
 	space := fixture.subscribeSpace()
 	if err := fixture.remove(fixture.cat, card.Id); err != nil {
-		t.Fatalf("its creator deleting a card: %v", err)
+		t.Fatalf("its creator deleting a cancelled card: %v", err)
 	}
 	if events, responses := fixture.eventRows(card.Id); events != 0 || responses != 0 {
 		t.Errorf("after the delete: %d event rows and %d answers, want none", events, responses)
@@ -516,7 +540,7 @@ func TestDeletingAnEventCard(t *testing.T) {
 		t.Errorf("rows about a deleted card are still live: %v", left)
 	}
 	var heard []string
-	for _, row := range heardRows(space) {
+	for _, row := range rowsSoFar(space) {
 		heard = append(heard, row.kind+" "+row.id)
 	}
 	want := []string{"message_deleted " + card.Id, "message_deleted " + started.ID, "message_deleted " + changed.ID}

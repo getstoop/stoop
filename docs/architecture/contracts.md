@@ -85,7 +85,8 @@ Grouped by what they touch rather than declaration order:
   `DeleteReminder` (the caller's own waiting one), `CreateEvent` (an
   [event](messaging.md#events), in a space's text channel only; gated
   as `SendMessage` is), `SetEventResponse` (gated as `ToggleReaction`
-  is), `ListEvents` (a space's events that are not over, in the
+  is), `UpdateEvent` (its creator alone), `CancelEvent` (its creator, or
+  `messages.moderate`), `ListEvents` (a space's events that are not over, in the
   channels the caller reads; gated as `SearchMessages` is),
   `ListMessages`, `ListChanges` (the
   channel log from a seq, for catching up; same gate as `ListMessages`),

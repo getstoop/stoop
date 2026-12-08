@@ -671,6 +671,26 @@ func (q *Queries) RecomputeChannelLastMessage(ctx context.Context, id string) er
 	return err
 }
 
+const setEventTitle = `-- name: SetEventTitle :execrows
+UPDATE messages SET content = $1
+WHERE id = $2::uuid AND kind = 10 AND deleted_at IS NULL
+`
+
+type SetEventTitleParams struct {
+	Title string
+	ID    string
+}
+
+// SetEventTitle writes an event's title onto its card. It is not an
+// edit of a message: edited_at stays unset.
+func (q *Queries) SetEventTitle(ctx context.Context, arg SetEventTitleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setEventTitle, arg.Title, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const stampLiveMessageSeq = `-- name: StampLiveMessageSeq :execrows
 UPDATE messages SET seq = $1::bigint WHERE id = $2 AND deleted_at IS NULL
 `

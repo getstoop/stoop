@@ -118,6 +118,7 @@ const ROWS_ABOUT: ReadonlySet<string | undefined> = new Set([
   "pin",
   "pollClosed",
   "eventStarted",
+  "eventChanged",
 ]);
 
 const named = (ref: { author?: unknown; preview: string }) =>

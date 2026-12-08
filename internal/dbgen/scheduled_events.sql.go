@@ -10,6 +10,28 @@ import (
 	"time"
 )
 
+const cancelScheduledEvent = `-- name: CancelScheduledEvent :execrows
+UPDATE scheduled_events
+SET cancelled_at = $1, cancelled_by = $2::uuid, revision = revision + 1
+WHERE message_id = $3::uuid AND cancelled_at IS NULL
+`
+
+type CancelScheduledEventParams struct {
+	CancelledAt *time.Time
+	CancelledBy string
+	MessageID   string
+}
+
+// CancelScheduledEvent marks an event cancelled and counts it; no row
+// when it was cancelled already.
+func (q *Queries) CancelScheduledEvent(ctx context.Context, arg CancelScheduledEventParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelScheduledEvent, arg.CancelledAt, arg.CancelledBy, arg.MessageID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const claimEventStart = `-- name: ClaimEventStart :one
 UPDATE scheduled_events SET started_at = $1::timestamptz
 WHERE message_id = $2::uuid AND starts_at <= $1::timestamptz
@@ -43,6 +65,44 @@ func (q *Queries) ClaimEventStart(ctx context.Context, arg ClaimEventStartParams
 		&i.Revision,
 	)
 	return i, err
+}
+
+const clearEventRoom = `-- name: ClearEventRoom :many
+UPDATE scheduled_events SET voice_channel_id = NULL
+WHERE voice_channel_id = $1::uuid AND channel_id = ANY($2::uuid[])
+RETURNING message_id, channel_id
+`
+
+type ClearEventRoomParams struct {
+	VoiceChannelID string
+	ChannelIds     []string
+}
+
+type ClearEventRoomRow struct {
+	MessageID string
+	ChannelID string
+}
+
+// ClearEventRoom takes a voice room off the events that name it in the
+// given channels and returns their cards.
+func (q *Queries) ClearEventRoom(ctx context.Context, arg ClearEventRoomParams) ([]ClearEventRoomRow, error) {
+	rows, err := q.db.Query(ctx, clearEventRoom, arg.VoiceChannelID, arg.ChannelIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ClearEventRoomRow
+	for rows.Next() {
+		var i ClearEventRoomRow
+		if err := rows.Scan(&i.MessageID, &i.ChannelID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countUpcomingEventsInChannel = `-- name: CountUpcomingEventsInChannel :one
@@ -173,6 +233,33 @@ func (q *Queries) ListDueEventStarts(ctx context.Context, arg ListDueEventStarts
 	return items, nil
 }
 
+const listEventChannelsUsingRoom = `-- name: ListEventChannelsUsingRoom :many
+SELECT DISTINCT channel_id FROM scheduled_events
+WHERE voice_channel_id = $1::uuid
+`
+
+// ListEventChannelsUsingRoom is the channels whose events name a voice
+// room: the rows a delete of that room locks with it.
+func (q *Queries) ListEventChannelsUsingRoom(ctx context.Context, voiceChannelID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listEventChannelsUsingRoom, voiceChannelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var channel_id string
+		if err := rows.Scan(&channel_id); err != nil {
+			return nil, err
+		}
+		items = append(items, channel_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listScheduledEventsForMessages = `-- name: ListScheduledEventsForMessages :many
 SELECT message_id, channel_id, details, starts_at, ends_at, voice_channel_id, address, link, cancelled_at, cancelled_by, started_at, revision FROM scheduled_events WHERE message_id = ANY($1::uuid[])
 `
@@ -287,4 +374,39 @@ func (q *Queries) ListUpcomingEvents(ctx context.Context, arg ListUpcomingEvents
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateScheduledEvent = `-- name: UpdateScheduledEvent :exec
+UPDATE scheduled_events
+SET details = $1, starts_at = $2, ends_at = $3,
+    voice_channel_id = $4, address = $5, link = $6,
+    revision = revision + 1
+WHERE message_id = $7::uuid
+`
+
+type UpdateScheduledEventParams struct {
+	Details        string
+	StartsAt       time.Time
+	EndsAt         *time.Time
+	VoiceChannelID *string
+	Address        string
+	Link           string
+	MessageID      string
+}
+
+// UpdateScheduledEvent writes an edit and counts it. started_at is left
+// alone: UpdateEvent refuses to move a start once it has come or
+// started_at is set, so a moved start has it null and the start job
+// reads the new time.
+func (q *Queries) UpdateScheduledEvent(ctx context.Context, arg UpdateScheduledEventParams) error {
+	_, err := q.db.Exec(ctx, updateScheduledEvent,
+		arg.Details,
+		arg.StartsAt,
+		arg.EndsAt,
+		arg.VoiceChannelID,
+		arg.Address,
+		arg.Link,
+		arg.MessageID,
+	)
+	return err
 }

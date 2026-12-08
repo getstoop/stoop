@@ -723,6 +723,10 @@ func (s *Service) DeleteMessage(ctx context.Context, req *connect.Request[chatv1
 		if err := s.requireChannelMember(ctx, channel.ID); err != nil {
 			return nil, err
 		}
+		// An event that is upcoming or happening is cancelled, not deleted.
+		if err := s.eventCardDeletable(ctx, msg, channel); err != nil {
+			return nil, err
+		}
 	}
 	// A placeholder is a tombstone already: it goes with its last reply.
 	if msg.DeletedAt == nil {

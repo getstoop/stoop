@@ -230,8 +230,8 @@ their places, with `event` set and no text of their own (a
 [event](messaging.md#events)'s card and lines its title), and should
 skip what it does not want. A token that may post may also call
 `CreatePoll`, `SetPollVote`, `ClosePoll`, `CreateReminder`,
-`DeleteReminder`, `CreateEvent` and `SetEventResponse`, each
-under the rules a person's own call meets. `ListEvents` needs a token
+`DeleteReminder`, `CreateEvent`, `SetEventResponse`, `UpdateEvent` and
+`CancelEvent`, each under the rules a person's own call meets. `ListEvents` needs a token
 that reads the whole space, as `SearchMessages` does: one bound to a
 channel is refused. A reminder set by a token
 that does not hold `messages.notify_entire_channel` is accepted, and
