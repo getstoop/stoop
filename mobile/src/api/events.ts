@@ -59,6 +59,13 @@ export async function cancelEvent(origin: string, token: string, messageId: stri
   return message;
 }
 
+// A space's event cards alone (`ListEvents`), for the Events button's
+// badge on the Spaces tab (screens/Spaces/useLiveGoing).
+export async function listSpaceEvents(origin: string, token: string, spaceId: string): Promise<Message[]> {
+  const { messages } = await chatClient(origin, token).listEvents({ spaceId }, { timeoutMs: LOAD_TIMEOUT_MS });
+  return messages;
+}
+
 // What a space's Events screen shows (screens/Events): the space, for
 // its name and whether its voice is on; the reader's channels in it, for
 // each card's channel and its voice room's name; and the events that

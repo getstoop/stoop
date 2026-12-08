@@ -19,7 +19,9 @@ const TILE = 44;
 // space's voice is off, an in-person place, a link without its scheme),
 // then its channel (a lock for a private one) and how many are going.
 // The reader's own Going is a tick at the end. A press opens the channel
-// at the card, where every action is. While it is happening in a room
+// at the card, where every other action is; on the reader's own row,
+// while the event is still open, a long press opens a menu with Edit
+// event (EventRowMenu). While it is happening in a room
 // the reader can join, a Join button after the tick pushes the room, as
 // the card's own Join does.
 export default memo(function EventListRow({
@@ -31,6 +33,8 @@ export default memo(function EventListRow({
   myUserId,
   onPress,
   onJoin,
+  onMenu,
+  onEdit,
 }: {
   card: Message;
   // The card's channel among the reader's, undefined if not listed.
@@ -41,6 +45,10 @@ export default memo(function EventListRow({
   myUserId: string;
   onPress: (card: Message) => void;
   onJoin: (room: Channel) => void;
+  // On a row the reader may edit (their own, still open): a long press
+  // opens its menu, and a screen reader's Edit event opens the form.
+  onMenu?: (card: Message) => void;
+  onEdit?: (card: Message) => void;
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
@@ -66,19 +74,25 @@ export default memo(function EventListRow({
     .filter(Boolean)
     .join(", ");
   const room = live && place.kind === "room" ? place.room : null;
+  const actions = [
+    ...(room ? [{ name: "join", label: `Join ${room.name}` }] : []),
+    ...(onEdit ? [{ name: "edit", label: "Edit event" }] : []),
+  ];
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint="Opens it in its channel"
-      // The row is one element to a screen reader, so Join is an action
-      // on it too.
-      accessibilityActions={room ? [{ name: "join", label: `Join ${room.name}` }] : undefined}
+      // The row is one element to a screen reader, so Join and Edit event
+      // are actions on it too.
+      accessibilityActions={actions.length > 0 ? actions : undefined}
       onAccessibilityAction={(action) => {
         if (room && action.nativeEvent.actionName === "join") onJoin(room);
+        if (onEdit && action.nativeEvent.actionName === "edit") onEdit(card);
       }}
       onPress={() => onPress(card)}
+      onLongPress={onMenu ? () => onMenu(card) : undefined}
       testID="event-list-row"
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >

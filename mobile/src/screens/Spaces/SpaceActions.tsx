@@ -11,7 +11,7 @@ import { setSpaceMuted } from "../../api/spaces";
 import { BellIcon, CheckIcon, EventIcon, FlagIcon, LinkIcon, MutedIcon, PersonAddIcon } from "../../components/Icons";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
-import { reportsLabel, type SpaceAction, spaceActions } from "./spaceActionRules";
+import { eventsLabel, reportsLabel, type SpaceAction, spaceActions } from "./spaceActionRules";
 
 // As long as Copy link's check stays up, as web's.
 const COPIED_MS = 900;
@@ -23,12 +23,15 @@ const COPIED_MS = 900;
 // Mute is a toggle, tinted danger while the space is muted: the mute is
 // the rail's list's (`space.muted`), so the button changes once the
 // server has answered and that list has reloaded, and a refusal is
-// said. Events opens the space's events (screens/Events). Reports opens the space's open reports (screens/Reports), how
-// many on its corner, the count the rail's list's too. Invite people
-// does nothing yet: mobile has no way to make an invite.
+// said. Events opens the space's events (screens/Events), with how many
+// happening now the reader is going to on its corner (`liveGoing`, the
+// pane's). Reports opens the space's open reports (screens/Reports),
+// how many on its corner, the count the rail's list's too. Invite
+// people does nothing yet: mobile has no way to make an invite.
 export default function SpaceActions({
   server,
   space,
+  liveGoing,
   onReloadSpaces,
   onEvents,
   onReports,
@@ -37,6 +40,8 @@ export default function SpaceActions({
   server: SavedServer;
   // The space as the rail's list has it.
   space: Space;
+  // Events happening now in the space that the reader is going to.
+  liveGoing: number;
   onReloadSpaces: () => Promise<void>;
   onEvents: () => void;
   onReports: () => void;
@@ -135,12 +140,17 @@ export default function SpaceActions({
       <Pressable
         key="events"
         accessibilityRole="button"
-        accessibilityLabel="Events"
+        accessibilityLabel={eventsLabel(liveGoing)}
         testID="space-events"
         onPress={onEvents}
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}
       >
         <EventIcon color={theme.textMuted} size={20} />
+        {liveGoing > 0 && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{badgeCount(liveGoing)}</Text>
+          </View>
+        )}
       </Pressable>
     ),
     reports: (

@@ -37,12 +37,14 @@ import PaneScroll from "./PaneScroll";
 import PaneSkeleton from "./PaneSkeleton";
 import SpaceActions from "./SpaceActions";
 import { afterLoad } from "./reloads";
+import { useLiveGoing } from "./useLiveGoing";
 import { useQuietReload } from "./useQuietReload";
 import VoiceRoom from "./VoiceRoom";
 
 // The Spaces tab's pane: the selected space's name, how many are in it
 // and what it is, with the search of it and the space's row of buttons
-// (SpaceActions: invite, copy link, mute, events, a moderator's reports), over
+// (SpaceActions: invite, copy link, mute, events with how many happening
+// now the reader is going to (useLiveGoing), a moderator's reports), over
 // its text channels with
 // what is waiting in each (each opens the channel) and its voice rooms
 // with who is in them (each opens the room, screens/VoiceRoom). A long
@@ -108,6 +110,7 @@ export default function Pane({
   const roster = useVoiceRoster(server.id);
   const hereId = useHereChannelId(server.id);
   const spaceId = space.id;
+  const liveGoing = useLiveGoing(server, spaceId);
   const [view, setView] = useState<State>(() => kept.get(spaceId) ?? { state: "loading" });
   // Kept as shown, for the next time the space is picked; not once the
   // server couldn't be asked for them afresh (Try again, the space gone).
@@ -266,6 +269,7 @@ export default function Pane({
         server={server}
         space={space}
         onReloadSpaces={onReloadSpaces}
+        liveGoing={liveGoing}
         onEvents={() => router.push(eventsRoute(server.id, spaceId))}
         onReports={() => router.push(reportsRoute(server.id, spaceId))}
         say={say}

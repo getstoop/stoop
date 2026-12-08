@@ -18,6 +18,12 @@ export function spaceActions(space: Space): SpaceAction[] {
   return actions;
 }
 
+// What the Events button says to a screen reader, with the count on its
+// corner: the events happening now that the reader is going to.
+export function eventsLabel(liveGoing: number): string {
+  return liveGoing > 0 ? `Events, ${liveGoing} happening now that you're going to` : "Events";
+}
+
 // What the Reports button says to a screen reader.
 export function reportsLabel(open: number): string {
   return open > 0 ? `Reports, ${open} open` : "Reports";
