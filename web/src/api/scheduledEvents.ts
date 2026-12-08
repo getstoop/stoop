@@ -1,3 +1,4 @@
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import type { EventUpdate } from "../core/eventEdit";
 import type { EventRequest } from "../core/eventForm";
@@ -12,6 +13,7 @@ import { notice } from "../stores/dialogs";
 import { holdRow, isLive, jumpToLatest } from "./channelLog";
 import { chatClient } from "./clients";
 import { errorText } from "./errors";
+import { refetchMatching } from "./stale";
 
 // An event's writes (docs/architecture/messaging.md → Events), the way a
 // poll's are (api/polls.ts): nothing is applied before the server
@@ -115,4 +117,27 @@ export async function cancelEvent(message: Message): Promise<void> {
   } catch (err) {
     notice({ title: "Couldn't cancel the event", body: errorText(err) });
   }
+}
+
+// A space's Events page (routes/Events) and the sidebar's Events button:
+// the cards of its events that are live or still to come, in channels the
+// reader can read, earliest first. One query for both, dropped by the
+// realtime client (api/ws.ts) whenever a card arrives, changes or goes,
+// and whenever a channel enters or leaves the reader's list, so it is
+// fetched again rather than patched.
+export const eventsKey = (spaceId: string) => ["events", spaceId];
+
+export function useEvents(spaceId: string) {
+  return useQuery({
+    queryKey: eventsKey(spaceId),
+    queryFn: async () => (await chatClient.listEvents({ spaceId })).messages,
+    enabled: spaceId !== "",
+  });
+}
+
+export function invalidateEvents(queryClient: QueryClient, spaceId: string) {
+  if (!spaceId) return;
+  // A first load still in flight may have read the server before this
+  // change: refetchMatching fetches again once it lands.
+  void refetchMatching(queryClient, eventsKey(spaceId));
 }

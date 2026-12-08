@@ -14,6 +14,7 @@ import { DesktopAuthCompletePage } from "./routes/DesktopAuthComplete";
 import { DesktopAuthReturnPage } from "./routes/DesktopAuthReturn";
 import { DMLayout } from "./routes/DirectMessages";
 import { DMIndex } from "./routes/DirectMessages/DMIndex";
+import { EventsPage } from "./routes/Events";
 import { ForgotPasswordPage } from "./routes/ForgotPassword";
 import { HomePage } from "./routes/Home";
 import { JoinPage } from "./routes/Join";
@@ -380,6 +381,14 @@ const spaceSearchRoute = createRoute({
   }),
 });
 
+// The space's events that are live or still to come, opened from the
+// Events button in the sidebar's action row.
+const spaceEventsRoute = createRoute({
+  getParentRoute: () => spaceRoute,
+  path: "/events",
+  component: EventsPage,
+});
+
 const channelRoute = createRoute({
   getParentRoute: () => spaceRoute,
   path: "/c/$channelId",
@@ -409,6 +418,7 @@ const routeTree = rootRoute.addChildren([
     spaceRoute.addChildren([
       spaceIndexRoute,
       spaceSearchRoute,
+      spaceEventsRoute,
       spaceProfileRoute,
       channelRoute,
     ]),

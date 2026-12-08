@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { activityPath } from "../core/activity";
 import { addressesMe } from "../core/alerts";
 import { isPollRow } from "../core/polls";
-import { isAnswerOnly } from "../core/scheduledEvents";
+import { isAnswerOnly, isEventCard } from "../core/scheduledEvents";
 import { isOwnSend, withArrival } from "../core/unreads";
 import { ActivityKind } from "../gen/stoop/chat/v1/activity_pb";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
@@ -49,6 +49,7 @@ import { socketUrl } from "./origin";
 import { invalidatePins } from "./pins";
 import { myDnd, patchMyDnd } from "./presence";
 import { linkedMessageKey } from "./queries";
+import { invalidateEvents } from "./scheduledEvents";
 import { refetch, refetchMatching, refetchOlderThan } from "./stale";
 import {
   applyThreadChanged,
@@ -253,6 +254,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     case "messageCreated": {
       const m = payload.value;
       applyToLog(event);
+      // A new event joins its space's list.
+      if (isEventCard(m)) invalidateEvents(queryClient, m.spaceId);
       // A quiet row (a system message) is in the timeline and nothing
       // more: it marks nothing read or unread and alerts no one.
       if (m.quiet) break;
@@ -396,6 +399,11 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
           );
         }
       }
+      // An answer, an edit or a cancel changes the space's list of
+      // events, and a deleted card leaves it.
+      if (isEventCard(payload.value) || payload.value.deleted) {
+        invalidateEvents(queryClient, payload.value.spaceId);
+      }
       if (payload.value.deleted) {
         refetchActivityAfterDelete(queryClient, payload.value.id);
         refetchAlertsIfAny(
@@ -459,6 +467,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         queryKey: d.spaceId ? ["channels", d.spaceId] : ["dms"],
       });
       refetchActivityAfterDelete(queryClient, d.messageId);
+      // The tombstone does not say what the row was: an event's card
+      // takes its event off the space's list.
+      invalidateEvents(queryClient, d.spaceId);
       // An alert deleted with it lowers the space's count too.
       refetchAlertsIfAny(queryClient, d.spaceId, d.channelId);
       break;
@@ -487,6 +498,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     }
     case "channelDeleted":
       forget(payload.value.channelId);
+      // Deleted, or a private channel the reader left: its events go.
+      invalidateEvents(queryClient, payload.value.spaceId);
       queryClient.invalidateQueries({ queryKey: ["all-channels"] });
       queryClient.setQueryData<Channel[]>(
         ["channels", payload.value.spaceId],
@@ -518,6 +531,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       break;
     case "channelCreated":
       queryClient.invalidateQueries({ queryKey: ["all-channels"] });
+      // A private channel the reader joined brings its events with it.
+      invalidateEvents(queryClient, payload.value.spaceId);
       // A DM someone opened with us arrives here too (no space).
       queryClient.invalidateQueries({
         queryKey: payload.value.spaceId

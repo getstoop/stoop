@@ -238,6 +238,14 @@
   color: var(--danger);
 }
 
+/* The page a button opens is the one showing (Events), as an open
+   channel's row is marked. */
+.space-action.active {
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 /* Open reports, counted on the button's corner. */
 .space-action-badge {
   position: absolute;

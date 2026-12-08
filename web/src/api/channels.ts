@@ -78,6 +78,14 @@ export function landingChannel(
 export const channelNameText = (channel: Pick<Channel, "name" | "private">) =>
   channel.private ? channel.name : `#${channel.name}`;
 
+// What deleting a channel takes with it, said in both of its
+// confirmations (the channel's menu, Space settings → Channels). A text
+// channel's events go too, with no notice to anyone going.
+export const deleteChannelBody = (channel: Pick<Channel, "kind">) =>
+  channel.kind === ChannelKind.TEXT
+    ? "All its messages go with it. Its upcoming events are removed too."
+    : "All its messages go with it.";
+
 // The server's own limit, mirrored so the field counts down rather than
 // let a save fail (internal/chat/channels.go).
 export const MAX_CHANNEL_TOPIC = 250;

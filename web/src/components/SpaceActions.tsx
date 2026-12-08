@@ -1,14 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { chatClient } from "../api/clients";
 import { errorText } from "../api/errors";
+import { useEvents } from "../api/scheduledEvents";
 import {
   copyShareLink,
   shareOrigin,
   shareUrl,
   spacePath,
 } from "../api/shareLinks";
+import { eventsComingUp } from "../core/eventList";
 import {
   canCreateInvites,
   canDeleteAnyMessage,
@@ -16,12 +18,14 @@ import {
 } from "../core/permissions";
 import { badgeCount } from "../core/unreads";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
+import { useMinuteClock } from "../hooks/useMinuteClock";
 import { notice } from "../stores/dialogs";
 import { useLayoutStore } from "../stores/layout";
 import {
   BellIcon,
   BellOffIcon,
   CheckIcon,
+  EventIcon,
   FlagIcon,
   LinkIcon,
   PersonAddIcon,
@@ -32,12 +36,16 @@ import { Tooltip } from "./Tooltip";
 const COPIED_MS = 900;
 
 // The row of icon buttons under the space's name: invite, copy link,
-// mute, and the moderators' reports. Each shows to those permitted it.
+// mute, the space's events, and the moderators' reports. Each shows to
+// those permitted it. Events is a link, marked while its page is open.
 export function SpaceActions({ space }: { space: Space }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
   const spaceId = space.id;
+  // The events still to come, for the Events button's tooltip.
+  const { data: events } = useEvents(spaceId);
+  const now = useMinuteClock();
 
   useEffect(() => {
     if (!copied) return;
@@ -81,6 +89,7 @@ export function SpaceActions({ space }: { space: Space }) {
   const moderates = canManageChannels(space) && canDeleteAnyMessage(space);
   const open = space.openReportCount;
   const muteLabel = space.muted ? "Unmute space" : "Mute space";
+  const comingUp = events ? eventsComingUp(events, now) : 0;
 
   return (
     <div className="space-actions">
@@ -121,6 +130,22 @@ export function SpaceActions({ space }: { space: Space }) {
         >
           {space.muted ? <BellOffIcon /> : <BellIcon />}
         </button>
+      </Tooltip>
+      <Tooltip
+        text="Events"
+        detail={comingUp > 0 ? `${comingUp} coming up` : undefined}
+        side="bottom"
+        describes={false}
+      >
+        <Link
+          to="/s/$spaceId/events"
+          params={{ spaceId }}
+          className="icon-button space-action"
+          activeProps={{ className: "active" }}
+          aria-label={comingUp > 0 ? `Events, ${comingUp} coming up` : "Events"}
+        >
+          <EventIcon />
+        </Link>
       </Tooltip>
       {moderates && (
         <Tooltip text="Reports" side="bottom" describes={false}>
