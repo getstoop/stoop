@@ -16,7 +16,7 @@ import {
   sameEvent,
   startLocked,
 } from "./eventEdit";
-import { withEnd, withEventField } from "./eventForm";
+import { eventProblemText, withEnd, withEventField } from "./eventForm";
 
 // Local times, so the picker's values read the same in any zone the
 // tests run in.
@@ -124,6 +124,37 @@ describe("checkEventEdit", () => {
     expect(checkEventEdit(later, kept, live).ok).toBe(true);
   });
 
+  it("says when taking the end away leaves the event over", () => {
+    const withAnEnd = eventFormOf(
+      event({ endsAt: timestampFromDate(minutes(START, 240)) }),
+    );
+    const late = minutes(START, 90);
+    const endless = withEnd(withAnEnd, false);
+    expect(checkEventEdit(endless, withAnEnd, late).problems.end).toBe(
+      "overWithoutEnd",
+    );
+    expect(eventProblemText("end", "overWithoutEnd")).toBe(
+      "Without an end time this event would already be over. Add a later end.",
+    );
+    // Within the hour, taking the end away is fine.
+    expect(checkEventEdit(endless, withAnEnd, minutes(START, 30)).ok).toBe(
+      true,
+    );
+  });
+
+  it("lets an event whose room was deleted keep no place", () => {
+    const roomless = event();
+    roomless.place = undefined;
+    const placeless = eventFormOf(roomless);
+    expect(checkEventEdit(placeless, placeless, BEFORE).ok).toBe(true);
+    // A new event with no room is still refused.
+    const fresh = eventFormOf(event());
+    expect(
+      checkEventEdit(withEventField(fresh, "placeKind", "voice"), fresh, BEFORE)
+        .problems.room,
+    ).toBe("empty");
+  });
+
   it("judges an upcoming event as a new one", () => {
     expect(checkEventEdit(kept, kept, BEFORE).ok).toBe(true);
     expect(
@@ -149,6 +180,27 @@ describe("sameEvent and eventUpdate", () => {
     );
   });
 
+  it("keeps no place for an event whose room was deleted", () => {
+    const roomless = event();
+    roomless.place = undefined;
+    const kept = eventFormOf(roomless);
+    expect(sameEvent(kept, kept)).toBe(true);
+    const typo = withEventField(kept, "title", "Movie nite");
+    expect(sameEvent(typo, kept)).toBe(false);
+    const update = eventUpdate(typo, "card1");
+    expect(update.place).toBeUndefined();
+    expect("place" in update).toBe(false);
+    // A room picked is sent.
+    const picked = eventUpdate(
+      withEventField(kept, "voiceChannelId", "room1"),
+      "card1",
+    );
+    expect(picked.place?.kind).toEqual({
+      case: "voiceChannelId",
+      value: "room1",
+    });
+  });
+
   it("sends the whole event for the card", () => {
     const update = eventUpdate(kept, "card1");
     expect(update.messageId).toBe("card1");
@@ -156,7 +208,7 @@ describe("sameEvent and eventUpdate", () => {
     expect(update.title).toBe("Movie night");
     expect(update.startsAt && timestampDate(update.startsAt)).toEqual(START);
     expect(update.endsAt).toBeUndefined();
-    expect(update.place.kind).toEqual({
+    expect(update.place?.kind).toEqual({
       case: "address",
       value: "Maple and 3rd",
     });

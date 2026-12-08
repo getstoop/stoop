@@ -207,6 +207,14 @@
   padding: 0;
 }
 
+/* "Add an end time", with an end's problem under it when there is none. */
+.event-add-end-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
 .event-add-end {
   display: inline-flex;
   align-items: center;

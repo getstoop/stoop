@@ -1,6 +1,15 @@
 import { readFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
-import { acceptDialog, channelLink, expect, seed, signIn, test } from "./lib";
+import pg from "pg";
+import {
+  acceptDialog,
+  channelLink,
+  expect,
+  reload,
+  seed,
+  signIn,
+  test,
+} from "./lib";
 
 // Editing, cancelling and deleting an event, and Add to calendar
 // (STOOP-647). Bea plans the events and is a plain member; Ada owns the
@@ -13,6 +22,9 @@ import { acceptDialog, channelLink, expect, seed, signIn, test } from "./lib";
 // file's text, core/eventCalendar.test.ts.
 
 const BASE = process.env.STOOP_E2E_BASE_URL ?? "http://localhost:8091";
+const DB =
+  process.env.STOOP_E2E_DATABASE_URL ??
+  "postgres://stoop:stoop@localhost:5440/stoop?sslmode=disable";
 
 async function rpc(proc: string, body: unknown, token: string) {
   const res = await fetch(`${BASE}/stoop.${proc}`, {
@@ -247,4 +259,44 @@ test("events: edited, cancelled, deleted and added to a calendar", async ({
   await acceptDialog(A);
   await expect(games).toHaveCount(0);
   await expect(card(B, "Board games")).toHaveCount(0);
+});
+
+test("events: taking the end away from a live event says why it can't", async ({
+  browser,
+}) => {
+  const { tokens, channels } = await seed({ channels: ["general"] });
+  const B = await (await browser.newContext()).newPage();
+  await signIn(B, tokens.bea);
+  await plan(B, tokens.bea, channels.general, "Long lunch");
+  // Started 90 minutes ago, ending in two hours: without its end it
+  // would have ended half an hour ago.
+  const client = new pg.Client({ connectionString: DB });
+  await client.connect();
+  try {
+    await client.query(
+      `UPDATE scheduled_events
+          SET starts_at = date_trunc('minute', now()) - interval '90 minutes',
+              ends_at = date_trunc('minute', now()) + interval '2 hours'
+        WHERE message_id IN (SELECT id FROM messages WHERE content = 'Long lunch')`,
+    );
+  } finally {
+    await client.end();
+  }
+  await channelLink(B, "general").click();
+  await reload(B);
+  const lunch = card(B, "Long lunch");
+  await expect(lunch.locator(".event-badge")).toHaveText("Happening now");
+  await lunch.hover();
+  await lunch.getByRole("button", { name: "Edit event" }).click();
+  const form = B.getByRole("dialog", { name: "Edit event" });
+  await form.getByRole("button", { name: "Remove end time" }).click();
+  const addEnd = form.getByRole("button", { name: "Add an end time" });
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(
+    form.getByText(
+      "Without an end time this event would already be over. Add a later end.",
+    ),
+  ).toBeVisible();
+  await expect(addEnd, "focus goes where the problem is").toBeFocused();
+  await expect(form, "nothing was sent").toBeVisible();
 });

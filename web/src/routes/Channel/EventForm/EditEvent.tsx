@@ -4,6 +4,7 @@ import {
   checkEventEdit,
   eventFormOf,
   eventUpdate,
+  placeless,
   sameEvent,
   startLocked,
 } from "../../../core/eventEdit";
@@ -46,6 +47,7 @@ export function EditEvent({
       initial={kept}
       checkForm={(form, now) => checkEventEdit(form, kept, now)}
       startLocked={locked}
+      keepsNoPlace={placeless(kept)}
       onSubmit={async (form) => {
         if (sameEvent(form, kept)) return;
         await updateEvent(message.channelId, eventUpdate(form, message.id));

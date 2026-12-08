@@ -105,12 +105,13 @@ export function TimeFields({
           />
         </Field>
       ) : (
-        <div>
+        <div className="event-add-end-group">
           <button
             type="button"
             id={ids.addEnd}
             className="chip event-add-end"
             disabled={locked}
+            aria-describedby={errors.end ? `${ids.addEnd}-error` : undefined}
             onClick={() => {
               setFocusNext(ids.end);
               onChange(withEnd(form, true));
@@ -119,6 +120,15 @@ export function TimeFields({
             <PlusIcon />
             Add an end time
           </button>
+          {errors.end && (
+            <p
+              className="error field-error"
+              id={`${ids.addEnd}-error`}
+              role="alert"
+            >
+              {errors.end}
+            </p>
+          )}
         </div>
       )}
     </>

@@ -63,10 +63,18 @@ export function checkEventEdit(
     const end = form.hasEnd
       ? parseLocalInput(form.end)
       : start && new Date(start.getTime() + 60 * 60 * 1000);
-    if (end && end.getTime() <= now.getTime()) problems.end = "past";
+    if (end && end.getTime() <= now.getTime())
+      problems.end = form.hasEnd ? "past" : "overWithoutEnd";
   }
+  // An event whose voice room was deleted may go on having no place.
+  if (placeless(kept) && placeless(form)) delete problems.room;
   return { problems, ok: Object.keys(problems).length === 0 };
 }
+
+// Whether the form names no place: Voice room with no room chosen, which
+// only an edit of an event whose room was deleted keeps.
+export const placeless = (form: EventForm): boolean =>
+  form.placeKind === "voice" && form.voiceChannelId === "";
 
 // Whether the start can no longer change: once it has come.
 export const startLocked = (event: ScheduledEvent, now: Date): boolean =>
@@ -74,13 +82,18 @@ export const startLocked = (event: ScheduledEvent, now: Date): boolean =>
 
 // What UpdateEvent is sent: the whole event as it should read, as
 // CreateEvent's request is built, for the card messageId.
-export type EventUpdate = Omit<EventRequest, "channelId"> & {
+// A form with no place sends none, which keeps an event whose room was
+// deleted placeless.
+export type EventUpdate = Omit<EventRequest, "channelId" | "place"> & {
   messageId: string;
+  place?: EventRequest["place"];
 };
 
 export function eventUpdate(form: EventForm, messageId: string): EventUpdate {
-  const { channelId: _channel, ...request } = eventRequest(form, "");
-  return { ...request, messageId };
+  const { channelId: _channel, place, ...request } = eventRequest(form, "");
+  return placeless(form)
+    ? { ...request, messageId }
+    : { ...request, messageId, place };
 }
 
 // Whether an edit would change nothing the server keeps: the same words
