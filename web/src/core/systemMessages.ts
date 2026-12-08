@@ -7,7 +7,7 @@ import type {
   MessageAuthor,
   PollWinner,
 } from "../gen/stoop/chat/v1/message_pb";
-import { slotPhrase } from "./dates";
+import { sameDay, slotPhrase } from "./dates";
 import { tokensAsText } from "./mentions";
 
 // The wording of a system message (docs/architecture/messaging.md →
@@ -365,26 +365,31 @@ function placeWords(place: EventPlace | undefined, lead: string): string {
 }
 
 // What a change row says after its author: a cancel, a new time, a new
-// place, or both of those in one line. The time is worded in the
+// place, or both of those in one line. The row does not say whether the
+// start or the end changed, so the line gives the new time whole, in the
 // reader's zone.
 function eventChange(change: EventChanged, now: Date): SystemPart[] {
   const title = eventTitle(change.title);
   if (change.cancelled) return [text(" cancelled "), title];
-  const moved =
+  const retimed =
     change.timeChanged && change.startsAt
       ? [
-          text(" moved "),
+          text(" changed the time of "),
           title,
-          text(" to "),
+          text(": "),
           {
             kind: "emphasis" as const,
-            text: slotPhrase(timestampDate(change.startsAt), now),
+            text: eventTime(
+              timestampDate(change.startsAt),
+              change.endsAt ? timestampDate(change.endsAt) : null,
+              now,
+            ),
           },
         ]
       : null;
-  if (moved && change.placeChanged)
-    return [...moved, text(" and changed where it is")];
-  if (moved) return moved;
+  if (retimed && change.placeChanged)
+    return [...retimed, text(" and changed where it is")];
+  if (retimed) return retimed;
   if (change.placeChanged)
     return [
       text(" changed where "),
@@ -392,6 +397,21 @@ function eventChange(change: EventChanged, now: Date): SystemPart[] {
       text(` is${placeWords(change.place, ": ")}`),
     ];
   return [text(" changed "), title];
+}
+
+// An event's time as a change row gives it: "Sat Dec 12 at 8:00 PM to
+// 10:00 PM", the end with its day when that is another day, and "no end
+// time" said outright, so taking the end away reads as a change.
+function eventTime(start: Date, end: Date | null, now: Date): string {
+  const from = slotPhrase(start, now);
+  if (!end) return `${from}, no end time`;
+  const until = sameDay(start, end)
+    ? new Intl.DateTimeFormat([], {
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(end)
+    : slotPhrase(end, now);
+  return `${from} to ${until}`;
 }
 
 // The way from a row about an event back to its card, while there is one.

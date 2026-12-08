@@ -472,13 +472,41 @@ describe("systemLine", () => {
       text: "Maya Okafor cancelled Movie night",
     });
     const startsAt = timestampFromDate(saturday);
+    const clock = (at: Date) =>
+      new Intl.DateTimeFormat([], {
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(at);
+    // The row does not say which of the two times changed, so every time
+    // change gives the new time whole: an end-only change shows the new
+    // end, and an end taken away says there is none.
+    const until = new Date(2026, 11, 12, 22, 0);
+    expect(
+      changed({
+        timeChanged: true,
+        startsAt,
+        endsAt: timestampFromDate(until),
+      })?.text,
+    ).toBe(
+      `Maya Okafor changed the time of Movie night: ${slotPhrase(saturday, now)} to ${clock(until)}`,
+    );
+    const sunday = new Date(2026, 11, 13, 1, 0);
+    expect(
+      changed({
+        timeChanged: true,
+        startsAt,
+        endsAt: timestampFromDate(sunday),
+      })?.text,
+    ).toBe(
+      `Maya Okafor changed the time of Movie night: ${slotPhrase(saturday, now)} to ${slotPhrase(sunday, now)}`,
+    );
     expect(changed({ timeChanged: true, startsAt })?.text).toBe(
-      `Maya Okafor moved Movie night to ${slotPhrase(saturday, now)}`,
+      `Maya Okafor changed the time of Movie night: ${slotPhrase(saturday, now)}, no end time`,
     );
     expect(
       changed({ timeChanged: true, placeChanged: true, startsAt })?.text,
     ).toBe(
-      `Maya Okafor moved Movie night to ${slotPhrase(saturday, now)} and changed where it is`,
+      `Maya Okafor changed the time of Movie night: ${slotPhrase(saturday, now)}, no end time and changed where it is`,
     );
     expect(
       changed({

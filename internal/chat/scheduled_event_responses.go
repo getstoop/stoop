@@ -44,7 +44,6 @@ func (s *Service) SetEventResponse(ctx context.Context, req *connect.Request[cha
 	if err := eventCard(msg); err != nil {
 		return nil, err
 	}
-	now := time.Now()
 	var seq int64
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// The stamp's seq is the first write, so it takes the channel row
@@ -68,7 +67,9 @@ func (s *Service) SetEventResponse(ctx context.Context, req *connect.Request[cha
 		if err != nil {
 			return fmt.Errorf("read scheduled event: %w", err)
 		}
-		if err := openEvent(stored, now); err != nil {
+		// The clock is read under the lock: the event may have ended while
+		// this waited for the channel row.
+		if err := openEvent(stored, time.Now()); err != nil {
 			return err
 		}
 		var changed int64

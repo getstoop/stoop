@@ -841,7 +841,7 @@ window" is what the view's range holds.
   has a row of its own (Reminders, below). An
   [event](messaging.md#events)'s card and the two lines about it are
   system rows with a calendar glyph for now ("posted an event:", "is
-  starting", "moved … to", "cancelled"); the card has no drawing of its
+  starting", "changed the time of", "cancelled"); the card has no drawing of its
   own yet.
 - **Polls** ([messaging.md](messaging.md#polls)) are a system message on
   the wire but a card on screen: `pollOf` in `core/polls.ts` picks them
