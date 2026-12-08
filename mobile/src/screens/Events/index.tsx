@@ -6,7 +6,6 @@ import { useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useActivity } from "../../activity/ActivityProvider";
 import { hostOf } from "../../api/probe";
 import { useMinuteClock } from "../../hooks/useMinuteClock";
 import { usePushOnce } from "../../hooks/usePushOnce";
@@ -50,11 +49,12 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
   const router = useRouter();
   const pushOnce = usePushOnce();
   const signInAgain = useSignInAgain(server.origin);
-  const { feed } = useActivity();
-  const myUserId = feed.state === "ready" ? feed.reader.id : "";
   const now = useMinuteClock();
   const { load, refresh, retry } = useEvents(server, spaceId);
   const ready = load.state === "ready" ? load : null;
+  // Who the reader is comes with the list (GetMe), so a tick never waits
+  // on another screen's load.
+  const myUserId = ready?.data.myUserId ?? "";
   const [refreshing, setRefreshing] = useState(false);
 
   // A pull's answer can come after the screen has gone.

@@ -4,7 +4,7 @@ import type { EventRequest } from "@stoop/core/eventForm";
 import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { EventResponse, Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
-import { chatClient } from "./clients";
+import { authClient, chatClient } from "./clients";
 
 // An event card's writes and a space's list of events
 // (docs/architecture/messaging.md → Events). A write's answer is the
@@ -63,23 +63,26 @@ export async function cancelEvent(origin: string, token: string, messageId: stri
 // its name and whether its voice is on; the reader's channels in it, for
 // each card's channel and its voice room's name; and the events that
 // are happening or still to come, not cancelled, in the channels the
-// reader can read, earliest first, at most a hundred (`ListEvents`), all
-// asked together so they agree. A server without events answers
-// Unimplemented.
+// reader can read, earliest first, at most a hundred (`ListEvents`); and
+// who the reader is, to find them among those going (GetMe, as search's
+// scope asks); all asked together so they agree. A server without events
+// answers Unimplemented.
 export type SpaceEvents = {
   space: Space;
   channels: Channel[];
   cards: Message[];
+  myUserId: string;
 };
 
 export async function loadSpaceEvents(origin: string, token: string, spaceId: string): Promise<SpaceEvents> {
   const chat = chatClient(origin, token);
   const options = { timeoutMs: LOAD_TIMEOUT_MS };
-  const [{ space }, { channels }, { messages }] = await Promise.all([
+  const [{ space }, { channels }, { messages }, { user }] = await Promise.all([
     chat.getSpace({ spaceId }, options),
     chat.listChannels({ spaceId }, options),
     chat.listEvents({ spaceId }, options),
+    authClient(origin, token).getMe({}, options),
   ]);
-  if (!space) throw new Error("The server answered with no space.");
-  return { space, channels, cards: messages };
+  if (!space || !user) throw new Error("The server answered with nothing.");
+  return { space, channels, cards: messages, myUserId: user.id };
 }

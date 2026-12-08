@@ -2023,10 +2023,11 @@ page as a screen pushed over the tabs, opened by the Events button (the
 calendar with a tick) in the row under the space's name on the Spaces
 tab, which everyone in the space has, between Mute space and Reports.
 Its floating header's pill says "Events" over the space's name. The
-screen loads the space, its channels and `ListEvents` together
-(`api/events.ts` `loadSpaceEvents`: the cards of events happening now or
-to come, not cancelled, in the channels the reader can read, earliest
-first, at most a hundred). The space's channels are asked for here
+screen loads the space, its channels, `ListEvents` and who the reader
+is (`GetMe`, for the ticks) together (`api/events.ts`
+`loadSpaceEvents`: the cards of events happening now or to come, not
+cancelled, in the channels the reader can read, earliest first, at most
+a hundred). The space's channels are asked for here
 rather than taken from the Spaces tab, which holds them only while its
 pane is in sight and keeps them current only then. The cards are put in
 Happening now, This week (starting within the next seven days) and
