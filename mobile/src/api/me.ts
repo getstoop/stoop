@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { User } from "@stoop/gen/stoop/auth/v1/auth_pb";
+import type { MyEmail, User } from "@stoop/gen/stoop/auth/v1/auth_pb";
 import { authClient } from "./clients";
 import { type SavedServer, sessionToken } from "./servers";
 
@@ -33,7 +33,8 @@ export async function isSessionOver(origin: string, token: string): Promise<bool
 }
 
 export type SignedInMe =
-  | { state: "ready"; token: string; user: User }
+  // emailRequired and email are for the email step (src/email).
+  | { state: "ready"; token: string; user: User; emailRequired: boolean; email?: MyEmail }
   // As the Spaces tab: only the server saying the session is over counts
   // as signed out.
   | { state: "ended" }
@@ -45,8 +46,11 @@ export async function loadSignedInMe(server: SavedServer): Promise<SignedInMe> {
   const token = await sessionToken(server.id).catch(() => null);
   if (!token) return { state: "ended" };
   try {
-    const user = await loadMe(server.origin, token);
-    return user ? { state: "ready", token, user } : { state: "ended" };
+    const { user, emailRequired, email } = await authClient(server.origin, token).getMe(
+      {},
+      { timeoutMs: TIMEOUT_MS },
+    );
+    return user ? { state: "ready", token, user, emailRequired, email } : { state: "ended" };
   } catch (err) {
     return err instanceof ConnectError && err.code === Code.Unauthenticated ? { state: "ended" } : { state: "failed" };
   }
