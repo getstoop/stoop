@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { loadSignedInMe } from "../api/me";
+import { loadSignedInMe, type SignedInMe } from "../api/me";
 import { useServerEvents } from "../realtime/RealtimeProvider";
 import TermsGate from "../screens/TermsGate";
 import type { SavedServer } from "../servers";
@@ -24,10 +24,20 @@ import { type Gate, gateFor, gateShown, hasPassed, markPassed } from "./gateRule
 //
 // Mounted per session: the layout keys it on sessionKey, since the next
 // sign-in under the same ID may be another account's.
-export default function TermsGated({ server, children }: { server: SavedServer; children: ReactNode }) {
+//
+// children is given the latest answer, or null when none was asked for,
+// so the email step (src/email/EmailGated.tsx) reads the same GetMe.
+export default function TermsGated({
+  server,
+  children,
+}: {
+  server: SavedServer;
+  children: (asked: SignedInMe | null) => ReactNode;
+}) {
   const theme = useTheme();
   const session = sessionKey(server);
   const [gate, showGate] = useState<Gate>(() => (hasPassed(session) ? "open" : "loading"));
+  const [answer, setAnswer] = useState<SignedInMe | null>(null);
   // The gate as it was last set, ahead of the render that shows it: a
   // Ready can arrive between the two, and must not read the old one.
   const gateNow = useRef(gate);
@@ -56,6 +66,7 @@ export default function TermsGated({ server, children }: { server: SavedServer; 
     asking.current = false;
     const next = gateFor(answer);
     if (next === "open") markPassed(session);
+    setAnswer(answer);
     setGate(next);
     if (answer.state === "failed" && readyMeanwhile.current) ask();
   }, [session, setGate]);
@@ -93,7 +104,7 @@ export default function TermsGated({ server, children }: { server: SavedServer; 
       />
     );
   }
-  return children;
+  return children(answer);
 }
 
 const styles = StyleSheet.create({

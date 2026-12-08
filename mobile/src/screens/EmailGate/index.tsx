@@ -1,0 +1,243 @@
+import type { MyEmail } from "@stoop/gen/stoop/auth/v1/auth_pb";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { cancelEmail, type EmailOutcome, requestEmail, resendEmail } from "../../api/accountEmail";
+import { sessionToken } from "../../api/servers";
+import ServerTile from "../../components/ServerTile";
+import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
+import { useSignInAgain } from "../../hooks/useSignInAgain";
+import type { SavedServer } from "../../servers";
+import { endSession } from "../../servers/endSession";
+import { useLeaveServer } from "../../servers/useLeaveServer";
+import { type Theme, tokens, useTheme } from "../../theme";
+import AddressField from "./AddressField";
+import StepButton from "./StepButton";
+import { canSend, stepFor } from "./steps";
+
+// The email step: what a server shows in place of its screens while it
+// holds the account for a confirmed address (src/email/EmailGated.tsx
+// decides). Laid out as the terms gate, with the server named.
+export default function EmailGate({
+  server,
+  gate,
+  onEmail,
+  onEnded,
+}: {
+  server: SavedServer;
+  gate: { state: "add" } | { state: "sent"; address: string };
+  // The account's addresses changed; undefined when the server didn't say.
+  onEmail: (email: MyEmail | undefined) => void;
+  // The sign-in turned out to be over: the server's screens say so.
+  onEnded: () => void;
+}) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  const styles = makeStyles(theme);
+  const leave = useLeaveServer();
+  const signInAgain = useSignInAgain(server.origin);
+  const [address, setAddress] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+
+  // As the terms gate: back leaves the app rather than uncover the server.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        BackHandler.exitApp();
+        return true;
+      });
+      return () => sub.remove();
+    }, []),
+  );
+
+  const fail = (message: string) => {
+    setError(message);
+    setBusy(false);
+    AccessibilityInfo.announceForAccessibility(message);
+  };
+
+  const act = async (call: () => Promise<EmailOutcome>, changed: boolean) => {
+    setBusy(true);
+    setError(null);
+    const outcome = await call();
+    if (!here.current) return;
+    if (outcome.state === "ended") return onEnded();
+    if (outcome.state === "failed") return fail(outcome.message);
+    setBusy(false);
+    if (outcome.state === "confirm") return setConfirming(true);
+    if (changed) onEmail(outcome.email);
+  };
+
+  const send = () => {
+    if (busy || !canSend(address)) return;
+    act(() => requestEmail(server, address.trim()), true);
+  };
+
+  // Ends this sign-in and opens the server's own sign-in over the step; a
+  // new sign-in comes back to the server, and to the step.
+  const again = async () => {
+    const token = await sessionToken(server.id).catch(() => null);
+    if (token) endSession(server.origin, token);
+    signInAgain();
+  };
+
+  const signOut = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await leave(server);
+    } catch {
+      if (!here.current) return;
+      fail(`Couldn't sign out of ${server.name}.`);
+    }
+  };
+
+  const step = stepFor(gate.state, confirming);
+  const signOutButton = (
+    <StepButton
+      label="Sign out"
+      accessibilityLabel={`Sign out of ${server.name}`}
+      disabled={busy}
+      onPress={signOut}
+      testID="email-gate-sign-out"
+    />
+  );
+
+  return (
+    <View
+      style={[
+        styles.screen,
+        { paddingTop: insets.top + PADDING, paddingBottom: Math.max(keyboard || insets.bottom, PADDING) },
+      ]}
+    >
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.server}>
+          <ServerTile name={server.name} origin={server.origin} iconFileId={server.iconFileId} />
+          <Text style={styles.serverName} maxFontSizeMultiplier={FRAME_SCALE} numberOfLines={1}>
+            {server.name}
+          </Text>
+        </View>
+        <View style={styles.headings}>
+          <Text style={styles.heading} maxFontSizeMultiplier={FRAME_SCALE} accessibilityRole="header">
+            {step === "add" ? "Email address" : step === "sent" ? "Check your email" : "Confirm it's you"}
+          </Text>
+          <Text style={styles.sub} maxFontSizeMultiplier={FRAME_SCALE}>
+            {step === "add" && `Add one to carry on to ${server.name}.`}
+            {gate.state === "sent" && step === "sent" && (
+              <>
+                Open the link sent to <Text style={styles.strong}>{gate.address}</Text> to carry on to {server.name}.
+              </>
+            )}
+            {step === "confirm" &&
+              `${server.name} needs an email address on your account. Sign in again to confirm your identity, then add one.`}
+          </Text>
+        </View>
+        {step === "add" && (
+          <AddressField value={address} onChange={setAddress} onSubmit={send} editable={!busy} />
+        )}
+        {error && (
+          <Text style={styles.error} maxFontSizeMultiplier={FRAME_SCALE} accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
+        <View style={styles.buttons}>
+          {step === "add" && (
+            <StepButton
+              primary
+              label="Send link"
+              disabled={busy || !canSend(address)}
+              onPress={send}
+              testID="email-gate-send"
+            />
+          )}
+          {step === "sent" && (
+            <>
+              <StepButton
+                primary
+                label="Resend"
+                disabled={busy}
+                onPress={() => act(() => resendEmail(server), false)}
+                testID="email-gate-resend"
+              />
+              <StepButton
+                label="Use a different address"
+                disabled={busy}
+                onPress={() => act(() => cancelEmail(server), true)}
+                testID="email-gate-different"
+              />
+            </>
+          )}
+          {step === "confirm" && (
+            <StepButton primary label="Sign in again" disabled={busy} onPress={again} testID="email-gate-sign-in" />
+          )}
+          {signOutButton}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const PADDING = 16;
+
+// As the terms gate: the frame stops growing here at the largest text sizes.
+const FRAME_SCALE = 1.5;
+
+function makeStyles(theme: Theme) {
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: theme.surface,
+    },
+    content: {
+      gap: 16,
+      paddingHorizontal: 24,
+    },
+    server: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    serverName: {
+      flexShrink: 1,
+      color: theme.textMuted,
+      fontSize: tokens.textBody,
+      fontWeight: "600",
+    },
+    headings: {
+      gap: 6,
+    },
+    heading: {
+      color: theme.text,
+      fontSize: tokens.textXl,
+      fontWeight: "700",
+    },
+    sub: {
+      color: theme.textMuted,
+      fontSize: tokens.textBody,
+      lineHeight: tokens.textBody * tokens.leadingUi,
+    },
+    strong: {
+      color: theme.text,
+      fontWeight: "700",
+    },
+    error: {
+      color: theme.danger,
+      fontSize: tokens.textUi,
+      lineHeight: tokens.textUi * tokens.leadingUi,
+    },
+    buttons: {
+      gap: 12,
+    },
+  });
+}
