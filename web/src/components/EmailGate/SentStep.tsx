@@ -58,7 +58,10 @@ export function SentStep({
         type="button"
         className="primary"
         onClick={resend}
-        disabled={busy}
+        // Not disabled while sending: a disabled button drops focus to the
+        // page, and the note below would be heard from nowhere. resend
+        // ignores a second press.
+        aria-busy={busy}
       >
         {busy ? "Sending…" : "Resend"}
       </button>
