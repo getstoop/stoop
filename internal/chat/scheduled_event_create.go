@@ -144,10 +144,13 @@ func eventTimes(start, end *timestamppb.Timestamp, now time.Time) (time.Time, *t
 func requestedPlace(place *chatv1.EventPlace) (eventPlace, error) {
 	switch kind := place.GetKind().(type) {
 	case *chatv1.EventPlace_VoiceChannelId:
-		if uuid.Validate(kind.VoiceChannelId) != nil {
+		// In the form the database gives ids back in: the id is compared
+		// with stored ones and orders the row locks (lockEventChannels).
+		roomID, err := uuid.Parse(kind.VoiceChannelId)
+		if err != nil {
 			return eventPlace{}, eventField("place.voice_channel_id", "choose a voice room for the event")
 		}
-		return eventPlace{VoiceChannelID: kind.VoiceChannelId}, nil
+		return eventPlace{VoiceChannelID: roomID.String()}, nil
 	case *chatv1.EventPlace_Address:
 		address, err := pollLine(kind.Address, "an event's place", maxEventAddressLen)
 		if err != nil {
