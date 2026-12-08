@@ -1103,15 +1103,15 @@ thread's `thread_reply` items, which are its unread signal
 | Activity item written | yes | yes |
 | `thread_reply` item (thread mute) | yes | no |
 | Activity pill dot | shows for it | shows for it |
-| Space header muted icon (space mute) | none | red muted bell |
+| Space header's mute button (space mute) | plain bell | red crossed-out bell |
 | Mark-read on open, jump from the feed | works | works |
 
 Mute means "don't interrupt me about the room", not "hide things
 addressed to me": the mention still reaches the person through activity,
 which nothing they configure filters.
 
-The controls sit where the thing is — the channel row's menu, the space
-menu in the sidebar header — and Profile → Muted lists every mute with an
+The controls sit where the thing is — the channel row's menu, the mute
+button in the space's sidebar header — and Profile → Muted lists every mute with an
 Unmute beside it, so a room silenced months ago is still findable.
 Profile → Notifications holds the desktop banner permission; the activity
 page is only the feed. Inside a muted space the channel menu's mute item reads

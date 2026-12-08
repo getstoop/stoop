@@ -1,11 +1,12 @@
 import {
   currentStep,
   expect,
-  menuItems,
   pastGate,
   pastTerms,
   reload,
   say,
+  spaceButton,
+  spaceButtons,
   test,
 } from "./lib";
 
@@ -246,8 +247,7 @@ test("the first-run wizard and the first invited member", async ({
 
   // Admin is offered Invite people, which opens the invites page with
   // the invite from setup listed, unused.
-  await A.locator(".sidebar-header .dots-menu-button").click();
-  await A.getByRole("menuitem", { name: "Invite people" }).click();
+  await spaceButton(A, "Invite people").click();
   const setupInvite = A.locator(".card", { hasText: "Invites" }).locator(
     ".dt-row",
   );
@@ -279,7 +279,7 @@ test("the first-run wizard and the first invited member", async ({
     "Stoop HQ",
   );
   await expect
-    .poll(() => menuItems(B), { message: "a member is not offered Invite" })
+    .poll(() => spaceButtons(B), { message: "a member is not offered Invite" })
     .not.toContain("Invite people");
   await expect(
     B.locator(".channel-add"),

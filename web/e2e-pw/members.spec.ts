@@ -1,5 +1,14 @@
 import type { Page } from "@playwright/test";
-import { acceptDialog, expect, say, seed, signIn, test } from "./lib";
+import {
+  acceptDialog,
+  expect,
+  say,
+  seed,
+  signIn,
+  spaceButton,
+  spaceButtons,
+  test,
+} from "./lib";
 
 // Who is in a space and who may act on them: the members panel, the
 // profile card (profile-only, with a link to settings for management),
@@ -11,8 +20,8 @@ test("the member list, roles, kicking and leaving", async ({ browser }) => {
     channels: ["general"],
   });
 
-  // The space header's actions (About, Invite, Space settings, Leave)
-  // live behind its ⋮.
+  // The space header's ⋮ holds About, Integrations and Leave; Space
+  // settings and Invite people are buttons beside and under the name.
   const dots = (p: Page) => p.locator(".sidebar-header .dots-menu-button");
   const menuItems = async (p: Page) => {
     await dots(p).click();
@@ -28,7 +37,7 @@ test("the member list, roles, kicking and leaving", async ({ browser }) => {
     await p.locator(".dots-menu button", { hasText: label }).click();
   };
   const openMembersTab = async (p: Page) => {
-    await pickMenu(p, "Space settings");
+    await spaceButton(p, "Space settings").click();
     await p.locator('.settings-tab[data-tab="members"]').click();
     await expect(p.locator(".dt-row").first()).toBeVisible();
   };
@@ -56,9 +65,10 @@ test("the member list, roles, kicking and leaving", async ({ browser }) => {
   const B = await speak(tokens.bea, `hi from bea${suffix}`);
   const C = await speak(tokens.cal, `hi from cal${suffix}`);
 
-  expect(await menuItems(B), "B (member) is not offered Invite").not.toContain(
-    "Invite people",
-  );
+  expect(
+    await spaceButtons(B),
+    "B (member) is not offered Invite",
+  ).not.toContain("Invite people");
   await expect(
     B.locator(".members-heading"),
     "members panel lists 3",
@@ -106,7 +116,7 @@ test("the member list, roles, kicking and leaving", async ({ browser }) => {
   await openMembersTab(A);
   await (await rowAction(A, `bea${suffix}`, "Make admin")).click();
   await expect
-    .poll(() => menuItems(B), {
+    .poll(() => spaceButtons(B), {
       message: "B is offered Invite live after promotion",
     })
     .toContain("Invite people");

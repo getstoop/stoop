@@ -192,22 +192,6 @@
   margin-left: auto;
 }
 
-/* A dot on the space's ⋮ while reports wait in its settings. */
-.space-menu.reports-waiting .dots-menu-button {
-  position: relative;
-}
-
-.space-menu.reports-waiting .dots-menu-button::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--danger);
-}
-
 .reports-section {
   display: flex;
   flex-direction: column;

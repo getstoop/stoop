@@ -8,6 +8,8 @@ import {
   say,
   seed,
   signIn,
+  spaceButton,
+  spaceButtons,
   test,
 } from "./lib";
 
@@ -105,11 +107,18 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
     await p.keyboard.press("Enter");
   };
 
-  const pickSpaceMenu = async (p: Page, label: string, why: string) => {
-    await p.locator(".sidebar-header .dots-menu-button").click();
-    const item = p.getByRole("menuitem", { name: label, exact: true });
-    await expect(item, why).toHaveCount(1);
-    await item.click();
+  // The header's mute button: one toggle, pressed while the space is muted.
+  const spaceMute = (p: Page) => spaceButton(p, "Mute space");
+  const setSpaceMuted = async (p: Page, muted: boolean, why: string) => {
+    await expect(spaceMute(p), why).toHaveAttribute(
+      "aria-pressed",
+      String(!muted),
+    );
+    await spaceMute(p).click();
+    await expect(spaceMute(p), why).toHaveAttribute(
+      "aria-pressed",
+      String(muted),
+    );
   };
 
   // ---- The channel row menu, and the mute it offers.
@@ -341,34 +350,21 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
 
   expect(
     await menuItems(A),
-    "owner's space menu: About, Copy link, Invite, Settings, Mute space",
+    "owner's space menu: About alone (the owner can't leave)",
+  ).toEqual(["About this space"]);
+  expect(
+    await spaceButtons(A),
+    "owner's header buttons: Settings, Invite, Copy link, Mute, Reports",
   ).toEqual([
-    "About this space",
-    "Copy link",
-    "Invite people",
     "Space settings",
+    "Invite people",
+    "Copy link",
     "Mute space",
+    "Reports",
   ]);
-  await pickSpaceMenu(A, "Mute space", "mute the space from its menu");
-  // Polled, not read once: menuItems() materialises the labels into an
-  // array, so a plain expect on it cannot retry, and the label only flips
-  // once the mute RPC lands. Reopening the menu per attempt is what the
-  // helper already does.
-  await expect
-    .poll(() => menuItems(A), {
-      message: "and the item flips to Unmute space",
-    })
-    .toContain("Unmute space");
+  await setSpaceMuted(A, true, "mute the space from its header button");
 
   // The space's own surfaces.
-  const bell = A.locator(".sidebar-header .space-muted-icon");
-  await expect(bell, "a muted bell appears beside the space name").toHaveCount(
-    1,
-  );
-  await expect(bell, "and it says Muted").toHaveAttribute(
-    "aria-label",
-    "Muted",
-  );
   await expect(
     A.locator(".space-rail-list .space-pill.muted"),
     "the space pill is dimmed",
@@ -427,8 +423,7 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
   // ---- Unmuting gives everything back.
   await A.goto("/");
   await railPill(A).first().click();
-  await pickSpaceMenu(A, "Unmute space", "unmute the space from its menu");
-  await expect(bell, "the muted bell goes").toHaveCount(0);
+  await setSpaceMuted(A, false, "unmute the space from its header button");
   await expect(
     A.locator(".space-rail-list .space-pill.muted"),
     "and the pill is no longer dimmed",
@@ -471,7 +466,7 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
   await railPill(A).first().click();
   await expect(A.locator(".sidebar-header .space-name")).toHaveText("Stoop HQ");
   await setMuted(A, true, "mute #general in the first space", general(A));
-  await pickSpaceMenu(A, "Mute space", "then mute the space itself");
+  await setSpaceMuted(A, true, "then mute the space itself");
 
   // A row's label and its note ("direct message"), which sit in two
   // columns of the list.

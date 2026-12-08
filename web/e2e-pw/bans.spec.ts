@@ -1,5 +1,13 @@
 import type { Page } from "@playwright/test";
-import { acceptDialog, expect, pastGate, seed, signIn, test } from "./lib";
+import {
+  acceptDialog,
+  expect,
+  pastGate,
+  seed,
+  signIn,
+  spaceButton,
+  test,
+} from "./lib";
 
 // Bans and blocks (STOOP-82): a person can block another (no DMs either
 // way, undo from the profile page); a manager can ban someone from a
@@ -38,13 +46,6 @@ test("blocking a person, banning them from a space", async ({ browser }) => {
   const openCard = async (p: Page, name: string) => {
     await p.locator(".member-row", { hasText: name }).click();
     await p.locator(".user-card").waitFor();
-  };
-  const spaceMenu = async (p: Page, label: string) => {
-    await p.locator(".sidebar-header .dots-menu-button").click();
-    await p
-      .locator(".dots-menu")
-      .getByRole("menuitem", { name: label, exact: true })
-      .click();
   };
 
   // --- Blocking ---
@@ -94,7 +95,7 @@ test("blocking a person, banning them from a space", async ({ browser }) => {
     "the profile card carries no Ban button",
   ).toHaveCount(0);
   await A.keyboard.press("Escape");
-  await spaceMenu(A, "Space settings");
+  await spaceButton(A, "Space settings").click();
   await A.locator('.settings-tab[data-tab="members"]').click();
   const memberRow = (p: Page, name: string) =>
     p.locator(".dt-row", { hasText: name });

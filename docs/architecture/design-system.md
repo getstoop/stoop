@@ -166,7 +166,7 @@ still declares a border, a fill and a radius, it has not adopted the part.
   all wear it.
 - **`<DotsMenu>`** (`.dots-menu`) is the ⋮ menu: a popover of `.option`s,
   fixed to the viewport so a scrolling parent cannot clip it. Use it when a
-  row has more than two actions.
+  row has more than two actions. `tip` puts a `<Tooltip>` on its button.
 - **`<Tooltip>`** (`.tooltip`) describes a control. It never takes the
   pointer, so it cannot hold anything clickable.
 - **`.callout`** is a standing message in a box: a note about a setting, a

@@ -6,11 +6,12 @@ import {
   expect,
   gotoShared,
   live,
-  menuItems,
   rowByText,
   seed,
   sendMessage,
   signIn,
+  spaceButton,
+  spaceButtons,
   test,
 } from "./lib";
 
@@ -397,14 +398,22 @@ test("remove a reported message from the queue", async ({ browser }) => {
   await gotoShared(C, `/s/${space.id}/c/${channels.general}`);
   await live(C);
   await expect(rowByText(C, "Concert tickets")).toHaveCount(1);
-  const dot = A.locator(".sidebar-header .space-menu.reports-waiting");
-  await expect(dot, "no dot before anything is reported").toHaveCount(0);
+  await expect(
+    spaceButton(A, "Reports"),
+    "the header's Reports button, with no count before anything is reported",
+  ).toHaveCount(1);
+  await expect(A.locator(".sidebar-header .space-action-badge")).toHaveCount(0);
 
-  // Reported while Ada is in the space: the dot arrives over the socket.
+  // Reported while Ada is in the space: the count arrives over the socket.
   await reportIt(messageId, tokens.cal);
-  await expect(dot, "the space menu carries a dot").toHaveCount(1);
+  const counted = spaceButton(A, "Reports, 1 to review");
+  await expect(counted, "the Reports button carries the count").toHaveCount(1);
+  await expect(counted.locator(".space-action-badge")).toHaveText("1");
 
-  await gotoShared(A, `/s/${space.id}/settings?tab=reports`);
+  await counted.click();
+  await expect(A, "and it opens Space settings → Reports").toHaveURL(
+    /\/settings\?tab=reports/,
+  );
   await expect(reportsTab(A).locator(".channel-badge")).toHaveText(/1$/);
   const card = A.locator(".report-card");
   await expect(card).toHaveCount(1);
@@ -446,7 +455,11 @@ test("remove a reported message from the queue", async ({ browser }) => {
   await expect(row).toContainText(`ada${suffix}`);
 
   await gotoShared(A, `/s/${space.id}/c/${channels.general}`);
-  await expect(dot, "and the space menu's dot").toHaveCount(0);
+  await expect(
+    spaceButton(A, "Reports"),
+    "and the header's Reports button loses its count",
+  ).toHaveCount(1);
+  await expect(A.locator(".sidebar-header .space-action-badge")).toHaveCount(0);
 });
 
 test("dismiss a report and keep the message", async ({ browser }) => {
@@ -501,10 +514,12 @@ test("a member has no Reports in Space settings", async ({ browser }) => {
   const B = await (await browser.newContext()).newPage();
   await signIn(B, tokens.bea);
   await gotoShared(B, `/s/${space.id}/c/${channels.general}`);
-  expect(await menuItems(B), "no way into Space settings").not.toContain(
-    "Space settings",
-  );
-  await expect(B.locator(".space-menu.reports-waiting")).toHaveCount(0);
+  const buttons = await spaceButtons(B);
+  expect(buttons, "no way into Space settings").not.toContain("Space settings");
+  expect(
+    buttons.some((name) => name.startsWith("Reports")),
+    "and no Reports button",
+  ).toBe(false);
   await gotoShared(B, `/s/${space.id}/settings?tab=integrations`);
   await expect(
     B.locator('.settings-tab[data-tab="integrations"]'),

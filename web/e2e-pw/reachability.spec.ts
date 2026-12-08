@@ -1,6 +1,13 @@
-import type { Page } from "@playwright/test";
 import { BASE } from "../e2e/seed.mjs";
-import { currentStep, expect, pastGate, pastTerms, reload, test } from "./lib";
+import {
+  currentStep,
+  expect,
+  pastGate,
+  pastTerms,
+  reload,
+  spaceButton,
+  test,
+} from "./lib";
 
 declare global {
   interface Window {
@@ -45,12 +52,6 @@ test("reaching your server, in setup and on the admin page", async ({
       },
       { proc, body },
     );
-  // The space header's actions (About, Invite, Copy link, Leave) live
-  // behind its ⋮.
-  const spaceMenu = async (p: Page, label: string) => {
-    await p.locator(".sidebar-header .dots-menu-button").click();
-    await p.locator(".dots-menu button", { hasText: label }).click();
-  };
   const copied = () => A.evaluate(() => window.__copied ?? "");
   // The gate is decided on the first render, so wait for the app to
   // render something before looking for the way past.
@@ -393,7 +394,7 @@ test("reaching your server, in setup and on the admin page", async ({
       return Promise.resolve();
     };
   });
-  await spaceMenu(A, "Copy link");
+  await spaceButton(A, "Copy link").click();
   await expect
     .poll(copied, {
       message: "a space link falls back to the current origin too",
@@ -404,7 +405,7 @@ test("reaching your server, in setup and on the admin page", async ({
     window.__copied = "";
   });
   // Making an invite puts its link on the clipboard.
-  await spaceMenu(A, "Invite people");
+  await spaceButton(A, "Invite people").click();
   await A.getByRole("button", { name: "New invite" }).click();
   await A.getByRole("button", { name: "Create invite" }).click();
   await expect

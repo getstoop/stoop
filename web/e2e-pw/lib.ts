@@ -257,8 +257,9 @@ export async function editProfile(page: Page) {
   await page.locator(".profile-form").waitFor();
 }
 
-// The space's kebab menu. menuItems reads its labels and closes it again,
-// which is how specs assert what a role is offered; spaceMenu picks one.
+// The space's kebab menu (About, Integrations, Leave). menuItems reads its
+// labels and closes it again, which is how specs assert what a role is
+// offered.
 export async function menuItems(page: Page) {
   await page.locator(".sidebar-header .dots-menu-button").click();
   const items = page.getByRole("menuitem");
@@ -269,9 +270,23 @@ export async function menuItems(page: Page) {
   return labels;
 }
 
-export async function spaceMenu(page: Page, label: string) {
-  await page.locator(".sidebar-header .dots-menu-button").click();
-  await page.getByRole("menuitem", { name: label, exact: true }).click();
+// The space header's buttons outside the menu: the gear (Space settings)
+// beside the ⋮, and the row under the description (Invite people, Copy
+// link, Mute space, Reports). spaceButton finds one by its name;
+// spaceButtons reads every name, which is how specs assert what a role is
+// offered. Reports' name carries the count ("Reports, 2 to review").
+export const spaceButton = (page: Page, name: string | RegExp) =>
+  page
+    .locator(".sidebar-header")
+    .getByRole("button", { name, exact: typeof name === "string" });
+
+export async function spaceButtons(page: Page) {
+  await page.locator(".sidebar-header .space-actions").waitFor();
+  return page
+    .locator(".sidebar-header :is(.space-settings-button, .space-action)")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute("aria-label") ?? ""),
+    );
 }
 
 export const channelLink = (page: Page, name: string) =>

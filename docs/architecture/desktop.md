@@ -318,7 +318,7 @@ one, does not have to know in advance.
 
 `api/shareLinks.ts` builds them, and three places offer to copy one: the
 message hover actions (`routes/Channel/MessageActions.tsx`), the channel
-`⋮`, and the space `⋮`. Each is an ordinary `https://` URL on the
+`⋮`, and the space header's Copy link button. Each is an ordinary `https://` URL on the
 server's `public_url` when it has one, so an admin on the LAN doesn't
 hand out a link that only works on the LAN — the same rule invite links
 follow.
