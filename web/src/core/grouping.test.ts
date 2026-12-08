@@ -599,24 +599,44 @@ describe("rows by someone blocked", () => {
     ).toBe(3);
   });
 
-  it("hides a poll and a delivered reminder of theirs, and opens each as its kind", () => {
+  it("hides a poll, an event card and a delivered reminder of theirs, and opens each as its kind", () => {
     const messages = [
       event("01", 0, "bo", {
         case: "poll",
         value: { question: "Friday?", options: [{ id: 1, text: "A" }] },
       }),
       event("02", 10, "bo", { case: "reminder", value: {} }),
+      event("03", 20, "bo", {
+        case: "scheduledEvent",
+        value: { title: "Movie night" },
+      }),
     ];
     expect(drawn(groupedRows(messages, null, "me", now, blocked))).toEqual([
       "[Today]",
       "blocked-01 (blocked)",
       "blocked-02 (blocked)",
+      "blocked-03 (blocked)",
     ]);
+    const opened = new Set(["01", "02", "03"]);
+    expect(
+      drawn(groupedRows(messages, null, "me", now, blocked, opened)),
+    ).toEqual([
+      "[Today]",
+      "01 (poll) opened",
+      "02 (reminder) opened",
+      "03 (scheduledEvent) opened",
+    ]);
+    // Hidden again: out of the opened set, a placeholder once more.
     expect(
       drawn(
         groupedRows(messages, null, "me", now, blocked, new Set(["01", "02"])),
       ),
-    ).toEqual(["[Today]", "01 (poll) opened", "02 (reminder) opened"]);
+    ).toEqual([
+      "[Today]",
+      "01 (poll) opened",
+      "02 (reminder) opened",
+      "blocked-03 (blocked)",
+    ]);
   });
 
   it("leaves their other system rows and a deleted root as they are", () => {
