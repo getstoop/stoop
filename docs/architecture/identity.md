@@ -247,14 +247,25 @@ The result is `Identity.Held`:
   signed-out caller gets (the server and invite icons). An open socket
   whose owner becomes held is closed at its next ping with **4002**
   ([realtime.md](realtime.md#credentials)).
-- **Personal tokens** are held with their person; bot tokens and hooks
-  never are.
+- **Personal tokens** are held with their person: a held person's token
+  is refused everything but the WhileHeld calls open to any credential,
+  `GetMe`, `Logout`, and `AcceptTerms` when it has the profile grant (the
+  rest need `account.security`, which no token carries). Bot tokens and
+  hooks are never held.
 - **`RemoveEmail`** is refused, "This server requires an email address.",
   when removing would leave the caller held.
 
-Accepted: someone in a voice room when the switch flips stays until they
-leave, push notifications still go to a held account, and the link limit
-(3 an hour) is unchanged.
+Accepted:
+
+- someone in a voice room when the switch flips stays until they leave;
+- push notifications still go to a held account;
+- a reminder set before the hold still posts as the held person when it
+  comes due (`internal/chat/reminders.go` builds its own identity, with
+  no `Held`);
+- linking a provider identity over HTTP (`verifySession`) is not refused,
+  and does not lift the hold: the provider's address is never copied to
+  an existing account;
+- the link limit (3 an hour) is unchanged.
 
 **Links.** `email_tokens` stores only the SHA-256 of each token, with its
 purpose, address and a 24-hour expiry. The `send_email` job mints the token

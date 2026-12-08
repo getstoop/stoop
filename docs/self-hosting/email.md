@@ -54,9 +54,14 @@ To make an address compulsory, turn on **Require an email address**. It
 needs email set up and the public address set. From then on, anyone without
 a confirmed address can only add one, confirm it, accept the terms, sign
 out or delete their account; everything else waits until the link is
-confirmed. Server admins and bots are never held to it. If email stops
-working or is turned off, nobody is held until it is back. Someone already
-in a voice call stays in it until they leave.
+confirmed. Server admins and bots are never held to it.
+
+Only turning email off, or clearing the public address, stops it holding
+people. A mail server that is switched on but failing to deliver leaves
+everyone without an address held, since their links never arrive. Admins
+are never held, so an admin can always fix the mail settings or turn
+**Require an email address** off. Someone already in a voice call stays
+in it until they leave.
 
 ## Trying it without a provider
 
