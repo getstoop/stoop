@@ -1,0 +1,92 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { instanceClient } from "../../api/clients";
+import { errorText } from "../../api/errors";
+import { useInstanceStatus, useInstanceUsers } from "../../api/queries";
+import {
+  peopleWithoutEmail,
+  requireEmailConfirmBody,
+  requireEmailNote,
+} from "../../api/requireEmail";
+import { SettingRow } from "../../components/SettingRow";
+import { Switch } from "../../components/Switch";
+import { confirm } from "../../stores/dialogs";
+
+// Whether every person needs a confirmed email address to use the server.
+// On the Accounts tab, after self-deletion, above the list it applies to.
+// It is in force only while the server can send links, so it can't be
+// turned on before then (the server refuses too).
+export function RequireEmailSetting() {
+  const queryClient = useQueryClient();
+  const { data: status } = useInstanceStatus();
+  // The list below this card loads it too; the count reads the same cache.
+  const { data: users } = useInstanceUsers(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const on = status?.requireEmail ?? false;
+  const note = requireEmailNote(status);
+
+  const set = async (next: boolean) => {
+    if (next) {
+      const ok = await confirm({
+        title: "Require an email address?",
+        body: requireEmailConfirmBody(peopleWithoutEmail(users)),
+        action: "Turn on",
+      });
+      if (!ok) return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await instanceClient.updateSettings({ requireEmail: next });
+      await queryClient.invalidateQueries({ queryKey: ["instance-status"] });
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card">
+      <SettingRow
+        id="require-email"
+        title="Require an email address"
+        description={
+          <>
+            People without a confirmed address are asked for one before they can
+            use the server. Server admins are never asked.
+            {note === "cannot-send" && (
+              <span className="require-email-note">
+                This server doesn't send email yet. Set it up under{" "}
+                <Link to="/admin" search={{ tab: "email" }}>
+                  Email
+                </Link>{" "}
+                first.
+              </span>
+            )}
+            {note === "not-in-force" && (
+              <span className="require-email-note">
+                Not in force: this server doesn't send email. Turn it back on
+                under{" "}
+                <Link to="/admin" search={{ tab: "email" }}>
+                  Email
+                </Link>
+                .
+              </span>
+            )}
+          </>
+        }
+        error={error}
+      >
+        <Switch
+          id="require-email"
+          checked={on}
+          disabled={busy || !status || (!on && note === "cannot-send")}
+          onChange={(e) => set(e.target.checked)}
+        />
+      </SettingRow>
+    </section>
+  );
+}

@@ -23,6 +23,7 @@ import { OutdatedNotice } from "./OutdatedNotice";
 import { PasswordSignInSection } from "./PasswordSignInSection";
 import { PersonalTokensSetting } from "./PersonalTokensSetting";
 import { ReachabilitySection } from "./ReachabilitySection";
+import { RequireEmailSetting } from "./RequireEmailSetting";
 import { RetentionSection } from "./RetentionSection";
 import { SelfDeletionSetting } from "./SelfDeletionSetting";
 import { ServerSection } from "./ServerSection";
@@ -137,6 +138,7 @@ export function AdminPage() {
         <>
           <PersonalTokensSetting />
           <SelfDeletionSetting />
+          <RequireEmailSetting />
           <UsersSection meId={me.id} />
         </>
       )}
