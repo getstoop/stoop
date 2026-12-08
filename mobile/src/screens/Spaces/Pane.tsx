@@ -24,7 +24,7 @@ import SkeletonPulse from "../../components/SkeletonPulse";
 import TabNotice from "../../components/TabNotice";
 import { useSheetNotice } from "../../hooks/useSheetNotice";
 import { useServerEvents, useVoiceRoster } from "../../realtime/RealtimeProvider";
-import { reportsRoute } from "../Channel/routes";
+import { eventsRoute, reportsRoute } from "../Channel/routes";
 import { inRoom } from "../../realtime/voice";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
@@ -42,7 +42,7 @@ import VoiceRoom from "./VoiceRoom";
 
 // The Spaces tab's pane: the selected space's name, how many are in it
 // and what it is, with the search of it and the space's row of buttons
-// (SpaceActions: invite, copy link, mute, a moderator's reports), over
+// (SpaceActions: invite, copy link, mute, events, a moderator's reports), over
 // its text channels with
 // what is waiting in each (each opens the channel) and its voice rooms
 // with who is in them (each opens the room, screens/VoiceRoom). A long
@@ -266,6 +266,7 @@ export default function Pane({
         server={server}
         space={space}
         onReloadSpaces={onReloadSpaces}
+        onEvents={() => router.push(eventsRoute(server.id, spaceId))}
         onReports={() => router.push(reportsRoute(server.id, spaceId))}
         say={say}
       />

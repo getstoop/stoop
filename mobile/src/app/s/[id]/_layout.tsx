@@ -33,8 +33,8 @@ import { useTheme } from "../../../theme";
 // nothing above is mounted or asked.
 export const unstable_settings = { anchor: "(tabs)" };
 
-// A channel, its pinned messages, a voice room, a space's reports, the
-// server's reports about people, a conversation, a thread, a profile and the blocked people draw their own header, with no navigation bar: a back button, the title's pill and
+// A channel, its pinned messages, a voice room, a space's reports, a
+// space's events, the server's reports about people, a conversation, a thread, a profile and the blocked people draw their own header, with no navigation bar: a back button, the title's pill and
 // the screen's buttons floating over the list, as the composer floats over its foot
 // (screens/Channel/ScreenHeader). The stack's own way back still works:
 // the swipe from the edge on iOS, the system's back on Android.
@@ -81,6 +81,7 @@ function ServerStack({ server }: { server: SavedServer }) {
           <Stack.Screen name="space/[spaceId]/channel/[channelId]/members" options={floating} />
           <Stack.Screen name="space/[spaceId]/voice/[channelId]" options={floating} />
           <Stack.Screen name="space/[spaceId]/reports" options={floating} />
+          <Stack.Screen name="space/[spaceId]/events" options={floating} />
           <Stack.Screen name="user/[userId]" options={floating} />
           <Stack.Screen name="blocked-people" options={floating} />
           <Stack.Screen name="user-reports" options={floating} />

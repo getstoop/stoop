@@ -1,0 +1,214 @@
+import { voiceRooms } from "@stoop/core/channelHeader";
+import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
+import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
+import { useRouter } from "expo-router";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useActivity } from "../../activity/ActivityProvider";
+import { hostOf } from "../../api/probe";
+import { useMinuteClock } from "../../hooks/useMinuteClock";
+import { usePushOnce } from "../../hooks/usePushOnce";
+import { useSignInAgain } from "../../hooks/useSignInAgain";
+import type { SavedServer } from "../../servers";
+import { type Theme, tokens, useTheme } from "../../theme";
+import EdgeFade from "../Channel/EdgeFade";
+import { channelRoute, roomRoute } from "../Channel/routes";
+import ScreenHeader, { useHeaderClearance } from "../Channel/ScreenHeader";
+import Unavailable from "../Channel/Unavailable";
+import EventListRow from "./EventListRow";
+import EventsTitle from "./EventsTitle";
+import { EVENT_GROUP_TITLES, type EventListItem, eventGroups, eventListItems } from "./eventListRules";
+import { useEvents } from "./useEvents";
+
+// Said under the list, and on its own when there is nothing to list.
+const WHERE_FROM =
+  "You see events from public channels and from private channels you belong to. To add one, open a channel and choose Event from the plus button.";
+
+// A space's events, for everyone in it: web's Events page as a screen
+// pushed over the tabs, from the Events button under the space's name
+// (Spaces/SpaceActions). The floating header, its title "Events" over the
+// space's name, over the events happening now, this week and later
+// (eventListRules eventGroups, read from the minute clock, so an event
+// moves into Happening now and off the list as the minute turns), one
+// card per event (EventListRow). Past and cancelled events are not
+// listed. A row opens the channel at the card, ringed, as a report's
+// View in channel does; every action on an event is on its card there.
+// A row happening now in a room the reader can join has a Join button
+// that pushes the room, as the card's own Join does. A note under the
+// list says whose events these are and how to add one; with none, it
+// says so first. The list is kept current by useEvents and a pull loads
+// it again. The sign-in ended, the space no longer the reader's, a
+// server without events and the server out of reach are said in the
+// list's place.
+export default function Events({ server, spaceId }: { server: SavedServer; spaceId: string }) {
+  const theme = useTheme();
+  const styles = makeStyles(theme);
+  const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderClearance();
+  const router = useRouter();
+  const pushOnce = usePushOnce();
+  const signInAgain = useSignInAgain(server.origin);
+  const { feed } = useActivity();
+  const myUserId = feed.state === "ready" ? feed.reader.id : "";
+  const now = useMinuteClock();
+  const { load, refresh, retry } = useEvents(server, spaceId);
+  const ready = load.state === "ready" ? load : null;
+  const [refreshing, setRefreshing] = useState(false);
+
+  // A pull's answer can come after the screen has gone.
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+
+  const data = ready?.data;
+  const channels = useMemo(() => new Map((data?.channels ?? []).map((channel) => [channel.id, channel])), [data]);
+  const rooms = useMemo(() => voiceRooms(data?.channels ?? []), [data]);
+  const items = useMemo(() => eventListItems(eventGroups(data?.cards ?? [], now)), [data, now]);
+
+  // Counts the taps, should one go nowhere and another follow.
+  const asks = useRef(0);
+  const open = useCallback(
+    (card: Message) =>
+      pushOnce(() =>
+        router.push(channelRoute(server.id, spaceId, card.channelId, card.id, `${Date.now()}.${++asks.current}`)),
+      ),
+    [pushOnce, router, server.id, spaceId],
+  );
+  const join = useCallback(
+    (room: Channel) => pushOnce(() => router.push(roomRoute(server.id, spaceId, room.id))),
+    [pushOnce, router, server.id, spaceId],
+  );
+
+  const pull = async () => {
+    setRefreshing(true);
+    await refresh();
+    if (alive.current) setRefreshing(false);
+  };
+
+  let body: ReactNode;
+  if (load.state === "loading") {
+    body = <ActivityIndicator style={[styles.spinner, { marginTop: headerHeight + 24 }]} color={theme.textMuted} />;
+  } else if (load.state === "ended") {
+    body = (
+      <Unavailable
+        message={`Your sign-in to ${server.name} has ended. Sign in again to carry on.`}
+        action={{ label: "Sign in again", onPress: signInAgain }}
+      />
+    );
+  } else if (load.state === "gone") {
+    body = <Unavailable message="You are no longer in this space." />;
+  } else if (load.state === "outdated") {
+    body = <Unavailable message="This server needs an update first." />;
+  } else if (load.state === "failed") {
+    body = (
+      <Unavailable message={`Couldn't reach ${hostOf(server.origin)}.`} action={{ label: "Try again", onPress: retry }} />
+    );
+  } else {
+    const voiceOn = load.data.space.voiceEnabled;
+    body = (
+      <FlatList<EventListItem>
+        testID="events-list"
+        data={items}
+        keyExtractor={(item) => (item.kind === "heading" ? `heading-${item.key}` : item.card.id)}
+        renderItem={({ item }) =>
+          item.kind === "heading" ? (
+            <Text style={styles.heading} accessibilityRole="header">
+              {EVENT_GROUP_TITLES[item.key]}
+            </Text>
+          ) : (
+            <EventListRow
+              card={item.card}
+              channel={channels.get(item.card.channelId)}
+              rooms={rooms}
+              voiceOn={voiceOn}
+              now={now}
+              myUserId={myUserId}
+              onPress={open}
+              onJoin={join}
+            />
+          )
+        }
+        ItemSeparatorComponent={Gap}
+        ListEmptyComponent={
+          <View style={styles.none} accessibilityRole="alert">
+            <Text style={styles.words}>No upcoming events.</Text>
+            <Text style={styles.note}>{WHERE_FROM}</Text>
+          </View>
+        }
+        ListFooterComponent={items.length > 0 ? <Text style={styles.footer}>{WHERE_FROM}</Text> : undefined}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={pull}
+            tintColor={theme.textMuted}
+            progressViewOffset={headerHeight}
+          />
+        }
+        contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: insets.bottom + 16 }}
+      />
+    );
+  }
+
+  return (
+    <View style={styles.screen} testID="events-screen">
+      {body}
+      <EdgeFade edge="top" height={insets.top + 20} />
+      <ScreenHeader title={<EventsTitle spaceName={ready?.data.space.name} />} />
+    </View>
+  );
+}
+
+// The room between two rows, and between a heading and its first row.
+function Gap() {
+  return <View style={gapStyle.gap} />;
+}
+
+const gapStyle = StyleSheet.create({ gap: { height: 6 } });
+
+function makeStyles(theme: Theme) {
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: theme.surface,
+    },
+    spinner: {
+      alignSelf: "center",
+    },
+    heading: {
+      paddingTop: 14,
+      paddingHorizontal: 16,
+      color: theme.textMuted,
+      fontSize: tokens.textXs,
+      fontWeight: "600",
+      letterSpacing: 0.66,
+      textTransform: "uppercase",
+    },
+    footer: {
+      paddingTop: 14,
+      paddingHorizontal: 20,
+      color: theme.textMuted,
+      fontSize: tokens.textUi,
+      lineHeight: tokens.textUi * tokens.leadingUi,
+    },
+    none: {
+      gap: 8,
+      paddingHorizontal: 20,
+    },
+    words: {
+      marginTop: 8,
+      color: theme.textMuted,
+      fontSize: tokens.textBody,
+      lineHeight: tokens.textBody * tokens.leadingBody,
+    },
+    note: {
+      color: theme.textMuted,
+      fontSize: tokens.textUi,
+      lineHeight: tokens.textUi * tokens.leadingUi,
+    },
+  });
+}

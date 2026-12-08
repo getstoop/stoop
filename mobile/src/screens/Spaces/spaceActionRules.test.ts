@@ -6,23 +6,24 @@ import { reportsLabel, spaceActions } from "./spaceActionRules";
 const space = (...myPermissions: Permission[]) => ({ myPermissions }) as Space;
 
 describe("spaceActions", () => {
-  it("gives everyone Copy link and Mute", () => {
-    expect(spaceActions(space())).toEqual(["copyLink", "mute"]);
+  it("gives everyone Copy link, Mute and Events", () => {
+    expect(spaceActions(space())).toEqual(["copyLink", "mute", "events"]);
   });
 
   it("puts Invite people first for those who may make invites", () => {
-    expect(spaceActions(space(Permission.INVITES_CREATE))).toEqual(["invite", "copyLink", "mute"]);
+    expect(spaceActions(space(Permission.INVITES_CREATE))).toEqual(["invite", "copyLink", "mute", "events"]);
   });
 
-  it("puts Reports last for a moderator", () => {
-    expect(spaceActions(space(Permission.MESSAGES_MODERATE))).toEqual(["copyLink", "mute", "reports"]);
+  it("puts Reports last, after Events, for a moderator", () => {
+    expect(spaceActions(space(Permission.MESSAGES_MODERATE))).toEqual(["copyLink", "mute", "events", "reports"]);
   });
 
-  it("holds all four for someone who may do both", () => {
+  it("holds all five for someone who may do both", () => {
     expect(spaceActions(space(Permission.INVITES_CREATE, Permission.MESSAGES_MODERATE))).toEqual([
       "invite",
       "copyLink",
       "mute",
+      "events",
       "reports",
     ]);
   });

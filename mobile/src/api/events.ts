@@ -1,16 +1,21 @@
 import { SEND_STALL_MS } from "@stoop/core/drafts";
 import type { EventUpdate } from "@stoop/core/eventEdit";
 import type { EventRequest } from "@stoop/core/eventForm";
+import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { EventResponse, Message } from "@stoop/gen/stoop/chat/v1/message_pb";
+import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { chatClient } from "./clients";
 
-// An event card's writes (docs/architecture/messaging.md → Events). The
-// answer is the card as it stands after the write, for the screen to
+// An event card's writes and a space's list of events
+// (docs/architecture/messaging.md → Events). A write's answer is the card as it stands after the write, for the screen to
 // merge as it merges a send's answer (core/channelScreen `sent`); an
 // answer and a cancel wait as long as a vote does (api/polls), a create
 // and an edit as long as the server takes (below).
 
 const TIMEOUT_MS = SEND_STALL_MS;
+
+// A list's load waits as long as the other screens' loads do.
+const LOAD_TIMEOUT_MS = 10000;
 
 // The reader's answer to an event: Going, Can't go, or unspecified to take
 // it back. An answer the server holds already is answered with the card
@@ -51,4 +56,29 @@ export async function updateEvent(origin: string, token: string, update: EventUp
 export async function cancelEvent(origin: string, token: string, messageId: string): Promise<Message | undefined> {
   const { message } = await chatClient(origin, token).cancelEvent({ messageId }, { timeoutMs: TIMEOUT_MS });
   return message;
+}
+
+// What a space's Events screen shows (screens/Events): the space, for
+// its name and whether its voice is on; the reader's channels in it, for
+// each card's channel and its voice room's name; and the events that
+// are happening or still to come, not cancelled, in the channels the
+// reader can read, earliest first, at most a hundred (`ListEvents`), all
+// asked together so they agree. A server without events answers
+// Unimplemented.
+export type SpaceEvents = {
+  space: Space;
+  channels: Channel[];
+  cards: Message[];
+};
+
+export async function loadSpaceEvents(origin: string, token: string, spaceId: string): Promise<SpaceEvents> {
+  const chat = chatClient(origin, token);
+  const options = { timeoutMs: LOAD_TIMEOUT_MS };
+  const [{ space }, { channels }, { messages }] = await Promise.all([
+    chat.getSpace({ spaceId }, options),
+    chat.listChannels({ spaceId }, options),
+    chat.listEvents({ spaceId }, options),
+  ]);
+  if (!space) throw new Error("The server answered with no space.");
+  return { space, channels, cards: messages };
 }
