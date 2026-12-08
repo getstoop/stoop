@@ -479,3 +479,32 @@ func TestStartJobFollowsEditsAndCancels(t *testing.T) {
 		t.Errorf("%d start lines after a cancelled event's start, want the one from before", len(lines))
 	}
 }
+
+// A creator whose channel has since become an announcement channel
+// edits nothing there, as they could not edit a message, and can still
+// call their event off. An admin's own event still edits.
+func TestUpdateEventFollowsThePostPolicy(t *testing.T) {
+	fixture := newSystemRows(t)
+	card := fixture.event(fixture.cat, &chatv1.CreateEventRequest{})
+	own := fixture.event(fixture.ada, &chatv1.CreateEventRequest{})
+	admins := chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_ADMINS
+	if err := fixture.update(fixture.ada, &chatv1.UpdateChannelRequest{PostPolicy: &admins}); err != nil {
+		t.Fatal(err)
+	}
+	req := editOf(fixture.load(card.Id))
+	req.Title = "Film night"
+	if _, err := fixture.updateEvent(fixture.cat, req); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("a member editing their event in an announcement channel: err = %v, want PermissionDenied", err)
+	}
+	if lines := fixture.changeLines(card.Id); len(lines) != 0 || fixture.load(card.Id).Content != "Movie night" {
+		t.Errorf("the refused edit changed the card or posted %d lines", len(lines))
+	}
+	mine := editOf(fixture.load(own.Id))
+	mine.Title = "Film night"
+	if _, err := fixture.updateEvent(fixture.ada, mine); err != nil {
+		t.Errorf("an admin editing their own event there: %v", err)
+	}
+	if _, err := fixture.cancelEvent(fixture.cat, card.Id); err != nil {
+		t.Errorf("a member cancelling their event in an announcement channel: %v", err)
+	}
+}

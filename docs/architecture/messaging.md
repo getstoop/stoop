@@ -2338,8 +2338,11 @@ placeholder, as it does their messages.
   (`notify`, `CountAlerts`), which is accepted. Someone who answered
   and has since left the channel or the space is not named.
 - **Editing** (`UpdateEvent`). Only the creator edits, where they may
-  still write (`writableChannel`; a moderator is `PermissionDenied`
-  like anyone else), and only while the event is not cancelled and not
+  still post (`writableChannel` and the post policy, as `EditMessage`
+  asks: a member whose channel has since become an announcement channel
+  edits nothing, though they can still cancel; a moderator who is not
+  the creator is `PermissionDenied` like anyone else), and only while
+  the event is not cancelled and not
   over (`FailedPrecondition`). The request is the whole event as it
   should read afterwards, every field but the channel, checked as
   `CreateEvent` checks it and refused on the same fields, with two

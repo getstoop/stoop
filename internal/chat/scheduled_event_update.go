@@ -96,7 +96,7 @@ func sameInstant(one, other *time.Time) bool {
 }
 
 // UpdateEvent changes an event's title, details, times and place for its
-// creator, where they may still write, until it has ended or been
+// creator, where they may still post, until it has ended or been
 // cancelled. The request is the whole event as it should read; one that
 // changes nothing writes and publishes nothing. A changed time or place
 // posts one change line by the creator and alerts everyone else who is
@@ -112,6 +112,11 @@ func (s *Service) UpdateEvent(ctx context.Context, req *connect.Request[chatv1.U
 	// nothing.
 	channel, participants, err := s.writableChannel(ctx, msg.ChannelID)
 	if err != nil {
+		return nil, err
+	}
+	// An edit posts as a message's edit does: not in a channel that has
+	// since become an announcement channel. A cancel is not held to this.
+	if err := s.requirePostPolicy(ctx, channel); err != nil {
 		return nil, err
 	}
 	if err := eventCard(msg); err != nil {
