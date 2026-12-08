@@ -294,6 +294,20 @@ func (q *Queries) LockChannel(ctx context.Context, id string) (string, error) {
 	return id_2, err
 }
 
+const lockChannelKeyShare = `-- name: LockChannelKeyShare :one
+SELECT id FROM channels WHERE id = $1 FOR KEY SHARE
+`
+
+// LockChannelKeyShare holds a channel's row against a delete alone, as a
+// foreign-key check on a row pointing at it does: an event takes its
+// voice room this way, in id order with its own channel (seq.go).
+func (q *Queries) LockChannelKeyShare(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, lockChannelKeyShare, id)
+	var id_2 string
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockChannelNoKey = `-- name: LockChannelNoKey :one
 SELECT id FROM channels WHERE id = $1 FOR NO KEY UPDATE
 `

@@ -30,11 +30,13 @@ DELETE FROM scheduled_event_responses
 WHERE message_id = sqlc.arg(message_id)::uuid AND user_id = sqlc.arg(user_id)::uuid;
 
 -- ListEventGoers is who is going to an event among the people who may
--- read its channel now, in the order they answered: who its start line
--- names.
+-- read its channel now, in the order they answered: the people its
+-- start line names. With except_user_id it leaves that person out: a
+-- change or a cancel tells everyone going but whoever made it.
 -- name: ListEventGoers :many
 SELECT r.user_id FROM scheduled_event_responses r
 JOIN scheduled_events e ON e.message_id = r.message_id
 WHERE r.message_id = sqlc.arg(message_id)::uuid AND r.going
+  AND (sqlc.narg(except_user_id)::uuid IS NULL OR r.user_id <> sqlc.narg(except_user_id)::uuid)
   AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = e.channel_id AND cr.user_id = r.user_id)
 ORDER BY r.created_at, r.user_id;

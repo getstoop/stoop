@@ -311,6 +311,8 @@ at most one of the three place columns is set. `message_id` and
 channel's delete take the event; a tombstone does not cascade, so
 `TombstoneMessage` deletes the row itself. `voice_channel_id` is `ON
 DELETE SET NULL`: an event outlives its voice room with no place.
+`DeleteChannel` clears it itself first, so it can stamp each card; the
+rule is the backstop ([messaging.md](messaging.md#events)).
 `cancelled_by` has no rule, since an account is never hard-deleted once
 anything points at it. Two indexes: `starts_at` where the event has not
 started and is not cancelled, for the start job's read of what is due,

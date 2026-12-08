@@ -162,6 +162,10 @@ const (
 	ChatServiceSetEventResponseProcedure = "/stoop.chat.v1.ChatService/SetEventResponse"
 	// ChatServiceListEventsProcedure is the fully-qualified name of the ChatService's ListEvents RPC.
 	ChatServiceListEventsProcedure = "/stoop.chat.v1.ChatService/ListEvents"
+	// ChatServiceUpdateEventProcedure is the fully-qualified name of the ChatService's UpdateEvent RPC.
+	ChatServiceUpdateEventProcedure = "/stoop.chat.v1.ChatService/UpdateEvent"
+	// ChatServiceCancelEventProcedure is the fully-qualified name of the ChatService's CancelEvent RPC.
+	ChatServiceCancelEventProcedure = "/stoop.chat.v1.ChatService/CancelEvent"
 	// ChatServiceListMessagesProcedure is the fully-qualified name of the ChatService's ListMessages
 	// RPC.
 	ChatServiceListMessagesProcedure = "/stoop.chat.v1.ChatService/ListMessages"
@@ -399,6 +403,16 @@ type ChatServiceClient interface {
 	// now and not cancelled, in the channels the caller can read, earliest
 	// start first, at most 100.
 	ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error)
+	// UpdateEvent changes an event's title, details, times and place.
+	// Only its creator may, where they may still write, and only until it
+	// has ended or been cancelled. A changed time or place posts one line
+	// in the channel and alerts everyone going; the card goes out as
+	// message_updated.
+	UpdateEvent(context.Context, *connect.Request[v1.UpdateEventRequest]) (*connect.Response[v1.UpdateEventResponse], error)
+	// CancelEvent cancels an event that has not ended: its creator may, or
+	// someone with messages.moderate. The card stays, marked cancelled; a
+	// line is posted in the channel and everyone going is alerted.
+	CancelEvent(context.Context, *connect.Request[v1.CancelEventRequest]) (*connect.Response[v1.CancelEventResponse], error)
 	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
 	// ListChanges catches a channel up from a log position: every row with
 	// a higher seq, tombstones and thread replies included. Same access as
@@ -843,6 +857,18 @@ func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(chatServiceMethods.ByName("ListEvents")),
 			connect.WithClientOptions(opts...),
 		),
+		updateEvent: connect.NewClient[v1.UpdateEventRequest, v1.UpdateEventResponse](
+			httpClient,
+			baseURL+ChatServiceUpdateEventProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("UpdateEvent")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelEvent: connect.NewClient[v1.CancelEventRequest, v1.CancelEventResponse](
+			httpClient,
+			baseURL+ChatServiceCancelEventProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("CancelEvent")),
+			connect.WithClientOptions(opts...),
+		),
 		listMessages: connect.NewClient[v1.ListMessagesRequest, v1.ListMessagesResponse](
 			httpClient,
 			baseURL+ChatServiceListMessagesProcedure,
@@ -1044,6 +1070,8 @@ type chatServiceClient struct {
 	createEvent                 *connect.Client[v1.CreateEventRequest, v1.CreateEventResponse]
 	setEventResponse            *connect.Client[v1.SetEventResponseRequest, v1.SetEventResponseResponse]
 	listEvents                  *connect.Client[v1.ListEventsRequest, v1.ListEventsResponse]
+	updateEvent                 *connect.Client[v1.UpdateEventRequest, v1.UpdateEventResponse]
+	cancelEvent                 *connect.Client[v1.CancelEventRequest, v1.CancelEventResponse]
 	listMessages                *connect.Client[v1.ListMessagesRequest, v1.ListMessagesResponse]
 	listChanges                 *connect.Client[v1.ListChangesRequest, v1.ListChangesResponse]
 	searchMessages              *connect.Client[v1.SearchMessagesRequest, v1.SearchMessagesResponse]
@@ -1328,6 +1356,16 @@ func (c *chatServiceClient) SetEventResponse(ctx context.Context, req *connect.R
 // ListEvents calls stoop.chat.v1.ChatService.ListEvents.
 func (c *chatServiceClient) ListEvents(ctx context.Context, req *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error) {
 	return c.listEvents.CallUnary(ctx, req)
+}
+
+// UpdateEvent calls stoop.chat.v1.ChatService.UpdateEvent.
+func (c *chatServiceClient) UpdateEvent(ctx context.Context, req *connect.Request[v1.UpdateEventRequest]) (*connect.Response[v1.UpdateEventResponse], error) {
+	return c.updateEvent.CallUnary(ctx, req)
+}
+
+// CancelEvent calls stoop.chat.v1.ChatService.CancelEvent.
+func (c *chatServiceClient) CancelEvent(ctx context.Context, req *connect.Request[v1.CancelEventRequest]) (*connect.Response[v1.CancelEventResponse], error) {
+	return c.cancelEvent.CallUnary(ctx, req)
 }
 
 // ListMessages calls stoop.chat.v1.ChatService.ListMessages.
@@ -1616,6 +1654,16 @@ type ChatServiceHandler interface {
 	// now and not cancelled, in the channels the caller can read, earliest
 	// start first, at most 100.
 	ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error)
+	// UpdateEvent changes an event's title, details, times and place.
+	// Only its creator may, where they may still write, and only until it
+	// has ended or been cancelled. A changed time or place posts one line
+	// in the channel and alerts everyone going; the card goes out as
+	// message_updated.
+	UpdateEvent(context.Context, *connect.Request[v1.UpdateEventRequest]) (*connect.Response[v1.UpdateEventResponse], error)
+	// CancelEvent cancels an event that has not ended: its creator may, or
+	// someone with messages.moderate. The card stays, marked cancelled; a
+	// line is posted in the channel and everyone going is alerted.
+	CancelEvent(context.Context, *connect.Request[v1.CancelEventRequest]) (*connect.Response[v1.CancelEventResponse], error)
 	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
 	// ListChanges catches a channel up from a log position: every row with
 	// a higher seq, tombstones and thread replies included. Same access as
@@ -2056,6 +2104,18 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(chatServiceMethods.ByName("ListEvents")),
 		connect.WithHandlerOptions(opts...),
 	)
+	chatServiceUpdateEventHandler := connect.NewUnaryHandler(
+		ChatServiceUpdateEventProcedure,
+		svc.UpdateEvent,
+		connect.WithSchema(chatServiceMethods.ByName("UpdateEvent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chatServiceCancelEventHandler := connect.NewUnaryHandler(
+		ChatServiceCancelEventProcedure,
+		svc.CancelEvent,
+		connect.WithSchema(chatServiceMethods.ByName("CancelEvent")),
+		connect.WithHandlerOptions(opts...),
+	)
 	chatServiceListMessagesHandler := connect.NewUnaryHandler(
 		ChatServiceListMessagesProcedure,
 		svc.ListMessages,
@@ -2306,6 +2366,10 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 			chatServiceSetEventResponseHandler.ServeHTTP(w, r)
 		case ChatServiceListEventsProcedure:
 			chatServiceListEventsHandler.ServeHTTP(w, r)
+		case ChatServiceUpdateEventProcedure:
+			chatServiceUpdateEventHandler.ServeHTTP(w, r)
+		case ChatServiceCancelEventProcedure:
+			chatServiceCancelEventHandler.ServeHTTP(w, r)
 		case ChatServiceListMessagesProcedure:
 			chatServiceListMessagesHandler.ServeHTTP(w, r)
 		case ChatServiceListChangesProcedure:
@@ -2569,6 +2633,14 @@ func (UnimplementedChatServiceHandler) SetEventResponse(context.Context, *connec
 
 func (UnimplementedChatServiceHandler) ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.ListEvents is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) UpdateEvent(context.Context, *connect.Request[v1.UpdateEventRequest]) (*connect.Response[v1.UpdateEventResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.UpdateEvent is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) CancelEvent(context.Context, *connect.Request[v1.CancelEventRequest]) (*connect.Response[v1.CancelEventResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.CancelEvent is not implemented"))
 }
 
 func (UnimplementedChatServiceHandler) ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error) {

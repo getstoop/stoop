@@ -311,14 +311,16 @@ func (s *Service) DeleteChannel(ctx context.Context, req *connect.Request[chatv1
 	var cleared dbgen.Space
 	var wasDefault bool
 	var reports reportsChange
-	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
+	var cards []clearedCard
+	deleteIt := func(qtx *dbgen.Queries, eventChannels []string, retry bool) error {
 		// Who to tell is read before the delete takes a private channel's
 		// people list with it, and under the channel's lock, so someone
-		// added at the same moment is either on the list or refused.
-		if _, err := qtx.LockChannel(ctx, channel.ID); err != nil {
-			return apierr.NotFoundOr(err, "channel")
-		}
+		// added at the same moment is either on the list or refused. A
+		// voice room's events lose it under the same locks.
 		var err error
+		if cards, err = lockChannelForDelete(ctx, qtx, channel, eventChannels, retry); err != nil {
+			return err
+		}
 		if people, err = peopleWith(ctx, qtx, channel); err != nil {
 			return fmt.Errorf("list channel people: %w", err)
 		}
@@ -340,7 +342,23 @@ func (s *Service) DeleteChannel(ctx context.Context, req *connect.Request[chatv1
 			return fmt.Errorf("delete channel: %w", err)
 		}
 		return nil
-	})
+	}
+	for attempt := 1; ; attempt++ {
+		// The channels whose events name this room are read first, so the
+		// transaction can take their rows in order (lockChannelForDelete).
+		var eventChannels []string
+		if isVoice(channel) {
+			if eventChannels, err = s.q.ListEventChannelsUsingRoom(ctx, channel.ID); err != nil {
+				return nil, fmt.Errorf("list events' channels: %w", err)
+			}
+		}
+		err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
+			return deleteIt(qtx, eventChannels, attempt < roomDeleteAttempts)
+		})
+		if !errors.Is(err, errRoomEventsMoved) {
+			break
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -350,6 +368,7 @@ func (s *Service) DeleteChannel(ctx context.Context, req *connect.Request[chatv1
 			ChannelDeleted: &realtimev1.ChannelDeleted{SpaceId: spaceOf(channel), ChannelId: channel.ID},
 		},
 	}))
+	s.publishClearedCards(ctx, spaceOf(channel), cards)
 	if isVoice(channel) {
 		s.closeVoiceRooms(ctx, channel.ID)
 	}

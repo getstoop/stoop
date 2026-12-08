@@ -183,6 +183,16 @@ service ChatService {
   // now and not cancelled, in the channels the caller can read, earliest
   // start first, at most 100.
   rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {}
+  // UpdateEvent changes an event's title, details, times and place.
+  // Only its creator may, where they may still write, and only until it
+  // has ended or been cancelled. A changed time or place posts one line
+  // in the channel and alerts everyone going; the card goes out as
+  // message_updated.
+  rpc UpdateEvent(UpdateEventRequest) returns (UpdateEventResponse) {}
+  // CancelEvent cancels an event that has not ended: its creator may, or
+  // someone with messages.moderate. The card stays, marked cancelled; a
+  // line is posted in the channel and everyone going is alerted.
+  rpc CancelEvent(CancelEventRequest) returns (CancelEventResponse) {}
   rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse) {}
   // ListChanges catches a channel up from a log position: every row with
   // a higher seq, tombstones and thread replies included. Same access as
@@ -862,6 +872,40 @@ message SetEventResponseRequest {
 
 message SetEventResponseResponse {
   // The card as it stands after the answer, as message_updated carries it.
+  Message message = 1;
+}
+
+// UpdateEventRequest is the event as it should read afterwards: every
+// field is sent, changed or not, under CreateEventRequest's rules. A
+// request that changes nothing does nothing.
+message UpdateEventRequest {
+  // The event's card.
+  string message_id = 1;
+  string title = 2;
+  string details = 3;
+  // The event's own start while it is unchanged, which may have passed.
+  // A new start is after now, and is refused once the event has started.
+  google.protobuf.Timestamp starts_at = 4;
+  // Unset: the event has no end.
+  google.protobuf.Timestamp ends_at = 5;
+  // Required, with one kind set. Unset only on an event that has no
+  // place left because its voice room was deleted: it keeps none. A
+  // voice room the event already names is not checked again.
+  EventPlace place = 6;
+}
+
+message UpdateEventResponse {
+  // The card as it stands after the change, as message_updated carries it.
+  Message message = 1;
+}
+
+message CancelEventRequest {
+  // The event's card.
+  string message_id = 1;
+}
+
+message CancelEventResponse {
+  // The card as it stands after the cancel, as message_updated carries it.
   Message message = 1;
 }
 

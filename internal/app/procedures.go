@@ -200,6 +200,8 @@ var procedures = map[string]authctx.Rule{
 	chatv1connect.ChatServiceCreateEventProcedure:        needs(authctx.MessagesPost),
 	chatv1connect.ChatServiceSetEventResponseProcedure:   needs(authctx.MessagesPost),
 	chatv1connect.ChatServiceListEventsProcedure:         needs(authctx.MessagesRead),
+	chatv1connect.ChatServiceUpdateEventProcedure:        needs(authctx.MessagesPost),
+	chatv1connect.ChatServiceCancelEventProcedure:        needs(authctx.MessagesPost),
 	chatv1connect.ChatServiceEditMessageProcedure:        needs(authctx.MessagesPost, authctx.DMsPost),
 	chatv1connect.ChatServiceDeleteMessageProcedure:      needs(authctx.MessagesPost, authctx.DMsPost),
 	chatv1connect.ChatServiceDismissLinkPreviewProcedure: needs(authctx.MessagesPost, authctx.DMsPost),

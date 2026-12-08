@@ -2168,16 +2168,17 @@ quiet. "Event" already means a system message's event in the server
 code and `internal/events` is the bus, so the code says scheduled
 event: `internal/chat/scheduled_events.go` and the files beside it
 (`scheduled_event_create.go`, `scheduled_event_responses.go`,
-`scheduled_event_list.go`, `scheduled_event_starts.go`),
+`scheduled_event_list.go`, `scheduled_event_starts.go`,
+`scheduled_event_update.go`, `scheduled_event_cancel.go`,
+`scheduled_event_changes.go`, `scheduled_event_rooms.go`),
 `queries/chat/scheduled_events.sql` and
 `scheduled_event_responses.sql`.
 
-Built: the server side of creating an event, answering it and listing a
-space's events, with the card read, pinned, searched, reported and
-deleted over the API, and the line and notices at its start. Not built
-yet: editing and cancelling, and the card, form and Events page on web
-and mobile. The change line is defined, with its wire shape and
-wording, and nothing writes it. Until an app draws the
+Built: the server side of creating an event, answering it, editing it,
+cancelling it and listing a space's events, with the card read, pinned,
+searched, reported and deleted over the API, and the line and notices
+at its start. Not built yet: the card, form and Events page on web and
+mobile. Until an app draws the
 card, web and mobile show it and both lines as system lines
 (`systemLine`), and a build from before this shows "Update Stoop to see
 this message."
@@ -2196,8 +2197,8 @@ this message."
 - **The place** is at most one of a voice channel of the same space
   (`voice_channel_id`), an in-person place as text (`address`) and a web
   link (`link`); a check holds that. Creating an event needs exactly
-  one. It is none once the voice room is deleted (the foreign key clears
-  it). On the wire it is `EventPlace`, a `oneof`; a voice room is sent
+  one. It is none once the voice room is deleted (below). On the wire it
+  is `EventPlace`, a `oneof`; a voice room is sent
   as its id alone, so a reader who cannot see the room is not told its
   name.
 - **The live window** is from the start to the end, or to one hour
@@ -2327,6 +2328,53 @@ this message."
   who has blocked the creator gets no item, no push and no count
   (`notify`, `CountAlerts`), which is accepted. Someone who answered
   and has since left the channel or the space is not named.
+- **Editing** (`UpdateEvent`). Only the creator edits, where they may
+  still write (`writableChannel`; a moderator is `PermissionDenied`
+  like anyone else), and only while the event is not cancelled and not
+  over (`FailedPrecondition`). The request is the whole event as it
+  should read afterwards, every field but the channel, checked as
+  `CreateEvent` checks it and refused on the same fields, with two
+  allowances (`editedEvent`). A start that is not being moved may have
+  passed, so an event that is happening can still have its title,
+  details, end and place changed; a start that is being moved must be
+  after now, and is refused once the event's own start has come
+  (`FailedPrecondition` on `starts_at`). And an event whose voice room
+  was deleted may go on having no place. A voice room is checked
+  (`eventRoom`) only when the edit chooses it, not while it is kept.
+  One transaction takes the channel rows (below), stamps the card,
+  reads the card and the event again and judges the edit a second time
+  on the rows it holds. An edit that changes nothing returns
+  `errUnchanged`, so nothing is written, no seq is spent and nothing is
+  published. Otherwise the title is written to the card's `content` by
+  a query that leaves `edited_at` alone (`SetEventTitle`: the card is
+  not an edited message), the event row is written and `revision` goes
+  up by one. `started_at` is not touched: a start only moves while it
+  is still null, so the start job reads the new time. Answers are kept.
+  The card goes out whole as `message_updated` at the seq the edit
+  took.
+- **The change line.** An edit that changes the start, the end or the
+  place posts exactly one `event_changed` row by the creator, after the
+  card's stamp: the title, `time_changed` with the new start and end,
+  `place_changed` with the new place, both when one edit changed both.
+  A changed title or details posts none. Everyone who is Going and may
+  read the channel now (`ListEventGoers`, read under the channel lock),
+  except whoever made the change, is written to `message_mentions` for
+  the line, and after the commit `recordMentions` gives each of them
+  what a mention gives: an Activity item, the badge and a push, with
+  the preview "Event changed: " and the title, less anyone who blocked
+  the line's author. The line marks the channel unread like any row
+  that is not quiet, and its author's read marker moves to it
+  (`postEventChange`, `publishEventChange`).
+- **Cancelling** (`CancelEvent`). The creator cancels, or someone with
+  `messages.moderate`, gated as `ClosePoll` is, and either only where
+  they may still write. An event that is over, or cancelled already, is
+  `FailedPrecondition`; one that is happening can be cancelled. One
+  transaction locks the channel, reads the card and the event again,
+  sets `cancelled_at` and `cancelled_by`, raises `revision`, stamps the
+  card and posts a change line marked `cancelled` by the canceller,
+  with the same mentions and the preview "Event cancelled: ". The card
+  stays and goes out as `message_updated`; a cancelled event takes no
+  answer and no edit and leaves `ListEvents`.
 - **The two lines.** A start line (`eventStarted`) stores the title and
   the place as they were; a change line (`eventChanged`) stores the
   title, whether it is a cancel, whether the time and whether the place
@@ -2335,12 +2383,36 @@ this message."
   refuses either about anything but a live card (`checkAbout`). A line
   is a snapshot, so it draws with no read of the card.
 - **Deleting.** A card is deleted through `DeleteMessage`, by its
-  creator or with `messages.moderate`, and takes the event, its answers
+  creator or with `messages.moderate`. Its creator is refused while the
+  event is upcoming or happening (`FailedPrecondition`,
+  `eventCardDeletable`): they cancel it instead, which tells the people
+  going. Once it is cancelled or over they delete it like any message.
+  Someone with `messages.moderate` is never refused, the creator
+  included when they hold it. A delete takes the event, its answers
   (`TombstoneMessage` deletes the `scheduled_events` row, and the
   answers cascade from it), its pin and every row about it: its pin
   rows, its start line and its change lines (`kindsGoneWithMessage`),
   tombstoned in the same transaction as a poll's closing row is. Nobody
-  is notified. Deleting the channel cascades through both tables.
+  is notified. Deleting the event's channel cascades through both
+  tables, and nobody is notified of that either.
+- **A deleted voice room.** `DeleteChannel` on a voice channel leaves
+  the events that named it with no place and tells nobody. It reads
+  which channels hold such events, and its transaction locks those
+  channels and the room in id order, clears `voice_channel_id` on each
+  event (`ClearEventRoom`), stamps each card with its own channel's
+  next seq and deletes the room (`lockChannelForDelete`). After the
+  commit each card goes out as `message_updated` to its own channel.
+  `revision` does not change. An event that came to name the room in a
+  channel the delete had not locked starts the delete over, up to three
+  times; after that the foreign key (`ON DELETE SET NULL`) clears it
+  with no stamp, and a client sees it on its next load.
+- **Lock order.** `CreateEvent` and `UpdateEvent` with a voice room hold
+  two channel rows: the event's channel, and the room `FOR KEY SHARE`,
+  which is what the foreign key would take when the event row is
+  written. They take them in id order (`lockEventChannels`), as the
+  room's delete takes its rows, so neither holds one row while waiting
+  on another the other holds (`seq.go`). A write that reaches a room
+  after its delete is `NotFound` on `place.voice_channel_id`.
 - **Retention.** The [retention sweep](#message-retention) leaves the
   card of an event that is not over, however long ago it was posted
   (`ListExpiredMessages` and `CountExpiredMessages`), and takes it with

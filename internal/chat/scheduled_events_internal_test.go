@@ -470,8 +470,7 @@ func TestEventLines(t *testing.T) {
 }
 
 // A card takes what a poll takes, a pin and a delete, and refuses the
-// rest by saying it is an event. In this version its creator deletes it
-// at any time.
+// rest by saying it is an event.
 func TestEventCardGuards(t *testing.T) {
 	fixture := newSystemRows(t)
 	card := fixture.event(fixture.ada, &chatv1.CreateEventRequest{})
@@ -489,7 +488,8 @@ func TestEventCardGuards(t *testing.T) {
 }
 
 // Deleting a card takes the event, its answers, its pin and the lines
-// about it, and tells the channel of each row that went.
+// about it, and tells the channel of each row that went. Its creator
+// deletes it once it is cancelled (scheduled_event_cancel_internal_test.go).
 func TestDeletingAnEventCard(t *testing.T) {
 	fixture := newSystemRows(t)
 	card := fixture.event(fixture.cat, &chatv1.CreateEventRequest{})
@@ -505,9 +505,10 @@ func TestDeletingAnEventCard(t *testing.T) {
 	if err := fixture.remove(fixture.bea, card.Id); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("another member deleting a card: err = %v, want PermissionDenied", err)
 	}
+	fixture.setEvent(card.Id, "cancelled_at = now()")
 	space := fixture.subscribeSpace()
 	if err := fixture.remove(fixture.cat, card.Id); err != nil {
-		t.Fatalf("its creator deleting a card: %v", err)
+		t.Fatalf("its creator deleting a cancelled card: %v", err)
 	}
 	if events, responses := fixture.eventRows(card.Id); events != 0 || responses != 0 {
 		t.Errorf("after the delete: %d event rows and %d answers, want none", events, responses)

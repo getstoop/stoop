@@ -64,3 +64,33 @@ UPDATE scheduled_events SET started_at = sqlc.arg(now)::timestamptz
 WHERE message_id = sqlc.arg(message_id)::uuid AND starts_at <= sqlc.arg(now)::timestamptz
   AND started_at IS NULL AND cancelled_at IS NULL
 RETURNING *;
+
+-- UpdateScheduledEvent writes an edit and counts it. started_at is left
+-- alone: a start only moves before it is reached, when it is still null,
+-- so the start job reads the new time.
+-- name: UpdateScheduledEvent :exec
+UPDATE scheduled_events
+SET details = sqlc.arg(details), starts_at = sqlc.arg(starts_at), ends_at = sqlc.narg(ends_at),
+    voice_channel_id = sqlc.narg(voice_channel_id), address = sqlc.arg(address), link = sqlc.arg(link),
+    revision = revision + 1
+WHERE message_id = sqlc.arg(message_id)::uuid;
+
+-- CancelScheduledEvent marks an event cancelled and counts it; no row
+-- when it was cancelled already.
+-- name: CancelScheduledEvent :execrows
+UPDATE scheduled_events
+SET cancelled_at = sqlc.arg(cancelled_at), cancelled_by = sqlc.arg(cancelled_by)::uuid, revision = revision + 1
+WHERE message_id = sqlc.arg(message_id)::uuid AND cancelled_at IS NULL;
+
+-- ListEventChannelsUsingRoom is the channels whose events name a voice
+-- room: the rows a delete of that room locks with it.
+-- name: ListEventChannelsUsingRoom :many
+SELECT DISTINCT channel_id FROM scheduled_events
+WHERE voice_channel_id = sqlc.arg(voice_channel_id)::uuid;
+
+-- ClearEventRoom takes a voice room off the events that name it in the
+-- given channels and returns their cards.
+-- name: ClearEventRoom :many
+UPDATE scheduled_events SET voice_channel_id = NULL
+WHERE voice_channel_id = sqlc.arg(voice_channel_id)::uuid AND channel_id = ANY(sqlc.arg(channel_ids)::uuid[])
+RETURNING message_id, channel_id;

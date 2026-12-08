@@ -33,7 +33,7 @@ describe("withOwnDelete", () => {
     expect(next.rows.get("m1")?.deleted).toBe(false);
   });
 
-  it("takes a deleted event's start line with it", () => {
+  it("takes a deleted event's start line and change lines with it", () => {
     const card = create(MessageSchema, {
       id: "e1",
       seq: 5n,
@@ -55,12 +55,25 @@ describe("withOwnDelete", () => {
       event: { kind: { case: "eventStarted", value: { title: "Game night" } } },
       reference: { messageId: "e2", author: { id: "them" } },
     });
+    const change = (id: string, about: string) =>
+      create(MessageSchema, {
+        id,
+        seq: 8n,
+        event: { kind: { case: "eventChanged", value: { cancelled: true } } },
+        reference: { messageId: about, author: { id: "them" } },
+      });
     const log = {
-      rows: new Map([card, line, elsewhere].map((row) => [row.id, row])),
+      rows: new Map(
+        [card, line, elsewhere, change("c1", "e1"), change("c2", "e2")].map(
+          (row) => [row.id, row],
+        ),
+      ),
     } as unknown as ChannelLog;
     const next = withOwnDelete(log, "e1");
     expect(next.rows.get("e1")?.deleted).toBe(true);
     expect(next.rows.get("s1")).toMatchObject({ deleted: true, seq: 6n });
     expect(next.rows.get("s2")?.deleted).toBe(false);
+    expect(next.rows.get("c1")).toMatchObject({ deleted: true, seq: 8n });
+    expect(next.rows.get("c2")?.deleted).toBe(false);
   });
 });

@@ -133,7 +133,7 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		// space takes no public channel's row, so someone going can leave
 		// one after this read and still be named on the line; notify asks
 		// again who can read the channel, so they get no item or push.
-		if goers, err = qtx.ListEventGoers(ctx, due.MessageID); err != nil {
+		if goers, err = qtx.ListEventGoers(ctx, dbgen.ListEventGoersParams{MessageID: due.MessageID}); err != nil {
 			return fmt.Errorf("list people going: %w", err)
 		}
 		started := eventStarted{EventID: card.ID, Title: card.Content, Place: placeOf(stored)}

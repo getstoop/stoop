@@ -31,15 +31,22 @@ const listEventGoers = `-- name: ListEventGoers :many
 SELECT r.user_id FROM scheduled_event_responses r
 JOIN scheduled_events e ON e.message_id = r.message_id
 WHERE r.message_id = $1::uuid AND r.going
+  AND ($2::uuid IS NULL OR r.user_id <> $2::uuid)
   AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = e.channel_id AND cr.user_id = r.user_id)
 ORDER BY r.created_at, r.user_id
 `
 
+type ListEventGoersParams struct {
+	MessageID    string
+	ExceptUserID *string
+}
+
 // ListEventGoers is who is going to an event among the people who may
-// read its channel now, in the order they answered: who its start line
-// names.
-func (q *Queries) ListEventGoers(ctx context.Context, messageID string) ([]string, error) {
-	rows, err := q.db.Query(ctx, listEventGoers, messageID)
+// read its channel now, in the order they answered: the people its
+// start line names. With except_user_id it leaves that person out: a
+// change or a cancel tells everyone going but whoever made it.
+func (q *Queries) ListEventGoers(ctx context.Context, arg ListEventGoersParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listEventGoers, arg.MessageID, arg.ExceptUserID)
 	if err != nil {
 		return nil, err
 	}

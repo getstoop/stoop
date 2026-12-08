@@ -87,6 +87,12 @@ ON CONFLICT DO NOTHING;
 SELECT message_id, user_id FROM message_mentions
 WHERE message_id = ANY($1::uuid[]);
 
+-- SetEventTitle writes an event's title onto its card. It is not an
+-- edit of a message: edited_at stays unset.
+-- name: SetEventTitle :execrows
+UPDATE messages SET content = sqlc.arg(title)
+WHERE id = sqlc.arg(id)::uuid AND kind = 10 AND deleted_at IS NULL;
+
 -- UpdateMessageContent never writes onto a root kept as a placeholder: no
 -- row comes back, even when the placeholder landed after the caller's
 -- check.

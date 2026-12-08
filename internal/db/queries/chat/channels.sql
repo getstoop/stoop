@@ -70,6 +70,12 @@ SELECT id FROM channels WHERE id = $1 FOR UPDATE;
 -- name: LockChannelNoKey :one
 SELECT id FROM channels WHERE id = $1 FOR NO KEY UPDATE;
 
+-- LockChannelKeyShare holds a channel's row against a delete alone, as a
+-- foreign-key check on a row pointing at it does: an event takes its
+-- voice room this way, in id order with its own channel (seq.go).
+-- name: LockChannelKeyShare :one
+SELECT id FROM channels WHERE id = $1 FOR KEY SHARE;
+
 -- ShareChannel is LockChannel for a transaction that only reads the
 -- channel's messages but writes rows a writer there also takes (a read
 -- marker and its activity): it waits for the writers and they for it,

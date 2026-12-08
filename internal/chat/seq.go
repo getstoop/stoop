@@ -27,7 +27,10 @@ import (
 // the space (ReorderChannels). Two of them taking the same rows in
 // different orders would deadlock, and Postgres would fail one. The
 // retention sweep holds one channel per transaction and sorts its
-// channels too. Deleting a space is the exception: its cascade takes the
+// channels too. So does an event with a voice room: a write to the
+// event holds its channel and, FOR KEY SHARE, the room
+// (lockEventChannels), and a delete of the room holds it and every
+// channel whose events name it (lockChannelForDelete). Deleting a space is the exception: its cascade takes the
 // channels in whatever order it finds them.
 //
 // One row may come before the channel rows: a removal from a space
