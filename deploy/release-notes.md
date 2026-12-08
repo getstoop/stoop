@@ -1,215 +1,133 @@
-Stoop 0.29.0
+Stoop 0.30.0
 
-Stoop 0.29.0 is still a beta: the API and schema may change between minor
-versions. It upgrades in place from 0.28.0 with no migration, so
-`stoop upgrade rollback` takes it back with nothing to undo. The server's
-own code is unchanged from 0.28.0: this release is the web app the server
-carries, and documentation. All of it is in voice rooms.
+Changes since 0.29.0:
 
-**What's in it.**
-
-- **A voice room's chat is in the side panel on web.** On a wide screen
-  the stage now fills the room's pane and the chat sits on the right,
-  in the panel threads and profiles use.
-  - Joining the room opens the chat. The stage bar's chat button hides
-    and shows it, and a browser remembers that you hid it.
-  - A thread opened from the chat takes the panel; closing the thread
-    brings the chat back.
-  - Leaving the room closes it.
-  - On a phone the chat stays under the stage, with the drag handle
-    between them, as before.
-- **Choose where the call plays.** The volume button's panel now opens
-  with an Output section above the slider, listing your speakers and
-  headphones. Picking one moves the call and the join and leave sounds
-  to it at once.
-  - This is in the desktop app and in Chromium browsers (Chrome, Edge,
-    Brave). Safari and Firefox give a page no way to move a call's
-    sound, so there the panel has no Output section.
-  - The choice lasts for the call: the next one starts on the system's
-    default output, as the microphone does.
-  - Clips and notification sounds stay on the system's default.
-- **Pick a microphone or camera from the stage.** The camera and
-  microphone buttons each have a caret beside them that opens a menu of
-  devices, in the stage's bar and in the sidebar's voice bar alike. The
-  menus replace the two device rows the sidebar used to carry.
-  - Each device has its name, tidied of the browser's prefixes and USB
-    ids, and where it can be told a note: "Built in", "USB",
-    "Bluetooth", "Continuity", "Virtual camera", "System default".
-  - **The microphone menu tests the microphone.** Under the list is an
-    input level meter that reads "Listening…" and then "Picking you up"
-    as you speak. While you are muted it listens to the chosen
-    microphone on its own, and says so: nothing it hears reaches the
-    room or your speakers.
-  - **The camera menu shows a preview** of the chosen camera, labelled
-    "Preview · only you see this". With your camera off, the preview
-    turns the camera on for the menu alone and off again when the menu
-    closes; nobody else sees it. A camera picked while yours is off is
-    the one used when you next turn it on.
-  - Picking a device leaves the menu open, so the meter or the preview
-    can show it working. A click outside, Escape or the caret closes
-    it.
-  - A headset plugged in during a call appears in the lists without
-    reconnecting.
-- **Screen share modes: Detail and Motion.** A share is now tuned for
-  what it shows.
-  - **Detail**, for documents, code, slides and websites: up to 1440p
-    at 15 frames a second, and short of bandwidth it drops frames to
-    keep text sharp. This is what every share was in 0.28.0.
-  - **Motion**, for games and video: up to 1080p at 30 frames a second,
-    and short of bandwidth it softens the picture to keep it moving.
-  - **The mode is chosen in the desktop app's screen picker**, under
-    "What are you sharing?", from Stoop Desktop 0.8.0. A browser, and
-    an older desktop app, always shares in Detail: the web app has no
-    control for it.
-  - The mode holds for the share it was chosen for; stop and share
-    again to change it. It is the sharer's choice alone, and nothing
-    changes for the people watching.
-- **The voice controls are rearranged.** Both bars now run camera,
-  microphone, share, deafen, volume.
-  - **The stage's bar** is narrower, groups its buttons by spacing in
-    place of lines, and keeps one divider, before the hang-up. Hovering
-    a button, or either half of a button and its caret, lights a
-    rounded capsule.
-  - **The sidebar's voice bar** is one row of tiles under your name and
-    Disconnect, shorter than it was. The microphone tile carries
-    your level along its bottom edge, in place of the meter the
-    microphone row had, and turns amber with a hint in its tooltip
-    while your microphone has been quiet. The carets' tooltips name the
-    device in use.
-
-**For operators.**
-
-- **No migration and no contract migration.** The schema stays at 82 and
-  the floor at 70.
-- **Rolling back to 0.28.0** needs nothing undone.
-- **A share in Motion can use a little more of your uplink.** Its
-  ceiling is 6 Mbps for each viewer, against Detail's 5 Mbps, so five
-  people watching a game can take up to 30 Mbps up from the server.
-  Only someone on Stoop Desktop 0.8.0 or newer can choose it. Behind
-  Cloudflare Tunnel that traffic goes through the relay.
-  `docs/self-hosting/voice.md` still gives Detail's numbers.
-- **Nothing new is asked of the server, LiveKit or the network.** The
-  output device and the share mode are choices made in the page; the
-  server, the protocol and what viewers receive are unchanged.
-- **No new environment variable or server setting.**
-- **The mobile app** is unchanged by this release.
-- **The desktop app** is not told to update by this release: the bridge
-  level the server publishes is unchanged. The page looks for the
-  picker's mode (bridge 8, Stoop Desktop 0.8.0) when a share starts,
-  and shares in Detail where it is not there. Everything else in this
-  release works in the desktop app people already have.
-- **No dependency moves** in the server or the web app.
-
-**API changes.** None.
-
-**Schema.** 82, unchanged; the floor stays at 70.
-
-**Pinned alongside this release:** LiveKit, Postgres and `cloudflared`
-are all unchanged from 0.28.0.
-
-**Known issues.** As 0.28.0's: deleting a message above the part of a
-channel you are reading shifts the view by its height; an audio
-attachment starts over if its row is scrolled far enough away to be
-removed from the page and then comes back; two quick jumps land on
-whichever the server answers first; a display name change reaches other
-people's open tabs on reload; with everything in a channel unread, the
-"New messages" line can move as older messages load; older pages of the
-Activity page do not refresh when items are read elsewhere, and in a
-narrow race an activity item coalesced just as it is read can come back
-unread; an Activity row on an older page whose message is deleted while
-the inbox is open stays until the inbox is reopened; the welcome editor
-cannot stop typing at the 4,000-character limit, so its counter turns
-red past it and Save is refused; after a block or unblock made in one
-tab, the badges in another open tab can stay as they were until that tab
-is reloaded; when the retention sweep removes a pinned message, an open
-tab keeps showing its pin line's excerpt until it is reloaded; taking
-someone out of a space can fail with an error when it collides with
-another change to the same channels at the same moment (trying again
-works), and a ban that fails this way leaves the person banned but still
-a member until the ban is made again; the times the reminder form shows
-beside its choices come from the device's clock, so on a device whose
-clock is wrong they differ from the time the server sets, which the
-notice then shows; a reminder that is dropped at its time tells nobody,
-the person who set it included; a reminder left waiting by someone who
-has gone still counts toward their 50 until its time passes; on mobile,
-if the device's time zone changes while the app is open, Find a time can
-post a time on the wrong day and name the zone with the wrong offset
-until the app is restarted; on web, a time typed inside the hour a clock
-change skips is moved an hour later without a message; on mobile, the
-last line of the Find a time form's zone note stays dimmed at the end of
-its scroll; a clip a device cannot play is shown as a download card, and
-which devices play which clips has not been checked everywhere (a camera
-clip from an Android phone can be HEVC, which some browsers do not
-play); a voice clip stops playing when its row is scrolled far enough
-away to be removed from the page; a camera clip closed from its review
-is discarded without a question; a portrait video sits in a wide frame;
-on Android, Camera in the attach sheet takes a photo only, and video is
-the message box's camera button; the alert for a reminder names the
-person who set it as its sender, in your own notes too, and your own Do
-not disturb or mute silences it; the web plus menu has no arrow-key
-movement; the Aa choice reaches other open tabs on reload; an image
-uploaded before the server measured sizes still grows its row as it
-loads; a server icon or description changed by an admin reaches other
-people's open apps when they next reconnect or come back to the window,
-not at once; removing the icon within moments of uploading one can bring
-the uploaded one back, and Remove again clears it; in a narrow race
-between two admins changing the icon at the same moment the server can
-name an icon that does not load, shown as the letter until the icon is
-set again; an upload in parts does not carry on after the page is
-reloaded or the app restarted, and starts over; on mobile, a file over
-the cap shows a chip whose reason can be cut short ("Too big — 500…");
-the mobile app has no switch for making a new channel an announcement
-channel; on web, a space's unread dot can stay after its channel is
-read, when the list of spaces was being fetched at that moment, until
-the list is next fetched; an alert can stay on a conversation or channel
-you have just read, when the read is handled before the alert arrives;
-someone with your profile open keeps seeing your local time after you
-turn it off until their app next fetches the profile; the mobile app
-does not report its time zone and has no switch for local time; a
-private voice room cannot be left from mobile; a thread whose first
-message is already deleted cannot be deleted from mobile; after leaving
-or being removed from a private channel and being added back, an unread
-mention badges with no Activity entry; in a channel you have never
-opened, old reminders ring once as you scroll to them; on mobile, Jump
-to latest can flicker images and stop a voice clip that is playing; on
-mobile, a row that grows after a jump lands on it, such as by a late
-link preview, is not placed again; on mobile, leaving a channel on
-another device does not clear this device's notifications for it; on
-Android, Back and a tap outside do not close the Block and Leave
-confirmations, and TalkBack can reach the messages behind an open title
-menu; on mobile, a channel link in a reminder cannot be opened with a
-screen reader; a server restart forgets which devices were in use until
-they next report; on mobile, closing a full-screen share while the phone
-is held sideways shows the room turning upright for a moment; on mobile,
-a camera drawn across the width of the phone can be received at 1080p,
-which is heavy on mobile data; two screens shared at once have not been
-tried on a phone; on mobile, blocking someone from a Members list leaves
-the notifications already delivered from them in the tray; on web,
-setup's voice step still draws its status its own way, not as the new
-status line. Newly listed: on web, the call's output cannot be chosen in
-Safari or Firefox, which give a page no way to move it, and the choice
-is not kept from one call to the next; clips and notification sounds
-stay on the system's default output whatever the call plays through; the
-microphone menu's level test while muted has not been checked in Safari
-on an iPhone, where opening the microphone a second time may quiet the
-call's own; in a narrow window with the chat panel open, the stage's bar
-can be wider than the stage; switching the output has been checked by
-ear on few devices, and Motion's frame rate and size have not been
-measured on every platform.
-Report problems in [GitHub issues](https://github.com/getstoop/stoop/issues);
-security problems go through
-[private reporting](https://github.com/getstoop/stoop/security/advisories/new).
-
-Changes since 0.28.0:
-
-- Move a voice room's chat into the side panel (60add641)
-- Choose the call's output device, and switch devices from the stage (20ef9979)
-- Screen share modes: Detail and Motion (STOOP-608) (2ab4394e)
-- Pick devices from carets on the stage bar (199d5ad8)
-- STOOP-608: the desktop picker chooses the share mode; browsers share in Detail (59e338d7)
-- Device menus with a mic level test and a camera preview (41696d4f)
-- Sidebar voice bar: one row of tiles with device carets (f6a96e8f)
-- Voice controls: mic beside the camera; centre each stage pair (9aa617e1)
-- Stage bar: capsule hover washes, one capsule per pair (628091c7)
-- Stage bar: one divider, before the hang-up (5891866c)
-- Stage bar: tighter, even spacing (c959aedf)
+- STOOP-617 Reports 1: tables and RPCs for reporting a message (1fadc6d9)
+- STOOP-617 Reports: fixes from review (8e9f5943)
+- STOOP-617 Reports: the message as it is now needs messages.read (77abf1e6)
+- STOOP-618 Reports 2: open count, ReportsChanged event and sweeps (8a463574)
+- STOOP-618 Reports 2: fixes from review (a521e057)
+- STOOP-619 Reports 3: report a message on web (11dc75ae)
+- STOOP-619 Reports 3: review fixes for the report dialog (fa89a4fe)
+- STOOPMOBIL-115 Reports 5: report a message on mobile (dc567718)
+- STOOPMOBIL-115 Reports 5: fixes from review (dd65868a)
+- STOOP-619 Reports 3: author as the row shows them, refusal coverage (b9c5581d)
+- STOOP-620 Reports 4: the reports queue in Space settings on web (30cbd48b)
+- STOOP-628: record the terms version an account accepted (2324b2de)
+- STOOP-620 Reports 4: fixes from review (9255c57d)
+- STOOP-621 Reports 6: notify moderators through Activity and push (3c178a75)
+- STOOP-628: AcceptTerms needs profile.manage (346ef8ce)
+- STOOP-626: server contact setting, signed-in read, and the new-account rule (48ce542b)
+- STOOP-621 Reports 6: fixes from review (5afdd5bb)
+- STOOP-620 Reports 4: fixes from the Copilot review (36efbaac)
+- STOOP-626: first account survives an unreadable contact; refuse a port no browser opens (a0e625e0)
+- STOOP-629: web terms gate and the Terms entry in account settings (e8d9b1eb)
+- STOOP-629: review fixes for the terms gate (c0b74717)
+- STOOP-627: web contact field, setup step and About this server (07c93a0f)
+- STOOP-621 Reports 6: fixes from the Copilot review (b7870424)
+- STOOP-627: review fixes for the contact field and step (9e57e7f8)
+- STOOP-629: the account tab lists in two specs gain Terms (b585a917)
+- STOOP-627: cancel a contact read still out before the setup step writes (c412a18a)
+- STOOPMOBIL-116 Reports 7: Reports screen for moderators on mobile (ce04358f)
+- STOOPMOBIL-119: terms gate for a server after sign-in (be0c2399)
+- STOOPMOBIL-119: review fixes for the terms gate (4e11de7b)
+- STOOPMOBIL-120: Server info from a server row, and the no-contact refusal (1755cef5)
+- STOOPMOBIL-116 Reports 7: fixes from the Copilot review (4ac12da9)
+- STOOPMOBIL-120: open Server info once the menu's sheet has gone (ef8ba55a)
+- STOOPMOBIL-119: the Ready re-ask reads the gate as last set (cae8cb17)
+- STOOP-627: badge a missing contact for the admin, notice above the row (ee2c7328)
+- STOOP-627: the contact badge asks the permission even with the contact cached (fc173a27)
+- STOOP-627: no Back on the setup contact step while it saves (bcce9e85)
+- STOOP-627: the missing-contact marks wear the mention badge (27be6d7c)
+- STOOP-627: the no-contact notice is filled with the warning colour (cd8271ab)
+- STOOP-627: a kit banner for the no-contact warning (812606b8)
+- STOOP-627: the no-contact notice is a danger callout, not a banner (7c5c0b03)
+- STOOP-627: a kit Banner that takes an icon, for the no-contact notice (dbeab8c8)
+- STOOP-627: the New invite dialog says when the server has no contact (826cffbc)
+- STOOP-627: the no-contact banner moves to the Invites page (61bb7a27)
+- STOOP-627: spec for the Invites page without a contact (d2d9020e)
+- STOOP-627: docs for the Invites page without a contact (06547043)
+- STOOP-628: the terms migration is 00083 (38b948bc)
+- STOOP-629: the contact spec takes its accounts past the terms gate (80929736)
+- STOOP-617: the reports migration becomes 00084 (c3c1a6a2)
+- STOOP-621: the report activity migration becomes 00085 (13f14df9)
+- STOOP-630: list the server's admins, reach them by direct message, drop the join rule (b7a54bf7)
+- STOOP-630: web.md no longer says the server refuses sign-ups for want of a contact (d3cb1664)
+- STOOP-631: About this server lists the admins; the contact UI is gone (3c080436)
+- STOOP-631: an ordered table shows no pager past 25 rows (9f6308a7)
+- STOOPMOBIL-121: Server info lists the server's admins, the contact is gone (8ab37b84)
+- STOOP-632: the contact setting and its read call are gone (b7ea60b0)
+- STOOP-632: contracts.md no longer says the status leaves out the contact (17cc2417)
+- Terms: problems on a server go to its listed admins (7073d9f7)
+- Drop the spec for the removed join rule (e8525e10)
+- Format the trimmed spec (9d6cb742)
+- STOOP-634 Offer a block after a report is sent, on web (ebd8ce43)
+- STOOPMOBIL-94: Blocked people on mobile, from a held block list (68b1295d)
+- STOOP-633: blocked people's messages are placeholders on web (d3b1ab93)
+- Blocked people: say an ended sign-in, not a server out of reach (b7cd6a38)
+- STOOP-633: the typing line waits for the block list too (8cae0ba6)
+- STOOP-634 Report a blocked author from the opened row; keep focus after a block (50013793)
+- STOOPMOBIL-123: Offer a block after a report is sent, on mobile (2eb4dcaa)
+- STOOPMOBIL-122: blocked people's messages are placeholders on mobile (e25055b8)
+- STOOPMOBIL-122: a hold on a placeholder opens nothing (fe15af4e)
+- Terms 3: replace the placeholder terms with adapted text (STOOP-635) (b156e04f)
+- Terms: the last section names the getstoop contact page (e448fbe1)
+- Web: About this server says who publishes the app and links their contact page (ca6ca921)
+- Mobile: an About screen with the getstoop contact, the terms and the version (9c7e2dd8)
+- Web: the publisher card says less (a395ac21)
+- Web: format the publisher card (0e23ac2a)
+- Mobile: Welcome scrolls when large text makes it taller than the screen (12419e5d)
+- Terms: section 1 speaks of this server only (3d410723)
+- Person reports: wire contract for reporting a person (2893da68)
+- Deactivating an account puts the person out of voice rooms (a83457cb)
+- Person reports: Activity kind for a person report (168c6922)
+- Person reports: shared rules and wording for reporting a person (09137aa8)
+- Mobile: the report sheet takes its words, send and block from its caller (8e95c06e)
+- Person reports: tables and queries (4dbbe81f)
+- Web: report a person from their profile (a036a5e2)
+- Deactivation eviction: one detached deadline over lookup and rooms (f83af0eb)
+- Web: Reports tab in Server admin for reports about people (06fe22af)
+- Person reports: push payload and web Activity row for a person report (a6e8e47c)
+- Mobile: report a person from their profile (2c4a7bef)
+- Mobile: Reports screen for server admins, from the You tab (715057c9)
+- Web: spec and docs for the admins' queue of reports about people (ae863a9f)
+- Person reports: keep the Connect library out of core (bc764e3b)
+- Person reports: report, list and resolve on the server (a46a9372)
+- wip: person report activity queries (b2455e0d)
+- Mobile: a person report's Activity row opens the server's Reports (b76c09a9)
+- Web: spec for reporting a person (459b4f3d)
+- Mobile: person report notifications open the server's Reports (ed116181)
+- Person reports: an Activity item for each server admin (981ed320)
+- Mobile: the profile's report sheet takes the menu's place; menu and block guards (6813a42b)
+- Deactivation: evict from voice even when revoking credentials fails (27c17d13)
+- Person reports: a closed case answers by how it closed (ed9a7b03)
+- Web: review fixes for the admins' queue of reports about people (079f7409)
+- Person reports: end-to-end test (a40cdb00)
+- Web: close the person report on navigation, pin core's codes, review fixes (5639ae19)
+- Person reports: architecture docs (05fa7e10)
+- Person reports: say which earlier cases a case counts (87995c3d)
+- Person reports: document the person report activity kind (fad5f4ef)
+- Person reports: longer names in the tests (0a31d8ca)
+- Mobile push: word a person report on iOS and Android (8ef90749)
+- Web: ReportFilings moves to components/ now that two features use it (e7352fb3)
+- Person reports: test that a deleted account takes its cases' activity items (d7021cae)
+- Person reports: a deactivation through a report always revokes (25e47de2)
+- Auth: one deactivation path for the Accounts page and reports (d1588b57)
+- Mobile: say a stale case's failure, and review fixes (ccae9e82)
+- Person reports: say how an older mobile app shows the item, and test more shapes (36662b61)
+- Person reports: the closed list runs newest closed first (d08fe02c)
+- Mobile: move a failure to the notice by the list shown (48772eb0)
+- Person reports: no pool starvation on resolve; deleted filings notify (e8937cfd)
+- Person reports: migration test names the constraint each refusal comes from (87f41d91)
+- Web: the closed list comes in closing order from the server (e929bdcf)
+- Core: wording for the report form's Also block checkbox (0870cc11)
+- Mobile: report sheets get an Also block checkbox in place of the Report sent step (ad9471d0)
+- Web: Also block checkbox in both report forms (b0370586)
+- Web: report block checkbox review fixes (2c0dc0be)
+- Mobile: report sheet review fixes (linger cancelled by unblock, announce, steady row) (ad52baeb)
+- Mobile: Also block is a dashed row that turns danger-coloured when ticked (46c84a7c)
+- Mobile: Also block row scrolls to show all of itself, flag follows the tick (10afd736)
+- Web: Also block row as a dashed row that turns danger when ticked (8ace5405)
+- Web: Also block row focus ring, alignment and hint (562518b6)
+- Web: space header action row and settings gear (ddfd5b2a)
+- Web: tooltip re-show is opt-in, and the menu's tip yields to the menu (f58282fa)
