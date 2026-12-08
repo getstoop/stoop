@@ -842,9 +842,7 @@ window" is what the view's range holds.
   each", "Nobody voted"), with View to the poll while it is there; its
   wording is `systemLine`'s, shared with mobile. A delivered reminder
   has a row of its own (Reminders, below), and so does an event's card
-  (Events, below). The two lines about an
-  [event](messaging.md#events) are system rows with a calendar glyph
-  ("is starting", "changed the time of", "cancelled").
+  (Events, below), and so do the lines about one.
 - **Polls** ([messaging.md](messaging.md#polls)) are a system message on
   the wire but a card on screen: `pollOf` in `core/polls.ts` picks them
   out before `isSystemRow` would, and `MessageList/PollRow/` draws one
@@ -1010,6 +1008,34 @@ above the actions. On the
   shown in brief (a pin, a search result, a linked message's card, the
   report form) it is "Event:" and the title with the calendar
   (`components/EventPreview.tsx`).
+
+  The lines about an event, its start (kind 11) and a change or a
+  cancel (kind 12), are an item of their own (`eventLine`) drawn by
+  `MessageList/EventLineRow.tsx` (`.event-note-*`) at a delivered reminder's size, with
+  the reminder row's metrics (`styles/event-lines.css`): a calendar with
+  a tick in the accent in the avatar column, "Event starting", or
+  "Event changed" or "Event cancelled" by whoever did it (their card on
+  a click), and the time on the head line; under it at a message's size
+  the title in bold and then where it is ("in **Lounge**" for a room
+  the reader can see, the address, or the link as the card shows it), or
+  what it is now ("is now Sat Dec 12 at 8:00 PM to 10:00 PM"), or for a
+  cancel the title alone; then View event, the in-list jump to the card
+  while there is one. The words are `core/eventLines.ts`, shared with
+  mobile. A start line in a voice room the reader can join has
+  "Join {room}" before View event, doing what the card's Join does,
+  only while the event is happening (`startLineLive`, against the minute
+  clock): the card decides when the view holds it; otherwise the start
+  and end the line itself carries (an hour with no end), as every change
+  line posted after it in the view leaves them, oldest first: a cancel
+  or a new place ends it, the last new time is the window. A line from
+  before those times were recorded, or whose card is gone, has none. A
+  jump to an old range that holds neither the card nor a later cancel
+  or move can show a Join that is no longer true; it opens only a room
+  the reader can already see, so it is left as it is. A link or in-person event has no
+  button on the line. These rows take no reaction, reply, edit or quote;
+  a moderator's Delete is a system row's. A pin, a search result, a
+  linked card and Activity keep the one-line wording ("Event starting:
+  Movie night").
 
   The card's toolbar (`EventRow/EventActions.tsx`) follows
   `eventPermissions` in `core/scheduledEvents.ts` (shared with mobile):

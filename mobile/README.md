@@ -2022,7 +2022,16 @@ comes back is merged as a send's answer, and a change line, when the
 time or place changed, arrives as a message); a save that changes
 nothing just closes (`sameEvent`). An event by someone the reader blocked is a
 placeholder as their poll is (`core/blocks`); its start and change
-lines stay system rows. An answer's `message_updated` does not mark the
+lines stay shown. Those lines are rows of their own (`EventLineRow`,
+`eventLine` in `core/grouping`), drawn at a delivered reminder's size
+in the words `core/eventLines` gives both apps: a calendar in the
+accent, "Event starting", "Event changed by Ana" or "Event cancelled by
+Ana" and the time, then the title with where it is or what it is now,
+and View event, which goes to the card. A start line in a voice room
+the reader can join has Join under it while the event is happening
+(`startLineLive`: the card when the screen holds it, else the line's own
+times as the change lines posted after it leave them), which opens the room as the card's
+Join does. A long press is a system row's: Delete, for a moderator. An answer's `message_updated` does not mark the
 conversations, channels or alerts lists stale, and a pin's row and a
 search result show the card as its preview line, "Event: " and the
 title, after the same calendar with a tick.

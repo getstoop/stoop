@@ -2,6 +2,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import { type BlockedIds, blockView } from "./blocks";
 import { dayLabel, sameDay } from "./dates";
+import { isEventLine } from "./eventLines";
 import { isPollRow } from "./polls";
 import { isReminderRow } from "./reminders";
 import { isEventCard } from "./scheduledEvents";
@@ -71,8 +72,8 @@ export const continues = (
   ) <= GROUP_WINDOW_MS;
 
 // A channel's rows for a list, oldest first: each message (a poll, an
-// event's card, a delivered reminder and any other system message are
-// rows of their own kinds, and none continues or is continued), a day line above the first of each
+// event's card and its lines, a delivered reminder and any other system
+// message are rows of their own kinds, and none continues or is continued), a day line above the first of each
 // day, and the "New" line above the first message after the read marker
 // as it was on opening (null for no "New" line). The
 // mobile app's channel screen draws these; web's list has a form of its
@@ -96,6 +97,8 @@ export type GroupedRow =
     }
   | { kind: "poll"; key: string; message: Message; opened?: true }
   | { kind: "scheduledEvent"; key: string; message: Message; opened?: true }
+  // An event's start, change or cancel line, at a reminder's size.
+  | { kind: "eventLine"; key: string; message: Message }
   | { kind: "reminder"; key: string; message: Message; opened?: true }
   | { kind: "system"; key: string; message: Message }
   | { kind: "blocked"; key: string; message: Message }
@@ -127,6 +130,8 @@ function messageRow(
       return { kind: "scheduledEvent", key: message.id, message, ...mark };
     if (isReminderRow(message))
       return { kind: "reminder", key: message.id, message, ...mark };
+    if (isEventLine(message))
+      return { kind: "eventLine", key: message.id, message };
     if (isSystemRow(message))
       return { kind: "system", key: message.id, message };
   }

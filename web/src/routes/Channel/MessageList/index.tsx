@@ -41,6 +41,7 @@ import { EditEvent } from "../../../components/EventForm/EditEvent";
 import { GroupCard } from "../../../components/GroupCard";
 import { UserCard } from "../../../components/UserCard";
 import { blockView, isHidden } from "../../../core/blocks";
+import { eventNews } from "../../../core/eventLines";
 import { firstNewMessageId } from "../../../core/grouping";
 import { mentionMembers } from "../../../core/mentions";
 import {
@@ -56,6 +57,7 @@ import { openSidePanel, useSidePanelStore } from "../../../stores/sidePanel";
 import { MessageRow } from "../MessageRow";
 import { ReportMessageModal } from "../ReportMessageModal";
 import { BlockedRow } from "./BlockedRow";
+import { EventLineRow } from "./EventLineRow";
 import { EventRow } from "./EventRow";
 import {
   type Anchor,
@@ -219,6 +221,9 @@ export function MessageList({
       blocks.opened,
     ],
   );
+  // What decides whether a start line's Join shows: the card and the
+  // change lines, for each event the view holds.
+  const news = useMemo(() => eventNews(messages), [messages]);
   // For the handlers rows keep across renders, and the edge check.
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -969,6 +974,29 @@ export function MessageList({
                       onJumpTo={jumpTo}
                       unfolded={unfolded.has(item.message.id)}
                       onToggleFold={toggleFold}
+                    />
+                  );
+                case "eventLine":
+                  return (
+                    <EventLineRow
+                      key={item.key}
+                      message={item.message}
+                      {...position}
+                      measure={virtualizer.measureElement}
+                      spaceId={spaceId}
+                      members={membersById}
+                      news={
+                        item.message.reference &&
+                        news.get(item.message.reference.messageId)
+                      }
+                      canDelete={
+                        !!spaceForPerms && canDeleteAnyMessage(spaceForPerms)
+                      }
+                      withDay={!!threadRootId}
+                      rowIdPrefix={rowIdPrefix}
+                      onCard={rows.showCard}
+                      onDelete={rows.removeSystem}
+                      onJumpTo={jumpTo}
                     />
                   );
                 case "reminder":

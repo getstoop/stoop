@@ -1794,7 +1794,13 @@ type EventStarted struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Title string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
 	// Unset when the event had no place left.
-	Place         *EventPlace `protobuf:"bytes,2,opt,name=place,proto3" json:"place,omitempty"`
+	Place *EventPlace `protobuf:"bytes,2,opt,name=place,proto3" json:"place,omitempty"`
+	// When the event runs, as it stood at the start: a client shows Join
+	// on the line while now is between them. Unset on a line posted before
+	// they were recorded.
+	StartsAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	// Unset when the event has no end, which is an hour after the start.
+	EndsAt        *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1839,6 +1845,20 @@ func (x *EventStarted) GetTitle() string {
 func (x *EventStarted) GetPlace() *EventPlace {
 	if x != nil {
 		return x.Place
+	}
+	return nil
+}
+
+func (x *EventStarted) GetStartsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartsAt
+	}
+	return nil
+}
+
+func (x *EventStarted) GetEndsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndsAt
 	}
 	return nil
 }
@@ -2267,10 +2287,12 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\x10voice_channel_id\x18\x01 \x01(\tH\x00R\x0evoiceChannelId\x12\x1a\n" +
 	"\aaddress\x18\x02 \x01(\tH\x00R\aaddress\x12\x14\n" +
 	"\x04link\x18\x03 \x01(\tH\x00R\x04linkB\x06\n" +
-	"\x04kind\"U\n" +
+	"\x04kind\"\xc3\x01\n" +
 	"\fEventStarted\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12/\n" +
-	"\x05place\x18\x02 \x01(\v2\x19.stoop.chat.v1.EventPlaceR\x05place\"\xa9\x02\n" +
+	"\x05place\x18\x02 \x01(\v2\x19.stoop.chat.v1.EventPlaceR\x05place\x127\n" +
+	"\tstarts_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x123\n" +
+	"\aends_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\"\xa9\x02\n" +
 	"\fEventChanged\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1c\n" +
 	"\tcancelled\x18\x02 \x01(\bR\tcancelled\x12!\n" +
@@ -2395,16 +2417,18 @@ var file_stoop_chat_v1_message_proto_depIdxs = []int32{
 	2,  // 40: stoop.chat.v1.ScheduledEvent.going:type_name -> stoop.chat.v1.MessageAuthor
 	2,  // 41: stoop.chat.v1.ScheduledEvent.not_going:type_name -> stoop.chat.v1.MessageAuthor
 	19, // 42: stoop.chat.v1.EventStarted.place:type_name -> stoop.chat.v1.EventPlace
-	25, // 43: stoop.chat.v1.EventChanged.starts_at:type_name -> google.protobuf.Timestamp
-	25, // 44: stoop.chat.v1.EventChanged.ends_at:type_name -> google.protobuf.Timestamp
-	19, // 45: stoop.chat.v1.EventChanged.place:type_name -> stoop.chat.v1.EventPlace
-	25, // 46: stoop.chat.v1.ThreadSummary.last_reply_at:type_name -> google.protobuf.Timestamp
-	2,  // 47: stoop.chat.v1.ThreadSummary.recent_authors:type_name -> stoop.chat.v1.MessageAuthor
-	48, // [48:48] is the sub-list for method output_type
-	48, // [48:48] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	25, // 43: stoop.chat.v1.EventStarted.starts_at:type_name -> google.protobuf.Timestamp
+	25, // 44: stoop.chat.v1.EventStarted.ends_at:type_name -> google.protobuf.Timestamp
+	25, // 45: stoop.chat.v1.EventChanged.starts_at:type_name -> google.protobuf.Timestamp
+	25, // 46: stoop.chat.v1.EventChanged.ends_at:type_name -> google.protobuf.Timestamp
+	19, // 47: stoop.chat.v1.EventChanged.place:type_name -> stoop.chat.v1.EventPlace
+	25, // 48: stoop.chat.v1.ThreadSummary.last_reply_at:type_name -> google.protobuf.Timestamp
+	2,  // 49: stoop.chat.v1.ThreadSummary.recent_authors:type_name -> stoop.chat.v1.MessageAuthor
+	50, // [50:50] is the sub-list for method output_type
+	50, // [50:50] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_stoop_chat_v1_message_proto_init() }

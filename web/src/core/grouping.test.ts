@@ -232,6 +232,7 @@ describe("groupedRows", () => {
         : row.kind === "system" ||
             row.kind === "poll" ||
             row.kind === "scheduledEvent" ||
+            row.kind === "eventLine" ||
             row.kind === "reminder" ||
             row.kind === "blocked"
           ? `${row.key} (${row.kind})`
@@ -324,7 +325,7 @@ describe("groupedRows", () => {
     ]);
   });
 
-  it("draws an event's card as its own kind, and its start as a line", () => {
+  it("draws an event's card and its lines each as their own kind", () => {
     const withKind = (
       id: string,
       when: Date,
@@ -351,7 +352,7 @@ describe("groupedRows", () => {
       "01",
       "02 (scheduledEvent)",
       "03",
-      "04 (system)",
+      "04 (eventLine)",
     ]);
   });
 
@@ -431,6 +432,7 @@ describe("threadRows", () => {
         : row.kind === "system" ||
             row.kind === "poll" ||
             row.kind === "scheduledEvent" ||
+            row.kind === "eventLine" ||
             row.kind === "reminder" ||
             row.kind === "blocked"
           ? `${row.key} (${row.kind})`

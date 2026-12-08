@@ -1,6 +1,7 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { type BlockedIds, blockView } from "../../../core/blocks";
 import { dayLabel } from "../../../core/dates";
+import { isEventLine } from "../../../core/eventLines";
 import { continues, startsDay } from "../../../core/grouping";
 import { pollOf } from "../../../core/polls";
 import { isReminderRow } from "../../../core/reminders";
@@ -12,8 +13,9 @@ import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
 // positions and measures on its own: the head (the window's older edge —
 // skeleton rows, the beginning marker, or a thread's root), a day line above
 // the first message of each day, the "New messages" line above the first
-// unread one, every message (a poll, an event's card, a delivered
-// reminder and any other system message are items of their own kinds),
+// unread one, every message (a poll, an event's card and its lines, a
+// delivered reminder and any other system message are items of their own
+// kinds),
 // and the foot (the newer edge). A divider is a row beside the
 // messages, never a wrapper round one: from a divider, the message it
 // introduces is the next sibling. The mobile app's channel
@@ -38,6 +40,9 @@ export type ListItem =
   | { kind: "system"; key: string; message: Message }
   // A delivered reminder: a system row of its own look, never grouped.
   | { kind: "reminder"; key: string; message: Message; blocked: boolean }
+  // An event's start, change or cancel line: a system row at a
+  // reminder's size, never grouped.
+  | { kind: "eventLine"; key: string; message: Message }
   // A poll: a card under its author's name, always heading its own group.
   | {
       kind: "poll";
@@ -124,19 +129,21 @@ export function listItems({
           ? { kind: "event", key: message.id, message, blocked: shown }
           : isReminderRow(message)
             ? { kind: "reminder", key: message.id, message, blocked: shown }
-            : isSystemRow(message)
-              ? { kind: "system", key: message.id, message }
-              : {
-                  kind: "message",
-                  key: message.id,
-                  message,
-                  // An opened row never runs on. Nor does the row after a
-                  // placeholder: its author is someone else.
-                  continued:
-                    !shown &&
-                    continues(message, previous, firstNewId, inThread),
-                  blocked: shown,
-                },
+            : isEventLine(message)
+              ? { kind: "eventLine", key: message.id, message }
+              : isSystemRow(message)
+                ? { kind: "system", key: message.id, message }
+                : {
+                    kind: "message",
+                    key: message.id,
+                    message,
+                    // An opened row never runs on. Nor does the row after a
+                    // placeholder: its author is someone else.
+                    continued:
+                      !shown &&
+                      continues(message, previous, firstNewId, inThread),
+                    blocked: shown,
+                  },
     );
   });
   items.push({ kind: "foot", key: "foot" });
@@ -151,6 +158,7 @@ export function indexOfMessage(items: ListItem[], messageId: string): number {
       ((item.kind === "message" ||
         item.kind === "system" ||
         item.kind === "reminder" ||
+        item.kind === "eventLine" ||
         item.kind === "poll" ||
         item.kind === "event" ||
         item.kind === "blocked") &&
@@ -185,6 +193,9 @@ export function estimateSize(item: ListItem): number {
     case "reminder":
       // The head line and one line of text.
       return 52;
+    case "eventLine":
+      // The head line and the event's line, a start line's Join on it.
+      return 56;
     case "poll":
       // The author line, the card's question, kind and foot, and an
       // option with a line of voters each.

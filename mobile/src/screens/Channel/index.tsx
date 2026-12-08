@@ -1,8 +1,9 @@
 import { isByBlocked, isHidden } from "@stoop/core/blocks";
 import { headerBeginning, headerPlace, NO_ROOMS } from "@stoop/core/channelHeader";
-import { dmIsNotes } from "@stoop/core/dms";
 import { channelItems } from "@stoop/core/channelLog";
 import type { CommandName } from "@stoop/core/commands";
+import { dmIsNotes } from "@stoop/core/dms";
+import { eventNews } from "@stoop/core/eventLines";
 import { type GroupedRow, groupedRows } from "@stoop/core/grouping";
 import { withoutHiddenSystemRows } from "@stoop/core/systemMessages";
 import {
@@ -56,6 +57,7 @@ import Composer from "./Composer";
 import ComposerDock from "./ComposerDock";
 import Divider from "./Divider";
 import EventMenu from "./EventMenu";
+import EventLineRow from "./EventLineRow";
 import EventRow from "./EventRow";
 import JumpToLatest from "./JumpToLatest";
 import MessageMenu from "./MessageMenu";
@@ -158,7 +160,10 @@ import { useScrollRetry } from "./useScrollRetry";
 // server has set it, a notice over the composer (ReminderNotice) says
 // when, with Undo, until the channel changes. An event's card is a row of
 // its own (EventRow), answered, joined and added to the calendar there
-// (useEventActions); its long press opens its menu (EventMenu).
+// (useEventActions); its long press opens its menu (EventMenu). Its
+// start, change and cancel lines are rows of their own (EventLineRow), at
+// a reminder's size, the start line with Join while the event happens;
+// a long press on one is a system row's.
 //
 // In a space, a message, poll, event card or delivered reminder by
 // someone the reader blocked is a placeholder (BlockedMessage; the rule is
@@ -274,6 +279,9 @@ export default function Channel({
   // quiet shows nothing, so it is left out before grouping.
   const shown = channelItems(log);
   const messages = useMemo(() => withoutHiddenSystemRows(shown), [shown]);
+  // What decides whether a start line's Join shows: the card and the
+  // change lines, for each event the screen holds.
+  const news = useMemo(() => eventNews(messages), [messages]);
 
   // A screen pushed over the channel (a thread, the search), one at a
   // time.
@@ -830,6 +838,18 @@ export default function Channel({
                     onOpenAddress={events.openAddress}
                     onAddToCalendar={events.calendar}
                     onLongPress={actions.openMenu}
+                  />
+                ) : item.kind === "eventLine" ? (
+                  <EventLineRow
+                    message={item.message}
+                    rooms={header.rooms}
+                    voiceOn={!!space?.voiceEnabled}
+                    news={item.message.reference && news.get(item.message.reference.messageId)}
+                    flashed={item.message.id === flashId}
+                    onJoin={events.join}
+                    onOpenLink={events.openLink}
+                    onJumpTo={jumpToMessage}
+                    onLongPress={moderates ? actions.openMenu : undefined}
                   />
                 ) : item.kind === "reminder" ? (
                   <ReminderRow

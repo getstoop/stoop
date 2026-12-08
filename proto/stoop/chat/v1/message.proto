@@ -319,6 +319,12 @@ message EventStarted {
   string title = 1;
   // Unset when the event had no place left.
   EventPlace place = 2;
+  // When the event runs, as it stood at the start: a client shows Join
+  // on the line while now is between them. Unset on a line posted before
+  // they were recorded.
+  google.protobuf.Timestamp starts_at = 3;
+  // Unset when the event has no end, which is an hour after the start.
+  google.protobuf.Timestamp ends_at = 4;
 }
 
 // EventChanged: the author moved the event in Message.reference, changed

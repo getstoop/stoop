@@ -17,8 +17,10 @@ import { tokensAsText } from "./mentions";
 // the same thing. (A poll, a reminder and an event are the kinds that
 // carry words someone wrote, and the server words the one-line previews
 // of each.) A poll itself is drawn as a card (core/polls.ts), not as a
-// line; its closing row is a line. An event's card has no drawing yet,
-// so it is a line too, as are its start and change rows.
+// line; its closing row is a line. An event's card is drawn as a card
+// and its start and change rows at a reminder's size (core/eventLines);
+// their lines here are for where a row is shown in brief, and for a
+// client with no drawing of its own.
 
 // The glyph in the avatar column, by name: each client maps it to its own
 // icon.
@@ -92,7 +94,7 @@ export function isHiddenSystemRow(message: Message): boolean {
 // The message a row is about is still there: the server sends its author
 // with it, and only an id (or nothing) once it is gone. Not the excerpt,
 // which a live message can lack (an empty code block).
-function referenceLive(message: Message): boolean {
+export function referenceLive(message: Message): boolean {
   return !!message.reference?.messageId && !!message.reference.author;
 }
 
@@ -402,7 +404,7 @@ function eventChange(change: EventChanged, now: Date): SystemPart[] {
 // An event's time as a change row gives it: "Sat Dec 12 at 8:00 PM to
 // 10:00 PM", the end with its day when that is another day, and "no end
 // time" said outright, so taking the end away reads as a change.
-function eventTime(start: Date, end: Date | null, now: Date): string {
+export function eventTime(start: Date, end: Date | null, now: Date): string {
   const from = slotPhrase(start, now);
   if (!end) return `${from}, no end time`;
   const until = sameDay(start, end)

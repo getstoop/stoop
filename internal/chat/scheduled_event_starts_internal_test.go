@@ -124,7 +124,8 @@ func TestEventStartIsDelivered(t *testing.T) {
 		t.Error("the event is not marked started")
 	}
 	lines := fixture.startLines(fixture.channel.ID)
-	wantData := `{"place": {"address": "12 Porch Lane"}, "title": "*Movie* night"}`
+	wantData := fmt.Sprintf(`{"place": {"address": "12 Porch Lane"}, "title": "*Movie* night", "starts_at": %q}`,
+		startOf(card).UTC().Format(time.RFC3339))
 	if len(lines) != 1 || lines[0].authorID != adaID || lines[0].content != title || lines[0].cardID != card.Id || lines[0].data != wantData {
 		t.Fatalf("lines = %+v, want one by ada about the card holding the title and the place", lines)
 	}
