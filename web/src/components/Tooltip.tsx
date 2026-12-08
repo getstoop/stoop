@@ -90,6 +90,7 @@ export function Tooltip({
   detail,
   side = "top",
   describes = true,
+  reshow = false,
   children,
 }: {
   text?: string;
@@ -99,6 +100,10 @@ export function Tooltip({
   describes?: boolean;
   // A second, quieter line under the first — a description under a name.
   detail?: string;
+  // Whether a change of `text` under the mouse or focus opens the tip
+  // again with the new words, though the press that caused it closed it:
+  // Copy link turning to Copied!. Off, new words wait for the next hover.
+  reshow?: boolean;
   side?: Side;
   children: ReactElement<AnchorProps>;
 }) {
@@ -129,30 +134,43 @@ export function Tooltip({
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  // New words on an anchor still pointed at (Copy link turning to
-  // Copied!) are shown and placed afresh, though the press closed the tip.
+  // With `reshow`, new words on an anchor still pointed at are shown and
+  // placed afresh. Never on an anchor that has left the page.
   useEffect(() => {
     if (text === shownText.current) return;
     shownText.current = text;
-    if (!target.current) return;
+    // Without words the child renders bare and can't report leaving, so
+    // the tip closes here and waits to be pointed at again.
+    if (!text) {
+      target.current = null;
+      hide();
+      return;
+    }
+    if (!reshow || !target.current?.isConnected) return;
     clearTimeout(timer.current);
     setAnchor(target.current.getBoundingClientRect());
-  }, [text]);
+  }, [text, reshow, hide]);
 
   useEffect(() => {
     if (!open) return;
+    // Dismissed, not just closed by a press: new words stay away until
+    // the anchor is pointed at again.
+    const dismiss = () => {
+      target.current = null;
+      hide();
+    };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") hide();
+      if (e.key === "Escape") dismiss();
     };
     // A scroll or resize anywhere would leave it floating away from its
     // anchor, and the rect it was placed from is already stale.
     window.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", hide, true);
-    window.addEventListener("resize", hide);
+    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("resize", dismiss);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", hide, true);
-      window.removeEventListener("resize", hide);
+      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("resize", dismiss);
     };
   }, [open, hide]);
 

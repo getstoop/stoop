@@ -28,12 +28,11 @@ import {
 } from "./Icons";
 import { Tooltip } from "./Tooltip";
 
-// As long as the space menu's "Copied!" stays up.
+// As long as a menu's "Copied!" stays up.
 const COPIED_MS = 900;
 
 // The row of icon buttons under the space's name: invite, copy link,
-// mute, and the moderators' reports. Who sees which follows the same
-// permissions the space menu used to.
+// mute, and the moderators' reports. Each shows to those permitted it.
 export function SpaceActions({ space }: { space: Space }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -101,6 +100,7 @@ export function SpaceActions({ space }: { space: Space }) {
         text={copied ? "Copied!" : "Copy link"}
         side="bottom"
         describes={false}
+        reshow
       >
         <button
           type="button"

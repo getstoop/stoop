@@ -23,7 +23,7 @@ import { ModerationLegend } from "./ModerationLegend";
 import { ReportsSection } from "./ReportsSection";
 
 // Space settings: everything an admin or the owner manages about a space,
-// one section per nav item. Reached from the space menu; members without
+// one section per nav item. Reached from the space header; members without
 // manage_space are sent back to the space, except to the sections every
 // member may open. The route sits beside the space layout rather than
 // inside it, so the settings nav takes the channel sidebar's place.

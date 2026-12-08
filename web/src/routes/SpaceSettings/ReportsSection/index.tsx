@@ -95,7 +95,7 @@ export function ReportsSection({ space }: { space: Space }) {
     } catch (err) {
       setFailed({ id: report.id, text: errorText(err) });
     }
-    // The count on the nav and the space menu, and both lists: after a
+    // The count on the nav and the space header, and both lists: after a
     // failure too, since the case may have closed or gone meanwhile.
     await Promise.all([
       refetchMatching(queryClient, ["spaces"]),

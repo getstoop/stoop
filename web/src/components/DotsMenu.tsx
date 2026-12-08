@@ -103,7 +103,7 @@ export function DotsMenu({
       ref={ref}
       className={`dots-menu-anchor ${open ? "open" : ""} ${className}`}
     >
-      <Tooltip text={tip} side={tipSide} describes={false}>
+      <Tooltip text={open ? undefined : tip} side={tipSide} describes={false}>
         <button
           type="button"
           className="icon-button dots-menu-button"
