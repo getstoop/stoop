@@ -91,6 +91,7 @@
 @import "./password-reset.css";
 @import "./reports.css";
 @import "./terms.css";
+@import "./email-gate.css";
 @import "./about-server.css";
 @import "./blocked-messages.css";
 @import "./events.css";

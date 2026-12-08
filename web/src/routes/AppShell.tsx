@@ -12,11 +12,13 @@ import { chatClient } from "../api/clients";
 import { useDirectMessages } from "../api/dms";
 import { startDndBridge } from "../api/dndBridge";
 import { openDrafts } from "../api/drafts";
+import { watchEmailRequired } from "../api/emailRequired";
 import { isSignedOut } from "../api/errors";
 import { parseInviteCode } from "../api/invites";
 import { useDndActive } from "../api/presence";
 import {
   useActivity,
+  useEmailRequired,
   useInstanceStatus,
   useMe,
   useMyPermissions,
@@ -30,6 +32,7 @@ import { startRealtime } from "../api/ws";
 import { AddSpaceButton } from "../components/AddSpaceButton";
 import { Announcer } from "../components/Announcer";
 import { Avatar } from "../components/Avatar";
+import { EmailGate } from "../components/EmailGate";
 import {
   MessagesIcon,
   PulseIcon,
@@ -54,12 +57,15 @@ import { useConnectionStore } from "../stores/connection";
 import { prompt } from "../stores/dialogs";
 import { useLayoutStore } from "../stores/layout";
 
-// AppShell guards every authenticated route: it verifies the session and
-// asks for the terms of use before anything of the app mounts. Shell, the
-// app itself, starts only once both have passed, so nothing connects or
-// loads behind the login redirect or the terms gate.
+// AppShell guards every authenticated route: it verifies the session,
+// asks for the terms of use, and, where this server requires one, for an
+// email address, before anything of the app mounts. Shell, the app itself,
+// starts only once all have passed, so nothing connects or loads behind
+// the login redirect or either gate.
 export function AppShell() {
   const { data: me, isLoading, error } = useMe();
+  const { data: emailRequired } = useEmailRequired();
+  const queryClient = useQueryClient();
   // Only the server saying there is no session signs a person out; any
   // other failure is retried by the me query (api/queries.ts).
   const signedOut = isSignedOut(error);
@@ -83,6 +89,10 @@ export function AppShell() {
     });
   }, [signedOut, navigate, router]);
 
+  // A call refused for want of an email address (the rule turned on while
+  // the app is open) asks GetMe again, which brings up the email step.
+  useEffect(() => watchEmailRequired(queryClient), [queryClient]);
+
   if (isLoading || signedOut || !me) {
     return (
       <div className="centered muted">
@@ -93,6 +103,7 @@ export function AppShell() {
 
   const terms = termsGate(me.acceptedTermsVersion);
   if (terms !== "accepted") return <TermsGate changed={terms === "changed"} />;
+  if (emailRequired) return <EmailGate />;
   // Keyed on who is signed in, so another account starts everything
   // afresh, and not on the user object, which do not disturb and profile
   // edits replace without anyone signing in or out.
