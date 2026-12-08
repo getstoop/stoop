@@ -42,7 +42,8 @@ import VoiceRoom from "./VoiceRoom";
 
 // The Spaces tab's pane: the selected space's name, how many are in it
 // and what it is, with the search of it and the space's row of buttons
-// (SpaceActions: invite, copy link, mute, events, a moderator's reports), over
+// (SpaceActions: invite, copy link, mute, events with how many happening
+// now the reader is going to, a moderator's reports), over
 // its text channels with
 // what is waiting in each (each opens the channel) and its voice rooms
 // with who is in them (each opens the room, screens/VoiceRoom). A long
@@ -108,6 +109,8 @@ export default function Pane({
   const roster = useVoiceRoster(server.id);
   const hereId = useHereChannelId(server.id);
   const spaceId = space.id;
+  // Bumped to have the action row ask for its events' count again.
+  const [badgeReload, setBadgeReload] = useState(0);
   const [view, setView] = useState<State>(() => kept.get(spaceId) ?? { state: "loading" });
   // Kept as shown, for the next time the space is picked; not once the
   // server couldn't be asked for them afresh (Try again, the space gone).
@@ -163,7 +166,11 @@ export default function Pane({
   const quiet = useQuietReload(refresh);
   useEffect(() => {
     refresh();
-    const sub = AppState.addEventListener("change", (state) => state === "active" && quiet.now());
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      quiet.now();
+      setBadgeReload((count) => count + 1);
+    });
     return () => {
       latest.current++;
       sub.remove();
@@ -229,6 +236,7 @@ export default function Pane({
 
   const pull = async () => {
     setRefreshing(true);
+    setBadgeReload((count) => count + 1);
     await Promise.all([refresh(), onReloadSpaces()]);
     setRefreshing(false);
   };
@@ -266,6 +274,7 @@ export default function Pane({
         server={server}
         space={space}
         onReloadSpaces={onReloadSpaces}
+        reload={badgeReload}
         onEvents={() => router.push(eventsRoute(server.id, spaceId))}
         onReports={() => router.push(reportsRoute(server.id, spaceId))}
         say={say}

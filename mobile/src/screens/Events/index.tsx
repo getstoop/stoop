@@ -1,7 +1,9 @@
 import { voiceRooms } from "@stoop/core/channelHeader";
 import { EVENT_GROUP_TITLES, eventGroups } from "@stoop/core/eventList";
+import { eventPermissions } from "@stoop/core/scheduledEvents";
 import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
+import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
@@ -16,7 +18,9 @@ import EdgeFade from "../Channel/EdgeFade";
 import { channelRoute, roomRoute } from "../Channel/routes";
 import ScreenHeader, { useHeaderClearance } from "../Channel/ScreenHeader";
 import Unavailable from "../Channel/Unavailable";
+import EventEditForm from "./EventEditForm";
 import EventListRow from "./EventListRow";
+import EventRowMenu from "./EventRowMenu";
 import EventsTitle from "./EventsTitle";
 import { type EventListItem, eventListItems } from "./eventListRules";
 import { useEvents } from "./useEvents";
@@ -33,7 +37,12 @@ const WHERE_FROM =
 // moves into Happening now and off the list as the minute turns), one
 // card per event (EventListRow). Past and cancelled events are not
 // listed. A row opens the channel at the card, ringed, as a report's
-// View in channel does; every action on an event is on its card there.
+// View in channel does; every action on an event is on its card there,
+// but for one: on the reader's own row while the event is still open, a
+// long press opens a menu with Edit event (EventRowMenu), which opens
+// the card's own form once the menu has gone (EventEditForm); a screen
+// reader has Edit event as an action on the row. A save asks the list
+// again at once.
 // A row happening now in a room the reader can join has a Join button
 // that pushes the room, as the card's own Join does. A note under the
 // list says whose events these are and how to add one; with none, it
@@ -85,6 +94,27 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
     [pushOnce, router, server.id, spaceId],
   );
 
+  // Edit event, on the reader's own rows while the event is still open
+  // (core/scheduledEvents eventPermissions): the row whose menu is up,
+  // the one whose form is, and the one picked in the menu, whose form
+  // opens once the menu has gone (closeMenu).
+  const [menuFor, setMenuFor] = useState<Message | null>(null);
+  const [editing, setEditing] = useState<Message | null>(null);
+  const editNext = useRef<Message | null>(null);
+  const openMenu = useCallback((card: Message) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setMenuFor(card);
+  }, []);
+  const closeMenu = useCallback(() => {
+    setMenuFor(null);
+    const next = editNext.current;
+    editNext.current = null;
+    if (next) setEditing(next);
+  }, []);
+  const mayEdit = (card: Message) =>
+    eventPermissions({ message: card, myUserId, canModerate: false, canPin: false, now }).edit;
+  const editingChannel = editing ? channels.get(editing.channelId) : undefined;
+
   const pull = async () => {
     setRefreshing(true);
     await refresh();
@@ -131,6 +161,8 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
               myUserId={myUserId}
               onPress={open}
               onJoin={join}
+              onMenu={mayEdit(item.card) ? openMenu : undefined}
+              onEdit={mayEdit(item.card) ? setEditing : undefined}
             />
           )
         }
@@ -160,6 +192,39 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
       {body}
       <EdgeFade edge="top" height={insets.top + 20} />
       <ScreenHeader title={<EventsTitle spaceName={ready?.data.space.name} />} />
+      {menuFor && data && (
+        <EventRowMenu
+          row={
+            <EventListRow
+              card={menuFor}
+              channel={channels.get(menuFor.channelId)}
+              rooms={rooms}
+              voiceOn={data.space.voiceEnabled}
+              now={now}
+              myUserId={myUserId}
+              onPress={() => {}}
+              onJoin={() => {}}
+            />
+          }
+          onEdit={() => {
+            editNext.current = menuFor;
+          }}
+          onClose={closeMenu}
+        />
+      )}
+      {editing && ready && editingChannel && (
+        <EventEditForm
+          key={editing.id}
+          card={editing}
+          channel={editingChannel}
+          space={ready.data.space}
+          channels={ready.data.channels}
+          origin={server.origin}
+          token={ready.token}
+          onSaved={() => void refresh()}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </View>
   );
 }

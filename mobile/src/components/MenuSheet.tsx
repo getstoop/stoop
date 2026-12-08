@@ -33,6 +33,7 @@ export default function MenuSheet({
   card,
   items,
   instead,
+  afterDismissed = false,
   onClose,
 }: {
   // What a screen reader calls the sheet.
@@ -43,13 +44,24 @@ export default function MenuSheet({
   items: MenuSheetItem[];
   // Another sheet in the menu's place, under the same scrim (Sheet).
   instead?: { render: (shown: SharedValue<number>) => ReactNode; dismiss: () => void };
+  // onClose waits on iOS until the modal has gone, for an item that
+  // presents a modal of its own after it (Sheet).
+  afterDismissed?: boolean;
   onClose: () => void;
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
 
   return (
-    <Sheet label={label} menu closeTestID={closeTestID} card={card} instead={instead} onClose={onClose}>
+    <Sheet
+      label={label}
+      menu
+      closeTestID={closeTestID}
+      card={card}
+      instead={instead}
+      afterDismissed={afterDismissed}
+      onClose={onClose}
+    >
       {({ dismiss, closing }) =>
         items.map((item) => (
           <Pressable

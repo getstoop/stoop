@@ -174,7 +174,17 @@ import a screen; the screens themselves live in `src/screens`, so
   for a moment), Mute space (a toggle, tinted danger while muted;
   `SetSpaceMuted`, shown once the rail's list has reloaded), Events
   (everyone's: the space's Events screen, described after the event
-  card below) and, for a moderator, Reports. Picking a space on the
+  card below; a count on its corner, as Reports' is, of the events
+  happening now that the reader is going to, also said to a screen
+  reader: `useLiveGoing.ts`, held by the row so only it redraws, asks
+  `ListEvents` as the pane shows, again on the pane's pull and on
+  coming back to the app, and a moment after a card or channel change
+  in the space while the tab is in sight (the Events screen's
+  `eventsStaleAfter`); the reader (GetMe) is asked once per session for
+  the app's run, not per space; it judges what is live on the minute
+  clock with
+  `core/eventList` `liveGoingCards`; a server without events shows no
+  count) and, for a moderator, Reports. Picking a space on the
   rail changes the pane; nothing is pushed, and no route names the
   space. The selection is the space last picked on that server
   (`useSelectedSpace.ts`), remembered across restarts and switches of
@@ -2046,8 +2056,16 @@ while the space's voice is off, an in-person place, a link without its
 scheme; nothing once its room was deleted), the channel (a lock for a
 private one) and how many are going, and a tick in the accent when the
 reader is going. A press opens the channel at the card, ringed, as a
-report's View in channel does; rows have no actions of their own, every
-one is on the card. A row happening now in a room the reader can join
+report's View in channel does; every action is on the card but one:
+on the reader's own row, while the event is upcoming or happening
+(`core/scheduledEvents` `eventPermissions` `edit`), a long press opens
+a menu (`EventRowMenu.tsx`, the row over a sheet) with Edit event,
+which opens the card's own form in edit mode once the sheet has gone
+(`EventEditForm.tsx`: the start locked once it has begun, a save that
+changes nothing just closing, the rooms the space's by the channel's
+rules, all from what the screen loaded); a screen reader has Edit
+event as an action on the row. A save asks the list again at once.
+Anyone else's row has no long press. A row happening now in a room the reader can join
 has a Join button that pushes the room, as the card's Join does (a live
 link has no shortcut: the card's Open link is a press away). Under the
 list, and on its own after "No upcoming events." when there are none, a
