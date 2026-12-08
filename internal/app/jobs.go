@@ -15,9 +15,10 @@ import (
 	"github.com/getstoop/stoop/internal/jobs"
 )
 
-// Background jobs: the eight sweeps and reminder delivery as kinds on the
-// jobs module, their schedules, and the one list of job records the
-// Diagnostics tab, the jobs health row and a metrics scrape read.
+// Background jobs: the eight sweeps, reminder delivery and event starts
+// as kinds on the jobs module, their schedules, and the one list of job
+// records the Diagnostics tab, the jobs health row and a metrics scrape
+// read.
 
 // registerSweeps binds each module's periodic work to its kind.
 func registerSweeps(registry *jobs.Registry, cfg config.Config, log *slog.Logger,
@@ -64,6 +65,14 @@ func registerSweeps(registry *jobs.Registry, cfg config.Config, log *slog.Logger
 		})
 		return err
 	}, jobs.Options{MaxAttempts: 1})
+	// One try, as reminder delivery: the next run takes the same events.
+	jobs.Register(registry, chat.DeliverEventStartsKind, func(ctx context.Context, job *jobs.Job, _ jobs.NoArgs) error {
+		report, err := chatSvc.DeliverEventStarts(ctx, time.Now())
+		job.Record(jobs.Counters{
+			"event_starts_delivered": report.Delivered, "event_starts_skipped": report.Skipped, "event_starts_failed": report.Failed,
+		})
+		return err
+	}, jobs.Options{MaxAttempts: 1})
 	jobs.Register(registry, auth.SweepCredentialsKind, func(ctx context.Context, job *jobs.Job, _ jobs.NoArgs) error {
 		expired, err := authSvc.SweepCredentials(ctx)
 		if err != nil {
@@ -104,8 +113,8 @@ func sweepHooks(ctx context.Context, job *jobs.Job, hooksSvc *integrations.Servi
 	return failed
 }
 
-// scheduleSweeps makes the eight sweeps, reminder delivery and the module's
-// own history sweep periodic; an interval of 0, or nothing to retain,
+// scheduleSweeps makes the eight sweeps, reminder delivery, event starts
+// and the module's own history sweep periodic; an interval of 0, or nothing to retain,
 // leaves the row disabled.
 func scheduleSweeps(ctx context.Context, jobsSvc *jobs.Service, cfg config.Config) error {
 	activitySweep := cfg.FileSweepInterval
@@ -125,6 +134,7 @@ func scheduleSweeps(ctx context.Context, jobsSvc *jobs.Service, cfg config.Confi
 		{chat.SweepReportsKind, chat.RetentionInterval},
 		{files.ReapUploadsKind, files.ReapUploadsInterval},
 		{chat.DeliverRemindersKind, chat.DeliverRemindersInterval},
+		{chat.DeliverEventStartsKind, chat.DeliverEventStartsInterval},
 		{jobs.SweepJobsKind, jobs.SweepJobsInterval},
 	} {
 		if err := jobsSvc.Schedule(ctx, schedule.kind, schedule.every); err != nil {

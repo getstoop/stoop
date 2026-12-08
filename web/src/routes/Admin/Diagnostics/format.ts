@@ -45,6 +45,7 @@ const JOB_LABELS: Record<string, string> = {
   sweep_jobs: "Job history sweep",
   sweep_reports: "Report retention",
   deliver_reminders: "Reminder delivery",
+  deliver_event_starts: "Event starts",
 };
 
 export function jobLabel(name: string): string {

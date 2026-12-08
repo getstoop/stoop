@@ -7,21 +7,27 @@ export function badgeCount(n: number): string {
   return n > 99 ? "99+" : String(n);
 }
 
+// Whether the server posted a row in its author's name while they may be
+// anywhere, moving nobody's read marker: a delivered reminder
+// (docs/architecture/messaging.md → Reminders) and the line at an
+// event's start, which is by the event's creator (→ Events).
+export function isPostedForAuthor(message: Message): boolean {
+  const kind = message.event?.kind.case;
+  return kind === "reminder" || kind === "eventStarted";
+}
+
 // Whether a row is the reader's own send, which moved their read marker
 // to it on the server: a row they authored, a poll and its closing row
-// included. Not a delivered reminder (docs/architecture/messaging.md →
-// Reminders): the server posts it in their name while they may be
-// anywhere and moves nobody's marker, so for unread and read-marking it
-// is a row from someone else. Every place that asks "did the reader just
-// read up to here by posting" asks this; whether the row is quiet, or in
-// a thread, is each caller's own question.
+// included. Not one the server posted in their name (isPostedForAuthor):
+// for unread and read-marking it is a row from someone else. Every place
+// that asks "did the reader just read up to here by posting" asks this;
+// whether the row is quiet, or in a thread, is each caller's own
+// question.
 export function isOwnSend(
   message: Message,
   me: string | null | undefined,
 ): boolean {
-  return (
-    !!me && message.author?.id === me && message.event?.kind.case !== "reminder"
-  );
+  return !!me && message.author?.id === me && !isPostedForAuthor(message);
 }
 
 // What a row arriving in a channel's timeline does to the reader's

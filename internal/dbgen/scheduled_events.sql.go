@@ -10,6 +10,41 @@ import (
 	"time"
 )
 
+const claimEventStart = `-- name: ClaimEventStart :one
+UPDATE scheduled_events SET started_at = $1::timestamptz
+WHERE message_id = $2::uuid AND starts_at <= $1::timestamptz
+  AND started_at IS NULL AND cancelled_at IS NULL
+RETURNING message_id, channel_id, details, starts_at, ends_at, voice_channel_id, address, link, cancelled_at, cancelled_by, started_at, revision
+`
+
+type ClaimEventStartParams struct {
+	Now       time.Time
+	MessageID string
+}
+
+// ClaimEventStart marks a due event's start as handled for whoever holds
+// its channel row. No row means another run, a cancel or a move to a
+// later start got there first.
+func (q *Queries) ClaimEventStart(ctx context.Context, arg ClaimEventStartParams) (ScheduledEvent, error) {
+	row := q.db.QueryRow(ctx, claimEventStart, arg.Now, arg.MessageID)
+	var i ScheduledEvent
+	err := row.Scan(
+		&i.MessageID,
+		&i.ChannelID,
+		&i.Details,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.VoiceChannelID,
+		&i.Address,
+		&i.Link,
+		&i.CancelledAt,
+		&i.CancelledBy,
+		&i.StartedAt,
+		&i.Revision,
+	)
+	return i, err
+}
+
 const countUpcomingEventsInChannel = `-- name: CountUpcomingEventsInChannel :one
 SELECT count(*) FROM scheduled_events
 WHERE channel_id = $1::uuid AND cancelled_at IS NULL
@@ -91,6 +126,51 @@ func (q *Queries) GetScheduledEvent(ctx context.Context, messageID string) (Sche
 		&i.Revision,
 	)
 	return i, err
+}
+
+const listDueEventStarts = `-- name: ListDueEventStarts :many
+SELECT e.message_id, e.channel_id FROM scheduled_events e
+JOIN messages m ON m.id = e.message_id
+WHERE e.starts_at <= $1::timestamptz
+  AND e.started_at IS NULL AND e.cancelled_at IS NULL
+  AND m.deleted_at IS NULL
+ORDER BY e.starts_at, e.message_id
+LIMIT $2
+`
+
+type ListDueEventStartsParams struct {
+	Now time.Time
+	Lim int32
+}
+
+type ListDueEventStartsRow struct {
+	MessageID string
+	ChannelID string
+}
+
+// ListDueEventStarts is what a start run works through, earliest start
+// first: the events whose start has come, with no start line posted or
+// skipped yet, not cancelled, whose card is live. It locks nothing: the
+// run takes the channel row before the event (internal/chat/seq.go) and
+// claims each with ClaimEventStart.
+func (q *Queries) ListDueEventStarts(ctx context.Context, arg ListDueEventStartsParams) ([]ListDueEventStartsRow, error) {
+	rows, err := q.db.Query(ctx, listDueEventStarts, arg.Now, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDueEventStartsRow
+	for rows.Next() {
+		var i ListDueEventStartsRow
+		if err := rows.Scan(&i.MessageID, &i.ChannelID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listScheduledEventsForMessages = `-- name: ListScheduledEventsForMessages :many

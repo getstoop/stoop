@@ -23,7 +23,7 @@ import (
 
 // scheduledKinds is every periodic kind a default instance schedules.
 var scheduledKinds = []string{
-	"deliver_reminders", "reap_uploads", "sweep_activity", "sweep_attachments", "sweep_credentials", "sweep_files",
+	"deliver_event_starts", "deliver_reminders", "reap_uploads", "sweep_activity", "sweep_attachments", "sweep_credentials", "sweep_files",
 	"sweep_hooks", "sweep_jobs", "sweep_messages", "sweep_reports",
 }
 

@@ -286,7 +286,7 @@ shortened interval would pass first; one whose kind this build no longer
 registers is disabled when it falls due. `job_dispatchers` is a heartbeat
 row per dispatcher.
 
-The ten scheduled kinds, registered and scheduled in `internal/app`
+The eleven scheduled kinds, registered and scheduled in `internal/app`
 except `sweep_jobs`, which the module owns. Nine are sweeps:
 
 | Kind | Every | Removes |
@@ -301,7 +301,7 @@ except `sweep_jobs`, which the module owns. Nine are sweeps:
 | `reap_uploads` | every 15 minutes | chunked uploads that have received nothing for an hour ([files.md](files.md#chunked-uploads)) |
 | `sweep_jobs` | hourly | finished `jobs` rows older than `STOOP_JOBS_RETENTION`, and dispatcher rows not seen for an hour |
 
-The tenth does work people wait for: `deliver_reminders`, every 30
+The other two do work people wait for. `deliver_reminders`, every 30
 seconds, posts the reminders whose time has come
 ([messaging.md](messaging.md#reminders)). It is registered with
 `MaxAttempts: 1`: the scheduler queues no new run of a kind while one
@@ -316,6 +316,17 @@ the lease lapses, and delivery waits that long. Each run leaves one
 kinds leave together (about 800 a week). With
 `STOOP_JOBS_RETENTION=0` they are all kept, about a million rows a
 year.
+
+`deliver_event_starts` is the same shape: every 30 seconds, one
+attempt, it posts the line at the start of each
+[event](messaging.md#events) that is due and tells the people going. An
+event it could not post for stays due, and the run ends as failed with
+the count; one whose whole length passed while no dispatcher ran is
+marked done with nothing posted. Its counters are
+`event_starts_delivered`, `event_starts_skipped` and
+`event_starts_failed`. It leaves as many `jobs` rows as reminder
+delivery does, so the two together are 40,320 held at the default
+retention.
 
 Four one-shot kinds. `fan_out_webhook_event` is queued by the
 integrations module per event a hook wants, and queues a
@@ -402,8 +413,9 @@ one `sweep_files` job and returns its id, and the Diagnostics tab's
 Background work panel shows the pass ([diagnostics.md](diagnostics.md)).
 
 No sweep is required for correctness. A server that never sweeps works;
-it just accumulates. Reminders are the exception: with no dispatcher
-they wait, and are posted late once one runs.
+it just accumulates. Reminders and event starts are the exception: with
+no dispatcher they wait. A reminder is posted late once one runs, and
+so is an event's start line while the event is still happening.
 
 Why it is shaped this way. The queue is Stoop's own, not a library: the
 lease pattern was proven by the webhook queue before it, and the feature
