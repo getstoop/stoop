@@ -7,10 +7,11 @@ import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { chatClient } from "./clients";
 
 // An event card's writes and a space's list of events
-// (docs/architecture/messaging.md → Events). A write's answer is the card as it stands after the write, for the screen to
-// merge as it merges a send's answer (core/channelScreen `sent`); an
-// answer and a cancel wait as long as a vote does (api/polls), a create
-// and an edit as long as the server takes (below).
+// (docs/architecture/messaging.md → Events). A write's answer is the
+// card as it stands after the write, for the screen to merge as it
+// merges a send's answer (core/channelScreen `sent`); an answer and a
+// cancel wait as long as a vote does (api/polls), a create and an edit
+// as long as the server takes (below).
 
 const TIMEOUT_MS = SEND_STALL_MS;
 

@@ -19,8 +19,8 @@ const TILE = 44;
 // then its channel (a lock for a private one) and how many are going.
 // The reader's own Going is a tick at the end. A press opens the channel
 // at the card, where every action is. While it is happening in a room
-// the reader can join, a Join button at the end pushes the room, as the
-// card's own Join does.
+// the reader can join, a Join button after the tick pushes the room, as
+// the card's own Join does.
 export default memo(function EventListRow({
   card,
   channel,
@@ -122,7 +122,12 @@ export default memo(function EventListRow({
           </View>
         )}
       </View>
-      {room ? (
+      {going && (
+        <View style={styles.tick}>
+          <CheckIcon color={theme.onAccent} size={14} />
+        </View>
+      )}
+      {room && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Join ${room.name}`}
@@ -132,12 +137,6 @@ export default memo(function EventListRow({
         >
           <Text style={styles.joinText}>Join</Text>
         </Pressable>
-      ) : (
-        going && (
-          <View style={styles.tick}>
-            <CheckIcon color={theme.onAccent} size={14} />
-          </View>
-        )
       )}
     </Pressable>
   );
