@@ -261,4 +261,37 @@ describe("eventPermissions", () => {
     expect(may(event(), "jo", minutes(61)).delete).toBe(false);
     expect(may(event(), "jo", minutes(-10)).pin).toBe(true);
   });
+
+  it("lets the creator edit and cancel while it is open", () => {
+    for (const now of [minutes(-10), minutes(10)]) {
+      expect(may(event(), "ana", now)).toMatchObject({
+        edit: true,
+        cancel: true,
+      });
+    }
+    expect(may(event(), "ana", minutes(61))).toMatchObject({
+      edit: false,
+      cancel: false,
+    });
+    const cancelled = event({ cancelledAt: timestampFromDate(minutes(-20)) });
+    expect(may(cancelled, "ana", minutes(-10))).toMatchObject({
+      edit: false,
+      cancel: false,
+    });
+  });
+
+  it("lets a moderator cancel while it is open, never edit", () => {
+    expect(may(event(), "jo", minutes(-10), true)).toMatchObject({
+      edit: false,
+      cancel: true,
+    });
+    expect(may(event(), "jo", minutes(61), true).cancel).toBe(false);
+  });
+
+  it("gives anyone else no edit or cancel", () => {
+    expect(may(event(), "jo", minutes(-10))).toMatchObject({
+      edit: false,
+      cancel: false,
+    });
+  });
 });

@@ -1,13 +1,12 @@
 // Editing an event, as both apps may hold it (docs/architecture/
 // messaging.md → Events): the form an event opens in, how an edit is
-// judged, what UpdateEvent is sent, and who may edit, cancel or delete a
-// card. The server's rules are editedEvent in
-// internal/chat/scheduled_event_update.go and eventCardDeletable in
-// scheduled_event_cancel.go; these only shape the form and hide
-// controls.
+// judged and what UpdateEvent is sent. The server's rules are editedEvent
+// in internal/chat/scheduled_event_update.go; these only shape the form.
+// Who may edit, cancel or delete a card is eventPermissions in
+// core/scheduledEvents.ts.
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import type { Message, ScheduledEvent } from "../gen/stoop/chat/v1/message_pb";
+import type { ScheduledEvent } from "../gen/stoop/chat/v1/message_pb";
 import { localInputValue, parseLocalInput } from "./dates";
 import {
   checkEventForm,
@@ -17,7 +16,7 @@ import {
   eventRequest,
   newEventForm,
 } from "./eventForm";
-import { eventState, scheduledEventOf, takesAnswers } from "./scheduledEvents";
+import { eventState } from "./scheduledEvents";
 
 // The form an event opens in for an edit: its values as they stand, the
 // times as the picker holds them in this device's zone. An event whose
@@ -111,33 +110,4 @@ export function sameEvent(form: EventForm, kept: EventForm): boolean {
     one.place.kind.case === other.place.kind.case &&
     one.place.kind.value === other.place.kind.value
   );
-}
-
-// What the reader may do to a card, as the server allows it. Edit: its
-// creator, while it is upcoming or live. Cancel: its creator or whoever
-// moderates messages here, while it is upcoming or live. Delete: whoever
-// moderates, always; its creator only once it has ended or been
-// cancelled (before that they cancel it, which tells the people going).
-export function eventPermissions({
-  message,
-  myUserId,
-  canModerate,
-  now,
-}: {
-  message: Message;
-  myUserId: string | undefined;
-  // messages.moderate in the space.
-  canModerate: boolean;
-  now: Date;
-}): { edit: boolean; cancel: boolean; delete: boolean } {
-  const event = scheduledEventOf(message);
-  if (!event || message.deleted)
-    return { edit: false, cancel: false, delete: false };
-  const mine = !!myUserId && message.author?.id === myUserId;
-  const open = takesAnswers(eventState(event, now));
-  return {
-    edit: mine && open,
-    cancel: open && (mine || canModerate),
-    delete: canModerate || (mine && !open),
-  };
 }

@@ -3,7 +3,6 @@ import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
 import {
   EventPlaceSchema,
-  MessageSchema,
   type ScheduledEvent,
   ScheduledEventSchema,
 } from "../gen/stoop/chat/v1/message_pb";
@@ -11,7 +10,6 @@ import { localInputValue } from "./dates";
 import {
   checkEventEdit,
   eventFormOf,
-  eventPermissions,
   eventUpdate,
   sameEvent,
   startLocked,
@@ -41,14 +39,6 @@ const event = (
     });
   return made;
 };
-
-const card = (value: ScheduledEvent, author = "ana") =>
-  create(MessageSchema, {
-    id: "card1",
-    content: value.title,
-    author: { id: author },
-    event: { kind: { case: "scheduledEvent", value } },
-  });
 
 describe("eventFormOf", () => {
   it("opens with the event's values", () => {
@@ -219,62 +209,5 @@ describe("startLocked", () => {
   it("locks the start once it has come", () => {
     expect(startLocked(event(), BEFORE)).toBe(false);
     expect(startLocked(event(), minutes(START, 1))).toBe(true);
-  });
-});
-
-describe("eventPermissions", () => {
-  const may = (
-    value: ScheduledEvent,
-    myUserId: string,
-    canModerate: boolean,
-    now = BEFORE,
-  ) => eventPermissions({ message: card(value), myUserId, canModerate, now });
-
-  it("lets its creator edit and cancel, not delete, while it is open", () => {
-    expect(may(event(), "ana", false)).toEqual({
-      edit: true,
-      cancel: true,
-      delete: false,
-    });
-    expect(may(event(), "ana", false, minutes(START, 10))).toEqual({
-      edit: true,
-      cancel: true,
-      delete: false,
-    });
-  });
-
-  it("lets its creator delete once it has ended or been cancelled", () => {
-    expect(may(event(), "ana", false, minutes(START, 61))).toEqual({
-      edit: false,
-      cancel: false,
-      delete: true,
-    });
-    const cancelled = event({ cancelledAt: timestampFromDate(BEFORE) });
-    expect(may(cancelled, "ana", false)).toEqual({
-      edit: false,
-      cancel: false,
-      delete: true,
-    });
-  });
-
-  it("lets a moderator cancel while open and delete always, never edit", () => {
-    expect(may(event(), "dev", true)).toEqual({
-      edit: false,
-      cancel: true,
-      delete: true,
-    });
-    expect(may(event(), "dev", true, minutes(START, 61))).toEqual({
-      edit: false,
-      cancel: false,
-      delete: true,
-    });
-  });
-
-  it("gives anyone else nothing", () => {
-    expect(may(event(), "dev", false)).toEqual({
-      edit: false,
-      cancel: false,
-      delete: false,
-    });
   });
 });

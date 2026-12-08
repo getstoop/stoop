@@ -8,10 +8,10 @@ import { DeletedMark } from "../../../../components/DeletedMark";
 import { ClockIcon, EventIcon, PinIcon } from "../../../../components/Icons";
 import { authorShown } from "../../../../core/author";
 import { dayAndTime, fullDateTime } from "../../../../core/dates";
-import { eventPermissions } from "../../../../core/eventEdit";
 import type { MentionMembers } from "../../../../core/mentions";
 import {
   eventBadge,
+  eventPermissions,
   eventState,
   eventTimeLabel,
   scheduledEventOf,
@@ -85,7 +85,13 @@ export const EventRow = memo(function EventRow({
   const event = scheduledEventOf(message);
   if (!event) return null;
   const state = eventState(event, now);
-  const may = eventPermissions({ message, myUserId, canModerate, now });
+  const may = eventPermissions({
+    message,
+    myUserId,
+    canModerate,
+    canPin,
+    now,
+  });
   const place = event.place?.kind;
   // The room as the reader sees it: none when it is not in their list
   // (a private room they are not in) or voice is off here.

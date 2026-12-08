@@ -31,7 +31,7 @@ export function EventActions({
   message: Message;
   link: string;
   canPin: boolean;
-  // core/eventEdit eventPermissions.
+  // core/scheduledEvents eventPermissions.
   may: { edit: boolean; cancel: boolean; delete: boolean };
   onTogglePin: () => void;
   onEdit: () => void;

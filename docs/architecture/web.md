@@ -1011,8 +1011,8 @@ above the actions. On the
   (`components/EventPreview.tsx`).
 
   The card's toolbar (`EventRow/EventActions.tsx`) follows
-  `eventPermissions` in `core/eventEdit.ts`: its creator, while it is
-  upcoming or live, has an Edit event button and a ⋮ menu (`DotsMenu`)
+  `eventPermissions` in `core/scheduledEvents.ts` (shared with mobile):
+  its creator, while it is upcoming or live, has an Edit event button and a ⋮ menu (`DotsMenu`)
   of Edit event, Copy link and Cancel event, with no Delete (the server
   refuses it; cancelling tells the people going); once it has ended or
   been cancelled, Delete event. Whoever moderates (`messages.moderate`)
@@ -1029,7 +1029,12 @@ above the actions. On the
   is not judged again, and once the event has started the start's
   picker is locked with a line saying why. It sends the whole event
   (`updateEvent`), and a save that changes nothing just closes. A
-  refusal that names a field lands on it, as at create.
+  refusal that names a field lands on it, as at create. Taking the end
+  away from a live event that an hour from its start would already be
+  over is said under "Add an end time", which takes focus. An event
+  whose voice room was deleted opens with no room chosen and "No place
+  set" first in the room list; kept so, the edit sends no place and the
+  event stays placeless rather than moving to a room nobody picked.
 
   Add to calendar (`EventRow/AddToCalendar.tsx`), at the end of the
   card's actions while it is upcoming or live, opens a menu fixed to the
