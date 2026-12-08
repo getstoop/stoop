@@ -53,7 +53,19 @@ async function send(
   } catch (err) {
     if (err instanceof ConnectError && err.code === Code.Unauthenticated) return { state: "ended" };
     if (needsConfirming(err)) return { state: "confirm" };
-    const message = unreached(err) ? `Couldn't reach ${hostOf(server.origin)}. Try again.` : errorText(err);
+    const message =
+      unreached(err) && !saidByServer(err) ? `Couldn't reach ${hostOf(server.origin)}. Try again.` : errorText(err);
     return { state: "failed", message };
   }
+}
+
+// The server's own Unavailable, with its words (mail is down), rather
+// than one the transport made up for no answer, or a proxy's "HTTP 503".
+function saidByServer(err: unknown): boolean {
+  return (
+    err instanceof ConnectError &&
+    err.code === Code.Unavailable &&
+    err.rawMessage !== "" &&
+    !/^HTTP \d+$/.test(err.rawMessage)
+  );
 }

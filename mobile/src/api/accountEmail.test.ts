@@ -69,11 +69,21 @@ describe("account email calls", () => {
     });
   });
 
-  it("says an unreachable server plainly", async () => {
-    requestEmailChange.mockRejectedValue(new ConnectError("fetch failed", Code.Unavailable));
+  it.each([
+    ["a network failure", new ConnectError("Network request failed", Code.Unknown)],
+    ["a proxy's 503", new ConnectError("HTTP 503", Code.Unavailable)],
+    ["a timeout", new ConnectError("the operation timed out", Code.DeadlineExceeded)],
+  ])("says an unreachable server plainly on %s", async (_name, err) => {
+    requestEmailChange.mockRejectedValue(err);
     expect(await requestEmail(SERVER, "ada@example.com")).toEqual({
       state: "failed",
       message: "Couldn't reach stoop.example. Try again.",
     });
+  });
+
+  it("says the server's own Unavailable in its words", async () => {
+    const down = "Email is unavailable right now. Try again in a moment.";
+    resendEmailConfirmation.mockRejectedValue(new ConnectError(down, Code.Unavailable));
+    expect(await resendEmail(SERVER)).toEqual({ state: "failed", message: down });
   });
 });
