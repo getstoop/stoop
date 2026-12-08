@@ -1015,6 +1015,27 @@ import a screen; the screens themselves live in `src/screens`, so
   blocked already, their account is deleted, or the message has none)
   or the report's answer lands after the sheet has gone; a block list
   not loaded yet counts as nobody blocked.
+- Report on a person's profile (the menu's flag above Block; the server's
+  admins see it, not a space's moderators) puts the same sheet in the
+  menu's place, under the menu's own scrim, as the message menu does
+  (`src/screens/Profile/ProfileReportSheet.tsx`, through `MenuSheet`'s
+  `instead`: no second modal opens while the menu's is closing). `ReportSheet.tsx` is the
+  shared form: `MessageReportSheet.tsx` and `ProfileReportSheet.tsx`
+  give it their words, what it sends and what its block does. The
+  words are `core/userReports`: "Report <name>", "What is wrong?", and
+  the lines saying the server's admins (by the server's name) will see
+  who was reported and why, or will look at it, and that the person is
+  not told; the test IDs start `user-report-`. It sends `ReportUser`
+  (`api/reports.ts` `reportUser`); a repeat succeeds silently. The
+  hourly limit and a person no longer there are said in web's words
+  (`reportRefusal.ts` `userReportFailure`), anything else as the
+  message report's refusals. Sent, the "Report sent" step offers "Block
+  <name> too?" as above, and "Block <name>" does what Block on the
+  profile does (`useProfileActions` `blockNow`), leaving the
+  conversation under it too. No offer for a person blocked already:
+  the sheet goes and the profile shows "Report sent" for a few seconds
+  (`ProfileNotice.tsx`), as it does for a report or a block refused
+  after the sheet has gone.
 
 ### Reports
 
@@ -1174,7 +1195,10 @@ cases are web's alone.
   `core/profile`). The reader's own has Edit profile and Your notes in
   Message's place, and lists all their spaces; a bot has no Message; a
   deleted account has no buttons. The rest (`ProfileMenu.tsx`) is Copy
-  mention, and Block or Unblock once the server's held block list
+  mention, Report (a flag, in the muted colour, above Block; on someone
+  else's profile that is not a bot's or a deleted account's,
+  `core/userReports` `canReportUser`; see Reports, below), and Block or
+  Unblock once the server's held block list
   (`src/blocks`, below) says which: neither is drawn before that list
   has loaded, and the profile asks for it only while it never has.
   Message opens the conversation, going back to it when the profile was

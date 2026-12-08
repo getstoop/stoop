@@ -1,11 +1,5 @@
-import {
-  capReportNote,
-  REPORT_NOTE_MAX,
-  REPORT_REASONS,
-  reportAudience,
-  reportNoteLength,
-} from "@stoop/core/reports";
-import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
+import { capReportNote, REPORT_NOTE_MAX, REPORT_REASONS, reportNoteLength } from "@stoop/core/reports";
+import type { MessageAuthor } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { ReportReason } from "@stoop/gen/stoop/chat/v1/report_pb";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
@@ -22,61 +16,66 @@ import {
 } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useActivity } from "../../activity/ActivityProvider";
-import { useAlerts } from "../../alerts/AlertsProvider";
-import { authorName } from "../../api/authors";
-import { blockPerson, conversationsChanged } from "../../api/conversations";
-import { reportMessage } from "../../api/reports";
-import { useBlockedIds, useBlocks } from "../../blocks/BlocksProvider";
+import { useBlockedIds } from "../../blocks/BlocksProvider";
 import { CheckIcon } from "../../components/Icons";
 import SheetFrame from "../../components/SheetFrame";
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSheet } from "../../hooks/useSheet";
 import { type Theme, tokens, useTheme } from "../../theme";
-import { reportRefusal } from "./reportRefusal";
 import ReportSentStep from "./ReportSentStep";
 import { afterReportSent, blockRefusal } from "./reportSent";
 
-// Report message, in a menu's place (MessageMenu, PollMenu) as the emoji
-// picker takes the message menu's: the menu's modal, scrim and card
+// The report form as a sheet, for a message (MessageReportSheet) and for
+// a person (Profile/ProfileReportSheet). Each passes in its title, the
+// line over the reasons, the lines saying who will see the report and
+// that the reported is not told (core/reports, core/userReports), what
+// is sent, how a refusal reads and what a block does; the rest below is
+// the same for both.
+//
+// It takes a menu's place (MessageMenu, PollMenu, ProfileMenu) as the
+// emoji picker takes the message menu's: the menu's modal and scrim
 // stay, and this sheet comes up under them (useSheet, on the menu's
-// `shown`). Web's report dialog as a sheet: "Report message", one of
-// five reasons (core/reports; Send report is off until one is picked),
-// an optional note of up to 500 characters (counted as the server
-// counts them, core/reports), and the line saying the
-// space's admins will see the message and who reported it and that its
-// author is not told, then Send report and Cancel. While the request is
-// out Send report reads "Sending…", the reasons and the note are locked
-// and a second press sends nothing. A refusal is said over Send report
-// in plain words (reportRefusal), everything chosen kept, until the
-// reason or the note changes. Cancel still works while the request is
-// out: a refusal landing after the sheet has gone is the screen's to say
-// (onLateFailure), as is a late "sent" (onSent). The sheet sits on the
-// keyboard while the note has it, the buttons with it, and what does
-// not fit scrolls, the note brought into view; a swipe down on the
-// fields scrolls them, so only the sheet's top drags it away.
-// `ref.dismiss` closes it from the menu's scrim and Android's back, and
-// with it the modal.
+// `shown`). Web's report dialog as a sheet: the title ("Report message",
+// "Report <name>"), one of five reasons (core/reports; Send report is
+// off until one is picked), an optional note of up to 500 characters
+// (counted as the server counts them, core/reports), and the line
+// saying who will see the report, then Send report and Cancel. While
+// the request is out Send report reads "Sending…", the reasons and the
+// note are locked and a second press sends nothing. A refusal is said
+// over Send report in plain words (`refusal`), everything chosen kept,
+// until the reason or the note changes. Cancel still works while the
+// request is out: a refusal landing after the sheet has gone is the
+// screen's to say (onLateFailure), as is a late "sent" (onSent). The
+// sheet sits on the keyboard while the note has it, the buttons with
+// it, and what does not fit scrolls, the note brought into view; a
+// swipe down on the fields scrolls them, so only the sheet's top drags
+// it away. `ref.dismiss` closes it from the menu's scrim and Android's
+// back, and with it the modal.
 //
 // Sent, the same whether or not someone reported it first, the sheet
 // stays and the form gives way to the "Report sent" step
-// (ReportSentStep), which offers a block of the message's author as
-// web's dialog does; the keyboard goes, the step is announced, and the
-// reasons and the note are gone with the form, so nothing is sent
-// twice. There is no step, and the sheet goes with the screen saying
-// "Report sent" (onSent), when there is nobody to offer (reportSent.ts
-// afterReportSent: blocked already on this server's held list,
-// src/blocks, a deleted account, no author). The step's words scroll
-// where a large text size leaves them no room over its buttons. "Block <author>" asks the
-// server at once and then tells what a block from the profile tells
-// (useProfileActions): the held block list, the Messages tab, the
-// badges and the activity feed; then the sheet goes. A refusal is one
-// line in the step; Done, the scrim, back and a drag down just close,
-// while the block is out too, and then its answer still counts: a
-// block that went through is told all the same, a refusal is the
-// screen's to say (onLateFailure, "Couldn't block <author>").
+// (ReportSentStep), which offers a block of the person reported (a
+// message's author, the profile's person) as web's dialog does; the
+// keyboard goes, the step is announced, and the reasons and the note
+// are gone with the form, so nothing is sent twice. There is no step,
+// and the sheet goes with the screen saying "Report sent" (onSent),
+// when there is nobody to offer (reportSent.ts afterReportSent:
+// blocked already on this server's held list, src/blocks, a deleted
+// account, no author). The step's words scroll where a large text size
+// leaves them no room over its buttons. "Block <name>" asks the server
+// at once (`block`, which also tells what a block from the profile
+// tells: the held block list, the Messages tab, the badges and the
+// activity feed) and then the sheet goes. A refusal is one line in the
+// step; Done, the scrim, back and a drag down just close, while the
+// block is out too, and then its answer still counts: a block that went
+// through is told all the same, a refusal is the screen's to say
+// (onLateFailure, "Couldn't block <name>").
 
 export type ReportSheetHandle = { dismiss: () => void };
+
+// Who a report is about, as the block offer needs them: nobody when the
+// message has no known author.
+export type ReportedPerson = Pick<MessageAuthor, "id" | "deleted">;
 
 // What the sheet leaves above itself, over the keyboard, of the card.
 const ABOVE = 48;
@@ -87,17 +86,50 @@ export default forwardRef<
   ReportSheetHandle,
   {
     shown: SharedValue<number>;
-    message: Message;
-    // The server the message is on, for its held block list.
+    // The sheet's title ("Report message") and the label over the
+    // reasons.
+    title: string;
+    prompt: string;
+    // Who will see the report, said before it is sent and once it is.
+    audience: string;
+    sentAudience: string;
+    // The test IDs' start: "report" or "user-report".
+    testPrefix: string;
+    // The server the report is on, for its held block list.
     serverId: string;
-    spaceName: string;
-    origin: string;
-    token: string;
+    // Who is reported and how the step names them.
+    person: ReportedPerson | undefined;
+    personName: string;
+    // Sends the report; a refusal is said by `refusal`.
+    send: (reason: ReportReason, note: string) => Promise<void>;
+    refusal: (err: unknown) => string;
+    // Blocks the person and tells what a block tells; throws when the
+    // server refuses.
+    block: (person: ReportedPerson) => Promise<void>;
     onSent: () => void;
     onLateFailure: (text: string) => void;
     onClose: () => void;
   }
->(function ReportSheet({ shown, message, serverId, spaceName, origin, token, onSent, onLateFailure, onClose }, ref) {
+>(function ReportSheet(
+  {
+    shown,
+    title,
+    prompt,
+    audience,
+    sentAudience,
+    testPrefix,
+    serverId,
+    person,
+    personName,
+    send: sendReport,
+    refusal,
+    block: blockPerson,
+    onSent,
+    onLateFailure,
+    onClose,
+  },
+  ref,
+) {
   const theme = useTheme();
   const styles = makeStyles(theme);
   const insets = useSafeAreaInsets();
@@ -118,9 +150,6 @@ export default forwardRef<
   // for one block.
   const sendingRef = useRef(false);
   const blockingRef = useRef(false);
-  const blocks = useBlocks();
-  const { refresh: refreshAlerts } = useAlerts();
-  const { reload: reloadActivity } = useActivity();
   // Who is blocked as the report's answer lands, not as it was sent:
   // by ID, which holds a block noted before the list ever loaded too.
   const blockedIds = useBlockedIds(serverId);
@@ -142,9 +171,9 @@ export default forwardRef<
     setSending(true);
     setFailure(null);
     try {
-      await reportMessage(origin, token, message.id, reason, note.trim());
+      await sendReport(reason, note.trim());
     } catch (err) {
-      const text = reportRefusal(err);
+      const text = refusal(err);
       if (!mounted.current || closing()) {
         onLateFailure(text);
         return;
@@ -156,7 +185,7 @@ export default forwardRef<
     }
     const sheetUp = mounted.current && !closing();
     const blockedNow = Array.from(blocked.current, (id) => ({ id }));
-    if (afterReportSent({ sheetUp, author: message.author, blocked: blockedNow }) === "offer") {
+    if (afterReportSent({ sheetUp, author: person, blocked: blockedNow }) === "offer") {
       // The form's fields no longer keep swipes for themselves; the
       // step says whether its words do.
       hold(null);
@@ -169,17 +198,16 @@ export default forwardRef<
     if (sheetUp) dismiss();
   };
   const block = async () => {
-    const person = message.author;
     if (!person || blockingRef.current || closing()) return;
     blockingRef.current = true;
     setBlocking(true);
     setFailure(null);
     try {
-      await blockPerson(origin, token, person.id);
+      await blockPerson(person);
     } catch (err) {
       const refusal = blockRefusal({
         sheetUp: mounted.current && !closing(),
-        authorName: authorName(person),
+        authorName: personName,
         err,
       });
       if (refusal.where === "screen") {
@@ -191,19 +219,12 @@ export default forwardRef<
       setFailure(refusal.text);
       return;
     }
-    // What a block from the profile tells, whether or not the sheet is
-    // still here.
-    blocks.noteBlocked(serverId, person);
-    conversationsChanged({ serverId, blockedId: person.id });
-    void refreshAlerts();
-    void reloadActivity();
     if (mounted.current && !closing()) dismiss();
   };
   const cancel = () => {
     if (!closing()) dismiss();
   };
 
-  const author = message.author ? authorName(message.author) : "The author";
   const bottom = keyboard > 0 ? 8 : Math.max(insets.bottom, 8) + 8;
   const most = window.height - keyboard - insets.top - ABOVE;
   const sendable = reason !== null && !sending;
@@ -213,13 +234,14 @@ export default forwardRef<
       <SheetFrame
         sheet={sheet}
         style={[styles.sheet, { maxHeight: most, paddingBottom: bottom }]}
-        accessibilityLabel={sent ? "Report sent" : "Report message"}
+        accessibilityLabel={sent ? "Report sent" : title}
       >
         <View style={styles.handle} />
         {sent ? (
           <ReportSentStep
-            spaceName={spaceName}
-            authorName={author}
+            sentAudience={sentAudience}
+            personName={personName}
+            testPrefix={testPrefix}
             blocking={blocking}
             failure={failure}
             onBlock={block}
@@ -229,7 +251,7 @@ export default forwardRef<
         ) : (
           <>
             <Text style={styles.heading} accessibilityRole="header">
-              Report message
+              {title}
             </Text>
             <ScrollView
               ref={scroll}
@@ -246,8 +268,8 @@ export default forwardRef<
               }}
             >
               <View style={styles.field}>
-                <Text style={styles.label}>What is wrong with it?</Text>
-                <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel="What is wrong with it?">
+                <Text style={styles.label}>{prompt}</Text>
+                <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel={prompt}>
                   {REPORT_REASONS.map((item) => {
                     const on = reason === item.reason;
                     return (
@@ -256,7 +278,7 @@ export default forwardRef<
                         accessibilityRole="radio"
                         accessibilityLabel={item.label}
                         accessibilityState={{ checked: on, selected: on, disabled: sending }}
-                        testID={`report-reason-${item.reason}`}
+                        testID={`${testPrefix}-reason-${item.reason}`}
                         disabled={sending}
                         onPress={() => {
                           setReason(item.reason);
@@ -291,7 +313,7 @@ export default forwardRef<
                   placeholder="Anything the admins should know"
                   placeholderTextColor={theme.textMuted}
                   accessibilityLabel="Note (optional)"
-                  testID="report-note"
+                  testID={`${testPrefix}-note`}
                   onFocus={() => {
                     setNoteFocused(true);
                     scroll.current?.scrollToEnd({ animated: true });
@@ -300,7 +322,7 @@ export default forwardRef<
                   style={[styles.input, noteFocused && styles.inputFocused]}
                 />
               </View>
-              <Text style={styles.audience}>{reportAudience(spaceName, author)}</Text>
+              <Text style={styles.audience}>{audience}</Text>
             </ScrollView>
             <View style={styles.foot}>
               {failure && (
@@ -313,7 +335,7 @@ export default forwardRef<
                 accessibilityLabel={sending ? "Sending" : "Send report"}
                 accessibilityState={{ disabled: !sendable, busy: sending }}
                 disabled={!sendable}
-                testID="report-send"
+                testID={`${testPrefix}-send`}
                 onPress={send}
                 style={({ pressed }) => [styles.send, !sendable && styles.off, pressed && styles.sendPressed]}
               >
@@ -322,7 +344,7 @@ export default forwardRef<
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Cancel"
-                testID="report-cancel"
+                testID={`${testPrefix}-cancel`}
                 onPress={cancel}
                 style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}
               >

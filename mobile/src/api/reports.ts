@@ -4,7 +4,8 @@ import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { chatClient } from "./clients";
 
 // Reporting a message to its space's moderators (the message menu's
-// Report message), and the moderators' side of it (screens/Reports).
+// Report message), a person to the server's admins (the profile's
+// Report), and the moderators' side of it (screens/Reports).
 
 const TIMEOUT_MS = 10000;
 
@@ -23,6 +24,18 @@ export async function reportMessage(
   note: string,
 ): Promise<void> {
   await chatClient(origin, token).reportMessage({ messageId, reason, note }, { timeoutMs: TIMEOUT_MS });
+}
+
+// A person reported to the server's admins, from their profile. A repeat
+// succeeds as the first did.
+export async function reportUser(
+  origin: string,
+  token: string,
+  userId: string,
+  reason: ReportReason,
+  note: string,
+): Promise<void> {
+  await chatClient(origin, token).reportUser({ userId, reason, note }, { timeoutMs: TIMEOUT_MS });
 }
 
 export type OpenReports = {

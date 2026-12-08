@@ -1,4 +1,4 @@
-import { BLOCK_OFFER_BODY_MOBILE, blockOfferAction, blockOfferTitle, reportSentAudience } from "@stoop/core/reports";
+import { BLOCK_OFFER_BODY_MOBILE, blockOfferAction, blockOfferTitle } from "@stoop/core/reports";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { CheckIcon } from "../../components/Icons";
@@ -17,16 +17,20 @@ import { type Theme, tokens, useTheme } from "../../theme";
 // the sheet's top edge): otherwise the whole step drags the sheet.
 
 export default function ReportSentStep({
-  spaceName,
-  authorName,
+  sentAudience,
+  personName,
+  testPrefix,
   blocking,
   failure,
   onBlock,
   onDone,
   hold,
 }: {
-  spaceName: string;
-  authorName: string;
+  // Who will look at it and that the person is not told, in words
+  // (core/reports, core/userReports).
+  sentAudience: string;
+  personName: string;
+  testPrefix: string;
   blocking: boolean;
   failure: string | null;
   onBlock: () => void;
@@ -54,7 +58,7 @@ export default function ReportSentStep({
         bounces={false}
         overScrollMode="never"
         persistentScrollbar
-        testID="report-sent"
+        testID={`${testPrefix}-sent`}
         onLayout={(event) => {
           setTop(event.nativeEvent.layout.y);
           setRoom(event.nativeEvent.layout.height);
@@ -67,9 +71,9 @@ export default function ReportSentStep({
             Report sent
           </Text>
         </View>
-        <Text style={styles.muted}>{reportSentAudience(spaceName, authorName)}</Text>
+        <Text style={styles.muted}>{sentAudience}</Text>
         <View style={styles.rule} />
-        <Text style={styles.offer}>{blockOfferTitle(authorName)}</Text>
+        <Text style={styles.offer}>{blockOfferTitle(personName)}</Text>
         <Text style={styles.muted}>{BLOCK_OFFER_BODY_MOBILE}</Text>
       </ScrollView>
       <View style={styles.foot}>
@@ -80,21 +84,21 @@ export default function ReportSentStep({
         )}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={blocking ? "Blocking" : blockOfferAction(authorName)}
+          accessibilityLabel={blocking ? "Blocking" : blockOfferAction(personName)}
           accessibilityState={{ disabled: blocking, busy: blocking }}
           disabled={blocking}
-          testID="report-sent-block"
+          testID={`${testPrefix}-sent-block`}
           onPress={onBlock}
           style={({ pressed }) => [styles.button, styles.block, blocking && styles.off, pressed && styles.pressed]}
         >
           <Text style={[styles.buttonText, styles.blockText]} numberOfLines={1}>
-            {blocking ? "Blocking…" : blockOfferAction(authorName)}
+            {blocking ? "Blocking…" : blockOfferAction(personName)}
           </Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Done"
-          testID="report-sent-done"
+          testID={`${testPrefix}-sent-done`}
           onPress={onDone}
           style={({ pressed }) => [styles.button, styles.done, pressed && styles.pressed]}
         >

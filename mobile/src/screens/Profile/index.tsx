@@ -1,6 +1,7 @@
 import { isBot } from "@stoop/core/identity";
+import { canReportUser } from "@stoop/core/userReports";
 import { useIsFocused } from "expo-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hostOf } from "../../api/probe";
@@ -14,6 +15,8 @@ import Bio from "./Bio";
 import ProfileActions from "./ProfileActions";
 import ProfileHeader from "./ProfileHeader";
 import ProfileMenu from "./ProfileMenu";
+import ProfileNotice from "./ProfileNotice";
+import ProfileReportSheet from "./ProfileReportSheet";
 import ProfileSkeleton from "./ProfileSkeleton";
 import ProfileTitle from "./ProfileTitle";
 import { isServerAdmin } from "./profileRules";
@@ -21,6 +24,7 @@ import SharedSpaces from "./SharedSpaces";
 import Tenure from "./Tenure";
 import { useProfile } from "./useProfile";
 import { useProfileActions } from "./useProfileActions";
+import { useProfileNotice } from "./useProfileNotice";
 
 // Someone's profile, web's profile page as a screen: pushed from a
 // conversation's title menu or a row of the Members screen (a group's
@@ -51,6 +55,12 @@ export default function Profile({
   const self = !!person && person.me.id === person.profile.id;
   const actions = useProfileActions({ server, token, profile, self, dmId, overPeople, focused });
   const [menuOpen, setMenuOpen] = useState(false);
+  const { notice, show } = useProfileNotice();
+  // A reload that leaves no profile takes the menu (and a report sheet in
+  // it) away without its onClose.
+  useEffect(() => {
+    if (!profile) setMenuOpen(false);
+  }, [profile]);
 
   let body: ReactNode;
   if (failure === "ended") {
@@ -120,15 +130,29 @@ export default function Profile({
       {body}
       <EdgeFade edge="top" height={insets.top + 20} />
       <ScreenHeader title={<ProfileTitle />} />
-      {menuOpen && (
+      {menuOpen && profile && (
         <ProfileMenu
           blocked={self ? undefined : blocked}
+          report={
+            profile && canReportUser(profile, person?.me)
+              ? {
+                  server,
+                  token,
+                  profile,
+                  name: actions.name,
+                  block: actions.blockNow,
+                  onSent: () => show({ text: "Report sent", done: true }),
+                  onLateFailure: (text) => show({ text }),
+                }
+              : undefined
+          }
           onCopyMention={actions.copyMention}
           onBlock={actions.block}
           onUnblock={actions.unblock}
           onClose={() => setMenuOpen(false)}
         />
       )}
+      {notice && <ProfileNotice notice={notice} />}
     </View>
   );
 }
