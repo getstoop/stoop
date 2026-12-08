@@ -135,4 +135,11 @@ test("a required address holds a new account at the email step until it is confi
   await C.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(step).toHaveCount(0);
   await C.locator(".status-icon.connected").waitFor({ state: "attached" });
+
+  // While the rule applies to Cal, the address can be changed, not removed.
+  await C.goto("/profile?tab=security");
+  const card = C.locator("section.email-section");
+  await expect(card).toContainText(`cal.${suffix}@example.com`);
+  await expect(card.getByRole("button", { name: "Change" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Remove" })).toHaveCount(0);
 });
