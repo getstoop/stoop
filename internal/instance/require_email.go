@@ -22,12 +22,21 @@ func (s *Service) RequireEmail(ctx context.Context) (bool, error) {
 }
 
 // stageRequireEmail refuses turning it on while no confirmation link could
-// be sent: email off, or no public URL to build the link on.
+// be sent: email off, or no public URL to build the link on. Saving it on
+// when it is already on is not a change, so a save of other settings
+// never fails on it.
 func (s *Service) stageRequireEmail(ctx context.Context, msg *instancev1.UpdateSettingsRequest, save *settingSave) error {
 	if msg.RequireEmail == nil {
 		return nil
 	}
 	if *msg.RequireEmail {
+		already, err := s.RequireEmail(ctx)
+		if err != nil {
+			return err
+		}
+		if already {
+			return nil
+		}
 		smtp, err := s.SMTPSettings(ctx)
 		if err != nil {
 			return err

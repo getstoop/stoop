@@ -14,9 +14,10 @@ import (
 	"github.com/getstoop/stoop/internal/instance"
 )
 
-// Requiring an email address is refused, on its own field, until the
-// server can send the link to confirm one; then it saves and reads back
-// on the status call, and turning it off is always allowed.
+// Turning on a required email address is refused, on its own field,
+// until the server can send the link to confirm one; then it saves and
+// reads back on the status call. Saving it on while it is already on
+// always succeeds, and turning it off is always allowed.
 func TestRequireEmailSetting(t *testing.T) {
 	svc := instance.New(dbtest.New(t), newFakeUsers(instance.UserSummary{ID: "a1", Username: "ada", Role: authctx.RoleAdmin}))
 	admin := as("a1", authctx.RoleAdmin)
@@ -72,13 +73,21 @@ func TestRequireEmailSetting(t *testing.T) {
 		t.Fatalf("status after the save = %v, %v; want on", read.Msg.GetRequireEmail(), err)
 	}
 
-	// Off is allowed whatever email's state, and a member can't touch it.
+	// Email off since: saving it on again, as a save of the whole page
+	// does, still succeeds; it is not a change.
 	if err := svc.SaveEmail(ctx, &instancev1.SmtpSettings{Host: "smtp.example.net", FromAddress: "stoop@example.net"}); err != nil {
 		t.Fatal(err)
 	}
+	if status, err := update(true); err != nil || !status.RequireEmail {
+		t.Fatalf("saving it on again with email off = %v, %v; want it kept on", status.GetRequireEmail(), err)
+	}
+
+	// Off is allowed whatever email's state, and a member can't touch it.
 	if status, err := update(false); err != nil || status.RequireEmail {
 		t.Fatalf("turning it off = %v, %v", status.GetRequireEmail(), err)
 	}
+	_, err = update(true)
+	refusedOnField("on again from off, email off", err)
 	on := true
 	if _, err := svc.UpdateSettings(as("m1", authctx.RoleMember), connect.NewRequest(&instancev1.UpdateSettingsRequest{RequireEmail: &on})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("a member turning it on = %v, want permission_denied", err)

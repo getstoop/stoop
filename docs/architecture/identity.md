@@ -219,9 +219,10 @@ ends the moment the link is confirmed, with no new sign-in:
 
 1. `require_email` is on;
 2. the server can send links: email on and a public URL set, the test
-   `RequestEmailChange` makes (turning the setting on is refused, on the
-   `require_email` field, until both hold; turning email off later makes
-   it hold nobody);
+   `RequestEmailChange` makes (turning the setting on from off is refused,
+   on the `require_email` field, until both hold; saving it on while it is
+   already on is not a change and is never refused; turning email off or
+   clearing the public URL later makes it hold nobody);
 3. the account is a person and not a server admin (the owner included);
 4. `users.email` is empty: a pending address does not count.
 
