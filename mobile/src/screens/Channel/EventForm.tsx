@@ -102,6 +102,7 @@ export default function EventForm({
   isNew,
   checkForm = checkEventForm,
   startLocked = false,
+  placeless = false,
   onSubmit,
   onDone,
   onLateFailure,
@@ -128,6 +129,10 @@ export default function EventForm({
   checkForm?: (form: Form, now: Date) => EventFormCheck;
   // The event has started: its start is shown but cannot change.
   startLocked?: boolean;
+  // An edit of an event whose voice room was deleted: no room is chosen
+  // for the reader, and "No place set" stays a choice, kept unless they
+  // pick a place (core/eventEdit placeless).
+  placeless?: boolean;
   // Sends the form; a rejection is the server's refusal.
   onSubmit: (form: Form) => Promise<void>;
   // The request went through while the sheet was still up.
@@ -145,7 +150,9 @@ export default function EventForm({
   const sheet = useSheet(shown, onClose);
   const { dismiss, closing, hold, fade } = sheet;
   const firstRoom = rooms[0]?.id;
-  const [form, setForm] = useState(() => withRoomChosen(newEventForm(initial), firstRoom, isNew));
+  const [form, setForm] = useState(() =>
+    placeless ? newEventForm(initial) : withRoomChosen(newEventForm(initial), firstRoom, isNew),
+  );
   const [startsFilled] = useState(!isNew || form.title !== "");
   const [now, setNow] = useState(() => new Date());
   // The fields left once, whose every problem is said, and whether the
@@ -180,8 +187,9 @@ export default function EventForm({
   const change = (update: (current: Form) => Form) => {
     if (posting) return;
     setRefused(null);
-    // Voice room picked again with none chosen: the first room.
-    setForm((current) => withRoomChosen(update(current), firstRoom, false));
+    // Voice room picked again with none chosen: the first room, unless
+    // having none is the event's own "No place set".
+    setForm((current) => (placeless ? update(current) : withRoomChosen(update(current), firstRoom, false)));
     setNow(new Date());
   };
   const leave = (field: EventField) => setVisited((current) => (current.has(field) ? current : new Set(current).add(field)));
@@ -347,6 +355,7 @@ export default function EventForm({
                     link: errorOf("link"),
                   }}
                   locked={posting}
+                  noPlace={placeless}
                   onChange={change}
                   onLeave={leave}
                   onReveal={() => reveal("place")}

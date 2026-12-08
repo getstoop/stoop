@@ -16,11 +16,15 @@ import ReminderDateTime, { type PickerMode } from "./ReminderDateTime";
 
 type TimeField = "start" | "end";
 
+const HOUR_MS = 60 * 60 * 1000;
+
 // When, in the event's form (EventForm), as web's TimeFields: Starts, a
 // date and a time on the system's pickers (ReminderDateTime), from today
 // to a year ahead; then "Add an end time", or Ends, from the start's day
 // to seven days on, with a button that takes it away again. Adding an end
-// opens its date's picker at once; the start's opens only when tapped.
+// opens its date's picker at once, on an hour after the start; the
+// start's opens only when tapped. Taking the end away from a live event
+// that would then already be over says so under Add an end time.
 // On iOS one picker is open across the two. A date picked with no time,
 // or the other way round, says "Pick a date and a time." once its picker
 // is closed (the form's value stays empty until both are). Once an edited
@@ -75,6 +79,10 @@ export default function EventTimeFields({
   });
   const startError = errorOf("start");
   const endError = errorOf("end");
+  // What the end's pickers open on: an hour after the start, once there
+  // is one, so the end starts on the start's day.
+  const start = parseLocalInput(form.start);
+  const endDefault = start ? new Date(start.getTime() + HOUR_MS) : undefined;
 
   return (
     <View style={styles.group}>
@@ -119,6 +127,7 @@ export default function EventTimeFields({
                 if (open?.field === "end") setOpen(null);
                 onHalf("end", false);
                 onChange((current) => withEnd(current, false));
+                onLeave("end");
               }}
               style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
             >
@@ -139,6 +148,7 @@ export default function EventTimeFields({
             onHalf={(half) => onHalf("end", half)}
             testID="event-end"
             name="Ends"
+            defaultAt={endDefault}
             picker={pickerOf("end")}
           />
           {endError && (
@@ -148,21 +158,29 @@ export default function EventTimeFields({
           )}
         </View>
       ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add an end time"
-          accessibilityState={{ disabled: locked }}
-          disabled={locked}
-          testID="event-add-end"
-          onPress={() => {
-            setOpen(null);
-            onChange((current) => withEnd(current, true));
-          }}
-          style={({ pressed }) => [styles.add, locked && styles.off, pressed && styles.pressed]}
-        >
-          <PlusIcon color={theme.text} size={18} />
-          <Text style={styles.addText}>Add an end time</Text>
-        </Pressable>
+        <View style={styles.field}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add an end time"
+            accessibilityState={{ disabled: locked }}
+            disabled={locked}
+            testID="event-add-end"
+            onPress={() => {
+              setOpen(null);
+              onChange((current) => withEnd(current, true));
+            }}
+            style={({ pressed }) => [styles.add, locked && styles.off, pressed && styles.pressed]}
+          >
+            <PlusIcon color={theme.text} size={18} />
+            <Text style={styles.addText}>Add an end time</Text>
+          </Pressable>
+          {/* Only an edit's "without an end it would be over" lands here. */}
+          {endError && (
+            <Text style={styles.error} accessibilityRole="alert">
+              {endError}
+            </Text>
+          )}
+        </View>
       )}
     </View>
   );

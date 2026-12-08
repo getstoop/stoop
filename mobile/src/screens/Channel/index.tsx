@@ -3,7 +3,6 @@ import { headerBeginning, headerPlace, NO_ROOMS } from "@stoop/core/channelHeade
 import { dmIsNotes } from "@stoop/core/dms";
 import { channelItems } from "@stoop/core/channelLog";
 import type { CommandName } from "@stoop/core/commands";
-import { eventPermissions as editPermissions } from "@stoop/core/eventEdit";
 import { type GroupedRow, groupedRows } from "@stoop/core/grouping";
 import { withoutHiddenSystemRows } from "@stoop/core/systemMessages";
 import {
@@ -755,10 +754,6 @@ export default function Channel({
   const eventMay = menuMessage
     ? eventPermissions({ message: menuMessage, myUserId, canModerate: moderates, canPin: pins, now: new Date() })
     : undefined;
-  // Edit and Cancel, as the server allows them (core/eventEdit).
-  const eventEdits = menuMessage
-    ? editPermissions({ message: menuMessage, myUserId, canModerate: moderates, now: new Date() })
-    : undefined;
   const menuEvent = menuMessage && scheduledEventOf(menuMessage);
   // Report message on someone else's message, poll or event in a space, as web
   // decides it.
@@ -1018,8 +1013,8 @@ export default function Channel({
                 : undefined
             }
             onPin={eventMay.pin ? () => actions.togglePin(menuMessage) : undefined}
-            onEdit={eventEdits?.edit ? () => eventForm.editAfterMenu(menuMessage) : undefined}
-            onCancel={eventEdits?.cancel ? () => events.cancelEvent(menuMessage) : undefined}
+            onEdit={eventMay.edit ? () => eventForm.editAfterMenu(menuMessage) : undefined}
+            onCancel={eventMay.cancel ? () => events.cancelEvent(menuMessage) : undefined}
             onDelete={eventMay.delete ? () => events.deleteEvent(menuMessage) : undefined}
             onHide={hide}
             report={report}

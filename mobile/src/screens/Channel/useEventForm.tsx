@@ -1,5 +1,5 @@
 import type { ChannelHeader } from "@stoop/core/channelHeader";
-import { checkEventEdit, eventFormOf, eventUpdate, sameEvent, startLocked } from "@stoop/core/eventEdit";
+import { checkEventEdit, eventFormOf, eventUpdate, placeless, sameEvent, startLocked } from "@stoop/core/eventEdit";
 import { type EventForm as Form, eventRequest, eventRooms } from "@stoop/core/eventForm";
 import { scheduledEventOf } from "@stoop/core/scheduledEvents";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
@@ -98,6 +98,7 @@ export function useEventForm({
         isNew={!editing}
         checkForm={editing ? (current, now) => checkEventEdit(current, editing.kept, now) : undefined}
         startLocked={editing?.locked}
+        placeless={!!editing && placeless(editing.kept)}
         onSubmit={async (current) => {
           if (!editing) {
             const { channelId: _channel, ...request } = eventRequest(current, formFor.channelId);

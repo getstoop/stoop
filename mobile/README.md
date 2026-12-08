@@ -1935,8 +1935,8 @@ answers, Hide message on a blocked person's card they opened, Report
 message on someone else's, then under a rule Cancel event for its
 creator or a moderator while it takes answers, and Delete event for a
 moderator whatever its state, or its creator once it has ended or been
-cancelled (`core/eventEdit` `eventPermissions` for Edit and Cancel,
-`core/scheduledEvents`' for Delete and Pin). So the creator of an
+cancelled (`core/scheduledEvents` `eventPermissions`, shared with web).
+So the creator of an
 upcoming event sees Edit and Cancel and no Delete, which the server
 refuses them, and a moderator who is not the creator sees Cancel and
 Delete and no Edit. Cancel asks first ("The card stays, marked
@@ -1958,9 +1958,14 @@ end time", which shows Ends (from the start's day to seven days on,
 its date's picker opening at once) with Remove beside its label; on
 iOS one picker is open across the two, and a date picked with no time,
 or the other way round, says "Pick a date and a time." once its picker
-is closed. Then where (`EventPlaceFields.tsx`): Voice room, In person
-or Link as three segments of one control (`Segmented.tsx`, which the
-polls' one-or-several now draws with too), and under it the one field
+is closed. The end's pickers open on an hour after the start
+(`ReminderDateTime` `defaultAt`; the reminder's and a time poll's open
+on the next whole hour, as before), so its day is the start's. Then
+where (`EventPlaceFields.tsx`): Voice room, In person or Link as three
+segments of one control (`Segmented.tsx`, which the polls'
+one-or-several now draws with, unchanged; with three segments it keeps
+to one line, with tighter sides and no tick, so "Voice room" fits a
+375-point phone), and under it the one field
 for that kind: the voice room (`EventRoomPicker.tsx`, a field naming
 the room that opens the rooms as a list under it; the rooms are the
 space's voice rooms the header holds, through `core/eventForm`
@@ -1995,7 +2000,12 @@ event" with Save, holding the event as it stands (`core/eventEdit`
 `eventFormOf`) and judged by `checkEventEdit`: a start left as it was
 is not judged again, and a changed end must leave the event not yet
 over. Once the event has started, its start's fields are shown but
-locked, with "It has started, so the start can't change." under them.
+locked, with "It has started, so the start can't change." under them;
+taking the end away from a live event that would then already be over
+says so under Add an end time. An event whose voice room was deleted
+opens on Voice room with "No place set" chosen and first in the room
+list, and no room is chosen for the reader: a save keeps it placeless
+unless they pick a place (`placeless`, `eventUpdate` sends no place).
 It sends the whole event (`UpdateEvent`, `eventUpdate`; the card that
 comes back is merged as a send's answer, and a change line, when the
 time or place changed, arrives as a message); a save that changes

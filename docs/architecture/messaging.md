@@ -2186,9 +2186,9 @@ cancelling it and listing a space's events, with the card read, pinned,
 searched, reported and deleted over the API, and the line and notices
 at its start; on web, the card, the form and `/event`, editing,
 cancelling, deleting, reporting a card and Add to calendar
-([web.md](web.md#the-message-list), Events). Not built yet: editing and
-cancelling on mobile, the Events page, and creating an event on mobile.
-Both apps show the start and change lines as system lines
+([web.md](web.md#the-message-list), Events), and the Events page; on
+mobile, the card, creating, editing and cancelling (below). Not built
+yet: the Events screen on mobile. Both apps show the start and change lines as system lines
 (`systemLine`), and a build from before this shows "Update Stoop to see
 this message." Hiding a blocked person's card is shared core
 (`isByBlocked`), so mobile already shows their card as a blocked
@@ -2197,8 +2197,10 @@ placeholder, as it does their messages.
 Mobile draws the card ([mobile/README.md](../../mobile/README.md) →
 Realtime): answering, Join or Open link while it is happening, Add to
 calendar through the device's own new-event screen, and a long-press
-menu with Edit event and Cancel event; Event in the attach sheet and
-`/event` open its form, a bottom sheet that creates or edits one. Its rules shared with web (the live
+menu with Edit event and Cancel event (`eventPermissions` in
+`core/scheduledEvents.ts`, as web's); Event in the attach sheet and
+`/event` open its form, a bottom sheet that creates or edits one. Its
+rules shared with web (the live
 window, where an event stands, the reader's answer) are
 `core/scheduledEvents.ts`. The mobile app needs a server of 0.31.0 or
 newer, the release that carries events.

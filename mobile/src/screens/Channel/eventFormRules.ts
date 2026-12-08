@@ -12,7 +12,7 @@ import { errorText, fieldOf, unreached } from "../../api/errors";
 // rest (a field left empty, a link that is not one yet) wait until the
 // field is left or a submit is tried, so typing is not met with an error
 // at its first letter.
-const AT_ONCE = new Set<EventProblem>(["long", "control", "direction", "past"]);
+const AT_ONCE = new Set<EventProblem>(["long", "control", "direction", "past", "overWithoutEnd"]);
 
 export function problemShown(problem: EventProblem, seen: { tried: boolean; visited: boolean }): boolean {
   return seen.tried || seen.visited || AT_ONCE.has(problem);

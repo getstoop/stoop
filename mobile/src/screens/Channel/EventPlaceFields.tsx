@@ -31,6 +31,7 @@ export default function EventPlaceFields({
   rooms,
   errors,
   locked,
+  noPlace = false,
   onChange,
   onLeave,
   onReveal,
@@ -40,6 +41,9 @@ export default function EventPlaceFields({
   rooms: readonly Channel[];
   errors: Record<"place" | "room" | "address" | "link", string | null>;
   locked: boolean;
+  // "No place set" is a choice of room (an edit of an event whose room
+  // was deleted).
+  noPlace?: boolean;
   onChange: (update: (form: EventForm) => EventForm) => void;
   // A field was left: its problems are said from then on.
   onLeave: (field: EventField) => void;
@@ -64,6 +68,7 @@ export default function EventPlaceFields({
           value={form.voiceChannelId}
           error={errors.room}
           locked={locked}
+          noPlace={noPlace}
           onChange={(roomId) => onChange((current) => withEventField(current, "voiceChannelId", roomId))}
           onOpen={onReveal}
         />

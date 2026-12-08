@@ -4,8 +4,10 @@ import { type Theme, tokens, useTheme } from "../../theme";
 
 // A labelled choice of one from a few, as segments of one control, the
 // chosen one raised and ticked: a poll's one-or-several (PollChoice), an
-// event's kind of place (EventPlaceFields). A screen reader hears a radio
-// group.
+// event's kind of place (EventPlaceFields). Two segments wrap their words
+// at large text sizes. Three or more (`tight`) keep to one line on a
+// narrow phone: tighter sides and no tick, the raised segment marking the
+// choice on its own. A screen reader hears a radio group.
 export default function Segmented<Value extends string>({
   label,
   options,
@@ -25,6 +27,7 @@ export default function Segmented<Value extends string>({
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
+  const tight = options.length >= 3;
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -40,10 +43,13 @@ export default function Segmented<Value extends string>({
               disabled={disabled}
               testID={testID ? `${testID}-${option.value}` : undefined}
               onPress={() => onChange(option.value)}
-              style={[styles.half, on && styles.halfOn]}
+              style={[styles.half, tight && styles.tight, on && styles.halfOn]}
             >
-              {on && <CheckIcon color={theme.text} size={14} />}
-              <Text style={[styles.halfText, on && styles.halfTextOn]} numberOfLines={1}>
+              {on && !tight && <CheckIcon color={theme.text} size={14} />}
+              <Text
+                style={[styles.halfText, tight && styles.tightText, on && styles.halfTextOn]}
+                numberOfLines={tight ? 1 : undefined}
+              >
                 {option.label}
               </Text>
             </Pressable>
@@ -78,14 +84,19 @@ function makeStyles(theme: Theme) {
       justifyContent: "center",
       gap: 6,
       minHeight: 44,
-      paddingHorizontal: 8,
+      paddingHorizontal: 12,
       borderRadius: tokens.radius,
+    },
+    tight: {
+      paddingHorizontal: 6,
+    },
+    tightText: {
+      flexShrink: 1,
     },
     halfOn: {
       backgroundColor: theme.raised,
     },
     halfText: {
-      flexShrink: 1,
       color: theme.textMuted,
       fontSize: tokens.textBody,
       fontWeight: "600",

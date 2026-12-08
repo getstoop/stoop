@@ -18,6 +18,7 @@ describe("problemShown", () => {
   it("says a long title or a past start at once", () => {
     expect(problemShown("long", { tried: false, visited: false })).toBe(true);
     expect(problemShown("past", { tried: false, visited: false })).toBe(true);
+    expect(problemShown("overWithoutEnd", { tried: false, visited: false })).toBe(true);
   });
 
   it("holds an empty field or a bad link until it is left or a submit is tried", () => {

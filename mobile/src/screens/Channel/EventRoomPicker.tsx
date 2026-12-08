@@ -7,13 +7,15 @@ import { type Theme, tokens, useTheme } from "../../theme";
 // The voice room an event is in (EventPlaceFields): a field naming the
 // room chosen, which opens the rooms the event may use (core/eventForm
 // eventRooms) as a list under it, the chosen one ticked; a pick closes
-// it. With no room to use it says so. A screen reader hears the field as
+// it. With no room to use it says so. An edit of an event whose room was
+// deleted (`noPlace`) has "No place set" first, chosen as it opens. A screen reader hears the field as
 // a button that expands, and the list as radio buttons.
 export default function EventRoomPicker({
   rooms,
   value,
   error,
   locked,
+  noPlace = false,
   onChange,
   onOpen,
 }: {
@@ -22,6 +24,8 @@ export default function EventRoomPicker({
   value: string;
   error: string | null;
   locked: boolean;
+  noPlace?: boolean;
+  // "" for No place set.
   onChange: (roomId: string) => void;
   // The list opened, for the form to bring it into view.
   onOpen: () => void;
@@ -30,8 +34,10 @@ export default function EventRoomPicker({
   const styles = makeStyles(theme);
   const [open, setOpen] = useState(false);
   const chosen = rooms.find((room) => room.id === value);
+  const options = noPlace ? [{ id: "", name: NO_PLACE }, ...rooms] : rooms;
+  const shown = chosen?.name ?? (noPlace ? NO_PLACE : null);
 
-  if (rooms.length === 0) {
+  if (rooms.length === 0 && !noPlace) {
     return (
       <View style={styles.wrap}>
         <Text style={styles.hint}>No voice room can be used for an event here.</Text>
@@ -48,7 +54,7 @@ export default function EventRoomPicker({
     <View style={styles.wrap}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Voice room, ${chosen?.name ?? "not picked"}`}
+        accessibilityLabel={`Voice room, ${shown ?? "not picked"}`}
         accessibilityState={{ disabled: locked, expanded: open }}
         disabled={locked}
         testID="event-room"
@@ -61,21 +67,21 @@ export default function EventRoomPicker({
       >
         <SpeakerIcon color={theme.textMuted} />
         <Text style={[styles.value, !chosen && styles.placeholder]} numberOfLines={1}>
-          {chosen?.name ?? "Pick a voice room"}
+          {shown ?? "Pick a voice room"}
         </Text>
         {open ? <ChevronUpIcon color={theme.textMuted} /> : <ChevronDownIcon color={theme.textMuted} />}
       </Pressable>
       {open && !locked && (
         <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel="Voice room">
-          {rooms.map((room) => {
+          {options.map((room) => {
             const on = room.id === value;
             return (
               <Pressable
-                key={room.id}
+                key={room.id || "none"}
                 accessibilityRole="radio"
                 accessibilityLabel={room.name}
                 accessibilityState={{ checked: on }}
-                testID={`event-room-${room.name}`}
+                testID={room.id ? `event-room-${room.name}` : "event-room-none"}
                 onPress={() => {
                   onChange(room.id);
                   setOpen(false);
@@ -99,6 +105,8 @@ export default function EventRoomPicker({
     </View>
   );
 }
+
+const NO_PLACE = "No place set";
 
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
