@@ -457,8 +457,9 @@ func TestEventLines(t *testing.T) {
 	starts := time.Now().Add(48 * time.Hour).UTC().Truncate(time.Minute)
 
 	started := fixture.load(fixture.record(fixture.cat, fixture.channel,
-		eventStarted{EventID: card.Id, Title: "Movie night", Place: eventPlace{VoiceChannelID: room}}).ID)
+		eventStarted{EventID: card.Id, Title: "Movie night", Place: eventPlace{VoiceChannelID: room}, StartsAt: &starts}).ID)
 	if event := started.GetEvent().GetEventStarted(); event.GetTitle() != "Movie night" || event.GetPlace().GetVoiceChannelId() != room ||
+		!event.GetStartsAt().AsTime().Equal(starts) || event.EndsAt != nil ||
 		started.Content != "Movie night" || started.Quiet || started.Reference.GetMessageId() != card.Id ||
 		started.Reference.GetPreview() != "Event: Movie night" {
 		t.Errorf("the start line = %v, want the title, the room and the card it is about", started)

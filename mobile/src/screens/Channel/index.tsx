@@ -15,6 +15,7 @@ import {
 import type { PollRequest } from "@stoop/core/pollForm";
 import { isPollRow, pollPermissions } from "@stoop/core/polls";
 import { type ReminderRequest, reminderPlace, reminderSetText } from "@stoop/core/reminderForm";
+import { newestAboutEvents } from "@stoop/core/eventLines";
 import { isReminderRow, mayDeleteReminder } from "@stoop/core/reminders";
 import {
   eventPermissions,
@@ -56,6 +57,7 @@ import Composer from "./Composer";
 import ComposerDock from "./ComposerDock";
 import Divider from "./Divider";
 import EventMenu from "./EventMenu";
+import EventLineRow from "./EventLineRow";
 import EventRow from "./EventRow";
 import JumpToLatest from "./JumpToLatest";
 import MessageMenu from "./MessageMenu";
@@ -158,7 +160,10 @@ import { useScrollRetry } from "./useScrollRetry";
 // server has set it, a notice over the composer (ReminderNotice) says
 // when, with Undo, until the channel changes. An event's card is a row of
 // its own (EventRow), answered, joined and added to the calendar there
-// (useEventActions); its long press opens its menu (EventMenu).
+// (useEventActions); its long press opens its menu (EventMenu). Its
+// start, change and cancel lines are rows of their own (EventLineRow), at
+// a reminder's size, the start line with Join while the event happens;
+// a long press on one is a system row's.
 //
 // In a space, a message, poll, event card or delivered reminder by
 // someone the reader blocked is a placeholder (BlockedMessage; the rule is
@@ -274,6 +279,9 @@ export default function Channel({
   // quiet shows nothing, so it is left out before grouping.
   const shown = channelItems(log);
   const messages = useMemo(() => withoutHiddenSystemRows(shown), [shown]);
+  // What decides whether a start line's Join shows: the card, or the
+  // newest change line, for each event the screen holds.
+  const newestAbout = useMemo(() => newestAboutEvents(messages), [messages]);
 
   // A screen pushed over the channel (a thread, the search), one at a
   // time.
@@ -830,6 +838,18 @@ export default function Channel({
                     onOpenAddress={events.openAddress}
                     onAddToCalendar={events.calendar}
                     onLongPress={actions.openMenu}
+                  />
+                ) : item.kind === "eventLine" ? (
+                  <EventLineRow
+                    message={item.message}
+                    rooms={header.rooms}
+                    voiceOn={!!space?.voiceEnabled}
+                    newest={item.message.reference && newestAbout.get(item.message.reference.messageId)}
+                    flashed={item.message.id === flashId}
+                    onJoin={events.join}
+                    onOpenLink={events.openLink}
+                    onJumpTo={jumpToMessage}
+                    onLongPress={moderates ? actions.openMenu : undefined}
                   />
                 ) : item.kind === "reminder" ? (
                   <ReminderRow

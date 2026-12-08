@@ -112,14 +112,18 @@ func (event scheduledEvent) proto(authors map[string]*chatv1.MessageAuthor) *cha
 }
 
 // eventStarted is the line posted when an event's start comes, by its
-// creator: a snapshot of the title and the place, so it draws with no
-// read of the card. EventID is stored in the row's reference_message_id
-// and not in its data.
+// creator: a snapshot of the title, the place and the times, so it draws
+// with no read of the card and a client can tell whether it is still
+// happening. A line posted before the times were recorded has none.
+// EventID is stored in the row's reference_message_id and not in its
+// data.
 type eventStarted struct {
 	bareEvent
-	EventID string     `json:"-"`
-	Title   string     `json:"title"`
-	Place   eventPlace `json:"place"`
+	EventID  string     `json:"-"`
+	Title    string     `json:"title"`
+	Place    eventPlace `json:"place"`
+	StartsAt *time.Time `json:"starts_at,omitempty"`
+	EndsAt   *time.Time `json:"ends_at,omitempty"`
 }
 
 func (eventStarted) kind() int16 { return kindEventStarted }
@@ -134,7 +138,10 @@ func (event eventStarted) referenceID() string         { return event.EventID }
 func (event eventStarted) content() string             { return event.Title }
 func (event eventStarted) proto(map[string]*chatv1.MessageAuthor) *chatv1.SystemEvent {
 	return &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_EventStarted{
-		EventStarted: &chatv1.EventStarted{Title: event.Title, Place: event.Place.proto()},
+		EventStarted: &chatv1.EventStarted{
+			Title: event.Title, Place: event.Place.proto(),
+			StartsAt: pbtime.OrNil(event.StartsAt), EndsAt: pbtime.OrNil(event.EndsAt),
+		},
 	}}
 }
 

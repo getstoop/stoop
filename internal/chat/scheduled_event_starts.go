@@ -136,7 +136,14 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		if goers, err = qtx.ListEventGoers(ctx, dbgen.ListEventGoersParams{MessageID: due.MessageID}); err != nil {
 			return fmt.Errorf("list people going: %w", err)
 		}
-		started := eventStarted{EventID: card.ID, Title: card.Content, Place: placeOf(stored)}
+		// The times as they stand, so a client can tell whether the event
+		// is still happening without the card.
+		startsAt := stored.StartsAt.UTC()
+		started := eventStarted{EventID: card.ID, Title: card.Content, Place: placeOf(stored), StartsAt: &startsAt}
+		if stored.EndsAt != nil {
+			endsAt := stored.EndsAt.UTC()
+			started.EndsAt = &endsAt
+		}
 		if row, err = recordEvent(ctx, qtx, channel, card.AuthorID, started); err != nil {
 			return err
 		}

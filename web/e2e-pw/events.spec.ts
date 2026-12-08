@@ -3,6 +3,7 @@ import pg from "pg";
 import {
   COMPOSER,
   channelLink,
+  eventStartComes,
   expect,
   gotoShared,
   hasVoice,
@@ -21,8 +22,11 @@ import {
 // a second member, who answers Going, then Can't go, then takes it back;
 // a card whose start has come is Happening now with its way in. /event
 // is offered only in a space's text channel: not in a conversation or a
-// thread. The form's rules are core/eventForm.test.ts, the card's
-// wording core/scheduledEvents.test.ts.
+// thread. At an event's start its line is a row at a reminder's size, with
+// Join for a voice room while it is happening and none for a link, and a
+// cancel takes Join away and posts its own line (STOOP-650). The form's
+// rules are core/eventForm.test.ts, the card's wording
+// core/scheduledEvents.test.ts, the lines' core/eventLines.test.ts.
 
 const DB =
   process.env.STOOP_E2E_DATABASE_URL ??
@@ -262,6 +266,101 @@ test("events: made three ways, answered, and live", async ({
   await expect(live.getByRole("link", { name: "Open link" })).toHaveAttribute(
     "href",
     "https://meet.example.org/maple-street",
+  );
+});
+
+test("events: the start line, with Join while it is happening", async ({
+  browser,
+  request,
+}) => {
+  const { tokens, space, channels, suffix } = await seed({
+    channels: ["general"],
+  });
+  const voice = await hasVoice(request);
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.bea);
+  // Tomorrow, two hours: the start, once moved to now, keeps the length,
+  // so it is still happening while the spec looks.
+  const startsAt = new Date(Date.now() + 24 * 3600_000);
+  const endsAt = new Date(startsAt.getTime() + 2 * 3600_000);
+  const plan = (title: string, place: Record<string, string>) =>
+    rpc(
+      "chat.v1.ChatService/CreateEvent",
+      {
+        channelId: channels.general,
+        title,
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+        place,
+      },
+      tokens.ada,
+    );
+  await plan("Council call", { link: "https://meet.example.org/council" });
+  let movie: string | undefined;
+  if (voice) {
+    const { channel } = await rpc(
+      "chat.v1.ChatService/CreateChannel",
+      { spaceId: space.id, name: "lounge", kind: "CHANNEL_KIND_VOICE" },
+      tokens.ada,
+    );
+    movie = (await plan("Movie night", { voiceChannelId: channel.id })).message
+      .id;
+  }
+  await channelLink(A, "general").click();
+  await expect(A.locator(".event-row")).toHaveCount(voice ? 2 : 1);
+
+  await eventStartComes();
+  const started = (title: string) =>
+    A.locator('.event-line-row[data-line="started"]', { hasText: title });
+
+  // ---- A link: the line names it as the card does, with no button.
+  const call = started("Council call");
+  await expect(call).toBeVisible({ timeout: 30_000 });
+  await expect(call.locator(".event-line-head")).toContainText(
+    "Event starting",
+  );
+  await expect(
+    call.getByRole("link", { name: "meet.example.org/council" }),
+  ).toHaveAttribute("href", "https://meet.example.org/council");
+  await expect(call.getByRole("button", { name: /^Join/ })).toHaveCount(0);
+  // A reminder's size, not a one-line system row's.
+  const box = await call.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  // View event goes to the card.
+  await call.getByRole("button", { name: "View event" }).click();
+  await expect(
+    A.locator(".event-row", { hasText: "Council call" }),
+  ).toBeInViewport();
+
+  if (!voice || !movie) return;
+
+  // ---- A voice room: named, with Join while it is happening. The start
+  // was moved in the database behind the page's back, so the card the
+  // page holds still says tomorrow, and the card decides: a reload
+  // brings it as it now is.
+  const night = started("Movie night");
+  await expect(night).toBeVisible({ timeout: 30_000 });
+  await reload(A);
+  await expect(night.locator(".event-line-body")).toContainText(
+    "Movie night in lounge",
+  );
+  await expect(
+    night.getByRole("button", { name: "Join lounge" }),
+  ).toBeVisible();
+
+  // ---- Cancelled: its own line by who did it, and Join gone.
+  await rpc(
+    "chat.v1.ChatService/CancelEvent",
+    { messageId: movie },
+    tokens.ada,
+  );
+  const cancelled = A.locator('.event-line-row[data-line="cancelled"]');
+  await expect(cancelled).toContainText(`Event cancelled by ada${suffix}`);
+  await expect(cancelled.locator(".event-line-body")).toContainText(
+    "Movie night",
+  );
+  await expect(night.getByRole("button", { name: "Join lounge" })).toHaveCount(
+    0,
   );
 });
 

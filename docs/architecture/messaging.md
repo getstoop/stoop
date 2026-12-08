@@ -2189,9 +2189,15 @@ cancelling, deleting, reporting a card and Add to calendar
 ([web.md](web.md#the-message-list), Events), and the Events page; on
 mobile, the card, creating, editing and cancelling (below), and the
 Events screen, which groups and words its rows with the Events page's
-own rules (`core/eventList`). Both apps show the start and change lines as system lines
-(`systemLine`), and a build from before this shows "Update Stoop to see
-this message." Hiding a blocked person's card is shared core
+own rules (`core/eventList`). Both apps draw the start, change and
+cancel lines at a delivered reminder's size (`core/eventLines`
+`eventLine`: "Event starting", "Event changed by Ana" or "Event
+cancelled by Ana" on the head line, the event under it, View event), the
+start line with Join while the event is happening in a voice room the
+reader can join (`startLineLive`: the card when the list holds it, else
+a later change line about it, else the line's own times); a pin row, a
+search result and a preview keep the one-line wording (`systemLine`),
+and a build from before this shows "Update Stoop to see this message." Hiding a blocked person's card is shared core
 (`isByBlocked`), so mobile already shows their card as a blocked
 placeholder, as it does their messages.
 
@@ -2404,8 +2410,9 @@ newer, the release that carries events.
   with the same mentions and the preview "Event cancelled: ". The card
   stays and goes out as `message_updated`; a cancelled event takes no
   answer and no edit and leaves `ListEvents`.
-- **The two lines.** A start line (`eventStarted`) stores the title and
-  the place as they were; a change line (`eventChanged`) stores the
+- **The two lines.** A start line (`eventStarted`) stores the title,
+  the place and the start and end as they were (a line posted before
+  the times were recorded has none, and never shows Join); a change line (`eventChanged`) stores the
   title, whether it is a cancel, whether the time and whether the place
   changed, and the new times and place. Both keep the title in `content`
   as well and the card in `reference_message_id`, and `recordEvent`

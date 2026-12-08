@@ -45,6 +45,8 @@ const rows = (items: ListItem[]) =>
         return `${item.key} (reminder)${item.blocked ? " (opened)" : ""}`;
       case "event":
         return `${item.key} (event)${item.blocked ? " (opened)" : ""}`;
+      case "eventLine":
+        return `${item.key} (event line)`;
       default:
         return `[${item.label}]`;
     }
@@ -122,6 +124,46 @@ describe("reminders", () => {
   it("are found by a jump, with room for a line of text", () => {
     expect(indexOfMessage(items, "02")).toBe(3);
     expect(estimateSize(items[3])).toBeGreaterThan(40);
+  });
+});
+
+describe("an event's lines", () => {
+  const at = (second: number) => new Date(2026, 9, 21, 9, 0, second);
+  const line = (id: string, kind: "eventStarted" | "eventChanged") => {
+    const made = message(id, at(10));
+    made.event = create(SystemEventSchema, {
+      kind: { case: kind, value: { title: "Movie night" } },
+    });
+    return made;
+  };
+  const items = listItems({
+    messages: [
+      message("01", at(0)),
+      line("02", "eventStarted"),
+      line("03", "eventChanged"),
+      message("04", at(20)),
+    ],
+    firstNewId: undefined,
+    inThread: false,
+    blocked: new Set(["dee"]),
+    now,
+  });
+
+  it("are items of their own, shown whoever posted them", () => {
+    expect(rows(items)).toEqual([
+      "<head>",
+      "[Today]",
+      "01 (blocked)",
+      "02 (event line)",
+      "03 (event line)",
+      "04 (blocked)",
+      "<foot>",
+    ]);
+  });
+
+  it("are found by a jump, at a reminder's size", () => {
+    expect(indexOfMessage(items, "03")).toBe(4);
+    expect(estimateSize(items[4])).toBeGreaterThanOrEqual(52);
   });
 });
 

@@ -68,6 +68,20 @@ func TestE2EEventStartIsDeliveredByTheJob(t *testing.T) {
 	if posted == nil || author["id"] != site.userID(ada) || posted["quiet"] != nil {
 		t.Fatalf("the rows = %v, want a start line by ada, not quiet", rows)
 	}
+	// The line carries the event's times as they stood, for Join.
+	var startsAt, endsAt time.Time
+	if err := pool.QueryRow(ctx, `SELECT starts_at, ends_at FROM scheduled_events`).Scan(&startsAt, &endsAt); err != nil {
+		t.Fatal(err)
+	}
+	event, _ := posted["event"].(map[string]any)
+	started, _ := event["eventStarted"].(map[string]any)
+	startText, _ := started["startsAt"].(string)
+	endText, _ := started["endsAt"].(string)
+	lineStarts, _ := time.Parse(time.RFC3339, startText)
+	lineEnds, _ := time.Parse(time.RFC3339, endText)
+	if !lineStarts.Equal(startsAt) || !lineEnds.Equal(endsAt) {
+		t.Errorf("the line's times = %q to %q, want %v to %v", startText, endText, startsAt, endsAt)
+	}
 	mentioned, _ := posted["mentionUserIds"].([]any)
 	if len(mentioned) != 2 || !slices.Contains(mentioned, any(site.userID(ada))) || !slices.Contains(mentioned, any(site.userID(bea))) {
 		t.Errorf("the line names %v, want ada and bea", posted["mentionUserIds"])
