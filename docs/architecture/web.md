@@ -1000,7 +1000,9 @@ above the actions. On the
   ahead of the server: `pressEventAnswer` in `api/scheduledEvents.ts`
   marks the pressed button pending, holds the answer (`holdRow`) and
   says a refusal in a notice, as a vote does, and an answer's
-  `message_updated` does not refetch a linked copy (`api/ws.ts`). The
+  `message_updated` does not refetch a linked copy (`api/ws.ts`,
+  `isAnswerOnly`: the card's revision is unchanged from the one held; an
+  edit or a cancel raises it and is refetched). The
   card always heads its own group, the reader's own is followed as a
   send is (`isOwnPost`, which counts the change line too), a blocked
   person's card is a placeholder (`isByBlocked`), and its toolbar has

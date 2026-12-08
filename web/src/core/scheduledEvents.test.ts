@@ -16,6 +16,7 @@ import {
   eventTimeLabel,
   eventWindow,
   goingLine,
+  isAnswerOnly,
   isEventCard,
   linkShown,
   myEventResponse,
@@ -56,6 +57,30 @@ describe("scheduledEventOf", () => {
     expect(scheduledEventOf(card(event()))?.title).toBe("Movie night");
     expect(isEventCard(card(event()))).toBe(true);
     expect(isEventCard(create(MessageSchema, { content: "hi" }))).toBe(false);
+  });
+});
+
+describe("isAnswerOnly", () => {
+  it("is an update at the same revision", () => {
+    const before = card(event({ revision: 1 }));
+    const answered = card(event({ revision: 1, going: [ANA] }));
+    expect(isAnswerOnly(before, answered)).toBe(true);
+  });
+
+  it("is not an edit or a cancel, which raise the revision", () => {
+    expect(
+      isAnswerOnly(card(event({ revision: 0 })), card(event({ revision: 1 }))),
+    ).toBe(false);
+  });
+
+  it("is not known without an earlier card, nor for a delete", () => {
+    expect(isAnswerOnly(undefined, card(event()))).toBe(false);
+    const gone = card(event());
+    gone.deleted = true;
+    expect(isAnswerOnly(card(event()), gone)).toBe(false);
+    expect(
+      isAnswerOnly(create(MessageSchema, { content: "hi" }), card(event())),
+    ).toBe(false);
   });
 });
 

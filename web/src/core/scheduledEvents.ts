@@ -28,6 +28,19 @@ export function scheduledEventOf(message: Message): ScheduledEvent | undefined {
 export const isEventCard = (message: Message): boolean =>
   !!scheduledEventOf(message);
 
+// Whether an update to a card only changed its answers: a card before and
+// after at the same revision, which an edit and a cancel each raise.
+// False when no earlier card is known, so the caller treats it as a
+// change.
+export function isAnswerOnly(
+  before: Message | undefined,
+  after: Message,
+): boolean {
+  const was = before && scheduledEventOf(before);
+  const now = scheduledEventOf(after);
+  return !!was && !!now && !after.deleted && was.revision === now.revision;
+}
+
 // When the event is live: from its start to its end, or to an hour after
 // the start when it has none. Null for a card with no start, which the
 // server never sends.
