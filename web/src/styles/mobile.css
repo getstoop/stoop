@@ -142,11 +142,12 @@
   }
 
   /* The name alone can fill a phone's header. The topic stays reachable
-     from the channel's ⋮ → About this channel; Activity's blurb is only
-     a note. */
+     from the channel's ⋮ → About this channel; the Activity and Events
+     blurbs are only notes. */
   .channel-topic,
   .channel-topic-rule,
-  .activity-blurb {
+  .activity-blurb,
+  .events-page-blurb {
     display: none;
   }
 
