@@ -190,7 +190,7 @@ version for every seeded person.
 
 ### Email address
 
-Optional, one per account: `users.email` holds a confirmed address,
+Optional unless the server requires one (below), one per account: `users.email` holds a confirmed address,
 `users.pending_email` one waiting for its link. The confirmed address stays
 in force until a new one is confirmed.
 
@@ -210,6 +210,49 @@ in force until a new one is confirmed.
   `email_verified` is true and no account holds it. Existing accounts are
   never changed.
 - **Deleting an account** frees its address; deactivating keeps it.
+
+**Requiring an address.** `require_email` (off by default, Server admin)
+holds every person without a confirmed address until they add one. An
+account is held while all of these are true, checked on every request in
+`verify` (`internal/auth/sessions.go`, `required_email.go`), so the hold
+ends the moment the link is confirmed, with no new sign-in:
+
+1. `require_email` is on;
+2. the server can send links: email on and a public URL set, the test
+   `RequestEmailChange` makes (turning the setting on is refused, on the
+   `require_email` field, until both hold; turning email off later makes
+   it hold nobody);
+3. the account is a person and not a server admin (the owner included);
+4. `users.email` is empty: a pending address does not count.
+
+`GetCredentialByTokenHash` says whether the holder has an address, so the
+settings are read only for a person who is not an admin and has none.
+The result is `Identity.Held`:
+
+- **Connect calls.** The interceptor refuses a held caller on every
+  procedure that is neither public nor marked `WhileHeld` in
+  `internal/app/procedures.go`: `FailedPrecondition`, "Add an email address
+  to carry on.", with a `Stoop-Email: required` header, the same shape as
+  `Stoop-Confirm`. `WhileHeld` are `GetMe`, `Logout`, `Reauthenticate`,
+  `RequestEmailChange`, `ResendEmailConfirmation`, `CancelEmailChange`,
+  `AcceptTerms` and `DeleteAccount`; their other rules (a recent sign-in)
+  still apply. A procedure added later is refused until marked; a test
+  walks the table.
+- **`GetMe`** answers `email_required: true`; a client shows its email
+  step on that field alone.
+- **The socket and file routes** (`VerifyRequest`) refuse a held caller
+  with `403` and the same header; a download falls back to what a
+  signed-out caller gets (the server and invite icons). An open socket
+  whose owner becomes held is closed at its next ping with **4002**
+  ([realtime.md](realtime.md#credentials)).
+- **Personal tokens** are held with their person; bot tokens and hooks
+  never are.
+- **`RemoveEmail`** is refused, "This server requires an email address.",
+  when removing would leave the caller held.
+
+Accepted: someone in a voice room when the switch flips stays until they
+leave, push notifications still go to a held account, and the link limit
+(3 an hour) is unchanged.
 
 **Links.** `email_tokens` stores only the SHA-256 of each token, with its
 purpose, address and a 24-hour expiry. The `send_email` job mints the token
@@ -467,7 +510,7 @@ instance admin's to set, from Integrations.
 ## Enforcement
 
 One Connect interceptor, built by `auth.NewInterceptor`, validates the
-token and deposits an `authctx.Identity{UserID, SessionID, Role, Kind, Credential}`
+token and deposits an `authctx.Identity{UserID, SessionID, Role, Kind, Credential, Held}`
 into the request context. Every other module reads identity from the
 context and therefore never imports auth — `internal/authctx` is a small
 package that imports nothing outside the standard library and may be
@@ -481,7 +524,8 @@ runs; whether the *identity* holds the action stays with the module that
 owns the data (see [permissions.md](permissions.md)). A test walks every
 service Stoop declares and fails on a procedure with no rule. A session
 covers every action; a token is refused here when its grants don't cover
-the rule.
+the rule. A caller held for want of an email address is refused on every
+rule not marked `WhileHeld` ([Email address](#email-address)).
 
 **Public procedures** are `Register`, `Login`, `GetInstanceStatus` (the
 setup and login screens need it before anyone has an account) and

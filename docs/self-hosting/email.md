@@ -50,6 +50,14 @@ confirm it from a link. The link points at the server's public address, so
 set that too (**Server admin → Hosting**); without it, asking for a link is
 refused.
 
+To make an address compulsory, turn on **Require an email address**. It
+needs email set up and the public address set. From then on, anyone without
+a confirmed address can only add one, confirm it, accept the terms, sign
+out or delete their account; everything else waits until the link is
+confirmed. Server admins and bots are never held to it. If email stops
+working or is turned off, nobody is held until it is back. Someone already
+in a voice call stays in it until they leave.
+
 ## Trying it without a provider
 
 Mailpit catches mail and shows it in a web inbox:
