@@ -2,15 +2,16 @@ import type { ChannelHeader } from "@stoop/core/channelHeader";
 import { checkEventEdit, eventFormOf, eventUpdate, placeless, sameEvent, startLocked } from "@stoop/core/eventEdit";
 import { type EventForm as Form, eventRequest, eventRooms } from "@stoop/core/eventForm";
 import { scheduledEventOf } from "@stoop/core/scheduledEvents";
-import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
+import type { Message, ScheduledEvent } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { ChannelEngine } from "./channelEngine";
 import EventForm from "./EventForm";
 import { lateRefusalText } from "./eventFormRules";
 
 // An edit's form holds the event as it was when the form opened: what an
-// edit is judged against, and whether its start is locked.
-type Editing = { messageId: string; kept: Form; locked: boolean };
+// edit is judged against, whether its start is locked, and the event
+// itself, whose own instants are sent back for times left as they were.
+type Editing = { messageId: string; event: ScheduledEvent; kept: Form; locked: boolean };
 
 // The event's form on the channel screen (EventForm): opened to create
 // one from Event in the attach sheet or /event (with the words after it
@@ -58,7 +59,12 @@ export function useEventForm({
     (message: Message) => {
       const event = scheduledEventOf(message);
       if (!event) return;
-      const editing = { messageId: message.id, kept: eventFormOf(event), locked: startLocked(event, new Date()) };
+      const editing = {
+        messageId: message.id,
+        event,
+        kept: eventFormOf(event),
+        locked: startLocked(event, new Date()),
+      };
       setFormFor({ channelId, engine, title: "", editing });
     },
     [channelId, engine],
@@ -106,7 +112,7 @@ export function useEventForm({
             return;
           }
           if (sameEvent(current, editing.kept)) return;
-          await formFor.engine.updateEvent(eventUpdate(current, editing.messageId));
+          await formFor.engine.updateEvent(eventUpdate(current, editing.messageId, editing.event));
         }}
         onDone={editing ? () => {} : onPosted}
         onLateFailure={(err) => notify(lead, lateRefusalText(err))}
