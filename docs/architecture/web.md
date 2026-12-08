@@ -1011,7 +1011,7 @@ above the actions. On the
 
   The lines about an event, its start (kind 11) and a change or a
   cancel (kind 12), are an item of their own (`eventLine`) drawn by
-  `MessageList/EventLineRow.tsx` at a delivered reminder's size, with
+  `MessageList/EventLineRow.tsx` (`.event-note-*`) at a delivered reminder's size, with
   the reminder row's metrics (`styles/event-lines.css`): a calendar with
   a tick in the accent in the avatar column, "Event starting", or
   "Event changed" or "Event cancelled" by whoever did it (their card on
@@ -1024,11 +1024,14 @@ above the actions. On the
   mobile. A start line in a voice room the reader can join has
   "Join {room}" before View event, doing what the card's Join does,
   only while the event is happening (`startLineLive`, against the minute
-  clock): the card decides when the view holds it, otherwise a change
-  line after the start (a cancel or a new place ends it, a new time
-  moves the window), otherwise the start and end the line itself
-  carries, an hour with no end; a line from before those were recorded,
-  or whose card is gone, has none. A link or in-person event has no
+  clock): the card decides when the view holds it; otherwise the start
+  and end the line itself carries (an hour with no end), as every change
+  line posted after it in the view leaves them, oldest first: a cancel
+  or a new place ends it, the last new time is the window. A line from
+  before those times were recorded, or whose card is gone, has none. A
+  jump to an old range that holds neither the card nor a later cancel
+  or move can show a Join that is no longer true; it opens only a room
+  the reader can already see, so it is left as it is. A link or in-person event has no
   button on the line. These rows take no reaction, reply, edit or quote;
   a moderator's Delete is a system row's. A pin, a search result, a
   linked card and Activity keep the one-line wording ("Event starting:

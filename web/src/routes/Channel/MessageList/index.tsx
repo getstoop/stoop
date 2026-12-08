@@ -41,7 +41,7 @@ import { EditEvent } from "../../../components/EventForm/EditEvent";
 import { GroupCard } from "../../../components/GroupCard";
 import { UserCard } from "../../../components/UserCard";
 import { blockView, isHidden } from "../../../core/blocks";
-import { newestAboutEvents } from "../../../core/eventLines";
+import { eventNews } from "../../../core/eventLines";
 import { firstNewMessageId } from "../../../core/grouping";
 import { mentionMembers } from "../../../core/mentions";
 import {
@@ -221,9 +221,9 @@ export function MessageList({
       blocks.opened,
     ],
   );
-  // What decides whether a start line's Join shows: the card, or the
-  // newest change line, for each event the view holds.
-  const newestAbout = useMemo(() => newestAboutEvents(messages), [messages]);
+  // What decides whether a start line's Join shows: the card and the
+  // change lines, for each event the view holds.
+  const news = useMemo(() => eventNews(messages), [messages]);
   // For the handlers rows keep across renders, and the edge check.
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -985,9 +985,9 @@ export function MessageList({
                       measure={virtualizer.measureElement}
                       spaceId={spaceId}
                       members={membersById}
-                      newest={
+                      news={
                         item.message.reference &&
-                        newestAbout.get(item.message.reference.messageId)
+                        news.get(item.message.reference.messageId)
                       }
                       canDelete={
                         !!spaceForPerms && canDeleteAnyMessage(spaceForPerms)

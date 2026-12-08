@@ -229,7 +229,7 @@
   }
 
   .reminder-mark,
-  .event-line-mark {
+  .event-note-mark {
     left: 8px;
     /* off-scale: the avatar's width on mobile */
     width: 36px;

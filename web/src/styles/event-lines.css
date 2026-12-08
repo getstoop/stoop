@@ -6,13 +6,13 @@
    who did it, and the event is under it at a message's size, with Join
    on a start line while it is happening and View event. ---- */
 
-.event-line-row {
+.event-note-row {
   /* off-scale: the avatar column, 10 + 40 + 12, as .reminder-row */
   padding: 6px 10px 6px 62px;
   color: var(--text);
 }
 
-.event-line-mark {
+.event-note-mark {
   position: absolute;
   left: 10px;
   top: 6px;
@@ -26,7 +26,7 @@
   color: var(--accent);
 }
 
-.event-line-head {
+.event-note-head {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -34,24 +34,24 @@
   color: var(--text-muted);
 }
 
-.event-line-what {
+.event-note-what {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.event-line-what strong {
+.event-note-what strong {
   font-weight: 600;
   color: var(--text);
 }
 
-.event-line-time {
+.event-note-time {
   flex: none;
   font-size: var(--text-sm);
   white-space: nowrap;
 }
 
 /* The event, Join and View event on one line that wraps. */
-.event-line-body {
+.event-note-body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -61,22 +61,22 @@
   line-height: var(--leading-body);
 }
 
-.event-line-event {
+.event-note-event {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.event-line-event strong {
+.event-note-event strong {
   font-weight: 600;
 }
 
-.event-line-muted {
+.event-note-muted {
   color: var(--text-muted);
 }
 
 /* Join: the kit's primary button, a step smaller so the line stays a
    line. */
-.event-line-body > .event-line-join {
+.event-note-body > .event-note-join {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -84,14 +84,14 @@
   font-size: var(--text-ui);
 }
 
-.event-line-body > .event-line-join svg {
+.event-note-body > .event-note-join svg {
   flex: none;
   width: 14px;
   height: 14px;
 }
 
 /* As a system row's View. */
-.event-line-view {
+.event-note-view {
   padding: 0;
   border: none;
   background: none;
@@ -102,6 +102,6 @@
   cursor: pointer;
 }
 
-.event-line-view:hover {
+.event-note-view:hover {
   color: var(--text);
 }

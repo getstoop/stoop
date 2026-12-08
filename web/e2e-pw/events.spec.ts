@@ -311,12 +311,12 @@ test("events: the start line, with Join while it is happening", async ({
 
   await eventStartComes();
   const started = (title: string) =>
-    A.locator('.event-line-row[data-line="started"]', { hasText: title });
+    A.locator('.event-note-row[data-line="started"]', { hasText: title });
 
   // ---- A link: the line names it as the card does, with no button.
   const call = started("Council call");
   await expect(call).toBeVisible({ timeout: 30_000 });
-  await expect(call.locator(".event-line-head")).toContainText(
+  await expect(call.locator(".event-note-head")).toContainText(
     "Event starting",
   );
   await expect(
@@ -341,7 +341,7 @@ test("events: the start line, with Join while it is happening", async ({
   const night = started("Movie night");
   await expect(night).toBeVisible({ timeout: 30_000 });
   await reload(A);
-  await expect(night.locator(".event-line-body")).toContainText(
+  await expect(night.locator(".event-note-body")).toContainText(
     "Movie night in lounge",
   );
   await expect(
@@ -354,9 +354,9 @@ test("events: the start line, with Join while it is happening", async ({
     { messageId: movie },
     tokens.ada,
   );
-  const cancelled = A.locator('.event-line-row[data-line="cancelled"]');
+  const cancelled = A.locator('.event-note-row[data-line="cancelled"]');
   await expect(cancelled).toContainText(`Event cancelled by ada${suffix}`);
-  await expect(cancelled.locator(".event-line-body")).toContainText(
+  await expect(cancelled.locator(".event-note-body")).toContainText(
     "Movie night",
   );
   await expect(night.getByRole("button", { name: "Join lounge" })).toHaveCount(

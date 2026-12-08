@@ -8,6 +8,7 @@ import { SpeakerIcon } from "../../../components/VoiceIcons";
 import { dayAndTime, fullDateTime } from "../../../core/dates";
 import {
   type EventLinePart,
+  type EventNews,
   eventLine,
   startLineLive,
   startLineRoomId,
@@ -25,8 +26,8 @@ import { SystemPerson } from "./SystemPerson";
 // under it at a message's size the event in the words core/eventLines
 // gives both apps, and View event, which goes to the card while there is
 // one. A start line in a voice room the reader can join has Join, while
-// the event is happening (startLineLive, from the newest the list holds
-// about the event: `newest`); it does what the card's Join does. A room
+// the event is happening (startLineLive, from what the list holds
+// about the event: `news`); it does what the card's Join does. A room
 // is named from the reader's own channel list, as the card names it.
 // It never groups with the rows round it, and a moderator's only action
 // is Delete, as on any system row.
@@ -37,7 +38,7 @@ export const EventLineRow = memo(function EventLineRow({
   measure,
   spaceId,
   members,
-  newest,
+  news,
   canDelete,
   withDay = false,
   rowIdPrefix = "msg-",
@@ -52,8 +53,8 @@ export const EventLineRow = memo(function EventLineRow({
   measure: (element: HTMLDivElement | null) => void;
   spaceId: string;
   members: MentionMembers;
-  // The card, or the newest change line, the list holds about the event.
-  newest: Message | undefined;
+  // The card and the change lines the list holds about the event.
+  news: EventNews | undefined;
   // The reader may delete any message here (a moderator).
   canDelete: boolean;
   withDay?: boolean;
@@ -80,7 +81,7 @@ export const EventLineRow = memo(function EventLineRow({
   if (!line) return null;
   const roomId = startLineRoomId(message);
   const room =
-    roomId && startLineLive(message, newest, now) ? roomOf(roomId) : undefined;
+    roomId && startLineLive(message, news, now) ? roomOf(roomId) : undefined;
   const created = message.createdAt
     ? timestampDate(message.createdAt)
     : undefined;
@@ -93,17 +94,17 @@ export const EventLineRow = memo(function EventLineRow({
     <div
       id={`${rowIdPrefix}${message.id}`}
       tabIndex={-1}
-      className="system-row event-line-row"
+      className="system-row event-note-row"
       data-index={index}
       data-line={line.kind}
       ref={measure}
       style={{ top }}
     >
-      <span className="event-line-mark">
+      <span className="event-note-mark">
         <EventIcon size={24} />
       </span>
-      <div className="event-line-head">
-        <span className="event-line-what">
+      <div className="event-note-head">
+        <span className="event-note-what">
           <strong>{line.head}</strong>
           {line.by !== undefined && (
             <>
@@ -122,14 +123,14 @@ export const EventLineRow = memo(function EventLineRow({
           )}
         </span>
         <span
-          className="event-line-time"
+          className="event-note-time"
           title={created && fullDateTime(created)}
         >
           {time}
         </span>
       </div>
-      <div className="event-line-body">
-        <span className="event-line-event">
+      <div className="event-note-body">
+        <span className="event-note-event">
           {line.body.map((part, partIndex) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: a line's parts never reorder
             <Part key={partIndex} part={part} />
@@ -138,7 +139,7 @@ export const EventLineRow = memo(function EventLineRow({
         {room && (
           <button
             type="button"
-            className="primary event-line-join"
+            className="primary event-note-join"
             onClick={() => {
               joinVoice(spaceId, room.id);
               navigate({
@@ -154,7 +155,7 @@ export const EventLineRow = memo(function EventLineRow({
         {line.cardId && (
           <button
             type="button"
-            className="event-line-view"
+            className="event-note-view"
             onClick={() => line.cardId && onJumpTo(line.cardId)}
           >
             View event
@@ -183,7 +184,7 @@ function Part({ part }: { part: EventLinePart }) {
     case "text":
       return part.text;
     case "muted":
-      return <span className="event-line-muted">{part.text}</span>;
+      return <span className="event-note-muted">{part.text}</span>;
     case "strong":
       return <strong>{part.text}</strong>;
     case "link":

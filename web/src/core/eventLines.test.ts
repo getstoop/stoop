@@ -15,8 +15,8 @@ import { slotPhrase } from "./dates";
 import {
   eventLine,
   eventLineText,
+  eventNews,
   isEventLine,
-  newestAboutEvents,
   startLineLive,
 } from "./eventLines";
 
@@ -185,7 +185,13 @@ describe("eventLine", () => {
 
 describe("startLineLive", () => {
   const room = { kind: { case: "voiceChannelId" as const, value: "lounge" } };
-  const line = started({ place: room, startsAt: at(20), endsAt: at(21) });
+  // Ids are in time order: m1 before the start line m5, m7 and m8 after.
+  const line = started(
+    { place: room, startsAt: at(20), endsAt: at(21) },
+    { id: "m5" },
+  );
+  const news = (...rows: Message[]) => eventNews(rows).get("card");
+  const late = new Date(2026, 11, 12, 22, 0);
 
   it("is happening between the line's own times, an hour with no end", () => {
     expect(startLineLive(line, undefined, now)).toBe(true);
@@ -210,44 +216,51 @@ describe("startLineLive", () => {
 
   it("follows the card when the reader holds it", () => {
     const live = card({ place: room, startsAt: at(20), endsAt: at(23) });
-    expect(startLineLive(line, live, new Date(2026, 11, 12, 22, 0))).toBe(true);
+    expect(startLineLive(line, news(live), late)).toBe(true);
     const cancelled = card({
       place: room,
       startsAt: at(20),
       endsAt: at(23),
       cancelledAt: at(20, 10),
     });
-    expect(startLineLive(line, cancelled, now)).toBe(false);
+    expect(startLineLive(line, news(cancelled), now)).toBe(false);
     const moved = card({
       place: { kind: { case: "address", value: "12 Porch Lane" } },
       startsAt: at(20),
       endsAt: at(23),
     });
-    expect(startLineLive(line, moved, now)).toBe(false);
+    expect(startLineLive(line, news(moved), now)).toBe(false);
   });
 
-  it("follows a later change line when the card is not held", () => {
-    expect(startLineLive(line, changed({ cancelled: true }), now)).toBe(false);
-    expect(startLineLive(line, changed({ placeChanged: true }), now)).toBe(
-      false,
+  it("takes a change from before the start as already in the line", () => {
+    // Moved to this room before it started, the card not held.
+    const before = changed({ placeChanged: true, place: room }, "m1");
+    expect(startLineLive(line, news(before), now)).toBe(true);
+  });
+
+  it("follows the change lines after the start, oldest first", () => {
+    const cancel = changed({ cancelled: true }, "m7");
+    expect(startLineLive(line, news(cancel), now)).toBe(false);
+    const moved = changed({ placeChanged: true }, "m7");
+    expect(startLineLive(line, news(moved), now)).toBe(false);
+    const longer = changed(
+      { timeChanged: true, startsAt: at(20), endsAt: at(23) },
+      "m8",
     );
-    const later = changed({
-      timeChanged: true,
-      startsAt: at(20),
-      endsAt: at(23),
-    });
-    expect(startLineLive(line, later, new Date(2026, 11, 12, 22, 0))).toBe(
-      true,
-    );
+    expect(startLineLive(line, news(longer), late)).toBe(true);
+    // A move then a new time: the move still ends it.
+    expect(startLineLive(line, news(moved, longer), late)).toBe(false);
   });
 });
 
-describe("newestAboutEvents", () => {
-  it("keeps the card over any line, else the newest change line", () => {
+describe("eventNews", () => {
+  it("holds the card and every change line, oldest first", () => {
     const first = changed({ timeChanged: true }, "c1");
     const second = changed({ cancelled: true }, "c2");
-    expect(newestAboutEvents([first, second]).get("card")).toBe(second);
     const held = card({});
-    expect(newestAboutEvents([held, first, second]).get("card")).toBe(held);
+    expect(eventNews([first, held, second]).get("card")).toEqual({
+      card: held,
+      changes: [first, second],
+    });
   });
 });

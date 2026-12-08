@@ -2195,7 +2195,8 @@ cancel lines at a delivered reminder's size (`core/eventLines`
 cancelled by Ana" on the head line, the event under it, View event), the
 start line with Join while the event is happening in a voice room the
 reader can join (`startLineLive`: the card when the list holds it, else
-a later change line about it, else the line's own times); a pin row, a
+the line's own times as the change lines posted after it leave them, a
+cancel or a move ending it and the last new time the window); a pin row, a
 search result and a preview keep the one-line wording (`systemLine`),
 and a build from before this shows "Update Stoop to see this message." Hiding a blocked person's card is shared core
 (`isByBlocked`), so mobile already shows their card as a blocked

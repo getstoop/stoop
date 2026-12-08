@@ -1,8 +1,9 @@
 import { isByBlocked, isHidden } from "@stoop/core/blocks";
 import { headerBeginning, headerPlace, NO_ROOMS } from "@stoop/core/channelHeader";
-import { dmIsNotes } from "@stoop/core/dms";
 import { channelItems } from "@stoop/core/channelLog";
 import type { CommandName } from "@stoop/core/commands";
+import { dmIsNotes } from "@stoop/core/dms";
+import { eventNews } from "@stoop/core/eventLines";
 import { type GroupedRow, groupedRows } from "@stoop/core/grouping";
 import { withoutHiddenSystemRows } from "@stoop/core/systemMessages";
 import {
@@ -15,7 +16,6 @@ import {
 import type { PollRequest } from "@stoop/core/pollForm";
 import { isPollRow, pollPermissions } from "@stoop/core/polls";
 import { type ReminderRequest, reminderPlace, reminderSetText } from "@stoop/core/reminderForm";
-import { newestAboutEvents } from "@stoop/core/eventLines";
 import { isReminderRow, mayDeleteReminder } from "@stoop/core/reminders";
 import {
   eventPermissions,
@@ -279,9 +279,9 @@ export default function Channel({
   // quiet shows nothing, so it is left out before grouping.
   const shown = channelItems(log);
   const messages = useMemo(() => withoutHiddenSystemRows(shown), [shown]);
-  // What decides whether a start line's Join shows: the card, or the
-  // newest change line, for each event the screen holds.
-  const newestAbout = useMemo(() => newestAboutEvents(messages), [messages]);
+  // What decides whether a start line's Join shows: the card and the
+  // change lines, for each event the screen holds.
+  const news = useMemo(() => eventNews(messages), [messages]);
 
   // A screen pushed over the channel (a thread, the search), one at a
   // time.
@@ -844,7 +844,7 @@ export default function Channel({
                     message={item.message}
                     rooms={header.rooms}
                     voiceOn={!!space?.voiceEnabled}
-                    newest={item.message.reference && newestAbout.get(item.message.reference.messageId)}
+                    news={item.message.reference && news.get(item.message.reference.messageId)}
                     flashed={item.message.id === flashId}
                     onJoin={events.join}
                     onOpenLink={events.openLink}

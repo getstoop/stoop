@@ -180,53 +180,68 @@ function changeWords(
 
 const muted = (text: string): EventLinePart => ({ kind: "muted", text });
 
-// The newest the reader holds about each event, by its card's id, for
-// startLineLive: the card itself when the list holds it, or else the
-// newest change line about it. rows are oldest first.
-export function newestAboutEvents(
+// What the reader holds about each event, by its card's id, for
+// startLineLive: the card when the list holds it, and the change lines
+// about it, oldest first. rows are oldest first.
+export type EventNews = { card?: Message; changes: Message[] };
+
+export function eventNews(
   rows: readonly Message[],
-): ReadonlyMap<string, Message> {
-  const newest = new Map<string, Message>();
+): ReadonlyMap<string, EventNews> {
+  const news = new Map<string, EventNews>();
+  const of = (cardId: string) => {
+    let held = news.get(cardId);
+    if (!held) {
+      held = { changes: [] };
+      news.set(cardId, held);
+    }
+    return held;
+  };
   for (const row of rows) {
     const kind = row.event?.kind.case;
-    if (kind === "scheduledEvent") newest.set(row.id, row);
-    else if (kind === "eventChanged" && row.reference?.messageId) {
-      const held = newest.get(row.reference.messageId);
-      if (held?.event?.kind.case !== "scheduledEvent")
-        newest.set(row.reference.messageId, row);
-    }
+    if (kind === "scheduledEvent") of(row.id).card = row;
+    else if (kind === "eventChanged" && row.reference?.messageId)
+      of(row.reference.messageId).changes.push(row);
   }
-  return newest;
+  return news;
 }
 
 // Whether the event a start line is about is happening at now, in the
 // place the line names, so its Join still takes the reader where it is.
-// The card decides when the reader holds it (newest, from
-// newestAboutEvents); otherwise a change line after the start does: a
-// cancel or a new place ends it, a new time is the window. Otherwise the
-// line's own times, an hour when it has no end. A line from before the
-// times were recorded, or whose card is gone, is not happening.
+// The card decides when the reader holds it (news, from eventNews).
+// Otherwise the line's own times, an hour when it has no end, as the
+// change lines posted after it (ids are in time order) leave them,
+// oldest first: a cancel or a new place ends it, and the last new time
+// is the window. A change from before the start is already in the
+// line. A line from before the times were recorded, or whose card is
+// gone, is not happening.
 export function startLineLive(
   line: Message,
-  newest: Message | undefined,
+  news: EventNews | undefined,
   now: Date,
 ): boolean {
   const kind = line.event?.kind;
   if (kind?.case !== "eventStarted" || !referenceLive(line)) return false;
   const started = kind.value;
-  const newer = newest?.event?.kind;
-  if (newer?.case === "scheduledEvent")
+  const card = news?.card?.event?.kind;
+  if (card?.case === "scheduledEvent")
     return (
-      samePlace(newer.value.place, started.place) &&
-      eventState(newer.value, now) === "live"
+      samePlace(card.value.place, started.place) &&
+      eventState(card.value, now) === "live"
     );
-  if (newer?.case === "eventChanged") {
-    const change = newer.value;
+  let startsAt = started.startsAt;
+  let endsAt = started.endsAt;
+  for (const row of news?.changes ?? []) {
+    const later = row.event?.kind;
+    if (row.id <= line.id || later?.case !== "eventChanged") continue;
+    const change = later.value;
     if (change.cancelled || change.placeChanged) return false;
-    if (change.timeChanged && change.startsAt)
-      return within(change.startsAt, change.endsAt, now);
+    if (change.timeChanged && change.startsAt) {
+      startsAt = change.startsAt;
+      endsAt = change.endsAt;
+    }
   }
-  return !!started.startsAt && within(started.startsAt, started.endsAt, now);
+  return !!startsAt && within(startsAt, endsAt, now);
 }
 
 function within(

@@ -2,6 +2,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { VoiceRooms } from "@stoop/core/channelHeader";
 import {
   type EventLinePart,
+  type EventNews,
   eventLine,
   eventLineText,
   startLineLive,
@@ -39,7 +40,7 @@ const MENU_ACTION = { name: "longpress", label: "Delete" };
 // goes to the card while there is one (onJumpTo). A link opens as the
 // card's does (onOpenLink). A start line in a voice room the reader can
 // join has Join under it while the event is happening (startLineLive,
-// from the newest the screen holds about the event: `newest`), which
+// from what the screen holds about the event: `news`), which
 // opens the room as the card's Join does (onJoin). The room is named
 // from the space's rooms the header holds (`rooms`) while voice is on
 // (`voiceOn`), as the card names it. It never runs on from the rows
@@ -51,7 +52,7 @@ export default memo(function EventLineRow({
   message,
   rooms,
   voiceOn,
-  newest,
+  news,
   flashed = false,
   onJoin,
   onOpenLink,
@@ -61,8 +62,8 @@ export default memo(function EventLineRow({
   message: Message;
   rooms: VoiceRooms;
   voiceOn: boolean;
-  // The card, or the newest change line, the screen holds about the event.
-  newest: Message | undefined;
+  // The card and the change lines the screen holds about the event.
+  news: EventNews | undefined;
   // A jump landed on it.
   flashed?: boolean;
   onJoin: (room: Channel) => void;
@@ -78,7 +79,7 @@ export default memo(function EventLineRow({
   const line = eventLine(message, (id) => roomOf(id)?.name, now);
   if (!line) return null;
   const roomId = startLineRoomId(message);
-  const room = roomId && startLineLive(message, newest, now) ? roomOf(roomId) : undefined;
+  const room = roomId && startLineLive(message, news, now) ? roomOf(roomId) : undefined;
   const created = message.createdAt ? timestampDate(message.createdAt) : undefined;
   const time = created ? messageTime(created, false) : "";
   const hold = onLongPress && (() => onLongPress(message));
@@ -106,6 +107,7 @@ export default memo(function EventLineRow({
         <View
           accessible
           accessibilityLabel={[eventLineText(line), time].filter(Boolean).join(", ")}
+          accessibilityHint={actionsHint(actions)}
           accessibilityActions={actions.length > 0 ? actions : undefined}
           onAccessibilityAction={actions.length > 0 ? act : undefined}
           style={styles.words}
@@ -157,6 +159,14 @@ export default memo(function EventLineRow({
     </Pressable>
   );
 });
+
+// "Has a View event action", or "Has View event and Delete actions".
+function actionsHint(actions: { label: string }[]): string | undefined {
+  if (actions.length === 0) return undefined;
+  if (actions.length === 1) return `Has a ${actions[0].label} action`;
+  const labels = actions.map((action) => action.label);
+  return `Has ${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]} actions`;
+}
 
 // A long press that opens nothing, so a hold on a tap target is not a tap.
 const ignore = () => {};

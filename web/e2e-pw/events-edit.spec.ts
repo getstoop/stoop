@@ -143,7 +143,7 @@ test("events: edited, cancelled, deleted and added to a calendar", async ({
   await plan(B, tokens.bea, channels.general, "Board games");
   await channelLink(A, "general").click();
   await channelLink(B, "general").click();
-  const changeLines = A.locator('.event-line-row[data-line="changed"]');
+  const changeLines = A.locator('.event-note-row[data-line="changed"]');
 
   // ---- What each may do: Bea edits and cancels, but does not delete
   // her upcoming event; Ada, who moderates, cancels and deletes it.
@@ -190,10 +190,10 @@ test("events: edited, cancelled, deleted and added to a calendar", async ({
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form).toHaveCount(0);
   await expect(changeLines).toHaveCount(1);
-  await expect(changeLines.locator(".event-line-head")).toContainText(
+  await expect(changeLines.locator(".event-note-head")).toContainText(
     `Event changed by bea${suffix}`,
   );
-  await expect(changeLines.locator(".event-line-body")).toContainText(
+  await expect(changeLines.locator(".event-note-body")).toContainText(
     /Reading club is now .*8:00/,
   );
   await expect(reading).toContainText("8:00");
@@ -255,11 +255,11 @@ test("events: edited, cancelled, deleted and added to a calendar", async ({
   await expect(
     reading.getByRole("button", { name: "Add to calendar" }),
   ).toHaveCount(0);
-  const cancelLine = A.locator('.event-line-row[data-line="cancelled"]');
-  await expect(cancelLine.locator(".event-line-head")).toContainText(
+  const cancelLine = A.locator('.event-note-row[data-line="cancelled"]');
+  await expect(cancelLine.locator(".event-note-head")).toContainText(
     `Event cancelled by bea${suffix}`,
   );
-  await expect(cancelLine.locator(".event-line-body")).toContainText(
+  await expect(cancelLine.locator(".event-note-body")).toContainText(
     "Reading club",
   );
   // Cancelled, it deletes like any message for her.

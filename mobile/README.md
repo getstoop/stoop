@@ -2029,8 +2029,8 @@ accent, "Event starting", "Event changed by Ana" or "Event cancelled by
 Ana" and the time, then the title with where it is or what it is now,
 and View event, which goes to the card. A start line in a voice room
 the reader can join has Join under it while the event is happening
-(`startLineLive`: the card when the screen holds it, else a later change
-line, else the line's own times), which opens the room as the card's
+(`startLineLive`: the card when the screen holds it, else the line's own
+times as the change lines posted after it leave them), which opens the room as the card's
 Join does. A long press is a system row's: Delete, for a moderator. An answer's `message_updated` does not mark the
 conversations, channels or alerts lists stale, and a pin's row and a
 search result show the card as its preview line, "Event: " and the
