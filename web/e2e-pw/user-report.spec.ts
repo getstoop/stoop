@@ -17,8 +17,8 @@ async function rpc<Out>(proc: string, body: object, token: string) {
 
 // Reporting a person (STOOP-638): Report sits in the ⋮ menu of their
 // profile, above Block and never on one's own; the dialog takes a reason
-// and a note and says who will see it; a sent report offers a block,
-// which acts at once.
+// and a note and says who will see it; the form's "Also block" box
+// (off by default) blocks them after the report is in.
 test("report a person from their profile", async ({ browser }) => {
   const { suffix, tokens, ids, space } = await seed({
     users: ["ada", "bea", "cal"],
@@ -62,27 +62,76 @@ test("report a person from their profile", async ({ browser }) => {
   await expect(send, "Send report waits for a reason").toBeDisabled();
   await dialog.getByLabel("Spam").check();
   await dialog.getByLabel("Note (optional)").fill("Keeps posting ads");
+  const box = dialog.getByLabel(`Also block ${beaName}`);
+  await expect(box, "off by default").not.toBeChecked();
   await send.click();
 
-  // Sent: the dialog says so and offers a block.
+  // Sent without the box: nothing to decide, nobody blocked.
   const sent = C.locator(".modal:has(.report-sent)");
   await expect(sent.locator(".modal-header h2")).toHaveText("Report sent");
   await expect(sent.locator(".report-sent")).toContainText(
     `will look at it. ${beaName} is not told.`,
   );
-  await expect(sent.locator(".report-sent")).toContainText(
-    `Block ${beaName} too?`,
-  );
-  await sent.getByRole("button", { name: `Block ${beaName}` }).click();
-  await expect(sent, "blocking closes the dialog").toHaveCount(0);
+  await expect(sent.locator(".report-sent")).not.toContainText("blocked");
+  await sent.getByRole("button", { name: "Done" }).click();
+  await expect(sent).toHaveCount(0);
+  const blocked = async () =>
+    (
+      (
+        await rpc<{ users?: { id: string }[] }>(
+          "ListBlockedUsers",
+          {},
+          tokens.cal,
+        )
+      ).users ?? []
+    ).map((user) => user.id);
+  expect(await blocked(), "nobody is blocked").toEqual([]);
 
-  const { users } = await rpc<{ users?: { id: string }[] }>(
-    "ListBlockedUsers",
-    {},
-    tokens.cal,
+  // Ticked, the block refused: the report is in, the confirmation says so.
+  await C.route("**/stoop.chat.v1.ChatService/BlockUser", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "internal", message: "blocking broke" }),
+    }),
   );
-  expect(
-    (users ?? []).map((user) => user.id),
-    "Bea is blocked",
-  ).toEqual([ids.bea]);
+  await C.goto(`/s/${space.id}/u/${ids.bea}`);
+  await openMenu();
+  await C.getByRole("menuitem", { name: "Report", exact: true }).click();
+  const refused = C.locator(".modal", { hasText: `Report ${beaName}` });
+  await refused.getByLabel("Spam").check();
+  await refused.getByLabel(`Also block ${beaName}`).check();
+  await refused.getByRole("button", { name: "Send report and block" }).click();
+  const failed = C.locator(".modal:has(.report-sent)");
+  await expect(failed.locator(".report-sent")).toContainText(
+    `Couldn't block ${beaName}.`,
+  );
+  await expect(failed.locator(".report-sent")).toContainText("blocking broke");
+  await failed.getByRole("button", { name: "Done" }).click();
+  await expect(failed).toHaveCount(0);
+  expect(await blocked(), "nobody is blocked").toEqual([]);
+  await C.unroute("**/stoop.chat.v1.ChatService/BlockUser");
+
+  // Ticked: the report goes, then the block.
+  await C.goto(`/s/${space.id}/u/${ids.bea}`);
+  await openMenu();
+  await C.getByRole("menuitem", { name: "Report", exact: true }).click();
+  const again = C.locator(".modal", { hasText: `Report ${beaName}` });
+  await again.getByLabel("Spam").check();
+  await again.getByLabel(`Also block ${beaName}`).check();
+  await again.getByRole("button", { name: "Send report and block" }).click();
+  const done = C.locator(".modal:has(.report-sent)");
+  await expect(done.locator(".report-sent")).toContainText(
+    `${beaName} is blocked.`,
+  );
+  await done.getByRole("button", { name: "Done" }).click();
+  expect(await blocked(), "Bea is blocked").toEqual([ids.bea]);
+
+  // Blocked already: no box.
+  await C.goto(`/s/${space.id}/u/${ids.bea}`);
+  await openMenu();
+  await C.getByRole("menuitem", { name: "Report", exact: true }).click();
+  const third = C.locator(".modal", { hasText: `Report ${beaName}` });
+  await expect(third.getByLabel("Spam")).toBeVisible();
+  await expect(third.getByRole("checkbox"), "no box").toHaveCount(0);
 });

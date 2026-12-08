@@ -1,6 +1,7 @@
 import { ConnectError } from "@connectrpc/connect";
+import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { useBlocked } from "../api/blocks";
+import { blockQuietly, useBlocked } from "../api/blocks";
 import { chatClient } from "../api/clients";
 import { errorText } from "../api/errors";
 import { useInstanceStatus, useUserProfile } from "../api/queries";
@@ -9,6 +10,9 @@ import {
   REPORT_NOTE_MAX,
   REPORT_REASONS,
   reportNoteLength,
+  reportSentBlocked,
+  reportSentBlockFailed,
+  sendReportLabel,
 } from "../core/reports";
 import {
   USER_REPORT_PROMPT,
@@ -23,15 +27,16 @@ import { notice } from "../stores/dialogs";
 import { Avatar } from "./Avatar";
 import { Field } from "./Field";
 import { Modal } from "./Modal";
+import { ReportAlsoBlock } from "./ReportAlsoBlock";
 import { ReportSentModal } from "./ReportSentModal";
 
 // Report a person to the server's admins from their profile: a reason
 // (Send report stays off until one is picked), an optional note, and who
-// will see it. Sent, the dialog says so in the form's place and offers a
-// block of the person (ReportSentModal); with nobody to block (blocked
-// already, a deleted account) or the dialog closed meanwhile, it closes
-// and a notice says so. A refusal is said above the actions and leaves
-// everything as chosen.
+// will see it, and an "Also block" box (off by default; left out when
+// there is nobody to block: blocked already, a deleted account). Sent, the
+// dialog says so in the form's place (ReportSentModal), after the block
+// when the box was ticked; closed meanwhile, a notice says so instead. A
+// refusal is said above the actions and leaves everything as chosen.
 export function UserReportModal({
   userId,
   onClose,
@@ -48,12 +53,17 @@ export function UserReportModal({
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
-  // Whether a sent report offers a block, as things are when the answer
-  // comes rather than when it was asked.
+  const queryClient = useQueryClient();
+  const [alsoBlock, setAlsoBlock] = useState(false);
+  // What the confirmation says once the report is in.
+  const [sent, setSent] = useState<{
+    blockLine: string | null;
+    blockFailure: string | null;
+  } | null>(null);
+  // Whether the form has the block checkbox (nobody to block, or blocked
+  // already: none). A block list not loaded yet shows it.
   const { data: blocked } = useBlocked();
-  const offersBlock = useRef(false);
-  offersBlock.current = userReportOffersBlock(profile, blocked);
+  const offersBlock = userReportOffersBlock(profile, blocked);
   // The guard against a second request, set at once.
   const sendingRef = useRef(false);
   // Whether the dialog is still open when the answer comes.
@@ -87,20 +97,32 @@ export function UserReportModal({
       setSending(false);
       return;
     }
-    if (open.current && offersBlock.current) {
-      setSent(true);
+    // The report is in; only now does a ticked box block.
+    const ticked = offersBlock && alsoBlock;
+    const blockFailure = ticked
+      ? await blockQuietly(queryClient, userId)
+      : null;
+    const blockLine = !ticked
+      ? null
+      : blockFailure === null
+        ? reportSentBlocked(name)
+        : reportSentBlockFailed(name);
+    if (open.current) {
+      setSent({ blockLine, blockFailure });
       return;
     }
-    if (open.current) onClose();
-    notice({ title: "Report sent" });
+    notice({
+      title: "Report sent",
+      body: [blockLine, blockFailure].filter(Boolean).join(" ") || undefined,
+    });
   };
 
   if (sent)
     return (
       <ReportSentModal
-        authorId={userId}
-        authorName={name}
         audience={userReportSentAudience(serverName, name)}
+        blockLine={sent.blockLine}
+        blockFailure={sent.blockFailure}
         onClose={onClose}
       />
     );
@@ -118,11 +140,11 @@ export function UserReportModal({
           <button
             type="submit"
             form={formId}
-            className="primary"
+            className={`primary${offersBlock && alsoBlock ? " danger" : ""}`}
             disabled={reason === null || sending}
             aria-busy={sending || undefined}
           >
-            {sending ? "Sending…" : "Send report"}
+            {sending ? "Sending…" : sendReportLabel(offersBlock && alsoBlock)}
           </button>
         </>
       }
@@ -184,6 +206,14 @@ export function UserReportModal({
             }}
           />
         </Field>
+        {offersBlock && (
+          <ReportAlsoBlock
+            name={name}
+            checked={alsoBlock}
+            disabled={sending}
+            onChange={setAlsoBlock}
+          />
+        )}
         <p className="report-audience muted">
           {userReportAudience(serverName, name)}
         </p>

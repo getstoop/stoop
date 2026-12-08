@@ -77,6 +77,70 @@
   cursor: default;
 }
 
+/* The "Also block" row (components/ReportAlsoBlock.tsx): quiet and dashed
+   until ticked, then danger-coloured with what a block does. */
+.report-also-block {
+  border: 1px dashed var(--text-muted);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: var(--text-ui);
+}
+
+/* One ring, for the keyboard only: the row's, not the checkbox's own. */
+.report-also-block:has(input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.report-also-block input:focus-visible {
+  outline: none;
+}
+
+.report-also-block.on {
+  border: 1px solid var(--danger-border);
+  background: var(--danger-soft);
+}
+
+.report-also-block-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.report-also-block-row:has(input:disabled) {
+  cursor: default;
+}
+
+.report-also-block-row > input {
+  margin: 0;
+}
+
+.report-also-block-row > strong {
+  flex: 1;
+  font-weight: 600;
+}
+
+.report-also-block-row > svg {
+  color: var(--text-muted);
+}
+
+.report-also-block.on input[type="checkbox"] {
+  accent-color: var(--danger);
+}
+
+.report-also-block.on .report-also-block-row > svg {
+  color: var(--danger);
+}
+
+.report-also-block-body {
+  margin: -4px 0 0;
+  padding: 0 12px 12px;
+  line-height: var(--leading-ui);
+}
+
 .report-audience {
   margin: 0;
   font-size: var(--text-ui);
@@ -91,8 +155,9 @@
   resize: vertical;
 }
 
-/* ---- The dialog once the report is sent: it says so and offers a block
-   of the author (routes/Channel/ReportSentModal.tsx). ---- */
+/* ---- The dialog once the report is sent: it says so, and how the block
+   went when the form's "Also block" box was ticked
+   (components/ReportSentModal.tsx). ---- */
 
 .report-sent-mark {
   display: inline-flex;
@@ -111,13 +176,6 @@
 
 .report-sent > p {
   margin: 0;
-}
-
-.report-sent > hr {
-  width: 100%;
-  margin: 0;
-  border: none;
-  border-top: 1px solid var(--border);
 }
 
 /* ---- The moderators' queue: Space settings → Reports

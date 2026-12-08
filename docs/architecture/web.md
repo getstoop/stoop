@@ -1101,17 +1101,24 @@ above the actions. On the
   reported before, the form gives way to a second dialog in its place
   (`components/ReportSentModal.tsx`, its own `<Modal>` so focus lands in it and
   the form cannot be reached or sent again): "Report sent", that the
-  admins will look at it and the author is not told, and an offer to
-  block the author, in `core/reports.ts`'s words. Block acts at once,
-  with no second question, through `setBlocked` and closes the dialog;
-  while it is out the button reads "Blocking…", and a refusal is a line
-  in the dialog, which stays. The block turns the reported row into a
-  placeholder, so the Report button the focus would go back to is gone:
-  the row itself takes it. Done, Escape, the close button and the
-  scrim just close. There is no offer for an author blocked already,
-  a deleted account or a row with no author (`reportOffersBlock`), nor
-  for a report answered after its dialog was closed: then the dialog
-  closes and a notice says "Report sent".
+  admins will look at it and the author is not told. Below the note the
+  form has an "Also block {name}" checkbox (`ReportAlsoBlock`): a quiet
+  dashed row with the block icon; ticked, it turns danger-coloured, says
+  what a block does (`core/reports.ts`'s words) inside the row, and the
+  send button becomes the danger variant reading "Send report and
+  block" (`sendReportLabel`). It is off by default and not rendered for an
+  author blocked already, a deleted account or a row with no author
+  (`reportOffersBlock`). Send report sends the report first; only once
+  it is in, and only if the box is ticked, does it block (`blockQuietly`,
+  the same `setBlocked` a profile's Block uses), with the button reading
+  "Sending…" throughout. The confirmation then adds "{name} is blocked."
+  or "Couldn't block {name}." with the server's reason, and the report
+  still counts as sent; if the report itself fails nothing is blocked and
+  the form stays as filled in, tick included. A report answered after its
+  dialog was closed gets a notice, with the same block line when it
+  applies. The block turns the reported row into a placeholder, so the
+  Report button the focus would go back to is gone: the row itself takes
+  it.
 - **Reporting a person** (`components/UserReportModal.tsx`,
   `UserReportHost.tsx`, `stores/userReport.ts`, `core/userReports.ts`).
   Report is a plain (not danger) item in the shared ⋮ menu of the
@@ -1121,9 +1128,11 @@ above the actions. On the
   dialog rendered at the root, so the card can close itself and leave it
   standing: the person, the same five reasons, an optional note and the
   line that the server's admins will see the report and the person is
-  not told. Sent, it becomes the same "Report sent" step as the message
-  report's (`ReportSentModal`, given the audience line) with the block
-  offer ("Block {name} too?", none when blocked already or deleted).
+  not told, and the same "Also block {name}" checkbox (off by default,
+  none when blocked already or deleted; `userReportOffersBlock`). Sent,
+  it becomes the same "Report sent" step as the message report's
+  (`ReportSentModal`, given the audience line), with the block's outcome
+  when the box was ticked.
   The hourly limit and a person gone meanwhile have their own words
   (`userReportRefusal`); the admins' queue is in the server admin's
   Reports tab.
