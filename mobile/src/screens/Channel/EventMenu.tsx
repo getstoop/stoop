@@ -74,6 +74,8 @@ export default function EventMenu({
     <Sheet
       label="Event actions"
       menu
+      // Add to calendar presents the system's sheet once this has gone.
+      afterDismissed
       closeTestID="event-menu-close"
       card={
         <View style={[styles.cut, { maxHeight: most }]}>

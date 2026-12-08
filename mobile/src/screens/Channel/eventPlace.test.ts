@@ -57,15 +57,22 @@ describe("mapsSearchUrl", () => {
 });
 
 describe("calendarEntry", () => {
-  it("lasts an hour when there is no end, and names the room", () => {
+  const roomLink = (room: { id: string }) => `https://stoop.example.org/s/s1/c/${room.id}`;
+
+  it("lasts an hour when there is no end, and gives a room's link with its name above the details", () => {
     const event = makeEvent({ case: "voiceChannelId", value: "v1" }, { details: "Bring snacks." });
-    expect(calendarEntry(event, shownPlace(event, rooms, true))).toEqual({
+    expect(calendarEntry(event, shownPlace(event, rooms, true), roomLink)).toEqual({
       title: "Movie night",
       startDate: START,
       endDate: new Date("2026-12-11T21:00:00Z"),
-      location: "Lounge",
-      notes: "Bring snacks.",
+      location: "https://stoop.example.org/s/s1/c/v1",
+      notes: "In the Lounge voice room\n\nBring snacks.",
     });
+  });
+
+  it("names the room alone when there are no details", () => {
+    const event = makeEvent({ case: "voiceChannelId", value: "v1" });
+    expect(calendarEntry(event, shownPlace(event, rooms, true), roomLink)?.notes).toBe("In the Lounge voice room");
   });
 
   it("keeps the end, gives a link whole, and leaves out what is not there", () => {
@@ -73,7 +80,7 @@ describe("calendarEntry", () => {
       { case: "link", value: "https://meet.example.org/maple" },
       { endsAt: timestampFromDate(new Date("2026-12-11T22:30:00Z")) },
     );
-    expect(calendarEntry(event, shownPlace(event, rooms, true))).toEqual({
+    expect(calendarEntry(event, shownPlace(event, rooms, true), roomLink)).toEqual({
       title: "Movie night",
       startDate: START,
       endDate: new Date("2026-12-11T22:30:00Z"),
@@ -81,8 +88,22 @@ describe("calendarEntry", () => {
     });
   });
 
-  it("names no place for a private room", () => {
-    const event = makeEvent({ case: "voiceChannelId", value: "v9" });
-    expect(calendarEntry(event, shownPlace(event, rooms, true))?.location).toBeUndefined();
+  it("gives an address as typed", () => {
+    const event = makeEvent({ case: "address", value: "Corner of Maple and 3rd" }, { details: "Gloves provided." });
+    const entry = calendarEntry(event, shownPlace(event, rooms, true), roomLink);
+    expect(entry?.location).toBe("Corner of Maple and 3rd");
+    expect(entry?.notes).toBe("Gloves provided.");
+  });
+
+  it("gives no place and no room line for a room the reader can't see, or with voice off", () => {
+    const hidden = makeEvent({ case: "voiceChannelId", value: "v9" }, { details: "Bring snacks." });
+    const off = makeEvent({ case: "voiceChannelId", value: "v1" }, { details: "Bring snacks." });
+    for (const entry of [
+      calendarEntry(hidden, shownPlace(hidden, rooms, true), roomLink),
+      calendarEntry(off, shownPlace(off, rooms, false), roomLink),
+    ]) {
+      expect(entry?.location).toBeUndefined();
+      expect(entry?.notes).toBe("Bring snacks.");
+    }
   });
 });

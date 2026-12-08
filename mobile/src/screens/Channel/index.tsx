@@ -233,7 +233,8 @@ export default function Channel({
   // The thread Reply in thread opens once the menu has gone, by its root.
   const threadAfterMenu = useRef<string | null>(null);
   // The event whose Add to calendar was picked in its menu, opened once
-  // the menu has gone: the system's screen comes up over this one.
+  // the menu has gone (on iOS once its modal is dismissed, EventMenu):
+  // the system's screen comes up over this one.
   const calendarAfterMenu = useRef<Message | null>(null);
   const list = useRef<FlatList<GroupedRow>>(null);
   // Whether the reader has scrolled up from the newest message, for the

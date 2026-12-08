@@ -1877,7 +1877,7 @@ mockup does: the author's face, name and time, the title after a
 calendar with a tick and a badge for where it stands (Event, Happening
 now, Ended, or Cancelled with the title struck through), and the card
 under them (`EventCard.tsx`): when it is, in the device's zone ("Fri 11
-Dec, 8:00 – 10:30 PM"); where (`EventPlaceLine.tsx`): a voice room by
+Dec, 8:00 PM – 10:30 PM"); where (`EventPlaceLine.tsx`): a voice room by
 its name with "voice room" after it, found among the space's rooms the
 channel's header holds (`rooms`, kept current by the channel events),
 or "A private room" for one the reader can't see or while the space's
@@ -1903,8 +1903,12 @@ and a refusal is said over the composer ("Couldn't answer"; a server
 without the call, saved before the minimum below rose, says it needs an
 update). Add to calendar opens the device's own new-event screen
 filled with the title, the start, the end (an hour after the start
-when there is none), the place as the card names it and the details
-(`addToCalendar.ts`, `createEventInCalendarAsync` from
+when there is none), the location and the details. The location is an
+in-person place's text, a link itself, or for a voice room the reader
+can see the room's channel link, the one its Copy link gives
+(`api/shareLinks` `channelLink`), with "In the {room} voice room" above
+the details; a room the reader can't see, or any room while voice is
+off, gives no location and no room line (`addToCalendar.ts`, `createEventInCalendarAsync` from
 `expo-calendar/legacy`, a native module, so a build on the phone needs
 `make mobile-ios` or `make mobile-android` again; `eventPlace.ts`
 `calendarEntry`): the
@@ -1913,11 +1917,15 @@ reads and writes no calendar itself, so it asks for no calendar
 permission. Prebuild applies `expo-calendar`'s own config whether it is
 listed or not: on Android that declares READ_CALENDAR and
 WRITE_CALENDAR, which `app.json` takes out again (`blockedPermissions`);
-on iOS it adds only the usage strings, which nothing shows. iOS 16 refuses
-the sheet without the full permission, and that, like a phone with no
-calendar app, says "Couldn't open the calendar". A long press opens
-`EventMenu.tsx`, the card over a sheet with Add to calendar (while it
-takes answers, opened once the sheet has gone), Copy link, Pin message
+on iOS it adds only the usage strings, which nothing shows. It works
+with no prompt on iOS 17 and later and on Android. On iOS 16 it is left
+as is, by the operator's decision: the sheet refuses without the full
+permission, which the app does not ask for, so there it says "Couldn't
+open the calendar", as a phone with no calendar app does. A long press
+opens `EventMenu.tsx`, the card over a sheet with Add to calendar (while
+it takes answers, opened once the sheet's modal has been dismissed:
+`Sheet` `afterDismissed`, since on iOS a system sheet presented while
+the modal is still going is torn down with it), Copy link, Pin message
 where the reader pins, Hide message on a blocked person's card they
 opened, Report message on someone else's, and Delete event for a
 moderator whatever its state, or its creator once it has ended or been

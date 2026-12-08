@@ -40,27 +40,38 @@ export function mapsSearchUrl(text: string, os: "ios" | "android"): string {
   return os === "ios" ? `https://maps.apple.com/?q=${query}` : `geo:0,0?q=${query}`;
 }
 
-export type CalendarEntry ={ title: string; startDate: Date; endDate: Date; location?: string; notes?: string };
+export type CalendarEntry = { title: string; startDate: Date; endDate: Date; location?: string; notes?: string };
 
 // What the device's new-event screen is filled with: the title, the
-// start, the end (an hour after the start when there is none), the place
-// as the card names it, and the details. Null for a card with no start.
-export function calendarEntry(event: ScheduledEvent, place: ShownPlace): CalendarEntry | null {
+// start, the end (an hour after the start when there is none), where,
+// and the details. Where is an address as typed, a link itself, or for
+// a voice room the reader can see its channel's link (`roomLink`, the
+// one Copy link gives), with "In the {room} voice room" above the
+// details; a room the reader can't see leaves it empty. Null for a card
+// with no start.
+export function calendarEntry(
+  event: ScheduledEvent,
+  place: ShownPlace,
+  roomLink: (room: Channel) => string,
+): CalendarEntry | null {
   const window = eventWindow(event);
   if (!window) return null;
   const location =
     place.kind === "room"
-      ? place.room.name
+      ? roomLink(place.room)
       : place.kind === "address"
         ? place.text
         : place.kind === "link"
           ? place.url
           : undefined;
+  const notes = [place.kind === "room" ? `In the ${place.room.name} voice room` : "", event.details]
+    .filter(Boolean)
+    .join("\n\n");
   return {
     title: event.title,
     startDate: window.start,
     endDate: window.end,
     ...(location ? { location } : {}),
-    ...(event.details ? { notes: event.details } : {}),
+    ...(notes ? { notes } : {}),
   };
 }

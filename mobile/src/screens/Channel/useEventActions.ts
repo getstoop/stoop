@@ -7,6 +7,7 @@ import { useRouter } from "expo-router";
 import { useCallback } from "react";
 import { Linking, Platform } from "react-native";
 import { errorText } from "../../api/errors";
+import { channelLink } from "../../api/shareLinks";
 import type { SavedServer } from "../../servers";
 import { addToCalendar } from "./addToCalendar";
 import type { ChannelEngine } from "./channelEngine";
@@ -73,11 +74,12 @@ export function useEventActions({
   const calendar = useCallback(
     (message: Message) => {
       const event = scheduledEventOf(message);
-      const entry = event && calendarEntry(event, shownPlace(event, rooms, voiceOn));
+      const roomLink = (room: Channel) => channelLink(server.origin, spaceId, room.id);
+      const entry = event && calendarEntry(event, shownPlace(event, rooms, voiceOn), roomLink);
       if (!entry) return;
       addToCalendar(entry).catch(() => notify("Couldn't open the calendar"));
     },
-    [rooms, voiceOn, notify],
+    [rooms, voiceOn, notify, server.origin, spaceId],
   );
   // The card goes with its answers and the lines about it.
   const deleteEvent = useCallback(

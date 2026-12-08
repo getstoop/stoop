@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { initialWindowMetrics, SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,7 +18,15 @@ import SheetFrame from "./SheetFrame";
 // take this one's place under the same scrim and card (`instead`), as
 // the report sheet takes a menu's: it is drawn on the modal's `shown`
 // and closes itself, and the scrim, Android's back and the screen
-// reader's escape close it rather than the sheet it replaced.
+// reader's escape close it rather than the sheet it replaced. With
+// `afterDismissed`, onClose waits on iOS until the modal itself is
+// dismissed (or a moment, should that never be said), for a caller that
+// presents a system screen once the sheet has gone: one presented while
+// the modal is still going is dismissed with it (AttachSheet does the
+// same).
+
+// How long iOS gets to say the modal has gone before it is taken as gone.
+const DISMISS_FALLBACK_MS = 1000;
 
 export type SheetControls = {
   // Slides the sheet out, then onClose.
@@ -38,6 +46,7 @@ export default function Sheet({
   closeTestID,
   card,
   instead,
+  afterDismissed = false,
   onClose,
   children,
 }: {
@@ -49,17 +58,50 @@ export default function Sheet({
   closeTestID: string;
   card?: ReactNode;
   instead?: { render: (shown: SharedValue<number>) => ReactNode; dismiss: () => void };
+  afterDismissed?: boolean;
   onClose: () => void;
   children: ReactNode | ((sheet: SheetControls) => ReactNode);
 }) {
   const styles = makeStyles(useTheme());
   const shown = useSharedValue(0);
-  const sheet = useSheet(shown, onClose);
+  const waits = afterDismissed && Platform.OS === "ios";
+  const [visible, setVisible] = useState(true);
+  // Said once, whichever of the dismissal and the fallback comes first.
+  const said = useRef(false);
+  const gone = useCallback(() => {
+    if (said.current) return;
+    said.current = true;
+    onClose();
+  }, [onClose]);
+  const fallback = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const slidOut = useCallback(() => {
+    if (!waits) {
+      onClose();
+      return;
+    }
+    setVisible(false);
+    fallback.current = setTimeout(gone, DISMISS_FALLBACK_MS);
+  }, [waits, onClose, gone]);
+  useEffect(
+    () => () => {
+      if (fallback.current) clearTimeout(fallback.current);
+    },
+    [],
+  );
+  const sheet = useSheet(shown, slidOut);
   const { dismiss, closing, hold, fade } = sheet;
   const close = instead ? instead.dismiss : dismiss;
 
   return (
-    <Modal transparent visible animationType="none" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
+    <Modal
+      transparent
+      visible={visible}
+      animationType="none"
+      onRequestClose={close}
+      onDismiss={waits ? gone : undefined}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <GestureHandlerRootView style={styles.fill} onAccessibilityEscape={close}>
           <Animated.View style={[styles.scrim, fade]} pointerEvents="none" />
