@@ -1,10 +1,14 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
+import { useState } from "react";
 import { errorText } from "../../api/errors";
 import { useSpaces } from "../../api/queries";
-import { useEvents } from "../../api/scheduledEvents";
+import { invalidateEvents, useEvents } from "../../api/scheduledEvents";
+import { EditEvent } from "../../components/EventForm/EditEvent";
 import { EventIcon } from "../../components/Icons";
 import { MenuButton } from "../../components/MenuButton";
 import { EVENT_GROUP_TITLES, eventGroups } from "../../core/eventList";
+import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { useMinuteClock } from "../../hooks/useMinuteClock";
 import { EventListRow } from "./EventListRow";
 
@@ -18,8 +22,9 @@ const HOW_TO =
 // three groups, Happening now, This week and Later, worked out against
 // the minute clock (core/eventList), so an event moves up and drops off
 // as its time passes with nothing from the server. A row opens its
-// channel at the card, where every action is; the page has none of its
-// own, and making an event is /event in a channel.
+// channel at the card, where every action is but one: a creator edits
+// their own event from its row, in the card's own form, opened here. The
+// page makes no events; that is /event in a channel.
 export function EventsPage() {
   const { spaceId } = useParams({ strict: false }) as { spaceId: string };
   const now = useMinuteClock();
@@ -27,6 +32,9 @@ export function EventsPage() {
   const { data: cards, error } = useEvents(spaceId);
   const space = spaces?.find((candidate) => candidate.id === spaceId);
   const groups = cards ? eventGroups(cards, now) : [];
+  const queryClient = useQueryClient();
+  // The event whose edit form is open, as it was when Edit was pressed.
+  const [editing, setEditing] = useState<Message | null>(null);
 
   return (
     <div className="events-page">
@@ -67,7 +75,12 @@ export function EventsPage() {
             <ul className="events-page-list">
               {group.cards.map((card) => (
                 <li key={card.id}>
-                  <EventListRow message={card} spaceId={spaceId} now={now} />
+                  <EventListRow
+                    message={card}
+                    spaceId={spaceId}
+                    now={now}
+                    onEdit={setEditing}
+                  />
                 </li>
               ))}
             </ul>
@@ -77,6 +90,18 @@ export function EventsPage() {
           <p className="muted small events-page-note">{HOW_TO}</p>
         )}
       </div>
+      {editing && (
+        <EditEvent
+          message={editing}
+          spaceId={spaceId}
+          onClose={() => {
+            setEditing(null);
+            // The card's own update refreshes the list too; asked here
+            // as well, the row shows a save without waiting on the socket.
+            invalidateEvents(queryClient, spaceId);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -59,25 +59,38 @@
   gap: 6px;
 }
 
-/* A row: the date tile, what and when and where, then who is going. The
-   whole row is the link to the card. */
+/* A row: the date tile, what and when and where, then who is going, all
+   one link to the card; for its creator, Edit event after the link. */
 .events-page-row {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.events-page-row:hover {
+  background: var(--raised);
+}
+
+.events-page-row-link {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: auto 1fr auto;
   gap: 2px 12px;
   align-items: center;
   /* off-scale: the activity row's padding, between 8 and 12 */
   padding: 10px 12px;
-  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--panel);
   color: var(--text);
   text-decoration: none;
-  transition: background var(--dur-fast) var(--ease);
 }
 
-.events-page-row:hover {
-  background: var(--raised);
+.events-page-edit {
+  flex: none;
+  margin-right: 8px;
 }
 
 .events-page-tile {

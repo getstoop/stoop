@@ -1,6 +1,6 @@
 /* ---- Events: the card in the timeline (routes/Channel/MessageList/
-   EventRow), the form that makes or edits one (routes/Channel/
-   EventForm), the brief form a card takes in a pin, a search result or a
+   EventRow), the form that makes or edits one (components/EventForm,
+   shared with the Events page), the brief form a card takes in a pin, a search result or a
    linked message (components/EventPreview), and Add to calendar. The
    card is drawn as a poll's is (polls.css): the row itself is a
    .message, so its avatar, name, hover and toolbar are a message's.

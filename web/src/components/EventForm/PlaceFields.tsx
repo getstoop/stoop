@@ -1,6 +1,3 @@
-import { Field } from "../../../components/Field";
-import { CheckIcon } from "../../../components/Icons";
-import { Select } from "../../../components/Select";
 import {
   EVENT_ADDRESS_MAX,
   type EventField,
@@ -8,8 +5,11 @@ import {
   type EventPlaceKind,
   eventCount,
   withEventField,
-} from "../../../core/eventForm";
-import type { Channel } from "../../../gen/stoop/chat/v1/channel_pb";
+} from "../../core/eventForm";
+import type { Channel } from "../../gen/stoop/chat/v1/channel_pb";
+import { Field } from "../Field";
+import { CheckIcon } from "../Icons";
+import { Select } from "../Select";
 
 const KINDS: { kind: EventPlaceKind; label: string }[] = [
   { kind: "voice", label: "Voice room" },

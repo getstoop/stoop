@@ -6,12 +6,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { errorText, fieldError } from "../../../api/errors";
-import { useChannels, useSpaces, useSpaceVoice } from "../../../api/queries";
-import { composing, keepFocusIn } from "../../../components/dialogKeys";
-import { Field } from "../../../components/Field";
-import { EventIcon } from "../../../components/Icons";
-import { Modal } from "../../../components/Modal";
+import { errorText, fieldError } from "../../api/errors";
+import { useChannels, useSpaces, useSpaceVoice } from "../../api/queries";
 import {
   checkEventForm,
   EVENT_TITLE_MAX,
@@ -25,8 +21,12 @@ import {
   type EventForm as Form,
   newEventForm,
   withEventField,
-} from "../../../core/eventForm";
-import { notice } from "../../../stores/dialogs";
+} from "../../core/eventForm";
+import { notice } from "../../stores/dialogs";
+import { composing, keepFocusIn } from "../dialogKeys";
+import { Field } from "../Field";
+import { EventIcon } from "../Icons";
+import { Modal } from "../Modal";
 import { PlaceFields } from "./PlaceFields";
 import { refusal, sentence } from "./refusal";
 import { TimeFields } from "./TimeFields";

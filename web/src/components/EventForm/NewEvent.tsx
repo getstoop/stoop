@@ -1,5 +1,5 @@
-import { createEvent } from "../../../api/scheduledEvents";
-import { eventRequest } from "../../../core/eventForm";
+import { createEvent } from "../../api/scheduledEvents";
+import { eventRequest } from "../../core/eventForm";
 import { EventForm } from ".";
 
 // Create an event (/event, or "Create an event" in the plus's menu): the

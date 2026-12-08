@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { DateTimeField } from "../../../components/DateTimeField";
-import { Field } from "../../../components/Field";
-import { CloseIcon, PlusIcon } from "../../../components/Icons";
-import { parseLocalInput, zoneLabel } from "../../../core/dates";
+import { parseLocalInput, zoneLabel } from "../../core/dates";
 import {
   type EventField,
   type EventForm,
@@ -10,7 +7,10 @@ import {
   startBounds,
   withEnd,
   withEventField,
-} from "../../../core/eventForm";
+} from "../../core/eventForm";
+import { DateTimeField } from "../DateTimeField";
+import { Field } from "../Field";
+import { CloseIcon, PlusIcon } from "../Icons";
 
 // When: the start, picked with DateTimeField from today to a year ahead,
 // then either "Add an end time" or the end, picked from the start's day
