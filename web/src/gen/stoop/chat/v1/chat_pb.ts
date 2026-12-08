@@ -2221,7 +2221,8 @@ export type CreateEventRequest = Message<"stoop.chat.v1.CreateEventRequest"> & {
   startsAt?: Timestamp | undefined;
 
   /**
-   * Optional. Rounded down to the whole minute, then after starts_at.
+   * Optional. Rounded down to the whole minute, then after starts_at
+   * and at most 7 days after it.
    *
    * @generated from field: google.protobuf.Timestamp ends_at = 5;
    */

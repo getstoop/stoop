@@ -269,6 +269,9 @@ func TestCreateEventRefusals(t *testing.T) {
 		{"an end on the start's minute", fixture.ada, &chatv1.CreateEventRequest{
 			StartsAt: timestamppb.New(now.Add(2 * time.Hour)), EndsAt: timestamppb.New(now.Add(2 * time.Hour)),
 		}, connect.CodeInvalidArgument, "ends_at"},
+		{"an end over 7 days after the start", fixture.ada, &chatv1.CreateEventRequest{
+			StartsAt: timestamppb.New(now.Add(2 * time.Hour)), EndsAt: timestamppb.New(now.Add(2*time.Hour + maxEventLength + time.Minute)),
+		}, connect.CodeInvalidArgument, "ends_at"},
 		{"a blank title", fixture.ada, &chatv1.CreateEventRequest{Title: " \u200b "}, connect.CodeInvalidArgument, "title"},
 		{"a title over the limit", fixture.ada, &chatv1.CreateEventRequest{Title: long(maxEventTitleLen + 1)}, connect.CodeInvalidArgument, "title"},
 		{"a title on two lines", fixture.ada, &chatv1.CreateEventRequest{Title: "Movie\nnight"}, connect.CodeInvalidArgument, "title"},
@@ -282,6 +285,8 @@ func TestCreateEventRefusals(t *testing.T) {
 		{"a script link", fixture.ada, &chatv1.CreateEventRequest{Place: atLink("javascript:alert(1)")}, connect.CodeInvalidArgument, "place.link"},
 		{"a link with no host", fixture.ada, &chatv1.CreateEventRequest{Place: atLink("https://")}, connect.CodeInvalidArgument, "place.link"},
 		{"a link with a space", fixture.ada, &chatv1.CreateEventRequest{Place: atLink("https://example.com/a b")}, connect.CodeInvalidArgument, "place.link"},
+		{"a link with a zero-width space", fixture.ada, &chatv1.CreateEventRequest{Place: atLink("https://exam\u200bple.com/watch")}, connect.CodeInvalidArgument, "place.link"},
+		{"a link with a direction override", fixture.ada, &chatv1.CreateEventRequest{Place: atLink("https://example.com/\u202egpj.exe")}, connect.CodeInvalidArgument, "place.link"},
 		{"a room that is no id", fixture.ada, &chatv1.CreateEventRequest{Place: inRoom("lounge")}, connect.CodeInvalidArgument, "place.voice_channel_id"},
 		{"a room that is a text channel", fixture.ada, &chatv1.CreateEventRequest{Place: inRoom(announcements)}, connect.CodeInvalidArgument, "place.voice_channel_id"},
 		{"a room in another space", fixture.ada, &chatv1.CreateEventRequest{Place: inRoom(otherRoom.Msg.Channel.Id)}, connect.CodeInvalidArgument, "place.voice_channel_id"},
@@ -315,6 +320,7 @@ func TestCreateEventRefusals(t *testing.T) {
 	// The limits themselves are allowed.
 	if _, err := fixture.createEvent(fixture.ada, &chatv1.CreateEventRequest{
 		Title: long(maxEventTitleLen), Details: long(maxEventDetailsLen), Place: atAddress(long(maxEventAddressLen)),
+		StartsAt: timestamppb.New(now.Add(2 * time.Hour)), EndsAt: timestamppb.New(now.Add(2*time.Hour + maxEventLength)),
 	}); err != nil {
 		t.Errorf("an event at every limit: %v", err)
 	}
@@ -540,7 +546,7 @@ func TestRetentionKeepsAnUnfinishedEvent(t *testing.T) {
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "old news"})
 	card := fixture.event(fixture.cat, &chatv1.CreateEventRequest{StartsAt: timestamppb.New(now.AddDate(0, 0, 60))})
 	withEnd := fixture.event(fixture.cat, &chatv1.CreateEventRequest{
-		StartsAt: timestamppb.New(now.AddDate(0, 0, 35)), EndsAt: timestamppb.New(now.AddDate(0, 0, 50)),
+		StartsAt: timestamppb.New(now.AddDate(0, 0, 35)), EndsAt: timestamppb.New(now.AddDate(0, 0, 41)),
 	})
 
 	// Forty days on, all three rows are past the period.
@@ -610,9 +616,19 @@ func TestReportingAnEventCard(t *testing.T) {
 			t.Errorf("an unchanged card reads as changed: %q", *reported.CurrentText)
 		}
 	}
+	// A card whose event row is missing is copied by its title alone.
+	orphan := fixture.event(fixture.cat, &chatv1.CreateEventRequest{Title: "Orphan", Details: "Lost."})
+	if _, err := fixture.pool.Exec(context.Background(), `DELETE FROM scheduled_events WHERE message_id = $1`, orphan.Id); err != nil {
+		t.Fatal(err)
+	}
+	if err := report(orphan.Id); err != nil {
+		t.Errorf("reporting a card with no event row: %v", err)
+	} else if copied := cases()[0].SnapshotText; copied != "Orphan" {
+		t.Errorf("its copy = %q, want the title alone", copied)
+	}
 	// Changed details show beside the copy.
 	fixture.setEvent(card.Id, `details = 'Doors at eight.'`)
-	if now := cases()[1].CurrentText; now == nil || *now != "Movie night\n\nDoors at eight." {
+	if now := cases()[2].CurrentText; now == nil || *now != "Movie night\n\nDoors at eight." {
 		t.Errorf("a card whose details changed reads now as %v, want its title and new details", now)
 	}
 }

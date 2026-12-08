@@ -905,7 +905,8 @@ export type EventPlace = Message$1<"stoop.chat.v1.EventPlace"> & {
     case: "address";
   } | {
     /**
-     * A web address starting http:// or https://, up to 500 characters.
+     * A web address starting http:// or https://, up to 500 characters,
+     * with no space, control character or invisible format character.
      *
      * @generated from field: string link = 3;
      */

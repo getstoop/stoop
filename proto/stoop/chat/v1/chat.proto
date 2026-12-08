@@ -840,7 +840,8 @@ message CreateEventRequest {
   // Rounded down to the whole minute, then after now by the server's
   // clock and at most a year ahead.
   google.protobuf.Timestamp starts_at = 4;
-  // Optional. Rounded down to the whole minute, then after starts_at.
+  // Optional. Rounded down to the whole minute, then after starts_at
+  // and at most 7 days after it.
   google.protobuf.Timestamp ends_at = 5;
   // Required, with one kind set. A voice channel must be one the caller
   // can enter, in the same space, and public when the event's channel is.

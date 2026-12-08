@@ -2223,12 +2223,13 @@ this message."
   (`title`); the details are up to 500 characters, trimmed, line breaks
   kept (`details`); the start is rounded down to the whole minute, then
   after now by the server's clock and at most one calendar year ahead
-  (`starts_at`); an end, when given, is rounded the same way and after
-  the start (`ends_at`); the place has one kind set (`place`): a voice
+  (`starts_at`); an end, when given, is rounded the same way, after
+  the start and at most 7 days after it (`ends_at`); the place has one kind set (`place`): a voice
   channel id, an address of 1 to 120 characters on one line
   (`place.address`), or a link of up to 500 characters that starts
-  `http://` or `https://`, names a host and holds no space or control
-  character (`place.link`). Then the checks are `SendMessage`'s,
+  `http://` or `https://`, names a host and holds no space, control
+  character or invisible format character such as a direction override
+  or a zero-width space (`place.link`). Then the checks are `SendMessage`'s,
   `writableChannel` and the post policy, and the channel must be a
   space's text channel: a direct message, a group conversation and a
   voice channel's chat are `FailedPrecondition`. A voice room

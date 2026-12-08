@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/dbgen"
@@ -265,12 +266,16 @@ func eventReportText(title, details string) string {
 }
 
 // reportedText is what a report copies of a live message: its content,
-// and for an event's card the details too.
+// and for an event's card the details too. A card with no event row is
+// copied by its title alone.
 func reportedText(ctx context.Context, qtx *dbgen.Queries, live messageRow) (string, error) {
 	if live.Kind != kindScheduledEvent {
 		return live.Content, nil
 	}
 	stored, err := qtx.GetScheduledEvent(ctx, live.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return live.Content, nil
+	}
 	if err != nil {
 		return "", fmt.Errorf("read scheduled event: %w", err)
 	}

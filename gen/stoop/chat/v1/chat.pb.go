@@ -5149,7 +5149,8 @@ type CreateEventRequest struct {
 	// Rounded down to the whole minute, then after now by the server's
 	// clock and at most a year ahead.
 	StartsAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
-	// Optional. Rounded down to the whole minute, then after starts_at.
+	// Optional. Rounded down to the whole minute, then after starts_at
+	// and at most 7 days after it.
 	EndsAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
 	// Required, with one kind set. A voice channel must be one the caller
 	// can enter, in the same space, and public when the event's channel is.

@@ -298,7 +298,8 @@ message EventPlace {
     string voice_channel_id = 1;
     // An in-person place as plain text, up to 120 characters on one line.
     string address = 2;
-    // A web address starting http:// or https://, up to 500 characters.
+    // A web address starting http:// or https://, up to 500 characters,
+    // with no space, control character or invisible format character.
     string link = 3;
   }
 }

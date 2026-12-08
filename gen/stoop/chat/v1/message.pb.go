@@ -1776,7 +1776,8 @@ type EventPlace_Address struct {
 }
 
 type EventPlace_Link struct {
-	// A web address starting http:// or https://, up to 500 characters.
+	// A web address starting http:// or https://, up to 500 characters,
+	// with no space, control character or invisible format character.
 	Link string `protobuf:"bytes,3,opt,name=link,proto3,oneof"`
 }
 

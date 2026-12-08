@@ -31,6 +31,8 @@ const (
 	maxEventDetailsLen = 500
 	maxEventAddressLen = 120
 	maxEventLinkLen    = 500
+	// maxEventLength is the longest an event with an end may last.
+	maxEventLength = 7 * 24 * time.Hour
 	// maxUpcomingEvents is how many events that have not ended one
 	// channel holds.
 	maxUpcomingEvents = 50
@@ -93,7 +95,8 @@ func eventDetails(raw string) (string, error) {
 
 // eventTimes is an event's start and end as stored, each rounded down to
 // the whole minute: a start after now and at most a year ahead, and an
-// end, when one is given, after the start.
+// end, when one is given, after the start and at most maxEventLength
+// after it.
 func eventTimes(start, end *timestamppb.Timestamp, now time.Time) (time.Time, *time.Time, error) {
 	if start == nil {
 		return time.Time{}, nil, eventField("starts_at", "an event needs a start time")
@@ -119,6 +122,9 @@ func eventTimes(start, end *timestamppb.Timestamp, now time.Time) (time.Time, *t
 	endsAt := wholeMinute(end.AsTime())
 	if !endsAt.After(startsAt) {
 		return time.Time{}, nil, eventField("ends_at", "an event must end after it starts")
+	}
+	if endsAt.Sub(startsAt) > maxEventLength {
+		return time.Time{}, nil, eventField("ends_at", "an event can last at most 7 days")
 	}
 	return startsAt, &endsAt, nil
 }
@@ -152,8 +158,9 @@ func requestedPlace(place *chatv1.EventPlace) (eventPlace, error) {
 }
 
 // eventLink is an event's link as stored: trimmed, starting http:// or
-// https://, naming a host, with no space or control character, and at
-// most maxEventLinkLen characters.
+// https://, naming a host, with no space, control character or
+// invisible format character (a direction override, a zero-width
+// character), and at most maxEventLinkLen characters.
 func eventLink(raw string) (string, error) {
 	link := strings.TrimSpace(raw)
 	if utf8.RuneCountInString(link) > maxEventLinkLen {
@@ -163,7 +170,9 @@ func eventLink(raw string) (string, error) {
 	if !strings.HasPrefix(link, "http://") && !strings.HasPrefix(link, "https://") {
 		return "", refusal
 	}
-	if strings.ContainsFunc(link, func(char rune) bool { return unicode.IsSpace(char) || unicode.IsControl(char) }) {
+	if strings.ContainsFunc(link, func(char rune) bool {
+		return unicode.IsSpace(char) || unicode.IsControl(char) || unicode.Is(unicode.Cf, char)
+	}) {
 		return "", refusal
 	}
 	parsed, err := url.Parse(link)
