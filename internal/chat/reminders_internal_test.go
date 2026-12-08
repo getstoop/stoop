@@ -338,7 +338,7 @@ func TestReminderKind(t *testing.T) {
 		t.Error("a reminder and a message hold mention tokens, and a poll's question does not")
 	}
 	token := "<@u:00000000-0000-0000-0000-000000000001:casey>"
-	if got := previewOf(kindReminder, "*Friday* "+token, "notes.txt"); got != "Reminder: *Friday* @casey" {
+	if got := previewOf(kindReminder, nil, "*Friday* "+token, "notes.txt"); got != "Reminder: *Friday* @casey" {
 		t.Errorf("preview = %q", got)
 	}
 	if err := (reminderFired{}).check(); err == nil {

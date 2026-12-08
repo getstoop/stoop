@@ -52,6 +52,7 @@ RETURNING *;
 -- same condition.
 -- name: ListActivity :many
 SELECT sqlc.embed(a), m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
+    m.data AS message_data,
     m.thread_root_id AS message_thread_root_id,
     COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = m.id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
     (a.report_id IS NULL AND a.user_report_id IS NULL
@@ -252,6 +253,7 @@ WHERE a.user_id = sqlc.arg(user_id) AND c.id = a.channel_id
 -- heard. Same columns as ListActivity, so it renders the same way.
 -- name: GetPendingActivityItem :one
 SELECT sqlc.embed(a), m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
+    m.data AS message_data,
     m.thread_root_id AS message_thread_root_id,
     COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = m.id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
     (a.report_id IS NULL AND a.user_report_id IS NULL

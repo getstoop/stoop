@@ -167,6 +167,22 @@ service ChatService {
   // not been posted yet. Anything else is not found, one already posted
   // included: that row is deleted as a message is.
   rpc DeleteReminder(DeleteReminderRequest) returns (DeleteReminderResponse) {}
+  // CreateEvent posts an event: a planned gathering with a title, a
+  // start, an optional end, a place and optional details, drawn as a
+  // card. In a space's text channel only; whoever may send a message
+  // there may. Its creator is marked Going. See
+  // docs/architecture/messaging.md → Events.
+  rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse) {}
+  // SetEventResponse sets or clears the caller's answer to an event that
+  // has not ended or been cancelled. Whoever may react here may answer,
+  // a member of an announcement channel included. An answer marks
+  // nothing unread and alerts nobody; the card goes out as
+  // message_updated.
+  rpc SetEventResponse(SetEventResponseRequest) returns (SetEventResponseResponse) {}
+  // ListEvents returns a space's events that are upcoming or happening
+  // now and not cancelled, in the channels the caller can read, earliest
+  // start first, at most 100.
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {}
   rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse) {}
   // ListChanges catches a channel up from a log position: every row with
   // a higher seq, tombstones and thread replies included. Same access as
@@ -811,6 +827,51 @@ message ClosePollResponse {
   // The poll as it stands closed, as message_updated carries it. Its
   // closing row arrives as message_created.
   Message message = 1;
+}
+
+message CreateEventRequest {
+  // A text channel of a space.
+  string channel_id = 1;
+  // 1 to 80 characters on one line, counted after trimming, at least one
+  // of them visible; no control characters or direction overrides.
+  string title = 2;
+  // Up to 500 characters after trimming; line breaks are kept.
+  string details = 3;
+  // Rounded down to the whole minute, then after now by the server's
+  // clock and at most a year ahead.
+  google.protobuf.Timestamp starts_at = 4;
+  // Optional. Rounded down to the whole minute, then after starts_at
+  // and at most 7 days after it.
+  google.protobuf.Timestamp ends_at = 5;
+  // Required, with one kind set. A voice channel must be one the caller
+  // can enter, in the same space, and public when the event's channel is.
+  EventPlace place = 6;
+}
+
+message CreateEventResponse {
+  // The event's card, as message_created carries it.
+  Message message = 1;
+}
+
+message SetEventResponseRequest {
+  // The event's card.
+  string message_id = 1;
+  // Going or Can't go; unspecified takes the answer back.
+  EventResponse response = 2;
+}
+
+message SetEventResponseResponse {
+  // The card as it stands after the answer, as message_updated carries it.
+  Message message = 1;
+}
+
+message ListEventsRequest {
+  string space_id = 1;
+}
+
+message ListEventsResponse {
+  // Each event's card, as ListMessages returns it.
+  repeated Message messages = 1;
 }
 
 message EditMessageRequest {

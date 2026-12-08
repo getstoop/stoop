@@ -187,7 +187,9 @@ an event, such as a rename, with `Message.event` set) is not something a
 person wrote, which is what a receiver of `message.*` expects, so the
 subscriber drops its `MessageCreated` and `MessageUpdated`; a hook never
 receives one, a [poll](messaging.md#polls) included: not the poll, a
-vote on it, its closing or its closing row. A delete carries no event to
+vote on it, its closing or its closing row. Nor an
+[event](messaging.md#events): not its card, an answer to it, or a line
+about it. A delete carries no event to
 tell it apart, so when a
 moderator deletes a system row in a public channel the hook gets a
 `message.deleted` for a message it never received. So does deleting a
@@ -195,7 +197,7 @@ pinned message there: its pin rows go with it, and the hook gets the
 message's `message.deleted` and then one for each of those rows. A
 deleted poll is the same: a `message.deleted` for the poll, then one
 for each pin row and for its closing row, none of which the hook was
-ever sent. That
+ever sent, and so is a deleted event's card with the lines about it. That
 is accepted; a receiver should ignore a delete for an id it does not
 hold.
 
@@ -223,11 +225,15 @@ receiver dedupes on `Stoop-Delivery` and reads a gap off
 Reading history is not filtered like the hooks are: a bot or personal
 token that reads `ListMessages` or `ListChanges` receives system rows in
 their places, with `event` set and no text of their own (a
-[poll](messaging.md#polls) has its question in `content`, and a
-[reminder](messaging.md#reminders) its text), and should skip what it
-does not want. A token that may post may also call `CreatePoll`,
-`SetPollVote`, `ClosePoll`, `CreateReminder` and `DeleteReminder`, each
-under the rules a person's own call meets. A reminder set by a token
+[poll](messaging.md#polls) has its question in `content`, a
+[reminder](messaging.md#reminders) its text, and an
+[event](messaging.md#events)'s card and lines its title), and should
+skip what it does not want. A token that may post may also call
+`CreatePoll`, `SetPollVote`, `ClosePoll`, `CreateReminder`,
+`DeleteReminder`, `CreateEvent` and `SetEventResponse`, each
+under the rules a person's own call meets. `ListEvents` needs a token
+that reads the whole space, as `SearchMessages` does: one bound to a
+channel is refused. A reminder set by a token
 that does not hold `messages.notify_entire_channel` is accepted, and
 `@channel` and `@here` in it are plain words when it is delivered, as
 in a message the token sends; what the token held when it set the

@@ -143,14 +143,16 @@ message Message {
   int64 seq = 21;
   // Set only on a system message: a row that records something that
   // happened in the channel, by author. Its words are the client's, built
-  // from the event; a poll's question and options, and a reminder's
-  // text in content, are the only text in one that a person wrote. A case the client does not know leaves the
+  // from the event; a poll's question and options, a reminder's text in
+  // content, and an event's title, details and place are the only text
+  // in one that a person wrote. A case the client does not know leaves the
   // oneof unset: it hides the row when quiet is set and otherwise asks
   // the reader to update.
   SystemEvent event = 22;
   // The row marks nothing unread: it is left out of unread counts and is
   // never a channel's last message. Written once, from the row's kind;
-  // false on a poll, on its closing row and on a reminder.
+  // false on a poll, on its closing row, on a reminder, and on an event's
+  // card and the lines about it.
   bool quiet = 23;
   // The message a system message is about, as a reply's quote is sent:
   // only message_id once that message is deleted, and unset once the
@@ -170,6 +172,9 @@ message SystemEvent {
     Poll poll = 7;
     PollClosed poll_closed = 8;
     Reminder reminder = 9;
+    ScheduledEvent scheduled_event = 10;
+    EventStarted event_started = 11;
+    EventChanged event_changed = 12;
   }
 }
 
@@ -257,6 +262,81 @@ message PollWinner {
 // delivery, and the message's mention fields filled as for a message
 // someone wrote. See docs/architecture/messaging.md → Reminders.
 message Reminder {}
+
+// ScheduledEvent: the author planned a gathering for the channel, drawn
+// as a card. Its title is in Message.content as well, for search and
+// previews. See docs/architecture/messaging.md → Events.
+message ScheduledEvent {
+  string title = 1;
+  // Plain text of up to 500 characters, line breaks kept; may be empty.
+  string details = 2;
+  // A whole minute.
+  google.protobuf.Timestamp starts_at = 3;
+  // A whole minute after starts_at. Unset: the event is treated as one
+  // hour long.
+  google.protobuf.Timestamp ends_at = 4;
+  // Unset once the voice room it named is deleted.
+  EventPlace place = 5;
+  // Set once the event is cancelled, with who cancelled it.
+  google.protobuf.Timestamp cancelled_at = 6;
+  MessageAuthor cancelled_by = 7;
+  // Who answered Going and who answered Can't go, each in the order they
+  // gave that answer, each as they are now. Only people who can read the
+  // channel now are listed. A client finds its reader in them.
+  repeated MessageAuthor going = 8;
+  repeated MessageAuthor not_going = 9;
+  // Counts the edits and the cancel, from 0: a calendar entry made from
+  // a later revision replaces one made from an earlier.
+  int32 revision = 10;
+}
+
+// EventPlace is where an event happens: exactly one kind.
+message EventPlace {
+  oneof kind {
+    // A voice channel of the same space. Only the id is sent: a reader
+    // who cannot see that channel is not told its name.
+    string voice_channel_id = 1;
+    // An in-person place as plain text, up to 120 characters on one line.
+    string address = 2;
+    // A web address starting http:// or https://, up to 500 characters,
+    // with no space, control character or invisible format character.
+    string link = 3;
+  }
+}
+
+// EventResponse is a person's answer to an event.
+enum EventResponse {
+  // No answer.
+  EVENT_RESPONSE_UNSPECIFIED = 0;
+  EVENT_RESPONSE_GOING = 1;
+  EVENT_RESPONSE_NOT_GOING = 2;
+}
+
+// EventStarted: the event in Message.reference reached its start time.
+// The row is by the event's creator and is a snapshot, so it draws with
+// no read of the card. The title is in Message.content as well.
+message EventStarted {
+  string title = 1;
+  // Unset when the event had no place left.
+  EventPlace place = 2;
+}
+
+// EventChanged: the author moved the event in Message.reference, changed
+// its place, or cancelled it. A snapshot taken at the change. The title
+// is in Message.content as well.
+message EventChanged {
+  string title = 1;
+  // The event was cancelled; nothing else is set then.
+  bool cancelled = 2;
+  // The start or the end changed: starts_at and ends_at are the new ones.
+  bool time_changed = 3;
+  // The place changed: place is the new one.
+  bool place_changed = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  // Unset when the event has no end.
+  google.protobuf.Timestamp ends_at = 6;
+  EventPlace place = 7;
+}
 
 // ThreadSummary is what the line under a root shows, so it renders with no
 // fetch of the thread.

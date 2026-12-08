@@ -82,7 +82,12 @@ Grouped by what they touch rather than declaration order:
   `messages.moderate` in a space), `CreateReminder` (a
   [reminder](messaging.md#reminders); gated as `SendMessage` is; it
   says what time is meant and the server works out the instant),
-  `DeleteReminder` (the caller's own waiting one), `ListMessages`, `ListChanges` (the
+  `DeleteReminder` (the caller's own waiting one), `CreateEvent` (an
+  [event](messaging.md#events), in a space's text channel only; gated
+  as `SendMessage` is), `SetEventResponse` (gated as `ToggleReaction`
+  is), `ListEvents` (a space's events that are not over, in the
+  channels the caller reads; gated as `SearchMessages` is),
+  `ListMessages`, `ListChanges` (the
   channel log from a seq, for catching up; same gate as `ListMessages`),
   `SearchMessages`, `EditMessage`, `DeleteMessage`, `DismissLinkPreview`,
   `ToggleReaction`, `SetMessagePinned`, `ListPinnedMessages`

@@ -420,8 +420,8 @@ func listedMessage(row dbgen.MessageWithReply) messageRow {
 
 // hydrateMessages turns rows into protos, in the same order, with authors,
 // mentions, reactions, attachments, link previews, reply quotes, thread
-// summaries, a system message's people and the message it is about, and
-// a poll's votes.
+// summaries, a system message's people and the message it is about, a
+// poll's votes, and an event's row and answers.
 func (s *Service) hydrateMessages(ctx context.Context, spaceID string, rows []dbgen.MessageWithReply) ([]*chatv1.Message, error) {
 	authorIDs := make([]string, 0, len(rows))
 	seen := map[string]bool{}
@@ -450,6 +450,10 @@ func (s *Service) hydrateMessages(ctx context.Context, spaceID string, rows []db
 	}
 	// Before the events' people are gathered: a poll's voters are people.
 	if err := s.addPollVotes(ctx, rows, rowEvents); err != nil {
+		return nil, err
+	}
+	// And so are an event's responders and whoever cancelled it.
+	if err := s.addEventState(ctx, rows, rowEvents); err != nil {
 		return nil, err
 	}
 	for _, event := range rowEvents {
@@ -750,11 +754,12 @@ func referenceKind(row dbgen.MessageWithReply) int16 {
 }
 
 // excerptRef is replyRef for the message a system row is about, which
-// may be a poll: its excerpt is worded by kind (previewOf).
+// may be a poll or an event's card: its excerpt is worded by kind
+// (previewOf). No data: nothing is about an event's change line.
 func excerptRef(id string, author *chatv1.MessageAuthor, kind int16, names mentionNames, content *string, firstAttachment string) *chatv1.ReplyRef {
 	ref := &chatv1.ReplyRef{MessageId: id, Author: author}
 	if content != nil {
-		ref.Preview = names.preview(kind, *content, firstAttachment)
+		ref.Preview = names.preview(kind, nil, *content, firstAttachment)
 	}
 	return ref
 }

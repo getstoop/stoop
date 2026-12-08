@@ -65,15 +65,18 @@ SELECT author_id FROM message_reports WHERE channel_id = $1 AND status = 1;
 -- channel's name whether or not the viewer is in the channel: a report
 -- shows its one message to every moderator of the space. viewer_reads
 -- says whether the viewer may open the channel (channel_readers), and
--- current_text is the message's text now, null once it is gone.
+-- current_text is the message's text now, null once it is gone, and
+-- current_details an event's details beside its title there, null on
+-- anything but an event's card.
 -- name: ListMessageReports :many
 SELECT sqlc.embed(r), c.name AS channel_name,
     EXISTS (SELECT 1 FROM channel_readers cr
             WHERE cr.channel_id = r.channel_id AND cr.user_id = sqlc.arg(viewer_id)::uuid) AS viewer_reads,
-    m.content AS current_text
+    m.content AS current_text, e.details AS current_details
 FROM message_reports r
 JOIN channels c ON c.id = r.channel_id
 LEFT JOIN messages m ON m.id = r.message_id AND m.deleted_at IS NULL
+LEFT JOIN scheduled_events e ON e.message_id = m.id
 WHERE r.space_id = sqlc.arg(space_id)
   AND r.status = ANY(sqlc.arg(statuses)::smallint[])
   AND r.author_id IS DISTINCT FROM sqlc.arg(viewer_id)::uuid

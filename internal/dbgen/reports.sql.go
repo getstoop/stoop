@@ -291,10 +291,11 @@ const listMessageReports = `-- name: ListMessageReports :many
 SELECT r.id, r.space_id, r.channel_id, r.message_id, r.author_id, r.message_sent_at, r.snapshot_text, r.snapshot_files, r.status, r.closed_by, r.closed_at, r.created_at, c.name AS channel_name,
     EXISTS (SELECT 1 FROM channel_readers cr
             WHERE cr.channel_id = r.channel_id AND cr.user_id = $1::uuid) AS viewer_reads,
-    m.content AS current_text
+    m.content AS current_text, e.details AS current_details
 FROM message_reports r
 JOIN channels c ON c.id = r.channel_id
 LEFT JOIN messages m ON m.id = r.message_id AND m.deleted_at IS NULL
+LEFT JOIN scheduled_events e ON e.message_id = m.id
 WHERE r.space_id = $2
   AND r.status = ANY($3::smallint[])
   AND r.author_id IS DISTINCT FROM $1::uuid
@@ -312,10 +313,11 @@ type ListMessageReportsParams struct {
 }
 
 type ListMessageReportsRow struct {
-	MessageReport MessageReport
-	ChannelName   string
-	ViewerReads   bool
-	CurrentText   *string
+	MessageReport  MessageReport
+	ChannelName    string
+	ViewerReads    bool
+	CurrentText    *string
+	CurrentDetails *string
 }
 
 // ListMessageReports is a page of a space's cases for a moderator, newest
@@ -323,7 +325,9 @@ type ListMessageReportsRow struct {
 // channel's name whether or not the viewer is in the channel: a report
 // shows its one message to every moderator of the space. viewer_reads
 // says whether the viewer may open the channel (channel_readers), and
-// current_text is the message's text now, null once it is gone.
+// current_text is the message's text now, null once it is gone, and
+// current_details an event's details beside its title there, null on
+// anything but an event's card.
 func (q *Queries) ListMessageReports(ctx context.Context, arg ListMessageReportsParams) ([]ListMessageReportsRow, error) {
 	rows, err := q.db.Query(ctx, listMessageReports,
 		arg.ViewerID,
@@ -355,6 +359,7 @@ func (q *Queries) ListMessageReports(ctx context.Context, arg ListMessageReports
 			&i.ChannelName,
 			&i.ViewerReads,
 			&i.CurrentText,
+			&i.CurrentDetails,
 		); err != nil {
 			return nil, err
 		}

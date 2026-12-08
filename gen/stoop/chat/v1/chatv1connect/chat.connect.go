@@ -155,6 +155,13 @@ const (
 	// ChatServiceDeleteReminderProcedure is the fully-qualified name of the ChatService's
 	// DeleteReminder RPC.
 	ChatServiceDeleteReminderProcedure = "/stoop.chat.v1.ChatService/DeleteReminder"
+	// ChatServiceCreateEventProcedure is the fully-qualified name of the ChatService's CreateEvent RPC.
+	ChatServiceCreateEventProcedure = "/stoop.chat.v1.ChatService/CreateEvent"
+	// ChatServiceSetEventResponseProcedure is the fully-qualified name of the ChatService's
+	// SetEventResponse RPC.
+	ChatServiceSetEventResponseProcedure = "/stoop.chat.v1.ChatService/SetEventResponse"
+	// ChatServiceListEventsProcedure is the fully-qualified name of the ChatService's ListEvents RPC.
+	ChatServiceListEventsProcedure = "/stoop.chat.v1.ChatService/ListEvents"
 	// ChatServiceListMessagesProcedure is the fully-qualified name of the ChatService's ListMessages
 	// RPC.
 	ChatServiceListMessagesProcedure = "/stoop.chat.v1.ChatService/ListMessages"
@@ -376,6 +383,22 @@ type ChatServiceClient interface {
 	// not been posted yet. Anything else is not found, one already posted
 	// included: that row is deleted as a message is.
 	DeleteReminder(context.Context, *connect.Request[v1.DeleteReminderRequest]) (*connect.Response[v1.DeleteReminderResponse], error)
+	// CreateEvent posts an event: a planned gathering with a title, a
+	// start, an optional end, a place and optional details, drawn as a
+	// card. In a space's text channel only; whoever may send a message
+	// there may. Its creator is marked Going. See
+	// docs/architecture/messaging.md → Events.
+	CreateEvent(context.Context, *connect.Request[v1.CreateEventRequest]) (*connect.Response[v1.CreateEventResponse], error)
+	// SetEventResponse sets or clears the caller's answer to an event that
+	// has not ended or been cancelled. Whoever may react here may answer,
+	// a member of an announcement channel included. An answer marks
+	// nothing unread and alerts nobody; the card goes out as
+	// message_updated.
+	SetEventResponse(context.Context, *connect.Request[v1.SetEventResponseRequest]) (*connect.Response[v1.SetEventResponseResponse], error)
+	// ListEvents returns a space's events that are upcoming or happening
+	// now and not cancelled, in the channels the caller can read, earliest
+	// start first, at most 100.
+	ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error)
 	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
 	// ListChanges catches a channel up from a log position: every row with
 	// a higher seq, tombstones and thread replies included. Same access as
@@ -802,6 +825,24 @@ func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(chatServiceMethods.ByName("DeleteReminder")),
 			connect.WithClientOptions(opts...),
 		),
+		createEvent: connect.NewClient[v1.CreateEventRequest, v1.CreateEventResponse](
+			httpClient,
+			baseURL+ChatServiceCreateEventProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("CreateEvent")),
+			connect.WithClientOptions(opts...),
+		),
+		setEventResponse: connect.NewClient[v1.SetEventResponseRequest, v1.SetEventResponseResponse](
+			httpClient,
+			baseURL+ChatServiceSetEventResponseProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("SetEventResponse")),
+			connect.WithClientOptions(opts...),
+		),
+		listEvents: connect.NewClient[v1.ListEventsRequest, v1.ListEventsResponse](
+			httpClient,
+			baseURL+ChatServiceListEventsProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("ListEvents")),
+			connect.WithClientOptions(opts...),
+		),
 		listMessages: connect.NewClient[v1.ListMessagesRequest, v1.ListMessagesResponse](
 			httpClient,
 			baseURL+ChatServiceListMessagesProcedure,
@@ -1000,6 +1041,9 @@ type chatServiceClient struct {
 	closePoll                   *connect.Client[v1.ClosePollRequest, v1.ClosePollResponse]
 	createReminder              *connect.Client[v1.CreateReminderRequest, v1.CreateReminderResponse]
 	deleteReminder              *connect.Client[v1.DeleteReminderRequest, v1.DeleteReminderResponse]
+	createEvent                 *connect.Client[v1.CreateEventRequest, v1.CreateEventResponse]
+	setEventResponse            *connect.Client[v1.SetEventResponseRequest, v1.SetEventResponseResponse]
+	listEvents                  *connect.Client[v1.ListEventsRequest, v1.ListEventsResponse]
 	listMessages                *connect.Client[v1.ListMessagesRequest, v1.ListMessagesResponse]
 	listChanges                 *connect.Client[v1.ListChangesRequest, v1.ListChangesResponse]
 	searchMessages              *connect.Client[v1.SearchMessagesRequest, v1.SearchMessagesResponse]
@@ -1269,6 +1313,21 @@ func (c *chatServiceClient) CreateReminder(ctx context.Context, req *connect.Req
 // DeleteReminder calls stoop.chat.v1.ChatService.DeleteReminder.
 func (c *chatServiceClient) DeleteReminder(ctx context.Context, req *connect.Request[v1.DeleteReminderRequest]) (*connect.Response[v1.DeleteReminderResponse], error) {
 	return c.deleteReminder.CallUnary(ctx, req)
+}
+
+// CreateEvent calls stoop.chat.v1.ChatService.CreateEvent.
+func (c *chatServiceClient) CreateEvent(ctx context.Context, req *connect.Request[v1.CreateEventRequest]) (*connect.Response[v1.CreateEventResponse], error) {
+	return c.createEvent.CallUnary(ctx, req)
+}
+
+// SetEventResponse calls stoop.chat.v1.ChatService.SetEventResponse.
+func (c *chatServiceClient) SetEventResponse(ctx context.Context, req *connect.Request[v1.SetEventResponseRequest]) (*connect.Response[v1.SetEventResponseResponse], error) {
+	return c.setEventResponse.CallUnary(ctx, req)
+}
+
+// ListEvents calls stoop.chat.v1.ChatService.ListEvents.
+func (c *chatServiceClient) ListEvents(ctx context.Context, req *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error) {
+	return c.listEvents.CallUnary(ctx, req)
 }
 
 // ListMessages calls stoop.chat.v1.ChatService.ListMessages.
@@ -1541,6 +1600,22 @@ type ChatServiceHandler interface {
 	// not been posted yet. Anything else is not found, one already posted
 	// included: that row is deleted as a message is.
 	DeleteReminder(context.Context, *connect.Request[v1.DeleteReminderRequest]) (*connect.Response[v1.DeleteReminderResponse], error)
+	// CreateEvent posts an event: a planned gathering with a title, a
+	// start, an optional end, a place and optional details, drawn as a
+	// card. In a space's text channel only; whoever may send a message
+	// there may. Its creator is marked Going. See
+	// docs/architecture/messaging.md → Events.
+	CreateEvent(context.Context, *connect.Request[v1.CreateEventRequest]) (*connect.Response[v1.CreateEventResponse], error)
+	// SetEventResponse sets or clears the caller's answer to an event that
+	// has not ended or been cancelled. Whoever may react here may answer,
+	// a member of an announcement channel included. An answer marks
+	// nothing unread and alerts nobody; the card goes out as
+	// message_updated.
+	SetEventResponse(context.Context, *connect.Request[v1.SetEventResponseRequest]) (*connect.Response[v1.SetEventResponseResponse], error)
+	// ListEvents returns a space's events that are upcoming or happening
+	// now and not cancelled, in the channels the caller can read, earliest
+	// start first, at most 100.
+	ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error)
 	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
 	// ListChanges catches a channel up from a log position: every row with
 	// a higher seq, tombstones and thread replies included. Same access as
@@ -1963,6 +2038,24 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(chatServiceMethods.ByName("DeleteReminder")),
 		connect.WithHandlerOptions(opts...),
 	)
+	chatServiceCreateEventHandler := connect.NewUnaryHandler(
+		ChatServiceCreateEventProcedure,
+		svc.CreateEvent,
+		connect.WithSchema(chatServiceMethods.ByName("CreateEvent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chatServiceSetEventResponseHandler := connect.NewUnaryHandler(
+		ChatServiceSetEventResponseProcedure,
+		svc.SetEventResponse,
+		connect.WithSchema(chatServiceMethods.ByName("SetEventResponse")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chatServiceListEventsHandler := connect.NewUnaryHandler(
+		ChatServiceListEventsProcedure,
+		svc.ListEvents,
+		connect.WithSchema(chatServiceMethods.ByName("ListEvents")),
+		connect.WithHandlerOptions(opts...),
+	)
 	chatServiceListMessagesHandler := connect.NewUnaryHandler(
 		ChatServiceListMessagesProcedure,
 		svc.ListMessages,
@@ -2207,6 +2300,12 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 			chatServiceCreateReminderHandler.ServeHTTP(w, r)
 		case ChatServiceDeleteReminderProcedure:
 			chatServiceDeleteReminderHandler.ServeHTTP(w, r)
+		case ChatServiceCreateEventProcedure:
+			chatServiceCreateEventHandler.ServeHTTP(w, r)
+		case ChatServiceSetEventResponseProcedure:
+			chatServiceSetEventResponseHandler.ServeHTTP(w, r)
+		case ChatServiceListEventsProcedure:
+			chatServiceListEventsHandler.ServeHTTP(w, r)
 		case ChatServiceListMessagesProcedure:
 			chatServiceListMessagesHandler.ServeHTTP(w, r)
 		case ChatServiceListChangesProcedure:
@@ -2458,6 +2557,18 @@ func (UnimplementedChatServiceHandler) CreateReminder(context.Context, *connect.
 
 func (UnimplementedChatServiceHandler) DeleteReminder(context.Context, *connect.Request[v1.DeleteReminderRequest]) (*connect.Response[v1.DeleteReminderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.DeleteReminder is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) CreateEvent(context.Context, *connect.Request[v1.CreateEventRequest]) (*connect.Response[v1.CreateEventResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.CreateEvent is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) SetEventResponse(context.Context, *connect.Request[v1.SetEventResponseRequest]) (*connect.Response[v1.SetEventResponseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.SetEventResponse is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.ListEvents is not implemented"))
 }
 
 func (UnimplementedChatServiceHandler) ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error) {

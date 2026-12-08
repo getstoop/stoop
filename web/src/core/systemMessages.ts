@@ -1,21 +1,24 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { ChannelPostPolicy } from "../gen/stoop/chat/v1/channel_pb";
 import type {
+  EventChanged,
+  EventPlace,
   Message,
   MessageAuthor,
   PollWinner,
 } from "../gen/stoop/chat/v1/message_pb";
-import { slotPhrase } from "./dates";
+import { sameDay, slotPhrase } from "./dates";
 import { tokensAsText } from "./mentions";
 
 // The wording of a system message (docs/architecture/messaging.md →
 // System messages): a row that records something that happened in its
 // channel. The server sends the event and every word of the row is built
 // here, as parts each client draws its own way, so web and mobile say
-// the same thing. (A poll and a reminder are the kinds that carry words
-// someone wrote, and the server words the one-line previews of both.) A
-// poll itself is drawn as a card (core/polls.ts), not as a line; its
-// closing row is a line.
+// the same thing. (A poll, a reminder and an event are the kinds that
+// carry words someone wrote, and the server words the one-line previews
+// of each.) A poll itself is drawn as a card (core/polls.ts), not as a
+// line; its closing row is a line. An event's card has no drawing yet,
+// so it is a line too, as are its start and change rows.
 
 // The glyph in the avatar column, by name: each client maps it to its own
 // icon.
@@ -29,6 +32,7 @@ export type SystemGlyph =
   | "megaphone"
   | "poll"
   | "bell"
+  | "calendar"
   | "update";
 
 export type SystemPart =
@@ -215,6 +219,32 @@ export function systemLine(
           { kind: "emphasis", text: tokensAsText(message.content) },
         ],
       };
+    // An event's card, as a client with no card for it says it. The
+    // title is plain text shown as it was typed.
+    case "scheduledEvent":
+      return {
+        glyph: "calendar",
+        parts: [
+          actor,
+          text(" posted an event: "),
+          eventTitle(kind.value.title),
+        ],
+      };
+    // The row is its creator's, but the event is what started.
+    case "eventStarted":
+      return {
+        glyph: "calendar",
+        parts: [
+          eventTitle(kind.value.title),
+          text(` is starting${placeWords(kind.value.place, " at ")}`),
+          ...viewEvent(message),
+        ],
+      };
+    case "eventChanged":
+      return {
+        glyph: "calendar",
+        parts: [actor, ...eventChange(kind.value, now), ...viewEvent(message)],
+      };
     case undefined:
       return message.quiet ? null : UNKNOWN;
     default:
@@ -317,6 +347,85 @@ function outcome(winners: PollWinner[], now: Date): SystemPart[] {
   });
   parts.push(text(winners.length === 1 ? `, ${votes}` : `, ${votes} each`));
   return parts;
+}
+
+// An event's title in full ink; "An event" for a row that carries none.
+function eventTitle(title: string): SystemPart {
+  return { kind: "emphasis", text: title || "An event" };
+}
+
+// A place an event's line can name in words: an address or a link, after
+// lead. "" for a voice room, which the line has only the id of, and for
+// no place.
+function placeWords(place: EventPlace | undefined, lead: string): string {
+  const kind = place?.kind;
+  return kind?.case === "address" || kind?.case === "link"
+    ? `${lead}${kind.value}`
+    : "";
+}
+
+// What a change row says after its author: a cancel, a new time, a new
+// place, or both of those in one line. The row does not say whether the
+// start or the end changed, so the line gives the new time whole, in the
+// reader's zone.
+function eventChange(change: EventChanged, now: Date): SystemPart[] {
+  const title = eventTitle(change.title);
+  if (change.cancelled) return [text(" cancelled "), title];
+  const retimed =
+    change.timeChanged && change.startsAt
+      ? [
+          text(" changed the time of "),
+          title,
+          text(": "),
+          {
+            kind: "emphasis" as const,
+            text: eventTime(
+              timestampDate(change.startsAt),
+              change.endsAt ? timestampDate(change.endsAt) : null,
+              now,
+            ),
+          },
+        ]
+      : null;
+  if (retimed && change.placeChanged)
+    return [...retimed, text(" and changed where it is")];
+  if (retimed) return retimed;
+  if (change.placeChanged)
+    return [
+      text(" changed where "),
+      title,
+      text(` is${placeWords(change.place, ": ")}`),
+    ];
+  return [text(" changed "), title];
+}
+
+// An event's time as a change row gives it: "Sat Dec 12 at 8:00 PM to
+// 10:00 PM", the end with its day when that is another day, and "no end
+// time" said outright, so taking the end away reads as a change.
+function eventTime(start: Date, end: Date | null, now: Date): string {
+  const from = slotPhrase(start, now);
+  if (!end) return `${from}, no end time`;
+  const until = sameDay(start, end)
+    ? new Intl.DateTimeFormat([], {
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(end)
+    : slotPhrase(end, now);
+  return `${from} to ${until}`;
+}
+
+// The way from a row about an event back to its card, while there is one.
+function viewEvent(message: Message): SystemPart[] {
+  return message.reference && referenceLive(message)
+    ? [
+        {
+          kind: "excerpt",
+          messageId: message.reference.messageId,
+          text: "",
+          label: "View event",
+        },
+      ]
+    : [];
 }
 
 // A case the generated type has and this file does not: the compiler

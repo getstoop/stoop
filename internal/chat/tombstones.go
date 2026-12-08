@@ -65,9 +65,9 @@ type removedRow struct {
 }
 
 // kindsGoneWithMessage are the kinds of row that go when the message
-// they are about is deleted: its pin rows and, for a poll, its closing
-// row.
-var kindsGoneWithMessage = []int16{kindMessagePinned, kindPollClosed}
+// they are about is deleted: its pin rows, for a poll its closing row,
+// and for an event's card its start line and change lines.
+var kindsGoneWithMessage = []int16{kindMessagePinned, kindPollClosed, kindEventStarted, kindEventChanged}
 
 // removeRowsAbout tombstones the rows about a message being deleted (its
 // pin rows, a poll's closing row), oldest first, as a moderator's delete

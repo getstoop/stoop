@@ -14,10 +14,11 @@ export interface PreviewPart {
 // and "@ada" is not found in "@adam", while "@ada." is a mention.
 // A poll's preview ("Poll: " or "Poll closed: " and its question, as the
 // server words it) is plain text all through: an @name in it names
-// nobody, so nothing in it is highlighted. (A message that starts with
-// those words goes unhighlighted too; the item does not say which it
-// is.) A delivered reminder's ("Reminder: " and its text) is a
-// message's: its mentions are real.
+// nobody, so nothing in it is highlighted. So is an event's ("Event: ",
+// "Event starting: ", "Event changed: " or "Event cancelled: " and its
+// title). (A message that starts with those words goes unhighlighted
+// too; the item does not say which it is.) A delivered reminder's
+// ("Reminder: " and its text) is a message's: its mentions are real.
 export function splitPreview(preview: string, handle: string): PreviewPart[] {
   if (POLL_PREVIEW.test(preview)) return [{ text: preview, mention: false }];
   const names = ["channel", "here"];
@@ -37,7 +38,8 @@ export function splitPreview(preview: string, handle: string): PreviewPart[] {
   return parts;
 }
 
-const POLL_PREVIEW = /^Poll(?: closed)?: /;
+const POLL_PREVIEW =
+  /^(?:Poll(?: closed)?|Event(?: starting| changed| cancelled)?): /;
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

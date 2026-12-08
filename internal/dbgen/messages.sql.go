@@ -16,15 +16,22 @@ WITH expired AS (
     WHERE m.id < $1::uuid
       AND m.thread_root_id IS NULL
       AND NOT EXISTS (SELECT 1 FROM channel_pins p WHERE p.message_id = m.id)
+      AND NOT EXISTS (SELECT 1 FROM scheduled_events e WHERE e.message_id = m.id
+            AND COALESCE(e.ends_at, e.starts_at + interval '1 hour') > $2::timestamptz)
 )
 SELECT ((SELECT count(*) FROM expired)
     + (SELECT count(*) FROM messages r WHERE r.thread_root_id IN (SELECT id FROM expired)))::bigint
 `
 
+type CountExpiredMessagesParams struct {
+	Cutoff string
+	Now    time.Time
+}
+
 // CountExpiredMessages is what the sweep would delete: the expired roots
 // and every reply under them.
-func (q *Queries) CountExpiredMessages(ctx context.Context, cutoff string) (int64, error) {
-	row := q.db.QueryRow(ctx, countExpiredMessages, cutoff)
+func (q *Queries) CountExpiredMessages(ctx context.Context, arg CountExpiredMessagesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countExpiredMessages, arg.Cutoff, arg.Now)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -335,12 +342,15 @@ SELECT m.id, m.channel_id FROM messages m
 WHERE m.id < $1::uuid
   AND m.thread_root_id IS NULL
   AND NOT EXISTS (SELECT 1 FROM channel_pins p WHERE p.message_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM scheduled_events e WHERE e.message_id = m.id
+        AND COALESCE(e.ends_at, e.starts_at + interval '1 hour') > $2::timestamptz)
 ORDER BY m.id
-LIMIT $2
+LIMIT $3
 `
 
 type ListExpiredMessagesParams struct {
 	Cutoff string
+	Now    time.Time
 	Limit  int32
 }
 
@@ -352,9 +362,11 @@ type ListExpiredMessagesRow struct {
 // Message retention: top-level messages older than the cutoff id
 // (UUIDv7, so id order is time order), less pinned ones, oldest first,
 // tombstones included. A thread goes by its root's age, so replies are
-// never listed: deleting the root takes them, however recent.
+// never listed: deleting the root takes them, however recent. An event's
+// card stays until the event has ended at now, however long ago it was
+// posted; an event with no end lasts an hour.
 func (q *Queries) ListExpiredMessages(ctx context.Context, arg ListExpiredMessagesParams) ([]ListExpiredMessagesRow, error) {
-	rows, err := q.db.Query(ctx, listExpiredMessages, arg.Cutoff, arg.Limit)
+	rows, err := q.db.Query(ctx, listExpiredMessages, arg.Cutoff, arg.Now, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -385,8 +397,9 @@ type ListLiveRowsAboutParams struct {
 }
 
 // ListLiveRowsAbout is the live system rows of the given kinds that refer
-// to a message, oldest first: a deleted message's pin rows and a deleted
-// poll's closing row, which go with it.
+// to a message, oldest first: a deleted message's pin rows, a deleted
+// poll's closing row and the lines about a deleted event, which go with
+// it.
 func (q *Queries) ListLiveRowsAbout(ctx context.Context, arg ListLiveRowsAboutParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, listLiveRowsAbout, arg.MessageID, arg.Kinds)
 	if err != nil {
@@ -702,6 +715,7 @@ WITH attachments AS (DELETE FROM message_attachments WHERE message_id = $1::uuid
 links AS (DELETE FROM message_links WHERE message_id = $1::uuid),
 reactions AS (DELETE FROM message_reactions WHERE message_id = $1::uuid),
 votes AS (DELETE FROM poll_votes WHERE message_id = $1::uuid),
+scheduled AS (DELETE FROM scheduled_events WHERE message_id = $1::uuid),
 mentions AS (DELETE FROM message_mentions WHERE message_id = $1::uuid),
 pins AS (DELETE FROM channel_pins WHERE message_id = $1::uuid),
 activity AS (DELETE FROM activity_items WHERE message_id = $1::uuid)
@@ -719,8 +733,9 @@ WHERE id = $1::uuid AND deleted_at IS NULL
 // but not its event: data becomes '{}' (the messages_kind_has_data check
 // wants it non-null) and the reference goes, since the text a row carries
 // (a topic, a channel name) is usually why it was deleted. A poll's votes
-// go as its reactions would. No row means it was a tombstone already. Its
-// files are deleted through the port afterwards.
+// go as its reactions would, and an event's row with its answers (the
+// cascade from scheduled_events). No row means it was a tombstone
+// already. Its files are deleted through the port afterwards.
 func (q *Queries) TombstoneMessage(ctx context.Context, id string) (int64, error) {
 	result, err := q.db.Exec(ctx, tombstoneMessage, id)
 	if err != nil {

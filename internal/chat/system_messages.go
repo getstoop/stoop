@@ -20,7 +20,8 @@ import (
 // its channel. author_id is who did it, data holds the kind's own values
 // as JSON, and the clients write every word from the event on the wire.
 // A poll and its closing row are system messages too (polls.go), and so
-// is a delivered reminder (reminders.go).
+// are a delivered reminder (reminders.go) and an event's card and the
+// lines about it (scheduled_events.go).
 
 // The messages.kind values. 0 is a message someone wrote; a stored number
 // never changes meaning.
@@ -34,6 +35,9 @@ const (
 	kindPoll              int16 = 7
 	kindPollClosed        int16 = 8
 	kindReminder          int16 = 9
+	kindScheduledEvent    int16 = 10
+	kindEventStarted      int16 = 11
+	kindEventChanged      int16 = 12
 )
 
 // systemKind is what the server knows about one kind.
@@ -61,6 +65,9 @@ var systemKinds = map[int16]systemKind{
 	kindPoll:              {pinnable: true, authorDeletes: true, decode: decodeEvent[pollCreated]},
 	kindPollClosed:        {decode: decodeEvent[pollClosed]},
 	kindReminder:          {authorDeletes: true, decode: decodeEvent[reminderFired]},
+	kindScheduledEvent:    {pinnable: true, authorDeletes: true, decode: decodeEvent[scheduledEvent]},
+	kindEventStarted:      {decode: decodeEvent[eventStarted]},
+	kindEventChanged:      {decode: decodeEvent[eventChanged]},
 }
 
 // systemEvent is one kind's event. Its JSON form is the row's data.
@@ -285,10 +292,16 @@ var errSystemMessage = errors.New("that message records something that happened 
 // and can change: by voting on it, closing it, pinning or deleting it.
 var errPollRow = errors.New("that message is a poll; it can be voted on, closed, pinned or deleted, and nothing else")
 
+// errEventRow is the same write aimed at an event's card.
+var errEventRow = errors.New("that message is an event; it can be answered, pinned or deleted, and nothing else")
+
 // systemRowRefusal is the refusal's wording for a row of kind.
 func systemRowRefusal(kind int16) error {
-	if kind == kindPoll {
+	switch kind {
+	case kindPoll:
 		return connect.NewError(connect.CodeFailedPrecondition, errPollRow)
+	case kindScheduledEvent:
+		return connect.NewError(connect.CodeFailedPrecondition, errEventRow)
 	}
 	return connect.NewError(connect.CodeFailedPrecondition, errSystemMessage)
 }

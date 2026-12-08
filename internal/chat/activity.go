@@ -107,7 +107,7 @@ type alert struct {
 // preview is the alert's excerpt of its message, whose content the
 // caller has already put under current names.
 func (about alert) preview() *string {
-	preview := text.Truncate(previewOf(about.msg.Kind, about.msg.Content, about.firstAttachment), previewLen)
+	preview := text.Truncate(previewOf(about.msg.Kind, about.msg.Data, about.msg.Content, about.firstAttachment), previewLen)
 	return &preview
 }
 
@@ -309,7 +309,7 @@ func (s *Service) renderActivity(ctx context.Context, rows []dbgen.ListActivityR
 	for i, r := range rows {
 		var preview *string
 		if content, firstAttachment := activityExcerpt(r, files); content != nil {
-			shown := names.preview(r.MessageKind, *content, firstAttachment)
+			shown := names.preview(r.MessageKind, r.MessageData, *content, firstAttachment)
 			preview = &shown
 		}
 		out[i] = toProtoActivityItem(r.ActivityItem, preview, r.MessageThreadRootID, actors[r.ActivityItem.ActorID], r.Muted)

@@ -3,6 +3,7 @@ import { type Timestamp, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
 import { ChannelPostPolicy } from "../gen/stoop/chat/v1/channel_pb";
 import {
+  type EventChangedSchema,
   type Message,
   type MessageAuthor,
   MessageAuthorSchema,
@@ -408,10 +409,147 @@ describe("systemLine", () => {
     );
   });
 
+  // Until a client draws an event's card, the card is a line.
+  it("says an event's card as a line, its title as typed", () => {
+    const card = row(
+      { case: "scheduledEvent", value: { title: "Movie *night*" } },
+      { quiet: false, content: "Movie *night*" },
+    );
+    expect(said(card)).toEqual({
+      glyph: "calendar",
+      text: "Maya Okafor posted an event: Movie *night*",
+    });
+    expect(isHiddenSystemRow(card)).toBe(false);
+  });
+
+  it("says an event is starting, with a place it can word", () => {
+    const starting = (place?: { case: string; value: string }) =>
+      said(
+        row(
+          {
+            case: "eventStarted",
+            // biome-ignore lint/suspicious/noExplicitAny: each kind of place
+            value: { title: "Movie night", place: { kind: place as any } },
+          },
+          { quiet: false },
+        ),
+      );
+    expect(starting()).toEqual({
+      glyph: "calendar",
+      text: "Movie night is starting",
+    });
+    expect(starting({ case: "address", value: "12 Porch Lane" })?.text).toBe(
+      "Movie night is starting at 12 Porch Lane",
+    );
+    expect(
+      starting({ case: "link", value: "https://example.com/watch" })?.text,
+    ).toBe("Movie night is starting at https://example.com/watch");
+    // A room is only an id here: the line names none.
+    expect(starting({ case: "voiceChannelId", value: "c1" })?.text).toBe(
+      "Movie night is starting",
+    );
+  });
+
+  it("says what changed about an event: a cancel, a time, a place, or both", () => {
+    const now = new Date(2026, 10, 20, 12, 0);
+    const saturday = new Date(2026, 11, 12, 20, 0);
+    const changed = (
+      value: MessageInitShape<typeof EventChangedSchema>,
+      extra: MessageInitShape<typeof MessageSchema> = {},
+    ) => {
+      const line = systemLine(
+        row(
+          { case: "eventChanged", value: { title: "Movie night", ...value } },
+          { quiet: false, ...extra },
+        ),
+        false,
+        now,
+      );
+      return line && { glyph: line.glyph, text: systemText(line.parts) };
+    };
+    expect(changed({ cancelled: true })).toEqual({
+      glyph: "calendar",
+      text: "Maya Okafor cancelled Movie night",
+    });
+    const startsAt = timestampFromDate(saturday);
+    const clock = (at: Date) =>
+      new Intl.DateTimeFormat([], {
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(at);
+    // The row does not say which of the two times changed, so every time
+    // change gives the new time whole: an end-only change shows the new
+    // end, and an end taken away says there is none.
+    const until = new Date(2026, 11, 12, 22, 0);
+    expect(
+      changed({
+        timeChanged: true,
+        startsAt,
+        endsAt: timestampFromDate(until),
+      })?.text,
+    ).toBe(
+      `Maya Okafor changed the time of Movie night: ${slotPhrase(saturday, now)} to ${clock(until)}`,
+    );
+    const sunday = new Date(2026, 11, 13, 1, 0);
+    expect(
+      changed({
+        timeChanged: true,
+        startsAt,
+        endsAt: timestampFromDate(sunday),
+      })?.text,
+    ).toBe(
+      `Maya Okafor changed the time of Movie night: ${slotPhrase(saturday, now)} to ${slotPhrase(sunday, now)}`,
+    );
+    expect(changed({ timeChanged: true, startsAt })?.text).toBe(
+      `Maya Okafor changed the time of Movie night: ${slotPhrase(saturday, now)}, no end time`,
+    );
+    expect(
+      changed({ timeChanged: true, placeChanged: true, startsAt })?.text,
+    ).toBe(
+      `Maya Okafor changed the time of Movie night: ${slotPhrase(saturday, now)}, no end time and changed where it is`,
+    );
+    expect(
+      changed({
+        placeChanged: true,
+        place: { kind: { case: "address", value: "12 Porch Lane" } },
+      })?.text,
+    ).toBe("Maya Okafor changed where Movie night is: 12 Porch Lane");
+    expect(
+      changed({
+        placeChanged: true,
+        place: { kind: { case: "voiceChannelId", value: "c1" } },
+      })?.text,
+    ).toBe("Maya Okafor changed where Movie night is");
+    expect(changed({})?.text).toBe("Maya Okafor changed Movie night");
+  });
+
+  it("leads from an event's line back to its card while there is one", () => {
+    const reference = { messageId: "e1", author: maya, preview: "Event: x" };
+    const line = systemLine(
+      row(
+        { case: "eventStarted", value: { title: "Movie night" } },
+        { quiet: false, reference },
+      ),
+    );
+    expect(line?.parts.at(-1)).toEqual({
+      kind: "excerpt",
+      messageId: "e1",
+      text: "",
+      label: "View event",
+    });
+    const gone = systemLine(
+      row(
+        { case: "eventChanged", value: { title: "Movie night" } },
+        { quiet: false, reference: { messageId: "e1" } },
+      ),
+    );
+    expect(gone?.parts.some((part) => part.kind === "excerpt")).toBe(false);
+  });
+
   // A kind added to the wire must get its wording here.
   it("has wording for every kind the wire has", () => {
     const cases = SystemEventSchema.fields.map((field) => field.localName);
-    expect(cases.length).toBeGreaterThanOrEqual(9);
+    expect(cases.length).toBeGreaterThanOrEqual(12);
     for (const kindCase of cases) {
       const event = create(SystemEventSchema);
       // biome-ignore lint/suspicious/noExplicitAny: each case's empty message

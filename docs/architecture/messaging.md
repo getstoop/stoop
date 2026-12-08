@@ -1244,7 +1244,8 @@ ranges over it, the liveness rule and the 2,000-row cap — is in
 `message_retention_days` is an instance setting (0 = forever), read
 through chat's `InstancePolicy`. `internal/chat/retention_sweep.go` runs
 hourly and deletes messages older than the period, pinned ones excepted,
-DMs included. A thread goes by its root's age: an expired root takes
+DMs included. The card of an [event](#events) that is not over is
+excepted too, until it is. A thread goes by its root's age: an expired root takes
 every reply under it, however recent, since half a thread makes no sense
 on its own, and nothing is kept past the period. A pinned root keeps its
 thread. Replies are never swept on their own age. Message ids are UUIDv7, so "older than" is a primary-key
@@ -1289,8 +1290,9 @@ cursor. What the code does:
   type. A new `messages` column goes in the view and in the few queries
   that read `messages` directly. Only what someone wrote is searched,
   a message (`kind = 0`), a [poll](#polls) by its question
-  (`kind = 7`) and a delivered [reminder](#reminders) by its text
-  (`kind = 9`): any other [system message](#system-messages) has no
+  (`kind = 7`), a delivered [reminder](#reminders) by its text
+  (`kind = 9`) and an [event](#events)'s card by its title
+  (`kind = 10`): any other [system message](#system-messages) has no
   text, and a query of nothing but negations matches exactly that.
 - **Parsing** (`search_query.go`). `from:@handle`, `in:#channel`,
   `before:YYYY-MM-DD` and `after:YYYY-MM-DD` come out as filters
@@ -1386,10 +1388,10 @@ channel log, live delivery and retention carry it with no second stream
 to merge. `UpdateChannel` records the three channel changes, a private
 channel's membership calls record who was added and who left, every way
 of leaving a space records "left" in its private channels, and `pin`
-records a pin. A [poll](#polls), its closing row and a delivered
-[reminder](#reminders) are system messages too, and the three kinds that
-differ from the rest: they carry words someone wrote and they are not
-quiet.
+records a pin. A [poll](#polls), its closing row, a delivered
+[reminder](#reminders) and an [event](#events)'s card and the two lines
+about it are system messages too, and the kinds that differ from the
+rest: they carry words someone wrote and they are not quiet.
 
 | Kind | Name | Records | `quiet` | `pinnable` | `authorDeletes` | `content` |
 | ---- | ---- | ------- | ------- | ---------- | --------------- | --------- |
@@ -1402,14 +1404,19 @@ quiet.
 | 7 | `poll` | a [poll](#polls) | no | yes | yes | the question |
 | 8 | `poll_closed` | a poll's close and its outcome | no | no | no | the question |
 | 9 | `reminder` | a [reminder](#reminders) whose time came | no | no | yes | the text |
+| 10 | `scheduled_event` | an [event](#events)'s card | no | yes | yes | the title |
+| 11 | `event_started` | an event reaching its start | no | no | no | the title |
+| 12 | `event_changed` | an event moved, its place changed, or cancelled | no | no | no | the title |
 
 - **The row.** `kind` is 0 for a message someone wrote and the kind's
   number otherwise; `data` is the kind's own values as JSON (user ids,
   old and new names, the topic), `'{}'` for a kind that carries nothing
   and `NULL` only on kind 0. `author_id` is who did it, or who left.
   `content` is empty, except on a poll and its closing row, which keep
-  the question there, and on a reminder, which keeps its text there and
-  nothing in `data`; `reply_to_message_id` is null and the row is
+  the question there, on a reminder, which keeps its text there and
+  nothing in `data`, and on an event's card and its lines, which keep
+  the title there (the card with nothing in `data`: the rest is in
+  `scheduled_events`); `reply_to_message_id` is null and the row is
   top-level. `reference_message_id` is the message the row is about (the
   pinned one), `ON DELETE SET NULL`. Two checks hold the columns
   together ([data.md](data.md#chat)).
@@ -1417,8 +1424,9 @@ quiet.
   once at insert, from the kind, and stored so that SQL and both clients
   filter on it without knowing the list of kinds; a row keeps the
   behaviour it was written with. The six kinds that record housekeeping
-  are quiet; the two [poll](#polls) kinds and a
-  [reminder](#reminders) are not, and count as a message does. A quiet row is
+  are quiet; the two [poll](#polls) kinds, a
+  [reminder](#reminders) and the three [event](#events) kinds are not,
+  and count as a message does. A quiet row is
   left out of `unread_count` (`ListChannelsBySpace`,
   `ListDMChannelsByUser`) and never becomes `channels.last_message_id`
   (`recordEvent` does not set it, `RecomputeChannelLastMessage` skips
@@ -1433,8 +1441,8 @@ quiet.
   replies and activity items, and a quiet row has none.
 - **Writing one** (`internal/chat/system_messages.go`). The registry
   `systemKinds` lists each kind's number, whether it is quiet, and
-  whether it can be pinned (a poll alone) and deleted by its author (a
-  poll and a reminder);
+  whether it can be pinned (a poll and an event's card) and deleted by
+  its author (those two and a reminder);
   each kind has an event type whose JSON is the row's `data`, and which
   says what goes in `content` (nothing, but for the poll kinds and a
   reminder).
@@ -1487,8 +1495,9 @@ quiet.
   case set.
 - **Readers.** History, `ListChanges`, pins and resent messages carry
   the new columns through the `message_with_reply` view. Search matches
-  only kind 0, a poll (kind 7, by its question) and a reminder (kind 9,
-  by its text): any other system row
+  only kind 0, a poll (kind 7, by its question), a reminder (kind 9,
+  by its text) and an event's card (kind 10, by its title): any other
+  system row
   has no text, but a query of nothing but negations matches a row with
   no text. The retention sweep takes system
   rows with the messages around them. No code may assume a system row's
@@ -2144,6 +2153,159 @@ are shared by the two apps.
   before it names its columns and never reads this one, and a reminder
   it stores gets false.
 
+## Events
+
+An event is a planned gathering that a member posts into a space's text
+channel: a title, a start, an optional end, a place and optional
+details. People answer Going or Can't go. It is built on
+[system messages](#system-messages): the event's card is a row of kind
+10 (`scheduled_event`) by whoever planned it, the line posted at its
+start is kind 11 (`event_started`) and the line about a change or a
+cancel kind 12 (`event_changed`), each referring to the card. None is
+quiet. "Event" already means a system message's event in the server
+code and `internal/events` is the bus, so the code says scheduled
+event: `internal/chat/scheduled_events.go` and the files beside it
+(`scheduled_event_create.go`, `scheduled_event_responses.go`,
+`scheduled_event_list.go`), `queries/chat/scheduled_events.sql` and
+`scheduled_event_responses.sql`.
+
+Built: the server side of creating an event, answering it and listing a
+space's events, with the card read, pinned, searched, reported and
+deleted over the API. Not built yet: the start line being posted and
+its notices, editing and cancelling, and the card, form and Events page
+on web and mobile. The two line kinds are defined, with their wire
+shapes and wording, and nothing writes them. Until an app draws the
+card, web and mobile show it and both lines as system lines
+(`systemLine`), and a build from before this shows "Update Stoop to see
+this message."
+
+- **The card row.** `content` is the title, as plain text, so the search
+  column and a preview need nothing else; `data` is `'{}'`. Everything
+  else is one row in `scheduled_events`, keyed by the card's message id
+  ([data.md](data.md#chat)): the details, `starts_at` and `ends_at` as
+  instants on a whole minute, the place, `cancelled_at` and
+  `cancelled_by`, `started_at` (when the start line was posted or
+  deliberately skipped, which is not what makes an event "happening")
+  and `revision`, which counts the edits and the cancel so a calendar
+  entry made from a later one replaces an earlier. The creator is the
+  row's author and the channel's privacy is read from the channel each
+  time, never copied.
+- **The place** is at most one of a voice channel of the same space
+  (`voice_channel_id`), an in-person place as text (`address`) and a web
+  link (`link`); a check holds that. Creating an event needs exactly
+  one. It is none once the voice room is deleted (the foreign key clears
+  it). On the wire it is `EventPlace`, a `oneof`; a voice room is sent
+  as its id alone, so a reader who cannot see the room is not told its
+  name.
+- **The live window** is from the start to the end, or to one hour
+  after the start when there is no end (`eventEnd`). An event is
+  upcoming before it, happening during it and over after it. The server
+  uses it wherever it asks whether an event is over; each app works out
+  "happening now" from the same rule and its own clock, and the server
+  sends nothing at the start for that.
+- **Answers** are `scheduled_event_responses (message_id, user_id,
+  going)`, one row a person. `hydrateMessages` reads the event row and
+  the answers for the live cards on a page (`addEventState`, beside
+  `addPollVotes`), two queries, and none when the page holds no card, so
+  every path that hands a message to a client carries them: history,
+  `ListChanges`, pins, search, a resent message and `ListEvents`. They
+  are sent as `ScheduledEvent.going` and `not_going`: people
+  (`MessageAuthor`), each list in the order its answers were given, and
+  a client finds its reader in them. The read keeps only the people who
+  may read the channel now, through `channel_readers`: someone who
+  leaves a private channel or the space is no longer listed, their row
+  stays, and it is back in its place if they return. Everyone who can
+  see the event sees both lists.
+- **Creating one** (`CreateEvent`). The request is checked before the
+  caller's access is known, and each refusal names its field
+  ([contracts.md](contracts.md#a-refusal-that-is-about-one-field)): the
+  title is 1 to 80 characters on one line under a poll question's rules
+  (`title`); the details are up to 500 characters, trimmed, line breaks
+  kept (`details`); the start is rounded down to the whole minute, then
+  after now by the server's clock and at most one calendar year ahead
+  (`starts_at`); an end, when given, is rounded the same way, after
+  the start and at most 7 days after it (`ends_at`); the place has one kind set (`place`): a voice
+  channel id, an address of 1 to 120 characters on one line
+  (`place.address`), or a link of up to 500 characters that starts
+  `http://` or `https://`, names a host and holds no space, control
+  character or invisible format character such as a direction override
+  or a zero-width space (`place.link`). Then the checks are `SendMessage`'s,
+  `writableChannel` and the post policy, and the channel must be a
+  space's text channel: a direct message, a group conversation and a
+  voice channel's chat are `FailedPrecondition`. A voice room
+  (`place.voice_channel_id`, `eventRoom`) must be one the caller can
+  enter (`accessChannel`, so a private room they are not in and a room
+  hidden with voice turned off are not found), a voice channel, in the
+  same space, and public when the event's channel is public, since
+  everyone who sees the event is offered the room. One transaction locks
+  the channel row, counts the channel's events that are not over and not
+  cancelled and refuses a 51st (`ResourceExhausted`; the lock makes the
+  count and the insert one step), records the card (`recordEvent`),
+  inserts the event, marks the creator Going and moves their read marker
+  to the card. After the commit the card goes out as `message_created`.
+  It marks the channel unread as a message does and alerts nobody. An
+  `@name` in a title is plain text and mentions no one.
+- **Answering** (`SetEventResponse`). The request is Going, Can't go or
+  unspecified, which takes the answer back. The access check is
+  `writableChannel` alone, what a reaction asks, so a member of an
+  announcement channel answers. The row must be a live card
+  (`FailedPrecondition` for a message or any other system row; a deleted
+  card is not found, like any tombstone). One transaction stamps the
+  card, which takes the channel row, reads the row and the event again,
+  refuses an event that was cancelled or is over (`FailedPrecondition`;
+  one that is happening still takes answers), and writes the answer. An
+  answer that changes nothing returns `errUnchanged` from inside the
+  transaction, so the stamp rolls back: no seq is spent and nothing is
+  published. Otherwise the card goes out whole as `message_updated`,
+  reloaded after the commit and carrying the seq this answer took, as a
+  poll's vote does. An answer marks nothing unread, records no activity
+  and leaves the channel's last message alone. A changed answer takes
+  the clock's time, so it goes to the end of its new list.
+- **Listing** (`ListEvents`). Any member of the space asks, with a
+  credential that reaches the whole space, as `SearchMessages` asks. The
+  answer is the cards of the space's events that are not over and not
+  cancelled, in the channels the caller may read (`channel_readers`),
+  earliest start first, at most 100. Each is the card as `ListMessages`
+  returns it.
+- **The two lines.** A start line (`eventStarted`) stores the title and
+  the place as they were; a change line (`eventChanged`) stores the
+  title, whether it is a cancel, whether the time and whether the place
+  changed, and the new times and place. Both keep the title in `content`
+  as well and the card in `reference_message_id`, and `recordEvent`
+  refuses either about anything but a live card (`checkAbout`). A line
+  is a snapshot, so it draws with no read of the card.
+- **Deleting.** A card is deleted through `DeleteMessage`, by its
+  creator or with `messages.moderate`, and takes the event, its answers
+  (`TombstoneMessage` deletes the `scheduled_events` row, and the
+  answers cascade from it), its pin and every row about it: its pin
+  rows, its start line and its change lines (`kindsGoneWithMessage`),
+  tombstoned in the same transaction as a poll's closing row is. Nobody
+  is notified. Deleting the channel cascades through both tables.
+- **Retention.** The [retention sweep](#message-retention) leaves the
+  card of an event that is not over, however long ago it was posted
+  (`ListExpiredMessages` and `CountExpiredMessages`), and takes it with
+  the rest once it is. The lines about it go by their own age.
+- **Previews.** Wherever a row is shown as one line, a card reads
+  "Event: " and its title, a start line "Event starting: " and the
+  title, and a change line "Event changed: " or, when its data records a
+  cancel, "Event cancelled: " (`previewOf`, which reads the row's `data`
+  for that one kind; `ListActivity` and `GetPendingActivityItem` carry
+  it as `message_data`). The title is shown exactly as typed
+  (`typedAsIs`), and the Activity row highlights no handle in one
+  (`splitPreview`).
+- **Search** matches a card by its title and returns it with its
+  answers. The details are not searched, nor the lines, which only
+  repeat the title.
+- **Reports.** A card is [reported](#reports) like a message. The case's
+  copy is the title with the details under it (`eventReportText`), and
+  `current_text` compares against the same joining of the two as they
+  read now. A line is not reportable.
+- **What the rows take.** All three refuse what every system row refuses
+  (edit, reaction, thread, quote, link preview). The card is `pinnable`
+  and `authorDeletes`, as a poll is; the two lines are neither, so only
+  moderation deletes one. A refused write on a card says it is an event
+  (`errEventRow`).
+
 ## Reports
 
 A member reports a channel message to the people who moderate its
@@ -2167,13 +2329,15 @@ Closed cases are shown on web alone.
   case per message, so a second person's report loses to the index and
   adds a filing to the first case; a report after a case closed opens a
   new one. The case keeps a copy of the message as first reported: its
-  text and the names of its files, not the files.
+  text and the names of its files, not the files. For an event's card
+  the text is the title with the details under it.
 - **Reporting.** `ReportMessage` takes a message id, a reason from a
   closed list of five and a note of up to 500 characters. It needs
   `messages.read` and the channel being one the caller reads, nothing
   more. It is refused for the caller's own message, a direct message
   (blocking is the answer there), a [system message](#system-messages)
-  other than a [poll](#polls), and a deleted message. The same person
+  other than a [poll](#polls) or an [event](#events)'s card, and a
+  deleted message. The same person
   reporting the same message again succeeds and changes nothing, and the
   answer is the same whether or not a case existed, so a reporter cannot
   learn that others reported it. The case and the filing are written in

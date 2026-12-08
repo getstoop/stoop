@@ -196,6 +196,7 @@ const GLYPH_PATHS: Record<SystemGlyph, string> = {
   megaphone: "M3 11v2l11 5V6L3 11M14 9h3a3 3 0 0 1 0 6h-3M6 14v4h3v-3",
   poll: "M5 20V10M12 20V4M19 20v-7",
   bell: "M6 17v-6a6 6 0 0 1 12 0v6l2 2H4l2-2M10 21h4",
+  calendar: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4M9 15l2 2 4-4",
   update: "M12 8v5M12 16h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18",
 };
 

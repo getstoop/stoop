@@ -79,6 +79,57 @@ func (ClipKind) EnumDescriptor() ([]byte, []int) {
 	return file_stoop_chat_v1_message_proto_rawDescGZIP(), []int{0}
 }
 
+// EventResponse is a person's answer to an event.
+type EventResponse int32
+
+const (
+	// No answer.
+	EventResponse_EVENT_RESPONSE_UNSPECIFIED EventResponse = 0
+	EventResponse_EVENT_RESPONSE_GOING       EventResponse = 1
+	EventResponse_EVENT_RESPONSE_NOT_GOING   EventResponse = 2
+)
+
+// Enum value maps for EventResponse.
+var (
+	EventResponse_name = map[int32]string{
+		0: "EVENT_RESPONSE_UNSPECIFIED",
+		1: "EVENT_RESPONSE_GOING",
+		2: "EVENT_RESPONSE_NOT_GOING",
+	}
+	EventResponse_value = map[string]int32{
+		"EVENT_RESPONSE_UNSPECIFIED": 0,
+		"EVENT_RESPONSE_GOING":       1,
+		"EVENT_RESPONSE_NOT_GOING":   2,
+	}
+)
+
+func (x EventResponse) Enum() *EventResponse {
+	p := new(EventResponse)
+	*p = x
+	return p
+}
+
+func (x EventResponse) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (EventResponse) Descriptor() protoreflect.EnumDescriptor {
+	return file_stoop_chat_v1_message_proto_enumTypes[1].Descriptor()
+}
+
+func (EventResponse) Type() protoreflect.EnumType {
+	return &file_stoop_chat_v1_message_proto_enumTypes[1]
+}
+
+func (x EventResponse) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use EventResponse.Descriptor instead.
+func (EventResponse) EnumDescriptor() ([]byte, []int) {
+	return file_stoop_chat_v1_message_proto_rawDescGZIP(), []int{1}
+}
+
 // MessageAuthor is a denormalized snapshot of the author, resolved by the
 // chat module through its user-directory port so clients can render
 // messages without extra lookups.
@@ -444,14 +495,16 @@ type Message struct {
 	Seq int64 `protobuf:"varint,21,opt,name=seq,proto3" json:"seq,omitempty"`
 	// Set only on a system message: a row that records something that
 	// happened in the channel, by author. Its words are the client's, built
-	// from the event; a poll's question and options, and a reminder's
-	// text in content, are the only text in one that a person wrote. A case the client does not know leaves the
+	// from the event; a poll's question and options, a reminder's text in
+	// content, and an event's title, details and place are the only text
+	// in one that a person wrote. A case the client does not know leaves the
 	// oneof unset: it hides the row when quiet is set and otherwise asks
 	// the reader to update.
 	Event *SystemEvent `protobuf:"bytes,22,opt,name=event,proto3" json:"event,omitempty"`
 	// The row marks nothing unread: it is left out of unread counts and is
 	// never a channel's last message. Written once, from the row's kind;
-	// false on a poll, on its closing row and on a reminder.
+	// false on a poll, on its closing row, on a reminder, and on an event's
+	// card and the lines about it.
 	Quiet bool `protobuf:"varint,23,opt,name=quiet,proto3" json:"quiet,omitempty"`
 	// The message a system message is about, as a reply's quote is sent:
 	// only message_id once that message is deleted, and unset once the
@@ -673,6 +726,9 @@ type SystemEvent struct {
 	//	*SystemEvent_Poll
 	//	*SystemEvent_PollClosed
 	//	*SystemEvent_Reminder
+	//	*SystemEvent_ScheduledEvent
+	//	*SystemEvent_EventStarted
+	//	*SystemEvent_EventChanged
 	Kind          isSystemEvent_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -796,6 +852,33 @@ func (x *SystemEvent) GetReminder() *Reminder {
 	return nil
 }
 
+func (x *SystemEvent) GetScheduledEvent() *ScheduledEvent {
+	if x != nil {
+		if x, ok := x.Kind.(*SystemEvent_ScheduledEvent); ok {
+			return x.ScheduledEvent
+		}
+	}
+	return nil
+}
+
+func (x *SystemEvent) GetEventStarted() *EventStarted {
+	if x != nil {
+		if x, ok := x.Kind.(*SystemEvent_EventStarted); ok {
+			return x.EventStarted
+		}
+	}
+	return nil
+}
+
+func (x *SystemEvent) GetEventChanged() *EventChanged {
+	if x != nil {
+		if x, ok := x.Kind.(*SystemEvent_EventChanged); ok {
+			return x.EventChanged
+		}
+	}
+	return nil
+}
+
 type isSystemEvent_Kind interface {
 	isSystemEvent_Kind()
 }
@@ -836,6 +919,18 @@ type SystemEvent_Reminder struct {
 	Reminder *Reminder `protobuf:"bytes,9,opt,name=reminder,proto3,oneof"`
 }
 
+type SystemEvent_ScheduledEvent struct {
+	ScheduledEvent *ScheduledEvent `protobuf:"bytes,10,opt,name=scheduled_event,json=scheduledEvent,proto3,oneof"`
+}
+
+type SystemEvent_EventStarted struct {
+	EventStarted *EventStarted `protobuf:"bytes,11,opt,name=event_started,json=eventStarted,proto3,oneof"`
+}
+
+type SystemEvent_EventChanged struct {
+	EventChanged *EventChanged `protobuf:"bytes,12,opt,name=event_changed,json=eventChanged,proto3,oneof"`
+}
+
 func (*SystemEvent_MembersAdded) isSystemEvent_Kind() {}
 
 func (*SystemEvent_MemberLeft) isSystemEvent_Kind() {}
@@ -853,6 +948,12 @@ func (*SystemEvent_Poll) isSystemEvent_Kind() {}
 func (*SystemEvent_PollClosed) isSystemEvent_Kind() {}
 
 func (*SystemEvent_Reminder) isSystemEvent_Kind() {}
+
+func (*SystemEvent_ScheduledEvent) isSystemEvent_Kind() {}
+
+func (*SystemEvent_EventStarted) isSystemEvent_Kind() {}
+
+func (*SystemEvent_EventChanged) isSystemEvent_Kind() {}
 
 // MembersAdded: the author added these people to a private channel. One
 // member who is the author reads as "joined".
@@ -1452,6 +1553,395 @@ func (*Reminder) Descriptor() ([]byte, []int) {
 	return file_stoop_chat_v1_message_proto_rawDescGZIP(), []int{15}
 }
 
+// ScheduledEvent: the author planned a gathering for the channel, drawn
+// as a card. Its title is in Message.content as well, for search and
+// previews. See docs/architecture/messaging.md → Events.
+type ScheduledEvent struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Title string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	// Plain text of up to 500 characters, line breaks kept; may be empty.
+	Details string `protobuf:"bytes,2,opt,name=details,proto3" json:"details,omitempty"`
+	// A whole minute.
+	StartsAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	// A whole minute after starts_at. Unset: the event is treated as one
+	// hour long.
+	EndsAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
+	// Unset once the voice room it named is deleted.
+	Place *EventPlace `protobuf:"bytes,5,opt,name=place,proto3" json:"place,omitempty"`
+	// Set once the event is cancelled, with who cancelled it.
+	CancelledAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=cancelled_at,json=cancelledAt,proto3" json:"cancelled_at,omitempty"`
+	CancelledBy *MessageAuthor         `protobuf:"bytes,7,opt,name=cancelled_by,json=cancelledBy,proto3" json:"cancelled_by,omitempty"`
+	// Who answered Going and who answered Can't go, each in the order they
+	// gave that answer, each as they are now. Only people who can read the
+	// channel now are listed. A client finds its reader in them.
+	Going    []*MessageAuthor `protobuf:"bytes,8,rep,name=going,proto3" json:"going,omitempty"`
+	NotGoing []*MessageAuthor `protobuf:"bytes,9,rep,name=not_going,json=notGoing,proto3" json:"not_going,omitempty"`
+	// Counts the edits and the cancel, from 0: a calendar entry made from
+	// a later revision replaces one made from an earlier.
+	Revision      int32 `protobuf:"varint,10,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScheduledEvent) Reset() {
+	*x = ScheduledEvent{}
+	mi := &file_stoop_chat_v1_message_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScheduledEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScheduledEvent) ProtoMessage() {}
+
+func (x *ScheduledEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_chat_v1_message_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScheduledEvent.ProtoReflect.Descriptor instead.
+func (*ScheduledEvent) Descriptor() ([]byte, []int) {
+	return file_stoop_chat_v1_message_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ScheduledEvent) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ScheduledEvent) GetDetails() string {
+	if x != nil {
+		return x.Details
+	}
+	return ""
+}
+
+func (x *ScheduledEvent) GetStartsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartsAt
+	}
+	return nil
+}
+
+func (x *ScheduledEvent) GetEndsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndsAt
+	}
+	return nil
+}
+
+func (x *ScheduledEvent) GetPlace() *EventPlace {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+func (x *ScheduledEvent) GetCancelledAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CancelledAt
+	}
+	return nil
+}
+
+func (x *ScheduledEvent) GetCancelledBy() *MessageAuthor {
+	if x != nil {
+		return x.CancelledBy
+	}
+	return nil
+}
+
+func (x *ScheduledEvent) GetGoing() []*MessageAuthor {
+	if x != nil {
+		return x.Going
+	}
+	return nil
+}
+
+func (x *ScheduledEvent) GetNotGoing() []*MessageAuthor {
+	if x != nil {
+		return x.NotGoing
+	}
+	return nil
+}
+
+func (x *ScheduledEvent) GetRevision() int32 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+// EventPlace is where an event happens: exactly one kind.
+type EventPlace struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Kind:
+	//
+	//	*EventPlace_VoiceChannelId
+	//	*EventPlace_Address
+	//	*EventPlace_Link
+	Kind          isEventPlace_Kind `protobuf_oneof:"kind"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventPlace) Reset() {
+	*x = EventPlace{}
+	mi := &file_stoop_chat_v1_message_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventPlace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventPlace) ProtoMessage() {}
+
+func (x *EventPlace) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_chat_v1_message_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventPlace.ProtoReflect.Descriptor instead.
+func (*EventPlace) Descriptor() ([]byte, []int) {
+	return file_stoop_chat_v1_message_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *EventPlace) GetKind() isEventPlace_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return nil
+}
+
+func (x *EventPlace) GetVoiceChannelId() string {
+	if x != nil {
+		if x, ok := x.Kind.(*EventPlace_VoiceChannelId); ok {
+			return x.VoiceChannelId
+		}
+	}
+	return ""
+}
+
+func (x *EventPlace) GetAddress() string {
+	if x != nil {
+		if x, ok := x.Kind.(*EventPlace_Address); ok {
+			return x.Address
+		}
+	}
+	return ""
+}
+
+func (x *EventPlace) GetLink() string {
+	if x != nil {
+		if x, ok := x.Kind.(*EventPlace_Link); ok {
+			return x.Link
+		}
+	}
+	return ""
+}
+
+type isEventPlace_Kind interface {
+	isEventPlace_Kind()
+}
+
+type EventPlace_VoiceChannelId struct {
+	// A voice channel of the same space. Only the id is sent: a reader
+	// who cannot see that channel is not told its name.
+	VoiceChannelId string `protobuf:"bytes,1,opt,name=voice_channel_id,json=voiceChannelId,proto3,oneof"`
+}
+
+type EventPlace_Address struct {
+	// An in-person place as plain text, up to 120 characters on one line.
+	Address string `protobuf:"bytes,2,opt,name=address,proto3,oneof"`
+}
+
+type EventPlace_Link struct {
+	// A web address starting http:// or https://, up to 500 characters,
+	// with no space, control character or invisible format character.
+	Link string `protobuf:"bytes,3,opt,name=link,proto3,oneof"`
+}
+
+func (*EventPlace_VoiceChannelId) isEventPlace_Kind() {}
+
+func (*EventPlace_Address) isEventPlace_Kind() {}
+
+func (*EventPlace_Link) isEventPlace_Kind() {}
+
+// EventStarted: the event in Message.reference reached its start time.
+// The row is by the event's creator and is a snapshot, so it draws with
+// no read of the card. The title is in Message.content as well.
+type EventStarted struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Title string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	// Unset when the event had no place left.
+	Place         *EventPlace `protobuf:"bytes,2,opt,name=place,proto3" json:"place,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventStarted) Reset() {
+	*x = EventStarted{}
+	mi := &file_stoop_chat_v1_message_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventStarted) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventStarted) ProtoMessage() {}
+
+func (x *EventStarted) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_chat_v1_message_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventStarted.ProtoReflect.Descriptor instead.
+func (*EventStarted) Descriptor() ([]byte, []int) {
+	return file_stoop_chat_v1_message_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *EventStarted) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *EventStarted) GetPlace() *EventPlace {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+// EventChanged: the author moved the event in Message.reference, changed
+// its place, or cancelled it. A snapshot taken at the change. The title
+// is in Message.content as well.
+type EventChanged struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Title string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	// The event was cancelled; nothing else is set then.
+	Cancelled bool `protobuf:"varint,2,opt,name=cancelled,proto3" json:"cancelled,omitempty"`
+	// The start or the end changed: starts_at and ends_at are the new ones.
+	TimeChanged bool `protobuf:"varint,3,opt,name=time_changed,json=timeChanged,proto3" json:"time_changed,omitempty"`
+	// The place changed: place is the new one.
+	PlaceChanged bool                   `protobuf:"varint,4,opt,name=place_changed,json=placeChanged,proto3" json:"place_changed,omitempty"`
+	StartsAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	// Unset when the event has no end.
+	EndsAt        *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
+	Place         *EventPlace            `protobuf:"bytes,7,opt,name=place,proto3" json:"place,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventChanged) Reset() {
+	*x = EventChanged{}
+	mi := &file_stoop_chat_v1_message_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventChanged) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventChanged) ProtoMessage() {}
+
+func (x *EventChanged) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_chat_v1_message_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventChanged.ProtoReflect.Descriptor instead.
+func (*EventChanged) Descriptor() ([]byte, []int) {
+	return file_stoop_chat_v1_message_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *EventChanged) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *EventChanged) GetCancelled() bool {
+	if x != nil {
+		return x.Cancelled
+	}
+	return false
+}
+
+func (x *EventChanged) GetTimeChanged() bool {
+	if x != nil {
+		return x.TimeChanged
+	}
+	return false
+}
+
+func (x *EventChanged) GetPlaceChanged() bool {
+	if x != nil {
+		return x.PlaceChanged
+	}
+	return false
+}
+
+func (x *EventChanged) GetStartsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartsAt
+	}
+	return nil
+}
+
+func (x *EventChanged) GetEndsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndsAt
+	}
+	return nil
+}
+
+func (x *EventChanged) GetPlace() *EventPlace {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
 // ThreadSummary is what the line under a root shows, so it renders with no
 // fetch of the thread.
 type ThreadSummary struct {
@@ -1476,7 +1966,7 @@ type ThreadSummary struct {
 
 func (x *ThreadSummary) Reset() {
 	*x = ThreadSummary{}
-	mi := &file_stoop_chat_v1_message_proto_msgTypes[16]
+	mi := &file_stoop_chat_v1_message_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1488,7 +1978,7 @@ func (x *ThreadSummary) String() string {
 func (*ThreadSummary) ProtoMessage() {}
 
 func (x *ThreadSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_message_proto_msgTypes[16]
+	mi := &file_stoop_chat_v1_message_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1501,7 +1991,7 @@ func (x *ThreadSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadSummary.ProtoReflect.Descriptor instead.
 func (*ThreadSummary) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_message_proto_rawDescGZIP(), []int{16}
+	return file_stoop_chat_v1_message_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ThreadSummary) GetReplyCount() int32 {
@@ -1563,7 +2053,7 @@ type LinkPreview struct {
 
 func (x *LinkPreview) Reset() {
 	*x = LinkPreview{}
-	mi := &file_stoop_chat_v1_message_proto_msgTypes[17]
+	mi := &file_stoop_chat_v1_message_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1575,7 +2065,7 @@ func (x *LinkPreview) String() string {
 func (*LinkPreview) ProtoMessage() {}
 
 func (x *LinkPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_message_proto_msgTypes[17]
+	mi := &file_stoop_chat_v1_message_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1588,7 +2078,7 @@ func (x *LinkPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkPreview.ProtoReflect.Descriptor instead.
 func (*LinkPreview) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_message_proto_rawDescGZIP(), []int{17}
+	return file_stoop_chat_v1_message_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *LinkPreview) GetUrl() string {
@@ -1701,7 +2191,7 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\x03seq\x18\x15 \x01(\x03R\x03seq\x120\n" +
 	"\x05event\x18\x16 \x01(\v2\x1a.stoop.chat.v1.SystemEventR\x05event\x12\x14\n" +
 	"\x05quiet\x18\x17 \x01(\bR\x05quiet\x125\n" +
-	"\treference\x18\x18 \x01(\v2\x17.stoop.chat.v1.ReplyRefR\treference\"\xc6\x04\n" +
+	"\treference\x18\x18 \x01(\v2\x17.stoop.chat.v1.ReplyRefR\treference\"\x98\x06\n" +
 	"\vSystemEvent\x12B\n" +
 	"\rmembers_added\x18\x01 \x01(\v2\x1b.stoop.chat.v1.MembersAddedH\x00R\fmembersAdded\x12<\n" +
 	"\vmember_left\x18\x02 \x01(\v2\x19.stoop.chat.v1.MemberLeftH\x00R\n" +
@@ -1713,7 +2203,11 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\x04poll\x18\a \x01(\v2\x13.stoop.chat.v1.PollH\x00R\x04poll\x12<\n" +
 	"\vpoll_closed\x18\b \x01(\v2\x19.stoop.chat.v1.PollClosedH\x00R\n" +
 	"pollClosed\x125\n" +
-	"\breminder\x18\t \x01(\v2\x17.stoop.chat.v1.ReminderH\x00R\breminderB\x06\n" +
+	"\breminder\x18\t \x01(\v2\x17.stoop.chat.v1.ReminderH\x00R\breminder\x12H\n" +
+	"\x0fscheduled_event\x18\n" +
+	" \x01(\v2\x1d.stoop.chat.v1.ScheduledEventH\x00R\x0escheduledEvent\x12B\n" +
+	"\revent_started\x18\v \x01(\v2\x1b.stoop.chat.v1.EventStartedH\x00R\feventStarted\x12B\n" +
+	"\revent_changed\x18\f \x01(\v2\x1b.stoop.chat.v1.EventChangedH\x00R\feventChangedB\x06\n" +
 	"\x04kind\"F\n" +
 	"\fMembersAdded\x126\n" +
 	"\amembers\x18\x01 \x03(\v2\x1c.stoop.chat.v1.MessageAuthorR\amembers\"\f\n" +
@@ -1755,7 +2249,36 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\x05votes\x18\x02 \x01(\x05R\x05votes\x12*\n" +
 	"\x02at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\n" +
 	"\n" +
-	"\bReminder\"\x94\x02\n" +
+	"\bReminder\"\xea\x03\n" +
+	"\x0eScheduledEvent\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x18\n" +
+	"\adetails\x18\x02 \x01(\tR\adetails\x127\n" +
+	"\tstarts_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x123\n" +
+	"\aends_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12/\n" +
+	"\x05place\x18\x05 \x01(\v2\x19.stoop.chat.v1.EventPlaceR\x05place\x12=\n" +
+	"\fcancelled_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vcancelledAt\x12?\n" +
+	"\fcancelled_by\x18\a \x01(\v2\x1c.stoop.chat.v1.MessageAuthorR\vcancelledBy\x122\n" +
+	"\x05going\x18\b \x03(\v2\x1c.stoop.chat.v1.MessageAuthorR\x05going\x129\n" +
+	"\tnot_going\x18\t \x03(\v2\x1c.stoop.chat.v1.MessageAuthorR\bnotGoing\x12\x1a\n" +
+	"\brevision\x18\n" +
+	" \x01(\x05R\brevision\"r\n" +
+	"\n" +
+	"EventPlace\x12*\n" +
+	"\x10voice_channel_id\x18\x01 \x01(\tH\x00R\x0evoiceChannelId\x12\x1a\n" +
+	"\aaddress\x18\x02 \x01(\tH\x00R\aaddress\x12\x14\n" +
+	"\x04link\x18\x03 \x01(\tH\x00R\x04linkB\x06\n" +
+	"\x04kind\"U\n" +
+	"\fEventStarted\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12/\n" +
+	"\x05place\x18\x02 \x01(\v2\x19.stoop.chat.v1.EventPlaceR\x05place\"\xa9\x02\n" +
+	"\fEventChanged\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1c\n" +
+	"\tcancelled\x18\x02 \x01(\bR\tcancelled\x12!\n" +
+	"\ftime_changed\x18\x03 \x01(\bR\vtimeChanged\x12#\n" +
+	"\rplace_changed\x18\x04 \x01(\bR\fplaceChanged\x127\n" +
+	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x123\n" +
+	"\aends_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12/\n" +
+	"\x05place\x18\a \x01(\v2\x19.stoop.chat.v1.EventPlaceR\x05place\"\x94\x02\n" +
 	"\rThreadSummary\x12\x1f\n" +
 	"\vreply_count\x18\x01 \x01(\x05R\n" +
 	"replyCount\x12>\n" +
@@ -1777,7 +2300,11 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\x15CLIP_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fCLIP_KIND_VOICE\x10\x01\x12\x14\n" +
 	"\x10CLIP_KIND_CAMERA\x10\x02\x12\x14\n" +
-	"\x10CLIP_KIND_SCREEN\x10\x03B\xab\x01\n" +
+	"\x10CLIP_KIND_SCREEN\x10\x03*g\n" +
+	"\rEventResponse\x12\x1e\n" +
+	"\x1aEVENT_RESPONSE_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14EVENT_RESPONSE_GOING\x10\x01\x12\x1c\n" +
+	"\x18EVENT_RESPONSE_NOT_GOING\x10\x02B\xab\x01\n" +
 	"\x11com.stoop.chat.v1B\fMessageProtoP\x01Z2github.com/getstoop/stoop/gen/stoop/chat/v1;chatv1\xa2\x02\x03SCX\xaa\x02\rStoop.Chat.V1\xca\x02\rStoop\\Chat\\V1\xe2\x02\x19Stoop\\Chat\\V1\\GPBMetadata\xea\x02\x0fStoop::Chat::V1b\x06proto3"
 
 var (
@@ -1792,73 +2319,92 @@ func file_stoop_chat_v1_message_proto_rawDescGZIP() []byte {
 	return file_stoop_chat_v1_message_proto_rawDescData
 }
 
-var file_stoop_chat_v1_message_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_stoop_chat_v1_message_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_stoop_chat_v1_message_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_stoop_chat_v1_message_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_stoop_chat_v1_message_proto_goTypes = []any{
 	(ClipKind)(0),                 // 0: stoop.chat.v1.ClipKind
-	(*MessageAuthor)(nil),         // 1: stoop.chat.v1.MessageAuthor
-	(*ReplyRef)(nil),              // 2: stoop.chat.v1.ReplyRef
-	(*Attachment)(nil),            // 3: stoop.chat.v1.Attachment
-	(*Message)(nil),               // 4: stoop.chat.v1.Message
-	(*SystemEvent)(nil),           // 5: stoop.chat.v1.SystemEvent
-	(*MembersAdded)(nil),          // 6: stoop.chat.v1.MembersAdded
-	(*MemberLeft)(nil),            // 7: stoop.chat.v1.MemberLeft
-	(*ChannelRenamed)(nil),        // 8: stoop.chat.v1.ChannelRenamed
-	(*TopicChanged)(nil),          // 9: stoop.chat.v1.TopicChanged
-	(*PinEvent)(nil),              // 10: stoop.chat.v1.PinEvent
-	(*PostPolicyChanged)(nil),     // 11: stoop.chat.v1.PostPolicyChanged
-	(*Poll)(nil),                  // 12: stoop.chat.v1.Poll
-	(*PollOption)(nil),            // 13: stoop.chat.v1.PollOption
-	(*PollClosed)(nil),            // 14: stoop.chat.v1.PollClosed
-	(*PollWinner)(nil),            // 15: stoop.chat.v1.PollWinner
-	(*Reminder)(nil),              // 16: stoop.chat.v1.Reminder
-	(*ThreadSummary)(nil),         // 17: stoop.chat.v1.ThreadSummary
-	(*LinkPreview)(nil),           // 18: stoop.chat.v1.LinkPreview
-	(v1.IdentityKind)(0),          // 19: stoop.access.v1.IdentityKind
-	(*timestamppb.Timestamp)(nil), // 20: google.protobuf.Timestamp
-	(*Reaction)(nil),              // 21: stoop.chat.v1.Reaction
-	(ChannelPostPolicy)(0),        // 22: stoop.chat.v1.ChannelPostPolicy
+	(EventResponse)(0),            // 1: stoop.chat.v1.EventResponse
+	(*MessageAuthor)(nil),         // 2: stoop.chat.v1.MessageAuthor
+	(*ReplyRef)(nil),              // 3: stoop.chat.v1.ReplyRef
+	(*Attachment)(nil),            // 4: stoop.chat.v1.Attachment
+	(*Message)(nil),               // 5: stoop.chat.v1.Message
+	(*SystemEvent)(nil),           // 6: stoop.chat.v1.SystemEvent
+	(*MembersAdded)(nil),          // 7: stoop.chat.v1.MembersAdded
+	(*MemberLeft)(nil),            // 8: stoop.chat.v1.MemberLeft
+	(*ChannelRenamed)(nil),        // 9: stoop.chat.v1.ChannelRenamed
+	(*TopicChanged)(nil),          // 10: stoop.chat.v1.TopicChanged
+	(*PinEvent)(nil),              // 11: stoop.chat.v1.PinEvent
+	(*PostPolicyChanged)(nil),     // 12: stoop.chat.v1.PostPolicyChanged
+	(*Poll)(nil),                  // 13: stoop.chat.v1.Poll
+	(*PollOption)(nil),            // 14: stoop.chat.v1.PollOption
+	(*PollClosed)(nil),            // 15: stoop.chat.v1.PollClosed
+	(*PollWinner)(nil),            // 16: stoop.chat.v1.PollWinner
+	(*Reminder)(nil),              // 17: stoop.chat.v1.Reminder
+	(*ScheduledEvent)(nil),        // 18: stoop.chat.v1.ScheduledEvent
+	(*EventPlace)(nil),            // 19: stoop.chat.v1.EventPlace
+	(*EventStarted)(nil),          // 20: stoop.chat.v1.EventStarted
+	(*EventChanged)(nil),          // 21: stoop.chat.v1.EventChanged
+	(*ThreadSummary)(nil),         // 22: stoop.chat.v1.ThreadSummary
+	(*LinkPreview)(nil),           // 23: stoop.chat.v1.LinkPreview
+	(v1.IdentityKind)(0),          // 24: stoop.access.v1.IdentityKind
+	(*timestamppb.Timestamp)(nil), // 25: google.protobuf.Timestamp
+	(*Reaction)(nil),              // 26: stoop.chat.v1.Reaction
+	(ChannelPostPolicy)(0),        // 27: stoop.chat.v1.ChannelPostPolicy
 }
 var file_stoop_chat_v1_message_proto_depIdxs = []int32{
-	19, // 0: stoop.chat.v1.MessageAuthor.kind:type_name -> stoop.access.v1.IdentityKind
-	1,  // 1: stoop.chat.v1.ReplyRef.author:type_name -> stoop.chat.v1.MessageAuthor
+	24, // 0: stoop.chat.v1.MessageAuthor.kind:type_name -> stoop.access.v1.IdentityKind
+	2,  // 1: stoop.chat.v1.ReplyRef.author:type_name -> stoop.chat.v1.MessageAuthor
 	0,  // 2: stoop.chat.v1.Attachment.clip:type_name -> stoop.chat.v1.ClipKind
-	1,  // 3: stoop.chat.v1.Message.author:type_name -> stoop.chat.v1.MessageAuthor
-	20, // 4: stoop.chat.v1.Message.created_at:type_name -> google.protobuf.Timestamp
-	2,  // 5: stoop.chat.v1.Message.reply_to:type_name -> stoop.chat.v1.ReplyRef
-	20, // 6: stoop.chat.v1.Message.edited_at:type_name -> google.protobuf.Timestamp
-	21, // 7: stoop.chat.v1.Message.reactions:type_name -> stoop.chat.v1.Reaction
-	3,  // 8: stoop.chat.v1.Message.attachments:type_name -> stoop.chat.v1.Attachment
-	18, // 9: stoop.chat.v1.Message.link_previews:type_name -> stoop.chat.v1.LinkPreview
-	17, // 10: stoop.chat.v1.Message.thread:type_name -> stoop.chat.v1.ThreadSummary
-	2,  // 11: stoop.chat.v1.Message.thread_root:type_name -> stoop.chat.v1.ReplyRef
-	5,  // 12: stoop.chat.v1.Message.event:type_name -> stoop.chat.v1.SystemEvent
-	2,  // 13: stoop.chat.v1.Message.reference:type_name -> stoop.chat.v1.ReplyRef
-	6,  // 14: stoop.chat.v1.SystemEvent.members_added:type_name -> stoop.chat.v1.MembersAdded
-	7,  // 15: stoop.chat.v1.SystemEvent.member_left:type_name -> stoop.chat.v1.MemberLeft
-	8,  // 16: stoop.chat.v1.SystemEvent.channel_renamed:type_name -> stoop.chat.v1.ChannelRenamed
-	9,  // 17: stoop.chat.v1.SystemEvent.topic_changed:type_name -> stoop.chat.v1.TopicChanged
-	10, // 18: stoop.chat.v1.SystemEvent.pin:type_name -> stoop.chat.v1.PinEvent
-	11, // 19: stoop.chat.v1.SystemEvent.post_policy_changed:type_name -> stoop.chat.v1.PostPolicyChanged
-	12, // 20: stoop.chat.v1.SystemEvent.poll:type_name -> stoop.chat.v1.Poll
-	14, // 21: stoop.chat.v1.SystemEvent.poll_closed:type_name -> stoop.chat.v1.PollClosed
-	16, // 22: stoop.chat.v1.SystemEvent.reminder:type_name -> stoop.chat.v1.Reminder
-	1,  // 23: stoop.chat.v1.MembersAdded.members:type_name -> stoop.chat.v1.MessageAuthor
-	22, // 24: stoop.chat.v1.PostPolicyChanged.post_policy:type_name -> stoop.chat.v1.ChannelPostPolicy
-	13, // 25: stoop.chat.v1.Poll.options:type_name -> stoop.chat.v1.PollOption
-	20, // 26: stoop.chat.v1.Poll.closed_at:type_name -> google.protobuf.Timestamp
-	1,  // 27: stoop.chat.v1.Poll.closed_by:type_name -> stoop.chat.v1.MessageAuthor
-	1,  // 28: stoop.chat.v1.PollOption.voters:type_name -> stoop.chat.v1.MessageAuthor
-	20, // 29: stoop.chat.v1.PollOption.at:type_name -> google.protobuf.Timestamp
-	15, // 30: stoop.chat.v1.PollClosed.winners:type_name -> stoop.chat.v1.PollWinner
-	20, // 31: stoop.chat.v1.PollWinner.at:type_name -> google.protobuf.Timestamp
-	20, // 32: stoop.chat.v1.ThreadSummary.last_reply_at:type_name -> google.protobuf.Timestamp
-	1,  // 33: stoop.chat.v1.ThreadSummary.recent_authors:type_name -> stoop.chat.v1.MessageAuthor
-	34, // [34:34] is the sub-list for method output_type
-	34, // [34:34] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	2,  // 3: stoop.chat.v1.Message.author:type_name -> stoop.chat.v1.MessageAuthor
+	25, // 4: stoop.chat.v1.Message.created_at:type_name -> google.protobuf.Timestamp
+	3,  // 5: stoop.chat.v1.Message.reply_to:type_name -> stoop.chat.v1.ReplyRef
+	25, // 6: stoop.chat.v1.Message.edited_at:type_name -> google.protobuf.Timestamp
+	26, // 7: stoop.chat.v1.Message.reactions:type_name -> stoop.chat.v1.Reaction
+	4,  // 8: stoop.chat.v1.Message.attachments:type_name -> stoop.chat.v1.Attachment
+	23, // 9: stoop.chat.v1.Message.link_previews:type_name -> stoop.chat.v1.LinkPreview
+	22, // 10: stoop.chat.v1.Message.thread:type_name -> stoop.chat.v1.ThreadSummary
+	3,  // 11: stoop.chat.v1.Message.thread_root:type_name -> stoop.chat.v1.ReplyRef
+	6,  // 12: stoop.chat.v1.Message.event:type_name -> stoop.chat.v1.SystemEvent
+	3,  // 13: stoop.chat.v1.Message.reference:type_name -> stoop.chat.v1.ReplyRef
+	7,  // 14: stoop.chat.v1.SystemEvent.members_added:type_name -> stoop.chat.v1.MembersAdded
+	8,  // 15: stoop.chat.v1.SystemEvent.member_left:type_name -> stoop.chat.v1.MemberLeft
+	9,  // 16: stoop.chat.v1.SystemEvent.channel_renamed:type_name -> stoop.chat.v1.ChannelRenamed
+	10, // 17: stoop.chat.v1.SystemEvent.topic_changed:type_name -> stoop.chat.v1.TopicChanged
+	11, // 18: stoop.chat.v1.SystemEvent.pin:type_name -> stoop.chat.v1.PinEvent
+	12, // 19: stoop.chat.v1.SystemEvent.post_policy_changed:type_name -> stoop.chat.v1.PostPolicyChanged
+	13, // 20: stoop.chat.v1.SystemEvent.poll:type_name -> stoop.chat.v1.Poll
+	15, // 21: stoop.chat.v1.SystemEvent.poll_closed:type_name -> stoop.chat.v1.PollClosed
+	17, // 22: stoop.chat.v1.SystemEvent.reminder:type_name -> stoop.chat.v1.Reminder
+	18, // 23: stoop.chat.v1.SystemEvent.scheduled_event:type_name -> stoop.chat.v1.ScheduledEvent
+	20, // 24: stoop.chat.v1.SystemEvent.event_started:type_name -> stoop.chat.v1.EventStarted
+	21, // 25: stoop.chat.v1.SystemEvent.event_changed:type_name -> stoop.chat.v1.EventChanged
+	2,  // 26: stoop.chat.v1.MembersAdded.members:type_name -> stoop.chat.v1.MessageAuthor
+	27, // 27: stoop.chat.v1.PostPolicyChanged.post_policy:type_name -> stoop.chat.v1.ChannelPostPolicy
+	14, // 28: stoop.chat.v1.Poll.options:type_name -> stoop.chat.v1.PollOption
+	25, // 29: stoop.chat.v1.Poll.closed_at:type_name -> google.protobuf.Timestamp
+	2,  // 30: stoop.chat.v1.Poll.closed_by:type_name -> stoop.chat.v1.MessageAuthor
+	2,  // 31: stoop.chat.v1.PollOption.voters:type_name -> stoop.chat.v1.MessageAuthor
+	25, // 32: stoop.chat.v1.PollOption.at:type_name -> google.protobuf.Timestamp
+	16, // 33: stoop.chat.v1.PollClosed.winners:type_name -> stoop.chat.v1.PollWinner
+	25, // 34: stoop.chat.v1.PollWinner.at:type_name -> google.protobuf.Timestamp
+	25, // 35: stoop.chat.v1.ScheduledEvent.starts_at:type_name -> google.protobuf.Timestamp
+	25, // 36: stoop.chat.v1.ScheduledEvent.ends_at:type_name -> google.protobuf.Timestamp
+	19, // 37: stoop.chat.v1.ScheduledEvent.place:type_name -> stoop.chat.v1.EventPlace
+	25, // 38: stoop.chat.v1.ScheduledEvent.cancelled_at:type_name -> google.protobuf.Timestamp
+	2,  // 39: stoop.chat.v1.ScheduledEvent.cancelled_by:type_name -> stoop.chat.v1.MessageAuthor
+	2,  // 40: stoop.chat.v1.ScheduledEvent.going:type_name -> stoop.chat.v1.MessageAuthor
+	2,  // 41: stoop.chat.v1.ScheduledEvent.not_going:type_name -> stoop.chat.v1.MessageAuthor
+	19, // 42: stoop.chat.v1.EventStarted.place:type_name -> stoop.chat.v1.EventPlace
+	25, // 43: stoop.chat.v1.EventChanged.starts_at:type_name -> google.protobuf.Timestamp
+	25, // 44: stoop.chat.v1.EventChanged.ends_at:type_name -> google.protobuf.Timestamp
+	19, // 45: stoop.chat.v1.EventChanged.place:type_name -> stoop.chat.v1.EventPlace
+	25, // 46: stoop.chat.v1.ThreadSummary.last_reply_at:type_name -> google.protobuf.Timestamp
+	2,  // 47: stoop.chat.v1.ThreadSummary.recent_authors:type_name -> stoop.chat.v1.MessageAuthor
+	48, // [48:48] is the sub-list for method output_type
+	48, // [48:48] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_stoop_chat_v1_message_proto_init() }
@@ -1878,14 +2424,22 @@ func file_stoop_chat_v1_message_proto_init() {
 		(*SystemEvent_Poll)(nil),
 		(*SystemEvent_PollClosed)(nil),
 		(*SystemEvent_Reminder)(nil),
+		(*SystemEvent_ScheduledEvent)(nil),
+		(*SystemEvent_EventStarted)(nil),
+		(*SystemEvent_EventChanged)(nil),
+	}
+	file_stoop_chat_v1_message_proto_msgTypes[17].OneofWrappers = []any{
+		(*EventPlace_VoiceChannelId)(nil),
+		(*EventPlace_Address)(nil),
+		(*EventPlace_Link)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_chat_v1_message_proto_rawDesc), len(file_stoop_chat_v1_message_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   18,
+			NumEnums:      2,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

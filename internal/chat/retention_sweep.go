@@ -20,7 +20,7 @@ import (
 // message_retention_days go, pinned ones excepted, with everything that
 // cascades from a message and their attachments' files. A thread goes by
 // its root's age, replies and all. Tombstones past the cutoff are rows
-// like any other. This is the one hard delete of message rows outside
+// like any other. The card of an event that has not ended stays. This is the one hard delete of message rows outside
 // deleting a channel or a space, and it holds the channel row like every
 // other message write (seq.go). A report of a swept message stays, with
 // its copy of the text and file names emptied. No events are published;
@@ -56,7 +56,7 @@ func (s *Service) CountExpiredMessages(ctx context.Context, now time.Time, days 
 	if days <= 0 {
 		return 0, nil
 	}
-	return s.q.CountExpiredMessages(ctx, retentionFloor(now, days))
+	return s.q.CountExpiredMessages(ctx, dbgen.CountExpiredMessagesParams{Cutoff: retentionFloor(now, days), Now: now})
 }
 
 // SweepMessages deletes the messages the retention setting no longer
@@ -72,7 +72,7 @@ func (s *Service) SweepMessages(ctx context.Context, now time.Time) (int64, erro
 	cutoff := retentionFloor(now, days)
 	var removed int64
 	for {
-		rows, err := s.q.ListExpiredMessages(ctx, dbgen.ListExpiredMessagesParams{Cutoff: cutoff, Limit: retentionBatch})
+		rows, err := s.q.ListExpiredMessages(ctx, dbgen.ListExpiredMessagesParams{Cutoff: cutoff, Now: now, Limit: retentionBatch})
 		if err != nil {
 			return removed, fmt.Errorf("list expired messages: %w", err)
 		}
