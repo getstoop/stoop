@@ -175,6 +175,15 @@ export function startRealtime(queryClient: QueryClient): () => void {
         return;
       }
       if (stopped) return;
+      // A live socket dropped: ask who we are again, once per drop. The
+      // gateway closes the socket of an account this server now holds at
+      // its email step, and GetMe's emailRequired brings that step up.
+      if (attempts === 0) {
+        void queryClient.invalidateQueries(
+          { queryKey: ["me"] },
+          { cancelRefetch: false },
+        );
+      }
       retry();
     };
   };
