@@ -55,8 +55,13 @@ export default function PollMenu({
   // As the message menu's: on a poll by someone the reader blocked,
   // which they opened, Hide message puts its placeholder back.
   onHide?: () => void;
-  // As the message menu's.
-  report?: { serverId: string; spaceName: string; onSent: () => void; onLateFailure: (text: string) => void };
+  // As the message menu's: the report sheet's server, space and notices.
+  report?: {
+    serverId: string;
+    spaceName: string;
+    onSent: (text: string) => void;
+    onLateFailure: (text: string) => void;
+  };
   onClose: () => void;
 }) {
   const theme = useTheme();

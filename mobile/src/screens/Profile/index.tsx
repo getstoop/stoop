@@ -140,8 +140,8 @@ export default function Profile({
                   token,
                   profile,
                   name: actions.name,
-                  block: actions.blockNow,
-                  onSent: () => show({ text: "Report sent", done: true }),
+                  block: () => actions.blockNow({ linger: true }),
+                  onSent: (text) => show({ text, done: true }),
                   onLateFailure: (text) => show({ text }),
                 }
               : undefined

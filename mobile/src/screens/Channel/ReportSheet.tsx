@@ -4,7 +4,6 @@ import type { ReportReason } from "@stoop/gen/stoop/chat/v1/report_pb";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
   AccessibilityInfo,
-  Keyboard,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -22,8 +21,8 @@ import SheetFrame from "../../components/SheetFrame";
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSheet } from "../../hooks/useSheet";
 import { type Theme, tokens, useTheme } from "../../theme";
-import ReportSentStep from "./ReportSentStep";
-import { afterReportSent, blockRefusal } from "./reportSent";
+import AlsoBlockRow from "./AlsoBlockRow";
+import { alsoBlockShown, reportSentNotice, sendLabel } from "./reportSent";
 
 // The report form as a sheet, for a message (MessageReportSheet) and for
 // a person (Profile/ProfileReportSheet). Each passes in its title, the
@@ -52,29 +51,25 @@ import { afterReportSent, blockRefusal } from "./reportSent";
 // it away. `ref.dismiss` closes it from the menu's scrim and Android's
 // back, and with it the modal.
 //
-// Sent, the same whether or not someone reported it first, the sheet
-// stays and the form gives way to the "Report sent" step
-// (ReportSentStep), which offers a block of the person reported (a
-// message's author, the profile's person) as web's dialog does; the
-// keyboard goes, the step is announced, and the reasons and the note
-// are gone with the form, so nothing is sent twice. There is no step,
-// and the sheet goes with the screen saying "Report sent" (onSent),
-// when there is nobody to offer (reportSent.ts afterReportSent:
-// blocked already on this server's held list, src/blocks, a deleted
-// account, no author). The step's words scroll where a large text size
-// leaves them no room over its buttons. "Block <name>" asks the server
-// at once (`block`, which also tells what a block from the profile
-// tells: the held block list, the Messages tab, the badges and the
-// activity feed) and then the sheet goes. A refusal is one line in the
-// step; Done, the scrim, back and a drag down just close, while the
-// block is out too, and then its answer still counts: a block that went
-// through is told all the same, a refusal is the screen's to say
-// (onLateFailure, "Couldn't block <name>").
+// Below the note, above that line, is an "Also block <name>" checkbox,
+// off until ticked (AlsoBlockRow), for the person reported (a message's
+// author, the profile's person) as web's dialog has it. It is not there
+// where there is nobody to block (reportSent.ts alsoBlockShown: already
+// blocked on this server's held list, src/blocks, a deleted account, no
+// author). Send report sends the report first; only once the server has
+// it, and only with the box ticked, does it ask for the block
+// (`block`, which also tells what a block from the profile tells: the
+// held block list, the Messages tab, the badges and the activity feed).
+// The sheet then goes and the screen says "Report sent", with "<name> is
+// blocked." or "Couldn't block <name>." after it (`onSent`,
+// reportSentNotice): a block refused never undoes the report or brings
+// the sheet back. Send report reads "Sending…" through both requests
+// and sends nothing twice. A report refused blocks nobody.
 
 export type ReportSheetHandle = { dismiss: () => void };
 
-// Who a report is about, as the block offer needs them: nobody when the
-// message has no known author.
+// Who a report is about, as the "Also block" box needs them: nobody when
+// the message has no known author.
 export type ReportedPerson = Pick<MessageAuthor, "id" | "deleted">;
 
 // What the sheet leaves above itself, over the keyboard, of the card.
@@ -90,14 +85,13 @@ export default forwardRef<
     // reasons.
     title: string;
     prompt: string;
-    // Who will see the report, said before it is sent and once it is.
+    // Who will see the report, and that the person is not told.
     audience: string;
-    sentAudience: string;
     // The test IDs' start: "report" or "user-report".
     testPrefix: string;
     // The server the report is on, for its held block list.
     serverId: string;
-    // Who is reported and how the step names them.
+    // Who is reported and how the checkbox names them.
     person: ReportedPerson | undefined;
     personName: string;
     // Sends the report; a refusal is said by `refusal`.
@@ -106,7 +100,8 @@ export default forwardRef<
     // Blocks the person and tells what a block tells; throws when the
     // server refuses.
     block: (person: ReportedPerson) => Promise<void>;
-    onSent: () => void;
+    // The report is in: the screen's words for it (reportSentNotice).
+    onSent: (text: string) => void;
     onLateFailure: (text: string) => void;
     onClose: () => void;
   }
@@ -116,7 +111,6 @@ export default forwardRef<
     title,
     prompt,
     audience,
-    sentAudience,
     testPrefix,
     serverId,
     person,
@@ -143,19 +137,27 @@ export default forwardRef<
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [noteFocused, setNoteFocused] = useState(false);
-  // The report is in and the sheet is offering a block.
-  const [sent, setSent] = useState(false);
-  const [blocking, setBlocking] = useState(false);
-  // Set at once, so two presses in one frame send one report, or ask
-  // for one block.
+  const [alsoBlock, setAlsoBlock] = useState(false);
+  // Set at once, so two presses in one frame send one report.
   const sendingRef = useRef(false);
-  const blockingRef = useRef(false);
-  // Who is blocked as the report's answer lands, not as it was sent:
-  // by ID, which holds a block noted before the list ever loaded too.
+  // Who is blocked, by ID, which holds a block noted before the list
+  // ever loaded too; read as the report's answer lands.
   const blockedIds = useBlockedIds(serverId);
   const blocked = useRef(blockedIds);
   blocked.current = blockedIds;
+  // Held as it was when Send report was pressed, so the row does not
+  // go, and the sheet shrink, as the block lands while it still says
+  // "Sending…".
+  const rowAtSend = useRef<boolean | null>(null);
+  const canBlock = rowAtSend.current ?? alsoBlockShown(person, blockedIds);
+  const ticked = alsoBlock && canBlock;
+  const tickedRef = useRef(ticked);
+  tickedRef.current = ticked;
   const scroll = useRef<ScrollViewInstance>(null);
+  // Set when the row is ticked; its next layout scrolls the fields
+  // so that all of it shows (its top, if it is taller than what shows).
+  const followGrowth = useRef(false);
+  const view = useRef({ offset: 0, height: 0 });
   // Whether the sheet is still there to say what became of the request.
   const mounted = useRef(true);
   useEffect(
@@ -168,6 +170,7 @@ export default forwardRef<
   const send = async () => {
     if (reason === null || sendingRef.current || closing()) return;
     sendingRef.current = true;
+    rowAtSend.current = canBlock;
     setSending(true);
     setFailure(null);
     try {
@@ -179,46 +182,25 @@ export default forwardRef<
         return;
       }
       sendingRef.current = false;
+      rowAtSend.current = null;
       setSending(false);
       setFailure(text);
       return;
     }
-    const sheetUp = mounted.current && !closing();
-    const blockedNow = Array.from(blocked.current, (id) => ({ id }));
-    if (afterReportSent({ sheetUp, author: person, blocked: blockedNow }) === "offer") {
-      // The form's fields no longer keep swipes for themselves; the
-      // step says whether its words do.
-      hold(null);
-      Keyboard.dismiss();
-      setSent(true);
-      AccessibilityInfo.announceForAccessibility("Report sent");
-      return;
-    }
-    onSent();
-    if (sheetUp) dismiss();
-  };
-  const block = async () => {
-    if (!person || blockingRef.current || closing()) return;
-    blockingRef.current = true;
-    setBlocking(true);
-    setFailure(null);
-    try {
-      await blockPerson(person);
-    } catch (err) {
-      const refusal = blockRefusal({
-        sheetUp: mounted.current && !closing(),
-        authorName: personName,
-        err,
-      });
-      if (refusal.where === "screen") {
-        onLateFailure(refusal.text);
-        return;
+    // The box as it stands as the answer lands: someone blocked
+    // meanwhile needs no second block.
+    let outcome: "none" | "blocked" | "failed" = "none";
+    if (person && tickedRef.current && alsoBlockShown(person, blocked.current)) {
+      try {
+        await blockPerson(person);
+        outcome = "blocked";
+      } catch {
+        outcome = "failed";
       }
-      blockingRef.current = false;
-      setBlocking(false);
-      setFailure(refusal.text);
-      return;
     }
+    const notice = reportSentNotice(personName, outcome);
+    AccessibilityInfo.announceForAccessibility(notice);
+    onSent(notice);
     if (mounted.current && !closing()) dismiss();
   };
   const cancel = () => {
@@ -234,125 +216,149 @@ export default forwardRef<
       <SheetFrame
         sheet={sheet}
         style={[styles.sheet, { maxHeight: most, paddingBottom: bottom }]}
-        accessibilityLabel={sent ? "Report sent" : title}
+        accessibilityLabel={title}
       >
         <View style={styles.handle} />
-        {sent ? (
-          <ReportSentStep
-            sentAudience={sentAudience}
-            personName={personName}
-            testPrefix={testPrefix}
-            blocking={blocking}
-            failure={failure}
-            onBlock={block}
-            onDone={cancel}
-            hold={hold}
-          />
-        ) : (
-          <>
-            <Text style={styles.heading} accessibilityRole="header">
-              {title}
-            </Text>
-            <ScrollView
-              ref={scroll}
-              style={styles.scroll}
-              contentContainerStyle={styles.fields}
-              keyboardShouldPersistTaps="handled"
-              persistentScrollbar
-              // Swipes on the fields are the fields', from where they start;
-              // shrunk for the keyboard with the note focused, the note and
-              // the line under it are brought into view.
+        <Text style={styles.heading} accessibilityRole="header">
+          {title}
+        </Text>
+        <ScrollView
+          ref={scroll}
+          style={styles.scroll}
+          contentContainerStyle={styles.fields}
+          keyboardShouldPersistTaps="handled"
+          persistentScrollbar
+          // Swipes on the fields are the fields', from where they start;
+          // shrunk for the keyboard with the note focused, the note and
+          // the line under it are brought into view.
+          onScroll={(event) => {
+            view.current.offset = event.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
+          onLayout={(event) => {
+            view.current.height = event.nativeEvent.layout.height;
+            hold(event.nativeEvent.layout.y);
+            if (noteFocused) scroll.current?.scrollToEnd({ animated: true });
+          }}
+        >
+          <View style={styles.field}>
+            <Text style={styles.label}>{prompt}</Text>
+            <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel={prompt}>
+              {REPORT_REASONS.map((item) => {
+                const on = reason === item.reason;
+                return (
+                  <Pressable
+                    key={item.reason}
+                    accessibilityRole="radio"
+                    accessibilityLabel={item.label}
+                    accessibilityState={{ checked: on, selected: on, disabled: sending }}
+                    testID={`${testPrefix}-reason-${item.reason}`}
+                    disabled={sending}
+                    onPress={() => {
+                      setReason(item.reason);
+                      setFailure(null);
+                    }}
+                    style={({ pressed }) => [styles.option, on && styles.optionOn, pressed && styles.pressed]}
+                  >
+                    <View style={[styles.mark, on && styles.markOn]}>
+                      {on && <CheckIcon color={theme.onAccent} size={13} />}
+                    </View>
+                    <Text style={styles.optionLabel}>{item.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+          <View style={styles.field}>
+            <View style={styles.noteHead}>
+              <Text style={styles.label}>Note (optional)</Text>
+              <Text style={styles.count}>
+                {reportNoteLength(note)}/{REPORT_NOTE_MAX}
+              </Text>
+            </View>
+            <TextInput
+              value={note}
+              onChangeText={(text) => {
+                setNote(capReportNote(text));
+                setFailure(null);
+              }}
+              editable={!sending}
+              multiline
+              placeholder="Anything the admins should know"
+              placeholderTextColor={theme.textMuted}
+              accessibilityLabel="Note (optional)"
+              testID={`${testPrefix}-note`}
+              onFocus={() => {
+                setNoteFocused(true);
+                scroll.current?.scrollToEnd({ animated: true });
+              }}
+              onBlur={() => setNoteFocused(false)}
+              style={[styles.input, noteFocused && styles.inputFocused]}
+            />
+          </View>
+          {canBlock && (
+            <View
               onLayout={(event) => {
-                hold(event.nativeEvent.layout.y);
-                if (noteFocused) scroll.current?.scrollToEnd({ animated: true });
+                if (!followGrowth.current) return;
+                followGrowth.current = false;
+                // Once the row has its new size: its top if it is taller
+                // than what shows, else its bottom edge at the foot of what
+                // shows, if it is below that.
+                const { y, height } = event.nativeEvent.layout;
+                const { offset, height: shown } = view.current;
+                if (shown <= 0) return;
+                const target = height > shown ? y : y + height - shown;
+                const moves = height > shown ? offset !== y : y + height > offset + shown || y < offset;
+                if (moves) scroll.current?.scrollTo({ y: Math.max(0, target), animated: true });
               }}
             >
-              <View style={styles.field}>
-                <Text style={styles.label}>{prompt}</Text>
-                <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel={prompt}>
-                  {REPORT_REASONS.map((item) => {
-                    const on = reason === item.reason;
-                    return (
-                      <Pressable
-                        key={item.reason}
-                        accessibilityRole="radio"
-                        accessibilityLabel={item.label}
-                        accessibilityState={{ checked: on, selected: on, disabled: sending }}
-                        testID={`${testPrefix}-reason-${item.reason}`}
-                        disabled={sending}
-                        onPress={() => {
-                          setReason(item.reason);
-                          setFailure(null);
-                        }}
-                        style={({ pressed }) => [styles.option, on && styles.optionOn, pressed && styles.pressed]}
-                      >
-                        <View style={[styles.mark, on && styles.markOn]}>
-                          {on && <CheckIcon color={theme.onAccent} size={13} />}
-                        </View>
-                        <Text style={styles.optionLabel}>{item.label}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-              <View style={styles.field}>
-                <View style={styles.noteHead}>
-                  <Text style={styles.label}>Note (optional)</Text>
-                  <Text style={styles.count}>
-                    {reportNoteLength(note)}/{REPORT_NOTE_MAX}
-                  </Text>
-                </View>
-                <TextInput
-                  value={note}
-                  onChangeText={(text) => {
-                    setNote(capReportNote(text));
-                    setFailure(null);
-                  }}
-                  editable={!sending}
-                  multiline
-                  placeholder="Anything the admins should know"
-                  placeholderTextColor={theme.textMuted}
-                  accessibilityLabel="Note (optional)"
-                  testID={`${testPrefix}-note`}
-                  onFocus={() => {
-                    setNoteFocused(true);
-                    scroll.current?.scrollToEnd({ animated: true });
-                  }}
-                  onBlur={() => setNoteFocused(false)}
-                  style={[styles.input, noteFocused && styles.inputFocused]}
-                />
-              </View>
-              <Text style={styles.audience}>{audience}</Text>
-            </ScrollView>
-            <View style={styles.foot}>
-              {failure && (
-                <Text style={styles.failure} accessibilityRole="alert" accessibilityLiveRegion="polite">
-                  {failure}
-                </Text>
-              )}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={sending ? "Sending" : "Send report"}
-                accessibilityState={{ disabled: !sendable, busy: sending }}
-                disabled={!sendable}
-                testID={`${testPrefix}-send`}
-                onPress={send}
-                style={({ pressed }) => [styles.send, !sendable && styles.off, pressed && styles.sendPressed]}
-              >
-                <Text style={styles.sendText}>{sending ? "Sending…" : "Send report"}</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Cancel"
-                testID={`${testPrefix}-cancel`}
-                onPress={cancel}
-                style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}
-              >
-                <Text style={styles.cancelText}>Cancel</Text>
-              </Pressable>
+              <AlsoBlockRow
+                name={personName}
+                checked={alsoBlock}
+                disabled={sending}
+                testID={`${testPrefix}-also-block`}
+                onChange={(next) => {
+                  setAlsoBlock(next);
+                  // The row grows when ticked: show all of it once it has.
+                  followGrowth.current = next;
+                }}
+              />
             </View>
-          </>
-        )}
+          )}
+          <Text style={styles.audience}>{audience}</Text>
+        </ScrollView>
+        <View style={styles.foot}>
+          {failure && (
+            <Text style={styles.failure} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              {failure}
+            </Text>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={sending ? "Sending" : sendLabel(ticked, false)}
+            accessibilityState={{ disabled: !sendable, busy: sending }}
+            disabled={!sendable}
+            testID={`${testPrefix}-send`}
+            onPress={send}
+            style={({ pressed }) => [
+              styles.send,
+              ticked && styles.sendDanger,
+              !sendable && styles.off,
+              pressed && styles.sendPressed,
+            ]}
+          >
+            <Text style={styles.sendText}>{sendLabel(ticked, sending)}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cancel"
+            testID={`${testPrefix}-cancel`}
+            onPress={cancel}
+            style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}
+          >
+            <Text style={styles.cancelText}>Cancel</Text>
+          </Pressable>
+        </View>
       </SheetFrame>
     </View>
   );
@@ -483,6 +489,9 @@ function makeStyles(theme: Theme) {
       justifyContent: "center",
       borderRadius: tokens.radiusLg,
       backgroundColor: theme.accent,
+    },
+    sendDanger: {
+      backgroundColor: theme.danger,
     },
     sendPressed: {
       opacity: 0.85,

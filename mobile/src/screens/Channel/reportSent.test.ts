@@ -1,59 +1,48 @@
-import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
-import { afterReportSent, blockRefusal } from "./reportSent";
+import { alsoBlockShown, reportSentNotice, sendLabel } from "./reportSent";
 
 const dev = { id: "dev", deleted: false };
 
-describe("afterReportSent", () => {
-  it("offers a block while the sheet is up", () => {
-    expect(afterReportSent({ sheetUp: true, author: dev, blocked: [] })).toBe("offer");
-    expect(afterReportSent({ sheetUp: true, author: dev, blocked: [{ id: "someone-else" }] })).toBe("offer");
+describe("alsoBlockShown", () => {
+  it("shows the box for someone not blocked", () => {
+    expect(alsoBlockShown(dev, new Set())).toBe(true);
+    expect(alsoBlockShown(dev, new Set(["someone-else"]))).toBe(true);
   });
 
-  it("offers one while the block list has not loaded", () => {
-    expect(afterReportSent({ sheetUp: true, author: dev, blocked: undefined })).toBe("offer");
+  it("shows it while the block list has not loaded", () => {
+    expect(alsoBlockShown(dev, undefined)).toBe(true);
   });
 
-  it("only says so once the sheet has gone", () => {
-    expect(afterReportSent({ sheetUp: false, author: dev, blocked: [] })).toBe("notice");
-  });
-
-  it("only says so for someone blocked already, a deleted account or no author", () => {
-    expect(afterReportSent({ sheetUp: true, author: dev, blocked: [{ id: "dev" }] })).toBe("notice");
-    expect(afterReportSent({ sheetUp: true, author: { id: "dev", deleted: true }, blocked: [] })).toBe("notice");
-    expect(afterReportSent({ sheetUp: true, author: undefined, blocked: [] })).toBe("notice");
-    expect(afterReportSent({ sheetUp: true, author: { id: "", deleted: false }, blocked: [] })).toBe("notice");
+  it("hides it for someone blocked already, a deleted account or no person", () => {
+    expect(alsoBlockShown(dev, new Set(["dev"]))).toBe(false);
+    expect(alsoBlockShown({ id: "dev", deleted: true }, new Set())).toBe(false);
+    expect(alsoBlockShown(undefined, new Set())).toBe(false);
+    expect(alsoBlockShown({ id: "", deleted: false }, new Set())).toBe(false);
   });
 });
 
-describe("blockRefusal", () => {
-  it("says the server's words in the step while the sheet is up", () => {
-    const err = new ConnectError("you can't block an admin", Code.FailedPrecondition);
-    expect(blockRefusal({ sheetUp: true, authorName: "Dev", err })).toEqual({
-      where: "step",
-      text: "you can't block an admin",
-    });
+describe("reportSentNotice", () => {
+  it("says only that the report is sent when no block was asked for", () => {
+    expect(reportSentNotice("Dev", "none")).toBe("Report sent");
   });
 
-  it("says the runtime's words for a request that never answered", () => {
-    expect(blockRefusal({ sheetUp: true, authorName: "Dev", err: new TypeError("Network request failed") })).toEqual({
-      where: "step",
-      text: "Network request failed",
-    });
+  it("adds that the person is blocked", () => {
+    expect(reportSentNotice("Dev", "blocked")).toBe("Report sent. Dev is blocked.");
   });
 
-  it("names the person when there are no words", () => {
-    expect(blockRefusal({ sheetUp: true, authorName: "Dev", err: new Error("  ") })).toEqual({
-      where: "step",
-      text: "Couldn't block Dev",
-    });
+  it("adds that the block failed, the report still sent", () => {
+    expect(reportSentNotice("Dev", "failed")).toBe("Report sent. Couldn't block Dev.");
+  });
+});
+
+describe("sendLabel", () => {
+  it("names the block when the box is ticked", () => {
+    expect(sendLabel(false, false)).toBe("Send report");
+    expect(sendLabel(true, false)).toBe("Send report and block");
   });
 
-  it("is the screen's to say, by name, once the sheet has gone", () => {
-    const err = new ConnectError("you can't block an admin", Code.FailedPrecondition);
-    expect(blockRefusal({ sheetUp: false, authorName: "Dev", err })).toEqual({
-      where: "screen",
-      text: "Couldn't block Dev",
-    });
+  it("reads Sending… whichever way the box is", () => {
+    expect(sendLabel(false, true)).toBe("Sending…");
+    expect(sendLabel(true, true)).toBe("Sending…");
   });
 });

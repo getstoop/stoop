@@ -993,28 +993,32 @@ import a screen; the screens themselves live in `src/screens`, so
   out, and an answer after the sheet has gone is said over the
   composer. A moderator's Delete message closes any open report on it,
   on the server.
-- Sent, the report sheet stays and its form gives way to a "Report
-  sent" step (`ReportSentStep.tsx`), from the message menu, the poll
-  menu and a thread alike: a check beside "Report sent", the line
-  saying the space's admins will look at it and that the author is not
-  told, then "Block <author> too?" with what a block does and where
-  mobile undoes one (Blocked people on the You tab), in web's words
-  but for that last sentence (`core/reports`). The keyboard goes, the
-  step is announced, and the reasons and the note are gone with the
-  form. "Block <author>" asks the server at once, with no second
-  question, and then tells what a block from the profile tells (the
-  held block list, the Messages tab, the badges, the activity feed)
-  before the sheet goes; while it is out it reads "Blocking…" and
-  takes no second press. A refusal is one line over the buttons and
-  the step stays. Done, the scrim, Android's back and a drag down just
-  close, while the block is out too: a block that then goes through is
-  still told, and one refused is said over the composer ("Couldn't
-  block <author>"). There is no step, and the sheet goes with "Report
-  sent" over the composer as before, where there is nobody to offer
-  (`reportSent.ts`, `core/reports` `reportOffersBlock`: the author is
-  blocked already, their account is deleted, or the message has none)
-  or the report's answer lands after the sheet has gone; a block list
-  not loaded yet counts as nobody blocked.
+- Below the note, above the line saying who will see the report, the sheet
+  has a checkbox row, "Also block <author>", off until ticked
+  (`AlsoBlockRow.tsx`, test ID `report-also-block`). Unticked it is one
+  quiet row set apart from the form, a dashed border, an empty mark and a
+  block icon, with no explanation on screen (a screen reader gets a
+  hint). Ticked it turns solid and danger-coloured and says inside it what
+  a block does and where mobile undoes one (Blocked people on the You
+  tab), in web's words but for that last sentence (`core/reports`), the
+  fields scrolling so the whole row is in view; Send report turns the
+  danger colour and reads "Send report and block" (`reportSent.ts`
+  `sendLabel`; mobile's own wording). It is not there where
+  there is nobody to block (`reportSent.ts` `alsoBlockShown`, `core/reports`
+  `reportOffersBlock`: the author is blocked already, their account is
+  deleted, or the message has none); a block list not loaded yet counts as
+  nobody blocked. Send report sends the report first, and only once the
+  server has it, with the box ticked, asks for the block, then tells what a
+  block from the profile tells (the held block list, the Messages tab, the
+  badges, the activity feed). It reads "Sending…" through both requests and
+  takes no second press. The sheet then goes and the composer says "Report
+  sent", with "<author> is blocked." or "Couldn't block <author>." after
+  it when the box was ticked; a refused block leaves the report sent and
+  the sheet gone. A refused report blocks nobody and leaves the sheet as
+  filled in, tick included. The notice is also announced to screen
+  readers (`announceForAccessibility`), and the box stays put while the
+  sheet reads "Sending…". The sheet's fields scroll where the box and a
+  large text size leave them no room, over Send report and Cancel.
 - Report on a person's profile (the menu's flag above Block; the server's
   admins see it, not a space's moderators) puts the same sheet in the
   menu's place, under the menu's own scrim, as the message menu does
@@ -1029,13 +1033,15 @@ import a screen; the screens themselves live in `src/screens`, so
   (`api/reports.ts` `reportUser`); a repeat succeeds silently. The
   hourly limit and a person no longer there are said in web's words
   (`reportRefusal.ts` `userReportFailure`), anything else as the
-  message report's refusals. Sent, the "Report sent" step offers "Block
-  <name> too?" as above, and "Block <name>" does what Block on the
-  profile does (`useProfileActions` `blockNow`), leaving the
-  conversation under it too. No offer for a person blocked already:
-  the sheet goes and the profile shows "Report sent" for a few seconds
-  (`ProfileNotice.tsx`), as it does for a report or a block refused
-  after the sheet has gone.
+  message report's refusals. The same "Also block <name>" box is in it
+  (test ID `user-report-also-block`), and its block does what Block on the
+  profile does (`useProfileActions` `blockNow`), leaving the conversation
+  under it too, but 1.8 seconds late (`linger`) so the profile's
+  notice, "Report sent. <name> is blocked.", is read before the screens
+  go, its actions held busy meanwhile and the exit cancelled by an
+  Unblock or by leaving; the profile (`ProfileNotice.tsx`) says "Report sent" the same way
+  when the box is off or absent, and a report or block refused after the
+  sheet has gone.
 
 ### Reports
 

@@ -31,7 +31,7 @@ export default function ProfileMenu({
         profile: PublicProfile;
         name: string;
         block: (person: ReportedPerson) => Promise<void>;
-        onSent: () => void;
+        onSent: (text: string) => void;
         onLateFailure: (text: string) => void;
       }
     | undefined;

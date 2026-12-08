@@ -1,43 +1,31 @@
-import { reportOffersBlock } from "@stoop/core/reports";
+import { reportOffersBlock, reportSentBlocked, reportSentBlockFailed } from "@stoop/core/reports";
 import type { MessageAuthor } from "@stoop/gen/stoop/chat/v1/message_pb";
-import { errorText } from "../../api/errors";
 
-// What the report sheet does once its report is in, and with the answer
-// to the block it then offers (ReportSheet, ReportSentStep).
+// What the report sheet decides around its "Also block" checkbox
+// (ReportSheet, AlsoBlockRow).
 
-// A report the server has taken: the sheet becomes its "Report sent"
-// step, offering a block of the message's author, only while it is
-// still up and there is someone to block (core/reports
+// Whether the sheet has the checkbox at all (core/reports
 // reportOffersBlock: a known account that still exists and is not
-// blocked already; a block list not loaded yet counts as none).
-// Otherwise the sheet goes, if it has not already, and the screen says
-// "Report sent".
-export function afterReportSent({
-  sheetUp,
-  author,
-  blocked,
-}: {
-  // The sheet is mounted and not on its way out.
-  sheetUp: boolean;
-  author: Pick<MessageAuthor, "id" | "deleted"> | undefined;
-  blocked: readonly { id: string }[] | undefined;
-}): "offer" | "notice" {
-  return sheetUp && reportOffersBlock(author, blocked) ? "offer" : "notice";
+// blocked already). A block list not loaded yet counts as nobody
+// blocked, so the box shows.
+export function alsoBlockShown(
+  person: Pick<MessageAuthor, "id" | "deleted"> | undefined,
+  blocked: ReadonlySet<string> | undefined,
+): boolean {
+  return reportOffersBlock(person, blocked ? Array.from(blocked, (id) => ({ id })) : undefined);
 }
 
-// A refused block: said in the step, over its buttons, in the server's
-// words (or the runtime's, for one that never answered) while the sheet
-// is up; once it has gone, the screen's to say, by name.
-export function blockRefusal({
-  sheetUp,
-  authorName,
-  err,
-}: {
-  sheetUp: boolean;
-  authorName: string;
-  err: unknown;
-}): { where: "step" | "screen"; text: string } {
-  const title = `Couldn't block ${authorName}`;
-  if (!sheetUp) return { where: "screen", text: title };
-  return { where: "step", text: errorText(err).trim() || title };
+// What the screen says once the report is in: "Report sent", and after
+// it what became of the block the box asked for, if it did.
+export function reportSentNotice(name: string, block: "none" | "blocked" | "failed"): string {
+  if (block === "blocked") return `Report sent. ${reportSentBlocked(name)}`;
+  if (block === "failed") return `Report sent. ${reportSentBlockFailed(name)}`;
+  return "Report sent";
+}
+
+// What Send report reads: "Sending…" while either request is out,
+// "Send report and block" with the box ticked.
+export function sendLabel(ticked: boolean, sending: boolean): string {
+  if (sending) return "Sending…";
+  return ticked ? "Send report and block" : "Send report";
 }

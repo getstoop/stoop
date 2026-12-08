@@ -2155,8 +2155,7 @@ dismiss the report. The code is `internal/chat/reports.go`,
 Built: the server side; on web, reporting a message with an "Also block"
 checkbox in the form, the Reports queue
 in Space settings and the Activity row; on mobile, reporting a message
-with the same offer of a block once it is sent (moving to the
-same checkbox in the form),
+with the same checkbox in the form,
 the Reports screen of a space's open cases (reached from a Reports row
 at the head of the space's channels), the Activity row, the in-app
 banner and the push ([mobile/README.md](../../mobile/README.md#reports)).
@@ -2182,8 +2181,8 @@ Closed cases are shown on web alone.
   report against a delete of the message: it lands before the delete or
   finds the message gone. Ten reports an hour per person
   (`internal/ratelimit`), then `ResourceExhausted`.
-- **A block asked for with a report.** On web, both report forms have
-  an "Also block {name}" checkbox, off by default
+- **A block asked for with a report.** On web and mobile, both report
+  forms have an "Also block {name}" checkbox, off by default
   ([web.md](web.md) → Reporting a message). Send report sends the
   report first and blocks only after it succeeds. It is the client's
   ordinary `BlockUser`, asked for by the reporter: the server ties nothing
