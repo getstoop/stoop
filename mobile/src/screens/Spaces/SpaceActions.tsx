@@ -8,7 +8,7 @@ import { errorText } from "../../api/errors";
 import { sessionToken } from "../../api/servers";
 import { spaceLink } from "../../api/shareLinks";
 import { setSpaceMuted } from "../../api/spaces";
-import { BellIcon, CheckIcon, FlagIcon, LinkIcon, MutedIcon, PersonAddIcon } from "../../components/Icons";
+import { BellIcon, CheckIcon, EventIcon, FlagIcon, LinkIcon, MutedIcon, PersonAddIcon } from "../../components/Icons";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import { reportsLabel, type SpaceAction, spaceActions } from "./spaceActionRules";
@@ -18,18 +18,19 @@ const COPIED_MS = 900;
 
 // The row of equal buttons under the space's name, as web's in the
 // space's sidebar header (web's SpaceActions): Invite people, Copy
-// link, Mute space and Reports, each shown to those permitted it
+// link, Mute space, Events and Reports, each shown to those permitted it
 // (./spaceActionRules.ts). Copy link shows a green check for a moment.
 // Mute is a toggle, tinted danger while the space is muted: the mute is
 // the rail's list's (`space.muted`), so the button changes once the
 // server has answered and that list has reloaded, and a refusal is
-// said. Reports opens the space's open reports (screens/Reports), how
+// said. Events opens the space's events (screens/Events). Reports opens the space's open reports (screens/Reports), how
 // many on its corner, the count the rail's list's too. Invite people
 // does nothing yet: mobile has no way to make an invite.
 export default function SpaceActions({
   server,
   space,
   onReloadSpaces,
+  onEvents,
   onReports,
   say,
 }: {
@@ -37,6 +38,7 @@ export default function SpaceActions({
   // The space as the rail's list has it.
   space: Space;
   onReloadSpaces: () => Promise<void>;
+  onEvents: () => void;
   onReports: () => void;
   // Says a refusal (the pane's, which waits for a sheet to go).
   say: (title: string, body?: string) => void;
@@ -127,6 +129,18 @@ export default function SpaceActions({
         ) : (
           <BellIcon color={theme.textMuted} size={20} />
         )}
+      </Pressable>
+    ),
+    events: (
+      <Pressable
+        key="events"
+        accessibilityRole="button"
+        accessibilityLabel="Events"
+        testID="space-events"
+        onPress={onEvents}
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      >
+        <EventIcon color={theme.textMuted} size={20} />
       </Pressable>
     ),
     reports: (

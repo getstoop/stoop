@@ -172,8 +172,9 @@ import a screen; the screens themselves live in `src/screens`, so
   people for those who may make invites (it does nothing yet: mobile
   has no way to make one), Copy link (the space's link, a green check
   for a moment), Mute space (a toggle, tinted danger while muted;
-  `SetSpaceMuted`, shown once the rail's list has reloaded) and, for a
-  moderator, Reports. Picking a space on the
+  `SetSpaceMuted`, shown once the rail's list has reloaded), Events
+  (everyone's: the space's Events screen, described after the event
+  card below) and, for a moderator, Reports. Picking a space on the
   rail changes the pane; nothing is pushed, and no route names the
   space. The selection is the space last picked on that server
   (`useSelectedSpace.ts`), remembered across restarts and switches of
@@ -2016,6 +2017,52 @@ conversations, channels or alerts lists stale, and a pin's row and a
 search result show the card as its preview line, "Event: " and the
 title, after the same calendar with a tick.
 
+A space's events are listed on its Events screen
+(`s/[id]/space/[spaceId]/events`, `src/screens/Events`), web's Events
+page as a screen pushed over the tabs, opened by the Events button (the
+calendar with a tick) in the row under the space's name on the Spaces
+tab, which everyone in the space has, between Mute space and Reports.
+Its floating header's pill says "Events" over the space's name. The
+screen loads the space, its channels, `ListEvents` and who the reader
+is (`GetMe`, for the ticks) together (`api/events.ts`
+`loadSpaceEvents`: the cards of events happening now or to come, not
+cancelled, in the channels the reader can read, earliest first, at most
+a hundred). The space's channels are asked for here
+rather than taken from the Spaces tab, which holds them only while its
+pane is in sight and keeps them current only then. The cards are put in
+Happening now, This week (starting within the next seven days) and
+Later by the minute clock (`core/eventList` `eventGroups`, web's Events
+page's rules, as are the row's tile and time), so an
+event moves up and leaves the list as the minute turns; past events are
+never listed. A row (`EventListRow.tsx`) is a card as an Activity row
+is: a date tile with the start's weekday and day (green while it is
+happening), the title, the time in the device's zone ("Started 6:30
+PM · ends 7:30 PM" while it is on, only the times this week, the day
+too later on, the tile having no month; never cut short), the place
+(beside the time while both fit, under it otherwise) as the event's
+card words it (a
+voice room by name, "A private room" for one the reader can't see or
+while the space's voice is off, an in-person place, a link without its
+scheme; nothing once its room was deleted), the channel (a lock for a
+private one) and how many are going, and a tick in the accent when the
+reader is going. A press opens the channel at the card, ringed, as a
+report's View in channel does; rows have no actions of their own, every
+one is on the card. A row happening now in a room the reader can join
+has a Join button that pushes the room, as the card's Join does (a live
+link has no shortcut: the card's Open link is a press away). Under the
+list, and on its own after "No upcoming events." when there are none, a
+note says the list holds events from public channels and the private
+ones the reader is in, and that one is added from a channel's plus
+button. The list is asked for again on a pull and, a moment after a
+burst, on a card posted, answered, edited, cancelled or deleted in the
+space, the space or its channels changed, a member removed and Ready
+(`eventListRules.ts` `eventsStaleAfter`, `useEvents.ts`); one owed while
+a channel opened from it covered the screen is asked once on coming
+back. A server saved before the minimum rose answers Unimplemented and
+the screen says "This server needs an update first."; the sign-in
+ended, the space no longer the reader's and the server out of reach
+are said in the list's place.
+
 A reminder ([messaging.md](../docs/architecture/messaging.md#reminders))
 is set from Reminder in the attach sheet, under Find a time, or `/remind` in
 the composer (above), which opens `ReminderForm.tsx`, a sheet drawn as
@@ -3548,6 +3595,10 @@ to open at a message), the Pinned messages screen's `pinRules.ts`
 (why its list failed, what is held after an answer, which state shows,
 which events ask for the list again, when a row's words are cut, a
 row's label),
+the Events screen's `eventListRules.ts` (why its list failed, a server
+without events among them, the groups laid out as headings and rows,
+the going count, which events ask for the list again; the groups, tile
+and row time are `core/eventList`'s, tested there),
 the Members screen's `memberRules.ts` (what is held after an answer,
 which state shows, which events ask for the list again and that
 presence never does, the roster held while the socket has none, the
