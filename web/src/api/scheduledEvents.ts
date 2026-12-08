@@ -13,6 +13,7 @@ import { notice } from "../stores/dialogs";
 import { holdRow, isLive, jumpToLatest } from "./channelLog";
 import { chatClient } from "./clients";
 import { errorText } from "./errors";
+import { refetchMatching } from "./stale";
 
 // An event's writes (docs/architecture/messaging.md → Events), the way a
 // poll's are (api/polls.ts): nothing is applied before the server
@@ -136,5 +137,7 @@ export function useEvents(spaceId: string) {
 
 export function invalidateEvents(queryClient: QueryClient, spaceId: string) {
   if (!spaceId) return;
-  queryClient.invalidateQueries({ queryKey: eventsKey(spaceId) });
+  // A first load still in flight may have read the server before this
+  // change: refetchMatching fetches again once it lands.
+  void refetchMatching(queryClient, eventsKey(spaceId));
 }

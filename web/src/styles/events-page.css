@@ -128,6 +128,14 @@
   overflow-wrap: anywhere;
 }
 
+/* A long channel name wraps as the row's other words do, rather than
+   keeping to one line as it does in the sidebar. */
+.events-page-fact .channel-name-text {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .events-page-fact > svg {
   flex: none;
   width: 14px;
