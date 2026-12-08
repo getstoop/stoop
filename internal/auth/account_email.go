@@ -179,6 +179,11 @@ func (s *Service) RequestEmailChange(ctx context.Context, req *connect.Request[a
 	if err != nil {
 		return nil, err
 	}
+	// Before the limit, so a refusal for an old sign-in costs no email.
+	// What runs ahead says nothing about any account.
+	if err := s.requireRecentSignIn(ctx, sessionID(ctx), "change your email address"); err != nil {
+		return nil, err
+	}
 	userID := authctx.UserID(ctx)
 	if err := s.allowEmailSend(ctx, userID); err != nil {
 		return nil, err
@@ -186,9 +191,6 @@ func (s *Service) RequestEmailChange(ctx context.Context, req *connect.Request[a
 	user, err := s.q.GetUserByID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("look up user: %w", err)
-	}
-	if err := s.requireRecentSignIn(ctx, sessionID(ctx), "change your email address"); err != nil {
-		return nil, err
 	}
 	if user.Email != nil && strings.EqualFold(*user.Email, address) {
 		return connect.NewResponse(&authv1.RequestEmailChangeResponse{Email: myEmail(user)}), nil
