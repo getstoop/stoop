@@ -94,6 +94,10 @@ export function sendClientEvent(
 // and holds a new session (stillSignedIn).
 const CLOSE_CREDENTIAL_REVOKED = 4001;
 
+// The gateway's close code when this server now holds the account at its
+// email step (realtime.StatusEmailRequired).
+const CLOSE_EMAIL_REQUIRED = 4002;
+
 // After that close: is this browser still signed in, on a newer session?
 // Asked of the server directly rather than through the me query, and a
 // few times a moment apart, because the replacement is announced before
@@ -175,10 +179,11 @@ export function startRealtime(queryClient: QueryClient): () => void {
         return;
       }
       if (stopped) return;
-      // A live socket dropped: ask who we are again, once per drop. The
-      // gateway closes the socket of an account this server now holds at
-      // its email step, and GetMe's emailRequired brings that step up.
-      if (attempts === 0) {
+      // Held at the email step: ask who we are again, and GetMe's
+      // emailRequired brings the step up, which stops this. A held
+      // handshake is refused before it opens, which a browser reports as
+      // an ordinary failure; the next refused call catches that case.
+      if (e.code === CLOSE_EMAIL_REQUIRED) {
         void queryClient.invalidateQueries(
           { queryKey: ["me"] },
           { cancelRefetch: false },

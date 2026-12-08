@@ -46,7 +46,7 @@ class FakeSocket {
   readyState = 0;
   onopen: (() => void) | null = null;
   onmessage: ((event: { data: ArrayBuffer }) => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((event: { code: number }) => void) | null = null;
   constructor() {
     FakeSocket.last = this;
   }
@@ -297,5 +297,28 @@ describe("the time zone report", () => {
     expect(zoneReport.opened).toHaveBeenCalledTimes(1);
     stop();
     expect(zoneReport.stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a closed socket", () => {
+  const meAsked = (code: number) => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const stop = startRealtime(queryClient);
+    FakeSocket.last?.onopen?.();
+    FakeSocket.last?.onclose?.({ code });
+    stop();
+    return invalidate.mock.calls.some(
+      ([filters]) => filters?.queryKey?.[0] === "me",
+    );
+  };
+
+  it("asks who we are again when held at the email step", () => {
+    expect(meAsked(4002)).toBe(true);
+  });
+
+  it("does not on an ordinary drop", () => {
+    expect(meAsked(1006)).toBe(false);
   });
 });
