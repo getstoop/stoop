@@ -1,14 +1,19 @@
 import { reasonLabel } from "@stoop/core/reports";
-import type { MessageReportFiling } from "@stoop/gen/stoop/chat/v1/report_pb";
+import type { MessageAuthor } from "@stoop/gen/stoop/chat/v1/message_pb";
+import type { ReportReason } from "@stoop/gen/stoop/chat/v1/report_pb";
 import { StyleSheet, Text, View } from "react-native";
 import Badge from "../../components/Badge";
 import { type Theme, tokens, useTheme } from "../../theme";
 
-// Who reported a message and why, oldest first, as web's ReportFilings:
-// each reporter's name, their reason as a badge and their note. A case
-// whose reporters all deleted their accounts has no filings left and
-// says so.
-export default function ReportFilings({ filings }: { filings: MessageReportFiling[] }) {
+// A filing of a message's case or a person's (UserReports), which carry
+// the same fields.
+export type Filing = { reporter?: MessageAuthor; reason: ReportReason; note: string };
+
+// Who reported a message or a person and why, oldest first, as web's
+// ReportFilings: each reporter's name, their reason as a badge and their
+// note. A case whose reporters all deleted their accounts has no filings
+// left and says so.
+export default function ReportFilings({ filings }: { filings: readonly Filing[] }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
   if (filings.length === 0) {

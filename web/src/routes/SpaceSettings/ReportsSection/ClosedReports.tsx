@@ -1,13 +1,13 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useMemo } from "react";
 import { DataTable, type TableColumn } from "../../../components/DataTable";
+import { ReportFilings } from "../../../components/ReportFilings";
 import { dateAndTime, shortDateTime } from "../../../core/dates";
 import { reportCopyGone, reportPreview } from "../../../core/reports";
 import {
   type MessageReport,
   MessageReportStatus,
 } from "../../../gen/stoop/chat/v1/report_pb";
-import { ReportFilings } from "./ReportFilings";
 
 const personName = (person: MessageReport["author"]) =>
   person?.displayName || person?.username || "";

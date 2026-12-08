@@ -165,6 +165,31 @@
       "fixture": "payload-report.json",
       "settings": { "showText": false, "serverName": "Elm Street", "manyServers": false, "manySpaces": false },
       "expect": { "title": "Someone reported a message", "subtitle": "", "body": "The Stoop" }
+    },
+    {
+      "name": "a person report says who reported a person and names the server, never the person",
+      "fixture": "payload-user-report.json",
+      "settings": { "showText": true, "serverName": "Elm Street", "manyServers": false, "manySpaces": false },
+      "expect": { "title": "Bea Marsh reported a person", "subtitle": "", "body": "Elm Street" }
+    },
+    {
+      "name": "a person report names the server once, with several servers and spaces",
+      "fixture": "payload-user-report.json",
+      "settings": { "showText": true, "serverName": "Elm Street", "manyServers": true, "manySpaces": true },
+      "expect": { "title": "Bea Marsh reported a person", "subtitle": "", "body": "Elm Street" }
+    },
+    {
+      "name": "a person report never says a preview, even with one",
+      "fixture": "payload-user-report.json",
+      "change": { "preview": "Dev Okafor" },
+      "settings": { "showText": true, "serverName": "Elm Street", "manyServers": false, "manySpaces": false },
+      "expect": { "title": "Bea Marsh reported a person", "subtitle": "", "body": "Elm Street" }
+    },
+    {
+      "name": "text hidden: a person report names nobody, and still the server",
+      "fixture": "payload-user-report.json",
+      "settings": { "showText": false, "serverName": "Elm Street", "manyServers": false, "manySpaces": false },
+      "expect": { "title": "Someone reported a person", "subtitle": "", "body": "Elm Street" }
     }
   ]
 }

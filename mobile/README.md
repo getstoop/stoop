@@ -1275,8 +1275,9 @@ cases are web's alone.
   card of an opened message, Activity and notifications are as before.
 - Blocked people (`s/[id]/blocked-people`, `src/screens/BlockedPeople`)
   is pushed from the You tab, whose section named for the current
-  server, between Servers and This phone, has the one row: "Blocked
-  people", with the count once anyone is blocked and nothing before the
+  server, between Servers and This phone, has the row "Blocked
+  people" (under Reports, for a server admin: Reports for server
+  admins, below), with the count once anyone is blocked and nothing before the
   list has loaded or for none. Under the floating header (the title
   over the server's name), one muted line says what a block does
   ("Their messages in channels are hidden from you, there are no direct
@@ -1565,6 +1566,48 @@ cases are web's alone.
   it puts light or dark on every navigation bar from that, whatever the
   system was told, and paints its colours behind a screen still arriving.
 
+### Reports for server admins
+
+A server admin (`GetMe`'s `role` is `InstanceRole.ADMIN`) reviews the
+people members reported on the server's Reports screen
+(`s/[id]/user-reports`, `src/screens/UserReports`), web's server
+settings → Reports, Open. Closed cases and undo are web's alone.
+Filing a report from a profile is not part of this screen.
+
+- The way in is a Reports row on the You tab, first in the section
+  named for the current server, above Blocked people, shown to a server
+  admin always, even with nothing open. Its count is the open list's
+  length (the server keeps no count) in the pill a server's count has,
+  nothing at zero. A person report's Activity row (the flag on the
+  reporter's avatar, "reported a person · {server} · Reports", no
+  preview, never the person) and its notification open the same screen.
+- The list is `ListUserReports` (`api/userReports.ts`, open cases, at
+  most a hundred: a full page says "Showing the latest 100."). The You
+  row and the screen each hold their own (`useUserReports.ts`), asked
+  for when they come to the front, and, while in front, on
+  UserReportsChanged and Ready (`userReportRules.ts`
+  `userReportsStaleAfter`); the screen also on a pull and after each
+  action. The title's pill says "Reports" over the server's name and
+  how many are open.
+- One card per case (`UserReportCard.tsx`), newest first: the person
+  (avatar, name, an owner or admin badge, a deactivated badge, handle
+  and "Member since"), which opens their profile; each reporter with
+  the reason as a badge and the note (the space screen's
+  `ReportFilings.tsx`), or "Whoever reported this has since deleted
+  their account."; then, when any count is above zero, one muted line
+  of the last 90 days (`earlierReportsLine`: earlier cases by outcome,
+  their reported messages by where each stands, always "their").
+- Dismiss closes the case with no question. Deactivate account asks in
+  the system's alert ("Deactivate @name?"), then `ResolveUserReport`
+  deactivates the account and closes the case on the server; a notice
+  at the foot says "@name is deactivated. The report is closed." A
+  refusal (the last active admin) is the server's sentence on the card,
+  and the case stays open. The owner's card, and an account deactivated
+  already, offer Dismiss alone; the owner's says "The owner's account
+  can't be deactivated." The empty list, an ended sign-in, the reports
+  not the reader's (`PermissionDenied`, `NotFound`) and the server out
+  of reach read as on the space's Reports screen.
+
 ## Realtime
 
 While the app is in the foreground it holds the realtime socket
@@ -1613,7 +1656,9 @@ moves where it could have read something held (`core/activity`
 `readMayClearActivity`) or a mute or a deletion makes it stale, or a
 space's reports, or the reader's role or membership in one, changed
 (ReportsChanged: a report's item is refreshed and deleted with no event
-of its own). The
+of its own), or the server's reports about people changed
+(UserReportsChanged, to a server admin, the same for a person report's
+item). The
 older pages the tab scrolls to are held beside it, and while the server
 counts more unread than the pages held show, the next older page is
 loaded without a scroll until New holds everything counted, up to ten
@@ -1939,7 +1984,12 @@ push (below), in a build with a relay set.
   report reads "Bea Marsh reported a message" with the space as its
   body, the server as its subtitle only when several are saved, and
   never the message's words; its data has the space and no channel or
-  message, and a tap opens that space's Reports (`open.ts`).
+  message, and a tap opens that space's Reports (`open.ts`). A person
+  report, to a server admin, reads "Bea Marsh reported a person" with
+  the server as its body and no subtitle, never the person reported,
+  whatever the switch, to keep their name out of the system's store of
+  notifications; its data names no space, channel or message, and a tap
+  opens the server's Reports.
 - The names come from lists kept per session (`places.ts`), asked for
   when an item first needs them and once more for a channel made since;
   a notification waits two seconds for them at most, then goes out
@@ -2290,9 +2340,13 @@ Android, below). The points here are iOS's unless they say otherwise.
   ID, which is how the extension knows which server a push is for.
 - The kinds a server is told are the Notifications screen's switches
   (`record.ts` `wantedKinds`): mentions and replies, direct messages,
-  thread replies, and reports, which have no switch of their own and
-  follow the server's (only a space's moderators get one; the server
-  pushes a report only to a subscription that lists it); none while
+  thread replies, and both kinds of report, which have no switch of
+  their own and follow the server's (only a space's moderators get a
+  message report, only server admins a person report; the server
+  pushes a report only to a subscription that lists its kind). A
+  subscription saved with other kinds (one from before person reports)
+  is told the new list on the next check, since the kinds no longer
+  match the record's (`subscriber.ts`); none while
   that server's switch is off, which keeps the subscription and has the
   server send nothing. Nothing is
   sent until the saved switches have been read.

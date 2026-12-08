@@ -5,6 +5,7 @@ import XCTest
 final class PushPayloadTests: XCTestCase {
   private let fixtures = [
     "payload-mention.json", "payload-dm.json", "payload-thread-reply.json", "payload-cut.json", "payload-report.json",
+    "payload-user-report.json",
   ]
 
   // A fixture with fields replaced, or removed by NSNull.
@@ -64,6 +65,22 @@ final class PushPayloadTests: XCTestCase {
       ] as NSDictionary)
     // A tap opens its space's Reports, so it can't do without the space.
     XCTAssertNil(PushPayload(json: try changed("payload-report.json", ["spaceId": ""])))
+  }
+
+  func testReadsAPersonReportThatNamesNothing() throws {
+    let report = try XCTUnwrap(PushPayload(json: Repo.fixture("payload-user-report.json")))
+    XCTAssertEqual(report.kind, 6)
+    XCTAssertEqual(
+      report.data as NSDictionary,
+      [
+        "serverId": "k3x9pq",
+        "itemId": "0193a5b2-7c1e-7000-8000-000000000006",
+        "kind": 6,
+        "spaceId": "",
+        "channelId": "",
+        "threadRootId": "",
+        "messageId": "",
+      ])
   }
 
   func testRefusesAVersionItDoesNotKnow() throws {

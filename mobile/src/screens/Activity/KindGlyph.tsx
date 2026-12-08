@@ -24,7 +24,7 @@ export default function KindGlyph({ kind, unread, ring }: { kind: ActivityKind; 
         <MailGlyph color={color} />
       ) : kind === ActivityKind.THREAD_REPLY ? (
         <BubbleGlyph color={color} />
-      ) : kind === ActivityKind.REPORT ? (
+      ) : kind === ActivityKind.REPORT || kind === ActivityKind.USER_REPORT ? (
         <FlagGlyph color={color} />
       ) : (
         <Text style={[styles.at, { color }]}>@</Text>

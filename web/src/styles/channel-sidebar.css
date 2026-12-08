@@ -157,6 +157,10 @@
   background: var(--warn);
 }
 
+.pill-dot.danger {
+  background: var(--danger);
+}
+
 .channel-hash {
   /* off-scale: the glyph sits back from the channel name */
   opacity: 0.7;

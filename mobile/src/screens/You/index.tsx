@@ -1,3 +1,4 @@
+import { InstanceRole } from "@stoop/gen/stoop/auth/v1/auth_pb";
 import { useIsFocused, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -18,13 +19,16 @@ import { useServerEvents } from "../../realtime/RealtimeProvider";
 import { type SavedServer, useServers } from "../../servers";
 import { useWaiting } from "../../servers/useWaiting";
 import { type Theme, themeList, useTheme, useThemeName } from "../../theme";
+import { userReportsRoute } from "../Channel/routes";
+import { useUserReports } from "../UserReports/useUserReports";
 import Identity from "./Identity";
 import ServersSection from "./ServersSection";
 import SettingRow from "./SettingRow";
 import SignOutButton from "./SignOutButton";
 
 // The You tab: who you are on the current server, every server on this
-// phone, the people blocked on the current one, what is set on the
+// phone, the reports about people for a server admin, the people
+// blocked on the current one, what is set on the
 // phone, and signing out. Loaded on opening, on a pull,
 // on coming back to it or the app, and a moment after the socket says this
 // account's username or avatar changed (a server sends no event for its
@@ -99,6 +103,11 @@ export default function You({ server }: { server: SavedServer }) {
   // One change to this account arrives once per space it is in, so a
   // moment's quiet goes before one reload. Ready follows a reconnect.
   const meId = view.state === "ready" ? view.user.id : "";
+
+  // A server admin's way to the reports about people, always shown for
+  // one, with how many are open (screens/UserReports).
+  const admin = view.state === "ready" && view.user.role === InstanceRole.ADMIN;
+  const { load: userReports, refresh: refreshUserReports } = useUserReports(server, admin, focused);
   useServerEvents(server.id, (event) => {
     // Costs no load, so it doesn't wait to be on screen.
     if (event.payload.case === "credentialRevoked") {
@@ -118,6 +127,7 @@ export default function You({ server }: { server: SavedServer }) {
     setRefreshing(true);
     // The spinner is this tab's own: one unreachable server mustn't hold it.
     refreshWaiting();
+    if (admin) void refreshUserReports();
     await refresh();
     setRefreshing(false);
   };
@@ -165,10 +175,20 @@ export default function You({ server }: { server: SavedServer }) {
         <ServersSection current={server} waiting={waiting} />
         {/* What is set on the current server alone, under its name. */}
         <Section title={server.name}>
+          {admin && (
+            <SettingRow
+              label="Reports"
+              // The open cases about people, in a pill; nothing for none.
+              count={userReports.state === "ready" ? userReports.reports.length : 0}
+              testID="user-reports-row"
+              onPress={() => pushOnce(() => router.push(userReportsRoute(server.id)))}
+            />
+          )}
           <SettingRow
             label="Blocked people"
             // The count once anyone is; nothing for none, or not yet known.
             value={blockedCount > 0 ? String(blockedCount) : ""}
+            divided={admin}
             testID="blocked-people-row"
             onPress={() =>
               pushOnce(() => router.push({ pathname: "/s/[id]/blocked-people", params: { id: server.id } }))

@@ -669,6 +669,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // report refreshes an admin's activity item and a closed case
       // deletes it, neither with an event of its own.
       refetchMatching(queryClient, ["activity"]);
+      refetchMatching(queryClient, ["user-reports"]);
       break;
     case "spaceDeleted": {
       const id = payload.value.spaceId;

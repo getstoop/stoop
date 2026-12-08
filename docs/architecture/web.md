@@ -127,7 +127,7 @@ every host, with no buttons.
 /confirm-email   ?token=<t>     public, an email's confirmation link
 └── app (AppShell — auth guard)
     /                           home
-    /admin           ?tab=accounts|spaces|hosting|login|storage|integrations
+    /admin           ?tab=accounts|reports|spaces|hosting|login|storage|integrations
     /activity
     /profile         ?tab=appearance|notifications|voice|muted|security|terms  ?edit=true
     /join/$code      ?space=<name>
@@ -1102,9 +1102,11 @@ above the actions. On the
   (`components/ReportSentModal.tsx`, its own `<Modal>` so focus lands in it and
   the form cannot be reached or sent again): "Report sent", that the
   admins will look at it and the author is not told. Below the note the
-  form has an "Also block {name}" checkbox (`ReportAlsoBlock`, a kit
-  toggle row with the block's effect as its helper line, in
-  `core/reports.ts`'s words), off by default and not rendered for an
+  form has an "Also block {name}" checkbox (`ReportAlsoBlock`): a quiet
+  dashed row with the block icon; ticked, it turns danger-coloured, says
+  what a block does (`core/reports.ts`'s words) inside the row, and the
+  send button becomes the danger variant reading "Send report and
+  block" (`sendReportLabel`). It is off by default and not rendered for an
   author blocked already, a deleted account or a row with no author
   (`reportOffersBlock`). Send report sends the report first; only once
   it is in, and only if the box is ticked, does it block (`blockQuietly`,
@@ -1134,6 +1136,25 @@ above the actions. On the
   The hourly limit and a person gone meanwhile have their own words
   (`userReportRefusal`); the admins' queue is in the server admin's
   Reports tab.
+- **Reports about people** (`routes/Admin/UserReportsSection/`,
+  `styles/reports.css`): Server admin → Reports, after Accounts, for
+  those with `instance.users.manage`. The server sends no count, so one
+  query for the open list (`api/userReports.ts`, limit 100) serves the
+  rail's danger dot on Server admin (one dot: danger wins over the
+  outdated-server warn dot, whose words stay in the label), the count
+  on the tab (the space Reports tab's `.channel-badge`) and the queue
+  itself; `userReportsChanged` refetches everything under
+  `["user-reports"]` (`api/ws.ts`). Open cases are cards (the space
+  queue's `components/ReportFilings` shared, plus an "Earlier reports" block
+  worded from the case's counts in `core/userReportQueue.ts`) to
+  Dismiss, or Deactivate account after a confirm; the owner and an
+  account already deactivated get no Deactivate, and a refusal (the
+  last active admin, or another admin closing it at that moment) is a
+  line on the card. Closed cases are a `DataTable`, in the order the
+  server sends them: by closing time, newest first; a deactivated person who is still deactivated can be
+  reactivated from the opened row through `setUserActive`, the call
+  Accounts makes. Every action refetches both report lists and
+  `["instance-users"]`.
 - **Transient notices** (`components/TransientNotice.tsx`,
   `styles/transient-notice.css`): a line over the bottom of a view that
   goes away on its own, with at most one icon button. It stays while
