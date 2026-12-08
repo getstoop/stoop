@@ -2185,10 +2185,10 @@ cancelling it and listing a space's events, with the card read, pinned,
 searched, reported and deleted over the API, and the line and notices
 at its start; on web, the card, the form and `/event`
 ([web.md](web.md#the-message-list), Events). Not built yet: editing and
-cancelling on web, the Events page, reporting a card from web, and
-everything on mobile. Mobile shows the card and both lines as system lines
-(`systemLine`), and a build from before this shows "Update Stoop to see
-this message." Hiding a blocked person's card is shared core
+cancelling on web and mobile, the Events page, reporting a card from
+web, and creating an event on mobile. Both apps show the start and change
+lines as system lines (`systemLine`), and a build from before this shows
+"Update Stoop to see this message." Hiding a blocked person's card is shared core
 (`isByBlocked`), so mobile already shows their card as a blocked
 placeholder, as it does their messages.
 
