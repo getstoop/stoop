@@ -133,6 +133,10 @@ test("events: made three ways, answered, and live", async ({
   await expect(form).toBeVisible();
   await expect(title).toHaveValue("Street clean-up");
   await expect(
+    form.locator(".field-error"),
+    "a fresh form says nothing is wrong yet",
+  ).toHaveCount(0);
+  await expect(
     form.getByText("15/80"),
     "counted as the server does",
   ).toBeVisible();
@@ -210,6 +214,10 @@ test("events: made three ways, answered, and live", async ({
       form.getByRole("combobox", { name: "Voice room" }),
     ).toHaveValue(/.+/);
     await form.getByRole("button", { name: "Add an end time" }).click();
+    await expect(
+      form.locator(".field-error"),
+      "an end just added says nothing yet",
+    ).toHaveCount(0);
     await pickTomorrow(
       A,
       form.getByRole("button", { name: "Ends" }),
