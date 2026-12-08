@@ -438,8 +438,11 @@ import a screen; the screens themselves live in `src/screens`, so
   drawn as the message menu's is, with Photo library, Camera and Files,
   and under a rule Poll, Find a time and Reminder, in a channel's or a
   conversation's composer (never a thread's; nor where the reader can't
-  post, which has no composer). Each opens its form once the sheet has
-  gone (below).
+  post, which has no composer), with Event between Find a time and
+  Reminder in a space's text channel only (not a conversation, a voice
+  room's chat or a thread: the composer's `textChannel`, core/commands
+  `spaceTextChannel`). Each opens its form once the sheet has gone
+  (below).
   Each opens its system picker (`src/screens/Channel/pickers.ts`;
   `expo-image-picker` and `expo-document-picker`, native modules, so a
   build on the phone needs `make mobile-ios` again) once the sheet's
@@ -703,12 +706,13 @@ import a screen; the screens themselves live in `src/screens`, so
   as the mention list is (`useCommandQuery`, `CommandList.tsx`;
   [messaging.md](../docs/architecture/messaging.md#slash-commands)):
   touch only, no row chosen ahead, and shut while a @handle or #name is
-  typed. A tap on `/poll`, `/when` or `/remind`, or Send on one and its
-  words, sends nothing: the card goes down at once and, once the
-  keyboard has gone (`afterKeyboard.ts`), its form opens as from Poll,
-  Find a time or Reminder in the attach sheet, the poll's question
-  filled and the first option taking the caret, the time poll's question
-  filled, or the reminder's text filled (dropped instead if
+  typed. A tap on `/poll`, `/when`, `/event` (in a space's text channel
+  only) or `/remind`, or Send on one and its words, sends nothing: the
+  card goes down at once and, once the keyboard has gone
+  (`afterKeyboard.ts`), its form opens as from Poll, Find a time, Event
+  or Reminder in the attach sheet, the poll's question filled and the
+  first option taking the caret, the time poll's question filled, the
+  event's title filled, or the reminder's text filled (dropped instead if
   the reader has moved on meanwhile: Attach tapped, a menu, a sheet,
   the viewer or another screen opened). The words leave the field for
   good, and a send's old refusal with them, while files and a quote
@@ -1926,12 +1930,86 @@ opens `EventMenu.tsx`, the card over a sheet with Add to calendar (while
 it takes answers, opened once the sheet's modal has been dismissed:
 `Sheet` `afterDismissed`, since on iOS a system sheet presented while
 the modal is still going is torn down with it), Copy link, Pin message
-where the reader pins, Hide message on a blocked person's card they
-opened, Report message on someone else's, and Delete event for a
+where the reader pins, Edit event for its creator while it takes
+answers, Hide message on a blocked person's card they opened, Report
+message on someone else's, then under a rule Cancel event for its
+creator or a moderator while it takes answers, and Delete event for a
 moderator whatever its state, or its creator once it has ended or been
-cancelled, asking first; editing and cancelling are not on mobile yet.
+cancelled (`core/scheduledEvents` `eventPermissions`, shared with web).
+So the creator of an
+upcoming event sees Edit and Cancel and no Delete, which the server
+refuses them, and a moderator who is not the creator sees Cancel and
+Delete and no Edit. Cancel asks first ("The card stays, marked
+cancelled, and everyone going is told.") and sends `CancelEvent` (the
+channel engine's `cancelEvent`; the cancelled card is merged as a
+send's answer, the line saying so arrives as a message); Delete asks
+first too, and for an event still open says nobody is told and that
+cancelling tells people. A refusal of either is said over the composer.
 A screen reader reaches the menu from the title, one element with an
-Event actions action. An event by someone the reader blocked is a
+Event actions action.
+
+Event in the attach sheet, or `/event` in a space's text channel, opens
+`EventForm.tsx`, a sheet drawn as the poll's form: "Create an event"
+and Cancel, the title (the words after `/event`, or empty and taking
+the caret), when (`EventTimeFields.tsx`): Starts, a date and a time on
+the reminder's fields (`ReminderDateTime.tsx`, the system's pickers),
+from today to a year ahead and opening only when tapped, then "Add an
+end time", which shows Ends (from the start's day to seven days on,
+its date's picker opening at once) with Remove beside its label; on
+iOS one picker is open across the two, and a date picked with no time,
+or the other way round, says "Pick a date and a time." once its picker
+is closed. The end's pickers open on an hour after the start
+(`ReminderDateTime` `defaultAt`; the reminder's and a time poll's open
+on the next whole hour, as before), so its day is the start's. Then
+where (`EventPlaceFields.tsx`): Voice room, In person or Link as three
+segments of one control (`Segmented.tsx`, which the polls'
+one-or-several now draws with, unchanged; with three segments it keeps
+to one line, with tighter sides and no tick, so "Voice room" fits a
+375-point phone), and under it the one field
+for that kind: the voice room (`EventRoomPicker.tsx`, a field naming
+the room that opens the rooms as a list under it; the rooms are the
+space's voice rooms the header holds, through `core/eventForm`
+`eventRooms`: public rooms for a public channel, any the reader can see
+for a private one, none while the space's voice is off), the place as
+text after a map pin, or the link after a link mark, with the URL
+keyboard. Then Details (optional, a few lines), the line saying who
+will see the event (the whole space for a public channel, the
+channel's members for a private one), and Create event at the foot on
+the strip the poll's form has. The first room the event may use is
+chosen for the reader; with none, a new event starts on In person. The
+rules are web's, shared (`core/eventForm`): a problem is said under its
+field, at once for one typing can't mend (too long, a start gone by),
+otherwise once the field is left or the main button is pressed
+(`eventFormRules.ts`), so a link that is not one says "Enter a web
+address starting with http:// or https://." once the field is left.
+The button looks dimmed while anything is wrong; pressed then, it
+says every problem, scrolls to the first and sends nothing. The times
+are judged again every 15 seconds and as the button is pressed. It
+sends `CreateEvent` (`api/events.ts` `createEvent`, with no client
+deadline, as a poll's create has none, and the channel engine's
+`createEvent`, merged as a send's answer, the list following it as it
+follows a send). While it is out the button reads "Creating…" and the
+fields are locked; a refusal that names a field (`eventFieldOf`) is
+said under it, any other over the button, everything kept, and a
+server without the call says "This server needs an update first.".
+Cancel, posting from the channel it was opened in, and a refusal after
+the sheet has gone are as on the poll's form (`useEventForm.tsx`).
+
+Edit event opens the same form once the menu has gone, headed "Edit
+event" with Save, holding the event as it stands (`core/eventEdit`
+`eventFormOf`) and judged by `checkEventEdit`: a start left as it was
+is not judged again, and a changed end must leave the event not yet
+over. Once the event has started, its start's fields are shown but
+locked, with "It has started, so the start can't change." under them;
+taking the end away from a live event that would then already be over
+says so under Add an end time. An event whose voice room was deleted
+opens on Voice room with "No place set" chosen and first in the room
+list, and no room is chosen for the reader: a save keeps it placeless
+unless they pick a place (`placeless`, `eventUpdate` sends no place).
+It sends the whole event (`UpdateEvent`, `eventUpdate`; the card that
+comes back is merged as a send's answer, and a change line, when the
+time or place changed, arrives as a message); a save that changes
+nothing just closes (`sameEvent`). An event by someone the reader blocked is a
 placeholder as their poll is (`core/blocks`); its start and change
 lines stay system rows. An answer's `message_updated` does not mark the
 conversations, channels or alerts lists stale, and a pin's row and a

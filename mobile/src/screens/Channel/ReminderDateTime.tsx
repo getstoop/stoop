@@ -43,6 +43,7 @@ export default function ReminderDateTime({
   picker,
   after,
   onHalf,
+  defaultAt,
 }: {
   // The form's value, "2026-12-02T09:00", or "" for none yet.
   custom: string;
@@ -67,6 +68,9 @@ export default function ReminderDateTime({
   // Whether one of the two is picked and not the other: a time poll's
   // row says so (the value stays "" until both are).
   onHalf?: (half: boolean) => void;
+  // What a picker opens on with nothing picked, in place of the next
+  // whole hour: an event's end opens on an hour after its start.
+  defaultAt?: Date;
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
@@ -85,6 +89,7 @@ export default function ReminderDateTime({
   // picker is the wheels, since its calendar no longer fits the sheet's
   // width.
   const large = useWindowDimensions().fontScale >= LARGE_TEXT;
+  const fallback = () => defaultAt ?? defaultFor();
 
   // A part picked: the form's value once both are.
   const take = (part: "day" | "time", value: Date) => {
@@ -111,7 +116,7 @@ export default function ReminderDateTime({
   const openAndroid = (mode: "date" | "time", from: typeof parts) => {
     DateTimePickerAndroid.open({
       mode,
-      value: (mode === "date" ? from.day : from.time) ?? defaultFor(mode),
+      value: (mode === "date" ? from.day : from.time) ?? fallback(),
       ...(mode === "date" ? { minimumDate: bounds.min, maximumDate: bounds.max } : {}),
       onValueChange: (_event: DateTimePickerChangeEvent, picked: Date) => {
         const next = take(mode === "date" ? "day" : "time", picked);
@@ -133,7 +138,7 @@ export default function ReminderDateTime({
     }
     // What the picker shows is what is picked.
     const part = mode === "date" ? "day" : "time";
-    if (!latest.current[part]) take(part, defaultFor(mode));
+    if (!latest.current[part]) take(part, fallback());
     setOpen(mode);
   };
 
@@ -167,7 +172,7 @@ export default function ReminderDateTime({
   });
   const named = name ? `${name}, ` : "";
   const timeText = parts.time?.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const shownValue = open === "date" ? (parts.day ?? defaultFor("date")) : (parts.time ?? defaultFor("time"));
+  const shownValue = open === "date" ? (parts.day ?? fallback()) : (parts.time ?? fallback());
 
   const fields = (
     <View style={[styles.fields, large && styles.stacked, !!after && styles.beside]}>
@@ -250,7 +255,7 @@ const LARGE_TEXT = 1.35;
 
 // What a picker opens on with nothing picked: the next whole hour, and
 // its day (tomorrow, from 23:00), so the two together are ahead.
-function defaultFor(_mode: "date" | "time"): Date {
+function defaultFor(): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1, 0);
 }

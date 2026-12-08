@@ -1,10 +1,11 @@
 import type { VoiceRooms } from "@stoop/core/channelHeader";
+import { eventState, scheduledEventOf, takesAnswers } from "@stoop/core/scheduledEvents";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
-import { type ReactNode, useRef, useState } from "react";
+import { Fragment, type ReactNode, useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { BlockIcon, CalendarIcon, FlagIcon, LinkIcon, PinIcon, TrashIcon } from "../../components/Icons";
+import { BlockIcon, CalendarIcon, CloseIcon, FlagIcon, LinkIcon, PencilIcon, PinIcon, TrashIcon } from "../../components/Icons";
 import Sheet from "../../components/Sheet";
 import { type Theme, tokens, useTheme } from "../../theme";
 import EventRow from "./EventRow";
@@ -16,13 +17,17 @@ import type { ReportSheetHandle } from "./ReportSheet";
 // PollMenu is. Add to calendar while it is still to come or happening
 // (onAddToCalendar, which the screen opens once the sheet has gone);
 // Copy link for everyone; Pin message, or Unpin message, where the
-// reader may pin (onPin); Hide message on a card by someone the reader
-// blocked that they opened (onHide); Report message where the reader may
-// report it (`report`), which puts the report sheet in this one's place;
-// Delete event for whoever may (onDelete: a moderator always, its
-// creator once it is over), asking first. Editing and cancelling an
-// event are not here yet. The card is cut at its foot past its share of
-// the screen, so its author and title stay in view over the sheet.
+// reader may pin (onPin); Edit event for its creator while it is still
+// to come or happening (onEdit, which the screen opens once the sheet
+// has gone); Hide message on a card by someone the reader blocked that
+// they opened (onHide); Report message where the reader may report it
+// (`report`), which puts the report sheet in this one's place; then,
+// under a rule, Cancel event for its creator or a moderator while it is
+// still open (onCancel) and Delete event for whoever may (onDelete: a
+// moderator always, its creator once it is over), each asking first. An
+// open event's delete says nobody is told, and that cancelling tells
+// people. The card is cut at its foot past its share of the screen, so
+// its author and title stay in view over the sheet.
 
 // The most of the screen's height the card takes.
 const CARD_SHARE = 0.45;
@@ -37,6 +42,8 @@ export default function EventMenu({
   onCopyFailed,
   onAddToCalendar,
   onPin,
+  onEdit,
+  onCancel,
   onDelete,
   onHide,
   report,
@@ -53,6 +60,8 @@ export default function EventMenu({
   onCopyFailed: () => void;
   onAddToCalendar?: () => void;
   onPin?: () => void;
+  onEdit?: () => void;
+  onCancel?: () => void;
   onDelete?: () => void;
   onHide?: () => void;
   // As the message menu's: the report sheet's server, space and notices.
@@ -69,6 +78,9 @@ export default function EventMenu({
   const most = useWindowDimensions().height * CARD_SHARE;
   const [reporting, setReporting] = useState(false);
   const reportSheet = useRef<ReportSheetHandle>(null);
+  const event = scheduledEventOf(message);
+  // Still to come or happening, as the menu opened.
+  const open = !!event && takesAnswers(eventState(event, new Date()));
 
   return (
     <Sheet
@@ -114,7 +126,15 @@ export default function EventMenu({
       onClose={onClose}
     >
       {({ dismiss, closing }) => {
-        const items: { label: string; icon: ReactNode; danger?: boolean; testID: string; onPress: () => void }[] = [];
+        const items: {
+          label: string;
+          icon: ReactNode;
+          danger?: boolean;
+          // A rule above it: the first of the rows that end the event.
+          ruled?: boolean;
+          testID: string;
+          onPress: () => void;
+        }[] = [];
         if (onAddToCalendar) {
           items.push({
             label: "Add to calendar",
@@ -149,6 +169,17 @@ export default function EventMenu({
             },
           });
         }
+        if (onEdit) {
+          items.push({
+            label: "Edit event",
+            icon: <PencilIcon color={theme.textMuted} />,
+            testID: "event-menu-edit",
+            onPress: () => {
+              onEdit();
+              dismiss();
+            },
+          });
+        }
         if (onHide) {
           items.push({
             label: "Hide message",
@@ -168,40 +199,70 @@ export default function EventMenu({
             onPress: () => setReporting(true),
           });
         }
-        if (onDelete) {
+        if (onCancel) {
           items.push({
-            label: "Delete event",
-            icon: <TrashIcon color={theme.danger} />,
+            label: "Cancel event",
+            icon: <CloseIcon color={theme.danger} size={22} />,
             danger: true,
-            testID: "event-menu-delete",
+            ruled: true,
+            testID: "event-menu-cancel",
             onPress: () =>
-              Alert.alert("Delete this event?", "It's removed for everyone, with everyone's answers.", [
-                { text: "Cancel", style: "cancel" },
+              Alert.alert("Cancel this event?", "The card stays, marked cancelled, and everyone going is told.", [
+                { text: "Keep event", style: "cancel" },
                 {
-                  text: "Delete",
+                  text: "Cancel event",
                   style: "destructive",
                   onPress: () => {
-                    onDelete();
+                    onCancel();
                     dismiss();
                   },
                 },
               ]),
           });
         }
+        if (onDelete) {
+          items.push({
+            label: "Delete event",
+            icon: <TrashIcon color={theme.danger} />,
+            danger: true,
+            ruled: !onCancel,
+            testID: "event-menu-delete",
+            onPress: () =>
+              Alert.alert(
+                "Delete this event?",
+                open
+                  ? "It's removed for everyone, with everyone's answers. Nobody is told: to let the people going know, cancel it instead."
+                  : "It's removed for everyone, with everyone's answers.",
+                [
+                  { text: "Keep event", style: "cancel" },
+                  {
+                    text: "Delete",
+                    style: "destructive",
+                    onPress: () => {
+                      onDelete();
+                      dismiss();
+                    },
+                  },
+                ],
+              ),
+          });
+        }
         return items.map((item) => (
-          <Pressable
-            key={item.label}
-            testID={item.testID}
-            accessibilityRole="menuitem"
-            accessibilityLabel={item.label}
-            onPress={() => {
-              if (!closing()) item.onPress();
-            }}
-            style={({ pressed }) => [styles.item, pressed && styles.pressed]}
-          >
-            {item.icon}
-            <Text style={[styles.label, item.danger && styles.danger]}>{item.label}</Text>
-          </Pressable>
+          <Fragment key={item.label}>
+            {item.ruled && <View style={styles.rule} />}
+            <Pressable
+              testID={item.testID}
+              accessibilityRole="menuitem"
+              accessibilityLabel={item.label}
+              onPress={() => {
+                if (!closing()) item.onPress();
+              }}
+              style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+            >
+              {item.icon}
+              <Text style={[styles.label, item.danger && styles.danger]}>{item.label}</Text>
+            </Pressable>
+          </Fragment>
         ));
       }}
     </Sheet>
@@ -233,6 +294,13 @@ function makeStyles(theme: Theme) {
     },
     danger: {
       color: theme.danger,
+    },
+    // As the attach sheet's, between its sources and its forms.
+    rule: {
+      height: StyleSheet.hairlineWidth,
+      marginVertical: 4,
+      marginHorizontal: 12,
+      backgroundColor: theme.border,
     },
   });
 }
