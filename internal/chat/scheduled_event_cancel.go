@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/apierr"
@@ -46,7 +47,6 @@ func (s *Service) CancelEvent(ctx context.Context, req *connect.Request[chatv1.C
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now()
 	var seq int64
 	var notice eventNotice
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
@@ -66,6 +66,8 @@ func (s *Service) CancelEvent(ctx context.Context, req *connect.Request[chatv1.C
 		if err != nil {
 			return err
 		}
+		// The clock is read with the channel held.
+		now := time.Now()
 		if err := openEvent(stored, now); err != nil {
 			return err
 		}
@@ -103,15 +105,20 @@ func (s *Service) eventCardDeletable(ctx context.Context, card messageRow, chann
 	if card.Kind != kindScheduledEvent || card.DeletedAt != nil {
 		return nil
 	}
-	stored, err := eventRow(ctx, s.q, card.ID)
+	stored, err := s.q.GetScheduledEvent(ctx, card.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// A card with no event left has nothing to cancel.
+		return nil
+	}
 	if err != nil {
-		return err
+		return fmt.Errorf("read scheduled event: %w", err)
 	}
 	if openEvent(stored, time.Now()) != nil {
 		return nil
 	}
-	if s.requireOnMessageIn(ctx, channel, authctx.MessagesModerate) == nil {
-		return nil
+	err = s.requireOnMessageIn(ctx, channel, authctx.MessagesModerate)
+	if code := connect.CodeOf(err); err != nil && (code == connect.CodePermissionDenied || code == connect.CodeNotFound) {
+		return connect.NewError(connect.CodeFailedPrecondition, errCancelFirst)
 	}
-	return connect.NewError(connect.CodeFailedPrecondition, errCancelFirst)
+	return err
 }

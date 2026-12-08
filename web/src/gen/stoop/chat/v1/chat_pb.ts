@@ -2336,13 +2336,15 @@ export type UpdateEventRequest = Message<"stoop.chat.v1.UpdateEventRequest"> & {
   /**
    * The event's own start while it is unchanged, which may have passed.
    * A new start is after now, and is refused once the event has started.
+   * Required either way.
    *
    * @generated from field: google.protobuf.Timestamp starts_at = 4;
    */
   startsAt?: Timestamp | undefined;
 
   /**
-   * Unset: the event has no end.
+   * Unset: the event has no end. A change to the end must leave the
+   * event not yet over: ending one early is CancelEvent.
    *
    * @generated from field: google.protobuf.Timestamp ends_at = 5;
    */

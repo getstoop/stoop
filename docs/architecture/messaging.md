@@ -2337,13 +2337,16 @@ this message."
   allowances (`editedEvent`). A start that is not being moved may have
   passed, so an event that is happening can still have its title,
   details, end and place changed; a start that is being moved must be
-  after now, and is refused once the event's own start has come
-  (`FailedPrecondition` on `starts_at`). And an event whose voice room
-  was deleted may go on having no place. A voice room is checked
+  after now, and is refused once the event's own start has come or the
+  start job has claimed it (`started_at` set; `FailedPrecondition` on
+  `starts_at`). And an event whose voice room was deleted may go on
+  having no place. One rule is the edit's own: an end that changes must
+  leave the event not yet over (`InvalidArgument` on `ends_at`), since
+  ending an event early is a cancel, which tells the people going. A voice room is checked
   (`eventRoom`) only when the edit chooses it, not while it is kept.
   One transaction takes the channel rows (below), stamps the card,
   reads the card and the event again and judges the edit a second time
-  on the rows it holds. An edit that changes nothing returns
+  on the rows it holds, by a clock read under the lock. An edit that changes nothing returns
   `errUnchanged`, so nothing is written, no seq is spent and nothing is
   published. Otherwise the title is written to the card's `content` by
   a query that leaves `edited_at` alone (`SetEventTitle`: the card is
@@ -2388,7 +2391,8 @@ this message."
   `eventCardDeletable`): they cancel it instead, which tells the people
   going. Once it is cancelled or over they delete it like any message.
   Someone with `messages.moderate` is never refused, the creator
-  included when they hold it. A delete takes the event, its answers
+  included when they hold it, and a card whose event row is missing
+  deletes like any message. A delete takes the event, its answers
   (`TombstoneMessage` deletes the `scheduled_events` row, and the
   answers cascade from it), its pin and every row about it: its pin
   rows, its start line and its change lines (`kindsGoneWithMessage`),

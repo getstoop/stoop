@@ -35,8 +35,11 @@ type eventEdit struct {
 // editedEvent is the edit a request asks of an event at now, or why it
 // is refused. Every field is checked as CreateEvent checks it, with two
 // allowances: a start that is not being moved may have passed, and an
-// event whose voice room was deleted may go on having no place. It
-// reads nothing, so UpdateEvent runs it again on the row it holds.
+// event whose voice room was deleted may go on having no place. A start
+// cannot move once it has come or the start job has claimed the event,
+// and an end that changes must leave the event not yet over: ending one
+// early is a cancel. It reads nothing, so UpdateEvent runs it again on
+// the row it holds.
 func editedEvent(req *chatv1.UpdateEventRequest, title string, stored dbgen.ScheduledEvent, now time.Time) (eventEdit, error) {
 	if err := openEvent(stored, now); err != nil {
 		return eventEdit{}, err
@@ -49,18 +52,27 @@ func editedEvent(req *chatv1.UpdateEventRequest, title string, stored dbgen.Sche
 	if edit.draft.details, err = eventDetails(req.Details); err != nil {
 		return eventEdit{}, err
 	}
-	keepsStart := req.StartsAt.CheckValid() == nil && wholeMinute(req.StartsAt.AsTime()).Equal(stored.StartsAt)
+	if req.StartsAt.CheckValid() != nil {
+		// No start, or none that reads: eventTimes says which.
+		_, _, err := eventTimes(req.StartsAt, nil, now)
+		return eventEdit{}, err
+	}
+	keepsStart := wholeMinute(req.StartsAt.AsTime()).Equal(stored.StartsAt)
 	judgedAt := now
 	switch {
 	case keepsStart:
 		// A kept start is judged as it was while still ahead: it met the
 		// rules for a start when it was set.
 		judgedAt = stored.StartsAt.Add(-time.Minute)
-	case !now.Before(stored.StartsAt):
+	case stored.StartedAt != nil || !now.Before(stored.StartsAt):
 		return eventEdit{}, apierr.Field(connect.CodeFailedPrecondition, "starts_at", errEventStarted)
 	}
 	if edit.draft.startsAt, edit.draft.endsAt, err = eventTimes(req.StartsAt, req.EndsAt, judgedAt); err != nil {
 		return eventEdit{}, err
+	}
+	endChanged := !sameInstant(edit.draft.endsAt, stored.EndsAt)
+	if endChanged && !now.Before(eventEnd(dbgen.ScheduledEvent{StartsAt: edit.draft.startsAt, EndsAt: edit.draft.endsAt})) {
+		return eventEdit{}, eventField("ends_at", "an event's new end must be in the future")
 	}
 	was := placeOf(stored)
 	if req.Place != nil || was != (eventPlace{}) {
@@ -69,7 +81,7 @@ func editedEvent(req *chatv1.UpdateEventRequest, title string, stored dbgen.Sche
 		}
 	}
 	edit.titleChanged = edit.draft.title != title
-	edit.timeChanged = !keepsStart || !sameInstant(edit.draft.endsAt, stored.EndsAt)
+	edit.timeChanged = !keepsStart || endChanged
 	edit.placeChanged = edit.draft.place != was
 	edit.otherChanged = edit.timeChanged || edit.placeChanged || edit.draft.details != stored.Details
 	return edit, nil
@@ -108,12 +120,11 @@ func (s *Service) UpdateEvent(ctx context.Context, req *connect.Request[chatv1.U
 	if msg.AuthorID != userID {
 		return nil, connect.NewError(connect.CodePermissionDenied, errNotEventCreator)
 	}
-	now := time.Now()
 	stored, err := eventRow(ctx, s.q, msg.ID)
 	if err != nil {
 		return nil, err
 	}
-	edit, err := editedEvent(req.Msg, msg.Content, stored, now)
+	edit, err := editedEvent(req.Msg, msg.Content, stored, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +165,9 @@ func (s *Service) UpdateEvent(ctx context.Context, req *connect.Request[chatv1.U
 		if err != nil {
 			return err
 		}
-		if edit, err = editedEvent(req.Msg, live.Content, held, now); err != nil {
+		// The clock is read with the channel held: the wait for it may
+		// have been long, and the start job claims under the same lock.
+		if edit, err = editedEvent(req.Msg, live.Content, held, time.Now()); err != nil {
 			return err
 		}
 		if !edit.titleChanged && !edit.otherChanged {

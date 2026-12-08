@@ -5386,8 +5386,10 @@ type UpdateEventRequest struct {
 	Details   string `protobuf:"bytes,3,opt,name=details,proto3" json:"details,omitempty"`
 	// The event's own start while it is unchanged, which may have passed.
 	// A new start is after now, and is refused once the event has started.
+	// Required either way.
 	StartsAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
-	// Unset: the event has no end.
+	// Unset: the event has no end. A change to the end must leave the
+	// event not yet over: ending one early is CancelEvent.
 	EndsAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
 	// Required, with one kind set. Unset only on an event that has no
 	// place left because its voice room was deleted: it keeps none. A

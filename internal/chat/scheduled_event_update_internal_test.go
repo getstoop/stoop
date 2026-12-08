@@ -314,6 +314,19 @@ func TestUpdateEventRefusals(t *testing.T) {
 		!errors.Is(err, errEventStarted) || fieldOf(err) != "starts_at" {
 		t.Errorf("moving the start of an event that has started: err = %v, want FailedPrecondition on starts_at", err)
 	}
+	noStart := edit(func(req *chatv1.UpdateEventRequest) { req.StartsAt = nil })
+	if _, err := fixture.updateEvent(fixture.cat, noStart); connect.CodeOf(err) != connect.CodeInvalidArgument || fieldOf(err) != "starts_at" {
+		t.Errorf("no start on an event that has started: err = %v, want InvalidArgument on starts_at", err)
+	}
+	// Ending it early is a cancel, not an edit.
+	for name, end := range map[string]*timestamppb.Timestamp{
+		"an end already past": timestamppb.New(time.Now().Add(-5 * time.Minute)),
+	} {
+		early := edit(func(req *chatv1.UpdateEventRequest) { req.EndsAt = end })
+		if _, err := fixture.updateEvent(fixture.cat, early); connect.CodeOf(err) != connect.CodeInvalidArgument || fieldOf(err) != "ends_at" {
+			t.Errorf("%s on an event that is happening: err = %v, want InvalidArgument on ends_at", name, err)
+		}
+	}
 	if after := fixture.channelRow(fixture.channel.ID).Seq; after != before {
 		t.Errorf("the channel's seq went from %d to %d over refused edits", before, after)
 	}
@@ -328,6 +341,17 @@ func TestUpdateEventRefusals(t *testing.T) {
 	}
 	if event := running.GetEvent().GetScheduledEvent(); event.Title != "Film night" || event.EndsAt == nil {
 		t.Errorf("the running event = %v, want the new title and end", event)
+	}
+
+	// Claimed by the start job a moment early by the server's clock: the
+	// start no longer moves, though now is still before it.
+	claimed := fixture.event(fixture.cat, &chatv1.CreateEventRequest{})
+	fixture.setEvent(claimed.Id, "started_at = now()")
+	late := editOf(fixture.load(claimed.Id))
+	late.StartsAt = timestamppb.New(time.Now().Add(72 * time.Hour))
+	if _, err := fixture.updateEvent(fixture.cat, late); connect.CodeOf(err) != connect.CodeFailedPrecondition ||
+		!errors.Is(err, errEventStarted) || fieldOf(err) != "starts_at" {
+		t.Errorf("moving the start of an event the start job has claimed: err = %v, want FailedPrecondition on starts_at", err)
 	}
 
 	// Over, then cancelled.
@@ -357,5 +381,101 @@ func TestUpdateEventNeedsAccess(t *testing.T) {
 	req.Title = "Film night"
 	if _, err := fixture.updateEvent(fixture.cat, req); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("a removed creator editing: err = %v, want NotFound", err)
+	}
+}
+
+// A change line tells only the people going who can still read the
+// channel.
+func TestChangeLineSkipsAGoerWhoLeft(t *testing.T) {
+	fixture := newSystemRows(t)
+	fixture.privateRoom(fixture.ada, fixture.bea, fixture.cat)
+	card := fixture.event(fixture.cat, &chatv1.CreateEventRequest{})
+	for _, goer := range []context.Context{fixture.ada, fixture.bea} {
+		if _, err := fixture.respond(goer, card.Id, chatv1.EventResponse_EVENT_RESPONSE_GOING); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := fixture.removePerson(fixture.ada, fixture.bea); err != nil {
+		t.Fatal(err)
+	}
+	req := editOf(fixture.load(card.Id))
+	req.Place = atAddress("The other porch")
+	if _, err := fixture.updateEvent(fixture.cat, req); err != nil {
+		t.Fatal(err)
+	}
+	lines := fixture.changeLines(card.Id)
+	if len(lines) != 1 || !slices.Equal(lines[0].MentionUserIds, sortedIDs(fixture.ada)) {
+		t.Fatalf("the lines = %v, want one mentioning ada alone", lines)
+	}
+	if items := fixture.activity(fixture.bea); len(items) != 0 {
+		t.Errorf("someone taken out of the channel was told: %v", items)
+	}
+}
+
+// An edit that keeps the event's room is not checked for the room. When
+// the event comes to name another room before the edit holds the
+// channel, the kept room is a new choice nobody checked, and the edit
+// is turned back to be asked again.
+func TestUpdateEventTurnsBackAnUncheckedRoom(t *testing.T) {
+	fixture := newSystemRows(t)
+	room := fixture.voiceRoom("lounge", false)
+	other := fixture.voiceRoom("den", false)
+	card := fixture.event(fixture.cat, &chatv1.CreateEventRequest{Place: inRoom(room)})
+	req := editOf(card)
+	req.Title = "Film night"
+	held := fixture.holdChannel(fixture.channel.ID)
+	done := make(chan error, 1)
+	go func() {
+		_, err := fixture.updateEvent(fixture.cat, req)
+		done <- err
+	}()
+	fixture.waitForLockWaiters(1)
+	if _, err := held.Exec(context.Background(),
+		`UPDATE scheduled_events SET voice_channel_id = $2 WHERE message_id = $1`, card.Id, other); err != nil {
+		t.Fatal(err)
+	}
+	if err := held.Commit(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; connect.CodeOf(err) != connect.CodeAborted || !errors.Is(err, errEventMoved) {
+		t.Errorf("err = %v, want Aborted", err)
+	}
+	if event := fixture.load(card.Id).GetEvent().GetScheduledEvent(); event.Title != "Movie night" || event.GetPlace().GetVoiceChannelId() != other {
+		t.Errorf("the card = %v, want it untouched by the edit", event)
+	}
+}
+
+// The start job follows an edit and a cancel: an event moved later while
+// it has not started is left alone at its old time and started at its
+// new one, and a cancelled event gets no start line.
+func TestStartJobFollowsEditsAndCancels(t *testing.T) {
+	fixture := newSystemRows(t)
+	card := fixture.event(fixture.cat, &chatv1.CreateEventRequest{})
+	was := startOf(card)
+	later := was.Add(24 * time.Hour)
+	req := editOf(card)
+	req.StartsAt = timestamppb.New(later)
+	if _, err := fixture.updateEvent(fixture.cat, req); err != nil {
+		t.Fatal(err)
+	}
+	if report := fixture.startEvents(was.Add(time.Minute)); report != (EventStartReport{}) || fixture.startHandled(card.Id) {
+		t.Fatalf("at the old start: %s, want nothing done to a moved event", describeStarts(report))
+	}
+	if report := fixture.startEvents(later.Add(time.Minute)); report != (EventStartReport{Delivered: 1}) {
+		t.Fatalf("at the new start: %s, want one delivered", describeStarts(report))
+	}
+	if lines := fixture.startLines(fixture.channel.ID); len(lines) != 1 || lines[0].cardID != card.Id {
+		t.Errorf("the start lines = %v, want one about the moved event", lines)
+	}
+
+	cancelled := fixture.event(fixture.cat, &chatv1.CreateEventRequest{})
+	if _, err := fixture.cancelEvent(fixture.cat, cancelled.Id); err != nil {
+		t.Fatal(err)
+	}
+	if report := fixture.startEvents(startOf(cancelled).Add(time.Minute)); report != (EventStartReport{}) {
+		t.Errorf("at a cancelled event's start: %s, want nothing", describeStarts(report))
+	}
+	if lines := fixture.startLines(fixture.channel.ID); len(lines) != 1 {
+		t.Errorf("%d start lines after a cancelled event's start, want the one from before", len(lines))
 	}
 }

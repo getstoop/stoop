@@ -66,8 +66,9 @@ WHERE message_id = sqlc.arg(message_id)::uuid AND starts_at <= sqlc.arg(now)::ti
 RETURNING *;
 
 -- UpdateScheduledEvent writes an edit and counts it. started_at is left
--- alone: a start only moves before it is reached, when it is still null,
--- so the start job reads the new time.
+-- alone: UpdateEvent refuses to move a start once it has come or
+-- started_at is set, so a moved start has it null and the start job
+-- reads the new time.
 -- name: UpdateScheduledEvent :exec
 UPDATE scheduled_events
 SET details = sqlc.arg(details), starts_at = sqlc.arg(starts_at), ends_at = sqlc.narg(ends_at),

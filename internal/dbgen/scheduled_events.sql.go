@@ -395,8 +395,9 @@ type UpdateScheduledEventParams struct {
 }
 
 // UpdateScheduledEvent writes an edit and counts it. started_at is left
-// alone: a start only moves before it is reached, when it is still null,
-// so the start job reads the new time.
+// alone: UpdateEvent refuses to move a start once it has come or
+// started_at is set, so a moved start has it null and the start job
+// reads the new time.
 func (q *Queries) UpdateScheduledEvent(ctx context.Context, arg UpdateScheduledEventParams) error {
 	_, err := q.db.Exec(ctx, updateScheduledEvent,
 		arg.Details,

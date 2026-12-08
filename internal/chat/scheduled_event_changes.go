@@ -42,7 +42,10 @@ func lockEventChannels(ctx context.Context, qtx *dbgen.Queries, channelID, roomI
 			return err
 		}
 	}
-	if _, err := qtx.LockChannel(ctx, channelID); err != nil {
+	if _, err := qtx.LockChannel(ctx, channelID); errors.Is(err, pgx.ErrNoRows) {
+		// Deleted since the caller's access check.
+		return errChannelNotFound()
+	} else if err != nil {
 		return fmt.Errorf("lock channel: %w", err)
 	}
 	if roomID != "" && roomID > channelID {

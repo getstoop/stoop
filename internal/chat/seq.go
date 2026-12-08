@@ -30,8 +30,9 @@ import (
 // channels too. So does an event with a voice room: a write to the
 // event holds its channel and, FOR KEY SHARE, the room
 // (lockEventChannels), and a delete of the room holds it and every
-// channel whose events name it (lockChannelForDelete). Deleting a space is the exception: its cascade takes the
-// channels in whatever order it finds them.
+// channel whose events name it (lockChannelForDelete). Deleting a space
+// is the exception: its cascade takes the channels in whatever order it
+// finds them.
 //
 // One row may come before the channel rows: a removal from a space
 // takes the departing person's own space_members row first

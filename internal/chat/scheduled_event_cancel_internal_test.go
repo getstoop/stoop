@@ -76,6 +76,9 @@ func TestCancelEventByItsCreator(t *testing.T) {
 	if state := fixture.state(fixture.cat); state.unread != 0 {
 		t.Errorf("the canceller has %d unread after their own line, want none", state.unread)
 	}
+	if state := fixture.state(fixture.ada); state.channelAlerts != 1 {
+		t.Errorf("someone going has %d alerts in the channel after the cancel, want 1", state.channelAlerts)
+	}
 
 	if _, err := fixture.cancelEvent(fixture.cat, card.Id); connect.CodeOf(err) != connect.CodeFailedPrecondition || !errors.Is(err, errEventCancelled) {
 		t.Errorf("a second cancel: err = %v, want the cancelled refusal", err)
@@ -170,6 +173,13 @@ func TestCreatorDeletesAnEventOnlyOnceItIsDone(t *testing.T) {
 	refused("an event that is happening", card.Id)
 	fixture.setEvent(card.Id, "starts_at = $2", time.Now().Add(-2*time.Hour))
 	gone("an event that is over", card.Id)
+
+	// A card whose event row is missing has nothing to cancel.
+	orphan := fixture.event(fixture.cat, &chatv1.CreateEventRequest{})
+	if _, err := fixture.pool.Exec(context.Background(), `DELETE FROM scheduled_events WHERE message_id = $1`, orphan.Id); err != nil {
+		t.Fatal(err)
+	}
+	gone("a card with no event row", orphan.Id)
 
 	cancelled := fixture.goingAndNot(&chatv1.CreateEventRequest{})
 	if _, err := fixture.cancelEvent(fixture.cat, cancelled.Id); err != nil {
