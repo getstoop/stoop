@@ -79,6 +79,12 @@ describe("requireEmailConfirmBody", () => {
     expect(requireEmailConfirmBody(12)).toMatch(/^12 people have no email/);
   });
 
+  it("gives no count when the accounts list could not be read", () => {
+    expect(requireEmailConfirmBody(null)).toBe(
+      "People without an email address will be asked for one. Their links count against this server's hourly email limit.",
+    );
+  });
+
   it("says nobody is asked now when everyone has one", () => {
     expect(requireEmailConfirmBody(0)).toMatch(/^Everyone here already has/);
   });

@@ -52,12 +52,17 @@ export function peopleWithoutEmail(
   ).length;
 }
 
-// The one line the switch asks with before turning the rule on.
-export function requireEmailConfirmBody(count: number): string {
+// The one line the switch asks with before turning the rule on. The count
+// is null when the accounts list could not be read.
+export function requireEmailConfirmBody(count: number | null): string {
+  const limit = "Their links count against this server's hourly email limit.";
+  if (count === null) {
+    return `People without an email address will be asked for one. ${limit}`;
+  }
   if (count === 0) {
     return "Everyone here already has an email address. New accounts will be asked for one.";
   }
   const who =
     count === 1 ? "1 person has" : `${count.toLocaleString()} people have`;
-  return `${who} no email address and will be asked for one. Their links count against this server's hourly email limit.`;
+  return `${who} no email address and will be asked for one. ${limit}`;
 }
