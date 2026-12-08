@@ -88,8 +88,22 @@ export type EventUpdate = Omit<EventRequest, "channelId" | "place"> & {
   place?: EventRequest["place"];
 };
 
-export function eventUpdate(form: EventForm, messageId: string): EventUpdate {
+// A time the edit leaves as it was is sent as the event's own instant,
+// not read back from the picker's local text: in the hour a clock goes
+// back that text names two instants.
+export function eventUpdate(
+  form: EventForm,
+  messageId: string,
+  original?: ScheduledEvent,
+): EventUpdate {
   const { channelId: _channel, place, ...request } = eventRequest(form, "");
+  if (original) {
+    const kept = eventFormOf(original);
+    if (form.start === kept.start && original.startsAt)
+      request.startsAt = original.startsAt;
+    if (form.hasEnd && kept.hasEnd && form.end === kept.end && original.endsAt)
+      request.endsAt = original.endsAt;
+  }
   return placeless(form)
     ? { ...request, messageId }
     : { ...request, messageId, place };

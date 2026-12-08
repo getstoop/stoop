@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DateTimeField } from "../../../components/DateTimeField";
 import { Field } from "../../../components/Field";
 import { CloseIcon, PlusIcon } from "../../../components/Icons";
@@ -46,6 +46,14 @@ export function TimeFields({
     document.getElementById(focusNext)?.focus();
     setFocusNext(null);
   });
+  // A picker that was opened and has closed again: its field has been
+  // visited. DateTimeField also reports "closed" as it mounts, which is
+  // not a visit.
+  const opened = useRef(new Set<EventField>());
+  const openChange = (field: EventField) => (open: boolean) => {
+    if (open) opened.current.add(field);
+    else if (opened.current.delete(field)) onLeave(field);
+  };
   const zoneAt = (value: string) => {
     const at = parseLocalInput(value);
     return `In your time zone: ${zoneLabel(at ? [at] : [], now)}`;
@@ -70,7 +78,7 @@ export function TimeFields({
           readOnly={locked || startLocked}
           note={zoneAt(form.start)}
           onChange={(value) => onChange(withEventField(form, "start", value))}
-          onOpenChange={(open) => !open && onLeave("start")}
+          onOpenChange={openChange("start")}
         />
       </Field>
       {form.hasEnd ? (
@@ -101,7 +109,7 @@ export function TimeFields({
             readOnly={locked}
             note={zoneAt(form.end || form.start)}
             onChange={(value) => onChange(withEventField(form, "end", value))}
-            onOpenChange={(open) => !open && onLeave("end")}
+            onOpenChange={openChange("end")}
           />
         </Field>
       ) : (

@@ -46,6 +46,13 @@ export function AddToCalendar({
   const button = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(null);
   useDismiss(!!open, ref, close);
+  // Closed from inside the menu (Escape, or an item chosen): focus goes
+  // back to the button, as the composer's plus menu does. Closed because
+  // focus or a press went elsewhere, it stays there.
+  const closeHere = () => {
+    close();
+    button.current?.focus();
+  };
 
   // Built when the menu opens, so it holds the card as it now stands.
   const entry: CalendarEntry | null = open
@@ -107,6 +114,9 @@ export function AddToCalendar({
           role="menu"
           aria-label="Add to calendar"
           style={open}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") closeHere();
+          }}
         >
           <a
             role="menuitem"
@@ -114,7 +124,7 @@ export function AddToCalendar({
             href={googleCalendarLink(entry)}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={close}
+            onClick={closeHere}
           >
             <ExternalLinkIcon />
             Google Calendar
@@ -125,7 +135,7 @@ export function AddToCalendar({
             href={outlookCalendarLink(entry)}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={close}
+            onClick={closeHere}
           >
             <ExternalLinkIcon />
             Outlook
@@ -136,8 +146,7 @@ export function AddToCalendar({
             className="option"
             onClick={() => {
               download(entry);
-              close();
-              button.current?.focus();
+              closeHere();
             }}
           >
             <DownloadIcon />

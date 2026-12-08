@@ -502,14 +502,22 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       if (before && state.header && state.header.channel.muted !== before.channel.muted) life.muteChanges++;
       if (state.log.needsCatchUp) void catchUp();
       // A new role for the reader says nothing about what it permits; the
-      // header fetched again carries the space's my_permissions.
+      // header fetched again carries the space's my_permissions. Voice
+      // turned on or off changes which rooms the server lists, which an
+      // event's card names its room from (`rooms`).
       const { header } = state;
+      const voiceTurned =
+        event.payload.case === "spaceUpdated" &&
+        !!before?.space &&
+        !!header?.space &&
+        before.space.voiceEnabled !== header.space.voiceEnabled;
       if (
-        event.payload.case === "memberRoleChanged" &&
-        header &&
-        !!header.space &&
-        event.payload.value.spaceId === header.space.id &&
-        event.payload.value.userId === header.myUserId
+        voiceTurned ||
+        (event.payload.case === "memberRoleChanged" &&
+          header &&
+          !!header.space &&
+          event.payload.value.spaceId === header.space.id &&
+          event.payload.value.userId === header.myUserId)
       )
         void refreshHeader();
       else if (!state.outcome && changesMentionNames(event, spaceId, channelId, header?.channel.private ?? true)) {

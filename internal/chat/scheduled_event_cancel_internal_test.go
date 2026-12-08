@@ -59,7 +59,7 @@ func TestCancelEventByItsCreator(t *testing.T) {
 	if !slices.Equal(line.MentionUserIds, sortedIDs(fixture.ada)) {
 		t.Errorf("mentioned = %v, want ada alone", line.MentionUserIds)
 	}
-	heard := heardRows(space)
+	heard := rowsSoFar(space)
 	if len(heard) != 2 || heard[0].kind != "message_updated" || heard[0].seq != before+1 || !proto.Equal(heard[0].message, answered) ||
 		heard[1].kind != "message_created" || heard[1].id != line.Id || heard[1].seq != before+2 {
 		t.Errorf("published %v, want the card at %d then the line at %d", heard, before+1, before+2)
