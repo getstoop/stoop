@@ -65,8 +65,13 @@ type rowEvent struct {
 
 // heardRows is what a subscription receives within a moment.
 func heardRows(sub *events.Subscription) []rowEvent {
+	return rowEvents(everyEvent(sub))
+}
+
+// rowEvents is each event as the message event it is.
+func rowEvents(published []*realtimev1.ServerEvent) []rowEvent {
 	var got []rowEvent
-	for _, event := range everyEvent(sub) {
+	for _, event := range published {
 		switch payload := event.Payload.(type) {
 		case *realtimev1.ServerEvent_MessageCreated:
 			got = append(got, rowEvent{"message_created", payload.MessageCreated.Id, payload.MessageCreated.Seq, payload.MessageCreated})
