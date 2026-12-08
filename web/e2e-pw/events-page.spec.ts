@@ -5,8 +5,8 @@ import { expect, gotoShared, live, reload, seed, signIn, test } from "./lib";
 // The Events page (STOOP-648): an event made in a public channel reaches
 // another member's open page live; a private channel's event is listed
 // for its members and not for anyone else; a row opens the card in its
-// channel; an answer on the card shows on the page; an event whose end
-// has passed is not listed. The grouping and the row's time are
+// channel; an answer on the card shows on the page; a cancelled event
+// leaves an open page; an event whose end has passed is not listed. The grouping and the row's time are
 // core/eventList.test.ts.
 
 const DB =
@@ -94,7 +94,7 @@ test("the Events page: who sees what, a row to its card, answers", async ({
   const picnic = `Picnic ${suffix}`;
   const secret = `Surprise party ${suffix}`;
   const gone = `Yard sale ${suffix}`;
-  await createEvent(tokens.ada, plans.id, secret, 24 * 10);
+  const secretId = await createEvent(tokens.ada, plans.id, secret, 24 * 10);
   await createEvent(tokens.ada, channels.general, gone, 30);
 
   const B = await (await browser.newContext()).newPage();
@@ -171,6 +171,18 @@ test("the Events page: who sees what, a row to its card, answers", async ({
   );
   await expect(row(C, picnic), "Cy's page follows the answer").toContainText(
     "2 going",
+  );
+
+  // ---- A cancelled event leaves the open page.
+  await rpc(
+    "chat.v1.ChatService/CancelEvent",
+    { messageId: secretId },
+    tokens.ada,
+  );
+  await expect(row(B, secret), "cancelled, off Bea's page").toHaveCount(0);
+  await expect(eventsButton(B)).toHaveAttribute(
+    "aria-label",
+    "Events, 2 coming up",
   );
 
   // ---- An event whose end has passed is not listed.

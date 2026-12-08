@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { activityPath } from "../core/activity";
 import { addressesMe } from "../core/alerts";
 import { isPollRow } from "../core/polls";
-import { isAnswerOnly } from "../core/scheduledEvents";
+import { isAnswerOnly, isEventCard } from "../core/scheduledEvents";
 import { isOwnSend, withArrival } from "../core/unreads";
 import { ActivityKind } from "../gen/stoop/chat/v1/activity_pb";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
