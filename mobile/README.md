@@ -156,7 +156,7 @@ import a screen; the screens themselves live in `src/screens`, so
   (`api/emailHeld.ts`, on every signed-in client) asks again too. A
   sign-in older than five minutes can't change the address, and mobile
   has no confirm-in-place: the step then offers Sign in again, which
-  ends the session and opens the server's sign-in.
+  opens the server's sign-in; the new sign-in replaces the session.
 
   Everything the layout starts is under it, so none of it runs before
   the terms are accepted: the activity feed (`ActivityProvider`),

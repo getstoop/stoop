@@ -4,12 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cancelEmail, type EmailOutcome, requestEmail, resendEmail } from "../../api/accountEmail";
-import { sessionToken } from "../../api/servers";
 import ServerTile from "../../components/ServerTile";
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import type { SavedServer } from "../../servers";
-import { endSession } from "../../servers/endSession";
 import { useLeaveServer } from "../../servers/useLeaveServer";
 import { type Theme, tokens, useTheme } from "../../theme";
 import AddressField from "./AddressField";
@@ -37,6 +35,9 @@ export default function EmailGate({
   const keyboard = useKeyboardHeight();
   const styles = makeStyles(theme);
   const leave = useLeaveServer();
+  // The server's own sign-in, over the step. A new sign-in ends this
+  // session (servers/replacedSession.ts) and comes back to the step; backing
+  // out leaves both as they were.
   const signInAgain = useSignInAgain(server.origin);
   const [address, setAddress] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -84,13 +85,6 @@ export default function EmailGate({
     act(() => requestEmail(server, address.trim()), true);
   };
 
-  // Ends this sign-in and opens the server's own sign-in over the step; a
-  // new sign-in comes back to the server, and to the step.
-  const again = async () => {
-    const token = await sessionToken(server.id).catch(() => null);
-    if (token) endSession(server.origin, token);
-    signInAgain();
-  };
 
   const signOut = async () => {
     setBusy(true);
@@ -179,7 +173,7 @@ export default function EmailGate({
             </>
           )}
           {step === "confirm" && (
-            <StepButton primary label="Sign in again" disabled={busy} onPress={again} testID="email-gate-sign-in" />
+            <StepButton primary label="Sign in again" disabled={busy} onPress={signInAgain} testID="email-gate-sign-in" />
           )}
           {signOutButton}
         </View>
