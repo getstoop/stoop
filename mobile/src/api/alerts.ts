@@ -1,4 +1,5 @@
 import { isPollRow } from "@stoop/core/polls";
+import { isEventCard } from "@stoop/core/scheduledEvents";
 import type { DirectMessage } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
@@ -34,12 +35,13 @@ export async function loadAlertLists(origin: string, token: string): Promise<Ale
 // leaving a space is rare enough to ask on without knowing whether it
 // was the reader. Ready follows a reconnect, when anything may have been
 // missed. An activity item is not here: its message already counts; nor
-// is a poll's update, a vote, which marks nothing unread.
+// is a poll's update, a vote, or an event card's, an answer, which mark
+// nothing unread.
 export function touchesAlerts(event: ServerEvent): boolean {
   const payload = event.payload;
   switch (payload.case) {
     case "messageUpdated":
-      return !isPollRow(payload.value);
+      return !isPollRow(payload.value) && !isEventCard(payload.value);
     case "ready":
     case "messageCreated":
     case "messageDeleted":

@@ -10,11 +10,14 @@ import {
   ScheduledEventSchema,
 } from "../gen/stoop/chat/v1/message_pb";
 import {
+  answererName,
   eventBadge,
   eventCardPreview,
+  eventPermissions,
   eventState,
   eventTimeLabel,
   eventWindow,
+  goingFaces,
   goingLine,
   isAnswerOnly,
   isEventCard,
@@ -206,5 +209,56 @@ describe("eventCardPreview", () => {
     expect(eventCardPreview(create(MessageSchema, { content: "hi" }))).toBe(
       null,
     );
+  });
+});
+
+describe("goingFaces and answererName", () => {
+  it("puts the reader's face first, three at most", () => {
+    const faces = goingFaces(event({ going: [ANA, DEV, SAM, PRIYA] }), "sam");
+    expect(faces.map((face) => face.id)).toEqual(["sam", "ana", "dev"]);
+  });
+
+  it("calls someone by their display name, then their username", () => {
+    expect(answererName(ANA)).toBe("Ana");
+    expect(
+      answererName(create(MessageAuthorSchema, { id: "x", username: "xu" })),
+    ).toBe("xu");
+  });
+});
+
+describe("eventPermissions", () => {
+  const may = (
+    value: ScheduledEvent,
+    myUserId: string,
+    now: Date,
+    canModerate = false,
+  ) =>
+    eventPermissions({
+      message: create(MessageSchema, {
+        id: "m1",
+        author: ANA,
+        event: { kind: { case: "scheduledEvent", value } },
+      }),
+      myUserId,
+      canModerate,
+      canPin: true,
+      now,
+    });
+
+  it("lets a moderator delete whatever the state", () => {
+    expect(may(event(), "jo", minutes(-10), true).delete).toBe(true);
+  });
+
+  it("lets the creator delete only once it is over", () => {
+    expect(may(event(), "ana", minutes(-10)).delete).toBe(false);
+    expect(may(event(), "ana", minutes(10)).delete).toBe(false);
+    expect(may(event(), "ana", minutes(61)).delete).toBe(true);
+    const cancelled = event({ cancelledAt: timestampFromDate(minutes(-20)) });
+    expect(may(cancelled, "ana", minutes(-10)).delete).toBe(true);
+  });
+
+  it("lets nobody else delete, and pins where the reader pins", () => {
+    expect(may(event(), "jo", minutes(61)).delete).toBe(false);
+    expect(may(event(), "jo", minutes(-10)).pin).toBe(true);
   });
 });

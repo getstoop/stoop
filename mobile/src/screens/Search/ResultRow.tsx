@@ -4,12 +4,13 @@ import { sameDay } from "@stoop/core/dates";
 import { previewText } from "@stoop/core/markdown/text";
 import { pollPreview } from "@stoop/core/polls";
 import { reminderPreview } from "@stoop/core/reminders";
+import { eventCardPreview } from "@stoop/core/scheduledEvents";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { authorName } from "../../api/authors";
 import Avatar from "../../components/Avatar";
-import { BellIcon, PaperclipIcon, PollIcon } from "../../components/Icons";
+import { BellIcon, EventIcon, PaperclipIcon, PollIcon } from "../../components/Icons";
 import MessageBody from "../../components/MessageBody";
 import { type Theme, tokens, useTheme } from "../../theme";
 
@@ -26,8 +27,9 @@ const GAP = 10;
 // mobile's MessageBody has no highlight yet. A poll is found by its
 // question and shown as its preview line ("Poll: " and the question, as
 // typed, never as Markdown), after the poll's glyph, as web's row shows
-// it; a delivered reminder likewise, by its text, as "Reminder: " and
-// the text exactly as typed after a bell.
+// it; an event's card likewise, by its title, as "Event: " and the title
+// after a calendar with a tick; a delivered reminder likewise, by its
+// text, as "Reminder: " and the text exactly as typed after a bell.
 export default memo(function ResultRow({
   message,
   channelName,
@@ -55,7 +57,8 @@ export default memo(function ResultRow({
   // then the files' names, or those alone when there are no words.
   const poll = pollPreview(message);
   const reminder = reminderPreview(message);
-  const brief = poll ?? reminder;
+  const event = eventCardPreview(message);
+  const brief = poll ?? event ?? reminder;
   const words = brief ?? previewText(message.content);
   const said = words && files.length > 0 ? `${words}, files: ${files.join(", ")}` : words || files.join(", ");
   return (
@@ -81,6 +84,8 @@ export default memo(function ResultRow({
             <View style={styles.glyph}>
               {poll !== null ? (
                 <PollIcon color={theme.textMuted} size={16} />
+              ) : event !== null ? (
+                <EventIcon color={theme.textMuted} size={16} />
               ) : (
                 <BellIcon color={theme.textMuted} size={16} />
               )}

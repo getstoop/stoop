@@ -1719,8 +1719,8 @@ votes sheet, and closes, pins and deletes it from its long-press menu
 what is not drawing: `core/polls.ts` (reading a poll, the selection a
 press sends, the results and who may do what), `core/pollForm.ts` (the
 form's rules) and the closing row's wording (`systemLine`). The mobile
-app needs a server of 0.24.0 or newer, the release that carries time
-polls. Time polls are built on the server, web and mobile: web creates
+app needed a server of 0.24.0 or newer for time polls (since raised for
+events, below). Time polls are built on the server, web and mobile: web creates
 one from Find a time in the plus's menu or `/when`, mobile from Find a time in
 the attach sheet or `/when`, each picking times on its own pickers (web's
 DateTimeField, mobile's system pickers), and both cards word each time
@@ -2191,6 +2191,14 @@ everything on mobile. Mobile shows the card and both lines as system lines
 this message." Hiding a blocked person's card is shared core
 (`isByBlocked`), so mobile already shows their card as a blocked
 placeholder, as it does their messages.
+
+Mobile draws the card ([mobile/README.md](../../mobile/README.md) →
+Realtime): answering, Join or Open link while it is happening, Add to
+calendar through the device's own new-event screen, and a long-press
+menu without Edit or Cancel. Its rules shared with web (the live
+window, where an event stands, the reader's answer) are
+`core/scheduledEvents.ts`. The mobile app needs a server of 0.31.0 or
+newer, the release that carries events.
 
 - **The card row.** `content` is the title, as plain text, so the search
   column and a preview need nothing else; `data` is `'{}'`. Everything

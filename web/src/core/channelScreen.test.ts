@@ -7,7 +7,7 @@ import {
 } from "../gen/stoop/chat/v1/message_pb";
 import { ReactionSchema } from "../gen/stoop/chat/v1/reaction_pb";
 import { SpaceSchema } from "../gen/stoop/chat/v1/space_pb";
-import type { ChannelHeader } from "./channelHeader";
+import { type ChannelHeader, NO_ROOMS } from "./channelHeader";
 import { channelItems, LOG_CAP, threadItems } from "./channelLog";
 import {
   CHANNEL,
@@ -39,6 +39,7 @@ const header = (init: Partial<ChannelHeader> = {}): ChannelHeader => ({
   groups: [],
   myUserId: "me",
   channels: NO_CHANNELS,
+  rooms: NO_ROOMS,
   ...init,
 });
 

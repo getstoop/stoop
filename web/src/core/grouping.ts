@@ -4,6 +4,7 @@ import { type BlockedIds, blockView } from "./blocks";
 import { dayLabel, sameDay } from "./dates";
 import { isPollRow } from "./polls";
 import { isReminderRow } from "./reminders";
+import { isEventCard } from "./scheduledEvents";
 import { isSystemRow } from "./systemMessages";
 import { isOwnSend } from "./unreads";
 
@@ -69,15 +70,16 @@ export const continues = (
       timestampDate(prev.createdAt).getTime(),
   ) <= GROUP_WINDOW_MS;
 
-// A channel's rows for a list, oldest first: each message (a poll, a
-// delivered reminder and any other system message are rows of their own
-// kinds, and none continues or is continued), a day line above the first of each
+// A channel's rows for a list, oldest first: each message (a poll, an
+// event's card, a delivered reminder and any other system message are
+// rows of their own kinds, and none continues or is continued), a day line above the first of each
 // day, and the "New" line above the first message after the read marker
 // as it was on opening (null for no "New" line). The
 // mobile app's channel screen draws these; web's list has a form of its
 // own with a thread's rules (routes/Channel/MessageList/items.ts).
 //
-// A message, poll or delivered reminder by someone the reader blocked
+// A message, poll, event card or delivered reminder by someone the
+// reader blocked
 // (core/blocks.ts) is a "blocked" row, a placeholder: one for each,
 // never run together, under a key of its own so that a list does not
 // take the row opened for the placeholder grown. Once the reader opened
@@ -93,6 +95,7 @@ export type GroupedRow =
       opened?: true;
     }
   | { kind: "poll"; key: string; message: Message; opened?: true }
+  | { kind: "scheduledEvent"; key: string; message: Message; opened?: true }
   | { kind: "reminder"; key: string; message: Message; opened?: true }
   | { kind: "system"; key: string; message: Message }
   | { kind: "blocked"; key: string; message: Message }
@@ -119,6 +122,9 @@ function messageRow(
     // author on screen (core/polls), so it is asked about first.
     if (isPollRow(message))
       return { kind: "poll", key: message.id, message, ...mark };
+    // An event's card likewise (core/scheduledEvents).
+    if (isEventCard(message))
+      return { kind: "scheduledEvent", key: message.id, message, ...mark };
     if (isReminderRow(message))
       return { kind: "reminder", key: message.id, message, ...mark };
     if (isSystemRow(message))

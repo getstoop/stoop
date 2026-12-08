@@ -2,9 +2,11 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
 import {
+  EventStartedSchema,
   type Message,
   MessageAuthorSchema,
   MessageSchema,
+  ScheduledEventSchema,
   SystemEventSchema,
   ThreadSummarySchema,
 } from "../gen/stoop/chat/v1/message_pb";
@@ -229,6 +231,7 @@ describe("groupedRows", () => {
         ? `${row.key}${row.continued ? " +" : ""}`
         : row.kind === "system" ||
             row.kind === "poll" ||
+            row.kind === "scheduledEvent" ||
             row.kind === "reminder" ||
             row.kind === "blocked"
           ? `${row.key} (${row.kind})`
@@ -321,6 +324,37 @@ describe("groupedRows", () => {
     ]);
   });
 
+  it("draws an event's card as its own kind, and its start as a line", () => {
+    const withKind = (
+      id: string,
+      when: Date,
+      kind: NonNullable<Message["event"]>["kind"],
+    ): Message => {
+      const made = dated(id, when);
+      made.event = create(SystemEventSchema, { kind });
+      return made;
+    };
+    const messages = [
+      dated("01", new Date(2026, 9, 21, 9, 0)),
+      withKind("02", new Date(2026, 9, 21, 9, 0, 10), {
+        case: "scheduledEvent",
+        value: create(ScheduledEventSchema, { title: "Movie night" }),
+      }),
+      dated("03", new Date(2026, 9, 21, 9, 0, 20)),
+      withKind("04", new Date(2026, 9, 21, 9, 0, 30), {
+        case: "eventStarted",
+        value: create(EventStartedSchema, { title: "Movie night" }),
+      }),
+    ];
+    expect(drawn(groupedRows(messages, null, "me", now))).toEqual([
+      "[Today]",
+      "01",
+      "02 (scheduledEvent)",
+      "03",
+      "04 (system)",
+    ]);
+  });
+
   it("draws a delivered reminder as its own kind, never run on", () => {
     const reminder = (id: string, when: Date): Message => {
       const made = dated(id, when);
@@ -396,6 +430,7 @@ describe("threadRows", () => {
         ? `${row.key}${row.continued ? " +" : ""}`
         : row.kind === "system" ||
             row.kind === "poll" ||
+            row.kind === "scheduledEvent" ||
             row.kind === "reminder" ||
             row.kind === "blocked"
           ? `${row.key} (${row.kind})`

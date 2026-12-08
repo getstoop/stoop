@@ -28,6 +28,8 @@ import {
 // channel.private. And who a mention may name there: the people who can
 // read it (the space's members, or a private channel's), and the space's
 // groups (none in a private channel), loaded again when they change.
+// And the space's voice rooms, which an event's card names its room by,
+// kept current by the same channel events.
 //
 // A direct message has no space: `space` is unset and `dm` holds the
 // conversation, whose participants are who can read it and who a mention
@@ -39,9 +41,23 @@ export type ChannelHeader = {
   memberCount: number;
   myUserId: string;
   channels: MentionChannels;
+  // The space's voice rooms the reader can see, by ID: what an event's
+  // card names its room by and joins. None in a conversation, and none
+  // while voice is off, when the server lists none.
+  rooms: VoiceRooms;
   members: Member[];
   groups: Group[];
 };
+
+export type VoiceRooms = ReadonlyMap<string, Channel>;
+export const NO_ROOMS: VoiceRooms = new Map();
+
+export const voiceRooms = (channels: Channel[]): VoiceRooms =>
+  new Map(
+    channels
+      .filter((channel) => channel.kind === ChannelKind.VOICE)
+      .map((channel) => [channel.id, channel]),
+  );
 
 // Who and what a handle typed in the channel names: groups and channel
 // links only in a public channel, as the server keeps them.
@@ -146,21 +162,33 @@ export function withHeaderEvent(
   switch (payload.case) {
     case "channelCreated":
       if (payload.value.spaceId !== spaceId) return header;
-      return withChannels(
-        header,
-        withLinkableChannel(header.channels, payload.value),
+      return withRooms(
+        withChannels(
+          header,
+          withLinkableChannel(header.channels, payload.value),
+        ),
+        withRoom(header.rooms, payload.value),
       );
     case "channelDeleted":
       if (payload.value.spaceId !== spaceId) return header;
-      return withChannels(
-        header,
-        withoutChannel(header.channels, payload.value.channelId),
+      return withRooms(
+        withChannels(
+          header,
+          withoutChannel(header.channels, payload.value.channelId),
+        ),
+        withoutRoom(header.rooms, payload.value.channelId),
       );
     case "channelUpdated": {
       const updated = payload.value;
       const linked =
         updated.spaceId === spaceId
-          ? withChannels(header, withLinkableChannel(header.channels, updated))
+          ? withRooms(
+              withChannels(
+                header,
+                withLinkableChannel(header.channels, updated),
+              ),
+              withRoom(header.rooms, updated),
+            )
           : header;
       if (updated.id !== channel.id) return linked;
       const { name, private: closed, topic, postPolicy } = updated;
@@ -238,6 +266,24 @@ const NO_SPACE = "\u0000";
 
 function withChannels(header: ChannelHeader, channels: MentionChannels) {
   return channels === header.channels ? header : { ...header, channels };
+}
+
+function withRooms(header: ChannelHeader, rooms: VoiceRooms) {
+  return rooms === header.rooms ? header : { ...header, rooms };
+}
+
+// The rooms after a channel was made or changed: a voice room in, kept
+// current; anything else leaves them as they are.
+function withRoom(rooms: VoiceRooms, channel: Channel): VoiceRooms {
+  if (channel.kind !== ChannelKind.VOICE) return rooms;
+  return new Map(rooms).set(channel.id, channel);
+}
+
+function withoutRoom(rooms: VoiceRooms, channelId: string): VoiceRooms {
+  if (!rooms.has(channelId)) return rooms;
+  const out = new Map(rooms);
+  out.delete(channelId);
+  return out;
 }
 
 function withMemberCount(header: ChannelHeader, change: number) {

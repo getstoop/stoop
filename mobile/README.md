@@ -1869,6 +1869,67 @@ dimmed and badged Passed (", passed" to a screen reader), and still
 takes votes; that is worked out as the card draws, with no timer. The
 closing row names a winning time with `slotPhrase`, shared with web.
 
+An event ([messaging.md](../docs/architecture/messaging.md#events)) is a
+system message on the wire and a card on screen, as a poll is:
+`core/grouping` gives it a row kind of its own (`scheduledEvent`, asked
+before `system`), and `src/screens/Channel/EventRow.tsx` draws it as the
+mockup does: the author's face, name and time, the title after a
+calendar with a tick and a badge for where it stands (Event, Happening
+now, Ended, or Cancelled with the title struck through), and the card
+under them (`EventCard.tsx`): when it is, in the device's zone ("Fri 11
+Dec, 8:00 – 10:30 PM"); where (`EventPlaceLine.tsx`): a voice room by
+its name with "voice room" after it, found among the space's rooms the
+channel's header holds (`rooms`, kept current by the channel events),
+or "A private room" for one the reader can't see or while the space's
+voice is off; an in-person place after a map pin, which opens the
+phone's maps app searching for it; a link without its scheme in the
+accent, which the system opens; or "No place set" once its room was
+deleted; then the details as typed and who is going ("You and 3 others
+are going", up to three faces). Everything that is not drawing (the
+live window, an hour when there is no end; where an event stands; the
+reader's answer; the line of who is going) is `core/scheduledEvents`,
+shared with web, and where it stands is read from the minute clock
+(`useMinuteClock`), so the card turns to Happening now and to Ended as
+the minute turns. While it takes answers (upcoming or happening) the
+buttons (`EventButtons.tsx`) are Going and Can't go, the reader's own
+ticked and in the accent, and Add to calendar; while it is happening a
+full-width "Join {room}" above them pushes the voice room as its row on
+the Spaces tab does, or "Open link" opens a link. A press on an answer
+sends it (`SetEventResponse`, the channel engine's `respond`); pressing
+the reader's own takes it back. As with a poll's vote nothing is shown
+ahead of the server: the button's edge goes dashed while the answer is
+out (`pendingAnswers.ts`), the card takes no other answer meanwhile,
+and a refusal is said over the composer ("Couldn't answer"; a server
+without the call, saved before the minimum below rose, says it needs an
+update). Add to calendar opens the device's own new-event screen
+filled with the title, the start, the end (an hour after the start
+when there is none), the place as the card names it and the details
+(`addToCalendar.ts`, `createEventInCalendarAsync` from
+`expo-calendar/legacy`, a native module, so a build on the phone needs
+`make mobile-ios` or `make mobile-android` again; `eventPlace.ts`
+`calendarEntry`): the
+system's sheet on iOS, the calendar app's screen on Android. The app
+reads and writes no calendar itself, so it asks for no calendar
+permission. Prebuild applies `expo-calendar`'s own config whether it is
+listed or not: on Android that declares READ_CALENDAR and
+WRITE_CALENDAR, which `app.json` takes out again (`blockedPermissions`);
+on iOS it adds only the usage strings, which nothing shows. iOS 16 refuses
+the sheet without the full permission, and that, like a phone with no
+calendar app, says "Couldn't open the calendar". A long press opens
+`EventMenu.tsx`, the card over a sheet with Add to calendar (while it
+takes answers, opened once the sheet has gone), Copy link, Pin message
+where the reader pins, Hide message on a blocked person's card they
+opened, Report message on someone else's, and Delete event for a
+moderator whatever its state, or its creator once it has ended or been
+cancelled, asking first; editing and cancelling are not on mobile yet.
+A screen reader reaches the menu from the title, one element with an
+Event actions action. An event by someone the reader blocked is a
+placeholder as their poll is (`core/blocks`); its start and change
+lines stay system rows. An answer's `message_updated` does not mark the
+conversations, channels or alerts lists stale, and a pin's row and a
+search result show the card as its preview line, "Event: " and the
+title, after the same calendar with a tick.
+
 A reminder ([messaging.md](../docs/architecture/messaging.md#reminders))
 is set from Reminder in the attach sheet, under Find a time, or `/remind` in
 the composer (above), which opens `ReminderForm.tsx`, a sheet drawn as
@@ -3163,9 +3224,11 @@ phone is the phone.
 
 The check follows the desktop app's (`docs/architecture/desktop.md` →
 `GET /version`): the server must answer as Stoop and be at least
-`MIN_SERVER_VERSION` (`src/api/probe.ts`), now 0.24.0, the release that
-carries time polls (Find a time). A dev build reports `dev`, which always
-passes.
+`MIN_SERVER_VERSION` (`src/api/probe.ts`), now 0.31.0, the release that
+carries events. A dev build reports `dev`, which always passes. The
+check runs only when a server is added: one saved before the minimum
+rose is not asked again, and a call it lacks fails as a refusal, said
+where the action was.
 
 ## Signing for iOS
 

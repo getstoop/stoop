@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { ChannelHeader } from "@stoop/core/channelHeader";
+import { type ChannelHeader, NO_ROOMS } from "@stoop/core/channelHeader";
 import { channelItems } from "@stoop/core/channelLog";
 import { CHANNEL, event, id, ids, message, page, rows } from "@stoop/core/channelLog/testing";
 import { NO_CHANNELS } from "@stoop/core/mentions";
@@ -57,6 +57,7 @@ const header: ChannelHeader = {
   groups: [],
   myUserId: "me",
   channels: NO_CHANNELS,
+  rooms: NO_ROOMS,
 };
 
 const flush = () => vi.advanceTimersByTimeAsync(0);

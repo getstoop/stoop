@@ -17,10 +17,11 @@ import {
 import { emptyScreen, type Outcome, type ScreenAction, screenReducer } from "@stoop/core/channelScreen";
 import { toggledReactions } from "@stoop/core/reactions";
 import type { ListMessagesResponse } from "@stoop/gen/stoop/chat/v1/chat_pb";
-import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
+import type { EventResponse, Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { AppState } from "react-native";
 import { setChannelMuted } from "../../api/channels";
+import { setEventResponse } from "../../api/events";
 import { cancelUpload, type LocalFile, type UploadOptions, uploadAttachment } from "../../api/files";
 import {
   ChannelGone,
@@ -1010,6 +1011,24 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       let answer: Message | undefined;
       try {
         answer = await polls.setPollVote(server.origin, state.token, message.id, optionIds);
+      } catch (err) {
+        if (mine.ended) return;
+        if (ended(err)) dispatch({ type: "failed", outcome: "ended" });
+        throw err;
+      }
+      if (answer && !mine.ended) dispatch({ type: "sent", message: answer });
+    },
+
+    // The reader's answer to an event (core/scheduledEvents
+    // nextEventResponse), the way a vote goes: nothing is written to the
+    // held row before the server answers, and the answer, the card as it
+    // now stands, is merged like a send's. A refusal is the caller's to
+    // show, and nothing once the log has gone.
+    async respond(message: Message, response: EventResponse) {
+      const mine = life;
+      let answer: Message | undefined;
+      try {
+        answer = await setEventResponse(server.origin, state.token, message.id, response);
       } catch (err) {
         if (mine.ended) return;
         if (ended(err)) dispatch({ type: "failed", outcome: "ended" });

@@ -51,6 +51,17 @@ describe("touchesSpace", () => {
     expect(touchesSpace(event(payload), "s1")).toBe(false);
   });
 
+  it("leaves an event card's update: an answer changes nothing a channel shows", () => {
+    const payload = {
+      case: "messageUpdated",
+      value: create(MessageSchema, {
+        spaceId: "s1",
+        event: { kind: { case: "scheduledEvent", value: { title: "Movie night" } } },
+      }),
+    } as const;
+    expect(touchesSpace(event(payload), "s1")).toBe(false);
+  });
+
   it("reloads on Ready, whatever was missed", () => {
     expect(touchesSpace(event({ case: "ready", value: {} }), "s1")).toBe(true);
   });

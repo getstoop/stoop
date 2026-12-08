@@ -5,13 +5,14 @@ import { previewText } from "@stoop/core/markdown/text";
 import { pinnedByName } from "@stoop/core/pins";
 import { pollPreview } from "@stoop/core/polls";
 import { reminderPreview } from "@stoop/core/reminders";
+import { eventCardPreview } from "@stoop/core/scheduledEvents";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { memo, useState } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { authorName } from "../../api/authors";
 import type { Pin } from "../../api/pins";
 import Avatar from "../../components/Avatar";
-import { BellIcon, PaperclipIcon, PinIcon, PollIcon } from "../../components/Icons";
+import { BellIcon, EventIcon, PaperclipIcon, PinIcon, PollIcon } from "../../components/Icons";
 import MessageBody from "../../components/MessageBody";
 import { type Theme, tokens, useTheme } from "../../theme";
 import EdgeFade from "../Channel/EdgeFade";
@@ -27,8 +28,10 @@ const GAP = 10;
 // it out: the author's face, their name and when it was said, the
 // message's words as the channel draws them, cut off after three lines
 // under a fade, one muted line per file, and who pinned it after a
-// small pin. A poll is its preview line after the poll's glyph and a
-// delivered reminder its text after a bell, as the search's row has
+// small pin. A poll is its preview line after the poll's glyph, an
+// event's card its own ("Event: " and the title) after a calendar with a
+// tick, and a delivered reminder its text after a bell, as the search's
+// row has
 // them. The row is one button that opens the channel on the message,
 // and nothing in it takes a touch of its own: a link or a spoiler in
 // the words is for the channel, once there. A screen reader hears the
@@ -57,7 +60,8 @@ export default memo(function PinRow({
   const files = message.attachments.map((attachment) => attachmentLabel(attachment));
   const poll = pollPreview(message);
   const reminder = reminderPreview(message);
-  const brief = poll ?? reminder;
+  const event = eventCardPreview(message);
+  const brief = poll ?? event ?? reminder;
   // Read aloud: the words with a spoiler covered, as the body draws it,
   // then the files' names, or those alone when there are no words.
   const words = brief ?? previewText(message.content);
@@ -88,6 +92,8 @@ export default memo(function PinRow({
             <View style={styles.glyph}>
               {poll !== null ? (
                 <PollIcon color={theme.textMuted} size={16} />
+              ) : event !== null ? (
+                <EventIcon color={theme.textMuted} size={16} />
               ) : (
                 <BellIcon color={theme.textMuted} size={16} />
               )}

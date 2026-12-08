@@ -189,3 +189,44 @@ export function eventCardPreview(message: Message): string | null {
   if (!event) return null;
   return `Event: ${message.content || event.title}`;
 }
+
+// How someone who answered is called on a card (the mobile app's).
+export const answererName = (person: MessageAuthor): string =>
+  person.displayName || person.username || "Someone";
+
+// The faces before the going line: the reader first, then the others in
+// the order they answered, three at most.
+export function goingFaces(
+  event: ScheduledEvent,
+  myUserId: string | undefined,
+): MessageAuthor[] {
+  const me = event.going.filter((person) => person.id === myUserId);
+  const others = event.going.filter((person) => person.id !== myUserId);
+  return [...me, ...others].slice(0, 3);
+}
+
+// Who may delete a card or pin it, as the server allows it; these only
+// hide controls. Delete: whoever moderates messages in the space, in any
+// state; its creator only once it has ended or been cancelled (before
+// that they cancel it). Pin: whoever pins in that place.
+export function eventPermissions({
+  message,
+  myUserId,
+  canModerate,
+  canPin,
+  now,
+}: {
+  message: Message;
+  myUserId: string | undefined;
+  // messages.moderate in the space.
+  canModerate: boolean;
+  // Whoever pins messages here.
+  canPin: boolean;
+  now: Date;
+}): { delete: boolean; pin: boolean } {
+  const event = scheduledEventOf(message);
+  if (!event || message.deleted) return { delete: false, pin: false };
+  const mine = !!myUserId && message.author?.id === myUserId;
+  const over = !takesAnswers(eventState(event, now));
+  return { delete: canModerate || (mine && over), pin: canPin };
+}

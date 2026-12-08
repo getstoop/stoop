@@ -1,4 +1,5 @@
 import { isPollRow } from "@stoop/core/polls";
+import { isEventCard } from "@stoop/core/scheduledEvents";
 import type { DirectMessage } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import type { MessageAuthor } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
@@ -79,8 +80,8 @@ export function onConversationsChanged(listener: ChangeListener): () => void {
 // newest message, its unread count, its mute, a new one, or the people
 // in them (a renamed person, a new avatar). A direct message is a
 // channel with no space. Ready follows a reconnect, when anything may
-// have been missed. A poll's update is a vote, which changes none of
-// that.
+// have been missed. A poll's update is a vote, and an event card's an
+// answer, which change none of that.
 export function touchesConversations(event: ServerEvent): boolean {
   const payload = event.payload;
   switch (payload.case) {
@@ -88,7 +89,7 @@ export function touchesConversations(event: ServerEvent): boolean {
     case "memberUpdated":
       return true;
     case "messageUpdated":
-      return payload.value.spaceId === "" && !isPollRow(payload.value);
+      return payload.value.spaceId === "" && !isPollRow(payload.value) && !isEventCard(payload.value);
     case "messageCreated":
     case "channelCreated":
     case "messageDeleted":

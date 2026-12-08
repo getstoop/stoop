@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { ChannelHeader } from "@stoop/core/channelHeader";
+import { type ChannelHeader, NO_ROOMS, voiceRooms } from "@stoop/core/channelHeader";
 import { dmMembers } from "@stoop/core/dms";
 import { SEND_STALL_MS } from "@stoop/core/drafts";
 import { linkableChannels, NO_CHANNELS } from "@stoop/core/mentions";
@@ -9,7 +9,8 @@ import { authClient, chatClient } from "./clients";
 
 // A channel's screen: the channel and its space for the title, how many
 // people can read it, who is reading (for the "New" line and what
-// mentions them), the space's channels a message's channel link opens,
+// mentions them), the space's channels a message's channel link opens
+// and its voice rooms an event's card names,
 // the people and groups a mention typed there may name, and the pages
 // and changes of its channel log (core/channelLog): the newest page on
 // opening, older pages as the reader scrolls up, and ListChanges from
@@ -59,6 +60,7 @@ export async function loadHeader(
     memberCount: inChannel ? inChannel.size : members.length,
     myUserId: user.id,
     channels: linkableChannels(channels),
+    rooms: voiceRooms(channels),
     members: inChannel ? members.filter((member) => inChannel.has(member.userId)) : members,
     groups,
   };
@@ -84,6 +86,7 @@ async function loadConversationHeader(origin: string, token: string, channelId: 
     memberCount: dm.participants.length,
     myUserId: user.id,
     channels: NO_CHANNELS,
+    rooms: NO_ROOMS,
     members: dmMembers(dm),
     groups: [],
   };
