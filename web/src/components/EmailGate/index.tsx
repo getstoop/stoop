@@ -1,10 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorText, isSignedOut } from "../../api/errors";
 import { logout } from "../../api/logout";
 import { useInstanceStatus, useMyEmail } from "../../api/queries";
+import { useRecentSignIn } from "../../api/recentSignIn";
+import { leaveVoice } from "../../api/voice";
 import type { GetMeResponse, MyEmail } from "../../gen/stoop/auth/v1/auth_pb";
+import { useVoiceStore } from "../../stores/voice";
 import { DeleteAccountForm } from "../DeleteAccountForm";
 import { EmailAddressForm } from "../EmailAddressForm";
 import { FrontDoor } from "../FrontDoor";
@@ -25,8 +28,29 @@ export function EmailGate() {
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const step = gateStep({ email, editing, needsConfirm, deleting });
+  // Undefined while the sessions load: the form shows, and a refusal
+  // (needsConfirm) still catches a sign-in that ages meanwhile.
+  const oldSignIn = useRecentSignIn() === false;
+  const step = gateStep({ email, editing, needsConfirm, oldSignIn, deleting });
   const server = status?.instanceName || "this server";
+  const faceRef = useRef<HTMLDivElement>(null);
+  const shownStep = useRef(step);
+
+  // A call outlives the app's shell, but its controls (the voice bar,
+  // Leave) are in the shell, which the step replaces. Leave it rather than
+  // keep the person in a room with no way out; the server refuses a new
+  // join until the address is confirmed.
+  useEffect(() => {
+    if (useVoiceStore.getState().connection) void leaveVoice();
+  }, []);
+
+  // A new face takes focus at its heading, so a keyboard or screen reader
+  // starts on it rather than on a control that went away.
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    faceRef.current?.querySelector<HTMLElement>("h2")?.focus();
+  }, [step]);
 
   // The link may be opened anywhere, this tab's own browser or another
   // device: coming back to the tab asks who the person is again.
@@ -75,12 +99,26 @@ export function EmailGate() {
   return (
     <FrontDoor>
       <div
+        ref={faceRef}
         className={`front-door-form email-gate ${step === "delete" ? "delete-account" : ""}`}
       >
         {step === "delete" ? (
           <>
-            <h2 className="front-door-heading">Delete your account</h2>
-            <DeleteAccountForm onKeep={() => setDeleting(false)} />
+            <h2 className="front-door-heading" tabIndex={-1}>
+              Delete your account
+            </h2>
+            {oldSignIn && (
+              <>
+                <p className="login-subtitle">
+                  Confirm it's you to delete your account.
+                </p>
+                <ConfirmButton />
+              </>
+            )}
+            <DeleteAccountForm
+              blocked={oldSignIn}
+              onKeep={() => setDeleting(false)}
+            />
           </>
         ) : step === "sent" ? (
           <SentStep
@@ -90,26 +128,29 @@ export function EmailGate() {
           />
         ) : (
           <>
-            <h2 className="front-door-heading">Email address</h2>
-            <p className="login-subtitle">Add one to carry on to {server}.</p>
+            <h2 className="front-door-heading" tabIndex={-1}>
+              Email address
+            </h2>
             {step === "confirm" ? (
-              <button
-                type="button"
-                className="primary"
-                onClick={() =>
-                  void navigate({ to: "/confirm", search: { next: "/" } })
-                }
-              >
-                Confirm it's you
-              </button>
+              <>
+                <p className="login-subtitle">
+                  Confirm it's you to add an email address.
+                </p>
+                <ConfirmButton />
+              </>
             ) : (
-              <EmailAddressForm
-                onSent={(next) => void sent(next)}
-                onClose={
-                  email?.pendingAddress ? () => setEditing(false) : undefined
-                }
-                onNeedsConfirm={() => setNeedsConfirm(true)}
-              />
+              <>
+                <p className="login-subtitle">
+                  Add one to carry on to {server}.
+                </p>
+                <EmailAddressForm
+                  onSent={(next) => void sent(next)}
+                  onClose={
+                    email?.pendingAddress ? () => setEditing(false) : undefined
+                  }
+                  onNeedsConfirm={() => setNeedsConfirm(true)}
+                />
+              </>
             )}
           </>
         )}
@@ -142,5 +183,19 @@ export function EmailGate() {
         )}
       </div>
     </FrontDoor>
+  );
+}
+
+// To the existing confirm page, which comes back to the step.
+function ConfirmButton() {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      className="primary"
+      onClick={() => void navigate({ to: "/confirm", search: { next: "/" } })}
+    >
+      Confirm it's you
+    </button>
   );
 }

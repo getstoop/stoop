@@ -42,7 +42,9 @@ export function SentStep({
 
   return (
     <>
-      <h2 className="front-door-heading">Check your email</h2>
+      <h2 className="front-door-heading" tabIndex={-1}>
+        Check your email
+      </h2>
       <p className="login-subtitle">
         Open the link sent to <strong>{address}</strong> to carry on to {server}
         .
@@ -60,11 +62,10 @@ export function SentStep({
       >
         {busy ? "Sending…" : "Resend"}
       </button>
-      {note && (
-        <p className="muted small email-gate-note" role="status">
-          {note}
-        </p>
-      )}
+      {/* Always rendered, so a screen reader hears the note arrive. */}
+      <p className="muted small email-gate-note" role="status">
+        {note}
+      </p>
       <button
         type="button"
         className="link front-door-aside-link"

@@ -10,6 +10,7 @@ const at = (
   flags: Partial<{
     editing: boolean;
     needsConfirm: boolean;
+    oldSignIn: boolean;
     deleting: boolean;
   }> = {},
 ) =>
@@ -17,6 +18,7 @@ const at = (
     email,
     editing: false,
     needsConfirm: false,
+    oldSignIn: false,
     deleting: false,
     ...flags,
   });
@@ -38,6 +40,16 @@ describe("gateStep", () => {
   it("offers Confirm it's you once the server asks for a recent sign-in", () => {
     expect(at(none, { needsConfirm: true })).toBe("confirm");
     expect(at(waiting, { editing: true, needsConfirm: true })).toBe("confirm");
+  });
+
+  it("offers Confirm it's you up front when the sign-in is old", () => {
+    expect(at(none, { oldSignIn: true })).toBe("confirm");
+    expect(at(waiting, { editing: true, oldSignIn: true })).toBe("confirm");
+    expect(at(none, { oldSignIn: true, deleting: true })).toBe("delete");
+  });
+
+  it("keeps a link already out in view whatever the sign-in's age", () => {
+    expect(at(waiting, { oldSignIn: true })).toBe("sent");
   });
 
   it("shows the delete form over everything else", () => {
