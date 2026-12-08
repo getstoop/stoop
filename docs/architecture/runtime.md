@@ -536,7 +536,7 @@ make generate   buf lint, buf generate, sqlc generate   (output committed)
 make build-web  vite build → internal/webui/dist
 make build      CGO_ENABLED=0 go build → bin/stoop      (SPA embedded)
 make lint       golangci-lint (incl. boundaries) + biome + tsc + theme/style checks
-make test       go test ./...
+make test       go test -timeout 20m ./...
 make e2e        the browser suite on its own throwaway server and database
 ```
 
@@ -555,7 +555,7 @@ Six required jobs, and each protects a specific claim:
 | Job | Protects |
 | --- | -------- |
 | **Protobuf** | `buf lint`, and that the committed `gen/` and `web/src/gen/` match the protos. |
-| **Go** | That `internal/dbgen` matches the queries; golangci-lint including the module boundary rules; `go test ./...` against a real Postgres. |
+| **Go** | That `internal/dbgen` matches the queries; golangci-lint including the module boundary rules; `go test -timeout 20m ./...` against a real Postgres (twenty minutes a package, since `internal/chat` has outrun Go's default ten on a slow runner). |
 | **Web** | biome, `tsc -b`, and that the SPA builds. |
 | **Browser E2E** | The full Playwright suite against a built binary, its own throwaway Postgres, and a LiveKit for the voice spec. |
 | **Cross-compile (amd64)** | The release target. |

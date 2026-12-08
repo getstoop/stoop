@@ -115,8 +115,11 @@ jobs:
           args: --config .golangci-names.yml --new-from-merge-base origin/main
       - name: Compose file renders as documented
         run: scripts/compose-check.sh
+      # Go stops a package's tests after ten minutes unless told otherwise.
+      # internal/chat alone runs for five to eight on a hosted runner and
+      # has run out of time on a slow one, so the limit is twenty.
       - name: Test
-        run: go test ./...
+        run: go test -timeout 20m ./...
         env:
           STOOP_TEST_DATABASE_URL: postgres://stoop:stoop@localhost:5432/stoop?sslmode=disable
 
