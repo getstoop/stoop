@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 
@@ -112,4 +113,27 @@ func (s *Service) handOver(ctx context.Context, spaceID, from, to string) error 
 	}
 	s.publishRoleChanged(spaceID, to, RoleOwner)
 	return nil
+}
+
+// EvictFromVoice is auth's port for a deactivated account: it takes the
+// person out of the voice rooms of every space they are in. Best-effort,
+// as every voice eviction is; the deactivation has already committed.
+func (s *Service) EvictFromVoice(ctx context.Context, userID string) {
+	if s.rooms == nil {
+		return
+	}
+	// One detached deadline over the lookup and every room, so a dead
+	// sidecar costs one timeout however many spaces the person is in, and
+	// a caller that hung up after the commit does not cancel the eviction.
+	ctx, cancel := cleanupCtx(ctx)
+	defer cancel()
+	spaces, err := s.q.ListSpaceIDsByUser(ctx, userID)
+	if err != nil {
+		slog.Default().Warn("could not list a deactivated account's spaces to leave their voice rooms",
+			"user_id", userID, "err", err)
+		return
+	}
+	for _, spaceID := range spaces {
+		s.removeFromSpaceRooms(ctx, spaceID, userID)
+	}
 }

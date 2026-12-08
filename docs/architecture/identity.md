@@ -20,7 +20,10 @@ still an admin action or a CLI command.
 
 `users` rows are never deleted. Deactivation (`deactivated_at`) prevents
 login and revokes every session immediately, but keeps the row so old
-messages keep an author. Deleting the row would either orphan authorship or
+messages keep an author. It also puts the person out of every voice room
+they are in, through auth's `VoiceEviction` port, which chat implements
+(best-effort, like every voice eviction: an unreachable media server does
+not fail the deactivation). Deleting the row would either orphan authorship or
 destroy other people's conversations; neither is a defensible answer to
 "someone left".
 

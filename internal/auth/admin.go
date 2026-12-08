@@ -129,6 +129,12 @@ func (s *Service) SetAccountActive(ctx context.Context, userID string, active bo
 	if err != nil {
 		return AccountSummary{}, err
 	}
+	// The account is deactivated from here on, so the person leaves their
+	// calls whether or not revoking the credentials below succeeds. The
+	// media room is the SFU's: closing sockets does not end a call.
+	if s.voice != nil {
+		defer s.voice.EvictFromVoice(ctx, userID)
+	}
 	if err := s.revokeAll(ctx, userID); err != nil {
 		return AccountSummary{}, err
 	}
