@@ -8,7 +8,8 @@ import { expect, gotoShared, live, reload, seed, signIn, test } from "./lib";
 // channel; an answer on the card shows on the page; a cancelled event
 // leaves an open page; an event whose end has passed is not listed. Its
 // creator edits an event from its row, and nobody else can; the Events
-// button is badged while the reader is going to an event happening now. The grouping and the row's time are
+// button is badged while the reader is going to an event happening now.
+// The grouping, the row's time and the badge's rule are
 // core/eventList.test.ts.
 
 const DB =
@@ -249,7 +250,7 @@ test("the Events page: its creator edits from the row; the live badge", async ({
 
   // ---- Only the creator has Edit on a row.
   const edit = (page: Page, title: string) =>
-    row(page, title).getByRole("button", { name: "Edit event" });
+    row(page, title).getByRole("button", { name: `Edit event: ${title}` });
   await expect(edit(A, swap)).toBeVisible();
   await expect(row(B, swap)).toBeVisible();
   await expect(edit(B, swap), "not Bea's event").toHaveCount(0);

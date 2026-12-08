@@ -1101,10 +1101,11 @@ above the actions. On the
   the card's own form, `components/EventForm/EditEvent.tsx` (moved out
   of the channel route so both use it), from the page, so it needs no
   card on screen; on close the page asks for the list again rather
-  than wait for the card's update. Nor has the page a way to make an event: it ends with "You
-  see events from public channels and from private channels you belong
-  to. To add one, type /event in a channel.", and with none it says
-  there are no upcoming events above the same line.
+  than wait for the card's update. Nor has the page a way to make an
+  event: it ends with "You see events from public channels and from
+  private channels you belong to. To add one, type /event in a
+  channel.", and with none it says there are no upcoming events above
+  the same line.
   The one query is `useEvents` in `api/scheduledEvents.ts`
   (`["events", spaceId]`), which the sidebar's Events button reads too.
   The realtime client drops it (`invalidateEvents`) when a card

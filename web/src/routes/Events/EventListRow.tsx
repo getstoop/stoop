@@ -130,7 +130,7 @@ export function EventListRow({
           <button
             type="button"
             className="icon-button events-page-edit"
-            aria-label="Edit event"
+            aria-label={`Edit event: ${event.title || message.content}`}
             onClick={() => onEdit(message)}
           >
             <PencilIcon />
