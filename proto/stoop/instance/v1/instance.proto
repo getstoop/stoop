@@ -225,6 +225,11 @@ message GetInstanceStatusResponse {
   // serves it with or without a session. Set with
   // FileService.UploadInstanceIcon, and a new icon has a new id.
   string instance_icon_file_id = 26;
+  // Whether the operator requires an email address on every person's
+  // account. It is in force only while the server can send confirmation
+  // links (email on and a public URL, as password_reset_available says);
+  // server admins and bots are never held to it.
+  bool require_email = 27;
 }
 
 message UpdateSettingsRequest {
@@ -270,6 +275,9 @@ message UpdateSettingsRequest {
   // 2026-12-06).
   reserved 19;
   reserved "instance_contact";
+  // Requires a confirmed email address on every person's account. Turning
+  // it on is refused while email is off or the server has no public URL.
+  optional bool require_email = 20;
 }
 
 message PreviewRetentionRequest {
