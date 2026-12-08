@@ -30,11 +30,12 @@ export function EditEvent({
   const [opened] = useState(() => {
     const event = scheduledEventOf(message);
     return {
+      event,
       kept: event ? eventFormOf(event) : null,
       locked: event ? startLocked(event, new Date()) : false,
     };
   });
-  const { kept, locked } = opened;
+  const { event, kept, locked } = opened;
   if (!kept) return null;
   return (
     <EventForm
@@ -50,7 +51,10 @@ export function EditEvent({
       keepsNoPlace={placeless(kept)}
       onSubmit={async (form) => {
         if (sameEvent(form, kept)) return;
-        await updateEvent(message.channelId, eventUpdate(form, message.id));
+        await updateEvent(
+          message.channelId,
+          eventUpdate(form, message.id, event),
+        );
       }}
       onClose={onClose}
       onDone={onClose}

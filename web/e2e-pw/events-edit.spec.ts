@@ -230,6 +230,15 @@ test("events: edited, cancelled, deleted and added to a calendar", async ({
   expect(text).toContain(`UID:event-${bookId}@stoop\r\n`);
   expect(text).toContain("SEQUENCE:2\r\n");
   expect(text).toContain("LOCATION:The library\r\n");
+  // Closed from inside, by a choice or by Escape, the menu gives focus
+  // back to its button.
+  const calendar = reading.getByRole("button", { name: "Add to calendar" });
+  await expect(calendar).toBeFocused();
+  await calendar.click();
+  await google.focus();
+  await A.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(calendar).toBeFocused();
 
   // ---- Bea cancels it: Ada sees it struck through, with no answers.
   await pick(B, edited, "Cancel event");
