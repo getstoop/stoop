@@ -2030,13 +2030,15 @@ first, at most a hundred). The space's channels are asked for here
 rather than taken from the Spaces tab, which holds them only while its
 pane is in sight and keeps them current only then. The cards are put in
 Happening now, This week (starting within the next seven days) and
-Later by the minute clock (`eventListRules.ts` `eventGroups`), so an
+Later by the minute clock (`core/eventList` `eventGroups`, web's Events
+page's rules, as are the row's tile and time), so an
 event moves up and leaves the list as the minute turns; past events are
 never listed. A row (`EventListRow.tsx`) is a card as an Activity row
 is: a date tile with the start's weekday and day (green while it is
 happening), the title, the time in the device's zone ("Started 6:30
-PM" while it is on, only the times this week, the day too later on,
-the tile having no month), the place as the event's card words it (a
+PM · ends 7:30 PM" while it is on, only the times this week, the day
+too later on, the tile having no month; kept whole, the place giving
+way), the place as the event's card words it (a
 voice room by name, "A private room" for one the reader can't see or
 while the space's voice is off, an in-person place, a link without its
 scheme; nothing once its room was deleted), the channel (a lock for a
@@ -3592,8 +3594,9 @@ to open at a message), the Pinned messages screen's `pinRules.ts`
 which events ask for the list again, when a row's words are cut, a
 row's label),
 the Events screen's `eventListRules.ts` (why its list failed, a server
-without events among them, the three groups by the clock, a row's tile
-and time, the going count, which events ask for the list again),
+without events among them, the groups laid out as headings and rows,
+the going count, which events ask for the list again; the groups, tile
+and row time are `core/eventList`'s, tested there),
 the Members screen's `memberRules.ts` (what is held after an answer,
 which state shows, which events ask for the list again and that
 presence never does, the roster held while the socket has none, the

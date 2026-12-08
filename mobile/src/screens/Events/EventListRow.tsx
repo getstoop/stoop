@@ -1,4 +1,5 @@
 import type { VoiceRooms } from "@stoop/core/channelHeader";
+import { eventGroupOf, eventRowTime, eventTile } from "@stoop/core/eventList";
 import { myEventResponse, scheduledEventOf } from "@stoop/core/scheduledEvents";
 import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import { EventResponse, type Message } from "@stoop/gen/stoop/chat/v1/message_pb";
@@ -7,7 +8,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CheckIcon, LinkIcon, LockIcon, MapPinIcon, SpeakerIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 import { type ShownPlace, shownPlace } from "../Channel/eventPlace";
-import { eventGroupOf, eventRowTime, eventTile, goingCount } from "./eventListRules";
+import { goingCount } from "./eventListRules";
 
 const TILE = 44;
 

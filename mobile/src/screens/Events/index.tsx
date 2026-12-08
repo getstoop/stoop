@@ -1,4 +1,5 @@
 import { voiceRooms } from "@stoop/core/channelHeader";
+import { EVENT_GROUP_TITLES, eventGroups } from "@stoop/core/eventList";
 import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { useRouter } from "expo-router";
@@ -18,7 +19,7 @@ import ScreenHeader, { useHeaderClearance } from "../Channel/ScreenHeader";
 import Unavailable from "../Channel/Unavailable";
 import EventListRow from "./EventListRow";
 import EventsTitle from "./EventsTitle";
-import { EVENT_GROUP_TITLES, type EventListItem, eventGroups, eventListItems } from "./eventListRules";
+import { type EventListItem, eventListItems } from "./eventListRules";
 import { useEvents } from "./useEvents";
 
 // Said under the list, and on its own when there is nothing to list.
@@ -29,7 +30,7 @@ const WHERE_FROM =
 // pushed over the tabs, from the Events button under the space's name
 // (Spaces/SpaceActions). The floating header, its title "Events" over the
 // space's name, over the events happening now, this week and later
-// (eventListRules eventGroups, read from the minute clock, so an event
+// (core/eventList eventGroups, shared with web's Events page, read from the minute clock, so an event
 // moves into Happening now and off the list as the minute turns), one
 // card per event (EventListRow). Past and cancelled events are not
 // listed. A row opens the channel at the card, ringed, as a report's

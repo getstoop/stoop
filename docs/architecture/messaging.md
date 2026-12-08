@@ -2187,8 +2187,9 @@ searched, reported and deleted over the API, and the line and notices
 at its start; on web, the card, the form and `/event`, editing,
 cancelling, deleting, reporting a card and Add to calendar
 ([web.md](web.md#the-message-list), Events), and the Events page; on
-mobile, the card, creating, editing and cancelling (below). Not built
-yet: the Events screen on mobile. Both apps show the start and change lines as system lines
+mobile, the card, creating, editing and cancelling (below), and the
+Events screen, which groups and words its rows with the Events page's
+own rules (`core/eventList`). Both apps show the start and change lines as system lines
 (`systemLine`), and a build from before this shows "Update Stoop to see
 this message." Hiding a blocked person's card is shared core
 (`isByBlocked`), so mobile already shows their card as a blocked
