@@ -115,7 +115,11 @@ export function Tooltip({
     setAnchor(null);
     setAt(null);
   }, []);
+  // The anchor under the mouse or holding focus; null once left.
+  const target = useRef<Element | null>(null);
+  const shownText = useRef(text);
   const show = (el: Element, delay: number) => {
+    target.current = el;
     clearTimeout(timer.current);
     timer.current = window.setTimeout(
       () => setAnchor(el.getBoundingClientRect()),
@@ -124,6 +128,16 @@ export function Tooltip({
   };
 
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  // New words on an anchor still pointed at (Copy link turning to
+  // Copied!) are shown and placed afresh, though the press closed the tip.
+  useEffect(() => {
+    if (text === shownText.current) return;
+    shownText.current = text;
+    if (!target.current) return;
+    clearTimeout(timer.current);
+    setAnchor(target.current.getBoundingClientRect());
+  }, [text]);
 
   useEffect(() => {
     if (!open) return;
@@ -162,6 +176,7 @@ export function Tooltip({
     },
     onPointerLeave: (e: PointerEvent<Element>) => {
       own.onPointerLeave?.(e);
+      target.current = null;
       hide();
     },
     onPointerDown: (e: PointerEvent<Element>) => {
@@ -174,6 +189,7 @@ export function Tooltip({
     },
     onBlur: (e: FocusEvent<Element>) => {
       own.onBlur?.(e);
+      target.current = null;
       hide();
     },
   });

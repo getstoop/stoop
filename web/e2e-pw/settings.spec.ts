@@ -3,18 +3,18 @@ import {
   acceptDialog,
   channelLink,
   expect,
-  menuItems,
   seed,
   signIn,
-  spaceMenu,
+  spaceButton,
+  spaceButtons,
   test,
 } from "./lib";
 
 const atPath = (p: Page, want: string, message: string) =>
   expect.poll(() => new URL(p.url()).pathname, { message }).toBe(want);
 
-// The space header's actions (About, Invite, Space settings, Leave) live
-// behind its ⋮.
+// Space settings is the gear beside the space header's ⋮, and Invite
+// people the first button in the row under its name.
 
 // Space settings: renaming, the invite toggle, the channels tab
 // (reorder, rename, delete, and the last channel that can't go),
@@ -43,11 +43,11 @@ test("space settings, roles and deletion", async ({ browser }) => {
   await expect(B.locator(".composer .rich-editor-content")).toBeVisible();
 
   await expect
-    .poll(() => menuItems(B), {
+    .poll(() => spaceButtons(B), {
       message: "a member is not offered Space settings",
     })
     .not.toContain("Space settings");
-  await spaceMenu(A, "Space settings");
+  await spaceButton(A, "Space settings").click();
   await expect(A, "owner opens settings").toHaveURL(/\/settings$/);
 
   // Rename the space and let members invite, one Save for both: the
@@ -67,7 +67,7 @@ test("space settings, roles and deletion", async ({ browser }) => {
     "The Porch",
   );
   await expect
-    .poll(() => menuItems(B), { message: "invite toggle reaches B live" })
+    .poll(() => spaceButtons(B), { message: "invite toggle reaches B live" })
     .toContain("Invite people");
 
   // Channels: reorder, edit, delete. Rows are dragged by the handle in
@@ -151,7 +151,7 @@ test("space settings, roles and deletion", async ({ browser }) => {
     .click();
   await A.locator(".dots-menu button", { hasText: "Make admin" }).click();
   await expect
-    .poll(() => menuItems(B), {
+    .poll(() => spaceButtons(B), {
       message: "a promoted member is offered Space settings live",
     })
     .toContain("Space settings");
@@ -169,7 +169,7 @@ test("space settings, roles and deletion", async ({ browser }) => {
     A.locator('.settings-tab[data-tab="owner"]'),
     "A keeps only the instance admin's delete",
   ).toHaveText("Server admin");
-  await spaceMenu(B, "Space settings");
+  await spaceButton(B, "Space settings").click();
   await B.locator('.settings-tab[data-tab="owner"]').click();
   await expect(
     B.getByLabel("New owner"),

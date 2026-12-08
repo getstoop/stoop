@@ -6,6 +6,8 @@ import {
   pastGate,
   pastTerms,
   skipReachability,
+  spaceButton,
+  spaceButtons,
   test,
 } from "./lib";
 
@@ -20,20 +22,6 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   const password = "correct horse battery";
   const spaceName = `Stoop HQ ${suffix}`;
 
-  const dots = (p: Page) => p.locator(".sidebar-header .dots-menu-button");
-  const menuItems = async (p: Page) => {
-    await dots(p).click();
-    const items = p.locator(".dots-menu button");
-    await expect(items.first()).toBeVisible();
-    const labels = (await items.allTextContents()).map((s) => s.trim());
-    await p.keyboard.press("Escape");
-    await expect(p.locator(".dots-menu")).toHaveCount(0);
-    return labels;
-  };
-  const pickMenu = async (p: Page, label: string) => {
-    await dots(p).click();
-    await p.locator(".dots-menu button", { hasText: label }).click();
-  };
   // Creating an account asks for the password twice; logging in, once.
   const credentials = async (p: Page, username: string, creating = true) => {
     await p.locator('input[autocomplete="username"]').fill(username);
@@ -83,7 +71,7 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   const spaceId = new URL(A.url()).pathname.split("/")[2];
 
   // Inviting lives on its settings page, open to anyone who may invite.
-  await pickMenu(A, "Invite people");
+  await spaceButton(A, "Invite people").click();
   await expect(A, "Invite people opens Space settings → Invites").toHaveURL(
     /\/settings\?tab=invites$/,
   );
@@ -318,7 +306,7 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   // ---- B is a plain member: no Invite, and the settings page turns
   // them away. A's page shows the use count and who joined. A bad code
   // in the rail's join prompt errors clearly.
-  expect(await menuItems(B), "member B is not offered Invite").not.toContain(
+  expect(await spaceButtons(B), "member B is not offered Invite").not.toContain(
     "Invite people",
   );
   await B.goto(`${base}/s/${spaceId}/settings?tab=invites`);
@@ -329,7 +317,7 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   expect(new URL(B.url()).pathname, "…and off the settings page").not.toMatch(
     /settings/,
   );
-  await pickMenu(A, "Invite people");
+  await spaceButton(A, "Invite people").click();
   await expect(row, "use count is 1 of 5 after B joined").toContainText(
     "1 of 5",
   );
@@ -354,7 +342,7 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   await expect(joinPrompt).toHaveCount(0);
 
   // ---- A revokes; C visiting the link is refused
-  await pickMenu(A, "Invite people");
+  await spaceButton(A, "Invite people").click();
   await row.getByRole("button", { name: "Options for Book club" }).click();
   await A.getByRole("menuitem", { name: "Revoke" }).click();
   await acceptDialog(A);

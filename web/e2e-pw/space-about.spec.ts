@@ -1,4 +1,12 @@
-import { expect, pastGate, pastTerms, seed, signIn, test } from "./lib";
+import {
+  expect,
+  pastGate,
+  pastTerms,
+  seed,
+  signIn,
+  spaceButton,
+  test,
+} from "./lib";
 
 // A space says what it is: the description under its name and on an
 // invite, and the welcome a new member lands on (STOOP-108).
@@ -122,10 +130,7 @@ test("what a space says about itself", async ({ browser }) => {
   await expect(tip, "the tooltip closes on leave").toHaveCount(0);
 
   // ---- An invite link, and what a stranger sees before joining
-  await A.locator(".sidebar-header .dots-menu-button").click();
-  await A.locator('.dots-menu [role="menuitem"]', {
-    hasText: "Invite people",
-  }).click();
+  await spaceButton(A, "Invite people").click();
   await A.getByRole("button", { name: "New invite" }).click();
   await A.getByRole("button", { name: "Create invite" }).click();
   const inviteRow = A.locator(".card", { hasText: "Invites" }).locator(

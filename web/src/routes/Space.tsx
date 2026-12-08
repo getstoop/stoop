@@ -12,38 +12,29 @@ import { chatClient } from "../api/clients";
 import { errorText } from "../api/errors";
 import { isMuted, mutedByCaller, sidebarTextChannels } from "../api/mutes";
 import { useChannels, useSpaces, useSpaceVoice } from "../api/queries";
-import {
-  copyShareLink,
-  shareOrigin,
-  shareUrl,
-  spacePath,
-} from "../api/shareLinks";
 import { isAlerting } from "../api/unreads";
 import { welcomeSeen } from "../api/welcome";
 import { ChannelGlyph } from "../components/ChannelGlyph";
 import { ChannelGroupHeading } from "../components/ChannelGroupHeading";
 import { ChannelMenu } from "../components/ChannelMenu";
 import { DotsMenu, type MenuItem } from "../components/DotsMenu";
-import { BellOffIcon } from "../components/Icons";
+import { GearIcon } from "../components/Icons";
 import { MembersPanel } from "../components/MembersPanel";
 import { closeDrawerOnLink } from "../components/MenuButton";
 import { MutedBar } from "../components/MutedChannels";
 import { MutedMark } from "../components/MutedMark";
 import { NewChannelModal } from "../components/NewChannelModal";
 import { SpaceAbout } from "../components/SpaceAbout";
+import { SpaceActions } from "../components/SpaceActions";
 import { SpaceIcon } from "../components/SpaceIcon";
 import { SpaceWelcome } from "../components/SpaceWelcome";
 import { Tooltip } from "../components/Tooltip";
 import { VoiceBar } from "../components/VoiceBar";
 import { VoiceChannel } from "../components/VoiceChannel";
-import {
-  canCreateInvites,
-  canDeleteAnyMessage,
-  canManageChannels,
-} from "../core/permissions";
+import { canManageChannels } from "../core/permissions";
 import { badgeCount } from "../core/unreads";
 import { type Channel, ChannelKind } from "../gen/stoop/chat/v1/channel_pb";
-import { type Space, SpaceRole } from "../gen/stoop/chat/v1/space_pb";
+import { SpaceRole } from "../gen/stoop/chat/v1/space_pb";
 import { confirm, notice } from "../stores/dialogs";
 import { useLayoutStore } from "../stores/layout";
 import { openSidePanel } from "../stores/sidePanel";
@@ -64,13 +55,6 @@ export function SpaceLayout() {
   const space = spaces?.find((s) => s.id === spaceId);
   const textChannels = sidebarTextChannels(channels, openChannelId);
   const manage = !!space && canManageChannels(space);
-  // Open reports wait behind Space settings, for those who moderate and
-  // have that item in the menu.
-  const reportsWaiting =
-    manage &&
-    !!space &&
-    canDeleteAnyMessage(space) &&
-    space.openReportCount > 0;
   const voiceChannels =
     channels?.filter((c) => c.kind === ChannelKind.VOICE) ?? [];
   // With voice off the server lists no voice channels; this hides the
@@ -99,67 +83,20 @@ export function SpaceLayout() {
     }
   };
 
-  const toggleMute = async () => {
-    if (!space) return;
-    try {
-      const res = await chatClient.setSpaceMuted({
-        spaceId,
-        muted: !space.muted,
-      });
-      const muted = res.space?.muted ?? !space.muted;
-      queryClient.setQueryData<Space[]>(["spaces"], (old) =>
-        old?.map((s) => (s.id === spaceId ? { ...s, muted } : s)),
-      );
-      // The mute stamps on items already in the feed are now stale.
-      queryClient.invalidateQueries({ queryKey: ["activity"] });
-    } catch (err) {
-      notice({ title: "Couldn't update the space", body: errorText(err) });
-    }
-  };
-
-  // Everything the space header used to spend its width on. About is here
-  // too: it was only reachable by clicking the description, so a space
-  // without one had no way in at all.
+  // What the header's buttons don't carry. About is here too: it was only
+  // reachable by clicking the description, so a space without one had no
+  // way in at all.
   const spaceActions: MenuItem[] = [];
   if (space) {
     spaceActions.push({
       label: "About this space",
       onSelect: () => setAboutOpen(true),
     });
-    spaceActions.push({
-      label: "Copy link",
-      onSelect: () =>
-        copyShareLink(shareUrl(spacePath(spaceId), shareOrigin(queryClient))),
-      done: "Copied!",
-    });
-    // Invites live on their settings page, open to anyone who may invite.
-    if (canCreateInvites(space)) {
-      spaceActions.push({
-        label: "Invite people",
-        onSelect: () => {
-          useLayoutStore.getState().closeDrawer();
-          navigate({
-            to: "/s/$spaceId/settings",
-            params: { spaceId },
-            search: { tab: "invites" },
-          });
-        },
-      });
-    }
-    if (canManageChannels(space)) {
-      spaceActions.push({
-        label: "Space settings",
-        onSelect: () => {
-          // A menu item is a button, and only links close the drawer.
-          useLayoutStore.getState().closeDrawer();
-          navigate({ to: "/s/$spaceId/settings", params: { spaceId } });
-        },
-      });
-    }
-    if (!canManageChannels(space)) {
+    if (!manage) {
       spaceActions.push({
         label: "Integrations",
         onSelect: () => {
+          // A menu item is a button, and only links close the drawer.
           useLayoutStore.getState().closeDrawer();
           navigate({
             to: "/s/$spaceId/settings",
@@ -169,10 +106,6 @@ export function SpaceLayout() {
         },
       });
     }
-    spaceActions.push({
-      label: space.muted ? "Unmute space" : "Mute space",
-      onSelect: toggleMute,
-    });
     if (space.myRole !== SpaceRole.OWNER) {
       spaceActions.push({
         label: "Leave space",
@@ -211,28 +144,31 @@ export function SpaceLayout() {
               />
             )}
             <span className="space-name">{space?.name ?? "…"}</span>
-            {space?.muted && (
-              <Tooltip text="Muted" side="bottom">
-                <span
-                  className="space-muted-icon"
-                  role="img"
-                  aria-label="Muted"
+            {manage && (
+              <Tooltip text="Space settings" side="bottom" describes={false}>
+                <button
+                  type="button"
+                  className="icon-button space-settings-button"
+                  aria-label="Space settings"
+                  onClick={() => {
+                    useLayoutStore.getState().closeDrawer();
+                    navigate({
+                      to: "/s/$spaceId/settings",
+                      params: { spaceId },
+                    });
+                  }}
                 >
-                  <BellOffIcon />
-                </span>
+                  <GearIcon />
+                </button>
               </Tooltip>
             )}
             {space && (
-              // Open reports wait in Space settings, which this menu
-              // leads to: a dot on it while there are any.
               <DotsMenu
-                label={
-                  reportsWaiting
-                    ? `Options for ${space.name}, reports to review`
-                    : `Options for ${space.name}`
-                }
+                label={`Options for ${space.name}`}
                 items={spaceActions}
-                className={`space-menu ${reportsWaiting ? "reports-waiting" : ""}`}
+                className="space-menu"
+                tip="More"
+                tipSide="bottom"
               />
             )}
           </div>
@@ -247,6 +183,7 @@ export function SpaceLayout() {
               </button>
             </Tooltip>
           )}
+          {space && <SpaceActions space={space} />}
         </header>
         {aboutOpen && space && (
           <SpaceAbout space={space} onClose={() => setAboutOpen(false)} />

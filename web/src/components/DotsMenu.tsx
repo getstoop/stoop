@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { DotsIcon } from "./Icons";
+import { Tooltip } from "./Tooltip";
 
 export type MenuItem = {
   label: string;
@@ -47,11 +48,16 @@ export function DotsMenu({
   label,
   items,
   className = "",
+  tip,
+  tipSide,
 }: {
   // Accessible name for the button, e.g. "Options for #general".
   label: string;
   items: MenuItem[];
   className?: string;
+  // A tooltip on the button, e.g. "More"; none when left out.
+  tip?: string;
+  tipSide?: "top" | "right" | "bottom" | "left";
 }) {
   const [open, setOpen] = useState(false);
   // The item showing its done label, while the menu waits to close.
@@ -97,25 +103,27 @@ export function DotsMenu({
       ref={ref}
       className={`dots-menu-anchor ${open ? "open" : ""} ${className}`}
     >
-      <button
-        type="button"
-        className="icon-button dots-menu-button"
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        ref={buttonRef}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setAnchor(buttonRef.current?.getBoundingClientRect() ?? null);
-          // During a done label the menu is on its way out: a click
-          // brings it back fresh rather than finishing the close.
-          setOpen((o) => !o || doneLabel !== null);
-          setDoneLabel(null);
-        }}
-      >
-        <DotsIcon />
-      </button>
+      <Tooltip text={tip} side={tipSide} describes={false}>
+        <button
+          type="button"
+          className="icon-button dots-menu-button"
+          aria-label={label}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          ref={buttonRef}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setAnchor(buttonRef.current?.getBoundingClientRect() ?? null);
+            // During a done label the menu is on its way out: a click
+            // brings it back fresh rather than finishing the close.
+            setOpen((o) => !o || doneLabel !== null);
+            setDoneLabel(null);
+          }}
+        >
+          <DotsIcon />
+        </button>
+      </Tooltip>
       {open && anchor && (
         <div
           className="dots-menu popover"

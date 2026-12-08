@@ -190,18 +190,59 @@
   flex-shrink: 0;
 }
 
-/* The one red on the sidebar: it explains the dimmed rows below it. */
-.space-muted-icon {
-  display: inline-flex;
+/* Space settings, beside the ⋮ for those who manage the space. */
+.space-settings-button {
   flex-shrink: 0;
-  margin: 0 6px;
+  margin-left: 2px;
+}
+
+.space-settings-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* The row under the description (components/SpaceActions.tsx): equal
+   bordered icon buttons across the header's width. */
+.space-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.space-action {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 1px solid var(--border);
+}
+
+.space-action svg {
+  width: 16px;
+  height: 16px;
+}
+
+.space-action.copied,
+.space-action.copied:hover {
+  color: var(--ok);
+}
+
+/* The one red on the sidebar: it explains the dimmed rows below it. */
+.space-action.muted {
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+
+.space-action.muted:hover {
   color: var(--danger);
 }
 
-.space-muted-icon svg {
-  width: 16px;
-  height: 16px;
-  display: block;
+/* Open reports, counted on the button's corner. */
+.space-action-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
 }
 
 .channel-group-heading {
