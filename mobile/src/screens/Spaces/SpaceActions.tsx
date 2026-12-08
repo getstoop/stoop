@@ -11,6 +11,7 @@ import { setSpaceMuted } from "../../api/spaces";
 import { BellIcon, CheckIcon, EventIcon, FlagIcon, LinkIcon, MutedIcon, PersonAddIcon } from "../../components/Icons";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
+import { useLiveGoing } from "./useLiveGoing";
 import { eventsLabel, reportsLabel, type SpaceAction, spaceActions } from "./spaceActionRules";
 
 // As long as Copy link's check stays up, as web's.
@@ -24,14 +25,15 @@ const COPIED_MS = 900;
 // the rail's list's (`space.muted`), so the button changes once the
 // server has answered and that list has reloaded, and a refusal is
 // said. Events opens the space's events (screens/Events), with how many
-// happening now the reader is going to on its corner (`liveGoing`, the
-// pane's). Reports opens the space's open reports (screens/Reports),
+// happening now the reader is going to on its corner (useLiveGoing, held
+// here so only this row draws again as the count changes; `reload` is
+// the pane's signal to ask again, on a pull and on coming back). Reports opens the space's open reports (screens/Reports),
 // how many on its corner, the count the rail's list's too. Invite
 // people does nothing yet: mobile has no way to make an invite.
 export default function SpaceActions({
   server,
   space,
-  liveGoing,
+  reload,
   onReloadSpaces,
   onEvents,
   onReports,
@@ -40,8 +42,8 @@ export default function SpaceActions({
   server: SavedServer;
   // The space as the rail's list has it.
   space: Space;
-  // Events happening now in the space that the reader is going to.
-  liveGoing: number;
+  // Changes when the pane asks for the events' count again.
+  reload: number;
   onReloadSpaces: () => Promise<void>;
   onEvents: () => void;
   onReports: () => void;
@@ -50,6 +52,7 @@ export default function SpaceActions({
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
+  const liveGoing = useLiveGoing(server, space.id, reload);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -202,7 +205,8 @@ function makeStyles(theme: Theme) {
       borderColor: theme.dangerSoft,
       backgroundColor: theme.dangerSoft,
     },
-    // Open reports, counted on the button's corner.
+    // A count on a button's corner: open reports, or the events happening
+    // now that the reader is going to.
     badge: {
       position: "absolute",
       top: -7,

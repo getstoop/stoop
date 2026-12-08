@@ -176,10 +176,13 @@ import a screen; the screens themselves live in `src/screens`, so
   (everyone's: the space's Events screen, described after the event
   card below; a count on its corner, as Reports' is, of the events
   happening now that the reader is going to, also said to a screen
-  reader: `useLiveGoing.ts` asks `ListEvents` and the reader with the
-  pane, again a moment after a card or channel change in the space
-  while the tab is in sight (the Events screen's `eventsStaleAfter`),
-  and judges what is live on the minute clock with
+  reader: `useLiveGoing.ts`, held by the row so only it redraws, asks
+  `ListEvents` as the pane shows, again on the pane's pull and on
+  coming back to the app, and a moment after a card or channel change
+  in the space while the tab is in sight (the Events screen's
+  `eventsStaleAfter`); the reader (GetMe) is asked once per session for
+  the app's run, not per space; it judges what is live on the minute
+  clock with
   `core/eventList` `liveGoingCards`; a server without events shows no
   count) and, for a moderator, Reports. Picking a space on the
   rail changes the pane; nothing is pushed, and no route names the
