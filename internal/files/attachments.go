@@ -49,14 +49,8 @@ func (s *Service) UploadHandler() http.Handler {
 			writeError(writer, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
-		identity, err := s.sessions.VerifyRequest(request.Context(), request.Header)
-		if err != nil && !errors.Is(err, authctx.ErrNoSession) {
-			s.log.Error("verify credential for an upload", "err", err)
-			writeError(writer, http.StatusServiceUnavailable, unverifiedMessage)
-			return
-		}
-		if err != nil {
-			writeError(writer, http.StatusUnauthorized, "authentication required")
+		identity, ok := s.uploadCaller(writer, request)
+		if !ok {
 			return
 		}
 		// Taken before the body is read, so refused callers spool nothing.
@@ -238,6 +232,13 @@ func capText(limit int64) string {
 // unverifiedMessage answers a request whose credential could not be
 // checked, which is not the same as having none.
 const unverifiedMessage = "the server can't check your sign-in right now; try again in a moment"
+
+// writeEmailRequired refuses a caller held for want of an email address,
+// marked as the Connect refusal is.
+func writeEmailRequired(w http.ResponseWriter) {
+	w.Header().Set(authctx.EmailHeader, "required")
+	writeError(w, http.StatusForbidden, authctx.ErrEmailRequired.Error())
+}
 
 func writeError(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
