@@ -1,5 +1,4 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { canDeleteAnyMessage } from "@stoop/core/permissions";
 import { type Channel, ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import * as Clipboard from "expo-clipboard";
@@ -32,17 +31,19 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import ChannelAbout from "./ChannelAbout";
 import ChannelMenu from "./ChannelMenu";
 import ChannelRow from "./ChannelRow";
-import ReportsRow from "./ReportsRow";
 import { type ChannelAction, channelTopic } from "./channelMenuRules";
 import PaneHeader from "./PaneHeader";
 import PaneScroll from "./PaneScroll";
 import PaneSkeleton from "./PaneSkeleton";
+import SpaceActions from "./SpaceActions";
 import { afterLoad } from "./reloads";
 import { useQuietReload } from "./useQuietReload";
 import VoiceRoom from "./VoiceRoom";
 
 // The Spaces tab's pane: the selected space's name, how many are in it
-// and what it is, with the search of it, over its text channels with
+// and what it is, with the search of it and the space's row of buttons
+// (SpaceActions: invite, copy link, mute, a moderator's reports), over
+// its text channels with
 // what is waiting in each (each opens the channel) and its voice rooms
 // with who is in them (each opens the room, screens/VoiceRoom). A long
 // press on either opens its menu (ChannelMenu): a mute shows once the server has answered and the
@@ -60,10 +61,10 @@ import VoiceRoom from "./VoiceRoom";
 // says something in the space changed (out of sight, once on return);
 // who is in voice is live from the socket itself. A reload that fails
 // keeps the channels already shown: only the first load and Try again
-// say the server couldn't be reached. A moderator of the space sees a
-// Reports row over its channels while a case is open (ReportsRow), its
-// count from the rail's list, which the socket's ReportsChanged and
-// MemberRoleChanged reload (api/spaces touchesSpaces).
+// say the server couldn't be reached. The row of buttons reads the
+// space from the rail's list: its mute, and a moderator's count of open
+// reports, which the socket's ReportsChanged and MemberRoleChanged
+// reload (api/spaces touchesSpaces).
 
 type State =
   | { state: "loading" }
@@ -249,14 +250,26 @@ export default function Pane({
       .join(" · ");
 
   const header = (
-    <PaneHeader
-      name={shown.name}
-      about={about}
-      pending={view.state === "loading"}
-      onSearch={() =>
-        router.push({ pathname: "/s/[id]/space/[spaceId]/search", params: { id: server.id, spaceId } })
-      }
-    />
+    <>
+      <PaneHeader
+        name={shown.name}
+        about={about}
+        pending={view.state === "loading"}
+        onSearch={() =>
+          router.push({ pathname: "/s/[id]/space/[spaceId]/search", params: { id: server.id, spaceId } })
+        }
+      />
+      {/* The rail's list is the one SpaceMuted and ReportsChanged
+          reload, so the row reads the space from it, not from the
+          pane's own load. */}
+      <SpaceActions
+        server={server}
+        space={space}
+        onReloadSpaces={onReloadSpaces}
+        onReports={() => router.push(reportsRoute(server.id, spaceId))}
+        say={say}
+      />
+    </>
   );
 
   if (view.state === "loading") {
@@ -351,11 +364,6 @@ export default function Pane({
           Reduce Motion); a reload after that changes them in place. */}
       <Animated.View entering={FadeIn.duration(tokens.dur)} style={styles.fill}>
         <PaneScroll refreshing={refreshing} onRefresh={pull}>
-          {/* The rail's list is the one ReportsChanged reloads, so the
-              count is read from it, not from the pane's own load. */}
-          {canDeleteAnyMessage(space) && space.openReportCount > 0 && (
-            <ReportsRow count={space.openReportCount} onPress={() => router.push(reportsRoute(server.id, spaceId))} />
-          )}
           {text.length > 0 && (
             <Text style={styles.section} accessibilityRole="header">
               Text channels

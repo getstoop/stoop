@@ -2156,8 +2156,8 @@ Built: the server side; on web, reporting a message with an "Also block"
 checkbox in the form, the Reports queue
 in Space settings and the Activity row; on mobile, reporting a message
 with the same checkbox in the form,
-the Reports screen of a space's open cases (reached from a Reports row
-at the head of the space's channels), the Activity row, the in-app
+the Reports screen of a space's open cases (reached from the Reports
+button under the space's name), the Activity row, the in-app
 banner and the push ([mobile/README.md](../../mobile/README.md#reports)).
 Closed cases are shown on web alone.
 

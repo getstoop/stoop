@@ -166,7 +166,14 @@ import a screen; the screens themselves live in `src/screens`, so
   `RailItem.tsx`; what each button shows and says is `railRules.ts`),
   and the selected space's channels in the pane beside it (`Pane.tsx`),
   under the space's name, how many are in it and what it is, and a
-  button that searches it (`PaneHeader.tsx`). Picking a space on the
+  button that searches it (`PaneHeader.tsx`), and under those a row of
+  equal buttons, as web's in the space's sidebar header
+  (`SpaceActions.tsx`; which it holds is `spaceActionRules.ts`): Invite
+  people for those who may make invites (it does nothing yet: mobile
+  has no way to make one), Copy link (the space's link, a green check
+  for a moment), Mute space (a toggle, tinted danger while muted;
+  `SetSpaceMuted`, shown once the rail's list has reloaded) and, for a
+  moderator, Reports. Picking a space on the
   rail changes the pane; nothing is pushed, and no route names the
   space. The selection is the space last picked on that server
   (`useSelectedSpace.ts`), remembered across restarts and switches of
@@ -1052,9 +1059,10 @@ settings → Reports, Open, as a screen of its own, since mobile has no
 Space settings (`docs/architecture/messaging.md` → Reports). Closed
 cases are web's alone.
 
-- The way in is a Reports row at the head of the space's channels
-  (`src/screens/Spaces/ReportsRow.tsx`): a flag, "Reports" and the
-  count, drawn only while `Space.openReportCount` is above zero, which
+- The way in is the Reports button in the row under the space's name
+  (`src/screens/Spaces/SpaceActions.tsx`): a flag, always there for a
+  moderator, with the count on its corner while
+  `Space.openReportCount` is above zero, which
   the server fills for a moderator alone. The count is the rail's
   list's, which ReportsChanged and MemberRoleChanged reload
   (`api/spaces.ts` `touchesSpaces`; a promotion or a demotion sends no

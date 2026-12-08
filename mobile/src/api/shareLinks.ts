@@ -31,6 +31,11 @@ export function channelLink(origin: string, spaceId: string, channelId: string):
   return origin.replace(/\/+$/, "") + channelPath(spaceId, channelId);
 }
 
+// A space's link, web's path for Copy link in the space's header.
+export function spaceLink(origin: string, spaceId: string): string {
+  return `${origin.replace(/\/+$/, "")}/s/${spaceId}`;
+}
+
 // A conversation's: a channel with no space, web's /dm/ path.
 export function conversationLink(origin: string, channelId: string): string {
   return channelLink(origin, "", channelId);

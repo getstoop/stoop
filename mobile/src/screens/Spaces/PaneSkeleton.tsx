@@ -5,7 +5,7 @@ const ROWS: DimensionValue[] = ["55%", "70%", "40%", "60%", "48%"];
 
 // The pane while a space's channels load: a heading and rows where the
 // channels go and, before the spaces themselves are in, the lines of
-// the pane's header above them.
+// the pane's header and its row of buttons above them.
 export default function PaneSkeleton({ header }: { header?: boolean }) {
   return (
     <View>
@@ -13,6 +13,11 @@ export default function PaneSkeleton({ header }: { header?: boolean }) {
         <View style={styles.header}>
           <SkeletonBlock width="50%" height={22} />
           <SkeletonBlock width="75%" height={13} />
+        </View>
+      )}
+      {header && (
+        <View style={styles.actions}>
+          <SkeletonBlock width="100%" height={44} />
         </View>
       )}
       <View style={styles.list}>
@@ -30,7 +35,7 @@ export default function PaneSkeleton({ header }: { header?: boolean }) {
   );
 }
 
-// As PaneHeader's and the channel list's own measures.
+// As PaneHeader's, SpaceActions' and the channel list's own measures.
 const styles = StyleSheet.create({
   header: {
     gap: 8,
@@ -40,6 +45,12 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     marginLeft: 20,
     marginRight: 8,
+  },
+  // As the row of buttons (SpaceActions).
+  actions: {
+    paddingTop: 4,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
   },
   list: {
     paddingTop: 4,
