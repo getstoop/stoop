@@ -26,16 +26,27 @@ export function useRecentSignIn(): boolean | undefined {
     ? timestampDate(signedInAt).getTime() + RECENT_SIGN_IN_MS
     : 0;
   // Read from the clock on every render, so the first render after the
-  // sessions land already says so (a state seeded before they landed
-  // would read false for a render and flash the "confirm" form). A timer
-  // renders again when the window closes.
-  const [, setClosed] = useState(0);
+  // sessions land already says so. A timer marks the window closed when
+  // it ends, which holds even if it fires a little early.
+  const [closedFor, setClosedFor] = useState<number | null>(null);
   useEffect(() => {
     const left = until - Date.now();
     if (left <= 0) return;
-    const timer = setTimeout(() => setClosed((n) => n + 1), left);
+    const timer = setTimeout(() => setClosedFor(until), left);
     return () => clearTimeout(timer);
   }, [until]);
-  if (!sessions) return undefined;
-  return until > Date.now();
+  return recentSignIn(!!sessions, until, closedFor, Date.now());
+}
+
+// The hook's answer: undefined while the sessions load; otherwise whether
+// the window that ends at `until` is still open, and not already marked
+// closed by the timer (`closedFor`).
+export function recentSignIn(
+  loaded: boolean,
+  until: number,
+  closedFor: number | null,
+  now: number,
+): boolean | undefined {
+  if (!loaded) return undefined;
+  return closedFor !== until && until > now;
 }
