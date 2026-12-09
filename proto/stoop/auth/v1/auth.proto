@@ -403,6 +403,10 @@ message Session {
   string user_agent = 5;
   // The session making this call.
   bool current = 6;
+  // Set on one session only, the first of the server's first account:
+  // until then it counts as a recent sign-in whatever its age (first-run
+  // setup). Unset on every other session.
+  google.protobuf.Timestamp recent_until = 7;
 }
 
 message ListSessionsRequest {}

@@ -32,6 +32,7 @@ func (s *Service) ListSessions(ctx context.Context, _ *connect.Request[authv1.Li
 			Id: r.ID, CreatedAt: timestamppb.New(r.CreatedAt),
 			UserAgent: r.UserAgent, Current: r.ID == id.SessionID,
 			LastUsedAt: pbtime.OrNil(r.LastUsedAt), ExpiresAt: pbtime.OrNil(r.ExpiresAt),
+			RecentUntil: pbtime.OrNil(r.RecentUntil),
 		}
 	}
 	return connect.NewResponse(&authv1.ListSessionsResponse{Sessions: out}), nil

@@ -234,6 +234,10 @@ func (s *Service) createSessionIn(ctx context.Context, queries *dbgen.Queries, u
 		TokenHash: hash,
 		ExpiresAt: time.Now().Add(ttl),
 		UserAgent: userAgent,
+		// Used only for the first account's first session, and only while
+		// that account is itself that new (reauth.go).
+		FirstRecentUntil:  time.Now().Add(firstSessionRecent),
+		FirstAccountAfter: time.Now().Add(-firstSessionRecent),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", 0, errors.New("only a person can have a session")

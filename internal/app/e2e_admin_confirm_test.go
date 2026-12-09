@@ -13,8 +13,10 @@ func TestE2EAdminActionsNeedARecentSignIn(t *testing.T) {
 	instance, pool, casey := emailHarness(t)
 	ada := instance.person("ada")
 	adaID := instance.userID(ada)
+	// recent_until too: the first account's first session counts as recent
+	// for longer (first-run setup), and this is about every other one.
 	if _, err := pool.Exec(context.Background(),
-		`UPDATE credentials SET created_at = now() - interval '6 minutes' WHERE kind = 'session'`); err != nil {
+		`UPDATE credentials SET created_at = now() - interval '6 minutes', recent_until = NULL WHERE kind = 'session'`); err != nil {
 		t.Fatal(err)
 	}
 

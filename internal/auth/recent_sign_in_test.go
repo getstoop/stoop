@@ -19,12 +19,13 @@ import (
 )
 
 // ageSession backdates the caller's session past the five minutes a
-// sign-in counts as recent.
+// sign-in counts as recent, and past the first session's longer window
+// if it has one (first_session_test.go).
 func ageSession(t *testing.T, pool *pgxpool.Pool, ctx context.Context) {
 	t.Helper()
 	id, _ := authctx.From(ctx)
 	if _, err := pool.Exec(context.Background(),
-		`UPDATE credentials SET created_at = now() - interval '6 minutes' WHERE id = $1`, id.Credential.ID); err != nil {
+		`UPDATE credentials SET created_at = now() - interval '6 minutes', recent_until = NULL WHERE id = $1`, id.Credential.ID); err != nil {
 		t.Fatal(err)
 	}
 }

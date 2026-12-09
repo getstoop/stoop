@@ -148,7 +148,9 @@ func TestInterceptorNeedsARecentSignIn(t *testing.T) {
 		t.Fatalf("just signed in: %v", err)
 	}
 
-	if _, err := pool.Exec(ctx, `UPDATE credentials SET created_at = now() - interval '6 minutes' WHERE kind = 'session'`); err != nil {
+	// recent_until too: the rig's account is the first, whose first session
+	// counts as recent for longer (first_session_test.go).
+	if _, err := pool.Exec(ctx, `UPDATE credentials SET created_at = now() - interval '6 minutes', recent_until = NULL WHERE kind = 'session'`); err != nil {
 		t.Fatal(err)
 	}
 	_, err := client.GetMe(ctx, withToken(connect.NewRequest(&authv1.GetMeRequest{}), token))

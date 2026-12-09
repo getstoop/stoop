@@ -2,8 +2,8 @@
 -- Only internal/auth may use these queries.
 
 -- name: CreateUser :one
-INSERT INTO users (id, username, display_name, password_hash, role, username_pending, is_owner)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO users (id, username, display_name, password_hash, role, username_pending, is_owner, first_session_pending)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING *;
 
 -- name: UsernameTaken :one
