@@ -12,6 +12,7 @@ import {
   markPassed,
   retryGap,
   shouldAsk,
+  waitingAnswerCounts,
 } from "./gateRules";
 
 const ready = (emailRequired: boolean, pendingAddress = "") => ({
@@ -259,5 +260,17 @@ describe("gateAfterChange", () => {
 
   it("asks GetMe beside a confirmed address too, whatever waits", () => {
     expect(gateAfterChange({ address: "old@example.com", pendingAddress: "new@example.com" })).toBeNull();
+  });
+});
+
+describe("waitingAnswerCounts", () => {
+  it("counts only the account's own answer", () => {
+    expect(waitingAnswerCounts(ready(true, "a@b.c"))).toBe(true);
+    expect(waitingAnswerCounts(ready(false))).toBe(true);
+  });
+
+  it("leaves the step alone when the session ended or the server is out of reach", () => {
+    expect(waitingAnswerCounts({ state: "ended" })).toBe(false);
+    expect(waitingAnswerCounts({ state: "failed" })).toBe(false);
   });
 });

@@ -45,6 +45,13 @@ export function gateAfterAsking(current: EmailGate, asked: Asked): EmailGate {
   return emailGateFor(asked);
 }
 
+// A waiting question only ever lifts or redraws the step: an answer that
+// is not the account (out of reach, or a sign-out under way that has
+// already put the token down) leaves it for the questions that own those.
+export function waitingAnswerCounts(asked: Asked): boolean {
+  return asked.state === "ready";
+}
+
 export function emailGateShown(gate: EmailGate): gate is { state: "add" } | { state: "sent"; address: string } {
   return gate.state === "add" || gate.state === "sent";
 }

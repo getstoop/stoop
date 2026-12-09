@@ -20,6 +20,7 @@ import {
   retryGap,
   type Trigger,
   shouldAsk,
+  waitingAnswerCounts,
   WAITING_GAP_MS,
 } from "./gateRules";
 
@@ -80,6 +81,7 @@ export default function EmailGated({
       const answer = await loadSignedInMe(asked.current);
       out.current -= 1;
       if (!here.current) return;
+      if (trigger === "waiting" && !waitingAnswerCounts(answer)) return;
       const newest = show(gateAfterAsking(gateNow.current, answer), at);
       const gap = retryGap(trigger, gateNow.current, answer, newest, tries);
       if (gap === null) return;
