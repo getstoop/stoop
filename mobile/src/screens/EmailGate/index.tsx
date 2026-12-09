@@ -143,6 +143,18 @@ export default function EmailGate({
     if (found && actions.current === mine) say(found);
   };
 
+  // The kept address has done its work once the person touches it: what
+  // they type or cancel from here is theirs, and a later visit to the step
+  // must not bring the old one back.
+  const edit = (next: string) => {
+    forgetTyped(server.id);
+    setAddress(next);
+  };
+  const cancel = () => {
+    forgetTyped(server.id);
+    setEditing(false);
+  };
+
   const send = () => {
     if (busy || !canSend(address)) return;
     const typed = address.trim();
@@ -251,7 +263,7 @@ export default function EmailGate({
           </Text>
         </View>
         {step === "add" && (
-          <AddressField value={address} onChange={setAddress} onSubmit={send} editable={!busy} />
+          <AddressField value={address} onChange={edit} onSubmit={send} editable={!busy} />
         )}
         {line && (
           <Text
@@ -274,7 +286,7 @@ export default function EmailGate({
             />
           )}
           {canCancel(gate.state, step) && (
-            <StepButton label="Cancel" disabled={busy} onPress={() => setEditing(false)} testID="email-gate-cancel" />
+            <StepButton label="Cancel" disabled={busy} onPress={cancel} testID="email-gate-cancel" />
           )}
           {step === "sent" && (
             <>

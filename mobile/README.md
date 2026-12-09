@@ -185,9 +185,10 @@ import a screen; the screens themselves live in `src/screens`, so
   link still out too (Cancel goes back to it). It is kept in memory, by
   server (`src/email/typedAddress.ts`), and read without being taken,
   since the step can mount under the sign-in screen and again as that
-  screen closes. It is forgotten once a link is sent, when the session
-  is found ended, when the server is signed out of and when the step
-  lets the account go;
+  screen closes. It is forgotten once the person edits the field or
+  taps Cancel, once a link is sent, when the session is found ended,
+  when the server is signed out of and when the step lets the account
+  go;
   nothing is sent until Send link is tapped. Sign out asks first, as the
   You tab's does (`src/servers/confirmSignOut.ts`).
   Unlike the terms gate, the step has a way to another server: with
