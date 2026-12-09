@@ -6,7 +6,7 @@ import {
   useParams,
   useRouter,
 } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useBlocked } from "../api/blocks";
 import { chatClient } from "../api/clients";
 import { useDirectMessages } from "../api/dms";
@@ -93,6 +93,16 @@ export function AppShell() {
   // the app is open) asks GetMe again, which brings up the email step.
   useEffect(() => watchEmailRequired(queryClient), [queryClient]);
 
+  // Whether the terms step or the app has been on screen, so the email
+  // step knows it replaced something (focus went with it) rather than
+  // opening a fresh page load.
+  const settled = !!me && !signedOut;
+  const shownBefore = useRef(false);
+  const replacing = shownBefore.current;
+  useEffect(() => {
+    if (settled) shownBefore.current = true;
+  });
+
   if (isLoading || signedOut || !me) {
     return (
       <div className="centered muted">
@@ -103,7 +113,7 @@ export function AppShell() {
 
   const terms = termsGate(me.acceptedTermsVersion);
   if (terms !== "accepted") return <TermsGate changed={terms === "changed"} />;
-  if (emailRequired) return <EmailGate />;
+  if (emailRequired) return <EmailGate replacing={replacing} />;
   // Keyed on who is signed in, so another account starts everything
   // afresh, and not on the user object, which do not disturb and profile
   // edits replace without anyone signing in or out.

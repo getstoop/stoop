@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { errorText, isSignedOut } from "../../api/errors";
 import { logout } from "../../api/logout";
-import { useInstanceStatus, useMyEmail } from "../../api/queries";
+import { useInstanceStatus, useMyEmail, useSessions } from "../../api/queries";
 import { useRecentSignIn } from "../../api/recentSignIn";
 import { leaveVoice } from "../../api/voice";
 import type { GetMeResponse, MyEmail } from "../../gen/stoop/auth/v1/auth_pb";
@@ -12,13 +12,15 @@ import { DeleteAccountForm } from "../DeleteAccountForm";
 import { EmailAddressForm } from "../EmailAddressForm";
 import { FrontDoor } from "../FrontDoor";
 import { SentStep } from "./SentStep";
-import { gateStep } from "./state";
+import { type GateStep, gateStep } from "./state";
 
 // Shown by AppShell in place of the app while this server requires an
 // email address and the account has no confirmed one (GetMe's
 // emailRequired). The server refuses everything else until the link is
 // opened; asking GetMe again then lets the app in.
-export function EmailGate() {
+// `replacing`: the step took the place of the app or the terms step, whose
+// focused control went with it, rather than opening a fresh page load.
+export function EmailGate({ replacing = false }: { replacing?: boolean }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { data: email } = useMyEmail();
@@ -28,13 +30,17 @@ export function EmailGate() {
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Undefined while the sessions load: the form shows, and a refusal
-  // (needsConfirm) still catches a sign-in that ages meanwhile.
-  const oldSignIn = useRecentSignIn() === false;
+  // The face waits for the sessions, so an old sign-in opens on Confirm
+  // it's you rather than flashing the form first. If they can't be read,
+  // the form shows and a refusal (needsConfirm) still catches an old one.
+  const recent = useRecentSignIn();
+  const { isError: sessionsFailed } = useSessions();
+  const ready = recent !== undefined || sessionsFailed;
+  const oldSignIn = recent === false;
   const step = gateStep({ email, editing, needsConfirm, oldSignIn, deleting });
   const server = status?.instanceName || "this server";
   const faceRef = useRef<HTMLDivElement>(null);
-  const shownStep = useRef(step);
+  const shownStep = useRef<GateStep | null>(null);
 
   // A call outlives the app's shell, but its controls (the voice bar,
   // Leave) are in the shell, which the step replaces. Leave it rather than
@@ -45,12 +51,17 @@ export function EmailGate() {
   }, []);
 
   // A new face takes focus at its heading, so a keyboard or screen reader
-  // starts on it rather than on a control that went away.
+  // starts on it rather than on a control that went away. So does the
+  // first face when the step replaced something on screen; on a fresh
+  // page load the natural order stands.
   useEffect(() => {
-    if (shownStep.current === step) return;
+    if (!ready || shownStep.current === step) return;
+    const first = shownStep.current === null;
     shownStep.current = step;
-    faceRef.current?.querySelector<HTMLElement>("h2")?.focus();
-  }, [step]);
+    if (!first || replacing) {
+      faceRef.current?.querySelector<HTMLElement>("h2")?.focus();
+    }
+  }, [ready, step, replacing]);
 
   // The link may be opened anywhere, this tab's own browser or another
   // device: coming back to the tab asks who the person is again.
@@ -95,6 +106,15 @@ export function EmailGate() {
       setBusy(false);
     }
   };
+
+  if (!ready) {
+    // Inside the frame, so the nameplate mounts once (FrontDoor).
+    return (
+      <FrontDoor>
+        <p className="front-door-form muted">Loading…</p>
+      </FrontDoor>
+    );
+  }
 
   return (
     <FrontDoor>
