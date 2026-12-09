@@ -181,7 +181,10 @@ import a screen; the screens themselves live in `src/screens`, so
   of its faces, and opens the same sheet; the held server shows the
   step again when it is next opened. The row is put away while the
   keyboard is up, and is never the call bar: the step holds the
-  server's screens, the call's room among them.
+  server's screens, the call's room among them. So the step leaves a
+  call on its server while it shows, a join on the way in included
+  (`emailStepLeavesCall` in `src/call/call.ts`), as web's does; a call
+  on another server is untouched.
 - A server (`src/app/s/[id]/_layout.tsx`) is a stack with its tabs at
   the bottom, in the `(tabs)` group, so the URLs don't name it. The
   Spaces tab is one screen (`src/screens/Spaces`), in a stack of its own
@@ -3022,7 +3025,8 @@ change to them needs a native rebuild, not only Metro.
   sockets close there, and a call whose presence has gone must not stay
   connected. Android's permission prompt reads as the background too,
   so the first Join's prompt is let through. Signing out of the call's
-  server, or its session ending, leaves it as well.
+  server, or its session ending, leaves it as well, and so does that
+  server's email step going up (`src/email/EmailGated.tsx`).
 - **The server taking this account out of the room ends the call**,
   whether or not LiveKit was told (it is told best effort,
   `docs/architecture/voice.md` → Leaving, when it isn't your idea): a

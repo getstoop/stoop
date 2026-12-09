@@ -257,7 +257,10 @@ The result is `Identity.Held`:
 
 Accepted:
 
-- someone in a voice room when the switch flips stays until they leave;
+- someone in a voice room when the switch flips is not put out by the
+  server: web and mobile leave the call when the email step appears,
+  since it replaces the call's controls, and an app from before the
+  email step stays in the room until it leaves;
 - push notifications still go to a held account;
 - a reminder set before the hold still posts as the held person when it
   comes due (`internal/chat/reminders.go` builds its own identity, with
