@@ -6,10 +6,21 @@
 
 -- CreateSession mints a session for a person. A bot never gets one: the
 -- insert finds no holder and returns no row.
+--
+-- The first account's first session takes the holder's
+-- first_session_pending mark and is stamped with first_recent_until; no
+-- other session is stamped. The mark is taken under the row's lock, so of
+-- two sign-ins at once only one gets the stamp.
 -- name: CreateSession :one
-INSERT INTO credentials (id, holder_id, kind, token_hash, expires_at, user_agent)
+WITH first AS (
+  UPDATE users SET first_session_pending = false
+  WHERE users.id = sqlc.arg(holder_id)::uuid AND first_session_pending AND kind = 'person'
+  RETURNING id
+)
+INSERT INTO credentials (id, holder_id, kind, token_hash, expires_at, user_agent, recent_until)
 SELECT sqlc.arg(id)::uuid, u.id, 'session', sqlc.arg(token_hash)::bytea, sqlc.arg(expires_at)::timestamptz,
-       sqlc.arg(user_agent)::text
+       sqlc.arg(user_agent)::text,
+       CASE WHEN EXISTS (SELECT 1 FROM first) THEN sqlc.arg(first_recent_until)::timestamptz END
 FROM users u
 WHERE u.id = sqlc.arg(holder_id)::uuid AND u.kind = 'person'
 RETURNING id;
@@ -48,7 +59,7 @@ RETURNING id, holder_id;
 
 -- ListSessions is one person's live sessions, most recently used first.
 -- name: ListSessions :many
-SELECT id, created_at, last_used_at, expires_at, user_agent
+SELECT id, created_at, last_used_at, expires_at, user_agent, recent_until
 FROM credentials
 WHERE holder_id = $1 AND kind = 'session' AND expires_at > now()
 ORDER BY coalesce(last_used_at, created_at) DESC;
@@ -109,8 +120,11 @@ WHERE (kind = 'session' AND expires_at <= now())
    OR (kind <> 'session' AND expires_at <= sqlc.arg(expired_before)::timestamptz)
 RETURNING id, holder_id;
 
--- name: GetCredentialCreatedAt :one
-SELECT created_at FROM credentials WHERE id = $1;
+-- GetCredentialSignIn is what the recent sign-in rule reads: when the
+-- credential was made, and until when it counts as recent regardless
+-- (set on one session only, see CreateSession).
+-- name: GetCredentialSignIn :one
+SELECT created_at, recent_until FROM credentials WHERE id = $1;
 
 -- ListLiveSessions is which of these ids are sessions that would verify
 -- now, for push: not expired, and held by an account that is not

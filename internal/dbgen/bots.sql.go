@@ -40,7 +40,7 @@ const createBot = `-- name: CreateBot :one
 
 INSERT INTO users (id, username, display_name, password_hash, role, kind)
 VALUES ($1, $2, $3, NULL, 'member', 'bot')
-RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version
+RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending
 `
 
 type CreateBotParams struct {
@@ -79,6 +79,7 @@ func (q *Queries) CreateBot(ctx context.Context, arg CreateBotParams) (User, err
 		&i.TimeZone,
 		&i.ShowLocalTime,
 		&i.AcceptedTermsVersion,
+		&i.FirstSessionPending,
 	)
 	return i, err
 }
@@ -90,7 +91,7 @@ SELECT $1::uuid, u.id, $2::text, $3::bytea,
        $7::uuid, $8::text
 FROM users u
 WHERE u.id = $9::uuid AND u.kind = 'bot' AND u.deactivated_at IS NULL
-RETURNING id, holder_id, kind, token_hash, name, grants, bounded, created_by, created_at, expires_at, last_used_at, hint, user_agent
+RETURNING id, holder_id, kind, token_hash, name, grants, bounded, created_by, created_at, expires_at, last_used_at, hint, user_agent, recent_until
 `
 
 type CreateBotCredentialParams struct {
@@ -134,6 +135,7 @@ func (q *Queries) CreateBotCredential(ctx context.Context, arg CreateBotCredenti
 		&i.LastUsedAt,
 		&i.Hint,
 		&i.UserAgent,
+		&i.RecentUntil,
 	)
 	return i, err
 }
@@ -286,7 +288,7 @@ func (q *Queries) ListBotCredentials(ctx context.Context, holderIds []string) ([
 }
 
 const listBots = `-- name: ListBots :many
-SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version FROM users WHERE kind = 'bot' ORDER BY created_at, id
+SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending FROM users WHERE kind = 'bot' ORDER BY created_at, id
 `
 
 func (q *Queries) ListBots(ctx context.Context) ([]User, error) {
@@ -323,6 +325,7 @@ func (q *Queries) ListBots(ctx context.Context) ([]User, error) {
 			&i.TimeZone,
 			&i.ShowLocalTime,
 			&i.AcceptedTermsVersion,
+			&i.FirstSessionPending,
 		); err != nil {
 			return nil, err
 		}

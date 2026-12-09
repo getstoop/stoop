@@ -71,19 +71,20 @@ type ChannelReader struct {
 }
 
 type Credential struct {
-	ID         string
-	HolderID   string
-	Kind       string
-	TokenHash  []byte
-	Name       string
-	Grants     []string
-	Bounded    bool
-	CreatedBy  *string
-	CreatedAt  time.Time
-	ExpiresAt  *time.Time
-	LastUsedAt *time.Time
-	Hint       string
-	UserAgent  string
+	ID          string
+	HolderID    string
+	Kind        string
+	TokenHash   []byte
+	Name        string
+	Grants      []string
+	Bounded     bool
+	CreatedBy   *string
+	CreatedAt   time.Time
+	ExpiresAt   *time.Time
+	LastUsedAt  *time.Time
+	Hint        string
+	UserAgent   string
+	RecentUntil *time.Time
 }
 
 type CredentialBound struct {
@@ -491,6 +492,7 @@ type User struct {
 	TimeZone             string
 	ShowLocalTime        bool
 	AcceptedTermsVersion int32
+	FirstSessionPending  bool
 }
 
 type UserBlock struct {

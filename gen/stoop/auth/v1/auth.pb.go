@@ -2435,7 +2435,11 @@ type Session struct {
 	// The User-Agent it signed in with, as sent; empty when unknown.
 	UserAgent string `protobuf:"bytes,5,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
 	// The session making this call.
-	Current       bool `protobuf:"varint,6,opt,name=current,proto3" json:"current,omitempty"`
+	Current bool `protobuf:"varint,6,opt,name=current,proto3" json:"current,omitempty"`
+	// Set on one session only, the first of the server's first account:
+	// until then it counts as a recent sign-in whatever its age (first-run
+	// setup). Unset on every other session.
+	RecentUntil   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=recent_until,json=recentUntil,proto3" json:"recent_until,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2510,6 +2514,13 @@ func (x *Session) GetCurrent() bool {
 		return x.Current
 	}
 	return false
+}
+
+func (x *Session) GetRecentUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RecentUntil
+	}
+	return nil
 }
 
 type ListSessionsRequest struct {
@@ -3293,7 +3304,7 @@ const file_stoop_auth_v1_auth_proto_rawDesc = "" +
 	"\x16UnlinkIdentityResponse\"6\n" +
 	"\x14DeleteAccountRequest\x12\x1e\n" +
 	"\bpassword\x18\x01 \x01(\tB\x02\x18\x01R\bpassword\"\x17\n" +
-	"\x15DeleteAccountResponse\"\x86\x02\n" +
+	"\x15DeleteAccountResponse\"\xc5\x02\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x129\n" +
 	"\n" +
@@ -3304,7 +3315,8 @@ const file_stoop_auth_v1_auth_proto_rawDesc = "" +
 	"expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x1d\n" +
 	"\n" +
 	"user_agent\x18\x05 \x01(\tR\tuserAgent\x12\x18\n" +
-	"\acurrent\x18\x06 \x01(\bR\acurrent\"\x15\n" +
+	"\acurrent\x18\x06 \x01(\bR\acurrent\x12=\n" +
+	"\frecent_until\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vrecentUntil\"\x15\n" +
 	"\x13ListSessionsRequest\"J\n" +
 	"\x14ListSessionsResponse\x122\n" +
 	"\bsessions\x18\x01 \x03(\v2\x16.stoop.auth.v1.SessionR\bsessions\"\x1a\n" +
@@ -3479,73 +3491,74 @@ var file_stoop_auth_v1_auth_proto_depIdxs = []int32{
 	61, // 19: stoop.auth.v1.Session.created_at:type_name -> google.protobuf.Timestamp
 	61, // 20: stoop.auth.v1.Session.last_used_at:type_name -> google.protobuf.Timestamp
 	61, // 21: stoop.auth.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
-	47, // 22: stoop.auth.v1.ListSessionsResponse.sessions:type_name -> stoop.auth.v1.Session
-	63, // 23: stoop.auth.v1.PersonalToken.permissions:type_name -> stoop.access.v1.Permission
-	61, // 24: stoop.auth.v1.PersonalToken.created_at:type_name -> google.protobuf.Timestamp
-	61, // 25: stoop.auth.v1.PersonalToken.last_used_at:type_name -> google.protobuf.Timestamp
-	61, // 26: stoop.auth.v1.PersonalToken.expires_at:type_name -> google.protobuf.Timestamp
-	63, // 27: stoop.auth.v1.CreatePersonalTokenRequest.permissions:type_name -> stoop.access.v1.Permission
-	54, // 28: stoop.auth.v1.CreatePersonalTokenResponse.token:type_name -> stoop.auth.v1.PersonalToken
-	54, // 29: stoop.auth.v1.ListPersonalTokensResponse.tokens:type_name -> stoop.auth.v1.PersonalToken
-	2,  // 30: stoop.auth.v1.AuthService.Register:input_type -> stoop.auth.v1.RegisterRequest
-	4,  // 31: stoop.auth.v1.AuthService.Login:input_type -> stoop.auth.v1.LoginRequest
-	6,  // 32: stoop.auth.v1.AuthService.Logout:input_type -> stoop.auth.v1.LogoutRequest
-	8,  // 33: stoop.auth.v1.AuthService.GetMe:input_type -> stoop.auth.v1.GetMeRequest
-	11, // 34: stoop.auth.v1.AuthService.UpdateProfile:input_type -> stoop.auth.v1.UpdateProfileRequest
-	13, // 35: stoop.auth.v1.AuthService.SetDoNotDisturb:input_type -> stoop.auth.v1.SetDoNotDisturbRequest
-	15, // 36: stoop.auth.v1.AuthService.ReportTimeZone:input_type -> stoop.auth.v1.ReportTimeZoneRequest
-	17, // 37: stoop.auth.v1.AuthService.AcceptTerms:input_type -> stoop.auth.v1.AcceptTermsRequest
-	20, // 38: stoop.auth.v1.AuthService.GetUserProfile:input_type -> stoop.auth.v1.GetUserProfileRequest
-	38, // 39: stoop.auth.v1.AuthService.ChangePassword:input_type -> stoop.auth.v1.ChangePasswordRequest
-	22, // 40: stoop.auth.v1.AuthService.RequestEmailChange:input_type -> stoop.auth.v1.RequestEmailChangeRequest
-	24, // 41: stoop.auth.v1.AuthService.ResendEmailConfirmation:input_type -> stoop.auth.v1.ResendEmailConfirmationRequest
-	26, // 42: stoop.auth.v1.AuthService.CancelEmailChange:input_type -> stoop.auth.v1.CancelEmailChangeRequest
-	28, // 43: stoop.auth.v1.AuthService.RemoveEmail:input_type -> stoop.auth.v1.RemoveEmailRequest
-	30, // 44: stoop.auth.v1.AuthService.ConfirmEmail:input_type -> stoop.auth.v1.ConfirmEmailRequest
-	32, // 45: stoop.auth.v1.AuthService.RequestPasswordReset:input_type -> stoop.auth.v1.RequestPasswordResetRequest
-	34, // 46: stoop.auth.v1.AuthService.GetPasswordReset:input_type -> stoop.auth.v1.GetPasswordResetRequest
-	36, // 47: stoop.auth.v1.AuthService.CompletePasswordReset:input_type -> stoop.auth.v1.CompletePasswordResetRequest
-	41, // 48: stoop.auth.v1.AuthService.ListIdentities:input_type -> stoop.auth.v1.ListIdentitiesRequest
-	43, // 49: stoop.auth.v1.AuthService.UnlinkIdentity:input_type -> stoop.auth.v1.UnlinkIdentityRequest
-	45, // 50: stoop.auth.v1.AuthService.DeleteAccount:input_type -> stoop.auth.v1.DeleteAccountRequest
-	48, // 51: stoop.auth.v1.AuthService.ListSessions:input_type -> stoop.auth.v1.ListSessionsRequest
-	50, // 52: stoop.auth.v1.AuthService.SignOutEverywhere:input_type -> stoop.auth.v1.SignOutEverywhereRequest
-	52, // 53: stoop.auth.v1.AuthService.Reauthenticate:input_type -> stoop.auth.v1.ReauthenticateRequest
-	55, // 54: stoop.auth.v1.AuthService.CreatePersonalToken:input_type -> stoop.auth.v1.CreatePersonalTokenRequest
-	57, // 55: stoop.auth.v1.AuthService.ListPersonalTokens:input_type -> stoop.auth.v1.ListPersonalTokensRequest
-	59, // 56: stoop.auth.v1.AuthService.RevokePersonalToken:input_type -> stoop.auth.v1.RevokePersonalTokenRequest
-	3,  // 57: stoop.auth.v1.AuthService.Register:output_type -> stoop.auth.v1.RegisterResponse
-	5,  // 58: stoop.auth.v1.AuthService.Login:output_type -> stoop.auth.v1.LoginResponse
-	7,  // 59: stoop.auth.v1.AuthService.Logout:output_type -> stoop.auth.v1.LogoutResponse
-	9,  // 60: stoop.auth.v1.AuthService.GetMe:output_type -> stoop.auth.v1.GetMeResponse
-	12, // 61: stoop.auth.v1.AuthService.UpdateProfile:output_type -> stoop.auth.v1.UpdateProfileResponse
-	14, // 62: stoop.auth.v1.AuthService.SetDoNotDisturb:output_type -> stoop.auth.v1.SetDoNotDisturbResponse
-	16, // 63: stoop.auth.v1.AuthService.ReportTimeZone:output_type -> stoop.auth.v1.ReportTimeZoneResponse
-	18, // 64: stoop.auth.v1.AuthService.AcceptTerms:output_type -> stoop.auth.v1.AcceptTermsResponse
-	21, // 65: stoop.auth.v1.AuthService.GetUserProfile:output_type -> stoop.auth.v1.GetUserProfileResponse
-	39, // 66: stoop.auth.v1.AuthService.ChangePassword:output_type -> stoop.auth.v1.ChangePasswordResponse
-	23, // 67: stoop.auth.v1.AuthService.RequestEmailChange:output_type -> stoop.auth.v1.RequestEmailChangeResponse
-	25, // 68: stoop.auth.v1.AuthService.ResendEmailConfirmation:output_type -> stoop.auth.v1.ResendEmailConfirmationResponse
-	27, // 69: stoop.auth.v1.AuthService.CancelEmailChange:output_type -> stoop.auth.v1.CancelEmailChangeResponse
-	29, // 70: stoop.auth.v1.AuthService.RemoveEmail:output_type -> stoop.auth.v1.RemoveEmailResponse
-	31, // 71: stoop.auth.v1.AuthService.ConfirmEmail:output_type -> stoop.auth.v1.ConfirmEmailResponse
-	33, // 72: stoop.auth.v1.AuthService.RequestPasswordReset:output_type -> stoop.auth.v1.RequestPasswordResetResponse
-	35, // 73: stoop.auth.v1.AuthService.GetPasswordReset:output_type -> stoop.auth.v1.GetPasswordResetResponse
-	37, // 74: stoop.auth.v1.AuthService.CompletePasswordReset:output_type -> stoop.auth.v1.CompletePasswordResetResponse
-	42, // 75: stoop.auth.v1.AuthService.ListIdentities:output_type -> stoop.auth.v1.ListIdentitiesResponse
-	44, // 76: stoop.auth.v1.AuthService.UnlinkIdentity:output_type -> stoop.auth.v1.UnlinkIdentityResponse
-	46, // 77: stoop.auth.v1.AuthService.DeleteAccount:output_type -> stoop.auth.v1.DeleteAccountResponse
-	49, // 78: stoop.auth.v1.AuthService.ListSessions:output_type -> stoop.auth.v1.ListSessionsResponse
-	51, // 79: stoop.auth.v1.AuthService.SignOutEverywhere:output_type -> stoop.auth.v1.SignOutEverywhereResponse
-	53, // 80: stoop.auth.v1.AuthService.Reauthenticate:output_type -> stoop.auth.v1.ReauthenticateResponse
-	56, // 81: stoop.auth.v1.AuthService.CreatePersonalToken:output_type -> stoop.auth.v1.CreatePersonalTokenResponse
-	58, // 82: stoop.auth.v1.AuthService.ListPersonalTokens:output_type -> stoop.auth.v1.ListPersonalTokensResponse
-	60, // 83: stoop.auth.v1.AuthService.RevokePersonalToken:output_type -> stoop.auth.v1.RevokePersonalTokenResponse
-	57, // [57:84] is the sub-list for method output_type
-	30, // [30:57] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	61, // 22: stoop.auth.v1.Session.recent_until:type_name -> google.protobuf.Timestamp
+	47, // 23: stoop.auth.v1.ListSessionsResponse.sessions:type_name -> stoop.auth.v1.Session
+	63, // 24: stoop.auth.v1.PersonalToken.permissions:type_name -> stoop.access.v1.Permission
+	61, // 25: stoop.auth.v1.PersonalToken.created_at:type_name -> google.protobuf.Timestamp
+	61, // 26: stoop.auth.v1.PersonalToken.last_used_at:type_name -> google.protobuf.Timestamp
+	61, // 27: stoop.auth.v1.PersonalToken.expires_at:type_name -> google.protobuf.Timestamp
+	63, // 28: stoop.auth.v1.CreatePersonalTokenRequest.permissions:type_name -> stoop.access.v1.Permission
+	54, // 29: stoop.auth.v1.CreatePersonalTokenResponse.token:type_name -> stoop.auth.v1.PersonalToken
+	54, // 30: stoop.auth.v1.ListPersonalTokensResponse.tokens:type_name -> stoop.auth.v1.PersonalToken
+	2,  // 31: stoop.auth.v1.AuthService.Register:input_type -> stoop.auth.v1.RegisterRequest
+	4,  // 32: stoop.auth.v1.AuthService.Login:input_type -> stoop.auth.v1.LoginRequest
+	6,  // 33: stoop.auth.v1.AuthService.Logout:input_type -> stoop.auth.v1.LogoutRequest
+	8,  // 34: stoop.auth.v1.AuthService.GetMe:input_type -> stoop.auth.v1.GetMeRequest
+	11, // 35: stoop.auth.v1.AuthService.UpdateProfile:input_type -> stoop.auth.v1.UpdateProfileRequest
+	13, // 36: stoop.auth.v1.AuthService.SetDoNotDisturb:input_type -> stoop.auth.v1.SetDoNotDisturbRequest
+	15, // 37: stoop.auth.v1.AuthService.ReportTimeZone:input_type -> stoop.auth.v1.ReportTimeZoneRequest
+	17, // 38: stoop.auth.v1.AuthService.AcceptTerms:input_type -> stoop.auth.v1.AcceptTermsRequest
+	20, // 39: stoop.auth.v1.AuthService.GetUserProfile:input_type -> stoop.auth.v1.GetUserProfileRequest
+	38, // 40: stoop.auth.v1.AuthService.ChangePassword:input_type -> stoop.auth.v1.ChangePasswordRequest
+	22, // 41: stoop.auth.v1.AuthService.RequestEmailChange:input_type -> stoop.auth.v1.RequestEmailChangeRequest
+	24, // 42: stoop.auth.v1.AuthService.ResendEmailConfirmation:input_type -> stoop.auth.v1.ResendEmailConfirmationRequest
+	26, // 43: stoop.auth.v1.AuthService.CancelEmailChange:input_type -> stoop.auth.v1.CancelEmailChangeRequest
+	28, // 44: stoop.auth.v1.AuthService.RemoveEmail:input_type -> stoop.auth.v1.RemoveEmailRequest
+	30, // 45: stoop.auth.v1.AuthService.ConfirmEmail:input_type -> stoop.auth.v1.ConfirmEmailRequest
+	32, // 46: stoop.auth.v1.AuthService.RequestPasswordReset:input_type -> stoop.auth.v1.RequestPasswordResetRequest
+	34, // 47: stoop.auth.v1.AuthService.GetPasswordReset:input_type -> stoop.auth.v1.GetPasswordResetRequest
+	36, // 48: stoop.auth.v1.AuthService.CompletePasswordReset:input_type -> stoop.auth.v1.CompletePasswordResetRequest
+	41, // 49: stoop.auth.v1.AuthService.ListIdentities:input_type -> stoop.auth.v1.ListIdentitiesRequest
+	43, // 50: stoop.auth.v1.AuthService.UnlinkIdentity:input_type -> stoop.auth.v1.UnlinkIdentityRequest
+	45, // 51: stoop.auth.v1.AuthService.DeleteAccount:input_type -> stoop.auth.v1.DeleteAccountRequest
+	48, // 52: stoop.auth.v1.AuthService.ListSessions:input_type -> stoop.auth.v1.ListSessionsRequest
+	50, // 53: stoop.auth.v1.AuthService.SignOutEverywhere:input_type -> stoop.auth.v1.SignOutEverywhereRequest
+	52, // 54: stoop.auth.v1.AuthService.Reauthenticate:input_type -> stoop.auth.v1.ReauthenticateRequest
+	55, // 55: stoop.auth.v1.AuthService.CreatePersonalToken:input_type -> stoop.auth.v1.CreatePersonalTokenRequest
+	57, // 56: stoop.auth.v1.AuthService.ListPersonalTokens:input_type -> stoop.auth.v1.ListPersonalTokensRequest
+	59, // 57: stoop.auth.v1.AuthService.RevokePersonalToken:input_type -> stoop.auth.v1.RevokePersonalTokenRequest
+	3,  // 58: stoop.auth.v1.AuthService.Register:output_type -> stoop.auth.v1.RegisterResponse
+	5,  // 59: stoop.auth.v1.AuthService.Login:output_type -> stoop.auth.v1.LoginResponse
+	7,  // 60: stoop.auth.v1.AuthService.Logout:output_type -> stoop.auth.v1.LogoutResponse
+	9,  // 61: stoop.auth.v1.AuthService.GetMe:output_type -> stoop.auth.v1.GetMeResponse
+	12, // 62: stoop.auth.v1.AuthService.UpdateProfile:output_type -> stoop.auth.v1.UpdateProfileResponse
+	14, // 63: stoop.auth.v1.AuthService.SetDoNotDisturb:output_type -> stoop.auth.v1.SetDoNotDisturbResponse
+	16, // 64: stoop.auth.v1.AuthService.ReportTimeZone:output_type -> stoop.auth.v1.ReportTimeZoneResponse
+	18, // 65: stoop.auth.v1.AuthService.AcceptTerms:output_type -> stoop.auth.v1.AcceptTermsResponse
+	21, // 66: stoop.auth.v1.AuthService.GetUserProfile:output_type -> stoop.auth.v1.GetUserProfileResponse
+	39, // 67: stoop.auth.v1.AuthService.ChangePassword:output_type -> stoop.auth.v1.ChangePasswordResponse
+	23, // 68: stoop.auth.v1.AuthService.RequestEmailChange:output_type -> stoop.auth.v1.RequestEmailChangeResponse
+	25, // 69: stoop.auth.v1.AuthService.ResendEmailConfirmation:output_type -> stoop.auth.v1.ResendEmailConfirmationResponse
+	27, // 70: stoop.auth.v1.AuthService.CancelEmailChange:output_type -> stoop.auth.v1.CancelEmailChangeResponse
+	29, // 71: stoop.auth.v1.AuthService.RemoveEmail:output_type -> stoop.auth.v1.RemoveEmailResponse
+	31, // 72: stoop.auth.v1.AuthService.ConfirmEmail:output_type -> stoop.auth.v1.ConfirmEmailResponse
+	33, // 73: stoop.auth.v1.AuthService.RequestPasswordReset:output_type -> stoop.auth.v1.RequestPasswordResetResponse
+	35, // 74: stoop.auth.v1.AuthService.GetPasswordReset:output_type -> stoop.auth.v1.GetPasswordResetResponse
+	37, // 75: stoop.auth.v1.AuthService.CompletePasswordReset:output_type -> stoop.auth.v1.CompletePasswordResetResponse
+	42, // 76: stoop.auth.v1.AuthService.ListIdentities:output_type -> stoop.auth.v1.ListIdentitiesResponse
+	44, // 77: stoop.auth.v1.AuthService.UnlinkIdentity:output_type -> stoop.auth.v1.UnlinkIdentityResponse
+	46, // 78: stoop.auth.v1.AuthService.DeleteAccount:output_type -> stoop.auth.v1.DeleteAccountResponse
+	49, // 79: stoop.auth.v1.AuthService.ListSessions:output_type -> stoop.auth.v1.ListSessionsResponse
+	51, // 80: stoop.auth.v1.AuthService.SignOutEverywhere:output_type -> stoop.auth.v1.SignOutEverywhereResponse
+	53, // 81: stoop.auth.v1.AuthService.Reauthenticate:output_type -> stoop.auth.v1.ReauthenticateResponse
+	56, // 82: stoop.auth.v1.AuthService.CreatePersonalToken:output_type -> stoop.auth.v1.CreatePersonalTokenResponse
+	58, // 83: stoop.auth.v1.AuthService.ListPersonalTokens:output_type -> stoop.auth.v1.ListPersonalTokensResponse
+	60, // 84: stoop.auth.v1.AuthService.RevokePersonalToken:output_type -> stoop.auth.v1.RevokePersonalTokenResponse
+	58, // [58:85] is the sub-list for method output_type
+	31, // [31:58] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_stoop_auth_v1_auth_proto_init() }

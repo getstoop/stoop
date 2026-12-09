@@ -27,6 +27,15 @@ import (
 // being here, long enough to sign in again and come back to press Save.
 const recentSignIn = 5 * time.Minute
 
+// firstSessionRecent is how long the first session of the server's first
+// account counts as a recent sign-in instead. First-run setup signs the
+// admin in when the account is made and then asks for things that take
+// longer than five minutes to find (the mail server's details, say);
+// refusing the save would send them away to confirm it's them and lose
+// what they typed. No one else can hold a session yet at that point. Only
+// that one session gets it (CreateSession), and it ends with the session.
+const firstSessionRecent = 90 * time.Minute
+
 // confirmPath is the client route that asks the person to confirm it's
 // them (web/src/routes/Confirm.tsx).
 const confirmPath = "/confirm"
@@ -37,17 +46,21 @@ const confirmPath = "/confirm"
 var errNotConfirmed = errors.New("Couldn't confirm it's you. Try again.")
 
 // requireRecentSignIn refuses unless the session making the change is
-// under recentSignIn old. sessionID is the caller's session, "" for a
-// token: a token is never a sign-in, however new. what finishes "sign in
-// again first, then …".
+// under recentSignIn old, or is the first account's first session inside
+// its longer window (firstSessionRecent). sessionID is the caller's
+// session, "" for a token: a token is never a sign-in, however new. what
+// finishes "sign in again first, then …".
 func (s *Service) requireRecentSignIn(ctx context.Context, sessionID, what string) error {
 	recent := false
 	if sessionID != "" { // credentials.id is a uuid: "" would be a query error
-		signedIn, err := s.q.GetCredentialCreatedAt(ctx, sessionID)
+		signIn, err := s.q.GetCredentialSignIn(ctx, sessionID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("look up session: %w", err)
 		}
-		recent = err == nil && time.Since(signedIn) <= recentSignIn
+		if err == nil {
+			recent = time.Since(signIn.CreatedAt) <= recentSignIn ||
+				(signIn.RecentUntil != nil && time.Now().Before(*signIn.RecentUntil))
+		}
 	}
 	if !recent {
 		err := connect.NewError(connect.CodeFailedPrecondition,
