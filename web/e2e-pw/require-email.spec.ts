@@ -138,6 +138,20 @@ test("a required address holds a new account at the email step until it is confi
   await expect(step).toHaveCount(0);
   await C.locator(".status-icon.connected").waitFor({ state: "attached" });
 
+  // Bea, a member from before the rule, is held too. Her link is opened
+  // on another device: the step notices by itself, with no focus event.
+  const B = await (await browser.newContext()).newPage();
+  await signIn(B, tokens.bea);
+  const held = B.locator(".email-gate");
+  await B.getByLabel("Email address").fill(`bea${suffix}@example.com`);
+  await held.getByRole("button", { name: "Send link" }).click();
+  await expect(held.locator("h2")).toHaveText("Check your email");
+  await linkOpened(`bea${suffix}`);
+  await expect(held, "asked again within a few seconds").toHaveCount(0, {
+    timeout: 20_000,
+  });
+  await B.locator(".status-icon.connected").waitFor({ state: "attached" });
+
   // While the rule applies to Cal, the address can be changed, not removed.
   await C.goto("/profile?tab=security");
   const card = C.locator("section.email-section");

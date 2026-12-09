@@ -208,6 +208,14 @@ const PLACE_MS = 1000;
 // microphone or the camera in front.
 export const leavesCall = (appState: string, asking: boolean) => appState === "background" && !asking;
 
+// Whether a server's email step (src/email/EmailGated.tsx) leaves the
+// call: while it shows, a call on that server or a join on the way in.
+// The step stands in place of the call's controls. A call on another
+// server is not its to end.
+export function emailStepLeavesCall(call: Call | null, serverId: string, stepShown: boolean): boolean {
+  return stepShown && !!call && call.status !== "failed" && call.room.serverId === serverId;
+}
+
 export function createCall(deps: CallDeps): CallHolder {
   let call: Call | null = null;
   let connection: Connection | null = null;
