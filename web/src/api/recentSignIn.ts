@@ -25,17 +25,17 @@ export function useRecentSignIn(): boolean | undefined {
   const until = signedInAt
     ? timestampDate(signedInAt).getTime() + RECENT_SIGN_IN_MS
     : 0;
-  // Rendered state, updated when the window closes. The delay is counted
-  // from the clock when the deadline changes, never from the last render,
-  // which may be long ago (a replacement session arriving later).
-  const [recent, setRecent] = useState(() => until > Date.now());
+  // Read from the clock on every render, so the first render after the
+  // sessions land already says so (a state seeded before they landed
+  // would read false for a render and flash the "confirm" form). A timer
+  // renders again when the window closes.
+  const [, setClosed] = useState(0);
   useEffect(() => {
     const left = until - Date.now();
-    setRecent(left > 0);
     if (left <= 0) return;
-    const timer = setTimeout(() => setRecent(false), left);
+    const timer = setTimeout(() => setClosed((n) => n + 1), left);
     return () => clearTimeout(timer);
   }, [until]);
   if (!sessions) return undefined;
-  return recent;
+  return until > Date.now();
 }
