@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { authClient } from "../api/clients";
+import { addressTaken } from "../api/emailTaken";
 import { errorText, isSignedOut } from "../api/errors";
 import { logout } from "../api/logout";
-import { useMe } from "../api/queries";
+import { useEmailRequired, useMe } from "../api/queries";
 import { FrontDoor } from "../components/FrontDoor";
 
 const NO_TOKEN = "Open the link from your email again.";
@@ -21,6 +22,11 @@ export function ConfirmEmailPage() {
   const [leaving, setLeaving] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(token ? null : NO_TOKEN);
+  // Another account holds the address: the server has dropped it from
+  // this one, so Confirm can only fail again and stays off.
+  const [taken, setTaken] = useState(false);
+  const { data: held } = useEmailRequired();
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   // The token stays in memory only, out of the address bar and history.
   useEffect(() => {
@@ -28,6 +34,12 @@ export function ConfirmEmailPage() {
       void navigate({ to: "/confirm-email", search: {}, replace: true });
     }
   }, [search.token, navigate]);
+
+  // Confirm went dead under the keyboard: focus moves to the heading, as
+  // the email step's faces do, rather than being dropped to the page.
+  useEffect(() => {
+    if (taken) headingRef.current?.focus();
+  }, [taken]);
 
   const confirm = async () => {
     if (!token) return;
@@ -39,6 +51,12 @@ export function ConfirmEmailPage() {
       if (me) await queryClient.invalidateQueries({ queryKey: ["me"] });
     } catch (err) {
       setError(errorText(err));
+      if (addressTaken(err)) {
+        // Asked again first, so the email step or the account page opens
+        // on the address form, not on a link that is no longer waiting.
+        if (me) await queryClient.invalidateQueries({ queryKey: ["me"] });
+        setTaken(true);
+      }
     } finally {
       setBusy(false);
     }
@@ -46,7 +64,7 @@ export function ConfirmEmailPage() {
 
   // Signed in, /login would only pass the person back into the app, so
   // the way back to sign-in ends this device's session first.
-  const backToSignIn = async () => {
+  const logOut = async () => {
     setLeaving(true);
     setError(null);
     try {
@@ -66,7 +84,9 @@ export function ConfirmEmailPage() {
   return (
     <FrontDoor>
       <div className="front-door-form">
-        <h2 className="front-door-heading">Confirm your email</h2>
+        <h2 className="front-door-heading" ref={headingRef} tabIndex={-1}>
+          Confirm your email
+        </h2>
         {done ? (
           <>
             <p className="login-subtitle">Email address confirmed.</p>
@@ -94,32 +114,45 @@ export function ConfirmEmailPage() {
               <button
                 type="button"
                 className="primary"
-                disabled={busy || leaving}
+                disabled={busy || leaving || taken}
                 onClick={() => void confirm()}
               >
                 {busy ? "Confirming…" : "Confirm"}
               </button>
             )}
-            {/* Both ways out, whoever is looking: a refused link (the
-                address taken, the link spent) leaves nothing else here. */}
+            {/* Both ways out, whoever is looking: a spent link leaves
+                nothing else here. A taken address has one next move, to
+                ask for another: the email step for a held account (/),
+                else the account page's Email section. */}
             <div className="front-door-aside-links">
+              {me && taken && (
+                <Link
+                  className="link front-door-aside-link"
+                  to={held ? "/" : "/profile"}
+                  search={held ? undefined : { tab: "security" }}
+                >
+                  Use a different address
+                </Link>
+              )}
               {me ? (
                 <button
                   type="button"
                   className="link front-door-aside-link"
                   disabled={busy || leaving}
-                  onClick={() => void backToSignIn()}
+                  onClick={() => void logOut()}
                 >
-                  Back to sign in
+                  Log out
                 </button>
               ) : (
                 <Link className="link front-door-aside-link" to="/login">
                   Back to sign in
                 </Link>
               )}
-              <Link className="link front-door-aside-link" to="/">
-                Open Stoop
-              </Link>
+              {!taken && (
+                <Link className="link front-door-aside-link" to="/">
+                  Open Stoop
+                </Link>
+              )}
             </div>
           </>
         )}

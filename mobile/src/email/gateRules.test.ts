@@ -63,6 +63,10 @@ describe("gateAfterAsking", () => {
     expect(gateAfterAsking(sent, ready(false))).toEqual({ state: "open" });
   });
 
+  it("goes back to the address when the server dropped the one waiting", () => {
+    expect(gateAfterAsking(sent, ready(true))).toEqual({ state: "add" });
+  });
+
   it("gives way when the sign-in has ended: the screens say so", () => {
     expect(gateAfterAsking(sent, { state: "ended" })).toEqual({ state: "unchecked" });
   });

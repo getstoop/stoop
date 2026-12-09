@@ -19,7 +19,9 @@ import {
 // queued and never delivered. Opening the link is then done in the
 // database, as ConfirmEmail would: what the link's page does is covered by
 // the Go tests (internal/app). Everything between, the hold included, is
-// the real server's.
+// the real server's. The second test is the exception: it opens the page
+// on a link stored in the database, for the one refusal the page treats
+// differently, an address another account holds.
 
 const DB =
   process.env.STOOP_E2E_DATABASE_URL ??
@@ -142,4 +144,117 @@ test("a required address holds a new account at the email step until it is confi
   await expect(card).toContainText(`cal.${suffix}@example.com`);
   await expect(card.getByRole("button", { name: "Change" })).toBeVisible();
   await expect(card.getByRole("button", { name: "Remove" })).toHaveCount(0);
+});
+
+// A link waiting for `username` to an address `holder` has confirmed, as
+// if both had asked and the holder's link was opened first. Returns the
+// path of the waiting link's page.
+async function linkToTakenAddress(
+  username: string,
+  holder: string,
+  address: string,
+) {
+  const token = `taken-${username}-${Date.now()}`;
+  await sql(
+    "UPDATE users SET email = $2, email_confirmed_at = now() WHERE username = $1",
+    [holder, address],
+  );
+  await sql(
+    "UPDATE users SET pending_email = $2, pending_email_at = now() WHERE username = $1",
+    [username, address],
+  );
+  await sql(
+    `INSERT INTO email_tokens (id, user_id, purpose, token_hash, address, expires_at)
+     SELECT gen_random_uuid(), id, 'confirm_email',
+            sha256(convert_to($3, 'UTF8')), $2, now() + interval '1 hour'
+     FROM users WHERE username = $1`,
+    [username, address, token],
+  );
+  return `/confirm-email?token=${token}`;
+}
+
+async function requireEmail(on: boolean) {
+  await sql(
+    `INSERT INTO instance_settings (key, value) VALUES ('require_email', to_jsonb($1::boolean))
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [on],
+  );
+}
+
+test("a link to an address another account holds leaves a way to another address", async ({
+  browser,
+}) => {
+  await requireEmail(false);
+  const { suffix, tokens } = await seed({
+    users: ["ada", "bea"],
+    channels: ["general"],
+  });
+  const address = `shared${suffix}@example.com`;
+  const refusal = "This address is already in use by another account.";
+
+  // Bea, signed in and not held: an ordinary change from the account page.
+  const B = await (await browser.newContext()).newPage();
+  await signIn(B, tokens.bea);
+  await serverSendsLinks(new URL(B.url()).origin);
+  await B.goto(
+    await linkToTakenAddress(`bea${suffix}`, `ada${suffix}`, address),
+  );
+  const panel = B.locator(".front-door-form");
+  const confirm = panel.getByRole("button", { name: "Confirm" });
+  await expect(panel.getByRole("button", { name: "Log out" })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Open Stoop" })).toBeVisible();
+
+  await confirm.focus();
+  await B.keyboard.press("Enter");
+  await expect(panel.getByRole("alert")).toHaveText(refusal);
+  await expect(confirm, "it could only fail again").toBeDisabled();
+  await expect(
+    panel.locator("h2"),
+    "focus is not dropped with the dead button",
+  ).toBeFocused();
+  await expect(panel.getByRole("button", { name: "Log out" })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Open Stoop" })).toHaveCount(0);
+
+  // Not held, the address is changed on the account page, where nothing
+  // is waiting any more.
+  await panel.getByRole("link", { name: "Use a different address" }).click();
+  await expect(B).toHaveURL(/\/profile\?tab=security/);
+  const card = B.locator("section.email-section");
+  await expect(card).toBeVisible();
+  await expect(card).not.toContainText(address);
+
+  // Held, the same link's page leads to the email step's address form.
+  await requireEmail(true);
+  await B.goto(
+    await linkToTakenAddress(`bea${suffix}`, `ada${suffix}`, address),
+  );
+  await confirm.click();
+  await expect(panel.getByRole("alert")).toHaveText(refusal);
+  await expect(confirm).toBeDisabled();
+  await panel.getByRole("link", { name: "Use a different address" }).click();
+  const step = B.locator(".email-gate");
+  await expect(step.locator("h2")).toHaveText("Email address");
+  await expect(B.getByLabel("Email address")).toBeVisible();
+
+  // Signed out on this browser: the one way on is back to sign in.
+  const S = await (await browser.newContext()).newPage();
+  await S.goto(
+    await linkToTakenAddress(`bea${suffix}`, `ada${suffix}`, address),
+  );
+  const out = S.locator(".front-door-form");
+  await expect(
+    out.getByRole("link", { name: "Back to sign in" }),
+  ).toBeVisible();
+  await expect(out.getByRole("link", { name: "Open Stoop" })).toBeVisible();
+  await out.getByRole("button", { name: "Confirm" }).click();
+  await expect(out.getByRole("alert")).toHaveText(refusal);
+  await expect(out.getByRole("button", { name: "Confirm" })).toBeDisabled();
+  await expect(
+    out.getByRole("link", { name: "Back to sign in" }),
+  ).toBeVisible();
+  await expect(out.getByRole("link")).toHaveCount(1);
+  await expect(out.getByRole("button", { name: "Log out" })).toHaveCount(0);
+
+  // The switch is the server's: off again for the specs that follow.
+  await requireEmail(false);
 });

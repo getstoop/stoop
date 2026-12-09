@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	authv1 "github.com/getstoop/stoop/gen/stoop/auth/v1"
+	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/db"
 	"github.com/getstoop/stoop/internal/dbgen"
 )
@@ -19,15 +20,21 @@ var errEmailLinkSpent = connect.NewError(connect.CodeFailedPrecondition,
 	errors.New("This link has expired or was already used."))
 
 // errEmailInUse is the one place that says an address is taken: only the
-// inbox's owner gets this far.
-var errEmailInUse = connect.NewError(connect.CodeAlreadyExists,
-	errors.New("This address is already in use by another account."))
+// inbox's owner gets this far. Marked like errEmailRequired, so a client
+// can tell it from every other refusal.
+var errEmailInUse = func() *connect.Error {
+	err := connect.NewError(connect.CodeAlreadyExists,
+		errors.New("This address is already in use by another account."))
+	err.Meta().Set(authctx.EmailHeader, authctx.EmailTaken)
+	return err
+}()
 
 func (s *Service) ConfirmEmail(ctx context.Context, req *connect.Request[authv1.ConfirmEmailRequest]) (*connect.Response[authv1.ConfirmEmailResponse], error) {
 	token := strings.TrimSpace(req.Msg.Token)
 	if token == "" {
 		return nil, errEmailLinkSpent
 	}
+	var link dbgen.GetConfirmableEmailTokenRow
 	err := db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		qtx := s.q.WithTx(tx)
 		owner, err := qtx.EmailTokenOwner(ctx, dbgen.EmailTokenOwnerParams{TokenHash: hashToken(token), Purpose: confirmEmailPurpose})
@@ -41,7 +48,7 @@ func (s *Service) ConfirmEmail(ctx context.Context, req *connect.Request[authv1.
 		if _, err := qtx.LockUserEmail(ctx, owner); err != nil {
 			return fmt.Errorf("lock account: %w", err)
 		}
-		link, err := qtx.GetConfirmableEmailToken(ctx, dbgen.GetConfirmableEmailTokenParams{
+		link, err = qtx.GetConfirmableEmailToken(ctx, dbgen.GetConfirmableEmailTokenParams{
 			TokenHash: hashToken(token), Purpose: confirmEmailPurpose,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -80,8 +87,37 @@ func (s *Service) ConfirmEmail(ctx context.Context, req *connect.Request[authv1.
 		}
 		return s.queueEmailChanged(ctx, tx, link.UserID, link.PreviousEmail)
 	})
+	if errors.Is(err, errEmailInUse) {
+		// The refusal rolled back. An address that can never be confirmed
+		// stops waiting, so the account can ask for another.
+		if err := s.dropTakenPendingEmail(ctx, link.UserID, link.Address); err != nil {
+			return nil, err
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&authv1.ConfirmEmailResponse{}), nil
+}
+
+// dropTakenPendingEmail clears userID's pending address and its links
+// while that address is still the one waiting: one asked for since stays.
+func (s *Service) dropTakenPendingEmail(ctx context.Context, userID, address string) error {
+	return db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		qtx := s.q.WithTx(tx)
+		current, err := qtx.LockUserEmail(ctx, userID)
+		if err != nil {
+			return fmt.Errorf("lock account: %w", err)
+		}
+		if current.PendingEmail == nil || !strings.EqualFold(*current.PendingEmail, address) {
+			return nil
+		}
+		if err := qtx.ClearPendingEmail(ctx, userID); err != nil {
+			return fmt.Errorf("clear pending email: %w", err)
+		}
+		if err := qtx.DeleteUserEmailTokens(ctx, dbgen.DeleteUserEmailTokensParams{UserID: userID, Purpose: confirmEmailPurpose}); err != nil {
+			return fmt.Errorf("revoke links: %w", err)
+		}
+		return nil
+	})
 }

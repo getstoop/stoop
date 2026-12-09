@@ -24,6 +24,10 @@ var ErrEmailRequired = errors.New("Add an email address to carry on.")
 // value "required", wherever it comes from.
 const EmailHeader = "Stoop-Email"
 
+// EmailTaken is EmailHeader's value on ConfirmEmail's refusal of an
+// address another account holds.
+const EmailTaken = "taken"
+
 // Role is the instance-level user type. Admins operate the server
 // (settings, users) and inherit admin in every space; see
 // docs/architecture/permissions.md.
