@@ -64,17 +64,18 @@ export function answerWins(shownAt: number, at: number): boolean {
 export type Trigger = "mount" | "refusal" | "foreground" | "ready" | "changed";
 
 // Whether to ask, given the gate and how many questions are out. One out
-// already answers for a refusal, a return or a Ready; a change always asks.
+// already answers for a refusal or a Ready. A change always asks, and so
+// does coming back to the app: a question from before the browser may
+// hang or carry the old state, and the newest answer wins anyway.
 export function shouldAsk(trigger: Trigger, gate: EmailGate, out: number): boolean {
   if (trigger === "changed") return true;
+  if (trigger === "foreground") return emailGateShown(gate) || gate.state === "unchecked";
   if (out > 0) return false;
   switch (trigger) {
     case "mount":
       return gate.state === "loading";
     case "refusal":
       return gate.state === "open" || gate.state === "unchecked";
-    case "foreground":
-      return emailGateShown(gate) || gate.state === "unchecked";
     case "ready":
       return gate.state === "unchecked";
   }

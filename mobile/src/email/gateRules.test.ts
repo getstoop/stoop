@@ -157,11 +157,20 @@ describe("shouldAsk", () => {
     expect(shouldAsk("ready", add, 0)).toBe(false);
   });
 
-  it("lets a question already out answer for a refusal, a return or a Ready", () => {
+  it("lets a question already out answer for a refusal or a Ready", () => {
     expect(shouldAsk("refusal", open, 1)).toBe(false);
-    expect(shouldAsk("foreground", add, 1)).toBe(false);
     expect(shouldAsk("ready", unchecked, 1)).toBe(false);
     expect(shouldAsk("mount", loading, 1)).toBe(false);
+  });
+
+  // Asked (1) before the browser, back with the link confirmed: the new
+  // question (2) goes out, and its answer outranks 1's whenever 1 lands.
+  it("asks on coming back even with an older question out", () => {
+    expect(shouldAsk("foreground", add, 1)).toBe(true);
+    expect(shouldAsk("foreground", { state: "sent", address: "a@b.c" }, 3)).toBe(true);
+    expect(shouldAsk("foreground", unchecked, 1)).toBe(true);
+    expect(shouldAsk("foreground", open, 1)).toBe(false);
+    expect(answerWins(2, 1)).toBe(false);
   });
 
   it("always asks after a change the server didn't describe", () => {
