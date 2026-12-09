@@ -67,13 +67,13 @@ func MigrationsDigest() (string, error) {
 		return "", fmt.Errorf("read embedded migrations: %w", err)
 	}
 	sum := sha256.New()
-	for _, e := range entries {
-		body, err := fs.ReadFile(migrationsFS, "migrations/"+e.Name())
+	for _, entry := range entries {
+		body, err := fs.ReadFile(migrationsFS, "migrations/"+entry.Name())
 		if err != nil {
-			return "", fmt.Errorf("read embedded migration %s: %w", e.Name(), err)
+			return "", fmt.Errorf("read embedded migration %s: %w", entry.Name(), err)
 		}
 		// Lengths keep one file's end from running into the next one's name.
-		sum.Write(fmt.Appendf(nil, "%d:%s:%d:", len(e.Name()), e.Name(), len(body)))
+		sum.Write(fmt.Appendf(nil, "%d:%s:%d:", len(entry.Name()), entry.Name(), len(body)))
 		sum.Write(body)
 	}
 	return hex.EncodeToString(sum.Sum(nil)), nil
