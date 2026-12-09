@@ -724,7 +724,7 @@ with a bounded working set is both simpler and fast enough.
 test ./...` works on a clean checkout with no services running, and the
 same command exercises the real schema in CI where Postgres is available.
 The migrations run once, into a template database named after a digest of
-the migration files, and each test gets a copy of it, because copying is
+the migration files and the base database, and each test gets a copy of it, because copying is
 far quicker than migrating. A run whose migrations match an existing
 template reuses it; a new or edited migration changes the digest, so that
 run builds a template of its own, which means every such run is still a

@@ -6,6 +6,7 @@ package dbtest
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"net/url"
@@ -34,11 +35,11 @@ const templateLockKey = 4207013
 //
 // The migrations run once, into a template database, and each test gets a
 // copy of it: copying takes a small fraction of the time the migrations
-// do. The template is named after a digest of the migrations, so a
-// checkout with different migrations builds its own, and it is left in
-// place for the next run. Old ones are never dropped, because another
-// checkout may be copying one; on a long-lived Postgres they can be
-// dropped by hand (they are named stoop_test_template_*).
+// do. The template is named after a digest of the migrations and the base
+// database, so a checkout with different migrations builds its own, and
+// it is left in place for the next run. Old ones are never dropped,
+// because another checkout may be copying one; on a long-lived Postgres
+// they can be dropped by hand (they are named stoop_test_template_*).
 func New(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	base := baseURL(t)
@@ -142,11 +143,21 @@ func ensureTemplate(baseURL string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	name := "stoop_test_template_" + digest[:16]
+	// Parsed as a pool's URL, which may carry pool settings a plain
+	// connection would send to the server as unknown parameters.
+	parsed, err := pgxpool.ParseConfig(baseURL)
+	if err != nil {
+		return "", fmt.Errorf("parse %s: %w", envVar, err)
+	}
+	// The lock lives in the base database while the template's name is
+	// known to the whole server, so the name carries the base database:
+	// everyone who could build this template then waits on the same lock.
+	scope := sha256.Sum256([]byte(digest + ":" + parsed.ConnConfig.Database))
+	name := "stoop_test_template_" + hex.EncodeToString(scope[:8])
 
 	// One connection, because the advisory lock belongs to its session;
 	// closing it lets the lock go.
-	admin, err := pgx.Connect(ctx, baseURL)
+	admin, err := pgx.ConnectConfig(ctx, parsed.ConnConfig)
 	if err != nil {
 		return "", fmt.Errorf("connect to %s: %w", envVar, err)
 	}
