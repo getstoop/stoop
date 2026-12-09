@@ -181,9 +181,12 @@ import a screen; the screens themselves live in `src/screens`, so
   sign-in older than 30 minutes can't change the address, and mobile
   has no confirm-in-place: the step then offers Sign in again, which
   opens the server's sign-in; the new sign-in replaces the session, and
-  the address typed before it is back in the field afterwards
-  (`src/email/typedAddress.ts`: in memory, by server, forgotten once a
-  link is sent, on signing out and when the step lets the account go);
+  the address typed before it is back in the field afterwards, over a
+  link still out too (Cancel goes back to it). It is kept in memory, by
+  server, only until the step next mounts and takes it
+  (`src/email/typedAddress.ts`), and is forgotten before that if a link
+  is sent, the session is found ended, the server is signed out of or
+  the step lets the account go;
   nothing is sent until Send link is tapped. Sign out asks first, as the
   You tab's does (`src/servers/confirmSignOut.ts`).
   Unlike the terms gate, the step has a way to another server: with

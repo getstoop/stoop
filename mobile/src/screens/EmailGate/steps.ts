@@ -12,6 +12,12 @@ export function stepFor(gate: "add" | "sent", confirming: boolean, editing: bool
   return gate === "sent" && editing ? "add" : gate;
 }
 
+// Whether the step opens on the field: with an address kept from before
+// a Sign in again, so it is in view even over a link still out.
+export function startsEditing(kept: string): boolean {
+  return kept !== "";
+}
+
 // Whether the field has a way back: only to a link still out.
 export function canCancel(gate: "add" | "sent", step: Step): boolean {
   return gate === "sent" && step === "add";

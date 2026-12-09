@@ -184,7 +184,10 @@ export default function EmailGated({
           const got = await ask("changed");
           return got ? checkedFor(before, got.answer, got.newest) : "moved";
         }}
-        onEnded={() => show({ state: "unchecked" }, nextQuestion())}
+        onEnded={() => {
+          forgetTyped(id);
+          show({ state: "unchecked" }, nextQuestion());
+        }}
       />
     );
   }

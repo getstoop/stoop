@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCancel, canSend, checkedLine, chipShown, stepFor } from "./steps";
+import { canCancel, canSend, checkedLine, chipShown, startsEditing, stepFor } from "./steps";
 
 describe("stepFor", () => {
   it("follows the gate", () => {
@@ -16,6 +16,19 @@ describe("stepFor", () => {
   it("shows the field over a link still out while another address is being typed", () => {
     expect(stepFor("sent", false, true)).toBe("add");
     expect(stepFor("add", false, true)).toBe("add");
+  });
+});
+
+describe("startsEditing", () => {
+  it("opens on the field only with an address kept for it", () => {
+    expect(startsEditing("")).toBe(false);
+    expect(startsEditing("ada@example.com")).toBe(true);
+  });
+
+  it("shows the kept address over a link still out, with the way back", () => {
+    const step = stepFor("sent", false, startsEditing("ada@example.com"));
+    expect(step).toBe("add");
+    expect(canCancel("sent", step)).toBe(true);
   });
 });
 

@@ -26,7 +26,7 @@ import { useLeaveServer } from "../../servers/useLeaveServer";
 import { type Theme, tokens, useTheme } from "../../theme";
 import AddressField from "./AddressField";
 import StepButton from "./StepButton";
-import { canCancel, canSend, checkedLine, chipShown, type Line, stepFor } from "./steps";
+import { canCancel, canSend, checkedLine, chipShown, type Line, startsEditing, stepFor } from "./steps";
 
 // The email step: what a server shows in place of its screens while it
 // holds the account for a confirmed address (src/email/EmailGated.tsx
@@ -60,17 +60,20 @@ export default function EmailGate({
   // session (servers/replacedSession.ts) and comes back to the step; backing
   // out leaves both as they were.
   const signInAgain = useSignInAgain(server.origin);
-  // What was typed before a Sign in again, which mounts the step anew.
-  const [address, setAddress] = useState(() => typedFor(server.id));
+  // What was typed before a Sign in again, which mounts the step anew:
+  // taken once, so nobody signed in here later is shown it.
+  const [kept] = useState(() => typedFor(server.id));
+  useEffect(() => forgetTyped(server.id), [server.id]);
+  const [address, setAddress] = useState(kept);
   const [confirming, setConfirming] = useState(false);
   // Use a different address: the field, over a link that stays good until
-  // another is sent.
-  const [editing, setEditing] = useState(false);
+  // another is sent. Open from the start with an address kept for it.
+  const [editing, setEditing] = useState(() => startsEditing(kept));
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [line, setLine] = useState<Line | null>(null);
-  // Counts the actions started, so a check's answer landing after a later
-  // action began says nothing over it.
+  // Counts the actions started and the faces shown, so a check's answer
+  // landing after a later action began, or on another face, says nothing.
   const actions = useRef(0);
   const here = useRef(true);
   useEffect(() => {
@@ -177,6 +180,7 @@ export default function EmailGate({
   useEffect(() => {
     if (shownFace.current === face) return;
     shownFace.current = face;
+    actions.current += 1;
     setLine(null);
   }, [face]);
   // The tabs' server switcher row, at the foot, with more than one server
