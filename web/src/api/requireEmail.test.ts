@@ -101,7 +101,9 @@ describe("requireEmailConfirmBody", () => {
     expect(requireEmailConfirmBody(1)).toBe(
       "1 person will be asked for an email address. Their links count against this server's hourly email limit.",
     );
-    expect(requireEmailConfirmBody(12)).toMatch(/^12 people will be asked for an email address\./);
+    expect(requireEmailConfirmBody(12)).toMatch(
+      /^12 people will be asked for an email address\./,
+    );
   });
 
   it("gives no count when the accounts list could not be read", () => {
