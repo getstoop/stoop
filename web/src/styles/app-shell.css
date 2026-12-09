@@ -52,15 +52,23 @@
   min-height: 0;
 }
 
-/* Every pill is a rounded square, at rest as well as lit, as the mobile
-   app's rail draws its spaces. */
-.space-pill {
+.space-rail-footer {
+  gap: 6px;
+}
+
+.space-pill,
+.status-icon {
   width: 44px;
   height: 44px;
-  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Every pill is a rounded square, at rest as well as lit, as the mobile
+   app's rail draws its spaces. */
+.space-pill {
+  border-radius: var(--radius-lg);
   background: var(--panel);
   color: var(--text);
   text-decoration: none;
@@ -153,7 +161,6 @@
 }
 
 .status-icon {
-  display: inline-flex;
   color: var(--text-muted);
   /* off-scale: a quiet icon until it has something to say */
   opacity: 0.6;

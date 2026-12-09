@@ -35,6 +35,7 @@
 
   .space-rail {
     left: 0;
+    z-index: var(--z-drawer-rail);
     padding-top: max(12px, env(safe-area-inset-top));
     padding-bottom: max(12px, env(safe-area-inset-bottom));
   }

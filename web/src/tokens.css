@@ -73,6 +73,8 @@
   --z-side-panel: 15;
   --z-drawer-backdrop: 19;
   --z-drawer: 20;
+  /* Rail tooltips can extend across the channel sidebar in the drawer. */
+  --z-drawer-rail: 21;
   --z-popover: 30;
   --z-modal: 40;
   /* A dropdown opened from inside a modal. */
