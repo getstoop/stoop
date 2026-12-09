@@ -3,13 +3,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { authClient } from "../../../api/clients";
 import { errorText } from "../../../api/errors";
-import { useMyEmail } from "../../../api/queries";
+import { useInstanceStatus, useMe, useMyEmail } from "../../../api/queries";
 import { useWaitingToConfirm } from "../../../api/recentSignIn";
-import type {
-  GetMeResponse,
-  MyEmail,
+import { requireEmailApplies } from "../../../api/requireEmail";
+import { EmailAddressForm } from "../../../components/EmailAddressForm";
+import {
+  type GetMeResponse,
+  InstanceRole,
+  type MyEmail,
 } from "../../../gen/stoop/auth/v1/auth_pb";
-import { AddressForm } from "./AddressForm";
 import { RemoveForm } from "./RemoveForm";
 import { emailActions, emailState } from "./state";
 
@@ -20,12 +22,17 @@ export function EmailSection() {
   const queryClient = useQueryClient();
   const waitingToConfirm = useWaitingToConfirm();
   const { data: email } = useMyEmail();
+  const { data: me } = useMe();
+  const { data: status } = useInstanceStatus();
   const [open, setOpen] = useState<"address" | "remove" | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const state = emailState(email);
-  const actions = emailActions(state);
+  const actions = emailActions(
+    state,
+    requireEmailApplies(status, me?.role === InstanceRole.ADMIN),
+  );
 
   // A note or refusal is about the state it was given in; when the state
   // moves (a link confirmed in another tab), it goes.
@@ -118,7 +125,8 @@ export function EmailSection() {
         <p className="muted">Check {email.pendingAddress} for a link.</p>
       )}
       {open === "address" ? (
-        <AddressForm
+        <EmailAddressForm
+          blocked={waitingToConfirm}
           onSent={(next) => {
             setOpen(null);
             void showEmail(next);

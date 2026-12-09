@@ -181,6 +181,14 @@
   align-items: center;
 }
 
+/* Two aside links share one line, so they read as a pair. */
+.front-door-aside-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: 24px;
+}
+
 .front-door-error {
   padding: 8px 12px;
   border: 1px solid var(--danger-border);

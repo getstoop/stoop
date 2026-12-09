@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { instanceClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
-import { useInstanceStatus } from "../../api/queries";
+import { useLoadedInstanceStatus } from "../../api/queries";
 import { Select } from "../../components/Select";
 import { SettingRow } from "../../components/SettingRow";
 import { PersonalTokens } from "../../gen/stoop/instance/v1/instance_pb";
@@ -29,7 +29,7 @@ const OPTIONS: { value: PersonalTokens; label: string; hint: string }[] = [
 // list whose token counts it governs.
 export function PersonalTokensSetting() {
   const queryClient = useQueryClient();
-  const { data: status } = useInstanceStatus();
+  const { data: status } = useLoadedInstanceStatus();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const current = status?.personalTokens ?? PersonalTokens.EVERYONE;

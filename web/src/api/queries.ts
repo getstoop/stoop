@@ -139,6 +139,11 @@ export function useMyEmail() {
   return useQuery({ ...meQuery, select: (r) => r.email });
 }
 
+// True while this server holds the account at its email step.
+export function useEmailRequired() {
+  return useQuery({ ...meQuery, select: (r) => r.emailRequired });
+}
+
 export function useMyPermissions() {
   return useQuery({ ...meQuery, select: (r) => r.permissions });
 }
