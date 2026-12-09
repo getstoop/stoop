@@ -6,6 +6,7 @@ import { addressTaken } from "../api/emailTaken";
 import { errorText, isSignedOut } from "../api/errors";
 import { logout } from "../api/logout";
 import { useEmailRequired, useMe } from "../api/queries";
+import { refetchMatching } from "../api/stale";
 import { FrontDoor } from "../components/FrontDoor";
 
 const NO_TOKEN = "Open the link from your email again.";
@@ -41,6 +42,12 @@ export function ConfirmEmailPage() {
     if (taken) headingRef.current?.focus();
   }, [taken]);
 
+  // GetMe, asked after the server changed the account's addresses. Signed
+  // in or not, loaded or not: a first load still out read the account
+  // before the change, so it is asked again once it lands (api/stale.ts).
+  // A failure settles too; the page goes on with what it has.
+  const askMeAgain = () => refetchMatching(queryClient, ["me"]).catch(() => {});
+
   const confirm = async () => {
     if (!token) return;
     setBusy(true);
@@ -48,13 +55,13 @@ export function ConfirmEmailPage() {
     try {
       await authClient.confirmEmail({ token });
       setDone(true);
-      if (me) await queryClient.invalidateQueries({ queryKey: ["me"] });
+      await askMeAgain();
     } catch (err) {
       setError(errorText(err));
       if (addressTaken(err)) {
         // Asked again first, so the email step or the account page opens
         // on the address form, not on a link that is no longer waiting.
-        if (me) await queryClient.invalidateQueries({ queryKey: ["me"] });
+        await askMeAgain();
         setTaken(true);
       }
     } finally {

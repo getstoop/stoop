@@ -184,7 +184,6 @@ async function requireEmail(on: boolean) {
 test("a link to an address another account holds leaves a way to another address", async ({
   browser,
 }) => {
-  await requireEmail(false);
   const { suffix, tokens } = await seed({
     users: ["ada", "bea"],
     channels: ["general"],
@@ -224,13 +223,38 @@ test("a link to an address another account holds leaves a way to another address
   await expect(card).not.toContainText(address);
 
   // Held, the same link's page leads to the email step's address form.
+  // Confirm is pressed before the page knows who is looking: its first
+  // GetMe read the account with the address still waiting, and is held
+  // back here until the refusal has landed, so only an answer asked for
+  // after it can show the form.
   await requireEmail(true);
+  let answered = () => {};
+  const read = new Promise<void>((resolve) => {
+    answered = resolve;
+  });
+  let release = () => {};
+  const refused = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await B.route(
+    "**/stoop.auth.v1.AuthService/GetMe",
+    async (route) => {
+      const response = await route.fetch();
+      answered();
+      await refused;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   await B.goto(
     await linkToTakenAddress(`bea${suffix}`, `ada${suffix}`, address),
   );
+  await read;
   await confirm.click();
   await expect(panel.getByRole("alert")).toHaveText(refusal);
+  release();
   await expect(confirm).toBeDisabled();
+  await expect(confirm).toHaveText("Confirm");
   await panel.getByRole("link", { name: "Use a different address" }).click();
   const step = B.locator(".email-gate");
   await expect(step.locator("h2")).toHaveText("Email address");
@@ -254,7 +278,4 @@ test("a link to an address another account holds leaves a way to another address
   ).toBeVisible();
   await expect(out.getByRole("link")).toHaveCount(1);
   await expect(out.getByRole("button", { name: "Log out" })).toHaveCount(0);
-
-  // The switch is the server's: off again for the specs that follow.
-  await requireEmail(false);
 });
