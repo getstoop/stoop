@@ -6,19 +6,34 @@
 
 -- CreateSession mints a session for a person. A bot never gets one: the
 -- insert finds no holder and returns no row.
+--
+-- The first account's first session takes the holder's
+-- first_session_pending mark and is stamped with first_recent_until; no
+-- other session is stamped. The mark is taken under the row's lock, so of
+-- two sign-ins at once only one gets the stamp. An account made before
+-- first_account_after gives up its mark for nothing: a first sign-in that
+-- comes long after the account is not first-run setup.
 -- name: CreateSession :one
-INSERT INTO credentials (id, holder_id, kind, token_hash, expires_at, user_agent)
+WITH first AS (
+  UPDATE users SET first_session_pending = false
+  WHERE users.id = sqlc.arg(holder_id)::uuid AND first_session_pending AND kind = 'person'
+  RETURNING created_at
+)
+INSERT INTO credentials (id, holder_id, kind, token_hash, expires_at, user_agent, recent_until)
 SELECT sqlc.arg(id)::uuid, u.id, 'session', sqlc.arg(token_hash)::bytea, sqlc.arg(expires_at)::timestamptz,
-       sqlc.arg(user_agent)::text
+       sqlc.arg(user_agent)::text,
+       CASE WHEN EXISTS (SELECT 1 FROM first WHERE first.created_at > sqlc.arg(first_account_after)::timestamptz) THEN sqlc.arg(first_recent_until)::timestamptz END
 FROM users u
 WHERE u.id = sqlc.arg(holder_id)::uuid AND u.kind = 'person'
 RETURNING id;
 
 -- GetCredentialByTokenHash is the whole of verification: the credential,
--- its holder's role and kind, and its bounds.
+-- its holder's role and kind, whether they have a confirmed email
+-- address, and its bounds.
 -- name: GetCredentialByTokenHash :one
 SELECT c.id, c.holder_id, c.kind, c.grants, c.bounded, c.last_used_at,
        u.role AS holder_role, u.kind AS holder_kind,
+       (u.email IS NOT NULL)::boolean AS holder_has_email,
        coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
@@ -27,7 +42,7 @@ LEFT JOIN credential_bounds b ON b.credential_id = c.id
 WHERE c.token_hash = $1
   AND (c.expires_at IS NULL OR c.expires_at > now())
   AND u.deactivated_at IS NULL
-GROUP BY c.id, u.role, u.kind;
+GROUP BY c.id, u.role, u.kind, u.email;
 
 -- name: DeleteCredential :many
 DELETE FROM credentials WHERE credentials.id = $1
@@ -48,7 +63,7 @@ RETURNING id, holder_id;
 
 -- ListSessions is one person's live sessions, most recently used first.
 -- name: ListSessions :many
-SELECT id, created_at, last_used_at, expires_at, user_agent
+SELECT id, created_at, last_used_at, expires_at, user_agent, recent_until
 FROM credentials
 WHERE holder_id = $1 AND kind = 'session' AND expires_at > now()
 ORDER BY coalesce(last_used_at, created_at) DESC;
@@ -109,8 +124,11 @@ WHERE (kind = 'session' AND expires_at <= now())
    OR (kind <> 'session' AND expires_at <= sqlc.arg(expired_before)::timestamptz)
 RETURNING id, holder_id;
 
--- name: GetCredentialCreatedAt :one
-SELECT created_at FROM credentials WHERE id = $1;
+-- GetCredentialSignIn is what the recent sign-in rule reads: when the
+-- credential was made, and until when it counts as recent regardless
+-- (set on one session only, see CreateSession).
+-- name: GetCredentialSignIn :one
+SELECT created_at, recent_until FROM credentials WHERE id = $1;
 
 -- ListLiveSessions is which of these ids are sessions that would verify
 -- now, for push: not expired, and held by an account that is not

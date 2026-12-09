@@ -39,13 +39,15 @@ async function resetDb() {
 
 // Makes every session older than counts as a recent sign-in (30
 // minutes, internal/auth/reauth.go), as if the person signed in a while
-// ago and came back to their settings.
+// ago and came back to their settings. The first account's first session
+// counts for longer (recent_until, for first-run setup), and loses that
+// too.
 export async function ageSessions() {
   const client = new pg.Client({ connectionString: DB });
   await client.connect();
   try {
     await client.query(
-      "UPDATE credentials SET created_at = created_at - interval '31 minutes' WHERE kind = 'session'",
+      "UPDATE credentials SET created_at = created_at - interval '31 minutes', recent_until = NULL WHERE kind = 'session'",
     );
   } finally {
     await client.end();

@@ -143,6 +143,33 @@ func TestE2EAccountEmailLimit(t *testing.T) {
 	instance.rpc(ada, accountAuth+"RequestEmailChange", map[string]any{"address": "ada@example.net", "password": password}).expect(t, "resource_exhausted")
 }
 
+// A request refused for an old sign-in sends nothing, so it costs none of
+// the three.
+func TestE2EAccountEmailOldSignInCostsNothing(t *testing.T) {
+	instance, pool, _ := emailHarness(t)
+	ada := instance.person("ada")
+	age := func(interval string) {
+		t.Helper()
+		if _, err := pool.Exec(context.Background(),
+			`UPDATE credentials SET created_at = now() - $1::interval WHERE kind = 'session'`, interval); err != nil {
+			t.Fatal(err)
+		}
+	}
+	age("31 minutes")
+	for range 4 {
+		got := instance.rpc(ada, accountAuth+"RequestEmailChange", map[string]any{"address": "ada@example.com"}).
+			expect(t, "failed_precondition", "sign in again first")
+		if got.header.Get("Stoop-Confirm") != "required" {
+			t.Fatal("the refusal isn't marked for Confirm it's you")
+		}
+	}
+	age("0 minutes")
+	instance.rpc(ada, accountAuth+"RequestEmailChange", map[string]any{"address": "ada@example.com"}).expect(t, "ok")
+	instance.rpc(ada, accountAuth+"ResendEmailConfirmation", map[string]any{}).expect(t, "ok")
+	instance.rpc(ada, accountAuth+"ResendEmailConfirmation", map[string]any{}).expect(t, "ok")
+	instance.rpc(ada, accountAuth+"ResendEmailConfirmation", map[string]any{}).expect(t, "resource_exhausted")
+}
+
 func TestE2EAccountEmailOff(t *testing.T) {
 	instance := newHarness(t)
 	casey := instance.person("casey")

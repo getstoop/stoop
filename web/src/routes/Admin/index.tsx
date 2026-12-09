@@ -23,6 +23,7 @@ import { OutdatedNotice } from "./OutdatedNotice";
 import { PasswordSignInSection } from "./PasswordSignInSection";
 import { PersonalTokensSetting } from "./PersonalTokensSetting";
 import { ReachabilitySection } from "./ReachabilitySection";
+import { RequireEmailSetting } from "./RequireEmailSetting";
 import { RetentionSection } from "./RetentionSection";
 import { SelfDeletionSetting } from "./SelfDeletionSetting";
 import { ServerSection } from "./ServerSection";
@@ -78,7 +79,7 @@ export function AdminPage() {
   // Reports about people go to those who manage accounts.
   const manages = permissions?.includes(Permission.INSTANCE_USERS_MANAGE);
   const { data: openReports } = useOpenUserReports(!!manages);
-  const { data: status } = useInstanceStatus();
+  const { data: status, isError: statusFailed } = useInstanceStatus();
   const tabs = manages ? TABS : TABS.filter((t) => t.key !== "reports");
   if (!me) return <div className="centered muted">Loading…</div>;
   if (!admin) return <Navigate to="/" replace />;
@@ -133,13 +134,22 @@ export function AdminPage() {
           <AboutSection />
         </>
       )}
-      {active === "accounts" && (
-        <>
-          <PersonalTokensSetting />
-          <SelfDeletionSetting />
-          <UsersSection meId={me.id} />
-        </>
-      )}
+      {active === "accounts" &&
+        // The setting cards wait for the status they read, so they appear
+        // at their final height and the list below doesn't jump. A status
+        // that failed lets them in as they are, rather than wait for good;
+        // they read it without asking again on mount, which would send
+        // this back to loading and round again (useLoadedInstanceStatus).
+        (status || statusFailed ? (
+          <>
+            <PersonalTokensSetting />
+            <SelfDeletionSetting />
+            <RequireEmailSetting />
+            <UsersSection meId={me.id} />
+          </>
+        ) : (
+          <p className="muted">Loading…</p>
+        ))}
       {active === "reports" && <UserReportsSection />}
       {active === "spaces" && <SpacesSection />}
       {active === "hosting" && <ReachabilitySection />}

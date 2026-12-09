@@ -85,8 +85,22 @@ export function DotsMenu({
       if (ref.current && !ref.current.contains(e.target as Node))
         setOpen(false);
     };
-    // A scroll anywhere would leave the menu floating away from its row.
-    const onScroll = () => setOpen(false);
+    // A scroll that moves the button would leave the menu floating away
+    // from its row. One that doesn't is let be: a scroll event lands a
+    // frame after its scroll, so the one that brought the button into view
+    // just before the click would otherwise close the menu it opened.
+    const opened = buttonRef.current?.getBoundingClientRect();
+    const onScroll = () => {
+      const now = buttonRef.current?.getBoundingClientRect();
+      if (
+        !opened ||
+        !now ||
+        Math.abs(now.top - opened.top) > 1 ||
+        Math.abs(now.left - opened.left) > 1
+      ) {
+        setOpen(false);
+      }
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("scroll", onScroll, true);
     const id = setTimeout(() => window.addEventListener("mousedown", onClick));

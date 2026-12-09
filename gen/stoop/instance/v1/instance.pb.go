@@ -354,8 +354,13 @@ type GetInstanceStatusResponse struct {
 	// serves it with or without a session. Set with
 	// FileService.UploadInstanceIcon, and a new icon has a new id.
 	InstanceIconFileId string `protobuf:"bytes,26,opt,name=instance_icon_file_id,json=instanceIconFileId,proto3" json:"instance_icon_file_id,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Whether the operator requires an email address on every person's
+	// account. It is in force only while the server can send confirmation
+	// links (email on and a public URL, as password_reset_available says);
+	// server admins and bots are never held to it.
+	RequireEmail  bool `protobuf:"varint,27,opt,name=require_email,json=requireEmail,proto3" json:"require_email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetInstanceStatusResponse) Reset() {
@@ -570,6 +575,13 @@ func (x *GetInstanceStatusResponse) GetInstanceIconFileId() string {
 	return ""
 }
 
+func (x *GetInstanceStatusResponse) GetRequireEmail() bool {
+	if x != nil {
+		return x.RequireEmail
+	}
+	return false
+}
+
 type UpdateSettingsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unset fields are left unchanged.
@@ -610,8 +622,11 @@ type UpdateSettingsRequest struct {
 	// it. Refused with a control character or a text direction override, or
 	// with no visible character.
 	InstanceDescription *string `protobuf:"bytes,18,opt,name=instance_description,json=instanceDescription,proto3,oneof" json:"instance_description,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Requires a confirmed email address on every person's account. Turning
+	// it on is refused while email is off or the server has no public URL.
+	RequireEmail  *bool `protobuf:"varint,20,opt,name=require_email,json=requireEmail,proto3,oneof" json:"require_email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateSettingsRequest) Reset() {
@@ -768,6 +783,13 @@ func (x *UpdateSettingsRequest) GetInstanceDescription() string {
 		return *x.InstanceDescription
 	}
 	return ""
+}
+
+func (x *UpdateSettingsRequest) GetRequireEmail() bool {
+	if x != nil && x.RequireEmail != nil {
+		return *x.RequireEmail
+	}
+	return false
 }
 
 type PreviewRetentionRequest struct {
@@ -2445,8 +2467,7 @@ var File_stoop_instance_v1_instance_proto protoreflect.FileDescriptor
 const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\n" +
 	" stoop/instance/v1/instance.proto\x12\x11stoop.instance.v1\x1a\x18stoop/auth/v1/auth.proto\x1a#stoop/instance/v1/diagnostics.proto\x1a\x1dstoop/instance/v1/email.proto\x1a!stoop/instance/v1/providers.proto\x1a$stoop/instance/v1/reachability.proto\x1a\x1cstoop/instance/v1/user.proto\"\x1a\n" +
-	"\x18GetInstanceStatusRequest\"\xf5\n" +
-	"\n" +
+	"\x18GetInstanceStatusRequest\"\x9a\v\n" +
 	"\x19GetInstanceStatusResponse\x12\x1f\n" +
 	"\vneeds_setup\x18\x01 \x01(\bR\n" +
 	"needsSetup\x12V\n" +
@@ -2476,7 +2497,8 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\rlink_previews\x18\x17 \x01(\bR\flinkPreviews\x12*\n" +
 	"\x11upload_part_bytes\x18\x18 \x01(\x03R\x0fuploadPartBytes\x121\n" +
 	"\x14instance_description\x18\x19 \x01(\tR\x13instanceDescription\x121\n" +
-	"\x15instance_icon_file_id\x18\x1a \x01(\tR\x12instanceIconFileId\"\x8b\f\n" +
+	"\x15instance_icon_file_id\x18\x1a \x01(\tR\x12instanceIconFileId\x12#\n" +
+	"\rrequire_email\x18\x1b \x01(\bR\frequireEmail\"\xc7\f\n" +
 	"\x15UpdateSettingsRequest\x12[\n" +
 	"\x13registration_policy\x18\x01 \x01(\x0e2%.stoop.instance.v1.RegistrationPolicyH\x00R\x12registrationPolicy\x88\x01\x01\x12R\n" +
 	"\x0espace_creation\x18\x02 \x01(\x0e2&.stoop.instance.v1.SpaceCreationPolicyH\x01R\rspaceCreation\x88\x01\x01\x123\n" +
@@ -2497,7 +2519,8 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x14link_preview_html_mb\x18\x0f \x01(\x05H\x0eR\x11linkPreviewHtmlMb\x88\x01\x01\x12(\n" +
 	"\rlink_previews\x18\x10 \x01(\bH\x0fR\flinkPreviews\x88\x01\x01\x121\n" +
 	"\x12link_preview_proxy\x18\x11 \x01(\tH\x10R\x10linkPreviewProxy\x88\x01\x01\x126\n" +
-	"\x14instance_description\x18\x12 \x01(\tH\x11R\x13instanceDescription\x88\x01\x01B\x16\n" +
+	"\x14instance_description\x18\x12 \x01(\tH\x11R\x13instanceDescription\x88\x01\x01\x12(\n" +
+	"\rrequire_email\x18\x14 \x01(\bH\x12R\frequireEmail\x88\x01\x01B\x16\n" +
 	"\x14_registration_policyB\x11\n" +
 	"\x0f_space_creationB\x16\n" +
 	"\x14_storage_quota_bytesB\x13\n" +
@@ -2515,7 +2538,8 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x15_link_preview_html_mbB\x10\n" +
 	"\x0e_link_previewsB\x15\n" +
 	"\x13_link_preview_proxyB\x17\n" +
-	"\x15_instance_descriptionJ\x04\b\x13\x10\x14R\x10instance_contact\"\x8b\x01\n" +
+	"\x15_instance_descriptionB\x10\n" +
+	"\x0e_require_emailJ\x04\b\x13\x10\x14R\x10instance_contact\"\x8b\x01\n" +
 	"\x17PreviewRetentionRequest\x124\n" +
 	"\x16message_retention_days\x18\x01 \x01(\x05R\x14messageRetentionDays\x12:\n" +
 	"\x19attachment_retention_days\x18\x02 \x01(\x05R\x17attachmentRetentionDays\"\x83\x01\n" +

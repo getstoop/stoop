@@ -5,7 +5,8 @@ import {
   type ServerEvent,
   ServerEventSchema,
 } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
-import { isSessionOver } from "../api/me";
+import { noteEmailHeld, onEmailReleased } from "../api/emailHeld";
+import { sessionStanding } from "../api/me";
 
 // One server's realtime socket (docs/architecture/realtime.md), reopened
 // after a backoff when it drops, as web's is (web/src/api/ws.ts): binary
@@ -20,11 +21,18 @@ const MAX_BACKOFF_MS = 15_000;
 // again, so this socket stops. A new sign-in replaces it (RealtimeProvider).
 const CLOSE_SESSION_ENDED = 4001;
 
+// The gateway's close code when the account is held for a confirmed email
+// address (internal/realtime/credential.go). A new dial is refused (403)
+// until it isn't, so the socket waits, without dialing, for the email step
+// (src/email/EmailGated.tsx) to find the account let go (api/emailHeld.ts).
+const CLOSE_EMAIL_REQUIRED = 4002;
+
 // A session that ended while no socket was open is refused at the upgrade
 // (HTTP 401), which React Native reports as an ordinary close, the same as
 // a server that is down. So a dial that never opened asks the server, by a
-// request that says either way (isSessionOver), and only the server's own
-// Unauthenticated counts. An outage answers that too, so it is asked
+// request that says either way (sessionStanding), and only the server's own
+// Unauthenticated counts. The same request finds an account held for an
+// email address, whose dials are refused (403) the same way. An outage answers that too, so it is asked
 // sparingly: at once on a socket's first dial, which is how a session already
 // over is found on coming back to the app; after a drop, only if the server
 // still refuses well past a restart; and then no more often than this, a small
@@ -73,11 +81,44 @@ export function openRealtime(
   let checkAt = 0;
   // How many sockets have opened: one since a check began has its own answer.
   let opens = 0;
+  // Set while held for an email address: stops waiting for the release.
+  let waiting: (() => void) | null = null;
+  // Bumped when the dial under way is given up, so that one can't open later.
+  let dial = 0;
 
   const stop = () => {
     closed = true;
     clearTimeout(timer);
+    waiting?.();
+    waiting = null;
     socket?.close();
+  };
+
+  // Gives up the dial under way or waiting on its backoff, if any.
+  const dropDial = () => {
+    dial += 1;
+    clearTimeout(timer);
+    const dialing = socket;
+    socket = null;
+    if (dialing) {
+      dialing.onopen = null;
+      dialing.onmessage = null;
+      dialing.onclose = null;
+      dialing.close();
+    }
+  };
+
+  const held = () => {
+    dropDial();
+    if (waiting) return;
+    waiting = onEmailReleased(origin, () => {
+      waiting?.();
+      waiting = null;
+      attempts = 0;
+      checkAt = 0;
+      if (!closed) connect();
+    });
+    noteEmailHeld(origin);
   };
 
   const ended = () => {
@@ -86,16 +127,19 @@ export function openRealtime(
   };
 
   // A socket that opened while this was out has been let in since, and is
-  // told itself should that stop being so (a 4001).
+  // told itself should that stop being so (a 4001 or a 4002).
   const check = async (session: string) => {
     const opensBefore = opens;
-    const over = await isSessionOver(origin, session);
-    if (over && !closed && opens === opensBefore) ended();
+    const standing = await sessionStanding(origin, session);
+    if (closed || opens !== opensBefore) return;
+    if (standing === "over") ended();
+    else if (standing === "held") held();
   };
 
   const connect = async () => {
+    const mine = dial;
     const session = await token().catch(() => null);
-    if (closed || !session) return;
+    if (closed || waiting || mine !== dial || !session) return;
     const url = `${origin.replace(/^http/, "ws")}/ws?client=mobile`;
     socket = new NativeWebSocket(url, null, { headers: { Authorization: `Bearer ${session}` } });
     socket.binaryType = "arraybuffer";
@@ -117,6 +161,11 @@ export function openRealtime(
         ended();
         return;
       }
+      if (e.code === CLOSE_EMAIL_REQUIRED) {
+        held();
+        return;
+      }
+      if (waiting) return;
       const now = Date.now();
       if (opened) {
         checkAt = now + CHECK_AFTER_DROP_MS;

@@ -15,6 +15,15 @@ import (
 // error means the check itself failed, and says nothing about the caller.
 var ErrNoSession = errors.New("no session")
 
+// ErrEmailRequired is the answer about a held caller (Identity.Held) on a
+// path that serves none: signed in, but nothing works until an address is
+// confirmed.
+var ErrEmailRequired = errors.New("Add an email address to carry on.")
+
+// EmailHeader marks a refusal for want of an email address, with the
+// value "required", wherever it comes from.
+const EmailHeader = "Stoop-Email"
+
 // Role is the instance-level user type. Admins operate the server
 // (settings, users) and inherit admin in every space; see
 // docs/architecture/permissions.md.
@@ -40,6 +49,9 @@ type Identity struct {
 	Role       Role
 	Kind       IdentityKind
 	Credential Credential
+	// Held is a person this server requires an email address of who has
+	// no confirmed one: only Rule.WhileHeld procedures serve them.
+	Held bool
 }
 
 type ctxKey struct{}

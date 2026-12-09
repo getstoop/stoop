@@ -26,6 +26,9 @@ the row is the setting.
   ([contracts.md](contracts.md)).
 - `email_enabled` on `GetInstanceStatus` is "turned on with a host saved";
   a feature that sends mail hides itself when it is false.
+- `require_email` (a separate settings row) needs email on and a public
+  URL to be turned on, and holds nobody while either is missing
+  ([identity.md](identity.md#email-address)).
 
 ## Sending
 

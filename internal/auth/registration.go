@@ -220,6 +220,9 @@ func (s *Service) createAccount(ctx context.Context, params createAccountParams)
 			UsernamePending: params.UsernamePending,
 			// The first account, the server's first admin, owns it.
 			IsOwner: underLock == 0,
+			// And its first session counts as a recent sign-in for
+			// longer, for first-run setup (firstSessionRecent).
+			FirstSessionPending: underLock == 0,
 		})
 		if err != nil {
 			if db.HasCode(err, db.UniqueViolation) {

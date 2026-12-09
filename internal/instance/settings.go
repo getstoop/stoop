@@ -113,6 +113,10 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 	if err != nil {
 		return nil, err
 	}
+	requireEmail, err := s.RequireEmail(ctx)
+	if err != nil {
+		return nil, err
+	}
 	sessionDays, err := s.SessionLifetimeDays(ctx)
 	if err != nil {
 		return nil, err
@@ -165,6 +169,7 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 		EmailEnabled:   smtp.on(),
 		// Reset links are built on the public URL.
 		PasswordResetAvailable: smtp.on() && publicURL != "",
+		RequireEmail:           requireEmail,
 	}, nil
 }
 
@@ -207,7 +212,7 @@ func (s *Service) SaveSettings(ctx context.Context, msg *instancev1.UpdateSettin
 		stageSessionLifetime, stageRetention, stageInstanceName, stageInstanceDescription,
 		stageRegistrationPolicy,
 		stageSpaceCreation, s.stageStorageLimits, s.stagePasswordSignIn, stagePersonalTokens,
-		stageWebhooks, stageSelfDeletion, stageLinkPreviews,
+		stageWebhooks, stageSelfDeletion, s.stageRequireEmail, stageLinkPreviews,
 	} {
 		if err := stage(ctx, msg, save); err != nil {
 			return err

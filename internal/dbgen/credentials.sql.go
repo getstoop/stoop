@@ -49,7 +49,7 @@ WHERE EXISTS (
   WHERE s.id = $9::uuid AND s.kind = 'session'
   FOR SHARE
 )
-RETURNING id, holder_id, kind, token_hash, name, grants, bounded, created_by, created_at, expires_at, last_used_at, hint, user_agent
+RETURNING id, holder_id, kind, token_hash, name, grants, bounded, created_by, created_at, expires_at, last_used_at, hint, user_agent, recent_until
 `
 
 type CreatePersonalTokenParams struct {
@@ -94,26 +94,35 @@ func (q *Queries) CreatePersonalToken(ctx context.Context, arg CreatePersonalTok
 		&i.LastUsedAt,
 		&i.Hint,
 		&i.UserAgent,
+		&i.RecentUntil,
 	)
 	return i, err
 }
 
 const createSession = `-- name: CreateSession :one
 
-INSERT INTO credentials (id, holder_id, kind, token_hash, expires_at, user_agent)
+WITH first AS (
+  UPDATE users SET first_session_pending = false
+  WHERE users.id = $7::uuid AND first_session_pending AND kind = 'person'
+  RETURNING created_at
+)
+INSERT INTO credentials (id, holder_id, kind, token_hash, expires_at, user_agent, recent_until)
 SELECT $1::uuid, u.id, 'session', $2::bytea, $3::timestamptz,
-       $4::text
+       $4::text,
+       CASE WHEN EXISTS (SELECT 1 FROM first WHERE first.created_at > $5::timestamptz) THEN $6::timestamptz END
 FROM users u
-WHERE u.id = $5::uuid AND u.kind = 'person'
+WHERE u.id = $7::uuid AND u.kind = 'person'
 RETURNING id
 `
 
 type CreateSessionParams struct {
-	ID        string
-	TokenHash []byte
-	ExpiresAt time.Time
-	UserAgent string
-	HolderID  string
+	ID                string
+	TokenHash         []byte
+	ExpiresAt         time.Time
+	UserAgent         string
+	FirstAccountAfter time.Time
+	FirstRecentUntil  time.Time
+	HolderID          string
 }
 
 // Credentials. Owned by the auth module.
@@ -123,12 +132,21 @@ type CreateSessionParams struct {
 // to close the sockets opened with it.
 // CreateSession mints a session for a person. A bot never gets one: the
 // insert finds no holder and returns no row.
+//
+// The first account's first session takes the holder's
+// first_session_pending mark and is stamped with first_recent_until; no
+// other session is stamped. The mark is taken under the row's lock, so of
+// two sign-ins at once only one gets the stamp. An account made before
+// first_account_after gives up its mark for nothing: a first sign-in that
+// comes long after the account is not first-run setup.
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (string, error) {
 	row := q.db.QueryRow(ctx, createSession,
 		arg.ID,
 		arg.TokenHash,
 		arg.ExpiresAt,
 		arg.UserAgent,
+		arg.FirstAccountAfter,
+		arg.FirstRecentUntil,
 		arg.HolderID,
 	)
 	var id string
@@ -337,6 +355,7 @@ func (q *Queries) DeleteUserSessions(ctx context.Context, holderID string) ([]De
 const getCredentialByTokenHash = `-- name: GetCredentialByTokenHash :one
 SELECT c.id, c.holder_id, c.kind, c.grants, c.bounded, c.last_used_at,
        u.role AS holder_role, u.kind AS holder_kind,
+       (u.email IS NOT NULL)::boolean AS holder_has_email,
        coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
@@ -345,24 +364,26 @@ LEFT JOIN credential_bounds b ON b.credential_id = c.id
 WHERE c.token_hash = $1
   AND (c.expires_at IS NULL OR c.expires_at > now())
   AND u.deactivated_at IS NULL
-GROUP BY c.id, u.role, u.kind
+GROUP BY c.id, u.role, u.kind, u.email
 `
 
 type GetCredentialByTokenHashRow struct {
-	ID            string
-	HolderID      string
-	Kind          string
-	Grants        []string
-	Bounded       bool
-	LastUsedAt    *time.Time
-	HolderRole    string
-	HolderKind    string
-	BoundSpaces   []string
-	BoundChannels []string
+	ID             string
+	HolderID       string
+	Kind           string
+	Grants         []string
+	Bounded        bool
+	LastUsedAt     *time.Time
+	HolderRole     string
+	HolderKind     string
+	HolderHasEmail bool
+	BoundSpaces    []string
+	BoundChannels  []string
 }
 
 // GetCredentialByTokenHash is the whole of verification: the credential,
-// its holder's role and kind, and its bounds.
+// its holder's role and kind, whether they have a confirmed email
+// address, and its bounds.
 func (q *Queries) GetCredentialByTokenHash(ctx context.Context, tokenHash []byte) (GetCredentialByTokenHashRow, error) {
 	row := q.db.QueryRow(ctx, getCredentialByTokenHash, tokenHash)
 	var i GetCredentialByTokenHashRow
@@ -375,21 +396,30 @@ func (q *Queries) GetCredentialByTokenHash(ctx context.Context, tokenHash []byte
 		&i.LastUsedAt,
 		&i.HolderRole,
 		&i.HolderKind,
+		&i.HolderHasEmail,
 		&i.BoundSpaces,
 		&i.BoundChannels,
 	)
 	return i, err
 }
 
-const getCredentialCreatedAt = `-- name: GetCredentialCreatedAt :one
-SELECT created_at FROM credentials WHERE id = $1
+const getCredentialSignIn = `-- name: GetCredentialSignIn :one
+SELECT created_at, recent_until FROM credentials WHERE id = $1
 `
 
-func (q *Queries) GetCredentialCreatedAt(ctx context.Context, id string) (time.Time, error) {
-	row := q.db.QueryRow(ctx, getCredentialCreatedAt, id)
-	var created_at time.Time
-	err := row.Scan(&created_at)
-	return created_at, err
+type GetCredentialSignInRow struct {
+	CreatedAt   time.Time
+	RecentUntil *time.Time
+}
+
+// GetCredentialSignIn is what the recent sign-in rule reads: when the
+// credential was made, and until when it counts as recent regardless
+// (set on one session only, see CreateSession).
+func (q *Queries) GetCredentialSignIn(ctx context.Context, id string) (GetCredentialSignInRow, error) {
+	row := q.db.QueryRow(ctx, getCredentialSignIn, id)
+	var i GetCredentialSignInRow
+	err := row.Scan(&i.CreatedAt, &i.RecentUntil)
+	return i, err
 }
 
 const listLiveSessions = `-- name: ListLiveSessions :many
@@ -480,18 +510,19 @@ func (q *Queries) ListPersonalTokens(ctx context.Context, holderID string) ([]Li
 }
 
 const listSessions = `-- name: ListSessions :many
-SELECT id, created_at, last_used_at, expires_at, user_agent
+SELECT id, created_at, last_used_at, expires_at, user_agent, recent_until
 FROM credentials
 WHERE holder_id = $1 AND kind = 'session' AND expires_at > now()
 ORDER BY coalesce(last_used_at, created_at) DESC
 `
 
 type ListSessionsRow struct {
-	ID         string
-	CreatedAt  time.Time
-	LastUsedAt *time.Time
-	ExpiresAt  *time.Time
-	UserAgent  string
+	ID          string
+	CreatedAt   time.Time
+	LastUsedAt  *time.Time
+	ExpiresAt   *time.Time
+	UserAgent   string
+	RecentUntil *time.Time
 }
 
 // ListSessions is one person's live sessions, most recently used first.
@@ -510,6 +541,7 @@ func (q *Queries) ListSessions(ctx context.Context, holderID string) ([]ListSess
 			&i.LastUsedAt,
 			&i.ExpiresAt,
 			&i.UserAgent,
+			&i.RecentUntil,
 		); err != nil {
 			return nil, err
 		}

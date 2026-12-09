@@ -196,6 +196,12 @@ message GetMeResponse {
   repeated stoop.access.v1.Permission permissions = 2;
   // The caller's own email addresses; never on User, which others see.
   MyEmail email = 3;
+  // True while this server requires an email address and the caller has
+  // no confirmed one: every call but the few needed to add one is refused
+  // (FailedPrecondition with a "Stoop-Email: required" header) until the
+  // address is confirmed. A client shows its email step on this field
+  // alone and never repeats the rule.
+  bool email_required = 4;
 }
 
 message MyEmail {
@@ -397,6 +403,10 @@ message Session {
   string user_agent = 5;
   // The session making this call.
   bool current = 6;
+  // Set on one session only, the first of the server's first account:
+  // until then it counts as a recent sign-in whatever its age (first-run
+  // setup). Unset on every other session.
+  google.protobuf.Timestamp recent_until = 7;
 }
 
 message ListSessionsRequest {}
