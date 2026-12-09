@@ -134,14 +134,19 @@ export function AdminPage() {
           <AboutSection />
         </>
       )}
-      {active === "accounts" && (
-        <>
-          <PersonalTokensSetting />
-          <SelfDeletionSetting />
-          <RequireEmailSetting />
-          <UsersSection meId={me.id} />
-        </>
-      )}
+      {active === "accounts" &&
+        // The setting cards wait for the status they read, so they appear
+        // at their final height and the list below doesn't jump.
+        (status ? (
+          <>
+            <PersonalTokensSetting />
+            <SelfDeletionSetting />
+            <RequireEmailSetting />
+            <UsersSection meId={me.id} />
+          </>
+        ) : (
+          <p className="muted">Loading…</p>
+        ))}
       {active === "reports" && <UserReportsSection />}
       {active === "spaces" && <SpacesSection />}
       {active === "hosting" && <ReachabilitySection />}
