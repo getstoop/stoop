@@ -146,7 +146,7 @@ export default function EmailGate({
               </>
             )}
             {step === "confirm" &&
-              `${server.name} needs an email address on your account. Sign in again to confirm your identity, then add one.`}
+              `The admins of ${server.name} require an email address on member accounts. Sign in again to confirm your identity, then add one.`}
           </Text>
         </View>
         {step === "add" && (
