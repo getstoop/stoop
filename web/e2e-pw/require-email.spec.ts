@@ -90,10 +90,10 @@ test("a required address holds a new account at the email step until it is confi
   await expect(toggle).toBeEnabled();
   await expect(A.locator(".require-email-note")).toHaveCount(0);
 
-  // Turning it on asks first, counting Bea: a member with no address.
+  // Turning it on asks first.
   await toggle.click();
   await expect(A.locator(".modal[data-dialog]")).toContainText(
-    "1 person will be asked for an email address.",
+    "People without a confirmed email address will be asked for one",
   );
   await acceptDialog(A);
   await expect(toggle).toBeChecked();

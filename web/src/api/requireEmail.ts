@@ -1,7 +1,4 @@
-import { isBot } from "../core/identity";
-import { InstanceRole } from "../gen/stoop/auth/v1/auth_pb";
 import type { GetInstanceStatusResponse } from "../gen/stoop/instance/v1/instance_pb";
-import type { InstanceUser } from "../gen/stoop/instance/v1/user_pb";
 
 // "Require an email address" (Server admin → Accounts). The server is the
 // judge of who is held (GetMe's emailRequired); these only decide what a
@@ -43,36 +40,8 @@ export function requireEmailNote(status: Status | undefined): RequireEmailNote {
   };
 }
 
-// How many people turning the rule on would ask for an address: people,
-// not bots; not server admins; active; with no confirmed address.
-export function peopleWithoutEmail(
-  users: readonly InstanceUser[] | undefined,
-): number {
-  return (users ?? []).filter(
-    (user) =>
-      !isBot(user.kind) &&
-      !user.owner &&
-      user.role !== InstanceRole.ADMIN &&
-      !user.deactivatedAt &&
-      !user.deletedAt &&
-      !user.email,
-  ).length;
-}
-
-// The one line the switch asks with before turning the rule on. The count
-// is null when the accounts list could not be read.
-export function requireEmailConfirmBody(count: number | null): string {
-  const limit = "Their links count against this server's hourly email limit.";
-  if (count === null) {
-    return `People without an email address will be asked for one. ${limit}`;
-  }
-  if (count === 0) {
-    // Not "everyone has one": the admin asking may have none, and admins
-    // are never held.
-    return "New accounts will be asked for an email address.";
-  }
-  // Who will be asked, not who has none: an admin without an address is
-  // not counted, and may be looking at their own row.
-  const who = count === 1 ? "1 person" : `${count.toLocaleString()} people`;
-  return `${who} will be asked for an email address. ${limit}`;
-}
+// What the switch asks with before turning the rule on. It says what will
+// happen and gives no count: a number that leaves out admins would not
+// match the accounts list the admin is looking at.
+export const REQUIRE_EMAIL_CONFIRM_BODY =
+  "People without a confirmed email address will be asked for one before they can use the server. Server admins are never asked. The links count against this server's hourly email limit.";

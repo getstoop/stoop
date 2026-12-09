@@ -3,10 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { instanceClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
-import { useInstanceStatus, useInstanceUsers } from "../../api/queries";
+import { useInstanceStatus } from "../../api/queries";
 import {
-  peopleWithoutEmail,
-  requireEmailConfirmBody,
+  REQUIRE_EMAIL_CONFIRM_BODY,
   requireEmailNote,
 } from "../../api/requireEmail";
 import { SettingRow } from "../../components/SettingRow";
@@ -20,8 +19,6 @@ import { confirm } from "../../stores/dialogs";
 export function RequireEmailSetting() {
   const queryClient = useQueryClient();
   const { data: status } = useInstanceStatus();
-  // The list below this card loads it too; the count reads the same cache.
-  const { data: users, isError: usersFailed } = useInstanceUsers(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const on = status?.requireEmail ?? false;
@@ -31,7 +28,7 @@ export function RequireEmailSetting() {
     if (next) {
       const ok = await confirm({
         title: "Require an email address?",
-        body: requireEmailConfirmBody(users ? peopleWithoutEmail(users) : null),
+        body: REQUIRE_EMAIL_CONFIRM_BODY,
         action: "Turn on",
       });
       if (!ok) return;
@@ -69,12 +66,7 @@ export function RequireEmailSetting() {
         <Switch
           id="require-email"
           checked={on}
-          disabled={
-            busy ||
-            !status ||
-            // Turning on asks with a count: wait for the list it counts.
-            (!on && (!!note || (!users && !usersFailed)))
-          }
+          disabled={busy || !status || (!on && !!note)}
           onChange={(e) => set(e.target.checked)}
         />
       </SettingRow>
