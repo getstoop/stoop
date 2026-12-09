@@ -7,6 +7,7 @@ import EmailGate from "../screens/EmailGate";
 import type { SavedServer } from "../servers";
 import { sessionKey } from "../servers/sessionKey";
 import { useTheme } from "../theme";
+import { forgetTyped } from "./typedAddress";
 import {
   answerWins,
   checkedFor,
@@ -45,6 +46,7 @@ export default function EmailGated({
   const theme = useTheme();
   const session = sessionKey(server);
   const origin = server.origin;
+  const id = server.id;
   const [gate, showGate] = useState<Gate>(() =>
     firstGate(hasPassed(session) && !isEmailHeld(server.origin), given?.answer ?? null),
   );
@@ -61,12 +63,13 @@ export default function EmailGated({
         markPassed(session);
         // A socket held back for the address dials again.
         noteEmailReleased(origin);
+        forgetTyped(id);
       }
       gateNow.current = next;
       showGate(next);
       return true;
     },
-    [session, origin],
+    [session, origin, id],
   );
 
   const asked = useRef(server);

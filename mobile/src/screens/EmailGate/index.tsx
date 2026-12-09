@@ -19,6 +19,7 @@ import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import ServerChip from "../../components/ServerChip";
 import type { Checked } from "../../email/gateRules";
+import { forgetTyped, keepTyped, typedFor } from "../../email/typedAddress";
 import { CurrentServer, type SavedServer, useServers } from "../../servers";
 import { confirmSignOut } from "../../servers/confirmSignOut";
 import { useLeaveServer } from "../../servers/useLeaveServer";
@@ -59,7 +60,8 @@ export default function EmailGate({
   // session (servers/replacedSession.ts) and comes back to the step; backing
   // out leaves both as they were.
   const signInAgain = useSignInAgain(server.origin);
-  const [address, setAddress] = useState("");
+  // What was typed before a Sign in again, which mounts the step anew.
+  const [address, setAddress] = useState(() => typedFor(server.id));
   const [confirming, setConfirming] = useState(false);
   // Use a different address: the field, over a link that stays good until
   // another is sent.
@@ -105,7 +107,11 @@ export default function EmailGate({
     return actions.current;
   };
 
-  const act = async (call: () => Promise<EmailOutcome>, done: (outcome: EmailOutcome & { state: "done" }) => void) => {
+  const act = async (
+    call: () => Promise<EmailOutcome>,
+    done: (outcome: EmailOutcome & { state: "done" }) => void,
+    refused?: () => void,
+  ) => {
     setBusy(true);
     begin();
     const outcome = await call();
@@ -113,7 +119,10 @@ export default function EmailGate({
     if (outcome.state === "ended") return onEnded();
     if (outcome.state === "failed") return fail(outcome.message);
     setBusy(false);
-    if (outcome.state === "confirm") return setConfirming(true);
+    if (outcome.state === "confirm") {
+      refused?.();
+      return setConfirming(true);
+    }
     done(outcome);
   };
 
@@ -132,12 +141,15 @@ export default function EmailGate({
 
   const send = () => {
     if (busy || !canSend(address)) return;
+    const typed = address.trim();
     act(
-      () => requestEmail(server, address.trim()),
+      () => requestEmail(server, typed),
       (outcome) => {
+        forgetTyped(server.id);
         setEditing(false);
         onEmail(outcome.email);
       },
+      () => keepTyped(server.id, typed),
     );
   };
 
