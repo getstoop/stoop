@@ -795,6 +795,7 @@ export const tokens = {
   "zSidePanel": 15,
   "zDrawerBackdrop": 19,
   "zDrawer": 20,
+  "zDrawerRail": 21,
   "zPopover": 30,
   "zModal": 40,
   "zModalPopover": 50
