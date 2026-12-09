@@ -1681,8 +1681,12 @@ func (*RemoveEmailResponse) Descriptor() ([]byte, []int) {
 }
 
 type ConfirmEmailRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Token string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	// Confirm only when the caller's session belongs to the token's account.
+	// Otherwise nothing changes, the token stays usable and confirmed is
+	// false. A page may send this on load; without it, only on a press.
+	OnlyIfMine    bool `protobuf:"varint,2,opt,name=only_if_mine,json=onlyIfMine,proto3" json:"only_if_mine,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1724,8 +1728,17 @@ func (x *ConfirmEmailRequest) GetToken() string {
 	return ""
 }
 
+func (x *ConfirmEmailRequest) GetOnlyIfMine() bool {
+	if x != nil {
+		return x.OnlyIfMine
+	}
+	return false
+}
+
 type ConfirmEmailResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// False only for an only_if_mine call that was not the account's own.
+	Confirmed     bool `protobuf:"varint,1,opt,name=confirmed,proto3" json:"confirmed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1758,6 +1771,13 @@ func (x *ConfirmEmailResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ConfirmEmailResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmEmailResponse) Descriptor() ([]byte, []int) {
 	return file_stoop_auth_v1_auth_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ConfirmEmailResponse) GetConfirmed() bool {
+	if x != nil {
+		return x.Confirmed
+	}
+	return false
 }
 
 type RequestPasswordResetRequest struct {
@@ -3282,10 +3302,13 @@ const file_stoop_auth_v1_auth_proto_rawDesc = "" +
 	"\x05email\x18\x01 \x01(\v2\x16.stoop.auth.v1.MyEmailR\x05email\"4\n" +
 	"\x12RemoveEmailRequest\x12\x1e\n" +
 	"\bpassword\x18\x01 \x01(\tB\x02\x18\x01R\bpassword\"\x15\n" +
-	"\x13RemoveEmailResponse\"+\n" +
+	"\x13RemoveEmailResponse\"M\n" +
 	"\x13ConfirmEmailRequest\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"\x16\n" +
-	"\x14ConfirmEmailResponse\"3\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\x12 \n" +
+	"\fonly_if_mine\x18\x02 \x01(\bR\n" +
+	"onlyIfMine\"4\n" +
+	"\x14ConfirmEmailResponse\x12\x1c\n" +
+	"\tconfirmed\x18\x01 \x01(\bR\tconfirmed\"3\n" +
 	"\x1bRequestPasswordResetRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\"\x1e\n" +
 	"\x1cRequestPasswordResetResponse\"/\n" +

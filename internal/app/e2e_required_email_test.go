@@ -112,6 +112,31 @@ func TestE2ERequiredEmailHoldsAndLifts(t *testing.T) {
 	site.rpc(riley, accountAuth+"RemoveEmail", map[string]any{}).expect(t, "failed_precondition", "This server requires an email address.")
 }
 
+// The link's page asks on load with only_if_mine: only the held person's
+// own session confirms, and a call that is not theirs leaves the link good.
+func TestE2ERequiredEmailConfirmsOnLoadForItsOwnSession(t *testing.T) {
+	site := newHeldSite(t)
+	riley := site.riley
+	rileyID := site.userID(riley)
+	site.rpc(riley, accountAuth+"RequestEmailChange", map[string]any{"address": "riley@example.com"}).expect(t, "ok")
+	link := site.confirm(rileyID, "riley@example.com")
+	onLoad := map[string]any{"token": link, "onlyIfMine": true}
+
+	for name, credential := range map[string]string{"signed out": "", "another account": site.casey, "a personal token": site.rileyToken} {
+		answer := site.rpc(credential, accountAuth+"ConfirmEmail", onLoad).expect(t, "ok")
+		if confirmed, _ := answer.body["confirmed"].(bool); confirmed {
+			t.Errorf("%s confirmed riley's address: %s", name, answer.raw)
+		}
+	}
+	site.send(riley, site.channelID, "hello").expectHeld(t)
+
+	answer := site.rpc(riley, accountAuth+"ConfirmEmail", onLoad).expect(t, "ok")
+	if confirmed, _ := answer.body["confirmed"].(bool); !confirmed {
+		t.Fatalf("riley's own session did not confirm: %s", answer.raw)
+	}
+	site.send(riley, site.channelID, "here now").expect(t, "ok")
+}
+
 // Signing out, signing in again and deleting the account work while held.
 func TestE2ERequiredEmailLetsAHeldPersonLeave(t *testing.T) {
 	site := newHeldSite(t)

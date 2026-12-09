@@ -17,11 +17,11 @@ import {
 // straight into the settings, as an admin would have on the Email and
 // Hosting tabs: email on, with a host nothing listens on, so the link is
 // queued and never delivered. Opening the link is then done in the
-// database, as ConfirmEmail would: what the link's page does is covered by
-// the Go tests (internal/app). Everything between, the hold included, is
-// the real server's. The second test is the exception: it opens the page
-// on a link stored in the database, for the one refusal the page treats
-// differently, an address another account holds.
+// database, as ConfirmEmail would. Everything between, the hold included,
+// is the real server's. The other tests open the link's page itself, on a
+// link stored in the database: who it confirms for on load and who has to
+// press, and the one refusal the page treats differently, an address
+// another account holds.
 
 const DB =
   process.env.STOOP_E2E_DATABASE_URL ??
@@ -168,11 +168,17 @@ async function linkToTakenAddress(
   holder: string,
   address: string,
 ) {
-  const token = `taken-${username}-${Date.now()}`;
   await sql(
     "UPDATE users SET email = $2, email_confirmed_at = now() WHERE username = $1",
     [holder, address],
   );
+  return linkWaiting(username, address);
+}
+
+// A link waiting for `username` to `address`, as if they had asked for it
+// and the email had arrived. Returns the path of the link's page.
+async function linkWaiting(username: string, address: string) {
+  const token = `link-${username}-${Date.now()}`;
   await sql(
     "UPDATE users SET pending_email = $2, pending_email_at = now() WHERE username = $1",
     [username, address],
@@ -214,11 +220,8 @@ test("a link to an address another account holds leaves a way to another address
   );
   const panel = B.locator(".front-door-form");
   const confirm = panel.getByRole("button", { name: "Confirm" });
-  await expect(panel.getByRole("button", { name: "Log out" })).toBeVisible();
-  await expect(panel.getByRole("link", { name: "Open Stoop" })).toBeVisible();
 
-  await confirm.focus();
-  await B.keyboard.press("Enter");
+  // It is her own link, so the page asked on load: refused with no press.
   await expect(panel.getByRole("alert")).toHaveText(refusal);
   await expect(confirm, "it could only fail again").toBeDisabled();
   await expect(
@@ -236,37 +239,14 @@ test("a link to an address another account holds leaves a way to another address
   await expect(card).toBeVisible();
   await expect(card).not.toContainText(address);
 
-  // Held, the same link's page leads to the email step's address form.
-  // Confirm is pressed before the page knows who is looking: its first
-  // GetMe read the account with the address still waiting, and is held
-  // back here until the refusal has landed, so only an answer asked for
-  // after it can show the form.
+  // Held, the same link's page leads to the email step's address form:
+  // the page's GetMe read the account with the address still waiting, so
+  // only an answer asked for after the refusal can show the form.
   await requireEmail(true);
-  let answered = () => {};
-  const read = new Promise<void>((resolve) => {
-    answered = resolve;
-  });
-  let release = () => {};
-  const refused = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await B.route(
-    "**/stoop.auth.v1.AuthService/GetMe",
-    async (route) => {
-      const response = await route.fetch();
-      answered();
-      await refused;
-      await route.fulfill({ response });
-    },
-    { times: 1 },
-  );
   await B.goto(
     await linkToTakenAddress(`bea${suffix}`, `ada${suffix}`, address),
   );
-  await read;
-  await confirm.click();
   await expect(panel.getByRole("alert")).toHaveText(refusal);
-  release();
   await expect(confirm).toBeDisabled();
   await expect(confirm).toHaveText("Confirm");
   await panel.getByRole("link", { name: "Use a different address" }).click();
@@ -292,4 +272,91 @@ test("a link to an address another account holds leaves a way to another address
   ).toBeVisible();
   await expect(out.getByRole("link")).toHaveCount(1);
   await expect(out.getByRole("button", { name: "Log out" })).toHaveCount(0);
+});
+
+async function pendingAddress(username: string) {
+  const client = new pg.Client({ connectionString: DB });
+  await client.connect();
+  try {
+    const found = await client.query(
+      "SELECT pending_email FROM users WHERE username = $1",
+      [username],
+    );
+    return found.rows[0]?.pending_email as string | null;
+  } finally {
+    await client.end();
+  }
+}
+
+test("the link confirms on load for its own account and on a press for anyone else", async ({
+  browser,
+}) => {
+  const { suffix, tokens } = await seed({
+    users: ["ada", "bea"],
+    channels: ["general"],
+  });
+  const bea = `bea${suffix}`;
+  const address = (label: string) => `bea.${label}${suffix}@example.com`;
+
+  const B = await (await browser.newContext()).newPage();
+  await signIn(B, tokens.bea);
+  await serverSendsLinks(new URL(B.url()).origin);
+
+  // Signed out: nothing happens until Confirm, and the page ends on the
+  // way to sign in. The token is out of the address bar.
+  const S = await (await browser.newContext()).newPage();
+  await S.goto(await linkWaiting(bea, address("out")));
+  const out = S.locator(".front-door-form");
+  await expect(out.getByRole("button", { name: "Confirm" })).toBeEnabled();
+  await expect(S).toHaveURL(/\/confirm-email$/);
+  expect(await pendingAddress(bea), "opening it confirmed nothing").toBe(
+    address("out"),
+  );
+  await out.getByRole("button", { name: "Confirm" }).click();
+  await expect(out).toContainText("Email address confirmed.");
+  await expect(out.getByRole("button", { name: "Confirm" })).toHaveCount(0);
+  await expect(out.getByRole("link")).toHaveCount(1);
+  await expect(S).toHaveURL(/\/confirm-email$/);
+  expect(await pendingAddress(bea)).toBeNull();
+  await out.getByRole("link", { name: "Sign in" }).click();
+  await expect(S).toHaveURL(/\/login/);
+
+  // Ada, signed in to another account, is treated the same: the page
+  // stays put and she has to press.
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada);
+  await A.goto(await linkWaiting(bea, address("other")));
+  const other = A.locator(".front-door-form");
+  await expect(other.getByRole("button", { name: "Confirm" })).toBeEnabled();
+  await expect(other.getByRole("button", { name: "Log out" })).toBeVisible();
+  expect(await pendingAddress(bea), "not her link to confirm on load").toBe(
+    address("other"),
+  );
+  await other.getByRole("button", { name: "Confirm" }).click();
+  await expect(other).toContainText("Email address confirmed.");
+  await expect(other.getByRole("link", { name: "Open Stoop" })).toBeVisible();
+  await expect(A).toHaveURL(/\/confirm-email$/);
+  expect(await pendingAddress(bea)).toBeNull();
+
+  // Bea's own link, on her own session: confirmed on load, and she lands
+  // where the address shows.
+  await B.goto(await linkWaiting(bea, address("mine")));
+  await expect(B).toHaveURL(/\/profile\?tab=security/);
+  await expect(B.locator("section.email-section")).toContainText(
+    address("mine"),
+  );
+  expect(await pendingAddress(bea)).toBeNull();
+
+  // Held for an address, the same goes straight into the app.
+  await sql(
+    "UPDATE users SET email = NULL, email_confirmed_at = NULL WHERE username = $1",
+    [bea],
+  );
+  await requireEmail(true);
+  await B.goto("/");
+  await expect(B.locator(".email-gate")).toBeVisible();
+  await B.goto(await linkWaiting(bea, address("held")));
+  await B.locator(".status-icon.connected").waitFor({ state: "attached" });
+  await expect(B.locator(".email-gate")).toHaveCount(0);
+  await expect(B).not.toHaveURL(/confirm-email|profile/);
 });

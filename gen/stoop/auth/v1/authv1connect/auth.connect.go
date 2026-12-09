@@ -159,7 +159,7 @@ type AuthServiceClient interface {
 	// RemoveEmail clears the caller's confirmed and pending addresses.
 	RemoveEmail(context.Context, *connect.Request[v1.RemoveEmailRequest]) (*connect.Response[v1.RemoveEmailResponse], error)
 	// ConfirmEmail turns a pending address into the account's address. No
-	// sign-in needed: the link's token is the proof.
+	// sign-in needed: the link's token is the proof. It never signs anyone in.
 	ConfirmEmail(context.Context, *connect.Request[v1.ConfirmEmailRequest]) (*connect.Response[v1.ConfirmEmailResponse], error)
 	// RequestPasswordReset sends a reset link to the account with this
 	// confirmed address, if there is one that may use a password. The reply
@@ -598,7 +598,7 @@ type AuthServiceHandler interface {
 	// RemoveEmail clears the caller's confirmed and pending addresses.
 	RemoveEmail(context.Context, *connect.Request[v1.RemoveEmailRequest]) (*connect.Response[v1.RemoveEmailResponse], error)
 	// ConfirmEmail turns a pending address into the account's address. No
-	// sign-in needed: the link's token is the proof.
+	// sign-in needed: the link's token is the proof. It never signs anyone in.
 	ConfirmEmail(context.Context, *connect.Request[v1.ConfirmEmailRequest]) (*connect.Response[v1.ConfirmEmailResponse], error)
 	// RequestPasswordReset sends a reset link to the account with this
 	// confirmed address, if there is one that may use a password. The reply

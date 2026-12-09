@@ -91,7 +91,7 @@ export async function serverSendsLinks({ requireEmail = false } = {}) {
 
 // What opening the confirmation link does to the account, as
 // ConfirmEmail would: the address waiting becomes the account's own. The
-// link's page is covered by the Go tests (internal/app).
+// link's page itself is walked in require-email.spec.ts.
 export async function emailLinkOpened(username: string) {
   const client = new pg.Client({ connectionString: DB });
   await client.connect();
