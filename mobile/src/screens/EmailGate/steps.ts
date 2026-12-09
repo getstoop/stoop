@@ -1,4 +1,5 @@
 import { tabRow } from "../../call/callBar";
+import type { Checked } from "../../email/gateRules";
 
 // Which of the email step's screens shows: the gate's state, unless the
 // server has said the sign-in is too old to change the address, which
@@ -7,6 +8,18 @@ export type Step = "add" | "sent" | "confirm";
 
 export function stepFor(gate: "add" | "sent", confirming: boolean): Step {
   return confirming ? "confirm" : gate;
+}
+
+// The line over the buttons that says how the last action went: an error,
+// or a note that it went through.
+export type Line = { kind: "error" | "note"; text: string };
+
+// What the check button's answer says; nothing when the gate shows it.
+// `unreached` is the step's own words for a server out of reach.
+export function checkedLine(checked: Checked, unreached: string): Line | null {
+  if (checked === "waiting") return { kind: "note", text: "Not confirmed yet." };
+  if (checked === "unreached") return { kind: "error", text: unreached };
+  return null;
 }
 
 // Send link waits for something typed; the server judges the rest.

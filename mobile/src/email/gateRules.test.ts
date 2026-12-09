@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   answerWins,
+  checkedFor,
   emailGateFor,
   emailGateShown,
   firstGate,
@@ -70,6 +71,31 @@ describe("gateAfterAsking", () => {
   it("reads an answer plainly when no step is up", () => {
     expect(gateAfterAsking({ state: "loading" }, { state: "failed" })).toEqual({ state: "unchecked" });
     expect(gateAfterAsking({ state: "open" }, ready(true))).toEqual({ state: "add" });
+  });
+});
+
+describe("checkedFor", () => {
+  const waiting = { state: "sent" as const, address: "ada@example.com" };
+
+  it("is still waiting when the same link is still out", () => {
+    expect(checkedFor(waiting, ready(true, "ada@example.com"), true)).toBe("waiting");
+  });
+
+  it("is unreached when the server gave no answer", () => {
+    expect(checkedFor(waiting, { state: "failed" }, true)).toBe("unreached");
+  });
+
+  it("leaves the rest to the gate", () => {
+    expect(checkedFor(waiting, ready(false), true)).toBe("moved");
+    expect(checkedFor(waiting, ready(true), true)).toBe("moved");
+    expect(checkedFor(waiting, ready(true, "grace@example.com"), true)).toBe("moved");
+    expect(checkedFor(waiting, { state: "ended" }, true)).toBe("moved");
+    expect(checkedFor({ state: "add" }, ready(true, "ada@example.com"), true)).toBe("moved");
+  });
+
+  it("says nothing of an answer a newer one has overtaken", () => {
+    expect(checkedFor(waiting, ready(true, "ada@example.com"), false)).toBe("moved");
+    expect(checkedFor(waiting, { state: "failed" }, false)).toBe("moved");
   });
 });
 

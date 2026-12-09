@@ -9,6 +9,7 @@ import { sessionKey } from "../servers/sessionKey";
 import { useTheme } from "../theme";
 import {
   answerWins,
+  checkedFor,
   type EmailGate as Gate,
   emailGateShown,
   firstGate,
@@ -73,20 +74,24 @@ export default function EmailGated({
   const here = useRef(true);
   const out = useRef(0);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Settles with the answer and whether the gate now shows it, or null
+  // when nothing was asked or the answer was left alone.
   const ask = useCallback(
     async (trigger: Trigger, tries = 0) => {
-      if (!shouldAsk(trigger, gateNow.current, out.current)) return;
+      if (!shouldAsk(trigger, gateNow.current, out.current)) return null;
       const at = nextQuestion();
       out.current += 1;
       const answer = await loadSignedInMe(asked.current);
       out.current -= 1;
-      if (!here.current) return;
-      if (trigger === "waiting" && !waitingAnswerCounts(answer)) return;
+      if (!here.current) return null;
+      if (trigger === "waiting" && !waitingAnswerCounts(answer)) return null;
       const newest = show(gateAfterAsking(gateNow.current, answer), at);
       const gap = retryGap(trigger, gateNow.current, answer, newest, tries);
-      if (gap === null) return;
-      clearTimeout(retry.current);
-      retry.current = setTimeout(() => askLater.current("retry", tries + 1), gap);
+      if (gap !== null) {
+        clearTimeout(retry.current);
+        retry.current = setTimeout(() => askLater.current("retry", tries + 1), gap);
+      }
+      return { answer, newest };
     },
     [show],
   );
@@ -171,7 +176,11 @@ export default function EmailGated({
           if (next) show(next, nextQuestion());
           else ask("changed");
         }}
-        onCheck={() => ask("changed")}
+        onCheck={async () => {
+          const before = gateNow.current;
+          const got = await ask("changed");
+          return got ? checkedFor(before, got.answer, got.newest) : "moved";
+        }}
         onEnded={() => show({ state: "unchecked" }, nextQuestion())}
       />
     );

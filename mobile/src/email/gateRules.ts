@@ -45,6 +45,21 @@ export function gateAfterAsking(current: EmailGate, asked: Asked): EmailGate {
   return emailGateFor(asked);
 }
 
+// What the check button's question found, for the line the step shows
+// under it:
+//   waiting    still held for the same link.
+//   unreached  the server gave no answer.
+//   moved      anything else, which the gate itself shows: let go, another
+//              address, signed out, or a newer answer than this one.
+export type Checked = "waiting" | "unreached" | "moved";
+
+export function checkedFor(before: EmailGate, asked: Asked, newest: boolean): Checked {
+  if (!newest) return "moved";
+  if (asked.state === "failed") return "unreached";
+  const after = emailGateFor(asked);
+  return before.state === "sent" && after.state === "sent" && after.address === before.address ? "waiting" : "moved";
+}
+
 // A waiting question only ever lifts or redraws the step: an answer that
 // is not the account (out of reach, or a sign-out under way that has
 // already put the token down) leaves it for the questions that own those.

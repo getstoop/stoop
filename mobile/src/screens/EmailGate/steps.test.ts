@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSend, chipShown, stepFor } from "./steps";
+import { canSend, checkedLine, chipShown, stepFor } from "./steps";
 
 describe("stepFor", () => {
   it("follows the gate", () => {
@@ -29,5 +29,21 @@ describe("chipShown", () => {
     expect(chipShown(1)).toBe(false);
     expect(chipShown(2)).toBe(true);
     expect(chipShown(5)).toBe(true);
+  });
+});
+
+describe("checkedLine", () => {
+  const unreached = "Couldn't reach stoop.example. Try again.";
+
+  it("says the link is still unopened", () => {
+    expect(checkedLine("waiting", unreached)).toEqual({ kind: "note", text: "Not confirmed yet." });
+  });
+
+  it("says the server was out of reach, as the step's other actions do", () => {
+    expect(checkedLine("unreached", unreached)).toEqual({ kind: "error", text: unreached });
+  });
+
+  it("says nothing when the gate shows what was found", () => {
+    expect(checkedLine("moved", unreached)).toBeNull();
   });
 });

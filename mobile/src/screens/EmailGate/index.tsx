@@ -12,18 +12,25 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { cancelEmail, type EmailOutcome, requestEmail, resendEmail } from "../../api/accountEmail";
+import {
+  cancelEmail,
+  type EmailOutcome,
+  requestEmail,
+  resendEmail,
+  unreachedText,
+} from "../../api/accountEmail";
 import { RetryIcon } from "../../components/Icons";
 import ServerTile from "../../components/ServerTile";
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import ServerChip from "../../components/ServerChip";
+import type { Checked } from "../../email/gateRules";
 import { CurrentServer, type SavedServer, useServers } from "../../servers";
 import { useLeaveServer } from "../../servers/useLeaveServer";
 import { type Theme, tokens, useTheme } from "../../theme";
 import AddressField from "./AddressField";
 import StepButton from "./StepButton";
-import { canSend, chipShown, stepFor } from "./steps";
+import { canSend, checkedLine, chipShown, type Line, stepFor } from "./steps";
 
 // The email step: what a server shows in place of its screens while it
 // holds the account for a confirmed address (src/email/EmailGated.tsx
@@ -41,9 +48,9 @@ export default function EmailGate({
   gate: { state: "add" } | { state: "sent"; address: string };
   // The account's addresses changed; undefined when the server didn't say.
   onEmail: (email: MyEmail | undefined) => void;
-  // Asks the server now whether the address is confirmed; settles once it
-  // has answered, whatever it said.
-  onCheck: () => Promise<void>;
+  // Asks the server now whether the address is confirmed; settles with
+  // what it found once it has answered.
+  onCheck: () => Promise<Checked>;
   // The sign-in turned out to be over: the server's screens say so.
   onEnded: () => void;
 }) {
@@ -61,7 +68,10 @@ export default function EmailGate({
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [line, setLine] = useState<Line | null>(null);
+  // Counts the actions started, so a check's answer landing after a later
+  // action began says nothing over it.
+  const actions = useRef(0);
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
@@ -81,22 +91,32 @@ export default function EmailGate({
     }, []),
   );
 
-  const fail = (message: string) => {
-    setError(message);
-    setBusy(false);
-    AccessibilityInfo.announceForAccessibility(message);
+  const say = (next: Line) => {
+    setLine(next);
+    AccessibilityInfo.announceForAccessibility(next.text);
   };
 
-  const act = async (call: () => Promise<EmailOutcome>, changed: boolean) => {
+  const fail = (message: string) => {
+    setBusy(false);
+    say({ kind: "error", text: message });
+  };
+
+  const begin = () => {
+    actions.current += 1;
+    setLine(null);
+    return actions.current;
+  };
+
+  const act = async (call: () => Promise<EmailOutcome>, done: (outcome: EmailOutcome & { state: "done" }) => void) => {
     setBusy(true);
-    setError(null);
+    begin();
     const outcome = await call();
     if (!here.current) return;
     if (outcome.state === "ended") return onEnded();
     if (outcome.state === "failed") return fail(outcome.message);
     setBusy(false);
     if (outcome.state === "confirm") return setConfirming(true);
-    if (changed) onEmail(outcome.email);
+    done(outcome);
   };
 
   // The step asks by itself every few seconds (EmailGated); this is for
@@ -104,19 +124,28 @@ export default function EmailGate({
   const check = async () => {
     if (checking) return;
     setChecking(true);
-    await onCheck();
-    if (here.current) setChecking(false);
+    const mine = begin();
+    const checked = await onCheck();
+    if (!here.current) return;
+    setChecking(false);
+    const found = checkedLine(checked, unreachedText(server));
+    if (found && actions.current === mine) say(found);
   };
 
   const send = () => {
     if (busy || !canSend(address)) return;
-    act(() => requestEmail(server, address.trim()), true);
+    act(
+      () => requestEmail(server, address.trim()),
+      (outcome) => onEmail(outcome.email),
+    );
   };
+
+  const resend = () => act(() => resendEmail(server), () => say({ kind: "note", text: "Sent." }));
 
 
   const signOut = async () => {
     setBusy(true);
-    setError(null);
+    begin();
     try {
       await leave(server);
     } catch {
@@ -126,6 +155,14 @@ export default function EmailGate({
   };
 
   const step = stepFor(gate.state, confirming);
+  // A line is about the face it arrived on, and on "sent" about its address.
+  const face = gate.state === "sent" ? `${step} ${gate.address}` : step;
+  const shownFace = useRef(face);
+  useEffect(() => {
+    if (shownFace.current === face) return;
+    shownFace.current = face;
+    setLine(null);
+  }, [face]);
   // The tabs' server switcher row, at the foot, with more than one server
   // saved. Put away while the keyboard is up, so it never rides over the
   // field or the buttons.
@@ -160,7 +197,7 @@ export default function EmailGate({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Check again"
-              accessibilityState={{ busy: checking }}
+              accessibilityState={{ busy: checking, disabled: busy }}
               disabled={busy}
               onPress={check}
               testID="email-gate-check"
@@ -193,9 +230,14 @@ export default function EmailGate({
         {step === "add" && (
           <AddressField value={address} onChange={setAddress} onSubmit={send} editable={!busy} />
         )}
-        {error && (
-          <Text style={styles.error} maxFontSizeMultiplier={FRAME_SCALE} accessibilityRole="alert">
-            {error}
+        {line && (
+          <Text
+            style={line.kind === "error" ? styles.error : styles.note}
+            maxFontSizeMultiplier={FRAME_SCALE}
+            accessibilityRole={line.kind === "error" ? "alert" : undefined}
+            testID={line.kind === "error" ? undefined : "email-gate-note"}
+          >
+            {line.text}
           </Text>
         )}
         <View style={styles.buttons}>
@@ -214,13 +256,13 @@ export default function EmailGate({
                 primary
                 label="Resend"
                 disabled={busy}
-                onPress={() => act(() => resendEmail(server), false)}
+                onPress={resend}
                 testID="email-gate-resend"
               />
               <StepButton
                 label="Use a different address"
                 disabled={busy}
-                onPress={() => act(() => cancelEmail(server), true)}
+                onPress={() => act(() => cancelEmail(server), (outcome) => onEmail(outcome.email))}
                 testID="email-gate-different"
               />
             </>
@@ -315,6 +357,11 @@ function makeStyles(theme: Theme) {
     },
     error: {
       color: theme.danger,
+      fontSize: tokens.textUi,
+      lineHeight: tokens.textUi * tokens.leadingUi,
+    },
+    note: {
+      color: theme.textMuted,
       fontSize: tokens.textUi,
       lineHeight: tokens.textUi * tokens.leadingUi,
     },
