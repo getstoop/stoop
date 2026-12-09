@@ -81,12 +81,14 @@ export function ConfirmEmailPage() {
             )}
             {/* Both ways out, whoever is looking: a refused link (the
                 address taken, the link spent) leaves nothing else here. */}
-            <Link className="link front-door-aside-link" to="/login">
-              Back to sign in
-            </Link>
-            <Link className="link front-door-aside-link" to="/">
-              Open Stoop
-            </Link>
+            <div className="front-door-aside-links">
+              <Link className="link front-door-aside-link" to="/login">
+                Back to sign in
+              </Link>
+              <Link className="link front-door-aside-link" to="/">
+                Open Stoop
+              </Link>
+            </div>
           </>
         )}
       </div>
