@@ -62,8 +62,8 @@ people. A mail server that is switched on but failing to deliver leaves
 everyone without an address held, since their links never arrive. Admins
 are never held, so an admin can always fix the mail settings or turn
 **Require an email address** off. The server puts nobody out of a voice
-call they are already in, but the web app leaves the call when it asks
-for the address.
+call they are already in, but the web and mobile apps leave the call when
+they ask for the address.
 
 ## Trying it without a provider
 
