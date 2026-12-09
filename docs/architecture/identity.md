@@ -241,7 +241,11 @@ The result is `Identity.Held`:
   still apply. A procedure added later is refused until marked; a test
   walks the table.
 - **`GetMe`** answers `email_required: true`; a client shows its email
-  step on that field alone.
+  step on that field alone, and asks again to learn the hold is off. The
+  web step (`web/src/components/EmailGate`) asks when its tab is come
+  back to and, while "Check your email" shows in a visible tab, every
+  5 seconds, since the link may be opened on another device. A check
+  that fails leaves the step up; only `Unauthenticated` goes to sign in.
 - **The socket and file routes** (`VerifyRequest`) refuse a held caller
   with `403` and the same header; a download falls back to what a
   signed-out caller gets (the server and invite icons). An open socket
@@ -257,7 +261,10 @@ The result is `Identity.Held`:
 
 Accepted:
 
-- someone in a voice room when the switch flips stays until they leave;
+- someone in a voice room when the switch flips is not put out by the
+  server: web and mobile leave the call when the email step appears,
+  since it replaces the call's controls, and an app from before the
+  email step stays in the room until it leaves;
 - push notifications still go to a held account;
 - a reminder set before the hold still posts as the held person when it
   comes due (`internal/chat/reminders.go` builds its own identity, with

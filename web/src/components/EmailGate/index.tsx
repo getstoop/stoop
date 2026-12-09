@@ -64,7 +64,8 @@ export function EmailGate({ replacing = false }: { replacing?: boolean }) {
   }, [ready, step, replacing]);
 
   // The link may be opened anywhere, this tab's own browser or another
-  // device: coming back to the tab asks who the person is again.
+  // device: coming back to the tab asks who the person is again. The
+  // sent face also asks on a timer (SentStep).
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === "visible") {

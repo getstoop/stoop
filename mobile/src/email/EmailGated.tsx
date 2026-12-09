@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { ActivityIndicator, AppState, StyleSheet, View } from "react-native";
 import { isEmailHeld, noteEmailReleased, onEmailHeld } from "../api/emailHeld";
 import { loadSignedInMe, nextQuestion, type Stamped } from "../api/me";
+import { useLeaveCallForEmailStep } from "../call/CallProvider";
 import { useServerEvents } from "../realtime/RealtimeProvider";
 import EmailGate from "../screens/EmailGate";
 import type { SavedServer } from "../servers";
@@ -31,7 +32,9 @@ import {
 // address (GetMe's email_required), the email step (screens/EmailGate)
 // stands in their place. `asked` is the terms gate's own GetMe answer,
 // or null when it asked nothing. When it asks again is shouldAsk
-// (gateRules.ts); the newest question's answer wins.
+// (gateRules.ts); the newest question's answer wins. The step takes the
+// call's controls with the screens, so a call on this server is left
+// while it shows.
 //
 // Mounted per session, as the terms gate is.
 export default function EmailGated({
@@ -165,6 +168,8 @@ export default function EmailGated({
   useServerEvents(server.id, (event) => {
     if (event.payload.case === "ready") ask("ready");
   });
+
+  useLeaveCallForEmailStep(server.id, emailGateShown(gate));
 
   if (gate.state === "loading") {
     return (

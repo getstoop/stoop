@@ -4,7 +4,7 @@ import { AppState } from "react-native";
 import { useEventSubscription, useInCallOn, useSendClientEvent, useVoiceRoster } from "../realtime/RealtimeProvider";
 import { useServers } from "../servers";
 import { sessionKey } from "../servers/sessionKey";
-import { type Call, type CallHolder, type CallRoom, type Connection, createCall, leavesCall } from "./call";
+import { type Call, type CallHolder, type CallRoom, type Connection, createCall, emailStepLeavesCall, leavesCall } from "./call";
 import CallPlaceProvider from "./CallPlaceProvider";
 import { callBarShown, callHasAudio, hereChannelId } from "./callBar";
 import { openConnection } from "./livekit";
@@ -19,7 +19,8 @@ const CallContext = createContext<CallHolder | null>(null);
 // each reconnect, since the server forgets with the socket. Going to the
 // background leaves the call: the sockets close there, and a call whose
 // presence has gone must not stay connected. So does the end of the
-// session the call was joined under. The names the call bar shows of
+// session the call was joined under, and a server's email step going up
+// over the call's controls (useLeaveCallForEmailStep). The names the call bar shows of
 // the call's room are loaded under it (CallPlaceProvider.tsx).
 export default function CallProvider({ children }: { children: ReactNode }) {
   const { servers } = useServers();
@@ -149,6 +150,18 @@ export function useCallHasAudio(): boolean {
 export function useHereChannelId(serverId: string): string | undefined {
   const holder = useHolder();
   return useSyncExternalStore(holder.subscribe, () => hereChannelId(holder.get(), serverId));
+}
+
+// Leaves the call on a server while that server's email step shows
+// (call.ts emailStepLeavesCall), a join on the way in included.
+export function useLeaveCallForEmailStep(serverId: string, stepShown: boolean) {
+  const holder = useHolder();
+  const leaves = useSyncExternalStore(holder.subscribe, () =>
+    emailStepLeavesCall(holder.get(), serverId, stepShown),
+  );
+  useEffect(() => {
+    if (leaves) void holder.leave();
+  }, [leaves, holder]);
 }
 
 // What can be done with the call: join, leave, toggleMute, toggleCamera,
