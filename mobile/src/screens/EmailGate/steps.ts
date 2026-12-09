@@ -3,11 +3,18 @@ import type { Checked } from "../../email/gateRules";
 
 // Which of the email step's screens shows: the gate's state, unless the
 // server has said the sign-in is too old to change the address, which
-// only a new sign-in clears.
+// only a new sign-in clears. `editing`: Use a different address opened
+// the field over a link still out, which stays good until another is sent.
 export type Step = "add" | "sent" | "confirm";
 
-export function stepFor(gate: "add" | "sent", confirming: boolean): Step {
-  return confirming ? "confirm" : gate;
+export function stepFor(gate: "add" | "sent", confirming: boolean, editing: boolean): Step {
+  if (confirming) return "confirm";
+  return gate === "sent" && editing ? "add" : gate;
+}
+
+// Whether the field has a way back: only to a link still out.
+export function canCancel(gate: "add" | "sent", step: Step): boolean {
+  return gate === "sent" && step === "add";
 }
 
 // The line over the buttons that says how the last action went: an error,

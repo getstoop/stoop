@@ -23,14 +23,14 @@ export function emailGateFor(asked: Asked): EmailGate {
   return heldGate(asked.email);
 }
 
-// The step for a held account with these addresses: after GetMe, Send
-// link or Use a different address.
+// The step for a held account with these addresses: after GetMe or Send
+// link.
 export function heldGate(email?: { pendingAddress: string }): EmailGate {
   return email?.pendingAddress ? { state: "sent", address: email.pendingAddress } : { state: "add" };
 }
 
-// The step after Send link, Resend or Use a different address, from the
-// addresses the server answered with; null to ask GetMe instead: the
+// The step after Send link, from the addresses the server answered
+// with; null to ask GetMe instead: the
 // server said nothing, or an address is confirmed (elsewhere, meanwhile),
 // which may have let the account go.
 export function gateAfterChange(email?: { address: string; pendingAddress: string }): EmailGate | null {

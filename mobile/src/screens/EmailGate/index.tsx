@@ -12,13 +12,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  cancelEmail,
-  type EmailOutcome,
-  requestEmail,
-  resendEmail,
-  unreachedText,
-} from "../../api/accountEmail";
+import { type EmailOutcome, requestEmail, resendEmail, unreachedText } from "../../api/accountEmail";
 import { RetryIcon } from "../../components/Icons";
 import ServerTile from "../../components/ServerTile";
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
@@ -30,7 +24,7 @@ import { useLeaveServer } from "../../servers/useLeaveServer";
 import { type Theme, tokens, useTheme } from "../../theme";
 import AddressField from "./AddressField";
 import StepButton from "./StepButton";
-import { canSend, checkedLine, chipShown, type Line, stepFor } from "./steps";
+import { canCancel, canSend, checkedLine, chipShown, type Line, stepFor } from "./steps";
 
 // The email step: what a server shows in place of its screens while it
 // holds the account for a confirmed address (src/email/EmailGated.tsx
@@ -66,6 +60,9 @@ export default function EmailGate({
   const signInAgain = useSignInAgain(server.origin);
   const [address, setAddress] = useState("");
   const [confirming, setConfirming] = useState(false);
+  // Use a different address: the field, over a link that stays good until
+  // another is sent.
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [line, setLine] = useState<Line | null>(null);
@@ -136,7 +133,10 @@ export default function EmailGate({
     if (busy || !canSend(address)) return;
     act(
       () => requestEmail(server, address.trim()),
-      (outcome) => onEmail(outcome.email),
+      (outcome) => {
+        setEditing(false);
+        onEmail(outcome.email);
+      },
     );
   };
 
@@ -154,7 +154,7 @@ export default function EmailGate({
     }
   };
 
-  const step = stepFor(gate.state, confirming);
+  const step = stepFor(gate.state, confirming, editing);
   // A line is about the face it arrived on, and on "sent" about its address.
   const face = gate.state === "sent" ? `${step} ${gate.address}` : step;
   const shownFace = useRef(face);
@@ -250,6 +250,9 @@ export default function EmailGate({
               testID="email-gate-send"
             />
           )}
+          {canCancel(gate.state, step) && (
+            <StepButton label="Cancel" disabled={busy} onPress={() => setEditing(false)} testID="email-gate-cancel" />
+          )}
           {step === "sent" && (
             <>
               <StepButton
@@ -262,7 +265,7 @@ export default function EmailGate({
               <StepButton
                 label="Use a different address"
                 disabled={busy}
-                onPress={() => act(() => cancelEmail(server), (outcome) => onEmail(outcome.email))}
+                onPress={() => setEditing(true)}
                 testID="email-gate-different"
               />
             </>

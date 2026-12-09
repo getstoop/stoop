@@ -38,10 +38,6 @@ export function resendEmail(server: SavedServer): Promise<EmailOutcome> {
   });
 }
 
-export function cancelEmail(server: SavedServer): Promise<EmailOutcome> {
-  return send(server, async (client) => (await client.cancelEmailChange({}, { timeoutMs: TIMEOUT_MS })).email);
-}
-
 async function send(
   server: SavedServer,
   call: (client: ReturnType<typeof authClient>) => Promise<MyEmail | undefined>,

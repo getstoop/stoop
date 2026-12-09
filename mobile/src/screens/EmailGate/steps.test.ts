@@ -1,15 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { canSend, checkedLine, chipShown, stepFor } from "./steps";
+import { canCancel, canSend, checkedLine, chipShown, stepFor } from "./steps";
 
 describe("stepFor", () => {
   it("follows the gate", () => {
-    expect(stepFor("add", false)).toBe("add");
-    expect(stepFor("sent", false)).toBe("sent");
+    expect(stepFor("add", false, false)).toBe("add");
+    expect(stepFor("sent", false, false)).toBe("sent");
   });
 
   it("asks for a new sign-in once the server has said so, whatever the gate", () => {
-    expect(stepFor("add", true)).toBe("confirm");
-    expect(stepFor("sent", true)).toBe("confirm");
+    expect(stepFor("add", true, false)).toBe("confirm");
+    expect(stepFor("sent", true, false)).toBe("confirm");
+    expect(stepFor("sent", true, true)).toBe("confirm");
+  });
+
+  it("shows the field over a link still out while another address is being typed", () => {
+    expect(stepFor("sent", false, true)).toBe("add");
+    expect(stepFor("add", false, true)).toBe("add");
+  });
+});
+
+describe("canCancel", () => {
+  it("goes back only to a link still out", () => {
+    expect(canCancel("sent", "add")).toBe(true);
+    expect(canCancel("add", "add")).toBe(false);
+    expect(canCancel("sent", "sent")).toBe(false);
+    expect(canCancel("sent", "confirm")).toBe(false);
   });
 });
 
