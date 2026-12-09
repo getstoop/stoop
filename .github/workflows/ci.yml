@@ -115,6 +115,17 @@ jobs:
           args: --config .golangci-names.yml --new-from-merge-base origin/main
       - name: Compose file renders as documented
         run: scripts/compose-check.sh
+      # The test database is thrown away with the job, so nothing in it has
+      # to survive a crash: without the waits for the disk, the thousand or
+      # so databases the tests create and drop come and go faster. All three
+      # settings take effect on a reload.
+      - name: Stop Postgres waiting for the disk
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U stoop -d stoop -v ON_ERROR_STOP=1 \
+            -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET synchronous_commit = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" \
+            -c "SELECT pg_reload_conf()"
       # Go stops a package's tests after ten minutes unless told otherwise.
       # internal/chat alone runs for five to eight on a hosted runner and
       # has run out of time on a slow one, so the limit is twenty.
