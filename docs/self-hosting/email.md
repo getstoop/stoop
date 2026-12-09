@@ -50,8 +50,9 @@ confirm it from a link. The link points at the server's public address, so
 set that too (**Server admin → Hosting**); without it, asking for a link is
 refused.
 
-To make an address compulsory, turn on **Require an email address**. It
-needs email set up and the public address set. From then on, anyone without
+To make an address compulsory, turn on **Require an email address**
+(**Server admin → Accounts**). It needs email set up and the public
+address set. From then on, anyone without
 a confirmed address can only add one, confirm it, accept the terms, sign
 out or delete their account; everything else waits until the link is
 confirmed. Server admins and bots are never held to it.
@@ -60,8 +61,9 @@ Only turning email off, or clearing the public address, stops it holding
 people. A mail server that is switched on but failing to deliver leaves
 everyone without an address held, since their links never arrive. Admins
 are never held, so an admin can always fix the mail settings or turn
-**Require an email address** off. Someone already in a voice call stays
-in it until they leave.
+**Require an email address** off. The server puts nobody out of a voice
+call they are already in, but the web app leaves the call when it asks
+for the address.
 
 ## Trying it without a provider
 

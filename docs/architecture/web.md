@@ -59,8 +59,10 @@ TanStack Router, with a pathless `app` layout route beneath the root.
 route beneath it is signed-in territory, and there is one place that
 decides so. It is two components in one file. `AppShell` itself only
 decides: it loads the account, sends a visitor without a session to
-`/login`, and shows the terms gate (below) to an account that has not
-accepted the terms. `Shell`, which it renders once both have passed, owns
+`/login`, shows the terms gate (below) to an account that has not
+accepted the terms, and then the email step (below) to an account the
+server holds for want of an address. `Shell`, which it renders once all
+three have passed, owns
 the realtime connection's lifecycle (`startRealtime` in an effect), the
 voice and do not disturb bridges and the blocked list, and renders the
 space rail, so the socket exists for exactly as long as there is a
@@ -118,6 +120,34 @@ repository.
 The same text is read again under Account → Terms
 (`routes/Profile/TermsSection.tsx`), the last entry of the account nav on
 every host, with no buttons.
+
+### The email step
+
+A server that requires an email address holds an account without a
+confirmed one ([identity.md](identity.md#email-address)); `GetMe` says so
+with `email_required`, and the server is the only judge. Past the terms
+gate, `AppShell` reads it (`useEmailRequired` in `api/queries.ts`) and
+renders `components/EmailGate/` in place of `Shell`, as the terms gate
+is, on the same frame. A call's controls go with `Shell`, so the step
+leaves a voice call when it mounts (`leaveVoice`).
+
+`gateStep` (`EmailGate/state.ts`) picks the face. "Email address" is
+`components/EmailAddressForm.tsx`, the account page's form. "Check your
+email" (`EmailGate/SentStep.tsx`) shows while an address waits for its
+link, with Resend and Use a different address, whatever the sign-in's
+age. A sign-in past the recent-sign-in window (`useRecentSignIn`), or a
+Send link refused for want of one, gets Confirm it's you instead of the
+form, which goes to `/confirm?next=/` and comes back to the step. Under
+each is Log out and, where the server allows it, Delete account
+(`components/DeleteAccountForm.tsx`).
+
+Only a `GetMe` that no longer says `email_required` swaps the step for
+the app, and the step asks again (it invalidates the `me` query) after
+Send link and when its tab or window is come back to. The same query is
+what brings the step up over an open app: any call refused with
+`Stoop-Email: required` refetches it (`needsEmail` in
+`api/emailRequired.ts`, caught in `api/clients.ts`), and so does the
+socket closing with 4002 ([realtime.md](realtime.md#the-client-side)).
 
 ```
 /login                          public
