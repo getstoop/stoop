@@ -9,7 +9,7 @@ import type { InstanceUser } from "../gen/stoop/instance/v1/user_pb";
 
 type Status = Pick<
   GetInstanceStatusResponse,
-  "requireEmail" | "passwordResetAvailable"
+  "requireEmail" | "passwordResetAvailable" | "emailEnabled"
 >;
 
 // The rule is in force only while the server can send links: email on and
@@ -27,13 +27,20 @@ export function requireEmailApplies(
   return requireEmailInForce(status) && !serverAdmin;
 }
 
-// What the admin card says under its switch: why it can't be turned on,
-// or that it is on but not in force.
-export type RequireEmailNote = "cannot-send" | "not-in-force" | null;
+// What the admin card says under its switch while the server can't send
+// links: what is missing, email or a public address (the Hosting tab),
+// and whether the switch is on, in which case the rule is not in force.
+export type RequireEmailNote = {
+  missing: "email" | "public-address";
+  on: boolean;
+} | null;
 
 export function requireEmailNote(status: Status | undefined): RequireEmailNote {
   if (!status || status.passwordResetAvailable) return null;
-  return status.requireEmail ? "not-in-force" : "cannot-send";
+  return {
+    missing: status.emailEnabled ? "public-address" : "email",
+    on: status.requireEmail,
+  };
 }
 
 // How many people turning the rule on would ask for an address: people,

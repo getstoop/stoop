@@ -12,9 +12,14 @@ import {
   requireEmailNote,
 } from "./requireEmail";
 
-const status = (requireEmail: boolean, passwordResetAvailable: boolean) => ({
+const status = (
+  requireEmail: boolean,
+  passwordResetAvailable: boolean,
+  emailEnabled = passwordResetAvailable,
+) => ({
   requireEmail,
   passwordResetAvailable,
+  emailEnabled,
 });
 
 describe("requireEmailInForce", () => {
@@ -35,9 +40,29 @@ describe("requireEmailApplies", () => {
 });
 
 describe("requireEmailNote", () => {
-  it("says why the switch can't be turned on, or that it isn't in force", () => {
-    expect(requireEmailNote(status(false, false))).toBe("cannot-send");
-    expect(requireEmailNote(status(true, false))).toBe("not-in-force");
+  it("points at Email while email is off", () => {
+    expect(requireEmailNote(status(false, false))).toEqual({
+      missing: "email",
+      on: false,
+    });
+    expect(requireEmailNote(status(true, false))).toEqual({
+      missing: "email",
+      on: true,
+    });
+  });
+
+  it("points at the public address while email is on but links can't be sent", () => {
+    expect(requireEmailNote(status(false, false, true))).toEqual({
+      missing: "public-address",
+      on: false,
+    });
+    expect(requireEmailNote(status(true, false, true))).toEqual({
+      missing: "public-address",
+      on: true,
+    });
+  });
+
+  it("says nothing while the server can send links", () => {
     expect(requireEmailNote(status(false, true))).toBeNull();
     expect(requireEmailNote(status(true, true))).toBeNull();
     expect(requireEmailNote(undefined)).toBeNull();

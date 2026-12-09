@@ -57,23 +57,9 @@ export function RequireEmailSetting() {
           <>
             People without a confirmed address are asked for one before they can
             use the server. Server admins are never asked.
-            {note === "cannot-send" && (
+            {note && (
               <span className="require-email-note">
-                This server doesn't send email yet. Set it up under{" "}
-                <Link to="/admin" search={{ tab: "email" }}>
-                  Email
-                </Link>{" "}
-                first.
-              </span>
-            )}
-            {note === "not-in-force" && (
-              <span className="require-email-note">
-                Not in force: this server doesn't send email. Turn it back on
-                under{" "}
-                <Link to="/admin" search={{ tab: "email" }}>
-                  Email
-                </Link>
-                .
+                <NoteText missing={note.missing} on={note.on} />
               </span>
             )}
           </>
@@ -87,11 +73,48 @@ export function RequireEmailSetting() {
             busy ||
             !status ||
             // Turning on asks with a count: wait for the list it counts.
-            (!on && (note === "cannot-send" || (!users && !usersFailed)))
+            (!on && (!!note || (!users && !usersFailed)))
           }
           onChange={(e) => set(e.target.checked)}
         />
       </SettingRow>
     </section>
+  );
+}
+
+// Why the rule can't be turned on, or isn't in force, and where to fix it.
+function NoteText({
+  missing,
+  on,
+}: {
+  missing: "email" | "public-address";
+  on: boolean;
+}) {
+  if (missing === "email") {
+    const email = (
+      <Link to="/admin" search={{ tab: "email" }}>
+        Email
+      </Link>
+    );
+    return on ? (
+      <>
+        Not in force: this server doesn't send email. Turn it back on under{" "}
+        {email}.
+      </>
+    ) : (
+      <>This server doesn't send email yet. Set it up under {email} first.</>
+    );
+  }
+  const hosting = (
+    <Link to="/admin" search={{ tab: "hosting" }}>
+      Hosting
+    </Link>
+  );
+  return on ? (
+    <>
+      Not in force: this server has no public address. Set one under {hosting}.
+    </>
+  ) : (
+    <>This server has no public address. Set one under {hosting} first.</>
   );
 }
