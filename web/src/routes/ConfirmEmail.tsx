@@ -24,8 +24,10 @@ export function ConfirmEmailPage() {
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [done, setDone] = useState(false);
-  // Whether the page knows who is looking and has made its call on load,
-  // if there was one to make. Confirm is not shown before.
+  // Whether the page knows who is looking and its call on load, if there
+  // was one to make, is over. Until then nothing can be pressed: the call
+  // on load shows as a disabled "Confirming…" and the ways out stay away,
+  // so nobody leaves while the page is about to move them.
   const [settled, setSettled] = useState(!token);
   const askedOnLoad = useRef(false);
   const [error, setError] = useState<string | null>(token ? null : NO_TOKEN);
@@ -97,8 +99,8 @@ export function ConfirmEmailPage() {
   useEffect(() => {
     if (!token || meLoading || askedOnLoad.current) return;
     askedOnLoad.current = true;
-    setSettled(true);
-    if (me) void confirm(true);
+    if (me) void confirm(true).then(() => setSettled(true));
+    else setSettled(true);
   }, [token, meLoading, me]);
 
   // Signed in, /login would only pass the person back into the app, so
@@ -149,7 +151,7 @@ export function ConfirmEmailPage() {
                 {error}
               </p>
             )}
-            {token && settled && (
+            {token && (settled || busy) && (
               <button
                 type="button"
                 className="primary"
@@ -163,36 +165,38 @@ export function ConfirmEmailPage() {
                 nothing else here. A taken address has one next move, to
                 ask for another: the email step for a held account (/),
                 else the account page's Email section. */}
-            <div className="front-door-aside-links">
-              {me && taken && (
-                <Link
-                  className="link front-door-aside-link"
-                  to={held ? "/" : "/profile"}
-                  search={held ? undefined : { tab: "security" }}
-                >
-                  Use a different address
-                </Link>
-              )}
-              {me ? (
-                <button
-                  type="button"
-                  className="link front-door-aside-link"
-                  disabled={busy || leaving}
-                  onClick={() => void logOut()}
-                >
-                  Log out
-                </button>
-              ) : (
-                <Link className="link front-door-aside-link" to="/login">
-                  Back to sign in
-                </Link>
-              )}
-              {!taken && (
-                <Link className="link front-door-aside-link" to="/">
-                  Open Stoop
-                </Link>
-              )}
-            </div>
+            {settled && (
+              <div className="front-door-aside-links">
+                {me && taken && (
+                  <Link
+                    className="link front-door-aside-link"
+                    to={held ? "/" : "/profile"}
+                    search={held ? undefined : { tab: "security" }}
+                  >
+                    Use a different address
+                  </Link>
+                )}
+                {me ? (
+                  <button
+                    type="button"
+                    className="link front-door-aside-link"
+                    disabled={busy || leaving}
+                    onClick={() => void logOut()}
+                  >
+                    Log out
+                  </button>
+                ) : (
+                  <Link className="link front-door-aside-link" to="/login">
+                    Back to sign in
+                  </Link>
+                )}
+                {!taken && (
+                  <Link className="link front-door-aside-link" to="/">
+                    Open Stoop
+                  </Link>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>

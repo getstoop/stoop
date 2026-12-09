@@ -314,9 +314,11 @@ like anyone else.
   account, most likely). The page never goes into the app by itself
   here: that would land the person in a different account from the one
   just confirmed, with nothing to say so.
-- The button is not shown until `GetMe` has answered and the call on load
-  is over, so the link's own account never sees it flash by. The call on
-  load is made once per page.
+- Nothing on the page can be pressed until `GetMe` has answered and the
+  call on load is over: during that call the button shows disabled as
+  "Confirming…" and the links out are hidden, so the link's own account
+  never sees a live Confirm flash by and cannot leave mid-call. The call
+  on load is made once per page.
 
 **An address another account holds.** `ConfirmEmail` refuses it with
 `AlreadyExists`, "This address is already in use by another account.", and
