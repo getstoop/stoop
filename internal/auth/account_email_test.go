@@ -132,6 +132,7 @@ func TestEmailAddressRules(t *testing.T) {
 	ctx, _ := signIn(t, svc, "casey", casePassword)
 	for _, bad := range []string{
 		"", "   ", "casey", "casey@", "Casey <casey@example.com>", "<casey@example.com>",
+		"casey@example", "casey+stoop@localhost", "  casey@example ",
 		"casey@example.com, ada@example.com", strings.Repeat("c", 250) + "@example.com",
 	} {
 		_, err := requestEmail(ctx, svc, bad)

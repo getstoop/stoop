@@ -63,7 +63,10 @@ func emailAddressIn(raw, field string) (string, error) {
 			fmt.Errorf("An email address is at most %d characters.", maxEmailAddressLen))
 	}
 	parsed, err := netmail.ParseAddress(address)
-	if err != nil || parsed.Name != "" || parsed.Address != address {
+	// The parser follows the RFC, which allows a domain with no dot; no
+	// address anyone can be mailed at has one.
+	if err != nil || parsed.Name != "" || parsed.Address != address ||
+		!strings.Contains(address[strings.LastIndex(address, "@")+1:], ".") {
 		return "", apierr.Field(connect.CodeInvalidArgument, field,
 			errors.New("Enter one email address, like casey@example.com."))
 	}
