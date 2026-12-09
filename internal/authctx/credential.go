@@ -105,10 +105,14 @@ func Refusal(ctx context.Context, a Action) error {
 // signed in within the last few minutes: the procedure hands out lasting
 // access a stolen session must not be able to take (identity.md → Confirm
 // it's you). Bounds are checked by the handler, once it knows the resource.
+//
+// WhileHeld also serves a caller held for want of an email address
+// (Identity.Held); no other procedure does.
 type Rule struct {
-	Public bool
-	AnyOf  []Action
-	Recent bool
+	Public    bool
+	AnyOf     []Action
+	Recent    bool
+	WhileHeld bool
 }
 
 // CoveredBy reports whether c may call a procedure with this rule.

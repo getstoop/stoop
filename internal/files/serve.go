@@ -26,16 +26,23 @@ func (s *Service) Handler() http.Handler {
 			return
 		}
 		identity, err := s.sessions.VerifyRequest(r.Context(), r.Header)
-		if err != nil && !errors.Is(err, authctx.ErrNoSession) {
+		held := errors.Is(err, authctx.ErrEmailRequired)
+		if err != nil && !held && !errors.Is(err, authctx.ErrNoSession) {
 			s.log.Error("verify credential for a download", "err", err)
 			http.Error(w, unverifiedMessage, http.StatusServiceUnavailable)
 			return
 		}
+		// A held caller gets what anyone signed out would, and no more.
 		if err != nil {
 			if code := r.URL.Query().Get("invite"); code != "" && s.serveInviteIcon(w, r, code) {
 				return
 			}
 			if s.serveInstanceIcon(w, r) {
+				return
+			}
+			if held {
+				w.Header().Set(authctx.EmailHeader, "required")
+				http.Error(w, authctx.ErrEmailRequired.Error(), http.StatusForbidden)
 				return
 			}
 			http.Error(w, "authentication required", http.StatusUnauthorized)

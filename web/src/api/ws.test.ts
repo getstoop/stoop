@@ -46,7 +46,7 @@ class FakeSocket {
   readyState = 0;
   onopen: (() => void) | null = null;
   onmessage: ((event: { data: ArrayBuffer }) => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((event: { code: number }) => void) | null = null;
   constructor() {
     FakeSocket.last = this;
   }
@@ -297,5 +297,67 @@ describe("the time zone report", () => {
     expect(zoneReport.opened).toHaveBeenCalledTimes(1);
     stop();
     expect(zoneReport.stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a closed socket", () => {
+  // Starts the client and runs each dial's outcome in turn: "open" and then
+  // a close with the code, or a close with no open (a refused handshake).
+  // Returns how many times GetMe was asked for again.
+  const meAsks = (dials: { open: boolean; code: number }[]) => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const stop = startRealtime(queryClient);
+    for (const dial of dials) {
+      const socket = FakeSocket.last;
+      if (dial.open) socket?.onopen?.();
+      socket?.onclose?.({ code: dial.code });
+      vi.runOnlyPendingTimers();
+    }
+    stop();
+    vi.useRealTimers();
+    const asks = invalidate.mock.calls.filter(
+      ([filters]) => filters?.queryKey?.[0] === "me",
+    );
+    // Each ask restarts a GetMe already on its way, which may predate
+    // the hold.
+    for (const [, options] of asks) {
+      expect(options).toEqual({ cancelRefetch: true });
+    }
+    return asks.length;
+  };
+
+  it("asks who we are again when held at the email step", () => {
+    expect(meAsks([{ open: true, code: 4002 }])).toBe(1);
+  });
+
+  it("does not on an ordinary drop of an open socket", () => {
+    expect(meAsks([{ open: true, code: 1006 }])).toBe(0);
+  });
+
+  it("asks once when a dial is refused before it opens", () => {
+    expect(meAsks([{ open: false, code: 1006 }])).toBe(1);
+  });
+
+  it("asks once per streak of refused dials", () => {
+    expect(
+      meAsks([
+        { open: false, code: 1006 },
+        { open: false, code: 1006 },
+        { open: false, code: 1006 },
+      ]),
+    ).toBe(1);
+  });
+
+  it("asks again for a new streak after a socket opened", () => {
+    expect(
+      meAsks([
+        { open: false, code: 1006 },
+        { open: true, code: 1006 },
+        { open: false, code: 1006 },
+      ]),
+    ).toBe(2);
   });
 });

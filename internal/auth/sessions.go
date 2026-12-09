@@ -46,8 +46,8 @@ func (s *Service) sessionLifetime(ctx context.Context) (time.Duration, error) {
 }
 
 func (s *Service) Login(ctx context.Context, req *connect.Request[authv1.LoginRequest]) (*connect.Response[authv1.LoginResponse], error) {
-	// The guard is keyed on the handle as typed, normalized the way
-	// Register does, so "Ada" and "ada" share one budget.
+	// The guard is keyed on the handle normalized the way Register does,
+	// so "Ada" and "ada" share one budget.
 	handle := strings.ToLower(strings.TrimSpace(req.Msg.Username))
 	wait, err := s.guard.check(ctx, handle)
 	if err != nil {
@@ -57,7 +57,10 @@ func (s *Service) Login(ctx context.Context, req *connect.Request[authv1.LoginRe
 		return nil, errLockedOut(wait)
 	}
 
-	user, err := s.q.GetUserByUsername(ctx, req.Msg.Username)
+	// Looked up as normalized too: Register trims the handle, so a stray
+	// space typed at sign-up made the account and then failed to sign in
+	// to it.
+	user, err := s.q.GetUserByUsername(ctx, handle)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("look up user: %w", err)
 	}
@@ -159,6 +162,14 @@ func (s *Service) verify(ctx context.Context, token string, allowHook bool) (aut
 	}
 	if id.Credential.Kind == authctx.CredentialSession {
 		id.SessionID = c.ID
+	}
+	// Checked at every use, like the token setting, so confirming an
+	// address lifts the hold without a new sign-in. Only someone who could
+	// be held costs a settings read.
+	if !c.HolderHasEmail {
+		if id.Held, err = s.heldUnlessAddressed(ctx, id.Role, id.Kind); err != nil {
+			return authctx.Identity{}, fmt.Errorf("email requirement: %w", err)
+		}
 	}
 	// The server's personal-token setting is checked at every use, so
 	// turning it down stops tokens that already exist.

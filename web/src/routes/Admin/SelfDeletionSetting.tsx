@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { instanceClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
-import { useInstanceStatus } from "../../api/queries";
+import { useLoadedInstanceStatus } from "../../api/queries";
 import { SettingRow } from "../../components/SettingRow";
 import { Switch } from "../../components/Switch";
 
@@ -10,7 +10,7 @@ import { Switch } from "../../components/Switch";
 // beside the token setting, above the list it applies to.
 export function SelfDeletionSetting() {
   const queryClient = useQueryClient();
-  const { data: status } = useInstanceStatus();
+  const { data: status } = useLoadedInstanceStatus();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

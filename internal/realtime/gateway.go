@@ -46,6 +46,11 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "authentication required", http.StatusUnauthorized)
 		return
 	}
+	if errors.Is(err, authctx.ErrEmailRequired) {
+		w.Header().Set(authctx.EmailHeader, "required")
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return
+	}
 	if err != nil {
 		g.log.Error("verify credential", "err", err)
 		http.Error(w, "the server can't check your sign-in right now", http.StatusServiceUnavailable)
@@ -136,6 +141,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			// unverified socket must not stay subscribed: close it as
 			// retryable, and the client reconnects rather than signing out.
 			fresh, verifyErr := g.verifier.VerifyRequest(ctx, r.Header)
+			if errors.Is(verifyErr, authctx.ErrEmailRequired) {
+				_ = conn.Close(StatusEmailRequired, "email address required")
+				return
+			}
 			if verifyErr != nil && !errors.Is(verifyErr, authctx.ErrNoSession) {
 				g.log.Warn("re-verify credential", "err", verifyErr)
 				_ = conn.Close(websocket.StatusTryAgainLater, "cannot verify session")

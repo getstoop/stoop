@@ -599,7 +599,13 @@ type GetMeResponse struct {
 	// each Space as my_permissions.
 	Permissions []v1.Permission `protobuf:"varint,2,rep,packed,name=permissions,proto3,enum=stoop.access.v1.Permission" json:"permissions,omitempty"`
 	// The caller's own email addresses; never on User, which others see.
-	Email         *MyEmail `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	Email *MyEmail `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	// True while this server requires an email address and the caller has
+	// no confirmed one: every call but the few needed to add one is refused
+	// (FailedPrecondition with a "Stoop-Email: required" header) until the
+	// address is confirmed. A client shows its email step on this field
+	// alone and never repeats the rule.
+	EmailRequired bool `protobuf:"varint,4,opt,name=email_required,json=emailRequired,proto3" json:"email_required,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -653,6 +659,13 @@ func (x *GetMeResponse) GetEmail() *MyEmail {
 		return x.Email
 	}
 	return nil
+}
+
+func (x *GetMeResponse) GetEmailRequired() bool {
+	if x != nil {
+		return x.EmailRequired
+	}
+	return false
 }
 
 type MyEmail struct {
@@ -3206,11 +3219,12 @@ const file_stoop_auth_v1_auth_proto_rawDesc = "" +
 	"\x05token\x18\x02 \x01(\tR\x05token\"\x0f\n" +
 	"\rLogoutRequest\"\x10\n" +
 	"\x0eLogoutResponse\"\x0e\n" +
-	"\fGetMeRequest\"\xa5\x01\n" +
+	"\fGetMeRequest\"\xcc\x01\n" +
 	"\rGetMeResponse\x12'\n" +
 	"\x04user\x18\x01 \x01(\v2\x13.stoop.auth.v1.UserR\x04user\x12=\n" +
 	"\vpermissions\x18\x02 \x03(\x0e2\x1b.stoop.access.v1.PermissionR\vpermissions\x12,\n" +
-	"\x05email\x18\x03 \x01(\v2\x16.stoop.auth.v1.MyEmailR\x05email\"L\n" +
+	"\x05email\x18\x03 \x01(\v2\x16.stoop.auth.v1.MyEmailR\x05email\x12%\n" +
+	"\x0eemail_required\x18\x04 \x01(\bR\remailRequired\"L\n" +
 	"\aMyEmail\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12'\n" +
 	"\x0fpending_address\x18\x02 \x01(\tR\x0ependingAddress\"\xf5\x01\n" +

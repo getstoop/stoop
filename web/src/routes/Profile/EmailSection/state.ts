@@ -14,12 +14,17 @@ export function emailState(email: MyEmail | undefined): EmailState {
 }
 
 // While a link is out, the only moves are to send it again or drop it.
-export function emailActions(state: EmailState): EmailAction[] {
+// `required`: this server requires an address of the person, so a
+// confirmed one can be changed but not removed.
+export function emailActions(
+  state: EmailState,
+  required = false,
+): EmailAction[] {
   switch (state) {
     case "none":
       return ["add"];
     case "confirmed":
-      return ["change", "remove"];
+      return required ? ["change"] : ["change", "remove"];
     case "pending":
     case "changing":
       return ["resend", "cancel"];

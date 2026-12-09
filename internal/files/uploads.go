@@ -89,6 +89,10 @@ func toUploadResponse(file dbgen.File) uploadResponse {
 // and reports false.
 func (s *Service) uploadCaller(writer http.ResponseWriter, request *http.Request) (authctx.Identity, bool) {
 	identity, err := s.sessions.VerifyRequest(request.Context(), request.Header)
+	if errors.Is(err, authctx.ErrEmailRequired) {
+		writeEmailRequired(writer)
+		return authctx.Identity{}, false
+	}
 	if err != nil && !errors.Is(err, authctx.ErrNoSession) {
 		s.log.Error("verify credential for an upload", "err", err)
 		writeError(writer, http.StatusServiceUnavailable, unverifiedMessage)

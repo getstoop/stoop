@@ -28,4 +28,10 @@ describe("emailActions", () => {
     expect(emailActions("pending")).toEqual(["resend", "cancel"]);
     expect(emailActions("changing")).toEqual(["resend", "cancel"]);
   });
+
+  it("offers no Remove while the server requires an address", () => {
+    expect(emailActions("confirmed", true)).toEqual(["change"]);
+    expect(emailActions("none", true)).toEqual(["add"]);
+    expect(emailActions("changing", true)).toEqual(["resend", "cancel"]);
+  });
 });

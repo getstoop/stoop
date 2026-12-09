@@ -1,0 +1,28 @@
+/* ---- The email step (components/EmailGate): on the front door frame,
+   after the terms, while this server requires an address. ---- */
+
+/* The address form inside the door: the field over a full-width Send
+   link, spaced like the door's own forms. */
+.email-gate form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.email-gate .setting-actions {
+  flex-direction: column;
+  align-items: stretch;
+  padding-top: 0;
+}
+
+.email-gate-note {
+  margin: 0;
+  text-align: center;
+}
+
+/* Log out and Delete account, side by side under the step. */
+.email-gate-ways-out {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+}

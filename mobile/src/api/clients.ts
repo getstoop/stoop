@@ -6,6 +6,7 @@ import { FileService } from "@stoop/gen/stoop/files/v1/files_pb";
 import { InstanceService } from "@stoop/gen/stoop/instance/v1/instance_pb";
 import { PushService } from "@stoop/gen/stoop/push/v1/push_pb";
 import { VoiceService } from "@stoop/gen/stoop/voice/v1/voice_pb";
+import { emailHeldInterceptor } from "./emailHeld";
 import { fetchWithoutCookies } from "./fetch";
 
 // Unlike web's transport (web/src/api/clients.ts) there is no cookie: a
@@ -25,7 +26,9 @@ function transport(origin: string, token?: string) {
   return createConnectTransport({
     baseUrl: origin,
     useBinaryFormat: true,
-    interceptors: token ? [bearer] : [],
+    // A signed-in call refused for want of an email address brings up
+    // the server's email step (api/emailHeld.ts).
+    interceptors: token ? [bearer, emailHeldInterceptor(origin)] : [],
     fetch: fetchWithoutCookies,
   });
 }

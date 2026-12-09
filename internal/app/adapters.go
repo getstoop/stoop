@@ -193,11 +193,16 @@ func (d fileDirectory) DeleteFiles(ctx context.Context, ids []string) error {
 
 // identityVerifier adapts auth's token check onto the plain-HTTP handlers
 // (/ws, downloads) that don't pass through the Connect interceptor. They
-// get the whole identity, credential included, and filter by it.
+// get the whole identity, credential included, and filter by it. None of
+// them serves a caller held for want of an email address.
 type identityVerifier struct{ auth *auth.Service }
 
 func (v identityVerifier) VerifyRequest(ctx context.Context, h http.Header) (authctx.Identity, error) {
-	return v.auth.VerifyToken(ctx, auth.TokenFromHeader(h))
+	identity, err := v.auth.VerifyToken(ctx, auth.TokenFromHeader(h))
+	if err == nil && identity.Held {
+		return authctx.Identity{}, authctx.ErrEmailRequired
+	}
+	return identity, err
 }
 
 // unfurler adapts internal/unfurl to chat's port, reading the page cap

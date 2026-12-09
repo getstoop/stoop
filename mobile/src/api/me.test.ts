@@ -23,9 +23,21 @@ describe("loadSignedInMe", () => {
   });
 
   it("is ready with the account and the token that asked", async () => {
-    getMe.mockResolvedValue({ user: USER });
-    expect(await loadSignedInMe(SERVER)).toEqual({ state: "ready", token: "session", user: USER });
+    getMe.mockResolvedValue({ user: USER, emailRequired: false });
+    expect(await loadSignedInMe(SERVER)).toEqual({
+      state: "ready",
+      token: "session",
+      user: USER,
+      emailRequired: false,
+      email: undefined,
+    });
     expect(authClient).toHaveBeenCalledWith(SERVER.origin, "session");
+  });
+
+  it("carries whether the account is held for an email address, and its addresses", async () => {
+    const email = { address: "", pendingAddress: "ada@example.com" };
+    getMe.mockResolvedValue({ user: USER, emailRequired: true, email });
+    expect(await loadSignedInMe(SERVER)).toMatchObject({ state: "ready", emailRequired: true, email });
   });
 
   it("has ended with no session kept here, without asking the server", async () => {

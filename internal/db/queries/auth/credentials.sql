@@ -28,10 +28,12 @@ WHERE u.id = sqlc.arg(holder_id)::uuid AND u.kind = 'person'
 RETURNING id;
 
 -- GetCredentialByTokenHash is the whole of verification: the credential,
--- its holder's role and kind, and its bounds.
+-- its holder's role and kind, whether they have a confirmed email
+-- address, and its bounds.
 -- name: GetCredentialByTokenHash :one
 SELECT c.id, c.holder_id, c.kind, c.grants, c.bounded, c.last_used_at,
        u.role AS holder_role, u.kind AS holder_kind,
+       (u.email IS NOT NULL)::boolean AS holder_has_email,
        coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
@@ -40,7 +42,7 @@ LEFT JOIN credential_bounds b ON b.credential_id = c.id
 WHERE c.token_hash = $1
   AND (c.expires_at IS NULL OR c.expires_at > now())
   AND u.deactivated_at IS NULL
-GROUP BY c.id, u.role, u.kind;
+GROUP BY c.id, u.role, u.kind, u.email;
 
 -- name: DeleteCredential :many
 DELETE FROM credentials WHERE credentials.id = $1
