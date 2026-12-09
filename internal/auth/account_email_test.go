@@ -279,6 +279,10 @@ func TestConfirmEmailRefusesWhatIsNotItsLink(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+	// None of those refusals touches the address still waiting.
+	if got := myEmail(t, ctx, svc); got.PendingAddress != "casey@example.com" {
+		t.Errorf("after refused links: %v", got)
+	}
 	// A cancelled change takes its links with it.
 	live := mintLink(t, pool, caseyID, "casey@example.com", time.Now().Add(time.Hour))
 	if _, err := svc.CancelEmailChange(ctx, connect.NewRequest(&authv1.CancelEmailChangeRequest{})); err != nil {
@@ -311,9 +315,61 @@ func TestConfirmEmailAlreadyInUse(t *testing.T) {
 	if _, err := requestEmail(adaCtx, svc, "shared@example.com"); err != nil {
 		t.Errorf("request for a taken address: %v", err)
 	}
+	other := mintLink(t, pool, adaID, "shared@example.com", time.Now().Add(time.Hour))
 	err := confirm(context.Background(), svc, mintLink(t, pool, adaID, "shared@example.com", time.Now().Add(time.Hour)))
 	if codeOf(err) != connect.CodeAlreadyExists || !strings.Contains(err.Error(), "already in use by another account") {
 		t.Errorf("confirm a taken address: %v", err)
+	}
+	var refusal *connect.Error
+	if !errors.As(err, &refusal) || refusal.Meta().Get("Stoop-Email") != "taken" {
+		t.Errorf("refusal is not marked: %v", err)
+	}
+
+	// The refusal drops the address that can never be confirmed, and its
+	// links with it; casey's is untouched.
+	if got := myEmail(t, adaCtx, svc); got.PendingAddress != "" || got.Address != "" {
+		t.Errorf("ada after the refusal: %v", got)
+	}
+	if got := myEmail(t, caseyCtx, svc); got.Address != "shared@example.com" {
+		t.Errorf("casey after the refusal: %v", got)
+	}
+	var links int
+	if err := pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM email_tokens WHERE user_id = $1`, adaID).Scan(&links); err != nil {
+		t.Fatal(err)
+	}
+	if links != 0 {
+		t.Errorf("ada keeps %d links", links)
+	}
+	if err := confirm(context.Background(), svc, other); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("ada's other link after the refusal: %v", err)
+	}
+
+	// Ada can ask for another address and confirm it.
+	confirmed(t, adaCtx, svc, pool, adaID, "ada@example.com")
+	if got := myEmail(t, adaCtx, svc); got.Address != "ada@example.com" {
+		t.Errorf("ada's next address: %v", got)
+	}
+}
+
+// The drop after a refusal is for the address the link was for: one asked
+// for since, with its link, stays.
+func TestConfirmEmailRefusalKeepsANewerAddress(t *testing.T) {
+	svc, pool, _ := emailService(t)
+	ctx, _ := signIn(t, svc, "ada", casePassword)
+	adaID := userIDOf(t, ctx, svc)
+	if _, err := requestEmail(ctx, svc, "newer@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	token := mintLink(t, pool, adaID, "newer@example.com", time.Now().Add(time.Hour))
+	if err := svc.DropTakenPendingEmail(context.Background(), adaID, "shared@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if got := myEmail(t, ctx, svc); got.PendingAddress != "newer@example.com" {
+		t.Errorf("after a drop for another address: %v", got)
+	}
+	if err := confirm(context.Background(), svc, token); err != nil {
+		t.Errorf("the newer link: %v", err)
 	}
 }
 
@@ -361,6 +417,15 @@ FOR EACH ROW WHEN (NEW.email IS NOT NULL) EXECUTE FUNCTION test_slow_confirm();`
 	}
 	if won != 1 || inUse != 1 {
 		t.Errorf("won %d, in use %d: %v", won, inUse, errs)
+	}
+	// The loser's address stops waiting, whichever check refused it.
+	var waiting int
+	if err := pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM users WHERE pending_email IS NOT NULL`).Scan(&waiting); err != nil {
+		t.Fatal(err)
+	}
+	if waiting != 0 {
+		t.Errorf("%d addresses still waiting", waiting)
 	}
 }
 

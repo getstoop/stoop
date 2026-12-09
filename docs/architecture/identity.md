@@ -286,6 +286,19 @@ at `/confirm-email` confirms on a button press, never on load, so a mail
 scanner that opens links confirms nothing. The credential sweep deletes
 tokens a day past expiry or use.
 
+**An address another account holds.** `ConfirmEmail` refuses it with
+`AlreadyExists`, "This address is already in use by another account.", and
+a `Stoop-Email: taken` header. The refusal also drops the account's
+pending address and its confirmation links, in a transaction of its own
+(the refused one rolled back) and only while that address is still the
+one waiting, so `GetMe` then reports nothing pending and every open email
+step goes back to its address form the next time it asks. No other refusal
+(a spent, expired or unknown link) changes anything. The page reads the
+header, never the sentence: Confirm stays disabled, and a signed-in person
+is offered Use a different address (`/` while held, which is the email
+step; otherwise the account page's Security section, where the address
+lives) and Log out; signed out, only Back to sign in.
+
 ## Passwords
 
 argon2id, via `alexedwards/argon2id`, with parameters that are

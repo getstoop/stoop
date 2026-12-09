@@ -13,3 +13,9 @@ func (s *Service) SessionFor(ctx context.Context, userID string) (string, error)
 	token, _, err := s.createSession(ctx, userID, "test")
 	return token, err
 }
+
+// DropTakenPendingEmail is what ConfirmEmail runs after refusing an
+// address another account holds.
+func (s *Service) DropTakenPendingEmail(ctx context.Context, userID, address string) error {
+	return s.dropTakenPendingEmail(ctx, userID, address)
+}
