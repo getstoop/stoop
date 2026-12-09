@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cancelEmail, requestEmail, resendEmail } from "./accountEmail";
+import { requestEmail, resendEmail } from "./accountEmail";
 import { authClient } from "./clients";
 import { sessionToken } from "./servers";
 
@@ -13,18 +13,16 @@ const PENDING = { address: "", pendingAddress: "ada@example.com" };
 const token = vi.mocked(sessionToken);
 const requestEmailChange = vi.fn();
 const resendEmailConfirmation = vi.fn();
-const cancelEmailChange = vi.fn();
 
 describe("account email calls", () => {
   beforeEach(() => {
     token.mockReset();
     token.mockResolvedValue("session");
-    for (const call of [requestEmailChange, resendEmailConfirmation, cancelEmailChange]) call.mockReset();
+    for (const call of [requestEmailChange, resendEmailConfirmation]) call.mockReset();
     vi.mocked(authClient).mockReset();
     vi.mocked(authClient).mockReturnValue({
       requestEmailChange,
       resendEmailConfirmation,
-      cancelEmailChange,
     } as never);
   });
 
@@ -35,11 +33,9 @@ describe("account email calls", () => {
     expect(requestEmailChange.mock.calls[0][0]).toEqual({ address: "ada@example.com" });
   });
 
-  it("resends and cancels", async () => {
+  it("resends", async () => {
     resendEmailConfirmation.mockResolvedValue({});
-    cancelEmailChange.mockResolvedValue({ email: { address: "", pendingAddress: "" } });
     expect(await resendEmail(SERVER)).toEqual({ state: "done", email: undefined });
-    expect(await cancelEmail(SERVER)).toEqual({ state: "done", email: { address: "", pendingAddress: "" } });
   });
 
   it("has ended with no session kept here, without asking the server", async () => {
@@ -56,9 +52,7 @@ describe("account email calls", () => {
   it("asks to confirm when the sign-in is too old", async () => {
     const old = new ConnectError("no", Code.FailedPrecondition, new Headers({ "Stoop-Confirm": "required" }));
     requestEmailChange.mockRejectedValue(old);
-    cancelEmailChange.mockRejectedValue(old);
     expect(await requestEmail(SERVER, "ada@example.com")).toEqual({ state: "confirm" });
-    expect(await cancelEmail(SERVER)).toEqual({ state: "confirm" });
   });
 
   it("says a refusal in the server's words", async () => {

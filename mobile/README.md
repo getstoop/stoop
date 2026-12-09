@@ -165,7 +165,13 @@ import a screen; the screens themselves live in `src/screens`, so
   terms gate's answer and puts the email step (`src/screens/EmailGate`)
   in place of the stack, in the terms gate's look: Send link, then
   "Check your email" with Resend and Use a different address
-  (`api/accountEmail.ts`), and Sign out of that server. Coming back to
+  (`api/accountEmail.ts`), and Sign out of that server. Resend says
+  "Sent."; the check button by the server's name asks at once and says
+  "Not confirmed yet." or that the server is out of reach, which the
+  quiet asking every few seconds on that face never does. Use a
+  different address only opens the field, as web's does: the link
+  already out stays good, and is asked after as before, until another
+  address is sent, and Cancel goes back to it. Coming back to
   the app asks GetMe again, so an address confirmed in the browser lets
   the person in. Any call refused with `Stoop-Email: required`
   (`api/emailHeld.ts`, on every signed-in client) asks again too, and
@@ -174,7 +180,17 @@ import a screen; the screens themselves live in `src/screens`, so
   the account let go (`src/realtime/socket.ts`). A
   sign-in older than 30 minutes can't change the address, and mobile
   has no confirm-in-place: the step then offers Sign in again, which
-  opens the server's sign-in; the new sign-in replaces the session.
+  opens the server's sign-in; the new sign-in replaces the session, and
+  the address typed before it is back in the field afterwards, over a
+  link still out too (Cancel goes back to it). It is kept in memory, by
+  server (`src/email/typedAddress.ts`), and read without being taken,
+  since the step can mount under the sign-in screen and again as that
+  screen closes. It is forgotten once the person edits the field or
+  taps Cancel, once a link is sent, when the session is found ended,
+  when the server is signed out of and when the step lets the account
+  go;
+  nothing is sent until Send link is tapped. Sign out asks first, as the
+  You tab's does (`src/servers/confirmSignOut.ts`).
   Unlike the terms gate, the step has a way to another server: with
   more than one saved, the tabs' server switcher row
   (`components/ServerChip.tsx`) is docked at its foot, under all three

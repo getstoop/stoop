@@ -38,10 +38,6 @@ export function resendEmail(server: SavedServer): Promise<EmailOutcome> {
   });
 }
 
-export function cancelEmail(server: SavedServer): Promise<EmailOutcome> {
-  return send(server, async (client) => (await client.cancelEmailChange({}, { timeoutMs: TIMEOUT_MS })).email);
-}
-
 async function send(
   server: SavedServer,
   call: (client: ReturnType<typeof authClient>) => Promise<MyEmail | undefined>,
@@ -53,10 +49,14 @@ async function send(
   } catch (err) {
     if (err instanceof ConnectError && err.code === Code.Unauthenticated) return { state: "ended" };
     if (needsConfirming(err)) return { state: "confirm" };
-    const message =
-      unreached(err) && !saidByServer(err) ? `Couldn't reach ${hostOf(server.origin)}. Try again.` : errorText(err);
+    const message = unreached(err) && !saidByServer(err) ? unreachedText(server) : errorText(err);
     return { state: "failed", message };
   }
+}
+
+// What the step says when the server gave no answer.
+export function unreachedText(server: { origin: string }): string {
+  return `Couldn't reach ${hostOf(server.origin)}. Try again.`;
 }
 
 // The server's own Unavailable, with its words (mail is down), rather

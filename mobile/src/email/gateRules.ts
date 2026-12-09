@@ -23,14 +23,14 @@ export function emailGateFor(asked: Asked): EmailGate {
   return heldGate(asked.email);
 }
 
-// The step for a held account with these addresses: after GetMe, Send
-// link or Use a different address.
+// The step for a held account with these addresses: after GetMe or Send
+// link.
 export function heldGate(email?: { pendingAddress: string }): EmailGate {
   return email?.pendingAddress ? { state: "sent", address: email.pendingAddress } : { state: "add" };
 }
 
-// The step after Send link, Resend or Use a different address, from the
-// addresses the server answered with; null to ask GetMe instead: the
+// The step after Send link, from the addresses the server answered
+// with; null to ask GetMe instead: the
 // server said nothing, or an address is confirmed (elsewhere, meanwhile),
 // which may have let the account go.
 export function gateAfterChange(email?: { address: string; pendingAddress: string }): EmailGate | null {
@@ -43,6 +43,21 @@ export function gateAfterChange(email?: { address: string; pendingAddress: strin
 export function gateAfterAsking(current: EmailGate, asked: Asked): EmailGate {
   if (asked.state === "failed" && emailGateShown(current)) return current;
   return emailGateFor(asked);
+}
+
+// What the check button's question found, for the line the step shows
+// under it:
+//   waiting    still held for the same link.
+//   unreached  the server gave no answer.
+//   moved      anything else, which the gate itself shows: let go, another
+//              address, signed out, or a newer answer than this one.
+export type Checked = "waiting" | "unreached" | "moved";
+
+export function checkedFor(before: EmailGate, asked: Asked, newest: boolean): Checked {
+  if (!newest) return "moved";
+  if (asked.state === "failed") return "unreached";
+  const after = emailGateFor(asked);
+  return before.state === "sent" && after.state === "sent" && after.address === before.address ? "waiting" : "moved";
 }
 
 // A waiting question only ever lifts or redraws the step: an answer that

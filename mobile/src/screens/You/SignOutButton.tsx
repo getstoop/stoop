@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text } from "react-native";
 import type { SavedServer } from "../../servers";
+import { confirmSignOut } from "../../servers/confirmSignOut";
 import { useLeaveServer } from "../../servers/useLeaveServer";
 import { type Theme, tokens, useTheme } from "../../theme";
 
@@ -21,18 +22,12 @@ export default function SignOutButton({ server }: { server: SavedServer }) {
     }
   };
 
-  const confirm = () =>
-    Alert.alert(`Sign out of ${server.name}?`, "You'll need to sign in again to come back to it on this phone.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: signOut },
-    ]);
-
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: leaving }}
       disabled={leaving}
-      onPress={confirm}
+      onPress={() => confirmSignOut(server, signOut)}
       style={({ pressed }) => [styles.button, pressed && styles.pressed, leaving && styles.leaving]}
     >
       <Text style={styles.label}>Sign out of {server.name}</Text>
