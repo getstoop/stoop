@@ -48,7 +48,7 @@ export function LoginProvidersForm() {
   const remove = async (row: ProviderRowState) => {
     const ok = await confirm({
       title: `Remove ${row.displayName || row.id}?`,
-      body: "Accounts that signed in with it keep working by password or another provider; their link to this one is dropped.",
+      body: "Accounts that signed in with it keep working by password or another provider; their link to this one is dropped. Accounts with no password and no other provider won't be able to sign in until an admin resets their password.",
       action: "Remove",
       danger: true,
     });
