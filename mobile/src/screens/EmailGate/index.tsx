@@ -1,9 +1,19 @@
 import type { MyEmail } from "@stoop/gen/stoop/auth/v1/auth_pb";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  BackHandler,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cancelEmail, type EmailOutcome, requestEmail, resendEmail } from "../../api/accountEmail";
+import { RetryIcon } from "../../components/Icons";
 import ServerTile from "../../components/ServerTile";
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
@@ -24,12 +34,16 @@ export default function EmailGate({
   server,
   gate,
   onEmail,
+  onCheck,
   onEnded,
 }: {
   server: SavedServer;
   gate: { state: "add" } | { state: "sent"; address: string };
   // The account's addresses changed; undefined when the server didn't say.
   onEmail: (email: MyEmail | undefined) => void;
+  // Asks the server now whether the address is confirmed; settles once it
+  // has answered, whatever it said.
+  onCheck: () => Promise<void>;
   // The sign-in turned out to be over: the server's screens say so.
   onEnded: () => void;
 }) {
@@ -46,6 +60,7 @@ export default function EmailGate({
   const [address, setAddress] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const here = useRef(true);
   useEffect(() => {
@@ -82,6 +97,15 @@ export default function EmailGate({
     setBusy(false);
     if (outcome.state === "confirm") return setConfirming(true);
     if (changed) onEmail(outcome.email);
+  };
+
+  // The step asks by itself every few seconds (EmailGated); this is for
+  // the person who has just confirmed elsewhere and would rather not wait.
+  const check = async () => {
+    if (checking) return;
+    setChecking(true);
+    await onCheck();
+    if (here.current) setChecking(false);
   };
 
   const send = () => {
@@ -132,6 +156,24 @@ export default function EmailGate({
           <Text style={styles.serverName} maxFontSizeMultiplier={FRAME_SCALE} numberOfLines={1}>
             {server.name}
           </Text>
+          {step === "sent" && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Check again"
+              accessibilityState={{ disabled: busy, busy: checking }}
+              disabled={busy || checking}
+              onPress={check}
+              hitSlop={CHECK_SLOP}
+              testID="email-gate-check"
+              style={({ pressed }) => [styles.check, pressed && styles.checkPressed]}
+            >
+              {checking ? (
+                <ActivityIndicator size="small" color={theme.textMuted} />
+              ) : (
+                <RetryIcon color={theme.textMuted} size={CHECK_ICON} />
+              )}
+            </Pressable>
+          )}
         </View>
         <View style={styles.headings}>
           <Text style={styles.heading} maxFontSizeMultiplier={FRAME_SCALE} accessibilityRole="header">
@@ -202,6 +244,11 @@ export default function EmailGate({
 
 const PADDING = 16;
 
+// The check button: a 20pt mark in a 28pt box, reaching 44pt with its slop.
+const CHECK_ICON = 20;
+const CHECK_BOX = 28;
+const CHECK_SLOP = (44 - CHECK_BOX) / 2;
+
 // As the terms gate: the frame stops growing here at the largest text sizes.
 const FRAME_SCALE = 1.5;
 
@@ -228,13 +275,22 @@ function makeStyles(theme: Theme) {
       gap: 8,
     },
     serverName: {
-      flexShrink: 1,
+      flex: 1,
       color: theme.textMuted,
       fontSize: tokens.textBody,
       fontWeight: "600",
     },
     headings: {
       gap: 6,
+    },
+    check: {
+      width: CHECK_BOX,
+      height: CHECK_BOX,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    checkPressed: {
+      opacity: 0.5,
     },
     heading: {
       color: theme.text,

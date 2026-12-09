@@ -171,6 +171,7 @@ export default function EmailGated({
           if (next) show(next, nextQuestion());
           else ask("changed");
         }}
+        onCheck={() => ask("changed")}
         onEnded={() => show({ state: "unchecked" }, nextQuestion())}
       />
     );
