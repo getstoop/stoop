@@ -295,7 +295,7 @@ wrong.
 needs a recent sign-in**: setting or changing the password, changing or
 removing the email address, deleting the account, linking or unlinking a
 login provider, and making a personal token. Recent is a session under
-five minutes old (`requireRecentSignIn`, `recentSignIn` in
+30 minutes old (`requireRecentSignIn`, `recentSignIn` in
 `internal/auth/reauth.go`); an older one is refused with "sign in again
 first". No form asks for the current password: one rule covers accounts
 with a password and those without. Only a session counts: a token is
@@ -305,7 +305,7 @@ never a sign-in, however new.
 account, for ninety minutes** (`firstSessionRecent`). First-run setup
 signs the new admin in and then asks for things that take a while to
 find, the mail server's details above all; being sent away to confirm
-five minutes in would lose what they had typed. The first account is
+part-way through would lose what they had typed. The first account is
 created with `users.first_session_pending` set; the first session made
 for it, by a password sign-in or a provider's, takes the mark and gets
 `credentials.recent_until` (both in the one `CreateSession` statement, so

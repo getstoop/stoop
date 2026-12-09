@@ -25,12 +25,12 @@ import (
 
 // recentSignIn is how old a session may be and still count as the person
 // being here, long enough to sign in again and come back to press Save.
-const recentSignIn = 5 * time.Minute
+const recentSignIn = 30 * time.Minute
 
 // firstSessionRecent is how long the first session of the server's first
 // account counts as a recent sign-in instead. First-run setup signs the
 // admin in when the account is made and then asks for things that take
-// longer than five minutes to find (the mail server's details, say);
+// longer than thirty minutes to find (the mail server's details, say);
 // refusing the save would send them away to confirm it's them and lose
 // what they typed. Only that one session gets it (CreateSession), only if
 // it is made within the same time of the account, and it ends with the

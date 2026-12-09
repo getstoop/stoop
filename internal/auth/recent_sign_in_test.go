@@ -18,14 +18,14 @@ import (
 	"github.com/getstoop/stoop/internal/dbgen"
 )
 
-// ageSession backdates the caller's session past the five minutes a
+// ageSession backdates the caller's session past the 30 minutes a
 // sign-in counts as recent, and past the first session's longer window
 // if it has one (first_session_test.go).
 func ageSession(t *testing.T, pool *pgxpool.Pool, ctx context.Context) {
 	t.Helper()
 	id, _ := authctx.From(ctx)
 	if _, err := pool.Exec(context.Background(),
-		`UPDATE credentials SET created_at = now() - interval '6 minutes', recent_until = NULL WHERE id = $1`, id.Credential.ID); err != nil {
+		`UPDATE credentials SET created_at = now() - interval '31 minutes', recent_until = NULL WHERE id = $1`, id.Credential.ID); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -89,7 +89,7 @@ func TestSensitiveChangesNeedRecentSignIn(t *testing.T) {
 				ageSession(t, pool, stale)
 				err := change.do(stale, svc)
 				if codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "sign in again first") {
-					t.Fatalf("session older than five minutes: want failed_precondition asking to sign in again, got %v", err)
+					t.Fatalf("session older than 30 minutes: want failed_precondition asking to sign in again, got %v", err)
 				}
 
 				fresh := account.make(t, svc, pool, "fresh")
@@ -145,7 +145,7 @@ func TestCreatingATokenNeedsRecentSignIn(t *testing.T) {
 	stale, _ := signIn(t, svc, "ada", casePassword)
 	ageSession(t, pool, stale)
 	if err := create(stale); codeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("session older than five minutes: want failed_precondition, got %v", err)
+		t.Fatalf("session older than 30 minutes: want failed_precondition, got %v", err)
 	}
 	fresh, _ := signIn(t, svc, "ada", casePassword)
 	if err := create(fresh); err != nil {
@@ -301,5 +301,20 @@ func TestReauthenticateSharesTheLockout(t *testing.T) {
 	_, err := svc.Login(context.Background(), connect.NewRequest(&authv1.LoginRequest{Username: "ada", Password: casePassword}))
 	if codeOf(err) != connect.CodeResourceExhausted {
 		t.Fatalf("the login form should share the lockout, got %v", err)
+	}
+}
+
+// A sign-in still counts as recent near the end of the window, not only
+// in its first moments.
+func TestASignInIsRecentForMostOfThirtyMinutes(t *testing.T) {
+	svc, pool, _ := emailService(t)
+	ctx, _ := signIn(t, svc, "owner", casePassword)
+	id, _ := authctx.From(ctx)
+	if _, err := pool.Exec(context.Background(),
+		`UPDATE credentials SET created_at = now() - interval '29 minutes' WHERE id = $1`, id.Credential.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ChangePassword(ctx, connect.NewRequest(&authv1.ChangePasswordRequest{NewPassword: "a brand new password"})); err != nil {
+		t.Fatalf("session 29 minutes old: %v", err)
 	}
 }

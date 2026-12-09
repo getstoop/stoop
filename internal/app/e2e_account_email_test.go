@@ -155,7 +155,7 @@ func TestE2EAccountEmailOldSignInCostsNothing(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	age("6 minutes")
+	age("31 minutes")
 	for range 4 {
 		got := instance.rpc(ada, accountAuth+"RequestEmailChange", map[string]any{"address": "ada@example.com"}).
 			expect(t, "failed_precondition", "sign in again first")

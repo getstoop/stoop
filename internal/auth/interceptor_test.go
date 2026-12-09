@@ -150,13 +150,13 @@ func TestInterceptorNeedsARecentSignIn(t *testing.T) {
 
 	// recent_until too: the rig's account is the first, whose first session
 	// counts as recent for longer (first_session_test.go).
-	if _, err := pool.Exec(ctx, `UPDATE credentials SET created_at = now() - interval '6 minutes', recent_until = NULL WHERE kind = 'session'`); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE credentials SET created_at = now() - interval '31 minutes', recent_until = NULL WHERE kind = 'session'`); err != nil {
 		t.Fatal(err)
 	}
 	_, err := client.GetMe(ctx, withToken(connect.NewRequest(&authv1.GetMeRequest{}), token))
 	var cerr *connect.Error
 	if !errors.As(err, &cerr) || cerr.Code() != connect.CodeFailedPrecondition {
-		t.Fatalf("session older than five minutes: want failed_precondition, got %v", err)
+		t.Fatalf("session older than 30 minutes: want failed_precondition, got %v", err)
 	}
 	if cerr.Meta().Get("Stoop-Confirm") != "required" {
 		t.Errorf("the refusal isn't marked for Confirm it's you: %v", cerr.Meta())

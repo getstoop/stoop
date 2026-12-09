@@ -6,7 +6,7 @@ import (
 )
 
 // What hands out lasting access from Server admin needs a recent sign-in
-// (identity.md → Confirm it's you): an admin session older than five
+// (identity.md → Confirm it's you): an admin session older than 30
 // minutes, stolen or not, is refused before the handler runs, with the
 // marker the web app offers "Confirm it's you" from.
 func TestE2EAdminActionsNeedARecentSignIn(t *testing.T) {
@@ -16,7 +16,7 @@ func TestE2EAdminActionsNeedARecentSignIn(t *testing.T) {
 	// recent_until too: the first account's first session counts as recent
 	// for longer (first-run setup), and this is about every other one.
 	if _, err := pool.Exec(context.Background(),
-		`UPDATE credentials SET created_at = now() - interval '6 minutes', recent_until = NULL WHERE kind = 'session'`); err != nil {
+		`UPDATE credentials SET created_at = now() - interval '31 minutes', recent_until = NULL WHERE kind = 'session'`); err != nil {
 		t.Fatal(err)
 	}
 

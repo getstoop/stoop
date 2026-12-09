@@ -11,7 +11,7 @@ const signedIn = 1_000_000_000;
 const minutes = (n: number) => n * 60 * 1000;
 
 describe("recentSignInEnds", () => {
-  it("is five minutes after the sign-in", () => {
+  it("is the usual window after the sign-in", () => {
     const session = create(SessionSchema, {
       createdAt: timestampFromMs(signedIn),
     });
@@ -26,7 +26,7 @@ describe("recentSignInEnds", () => {
     expect(recentSignInEnds(session)).toBe(signedIn + minutes(90));
   });
 
-  it("is never sooner than five minutes after the sign-in", () => {
+  it("is never sooner than the usual window after the sign-in", () => {
     const session = create(SessionSchema, {
       createdAt: timestampFromMs(signedIn),
       recentUntil: timestampFromMs(signedIn + minutes(1)),

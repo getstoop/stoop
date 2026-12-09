@@ -8,7 +8,7 @@ import { useSessions } from "./queries";
 // its session is stolen need one, and confirming it's you (/confirm) is
 // how to get one without signing out. The server is the judge; this only
 // decides what the page offers.
-export const RECENT_SIGN_IN_MS = 5 * 60 * 1000;
+export const RECENT_SIGN_IN_MS = 30 * 60 * 1000;
 
 // When a session stops counting as a recent sign-in, in milliseconds; 0
 // without one. The first session of the server's first account counts for
