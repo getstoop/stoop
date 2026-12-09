@@ -79,6 +79,14 @@ export function ConfirmEmailPage() {
                 {busy ? "Confirming…" : "Confirm"}
               </button>
             )}
+            {/* Both ways out, whoever is looking: a refused link (the
+                address taken, the link spent) leaves nothing else here. */}
+            <Link className="link front-door-aside-link" to="/login">
+              Back to sign in
+            </Link>
+            <Link className="link front-door-aside-link" to="/">
+              Open Stoop
+            </Link>
           </>
         )}
       </div>
