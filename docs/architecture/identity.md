@@ -241,7 +241,11 @@ The result is `Identity.Held`:
   still apply. A procedure added later is refused until marked; a test
   walks the table.
 - **`GetMe`** answers `email_required: true`; a client shows its email
-  step on that field alone.
+  step on that field alone, and asks again to learn the hold is off. The
+  web step (`web/src/components/EmailGate`) asks when its tab is come
+  back to and, while "Check your email" shows in a visible tab, every
+  5 seconds, since the link may be opened on another device. A check
+  that fails leaves the step up; only `Unauthenticated` goes to sign in.
 - **The socket and file routes** (`VerifyRequest`) refuse a held caller
   with `403` and the same header; a download falls back to what a
   signed-out caller gets (the server and invite icons). An open socket
