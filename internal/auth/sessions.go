@@ -57,7 +57,10 @@ func (s *Service) Login(ctx context.Context, req *connect.Request[authv1.LoginRe
 		return nil, errLockedOut(wait)
 	}
 
-	user, err := s.q.GetUserByUsername(ctx, req.Msg.Username)
+	// Looked up as normalized too: Register trims the handle, so a stray
+	// space typed at sign-up made the account and then failed to sign in
+	// to it.
+	user, err := s.q.GetUserByUsername(ctx, handle)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("look up user: %w", err)
 	}
