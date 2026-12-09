@@ -103,25 +103,26 @@ const createSession = `-- name: CreateSession :one
 
 WITH first AS (
   UPDATE users SET first_session_pending = false
-  WHERE users.id = $6::uuid AND first_session_pending AND kind = 'person'
-  RETURNING id
+  WHERE users.id = $7::uuid AND first_session_pending AND kind = 'person'
+  RETURNING created_at
 )
 INSERT INTO credentials (id, holder_id, kind, token_hash, expires_at, user_agent, recent_until)
 SELECT $1::uuid, u.id, 'session', $2::bytea, $3::timestamptz,
        $4::text,
-       CASE WHEN EXISTS (SELECT 1 FROM first) THEN $5::timestamptz END
+       CASE WHEN EXISTS (SELECT 1 FROM first WHERE first.created_at > $5::timestamptz) THEN $6::timestamptz END
 FROM users u
-WHERE u.id = $6::uuid AND u.kind = 'person'
+WHERE u.id = $7::uuid AND u.kind = 'person'
 RETURNING id
 `
 
 type CreateSessionParams struct {
-	ID               string
-	TokenHash        []byte
-	ExpiresAt        time.Time
-	UserAgent        string
-	FirstRecentUntil time.Time
-	HolderID         string
+	ID                string
+	TokenHash         []byte
+	ExpiresAt         time.Time
+	UserAgent         string
+	FirstAccountAfter time.Time
+	FirstRecentUntil  time.Time
+	HolderID          string
 }
 
 // Credentials. Owned by the auth module.
@@ -135,13 +136,16 @@ type CreateSessionParams struct {
 // The first account's first session takes the holder's
 // first_session_pending mark and is stamped with first_recent_until; no
 // other session is stamped. The mark is taken under the row's lock, so of
-// two sign-ins at once only one gets the stamp.
+// two sign-ins at once only one gets the stamp. An account made before
+// first_account_after gives up its mark for nothing: a first sign-in that
+// comes long after the account is not first-run setup.
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (string, error) {
 	row := q.db.QueryRow(ctx, createSession,
 		arg.ID,
 		arg.TokenHash,
 		arg.ExpiresAt,
 		arg.UserAgent,
+		arg.FirstAccountAfter,
 		arg.FirstRecentUntil,
 		arg.HolderID,
 	)

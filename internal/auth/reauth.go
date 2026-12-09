@@ -32,8 +32,9 @@ const recentSignIn = 5 * time.Minute
 // admin in when the account is made and then asks for things that take
 // longer than five minutes to find (the mail server's details, say);
 // refusing the save would send them away to confirm it's them and lose
-// what they typed. No one else can hold a session yet at that point. Only
-// that one session gets it (CreateSession), and it ends with the session.
+// what they typed. Only that one session gets it (CreateSession), only if
+// it is made within the same time of the account, and it ends with the
+// session.
 const firstSessionRecent = 90 * time.Minute
 
 // confirmPath is the client route that asks the person to confirm it's

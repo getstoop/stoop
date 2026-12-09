@@ -10,17 +10,19 @@
 -- The first account's first session takes the holder's
 -- first_session_pending mark and is stamped with first_recent_until; no
 -- other session is stamped. The mark is taken under the row's lock, so of
--- two sign-ins at once only one gets the stamp.
+-- two sign-ins at once only one gets the stamp. An account made before
+-- first_account_after gives up its mark for nothing: a first sign-in that
+-- comes long after the account is not first-run setup.
 -- name: CreateSession :one
 WITH first AS (
   UPDATE users SET first_session_pending = false
   WHERE users.id = sqlc.arg(holder_id)::uuid AND first_session_pending AND kind = 'person'
-  RETURNING id
+  RETURNING created_at
 )
 INSERT INTO credentials (id, holder_id, kind, token_hash, expires_at, user_agent, recent_until)
 SELECT sqlc.arg(id)::uuid, u.id, 'session', sqlc.arg(token_hash)::bytea, sqlc.arg(expires_at)::timestamptz,
        sqlc.arg(user_agent)::text,
-       CASE WHEN EXISTS (SELECT 1 FROM first) THEN sqlc.arg(first_recent_until)::timestamptz END
+       CASE WHEN EXISTS (SELECT 1 FROM first WHERE first.created_at > sqlc.arg(first_account_after)::timestamptz) THEN sqlc.arg(first_recent_until)::timestamptz END
 FROM users u
 WHERE u.id = sqlc.arg(holder_id)::uuid AND u.kind = 'person'
 RETURNING id;

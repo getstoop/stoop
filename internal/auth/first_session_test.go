@@ -134,6 +134,32 @@ func TestOnlyTheFirstSessionGetsTheLongerWindow(t *testing.T) {
 	}
 }
 
+// The first account made, its first sign-in long after (a closed tab, an
+// account made by a script): that is not first-run setup, and a later
+// sign-in doesn't get the window either.
+func TestALateFirstSignInGetsNoLongerWindow(t *testing.T) {
+	pool := dbtest.New(t)
+	svc := auth.New(pool, auth.Options{Argon2Params: testArgon2})
+	ctx := context.Background()
+	if _, err := svc.Register(ctx, connect.NewRequest(&authv1.RegisterRequest{Username: "owner", Password: casePassword})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET created_at = created_at - interval '91 minutes'`); err != nil {
+		t.Fatal(err)
+	}
+	_, late := signIn(t, svc, "owner", casePassword)
+	_, next := signIn(t, svc, "owner", casePassword)
+	for name, token := range map[string]string{"the late first session": late, "the one after it": next} {
+		if longerWindow(t, svc, token) {
+			t.Errorf("%s is listed with the longer window", name)
+		}
+	}
+	timePasses(t, pool, "6 minutes")
+	if countsAsRecent(t, svc, late) {
+		t.Error("the late first session counts as a recent sign-in six minutes in")
+	}
+}
+
 // The same person in a second browser while the first session lives.
 func TestASecondBrowserGetsNoLongerWindow(t *testing.T) {
 	pool := dbtest.New(t)
