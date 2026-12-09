@@ -178,6 +178,12 @@ func TestEmailRequestsAreLimited(t *testing.T) {
 	if !errors.As(err, &cerr) || cerr.Code() != connect.CodeResourceExhausted || cerr.Meta().Get("Retry-After") == "" {
 		t.Fatalf("4th: want resource_exhausted with Retry-After, got %v", err)
 	}
+	if got, want := cerr.Message(), "Too many confirmation emails. Try again in 20 minutes."; got != want {
+		t.Errorf("4th says %q, want %q", got, want)
+	}
+	if got := cerr.Meta().Get("Retry-After"); got != "1200" {
+		t.Errorf("Retry-After %q, want 1200", got)
+	}
 	if _, err := requestEmail(ctx, svc, "casey@example.net"); codeOf(err) != connect.CodeResourceExhausted {
 		t.Errorf("request after the limit: %v", err)
 	}

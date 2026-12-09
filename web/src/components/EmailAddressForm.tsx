@@ -1,3 +1,4 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import { type FormEvent, useState } from "react";
 import { needsConfirming } from "../api/askToConfirm";
 import { authClient, confirmInPlace } from "../api/clients";
@@ -40,6 +41,11 @@ export function EmailAddressForm({
       setBusy(false);
       if (onNeedsConfirm && needsConfirming(err)) {
         onNeedsConfirm();
+        return;
+      }
+      // The limit on confirmation emails is not about the address.
+      if (err instanceof ConnectError && err.code === Code.ResourceExhausted) {
+        form.failForm(err);
         return;
       }
       form.fail(err);

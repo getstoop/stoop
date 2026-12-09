@@ -87,7 +87,8 @@ func (s *Service) allowEmailSend(ctx context.Context, userID string) error {
 		return connect.NewError(connect.CodeUnavailable, errors.New("Email is unavailable right now. Try again in a moment."))
 	}
 	if !allowed {
-		err := connect.NewError(connect.CodeResourceExhausted, errors.New("Too many confirmation emails. Try again later."))
+		err := connect.NewError(connect.CodeResourceExhausted,
+			fmt.Errorf("Too many confirmation emails. Try again in %d minutes.", int(emailThrottleRetryAfter.Minutes())))
 		err.Meta().Set("Retry-After", strconv.Itoa(int(emailThrottleRetryAfter.Seconds())))
 		return err
 	}
