@@ -144,7 +144,7 @@ export default function EmailGate({
     <View
       style={[
         styles.screen,
-        { paddingTop: insets.top + PADDING, paddingBottom: docked ? 0 : Math.max(keyboard || insets.bottom, PADDING) },
+        { paddingTop: insets.top + PADDING - CHECK_REACH, paddingBottom: docked ? 0 : Math.max(keyboard || insets.bottom, PADDING) },
       ]}
     >
       <ScrollView
@@ -160,10 +160,9 @@ export default function EmailGate({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Check again"
-              accessibilityState={{ disabled: busy, busy: checking }}
-              disabled={busy || checking}
+              accessibilityState={{ busy: checking }}
+              disabled={busy}
               onPress={check}
-              hitSlop={CHECK_SLOP}
               testID="email-gate-check"
               style={({ pressed }) => [styles.check, pressed && styles.checkPressed]}
             >
@@ -244,10 +243,13 @@ export default function EmailGate({
 
 const PADDING = 16;
 
-// The check button: a 20pt mark in a 28pt box, reaching 44pt with its slop.
+// The check button: a 20pt mark in a 44pt box. The server's row is as
+// tall, so the whole box takes touches, and both reach CHECK_REACH past
+// the 28pt tile each way without moving anything: the row by a negative
+// margin, into padding the scrolling content keeps for it at the top.
 const CHECK_ICON = 20;
-const CHECK_BOX = 28;
-const CHECK_SLOP = (44 - CHECK_BOX) / 2;
+const CHECK_BOX = 44;
+const CHECK_REACH = (CHECK_BOX - 28) / 2;
 
 // As the terms gate: the frame stops growing here at the largest text sizes.
 const FRAME_SCALE = 1.5;
@@ -260,6 +262,7 @@ function makeStyles(theme: Theme) {
     },
     content: {
       gap: 16,
+      paddingTop: CHECK_REACH,
       paddingHorizontal: 24,
     },
     contentOverChip: {
@@ -273,6 +276,8 @@ function makeStyles(theme: Theme) {
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
+      minHeight: CHECK_BOX,
+      marginVertical: -CHECK_REACH,
     },
     serverName: {
       flex: 1,
@@ -286,6 +291,8 @@ function makeStyles(theme: Theme) {
     check: {
       width: CHECK_BOX,
       height: CHECK_BOX,
+      // The mark's right edge on the content's.
+      marginRight: -(CHECK_BOX - CHECK_ICON) / 2,
       alignItems: "center",
       justifyContent: "center",
     },
