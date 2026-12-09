@@ -195,7 +195,9 @@ export function startRealtime(queryClient: QueryClient): () => void {
       if (e.code === CLOSE_EMAIL_REQUIRED || firstFailedDial) {
         void queryClient.invalidateQueries(
           { queryKey: ["me"] },
-          { cancelRefetch: false },
+          // Restarted, not joined: a GetMe already on its way may predate
+          // the hold, and nothing else may ask again on an idle tab.
+          { cancelRefetch: true },
         );
       }
       retry();

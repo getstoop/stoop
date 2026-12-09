@@ -318,9 +318,15 @@ describe("a closed socket", () => {
     }
     stop();
     vi.useRealTimers();
-    return invalidate.mock.calls.filter(
+    const asks = invalidate.mock.calls.filter(
       ([filters]) => filters?.queryKey?.[0] === "me",
-    ).length;
+    );
+    // Each ask restarts a GetMe already on its way, which may predate
+    // the hold.
+    for (const [, options] of asks) {
+      expect(options).toEqual({ cancelRefetch: true });
+    }
+    return asks.length;
   };
 
   it("asks who we are again when held at the email step", () => {
