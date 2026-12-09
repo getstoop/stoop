@@ -723,5 +723,11 @@ with a bounded working set is both simpler and fast enough.
 `STOOP_TEST_DATABASE_URL` is set, and the tests skip otherwise — so `go
 test ./...` works on a clean checkout with no services running, and the
 same command exercises the real schema in CI where Postgres is available.
-Migrations run against each fresh database, which means every test run is
-also a migration test.
+The migrations run once, into a template database named after a digest of
+the migration files, and each test gets a copy of it, because copying is
+far quicker than migrating. A run whose migrations match an existing
+template reuses it; a new or edited migration changes the digest, so that
+run builds a template of its own, which means every such run is still a
+migration test. Templates are left behind on a long-lived Postgres
+(`stoop_test_template_*`) and can be dropped by hand. A test that needs an
+empty database, to migrate it itself, asks for one with `dbtest.NewURL`.

@@ -1,6 +1,8 @@
 package db
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io/fs"
 	"sort"
@@ -55,3 +57,24 @@ func Newest() (int64, error) {
 // of it. Expand-only releases leave both alone.
 // See docs/architecture/data.md → Upgrades and rollback.
 const Floor int64 = 70
+
+// MigrationsDigest is a hash of every embedded migration's name and
+// contents: two binaries with the same digest build the same schema.
+// dbtest names its template database after it.
+func MigrationsDigest() (string, error) {
+	entries, err := fs.ReadDir(migrationsFS, "migrations")
+	if err != nil {
+		return "", fmt.Errorf("read embedded migrations: %w", err)
+	}
+	sum := sha256.New()
+	for _, e := range entries {
+		body, err := fs.ReadFile(migrationsFS, "migrations/"+e.Name())
+		if err != nil {
+			return "", fmt.Errorf("read embedded migration %s: %w", e.Name(), err)
+		}
+		// Lengths keep one file's end from running into the next one's name.
+		sum.Write(fmt.Appendf(nil, "%d:%s:%d:", len(e.Name()), e.Name(), len(body)))
+		sum.Write(body)
+	}
+	return hex.EncodeToString(sum.Sum(nil)), nil
+}
