@@ -20,6 +20,7 @@ import {
   retryGap,
   type Trigger,
   shouldAsk,
+  WAITING_GAP_MS,
 } from "./gateRules";
 
 // Inside the terms gate (src/terms/TermsGated.tsx), around a server's
@@ -80,7 +81,7 @@ export default function EmailGated({
       out.current -= 1;
       if (!here.current) return;
       const newest = show(gateAfterAsking(gateNow.current, answer), at);
-      const gap = retryGap(gateNow.current, answer, newest, tries);
+      const gap = retryGap(trigger, gateNow.current, answer, newest, tries);
       if (gap === null) return;
       clearTimeout(retry.current);
       retry.current = setTimeout(() => askLater.current("retry", tries + 1), gap);
@@ -120,6 +121,32 @@ export default function EmailGated({
     });
     return () => sub.remove();
   }, [ask]);
+
+  // On the sent step with the app open, the link may be opened on another
+  // device: nothing above would notice, and a held account's socket is
+  // stopped, so ask every so often.
+  const waiting = gate.state === "sent";
+  useEffect(() => {
+    if (!waiting) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const stop = () => {
+      clearInterval(timer);
+      timer = undefined;
+    };
+    const start = () => {
+      stop();
+      timer = setInterval(() => ask("waiting"), WAITING_GAP_MS);
+    };
+    if (AppState.currentState === "active") start();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") start();
+      else stop();
+    });
+    return () => {
+      sub.remove();
+      stop();
+    };
+  }, [waiting, ask]);
 
   useServerEvents(server.id, (event) => {
     if (event.payload.case === "ready") ask("ready");

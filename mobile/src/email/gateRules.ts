@@ -71,7 +71,9 @@ export function answerWins(shownAt: number, at: number): boolean {
 //   ready       the socket is in again.
 //   changed     an address changed and the server didn't say to what.
 //   retry       a question asked with the step up couldn't reach the server.
-export type Trigger = "mount" | "refusal" | "foreground" | "ready" | "changed" | "retry";
+//   waiting     the app is open on the sent step (the link may be opened
+//               on another device, which nothing else here would notice).
+export type Trigger = "mount" | "refusal" | "foreground" | "ready" | "changed" | "retry" | "waiting";
 
 // Whether to ask, given the gate and how many questions are out. One out
 // already answers for a refusal or a Ready. A change always asks, and so
@@ -90,8 +92,13 @@ export function shouldAsk(trigger: Trigger, gate: EmailGate, out: number): boole
       return gate.state === "unchecked";
     case "retry":
       return emailGateShown(gate);
+    case "waiting":
+      return gate.state === "sent";
   }
 }
+
+// How often the sent step asks while the app is open on it.
+export const WAITING_GAP_MS = 5000;
 
 // The waits before asking again when a question asked with the step up
 // couldn't reach the server (the network still waking on coming back):
@@ -101,8 +108,16 @@ const RETRY_GAPS_MS = [1000, 3000, 8000];
 
 // The wait before the next try, or null for none. `tries` is how many
 // retries came before this answer; `newest` whether the answer is the
-// one the gate now shows.
-export function retryGap(gate: EmailGate, asked: Asked, newest: boolean, tries: number): number | null {
+// one the gate now shows. A waiting question starts no retries: the next
+// one is its retry.
+export function retryGap(
+  trigger: Trigger,
+  gate: EmailGate,
+  asked: Asked,
+  newest: boolean,
+  tries: number,
+): number | null {
+  if (trigger === "waiting") return null;
   if (!newest || asked.state !== "failed" || !emailGateShown(gate)) return null;
   return RETRY_GAPS_MS[tries] ?? null;
 }

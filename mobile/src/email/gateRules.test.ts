@@ -186,18 +186,26 @@ describe("retryGap", () => {
   const failed = { state: "failed" as const };
 
   it("tries a few more times, further apart, when the server can't be reached with the step up", () => {
-    expect(retryGap(add, failed, true, 0)).toBe(1000);
-    expect(retryGap(add, failed, true, 1)).toBe(3000);
-    expect(retryGap(add, failed, true, 2)).toBe(8000);
-    expect(retryGap(add, failed, true, 3)).toBeNull();
+    expect(retryGap("foreground", add, failed, true, 0)).toBe(1000);
+    expect(retryGap("foreground", add, failed, true, 1)).toBe(3000);
+    expect(retryGap("foreground", add, failed, true, 2)).toBe(8000);
+    expect(retryGap("foreground", add, failed, true, 3)).toBeNull();
   });
 
   it("doesn't retry an answer, an older question's failure or a failure with no step up", () => {
-    expect(retryGap(add, ready(true), true, 0)).toBeNull();
-    expect(retryGap({ state: "open" }, ready(false), true, 0)).toBeNull();
-    expect(retryGap(add, failed, false, 0)).toBeNull();
-    expect(retryGap({ state: "unchecked" }, failed, true, 0)).toBeNull();
-    expect(retryGap(add, { state: "ended" }, true, 0)).toBeNull();
+    expect(retryGap("foreground", add, ready(true), true, 0)).toBeNull();
+    expect(retryGap("retry", { state: "open" }, ready(false), true, 0)).toBeNull();
+    expect(retryGap("foreground", add, failed, false, 0)).toBeNull();
+    expect(retryGap("retry", { state: "unchecked" }, failed, true, 0)).toBeNull();
+    expect(retryGap("foreground", add, { state: "ended" }, true, 0)).toBeNull();
+  });
+
+  // Asked every few seconds already: a chain of retries behind each
+  // failure would pile up while the server is out of reach.
+  it("starts no retries behind a waiting question", () => {
+    const sent = { state: "sent" as const, address: "a@b.c" };
+    expect(retryGap("waiting", sent, failed, true, 0)).toBeNull();
+    expect(retryGap("foreground", sent, failed, true, 0)).toBe(1000);
   });
 });
 
@@ -206,6 +214,29 @@ describe("shouldAsk on a retry", () => {
     expect(shouldAsk("retry", { state: "add" }, 0)).toBe(true);
     expect(shouldAsk("retry", { state: "add" }, 1)).toBe(false);
     expect(shouldAsk("retry", { state: "open" }, 0)).toBe(false);
+  });
+});
+
+describe("shouldAsk while waiting", () => {
+  const sent = { state: "sent" as const, address: "a@b.c" };
+
+  it("asks only on the sent step", () => {
+    expect(shouldAsk("waiting", sent, 0)).toBe(true);
+    expect(shouldAsk("waiting", { state: "add" }, 0)).toBe(false);
+    expect(shouldAsk("waiting", { state: "open" }, 0)).toBe(false);
+    expect(shouldAsk("waiting", { state: "unchecked" }, 0)).toBe(false);
+    expect(shouldAsk("waiting", { state: "loading" }, 0)).toBe(false);
+  });
+
+  it("lets a question already out answer for it", () => {
+    expect(shouldAsk("waiting", sent, 1)).toBe(false);
+  });
+
+  // The link opened on another device: the next question finds the
+  // account let go. Out of reach, the step stays as it is.
+  it("lifts the step once the address is confirmed, and keeps it when the server can't be reached", () => {
+    expect(gateAfterAsking(sent, ready(false))).toEqual({ state: "open" });
+    expect(gateAfterAsking(sent, { state: "failed" })).toEqual(sent);
   });
 });
 
