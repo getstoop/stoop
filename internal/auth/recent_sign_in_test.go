@@ -302,3 +302,18 @@ func TestReauthenticateSharesTheLockout(t *testing.T) {
 		t.Fatalf("the login form should share the lockout, got %v", err)
 	}
 }
+
+// A sign-in still counts as recent near the end of the window, not only
+// in its first moments.
+func TestASignInIsRecentForMostOfThirtyMinutes(t *testing.T) {
+	svc, pool, _ := emailService(t)
+	ctx, _ := signIn(t, svc, "owner", casePassword)
+	id, _ := authctx.From(ctx)
+	if _, err := pool.Exec(context.Background(),
+		`UPDATE credentials SET created_at = now() - interval '29 minutes' WHERE id = $1`, id.Credential.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ChangePassword(ctx, connect.NewRequest(&authv1.ChangePasswordRequest{NewPassword: "a brand new password"})); err != nil {
+		t.Fatalf("session 29 minutes old: %v", err)
+	}
+}
