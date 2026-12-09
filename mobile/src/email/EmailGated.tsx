@@ -17,6 +17,7 @@ import {
   hasPassed,
   heldGate,
   markPassed,
+  retryGap,
   type Trigger,
   shouldAsk,
 } from "./gateRules";
@@ -50,8 +51,8 @@ export default function EmailGated({
   // the session as passed when it is.
   const shownAt = useRef(0);
   const show = useCallback(
-    (next: Gate, at: number) => {
-      if (!answerWins(shownAt.current, at)) return;
+    (next: Gate, at: number): boolean => {
+      if (!answerWins(shownAt.current, at)) return false;
       shownAt.current = at;
       if (next.state === "open") {
         markPassed(session);
@@ -60,6 +61,7 @@ export default function EmailGated({
       }
       gateNow.current = next;
       showGate(next);
+      return true;
     },
     [session, origin],
   );
@@ -68,17 +70,25 @@ export default function EmailGated({
   asked.current = server;
   const here = useRef(true);
   const out = useRef(0);
+  const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const ask = useCallback(
-    async (trigger: Trigger) => {
+    async (trigger: Trigger, tries = 0) => {
       if (!shouldAsk(trigger, gateNow.current, out.current)) return;
       const at = nextQuestion();
       out.current += 1;
       const answer = await loadSignedInMe(asked.current);
       out.current -= 1;
-      if (here.current) show(gateAfterAsking(gateNow.current, answer), at);
+      if (!here.current) return;
+      const newest = show(gateAfterAsking(gateNow.current, answer), at);
+      const gap = retryGap(gateNow.current, answer, newest, tries);
+      if (gap === null) return;
+      clearTimeout(retry.current);
+      retry.current = setTimeout(() => askLater.current("retry", tries + 1), gap);
     },
     [show],
   );
+  const askLater = useRef(ask);
+  askLater.current = ask;
 
   // The terms gate's answer, whenever it asks again.
   useEffect(() => {
@@ -90,6 +100,7 @@ export default function EmailGated({
     ask("mount");
     return () => {
       here.current = false;
+      clearTimeout(retry.current);
     };
   }, [ask]);
 

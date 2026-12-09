@@ -9,6 +9,7 @@ import {
   hasPassed,
   heldGate,
   markPassed,
+  retryGap,
   shouldAsk,
 } from "./gateRules";
 
@@ -176,5 +177,33 @@ describe("shouldAsk", () => {
   it("always asks after a change the server didn't describe", () => {
     expect(shouldAsk("changed", add, 0)).toBe(true);
     expect(shouldAsk("changed", { state: "sent", address: "a@b.c" }, 2)).toBe(true);
+  });
+});
+
+describe("retryGap", () => {
+  const add = { state: "add" as const };
+  const failed = { state: "failed" as const };
+
+  it("tries a few more times, further apart, when the server can't be reached with the step up", () => {
+    expect(retryGap(add, failed, true, 0)).toBe(1000);
+    expect(retryGap(add, failed, true, 1)).toBe(3000);
+    expect(retryGap(add, failed, true, 2)).toBe(8000);
+    expect(retryGap(add, failed, true, 3)).toBeNull();
+  });
+
+  it("doesn't retry an answer, an older question's failure or a failure with no step up", () => {
+    expect(retryGap(add, ready(true), true, 0)).toBeNull();
+    expect(retryGap({ state: "open" }, ready(false), true, 0)).toBeNull();
+    expect(retryGap(add, failed, false, 0)).toBeNull();
+    expect(retryGap({ state: "unchecked" }, failed, true, 0)).toBeNull();
+    expect(retryGap(add, { state: "ended" }, true, 0)).toBeNull();
+  });
+});
+
+describe("shouldAsk on a retry", () => {
+  it("asks while the step is up and nothing else is out", () => {
+    expect(shouldAsk("retry", { state: "add" }, 0)).toBe(true);
+    expect(shouldAsk("retry", { state: "add" }, 1)).toBe(false);
+    expect(shouldAsk("retry", { state: "open" }, 0)).toBe(false);
   });
 });
