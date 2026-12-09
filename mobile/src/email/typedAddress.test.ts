@@ -18,6 +18,16 @@ describe("typed address", () => {
     expect(typedFor("elm")).toBe("grace@example.com");
   });
 
+  it("is still there for a second mount of the step after the sign-in", () => {
+    keepTyped("elm", "ada@example.com");
+    // Under the sign-in screen as the new session is saved, then again
+    // as that screen closes.
+    expect(typedFor("elm")).toBe("ada@example.com");
+    expect(typedFor("elm")).toBe("ada@example.com");
+    forgetTyped("elm");
+    expect(typedFor("elm")).toBe("");
+  });
+
   it("never shows one server's address on another", () => {
     keepTyped("elm", "ada@example.com");
     expect(typedFor("oak")).toBe("");

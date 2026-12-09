@@ -183,10 +183,11 @@ import a screen; the screens themselves live in `src/screens`, so
   opens the server's sign-in; the new sign-in replaces the session, and
   the address typed before it is back in the field afterwards, over a
   link still out too (Cancel goes back to it). It is kept in memory, by
-  server, only until the step next mounts and takes it
-  (`src/email/typedAddress.ts`), and is forgotten before that if a link
-  is sent, the session is found ended, the server is signed out of or
-  the step lets the account go;
+  server (`src/email/typedAddress.ts`), and read without being taken,
+  since the step can mount under the sign-in screen and again as that
+  screen closes. It is forgotten once a link is sent, when the session
+  is found ended, when the server is signed out of and when the step
+  lets the account go;
   nothing is sent until Send link is tapped. Sign out asks first, as the
   You tab's does (`src/servers/confirmSignOut.ts`).
   Unlike the terms gate, the step has a way to another server: with

@@ -60,10 +60,9 @@ export default function EmailGate({
   // session (servers/replacedSession.ts) and comes back to the step; backing
   // out leaves both as they were.
   const signInAgain = useSignInAgain(server.origin);
-  // What was typed before a Sign in again, which mounts the step anew:
-  // taken once, so nobody signed in here later is shown it.
+  // What was typed before a Sign in again, which mounts the step anew,
+  // and may do so more than once before the person lands on it.
   const [kept] = useState(() => typedFor(server.id));
-  useEffect(() => forgetTyped(server.id), [server.id]);
   const [address, setAddress] = useState(kept);
   const [confirming, setConfirming] = useState(false);
   // Use a different address: the field, over a link that stays good until
@@ -72,8 +71,8 @@ export default function EmailGate({
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [line, setLine] = useState<Line | null>(null);
-  // Counts the actions started and the faces shown, so a check's answer
-  // landing after a later action began, or on another face, says nothing.
+  // Counts the actions started and the faces shown, so an answer landing
+  // after a later action began, or on another face, says nothing there.
   const actions = useRef(0);
   const here = useRef(true);
   useEffect(() => {
@@ -112,21 +111,23 @@ export default function EmailGate({
 
   const act = async (
     call: () => Promise<EmailOutcome>,
-    done: (outcome: EmailOutcome & { state: "done" }) => void,
+    // `current`: no later action began and the face is the one it started on.
+    done: (outcome: EmailOutcome & { state: "done" }, current: boolean) => void,
     refused?: () => void,
   ) => {
     setBusy(true);
-    begin();
+    const mine = begin();
     const outcome = await call();
     if (!here.current) return;
     if (outcome.state === "ended") return onEnded();
-    if (outcome.state === "failed") return fail(outcome.message);
+    const current = actions.current === mine;
+    if (outcome.state === "failed") return current ? fail(outcome.message) : setBusy(false);
     setBusy(false);
     if (outcome.state === "confirm") {
       refused?.();
       return setConfirming(true);
     }
-    done(outcome);
+    done(outcome, current);
   };
 
   // The step asks by itself every few seconds (EmailGated); this is for
@@ -159,7 +160,9 @@ export default function EmailGate({
   const resend = () =>
     act(
       () => resendEmail(server),
-      () => say({ kind: "note", text: "Sent." }),
+      (_, current) => {
+        if (current) say({ kind: "note", text: "Sent." });
+      },
     );
 
   const signOut = async () => {

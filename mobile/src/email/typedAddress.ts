@@ -1,10 +1,11 @@
 // The address typed at the email step when the server asked for a new
 // sign-in before taking it, by server ID: the sign-in replaces the session
-// and the step mounts again, and the field starts with it. In memory
-// only, and only until the step next mounts and takes it: also forgotten
-// once a link is sent, when the session is found ended, on signing out of
-// the server, and when the step lets the account go, so it is not shown
-// to someone else who signs in to the server on this phone.
+// and the step mounts again, and the field starts with it. Reading does
+// not take it: the step can mount under the sign-in screen and again as
+// that screen closes, and the second is the one the person sees. In
+// memory only. Forgotten once a link is sent, when the session is found
+// ended, on signing out of the server, and when the step lets the
+// account go.
 const typed = new Map<string, string>();
 
 export function keepTyped(server: string, address: string) {

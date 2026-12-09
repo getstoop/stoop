@@ -87,6 +87,8 @@ export default function EmailGated({
       const answer = await loadSignedInMe(asked.current);
       out.current -= 1;
       if (!here.current) return null;
+      // Whoever signs in next is not shown this account's typed address.
+      if (answer.state === "ended") forgetTyped(id);
       if (trigger === "waiting" && !waitingAnswerCounts(answer)) return null;
       const newest = show(gateAfterAsking(gateNow.current, answer), at);
       const gap = retryGap(trigger, gateNow.current, answer, newest, tries);
@@ -96,15 +98,17 @@ export default function EmailGated({
       }
       return { answer, newest };
     },
-    [show],
+    [show, id],
   );
   const askLater = useRef(ask);
   askLater.current = ask;
 
   // The terms gate's answer, whenever it asks again.
   useEffect(() => {
-    if (given) show(gateAfterAsking(gateNow.current, given.answer), given.at);
-  }, [given, show]);
+    if (!given) return;
+    if (given.answer.state === "ended") forgetTyped(id);
+    show(gateAfterAsking(gateNow.current, given.answer), given.at);
+  }, [given, show, id]);
 
   useEffect(() => {
     here.current = true;
