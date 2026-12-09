@@ -1,8 +1,11 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { authClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
+
+// How often the face asks GetMe again while its tab is visible.
+const RECHECK_GAP_MS = 5000;
 
 // The link is out: open it, send it again, or start over with another
 // address.
@@ -19,6 +22,20 @@ export function SentStep({
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // The link may be opened on another device, which no focus event here
+  // tells of. A check still out is left to finish, not started over, and
+  // one that fails keeps the face up for the next.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void queryClient.invalidateQueries(
+        { queryKey: ["me"] },
+        { cancelRefetch: false },
+      );
+    }, RECHECK_GAP_MS);
+    return () => clearInterval(timer);
+  }, [queryClient]);
 
   // One at a time: a second Resend would revoke the first link.
   const resend = async () => {
