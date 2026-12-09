@@ -245,6 +245,21 @@ first". No form asks for the current password: one rule covers accounts
 with a password and those without. Only a session counts: a token is
 never a sign-in, however new.
 
+**One session counts for longer: the first session of the server's first
+account, for ninety minutes** (`firstSessionRecent`). First-run setup
+signs the new admin in and then asks for things that take a while to
+find, the mail server's details above all; being sent away to confirm
+five minutes in would lose what they had typed. The first account is
+created with `users.first_session_pending` set; the first session made
+for it, by a password sign-in or a provider's, takes the mark and gets
+`credentials.recent_until` (both in the one `CreateSession` statement, so
+two sign-ins at once can't both get it). The rule passes while that time
+is ahead. Nothing copies it: signing in again, a second browser, and the
+session that replaces this one on confirming are all ordinary sessions,
+and it ends when the session does. `ListSessions` carries it
+(`Session.recent_until`) so the web app's own check agrees
+(`web/src/api/recentSignIn.ts`).
+
 **Server admin's lasting-access actions need it too**, so a stolen admin
 session can't keep a way in: resetting someone's password, changing a
 role, handing on ownership, the login providers and the email (SMTP)

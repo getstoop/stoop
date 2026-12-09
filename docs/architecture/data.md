@@ -45,6 +45,7 @@ an author ([identity.md](identity.md#deleting-your-account)).
 | `pronouns`, `bio` | 40 and 300 characters, whitespace-collapsed. Shown on the profile card and nowhere else. |
 | `time_zone`, `show_local_time` | The IANA zone a device of the person's last reported (empty until the first), and their switch for the local time on their profile, on by default. See [identity.md](identity.md#local-time). |
 | `accepted_terms_version` | The highest terms of use version the person accepted; 0 (the default) for none. Only moves forward. See [identity.md](identity.md#terms-of-use). |
+| `first_session_pending` | True on the server's first account until its first session is made, which takes it. See [identity.md](identity.md#confirm-its-you). |
 
 **`credentials`** — every way of presenting yourself; `kind` is `session`,
 `personal_token`, `bot_token` or `incoming_hook`. `token_hash bytea UNIQUE`
@@ -55,6 +56,9 @@ session, which covers every action. `bounded`, with rows in
 limits where a credential reaches; bounded with no rows left reaches
 nothing. `hint` keeps the token's last four characters, for telling tokens
 apart in a list. See [identity.md](identity.md#personal-tokens).
+`recent_until` is set on one session only, the first of the server's first
+account: until then it counts as a recent sign-in whatever its age
+([identity.md](identity.md#confirm-its-you)).
 
 **`user_identities`** — `(provider, subject) PRIMARY KEY` maps an OIDC
 subject to an account, with `UNIQUE (user_id, provider)` so one account
