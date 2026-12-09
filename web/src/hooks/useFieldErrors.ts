@@ -63,5 +63,10 @@ export function useFieldErrors<F extends string>(
       if (field) set(field, errorText(err));
       else setFormError(errorText(err));
     },
+    // A refusal that is about no field (a rate limit), for a form whose
+    // one field would otherwise own it.
+    failForm(err: unknown) {
+      setFormError(errorText(err));
+    },
   };
 }

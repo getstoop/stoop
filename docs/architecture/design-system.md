@@ -286,7 +286,9 @@ field name, `formError` for what belongs to no field, `begin()` at the top
 of a submit, `fail(err)` for a refused one, `set(field, message)` for a
 client-side check. `fail` puts the sentence on the field the server named
 ([contracts.md](contracts.md#a-refusal-that-is-about-one-field)) when the
-form has that field, and on `formError` otherwise. Errors clear at the next submit, and after a refusal
+form has that field, and on `formError` otherwise; a form with one field
+gives it every refusal, so such a form sends one that is about no field
+(the limit on confirmation emails) to `failForm(err)`. Errors clear at the next submit, and after a refusal
 focus goes to the first invalid control.
 
 Every form field in the app is one of these two, and
