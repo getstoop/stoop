@@ -46,8 +46,8 @@ func (s *Service) sessionLifetime(ctx context.Context) (time.Duration, error) {
 }
 
 func (s *Service) Login(ctx context.Context, req *connect.Request[authv1.LoginRequest]) (*connect.Response[authv1.LoginResponse], error) {
-	// The guard is keyed on the handle as typed, normalized the way
-	// Register does, so "Ada" and "ada" share one budget.
+	// The guard is keyed on the handle normalized the way Register does,
+	// so "Ada" and "ada" share one budget.
 	handle := strings.ToLower(strings.TrimSpace(req.Msg.Username))
 	wait, err := s.guard.check(ctx, handle)
 	if err != nil {
