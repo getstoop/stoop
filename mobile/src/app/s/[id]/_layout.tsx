@@ -1,6 +1,7 @@
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import ActivityProvider from "../../../activity/ActivityProvider";
 import OpenCallRoom from "../../../call/OpenCallRoom";
+import EmailGated from "../../../email/EmailGated";
 import OpenInviteHere from "../../../links/OpenInviteHere";
 import OpenTappedNotification from "../../../notifications/OpenTappedNotification";
 import { useAskToNotify } from "../../../notifications/permission";
@@ -30,7 +31,9 @@ import { useTheme } from "../../../theme";
 // All of that waits behind the terms gate (src/terms/TermsGated.tsx):
 // while this session's account has still to accept the terms of use,
 // the gate (src/screens/TermsGate) stands in place of the stack, and
-// nothing above is mounted or asked.
+// nothing above is mounted or asked. Then the email step
+// (src/email/EmailGated.tsx), the same way, while the server holds the
+// account for a confirmed email address.
 export const unstable_settings = { anchor: "(tabs)" };
 
 // A channel, its pinned messages, a voice room, a space's reports, a
@@ -49,13 +52,17 @@ export default function ServerLayout() {
 
   return (
     <TermsGated key={sessionKey(server)} server={server}>
-      <ServerStack server={server} />
+      {(asked) => (
+        <EmailGated server={server} asked={asked}>
+          <ServerStack server={server} />
+        </EmailGated>
+      )}
     </TermsGated>
   );
 }
 
 // The server's screens and what is started with them, once the terms
-// gate has let this session through.
+// gate and the email step have let this session through.
 function ServerStack({ server }: { server: SavedServer }) {
   const theme = useTheme();
   useAskToNotify(true);
