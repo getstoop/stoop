@@ -67,7 +67,9 @@ export function requireEmailConfirmBody(count: number | null): string {
     return `People without an email address will be asked for one. ${limit}`;
   }
   if (count === 0) {
-    return "Everyone here already has an email address. New accounts will be asked for one.";
+    // Not "everyone has one": the admin asking may have none, and admins
+    // are never held.
+    return "New accounts will be asked for an email address.";
   }
   const who =
     count === 1 ? "1 person has" : `${count.toLocaleString()} people have`;

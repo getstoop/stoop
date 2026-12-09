@@ -111,6 +111,8 @@ describe("requireEmailConfirmBody", () => {
   });
 
   it("says nobody is asked now when everyone has one", () => {
-    expect(requireEmailConfirmBody(0)).toMatch(/^Everyone here already has/);
+    expect(requireEmailConfirmBody(0)).toBe(
+      "New accounts will be asked for an email address.",
+    );
   });
 });
