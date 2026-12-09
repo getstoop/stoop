@@ -11,8 +11,10 @@ import { FrontDoor } from "../components/FrontDoor";
 
 const NO_TOKEN = "Open the link from your email again.";
 
-// Where an email's confirmation link lands, signed in or not. Nothing is
-// sent until Confirm, so a mail scanner opening the link confirms nothing.
+// Where an email's confirmation link lands, signed in or not. On load it
+// asks the server to confirm only if this session is the link's account,
+// and goes into the app when it did. For anyone else nothing changes
+// until Confirm, so a mail scanner opening the link confirms nothing.
 export function ConfirmEmailPage() {
   const search = useSearch({ from: "/confirm-email" });
   const navigate = useNavigate();
@@ -22,6 +24,12 @@ export function ConfirmEmailPage() {
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [done, setDone] = useState(false);
+  // Whether the page knows who is looking and its call on load, if there
+  // was one to make, is over. Until then nothing can be pressed: the call
+  // on load shows as a disabled "Confirming…" and the ways out stay away,
+  // so nobody leaves while the page is about to move them.
+  const [settled, setSettled] = useState(!token);
+  const askedOnLoad = useRef(false);
   const [error, setError] = useState<string | null>(token ? null : NO_TOKEN);
   // Another account holds the address: the server has dropped it from
   // this one, so Confirm can only fail again and stays off.
@@ -48,14 +56,30 @@ export function ConfirmEmailPage() {
   // A failure settles too; the page goes on with what it has.
   const askMeAgain = () => refetchMatching(queryClient, ["me"]).catch(() => {});
 
-  const confirm = async () => {
+  // onlyIfMine is the call on load: the server confirms only for the
+  // link's own account, and that person goes on into the app. A press
+  // confirms for anyone and ends on this page.
+  const confirm = async (onlyIfMine: boolean) => {
     if (!token) return;
     setBusy(true);
     setError(null);
     try {
-      await authClient.confirmEmail({ token });
-      setDone(true);
+      const { confirmed } = await authClient.confirmEmail({
+        token,
+        onlyIfMine,
+      });
+      if (!confirmed) return;
+      if (!onlyIfMine) setDone(true);
       await askMeAgain();
+      if (onlyIfMine) {
+        // `held` is from before the confirmation: the email step, lifted
+        // now, opens on home; otherwise the account page's Email section.
+        await navigate(
+          held
+            ? { to: "/", replace: true }
+            : { to: "/profile", search: { tab: "security" }, replace: true },
+        );
+      }
     } catch (err) {
       setError(errorText(err));
       if (addressTaken(err)) {
@@ -68,6 +92,16 @@ export function ConfirmEmailPage() {
       setBusy(false);
     }
   };
+
+  // Once, when GetMe has answered: StrictMode runs effects twice, and a
+  // second call would meet a spent link.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: confirm is new each render; the ref makes this run once
+  useEffect(() => {
+    if (!token || meLoading || askedOnLoad.current) return;
+    askedOnLoad.current = true;
+    if (me) void confirm(true).then(() => setSettled(true));
+    else setSettled(true);
+  }, [token, meLoading, me]);
 
   // Signed in, /login would only pass the person back into the app, so
   // the way back to sign-in ends this device's session first.
@@ -117,12 +151,12 @@ export function ConfirmEmailPage() {
                 {error}
               </p>
             )}
-            {token && (
+            {token && (settled || busy) && (
               <button
                 type="button"
                 className="primary"
                 disabled={busy || leaving || taken}
-                onClick={() => void confirm()}
+                onClick={() => void confirm(false)}
               >
                 {busy ? "Confirming…" : "Confirm"}
               </button>
@@ -131,36 +165,38 @@ export function ConfirmEmailPage() {
                 nothing else here. A taken address has one next move, to
                 ask for another: the email step for a held account (/),
                 else the account page's Email section. */}
-            <div className="front-door-aside-links">
-              {me && taken && (
-                <Link
-                  className="link front-door-aside-link"
-                  to={held ? "/" : "/profile"}
-                  search={held ? undefined : { tab: "security" }}
-                >
-                  Use a different address
-                </Link>
-              )}
-              {me ? (
-                <button
-                  type="button"
-                  className="link front-door-aside-link"
-                  disabled={busy || leaving}
-                  onClick={() => void logOut()}
-                >
-                  Log out
-                </button>
-              ) : (
-                <Link className="link front-door-aside-link" to="/login">
-                  Back to sign in
-                </Link>
-              )}
-              {!taken && (
-                <Link className="link front-door-aside-link" to="/">
-                  Open Stoop
-                </Link>
-              )}
-            </div>
+            {settled && (
+              <div className="front-door-aside-links">
+                {me && taken && (
+                  <Link
+                    className="link front-door-aside-link"
+                    to={held ? "/" : "/profile"}
+                    search={held ? undefined : { tab: "security" }}
+                  >
+                    Use a different address
+                  </Link>
+                )}
+                {me ? (
+                  <button
+                    type="button"
+                    className="link front-door-aside-link"
+                    disabled={busy || leaving}
+                    onClick={() => void logOut()}
+                  >
+                    Log out
+                  </button>
+                ) : (
+                  <Link className="link front-door-aside-link" to="/login">
+                    Back to sign in
+                  </Link>
+                )}
+                {!taken && (
+                  <Link className="link front-door-aside-link" to="/">
+                    Open Stoop
+                  </Link>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>

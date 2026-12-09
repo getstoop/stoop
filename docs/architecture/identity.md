@@ -281,10 +281,44 @@ when it sends ([email.md](email.md#the-send_email-job)), so the raw token
 lives only in the email. `ConfirmEmail` is public: it matches the hash and
 the purpose, unused and unexpired, against the account's current pending
 address, then marks it used and drops the account's other confirmation links and
-its reset links, which went to the old address. The page
-at `/confirm-email` confirms on a button press, never on load, so a mail
-scanner that opens links confirms nothing. The credential sweep deletes
-tokens a day past expiry or use.
+its reset links, which went to the old address. Confirming never signs
+anyone in: the link only confirms. The credential sweep deletes tokens a
+day past expiry or use.
+
+**The page at `/confirm-email`.** Mail systems open links to scan them, so
+for most visitors the page confirms on a button press, never on load, and
+a scanner confirms nothing. The one exception is a person signed in as the
+account the link belongs to: a scanner is never that, so for them the page
+confirms on load and goes straight into the app. The server decides who
+that is, not the page. On load, once `GetMe` has answered with an account,
+the page calls `ConfirmEmail` with `only_if_mine`, and the reply's
+`confirmed` says what happened:
+
+| Who calls with `only_if_mine` | What the server does |
+|---|---|
+| A session of the token's account | Goes on exactly as the plain call does: confirms (`confirmed` true), or refuses a spent or expired link or a taken address as below. |
+| Nobody, another account's session, or a credential that is not a session | Nothing. The token is not spent, the pending address stays, and `confirmed` is false. |
+| Anyone, with a token the server has never issued | Nothing, and `confirmed` is false: a token nobody holds is nobody's. |
+
+A caller who is not the link's account learns only that, whatever state
+the link is in. The procedure is public, so a held account reaches it
+like anyone else.
+
+- **Confirmed on load:** the page asks `GetMe` again, then goes to `/` if
+  the account was held for an address (the email step has lifted), and
+  otherwise to the account page's Security section, where the new
+  address shows. There is no end screen.
+- **Not confirmed on load, or signed out:** the Confirm button, whose
+  press is the plain call. Then "Email address confirmed." with a link:
+  Sign in when signed out, Open Stoop when signed in (as another
+  account, most likely). The page never goes into the app by itself
+  here: that would land the person in a different account from the one
+  just confirmed, with nothing to say so.
+- Nothing on the page can be pressed until `GetMe` has answered and the
+  call on load is over: during that call the button shows disabled as
+  "Confirming…" and the links out are hidden, so the link's own account
+  never sees a live Confirm flash by and cannot leave mid-call. The call
+  on load is made once per page.
 
 **An address another account holds.** `ConfirmEmail` refuses it with
 `AlreadyExists`, "This address is already in use by another account.", and
@@ -293,7 +327,8 @@ pending address and its confirmation links, in a transaction of its own
 (the refused one rolled back) and only while that address is still the
 one waiting, so `GetMe` then reports nothing pending and every open email
 step goes back to its address form the next time it asks. No other refusal
-(a spent, expired or unknown link) changes anything. The page reads the
+(a spent, expired or unknown link) changes anything, and an `only_if_mine`
+call from anyone but the link's account never gets this far. The page reads the
 header, never the sentence: Confirm stays disabled, and a signed-in person
 is offered Use a different address (`/` while held, which is the email
 step; otherwise the account page's Security section, where the address
