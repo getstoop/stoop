@@ -79,7 +79,7 @@ export function AdminPage() {
   // Reports about people go to those who manage accounts.
   const manages = permissions?.includes(Permission.INSTANCE_USERS_MANAGE);
   const { data: openReports } = useOpenUserReports(!!manages);
-  const { data: status } = useInstanceStatus();
+  const { data: status, isError: statusFailed } = useInstanceStatus();
   const tabs = manages ? TABS : TABS.filter((t) => t.key !== "reports");
   if (!me) return <div className="centered muted">Loading…</div>;
   if (!admin) return <Navigate to="/" replace />;
@@ -136,8 +136,9 @@ export function AdminPage() {
       )}
       {active === "accounts" &&
         // The setting cards wait for the status they read, so they appear
-        // at their final height and the list below doesn't jump.
-        (status ? (
+        // at their final height and the list below doesn't jump. A status
+        // that failed lets them in as they are, rather than wait for good.
+        (status || statusFailed ? (
           <>
             <PersonalTokensSetting />
             <SelfDeletionSetting />
