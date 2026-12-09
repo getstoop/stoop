@@ -160,6 +160,14 @@ func (s *Service) verify(ctx context.Context, token string, allowHook bool) (aut
 	if id.Credential.Kind == authctx.CredentialSession {
 		id.SessionID = c.ID
 	}
+	// Checked at every use, like the token setting, so confirming an
+	// address lifts the hold without a new sign-in. Only someone who could
+	// be held costs a settings read.
+	if !c.HolderHasEmail {
+		if id.Held, err = s.heldUnlessAddressed(ctx, id.Role, id.Kind); err != nil {
+			return authctx.Identity{}, fmt.Errorf("email requirement: %w", err)
+		}
+	}
 	// The server's personal-token setting is checked at every use, so
 	// turning it down stops tokens that already exist.
 	if id.Credential.Kind == authctx.CredentialPersonalToken {

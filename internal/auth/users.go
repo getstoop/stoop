@@ -25,9 +25,10 @@ func (s *Service) GetMe(ctx context.Context, _ *connect.Request[authv1.GetMeRequ
 	if err != nil {
 		return nil, fmt.Errorf("look up user: %w", err)
 	}
+	id, _ := authctx.From(ctx)
 	return connect.NewResponse(&authv1.GetMeResponse{
 		User: toProtoUser(user), Permissions: accesswire.ToProto(myActions(ctx)),
-		Email: myEmail(user),
+		Email: myEmail(user), EmailRequired: id.Held,
 	}), nil
 }
 

@@ -77,35 +77,6 @@ func sessionID(ctx context.Context) string {
 	return id.SessionID
 }
 
-// requireEmailOn refuses while the instance can't send email.
-// UseLinkBase wires the public URL links are built on.
-func (s *Service) UseLinkBase(base func(ctx context.Context) (string, error)) { s.linkBase = base }
-
-// requireEmailOn refuses a request for a link the server can't send: email
-// off, or no public URL to build the link on.
-func (s *Service) requireEmailOn(ctx context.Context) error {
-	if s.emailEnabled == nil {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("This server doesn't send email."))
-	}
-	enabled, err := s.emailEnabled(ctx)
-	if err != nil {
-		return fmt.Errorf("read email setting: %w", err)
-	}
-	if !enabled {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("This server doesn't send email."))
-	}
-	if s.linkBase != nil {
-		base, err := s.linkBase(ctx)
-		if err != nil {
-			return fmt.Errorf("read public URL: %w", err)
-		}
-		if base == "" {
-			return connect.NewError(connect.CodeFailedPrecondition, errors.New("This server can't send links yet. Ask an admin to set its public address."))
-		}
-	}
-	return nil
-}
-
 func (s *Service) allowEmailSend(ctx context.Context, userID string) error {
 	if s.emailThrottle == nil {
 		return nil
@@ -161,6 +132,11 @@ func (s *Service) RequestEmailChange(ctx context.Context, req *connect.Request[a
 	if err != nil {
 		return nil, err
 	}
+	// Before the limit, so a refusal for an old sign-in costs no email.
+	// What runs ahead says nothing about any account.
+	if err := s.requireRecentSignIn(ctx, sessionID(ctx), "change your email address"); err != nil {
+		return nil, err
+	}
 	userID := authctx.UserID(ctx)
 	if err := s.allowEmailSend(ctx, userID); err != nil {
 		return nil, err
@@ -168,9 +144,6 @@ func (s *Service) RequestEmailChange(ctx context.Context, req *connect.Request[a
 	user, err := s.q.GetUserByID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("look up user: %w", err)
-	}
-	if err := s.requireRecentSignIn(ctx, sessionID(ctx), "change your email address"); err != nil {
-		return nil, err
 	}
 	if user.Email != nil && strings.EqualFold(*user.Email, address) {
 		return connect.NewResponse(&authv1.RequestEmailChangeResponse{Email: myEmail(user)}), nil
@@ -251,6 +224,9 @@ func (s *Service) CancelEmailChange(ctx context.Context, _ *connect.Request[auth
 
 func (s *Service) RemoveEmail(ctx context.Context, req *connect.Request[authv1.RemoveEmailRequest]) (*connect.Response[authv1.RemoveEmailResponse], error) {
 	userID := authctx.UserID(ctx)
+	if err := s.refuseLeavingHeld(ctx); err != nil {
+		return nil, err
+	}
 	if err := s.requireRecentSignIn(ctx, sessionID(ctx), "remove your email address"); err != nil {
 		return nil, err
 	}
