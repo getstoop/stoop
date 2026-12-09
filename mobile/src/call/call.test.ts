@@ -4,6 +4,7 @@ import {
   cameraLine,
   type ConnectionEvents,
   createCall,
+  emailStepLeavesCall,
   failureLine,
   footState,
   leavesCall,
@@ -375,6 +376,46 @@ describe("leaving", () => {
     await settle();
     expect(holder.get()).toMatchObject({ room: attic, status: "connected", speaking: [], reconnecting: false });
     expect(reports.at(-1)).toBe("home:attic:muted");
+  });
+
+  it("is what a server's email step does to a call there, and to a join on the way in", async () => {
+    const { holder, opened } = setup();
+    const joining = holder.join(porch);
+    await settle();
+    expect(holder.get()).toMatchObject({ status: "connecting" });
+    expect(emailStepLeavesCall(holder.get(), "home", true)).toBe(true);
+    opened[0].land();
+    await joining;
+    expect(holder.get()).toMatchObject({ status: "connected" });
+    expect(emailStepLeavesCall(holder.get(), "home", true)).toBe(true);
+  });
+
+  it("is not the email step's to do with no step up, or from another server's", async () => {
+    const { holder, opened } = setup();
+    const joining = holder.join(porch);
+    await settle();
+    opened[0].land();
+    await joining;
+    expect(emailStepLeavesCall(holder.get(), "home", false)).toBe(false);
+    expect(emailStepLeavesCall(holder.get(), "away", true)).toBe(false);
+    expect(emailStepLeavesCall(null, "home", true)).toBe(false);
+  });
+
+  it("leaves a failed join or a lost call for its room's screen, email step or not", async () => {
+    const refused = setup(false);
+    await refused.holder.join(porch);
+    expect(refused.holder.get()).toMatchObject({ status: "failed", failure: "microphone" });
+    expect(emailStepLeavesCall(refused.holder.get(), "home", true)).toBe(false);
+
+    const lost = setup();
+    const joining = lost.holder.join(porch);
+    await settle();
+    lost.opened[0].land();
+    await joining;
+    lost.opened[0].events.onDropped("lost");
+    await settle();
+    expect(lost.holder.get()).toMatchObject({ status: "failed", failure: "lost" });
+    expect(emailStepLeavesCall(lost.holder.get(), "home", true)).toBe(false);
   });
 });
 
