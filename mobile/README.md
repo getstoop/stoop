@@ -185,6 +185,25 @@ import a screen; the screens themselves live in `src/screens`, so
   call on its server while it shows, a join on the way in included
   (`emailStepLeavesCall` in `src/call/call.ts`), as web's does; a call
   on another server is untouched.
+- When the email step asks GetMe again is `shouldAsk`
+  (`src/email/gateRules.ts`), and the answer to the newest question
+  wins (`answerWins`):
+  - while "Check your email" shows and the app is in the foreground,
+    every 5 seconds (`WAITING_GAP_MS`): the link may be opened on
+    another device, and a held account's socket is stopped, so nothing
+    else would say. A question already out answers for it, and only an
+    answer that is the account counts (`waitingAnswerCounts`): a server
+    out of reach, or a sign-in that has ended, changes nothing here;
+  - at once from the check button, which "Check your email" shows at
+    the top right of the server's row ("Check again" to a screen
+    reader); it spins until the server has answered;
+  - again after 1, 3 and 8 seconds when a question asked with the step
+    up couldn't reach the server (`retryGap`), and then no more until
+    something else asks: coming back to the app, the check button or
+    the next 5-second question. The step stays up meanwhile
+    (`gateAfterAsking`) rather than opening onto screens the server
+    would refuse. The 5-second questions start no retries: the next one
+    is the retry.
 - A server (`src/app/s/[id]/_layout.tsx`) is a stack with its tabs at
   the bottom, in the `(tabs)` group, so the URLs don't name it. The
   Spaces tab is one screen (`src/screens/Spaces`), in a stack of its own
@@ -3675,6 +3694,10 @@ Server info shows), `api/clients.ts` (the instance client with a
 session and without), `api/signIn.ts` (a closed server's refusal
 reaching the person as sent), `push/keys.ts`, `push/subscriber.ts`
 and `push/renewal.ts`,
+the email step's `email/gateRules.ts` (which of the step, the screens
+and the spinner an answer gives, when it asks again and when it
+retries) and `screens/EmailGate/steps.ts` (which face shows, when Send
+link is offered, when the server switcher row shows),
 Add a space's `pasted.ts` and `landed.ts`, and the terms gate's
 `terms/gateRules.ts` (which of the gate, the screens and the spinner an
 answer gives) and `api/terms.ts` (what an Accept came to)) has unit tests beside it (`*.test.ts`), run by web's Vitest with web's

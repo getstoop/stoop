@@ -13,8 +13,9 @@ of its own.
 
 **Email is optional.** A server works with no mail set up. With an SMTP
 server connected ([email.md](email.md)), a person can add and confirm an
-email address (below). Nothing uses the address yet: account recovery is
-still an admin action or a CLI command.
+email address (below) and reset a forgotten password through it
+([Recovery](#recovery)), and the admins can require one of every person
+([Email address](#email-address)).
 
 ## Accounts
 
@@ -198,8 +199,8 @@ in force until a new one is confirmed.
   `citext`). Nothing says an address is taken: `RequestEmailChange` answers
   the same either way, and only `ConfirmEmail`, reached with a valid token
   from that inbox, can say "already in use".
-- **Changing or removing it needs a recent sign-in** (Confirm it's you,
-  below), and the old address is told. A stolen session can't quietly
+- **Adding, changing or removing it needs a recent sign-in** (Confirm
+  it's you, below), and the old address is told. A stolen session can't quietly
   redirect where reset links go.
 - **Only the person and admins see it:** `GetMe` (`MyEmail`) and the admin
   account list. Never `User`, events or member lists.
@@ -787,8 +788,11 @@ this account's, replaces the session (a new cookie, and the token in
 `{"token": …, "reauthed": "PROVIDER"}`) and spends the code. Failures
 carry `reauth=1` back, and land on `/confirm?error=`.
 
-The phone app offers none of the changes that need a recent sign-in, so
-it has no Confirm it's you screen. It gets one with its account settings.
+The phone app has no Confirm it's you screen. The one change it offers
+that needs a recent sign-in is adding an address at its email step,
+which offers Sign in again when the server refuses for want of one
+(`mobile/README.md` → Screens and routes): the new sign-in replaces the
+session.
 
 #### What a stolen attempt id can do
 

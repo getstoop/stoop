@@ -424,6 +424,12 @@ which replaces the session: identity.md → Confirm it's you), and the
 socket reconnects with it, reporting voice state again. Signed out: the
 `me` query is refetched, fails, and the shell goes to the login page. No
 answer at all: the usual backoff.
+A close with code 4002 (held for want of an email address) is retried
+like any other, and also refetches the `me` query, whose `emailRequired`
+puts the email step in the shell's place ([web.md](web.md#the-email-step)),
+which stops the socket. A held account's upgrade is refused with `403`,
+which a browser reports as an ordinary failure, so the first dial of a
+streak that never opened refetches it too.
 
 **Events are applied directly to the one place that holds what they are
 about** ([web.md](web.md#state-one-source-of-truth)): an event about a
