@@ -68,9 +68,9 @@ func TestFirstSessionCountsAsRecentForSetup(t *testing.T) {
 		t.Fatal("the first account's first session isn't listed with the longer window")
 	}
 
-	timePasses(t, pool, "6 minutes")
+	timePasses(t, pool, "31 minutes")
 	if !countsAsRecent(t, svc, first) {
-		t.Fatal("six minutes in: the first session should still count as a recent sign-in")
+		t.Fatal("31 minutes in: the first session should still count as a recent sign-in")
 	}
 	// The same session, presented as a token: never a sign-in.
 	id, _ := authctx.From(asSession(t, svc, first))
@@ -82,7 +82,7 @@ func TestFirstSessionCountsAsRecentForSetup(t *testing.T) {
 		t.Fatalf("as a token: want failed_precondition, got %v", err)
 	}
 
-	timePasses(t, pool, "83 minutes")
+	timePasses(t, pool, "58 minutes")
 	if !countsAsRecent(t, svc, first) {
 		t.Fatal("eighty-nine minutes in: the first session should still count as a recent sign-in")
 	}
@@ -126,10 +126,10 @@ func TestOnlyTheFirstSessionGetsTheLongerWindow(t *testing.T) {
 			t.Errorf("%s is listed with the longer window", name)
 		}
 	}
-	timePasses(t, pool, "6 minutes")
+	timePasses(t, pool, "31 minutes")
 	for name, token := range others {
 		if countsAsRecent(t, svc, token) {
-			t.Errorf("%s counts as a recent sign-in six minutes in", name)
+			t.Errorf("%s counts as a recent sign-in 31 minutes in", name)
 		}
 	}
 }
@@ -154,9 +154,9 @@ func TestALateFirstSignInGetsNoLongerWindow(t *testing.T) {
 			t.Errorf("%s is listed with the longer window", name)
 		}
 	}
-	timePasses(t, pool, "6 minutes")
+	timePasses(t, pool, "31 minutes")
 	if countsAsRecent(t, svc, late) {
-		t.Error("the late first session counts as a recent sign-in six minutes in")
+		t.Error("the late first session counts as a recent sign-in 31 minutes in")
 	}
 }
 
@@ -169,9 +169,9 @@ func TestASecondBrowserGetsNoLongerWindow(t *testing.T) {
 	if longerWindow(t, svc, second) {
 		t.Error("the second session is listed with the longer window")
 	}
-	timePasses(t, pool, "6 minutes")
+	timePasses(t, pool, "31 minutes")
 	if countsAsRecent(t, svc, second) {
-		t.Error("the second session counts as a recent sign-in six minutes in")
+		t.Error("the second session counts as a recent sign-in 31 minutes in")
 	}
 	if !countsAsRecent(t, svc, first) {
 		t.Error("the first session lost its window to the second")
@@ -211,9 +211,9 @@ func TestFirstSessionFromAProvider(t *testing.T) {
 	rig.run(t, other, "/auth/oidc/sso/start")
 	member := rig.sessionToken(t, other)
 
-	timePasses(t, pool, "6 minutes")
+	timePasses(t, pool, "31 minutes")
 	if !countsAsRecent(t, svc, first) {
-		t.Error("six minutes in: the first session should still count as a recent sign-in")
+		t.Error("31 minutes in: the first session should still count as a recent sign-in")
 	}
 	for name, token := range map[string]string{
 		"the first account's second session": second,
@@ -237,8 +237,8 @@ func TestFirstSessionFromAProvider(t *testing.T) {
 	if longerWindow(t, svc, replaced) {
 		t.Error("the session that replaced the first is listed with the longer window")
 	}
-	timePasses(t, pool, "6 minutes")
+	timePasses(t, pool, "31 minutes")
 	if countsAsRecent(t, svc, replaced) {
-		t.Error("the session that replaced the first counts as a recent sign-in six minutes in")
+		t.Error("the session that replaced the first counts as a recent sign-in 31 minutes in")
 	}
 }
