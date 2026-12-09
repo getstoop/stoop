@@ -239,7 +239,7 @@ wrong.
 needs a recent sign-in**: setting or changing the password, changing or
 removing the email address, deleting the account, linking or unlinking a
 login provider, and making a personal token. Recent is a session under
-five minutes old (`requireRecentSignIn`, `recentSignIn` in
+30 minutes old (`requireRecentSignIn`, `recentSignIn` in
 `internal/auth/reauth.go`); an older one is refused with "sign in again
 first". No form asks for the current password: one rule covers accounts
 with a password and those without. Only a session counts: a token is

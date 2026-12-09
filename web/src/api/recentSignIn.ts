@@ -7,7 +7,7 @@ import { useSessions } from "./queries";
 // its session is stolen need one, and confirming it's you (/confirm) is
 // how to get one without signing out. The server is the judge; this only
 // decides what the page offers.
-export const RECENT_SIGN_IN_MS = 5 * 60 * 1000;
+export const RECENT_SIGN_IN_MS = 30 * 60 * 1000;
 
 // Whether a section that needs a recent sign-in is waiting for one: it is
 // then inert, so nothing in it can be clicked, typed into or tabbed to

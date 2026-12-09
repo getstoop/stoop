@@ -37,7 +37,7 @@ async function resetDb() {
   }
 }
 
-// Makes every session older than counts as a recent sign-in (five
+// Makes every session older than counts as a recent sign-in (30
 // minutes, internal/auth/reauth.go), as if the person signed in a while
 // ago and came back to their settings.
 export async function ageSessions() {
@@ -45,7 +45,7 @@ export async function ageSessions() {
   await client.connect();
   try {
     await client.query(
-      "UPDATE credentials SET created_at = created_at - interval '6 minutes' WHERE kind = 'session'",
+      "UPDATE credentials SET created_at = created_at - interval '31 minutes' WHERE kind = 'session'",
     );
   } finally {
     await client.end();

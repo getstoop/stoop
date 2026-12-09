@@ -25,7 +25,7 @@ import (
 
 // recentSignIn is how old a session may be and still count as the person
 // being here, long enough to sign in again and come back to press Save.
-const recentSignIn = 5 * time.Minute
+const recentSignIn = 30 * time.Minute
 
 // confirmPath is the client route that asks the person to confirm it's
 // them (web/src/routes/Confirm.tsx).
