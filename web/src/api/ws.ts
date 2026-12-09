@@ -121,6 +121,8 @@ export function startRealtime(queryClient: QueryClient): () => void {
   let ws: WebSocket | null = null;
   let stopped = false;
   let attempts = 0;
+  // Dials in a row that failed before opening.
+  let failedDials = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   const active = startActiveReport(() =>
     sendClientEvent({ payload: { case: "active", value: {} } }),
@@ -132,8 +134,11 @@ export function startRealtime(queryClient: QueryClient): () => void {
     if (stopped) return;
     ws = new WebSocket(socketUrl("/ws"));
     ws.binaryType = "arraybuffer";
+    let opened = false;
 
     ws.onopen = () => {
+      opened = true;
+      failedDials = 0;
       liveSocket = ws;
       const wasReconnect = attempts > 0;
       attempts = 0;
@@ -181,9 +186,13 @@ export function startRealtime(queryClient: QueryClient): () => void {
       if (stopped) return;
       // Held at the email step: ask who we are again, and GetMe's
       // emailRequired brings the step up, which stops this. A held
-      // handshake is refused before it opens, which a browser reports as
-      // an ordinary failure; the next refused call catches that case.
-      if (e.code === CLOSE_EMAIL_REQUIRED) {
+      // handshake is refused before it opens (403), which a browser
+      // reports as an ordinary failure, so the first dial of a streak
+      // that never opened asks too: a tab whose socket was down when the
+      // rule came on would otherwise redial with no step. Later dials of
+      // the streak don't, and neither does a drop of an open socket.
+      const firstFailedDial = !opened && failedDials++ === 0;
+      if (e.code === CLOSE_EMAIL_REQUIRED || firstFailedDial) {
         void queryClient.invalidateQueries(
           { queryKey: ["me"] },
           { cancelRefetch: false },

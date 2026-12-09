@@ -301,24 +301,57 @@ describe("the time zone report", () => {
 });
 
 describe("a closed socket", () => {
-  const meAsked = (code: number) => {
+  // Starts the client and runs each dial's outcome in turn: "open" and then
+  // a close with the code, or a close with no open (a refused handshake).
+  // Returns how many times GetMe was asked for again.
+  const meAsks = (dials: { open: boolean; code: number }[]) => {
+    vi.useFakeTimers();
     vi.stubGlobal("WebSocket", FakeSocket);
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     const stop = startRealtime(queryClient);
-    FakeSocket.last?.onopen?.();
-    FakeSocket.last?.onclose?.({ code });
+    for (const dial of dials) {
+      const socket = FakeSocket.last;
+      if (dial.open) socket?.onopen?.();
+      socket?.onclose?.({ code: dial.code });
+      vi.runOnlyPendingTimers();
+    }
     stop();
-    return invalidate.mock.calls.some(
+    vi.useRealTimers();
+    return invalidate.mock.calls.filter(
       ([filters]) => filters?.queryKey?.[0] === "me",
-    );
+    ).length;
   };
 
   it("asks who we are again when held at the email step", () => {
-    expect(meAsked(4002)).toBe(true);
+    expect(meAsks([{ open: true, code: 4002 }])).toBe(1);
   });
 
-  it("does not on an ordinary drop", () => {
-    expect(meAsked(1006)).toBe(false);
+  it("does not on an ordinary drop of an open socket", () => {
+    expect(meAsks([{ open: true, code: 1006 }])).toBe(0);
+  });
+
+  it("asks once when a dial is refused before it opens", () => {
+    expect(meAsks([{ open: false, code: 1006 }])).toBe(1);
+  });
+
+  it("asks once per streak of refused dials", () => {
+    expect(
+      meAsks([
+        { open: false, code: 1006 },
+        { open: false, code: 1006 },
+        { open: false, code: 1006 },
+      ]),
+    ).toBe(1);
+  });
+
+  it("asks again for a new streak after a socket opened", () => {
+    expect(
+      meAsks([
+        { open: false, code: 1006 },
+        { open: true, code: 1006 },
+        { open: false, code: 1006 },
+      ]),
+    ).toBe(2);
   });
 });
