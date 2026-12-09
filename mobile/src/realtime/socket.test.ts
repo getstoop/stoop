@@ -151,6 +151,31 @@ describe("openRealtime", () => {
       socket.close();
     });
 
+    it("gives up a redial already under way when a slow check finds it held", async () => {
+      FakeSocket.refusing = true;
+      let answer: (response: Response) => void = () => {};
+      server.mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+      const socket = openRealtime("https://a.example", () => Promise.resolve("first"), () => {}, () => {});
+      await wait(0);
+      // The first dial was refused and the check is out; the backoff's
+      // redial starts and hangs.
+      FakeSocket.refusing = false;
+      await wait(1000);
+      expect(FakeSocket.opened).toHaveLength(2);
+      answer(await heldForEmail());
+      await wait(0);
+      expect(FakeSocket.opened[1].closes).toBe(1);
+      noteEmailReleased("https://a.example");
+      await wait(0);
+      expect(FakeSocket.opened).toHaveLength(3);
+      // The hung dial opening late is nobody's.
+      FakeSocket.opened[1].onopen?.();
+      // The first was refused; of the other two only the newest is open.
+      expect(FakeSocket.opened.slice(1).filter((open) => open.closes === 0)).toHaveLength(1);
+      socket.close();
+      expect(FakeSocket.opened[2].closes).toBe(1);
+    });
+
     it("waits no more once closed", async () => {
       const socket = openRealtime("https://a.example", () => Promise.resolve("first"), () => {}, () => {});
       await wait(0);

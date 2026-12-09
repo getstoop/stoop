@@ -83,6 +83,8 @@ export function openRealtime(
   let opens = 0;
   // Set while held for an email address: stops waiting for the release.
   let waiting: (() => void) | null = null;
+  // Bumped when the dial under way is given up, so that one can't open later.
+  let dial = 0;
 
   const stop = () => {
     closed = true;
@@ -92,8 +94,22 @@ export function openRealtime(
     socket?.close();
   };
 
-  const held = () => {
+  // Gives up the dial under way or waiting on its backoff, if any.
+  const dropDial = () => {
+    dial += 1;
     clearTimeout(timer);
+    const dialing = socket;
+    socket = null;
+    if (dialing) {
+      dialing.onopen = null;
+      dialing.onmessage = null;
+      dialing.onclose = null;
+      dialing.close();
+    }
+  };
+
+  const held = () => {
+    dropDial();
     if (waiting) return;
     waiting = onEmailReleased(origin, () => {
       waiting?.();
@@ -121,8 +137,9 @@ export function openRealtime(
   };
 
   const connect = async () => {
+    const mine = dial;
     const session = await token().catch(() => null);
-    if (closed || !session) return;
+    if (closed || waiting || mine !== dial || !session) return;
     const url = `${origin.replace(/^http/, "ws")}/ws?client=mobile`;
     socket = new NativeWebSocket(url, null, { headers: { Authorization: `Bearer ${session}` } });
     socket.binaryType = "arraybuffer";
