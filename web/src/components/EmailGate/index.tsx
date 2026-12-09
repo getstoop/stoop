@@ -86,9 +86,10 @@ export function EmailGate({ replacing = false }: { replacing?: boolean }) {
         ["me"],
         (old) => old && { ...old, email: next },
       );
-    } else {
-      await queryClient.invalidateQueries({ queryKey: ["me"] });
     }
+    // Asked again either way: an address confirmed elsewhere meanwhile
+    // comes back as the account's own, and only GetMe says the hold is off.
+    await queryClient.invalidateQueries({ queryKey: ["me"] });
   };
 
   const logOut = async () => {

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { instanceClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
-import { useInstanceStatus } from "../../api/queries";
+import { useLoadedInstanceStatus } from "../../api/queries";
 import {
   REQUIRE_EMAIL_CONFIRM_BODY,
   requireEmailNote,
@@ -18,7 +18,7 @@ import { confirm } from "../../stores/dialogs";
 // turned on before then (the server refuses too).
 export function RequireEmailSetting() {
   const queryClient = useQueryClient();
-  const { data: status } = useInstanceStatus();
+  const { data: status } = useLoadedInstanceStatus();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const on = status?.requireEmail ?? false;

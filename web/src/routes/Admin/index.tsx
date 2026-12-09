@@ -137,7 +137,9 @@ export function AdminPage() {
       {active === "accounts" &&
         // The setting cards wait for the status they read, so they appear
         // at their final height and the list below doesn't jump. A status
-        // that failed lets them in as they are, rather than wait for good.
+        // that failed lets them in as they are, rather than wait for good;
+        // they read it without asking again on mount, which would send
+        // this back to loading and round again (useLoadedInstanceStatus).
         (status || statusFailed ? (
           <>
             <PersonalTokensSetting />
