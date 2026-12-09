@@ -6,6 +6,7 @@ import {
   firstGate,
   forgetPassed,
   gateAfterAsking,
+  gateAfterChange,
   hasPassed,
   heldGate,
   markPassed,
@@ -205,5 +206,27 @@ describe("shouldAsk on a retry", () => {
     expect(shouldAsk("retry", { state: "add" }, 0)).toBe(true);
     expect(shouldAsk("retry", { state: "add" }, 1)).toBe(false);
     expect(shouldAsk("retry", { state: "open" }, 0)).toBe(false);
+  });
+});
+
+describe("gateAfterChange", () => {
+  it("follows the addresses the server answered with", () => {
+    expect(gateAfterChange({ address: "", pendingAddress: "ada@example.com" })).toEqual({
+      state: "sent",
+      address: "ada@example.com",
+    });
+    expect(gateAfterChange({ address: "", pendingAddress: "" })).toEqual({ state: "add" });
+  });
+
+  it("asks GetMe when the server said nothing", () => {
+    expect(gateAfterChange(undefined)).toBeNull();
+  });
+
+  it("asks GetMe when an address was confirmed elsewhere meanwhile", () => {
+    expect(gateAfterChange({ address: "ada@example.com", pendingAddress: "" })).toBeNull();
+  });
+
+  it("asks GetMe beside a confirmed address too, whatever waits", () => {
+    expect(gateAfterChange({ address: "old@example.com", pendingAddress: "new@example.com" })).toBeNull();
   });
 });

@@ -29,6 +29,15 @@ export function heldGate(email?: { pendingAddress: string }): EmailGate {
   return email?.pendingAddress ? { state: "sent", address: email.pendingAddress } : { state: "add" };
 }
 
+// The step after Send link, Resend or Use a different address, from the
+// addresses the server answered with; null to ask GetMe instead: the
+// server said nothing, or an address is confirmed (elsewhere, meanwhile),
+// which may have let the account go.
+export function gateAfterChange(email?: { address: string; pendingAddress: string }): EmailGate | null {
+  if (!email || email.address) return null;
+  return heldGate(email);
+}
+
 // Asked again while the gate stands: a server out of reach keeps the step
 // up rather than opening onto screens it would refuse.
 export function gateAfterAsking(current: EmailGate, asked: Asked): EmailGate {

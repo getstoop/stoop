@@ -14,8 +14,8 @@ import {
   firstGate,
   forgetPassed,
   gateAfterAsking,
+  gateAfterChange,
   hasPassed,
-  heldGate,
   markPassed,
   retryGap,
   type Trigger,
@@ -137,7 +137,11 @@ export default function EmailGated({
       <EmailGate
         server={server}
         gate={gate}
-        onEmail={(email) => (email ? show(heldGate(email), nextQuestion()) : ask("changed"))}
+        onEmail={(email) => {
+          const next = gateAfterChange(email);
+          if (next) show(next, nextQuestion());
+          else ask("changed");
+        }}
         onEnded={() => show({ state: "unchecked" }, nextQuestion())}
       />
     );
