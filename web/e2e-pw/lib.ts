@@ -54,6 +54,59 @@ export async function ageSessions() {
   }
 }
 
+// Require an email address (STOOP-652), set up as an admin would have on
+// Server admin's Email and Hosting tabs. The suite's server has no mail
+// server and no public URL, so the rule holds nobody until both are
+// saved: email on, with a host nothing listens on (a link is queued and
+// never delivered), and this server's own address as the public URL.
+// `requireEmail` saves the rule too, as the Accounts tab's switch would;
+// left out, the switch is there to be turned on. The server reads all
+// three on each request.
+export async function serverSendsLinks({ requireEmail = false } = {}) {
+  const client = new pg.Client({ connectionString: DB });
+  await client.connect();
+  try {
+    await client.query(
+      `INSERT INTO instance_settings (key, value) VALUES
+         ('smtp', $1::jsonb), ('public_url', to_jsonb($2::text)),
+         ('require_email', to_jsonb($3::boolean))
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [
+        JSON.stringify({
+          enabled: true,
+          host: "127.0.0.1",
+          port: 2525,
+          security: "none",
+          from_address: "stoop@example.com",
+          hourly_limit: 100,
+        }),
+        new URL(BASE).origin,
+        requireEmail,
+      ],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
+// What opening the confirmation link does to the account, as
+// ConfirmEmail would: the address waiting becomes the account's own. The
+// link's page is covered by the Go tests (internal/app).
+export async function emailLinkOpened(username: string) {
+  const client = new pg.Client({ connectionString: DB });
+  await client.connect();
+  try {
+    await client.query(
+      `UPDATE users SET email = pending_email, email_confirmed_at = now(),
+         pending_email = NULL, pending_email_at = NULL
+       WHERE username = $1`,
+      [username],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
 // Makes every waiting reminder due, as if its time had come, and brings
 // the delivery sweep's next run forward to now, as if its 30 seconds had
 // passed, so the dispatcher's next poll (STOOP_JOBS_POLL, 2 seconds)
