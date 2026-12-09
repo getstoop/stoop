@@ -20,6 +20,7 @@ import { useSignInAgain } from "../../hooks/useSignInAgain";
 import ServerChip from "../../components/ServerChip";
 import type { Checked } from "../../email/gateRules";
 import { CurrentServer, type SavedServer, useServers } from "../../servers";
+import { confirmSignOut } from "../../servers/confirmSignOut";
 import { useLeaveServer } from "../../servers/useLeaveServer";
 import { type Theme, tokens, useTheme } from "../../theme";
 import AddressField from "./AddressField";
@@ -140,8 +141,11 @@ export default function EmailGate({
     );
   };
 
-  const resend = () => act(() => resendEmail(server), () => say({ kind: "note", text: "Sent." }));
-
+  const resend = () =>
+    act(
+      () => resendEmail(server),
+      () => say({ kind: "note", text: "Sent." }),
+    );
 
   const signOut = async () => {
     setBusy(true);
@@ -172,7 +176,7 @@ export default function EmailGate({
       label="Sign out"
       accessibilityLabel={`Sign out of ${server.name}`}
       disabled={busy}
-      onPress={signOut}
+      onPress={() => confirmSignOut(server, signOut)}
       testID="email-gate-sign-out"
     />
   );
