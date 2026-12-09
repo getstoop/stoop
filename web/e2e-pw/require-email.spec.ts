@@ -93,7 +93,7 @@ test("a required address holds a new account at the email step until it is confi
   // Turning it on asks first, counting Bea: a member with no address.
   await toggle.click();
   await expect(A.locator(".modal[data-dialog]")).toContainText(
-    "1 person has no email address and will be asked for one.",
+    "1 person will be asked for an email address.",
   );
   await acceptDialog(A);
   await expect(toggle).toBeChecked();
