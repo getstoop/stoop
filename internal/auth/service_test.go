@@ -158,3 +158,19 @@ func TestLoginLockoutAndUnknownUserParity(t *testing.T) {
 		t.Fatalf("foobar login: %v", err)
 	}
 }
+
+// Register trims the handle it stores; Login finds the account by the
+// same handle, however it was typed.
+func TestLoginFindsTheHandleAsRegisterStoredIt(t *testing.T) {
+	svc := auth.New(dbtest.New(t), auth.Options{Argon2Params: testArgon2})
+	ctx := context.Background()
+	const password = "correct horse battery"
+	if _, err := svc.Register(ctx, connect.NewRequest(&authv1.RegisterRequest{Username: "Foobar ", Password: password})); err != nil {
+		t.Fatal(err)
+	}
+	for _, typed := range []string{"Foobar ", " foobar", "FOOBAR", "foobar"} {
+		if _, err := svc.Login(ctx, connect.NewRequest(&authv1.LoginRequest{Username: typed, Password: password})); err != nil {
+			t.Errorf("login as %q: %v", typed, err)
+		}
+	}
+}
