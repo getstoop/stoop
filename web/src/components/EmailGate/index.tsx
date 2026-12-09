@@ -162,7 +162,8 @@ export function EmailGate({ replacing = false }: { replacing?: boolean }) {
             ) : (
               <>
                 <p className="login-subtitle">
-                  Add one to carry on to {server}.
+                  The admins of {server} require an email address on every
+                  account. Add one to carry on.
                 </p>
                 <EmailAddressForm
                   onSent={(next) => void sent(next)}
