@@ -139,7 +139,7 @@ export default function EmailGate({
           </Text>
           <Text style={styles.sub} maxFontSizeMultiplier={FRAME_SCALE}>
             {step === "add" &&
-              `The admins of ${server.name} require an email address on every account. Add one to carry on.`}
+              `The admins of ${server.name} require an email address on member accounts. Add one to carry on.`}
             {gate.state === "sent" && step === "sent" && (
               <>
                 Open the link sent to <Text style={styles.strong}>{gate.address}</Text> to carry on to {server.name}.
