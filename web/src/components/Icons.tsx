@@ -52,6 +52,7 @@ export function ServerAdminIcon() {
   );
 }
 
+// Adapted from System UIcons Wifi (Unlicense).
 export function WifiIcon() {
   return (
     <svg
@@ -65,10 +66,10 @@ export function WifiIcon() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M2.5 8.5a15 15 0 0 1 19 0" />
-      <path d="M6 12.5a10 10 0 0 1 12 0" />
-      <path d="M9.5 16.5a5 5 0 0 1 5 0" />
-      <circle cx="12" cy="20" r="1" fill="currentColor" />
+      <path d="M2 8.74a13.8 13.8 0 0 1 20 0" />
+      <path d="M5.12 11.7a9.5 9.5 0 0 1 13.76 0" />
+      <path d="M8.23 14.67a5.2 5.2 0 0 1 7.54 0" />
+      <circle cx="12" cy="18.25" r="1.7" fill="currentColor" stroke="none" />
     </svg>
   );
 }
