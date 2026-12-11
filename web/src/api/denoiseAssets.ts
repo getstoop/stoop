@@ -7,11 +7,25 @@ import { isDesktop } from "./platform";
 // outputs a server may lack, and a missing one comes back as the app's
 // page with a 200, so every answer is judged by its content type.
 
-const GLUE = { path: "/denoise/df.js", type: "text/javascript" };
-const WASM = { path: "/denoise/df_bg.wasm", type: "application/wasm" };
-const WEIGHTS = {
+// Each file with the types it may come as. The server takes a file's
+// type from its host's registry, which on some systems still gives the
+// older names for JavaScript and gzip.
+interface ModelFile {
+  path: string;
+  types: readonly string[];
+}
+
+const GLUE: ModelFile = {
+  path: "/denoise/df.js",
+  types: ["text/javascript", "application/javascript"],
+};
+const WASM: ModelFile = {
+  path: "/denoise/df_bg.wasm",
+  types: ["application/wasm"],
+};
+const WEIGHTS: ModelFile = {
   path: "/denoise/DeepFilterNet3_onnx.tar.gz",
-  type: "application/gzip",
+  types: ["application/gzip", "application/x-gzip"],
 };
 
 export interface DenoiseAssets {
@@ -50,9 +64,14 @@ export function namesChromium(brands: unknown): boolean {
   );
 }
 
-// Whether a Content-Type header is the type wanted, parameters aside.
-export function isType(header: string | null, type: string): boolean {
-  return header?.split(";")[0].trim().toLowerCase() === type;
+// Whether a Content-Type header is one of the types wanted, parameters
+// aside.
+export function isType(
+  header: string | null,
+  types: readonly string[],
+): boolean {
+  const type = header?.split(";")[0].trim().toLowerCase();
+  return type !== undefined && types.includes(type);
 }
 
 function environment(): DenoiseEnvironment {
@@ -76,11 +95,13 @@ function environment(): DenoiseEnvironment {
 // Whether the server has a file. A server without it answers with the
 // app's page, which is a no; a server in trouble (or none reached) is
 // not an answer, and throws.
-async function served(file: { path: string; type: string }): Promise<boolean> {
+async function served(file: ModelFile): Promise<boolean> {
   const response = await fetch(serverUrl(file.path), { method: "HEAD" });
   if (response.status >= 500)
     throw new Error(`${file.path}: ${response.status}`);
-  return response.ok && isType(response.headers.get("Content-Type"), file.type);
+  return (
+    response.ok && isType(response.headers.get("Content-Type"), file.types)
+  );
 }
 
 let available: Promise<boolean> | null = null;
@@ -132,11 +153,11 @@ export function denoiseAvailable(): Promise<boolean> {
 // files `no-cache` with an ETag, and a browser that holds a file
 // revalidates it and gets a 304 instead of the bytes.
 async function download(
-  file: { path: string; type: string },
+  file: ModelFile,
   onBytes: (received: number, total: number) => void,
 ): Promise<ArrayBuffer> {
   const response = await fetch(serverUrl(file.path));
-  if (!response.ok || !isType(response.headers.get("Content-Type"), file.type))
+  if (!response.ok || !isType(response.headers.get("Content-Type"), file.types))
     throw new Error(`${file.path} is not on this server`);
   const total = Number(response.headers.get("Content-Length")) || 0;
   if (!response.body) return response.arrayBuffer();

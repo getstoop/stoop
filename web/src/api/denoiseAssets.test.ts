@@ -61,16 +61,25 @@ describe("namesChromium", () => {
 
 describe("isType", () => {
   it("matches the type, parameters and case aside", () => {
-    expect(isType("application/wasm", "application/wasm")).toBe(true);
-    expect(isType("text/javascript; charset=utf-8", "text/javascript")).toBe(
+    expect(isType("application/wasm", ["application/wasm"])).toBe(true);
+    expect(isType("text/javascript; charset=utf-8", ["text/javascript"])).toBe(
       true,
     );
-    expect(isType("Application/Gzip", "application/gzip")).toBe(true);
+    expect(isType("Application/Gzip", ["application/gzip"])).toBe(true);
+  });
+
+  it("takes any of the names a type goes by", () => {
+    const gzip = ["application/gzip", "application/x-gzip"];
+    expect(isType("application/x-gzip", gzip)).toBe(true);
+    expect(isType("application/gzip", gzip)).toBe(true);
+    expect(isType("application/x-tar", gzip)).toBe(false);
   });
 
   it("refuses the app's page, sent in a missing file's place", () => {
-    expect(isType("text/html; charset=utf-8", "application/wasm")).toBe(false);
-    expect(isType(null, "application/gzip")).toBe(false);
-    expect(isType("", "application/gzip")).toBe(false);
+    expect(isType("text/html; charset=utf-8", ["application/wasm"])).toBe(
+      false,
+    );
+    expect(isType(null, ["application/gzip"])).toBe(false);
+    expect(isType("", ["application/gzip"])).toBe(false);
   });
 });
