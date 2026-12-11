@@ -126,6 +126,8 @@ The join and leave cues play from a context of their own
 on every `activeDeviceChanged` for `audiooutput`: our own switch, and
 LiveKit's fallback to another output when the chosen one is unplugged.
 A cue waits for its context to be on that output before it plays.
+The microphone check's recorded test plays through it too
+([The camera and microphone check](#the-camera-and-microphone-check)).
 Nothing else follows the choice: clip playback and notification sounds
 stay on the system default. Like the microphone, the choice is not
 kept: each call starts on the default output, and `joinVoice` points
@@ -178,6 +180,10 @@ picked, and a capture that arrives after that is stopped on arrival.
 Under the input level, where it is offered, is "Remove background noise"
 ([Noise removal](#noise-removal)).
 
+Both menus end with a link, "Check camera and microphone", which closes
+the menu and opens the dialog of that name
+([The camera and microphone check](#the-camera-and-microphone-check)).
+
 **What the outgoing microphone asks for** is one definition,
 `outgoingMicCapture` in `api/outgoingMic.ts`, used by both the call and
 the level test, so the test sounds like the call. It is a function of
@@ -199,7 +205,10 @@ processed capture per microphone, and a second capture of the same
 device asking for different processing silently gets the first one's
 (seen in headless Chromium). So before the call reopens its microphone
 with the other settings it stops the level test (`reclaimOutgoingMic`),
-and the menu opens the test again afterwards. Clips and
+and the menu opens the test again afterwards. The microphone check's
+recorded test opens the microphone the same way and is stopped the same
+way ([The camera and microphone check](#the-camera-and-microphone-check)).
+Clips and
 recordings keep their own capture (`api/recorder.ts`), without voice
 isolation, and are not stopped. After each reopen the call reads what
 the new track says it got and, if its noise suppression is not what was
@@ -589,6 +598,119 @@ The rule, the buffering, the stored choice and the availability logic
 are unit-tested; `noise-removal.spec.ts` drives the switch in Chromium
 with its fake microphone and checks which track is sent and what was
 asked of the microphone. Nothing automated judges how it sounds.
+
+## The camera and microphone check
+
+"Check camera and microphone" is a dialog (`components/DeviceCheck`,
+on the `Modal` frame, laid out like the camera clip's) for looking at
+your camera, watching your input level, setting noise removal, and
+recording a short test that is played back the way the room would hear
+it. It opens from a link that ends the camera menu and the microphone
+menu (`DeviceMenu/CheckLink.tsx`), which closes the menu. Those menus
+exist only during a call, so the check does too, and it closes when the
+call ends. `api/deviceCheck.ts` runs it and `stores/deviceCheck.ts` is
+what the dialog draws.
+
+From the top: the camera's picture, which is the camera menu's preview
+(`useCameraPreview`: the published track while the call's camera is on,
+a capture for the look alone otherwise); a Camera and a Microphone
+picker, which are the call's devices and switch the call exactly as the
+menus do (`switchCamera`, `switchMicrophone`); the input level, read as
+the microphone menu reads it; "Remove background noise", the menu's own
+component on the same stored choice, where it is offered; and after a
+test, "How you sound to others" with a play button.
+
+**The recorded test** runs through four small modules:
+
+```
+microphone -> (the model) -> loopback -> samples kept -> played back
+micCheckSource.ts            micLoopback.ts  micTap.ts   micPlayback.ts
+```
+
+- **The source is the outgoing microphone, built again.** A capture of
+  its own asking for what the call's microphone is open with
+  (`outgoingMicCapture` of the store's `capture`), on the microphone the
+  call uses, and, when the call is running the model (`phase` is "on"),
+  a second model started by the same `startDenoise` at the stored
+  strength, which follows the slider. It is not the call's own track,
+  because the test mutes the call (below) and LiveKit's mute switches
+  the captured track off, so everything downstream of it, the model
+  included, carries silence. Asking for the same settings is also what
+  Chromium's one processed capture per microphone requires. The capture
+  is borrowed like the level test's (`borrowOutgoingMic`): when the call
+  reopens its microphone with other settings it takes the test's away
+  first, so the test's capture is closed before the call looks at what
+  its new track got, and the test ends with nothing recorded. A test
+  never starts a reopen of the call's microphone, and the switch holds
+  still while one records. A test's model that cannot keep up, or whose
+  context stops, does what the call's would (`fallBack`, by the same
+  line and the same watchdog, since it is the same `startDenoise`), and
+  the section's note says so.
+- **The loopback** sends that track from one `RTCPeerConnection` in the
+  page to another and hands back what the far one receives. The sender
+  is capped at `MIC_SEND.maxBitrate`, and the answer it is given is the
+  far end's with the call's send settings written in by a pure function
+  (`micSendAnswer`): `usedtx=1` on Opus, no `stereo=1`, RED first among
+  the codecs where the browser offers it, which is what LiveKit's server
+  answers for the microphone. The result is judged by the call's own
+  comparison (`micSendDifferences`), and a development build warns on a
+  difference, as it does for the call. No ICE server is given and only
+  host candidates are passed between the two, so nothing leaves the
+  machine.
+- **What the loopback reproduces, and what it does not.** The test has
+  been through the Opus encoder at the call's bitrate, silence-skipping
+  (DTX), and the receiving browser's decoder and the smoothing of its
+  jitter buffer. It has not been through a network or the
+  server: no packet loss, no delay, no concealment of lost packets, and
+  none of what a listener's own volume, "Even out voices" or speakers
+  add.
+- **The samples are kept as received.** The far end's track plays into
+  an `AudioContext` at 48 kHz and the clip recorder's collector worklet
+  (`api/recorderWorklet.js`) hands its samples to the page, where they
+  are held as one `Float32Array` (`micTap.ts`). Nothing encodes them a
+  second time, so playing the test again plays exactly what was
+  received. They exist in memory only, and are dropped when a new test
+  starts or the dialog closes. Chromium feeds a track that came off a
+  peer connection into Web Audio only while a media element also holds
+  it, so a muted one does.
+- **Fifteen seconds at most** (`CHECK_LIMIT_MS`): the person stops the
+  test, or it stops itself. A stop listens for 150 ms more, for what
+  was said just before the press and is still in the loopback.
+- **Playback** starts by itself when the recording stops, from a buffer
+  source in the same context, through the call's output: the context's
+  sink is set to the room's active output before each play, as the
+  cues' is, where the browser can (`setSinkId`). It plays whatever the
+  call's volume or deafen say.
+
+**The mute.** From the press on "Record a test" until the test is
+thrown away (Discard, or a test that fails) or the dialog closes (Done,
+Close, Escape, the call ending), someone who was unmuted is muted to the
+room, and afterwards unmuted again (`holdsMute`, `syncMute`). It is the
+call's own mute (`toggleMute`), not a second mechanism: the mic button
+and the tile's marker show it, the room is told, and the published
+track carries silence, so neither the test nor its
+playback picked up by the microphone reaches anyone. The mute has
+reached LiveKit before the test's microphone is opened. Someone who was
+muted already is left as they were. Someone who unmutes or deafens
+themselves during a test (push to talk, the desktop app's keys) made
+their own choice, and the check does not undo it afterwards.
+
+The dialog's main button changes meaning stage by stage (Record a test,
+Stop, Done) and ignores presses for half a second after it changes, as
+the camera clip's does. While a test records, the pickers and the noise
+removal section hold still; while noise removal is getting ready, a
+test cannot start, since the call is about to reopen the microphone.
+Only a microphone that will not open has words for its failure
+(`describeMediaError`); a loopback that cannot connect, or a microphone
+lost mid-test, returns the dialog to its start without a message.
+
+The stages, the buttons, the limit and the answer's rewriting are
+unit-tested (`api/deviceCheckRules.test.ts`, `api/micLoopback.test.ts`).
+`device-check.spec.ts` drives the dialog in Chromium with its fake
+devices beside a second person in the room: what was received is not
+silence, how the loopback was negotiated, that the room is shown a
+muted microphone and sent no sound during a test, and that the person
+is as they were afterwards. Nothing automated judges how a test sounds.
 
 ## Video and screen share
 
