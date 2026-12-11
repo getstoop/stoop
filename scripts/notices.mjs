@@ -16,7 +16,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -84,6 +84,18 @@ function textOf(path) {
   return readFileSync(path, "utf8").replace(/\r\n/g, "\n").trim();
 }
 
+// The texts of the files given, as one. A file with nothing in it is no
+// notice at all, so it is an error against the thing it was for, and
+// that thing gets no entry.
+function textsOf(what, paths) {
+  const texts = paths.map(textOf);
+  const blank = paths.filter((_, index) => texts[index] === "");
+  for (const path of blank) {
+    errors.push(`${what}: its licence file ${basename(path)} is empty`);
+  }
+  return blank.length > 0 ? null : texts.join("\n\n");
+}
+
 // The files beside a licence that its terms ask to be passed on with it.
 function noticeFilesIn(dir) {
   return filesIn(dir, /^notice/i);
@@ -145,14 +157,16 @@ function goEntries() {
 
   const goVersion = run("go", ["env", "GOVERSION"], { cwd: root }).trim();
   const goRoot = run("go", ["env", "GOROOT"], { cwd: root }).trim();
-  const entries = [
-    {
+  const entries = [];
+  const goText = textsOf(`Go ${goVersion}`, [join(goRoot, "LICENSE")]);
+  if (goText !== null) {
+    entries.push({
       // In every Go program, and no module's to list. Its capital
       // letter puts it first: module paths start in lower case.
       label: `Go's standard library and runtime ${goVersion} [BSD-3-Clause]`,
-      text: textOf(join(goRoot, "LICENSE")),
-    },
-  ];
+      text: goText,
+    });
+  }
   for (const { name, version, path, licences } of found.values()) {
     const ids = [...licences].sort();
     // go-licenses writes "Unknown" for a module it finds no licence
@@ -169,11 +183,12 @@ function goEntries() {
       );
       continue;
     }
-    const texts = [path, ...noticeFilesIn(dirname(path))].map(textOf);
-    entries.push({
-      label: `${name} ${version} [${ids.join(", ")}]`,
-      text: texts.join("\n\n"),
-    });
+    const text = textsOf(`Go module ${name} ${version}`, [
+      path,
+      ...noticeFilesIn(dirname(path)),
+    ]);
+    if (text === null) continue;
+    entries.push({ label: `${name} ${version} [${ids.join(", ")}]`, text });
   }
   return entries;
 }
@@ -219,10 +234,12 @@ function npmEntries() {
           );
           continue;
         }
-        entries.push({
-          label: `${name} ${version} [${licence}]`,
-          text: [...files, ...noticeFilesIn(dir)].map(textOf).join("\n\n"),
-        });
+        const text = textsOf(`npm package ${name} ${version}`, [
+          ...files,
+          ...noticeFilesIn(dir),
+        ]);
+        if (text === null) continue;
+        entries.push({ label: `${name} ${version} [${licence}]`, text });
       }
     }
   }
