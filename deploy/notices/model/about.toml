@@ -1,0 +1,37 @@
+# cargo-about's settings for the noise-removal model's notices file
+# (deploy/Dockerfile.denoise; docs/releasing.md → Third-party notices).
+
+# The licences a crate in the model may be used under, and the build
+# fails on a crate that offers none of them. Where a crate offers a
+# choice, the first one here that it offers is the one taken, so MIT
+# comes first: its text carries the crate's own copyright line.
+accepted = ["MIT", "Apache-2.0", "BSD-3-Clause"]
+
+# Only what the WebAssembly build compiles: no build scripts' or tests'
+# dependencies, nothing that is for another platform.
+targets = ["wasm32-unknown-unknown"]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+
+# Two crates that only the procedural macros use while compiling; neither
+# is in the binary. Each licence is accepted for that crate alone.
+[tiny-keccak]
+accepted = ["CC0-1.0"]
+
+[unicode-ident]
+accepted = ["Unicode-DFS-2016"]
+
+# lewton keeps both of its licences in one file, which cargo-about cannot
+# tell apart, so it would print a blank MIT text with no copyright line.
+# This points it at the MIT part of that file. The checksum is of that
+# part (the text from `start` to `end`); if a new lewton words it
+# differently, cargo-about warns and prints the blank text again.
+[lewton.clarify]
+license = "MIT OR Apache-2.0"
+
+[[lewton.clarify.files]]
+path = "LICENSE"
+license = "MIT"
+checksum = "6a5b303976bc1b405e340cc30d1361e04bb1ebb48fcaf5d045bec77349cdf456"
+start = "The MIT License (MIT)"
+end = "SOFTWARE."

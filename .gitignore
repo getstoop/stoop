@@ -8,6 +8,8 @@ web/dist/
 
 # The noise-removal model's files (built by `make denoise-model`)
 web/public/denoise/
+# The third-party notices (built by `make notices`)
+web/public/THIRD-PARTY-NOTICES.txt
 
 # Embedded web build output (populated by `make build`)
 internal/webui/dist/*

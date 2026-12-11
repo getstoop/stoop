@@ -1,0 +1,9 @@
+# The licences an npm package in the web app may carry, one SPDX
+# identifier a line. `make notices` fails on a package that names any
+# other, or none. Adding one is a decision, not a fix:
+# docs/releasing.md → Third-party notices.
+0BSD
+Apache-2.0
+BSD-3-Clause
+MIT
+Unlicense

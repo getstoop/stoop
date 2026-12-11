@@ -1,0 +1,9 @@
+# The licences a Go module compiled into the server may carry, one SPDX
+# identifier a line. `make notices` fails on a module with any other, or
+# with none it can identify. Adding one is a decision, not a fix:
+# docs/releasing.md → Third-party notices.
+Apache-2.0
+BSD-2-Clause
+BSD-3-Clause
+ISC
+MIT

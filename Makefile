@@ -1,10 +1,13 @@
-.PHONY: dev storybook dev-git-check dev-port-check dev-services dev-services-stop dev-reset dev-flood generate build build-web denoise-model denoise-model-check brand lint test e2e migrate-new docker clean mobile-prebuild mobile-ios mobile-ios-provision mobile-android mobile-typecheck mobile-theme mobile-metro mobile-ios-release mobile-android-release mobile-sim mobile-e2e
+.PHONY: dev storybook dev-git-check dev-port-check dev-services dev-services-stop dev-reset dev-flood generate build build-web denoise-model denoise-model-check notices notices-check brand lint test e2e migrate-new docker clean mobile-prebuild mobile-ios mobile-ios-provision mobile-android mobile-typecheck mobile-theme mobile-metro mobile-ios-release mobile-android-release mobile-sim mobile-e2e
 
 BINARY := bin/stoop
 # The Go hot-reloader, by path: Homebrew ships an unrelated `air` (the R
 # language server) that shadows it on PATH, and `make dev` would then run
 # the wrong tool and leave Vite proxying to nothing.
 AIR := $(shell go env GOPATH)/bin/air
+# The tool that finds the licences of the Go modules in the server, for
+# `make notices`. A release, by its full version.
+GO_LICENSES := github.com/google/go-licenses/v2@v2.0.1
 
 # ---- Development -----------------------------------------------------------
 
@@ -91,8 +94,9 @@ build: build-web
 	CGO_ENABLED=0 go build -trimpath -o $(BINARY) ./cmd/stoop
 
 ## denoise-model: build the noise-removal model's files (WebAssembly binary,
-## its glue, the weights, upstream's licences) into web/public/denoise from
-## the pins in deploy/Dockerfile.denoise. Needs Docker and nothing else; the
+## its glue, the weights, upstream's licences, the notices for the crates in
+## the binary) into web/public/denoise from the pins in
+## deploy/Dockerfile.denoise. Needs Docker and nothing else; the
 ## output is gitignored. A build without it works and has no noise removal;
 ## run it before `make build` to embed the files
 ## (docs/architecture/voice.md → The noise-removal model). It builds into
@@ -100,7 +104,7 @@ build: build-web
 ## leaves the files already there alone.
 denoise-model:
 	rm -rf tmp/denoise-model
-	docker build --output type=local,dest=tmp/denoise-model - < deploy/Dockerfile.denoise
+	docker build --output type=local,dest=tmp/denoise-model -f deploy/Dockerfile.denoise deploy/notices/model
 	rm -rf web/public/denoise
 	mv tmp/denoise-model web/public/denoise
 	@ls -l web/public/denoise
@@ -109,8 +113,31 @@ denoise-model:
 ## (make build-web) holds every one of the model's files. CI and the
 ## release build run it; a local build may go without them.
 denoise-model-check:
-	@for file in df_bg.wasm df.js DeepFilterNet3_onnx.tar.gz LICENSE-MIT LICENSE-APACHE; do \
+	@for file in df_bg.wasm df.js DeepFilterNet3_onnx.tar.gz LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt; do \
 	  test -s internal/webui/dist/denoise/$$file || { echo "make denoise-model-check: internal/webui/dist/denoise/$$file is missing; run make denoise-model, then make build" >&2; exit 1; }; \
+	done
+
+## notices: write the third-party notices a release ships, for the Go
+## modules in the server and the npm packages in the web app, to
+## web/public/THIRD-PARTY-NOTICES.txt (gitignored); the next `make build`
+## embeds it and the server answers /THIRD-PARTY-NOTICES.txt with it. It
+## fails on a licence that is not on the lists in deploy/notices/
+## (docs/releasing.md → Third-party notices). CI and the release build run
+## it; a local build may go without, and `make build` never runs it. The
+## model's own notices come from `make denoise-model`.
+notices:
+	GOBIN=$(CURDIR)/tmp/bin go install $(GO_LICENSES)
+	cd web && pnpm install --frozen-lockfile
+	node scripts/notices.mjs tmp/bin/go-licenses > tmp/THIRD-PARTY-NOTICES.txt
+	mv tmp/THIRD-PARTY-NOTICES.txt web/public/THIRD-PARTY-NOTICES.txt
+	@ls -l web/public/THIRD-PARTY-NOTICES.txt
+
+## notices-check: fail unless the web build staged for embedding holds
+## the notices file with all three of its parts. CI and the release build
+## run it beside denoise-model-check, which answers for the model's own.
+notices-check:
+	@for part in "Part 1. The server" "Part 2. The web app" "Part 3. The noise-removal model"; do \
+	  grep -qx "$$part" internal/webui/dist/THIRD-PARTY-NOTICES.txt 2>/dev/null || { echo "make notices-check: internal/webui/dist/THIRD-PARTY-NOTICES.txt is missing or lacks \"$$part\"; run make notices, then make build" >&2; exit 1; }; \
 	done
 
 ## brand: cut the web icon set and brand/dist from brand/masters

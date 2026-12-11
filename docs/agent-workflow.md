@@ -273,6 +273,14 @@ force-pushes, and a pull request can only merge once every CI job is green
   that loads the model starts with `make denoise-model`. CI and the
   release build always have them
   ([architecture/voice.md](architecture/voice.md#the-noise-removal-model)).
+- **A new dependency can fail CI on its licence.** `make notices` writes
+  the third-party notices a release ships and stops on a Go module or
+  npm package whose licence is not on the accepted lists in
+  `deploy/notices/`. CI's browser-suite build runs it; `make build` does
+  not, and a local binary without the file answers
+  `/THIRD-PARTY-NOTICES.txt` with the app's page. Run `make notices`
+  after adding or upgrading a dependency
+  ([releasing.md](releasing.md#third-party-notices)).
 - **Enter sends.** A newline in the composer is Shift+Enter. A script that
   types `"…\n…"` posts a message per line (as the seeded user) instead of
   building a multi-line draft.
