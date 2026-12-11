@@ -163,11 +163,13 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      # The noise-removal model (docs/architecture/voice.md). Every input
-      # is pinned in deploy/Dockerfile.denoise, so its Rust build runs
-      # only when that file changes (a few minutes); otherwise the
-      # files come back from the cache in seconds. `make build` embeds
-      # whatever is in web/public/denoise.
+      # The noise-removal model (docs/architecture/voice.md). Its inputs
+      # are pinned in deploy/Dockerfile.denoise, so the files are cached
+      # under that file's hash and the Rust build (a few minutes) runs
+      # only when no cache answers: on a pull request that changes the
+      # file, once more on main after it merges (a pull request's cache
+      # is its own), and whenever GitHub has dropped an unused cache.
+      # `make build` embeds whatever is in web/public/denoise.
       - name: Restore the noise-removal model
         id: denoise
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

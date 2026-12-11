@@ -838,16 +838,19 @@ for with the app's page (`internal/webui`), so a missing model file is a
 model has to check the type of what came back (`application/wasm` for the
 binary, `application/gzip` for the weights) before using it.
 
-CI's browser-suite build and the release build always have the files:
-each restores `web/public/denoise` from a cache keyed on the hash of
-`deploy/Dockerfile.denoise`, runs `make denoise-model` when there is no
-such cache, and then runs `make denoise-model-check`, which fails unless
-the build about to be embedded holds all five.
+CI's browser-suite build and the release build always have the files.
+CI restores `web/public/denoise` from a cache keyed on the hash of
+`deploy/Dockerfile.denoise` and runs `make denoise-model` when there is
+no such cache. The release build always runs `make denoise-model`, so
+what ships was built from the pinned source in that run and never came
+out of a cache. Both then run `make denoise-model-check`, which fails
+unless the build about to be embedded holds all five.
 
 ### The pin
 
-`deploy/Dockerfile.denoise` is the one place the inputs are named, and
-the build checks each of them:
+`deploy/Dockerfile.denoise` is the one file that pins the build. It
+names the first four of these outright and ties the crates to upstream's
+lock file, and the build checks each:
 
 - **The Rust toolchain** is the official image, by version and digest.
 - **DeepFilterNet** is one commit, fetched by its full hash. It is an
@@ -864,8 +867,10 @@ the build checks each of them:
   from the workspace root lets Cargo pick fresh versions on the day of
   the build. `libDF`'s own dependencies are all still in the lock file,
   so the build compiles `libDF` on its own beside that file and then
-  fails if any crate it resolved, checksum included, is not one upstream
-  locked.
+  fails if any crate it resolved is not one upstream locked: same name,
+  version, source and checksum. The lock file also names an optional
+  dependency the WebAssembly build never compiles, and Cargo clones its
+  two git repositories to read it all the same.
 
 Upstream's source is not patched or forked. The inputs are verified; the
 output is not the same bytes everywhere, so nothing compares it with a
@@ -875,10 +880,16 @@ same glue and binaries a few hundred bytes apart, both of which work.
 
 To move the pin, change the commit (and whatever else moved with it: the
 weights' checksum, the wasm-bindgen version) in that file, run
-`make denoise-model`, and open a pull request. The cache key follows the
-file, so CI rebuilds on that pull request and not again. A new upstream
-commit needs the same approval this one had unless it is a tagged
-release.
+`make denoise-model`, and open a pull request. Read upstream's root
+`Cargo.toml` at the new commit as well: `libDF` is built outside that
+workspace, so a profile setting or a `[patch]` entry there is dropped
+without an error unless the Dockerfile restates it (today it restates
+one, thin LTO, and there are no patches). The cache key follows the
+file, so CI builds the model on that pull request and once more on the
+first run on `main` after the merge, because a cache saved by a pull
+request is that pull request's own; later runs restore it. A new
+upstream commit needs the same approval this one had unless it is a
+tagged release.
 
 ### Loading it
 
@@ -922,9 +933,10 @@ The content policy allows the compile
 ### Licence
 
 DeepFilterNet, weights included, is offered under the MIT licence or the
-Apache License 2.0, at the taker's choice. Both texts ship beside the
-files and are served with them, which is the notice either licence asks
-for.
+Apache License 2.0, at the taker's choice. Both of its licence texts
+ship beside the files and are served with them. They are DeepFilterNet's
+own: the binary also links the Rust crates it is built from, each under
+its own terms, and their texts are not shipped.
 
 ## Development
 

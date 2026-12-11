@@ -3,15 +3,21 @@
 # nothing here is committed. docs/architecture/voice.md → The noise-removal
 # model says what the files are and how a consumer loads them.
 #
-# This file is the pin: every input is named here, by digest, commit,
-# version or checksum, and CI keys its cache on this file's hash. To move
-# a pin, change it here and nowhere else.
+# This file is the pin, and CI keys its cache on this file's hash. To
+# move a pin, change it here and nowhere else. Four inputs are named
+# here outright:
 #
 #   Rust toolchain   the image digest on the FROM line
 #   DeepFilterNet    the commit on the ADD line
 #   wasm-bindgen     WASM_BINDGEN_VERSION, which must be the version
 #                    upstream's Cargo.lock holds wasm-bindgen at
 #   model weights    MODEL_SHA256, checked against the file in that commit
+#
+# The rest follow from those rather than being listed: the crates libDF
+# is built from are the ones upstream's Cargo.lock names (checked below),
+# the crates the wasm-bindgen tool is built from are the ones its own
+# published lock file names (--locked), and the WebAssembly target's
+# standard library is the one rustup holds for the image's Rust version.
 #
 # The DeepFilterNet commit is unreleased: upstream's last tag (v0.5.6) has
 # no WebAssembly bindings. Building from this one commit is an approved
@@ -23,7 +29,10 @@
 # build from the workspace root resolves fresh crate versions on the day
 # it runs. libDF's own dependencies are all still in that lock file, so
 # libDF is built on its own beside it, and the build fails if any crate it
-# resolved is not one upstream locked, checksum included.
+# resolved is not one upstream locked, checksum included. Built alone,
+# libDF no longer sees the workspace's own Cargo.toml: when the commit
+# moves, read that file again for profile settings and [patch] entries
+# (today: lto = "thin", restated below, and no patches).
 #
 # The inputs are verified; the .wasm that comes out is not the same bytes
 # on every machine (an arm64 host and an amd64 host give different ones),
@@ -55,8 +64,12 @@ RUN cp -R /upstream/libDF/. . && cp /upstream/Cargo.lock . && cp -R /upstream/mo
 ENV CARGO_PROFILE_RELEASE_LTO=thin
 RUN cargo build --release --lib --features wasm --target wasm32-unknown-unknown
 # Cargo has rewritten the lock file down to what libDF needs. Every crate
-# left in it must be one upstream locked, at the same checksum.
-RUN crates() { awk '/^name = /{name=$3} /^version = /{version=$3} /^checksum = /{print name, version, $3}' "$1" | sort; }; \
+# left in it that comes from somewhere (a registry, or a git repository
+# at a commit) must be one upstream locked: same name, version, source
+# and checksum. Entries with no source are the local source itself.
+RUN crates() { awk 'function flush() { if (source != "") print name, version, source, checksum; name = ""; version = ""; source = ""; checksum = "" } \
+      /^\[\[package\]\]/ { flush() } /^name = /{name=$3} /^version = /{version=$3} /^source = /{source=$3} /^checksum = /{checksum=$3} \
+      END { flush() }' "$1" | sort; }; \
     crates Cargo.lock > /tmp/built && crates /upstream/Cargo.lock > /tmp/locked && \
     test -s /tmp/built && \
     if [ -n "$(comm -23 /tmp/built /tmp/locked)" ]; then \

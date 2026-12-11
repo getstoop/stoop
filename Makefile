@@ -95,10 +95,14 @@ build: build-web
 ## the pins in deploy/Dockerfile.denoise. Needs Docker and nothing else; the
 ## output is gitignored. A build without it works and has no noise removal;
 ## run it before `make build` to embed the files
-## (docs/architecture/voice.md → The noise-removal model).
+## (docs/architecture/voice.md → The noise-removal model). It builds into
+## tmp/ and swaps the result in, so a build that fails (no network, say)
+## leaves the files already there alone.
 denoise-model:
+	rm -rf tmp/denoise-model
+	docker build --output type=local,dest=tmp/denoise-model - < deploy/Dockerfile.denoise
 	rm -rf web/public/denoise
-	docker build --output type=local,dest=web/public/denoise - < deploy/Dockerfile.denoise
+	mv tmp/denoise-model web/public/denoise
 	@ls -l web/public/denoise
 
 ## denoise-model-check: fail unless the web build staged for embedding

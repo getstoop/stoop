@@ -30,8 +30,8 @@ release candidate or before it.
 The noise-removal model's pins are in `deploy/Dockerfile.denoise` and are
 moved by hand too, in a pull request of their own
 ([architecture/voice.md](architecture/voice.md#the-noise-removal-model)).
-Build release restores the model's files from a cache keyed on that file,
-or builds them, and fails if the web build it is about to embed lacks any
+Build release always builds the model's files from those pins, never
+from a cache, and fails if the web build it is about to embed lacks any
 of them.
 
 ## Versions
