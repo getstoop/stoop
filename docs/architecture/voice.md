@@ -175,24 +175,34 @@ neither the room nor your speakers. It exists only while the menu is
 open and muted; the effect that opens it stops its tracks and closes its
 context when the menu closes, the mute ends, or another microphone is
 picked, and a capture that arrives after that is stopped on arrival.
+Under the input level, where it is offered, is "Remove background noise"
+([Noise removal](#noise-removal)).
 
 **What the outgoing microphone asks for** is one definition,
 `outgoingMicCapture` in `api/outgoingMic.ts`, used by both the call and
 the level test, so the test sounds like the call. It is a function of
-the noise-removal choice, of which only "off" exists: echo cancellation,
-noise suppression, automatic gain and voice isolation all on, the same
-as LiveKit's own defaults (a browser without voice isolation ignores
-it). The call passes it to `createLocalAudioTrack` at join and as the
-Room's `audioCaptureDefaults`, which LiveKit uses when it opens a
-microphone itself (unmuting a call joined without one). Every reopen of
-an existing track (a device switch, a restart on unmute or reconnect)
-reuses that track's own settings, so it asks the same. The two must
-match for a second reason: Chromium runs one processed capture per
-microphone, and a second capture of the same device asking for
-different processing silently gets the first one's (seen in headless
-Chromium). Clips and
+the noise-removal choice ([Noise removal](#noise-removal)). "off" is
+echo cancellation, noise suppression, automatic gain and voice isolation
+all on, the same as LiveKit's own defaults (a browser without voice
+isolation ignores it). "on" keeps echo cancellation and automatic gain
+and turns the browser's noise suppression and voice isolation off,
+because two noise removers must never run on one voice. The call passes
+"off" to `createLocalAudioTrack` at join and as the Room's
+`audioCaptureDefaults`, which LiveKit uses when it opens a microphone
+itself (unmuting a call joined without one); a call with noise removal
+on reopens the track with "on" once the model is running. Every other
+reopen of an existing track (a device switch, a restart on unmute or
+reconnect) reuses that track's own settings, so it asks the same. The
+level test asks for whichever the call has now, and does not run the
+model. The two must match for a second reason: Chromium runs one
+processed capture per microphone, and a second capture of the same
+device asking for different processing silently gets the first one's
+(seen in headless Chromium). So before the call reopens its microphone
+with the other settings it stops the level test (`reclaimOutgoingMic`),
+and the menu opens the test again afterwards. Clips and
 recordings keep their own capture (`api/recorder.ts`), without voice
-isolation.
+isolation, and are not stopped: one open on the same microphone while
+the switch is flipped holds its kind of processing until it ends.
 
 **The camera menu** shows a private preview of the chosen camera over the
 list, labelled "Preview · only you see this" and the camera's name. With
@@ -431,6 +441,124 @@ with `MIC_SEND`, and warns in the console on any difference
 (`watchMicSend`). It reads the publisher connection through
 `room.engine`, which LiveKit does not promise to keep; production
 builds skip it.
+
+## Noise removal
+
+"Remove background noise", in the microphone menu under the input level
+(`components/DeviceMenu/NoiseRemoval.tsx`), runs the microphone through
+Stoop's own model, DeepFilterNet, in the speaker's browser before the
+voice is sent ([The noise-removal model](#the-noise-removal-model) is
+about the files). Off by default: the browser's own noise suppression,
+as before, is what a call gets until someone turns the switch on.
+
+**The choice** is the switch and, while it is on, a slider from Less to
+More: the most the model may take off the noise, 6 to 25 dB, 15 to start
+with. Full strength is not offered, since past the top the voice itself
+suffers. Both are choices about this computer (the model costs processor
+time, and the noise is the room's), so they are kept in this browser as
+`stoop.noiseRemoval` and `stoop.noiseRemovalStrength`
+(`api/noiseRemoval.ts`), never on the server.
+
+**Where it is offered** (`denoiseAvailable`, `api/denoiseAssets.ts`): a
+Chromium browser, told by `navigator.userAgentData` naming the Chromium
+brand, or the desktop app (`isDesktop()`); with `AudioWorkletNode` and
+`WebAssembly`; on a server that has the model's three files, which are
+asked for by `HEAD` and judged by content type, once per page, as a
+call starts. Anywhere else the section is not drawn and a stored "on"
+does nothing and is left as it is.
+
+**The pieces.** `api/voiceNoiseRemoval.ts` applies the choice to the
+call's microphone. `api/denoiseProcessor.ts` is the model as a LiveKit
+track processor. `api/denoiseWorklet.ts` is the audio worklet that runs
+it, with its buffering in `api/denoiseFrames.ts` and what it reports in
+`api/denoiseLoad.ts`.
+
+```
+microphone -> source -> the model's worklet -> destination -> sender
+```
+
+- **A context of its own.** The model works at 48 kHz and nothing else,
+  and the call's playback context runs at the output device's rate, so
+  the processor makes an `AudioContext` at 48 kHz for itself and closes
+  it when it is destroyed. A context the system suspends is resumed when
+  it changes state; one that will not run at the start counts as the
+  model failing to start.
+- **One channel.** The worklet node and the destination node are both
+  made with one channel, so the track that is sent reports one and the
+  mic is not answered in stereo ([How the microphone is
+  sent](#how-the-microphone-is-sent)).
+- **Frames.** The browser hands a worklet blocks of 128 samples and the
+  model takes frames of 480 (10 ms), so `FrameBuffer` collects blocks
+  into frames and hands the cleaned samples back out, starting one block
+  after the first frame is ready so the uneven beat never runs dry. The
+  buffering's delay is fixed, four blocks (512 samples, about 11 ms), on
+  top of the model's own.
+- **Silence goes around the model.** A frame of pure zeros is a muted
+  microphone; it is passed on as it is, so the model costs nothing while
+  muted.
+- **The first frame is spent early.** The model's first frame is its
+  slowest by far (over 10 ms in the worklet where the rest take under
+  one), so the worklet runs one frame of silence through it before it
+  says it is ready.
+- **Three modules, in order.** A worklet's scope has no `fetch`, no
+  `TextDecoder` and no `crypto`, and can only reach a module by a static
+  import. So the page adds three modules to the scope:
+  `api/denoiseWorkletScope.ts`, small stand-ins for the two things the
+  glue reads as it loads (the random numbers only seed hash tables);
+  `public/denoise-glue.js`, a file served as it is that imports
+  `/denoise/df.js` and leaves it on the scope; and the worklet. The glue
+  is not imported from the worklet's own source because Vite builds that
+  file, and its dev server refuses an import from `public/`; the glue is
+  a build output that may not be there, so it cannot be bundled either.
+  The binary and the weights reach the worklet as the node's
+  `processorOptions`, and the binary is compiled there (`initSync`).
+- **The strength** reaches the running model through the node's port
+  (`df_set_atten_lim`), so the slider is heard as it moves.
+
+**Turning it on** (`turnOn`), at any point in a call:
+
+1. The menu shows "Getting ready…" with the download's progress. The
+   binary and the weights are fetched, each checked by content type, the
+   first time they are wanted, and kept for the page's life.
+2. The processor is started: its context, the three modules, the node,
+   and a wait for the worklet to say the model is running.
+3. Only then is the microphone reopened with the "on" capture
+   (`restartTrack`, on the device it is on) and the processor set on the
+   track (`setProcessor`), which swaps the track on the same sender. The
+   publication is untouched and nothing is negotiated.
+
+Until step 3 the call keeps the browser's own noise suppression. The
+order in step 3 means the raw microphone, with no noise removal at all,
+is sent for about a millisecond rather than both removers running at
+once. Turning it off is the reverse: the processor is stopped, then the
+microphone is reopened with the "off" capture. Either way others hear
+nothing for as long as the browser takes to reopen the microphone (about
+10 ms with Chromium's fake device; a real one has not been timed).
+
+A call joined with the switch already on goes through the same steps as
+soon as its microphone is published, while it is still muted. A
+microphone opened later (unmuting a call joined without one) gets the
+same on its publish. Once set, the processor stays with the track:
+LiveKit hands it the new capture after a device switch, a reopen on
+unmute, or a reconnect's republish, each of which reuses the track's
+"on" settings.
+
+**Falling back.** The worklet times every frame it runs through the
+model and reports, once per 200 frames (two seconds of sound), how many
+took longer than the 10 ms a frame lasts. The page decides
+(`isOverrun`): a window with a quarter or more of its frames late
+(`LATE_SHARE`) means this computer cannot keep up. A stray late frame is
+a click and stays far under that; a quarter of two seconds is a voice
+breaking up. Then, and when the model fails to load or start, or its
+worklet stops: the processor is removed, the "off" capture is put back,
+the stored choice is set to off, and the menu says it was turned off
+until the switch is turned on again, which retries. The worklet's scope
+has no clock finer than a millisecond, which is fine for a 10 ms line.
+
+The rule, the buffering, the stored choice and the availability logic
+are unit-tested; `noise-removal.spec.ts` drives the switch in Chromium
+with its fake microphone and checks which track is sent and what was
+asked of the microphone. Nothing automated judges how it sounds.
 
 ## Video and screen share
 
@@ -868,9 +996,9 @@ Tailscale node, which carries LiveKit's media ports as well as HTTPS.
 
 Stoop ships a noise-removal model with the web app:
 [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) 3, compiled to
-WebAssembly. **Nothing loads it yet.** This section is about the files:
-what they are, where they come from and what whoever loads them has to
-do. Like everything else the app runs, they are served by the Stoop
+WebAssembly. [Noise removal](#noise-removal) is what loads it. This
+section is about the files: what they are, where they come from and what
+loading them takes. Like everything else the app runs, they are served by the Stoop
 server itself; nothing is fetched from anyone else when the app runs.
 
 | Served at | What it is | Size |
@@ -969,9 +1097,11 @@ scope that has no `fetch`. What the consumer has to do:
 - Import the glue with a static `import` from a module that is served as
   a file. A worklet cannot use `import()`, and Vite must not be asked to
   bundle the glue, because a build without the model has no such file.
+  `public/denoise-glue.js` is that module.
 - Give the worklet's global scope two things it lacks before the glue's
-  module runs: `TextDecoder` and `crypto.getRandomValues`. Imports run in
-  order, so a module that defines them, imported first, is enough. The
+  module runs: `TextDecoder` and `crypto.getRandomValues`. A module that
+  defines them, added to the scope first, is enough
+  (`api/denoiseWorkletScope.ts`). The
   glue loads, starts the model and runs frames in Chromium without
   either, but it reaches for `TextDecoder` to report an error from the
   binary, and without one the report itself is what throws; and the
@@ -987,7 +1117,15 @@ build without the model.
 The files are served as every file outside `assets/` is:
 `Cache-Control: no-cache`, with no `ETag` or `Last-Modified` to
 revalidate against and no compression, so each load downloads all 18 MB
-again. Whatever loads the model has to settle that first.
+again. Noise removal fetches the binary and the weights once per page,
+the first time it is turned on or a call starts with it on, and keeps no
+cache of its own.
+
+Vite's dev server takes a `.gz` in `public/` for a compressed copy of
+something else and answers `Content-Encoding: gzip` with no type, which
+would have the browser unpack the weights on the way in. A small plugin
+in `web/vite.config.ts` answers for that one file as the Go server does,
+so noise removal works under `make dev` too.
 
 The content policy allows the compile
 ([runtime.md](runtime.md#security-headers)): `'wasm-unsafe-eval'` in
