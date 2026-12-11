@@ -221,7 +221,12 @@ recording's kind of processing.
 list, labelled "Preview · only you see this" and the camera's name. With
 the call's camera on it is the published local track, attached, never a
 second capture of the same camera. With it off, the menu opens the
-chosen camera itself for the preview alone, never handed to LiveKit, and
+chosen camera itself for the preview alone, asking for the picture the
+call asks for (`CALL_CAMERA` in `api/outgoingCamera.ts`, 1080p at 30
+frames a second, which the Room's `videoCaptureDefaults` are too: a
+camera asked for nothing gives its default mode, often 640 by 480, and
+the preview would not be the picture the call sends), never handed to
+LiveKit, and
 stops it when the menu closes, the call's camera comes on, or another
 camera is picked, so the camera's light goes out with the menu. The
 browser names its cameras only once the camera has been allowed, so the

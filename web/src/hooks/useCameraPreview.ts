@@ -1,5 +1,6 @@
 import type { Track } from "livekit-client";
 import { useEffect, useState } from "react";
+import { callCameraCapture } from "../api/outgoingCamera";
 import { openInput, stopTracks } from "../api/recorder";
 import { describeMediaError } from "../api/voice";
 import { useVoiceStore } from "../stores/voice";
@@ -10,7 +11,8 @@ import { useDevices } from "./useDevices";
 // it). With the
 // call's camera on, the preview is the track the call publishes, already
 // open, never a second capture of the same camera. With it off, the menu
-// opens the chosen camera itself, for the preview alone: the capture is
+// opens the chosen camera itself, for the preview alone, asking for the
+// picture the call asks for (api/outgoingCamera.ts): the capture is
 // never handed to LiveKit, and it lives in the effect below, whose
 // cleanup stops it when the menu closes (the menu's content unmounts),
 // the call's camera comes on, or another camera is picked, so the
@@ -45,7 +47,7 @@ export function useCameraPreview(enabled: boolean) {
     if (!enabled || !listed || cameraOn) return;
     let stopped = false;
     let opened: MediaStream | null = null;
-    openInput("video", {}, wanted, false).then(
+    openInput("video", callCameraCapture(), wanted, false).then(
       (media) => {
         if (stopped) {
           stopTracks(media);

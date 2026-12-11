@@ -13,6 +13,7 @@ import type {
 import { trackKey, useVoiceStore } from "../stores/voice";
 import { voiceClient } from "./clients";
 import { socketUrl } from "./origin";
+import { CALL_CAMERA } from "./outgoingCamera";
 import { outgoingMicCapture } from "./outgoingMic";
 import { shellPicksShareMode, shellShareMode } from "./platform";
 import {
@@ -392,7 +393,7 @@ export async function joinVoice(spaceId: string, channelId: string) {
     // track below carries the same settings, and LiveKit reuses a
     // track's settings when it reopens it (a device switch, a restart).
     audioCaptureDefaults: outgoingMicCapture("off"),
-    videoCaptureDefaults: { resolution: lk.VideoPresets.h1080.resolution },
+    videoCaptureDefaults: { resolution: CALL_CAMERA },
     publishDefaults: {
       videoSimulcastLayers: [lk.VideoPresets.h360, lk.VideoPresets.h180],
       screenShareEncoding:

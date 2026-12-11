@@ -373,6 +373,24 @@ test("the camera and microphone check: the dialog, a recorded test, and the room
       { message: "the camera's picture is showing" },
     )
     .toBeGreaterThan(0);
+  // The call's camera is off, so this is a capture for the look alone:
+  // it is the shape the call would send, in a frame of that shape.
+  const picture = await dialog
+    .locator("video")
+    .evaluate((video: HTMLVideoElement) => {
+      const frame = video.parentElement?.getBoundingClientRect();
+      return {
+        sent: video.videoWidth / video.videoHeight,
+        frame: frame ? frame.width / frame.height : 0,
+        fit: getComputedStyle(video).objectFit,
+      };
+    });
+  expect(
+    picture.sent,
+    "the preview is opened as the call's camera is",
+  ).toBeCloseTo(16 / 9, 2);
+  expect(picture.frame, "…in a 16:9 frame").toBeCloseTo(16 / 9, 2);
+  expect(picture.fit, "…that never distorts it").toBe("cover");
   const cameraPick = dialog.getByRole("combobox", { name: "Camera" });
   const micPick = dialog.getByRole("combobox", { name: "Microphone" });
   await expect(cameraPick, "the camera picker").toBeEnabled();
