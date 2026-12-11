@@ -1,16 +1,17 @@
 import { IDLE_MIC_LEVEL, rmsOf, stepMicLevel } from "./micLevel";
-import { openMicrophone, stopTracks } from "./recorder";
+import { outgoingMicCapture } from "./outgoingMic";
+import { openInput, stopTracks } from "./recorder";
 import { describeMediaError } from "./voice";
 import { SAMPLE_MS } from "./voiceLevel";
 
 // The microphone menu's level test while you are muted. The call's own
 // meter reads the published track (voiceLevel.ts), which a mute silences
 // and which keeps its old device until you unmute, so the test opens the
-// chosen device itself: a capture of its own, with the call's voice
-// processing, measured by the same arithmetic as the call's meter
-// (micLevel.ts). The capture feeds an analyser and nothing else: it is
-// never handed to LiveKit and never connected to the context's output,
-// so nobody, you included, hears it.
+// chosen device itself: a capture of its own, asking for exactly what
+// the call asks for (outgoingMic.ts), measured by the same arithmetic
+// as the call's meter (micLevel.ts). The capture feeds an analyser and
+// nothing else: it is never handed to LiveKit and never connected to the
+// context's output, so nobody, you included, hears it.
 //
 // Returns the stop, which is safe to call at any moment, before the
 // device has opened included: a capture that arrives after its stop is
@@ -22,7 +23,7 @@ export function startMicTest(
 ): () => void {
   let stopped = false;
   let close = () => {};
-  openMicrophone(deviceId, false).then(
+  openInput("audio", outgoingMicCapture("off"), deviceId, false).then(
     (stream) => {
       if (stopped) {
         stopTracks(stream);

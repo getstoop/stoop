@@ -90,7 +90,8 @@ export const stopTracks = (stream: MediaStream) => {
   for (const track of stream.getTracks()) track.stop();
 };
 
-// The browser's voice processing, as a call has it.
+// The browser's voice processing for clips and recordings. The call and
+// the microphone menu's level test ask for theirs in outgoingMic.ts.
 const PROCESSING = {
   echoCancellation: true,
   noiseSuppression: true,

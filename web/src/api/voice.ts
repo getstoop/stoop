@@ -13,6 +13,7 @@ import type {
 import { trackKey, useVoiceStore } from "../stores/voice";
 import { voiceClient } from "./clients";
 import { socketUrl } from "./origin";
+import { outgoingMicCapture } from "./outgoingMic";
 import { shellPicksShareMode, shellShareMode } from "./platform";
 import {
   SCREEN_SHARE_CEILING,
@@ -384,6 +385,11 @@ export async function joinVoice(spaceId: string, channelId: string) {
     adaptiveStream: { pixelDensity: "screen" },
     dynacast: true,
     webAudioMix: { audioContext: ctx },
+    // What LiveKit asks for when it opens a microphone itself: unmuting
+    // a call joined without one (setMicrophoneEnabled). The join's own
+    // track below carries the same settings, and LiveKit reuses a
+    // track's settings when it reopens it (a device switch, a restart).
+    audioCaptureDefaults: outgoingMicCapture("off"),
     videoCaptureDefaults: { resolution: lk.VideoPresets.h1080.resolution },
     publishDefaults: {
       videoSimulcastLayers: [lk.VideoPresets.h360, lk.VideoPresets.h180],
@@ -474,7 +480,7 @@ export async function joinVoice(spaceId: string, channelId: string) {
     // like. A token minted first would be spending its lifetime waiting
     // on that; see docs/architecture/voice.md.
     try {
-      mic = await lk.createLocalAudioTrack();
+      mic = await lk.createLocalAudioTrack(outgoingMicCapture("off"));
       await mic.mute();
       const track = mic;
       r.on(RoomEvent.SignalConnected, () => {

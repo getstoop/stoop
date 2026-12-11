@@ -166,14 +166,32 @@ test this microphone." Unmuted, the meter reads the call's own meter
 (the published track is muted, and it keeps its old device until the
 unmute, since LiveKit only records a device picked while muted), so the
 menu opens the chosen microphone for itself (`api/micTest.ts`) and says
-"You're muted, so only you can see this." The test capture asks for the
-call's voice processing, feeds an analyser through the same arithmetic as
-the call's meter (`api/micLevel.ts`) and nothing else: it is never handed
+"You're muted, so only you can see this." The test capture asks for
+exactly what the call asks for (below), feeds an analyser through the
+same arithmetic as the call's meter (`api/micLevel.ts`) and nothing
+else: it is never handed
 to LiveKit and never connected to its context's output, so it reaches
 neither the room nor your speakers. It exists only while the menu is
 open and muted; the effect that opens it stops its tracks and closes its
 context when the menu closes, the mute ends, or another microphone is
 picked, and a capture that arrives after that is stopped on arrival.
+
+**What the outgoing microphone asks for** is one definition,
+`outgoingMicCapture` in `api/outgoingMic.ts`, used by both the call and
+the level test, so the test sounds like the call. It is a function of
+the noise-removal choice, of which only "off" exists: echo cancellation,
+noise suppression, automatic gain and voice isolation all on, the same
+as LiveKit's own defaults (a browser without voice isolation ignores
+it). The call passes it to `createLocalAudioTrack` at join and as the
+Room's `audioCaptureDefaults`, which LiveKit uses when it opens a
+microphone itself (unmuting a call joined without one). Every reopen of
+an existing track (a device switch, a restart on unmute or reconnect)
+reuses that track's own settings, so it asks the same. The two must
+match for a second reason: Chromium runs one processed capture per
+microphone, and a second capture of the same device asking for
+different processing silently gets the first one's. Clips and
+recordings keep their own capture (`api/recorder.ts`), without voice
+isolation.
 
 **The camera menu** shows a private preview of the chosen camera over the
 list, labelled "Preview · only you see this" and the camera's name. With
