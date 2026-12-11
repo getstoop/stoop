@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { openDeviceCheck } from "../../api/deviceCheck";
 import { deviceName } from "../../api/deviceLabel";
 import {
   PANEL_WIDTH,
@@ -23,7 +24,8 @@ const KIND = {
 // (CameraContent), the mic's input level under it (MicContent). A pick
 // switches and leaves the menu open, so the check shows the new device;
 // both checks run only while the menu is open, since the content is
-// mounted only then.
+// mounted only then. Each menu ends with a link to the camera and
+// microphone check (components/DeviceCheck), which closes the menu.
 //
 // The menu is fixed to the viewport above the caret, so the pill cannot
 // clip it, and closes on Escape, a press or focus outside, a scroll
@@ -69,6 +71,12 @@ export function DeviceMenu({
     setOpen(false);
   };
   useDismiss(open, ref, close);
+  // The link at the end of either menu: the menu closes first, so the
+  // check's dialog hands focus back to the caret when it closes.
+  const check = () => {
+    close();
+    openDeviceCheck();
+  };
 
   return (
     <div ref={ref} className="caret-menu">
@@ -110,7 +118,11 @@ export function DeviceMenu({
           <h2 id={titleId} className="eyebrow device-menu-title">
             {title}
           </h2>
-          {kind === "videoinput" ? <CameraContent /> : <MicContent />}
+          {kind === "videoinput" ? (
+            <CameraContent onCheck={check} />
+          ) : (
+            <MicContent onCheck={check} />
+          )}
         </div>
       )}
     </div>

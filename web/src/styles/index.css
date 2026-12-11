@@ -97,4 +97,7 @@
 @import "./events.css";
 @import "./event-lines.css";
 @import "./events-page.css";
+@import "./input-level.css";
+@import "./noise-removal.css";
+@import "./device-check.css";
 @import "./mobile.css";

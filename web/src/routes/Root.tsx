@@ -8,6 +8,7 @@ import { usePushToTalkStore } from "../api/pushToTalk";
 import { refreshInstanceStatus, useInstanceStatus } from "../api/queries";
 import { toggleDeafen, toggleMute } from "../api/voice";
 import { stepVolume, useVoiceVolumeStore } from "../api/voiceVolume";
+import { DeviceCheck } from "../components/DeviceCheck";
 import { DialogHost } from "../components/DialogHost";
 import { LinkGate } from "../components/LinkGate";
 import { UserReportHost } from "../components/UserReportHost";
@@ -113,6 +114,7 @@ export function Root() {
         </LinkGate>
       </div>
       <DialogHost />
+      <DeviceCheck />
       <UserReportHost />
     </>
   );

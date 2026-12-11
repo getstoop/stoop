@@ -542,6 +542,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* And the camera and microphone check's. */
+  .device-check-devices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   /* The screen recording's pill keeps its dot, time and buttons, so it
      leaves the header's ends free; its words stay for a screen reader. */
   .screen-pill-words {

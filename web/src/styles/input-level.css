@@ -1,0 +1,55 @@
+/* ---- A microphone's input level (components/InputLevel): its title
+   and a word on whether it hears you over a meter of segments, in the
+   microphone menu and in the camera and microphone check. Whoever shows
+   it places it. ---- */
+
+.input-level {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.input-level-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.input-level-title {
+  font-weight: 600;
+}
+
+.input-level-status {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.input-level-status.heard {
+  color: var(--text);
+}
+
+.input-level-meter {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+}
+
+.input-level-meter > span {
+  flex: 1;
+  /* off-scale: a narrow segment; the smallest radius token would make it a pill. */
+  border-radius: 2px;
+  background: var(--raised);
+}
+
+.input-level-meter > .lit {
+  background: var(--ok);
+}
+
+.input-level-meter > .hot {
+  background: var(--warn);
+}
+
+.input-level-text {
+  margin: 0;
+  line-height: var(--leading-ui);
+}

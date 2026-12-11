@@ -13,6 +13,7 @@ import type {
 import { trackKey, useVoiceStore } from "../stores/voice";
 import { voiceClient } from "./clients";
 import { socketUrl } from "./origin";
+import { CALL_CAMERA } from "./outgoingCamera";
 import { outgoingMicCapture } from "./outgoingMic";
 import { shellPicksShareMode, shellShareMode } from "./platform";
 import {
@@ -392,7 +393,7 @@ export async function joinVoice(spaceId: string, channelId: string) {
     // track below carries the same settings, and LiveKit reuses a
     // track's settings when it reopens it (a device switch, a restart).
     audioCaptureDefaults: outgoingMicCapture("off"),
-    videoCaptureDefaults: { resolution: lk.VideoPresets.h1080.resolution },
+    videoCaptureDefaults: { resolution: CALL_CAMERA },
     publishDefaults: {
       videoSimulcastLayers: [lk.VideoPresets.h360, lk.VideoPresets.h180],
       screenShareEncoding:
@@ -573,7 +574,29 @@ export async function leaveVoice() {
   await r?.disconnect();
 }
 
-export async function toggleMute() {
+// The last change of the microphone's mute on its way to LiveKit: the
+// store says muted before the room has been told.
+let micSettling: Promise<void> = Promise.resolve();
+
+// Resolves once the call's microphone is as the store says, for whoever
+// must not start until a mute has really taken (api/deviceCheck.ts).
+export function micSettled(): Promise<void> {
+  return micSettling;
+}
+
+// Every change is waited for, not only the newest: one that found
+// nothing left to do must not hide an earlier one still on its way.
+function settling(change: Promise<void>) {
+  micSettling = Promise.allSettled([micSettling, change]).then(() => {});
+}
+
+export function toggleMute(): Promise<void> {
+  const change = applyMute();
+  settling(change);
+  return change;
+}
+
+async function applyMute() {
   const store = useVoiceStore.getState();
   const muted = !store.muted;
   store.setMuted(muted);
@@ -609,7 +632,13 @@ export function unmute() {
   if (useVoiceStore.getState().muted) void toggleMute();
 }
 
-export async function toggleDeafen() {
+export function toggleDeafen(): Promise<void> {
+  const change = applyDeafen();
+  settling(change);
+  return change;
+}
+
+async function applyDeafen() {
   const store = useVoiceStore.getState();
   const deafened = !store.deafened;
   setDeafenedInternal(deafened);
