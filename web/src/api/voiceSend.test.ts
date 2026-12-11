@@ -1,6 +1,15 @@
-import { AudioPresets } from "livekit-client";
-import { describe, expect, it } from "vitest";
-import { MIC_PUBLISH, MIC_SEND, micSendDifferences } from "./voiceSend";
+import {
+  AudioPresets,
+  type LocalTrackPublication,
+  type Room,
+} from "livekit-client";
+import { describe, expect, it, vi } from "vitest";
+import {
+  checkMicPublication,
+  MIC_PUBLISH,
+  MIC_SEND,
+  micSendDifferences,
+} from "./voiceSend";
 
 // The server's answer, trimmed to what matters, as LiveKit 1.13.6 gave
 // it for a mono mic published with MIC_PUBLISH from Chromium: a
@@ -142,5 +151,70 @@ describe("micSendDifferences", () => {
     expect(micSendDifferences(observed({ answerSdp }))).toEqual([
       "the answer has no Opus for the microphone",
     ]);
+  });
+});
+
+// Just enough of a room and a publication for the check to read: the
+// sender, the publisher's transceivers and its remote description.
+function published(answerSdp: string, maxBitrate = 48_000) {
+  const sender = { getParameters: () => ({ encodings: [{ maxBitrate }] }) };
+  const room = {
+    engine: {
+      pcManager: {
+        publisher: {
+          getTransceivers: () => [{ sender, mid: "7" }],
+          getRemoteDescription: () => ({ sdp: answerSdp }),
+        },
+      },
+    },
+  } as unknown as Room;
+  const publication = {
+    source: "microphone",
+    track: { sender },
+  } as unknown as LocalTrackPublication;
+  return { room, publication };
+}
+
+describe("checkMicPublication", () => {
+  it("stays quiet when the mic went out as stated", () => {
+    const warn = vi.fn();
+    const { room, publication } = published(answer(MONO));
+    checkMicPublication(room, publication, warn);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("warns once with the differences", () => {
+    const warn = vi.fn();
+    const { room, publication } = published(answer(MONO), 64_000);
+    checkMicPublication(room, publication, warn);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][1]).toEqual({
+      differences: ["max bitrate is 64000, expected 48000"],
+    });
+  });
+
+  it("leaves other sources alone", () => {
+    const warn = vi.fn();
+    const { room } = published(answer(MONO), 64_000);
+    const publication = {
+      source: "screen_share_audio",
+    } as unknown as LocalTrackPublication;
+    checkMicPublication(room, publication, warn);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("never throws when LiveKit's internals have moved", () => {
+    const warn = vi.fn();
+    const { publication } = published(answer(MONO));
+    const room = {
+      get engine(): never {
+        throw new Error("renamed");
+      },
+    } as unknown as Room;
+    expect(() => checkMicPublication(room, publication, warn)).not.toThrow();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toBe(
+      "Could not check how the microphone is sent:",
+    );
   });
 });

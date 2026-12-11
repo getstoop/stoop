@@ -16,13 +16,13 @@ export const MIC_SEND = {
   dtx: true,
   // Each packet carries a copy of the one before (RED), against loss.
   red: true,
-  // One channel. Stated for the client, which left unset infers stereo
-  // from a track that reports two channels and then drops DTX and RED
-  // where those are unset. It is not the whole story: the client also tells
-  // the server the track's channel count, and the server answers
-  // stereo=1 for two whatever this says. A mic routed through Web Audio
-  // reports two unless its node is set to one, and the development
-  // check below says so.
+  // One channel. LiveKit's own defaults say the same today; stating it
+  // here means it does not rest on a library default that could change.
+  // It is not the whole story: the client also tells the server the
+  // track's channel count, and the server answers stereo=1 for two
+  // whatever this says. A mic routed through Web Audio reports two
+  // unless its node is set to one, and the development check below
+  // says so.
   stereo: false,
 } as const;
 
@@ -116,14 +116,19 @@ export function micSendDifferences(observed: MicSendObserved): string[] {
   return differences;
 }
 
-// Development builds only: once the microphone is published and its
-// m-line answered, compare what was negotiated with MIC_SEND and warn
-// once per publish on any difference. Reads the publisher connection
-// through room.engine, which LiveKit does not promise to keep; a check
-// that cannot find it says so rather than staying quiet.
-export function watchMicSend(room: Room) {
-  if (!import.meta.env.DEV) return;
-  room.on("localTrackPublished", (publication: LocalTrackPublication) => {
+type Warn = (message: string, detail?: unknown) => void;
+
+// One publication, checked: compare what was negotiated with MIC_SEND
+// and warn once on any difference. It runs inside LiveKit's own event
+// and reads the publisher connection through room.engine, which
+// LiveKit does not promise to keep, so it never throws: a check that
+// cannot run says so once and leaves the publish alone.
+export function checkMicPublication(
+  room: Room,
+  publication: LocalTrackPublication,
+  warn: Warn,
+) {
+  try {
     if (publication.source !== "microphone") return;
     const sender = publication.track?.sender;
     const publisher = room.engine.pcManager?.publisher;
@@ -136,10 +141,20 @@ export function watchMicSend(room: Room) {
       mid: transceiver?.mid,
     });
     if (differences.length === 0) return;
-    // A warning, not a log: it only ever fires in development, and only
-    // when the microphone is sent otherwise than MIC_SEND says.
-    console.warn("The microphone is not sent as api/voiceSend.ts says:", {
+    warn("The microphone is not sent as api/voiceSend.ts says:", {
       differences,
     });
-  });
+  } catch (err) {
+    warn("Could not check how the microphone is sent:", err);
+  }
+}
+
+// Development builds only: check every publish of the microphone.
+export function watchMicSend(room: Room) {
+  if (!import.meta.env.DEV) return;
+  room.on("localTrackPublished", (publication: LocalTrackPublication) =>
+    // A warning, not a log: it only ever fires in development, and only
+    // when the microphone is sent otherwise than MIC_SEND says.
+    checkMicPublication(room, publication, console.warn),
+  );
 }

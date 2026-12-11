@@ -400,10 +400,10 @@ two whatever `forceStereo` says (seen with LiveKit 1.13.6 and
 livekit-client 2.25). A plain microphone reports one. A mic routed
 through Web Audio reports what its last node outputs, and a node's
 default is two, so such a route has to set its node to one channel or
-the mic quietly goes out in stereo. `forceStereo: false` is still
-stated, rather than left to the library's default of the same: left
-unset, the client infers stereo from the track as well and then turns
-off DTX and RED wherever they are unset too.
+the mic quietly goes out in stereo. `forceStereo: false`, like the
+other three, is what livekit-client's own defaults already say; Stoop
+states them all so they do not rest on a library default that could
+change.
 
 A development build checks the result: once the mic is published, it
 compares the sender's bitrate cap and the Opus line of the server's
