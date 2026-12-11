@@ -138,6 +138,9 @@ func TestStaticFileValidators(t *testing.T) {
 	if rec.Code != 200 || rec.Body.Len() != 0 || rec.Header().Get("Content-Length") != "10" || rec.Header().Get("ETag") != model {
 		t.Errorf("HEAD: code=%d body=%q length=%q etag=%q", rec.Code, rec.Body.String(), rec.Header().Get("Content-Length"), rec.Header().Get("ETag"))
 	}
+	if rec := do(http.MethodHead, "/denoise/model.bin", map[string]string{"If-None-Match": model}); rec.Code != http.StatusNotModified {
+		t.Errorf("HEAD with the current ETag: code=%d, want 304", rec.Code)
+	}
 
 	// Hashed assets are unchanged: immutable, no tag, never a 304.
 	rec = get("/assets/index-abc123.js", map[string]string{"If-None-Match": etag})
