@@ -47,8 +47,13 @@ export function NoiseRemoval() {
       </div>
       {enabled && loading && (
         <div className="noise-removal-loading">
-          <progress max={1} value={progress} aria-labelledby={loadingId} />
-          <p id={loadingId} className="muted small">
+          {/* No value until the download's size is known. */}
+          <progress
+            max={1}
+            value={progress > 0 ? progress : undefined}
+            aria-labelledby={loadingId}
+          />
+          <p id={loadingId} className="muted small" role="status">
             Getting ready… This download happens once.
           </p>
         </div>

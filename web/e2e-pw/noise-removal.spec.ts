@@ -82,7 +82,9 @@ async function micContext(browser: Browser) {
 }
 
 // The audio the page is sending: one entry per live audio track on a
-// sender, with what the browser says of it.
+// sender, with what the browser says of it. The channel count is what
+// LiveKit reads to decide whether the mic is stereo; the server's answer
+// is not read here, since nothing is negotiated when the model goes on.
 const sent = (page: Page) =>
   page.evaluate(() =>
     window.__noise.peers
@@ -118,14 +120,6 @@ const audioLines = (page: Page) =>
         .map((peer) => peer.localDescription?.sdp ?? "")
         .join("\n")
         .split("m=audio").length - 1,
-  );
-
-// Whether the server's answer has the microphone in stereo.
-const answeredStereo = (page: Page) =>
-  page.evaluate(() =>
-    window.__noise.peers.some((peer) =>
-      /stereo=1/.test(peer.remoteDescription?.sdp ?? ""),
-    ),
   );
 
 // What the microphone was asked for, every time it was opened from the
@@ -261,9 +255,6 @@ test("removing background noise: on, strength, reload, off, and falling back", a
     MODEL,
   );
   expect(await audioLines(page), "nothing new was published").toBe(lines);
-  expect(await answeredStereo(page), "the mic is not sent in stereo").toBe(
-    false,
-  );
   expect(await stored(page, KEY), "the choice is stored").toBe("on");
   expect(
     await page.evaluate(() => window.__noise.heard.map((said) => said.type)),
@@ -326,6 +317,10 @@ test("removing background noise: on, strength, reload, off, and falling back", a
   const sliderAgain = again.getByRole("slider", {
     name: "How much noise to remove",
   });
+  // Muted, no sound runs through the model, and that must not read as
+  // the model having stopped. A "has not happened", so a fixed wait:
+  // longer than the page waits on a model that stands still.
+  await page.waitForTimeout(4_500);
   await expect(toggleAgain, "the switch is still on").toBeChecked();
   await expect(sliderAgain, "…at the strength chosen").toHaveValue("22");
 
@@ -394,6 +389,29 @@ test("removing background noise: on, strength, reload, off, and falling back", a
   await expect(again, "…and the note is gone").not.toContainText(
     "Turned off because",
   );
+
+  // A model whose context stops rendering sends silence and reports
+  // nothing. The page notices the clock standing still and falls back
+  // the same way. Stopped here by suspending the context, with its
+  // resume held so the page cannot start it again.
+  await expect
+    .poll(async () => (await sent(page)).map((track) => track.label))
+    .toEqual([PROCESSED]);
+  await page.evaluate(() => {
+    const context = window.__noise.nodes.at(-1)?.context as AudioContext;
+    context.resume = () => Promise.resolve();
+    void context.suspend();
+  });
+  await expect(again, "a model that stands still is turned off").toContainText(
+    "Turned off because this computer couldn't keep up.",
+    { timeout: 15_000 },
+  );
+  await expect
+    .poll(() => sendsDevice(page), {
+      message: "…and the microphone itself is sent again",
+    })
+    .toBe(true);
+  expect(await stored(page, KEY), "…with off stored").toBe("off");
 
   await context.close();
 });

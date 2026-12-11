@@ -201,8 +201,12 @@ device asking for different processing silently gets the first one's
 with the other settings it stops the level test (`reclaimOutgoingMic`),
 and the menu opens the test again afterwards. Clips and
 recordings keep their own capture (`api/recorder.ts`), without voice
-isolation, and are not stopped: one open on the same microphone while
-the switch is flipped holds its kind of processing until it ends.
+isolation, and are not stopped. After each reopen the call reads what
+the new track says it got and, if its noise suppression is not what was
+asked for, reopens once more, which covers a level test that was still
+opening. A clip or recording open on the same microphone outlasts that:
+while it runs, a flip of the switch can leave the call with the
+recording's kind of processing.
 
 **The camera menu** shows a private preview of the chosen camera over the
 list, labelled "Preview · only you see this" and the camera's name. With
@@ -460,12 +464,17 @@ time, and the noise is the room's), so they are kept in this browser as
 (`api/noiseRemoval.ts`), never on the server.
 
 **Where it is offered** (`denoiseAvailable`, `api/denoiseAssets.ts`): a
-Chromium browser, told by `navigator.userAgentData` naming the Chromium
-brand, or the desktop app (`isDesktop()`); with `AudioWorkletNode` and
-`WebAssembly`; on a server that has the model's three files, which are
-asked for by `HEAD` and judged by content type, once per page, as a
-call starts. Anywhere else the section is not drawn and a stored "on"
-does nothing and is left as it is.
+Chromium browser on a computer, told by `navigator.userAgentData` naming
+the Chromium brand and not saying `mobile`, or the desktop app
+(`isDesktop()`); with `AudioWorkletNode` and `WebAssembly`; on a server
+that has the model's three files, which are asked for by `HEAD` and
+judged by content type as a call starts. An answer is kept for the
+page's life; a probe that got none (the network, a `5xx`) reads as no
+and is asked again at the next call or the next opening of the menu.
+Anywhere else the section is not drawn and a stored "on" does nothing
+and is left as it is. Phones and tablets are left out in this first
+version: their Chromium could run the model, but the download and the
+wording were decided for computers.
 
 **The pieces.** `api/voiceNoiseRemoval.ts` applies the choice to the
 call's microphone. `api/denoiseProcessor.ts` is the model as a LiveKit
@@ -482,7 +491,9 @@ microphone -> source -> the model's worklet -> destination -> sender
   the processor makes an `AudioContext` at 48 kHz for itself and closes
   it when it is destroyed. A context the system suspends is resumed when
   it changes state; one that will not run at the start counts as the
-  model failing to start.
+  model failing to start, and one that stops rendering later is caught
+  by the watch below. It plays through the default output like any
+  context, though nothing is connected to its output.
 - **One channel.** The worklet node and the destination node are both
   made with one channel, so the track that is sent reports one and the
   mic is not answered in stereo ([How the microphone is
@@ -545,15 +556,29 @@ unmute, or a reconnect's republish, each of which reuses the track's
 
 **Falling back.** The worklet times every frame it runs through the
 model and reports, once per 200 frames (two seconds of sound), how many
-took longer than the 10 ms a frame lasts. The page decides
-(`isOverrun`): a window with a quarter or more of its frames late
-(`LATE_SHARE`) means this computer cannot keep up. A stray late frame is
-a click and stays far under that; a quarter of two seconds is a voice
-breaking up. Then, and when the model fails to load or start, or its
-worklet stops: the processor is removed, the "off" capture is put back,
-the stored choice is set to off, and the menu says it was turned off
-until the switch is turned on again, which retries. The worklet's scope
-has no clock finer than a millisecond, which is fine for a 10 ms line.
+took longer than 5 ms (`FRAME_BUDGET_MS`). A frame is 10 ms of sound,
+but the model runs inside one of the browser's 128-sample render
+callbacks, which the audio device asks for every few milliseconds, so a
+frame that takes most of 10 ms has already cost sound; half a frame is
+far above what a machine that keeps up takes (under 1 ms where
+measured). The frame the worklet spends at the start is not timed. The
+page decides (`isOverrun`): a window with a quarter or more of its
+frames late (`LATE_SHARE`) means this computer cannot keep up. A stray
+late frame is a click and stays far under that; a quarter of two seconds
+is a voice breaking up. The worklet's scope has no clock finer than a
+millisecond, which is enough for a 5 ms line.
+
+A context that stops rendering sends silence and no reports at all, so
+the page also watches the context's clock once a second
+(`STALL_CHECK_MS`) and counts three seconds without it moving
+(`STALL_LIMIT_MS`) as the same failure. The clock moves whenever the
+context renders, muted or not, so a muted microphone never trips it. A
+computer whose audio stands still while it sleeps with a call open will.
+
+On either, and when the model fails to load or start, or its worklet
+stops: the processor is removed, the "off" capture is put back, the
+stored choice is set to off, and the menu says it was turned off until
+the switch is turned on again, which retries.
 
 The rule, the buffering, the stored choice and the availability logic
 are unit-tested; `noise-removal.spec.ts` drives the switch in Chromium
@@ -1114,12 +1139,14 @@ A worklet's `addModule` rejects when the file is missing (the page that
 comes back instead is not JavaScript), which is a second way to notice a
 build without the model.
 
-The files are served as every file outside `assets/` is:
-`Cache-Control: no-cache`, with no `ETag` or `Last-Modified` to
-revalidate against and no compression, so each load downloads all 18 MB
-again. Noise removal fetches the binary and the weights once per page,
-the first time it is turned on or a call starts with it on, and keeps no
-cache of its own.
+The files are served as every file outside `assets/` is
+([web.md](web.md)): `Cache-Control: no-cache` with an `ETag` of the
+content, and no compression. Noise removal asks for the binary and the
+weights with a plain `fetch`, once per page, the first time it is turned
+on or a call starts with it on. The first time ever, that downloads all
+18 MB; after that the browser's HTTP cache holds them, each ask is
+answered `304` with no body, and the bytes are read from the cache. The
+app keeps no cache of its own.
 
 Vite's dev server takes a `.gz` in `public/` for a compressed copy of
 something else and answers `Content-Encoding: gzip` with no type, which

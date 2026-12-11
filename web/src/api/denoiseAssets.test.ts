@@ -9,6 +9,7 @@ import {
 const chromium: DenoiseEnvironment = {
   chromium: true,
   desktop: false,
+  mobile: false,
   audioWorklet: true,
   webAssembly: true,
 };
@@ -22,6 +23,10 @@ describe("canRunDenoise", () => {
     expect(canRunDenoise({ ...chromium, chromium: false, desktop: true })).toBe(
       true,
     );
+  });
+
+  it("is not offered in a phone's Chromium", () => {
+    expect(canRunDenoise({ ...chromium, mobile: true })).toBe(false);
   });
 
   it("is not offered in other browsers", () => {

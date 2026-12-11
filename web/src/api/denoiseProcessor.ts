@@ -9,6 +9,8 @@ import {
   DENOISE_SAMPLE_RATE,
   type DenoiseOptions,
   isOverrun,
+  STALL_CHECK_MS,
+  STALL_LIMIT_MS,
   type StrengthMessage,
   type WorkletMessage,
 } from "./denoiseLoad";
@@ -78,12 +80,16 @@ export async function startDenoise(
   let source: MediaStreamAudioSourceNode | null = null;
   let node: AudioWorkletNode | null = null;
   let closed = false;
+  let watch: number | undefined;
   const close = async () => {
     if (closed) return;
     closed = true;
+    clearInterval(watch);
     source?.disconnect();
     node?.disconnect();
-    await context.close().catch(() => {});
+    // Not waited for: a context that has stopped rendering may never
+    // finish closing, and what follows is putting the microphone back.
+    void context.close().catch(() => {});
   };
 
   try {
@@ -136,6 +142,18 @@ export async function startDenoise(
     if (!closed && context.state !== "running")
       void context.resume().catch(() => {});
   });
+  // And if it does not come back, say so: a context standing still sends
+  // silence. Its clock moves whenever it renders, muted or not, so a
+  // muted microphone never looks like this.
+  let seen = context.currentTime;
+  let moved = performance.now();
+  watch = window.setInterval(() => {
+    const now = performance.now();
+    if (context.currentTime !== seen) {
+      seen = context.currentTime;
+      moved = now;
+    } else if (now - moved >= STALL_LIMIT_MS) trouble();
+  }, STALL_CHECK_MS);
 
   const connect = async ({ track }: AudioProcessorOptions) => {
     source?.disconnect();

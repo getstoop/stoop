@@ -10,9 +10,22 @@ export const DENOISE_SAMPLE_RATE = 48_000;
 // The name the worklet registers its processor under.
 export const DENOISE_PROCESSOR = "stoop-denoise";
 
-// A frame is 10 ms of sound, so that is all the time the model has for
-// it: one that takes longer was late.
-export const FRAME_BUDGET_MS = 10;
+// How long the model may take over one frame before the frame counts as
+// late. A frame is 10 ms of sound, but that is not the budget: the model
+// runs inside one of the browser's 128-sample render callbacks, and the
+// audio device asks for those every few milliseconds, so a frame that
+// takes most of 10 ms has already made the context miss callbacks and
+// drop sound. Half the frame is the line: well above what a machine
+// that keeps up takes (under 1 ms where measured), and low enough that
+// a machine breaking up trips it.
+export const FRAME_BUDGET_MS = 5;
+
+// The page checks this often that the model's context is still
+// rendering, and falls back when it has stood still this long. A
+// context that stops (its output device gone, the system holding it)
+// sends silence and no load reports, so nothing else would notice.
+export const STALL_CHECK_MS = 1_000;
+export const STALL_LIMIT_MS = 3_000;
 
 // The worklet reports once per this many frames run through the model:
 // two seconds of sound. Frames of pure silence (a muted mic) go around

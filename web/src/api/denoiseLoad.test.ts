@@ -8,7 +8,7 @@ import {
 } from "./denoiseLoad";
 
 describe("isLate", () => {
-  it("is a frame that took longer than the sound it holds", () => {
+  it("is a frame that took longer than the budget", () => {
     expect(isLate(0)).toBe(false);
     expect(isLate(FRAME_BUDGET_MS)).toBe(false);
     expect(isLate(FRAME_BUDGET_MS + 1)).toBe(true);

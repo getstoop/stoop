@@ -87,15 +87,25 @@ async function reopen(track: LocalAudioTrack, capture: NoiseRemoval) {
   if (track.isStopped) throw new Error("the microphone was closed");
   // The menu's level test must not hold the old settings open.
   reclaimOutgoingMic();
+  const asked = outgoingMicCapture(capture);
   try {
-    await track.restartTrack({
-      ...outgoingMicCapture(capture),
-      deviceId: track.constraints.deviceId,
-    });
+    // Another capture of this microphone (a clip being recorded, a level
+    // test still opening) can make Chromium hand over its processing in
+    // place of what was asked. The new track says what it got, so one
+    // that got the wrong noise suppression is reopened, once.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await track.restartTrack({
+        ...asked,
+        deviceId: track.constraints.deviceId,
+      });
+      const got = track.mediaStreamTrack.getSettings().noiseSuppression;
+      if (got === undefined || got === asked.noiseSuppression) break;
+    }
     captured.set(track, capture);
   } finally {
-    // Also after a failure, so the level test opens again.
-    store().setCapture(captured.get(track) ?? "off");
+    // Also after a failure, so the level test opens again; not after the
+    // call has ended, which put the store back already.
+    if (!track.isStopped) store().setCapture(captured.get(track) ?? "off");
   }
 }
 
@@ -145,6 +155,10 @@ async function turnOff(track: LocalAudioTrack) {
   try {
     if (track.getProcessor()?.name === DENOISE_PROCESSOR)
       await track.stopProcessor();
+  } catch {
+    // The reopen below still puts a live track on the sender.
+  }
+  try {
     if (captured.get(track) === "on") await reopen(track, "off");
   } catch {
     // The microphone would not reopen (unplugged, say); the next change

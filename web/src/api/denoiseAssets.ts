@@ -25,13 +25,17 @@ export interface DenoiseEnvironment {
   chromium: boolean;
   // The desktop app, which is Chromium whatever it says.
   desktop: boolean;
+  // A phone or tablet browser, by the same account.
+  mobile: boolean;
   audioWorklet: boolean;
   webAssembly: boolean;
 }
 
+// Computers only, for now: a phone's Chromium could run the model, but
+// the download and the wording were decided with computers in mind.
 export function canRunDenoise(environment: DenoiseEnvironment): boolean {
   return (
-    (environment.chromium || environment.desktop) &&
+    (environment.desktop || (environment.chromium && !environment.mobile)) &&
     environment.audioWorklet &&
     environment.webAssembly
   );
@@ -52,21 +56,30 @@ export function isType(header: string | null, type: string): boolean {
 }
 
 function environment(): DenoiseEnvironment {
-  const brands =
+  const agent =
     typeof navigator === "undefined"
       ? undefined
-      : (navigator as { userAgentData?: { brands?: unknown } }).userAgentData
-          ?.brands;
+      : (
+          navigator as {
+            userAgentData?: { brands?: unknown; mobile?: unknown };
+          }
+        ).userAgentData;
   return {
-    chromium: namesChromium(brands),
+    chromium: namesChromium(agent?.brands),
     desktop: isDesktop(),
+    mobile: agent?.mobile === true,
     audioWorklet: typeof AudioWorkletNode === "function",
     webAssembly: typeof WebAssembly === "object",
   };
 }
 
+// Whether the server has a file. A server without it answers with the
+// app's page, which is a no; a server in trouble (or none reached) is
+// not an answer, and throws.
 async function served(file: { path: string; type: string }): Promise<boolean> {
   const response = await fetch(serverUrl(file.path), { method: "HEAD" });
+  if (response.status >= 500)
+    throw new Error(`${file.path}: ${response.status}`);
   return response.ok && isType(response.headers.get("Content-Type"), file.type);
 }
 
@@ -80,23 +93,35 @@ export function denoiseKnown(): boolean {
 }
 
 // Whether noise removal can be offered: the browser can run it and this
-// server has the files. Asked once per page; the files are asked for by
-// their headers alone.
+// server has the files, which are asked for by their headers alone. An
+// answer is kept for the page's life. A probe that got no answer (the
+// network, a server in trouble) reads as no and is not kept, so the
+// next ask, at the next call or the next opening of the menu, tries
+// again.
 export function denoiseAvailable(): Promise<boolean> {
-  available ??= (async () => {
-    if (!canRunDenoise(environment())) return false;
-    try {
-      const found = await Promise.all([GLUE, WASM, WEIGHTS].map(served));
+  if (available) return available;
+  if (!canRunDenoise(environment())) {
+    available = Promise.resolve(false);
+    return available;
+  }
+  const asking = Promise.all([GLUE, WASM, WEIGHTS].map(served)).then(
+    (found) => {
       known = found.every(Boolean);
       return known;
-    } catch {
+    },
+    () => {
+      if (available === asking) available = null;
       return false;
-    }
-  })();
-  return available;
+    },
+  );
+  available = asking;
+  return asking;
 }
 
-// One file's bytes, telling onBytes as they arrive.
+// One file's bytes, telling onBytes as they arrive. A plain fetch, so
+// the browser's own HTTP cache does the keeping: the server sends these
+// files `no-cache` with an ETag, and a browser that holds a file
+// revalidates it and gets a 304 instead of the bytes.
 async function download(
   file: { path: string; type: string },
   onBytes: (received: number, total: number) => void,
@@ -129,8 +154,8 @@ let assets: Promise<DenoiseAssets> | null = null;
 
 // The binary and the weights, fetched the first time they are wanted and
 // kept for the page's life. onProgress hears how far along the download
-// is, from 0 to 1. A failed download is forgotten, so the next ask tries
-// again.
+// is, from just above 0 to 1, once both sizes are known. A failed
+// download is forgotten, so the next ask tries again.
 export function loadDenoiseAssets(
   onProgress: (fraction: number) => void,
 ): Promise<DenoiseAssets> {
