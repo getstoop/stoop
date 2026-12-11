@@ -1658,8 +1658,11 @@ app, and an embed directive matching nothing is a compile error.
 is revalidated on every load (otherwise a tab keeps running the previous
 build after an upgrade, or points at bundles that no longer exist), while
 hashed assets under `assets/` are `immutable` for a year because a new
-build references new names. Unknown paths fall through to `index.html` so
-client-side routes survive a refresh.
+build references new names. Every other file in the build (icons, the
+manifest, large files fetched by a fixed name) is `no-cache` as well, with
+an ETag of its content worked out on its first request, so a browser that
+already holds the file gets a `304` and not the bytes again. Unknown paths
+fall through to `index.html` so client-side routes survive a refresh.
 
 **Rebuild after any web change.** The binary embeds `web/dist`; a Go-only
 rebuild ships the previous front end.
