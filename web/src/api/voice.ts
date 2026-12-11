@@ -28,6 +28,7 @@ import {
 } from "./voiceChain";
 import { cancelCues, cue, setCueOutput } from "./voiceCues";
 import { stopLocalLevel, syncLocalLevel } from "./voiceLevel";
+import { MIC_PUBLISH, watchMicSend } from "./voiceSend";
 import { gainFor, useVoiceVolumeStore } from "./voiceVolume";
 import { sendClientEvent } from "./ws";
 
@@ -393,6 +394,9 @@ export async function joinVoice(spaceId: string, channelId: string) {
   });
   room = r;
   audioContext = ctx;
+  // Development builds warn if the mic goes out otherwise than
+  // MIC_PUBLISH says; production builds skip it.
+  watchMicSend(r);
   // A new room plays through the system default; an output chosen in
   // the last call is not carried over, and the cues follow (switchSpeaker).
   setCueOutput("");
@@ -467,7 +471,10 @@ export async function joinVoice(spaceId: string, channelId: string) {
     // nothing sits at "Connecting…" until the first publish (the server
     // logs "participant active" in the same millisecond as it). Muting
     // before publishing means the publication is announced muted and
-    // never carries audio until toggleMute() unmutes it.
+    // never carries audio until toggleMute() unmutes it. The publish
+    // states how the mic is sent (api/voiceSend.ts); LiveKit keeps the
+    // options with the publication and republishes with them after a
+    // reconnect.
     //
     // This comes before the token because a first-time browser asks the
     // person for permission here, and they can take as long as they
@@ -478,7 +485,7 @@ export async function joinVoice(spaceId: string, channelId: string) {
       await mic.mute();
       const track = mic;
       r.on(RoomEvent.SignalConnected, () => {
-        r.localParticipant.publishTrack(track).catch(() => {});
+        r.localParticipant.publishTrack(track, MIC_PUBLISH).catch(() => {});
       });
     } catch {
       // No microphone, or permission refused: listen-only.
@@ -563,8 +570,13 @@ export async function toggleMute() {
   if (!muted && store.deafened) setDeafenedInternal(false);
   try {
     // The mic was published muted at join, so this unmutes the existing
-    // publication; it only opens a device if that publish failed.
-    await room?.localParticipant.setMicrophoneEnabled(!muted);
+    // publication; it only opens a device if that publish failed, and
+    // then publishes it the way the join would have.
+    await room?.localParticipant.setMicrophoneEnabled(
+      !muted,
+      undefined,
+      MIC_PUBLISH,
+    );
   } catch {
     // No microphone or permission denied: stay in listen-only.
     useVoiceStore.getState().setMuted(true);
