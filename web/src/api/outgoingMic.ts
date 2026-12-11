@@ -7,10 +7,13 @@
 // silently gets the first one's (seen in headless Chromium). Clips and
 // recordings keep their own (recorder.ts).
 
-// Whether Stoop removes background noise from your voice. Only "off"
-// exists so far: the browser's own voice processing, as LiveKit asks for
-// it by default.
-export type NoiseRemoval = "off";
+// Whether Stoop removes background noise from your voice with its own
+// model (api/voiceNoiseRemoval.ts). "off" is the browser's own voice
+// processing, as LiveKit asks for it by default. "on" turns the
+// browser's noise removers off, because two must never run on one
+// voice, and keeps what the model does not do: echo cancellation and
+// automatic gain.
+export type NoiseRemoval = "off" | "on";
 
 export type MicCapture = {
   echoCancellation: boolean;
@@ -30,5 +33,31 @@ export function outgoingMicCapture(noiseRemoval: NoiseRemoval): MicCapture {
         autoGainControl: true,
         voiceIsolation: true,
       };
+    case "on":
+      return {
+        echoCancellation: true,
+        noiseSuppression: false,
+        autoGainControl: true,
+        voiceIsolation: false,
+      };
   }
+}
+
+// Captures of the outgoing microphone besides the call's own (the level
+// test), by their stops. The call reclaims the microphone before it
+// reopens it with other settings: a capture still holding the old kind
+// of processing would hand it to the call's new one.
+const borrowed = new Set<() => void>();
+
+// Registers a capture's stop; returns the function that forgets it.
+export function borrowOutgoingMic(stop: () => void): () => void {
+  borrowed.add(stop);
+  return () => {
+    borrowed.delete(stop);
+  };
+}
+
+// Stops every borrowed capture.
+export function reclaimOutgoingMic() {
+  for (const stop of [...borrowed]) stop();
 }

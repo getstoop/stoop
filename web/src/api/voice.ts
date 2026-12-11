@@ -29,6 +29,7 @@ import {
 } from "./voiceChain";
 import { cancelCues, cue, setCueOutput } from "./voiceCues";
 import { stopLocalLevel, syncLocalLevel } from "./voiceLevel";
+import { watchNoiseRemoval } from "./voiceNoiseRemoval";
 import { MIC_PUBLISH, watchMicSend } from "./voiceSend";
 import { gainFor, useVoiceVolumeStore } from "./voiceVolume";
 import { sendClientEvent } from "./ws";
@@ -403,6 +404,11 @@ export async function joinVoice(spaceId: string, channelId: string) {
   // Development builds warn if the mic goes out otherwise than
   // MIC_PUBLISH says; production builds skip it.
   watchMicSend(r);
+  // "Remove background noise" is applied to the mic once it is
+  // published: every call opens it with the browser's own noise removal
+  // ("off" below) and swaps to the model when that is ready. The swap
+  // changes the track that is sent, which the level meter reads.
+  watchNoiseRemoval(r, () => void syncMicLevel());
   // A new room plays through the system default; an output chosen in
   // the last call is not carried over, and the cues follow (switchSpeaker).
   setCueOutput("");
