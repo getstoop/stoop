@@ -33,6 +33,7 @@ import {
   activeDevice,
   describeMediaError,
   listDevices,
+  micSettled,
   toggleMute,
   unmute,
 } from "./voice";
@@ -103,7 +104,12 @@ const micNow = () => ({ muted: voice().muted, pushToTalk: pushToTalk() });
 function muteForTest() {
   const taken = holdForTest(held, micNow());
   held = taken.hold;
-  if (!taken.mute) return;
+  if (!taken.mute) {
+    // Muted already, as far as the store knows: a mute made a moment
+    // ago may still be on its way to the room.
+    muting = micSettled();
+    return;
+  }
   own = true;
   try {
     muting = toggleMute().catch(() => {});
@@ -164,11 +170,13 @@ function fail(err: unknown) {
   });
 }
 
-// The microphone the call uses, as the microphone menu shows it.
+// The microphone the call uses, as the microphone menu shows it. Listed
+// without asking for permission: where it was refused the list is empty,
+// the default microphone is asked for, and opening it is what fails,
+// with words.
 async function callMicrophone(): Promise<string | undefined> {
-  const devices = (await listDevices("audioinput")).filter(
-    (device) => device.deviceId,
-  );
+  const listed = await listDevices("audioinput", false).catch(() => []);
+  const devices = listed.filter((device) => device.deviceId);
   const active = activeDevice("audioinput");
   const current =
     devices.find((device) => device.deviceId === active) ?? devices[0];

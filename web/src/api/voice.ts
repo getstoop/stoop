@@ -574,7 +574,23 @@ export async function leaveVoice() {
   await r?.disconnect();
 }
 
-export async function toggleMute() {
+// The last change of the microphone's mute on its way to LiveKit: the
+// store says muted before the room has been told.
+let micSettling: Promise<void> = Promise.resolve();
+
+// Resolves once the call's microphone is as the store says, for whoever
+// must not start until a mute has really taken (api/deviceCheck.ts).
+export function micSettled(): Promise<void> {
+  return micSettling;
+}
+
+export function toggleMute(): Promise<void> {
+  const change = applyMute();
+  micSettling = change.catch(() => {});
+  return change;
+}
+
+async function applyMute() {
   const store = useVoiceStore.getState();
   const muted = !store.muted;
   store.setMuted(muted);
@@ -610,7 +626,13 @@ export function unmute() {
   if (useVoiceStore.getState().muted) void toggleMute();
 }
 
-export async function toggleDeafen() {
+export function toggleDeafen(): Promise<void> {
+  const change = applyDeafen();
+  micSettling = change.catch(() => {});
+  return change;
+}
+
+async function applyDeafen() {
   const store = useVoiceStore.getState();
   const deafened = !store.deafened;
   setDeafenedInternal(deafened);
