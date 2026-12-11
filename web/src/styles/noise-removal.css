@@ -1,0 +1,92 @@
+/* ---- "Remove background noise" (components/NoiseRemoval), in the
+   microphone menu and in the camera and microphone check: its name over
+   a line of help at the left, the kit's switch at the right; under them
+   the strength slider, the loading bar or the note that it was turned
+   off. Whoever shows it places it. ---- */
+
+.noise-removal {
+  display: flex;
+  flex-direction: column;
+  /* off-scale: the approved mock-up's gap between the switch row and what is under it. */
+  gap: 10px;
+}
+
+.noise-removal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.noise-removal-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.noise-removal-text label {
+  font-weight: 600;
+}
+
+.noise-removal .small {
+  margin: 0;
+  line-height: var(--leading-ui);
+}
+
+.noise-removal-strength,
+.noise-removal-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* A slider, not a field, as the volume panel's is (voice.css). */
+.noise-removal input[type="range"] {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  accent-color: var(--accent);
+}
+
+.noise-removal input[type="range"]:focus-visible {
+  box-shadow: none;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.noise-removal-ends {
+  display: flex;
+  justify-content: space-between;
+}
+
+.noise-removal-strength p {
+  margin-top: 4px;
+}
+
+.noise-removal progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  appearance: none;
+  background: var(--raised);
+}
+
+.noise-removal progress::-webkit-progress-bar {
+  background: var(--raised);
+}
+
+.noise-removal progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.noise-removal-note {
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--raised);
+}

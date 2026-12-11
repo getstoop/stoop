@@ -1,10 +1,9 @@
-import type { Track } from "livekit-client";
-import { useEffect, useRef } from "react";
 import { deviceName } from "../../api/deviceLabel";
+import { useCameraPreview } from "../../hooks/useCameraPreview";
 import { useVoiceStore } from "../../stores/voice";
 import { DeviceOptions } from "../DeviceOptions";
+import { PreviewVideo } from "../PreviewVideo";
 import { CheckLink } from "./CheckLink";
-import { useCameraPreview } from "./useCameraPreview";
 
 // The camera menu's body: a private preview of the chosen camera, shown
 // even while the call's camera is off (useCameraPreview), over the
@@ -40,31 +39,4 @@ export function CameraContent({ onCheck }: { onCheck: () => void }) {
       <CheckLink onCheck={onCheck} />
     </>
   );
-}
-
-// The picture, mirrored as your own tile is: the call's own track
-// attached, or the menu's capture.
-function PreviewVideo({
-  track,
-  stream,
-}: {
-  track: Track | null;
-  stream: MediaStream | null;
-}) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (track) {
-      track.attach(el);
-      return () => {
-        track.detach(el);
-      };
-    }
-    el.srcObject = stream;
-    return () => {
-      el.srcObject = null;
-    };
-  }, [track, stream]);
-  return <video ref={ref} autoPlay playsInline muted />;
 }

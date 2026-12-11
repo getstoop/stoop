@@ -11,7 +11,7 @@ import { openInput, stopTracks } from "./recorder";
 // The outgoing microphone for the microphone check, built as the call
 // builds its own: a capture asking for what the call asks for
 // (api/outgoingMic.ts) and, where the call runs the noise-removal
-// model, a model of its own at the same strength
+// model, a model of its own at the stored strength
 // (api/denoiseProcessor.ts). A capture of its own, never the call's
 // track: the check mutes the person to the room, and a muted track
 // carries silence. It is borrowed from the call like the level test's
@@ -29,8 +29,6 @@ export class MicOpenError extends Error {
 export interface MicCheckSource {
   // What the call would send.
   track: MediaStreamTrack;
-  // How much noise the model removes from now on, where it runs.
-  setStrength: (strength: number) => void;
   stop: () => void;
 }
 
@@ -82,7 +80,7 @@ export async function openMicCheckSource(
     }
     microphone.addEventListener("ended", lost);
     if (!options.model) {
-      return { track: microphone, setStrength: () => {}, stop };
+      return { track: microphone, stop };
     }
     // Already fetched: the call is running the model.
     const assets = await loadDenoiseAssets(() => {});
@@ -100,11 +98,7 @@ export async function openMicCheckSource(
     // nothing else of the options.
     await model.init({ track: microphone } as AudioProcessorOptions);
     if (!model.processedTrack) throw new Error("the model made no track");
-    return {
-      track: model.processedTrack,
-      setStrength: model.setStrength,
-      stop,
-    };
+    return { track: model.processedTrack, stop };
   } catch (err) {
     stop();
     throw err;

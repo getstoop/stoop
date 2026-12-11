@@ -1,11 +1,13 @@
 import type { Track } from "livekit-client";
 import { useEffect, useState } from "react";
-import { openInput, stopTracks } from "../../api/recorder";
-import { describeMediaError } from "../../api/voice";
-import { useDevices } from "../../hooks/useDevices";
-import { useVoiceStore } from "../../stores/voice";
+import { openInput, stopTracks } from "../api/recorder";
+import { describeMediaError } from "../api/voice";
+import { useVoiceStore } from "../stores/voice";
+import { useDevices } from "./useDevices";
 
-// The camera menu's cameras and its preview of the chosen one. With the
+// The cameras and a preview of the chosen one, for the camera menu and
+// the camera and microphone check ("the menu" below is whichever shows
+// it). With the
 // call's camera on, the preview is the track the call publishes, already
 // open, never a second capture of the same camera. With it off, the menu
 // opens the chosen camera itself, for the preview alone: the capture is

@@ -7,20 +7,28 @@ import { useVoiceStore } from "../stores/voice";
 import {
   CHECK_LIMIT_MS,
   type CheckEvent,
-  type CheckStage,
+  endsTest,
+  holdForTest,
   holdsMute,
   limitReached,
+  type MuteHold,
   nextStage,
+  noiseSettling,
+  restoresMic,
+  takenOver,
 } from "./deviceCheckRules";
 import {
   type MicCheckSource,
   MicOpenError,
   openMicCheckSource,
 } from "./micCheckSource";
+import { IDLE_MIC_LEVEL, rmsOf, stepMicLevel } from "./micLevel";
 import { type MicLoopback, openMicLoopback } from "./micLoopback";
 import { createMicPlayback, type MicPlayback } from "./micPlayback";
 import { type MicTap, openMicTap } from "./micTap";
 import { useNoiseRemovalStore } from "./noiseRemoval";
+import { isDesktop } from "./platform";
+import { usePushToTalkStore } from "./pushToTalk";
 import {
   activeDevice,
   describeMediaError,
@@ -28,6 +36,7 @@ import {
   toggleMute,
   unmute,
 } from "./voice";
+import { SAMPLE_MS } from "./voiceLevel";
 
 // The camera and microphone check: a dialog, opened from the device
 // menus during a call, whose recorded test plays your microphone back
@@ -38,9 +47,11 @@ import {
 //   runs it: micCheckSource.ts) → loopback (micLoopback.ts) → samples
 //   kept as received (micTap.ts) → played back (micPlayback.ts)
 //
-// From the press that starts a test until the test is thrown away or
-// the dialog closes, the person is muted to the room, by the call's own
-// mute, and afterwards unmuted again if they were before. Everything is
+// A test only ever runs while the person is muted to the room, by the
+// call's own mute: every press that starts one mutes them if they are
+// not, and unmuting by any route ends the test. Afterwards they are
+// unmuted again only if the check muted them and they have not touched
+// their mute since (deviceCheckRules.ts → the mute hold). Everything is
 // let go on every way out: the buttons, Escape, the call ending.
 // docs/architecture/voice.md → The camera and microphone check.
 
@@ -50,13 +61,15 @@ const MAX_SAMPLES = (CHECK_LIMIT_MS / 1000) * SAMPLE_RATE;
 // How long a stop goes on listening, for what was said just before the
 // press and is still on its way through the loopback.
 const DRAIN_MS = 150;
-// How often the recording's time and the playback's place are redrawn.
+// How often the playback's place is redrawn.
 const TICK_MS = 100;
 
 // One test's devices and sound, from its start until it is thrown away.
 interface Test {
   context?: AudioContext;
   source?: MicCheckSource;
+  // Reads the level of what the test is sending.
+  meter?: MediaStreamAudioSourceNode;
   loopback?: MicLoopback;
   tap?: MicTap;
   playback?: MicPlayback;
@@ -64,48 +77,63 @@ interface Test {
 }
 
 let test: Test | null = null;
-// Set while the check holds the person muted: whether to unmute after.
-let held: { unmuteAfter: boolean } | null = null;
+// Set while the check holds the person muted.
+let held: MuteHold | null = null;
 // The call's mute, when the check asked for one, settling.
 let muting: Promise<void> = Promise.resolve();
+// The check itself is changing the mute, not the person.
+let own = false;
 
 const check = () => useDeviceCheckStore.getState();
 const show = useDeviceCheckStore.setState;
 const voice = () => useVoiceStore.getState();
 const noise = () => useNoiseRemovalStore.getState();
 
-// Mutes the person to the room for as long as the stage says
-// (holdsMute), through the call's own mute, so the room and every
-// control here show it; then puts them back. Someone who was muted
-// already is left alone, and so is someone who unmuted or deafened
-// themselves meanwhile: that was their own choice.
-function syncMute(stage: CheckStage) {
-  if (holdsMute(stage) === (held !== null)) return;
-  if (!held) {
-    const unmuteAfter = !voice().muted;
-    held = { unmuteAfter };
-    muting = unmuteAfter ? toggleMute().catch(() => {}) : Promise.resolve();
-    return;
+// Whether this page listens for the push to talk key. Inside the desktop
+// app the shell holds the key and the page cannot tell whether it is on.
+const pushToTalk = () => usePushToTalkStore.getState().enabled && !isDesktop();
+
+const micNow = () => ({ muted: voice().muted, pushToTalk: pushToTalk() });
+
+// A press that starts a test: takes the hold if there is none, and
+// mutes the call if it is not muted, through the call's own mute, so the
+// room and every control here show it.
+function muteForTest() {
+  const taken = holdForTest(held, micNow());
+  held = taken.hold;
+  if (!taken.mute) return;
+  own = true;
+  try {
+    muting = toggleMute().catch(() => {});
+  } finally {
+    own = false;
   }
-  const { unmuteAfter } = held;
+}
+
+// Lets go of the hold, unmuting whoever the rules say to.
+function releaseMute() {
+  const hold = held;
+  if (!hold) return;
   held = null;
-  const { connection, muted, deafened } = voice();
-  if (unmuteAfter && connection?.status === "connected" && muted && !deafened)
-    unmute();
+  const { connection, deafened } = voice();
+  const connected = connection?.status === "connected";
+  if (restoresMic(hold, { ...micNow(), connected, deafened })) unmute();
 }
 
 function move(event: CheckEvent, more: Partial<DeviceCheckState> = {}) {
   const stage = nextStage(check().stage, event);
   show({ ...more, stage });
-  syncMute(stage);
+  if (!holdsMute(stage)) releaseMute();
 }
 
 function releaseCapture(current: Test) {
   current.tap?.close();
   current.loopback?.close();
+  current.meter?.disconnect();
   current.source?.stop();
   current.tap = undefined;
   current.loopback = undefined;
+  current.meter = undefined;
   current.source = undefined;
 }
 
@@ -144,9 +172,10 @@ async function callMicrophone(): Promise<string | undefined> {
   return current?.deviceId;
 }
 
-// Opens the check. Only during a call: its devices are the call's.
+// Opens the check. Only during a call: its devices are the call's. One
+// that is open already is left as it is.
 export function openDeviceCheck() {
-  if (voice().connection?.status !== "connected") return;
+  if (check().open || voice().connection?.status !== "connected") return;
   show({ open: true, ...NO_TEST });
 }
 
@@ -154,7 +183,7 @@ export function openDeviceCheck() {
 export function closeDeviceCheck() {
   endTest();
   show({ open: false, ...NO_TEST });
-  syncMute("ready");
+  releaseMute();
 }
 
 // Throws the test away and goes back to the start.
@@ -165,22 +194,24 @@ export function discardCheckRecording() {
 }
 
 // Starts a test, dropping any earlier one. Does nothing while noise
-// removal is still getting ready: the call is about to reopen the
-// microphone for it.
+// removal is between on and off: the call is about to reopen the
+// microphone.
 export async function startCheckRecording() {
   const { open, stage } = check();
   if (!open || nextStage(stage, "record") === stage) return;
-  if (noise().phase === "loading") return;
+  if (noiseSettling(noise())) return;
   endTest();
   const current: Test = {};
   test = current;
   const live = () => test === current;
   move("record", NO_TEST);
+  muteForTest();
   try {
-    current.context = new AudioContext({
+    const context = new AudioContext({
       sampleRate: SAMPLE_RATE,
       latencyHint: "interactive",
     });
+    current.context = context;
     // Muted to the room before the microphone is opened for the test.
     await muting;
     const deviceId = await callMicrophone();
@@ -211,23 +242,31 @@ export async function startCheckRecording() {
       console.warn("The microphone check is not sent as the call is:", {
         differences: loopback.differences,
       });
-    const tap = await openMicTap(
-      current.context,
-      loopback.received,
-      MAX_SAMPLES,
-    );
+    const tap = await openMicTap(context, loopback.received, MAX_SAMPLES);
     if (!live()) return tap.close();
     current.tap = tap;
-    await current.context.resume();
+    await context.resume();
     if (!live()) return;
+    // The dialog's meter shows what the test is sending, the model's
+    // output where it runs, measured as the call's meter measures.
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 512;
+    current.meter = context.createMediaStreamSource(
+      new MediaStream([source.track]),
+    );
+    current.meter.connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    let level = IDLE_MIC_LEVEL;
     tap.start();
     const startedAt = performance.now();
     current.ticker = setInterval(() => {
-      const elapsedMs = performance.now() - startedAt;
-      show({ elapsedMs });
-      if (limitReached(elapsedMs)) void stopCheckRecording();
-    }, TICK_MS);
-    move("started");
+      const now = performance.now();
+      analyser.getFloatTimeDomainData(samples);
+      level = stepMicLevel(level, rmsOf(samples), false, now);
+      show({ elapsedMs: now - startedAt, level: level.level });
+      if (limitReached(now - startedAt)) void stopCheckRecording();
+    }, SAMPLE_MS);
+    move("started", { level: 0 });
   } catch (err) {
     if (live()) fail(err);
   }
@@ -252,7 +291,7 @@ export async function stopCheckRecording() {
     showPlayback(current),
   );
   current.playback = playback;
-  move("recorded", { durationMs: playback.durationMs });
+  move("recorded", { durationMs: playback.durationMs, level: null });
   void playback.play(activeDevice("audiooutput"));
 }
 
@@ -277,14 +316,15 @@ export function toggleCheckPlayback() {
   else void playback.play(activeDevice("audiooutput"));
 }
 
-// The check belongs to the call it was opened in.
-useVoiceStore.subscribe((state) => {
-  if (check().open && state.connection?.status !== "connected")
+useVoiceStore.subscribe((state, previous) => {
+  // The check belongs to the call it was opened in.
+  if (check().open && state.connection?.status !== "connected") {
     closeDeviceCheck();
-});
-
-// The slider is heard as it moves, in a test as in the call.
-useNoiseRemovalStore.subscribe((state, previous) => {
-  if (state.strength !== previous.strength)
-    test?.source?.setStrength(state.strength);
+    return;
+  }
+  // The person changed their own mute under the hold: it is theirs now,
+  // and an open microphone ends the test, as Discard does.
+  if (state.muted === previous.muted || own || !held) return;
+  held = takenOver();
+  if (endsTest(state.muted)) discardCheckRecording();
 });

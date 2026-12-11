@@ -37,7 +37,7 @@ export function startMicTest(
     closing();
   };
   // The call stops the test before it reopens the microphone with other
-  // settings; the menu starts it again afterwards (InputLevel.tsx).
+  // settings; the menu starts it again afterwards (components/InputLevel.tsx).
   const returned = borrowOutgoingMic(stop);
   openInput("audio", outgoingMicCapture(capture), deviceId, false).then(
     (stream) => {

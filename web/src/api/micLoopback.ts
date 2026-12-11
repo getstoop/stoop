@@ -93,7 +93,9 @@ export function micSendAnswer(sdp: string): string {
 export interface MicLoopback {
   // The far end's track: the microphone as received.
   received: MediaStreamTrack;
-  // Where what was negotiated differs from MIC_SEND; empty when the
+  // Where the sender's cap, or the answer as the browser took it,
+  // differs from MIC_SEND (the answer is the one written here, so this
+  // catches a cap not taken and a browser without RED or Opus); empty when the
   // loopback sends as the call does.
   differences: string[];
   // Closes both connections and stops the received track. The track

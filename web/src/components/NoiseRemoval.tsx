@@ -1,13 +1,14 @@
 import { useEffect, useId, useState } from "react";
-import { denoiseAvailable, denoiseKnown } from "../../api/denoiseAssets";
+import { denoiseAvailable, denoiseKnown } from "../api/denoiseAssets";
 import {
   MAX_STRENGTH,
   MIN_STRENGTH,
   useNoiseRemovalStore,
-} from "../../api/noiseRemoval";
-import { Switch } from "../Switch";
+} from "../api/noiseRemoval";
+import { Switch } from "./Switch";
 
-// The microphone menu's "Remove background noise": the switch for
+// "Remove background noise", in the microphone menu and in the camera
+// and microphone check: the switch for
 // Stoop's own noise-removal model and, while it is on, how much noise to
 // remove. Only the control: the choice lives in api/noiseRemoval.ts and
 // api/voiceNoiseRemoval.ts applies it to the call. Not drawn at all

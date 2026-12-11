@@ -58,6 +58,74 @@ export function holdsMute(stage: CheckStage): boolean {
   return stage !== "ready";
 }
 
+// The hold itself: whether the check unmutes the person when it lets
+// go. Only for someone the check muted, who has not touched their mute
+// since.
+export interface MuteHold {
+  restore: boolean;
+}
+
+// The microphone as it stands when a rule is asked.
+export interface MicNow {
+  muted: boolean;
+  // Push to talk is on in this page: muted is how the microphone rests,
+  // and an open one is a key being held.
+  pushToTalk: boolean;
+}
+
+// A press on Record a test or Record again. A test only ever runs
+// muted, so whatever happened since the last press, the call is muted
+// now if it is not (mute). A hold already there keeps what it decided.
+export function holdForTest(
+  hold: MuteHold | null,
+  now: MicNow,
+): { hold: MuteHold; mute: boolean } {
+  return {
+    hold: hold ?? { restore: !now.muted && !now.pushToTalk },
+    mute: !now.muted,
+  };
+}
+
+// The person changed their own mute while the check held it (the mic
+// button's shortcut, push to talk, the desktop app's keys): it is theirs
+// from here on, and the check leaves it as it finds it.
+export function takenOver(): MuteHold {
+  return { restore: false };
+}
+
+// Whether that change ends the test: an open microphone would carry the
+// test, or its playback, to the room.
+export function endsTest(muted: boolean): boolean {
+  return !muted;
+}
+
+// Whether the check unmutes as it lets go. Not someone deafened
+// meanwhile (unmuting would undeafen them), and never with push to talk
+// on, whenever it was turned on.
+export function restoresMic(
+  hold: MuteHold,
+  now: MicNow & { connected: boolean; deafened: boolean },
+): boolean {
+  return (
+    hold.restore &&
+    now.connected &&
+    now.muted &&
+    !now.deafened &&
+    !now.pushToTalk
+  );
+}
+
+// Whether noise removal is between two states: being fetched and
+// started, or on its way off (the model stays on the call until the
+// microphone has been reopened without it). The call is about to reopen
+// its microphone, so a test waits.
+export function noiseSettling(noise: {
+  enabled: boolean;
+  phase: "off" | "loading" | "on";
+}): boolean {
+  return noise.phase === "loading" || (noise.phase === "on" && !noise.enabled);
+}
+
 export type CheckAction = "close" | "record" | "stop" | "discard";
 
 export interface CheckButton {

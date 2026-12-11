@@ -33,6 +33,8 @@ declare global {
       asked: MediaTrackConstraints[];
       // How many noise-removal models the page has started.
       models: number;
+      // Every AudioContext the page has made.
+      contexts: AudioContext[];
     };
   }
 }
@@ -50,6 +52,14 @@ async function checkContext(browser: Browser) {
       played: [],
       asked: [],
       models: 0,
+      contexts: [],
+    };
+    const Context = window.AudioContext;
+    window.AudioContext = class extends Context {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        window.__check.contexts.push(this);
+      }
     };
     const WorkletNode = window.AudioWorkletNode;
     window.AudioWorkletNode = class extends WorkletNode {
@@ -241,6 +251,45 @@ async function pressToClose(dialog: Locator, name: string) {
   }).toPass({ timeout: 10_000 });
 }
 
+// What the loopback's sender says its encoder is doing, once sound is
+// going across: the codec and its parameters as the browser reports
+// them, not as the answer was written.
+const loopbackCodec = (page: Page) =>
+  page.evaluate(async () => {
+    for (const { peer, servers } of window.__check.peers) {
+      if (servers !== 0 || peer.connectionState === "closed") continue;
+      const stats = await peer.getStats();
+      for (const stat of stats.values()) {
+        if (stat.type !== "outbound-rtp" || stat.kind !== "audio") continue;
+        const codec = stats.get(stat.codecId);
+        if (codec)
+          return {
+            mime: String(codec.mimeType).toLowerCase(),
+            fmtp: String(codec.sdpFmtpLine ?? ""),
+            channels: codec.channels as number | undefined,
+          };
+      }
+    }
+    return null;
+  });
+
+// The AudioContexts the page has that are not closed, and how many of
+// them are running.
+const audioContexts = (page: Page) =>
+  page.evaluate(() => {
+    const open = window.__check.contexts.filter(
+      (context) => context.state !== "closed",
+    );
+    return {
+      open: open.length,
+      running: open.filter((context) => context.state === "running").length,
+    };
+  });
+
+// The page's own shortcut for the mic button, which works behind the
+// dialog.
+const MUTE_KEYS = "Control+Shift+M";
+
 const buttons = (dialog: Locator) =>
   dialog.locator(".modal-actions button").allTextContents();
 
@@ -346,7 +395,26 @@ test("the camera and microphone check: the dialog, a recorded test, and the room
   ).toBeVisible();
 
   // A test from muted: recorded, stopped, played back by itself.
-  const strip = await recordAndStop(A, dialog, "Record a test");
+  const strip = await recordAndStop(A, dialog, "Record a test", async () => {
+    await expect
+      .poll(
+        () =>
+          dialog
+            .getByRole("meter", { name: "Microphone input level" })
+            .getAttribute("aria-valuenow")
+            .then(Number),
+        { message: "recording, the meter shows what the test is sending" },
+      )
+      .toBeGreaterThan(0);
+    await expect
+      .poll(() => loopbackCodec(A), {
+        message: "the loopback's encoder is Opus, skipping silence, in mono",
+      })
+      .toMatchObject({ mime: "audio/opus" });
+    const codec = await loopbackCodec(A);
+    expect(codec?.fmtp, "…skipping silence").toContain("usedtx=1");
+    expect(codec?.fmtp, "…in mono").not.toContain("stereo=1");
+  });
   expect(await buttons(dialog), "listening back").toEqual([
     "Record again",
     "Done",
@@ -389,6 +457,23 @@ test("the camera and microphone check: the dialog, a recorded test, and the room
       message: "the loopback is closed once the test is in memory",
     })
     .toBe(0);
+
+  // The menu's link is still there behind the dialog; reaching it
+  // again changes nothing.
+  await A.evaluate(() => {
+    document
+      .querySelector<HTMLElement>(
+        '.voice-bar button[aria-label="Choose microphone"]',
+      )
+      ?.click();
+  });
+  const behind = A.getByRole("dialog", { name: "Microphone", exact: true });
+  await behind
+    .getByRole("button", { name: DIALOG })
+    .evaluate((link: HTMLElement) => link.click());
+  await expect(behind, "the link closed its menu again").toHaveCount(0);
+  await expect(checkDialog(A), "still one dialog").toHaveCount(1);
+  await expect(strip, "…with its test").toBeVisible();
 
   // It plays to its end; Play plays it again, Pause pauses it.
   const bar = strip.getByRole("progressbar", { name: "Playback" });
@@ -486,6 +571,58 @@ test("the camera and microphone check: the dialog, a recorded test, and the room
     .poll(() => callMicOn(A), { message: "…and sent again" })
     .toEqual([true]);
 
+  // Unmuting is still possible behind the dialog, by the mic button's
+  // shortcut. Doing it while listening back ends the test at once, and A
+  // stays unmuted.
+  dialog = await openCheck(A, "Microphone");
+  const again = await recordAndStop(A, dialog, "Record a test");
+  await expectTileMuted(B, ada, true, "a third test, muted again");
+  await A.keyboard.press(MUTE_KEYS);
+  await expect(again, "unmuting ends the test").toHaveCount(0);
+  expect(await buttons(dialog), "…back at the start").toEqual([
+    "Close",
+    "Record a test",
+  ]);
+  await expectTileMuted(B, ada, false, "…and A is unmuted, as they chose");
+  // The next test mutes all the same: nothing of it reaches the room.
+  await expect
+    .poll(() => callMicOn(A), { message: "A's microphone is sent" })
+    .toEqual([true]);
+  await press(dialog, "Record a test", dialog.getByText(/^Recording 0:0\d$/));
+  const second = await sentToRoom(A);
+  await expectTileMuted(B, ada, true, "the next test mutes A again");
+  expect(await callMicOn(A), "…the call's microphone is off").toEqual([false]);
+  await expect(dialog.getByText("Recording 0:02")).toBeVisible();
+  expect(
+    (await sentToRoom(A)) - second,
+    "…and the room is sent no sound",
+  ).toBeLessThan(AUDIBLE_BYTES);
+  // Unmuting mid-recording ends that one too.
+  await A.keyboard.press(MUTE_KEYS);
+  await expect(
+    dialog.getByText(/^Recording/),
+    "unmuting mid-recording ends the test",
+  ).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Record a test" }),
+  ).toBeVisible();
+  await expectTileMuted(B, ada, false, "…and A stays unmuted");
+  await expect
+    .poll(() => openLoopbacks(A), { message: "…with nothing left open" })
+    .toBe(0);
+  // A mute A makes themselves is theirs: closing does not undo it.
+  await A.keyboard.press(MUTE_KEYS);
+  await expectTileMuted(B, ada, true, "A mutes themselves");
+  await pressToClose(dialog, "Close");
+  await expect(
+    A.locator('.voice-bar [aria-label="Unmute"]'),
+    "closing leaves A muted, as they chose",
+  ).toBeVisible();
+  // Not about to change: a fixed wait, since nothing would be polled for.
+  await A.waitForTimeout(500);
+  expect(await tileMuted(B, ada), "…to the room as well").toBe(true);
+  await A.keyboard.press(MUTE_KEYS);
+  await expectTileMuted(B, ada, false, "A unmutes for what follows");
   // Escape mid-recording is a way out like any other.
   dialog = await openCheck(A, "Microphone");
   await press(dialog, "Record a test", dialog.getByText(/^Recording 0:0\d$/));
@@ -560,10 +697,22 @@ test("the recorded test runs the noise-removal model when the call does", async 
   // A test opens the microphone as the call now has it and runs a model
   // of its own; the choice holds still meanwhile.
   const opened = await page.evaluate(() => window.__check.asked.length);
+  let contexts = { open: 0, running: 0 };
   await recordAndStop(page, dialog, "Record a test", async () => {
     await expect(toggle, "recording, the switch holds still").toBeDisabled();
     await expect(slider, "…and the slider").toBeDisabled();
+    contexts = await audioContexts(page);
   });
+  // The call's playback, its meter and its model, the cues, the test and
+  // the test's model; the dialog's own meter has let its go.
+  expect(
+    contexts.open,
+    "a test with the model keeps the page's audio contexts few",
+  ).toBeLessThanOrEqual(6);
+  expect(
+    contexts.running,
+    "…and the test's, its model's and the call's model's are running",
+  ).toBeGreaterThanOrEqual(3);
   expect(
     await page.evaluate(() => window.__check.models),
     "the test ran a model of its own",

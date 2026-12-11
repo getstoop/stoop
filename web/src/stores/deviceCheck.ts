@@ -9,6 +9,8 @@ export interface DeviceCheckState {
   stage: CheckStage;
   // How long the test has been recording.
   elapsedMs: number;
+  // The level of what the test is sending, 0 to 1, while it records.
+  level: number | null;
   // The recorded test: its length, where its playback is, and whether
   // it is playing.
   durationMs: number;
@@ -22,6 +24,7 @@ export interface DeviceCheckState {
 export const NO_TEST: Omit<DeviceCheckState, "open"> = {
   stage: "ready",
   elapsedMs: 0,
+  level: null,
   durationMs: 0,
   positionMs: 0,
   playing: false,

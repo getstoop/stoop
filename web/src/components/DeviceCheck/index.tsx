@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useRef } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import {
   closeDeviceCheck,
   discardCheckRecording,
@@ -9,16 +9,18 @@ import {
   type CheckAction,
   type CheckButton,
   checkButtons,
+  noiseSettling,
+  recordingStatus,
 } from "../../api/deviceCheckRules";
 import { useNoiseRemovalStore } from "../../api/noiseRemoval";
+import { useCameraPreview } from "../../hooks/useCameraPreview";
 import { useDevices } from "../../hooks/useDevices";
 import { useDeviceCheckStore } from "../../stores/deviceCheck";
-import { NoiseRemoval } from "../DeviceMenu/NoiseRemoval";
-import { useCameraPreview } from "../DeviceMenu/useCameraPreview";
+import { InputLevel, type LevelReading } from "../InputLevel";
 import { Modal } from "../Modal";
+import { NoiseRemoval } from "../NoiseRemoval";
 import { CheckCamera } from "./CheckCamera";
 import { CheckDevices } from "./CheckDevices";
-import { CheckLevel } from "./CheckLevel";
 import { CheckPlayback } from "./CheckPlayback";
 
 // How long a button ignores presses after it has changed what it does,
@@ -51,12 +53,16 @@ export function DeviceCheck() {
 function CheckDialog() {
   const stage = useDeviceCheckStore((s) => s.stage);
   const error = useDeviceCheckStore((s) => s.error);
-  const preparing = useNoiseRemovalStore((s) => s.phase === "loading");
+  const settling = useNoiseRemovalStore(noiseSettling);
   const camera = useCameraPreview(true);
   const microphones = useDevices("audioinput", true);
+  const reading = useRecordingLevel();
+  // What the level says of a microphone that will not open; the same
+  // words are not said twice.
+  const [levelError, setLevelError] = useState<string | null>(null);
   // What the buttons last said, and when that changed.
   const labels = useRef({ shown: "", at: Number.NEGATIVE_INFINITY });
-  const { main, other } = checkButtons(stage, preparing);
+  const { main, other } = checkButtons(stage, settling);
   const shown = `${main.label}/${other.label}`;
   if (labels.current.shown !== shown) {
     // The first labels are met by a press made after they were drawn.
@@ -119,9 +125,14 @@ function CheckDialog() {
             disabled={testing}
           />
           {microphones.current && (
-            <CheckLevel deviceId={microphones.current.deviceId} />
+            <InputLevel
+              deviceId={microphones.current.deviceId}
+              hint={false}
+              reading={reading}
+              onError={setLevelError}
+            />
           )}
-          {error && (
+          {error && error !== levelError && (
             <p className="error device-check-error" role="alert">
               {error}
             </p>
@@ -136,4 +147,22 @@ function CheckDialog() {
       </Modal>
     </div>
   );
+}
+
+// While a test records, what the level shows: the test's own reading of
+// what it is sending, with a dot and the time so far in the word's place.
+function useRecordingLevel(): LevelReading | null {
+  const level = useDeviceCheckStore((s) => s.level);
+  // Whole seconds, so the time is redrawn once a second.
+  const seconds = useDeviceCheckStore((s) => Math.floor(s.elapsedMs / 1000));
+  if (level === null) return null;
+  return {
+    level,
+    status: (
+      <span className="input-level-status device-check-recording">
+        <span className="device-check-dot" aria-hidden="true" />
+        {recordingStatus(seconds * 1000)}
+      </span>
+    ),
+  };
 }

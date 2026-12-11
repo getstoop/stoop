@@ -1,9 +1,9 @@
 import { useDevices } from "../../hooks/useDevices";
 import { useVoiceStore } from "../../stores/voice";
 import { DeviceOptions } from "../DeviceOptions";
+import { InputLevel } from "../InputLevel";
+import { NoiseRemoval } from "../NoiseRemoval";
 import { CheckLink } from "./CheckLink";
-import { InputLevel } from "./InputLevel";
-import { NoiseRemoval } from "./NoiseRemoval";
 
 // The microphone menu's body: the microphones, the input level of the
 // one chosen, the noise removal switch where it is offered, then the

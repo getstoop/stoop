@@ -1,7 +1,8 @@
 // The microphone check's loopback: the answer its sender is given must
 // say what the call's server says of the microphone. The rewriting is
-// pure, and the result is judged by the call's own comparison
-// (micSendDifferences), so the two cannot drift apart unnoticed.
+// pure, and what it writes is held here to the call's own comparison
+// (micSendDifferences), so the rewriting and MIC_SEND cannot drift apart
+// unnoticed.
 
 import { describe, expect, it } from "vitest";
 import { isHostCandidate, micSendAnswer } from "./micLoopback";

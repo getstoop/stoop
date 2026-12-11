@@ -1,9 +1,8 @@
 /* ---- The camera and microphone check (components/DeviceCheck): a
-   dialog laid out like the camera clip's, whose frame it wears
-   (camera-clip.css), with the microphone menu's meter and noise removal
-   section (device-menu.css) set on the dialog's ground, the recorded
-   test's playback strip, and the link that ends both device menus
-   (DeviceMenu/CheckLink). ---- */
+   dialog laid out like the camera clip's: the camera's picture, the two
+   pickers, the shared input level (input-level.css) and noise removal
+   section (noise-removal.css), the recorded test's playback strip, and
+   the link that ends both device menus (DeviceMenu/CheckLink). ---- */
 
 /* The link, under whatever the menu ends with, behind a hairline. */
 .device-check-link {
@@ -19,16 +18,49 @@
   font-size: var(--text-ui);
 }
 
+/* The camera's picture: 16:9 whatever the camera sends, video-dark
+   whatever the theme, mirrored as your own tile is, with what it is
+   over it in the stage's on-video colours. */
+.device-check-camera {
+  position: relative;
+  flex: none;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--on-video-fill);
+  color: var(--on-video-text);
+}
+
+.device-check-camera video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.device-check-camera-message {
+  padding: 16px;
+  text-align: center;
+}
+
+.device-check-camera-badge {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--on-video-fill);
+  font-size: var(--text-sm);
+}
+
 .device-check-devices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-}
-
-.device-check-level {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 /* A dot and the time, in the place of the meter's word. */
@@ -52,19 +84,13 @@
   margin: 0;
 }
 
-/* The menu's section without the menu's hairline and inset; a fieldset
-   only so that the choice can be held still while a test records. */
+/* A fieldset only so that the choice can be held still while a test
+   records. */
 .device-check-noise {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
-}
-
-.device-check-noise .noise-removal {
-  margin: 0;
-  padding: 0;
-  border-top: 0;
 }
 
 .device-check-playback {

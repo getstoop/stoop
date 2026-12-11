@@ -8,12 +8,17 @@ import {
   type CheckEvent,
   type CheckStage,
   checkButtons,
+  endsTest,
+  holdForTest,
   holdsMute,
   joinSamples,
   limitReached,
   nextStage,
+  noiseSettling,
   playbackTime,
   recordingStatus,
+  restoresMic,
+  takenOver,
 } from "./deviceCheckRules";
 
 const STAGES: CheckStage[] = [
@@ -76,6 +81,80 @@ describe("holdsMute", () => {
       "stopping",
       "review",
     ]);
+  });
+});
+
+describe("the mute hold", () => {
+  const talking = { muted: false, pushToTalk: false };
+  const quiet = { muted: true, pushToTalk: false };
+  const after = { ...quiet, connected: true, deafened: false };
+
+  it("mutes someone unmuted for the test and unmutes them after", () => {
+    const { hold, mute } = holdForTest(null, talking);
+    expect(mute).toBe(true);
+    expect(restoresMic(hold, after)).toBe(true);
+  });
+
+  it("leaves someone who was muted as they were", () => {
+    const { hold, mute } = holdForTest(null, quiet);
+    expect(mute).toBe(false);
+    expect(restoresMic(hold, after)).toBe(false);
+  });
+
+  it("mutes again on every Record press, whatever happened since", () => {
+    // Unmuted in the review by their own hand, then Record again: the
+    // second test must not go to the room.
+    const first = holdForTest(null, talking).hold;
+    const again = holdForTest(takenOver(), talking);
+    expect(again.mute).toBe(true);
+    expect(holdForTest(first, talking).mute).toBe(true);
+    expect(holdForTest(first, quiet).mute).toBe(false);
+  });
+
+  it("ends the test when the person unmutes, not when they mute", () => {
+    expect(endsTest(false)).toBe(true);
+    expect(endsTest(true)).toBe(false);
+  });
+
+  it("never undoes a mute change the person made meanwhile", () => {
+    // Started unmuted, then unmuted and muted again on purpose: Done
+    // must not unmute them.
+    holdForTest(null, talking);
+    expect(restoresMic(takenOver(), after)).toBe(false);
+    // And a hold that had already been taken over stays so.
+    expect(holdForTest(takenOver(), quiet).hold.restore).toBe(false);
+  });
+
+  it("never unmutes with push to talk on", () => {
+    // The key was down at the press, so the microphone was open; it
+    // rests muted all the same.
+    const held = holdForTest(null, { muted: false, pushToTalk: true });
+    expect(held.mute).toBe(true);
+    expect(held.hold.restore).toBe(false);
+    expect(restoresMic(held.hold, { ...after, pushToTalk: true })).toBe(false);
+    // Turned on during the test.
+    const plain = holdForTest(null, talking).hold;
+    expect(restoresMic(plain, { ...after, pushToTalk: true })).toBe(false);
+  });
+
+  it("does not unmute someone deafened, already unmuted, or gone", () => {
+    const { hold } = holdForTest(null, talking);
+    expect(restoresMic(hold, { ...after, deafened: true })).toBe(false);
+    expect(restoresMic(hold, { ...after, muted: false })).toBe(false);
+    expect(restoresMic(hold, { ...after, connected: false })).toBe(false);
+  });
+});
+
+describe("noiseSettling", () => {
+  it("waits while the model loads and while it is being taken off", () => {
+    expect(noiseSettling({ enabled: true, phase: "loading" })).toBe(true);
+    expect(noiseSettling({ enabled: false, phase: "on" })).toBe(true);
+  });
+
+  it("is settled on, off, and where a stored on does nothing", () => {
+    expect(noiseSettling({ enabled: true, phase: "on" })).toBe(false);
+    expect(noiseSettling({ enabled: false, phase: "off" })).toBe(false);
+    expect(noiseSettling({ enabled: true, phase: "off" })).toBe(false);
   });
 });
 

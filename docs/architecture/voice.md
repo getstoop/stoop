@@ -458,7 +458,7 @@ builds skip it.
 ## Noise removal
 
 "Remove background noise", in the microphone menu under the input level
-(`components/DeviceMenu/NoiseRemoval.tsx`), runs the microphone through
+(`components/NoiseRemoval.tsx`), runs the microphone through
 Stoop's own model, DeepFilterNet, in the speaker's browser before the
 voice is sent ([The noise-removal model](#the-noise-removal-model) is
 about the files). Off by default: the browser's own noise suppression,
@@ -612,13 +612,20 @@ call ends. `api/deviceCheck.ts` runs it and `stores/deviceCheck.ts` is
 what the dialog draws.
 
 From the top: the camera's picture, which is the camera menu's preview
-(`useCameraPreview`: the published track while the call's camera is on,
-a capture for the look alone otherwise); a Camera and a Microphone
-picker, which are the call's devices and switch the call exactly as the
-menus do (`switchCamera`, `switchMicrophone`); the input level, read as
-the microphone menu reads it; "Remove background noise", the menu's own
-component on the same stored choice, where it is offered; and after a
-test, "How you sound to others" with a play button.
+(`hooks/useCameraPreview`, drawn by `components/PreviewVideo`: the
+published track while the call's camera is on, a capture for the look
+alone otherwise); a Camera and a Microphone picker, which are the
+call's devices and switch the call exactly as the menus do
+(`switchCamera`, `switchMicrophone`); the input level, the microphone
+menu's own component (`components/InputLevel`); "Remove background
+noise", the menu's own component (`components/NoiseRemoval`) on the same
+stored choice, where it is offered; and after a test, "How you sound to
+others" with a play button.
+
+A test with the model on has six `AudioContext`s open in the page: the
+call's playback, its meter and its model, the cues, the test and the
+test's model. Chromium no longer caps a page at a handful (a probe made
+sixty, all running); `device-check.spec.ts` holds the count at six.
 
 **The recorded test** runs through four small modules:
 
@@ -632,7 +639,8 @@ micCheckSource.ts            micLoopback.ts  micTap.ts   micPlayback.ts
   (`outgoingMicCapture` of the store's `capture`), on the microphone the
   call uses, and, when the call is running the model (`phase` is "on"),
   a second model started by the same `startDenoise` at the stored
-  strength, which follows the slider. It is not the call's own track,
+  strength (the slider holds still while a test records). It is not
+  the call's own track,
   because the test mutes the call (below) and LiveKit's mute switches
   the captured track off, so everything downstream of it, the model
   included, carries silence. Asking for the same settings is also what
@@ -652,9 +660,14 @@ micCheckSource.ts            micLoopback.ts  micTap.ts   micPlayback.ts
   far end's with the call's send settings written in by a pure function
   (`micSendAnswer`): `usedtx=1` on Opus, no `stereo=1`, RED first among
   the codecs where the browser offers it, which is what LiveKit's server
-  answers for the microphone. The result is judged by the call's own
-  comparison (`micSendDifferences`), and a development build warns on a
-  difference, as it does for the call. No ICE server is given and only
+  answers for the microphone. Afterwards the sender's bitrate cap and
+  the answer as the browser took it are put to the call's comparison
+  (`micSendDifferences`), and a development build warns on a difference.
+  That comparison reads an answer this code wrote, so of DTX and stereo
+  it can only say the browser accepted them; what it can catch is a cap
+  the browser did not take and a browser with no RED or no Opus. What
+  the encoder really does is read off the sender's statistics by
+  `device-check.spec.ts`, in Chromium. No ICE server is given and only
   host candidates are passed between the two, so nothing leaves the
   machine.
 - **What the loopback reproduces, and what it does not.** The test has
@@ -682,24 +695,52 @@ micCheckSource.ts            micLoopback.ts  micTap.ts   micPlayback.ts
   cues' is, where the browser can (`setSinkId`). It plays whatever the
   call's volume or deafen say.
 
-**The mute.** From the press on "Record a test" until the test is
-thrown away (Discard, or a test that fails) or the dialog closes (Done,
-Close, Escape, the call ending), someone who was unmuted is muted to the
-room, and afterwards unmuted again (`holdsMute`, `syncMute`). It is the
-call's own mute (`toggleMute`), not a second mechanism: the mic button
-and the tile's marker show it, the room is told, and the published
-track carries silence, so neither the test nor its
-playback picked up by the microphone reaches anyone. The mute has
-reached LiveKit before the test's microphone is opened. Someone who was
-muted already is left as they were. Someone who unmutes or deafens
-themselves during a test (push to talk, the desktop app's keys) made
-their own choice, and the check does not undo it afterwards.
+**The mute.** A test only ever runs while the person is muted to the
+room, and it is the call's own mute (`toggleMute`), not a second
+mechanism: the mic button and the tile's marker show it, the room is
+told, and the published track carries silence, so neither the test nor
+its playback picked up by the microphone reaches anyone. The rules are
+pure (`api/deviceCheckRules.ts`, the mute hold) and `api/deviceCheck.ts`
+applies them:
+
+- **Every press that starts a test mutes** ("Record a test", "Record
+  again"): if the call is not muted at that moment it is muted, whatever
+  happened since the last press, and the mute has reached LiveKit before
+  the test's microphone is opened.
+- **The check holds that mute** until the test is thrown away (Discard,
+  or a test that fails) or the dialog closes (Done, Close, Escape, the
+  call ending), through the playback and for as long as the test is
+  there to be played again.
+- **Unmuting ends the test.** The mic button is behind the dialog, but
+  its shortcut, push to talk and the desktop app's keys still work. If
+  the person unmutes by any of them while a test is starting, recording
+  or there to be played, the test ends at once as Discard ends it, back
+  to the start with nothing kept, and they stay unmuted.
+- **A mute change of their own means they have taken over.** From then
+  on the check leaves their mute as it finds it.
+- **Afterwards** the check unmutes only someone it muted itself who has
+  not touched their mute since, who is still in the call and not
+  deafened. Someone who was muted already is left as they were.
+- **With push to talk on, the check never unmutes.** Muted is how that
+  microphone rests, and an open one at the press is a held key: the
+  test mutes it, the key's release then finds it muted already, and a
+  press of the key during a test is an unmute like any other and ends
+  the test. This page knows of push to talk only where it listens for
+  the key itself; inside the desktop app the shell holds the key and
+  does not say whether it is on, so there a key held at the press reads
+  as an open microphone and is unmuted again afterwards.
+
+While a test records, the dialog's meter shows the test's own reading
+of what it is sending (the model's output where it runs), measured as
+the call's meter measures, and the meter's capture of its own is
+closed.
 
 The dialog's main button changes meaning stage by stage (Record a test,
 Stop, Done) and ignores presses for half a second after it changes, as
 the camera clip's does. While a test records, the pickers and the noise
-removal section hold still; while noise removal is getting ready, a
-test cannot start, since the call is about to reopen the microphone.
+removal section hold still; while noise removal is getting ready or
+being turned off (`noiseSettling`), a test cannot start, since the call
+is about to reopen the microphone.
 Only a microphone that will not open has words for its failure
 (`describeMediaError`); a loopback that cannot connect, or a microphone
 lost mid-test, returns the dialog to its start without a message.
