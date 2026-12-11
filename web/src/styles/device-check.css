@@ -1,0 +1,138 @@
+/* ---- The camera and microphone check (components/DeviceCheck): a
+   dialog laid out like the camera clip's, whose frame it wears
+   (camera-clip.css), with the microphone menu's meter and noise removal
+   section (device-menu.css) set on the dialog's ground, the recorded
+   test's playback strip, and the link that ends both device menus
+   (DeviceMenu/CheckLink). ---- */
+
+/* The link, under whatever the menu ends with, behind a hairline. */
+.device-check-link {
+  margin: 6px 2px 2px;
+  padding: 12px 12px 6px;
+  border-top: 1px solid var(--border);
+}
+
+.device-check {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: var(--text-ui);
+}
+
+.device-check-devices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.device-check-level {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A dot and the time, in the place of the meter's word. */
+.device-check-recording {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.device-check-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+}
+
+.device-check-error {
+  margin: 0;
+}
+
+/* The menu's section without the menu's hairline and inset; a fieldset
+   only so that the choice can be held still while a test records. */
+.device-check-noise {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.device-check-noise .noise-removal {
+  margin: 0;
+  padding: 0;
+  border-top: 0;
+}
+
+.device-check-playback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--raised);
+}
+
+.device-check-heading {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.device-check-player {
+  display: flex;
+  align-items: center;
+  /* off-scale: the approved mock-up's gap between the button, the bar and the time. */
+  gap: 10px;
+}
+
+/* The kit's main button as a round one that holds a glyph. */
+button.device-check-play {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+}
+
+button.device-check-play svg {
+  width: 16px;
+  height: 16px;
+}
+
+.device-check-progress {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.device-check-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.device-check-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The footer's two buttons while waiting (for the devices, for the
+   last samples, for noise removal): dimmed, and a press does nothing.
+   Never disabled, so focus stays put between the stages. */
+button.device-check-button[aria-disabled="true"] {
+  opacity: var(--disabled);
+  cursor: default;
+}
+
+button.primary.device-check-button[aria-disabled="true"]:hover {
+  background: var(--accent);
+}
