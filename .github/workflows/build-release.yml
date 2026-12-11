@@ -116,15 +116,23 @@ jobs:
       # checkout.
       - name: Build the noise-removal model
         run: make denoise-model
+      # The third-party notices for the Go modules and npm packages, into
+      # web/public beside the model's, which is gitignored too. It stops
+      # the release on a licence that is not on the accepted lists
+      # (docs/releasing.md → Third-party notices).
+      - name: Write the third-party notices
+        run: make notices
       # Same steps as `make build-web`, .gitkeep included: the embed
       # directory's contents are gitignored but the .gitkeep is tracked,
       # and GoReleaser refuses a dirty checkout.
       - name: Build web app for embedding
         run: make build-web
-      # A release without the model, or without its licence texts, is
-      # not one to publish.
-      - name: Check the model is in the build
-        run: make denoise-model-check
+      # A release without the model, or without the licence texts and
+      # notices for what it is built from, is not one to publish.
+      - name: Check the model and the notices are in the build
+        run: |
+          make denoise-model-check
+          make notices-check
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:

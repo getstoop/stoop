@@ -1,0 +1,22 @@
+Third-party notices for Stoop's noise-removal model
+
+The files beside this one are DeepFilterNet compiled to WebAssembly
+(df_bg.wasm) and its JavaScript glue (df.js, written by wasm-bindgen,
+which is listed below). This file lists the Rust crates compiled into
+that binary, and the ones that generated code in it, each with its
+version, the licence it is offered under in brackets, its authors where
+it names them, and the licence text. Crates with the same text share one
+copy. DeepFilterNet's own licence texts are the two files beside this
+one, LICENSE-MIT and LICENSE-APACHE.
+
+{{#each licenses}}
+--------------------------------------------------------------------------------
+{{{name}}} ({{{id}}}), for:
+
+{{#each used_by}}
+  {{{crate.name}}} {{{crate.version}}} [{{{crate.license}}}]{{#if crate.authors}} by {{#each crate.authors}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}{{/if}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}

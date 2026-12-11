@@ -1,0 +1,5 @@
+{
+  "@bufbuild/protobuf": "protobuf-es.txt",
+  "@connectrpc/connect": "connect-es.txt",
+  "@connectrpc/connect-web": "connect-es.txt"
+}

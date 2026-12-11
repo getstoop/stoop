@@ -165,24 +165,35 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
       # The noise-removal model (docs/architecture/voice.md). Its inputs
       # are pinned in deploy/Dockerfile.denoise, so the files are cached
-      # under that file's hash and the Rust build (a few minutes) runs
-      # only when no cache answers: on a pull request that changes the
-      # file, once more on main after it merges (a pull request's cache
-      # is its own), and whenever GitHub has dropped an unused cache.
+      # under the hash of that file and of the two it copies in (the
+      # notices settings in deploy/notices/model), and the Rust build (a
+      # few minutes) runs only when no cache answers: on a pull request
+      # that changes one of them, once more on main after it merges (a
+      # pull request's cache is its own), and whenever GitHub has dropped
+      # an unused cache.
       # `make build` embeds whatever is in web/public/denoise.
       - name: Restore the noise-removal model
         id: denoise
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: web/public/denoise
-          key: denoise-model-${{ hashFiles('deploy/Dockerfile.denoise') }}
+          key: denoise-model-${{ hashFiles('deploy/Dockerfile.denoise', 'deploy/notices/model/**') }}
       - name: Build the noise-removal model
         if: steps.denoise.outputs.cache-hit != 'true'
         run: make denoise-model
+      # The third-party notices for the server's Go modules and the web
+      # app's npm packages (docs/releasing.md → Third-party notices).
+      # Written here, on every pull request, so that a dependency whose
+      # licence is not on the accepted lists fails now and not at the
+      # release. A few seconds.
+      - name: Write the third-party notices
+        run: make notices
       - name: Build binary with embedded web app
         run: make build
-      - name: Check the model is in the build
-        run: make denoise-model-check
+      - name: Check the model and the notices are in the build
+        run: |
+          make denoise-model-check
+          make notices-check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stoop-e2e-binary

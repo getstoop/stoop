@@ -1205,6 +1205,7 @@ server itself; nothing is fetched from anyone else when the app runs.
 | `/denoise/df.js` | the JavaScript glue wasm-bindgen writes for that binary | 12 kB |
 | `/denoise/DeepFilterNet3_onnx.tar.gz` | the model's weights, as upstream publishes them | 8.0 MB |
 | `/denoise/LICENSE-MIT`, `/denoise/LICENSE-APACHE` | upstream's licence texts | |
+| `/denoise/THIRD-PARTY-NOTICES.txt` | the licence texts of the Rust crates in the binary | 100 kB |
 
 The binary holds the code that runs a model and no weights; the weights
 are handed to it when it starts. Together they add about 18 MB to the
@@ -1229,17 +1230,19 @@ binary, `application/gzip` for the weights) before using it.
 
 CI's browser-suite build and the release build always have the files.
 CI restores `web/public/denoise` from a cache keyed on the hash of
-`deploy/Dockerfile.denoise` and runs `make denoise-model` when there is
+`deploy/Dockerfile.denoise` and of the two files it copies in
+(`deploy/notices/model`), and runs `make denoise-model` when there is
 no such cache. The release build always runs `make denoise-model`, so
 what ships was built from the pinned source in that run and never came
 out of a cache. Both then run `make denoise-model-check`, which fails
-unless the build about to be embedded holds all five.
+unless the build about to be embedded holds all six.
 
 ### The pin
 
 `deploy/Dockerfile.denoise` is the one file that pins the build. It
-names the first four of these outright and ties the crates to upstream's
-lock file, and the build checks each:
+names the first four of these outright, and the tool that writes the
+notices file, and ties the crates to upstream's lock file, and the build
+checks each:
 
 - **The Rust toolchain** is the official image, by version and digest.
 - **DeepFilterNet** is one commit, fetched by its full hash. It is an
@@ -1260,6 +1263,9 @@ lock file, and the build checks each:
   version, source and checksum. The lock file also names an optional
   dependency the WebAssembly build never compiles, and Cargo clones its
   two git repositories to read it all the same.
+- **cargo-about**, which writes the notices file, is a released version.
+  It runs in a stage of its own after the binary is made, and has no
+  part in the binary.
 
 Upstream's source is not patched or forked. The inputs are verified; the
 output is not the same bytes everywhere, so nothing compares it with a
@@ -1336,8 +1342,15 @@ The content policy allows the compile
 DeepFilterNet, weights included, is offered under the MIT licence or the
 Apache License 2.0, at the taker's choice. Both of its licence texts
 ship beside the files and are served with them. They are DeepFilterNet's
-own: the binary also links the Rust crates it is built from, each under
-its own terms, and their texts are not shipped.
+own. The binary also links the Rust crates it is built from, each under
+its own terms, and those texts are in `THIRD-PARTY-NOTICES.txt` beside
+them: the model's build writes it with cargo-about, from the crates'
+own sources and with no network, and fails on a crate whose licence is
+not one `deploy/notices/model/about.toml` accepts
+([releasing.md → Third-party notices](../releasing.md#third-party-notices)).
+It covers the crates compiled for WebAssembly with the features the
+build uses, and the procedural macros that write code into them; a
+crate the lock file names and the build never compiles is not in it.
 
 ## Development
 
