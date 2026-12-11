@@ -56,15 +56,15 @@
   width: 17px;
   height: 17px;
   border-width: 3px;
-  border-color: var(--canvas);
+  border-color: var(--rail-bg);
 }
 
 .space-pill.avatar .online-dot.offline {
-  background: var(--canvas);
+  background: var(--rail-bg);
 }
 
 .space-pill.avatar .online-dot.dnd::after {
-  background: var(--canvas);
+  background: var(--rail-bg);
 }
 
 /* A small phone where the dot would be, for someone online only in a

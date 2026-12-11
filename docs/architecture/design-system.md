@@ -34,10 +34,20 @@ role is portable.
 
 | Token | What it is for | Where it shows |
 | ----- | -------------- | -------------- |
-| `--canvas` | The frame behind the app. | The space rail, the desktop title bar, the front door's nameplate side (`FrontDoor`) and the other pre-login pages behind their card, the voice stage. |
-| `--surface` | The page. | `body`, so the message pane and settings content. Also anything cut *into* a panel: a field is a hole in the panel, as are the list rows inside a card or modal (`.user-row`). |
+| `--canvas` | The frame behind the app. | The space rail and the desktop title bar on a light theme, the front door's nameplate side (`FrontDoor`) and the other pre-login pages behind their card, the voice stage. |
+| `--surface` | The page. | `body`, so the message pane and settings content, on a light theme. Also anything cut *into* a panel: a field is a hole in the panel, as are the list rows inside a card or modal (`.user-row`). |
 | `--panel` | Something with an edge that sits on the page. | The channel sidebar and settings nav, `.card`, `.modal`, `.popover`, the front door's form side (`FrontDoor`) and the other pre-login cards, the message toolbar, a table's box. |
 | `--raised` | A small thing sitting on a panel or the page, and a control under the pointer. | `.chip`, a hovered `.option` or `.icon-button`, table headers, inline code, reaction chips. |
+
+**A dark theme swaps the page and the rail.** Reading is most of what
+happens on the page, and light text has the most contrast on a dark
+theme's darkest colour, so there the page is `--canvas` and the rail (with
+the desktop title bar) is `--surface`. Two derived tokens in `tokens.css`
+make the pick from the theme's `color-scheme` with `light-dark()`:
+`--page-bg` for the page and whatever is cut out to match it (the
+composer's fade, the ring round a header avatar or presence dot), and
+`--rail-bg` for the rail and the rings on its pills. Use those, never
+`--canvas` or `--surface`, for those two grounds.
 
 The rest of the colour contract follows from that:
 

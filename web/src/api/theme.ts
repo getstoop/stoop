@@ -351,12 +351,14 @@ function stampId(id: ThemeId) {
 
 // The browser chrome that follows theme-color (an installed app's
 // title bar, the desktop shell's window) takes the rail's colour.
+// --rail-bg is a light-dark() pick that a custom property hands back
+// unresolved, so the pick is made here: a dark theme's rail is --surface.
 function themeColor() {
   const meta = document.querySelector('meta[name="theme-color"]');
-  const canvas = getComputedStyle(document.documentElement)
-    .getPropertyValue("--canvas")
-    .trim();
-  if (meta && canvas) meta.setAttribute("content", canvas);
+  const style = getComputedStyle(document.documentElement);
+  const dark = style.colorScheme.includes("dark");
+  const rail = style.getPropertyValue(dark ? "--surface" : "--canvas").trim();
+  if (meta && rail) meta.setAttribute("content", rail);
 }
 
 // Wears a theme the shell handed over: every token on the root as it
@@ -371,7 +373,19 @@ function wearShell(theme: ShellTheme) {
     if (typeof value === "string") root.style.setProperty(name, value);
     else root.style.removeProperty(name);
   }
-  root.style.colorScheme = theme.scheme === "light" ? "light" : "dark";
+  const light = theme.scheme === "light";
+  root.style.colorScheme = light ? "light" : "dark";
+  // tokens.css picks these with light-dark(), which the build lowers to
+  // switches it sets beside each color-scheme declared in CSS; this one
+  // is set from script, so the pick is made here instead.
+  root.style.setProperty(
+    "--page-bg",
+    light ? "var(--surface)" : "var(--canvas)",
+  );
+  root.style.setProperty(
+    "--rail-bg",
+    light ? "var(--canvas)" : "var(--surface)",
+  );
   themeColor();
   useThemeStore.setState({ shell: true });
 }

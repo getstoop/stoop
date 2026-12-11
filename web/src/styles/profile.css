@@ -82,15 +82,15 @@
   right: auto;
   bottom: auto;
   flex: none;
-  border-color: var(--surface);
+  border-color: var(--page-bg);
 }
 
 .user-profile-presence .online-dot.offline {
-  background: var(--surface);
+  background: var(--page-bg);
 }
 
 .user-profile-presence .online-dot.dnd::after {
-  background: var(--surface);
+  background: var(--page-bg);
 }
 
 .user-profile-handle .badge {

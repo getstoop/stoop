@@ -142,7 +142,7 @@
 
 /* The footer pills (Activity, Server admin) are not places with unread
    rooms, so they carry a small dot on the icon's rim instead of the
-   tab, ringed in the canvas colour. */
+   tab, ringed in the rail's colour. */
 .pill-dot.corner {
   top: 2px;
   right: 2px;
@@ -150,7 +150,7 @@
   height: 10px;
   transform: none;
   border-radius: 50%;
-  border: 2px solid var(--canvas);
+  border: 2px solid var(--rail-bg);
 }
 
 .pill-dot.warn {

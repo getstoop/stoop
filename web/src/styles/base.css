@@ -41,7 +41,7 @@ body,
    0 in a browser, where none of this exists. */
 .titlebar {
   height: env(titlebar-area-height, 0px);
-  background: var(--canvas);
+  background: var(--rail-bg);
   -webkit-app-region: drag;
   app-region: drag;
 }
@@ -51,7 +51,7 @@ body,
 }
 
 body {
-  background: var(--surface);
+  background: var(--page-bg);
   color: var(--text);
   font-family: var(--font-ui);
   font-size: var(--text-body);

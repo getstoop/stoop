@@ -154,7 +154,7 @@
 
 /* The cut-out matches whatever the stack sits on. */
 .channel-header .avatar-stack .avatar {
-  border-color: var(--surface);
+  border-color: var(--page-bg);
 }
 
 .modal .avatar-stack .avatar {

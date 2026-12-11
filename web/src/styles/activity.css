@@ -20,7 +20,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--canvas);
+  border: 2px solid var(--rail-bg);
 }
 
 .channel-name {
@@ -124,7 +124,7 @@
 /* A row: the avatar with its kind glyph, who and what, when, the
    preview, then where. Unread is a card on the page; read is flat. */
 .activity-row {
-  --activity-row-bg: var(--surface);
+  --activity-row-bg: var(--page-bg);
   position: relative;
   width: 100%;
   display: grid;

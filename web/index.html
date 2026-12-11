@@ -10,7 +10,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#141517" />
+    <meta name="theme-color" content="#1b1d21" />
     <script>
       // Stamp the saved theme before anything paints (see src/api/theme.ts
       // for the full logic; this must stay in step with it). Inside the
@@ -29,6 +29,10 @@
           }
           if (shell.scheme === "light" || shell.scheme === "dark")
             document.documentElement.style.colorScheme = shell.scheme;
+          // The page and rail grounds, as theme.ts wearShell sets them.
+          var light = shell.scheme === "light";
+          document.documentElement.style.setProperty("--page-bg", light ? "var(--surface)" : "var(--canvas)");
+          document.documentElement.style.setProperty("--rail-bg", light ? "var(--canvas)" : "var(--surface)");
           return;
         }
         var theme = "brownstone";

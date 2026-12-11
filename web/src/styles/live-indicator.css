@@ -176,7 +176,7 @@
   border-radius: 50%;
   background: var(--ok);
   color: var(--on-accent);
-  box-shadow: 0 0 0 2px var(--canvas);
+  box-shadow: 0 0 0 2px var(--rail-bg);
 }
 
 .live-pill .live-pill-mic svg {
@@ -200,7 +200,7 @@
 }
 
 .live-indicator.header .live-pill-mic {
-  box-shadow: 0 0 0 2px var(--surface);
+  box-shadow: 0 0 0 2px var(--page-bg);
 }
 
 .live-popover {

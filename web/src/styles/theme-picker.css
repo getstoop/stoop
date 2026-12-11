@@ -78,12 +78,12 @@
   display: grid;
   grid-template-columns: 16px 40px 1fr;
   height: 92px;
-  background: var(--surface);
+  background: var(--page-bg);
   border-bottom: 1px solid var(--border);
 }
 
 .theme-mock-rail {
-  background: var(--canvas);
+  background: var(--rail-bg);
   display: flex;
   flex-direction: column;
   align-items: center;

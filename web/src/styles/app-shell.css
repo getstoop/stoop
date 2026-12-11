@@ -9,13 +9,14 @@
 }
 
 /* Inside the desktop shell (html[data-shell], stamped by index.html) the
-   rail and the shell's title strip make one L of canvas around the
-   sidebar, so the sidebar's top-left corner rounds into it. The shell
-   paints canvas under the first 80px (the rail plus the corner) for the
-   rounding to reveal; the sidebar column covers the rest. */
+   rail and the shell's title strip make one L of the rail's colour
+   around the sidebar, so the sidebar's top-left corner rounds into it.
+   The shell paints that colour under the first 80px (the rail plus the
+   corner) for the rounding to reveal; the sidebar column covers the
+   rest. */
 [data-shell] .app-shell {
   /* off-scale: 68px is the rail, plus the corner's radius */
-  background: linear-gradient(to right, var(--canvas) 80px, transparent 80px);
+  background: linear-gradient(to right, var(--rail-bg) 80px, transparent 80px);
 }
 
 [data-shell] .channel-sidebar,
@@ -26,12 +27,12 @@
 
 /* No sidebar on this page, so the page itself covers the corner. */
 [data-shell] .activity-page {
-  background: var(--surface);
+  background: var(--page-bg);
 }
 
 .space-rail {
   width: var(--rail-w);
-  background: var(--canvas);
+  background: var(--rail-bg);
   display: flex;
   flex-direction: column;
   justify-content: space-between;

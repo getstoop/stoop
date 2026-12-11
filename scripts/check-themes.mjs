@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Every theme in web/src/themes.css must keep text readable: WCAG AA
 // 4.5:1 for --text and --accent (they carry body-size text), 3:1 for
-// --text-muted, each against both --surface and --panel, and 3:1 for
+// --text-muted, each against both --surface and --panel (and --canvas on
+// a dark theme, whose page is --canvas: tokens.css --page-bg), and 3:1 for
 // --on-accent on --accent (button labels and avatar initials: bold,
 // short, and the UI-component threshold). Run by `make lint` so a
 // palette that fails never ships.
@@ -48,6 +49,9 @@ for (const [, name, body] of blocks) {
     ["text-muted", "surface", 3], ["text-muted", "panel", 3],
     ["on-accent", "accent", 3],
   ];
+  if (/color-scheme:\s*dark/.test(body)) {
+    checks.push(["text", "canvas", 4.5], ["accent", "canvas", 4.5], ["text-muted", "canvas", 3]);
+  }
   const results = [];
   for (const [fg, bg, min] of checks) {
     const a = solid(fg), b = solid(bg);

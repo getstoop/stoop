@@ -7,7 +7,7 @@
 .composer {
   z-index: 2;
   padding: 0 16px 16px;
-  background: linear-gradient(to bottom, transparent, var(--surface) 12px);
+  background: linear-gradient(to bottom, transparent, var(--page-bg) 12px);
 }
 
 /* A channel's typing line sits under its composer and holds the gap to
@@ -88,7 +88,7 @@
 .posting-closed {
   position: relative;
   z-index: 2;
-  background: var(--surface);
+  background: var(--page-bg);
   margin: 0 16px 16px;
   padding: 12px 16px;
   display: flex;

@@ -1625,7 +1625,7 @@ window was not focused. The full contract is in
 [desktop.md](desktop.md).
 
 Two things follow the theme without the bridge at all. `theme.ts` keeps
-the `theme-color` meta in step with the picked theme's canvas colour, so
+the `theme-color` meta in step with the picked theme's rail colour, so
 an installed app's title bar and the shell's window match the page — and
 the shell reads the theme's token values off `:root` for its own pages,
 which [desktop.md](desktop.md) lists. And

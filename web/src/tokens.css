@@ -92,6 +92,14 @@
   --danger-border: color-mix(in srgb, var(--danger) 45%, var(--border));
   /* The scrim behind an image preview: the theme's, all but opaque. */
   --scrim-deep: rgb(from var(--scrim) r g b / 0.97);
+  /* The page people read on, and the space rail beside it. A light theme
+     reads on --surface with the darker --canvas in the rail; a dark one
+     swaps them, so its message history sits on the darkest colour, where
+     light text has the most contrast. color-scheme says which a theme is,
+     on every theme scope; in the desktop shell, which sets color-scheme
+     from script, theme.ts wearShell sets these two itself. */
+  --page-bg: light-dark(var(--surface), var(--canvas));
+  --rail-bg: light-dark(var(--canvas), var(--surface));
 }
 
 /* What is drawn over video on the voice stage: the control pill
