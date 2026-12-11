@@ -189,7 +189,8 @@ an existing track (a device switch, a restart on unmute or reconnect)
 reuses that track's own settings, so it asks the same. The two must
 match for a second reason: Chromium runs one processed capture per
 microphone, and a second capture of the same device asking for
-different processing silently gets the first one's. Clips and
+different processing silently gets the first one's (seen in headless
+Chromium). Clips and
 recordings keep their own capture (`api/recorder.ts`), without voice
 isolation.
 
