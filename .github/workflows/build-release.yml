@@ -109,11 +109,28 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      # The noise-removal model, as in ci.yml: built from the pins in
+      # deploy/Dockerfile.denoise when that file has changed, restored
+      # from the cache otherwise. Its files are gitignored, so GoReleaser
+      # still sees a clean checkout.
+      - name: Restore the noise-removal model
+        id: denoise
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: web/public/denoise
+          key: denoise-model-${{ hashFiles('deploy/Dockerfile.denoise') }}
+      - name: Build the noise-removal model
+        if: steps.denoise.outputs.cache-hit != 'true'
+        run: make denoise-model
       # Same steps as `make build-web`, .gitkeep included: the embed
       # directory's contents are gitignored but the .gitkeep is tracked,
       # and GoReleaser refuses a dirty checkout.
       - name: Build web app for embedding
         run: make build-web
+      # A release without the model, or without its licence texts, is
+      # not one to publish.
+      - name: Check the model is in the build
+        run: make denoise-model-check
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:

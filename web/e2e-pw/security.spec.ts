@@ -45,6 +45,14 @@ test("security headers and the page under them", async ({ page, request }) => {
   expect(csp, "script-src has no 'unsafe-inline'").not.toMatch(
     /script-src[^;]*'unsafe-inline'/,
   );
+  // WebAssembly may be compiled (the noise-removal model for voice);
+  // eval may not.
+  expect(csp, "script-src allows WebAssembly").toMatch(
+    /script-src[^;]*'wasm-unsafe-eval'/,
+  );
+  expect(csp, "script-src has no 'unsafe-eval'").not.toMatch(
+    /script-src[^;]*'unsafe-eval'/,
+  );
   expect(csp, "connect-src names this origin's websocket").toContain(
     `ws://${origin.host}`,
   );

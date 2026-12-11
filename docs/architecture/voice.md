@@ -801,6 +801,131 @@ through the ones that can't: TURN credentials returned from
 `JoinVoiceChannel` ([ICE and TURN](#ice-and-turn)), and the embedded
 Tailscale node, which carries LiveKit's media ports as well as HTTPS.
 
+## The noise-removal model
+
+Stoop ships a noise-removal model with the web app:
+[DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) 3, compiled to
+WebAssembly. **Nothing loads it yet.** This section is about the files:
+what they are, where they come from and what whoever loads them has to
+do. Like everything else the app runs, they are served by the Stoop
+server itself; nothing is fetched from anyone else when the app runs.
+
+| Served at | What it is | Size |
+| --- | --- | --- |
+| `/denoise/df_bg.wasm` | upstream's `libDF`, built with its `wasm` feature | 10.2 MB |
+| `/denoise/df.js` | the JavaScript glue wasm-bindgen writes for that binary | 12 kB |
+| `/denoise/DeepFilterNet3_onnx.tar.gz` | the model's weights, as upstream publishes them | 8.0 MB |
+| `/denoise/LICENSE-MIT`, `/denoise/LICENSE-APACHE` | upstream's licence texts | |
+
+The binary holds the code that runs a model and no weights; the weights
+are handed to it when it starts. Together they add about 18 MB to the
+server binary.
+
+### Where the files come from
+
+They are build output, never committed. `make denoise-model` builds them
+in Docker from `deploy/Dockerfile.denoise` and writes them to
+`web/public/denoise`, which is gitignored; Vite copies that directory
+into `web/dist` as it is, and `make build` embeds it with the rest of the
+web app. It needs Docker and nothing else, takes a minute or a few the first
+time and seconds after that.
+
+**A build without the files works**, and is what a fresh checkout gives:
+`make build`, `make test` and `make lint` do not need them. That binary
+has no `/denoise/` files, and the server answers a path it has no file
+for with the app's page (`internal/webui`), so a missing model file is a
+`200` with `Content-Type: text/html`, not a `404`. Whatever loads the
+model has to check the type of what came back (`application/wasm` for the
+binary, `application/gzip` for the weights) before using it.
+
+CI's browser-suite build and the release build always have the files:
+each restores `web/public/denoise` from a cache keyed on the hash of
+`deploy/Dockerfile.denoise`, runs `make denoise-model` when there is no
+such cache, and then runs `make denoise-model-check`, which fails unless
+the build about to be embedded holds all five.
+
+### The pin
+
+`deploy/Dockerfile.denoise` is the one place the inputs are named, and
+the build checks each of them:
+
+- **The Rust toolchain** is the official image, by version and digest.
+- **DeepFilterNet** is one commit, fetched by its full hash. It is an
+  unreleased commit: upstream's last tagged release (v0.5.6) has no
+  WebAssembly bindings. This commit is the single approved exception to
+  building only from stable releases; it does not extend to another
+  commit, or to anything else in the build.
+- **The weights** are the file in that commit, checked against a SHA-256.
+- **wasm-bindgen's command-line tool** is a released version, the same
+  one upstream's `Cargo.lock` holds the library at; the build stops if
+  the two differ, because the glue refuses a binary made by another.
+- **Every Rust crate** is the version upstream locked. Upstream's
+  `Cargo.lock` has fallen behind the rest of its workspace, so building
+  from the workspace root lets Cargo pick fresh versions on the day of
+  the build. `libDF`'s own dependencies are all still in the lock file,
+  so the build compiles `libDF` on its own beside that file and then
+  fails if any crate it resolved, checksum included, is not one upstream
+  locked.
+
+Upstream's source is not patched or forked. The inputs are verified; the
+output is not the same bytes everywhere, so nothing compares it with a
+recorded checksum. Two builds on one machine came out identical, glue
+and binary; a build on an arm64 host and one on an amd64 host gave the
+same glue and binaries a few hundred bytes apart, both of which work.
+
+To move the pin, change the commit (and whatever else moved with it: the
+weights' checksum, the wasm-bindgen version) in that file, run
+`make denoise-model`, and open a pull request. The cache key follows the
+file, so CI rebuilds on that pull request and not again. A new upstream
+commit needs the same approval this one had unless it is a tagged
+release.
+
+### Loading it
+
+The glue is built for wasm-bindgen's `web` target: an ES module that
+exports `initSync` and the model's five functions (`df_create(model_bytes,
+atten_lim)`, `df_get_frame_length`, `df_set_atten_lim`,
+`df_set_post_filter_beta`, `df_process_frame`). An audio worklet is
+itself a module and can import it; `initSync` takes the binary's bytes
+and compiles them where it is called, which is the one way in for a
+scope that has no `fetch`. What the consumer has to do:
+
+- Fetch `df_bg.wasm` and the weights on the page, check their types, and
+  hand the bytes to the worklet (its `processorOptions`, or its port).
+- Import the glue with a static `import` from a module that is served as
+  a file. A worklet cannot use `import()`, and Vite must not be asked to
+  bundle the glue, because a build without the model has no such file.
+- Give the worklet's global scope two things it lacks before the glue's
+  module runs: `TextDecoder` and `crypto.getRandomValues`. Imports run in
+  order, so a module that defines them, imported first, is enough. The
+  glue loads, starts the model and runs frames in Chromium without
+  either, but it reaches for `TextDecoder` to report an error from the
+  binary, and without one the report itself is what throws; and the
+  binary's random source is `crypto`, should anything in it ask.
+- Call `initSync(bytes)`, then `df_create(weights, limit)`, and feed
+  `df_process_frame` frames of `df_get_frame_length` samples (480, which
+  is 10 ms at the 48 kHz the model works at).
+
+A worklet's `addModule` rejects when the file is missing (the page that
+comes back instead is not JavaScript), which is a second way to notice a
+build without the model.
+
+The files are served as every file outside `assets/` is:
+`Cache-Control: no-cache`, with no `ETag` or `Last-Modified` to
+revalidate against and no compression, so each load downloads all 18 MB
+again. Whatever loads the model has to settle that first.
+
+The content policy allows the compile
+([runtime.md](runtime.md#security-headers)): `'wasm-unsafe-eval'` in
+`script-src`, and no `blob:` exception.
+
+### Licence
+
+DeepFilterNet, weights included, is offered under the MIT licence or the
+Apache License 2.0, at the taker's choice. Both texts ship beside the
+files and are served with them, which is the notice either licence asks
+for.
+
 ## Development
 
 LiveKit runs on the **host network** in development, never in a bridge

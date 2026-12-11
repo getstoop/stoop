@@ -29,13 +29,20 @@ const permissionsPolicy = "camera=(self), microphone=(self), display-capture=(se
 // several on the operator's domain.
 const hstsMaxAge = "max-age=31536000"
 
+// wasmEval lets a page compile WebAssembly and nothing else: no eval, no
+// inline script. The noise-removal model for voice is a WebAssembly
+// binary this server serves (docs/architecture/voice.md → The
+// noise-removal model), and a browser refuses to compile it without this.
+const wasmEval = "'wasm-unsafe-eval'"
+
 // securityHeaders applies one policy to every response. scripts are the
 // extra script-src sources index.html needs (webui.ScriptHashes).
 //
 // It sits inside secureTransport: HSTS is only promised when the request
 // arrived over HTTPS. docs/self-hosting/accounts-and-security.md → Security headers.
 func securityHeaders(next http.Handler, scripts []string) http.Handler {
-	scriptSrc := strings.Join(append([]string{"'self'"}, scripts...), " ")
+	sources := append([]string{"'self'"}, scripts...)
+	scriptSrc := strings.Join(append(sources, wasmEval), " ")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", contentSecurityPolicy(scriptSrc, r.Host))
