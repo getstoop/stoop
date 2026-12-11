@@ -35,6 +35,10 @@ declare global {
       models: number;
       // Every AudioContext the page has made.
       contexts: AudioContext[];
+      // While set, no audio worklet module finishes loading; calling it
+      // lets them through.
+      unstall: (() => void) | null;
+      stall: () => void;
     };
   }
 }
@@ -45,6 +49,7 @@ async function checkContext(browser: Browser) {
     permissions: ["camera", "microphone"],
   });
   await context.addInitScript(() => {
+    let stalled: Promise<void> | null = null;
     window.__check = {
       media: [],
       peers: [],
@@ -53,6 +58,25 @@ async function checkContext(browser: Browser) {
       asked: [],
       models: 0,
       contexts: [],
+      unstall: null,
+      stall: () => {
+        stalled = new Promise((resolve) => {
+          window.__check.unstall = () => {
+            window.__check.unstall = null;
+            stalled = null;
+            resolve();
+          };
+        });
+      },
+    };
+    const addModule = AudioWorklet.prototype.addModule;
+    AudioWorklet.prototype.addModule = async function (
+      this: AudioWorklet,
+      url: string | URL,
+      options?: WorkletOptions,
+    ) {
+      if (stalled) await stalled;
+      return addModule.call(this, url, options);
     };
     const Context = window.AudioContext;
     window.AudioContext = class extends Context {
@@ -769,10 +793,32 @@ test("the recorded test runs the noise-removal model when the call does", async 
   );
   await expect(toggle, "listening back, the switch works again").toBeEnabled();
 
-  await pressToClose(dialog, "Done");
+  // Closing while the next test's model is still starting lets its
+  // microphone go at once, not when the model has started (here, never).
+  await page.evaluate(() => window.__check.stall());
+  const held = await liveMics(page);
+  await press(
+    dialog,
+    "Record again",
+    dialog.getByRole("button", { name: "Record a test", exact: true }),
+  );
   await expect
-    .poll(() => liveMics(page), { message: "the test's microphone is closed" })
+    .poll(() => liveMics(page), {
+      message: "the next test opens its microphone and waits for its model",
+    })
+    .toBe(held + 1);
+  await pressToClose(dialog, "Close");
+  await expect
+    .poll(() => liveMics(page), {
+      message: "closing mid-start closes the test's microphone",
+      timeout: 3_000,
+    })
     .toBe(micsBefore);
+  expect(
+    await page.evaluate(() => window.__check.models),
+    "…while its model had still not started",
+  ).toBe(2);
+  await page.evaluate(() => window.__check.unstall?.());
   const menu = page.getByRole("dialog", { name: "Microphone", exact: true });
   await page
     .locator('.voice-bar button[aria-label="Choose microphone"]')

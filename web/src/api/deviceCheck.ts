@@ -66,6 +66,8 @@ const TICK_MS = 100;
 
 // One test's devices and sound, from its start until it is thrown away.
 interface Test {
+  // Aborted as the test ends, for whatever is still opening.
+  ending: AbortController;
   context?: AudioContext;
   source?: MicCheckSource;
   // Reads the level of what the test is sending.
@@ -142,6 +144,7 @@ function endTest() {
   const current = test;
   if (!current) return;
   test = null;
+  current.ending.abort();
   clearInterval(current.ticker);
   current.playback?.close();
   releaseCapture(current);
@@ -201,7 +204,7 @@ export async function startCheckRecording() {
   if (!open || nextStage(stage, "record") === stage) return;
   if (noiseSettling(noise())) return;
   endTest();
-  const current: Test = {};
+  const current: Test = { ending: new AbortController() };
   test = current;
   const live = () => test === current;
   move("record", NO_TEST);
@@ -230,6 +233,7 @@ export async function startCheckRecording() {
       // The same model on the same computer as the call's: what the
       // call would decide, with the same note in the dialog.
       onTrouble: () => noise().fallBack(),
+      signal: current.ending.signal,
     });
     if (!live()) return source.stop();
     current.source = source;

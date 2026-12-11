@@ -43,6 +43,9 @@ export interface MicCheckSourceOptions {
   onLost: () => void;
   // The model stopped or cannot keep up (api/denoiseLoad.ts).
   onTrouble: () => void;
+  // Aborted when the test is over before the source has opened: the
+  // microphone is let go at once, not when the model has started.
+  signal: AbortSignal;
 }
 
 export async function openMicCheckSource(
@@ -55,6 +58,7 @@ export async function openMicCheckSource(
     if (stopped) return;
     stopped = true;
     returned();
+    options.signal.removeEventListener("abort", stop);
     processor?.destroy().catch(() => {});
     if (stream) stopTracks(stream);
   };
@@ -64,6 +68,7 @@ export async function openMicCheckSource(
     options.onLost();
   };
   const returned = borrowOutgoingMic(lost);
+  options.signal.addEventListener("abort", stop);
   try {
     stream = await openInput(
       "audio",
