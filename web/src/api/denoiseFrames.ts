@@ -8,6 +8,34 @@
 // new array each call; the frame handed to it is reused afterwards.
 export type ProcessFrame = (frame: Float32Array) => Float32Array;
 
+// How many silent frames in a row still go through the model before
+// silence goes around it: 100 ms, well past the few frames of sound the
+// model holds inside itself.
+export const QUIET_FRAMES = 10;
+
+// Decides which frames may go around the model. A frame of pure zeros is
+// a muted microphone, and running the model on it is wasted work. But
+// the model holds the last few frames of sound inside itself, and going
+// around it at once would keep them there to come out at the next
+// unmute, so the first silent frames after sound still go through.
+export class SilenceGate {
+  // Starts open to silence: a model that has heard nothing holds nothing.
+  private quiet = QUIET_FRAMES;
+
+  // Whether this frame may skip the model.
+  skips(frame: Float32Array): boolean {
+    for (const sample of frame) {
+      if (sample !== 0) {
+        this.quiet = 0;
+        return false;
+      }
+    }
+    if (this.quiet >= QUIET_FRAMES) return true;
+    this.quiet++;
+    return false;
+  }
+}
+
 export class FrameBuffer {
   // Blocks that found too little processed audio to fill them and went
   // out silent. Stays 0 for blocks no longer than a frame.

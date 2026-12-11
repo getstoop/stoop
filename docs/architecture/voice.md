@@ -470,7 +470,8 @@ the Chromium brand and not saying `mobile`, or the desktop app
 that has the model's three files, which are asked for by `HEAD` and
 judged by content type as a call starts. An answer is kept for the
 page's life; a probe that got none (the network, a `5xx`) reads as no
-and is asked again at the next call or the next opening of the menu.
+and is asked again at the next call or the next opening of the menu; a
+probe that then finds the files has the call apply a stored "on".
 Anywhere else the section is not drawn and a stored "on" does nothing
 and is left as it is. Phones and tablets are left out in this first
 version: their Chromium could run the model, but the download and the
@@ -506,7 +507,9 @@ microphone -> source -> the model's worklet -> destination -> sender
   top of the model's own.
 - **Silence goes around the model.** A frame of pure zeros is a muted
   microphone; it is passed on as it is, so the model costs nothing while
-  muted.
+  muted. The first ten silent frames after sound still go through
+  (`SilenceGate`): the model holds a few frames of sound inside itself,
+  and they would otherwise come out at the next unmute.
 - **The first frame is spent early.** The model's first frame is its
   slowest by far (over 10 ms in the worklet where the rest take under
   one), so the worklet runs one frame of silence through it before it
@@ -576,7 +579,9 @@ context renders, muted or not, so a muted microphone never trips it. A
 computer whose audio stands still while it sleeps with a call open will.
 
 On either, and when the model fails to load or start, or its worklet
-stops: the processor is removed, the "off" capture is put back, the
+stops: the processor is removed, the "off" capture is put back (also
+when the reopen for the model itself failed and left the track ended),
+the
 stored choice is set to off, and the menu says it was turned off until
 the switch is turned on again, which retries.
 

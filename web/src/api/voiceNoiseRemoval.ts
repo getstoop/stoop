@@ -1,5 +1,9 @@
 import type { LocalAudioTrack, Room } from "livekit-client";
-import { denoiseAvailable, loadDenoiseAssets } from "./denoiseAssets";
+import {
+  denoiseAvailable,
+  loadDenoiseAssets,
+  onDenoiseFound,
+} from "./denoiseAssets";
 import { DENOISE_PROCESSOR } from "./denoiseLoad";
 import { type DenoiseProcessor, startDenoise } from "./denoiseProcessor";
 import { useNoiseRemovalStore } from "./noiseRemoval";
@@ -60,6 +64,10 @@ useNoiseRemovalStore.subscribe((state, previous) => {
 function syncNoiseRemoval() {
   queue = queue.then(reconcile).catch(() => {});
 }
+
+// The files were found by a probe after the one at the call's start got
+// no answer: a stored "on" is applied now.
+onDenoiseFound(syncNoiseRemoval);
 
 function micTrack(of: Room): LocalAudioTrack | null {
   for (const publication of of.localParticipant.audioTrackPublications.values())
@@ -149,7 +157,9 @@ async function turnOn(joined: Room, track: LocalAudioTrack) {
 }
 
 // Removes the model, if this track has it, and puts back the browser's
-// own noise removal, if this track was reopened without it.
+// own noise removal, if this track was reopened without it or a reopen
+// for the model failed and left it ended (LiveKit closes the old capture
+// before it asks for the new one).
 async function turnOff(track: LocalAudioTrack) {
   applied = null;
   try {
@@ -159,7 +169,8 @@ async function turnOff(track: LocalAudioTrack) {
     // The reopen below still puts a live track on the sender.
   }
   try {
-    if (captured.get(track) === "on") await reopen(track, "off");
+    const ended = track.mediaStreamTrack.readyState === "ended";
+    if (captured.get(track) === "on" || ended) await reopen(track, "off");
   } catch {
     // The microphone would not reopen (unplugged, say); the next change
     // of the switch tries again.

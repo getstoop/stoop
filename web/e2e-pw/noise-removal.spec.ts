@@ -26,6 +26,8 @@ declare global {
       nodes: AudioWorkletNode[];
       heard: { type?: string }[];
       told: { strength?: number }[];
+      // Set to have the next getUserMedia call fail, once.
+      failNext: boolean;
     };
   }
 }
@@ -40,7 +42,14 @@ async function micContext(browser: Browser) {
     permissions: ["camera", "microphone"],
   });
   await context.addInitScript(() => {
-    window.__noise = { asked: [], peers: [], nodes: [], heard: [], told: [] };
+    window.__noise = {
+      asked: [],
+      peers: [],
+      nodes: [],
+      heard: [],
+      told: [],
+      failNext: false,
+    };
     const getUserMedia = MediaDevices.prototype.getUserMedia;
     MediaDevices.prototype.getUserMedia = function (
       this: MediaDevices,
@@ -48,6 +57,12 @@ async function micContext(browser: Browser) {
     ) {
       if (typeof constraints?.audio === "object")
         window.__noise.asked.push(constraints.audio);
+      if (window.__noise.failNext) {
+        window.__noise.failNext = false;
+        return Promise.reject(
+          new DOMException("the device is busy", "NotReadableError"),
+        );
+      }
       return getUserMedia.call(this, constraints);
     };
     const Peer = window.RTCPeerConnection;
@@ -412,6 +427,25 @@ test("removing background noise: on, strength, reload, off, and falling back", a
     })
     .toBe(true);
   expect(await stored(page, KEY), "…with off stored").toBe("off");
+
+  // A microphone that will not reopen for the model. LiveKit closes the
+  // old capture before it asks for the new one, so the failure leaves
+  // the call's track ended; falling back reopens it as today, and the
+  // person is heard again.
+  await page.evaluate(() => {
+    window.__noise.failNext = true;
+  });
+  await toggleAgain.click();
+  await expect(toggleAgain, "a failed reopen turns it off").not.toBeChecked({
+    timeout: 30_000,
+  });
+  await expect(again, "…and says so").toContainText("Turned off because");
+  await expect
+    .poll(() => sendsDevice(page), {
+      message: "…with a live microphone on the call again",
+    })
+    .toBe(true);
+  expect(await lastAsked(page), "…opened as today").toEqual(BROWSER_OWN);
 
   await context.close();
 });

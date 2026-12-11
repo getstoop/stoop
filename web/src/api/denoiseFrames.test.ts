@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FrameBuffer } from "./denoiseFrames";
+import { FrameBuffer, QUIET_FRAMES, SilenceGate } from "./denoiseFrames";
 
 const FRAME = 480;
 const BLOCK = 128;
@@ -21,6 +21,59 @@ function run(
   }
   return out;
 }
+
+describe("SilenceGate", () => {
+  const silence = new Float32Array(FRAME);
+  const sound = new Float32Array(FRAME).fill(0.1);
+
+  it("lets silence around a model that has heard nothing", () => {
+    const gate = new SilenceGate();
+    expect(gate.skips(silence)).toBe(true);
+  });
+
+  it("never lets sound around the model", () => {
+    const gate = new SilenceGate();
+    expect(gate.skips(sound)).toBe(false);
+    const faint = new Float32Array(FRAME);
+    faint[FRAME - 1] = 1e-7;
+    expect(gate.skips(faint)).toBe(false);
+  });
+
+  it("drains the model after sound before going around it", () => {
+    // A model that gives back what it was handed two frames ago, as the
+    // real one holds sound inside itself.
+    const held = [new Float32Array(FRAME), new Float32Array(FRAME)];
+    const model = (frame: Float32Array) => {
+      held.push(frame.slice());
+      return held.shift() as Float32Array;
+    };
+    const gate = new SilenceGate();
+    const run = (frame: Float32Array) =>
+      gate.skips(frame) ? frame : model(frame);
+    run(sound);
+    run(sound);
+    // Muted: the sound still inside comes out now, during the mute.
+    const during = [];
+    for (let count = 0; count < QUIET_FRAMES + 5; count++)
+      during.push(run(silence)[0]);
+    expect(during.slice(0, 2)).toEqual([sound[0], sound[0]]);
+    expect(during.slice(2).every((sample) => sample === 0)).toBe(true);
+    // Unmuted: nothing from before the mute is left to come out.
+    const after = [run(sound)[0], run(sound)[0], run(sound)[0]];
+    expect(after).toEqual([0, 0, sound[0]]);
+  });
+
+  it("goes around the model only after enough silence in a row", () => {
+    const gate = new SilenceGate();
+    gate.skips(sound);
+    for (let count = 0; count < QUIET_FRAMES; count++)
+      expect(gate.skips(silence)).toBe(false);
+    expect(gate.skips(silence)).toBe(true);
+    // Sound starts the count again.
+    gate.skips(sound);
+    expect(gate.skips(silence)).toBe(false);
+  });
+});
 
 describe("FrameBuffer", () => {
   it("hands the model whole frames, in order", () => {

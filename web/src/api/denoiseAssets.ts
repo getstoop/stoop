@@ -85,6 +85,14 @@ async function served(file: { path: string; type: string }): Promise<boolean> {
 
 let available: Promise<boolean> | null = null;
 let known = false;
+let found = () => {};
+
+// Runs heard each time a probe finds the files: the call applies a
+// stored "on" then, which matters when the probe at its start got no
+// answer and a later one (the menu opening) did.
+export function onDenoiseFound(heard: () => void) {
+  found = heard;
+}
 
 // The answer of denoiseAvailable, for whoever cannot wait for it: false
 // until it has been asked and has said yes.
@@ -105,8 +113,9 @@ export function denoiseAvailable(): Promise<boolean> {
     return available;
   }
   const asking = Promise.all([GLUE, WASM, WEIGHTS].map(served)).then(
-    (found) => {
-      known = found.every(Boolean);
+    (answers) => {
+      known = answers.every(Boolean);
+      if (known) found();
       return known;
     },
     () => {

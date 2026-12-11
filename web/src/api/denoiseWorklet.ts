@@ -5,7 +5,7 @@
 // stand-ins the glue needs (denoiseWorkletScope.ts), the glue itself
 // (public/denoise-glue.js) and this one. It hands over the binary and
 // the weights when it makes the node, since this scope cannot fetch.
-import { FrameBuffer } from "./denoiseFrames";
+import { FrameBuffer, SilenceGate } from "./denoiseFrames";
 import { type DenoiseGlue, glue } from "./denoiseGlue";
 import {
   DENOISE_PROCESSOR,
@@ -30,13 +30,9 @@ declare function registerProcessor(
   }) => AudioWorkletProcessor,
 ): void;
 
-function isSilent(frame: Float32Array): boolean {
-  for (const sample of frame) if (sample !== 0) return false;
-  return true;
-}
-
 class DenoiseProcessor extends AudioWorkletProcessor {
   private buffer: FrameBuffer | null = null;
+  private readonly gate = new SilenceGate();
   private frames = 0;
   private late = 0;
 
@@ -66,15 +62,15 @@ class DenoiseProcessor extends AudioWorkletProcessor {
     }
   }
 
-  // One frame through the model, timed. A frame of pure silence is a
+  // One frame through the model, timed. Sustained pure silence is a
   // muted microphone: it goes around the model, which costs nothing and
-  // comes out as the same silence.
+  // comes out as the same silence (SilenceGate).
   private run(
     df: DenoiseGlue,
     model: number,
     frame: Float32Array,
   ): Float32Array {
-    if (isSilent(frame)) return frame;
+    if (this.gate.skips(frame)) return frame;
     // The scope has no finer clock than this one.
     const started = Date.now();
     const cleaned = df.df_process_frame(model, frame);
