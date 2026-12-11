@@ -1,4 +1,4 @@
-.PHONY: dev storybook dev-git-check dev-port-check dev-services dev-services-stop dev-reset dev-flood generate build build-web brand lint test e2e migrate-new docker clean mobile-prebuild mobile-ios mobile-ios-provision mobile-android mobile-typecheck mobile-theme mobile-metro mobile-ios-release mobile-android-release mobile-sim mobile-e2e
+.PHONY: dev storybook dev-git-check dev-port-check dev-services dev-services-stop dev-reset dev-flood generate build build-web denoise-model denoise-model-check brand lint test e2e migrate-new docker clean mobile-prebuild mobile-ios mobile-ios-provision mobile-android mobile-typecheck mobile-theme mobile-metro mobile-ios-release mobile-android-release mobile-sim mobile-e2e
 
 BINARY := bin/stoop
 # The Go hot-reloader, by path: Homebrew ships an unrelated `air` (the R
@@ -89,6 +89,29 @@ build-web:
 ## build: produce the single self-contained server binary
 build: build-web
 	CGO_ENABLED=0 go build -trimpath -o $(BINARY) ./cmd/stoop
+
+## denoise-model: build the noise-removal model's files (WebAssembly binary,
+## its glue, the weights, upstream's licences) into web/public/denoise from
+## the pins in deploy/Dockerfile.denoise. Needs Docker and nothing else; the
+## output is gitignored. A build without it works and has no noise removal;
+## run it before `make build` to embed the files
+## (docs/architecture/voice.md → The noise-removal model). It builds into
+## tmp/ and swaps the result in, so a build that fails (no network, say)
+## leaves the files already there alone.
+denoise-model:
+	rm -rf tmp/denoise-model
+	docker build --output type=local,dest=tmp/denoise-model - < deploy/Dockerfile.denoise
+	rm -rf web/public/denoise
+	mv tmp/denoise-model web/public/denoise
+	@ls -l web/public/denoise
+
+## denoise-model-check: fail unless the web build staged for embedding
+## (make build-web) holds every one of the model's files. CI and the
+## release build run it; a local build may go without them.
+denoise-model-check:
+	@for file in df_bg.wasm df.js DeepFilterNet3_onnx.tar.gz LICENSE-MIT LICENSE-APACHE; do \
+	  test -s internal/webui/dist/denoise/$$file || { echo "make denoise-model-check: internal/webui/dist/denoise/$$file is missing; run make denoise-model, then make build" >&2; exit 1; }; \
+	done
 
 ## brand: cut the web icon set and brand/dist from brand/masters
 ## (docs/brand.md). Needs web/node_modules; the .icns step needs macOS.
@@ -192,7 +215,9 @@ mobile-e2e:
 
 # ---- Docker ----------------------------------------------------------------
 
-docker:
+## docker: a local image. The model's files are built first, so the image
+## has them as a release does.
+docker: denoise-model
 	docker build -f deploy/Dockerfile -t stoop:dev .
 
 clean:

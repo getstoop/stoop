@@ -246,7 +246,7 @@ would be presumptuous.
 ```
 default-src 'self'; base-uri 'self'; object-src 'none';
 frame-ancestors 'none'; form-action 'self';
-script-src 'self' <hash of index.html's one inline script>;
+script-src 'self' <hash of index.html's one inline script> 'wasm-unsafe-eval';
 style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;
 media-src 'self' blob:; font-src 'self';
 connect-src 'self' ws://<host> wss://<host>;
@@ -261,6 +261,13 @@ reason:
   paints — and `webui.ScriptHashes()` computes its SHA-256 at startup from
   the embedded build. Hashing that one script is what lets the policy
   refuse every *other* inline script.
+- **`script-src 'wasm-unsafe-eval'`** lets a page compile WebAssembly, and
+  that is all it allows: `eval`, `new Function` and inline scripts stay
+  refused, and the only scripts that can ask for a compile are still this
+  server's own. It is there for the noise-removal model in voice
+  ([voice.md](voice.md#the-noise-removal-model)), which a browser will not
+  compile without it. A browser too old to know the word ignores it and
+  goes without the model.
 - **`connect-src` names the host explicitly** in both WebSocket schemes.
   `'self'` covers them in a current browser; older Safari needs the origin
   spelled out in the scheme the socket uses. The host is validated

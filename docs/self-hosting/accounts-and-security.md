@@ -34,8 +34,11 @@ domain.
 HSTS is sent only when the request arrived over TLS — directly, or with
 `X-Forwarded-Proto: https` from an address you named under Trusted
 proxies — so a LAN or tailnet install reached over plain HTTP never gets
-it. The content policy is "everything comes from this server". What each
-directive allows, and why, is in
+it. The content policy is "everything comes from this server". It lets
+the app compile WebAssembly (`'wasm-unsafe-eval'` in `script-src`), which
+the noise-removal model for voice is, and nothing else that is evaluated
+at run time. A policy of your own in front of Stoop that leaves that word
+out stops the model loading. What each directive allows, and why, is in
 [architecture/runtime.md](../architecture/runtime.md#security-headers).
 
 `GET /version` tells anyone which Stoop version this is; the desktop app

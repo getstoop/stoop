@@ -264,6 +264,15 @@ force-pushes, and a pull request can only merge once every CI job is green
   `web/`, `make build` and restart `bin/stoop` before running a browser spec,
   or the spec tests the old code. The symptom is a fix that "doesn't work"
   while the source is plainly right.
+- **The noise-removal model is not in a fresh checkout.** Its files are
+  build output: `make denoise-model` builds them in Docker (a minute or a few
+  the first time, seconds after) into the gitignored `web/public/denoise`,
+  and the next `make build` embeds them. `make lint`, `make test` and
+  `make build` all pass without them, and that binary answers
+  `/denoise/…` with the app's page instead of a file, so work on anything
+  that loads the model starts with `make denoise-model`. CI and the
+  release build always have them
+  ([architecture/voice.md](architecture/voice.md#the-noise-removal-model)).
 - **Enter sends.** A newline in the composer is Shift+Enter. A script that
   types `"…\n…"` posts a message per line (as the seeded user) instead of
   building a multi-line draft.

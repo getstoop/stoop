@@ -1,5 +1,9 @@
 # Multi-stage build producing a single static Stoop image.
-# Build from the repo root: docker build -f deploy/Dockerfile .
+# Build it with `make docker`, which first runs `make denoise-model` so
+# that web/public/denoise holds the noise-removal model's files for the
+# web stage to copy in. A bare `docker build -f deploy/Dockerfile .` from
+# the repo root still works, and gives an image with whatever that
+# directory holds: on a fresh checkout, no model.
 
 # Stage 1: build the web app
 FROM node:22-alpine AS web

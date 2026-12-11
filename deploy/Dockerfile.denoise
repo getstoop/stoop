@@ -1,0 +1,87 @@
+# Builds the noise-removal model's files for the web app. Run it with
+# `make denoise-model`, which writes the last stage to web/public/denoise;
+# nothing here is committed. docs/architecture/voice.md → The noise-removal
+# model says what the files are and how a consumer loads them.
+#
+# This file is the pin, and CI keys its cache on this file's hash. To
+# move a pin, change it here and nowhere else. Four inputs are named
+# here outright:
+#
+#   Rust toolchain   the image digest on the FROM line
+#   DeepFilterNet    the commit on the ADD line
+#   wasm-bindgen     WASM_BINDGEN_VERSION, which must be the version
+#                    upstream's Cargo.lock holds wasm-bindgen at
+#   model weights    MODEL_SHA256, checked against the file in that commit
+#
+# The rest follow from those rather than being listed: the crates libDF
+# is built from are the ones upstream's Cargo.lock names (checked below),
+# the crates the wasm-bindgen tool is built from are the ones its own
+# published lock file names (--locked), and the WebAssembly target's
+# standard library is the one rustup holds for the image's Rust version.
+#
+# The DeepFilterNet commit is unreleased: upstream's last tag (v0.5.6) has
+# no WebAssembly bindings. Building from this one commit is an approved
+# exception to the stable-versions rule; everything else is a release.
+#
+# Upstream's source is built as it is: no patch, its own `wasm` feature.
+# One thing is arranged around it. Upstream's Cargo.lock no longer matches
+# its whole workspace (the other crates in it moved on without it), so a
+# build from the workspace root resolves fresh crate versions on the day
+# it runs. libDF's own dependencies are all still in that lock file, so
+# libDF is built on its own beside it, and the build fails if any crate it
+# resolved is not one upstream locked, checksum included. Built alone,
+# libDF no longer sees the workspace's own Cargo.toml: when the commit
+# moves, read that file again for profile settings and [patch] entries
+# (today: lto = "thin", restated below, and no patches).
+#
+# The inputs are verified; the .wasm that comes out is not the same bytes
+# on every machine (an arm64 host and an amd64 host give different ones),
+# so it is not compared with a recorded checksum.
+
+FROM rust:1.100.1-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS build
+ARG WASM_BINDGEN_VERSION=0.2.92
+ARG MODEL_SHA256=c94d91f70911001c946e0fabb4aa9adc37045f45a03b56008cb0c8244cb63616
+
+RUN rustup target add wasm32-unknown-unknown
+RUN cargo install wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION" --locked
+
+# BuildKit fetches exactly this commit; a full commit hash names its
+# content, so there is nothing further to check on the source.
+ADD https://github.com/Rikorose/DeepFilterNet.git#7b14b895fe7fc42cab72b4a4c1e49c982bd6404b /upstream
+
+RUN echo "$MODEL_SHA256  /upstream/models/DeepFilterNet3_onnx.tar.gz" | sha256sum -c -
+# The generated glue refuses a binary made with another wasm-bindgen, so
+# a pin that drifts from upstream's lock file stops here with a reason.
+RUN grep -A1 '^name = "wasm-bindgen"$' /upstream/Cargo.lock | grep -qx "version = \"$WASM_BINDGEN_VERSION\"" || \
+    { echo "upstream's Cargo.lock does not hold wasm-bindgen at $WASM_BINDGEN_VERSION" >&2; exit 1; }
+
+# libDF alone, with upstream's lock file and the models where its source
+# expects them (../models). The release profile lives in the workspace
+# manifest left behind, so its one setting that differs from Cargo's
+# default is restated here.
+WORKDIR /build/libDF
+RUN cp -R /upstream/libDF/. . && cp /upstream/Cargo.lock . && cp -R /upstream/models ../models
+ENV CARGO_PROFILE_RELEASE_LTO=thin
+RUN cargo build --release --lib --features wasm --target wasm32-unknown-unknown
+# Cargo has rewritten the lock file down to what libDF needs. Every crate
+# left in it that comes from somewhere (a registry, or a git repository
+# at a commit) must be one upstream locked: same name, version, source
+# and checksum. Entries with no source are the local source itself.
+RUN crates() { awk 'function flush() { if (source != "") print name, version, source, checksum; name = ""; version = ""; source = ""; checksum = "" } \
+      /^\[\[package\]\]/ { flush() } /^name = /{name=$3} /^version = /{version=$3} /^source = /{source=$3} /^checksum = /{checksum=$3} \
+      END { flush() }' "$1" | sort; }; \
+    crates Cargo.lock > /tmp/built && crates /upstream/Cargo.lock > /tmp/locked && \
+    test -s /tmp/built && \
+    if [ -n "$(comm -23 /tmp/built /tmp/locked)" ]; then \
+      echo "crates resolved outside upstream's Cargo.lock:" >&2; comm -23 /tmp/built /tmp/locked >&2; exit 1; \
+    fi
+# --target web: an ES module whose initSync() takes the binary's bytes.
+RUN wasm-bindgen --target web --no-typescript --remove-name-section --remove-producers-section \
+      --out-name df --out-dir /out \
+      target/wasm32-unknown-unknown/release/df.wasm
+
+# What `make denoise-model` writes out: the binary, its glue, the weights
+# and upstream's licence texts (it is offered under either).
+FROM scratch
+COPY --from=build /out/df_bg.wasm /out/df.js /
+COPY --from=build /upstream/models/DeepFilterNet3_onnx.tar.gz /upstream/LICENSE-MIT /upstream/LICENSE-APACHE /

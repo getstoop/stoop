@@ -36,6 +36,16 @@ func TestSecureTransport(t *testing.T) {
 	}
 }
 
+// scriptDirective returns the script-src directive of a policy.
+func scriptDirective(csp string) string {
+	for _, directive := range strings.Split(csp, ";") {
+		if strings.HasPrefix(strings.TrimSpace(directive), "script-src ") {
+			return directive
+		}
+	}
+	return ""
+}
+
 func TestSecurityHeaders(t *testing.T) {
 	serve := func(secure bool, host string) http.Header {
 		h := securityHeaders(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}),
@@ -66,15 +76,19 @@ func TestSecurityHeaders(t *testing.T) {
 	csp := got.Get("Content-Security-Policy")
 	for _, want := range []string{
 		"default-src 'self'", "frame-ancestors 'none'", "object-src 'none'",
-		"script-src 'self' 'sha256-abc'",
+		// The whole directive: this server's scripts, the one hashed
+		// inline script, and leave to compile WebAssembly.
+		"; script-src 'self' 'sha256-abc' 'wasm-unsafe-eval';",
 		"connect-src 'self' ws://stoop.example.com wss://stoop.example.com",
 	} {
 		if !strings.Contains(csp, want) {
 			t.Errorf("CSP %q is missing %q", csp, want)
 		}
 	}
-	if strings.Contains(csp, "script-src 'self' 'sha256-abc' 'unsafe-inline'") {
-		t.Error("script-src must not fall back to 'unsafe-inline'")
+	for _, refused := range []string{"'unsafe-inline'", "'unsafe-eval'"} {
+		if strings.Contains(scriptDirective(csp), refused) {
+			t.Errorf("script-src must not allow %s: %q", refused, csp)
+		}
 	}
 
 	if hsts := serve(true, "stoop.example.com").Get("Strict-Transport-Security"); hsts != hstsMaxAge {
