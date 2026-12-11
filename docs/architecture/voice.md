@@ -369,6 +369,50 @@ worse failure than saying so.
 
 Nothing is minted while LiveKit is unconfigured: no URL, no voice, no keys.
 
+## How the microphone is sent
+
+Stoop states how the microphone goes out rather than leaving it to
+LiveKit's defaults: `MIC_SEND` in `api/voiceSend.ts`, passed as
+`MIC_PUBLISH` to every publish of the mic. The values are the ones the
+defaults gave a mono microphone, so stating them changed nothing anyone
+hears:
+
+- **Opus capped at 48 kbps**, LiveKit's "music" preset.
+- **DTX on**: silence is not sent.
+- **RED on**: each packet carries a copy of the one before, against loss.
+- **Mono.**
+
+They go on the publish, never in the Room's `publishDefaults`, because
+those reach a shared screen's audio too, which is captured in stereo
+and is published with the room's defaults as before.
+
+The mic is published in two places, both with `MIC_PUBLISH`: on
+`SignalConnected` during the join, and through `setMicrophoneEnabled`
+in `toggleMute` when that publish failed and unmuting opens a device.
+LiveKit keeps the options with the publication and republishes with
+them after a reconnect; switching devices swaps the track under the
+same sender and negotiates nothing.
+
+**The stereo trap.** Whether the mic goes out in stereo is decided by
+the track, not only by the options. The client tells the server how
+many channels the track reports, and LiveKit answers `stereo=1` for
+two whatever `forceStereo` says (seen with LiveKit 1.13.6 and
+livekit-client 2.25). A plain microphone reports one. A mic routed
+through Web Audio reports what its last node outputs, and a node's
+default is two, so such a route has to set its node to one channel or
+the mic quietly goes out in stereo. `forceStereo: false` is still
+stated, rather than left to the library's default of the same: left
+unset, the client infers stereo from the track as well and then turns
+off DTX and RED wherever they are unset too.
+
+A development build checks the result: once the mic is published, it
+compares the sender's bitrate cap and the Opus line of the server's
+answer for the mic's m-line (`usedtx=1`, no `stereo=1`, RED offered)
+with `MIC_SEND`, and warns in the console on any difference
+(`watchMicSend`). It reads the publisher connection through
+`room.engine`, which LiveKit does not promise to keep; production
+builds skip it.
+
 ## Video and screen share
 
 Same token, same signaling proxy, same media paths. **Nothing server-side
