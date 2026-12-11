@@ -35,8 +35,9 @@ declare global {
       models: number;
       // Every AudioContext the page has made.
       contexts: AudioContext[];
-      // While set, no audio worklet module finishes loading; calling it
-      // lets them through.
+      // While set, no audio worklet module finishes loading and the
+      // loopback's connections take no description; calling it lets
+      // them through.
       unstall: (() => void) | null;
       stall: () => void;
     };
@@ -115,7 +116,8 @@ async function checkContext(browser: Browser) {
         window.__check.peers.push({ peer: this, servers });
         if (servers !== 0) return;
         const setRemote = this.setRemoteDescription.bind(this);
-        this.setRemoteDescription = (description) => {
+        this.setRemoteDescription = async (description) => {
+          if (stalled) await stalled;
           if (description.type === "answer")
             window.__check.answers.push(description.sdp ?? "");
           return setRemote(description);
@@ -665,6 +667,28 @@ test("the camera and microphone check: the dialog, a recorded test, and the room
   expect(await tileMuted(B, ada), "…to the room as well").toBe(true);
   await A.keyboard.press(MUTE_KEYS);
   await expectTileMuted(B, ada, false, "A unmutes for what follows");
+  // Closing while a test's loopback is still connecting closes its
+  // connections at once, not when they have connected (here, never).
+  dialog = await openCheck(A, "Microphone");
+  await A.evaluate(() => window.__check.stall());
+  await dialog
+    .getByRole("button", { name: "Record a test", exact: true })
+    .click();
+  await expect
+    .poll(() => openLoopbacks(A), {
+      message: "the test's loopback is connecting",
+    })
+    .toBe(2);
+  await pressToClose(dialog, "Close");
+  await expect
+    .poll(() => openLoopbacks(A), {
+      message: "closing mid-connect closes the loopback",
+      timeout: 3_000,
+    })
+    .toBe(0);
+  await A.evaluate(() => window.__check.unstall?.());
+  await expectTileMuted(B, ada, false, "…and A is unmuted again");
+
   // Escape mid-recording is a way out like any other.
   dialog = await openCheck(A, "Microphone");
   await press(dialog, "Record a test", dialog.getByText(/^Recording 0:0\d$/));

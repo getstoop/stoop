@@ -245,7 +245,7 @@ export async function startCheckRecording() {
     });
     if (!live()) return source.stop();
     current.source = source;
-    const loopback = await openMicLoopback(source.track);
+    const loopback = await openMicLoopback(source.track, current.ending.signal);
     if (!live()) return loopback.close();
     current.loopback = loopback;
     if (import.meta.env.DEV && loopback.differences.length > 0)

@@ -104,9 +104,11 @@ export interface MicLoopback {
 }
 
 // Sends the track across and resolves once the far end is connected.
-// Rejects, with everything closed, when the two cannot connect.
+// Rejects, with everything closed, when the two cannot connect or the
+// signal is aborted first.
 export async function openMicLoopback(
   track: MediaStreamTrack,
+  signal: AbortSignal,
 ): Promise<MicLoopback> {
   const near = new RTCPeerConnection({ iceServers: [] });
   const far = new RTCPeerConnection({ iceServers: [] });
@@ -116,7 +118,12 @@ export async function openMicLoopback(
     far.close();
     arrived.track?.stop();
   };
+  // A test that ends while the two are still connecting closes them at
+  // once; what was under way then fails on a closed connection, or at
+  // the timeout, and nobody is waiting for it.
+  signal.addEventListener("abort", close);
   try {
+    if (signal.aborted) throw new Error("the loopback was not wanted");
     const cross =
       (to: RTCPeerConnection) => (event: RTCPeerConnectionIceEvent) => {
         const candidate = event.candidate;
