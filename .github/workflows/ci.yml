@@ -165,7 +165,7 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
       # The noise-removal model (docs/architecture/voice.md). Its inputs
       # are pinned in deploy/Dockerfile.denoise, so the files are cached
-      # under the hash of that file and of the two it copies in (the
+      # under the hash of that file and of the ones it copies in (the
       # notices settings in deploy/notices/model), and the Rust build (a
       # few minutes) runs only when no cache answers: on a pull request
       # that changes one of them, once more on main after it merges (a

@@ -1205,7 +1205,7 @@ server itself; nothing is fetched from anyone else when the app runs.
 | `/denoise/df.js` | the JavaScript glue wasm-bindgen writes for that binary | 12 kB |
 | `/denoise/DeepFilterNet3_onnx.tar.gz` | the model's weights, as upstream publishes them | 8.0 MB |
 | `/denoise/LICENSE-MIT`, `/denoise/LICENSE-APACHE` | upstream's licence texts | |
-| `/denoise/THIRD-PARTY-NOTICES.txt` | the licence texts of the Rust crates in the binary | 100 kB |
+| `/denoise/THIRD-PARTY-NOTICES.txt` | the licence texts of the Rust crates in the binary, and of the Rust standard library | 390 kB |
 
 The binary holds the code that runs a model and no weights; the weights
 are handed to it when it starts. Together they add about 18 MB to the
@@ -1230,7 +1230,7 @@ binary, `application/gzip` for the weights) before using it.
 
 CI's browser-suite build and the release build always have the files.
 CI restores `web/public/denoise` from a cache keyed on the hash of
-`deploy/Dockerfile.denoise` and of the two files it copies in
+`deploy/Dockerfile.denoise` and of the files it copies in
 (`deploy/notices/model`), and runs `make denoise-model` when there is
 no such cache. The release build always runs `make denoise-model`, so
 what ships was built from the pinned source in that run and never came
@@ -1351,6 +1351,8 @@ not one `deploy/notices/model/about.toml` accepts
 It covers the crates compiled for WebAssembly with the features the
 build uses, and the procedural macros that write code into them; a
 crate the lock file names and the build never compiles is not in it.
+Its last part is the Rust standard library's, which the binary also
+contains, taken from the copyright documents in the toolchain image.
 
 ## Development
 

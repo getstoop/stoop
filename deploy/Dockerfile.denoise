@@ -4,7 +4,7 @@
 # model says what the files are and how a consumer loads them.
 #
 # This file is the pin, and CI keys its cache on its hash and that of the
-# two files it copies in (deploy/notices/model, the build's context). To
+# files it copies in (deploy/notices/model, the build's context). To
 # move a pin, change it here and nowhere else. Five inputs are named
 # here outright:
 #
@@ -84,9 +84,10 @@ RUN wasm-bindgen --target web --no-typescript --remove-name-section --remove-pro
       --out-name df --out-dir /out \
       target/wasm32-unknown-unknown/release/df.wasm
 
-# The notices file: the licence text of every crate in the binary
-# (docs/releasing.md → Third-party notices). It is a stage of its own,
-# after the binary is made, so nothing here can change the binary.
+# The notices file: the licence text of every crate in the binary, and
+# of the Rust standard library in it (docs/releasing.md → Third-party
+# notices). It is a stage of its own, after the binary is made, so
+# nothing here can change the binary.
 FROM build AS notices
 ARG CARGO_ABOUT_VERSION=0.9.3
 RUN cargo install cargo-about --version "$CARGO_ABOUT_VERSION" --locked --features cli
@@ -95,14 +96,31 @@ RUN cargo install cargo-about --version "$CARGO_ABOUT_VERSION" --locked --featur
 # from the same places, at the versions and checksums the lock file
 # holds; none of them is compiled.
 RUN cargo fetch --locked
-# The accepted licences and the layout of the file, from the context
-# (deploy/notices/model).
-COPY about.toml about.hbs /notices/
+# The accepted licences, the layout of the file and what else this stage
+# runs, from the context (deploy/notices/model).
+COPY . /notices/
+# Two crates name a licence and publish no licence file, and cargo-about
+# would print the standard text with nobody's name in it. Each project
+# has since added the file to its repository; those are in texts/, named
+# for the crate and version, and go where cargo-about looks: this
+# stage's copy of the crate's source, which the binary was already built
+# from. A text for a crate or version no longer in the build stops here.
+RUN for text in /notices/texts/*; do \
+      crate="$(ls -d "$CARGO_HOME"/registry/src/*/"$(basename "$text")")" && cp "$text" "$crate/LICENSE" || \
+        { echo "no crate in the build for $text" >&2; exit 1; }; \
+    done
 # With no network: the texts are the ones in the crates' own sources.
 # --features is the build's own; --fail and the accepted list stop the
 # build on a crate whose licence cannot be told or is not on the list.
 RUN --network=none cargo about generate --frozen --fail --features wasm \
-      --config /notices/about.toml --output-file /out/THIRD-PARTY-NOTICES.txt /notices/about.hbs
+      --config /notices/about.toml --output-file /tmp/crates.txt /notices/about.hbs
+# A crate that got the standard text with a blank for its copyright
+# holder stops the build too.
+RUN awk -f /notices/placeholders.awk /tmp/crates.txt
+# The standard library's part, from the toolchain's own documents; it
+# stops the build if they are not there.
+RUN perl /notices/rust-std.pl "$(rustc --print sysroot)" wasm32-unknown-unknown > /tmp/std.txt && \
+    cat /tmp/crates.txt /tmp/std.txt > /out/THIRD-PARTY-NOTICES.txt
 
 # What `make denoise-model` writes out: the binary, its glue, the
 # weights, upstream's licence texts (it is offered under either) and the

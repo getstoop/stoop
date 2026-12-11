@@ -15,7 +15,7 @@
 // identified, or has no licence text to print.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -48,13 +48,36 @@ function acceptedIn(file) {
   );
 }
 
+// Runs a tool and returns what it printed. A tool that is not there, or
+// that fails, ends the run with its name and what it said.
 function run(command, args, options) {
-  return execFileSync(command, args, {
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-    stdio: ["ignore", "pipe", "pipe"],
-    ...options,
-  });
+  try {
+    return execFileSync(command, args, {
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+      ...options,
+    });
+  } catch (error) {
+    const tool = [command, ...args.slice(0, 2)].join(" ");
+    if (error.code === "ENOENT") {
+      console.error(`notices: cannot run ${command}: it is not there`);
+    } else {
+      console.error(`notices: ${tool} failed (${error.status ?? error.code}):`);
+      const said = String(error.stderr ?? "").trim();
+      if (said !== "") console.error(said.split("\n").slice(-20).join("\n"));
+    }
+    process.exit(1);
+  }
+}
+
+// The files in a directory, not its directories, whose names match.
+function filesIn(dir, pattern) {
+  return readdirSync(dir)
+    .filter((name) => pattern.test(name))
+    .sort()
+    .map((name) => join(dir, name))
+    .filter((path) => statSync(path).isFile());
 }
 
 function textOf(path) {
@@ -63,10 +86,7 @@ function textOf(path) {
 
 // The files beside a licence that its terms ask to be passed on with it.
 function noticeFilesIn(dir) {
-  return readdirSync(dir)
-    .filter((name) => /^notice/i.test(name))
-    .sort()
-    .map((name) => join(dir, name));
+  return filesIn(dir, /^notice/i);
 }
 
 // One copy of each text, under everything it covers. Sorted by plain
@@ -107,6 +127,11 @@ function goEntries() {
         env: { ...process.env, GOOS: goos, GOARCH: goarch, CGO_ENABLED: "0" },
       },
     );
+    // Every platform links something; one that seems to link nothing
+    // was not looked at.
+    if (rows.trim() === "") {
+      errors.push(`go-licenses found no Go modules for ${goos}/${goarch}`);
+    }
     for (const row of rows.split("\n")) {
       if (row.trim() === "") continue;
       const [name, version, licence, path] = row.split("\t");
@@ -117,7 +142,6 @@ function goEntries() {
       found.get(key).licences.add(licence);
     }
   }
-  if (found.size === 0) errors.push("go-licenses found no Go modules at all");
 
   const goVersion = run("go", ["env", "GOVERSION"], { cwd: root }).trim();
   const goRoot = run("go", ["env", "GOROOT"], { cwd: root }).trim();
@@ -185,10 +209,7 @@ function npmEntries() {
           );
           continue;
         }
-        let files = readdirSync(dir)
-          .filter((file) => /^(licen[cs]e|copying|unlicense)/i.test(file))
-          .sort()
-          .map((file) => join(dir, file));
+        let files = filesIn(dir, /^(licen[cs]e|copying|unlicense)/i);
         if (files.length === 0 && texts[name]) {
           files = [join(config, "npm-texts", texts[name])];
         }
