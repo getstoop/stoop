@@ -584,9 +584,15 @@ export function micSettled(): Promise<void> {
   return micSettling;
 }
 
+// Every change is waited for, not only the newest: one that found
+// nothing left to do must not hide an earlier one still on its way.
+function settling(change: Promise<void>) {
+  micSettling = Promise.allSettled([micSettling, change]).then(() => {});
+}
+
 export function toggleMute(): Promise<void> {
   const change = applyMute();
-  micSettling = change.catch(() => {});
+  settling(change);
   return change;
 }
 
@@ -628,7 +634,7 @@ export function unmute() {
 
 export function toggleDeafen(): Promise<void> {
   const change = applyDeafen();
-  micSettling = change.catch(() => {});
+  settling(change);
   return change;
 }
 
