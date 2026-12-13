@@ -146,33 +146,46 @@ func (q *Queries) GetOutgoingWebhook(ctx context.Context, id string) (OutgoingWe
 }
 
 const listEnabledOutgoingWebhooksBySpace = `-- name: ListEnabledOutgoingWebhooksBySpace :many
-SELECT id, space_id, channel_id, url, secret, event_types, sequence, name, created_by, created_at, disabled_at, disabled_reason, mention_user_id FROM outgoing_webhooks WHERE space_id = $1 AND disabled_at IS NULL ORDER BY id
+SELECT h.id, h.space_id, h.channel_id, h.url, h.secret, h.event_types, h.sequence, h.name, h.created_by, h.created_at, h.disabled_at, h.disabled_reason, h.mention_user_id, (u.id IS NOT NULL AND u.deactivated_at IS NULL)::boolean AS mention_bot_active
+FROM outgoing_webhooks h
+LEFT JOIN users u ON u.id = h.mention_user_id
+WHERE h.space_id = $1 AND h.disabled_at IS NULL
+ORDER BY h.id
 `
 
+type ListEnabledOutgoingWebhooksBySpaceRow struct {
+	OutgoingWebhook  OutgoingWebhook
+	MentionBotActive bool
+}
+
 // ListEnabledOutgoingWebhooksBySpace is the subscriber's match list.
-func (q *Queries) ListEnabledOutgoingWebhooksBySpace(ctx context.Context, spaceID string) ([]OutgoingWebhook, error) {
+// mention_bot_active is whether the hook's mention trigger has a bot
+// that is not deactivated: a deactivated bot keeps its memberships, so
+// chat still records a mention of it.
+func (q *Queries) ListEnabledOutgoingWebhooksBySpace(ctx context.Context, spaceID string) ([]ListEnabledOutgoingWebhooksBySpaceRow, error) {
 	rows, err := q.db.Query(ctx, listEnabledOutgoingWebhooksBySpace, spaceID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []OutgoingWebhook
+	var items []ListEnabledOutgoingWebhooksBySpaceRow
 	for rows.Next() {
-		var i OutgoingWebhook
+		var i ListEnabledOutgoingWebhooksBySpaceRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.SpaceID,
-			&i.ChannelID,
-			&i.Url,
-			&i.Secret,
-			&i.EventTypes,
-			&i.Sequence,
-			&i.Name,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.DisabledAt,
-			&i.DisabledReason,
-			&i.MentionUserID,
+			&i.OutgoingWebhook.ID,
+			&i.OutgoingWebhook.SpaceID,
+			&i.OutgoingWebhook.ChannelID,
+			&i.OutgoingWebhook.Url,
+			&i.OutgoingWebhook.Secret,
+			&i.OutgoingWebhook.EventTypes,
+			&i.OutgoingWebhook.Sequence,
+			&i.OutgoingWebhook.Name,
+			&i.OutgoingWebhook.CreatedBy,
+			&i.OutgoingWebhook.CreatedAt,
+			&i.OutgoingWebhook.DisabledAt,
+			&i.OutgoingWebhook.DisabledReason,
+			&i.OutgoingWebhook.MentionUserID,
+			&i.MentionBotActive,
 		); err != nil {
 			return nil, err
 		}

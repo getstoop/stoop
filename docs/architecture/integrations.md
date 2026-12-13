@@ -204,7 +204,9 @@ and store no bot on a hook without the type. What counts:
   as its plain handle ([messaging.md](messaging.md#mentions)), so a whole
   token left in `content` is a mention the message shows. `@channel` and
   `@here` put the bot in `mention_user_ids` without a token and do not
-  count; a group can't include a bot. The subscriber reads this off the
+  count; a group can't include a bot. One allowance: with `@here` the
+  list holds only who was online, which a bot never is, so there a whole
+  token for anyone but the author counts. The subscriber reads this off the
   event it already holds (`directMentions`) and puts the people named on
   the fan-out job's arguments, so matching costs no query.
 - **A message being created**, never an edit that adds the token, and
@@ -218,9 +220,13 @@ and store no bot on a hook without the type. What counts:
   `message.mentioned`, in the envelope, `Stoop-Event` and the log, and
   only when its bot is named. The delivery's id is derived the same way
   under either type.
-- A bot that later leaves the space or is deactivated stays on the hook:
-  nobody can mention it there, so the trigger no longer fires, and
-  nothing turns the hook off.
+- A bot that later leaves the space or is deactivated stays on the hook,
+  the trigger no longer fires, and nothing turns the hook off. A bot
+  outside the space can't read the channel, so chat saves its token as
+  text. A deactivated bot keeps its memberships and chat still records
+  the mention, so the hook list the subscriber and the fan-out read
+  (`ListEnabledOutgoingWebhooksBySpace`, `enabledHooks`) joins the bot's
+  account and reads the hook as naming no bot.
 
 A [system message](messaging.md#system-messages) (a row that records
 an event, such as a rename, with `Message.event` set) is not something a

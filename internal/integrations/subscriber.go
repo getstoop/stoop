@@ -155,14 +155,17 @@ func (s *Service) messageEvent(ctx context.Context, typ, channelID, spaceID stri
 const personTokenStart = "<@u:"
 
 // directMentions is the people the message names with a token of their
-// own: in mention_user_ids, which @channel, @here and a group fill too,
-// and the ID of a whole person token in the saved content. Chat saves a
-// token that reaches nobody (in code, or for someone who can't read the
-// channel) as its plain handle, so a whole token left in content is a
-// mention the message shows (messaging.md → Mentions). The author is
-// never in mention_user_ids, so a bot does not mention itself.
+// own: the ID of a whole person token in the saved content, for someone
+// the message told. Chat saves a token that reaches nobody (in code, or
+// for someone who can't read the channel) as its plain handle, so a
+// whole token left in content is a mention the message shows
+// (messaging.md → Mentions). Told is being in mention_user_ids, which
+// @channel, @here and a group fill too and which never holds the
+// author, so a bot does not mention itself. With @here that list is
+// only who was online, which a bot never is, so there a whole token for
+// anyone but the author counts.
 func directMentions(message *chatv1.Message) []string {
-	if len(message.MentionUserIds) == 0 {
+	if len(message.MentionUserIds) == 0 && !message.MentionsHere {
 		return nil
 	}
 	const idLength = 36
@@ -181,7 +184,7 @@ func directMentions(message *chatv1.Message) []string {
 		if !endsToken(rest[idLength+1:]) || slices.Contains(direct, id) {
 			continue
 		}
-		if slices.Contains(message.MentionUserIds, id) {
+		if slices.Contains(message.MentionUserIds, id) || (message.MentionsHere && id != message.GetAuthor().GetId()) {
 			direct = append(direct, id)
 		}
 	}
@@ -224,7 +227,7 @@ func (s *Service) enqueue(ctx context.Context, ev OutgoingEvent) error {
 	if on, err := s.policy.WebhooksOutgoing(ctx); err != nil || !on {
 		return err
 	}
-	hooks, err := s.q.ListEnabledOutgoingWebhooksBySpace(ctx, ev.SpaceID)
+	hooks, err := enabledHooks(ctx, s.q, ev.SpaceID)
 	if err != nil {
 		return fmt.Errorf("list hooks: %w", err)
 	}
@@ -235,6 +238,24 @@ func (s *Service) enqueue(ctx context.Context, ev OutgoingEvent) error {
 		return fmt.Errorf("queue fan-out: %w", err)
 	}
 	return nil
+}
+
+// enabledHooks is the space's enabled hooks as matching reads them: a
+// hook whose mention trigger names a deactivated bot is read as naming
+// none, so the trigger does not fire.
+func enabledHooks(ctx context.Context, queries *dbgen.Queries, spaceID string) ([]dbgen.OutgoingWebhook, error) {
+	rows, err := queries.ListEnabledOutgoingWebhooksBySpace(ctx, spaceID)
+	if err != nil {
+		return nil, err
+	}
+	hooks := make([]dbgen.OutgoingWebhook, len(rows))
+	for index, row := range rows {
+		hooks[index] = row.OutgoingWebhook
+		if !row.MentionBotActive {
+			hooks[index].MentionUserID = nil
+		}
+	}
+	return hooks, nil
 }
 
 // hookWants reports whether the hook takes the event.

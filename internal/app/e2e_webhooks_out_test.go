@@ -504,6 +504,24 @@ func TestE2EOutgoingMentionTrigger(t *testing.T) {
 	}
 	rcv.none(t)
 
+	// @here tells only who is online, which a bot never is: the token
+	// beside it still counts, and @here alone still does not.
+	here := site.send(casey, general, "@here "+mention+" status?").expect(t, "ok")
+	if slices.Contains(here.list("message.mentionUserIds"), any(helper)) || !strings.Contains(here.str("message.content"), mention) {
+		t.Errorf("@here beside a token: want the token kept and the bot not listed as told: %s", here.raw)
+	}
+	if got := rcv.next(t); got.headers.Get("Stoop-Event") != "message.mentioned" {
+		t.Errorf("a mention beside @here arrived as %s", got.headers.Get("Stoop-Event"))
+	}
+	site.send(casey, general, "@here status?").expect(t, "ok")
+	rcv.none(t)
+
+	// A deactivated bot keeps its place in the space, and its trigger
+	// stops firing.
+	site.rpc(casey, "stoop.integrations.v1.IntegrationService/DeactivateBot", map[string]any{"id": helper}).expect(t, "ok")
+	site.send(ada, general, mention+" are you there?").expect(t, "ok")
+	rcv.none(t)
+
 	// A hook that also takes message.created gets the mention once, as
 	// message.created.
 	site.rpc(casey, "stoop.integrations.v1.IntegrationService/UpdateOutgoing", map[string]any{

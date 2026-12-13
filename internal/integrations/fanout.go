@@ -38,7 +38,7 @@ func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) erro
 	}
 	spaceName, instance := s.envelopeNames(ctx, ev.SpaceID)
 	return db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
-		hooks, err := s.q.WithTx(tx).ListEnabledOutgoingWebhooksBySpace(ctx, ev.SpaceID)
+		hooks, err := enabledHooks(ctx, s.q.WithTx(tx), ev.SpaceID)
 		if err != nil {
 			return fmt.Errorf("list hooks: %w", err)
 		}
