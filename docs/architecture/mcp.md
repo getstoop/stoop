@@ -97,8 +97,12 @@ Every write tool carries `writes(title, idempotent)`: not read-only,
   in the thread `thread_id` when given. The text goes as written: the
   description tells the model that a mention token from `find_member`
   (`<@u:ID:handle>`) mentions someone, a plain `@handle` is just text, and
-  `@channel` and `@here` notify the whole channel, so not to write them
-  unasked.
+  not to write `@channel` or `@here` unasked. What those two do is the
+  server's: `@channel` tells every reader of the channel and `@here` only
+  the readers online now, both only when the token covers and the
+  author's role holds `messages.notify_entire_channel`, and never in a
+  direct message, where
+  they stay plain text ([messaging.md](messaging.md)).
 - **`open_direct_message`** takes up to nine other people's user ids
   (the server's limit is ten people, the caller included) and returns
   the conversation. A new one shows up in everyone's list at once. A bot

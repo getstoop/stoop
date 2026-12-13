@@ -48,15 +48,17 @@ Tick only what you need:
 | Mention @channel and @here in what it posts | *Mention @channel and @here* |
 
 Posting goes with reading: the ids it posts to come from the read tools,
-so tick *Post messages* together with *Read messages*. Someone you have
-already messaged is listed with their id by the direct-message tools,
-so *Read direct messages* is enough to write to them again; starting a
-conversation with someone new means finding them in a space first,
-which takes *Read messages*.
+so tick *Post messages* together with *Read messages*. Writing in direct
+messages always takes *Send direct messages*, with *Read direct messages*
+to read and list them. A conversation you already have is listed by the
+direct-message tools, so those two are enough to write in it again;
+starting one with someone new means finding them in a space first,
+which also takes *Read messages*.
 
 *Mention @channel and @here* is only offered if your role allows it in
-some space. Without it, an @channel or @here your assistant writes is
-posted as plain text and notifies nobody.
+some space. @channel notifies everyone who can read the channel, @here
+only those of them who are online. Without the permission, and always in
+direct messages, they are posted as plain text and notify nobody.
 
 Start with *Read messages* alone and an expiry, and add more once you
 trust how it behaves. Posting also needs the write switch below. The
