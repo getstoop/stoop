@@ -338,6 +338,14 @@ func TestDeactivatedBotsMentionTriggerDoesNotFire(t *testing.T) {
 	if err := fixture.svc.enqueue(context.Background(), mentioned()); err != nil {
 		t.Fatal(err)
 	}
+	// The bot is read before the fan-out's transaction opens: a read made
+	// inside it would need a second connection while the first is held,
+	// which a pool of two can't give two fan-outs at once.
+	fixture.bots.onGet = func() {
+		if held := fixture.pool.Stat().AcquiredConns(); held != 0 {
+			t.Errorf("the bot was read with %d connections held", held)
+		}
+	}
 	// The bot's state can't be read: the fan-out fails whole, and run
 	// again with the bot readable and active it delivers.
 	unreadable := errors.New("auth is down")

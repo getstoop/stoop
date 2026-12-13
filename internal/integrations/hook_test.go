@@ -35,6 +35,8 @@ type fakeBots struct {
 	failMint, failCredentials error
 	// failGet, when set, is what GetBot returns.
 	failGet error
+	// onGet, when set, runs at each GetBot.
+	onGet func()
 }
 
 func newFakeBots(pool *pgxpool.Pool) *fakeBots {
@@ -57,6 +59,9 @@ func (f *fakeBots) CreateBot(ctx context.Context, username, displayName string) 
 }
 
 func (f *fakeBots) GetBot(_ context.Context, id string) (Bot, error) {
+	if f.onGet != nil {
+		f.onGet()
+	}
 	if f.failGet != nil {
 		return Bot{}, f.failGet
 	}

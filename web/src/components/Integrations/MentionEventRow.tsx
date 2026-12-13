@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { controlAttrs, errorId, fieldControl } from "../fieldControl";
 import { Select } from "../Select";
 
 // The "A message mentions" row of an outgoing webhook's Send when list: a
@@ -22,6 +23,8 @@ export function MentionEventRow({
   error?: string;
 }) {
   const labelId = useId();
+  // The picker's error reaches it as a Field's does.
+  const control = fieldControl(useId(), { error: !!error, hint: false });
   return (
     <div className="mention-event">
       <label className="toggle-row">
@@ -36,7 +39,7 @@ export function MentionEventRow({
       <Select
         name="event-mention-bot"
         aria-labelledby={labelId}
-        aria-invalid={error ? true : undefined}
+        {...controlAttrs(control)}
         value={botId}
         disabled={!checked || bots.length === 0}
         onChange={(e) => onPick(e.target.value)}
@@ -51,7 +54,7 @@ export function MentionEventRow({
         ))}
       </Select>
       {error && (
-        <p className="error field-error" role="alert">
+        <p className="error field-error" id={errorId(control.id)} role="alert">
           {error}
         </p>
       )}

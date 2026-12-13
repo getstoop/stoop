@@ -225,8 +225,9 @@ and store no bot on a hook without the type. What counts:
   outside the space can't read the channel, so chat saves its token as
   text. A deactivated bot keeps its memberships and chat still records
   the mention, so the fan-out asks auth for the bot through the
-  `BotIdentities` port (`mentionBotActive`) before a delivery typed
-  `message.mentioned` and skips the hook when the bot is deactivated.
+  `BotIdentities` port (`mentionBotsActive`), before its transaction
+  opens and only for an event with direct mentions, and skips a hook
+  that would get `message.mentioned` when its bot is deactivated.
   The subscriber does not ask, so it may queue a fan-out that delivers
   nothing; a failed read fails the fan-out, which is retried.
 

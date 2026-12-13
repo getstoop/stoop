@@ -38,6 +38,15 @@ func TestBotsAndHookTokens(t *testing.T) {
 	if _, err := svc.GetBot(bg, authctx.UserID(casey)); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("a person answered as a bot: %v", err)
 	}
+	if _, err := svc.GetBot(bg, uuid.NewString()); codeOf(err) != connect.CodeNotFound {
+		t.Errorf("an unknown id answered as a bot: %v", err)
+	}
+	// A read that fails is not "no such bot": callers retry on it.
+	cancelled, cancel := context.WithCancel(bg)
+	cancel()
+	if _, err := svc.GetBot(cancelled, bot.ID); err == nil || codeOf(err) == connect.CodeNotFound {
+		t.Errorf("a failed read of a bot: %v, want an error that is not NotFound", err)
+	}
 
 	// A bot never signs in, even if its row somehow holds a password:
 	// the answer is the one an unknown handle gets.

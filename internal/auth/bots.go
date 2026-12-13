@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/getstoop/stoop/internal/apierr"
 	"github.com/getstoop/stoop/internal/authctx"
@@ -88,6 +89,11 @@ func (s *Service) GetBot(ctx context.Context, id string) (Bot, error) {
 		return Bot{}, err
 	}
 	u, err := s.q.GetUserByID(ctx, id)
+	// Only a missing row is "not found": a failed read is an error, so a
+	// caller can tell a bot that is gone from one it could not read.
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return Bot{}, fmt.Errorf("get bot: %w", err)
+	}
 	if err != nil || u.Kind != string(authctx.KindBot) {
 		return Bot{}, connect.NewError(connect.CodeNotFound, errors.New("bot not found"))
 	}
