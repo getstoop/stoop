@@ -570,7 +570,8 @@ at all, gets the same 401 it always got. A replaced or removed icon's file
 is deleted, and until it is, its id is no longer the one in force.
 
 Both handlers take the session cookie or a bearer credential (a personal
-token), through the same `SessionVerifier` port as `/ws`. An upload needs
+token or a bot token), through the same `SessionVerifier` port as `/ws`,
+which alone turns a bot token away. An upload needs
 `messages.post` in the channel's space, or `dms.post` for a direct message,
 and chat's membership answer honours the credential's bounds.
 
