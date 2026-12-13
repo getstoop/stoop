@@ -76,9 +76,9 @@ func TestReadChannel(t *testing.T) {
 				Reactions: []*chatv1.Reaction{{Emoji: "👍", UserIds: []string{"u2", "u3"}}, {Emoji: "🎉", UserIds: []string{"u2"}}}},
 			{Id: "m2", Author: msgBob, CreatedAt: msgAt(2), Content: "Here is the map",
 				Attachments: []*chatv1.Attachment{
-					{Name: "map.png", ContentType: "image/png"},
-					{ContentType: "image/jpeg", Expired: true},
-					{Name: "note.webm", ContentType: "audio/webm", Clip: chatv1.ClipKind_CLIP_KIND_VOICE, DurationMs: 12400},
+					{FileId: "f1", Name: "map.png", ContentType: "image/png", ThumbnailFileId: "t1"},
+					{FileId: "f2", ContentType: "image/jpeg", Expired: true, ThumbnailFileId: "t2"},
+					{FileId: "f3", Name: "note.webm", ContentType: "audio/webm", Clip: chatv1.ClipKind_CLIP_KIND_VOICE, DurationMs: 12400},
 				}},
 			{Id: "m3", Author: msgBob, CreatedAt: msgAt(3), Deleted: true, Thread: &chatv1.ThreadSummary{ReplyCount: 1}},
 			{Id: "m4", Author: msgBob, CreatedAt: msgAt(4), Event: &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_TopicChanged{TopicChanged: &chatv1.TopicChanged{Topic: "Saturday cleanup"}}}},
@@ -92,7 +92,7 @@ func TestReadChannel(t *testing.T) {
 
   - bring chairs
   - ask <@u:u2:bob>
-- Bob (@bob) · id: m2 · 2026-12-01T10:02:00Z · attachments: map.png (image/png); expired file (image/jpeg); voice clip 12s note.webm (audio/webm)
+- Bob (@bob) · id: m2 · 2026-12-01T10:02:00Z · attachments: map.png (image/png, id: f1, smaller copy: t1); expired file (image/jpeg); voice clip 12s note.webm (audio/webm, id: f3)
   Here is the map
 - Bob (@bob) · id: m3 · 2026-12-01T10:03:00Z · deleted · replies: 1
 - Bob (@bob) · id: m4 · 2026-12-01T10:04:00Z · system

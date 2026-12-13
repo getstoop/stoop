@@ -21,7 +21,7 @@ func TestReadToolsAreRegistered(t *testing.T) {
 	for _, tool := range tools.list(t) {
 		names = append(names, tool.Name)
 	}
-	for _, want := range []string{"whoami", "list_spaces", "list_channels"} {
+	for _, want := range []string{"whoami", "list_spaces", "list_channels", "view_attachment"} {
 		if !slices.Contains(names, want) {
 			t.Errorf("%s is not registered; got %v", want, names)
 		}

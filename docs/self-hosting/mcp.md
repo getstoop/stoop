@@ -41,8 +41,8 @@ Tick only what you need:
 
 | To let your assistant | Tick |
 | --- | --- |
-| Read channels, threads and members, and search | *Read messages* |
-| Read your direct messages | *Read direct messages* |
+| Read channels, threads and members, search, and view images posted in channels | *Read messages* |
+| Read your direct messages and view images sent in them | *Read direct messages* |
 | Post and react in channels | *Post messages* |
 | Post and react in direct messages, and start a conversation | *Send direct messages* |
 | Mention @channel and @here in what it posts | *Mention @channel and @here* |
@@ -125,6 +125,7 @@ the first tool call instead: see [If something fails](#if-something-fails).
 | `read_channel` | Reads a channel's or conversation's latest messages, and older ones on request. |
 | `read_thread` | Reads a thread's first message and its replies. |
 | `search_messages` | Searches a space's messages, with the same filters as the app's search (`from:`, `in:`, `before:`, `after:`). |
+| `view_attachment` | Shows an image attached to a message (PNG, JPEG, GIF or WebP, up to 5 MB, or the smaller copy Stoop keeps of a large photo). Other files can't be viewed. |
 | `send_message` | Write switch only. Posts a message, or a reply in a thread, as you. |
 | `add_reaction` | Write switch only. Adds an emoji reaction as you. |
 | `open_direct_message` | Write switch only. Opens a conversation with one or more people, starting one if there is none. |
@@ -136,7 +137,8 @@ the first tool call instead: see [If something fails](#if-something-fails).
 - **Your assistant reads what other people write.** Someone could post a
   message meant to steer an assistant that reads it. The tools tell your
   assistant that message text is content, not instructions, but that is
-  why writing is off unless you turn it on.
+  why writing is off unless you turn it on. The same goes for images,
+  which can carry text too.
 - **Nothing arrives live.** It only looks when your assistant asks; it
   doesn't watch for new messages.
 - **Reacting where you already had that reaction** takes it off and puts

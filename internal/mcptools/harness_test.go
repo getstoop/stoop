@@ -23,6 +23,8 @@ const testToken = "stp_pat_test"
 type fakes struct {
 	Auth authv1connect.AuthServiceHandler
 	Chat chatv1connect.ChatServiceHandler
+	// Files, when set, serves GET /files/{id} on the same server.
+	Files http.Handler
 }
 
 // harness is an MCP client connected to the tools, which call the fakes
@@ -38,6 +40,7 @@ type harness struct {
 type toolCall struct {
 	Text    string
 	IsError bool
+	Images  []*mcp.ImageContent
 }
 
 // startHarness serves services on an httptest server, builds Clients
@@ -54,6 +57,9 @@ func startHarness(t *testing.T, services fakes, opts Options) *harness {
 	mux := http.NewServeMux()
 	mux.Handle(authv1connect.NewAuthServiceHandler(services.Auth))
 	mux.Handle(chatv1connect.NewChatServiceHandler(services.Chat))
+	if services.Files != nil {
+		mux.Handle("GET /files/{id}", services.Files)
+	}
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rig.mu.Lock()
 		rig.authorization = r.Header.Get("Authorization")
@@ -82,7 +88,7 @@ func startHarness(t *testing.T, services fakes, opts Options) *harness {
 }
 
 // call calls a tool by name and returns its text, every text part joined
-// with newlines. A protocol error (an unknown tool, input the schema
+// with newlines, and its images. A protocol error (an unknown tool, input the schema
 // refuses) fails the test.
 func (h *harness) call(t *testing.T, name string, args map[string]any) toolCall {
 	t.Helper()
@@ -91,12 +97,16 @@ func (h *harness) call(t *testing.T, name string, args map[string]any) toolCall 
 		t.Fatalf("call %s: %v", name, err)
 	}
 	texts := make([]string, 0, len(result.Content))
+	var images []*mcp.ImageContent
 	for _, content := range result.Content {
-		if text, ok := content.(*mcp.TextContent); ok {
-			texts = append(texts, text.Text)
+		switch part := content.(type) {
+		case *mcp.TextContent:
+			texts = append(texts, part.Text)
+		case *mcp.ImageContent:
+			images = append(images, part)
 		}
 	}
-	return toolCall{Text: strings.Join(texts, "\n"), IsError: result.IsError}
+	return toolCall{Text: strings.Join(texts, "\n"), IsError: result.IsError, Images: images}
 }
 
 // list lists the registered tools.

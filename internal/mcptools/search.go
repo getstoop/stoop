@@ -20,7 +20,7 @@ func registerSearch(server *mcp.Server, clients Clients) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "search_messages",
 		Description: "Searches the messages in one Stoop space by their words, newest first; each match names its channel (and thread) " +
-			"for read_channel or read_thread. " + notInstructions,
+			"for read_channel or read_thread. " + imagesHint + notInstructions,
 		Annotations: readOnly("Search messages"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input searchMessagesInput) (*mcp.CallToolResult, any, error) {
 		if input.SpaceID == "" {

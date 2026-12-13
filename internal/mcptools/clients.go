@@ -5,6 +5,8 @@ package mcptools
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -13,10 +15,28 @@ import (
 	"github.com/getstoop/stoop/gen/stoop/chat/v1/chatv1connect"
 )
 
-// Clients are the Connect clients the tools call, all acting as one token.
+// Clients are the Connect clients the tools call, and the file
+// downloader, all acting as one token.
 type Clients struct {
-	Auth authv1connect.AuthServiceClient
-	Chat chatv1connect.ChatServiceClient
+	Auth  authv1connect.AuthServiceClient
+	Chat  chatv1connect.ChatServiceClient
+	Files Files
+}
+
+// Files fetches files over plain HTTP (GET /files/{id}), with the same
+// base URL, HTTP client and token as the Connect clients. The token is
+// held in a closure, so printing a Files value shows no token.
+type Files struct {
+	get func(ctx context.Context, path string) (*http.Response, error)
+}
+
+// Get sends GET baseURL+path with the bearer token. The caller closes
+// the body.
+func (files Files) Get(ctx context.Context, path string) (*http.Response, error) {
+	if files.get == nil {
+		return nil, errors.New("no file client")
+	}
+	return files.get(ctx, path)
 }
 
 // NewClients builds Clients for the server at baseURL that send token as
@@ -27,6 +47,14 @@ func NewClients(baseURL string, httpClient connect.HTTPClient, token string) Cli
 	return Clients{
 		Auth: authv1connect.NewAuthServiceClient(httpClient, baseURL, withToken),
 		Chat: chatv1connect.NewChatServiceClient(httpClient, baseURL, withToken),
+		Files: Files{get: func(ctx context.Context, path string) (*http.Response, error) {
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+path, nil)
+			if err != nil {
+				return nil, err
+			}
+			req.Header.Set("Authorization", "Bearer "+token)
+			return httpClient.Do(req)
+		}},
 	}
 }
 
