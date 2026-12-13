@@ -102,17 +102,18 @@ func participantList(others []*chatv1.MessageAuthor) string {
 			entries = append(entries, "a deleted account (id: "+other.GetId()+")")
 			continue
 		}
-		entries = append(entries, oneLine(authorName(other))+
-			" (@"+other.GetUsername()+", id: "+other.GetId()+", "+kindName(other.GetKind())+")")
+		entries = append(entries, authorName(other)+
+			" (@"+oneLine(other.GetUsername())+", id: "+other.GetId()+", "+kindName(other.GetKind())+")")
 	}
 	return strings.Join(entries, "; ")
 }
 
+// authorName is the name on one line: other people choose it.
 func authorName(author *chatv1.MessageAuthor) string {
 	if author.GetDeleted() {
 		return "Deleted account"
 	}
-	return displayName(author.GetDisplayName(), author.GetUsername())
+	return oneLine(displayName(author.GetDisplayName(), author.GetUsername()))
 }
 
 // lastMessageLine is "Newest, from Ada: preview", or empty when the
@@ -128,8 +129,8 @@ func lastMessageLine(last *chatv1.DirectMessageLast, myID string) string {
 	if last.GetDeleted() {
 		return "Newest, from " + from + ": (deleted)"
 	}
-	preview := last.GetPreview()
-	if strings.TrimSpace(preview) == "" {
+	preview := oneLine(last.GetPreview())
+	if preview == "" {
 		preview = "(no text)"
 	}
 	return "Newest, from " + from + ": " + preview

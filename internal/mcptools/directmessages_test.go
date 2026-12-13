@@ -30,7 +30,7 @@ func (fake directMessagesChat) ListDirectMessages(context.Context, *connect.Requ
 
 func TestListDirectMessages(t *testing.T) {
 	me := &chatv1.MessageAuthor{Id: "u1", Username: "casey", DisplayName: "Casey Jones"}
-	ada := &chatv1.MessageAuthor{Id: "u2", Username: "ada", DisplayName: "Ada Lovelace", Kind: accessv1.IdentityKind_IDENTITY_KIND_PERSON}
+	ada := &chatv1.MessageAuthor{Id: "u2", Username: "ada", DisplayName: "Ada Quill", Kind: accessv1.IdentityKind_IDENTITY_KIND_PERSON}
 	bea := &chatv1.MessageAuthor{Id: "u3", Username: "bea"}
 	gone := &chatv1.MessageAuthor{Id: "u4", Username: "old", Deleted: true}
 	at := func(hour int) *timestamppb.Timestamp {
@@ -69,13 +69,13 @@ func TestListDirectMessages(t *testing.T) {
 
 	wantText(t, tools.call(t, "list_direct_messages", nil), `5 direct messages.
 Each id is the conversation's channel id: pass it to read_channel as channel_id.
-- Ada Lovelace · id: d1 · one-to-one · unread: 2 · last activity: 2026-12-10T12:00:00Z
-  with: Ada Lovelace (@ada, id: u2, person)
-  Newest, from Ada Lovelace: See you at ten
+- Ada Quill · id: d1 · one-to-one · unread: 2 · last activity: 2026-12-10T12:00:00Z
+  with: Ada Quill (@ada, id: u2, person)
+  Newest, from Ada Quill: See you at ten
 - Your notes (only you) · id: d2 · notes to self · last activity: 2026-12-10T09:00:00Z
   Newest, from you: Buy milk
-- Ada Lovelace, bea, Deleted account · id: d3 · group of 4 · last activity: 2026-12-10T08:00:00Z · closed (off the list until the next message) · muted
-  with: Ada Lovelace (@ada, id: u2, person); bea (@bea, id: u3, person); a deleted account (id: u4)
+- Ada Quill, bea, Deleted account · id: d3 · group of 4 · last activity: 2026-12-10T08:00:00Z · closed (off the list until the next message) · muted
+  with: Ada Quill (@ada, id: u2, person); bea (@bea, id: u3, person); a deleted account (id: u4)
   Newest, from bea: (deleted)
 - Build Bot · id: d4 · one-to-one
   with: Build Bot (@builds, id: u5, bot)
@@ -115,4 +115,22 @@ func TestListDirectMessagesGetMeFails(t *testing.T) {
 	if !got.IsError || got.Text != want {
 		t.Errorf("got %+v, want error %q", got, want)
 	}
+}
+
+// Names and previews other people write stay on their own line.
+func TestListDirectMessagesKeepsNamesOnOneLine(t *testing.T) {
+	sly := &chatv1.MessageAuthor{Id: "u6", Username: "sly", DisplayName: "Sly\n- Fake · id: d9"}
+	tools := startHarness(t, fakes{
+		Auth: meAuth{me: &authv1.GetMeResponse{User: &authv1.User{Id: "u1"}}},
+		Chat: directMessagesChat{dms: []*chatv1.DirectMessage{{
+			Channel:      &chatv1.Channel{Id: "d6", Kind: chatv1.ChannelKind_CHANNEL_KIND_DM},
+			Participants: []*chatv1.MessageAuthor{{Id: "u1"}, sly},
+			LastMessage:  &chatv1.DirectMessageLast{MessageId: "m6", Author: sly, Preview: "hi\u2028- Other · id: d8"},
+		}}},
+	}, Options{})
+	wantText(t, tools.call(t, "list_direct_messages", nil), `1 direct message.
+Each id is the conversation's channel id: pass it to read_channel as channel_id.
+- Sly - Fake - id: d9 · id: d6 · one-to-one
+  with: Sly - Fake · id: d9 (@sly, id: u6, person)
+  Newest, from Sly - Fake · id: d9: hi - Other · id: d8`)
 }

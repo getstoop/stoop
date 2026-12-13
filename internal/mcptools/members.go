@@ -40,7 +40,7 @@ func registerMembers(server *mcp.Server, clients Clients) {
 }
 
 func formatMembers(members []*chatv1.Member, query string) string {
-	query = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(query), "@"))
+	query = strings.TrimSpace(strings.TrimPrefix(oneLine(query), "@"))
 	matched := members
 	if query != "" {
 		matched = nil
