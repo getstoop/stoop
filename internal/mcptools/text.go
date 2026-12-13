@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -40,15 +41,27 @@ func countLine(count int, singular, plural string) string {
 }
 
 // item is one entry of a list: "- name · id: X · fact · fact". Empty
-// facts are left out.
+// facts are left out. Every part is one line with no separator dot of its
+// own, so a name can't pose as another fact.
 func item(name, id string, facts ...string) string {
-	parts := []string{"- " + oneLine(name), "id: " + id}
+	parts := []string{"- " + undotted(name), "id: " + undotted(id)}
 	for _, fact := range facts {
 		if fact != "" {
-			parts = append(parts, fact)
+			parts = append(parts, undotted(fact))
 		}
 	}
 	return strings.Join(parts, " · ")
+}
+
+// separatorLike are the dots that could read as item's separator.
+var separatorLike = strings.NewReplacer(
+	"\u00b7", "-", "\u0387", "-", "\u2022", "-", "\u2219", "-",
+	"\u22c5", "-", "\u30fb", "-", "\uff65", "-",
+)
+
+// undotted is text on one line with item's separator dot replaced.
+func undotted(text string) string {
+	return separatorLike.Replace(oneLine(text))
 }
 
 // detail is free text under an item, indented and on one line; empty when
@@ -61,12 +74,13 @@ func detail(text string) string {
 	return "  " + text
 }
 
-// field is "label: value", or empty when value is.
+// field is "label: value" on one line, or empty when value is.
 func field(label, value string) string {
+	value = oneLine(value)
 	if value == "" {
 		return ""
 	}
-	return label + ": " + value
+	return oneLine(label) + ": " + value
 }
 
 // flag is word when on is true, else empty.
@@ -85,8 +99,15 @@ func countField(label string, count int32) string {
 	return label + ": " + strconv.Itoa(int(count))
 }
 
-// oneLine collapses newlines and runs of space.
+// oneLine puts text on one line: every line break (U+2028 and U+2029
+// included), other control character and run of space becomes one space.
 func oneLine(text string) string {
+	text = strings.Map(func(char rune) rune {
+		if unicode.IsControl(char) {
+			return ' '
+		}
+		return char
+	}, text)
 	return strings.Join(strings.Fields(text), " ")
 }
 

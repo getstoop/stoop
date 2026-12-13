@@ -22,7 +22,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		return config{}, errors.New("STOOP_URL is not set; set it to the Stoop server's address, e.g. https://chat.example.net")
 	}
 	parsed, err := url.Parse(rawURL)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
 		return config{}, errors.New("STOOP_URL must be an http or https address, e.g. https://chat.example.net")
 	}
 	if parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || parsed.User != nil {

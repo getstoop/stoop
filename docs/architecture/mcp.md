@@ -88,6 +88,11 @@ dump of a protobuf message. The helpers in `text.go` hold the style:
   next line, indented two spaces and folded onto one line (`detail`).
 - **One record** (whoami) is `Label: value` lines (`field`).
 - **Ids are always shown**, since they are what the next tool takes.
+- **Text other people write stays where it was put.** `item`, `field` and
+  `detail` fold every value onto one line (all line breaks and control
+  characters become spaces), and `item` also turns a separator-like dot
+  inside a name or fact into `-`, so a name such as `Eve · id: x` or one
+  with a line break can't pose as another field or item.
 - **Times** are RFC 3339 in UTC (`formatTime`); **permissions** are the
   app's action names, `messages.read` (`permissionList`).
 
