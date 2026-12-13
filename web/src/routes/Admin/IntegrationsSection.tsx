@@ -183,6 +183,7 @@ export function IntegrationsSection() {
         <SpaceWebhooksTable
           incoming={hooks?.incoming}
           outgoing={hooks?.outgoing}
+          bots={bots}
         />
       </section>
 

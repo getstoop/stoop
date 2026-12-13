@@ -10,6 +10,8 @@ import {
   eventLabel,
   hookCanText,
   hostOf,
+  MENTION_EVENT,
+  sendsText,
 } from "./integrations";
 
 describe("integrations helpers", () => {
@@ -38,6 +40,38 @@ describe("integrations helpers", () => {
   it("labels events, unknown ones by key", () => {
     expect(eventLabel("message.created")).toBe("A message is posted");
     expect(eventLabel("webhook.test")).toBe("webhook.test");
+  });
+
+  it("names the mention trigger's bot when it can", () => {
+    expect(eventLabel(MENTION_EVENT, "helper")).toBe(
+      "A message mentions @helper",
+    );
+    expect(eventLabel(MENTION_EVENT)).toBe("A message mentions a bot");
+    expect(eventLabel("message.created", "helper")).toBe("A message is posted");
+  });
+
+  it("lists what a hook sends, the mention trigger with its handle", () => {
+    const handles: Record<string, string> = { "bot-1": "helper" };
+    const handleOf = (userId: string) => handles[userId];
+    expect(
+      sendsText(
+        {
+          eventTypes: ["message.created", MENTION_EVENT],
+          mentionUserId: "bot-1",
+        },
+        handleOf,
+      ),
+    ).toBe("A message is posted, A message mentions @helper");
+    // A bot the reader can't look up, such as one that left the space.
+    expect(
+      sendsText(
+        { eventTypes: [MENTION_EVENT], mentionUserId: "bot-2" },
+        handleOf,
+      ),
+    ).toBe("A message mentions a bot");
+    expect(
+      sendsText({ eventTypes: ["member.joined"], mentionUserId: "" }, handleOf),
+    ).toBe("Someone joins");
   });
 
   it("summarises a delivery", () => {

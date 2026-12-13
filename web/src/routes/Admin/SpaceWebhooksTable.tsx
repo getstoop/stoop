@@ -1,6 +1,7 @@
 import { useMemo } from "react";
-import { eventLabel } from "../../api/integrations";
+import { sendsText } from "../../api/integrations";
 import { DataTable, type TableColumn } from "../../components/DataTable";
+import type { Bot } from "../../gen/stoop/integrations/v1/bot_pb";
 import type {
   IncomingWebhook,
   OutgoingWebhook,
@@ -13,7 +14,10 @@ type SpaceRow = {
   outgoing: OutgoingWebhook[];
 };
 
-const columns: TableColumn<SpaceRow>[] = [
+// handleOf is the username of a mention trigger's bot.
+const columnsFor = (
+  handleOf: (userId: string) => string | undefined,
+): TableColumn<SpaceRow>[] => [
   {
     id: "space",
     header: "Space",
@@ -30,7 +34,7 @@ const columns: TableColumn<SpaceRow>[] = [
         {s.incoming} in, {s.outgoing.length} out
         {s.outgoing.map((h) => (
           <span key={h.id} className="dt-subline small">
-            {h.name} → {h.url} ({h.eventTypes.map(eventLabel).join(", ")})
+            {h.name} → {h.url} ({sendsText(h, handleOf)})
           </span>
         ))}
       </>
@@ -43,10 +47,17 @@ const columns: TableColumn<SpaceRow>[] = [
 export function SpaceWebhooksTable({
   incoming,
   outgoing,
+  bots,
 }: {
   incoming: IncomingWebhook[] | undefined;
   outgoing: OutgoingWebhook[] | undefined;
+  bots: Bot[] | undefined;
 }) {
+  const columns = useMemo(
+    () =>
+      columnsFor((userId) => bots?.find((bot) => bot.id === userId)?.username),
+    [bots],
+  );
   const rows = useMemo(() => {
     if (!incoming || !outgoing) return undefined;
     const bySpace = new Map<string, SpaceRow>();
