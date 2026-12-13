@@ -15,3 +15,4 @@ for voice. Without LiveKit, Stoop is a text-only chat server.
 - [Webhooks and diagnostics](webhooks-and-diagnostics.md)
 - [Email](email.md)
 - [Accounts and security](accounts-and-security.md)
+- [Connecting an AI assistant](mcp.md)

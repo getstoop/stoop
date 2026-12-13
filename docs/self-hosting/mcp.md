@@ -1,0 +1,142 @@
+# Connecting an AI assistant
+
+`stoop-mcp` lets an AI assistant read your Stoop server, and post to it
+if you allow that. It is a small program that runs on your own computer:
+your assistant's MCP client starts it, and it talks to your Stoop server
+as you, with only the permissions you give its token. The server needs
+nothing new; it sees the same calls a script with that token would make.
+
+## Get the program
+
+It is built from source for now: it is not in the release downloads or
+the container image. You need Git and Go (the version named in
+`go.mod`).
+
+```sh
+git clone https://github.com/getstoop/stoop.git
+cd stoop
+make build-mcp
+```
+
+The program is `bin/stoop-mcp`. Move it wherever you like; it is one
+file and needs nothing beside it. Or, without cloning:
+
+```sh
+go install github.com/getstoop/stoop/cmd/stoop-mcp@main
+```
+
+which puts it in Go's `bin` directory (`~/go/bin` unless you changed
+it). `stoop-mcp --version` prints its version.
+
+## Make a token
+
+On your Stoop server, open **Profile → Security**, then **New token**
+under *Personal access tokens*. Stoop asks you to confirm it's you if you
+haven't signed in recently. Give the token a name, pick when it
+**Expires** (in 30, 90 or 365 days, or never), tick what it may do, and
+copy it: it starts `stp_pat_` and is shown only once.
+
+Tick only what you need:
+
+| To let your assistant | Tick |
+| --- | --- |
+| Read channels, threads and members, and search | *Read messages* |
+| Read your direct messages | *Read direct messages* |
+| Post and react in channels | *Post messages* |
+| Post and react in direct messages, and start a conversation | *Send direct messages* |
+| Mention @channel and @here in what it posts | *Mention @channel and @here* |
+
+Starting a conversation means finding the person first, which takes
+*Read messages*.
+
+Start with *Read messages* alone and an expiry, and add more once you
+trust how it behaves. Posting also needs the write switch below. The
+token works in every space you're in, including ones you join later, and
+never does more than your own account could.
+
+If personal tokens aren't offered, a server admin has limited them under
+**Server admin → Accounts → Personal tokens**, which can be set to
+everyone, server admins only, or off. Turning it down stops tokens that
+already exist until it goes back up.
+
+**For something that isn't a person**, such as a shared assistant for a
+space, a server admin can make a bot and give it a bot token
+(`stp_bot_…`) under Server admin → Integrations. It works in the spaces
+the bot is in, with what the admin ticked. A bot can't use direct
+messages.
+
+## Connect a client
+
+`stoop-mcp` reads three environment variables:
+
+| Variable | |
+| --- | --- |
+| `STOOP_URL` | Required. Your server's address, e.g. `https://chat.example.net`. |
+| `STOOP_TOKEN` | Required. The token you made (`stp_pat_…` or `stp_bot_…`). |
+| `STOOP_MCP_WRITE` | Optional, off by default. Set it to `true` to add the tools that post, react and open conversations. |
+
+Most MCP clients are set up with a JSON file that names the program to
+start and the environment to give it. The outer key and the file's
+location vary between clients, so check your client's own instructions;
+the entry usually looks like this:
+
+```json
+{
+  "mcpServers": {
+    "stoop": {
+      "command": "/Users/you/bin/stoop-mcp",
+      "env": {
+        "STOOP_URL": "https://chat.example.net",
+        "STOOP_TOKEN": "stp_pat_…"
+      }
+    }
+  }
+}
+```
+
+Add `"STOOP_MCP_WRITE": "true"` to `env` to turn writing on. If a variable is missing or wrong, the
+program stops at once with one line saying which, and your client shows
+that it failed to start.
+
+## What it can do
+
+| Tool | What it does |
+| --- | --- |
+| `whoami` | Says which account the token acts as and what it may do. |
+| `list_spaces` | Lists your spaces, with what's unread and what the token may do in each. |
+| `list_channels` | Lists the channels in a space that you can see. |
+| `list_direct_messages` | Lists your direct-message conversations, newest first, with who is in each. |
+| `find_member` | Finds people in a space by name or handle (at most 25 at a time). |
+| `read_channel` | Reads a channel's or conversation's latest messages, and older ones on request. |
+| `read_thread` | Reads a thread's first message and its replies. |
+| `search_messages` | Searches a space's messages, with the same filters as the app's search (`from:`, `in:`, `before:`, `after:`). |
+| `send_message` | Write switch only. Posts a message, or a reply in a thread, as you. |
+| `add_reaction` | Write switch only. Adds an emoji reaction as you. |
+| `open_direct_message` | Write switch only. Opens a conversation with one or more people, starting one if there is none. |
+
+## Cautions
+
+- **The token acts as you.** Keep it out of shared files and anything you
+  check in. If it leaks, revoke it from Profile → Security.
+- **Your assistant reads what other people write.** Someone could post a
+  message meant to steer an assistant that reads it. The tools tell your
+  assistant that message text is content, not instructions, but that is
+  why writing is off unless you turn it on.
+- **Nothing arrives live.** It only looks when your assistant asks; it
+  doesn't watch for new messages.
+- **Reacting where you already had that reaction** takes it off and puts
+  it straight back, so people watching see the count dip and return.
+
+## If something fails
+
+Your assistant passes on what the program says. The ones you are likely
+to see:
+
+| It says | What to do |
+| --- | --- |
+| "The Stoop server did not accept the token: it is wrong, expired or revoked, or the server no longer accepts it." | Check the token in your client's settings, and on Profile → Security whether it has expired or been revoked. Make a new one if so. If it looks fine, ask an admin whether personal tokens are turned off. |
+| "Permission denied: this token isn't allowed to read direct messages." (or another action) | The token is missing that permission. Make a new token with it ticked; a token's permissions can't be changed. |
+| "The Stoop server refused the call: Add an email address to carry on." | This server requires a confirmed email address. Add and confirm one in the Stoop app, then try again. |
+| "The Stoop server is unavailable: …" or "The server does not support this call: it may be an older Stoop, or the URL may not be a Stoop server's." | Check `STOOP_URL`: it should be the address you open Stoop at, with `https://`. |
+
+More on how it works: [architecture/mcp.md](../architecture/mcp.md).
