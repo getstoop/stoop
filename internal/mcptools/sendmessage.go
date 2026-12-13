@@ -21,8 +21,9 @@ func registerSendMessage(server *mcp.Server, clients Clients) {
 		Name: "send_message",
 		Description: "Posts a message as the token's account in a channel or direct message, or as a reply " +
 			"in a thread; the people there will see it and are notified as for any message. A mention token as " +
-			"find_member gives it (<@u:ID:handle>) mentions a person, a plain @handle is just text, and @channel " +
-			"and @here mention the whole channel when the account may use them, so do not write them unless asked to.",
+			"find_member gives it (<@u:ID:handle>) mentions a person; a plain @handle is just text. Where the account " +
+			"may use them, @channel notifies everyone who can read the channel and @here those of them online now " +
+			"(otherwise, and in a direct message, both are plain text), so do not write them unless asked to.",
 		Annotations: writes("Send a message", false),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input sendMessageInput) (*mcp.CallToolResult, any, error) {
 		if input.ChannelID == "" {
