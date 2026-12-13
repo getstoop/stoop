@@ -21,7 +21,9 @@ var reactionAuth = meAuth{me: &authv1.GetMeResponse{User: &authv1.User{Id: "u1",
 // reactionChat toggles u1's reaction on m1 as the server does, starting
 // from reactors; partyReactors have 🎉 on it. failAfter refuses every
 // toggle past that many, stuckAfter lets every toggle past that many
-// change nothing, and noMessage answers a toggle without the message.
+// change nothing, savedAfter saves every toggle past that many and then
+// answers it as timed out, and noMessage answers a toggle without the
+// message.
 type reactionChat struct {
 	chatv1connect.UnimplementedChatServiceHandler
 	toggled       *received[*chatv1.ToggleReactionRequest]
@@ -30,6 +32,7 @@ type reactionChat struct {
 	partyReactors []string
 	failAfter     int
 	stuckAfter    int
+	savedAfter    int
 	noMessage     bool
 }
 
@@ -41,6 +44,7 @@ func newReactionChat(reactors ...string) reactionChat {
 		partyReactors: []string{"u7"},
 		failAfter:     -1,
 		stuckAfter:    -1,
+		savedAfter:    -1,
 	}
 }
 
@@ -64,6 +68,9 @@ func (fake reactionChat) ToggleReaction(_ context.Context, req *connect.Request[
 		*fake.reactors = slices.Delete(*fake.reactors, at, at+1)
 	default:
 		*fake.reactors = append(*fake.reactors, "u1")
+	}
+	if fake.savedAfter >= 0 && len(fake.toggled.all()) > fake.savedAfter {
+		return nil, connect.NewError(connect.CodeDeadlineExceeded, errors.New("timed out"))
 	}
 	if fake.noMessage {
 		return connect.NewResponse(&chatv1.ToggleReactionResponse{}), nil
@@ -168,6 +175,24 @@ func TestAddReactionPutBackLeftOff(t *testing.T) {
 		t.Errorf("got %+v, want error %q", got, want)
 	}
 	fake.wantToggles(t, 2)
+}
+
+// A put-back that was saved but answered with a timeout is unknown, not off.
+func TestAddReactionPutBackTimedOut(t *testing.T) {
+	fake := newReactionChat("u1")
+	fake.savedAfter = 1
+	tools := startHarness(t, fakes{Auth: reactionAuth, Chat: fake}, Options{Write: true})
+
+	got := tools.call(t, "add_reaction", map[string]any{"message_id": "m1", "emoji": "👍🏽"})
+	want := "The reaction was already there and the call took it off; putting it back may or may not have been saved. " +
+		"The call to the Stoop server was cancelled or timed out. Read the message to check before trying again."
+	if !got.IsError || got.Text != want {
+		t.Errorf("got %+v, want error %q", got, want)
+	}
+	fake.wantToggles(t, 2)
+	if got := *fake.reactors; !slices.Contains(got, "u1") {
+		t.Errorf("reactors %v: the fake should have saved the put-back", got)
+	}
 }
 
 func TestAddReactionPutBackFails(t *testing.T) {

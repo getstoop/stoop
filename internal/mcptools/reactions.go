@@ -62,9 +62,13 @@ func registerAddReaction(server *mcp.Server, clients Clients) {
 			return textResult(formatReaction("Reaction added.", message.GetId(), input.Emoji, len(reactors))), nil, nil
 		}
 		message, err = toggle()
-		if err != nil {
+		if err != nil && refused(err) {
 			return toolError("The reaction is now off: it was already there, the server only toggles, so the call " +
 				"took it off, and putting it back failed. " + describeAPIError(err)), nil, nil
+		}
+		if err != nil {
+			return toolError("The reaction was already there and the call took it off; putting it back may or may not " +
+				"have been saved. " + describeAPIError(err) + " Read the message to check before trying again."), nil, nil
 		}
 		if message == nil {
 			return toolError(unknownReactionState), nil, nil
@@ -82,6 +86,17 @@ func registerAddReaction(server *mcp.Server, clients Clients) {
 // did not send the message back.
 const unknownReactionState = "The server saved the reaction change but did not send the message back, " +
 	"so whether the reaction is on is not known. Read the message to check."
+
+// refused is an error the server answered with a refusal, so the call
+// changed nothing. A timeout or lost answer may come after a save.
+func refused(err error) bool {
+	switch connect.CodeOf(err) {
+	case connect.CodeUnauthenticated, connect.CodePermissionDenied, connect.CodeNotFound,
+		connect.CodeInvalidArgument, connect.CodeFailedPrecondition, connect.CodeResourceExhausted:
+		return true
+	}
+	return false
+}
 
 // reactorsOf is who reacted to message with emoji, in the order they did.
 func reactorsOf(message *chatv1.Message, emoji string) []string {
