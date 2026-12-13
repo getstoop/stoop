@@ -91,7 +91,9 @@ Two extra deny entries encode boundaries that are not module-to-module:
 
 One rule is an allow list rather than a deny list: **`mcp-tools`**, for
 `internal/mcptools` and `cmd/stoop-mcp`, admits the standard library,
-Connect, protobuf, the MCP SDK, `gen/` and three leaf packages, so no
+Connect, protobuf, the MCP SDK, `gen/`, itself, and two small helpers
+that touch no database or module (`internal/buildinfo`,
+`internal/accesswire`), so no
 server module can creep into a program that is only a client
 ([mcp.md](mcp.md#the-package-split)).
 

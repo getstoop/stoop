@@ -29,10 +29,12 @@ interceptor that sets `Authorization: Bearer <token>` on every call.
 **The boundary is mechanical.** The `mcp-tools` rule in `.golangci.yml`
 lets both paths import the standard library, Connect, protobuf, the MCP
 SDK (`github.com/modelcontextprotocol/go-sdk`), the generated code under
-`gen/` and three leaf packages: `internal/mcptools` itself,
-`internal/buildinfo` (the version) and `internal/accesswire` (permission
-names as the app writes them). Anything else, every server module
-included, fails `make lint`. A new import is a decision made in that
+`gen/`, `internal/mcptools` itself, and two small server-side helpers
+that touch no database or module: `internal/buildinfo` (the version,
+standard library only) and `internal/accesswire` (permission names as the
+app writes them; it imports `gen/` and `internal/authctx`, the action
+vocabulary, which is standard library only). Anything else, every server
+module included, fails `make lint`. A new import is a decision made in that
 rule.
 
 ## Configuration
@@ -57,7 +59,7 @@ token reaches only the spaces its bot is in.
 
 | Tool | Calls | Answers with |
 | --- | --- | --- |
-| `whoami` | `AuthService.GetMe` | The account's name, handle, id, kind (person or bot), server role, when it joined, and `GetMeResponse.permissions`: what the token may do outside spaces, already narrowed to the token. |
+| `whoami` | `AuthService.GetMe` | The account's name, handle, id, kind (person or bot), server role, when it joined, and `GetMeResponse.permissions`: what the token may do outside spaces, already narrowed to the token. When `email_required` is set, a line saying the account is held until it has a confirmed email address, and that other tools are refused until then ([identity.md](identity.md#email-address)). |
 | `list_spaces` | `ChatService.ListSpaces` | Each space the account is in: name, id, role, unread, mentions and replies (`alert_count`), muted, description, and `my_permissions`, what the token may do there. |
 | `list_channels` | `ChatService.ListChannels` | Each channel the account can see in one space: name, id, kind (text, announcement, voice), private, unread count, mentions and replies, muted, topic. An announcement channel is a text channel whose post policy is admins. |
 
@@ -106,13 +108,19 @@ where it says something useful:
 
 | Code | Says |
 | --- | --- |
-| `Unauthenticated` | The server did not accept the token: it is wrong, expired or revoked. |
+| `Unauthenticated` | The server did not accept the token: it is wrong, expired or revoked, or the server no longer accepts it (personal tokens turned off, the account deactivated). |
 | `PermissionDenied` | `Permission denied:` and the server's reason (e.g. "this token isn't allowed to read messages"). |
 | `NotFound` | `Not found:`, the reason, and that ids come from the list tools. |
 | `InvalidArgument`, `FailedPrecondition`, `AlreadyExists`, `OutOfRange` | The server refused the call, and its reason. |
 | `ResourceExhausted` | The server is limiting calls; try later. |
 | `Unavailable` | The server is unavailable, and why (an unreachable address lands here). |
 | `Unimplemented` | The server doesn't support the call: an older Stoop, or a URL that isn't a Stoop server. |
+| any other code | The call failed, with the code in brackets and the server's message: `failed (unknown): 405 Method Not Allowed`. |
+
+A call cancelled by the MCP client, or one that ran past the HTTP
+client's timeout, says it was cancelled or timed out. An error that is
+not a Connect error at all is passed on after "The call to the Stoop
+server failed:".
 
 Input a tool checks itself (an empty id) answers through `toolError`
 with what to pass instead.

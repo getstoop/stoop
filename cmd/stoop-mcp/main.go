@@ -47,6 +47,7 @@ func run(args []string, getenv func(string) string, out, errOut io.Writer) int {
 		return 1
 	}
 
+	// The timeout covers the whole exchange, which suits unary calls.
 	clients := mcptools.NewClients(cfg.url, &http.Client{Timeout: 30 * time.Second}, cfg.token)
 	server := mcp.NewServer(&mcp.Implementation{Name: "stoop-mcp", Version: buildinfo.Get().Version}, nil)
 	mcptools.Register(server, clients, mcptools.Options{Write: cfg.write})

@@ -60,3 +60,18 @@ Kind: bot
 Server role: member
 What it may do in each space is listed by list_spaces.`)
 }
+
+func TestWhoamiHeldForEmail(t *testing.T) {
+	tools := startHarness(t, fakes{Auth: meAuth{me: &authv1.GetMeResponse{
+		User:          &authv1.User{Id: "u2", Username: "robin", DisplayName: "Robin"},
+		EmailRequired: true,
+	}}}, Options{})
+
+	wantText(t, tools.call(t, "whoami", nil), `Name: Robin
+Handle: @robin
+Id: u2
+Kind: person
+Server role: member
+Held: this server requires a confirmed email address and the account has none, so other tools are refused until one is added and confirmed in the Stoop app.
+What it may do in each space is listed by list_spaces.`)
+}

@@ -20,7 +20,9 @@ func apiError(err error) *mcp.CallToolResult {
 }
 
 func describeAPIError(err error) string {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	code := connect.CodeOf(err)
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) ||
+		code == connect.CodeCanceled || code == connect.CodeDeadlineExceeded {
 		return "The call to the Stoop server was cancelled or timed out."
 	}
 	var connectErr *connect.Error
@@ -30,7 +32,7 @@ func describeAPIError(err error) string {
 	said := connectErr.Message()
 	switch connectErr.Code() {
 	case connect.CodeUnauthenticated:
-		return "The Stoop server did not accept the token: it is wrong, expired or revoked."
+		return "The Stoop server did not accept the token: it is wrong, expired or revoked, or the server no longer accepts it."
 	case connect.CodePermissionDenied:
 		return "Permission denied: " + orDefault(said, "the token or its account lacks the permission for this") + "."
 	case connect.CodeNotFound:

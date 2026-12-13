@@ -25,7 +25,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return config{}, errors.New("STOOP_URL must be an http or https address, e.g. https://chat.example.net")
 	}
-	if parsed.RawQuery != "" || parsed.Fragment != "" || parsed.User != nil {
+	if parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || parsed.User != nil {
 		return config{}, errors.New("STOOP_URL must be the server's address alone, without a query, fragment or credentials")
 	}
 

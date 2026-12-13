@@ -66,7 +66,11 @@ func TestAPIErrorsBecomeToolErrors(t *testing.T) {
 		},
 		{
 			connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required")),
-			"The Stoop server did not accept the token: it is wrong, expired or revoked.",
+			"The Stoop server did not accept the token: it is wrong, expired or revoked, or the server no longer accepts it.",
+		},
+		{
+			connect.NewError(connect.CodeDeadlineExceeded, errors.New("too slow")),
+			"The call to the Stoop server was cancelled or timed out.",
 		},
 		{
 			connect.NewError(connect.CodeInvalidArgument, errors.New("the name is too long.")),

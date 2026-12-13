@@ -40,6 +40,7 @@ func TestLoadConfigRefusals(t *testing.T) {
 		"hook token":   {"STOOP_URL": "https://chat.example.net", "STOOP_TOKEN": "stp_hook_secret"},
 		"bad write":    {"STOOP_URL": "https://chat.example.net", "STOOP_TOKEN": "stp_pat_secret", "STOOP_MCP_WRITE": "yes please"},
 		"url with key": {"STOOP_URL": "https://chat.example.net/?key=1", "STOOP_TOKEN": "stp_pat_secret"},
+		"bare ?":       {"STOOP_URL": "https://chat.example.net/?", "STOOP_TOKEN": "stp_pat_secret"},
 	}
 	for name, env := range cases {
 		_, err := loadConfig(envOf(env))

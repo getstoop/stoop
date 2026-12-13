@@ -37,6 +37,8 @@ func formatMe(me *authv1.GetMeResponse) string {
 		field("Server role", serverRoleName(user.GetRole())),
 		field("Joined", formatTime(user.GetCreatedAt())),
 		field("May do outside spaces", permissionList(me.GetPermissions())),
+		flag(me.GetEmailRequired(), "Held: this server requires a confirmed email address and the account has none, "+
+			"so other tools are refused until one is added and confirmed in the Stoop app."),
 		"What it may do in each space is listed by list_spaces.",
 	)
 }
