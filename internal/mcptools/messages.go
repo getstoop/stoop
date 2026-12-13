@@ -3,6 +3,7 @@ package mcptools
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -58,6 +59,9 @@ func registerMessages(server *mcp.Server, clients Clients) {
 		replies, err := clients.Chat.ListMessages(ctx, connect.NewRequest(&chatv1.ListMessagesRequest{
 			ChannelId: input.ChannelID, ThreadId: input.ThreadID, BeforeId: input.BeforeID, Limit: input.Limit,
 		}))
+		if connect.CodeOf(err) == connect.CodeNotFound && strings.Contains(err.Error(), "thread not found") {
+			return toolError(describeAPIError(err) + ` A reply's own id is not a thread id: use the id after "in thread:".`), nil, nil
+		}
 		if err != nil {
 			return apiError(err), nil, nil
 		}

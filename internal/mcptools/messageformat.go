@@ -3,6 +3,9 @@ package mcptools
 import (
 	"strconv"
 	"strings"
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	accessv1 "github.com/getstoop/stoop/gen/stoop/access/v1"
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
@@ -64,13 +67,22 @@ func countedPage(count int, singular, plural, order string) string {
 	return strings.TrimSuffix(line, ".") + ", " + order + "."
 }
 
+// headerText is text someone else wrote, made safe for a header line: on
+// one line, with no "·" to fake a separator.
+func headerText(text string) string {
+	return strings.ReplaceAll(oneLine(text), "·", "-")
+}
+
+// lineBreaks are the characters some readers break a line at.
+var lineBreaks = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\u2028", "\n", "\u2029", "\n", "\u0085", "\n", "\v", "\n", "\f", "\n")
+
 // textLines is text as stored, each line indented two spaces; a blank
 // line stays empty.
 func textLines(text string) []string {
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
-	split := strings.Split(strings.TrimRight(text, "\n"), "\n")
+	split := strings.Split(strings.TrimRight(lineBreaks.Replace(text), "\n"), "\n")
 	out := make([]string, len(split))
 	for i, line := range split {
 		if strings.TrimSpace(line) == "" {
@@ -89,8 +101,8 @@ func messageAuthorName(author *chatv1.MessageAuthor) string {
 	if author.GetDeleted() {
 		return "deleted account"
 	}
-	name := "@" + author.GetUsername()
-	if display := oneLine(author.GetDisplayName()); display != "" {
+	name := "@" + headerText(author.GetUsername())
+	if display := headerText(author.GetDisplayName()); display != "" {
 		name = display + " (" + name + ")"
 	}
 	if author.GetKind() == accessv1.IdentityKind_IDENTITY_KIND_BOT {
@@ -99,11 +111,15 @@ func messageAuthorName(author *chatv1.MessageAuthor) string {
 	return name
 }
 
-// reactionList is "👍 2, 🎉 1".
+// reactionList is "👍 2, 🎉 1". An emoji that is only space is left out.
 func reactionList(reactions []*chatv1.Reaction) string {
 	parts := make([]string, 0, len(reactions))
 	for _, reaction := range reactions {
-		parts = append(parts, reaction.GetEmoji()+" "+strconv.Itoa(len(reaction.GetUserIds())))
+		emoji := headerText(reaction.GetEmoji())
+		if emoji == "" {
+			continue
+		}
+		parts = append(parts, emoji+" "+strconv.Itoa(len(reaction.GetUserIds())))
 	}
 	return strings.Join(parts, ", ")
 }
@@ -112,14 +128,14 @@ func reactionList(reactions []*chatv1.Reaction) string {
 func attachmentList(attachments []*chatv1.Attachment) string {
 	parts := make([]string, 0, len(attachments))
 	for _, attachment := range attachments {
-		name := oneLine(attachment.GetName())
+		name := headerText(attachment.GetName())
 		if attachment.GetExpired() {
 			name = "expired file"
 		}
 		if clip := clipName(attachment.GetClip()); clip != "" {
 			name = strings.TrimSpace(clip + " " + clipSeconds(attachment.GetDurationMs()) + " " + name)
 		}
-		parts = append(parts, name+" ("+attachment.GetContentType()+")")
+		parts = append(parts, name+" ("+headerText(attachment.GetContentType())+")")
 	}
 	return strings.Join(parts, "; ")
 }
@@ -153,9 +169,9 @@ func systemEvent(message *chatv1.Message) (facts, body []string) {
 	switch kind := event.GetKind().(type) {
 	case *chatv1.SystemEvent_Poll:
 		poll := kind.Poll
-		facts = []string{"poll", field("question", oneLine(poll.GetQuestion())), pollState(poll), countField("voters", poll.GetVoterCount())}
+		facts = []string{"poll", field("question", headerText(poll.GetQuestion())), pollState(poll), countField("voters", poll.GetVoterCount())}
 		for _, option := range poll.GetOptions() {
-			label := oneLine(option.GetText())
+			label := headerText(option.GetText())
 			if option.GetAt() != nil {
 				label = formatTime(option.GetAt())
 			}
@@ -164,28 +180,28 @@ func systemEvent(message *chatv1.Message) (facts, body []string) {
 		return facts, body
 	case *chatv1.SystemEvent_PollClosed:
 		closed := kind.PollClosed
-		return []string{"poll closed", about, field("question", oneLine(closed.GetQuestion())),
+		return []string{"poll closed", about, field("question", headerText(closed.GetQuestion())),
 			countField("voters", closed.GetVoterCount()), field("winners", pollWinners(closed.GetWinners()))}, nil
 	case *chatv1.SystemEvent_Reminder:
 		return []string{"reminder"}, textLines(message.GetContent())
 	case *chatv1.SystemEvent_ScheduledEvent:
 		card := kind.ScheduledEvent
-		return []string{"event", field("title", oneLine(card.GetTitle())),
-			field("starts", formatTime(card.GetStartsAt())), field("ends", formatTime(card.GetEndsAt())),
+		return []string{"event", field("title", headerText(card.GetTitle())),
+			field("starts", formatTime(card.GetStartsAt())), field("ends", eventEnd(card.GetStartsAt(), card.GetEndsAt())),
 			field("place", placeName(card.GetPlace())), flag(card.GetCancelledAt() != nil, "cancelled"),
 			countField("going", int32(len(card.GetGoing()))), countField("not going", int32(len(card.GetNotGoing()))),
 		}, textLines(card.GetDetails())
 	case *chatv1.SystemEvent_EventStarted:
 		started := kind.EventStarted
-		return []string{"event started", about, field("title", oneLine(started.GetTitle())), field("place", placeName(started.GetPlace()))}, nil
+		return []string{"event started", about, field("title", headerText(started.GetTitle())), field("place", placeName(started.GetPlace()))}, nil
 	case *chatv1.SystemEvent_EventChanged:
 		changed := kind.EventChanged
 		if changed.GetCancelled() {
-			return []string{"event cancelled", about, field("title", oneLine(changed.GetTitle()))}, nil
+			return []string{"event cancelled", about, field("title", headerText(changed.GetTitle()))}, nil
 		}
-		facts = []string{"event changed", about, field("title", oneLine(changed.GetTitle()))}
+		facts = []string{"event changed", about, field("title", headerText(changed.GetTitle()))}
 		if changed.GetTimeChanged() {
-			facts = append(facts, field("starts", formatTime(changed.GetStartsAt())), field("ends", formatTime(changed.GetEndsAt())))
+			facts = append(facts, field("starts", formatTime(changed.GetStartsAt())), field("ends", eventEnd(changed.GetStartsAt(), changed.GetEndsAt())))
 		}
 		if changed.GetPlaceChanged() {
 			facts = append(facts, field("place", orDefault(placeName(changed.GetPlace()), "none")))
@@ -202,17 +218,17 @@ func systemSentence(message *chatv1.Message) string {
 	case *chatv1.SystemEvent_MembersAdded:
 		members := kind.MembersAdded.GetMembers()
 		if len(members) == 1 && members[0].GetId() == message.GetAuthor().GetId() {
-			return "joined the channel"
+			return "joined"
 		}
 		names := make([]string, 0, len(members))
 		for _, member := range members {
 			names = append(names, messageAuthorName(member))
 		}
-		return "added " + strings.Join(names, ", ") + " to the channel"
+		return "added " + strings.Join(names, ", ")
 	case *chatv1.SystemEvent_MemberLeft:
-		return "left the channel or was removed from it"
+		return "left or was removed"
 	case *chatv1.SystemEvent_ChannelRenamed:
-		return "renamed the channel from #" + kind.ChannelRenamed.GetOldName() + " to #" + kind.ChannelRenamed.GetNewName()
+		return "renamed the channel from #" + headerText(kind.ChannelRenamed.GetOldName()) + " to #" + headerText(kind.ChannelRenamed.GetNewName())
 	case *chatv1.SystemEvent_TopicChanged:
 		if topic := oneLine(kind.TopicChanged.GetTopic()); topic != "" {
 			return "set the topic: " + topic
@@ -250,11 +266,15 @@ func pollWinners(winners []*chatv1.PollWinner) string {
 	}
 	parts := make([]string, 0, len(winners))
 	for _, winner := range winners {
-		label := oneLine(winner.GetText())
+		label := headerText(winner.GetText())
 		if winner.GetAt() != nil {
 			label = formatTime(winner.GetAt())
 		}
-		parts = append(parts, label+" ("+strconv.Itoa(int(winner.GetVotes()))+" votes)")
+		votes := " votes)"
+		if winner.GetVotes() == 1 {
+			votes = " vote)"
+		}
+		parts = append(parts, label+" ("+strconv.Itoa(int(winner.GetVotes()))+votes)
 	}
 	return strings.Join(parts, ", ")
 }
@@ -263,11 +283,20 @@ func pollWinners(winners []*chatv1.PollWinner) string {
 func placeName(place *chatv1.EventPlace) string {
 	switch kind := place.GetKind().(type) {
 	case *chatv1.EventPlace_VoiceChannelId:
-		return "voice channel " + kind.VoiceChannelId
+		return "voice channel " + headerText(kind.VoiceChannelId)
 	case *chatv1.EventPlace_Address:
-		return oneLine(kind.Address)
+		return headerText(kind.Address)
 	case *chatv1.EventPlace_Link:
-		return kind.Link
+		return headerText(kind.Link)
 	}
 	return ""
+}
+
+// eventEnd is the end time, or an hour after the start when the event
+// has none, as the app treats it.
+func eventEnd(starts, ends *timestamppb.Timestamp) string {
+	if ends == nil && starts != nil {
+		return starts.AsTime().Add(time.Hour).UTC().Format(time.RFC3339)
+	}
+	return formatTime(ends)
 }

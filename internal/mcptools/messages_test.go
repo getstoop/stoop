@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	accessv1 "github.com/getstoop/stoop/gen/stoop/access/v1"
@@ -21,19 +22,21 @@ var (
 	msgBot = &chatv1.MessageAuthor{Id: "u3", Username: "helper", DisplayName: "Helper", Kind: accessv1.IdentityKind_IDENTITY_KIND_BOT}
 )
 
-// at is 2026-12-01 at 10:mm UTC.
+// msgAt is 2026-12-01 at 10:mm UTC.
 func msgAt(minute int) *timestamppb.Timestamp {
 	return timestamppb.New(time.Date(2026, 12, 1, 10, minute, 0, 0, time.UTC))
 }
 
-// messagesChat answers ListMessages from fixed pages and records the
-// last channel page's request.
+// messagesChat answers ListMessages from fixed pages and records each
+// request. A window around the root answers only a one-message request
+// for it; around, when set, replaces that answer.
 type messagesChat struct {
 	chatv1connect.UnimplementedChatServiceHandler
 	channelID string
 	page      *chatv1.ListMessagesResponse
 	thread    *chatv1.ListMessagesResponse
 	root      *chatv1.Message
+	around    []*chatv1.Message
 	requests  chan *chatv1.ListMessagesRequest
 }
 
@@ -51,6 +54,12 @@ func (fake messagesChat) ListMessages(_ context.Context, req *connect.Request[ch
 		}
 		return connect.NewResponse(fake.thread), nil
 	case req.Msg.GetAroundId() != "":
+		if fake.root == nil || req.Msg.GetAroundId() != fake.root.GetId() || req.Msg.GetLimit() != 1 || req.Msg.GetBeforeId() != "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unexpected window"))
+		}
+		if fake.around != nil {
+			return connect.NewResponse(&chatv1.ListMessagesResponse{Messages: fake.around}), nil
+		}
 		return connect.NewResponse(&chatv1.ListMessagesResponse{Messages: []*chatv1.Message{fake.root}, HasOlder: true}), nil
 	}
 	return connect.NewResponse(fake.page), nil
@@ -143,7 +152,9 @@ func msgThreadChat() messagesChat {
 }
 
 func TestReadThread(t *testing.T) {
-	tools := startHarness(t, fakes{Chat: msgThreadChat()}, Options{})
+	chat := msgThreadChat()
+	chat.requests = make(chan *chatv1.ListMessagesRequest, 4)
+	tools := startHarness(t, fakes{Chat: chat}, Options{})
 	wantText(t, tools.call(t, "read_thread", map[string]any{"channel_id": "c1", "thread_id": "m1", "limit": 2}), `First message:
 - Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · replies: 3
   Who has a ladder?
@@ -153,6 +164,39 @@ func TestReadThread(t *testing.T) {
 - Ada Lovelace (@ada) · id: r3 · 2026-12-01T10:07:00Z · reactions: ❤️ 1
   Thanks!
 Older replies: call read_thread again with the same input and before_id "r2".`)
+
+	wantRequests(t, chat.requests,
+		&chatv1.ListMessagesRequest{ChannelId: "c1", ThreadId: "m1", Limit: 2},
+		&chatv1.ListMessagesRequest{ChannelId: "c1", AroundId: "m1", Limit: 1},
+	)
+}
+
+// wantRequests fails the test unless exactly want were sent, in order.
+func wantRequests(t *testing.T, sent chan *chatv1.ListMessagesRequest, want ...*chatv1.ListMessagesRequest) {
+	t.Helper()
+	close(sent)
+	var got []*chatv1.ListMessagesRequest
+	for req := range sent {
+		got = append(got, req)
+	}
+	if len(got) != len(want) {
+		t.Fatalf("sent %d requests, want %d: %v", len(got), len(want), got)
+	}
+	for i := range want {
+		if !proto.Equal(got[i], want[i]) {
+			t.Errorf("request %d = %v, want %v", i, got[i], want[i])
+		}
+	}
+}
+
+// A window that does not hold the root (a deleted root with no replies
+// left) shows no first message rather than the wrong one.
+func TestReadThreadRootMissing(t *testing.T) {
+	chat := msgThreadChat()
+	chat.around = []*chatv1.Message{{Id: "m2", Author: msgBob, CreatedAt: msgAt(1), Content: "not the root"}}
+	chat.thread = &chatv1.ListMessagesResponse{}
+	tools := startHarness(t, fakes{Chat: chat}, Options{})
+	wantText(t, tools.call(t, "read_thread", map[string]any{"channel_id": "c1", "thread_id": "m1"}), "No replies.\nNo older replies.")
 }
 
 // An older page leaves the first message out: the first page showed it.
@@ -161,17 +205,19 @@ func TestReadThreadOlderPage(t *testing.T) {
 	chat.thread = &chatv1.ListMessagesResponse{Messages: []*chatv1.Message{
 		{Id: "r1", Author: msgBob, CreatedAt: msgAt(5), Content: "Ask Cy", ThreadRootId: "m1"},
 	}}
+	chat.requests = make(chan *chatv1.ListMessagesRequest, 4)
 	tools := startHarness(t, fakes{Chat: chat}, Options{})
 	wantText(t, tools.call(t, "read_thread", map[string]any{"channel_id": "c1", "thread_id": "m1", "before_id": "r2"}), `1 reply, oldest first.
 - Bob (@bob) · id: r1 · 2026-12-01T10:05:00Z
   Ask Cy
 No older replies.`)
+	wantRequests(t, chat.requests, &chatv1.ListMessagesRequest{ChannelId: "c1", ThreadId: "m1", BeforeId: "r2"})
 }
 
 func TestReadThreadUnknown(t *testing.T) {
 	tools := startHarness(t, fakes{Chat: msgThreadChat()}, Options{})
 	got := tools.call(t, "read_thread", map[string]any{"channel_id": "c1", "thread_id": "r2"})
-	want := "Not found: thread not found. Ids come from the list tools."
+	want := `Not found: thread not found. Ids come from the list tools. A reply's own id is not a thread id: use the id after "in thread:".`
 	if !got.IsError || got.Text != want {
 		t.Errorf("got %+v, want error %q", got, want)
 	}
