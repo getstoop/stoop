@@ -78,7 +78,7 @@ func TestReadChannel(t *testing.T) {
 				Attachments: []*chatv1.Attachment{
 					{FileId: "f1", Name: "map.png", ContentType: "image/png", ThumbnailFileId: "t1"},
 					{FileId: "f2", ContentType: "image/jpeg", Expired: true, ThumbnailFileId: "t2"},
-					{FileId: "f3", Name: "note.webm", ContentType: "audio/webm", Clip: chatv1.ClipKind_CLIP_KIND_VOICE, DurationMs: 12400},
+					{FileId: "f3", Name: "note.webm", ContentType: "audio/webm;codecs=opus", Clip: chatv1.ClipKind_CLIP_KIND_VOICE, DurationMs: 12400},
 				}},
 			{Id: "m3", Author: msgBob, CreatedAt: msgAt(3), Deleted: true, Thread: &chatv1.ThreadSummary{ReplyCount: 1}},
 			{Id: "m4", Author: msgBob, CreatedAt: msgAt(4), Event: &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_TopicChanged{TopicChanged: &chatv1.TopicChanged{Topic: "Saturday cleanup"}}}},

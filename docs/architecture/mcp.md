@@ -147,19 +147,21 @@ straight back.
 
 ### `view_attachment`
 
-The input is `attachment_id`, and optionally `smaller_copy_id`, both as
-a message's attachments print them ([Messages](#messages)). The download
-needs nothing else: the server authorises it from the file's own row,
+The input is one id, `attachment_id`, as a message's attachments print
+it ([Messages](#messages)). The download needs nothing else: the server authorises it from the file's own row,
 `messages.read` where it was posted or `dms.read` in a direct message
 ([files.md](files.md#serving)). There is no call that describes a file
-by its id, so the line the tool writes has no file name.
+by its id, so the line the tool writes is the id, type, pixel size and
+file size, with no file name.
 
 **The smaller copy is the server's thumbnail**
 (`Attachment.thumbnail_file_id`, at most 1024 px on a side, only for a
 PNG, JPEG or still WebP larger than that;
-[files.md](files.md#thumbnails)). Given `smaller_copy_id`, the tool
-fetches that instead and its line starts "Reduced copy (at most 1024 px
-on a side) of attachment …". Nothing is resized here.
+[files.md](files.md#thumbnails)). It is just another file id that
+`/files/{id}` serves, so the model passes whichever it wants: the
+attachment's own id for the original, or the `smaller copy:` id for the
+reduced one. The tool can't tell them apart and doesn't try. Nothing is
+resized here.
 
 An id is letters, digits and `-` only, so it stays one path segment.
 Then, in order, nothing being returned as an image until the last step:
@@ -226,11 +228,13 @@ dump of a protobuf message. The helpers in `text.go` hold the style:
 (`messageBlock`). The first line is an `item`: the author
 (`Display Name (@handle)`, `[bot]` after a bot), the message id, the
 time, then what applies of edited, pinned, reply to, replies (a thread's
-reply count), reactions (`👍 2, 🎉 1`), attachments (name, then type,
-id and the smaller copy's id when there is one in brackets:
-`map.png (image/png, id: …, smaller copy: …)`; a clip says voice,
-camera or screen clip and its length; an expired file says so and has no
-id, since there is nothing to view), and whatever the tool adds: `in thread` on a reply shown in a
+reply count), reactions (`👍 2, 🎉 1`), attachments (name, then type
+without its parameters, id and the smaller copy's id when there is one,
+in brackets: `map.png (image/png, id: …, smaller copy: …)`; a name's
+`;`, `(` and `)` become `,`, `[` and `]`, so it can't pose as a type,
+an id or another attachment; a clip says voice, camera or screen clip
+and its length; an expired file says so and has no id, since there is
+nothing to view), and whatever the tool adds: `in thread` on a reply shown in a
 channel, `channel` and `in thread` on a search match.
 
 The text follows on its own lines, each indented two spaces, so a

@@ -125,7 +125,7 @@ the first tool call instead: see [If something fails](#if-something-fails).
 | `read_channel` | Reads a channel's or conversation's latest messages, and older ones on request. |
 | `read_thread` | Reads a thread's first message and its replies. |
 | `search_messages` | Searches a space's messages, with the same filters as the app's search (`from:`, `in:`, `before:`, `after:`). |
-| `view_attachment` | Shows an image attached to a message (PNG, JPEG, GIF or WebP, up to 5 MB, or the smaller copy Stoop keeps of a large photo). Other files can't be viewed. |
+| `view_attachment` | Shows an image attached to a message (PNG, JPEG, GIF or WebP, up to 5 MB), or the smaller copy Stoop keeps of a large one. Other files can't be viewed. |
 | `send_message` | Write switch only. Posts a message, or a reply in a thread, as you. |
 | `add_reaction` | Write switch only. Adds an emoji reaction as you. |
 | `open_direct_message` | Write switch only. Opens a conversation with one or more people, starting one if there is none. |

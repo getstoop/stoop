@@ -96,13 +96,14 @@ func TestViewAttachmentPNG(t *testing.T) {
 	}
 }
 
+// A smaller copy is just another file id.
 func TestViewAttachmentSmallerCopy(t *testing.T) {
 	picture := testPNG(t)
 	files := &filesFake{files: map[string]servedFile{"t1": {contentType: "image/png", body: picture}}}
 	tools := startHarness(t, fakes{Files: files}, Options{})
 
-	got := tools.call(t, "view_attachment", map[string]any{"attachment_id": "f1", "smaller_copy_id": "t1"})
-	wantText(t, got, "Reduced copy (at most 1024 px on a side) of attachment f1 · image/png · 3×2 px · "+strconv.Itoa(len(picture))+" bytes")
+	got := tools.call(t, "view_attachment", map[string]any{"attachment_id": "t1"})
+	wantText(t, got, "Attachment t1 · image/png · 3×2 px · "+strconv.Itoa(len(picture))+" bytes")
 	if len(got.Images) != 1 {
 		t.Fatalf("images = %+v", got.Images)
 	}
@@ -114,6 +115,7 @@ func TestViewAttachmentSmallerCopy(t *testing.T) {
 func TestViewAttachmentRefusesNonImages(t *testing.T) {
 	files := &filesFake{files: map[string]servedFile{
 		"pdf":  {contentType: "application/pdf", body: []byte("%PDF-1.4 plan")},
+		"txt":  {contentType: "text/plain; charset=utf-8", body: []byte("notes")},
 		"html": {contentType: "text/html; charset=utf-8", body: []byte("<html><script>x</script></html>")},
 		// The type a message's metadata gives is not trusted: the bytes
 		// are HTML, labelled as a PNG.
@@ -123,6 +125,8 @@ func TestViewAttachmentRefusesNonImages(t *testing.T) {
 
 	wantRefusal(t, tools.call(t, "view_attachment", map[string]any{"attachment_id": "pdf"}),
 		"Only images can be viewed (PNG, JPEG, GIF or WebP): this file is application/pdf, 13 bytes.")
+	wantRefusal(t, tools.call(t, "view_attachment", map[string]any{"attachment_id": "txt"}),
+		"Only images can be viewed (PNG, JPEG, GIF or WebP): this file is text/plain, 5 bytes.")
 	wantRefusal(t, tools.call(t, "view_attachment", map[string]any{"attachment_id": "html"}),
 		"Only images can be viewed (PNG, JPEG, GIF or WebP): this file is text/html, 31 bytes.")
 	wantRefusal(t, tools.call(t, "view_attachment", map[string]any{"attachment_id": "liar"}),
@@ -138,7 +142,7 @@ func TestViewAttachmentTooLargeKnownSize(t *testing.T) {
 	})}, Options{})
 
 	wantRefusal(t, tools.call(t, "view_attachment", map[string]any{"attachment_id": "big"}),
-		"The image is too large to view: it is 6.0 MB, over the 5 MB limit. If its attachment lists a smaller copy, pass that as smaller_copy_id.")
+		"The image is too large to view: it is 6.0 MB, over the 5 MB limit. If its attachment lists a smaller copy, view that id instead.")
 }
 
 func TestViewAttachmentTooLargeUnknownSize(t *testing.T) {
@@ -156,7 +160,7 @@ func TestViewAttachmentTooLargeUnknownSize(t *testing.T) {
 	})}, Options{})
 
 	wantRefusal(t, tools.call(t, "view_attachment", map[string]any{"attachment_id": "big"}),
-		"The image is too large to view: it is over the 5 MB limit. If its attachment lists a smaller copy, pass that as smaller_copy_id.")
+		"The image is too large to view: it is over the 5 MB limit. If its attachment lists a smaller copy, view that id instead.")
 }
 
 // countingReader is an endless stream that counts what was read from it.
@@ -214,8 +218,6 @@ func TestViewAttachmentChecksIDs(t *testing.T) {
 		"attachment_id is required: take it from a message's attachments in read_channel, read_thread or search_messages.")
 	wantRefusal(t, tools.call(t, "view_attachment", map[string]any{"attachment_id": "../api"}),
 		"attachment_id is required: take it from a message's attachments in read_channel, read_thread or search_messages.")
-	wantRefusal(t, tools.call(t, "view_attachment", map[string]any{"attachment_id": "f1", "smaller_copy_id": "a/b"}),
-		"smaller_copy_id is not an id: take it from the same attachment's smaller copy, or leave it out.")
 	if paths := files.paths(); len(paths) != 0 {
 		t.Errorf("paths = %v", paths)
 	}
@@ -225,7 +227,7 @@ func TestViewAttachmentUnreachableServer(t *testing.T) {
 	gone := httptest.NewServer(http.NotFoundHandler())
 	gone.Close()
 	files := NewClients(gone.URL, gone.Client(), testToken).Files
-	got := viewFile(context.Background(), files, "f1", "Attachment f1")
+	got := viewFile(context.Background(), files, "f1")
 	text := got.Content[0].(*mcp.TextContent).Text
 	if !got.IsError || !strings.HasPrefix(text, "The Stoop server is unavailable: ") || strings.Contains(text, testToken) {
 		t.Errorf("got %q", text)

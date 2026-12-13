@@ -1,6 +1,7 @@
 package mcptools
 
 import (
+	"mime"
 	"strconv"
 	"strings"
 	"time"
@@ -129,7 +130,7 @@ func attachmentList(attachments []*chatv1.Attachment) string {
 	parts := make([]string, 0, len(attachments))
 	for _, attachment := range attachments {
 		name := attachment.GetName()
-		about := []string{attachment.GetContentType()}
+		about := []string{mediaType(attachment.GetContentType())}
 		if attachment.GetExpired() {
 			name = "expired file"
 		} else {
@@ -138,9 +139,23 @@ func attachmentList(attachments []*chatv1.Attachment) string {
 		if clip := clipName(attachment.GetClip()); clip != "" {
 			name = strings.TrimSpace(clip + " " + clipSeconds(attachment.GetDurationMs()) + " " + name)
 		}
-		parts = append(parts, name+" ("+strings.Join(nonEmpty(about...), ", ")+")")
+		parts = append(parts, attachmentName.Replace(undotted(name))+" ("+strings.Join(nonEmpty(about...), ", ")+")")
 	}
 	return strings.Join(parts, "; ")
+}
+
+// attachmentName swaps the characters that shape the attachment list, so
+// a file name can't pose as a type, an id or another attachment.
+var attachmentName = strings.NewReplacer(";", ",", "(", "[", ")", "]")
+
+// mediaType is a content type without its parameters ("text/plain"), in
+// lower case; the trimmed value as given when it won't parse.
+func mediaType(raw string) string {
+	parsed, _, err := mime.ParseMediaType(raw)
+	if err != nil {
+		return oneLine(raw)
+	}
+	return parsed
 }
 
 func clipName(kind chatv1.ClipKind) string {
