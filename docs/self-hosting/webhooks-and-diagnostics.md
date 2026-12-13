@@ -53,6 +53,9 @@ should use a bot token, made from the same admin page. Never paste a bot
 token into someone else's appliance: a hook URL can only post, a bot
 token can read everything its bot can.
 
+To let an AI assistant read or post with a token, see
+[Connecting an AI assistant](mcp.md).
+
 **To reply in a thread** from a script, call `SendMessage` with
 `threadRootId` set to the id of the thread's first message: the `id`
 `SendMessage` returned when you posted it, a message's `id` from
