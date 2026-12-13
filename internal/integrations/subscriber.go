@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
 	"github.com/getstoop/stoop/internal/dbgen"
 	"github.com/getstoop/stoop/internal/events"
@@ -24,18 +26,21 @@ import (
 // Event types, v1.
 const (
 	EventMessageCreated = "message.created"
-	EventMessageUpdated = "message.updated"
-	EventMessageDeleted = "message.deleted"
-	EventMemberJoined   = "member.joined"
-	EventMemberLeft     = "member.left"
-	EventChannelCreated = "channel.created"
-	EventChannelDeleted = "channel.deleted"
-	EventWebhookTest    = "webhook.test"
+	// EventMessageMentioned is a created message that directly mentions
+	// the hook's bot (OutgoingWebhook.MentionUserID).
+	EventMessageMentioned = "message.mentioned"
+	EventMessageUpdated   = "message.updated"
+	EventMessageDeleted   = "message.deleted"
+	EventMemberJoined     = "member.joined"
+	EventMemberLeft       = "member.left"
+	EventChannelCreated   = "channel.created"
+	EventChannelDeleted   = "channel.deleted"
+	EventWebhookTest      = "webhook.test"
 )
 
 // EventTypes is the catalogue a hook may subscribe to.
 var EventTypes = []string{
-	EventMessageCreated, EventMessageUpdated, EventMessageDeleted,
+	EventMessageCreated, EventMessageMentioned, EventMessageUpdated, EventMessageDeleted,
 	EventMemberJoined, EventMemberLeft, EventChannelCreated, EventChannelDeleted,
 }
 
@@ -56,7 +61,8 @@ type envelopeSpace struct {
 
 // OutgoingEvent is one bus event translated for hooks, and the fan-out
 // job's args. EventID is the bus event's id; At is when it happened, the
-// envelope's ts.
+// envelope's ts. Type is never message.mentioned: that is a
+// message.created a hook receives under another name (hookEventType).
 type OutgoingEvent struct {
 	EventID   string          `json:"event_id,omitempty"`
 	Type      string          `json:"type"`
@@ -64,6 +70,9 @@ type OutgoingEvent struct {
 	ChannelID string          `json:"channel_id,omitempty"`
 	Data      json.RawMessage `json:"data"`
 	At        time.Time       `json:"at"`
+	// DirectMentions is who a message.created names with a token of
+	// their own, for message.mentioned.
+	DirectMentions []string `json:"direct_mentions,omitempty"`
 }
 
 // translate maps a realtime event to a hook event stamped with the
@@ -88,7 +97,9 @@ func (s *Service) translatePayload(ctx context.Context, ev *realtimev1.ServerEve
 		if p.MessageCreated.Event != nil {
 			return OutgoingEvent{}, false
 		}
-		return s.messageEvent(ctx, EventMessageCreated, p.MessageCreated.ChannelId, p.MessageCreated.SpaceId, p.MessageCreated)
+		out, ok := s.messageEvent(ctx, EventMessageCreated, p.MessageCreated.ChannelId, p.MessageCreated.SpaceId, p.MessageCreated)
+		out.DirectMentions = directMentions(p.MessageCreated)
+		return out, ok
 	case *realtimev1.ServerEvent_MessageUpdated:
 		if p.MessageUpdated.Event != nil {
 			return OutgoingEvent{}, false
@@ -140,6 +151,56 @@ func (s *Service) messageEvent(ctx context.Context, typ, channelID, spaceID stri
 	return OutgoingEvent{Type: typ, SpaceID: spaceID, ChannelID: channelID, Data: protoJSON(m)}, true
 }
 
+// personTokenStart opens a person's mention token, <@u:ID:handle>.
+const personTokenStart = "<@u:"
+
+// directMentions is the people the message names with a token of their
+// own: in mention_user_ids, which @channel, @here and a group fill too,
+// and the ID of a whole person token in the saved content. Chat saves a
+// token that reaches nobody (in code, or for someone who can't read the
+// channel) as its plain handle, so a whole token left in content is a
+// mention the message shows (messaging.md → Mentions). The author is
+// never in mention_user_ids, so a bot does not mention itself.
+func directMentions(message *chatv1.Message) []string {
+	if len(message.MentionUserIds) == 0 {
+		return nil
+	}
+	const idLength = 36
+	var direct []string
+	rest := message.Content
+	for {
+		at := strings.Index(rest, personTokenStart)
+		if at == -1 {
+			return direct
+		}
+		rest = rest[at+len(personTokenStart):]
+		if len(rest) <= idLength || rest[idLength] != ':' {
+			continue
+		}
+		id := rest[:idLength]
+		if !endsToken(rest[idLength+1:]) || slices.Contains(direct, id) {
+			continue
+		}
+		if slices.Contains(message.MentionUserIds, id) {
+			direct = append(direct, id)
+		}
+	}
+}
+
+// endsToken is whether text starts with the end of a mention token: a
+// handle of 3 to 32 of a-z, 0-9 and _, then ">".
+func endsToken(text string) bool {
+	length := 0
+	for length < len(text) && isHandleChar(text[length]) {
+		length++
+	}
+	return length >= 3 && length <= 32 && length < len(text) && text[length] == '>'
+}
+
+func isHandleChar(char byte) bool {
+	return (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9') || char == '_'
+}
+
 func protoJSON(m proto.Message) json.RawMessage {
 	b, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(m)
 	if err != nil {
@@ -176,13 +237,30 @@ func (s *Service) enqueue(ctx context.Context, ev OutgoingEvent) error {
 	return nil
 }
 
-// hookWants reports whether the hook takes the event: its type, and its
-// channel when the hook has a filter and the event a channel.
+// hookWants reports whether the hook takes the event.
 func hookWants(hook dbgen.OutgoingWebhook, ev OutgoingEvent) bool {
-	if !slices.Contains(hook.EventTypes, ev.Type) {
-		return false
+	_, wanted := hookEventType(hook, ev)
+	return wanted
+}
+
+// hookEventType is the type the hook receives the event as, or false
+// when it does not take it: the event's own type when the hook
+// subscribes to it, or message.mentioned for a message.created that
+// directly mentions the hook's bot. Never both, so an event is one
+// delivery to a hook. The hook's channel filter applies when the event
+// has a channel.
+func hookEventType(hook dbgen.OutgoingWebhook, ev OutgoingEvent) (string, bool) {
+	if hook.ChannelID != nil && ev.ChannelID != "" && *hook.ChannelID != ev.ChannelID {
+		return "", false
 	}
-	return hook.ChannelID == nil || ev.ChannelID == "" || *hook.ChannelID == ev.ChannelID
+	if slices.Contains(hook.EventTypes, ev.Type) {
+		return ev.Type, true
+	}
+	if ev.Type == EventMessageCreated && hook.MentionUserID != nil &&
+		slices.Contains(hook.EventTypes, EventMessageMentioned) && slices.Contains(ev.DirectMentions, *hook.MentionUserID) {
+		return EventMessageMentioned, true
+	}
+	return "", false
 }
 
 // subscriber watches the space topics of every space with an enabled

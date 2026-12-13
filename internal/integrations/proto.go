@@ -101,6 +101,9 @@ func toProtoOutgoing(h dbgen.OutgoingWebhook) *integrationsv1.OutgoingWebhook {
 	if h.ChannelID != nil {
 		out.ChannelId = *h.ChannelID
 	}
+	if h.MentionUserID != nil {
+		out.MentionUserId = *h.MentionUserID
+	}
 	return out
 }
 

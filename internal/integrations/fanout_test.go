@@ -2,6 +2,7 @@ package integrations
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -254,5 +255,64 @@ func TestFanOutWithOutgoingOffWritesNothing(t *testing.T) {
 	f.fanOut(t)
 	if f.jobs.pending() != 0 || f.countRows(t, `SELECT count(*) FROM webhook_deliveries`) != 0 {
 		t.Error("a fan-out with outgoing off queued a delivery")
+	}
+}
+
+// A message that mentions the bot is one delivery to each hook: typed
+// message.created for a hook that takes every message, the mention
+// trigger ticked or not, and message.mentioned for a hook that takes
+// only mentions. A message without the mention skips the mention-only
+// hook.
+func TestMentionedMessageIsOneDeliveryPerHook(t *testing.T) {
+	fixture, endpoint := outgoingFixture(t)
+	bot := fixture.spaceBot(t, "helper")
+	both := fixture.mentionHook(t, endpoint.srv.URL+"/both", []string{EventMessageCreated, EventMessageMentioned}, "", bot.ID)
+	mentionOnly := fixture.mentionHook(t, endpoint.srv.URL+"/mention", []string{EventMessageMentioned}, "", bot.ID)
+	every, _ := fixture.createOutgoing(t, endpoint.srv.URL+"/every", []string{EventMessageCreated}, "")
+
+	mention := message(fixture.channel, fixture.space, "hey "+personMention(bot.ID))
+	mention.GetMessageCreated().MentionUserIds = []string{bot.ID}
+	out, ok := fixture.svc.translate(context.Background(), mention)
+	if !ok || out.Type != EventMessageCreated {
+		t.Fatalf("the mention was translated as %v %+v", ok, out)
+	}
+	fixture.enqueue(t, out)
+	// The fan-out run again finds each hook's delivery and adds none.
+	if err := fixture.svc.FanOutWebhookEvent(context.Background(), out); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{both.Id: EventMessageCreated, mentionOnly.Id: EventMessageMentioned, every.Id: EventMessageCreated}
+	if fixture.jobs.pending() != len(want) {
+		t.Fatalf("%d deliveries queued, want one per hook", fixture.jobs.pending())
+	}
+	for fixture.jobs.pending() > 0 {
+		job := fixture.jobs.pop(t)
+		if job.args.Event != want[job.args.HookID] {
+			t.Errorf("hook %s: delivered as %q, want %q", job.args.HookID, job.args.Event, want[job.args.HookID])
+		}
+		var body struct {
+			Type string `json:"type"`
+			Data struct {
+				Content string `json:"content"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(job.args.Body, &body); err != nil {
+			t.Fatal(err)
+		}
+		if body.Type != job.args.Event || body.Data.Content != "hey "+personMention(bot.ID) {
+			t.Errorf("hook %s: body type %q, content %q", job.args.HookID, body.Type, body.Data.Content)
+		}
+	}
+	for hookID, eventType := range want {
+		if logged := fixture.listDeliveries(t, hookID); len(logged) != 1 || logged[0].EventType != eventType {
+			t.Errorf("hook %s logged %+v, want one %s", hookID, logged, eventType)
+		}
+	}
+
+	fixture.enqueueMessage(t, "nobody named")
+	for fixture.jobs.pending() > 0 {
+		if job := fixture.jobs.pop(t); job.args.HookID == mentionOnly.Id {
+			t.Errorf("the mention-only hook got a message without a mention as %s", job.args.Event)
+		}
 	}
 }

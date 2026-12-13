@@ -344,6 +344,7 @@ type OutgoingWebhook struct {
 	CreatedAt      time.Time
 	DisabledAt     *time.Time
 	DisabledReason string
+	MentionUserID  *string
 }
 
 type PollVote struct {

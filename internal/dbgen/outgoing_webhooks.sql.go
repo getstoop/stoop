@@ -22,20 +22,21 @@ func (q *Queries) CountOutgoingWebhooksBySpace(ctx context.Context, spaceID stri
 
 const createOutgoingWebhook = `-- name: CreateOutgoingWebhook :one
 
-INSERT INTO outgoing_webhooks (id, space_id, channel_id, url, secret, event_types, name, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, space_id, channel_id, url, secret, event_types, sequence, name, created_by, created_at, disabled_at, disabled_reason
+INSERT INTO outgoing_webhooks (id, space_id, channel_id, url, secret, event_types, name, created_by, mention_user_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, space_id, channel_id, url, secret, event_types, sequence, name, created_by, created_at, disabled_at, disabled_reason, mention_user_id
 `
 
 type CreateOutgoingWebhookParams struct {
-	ID         string
-	SpaceID    string
-	ChannelID  *string
-	Url        string
-	Secret     []byte
-	EventTypes []string
-	Name       string
-	CreatedBy  string
+	ID            string
+	SpaceID       string
+	ChannelID     *string
+	Url           string
+	Secret        []byte
+	EventTypes    []string
+	Name          string
+	CreatedBy     string
+	MentionUserID *string
 }
 
 // Outgoing webhooks. Owned by the integrations module.
@@ -50,6 +51,7 @@ func (q *Queries) CreateOutgoingWebhook(ctx context.Context, arg CreateOutgoingW
 		arg.EventTypes,
 		arg.Name,
 		arg.CreatedBy,
+		arg.MentionUserID,
 	)
 	var i OutgoingWebhook
 	err := row.Scan(
@@ -65,12 +67,13 @@ func (q *Queries) CreateOutgoingWebhook(ctx context.Context, arg CreateOutgoingW
 		&i.CreatedAt,
 		&i.DisabledAt,
 		&i.DisabledReason,
+		&i.MentionUserID,
 	)
 	return i, err
 }
 
 const deleteOutgoingWebhook = `-- name: DeleteOutgoingWebhook :one
-DELETE FROM outgoing_webhooks WHERE id = $1 RETURNING id, space_id, channel_id, url, secret, event_types, sequence, name, created_by, created_at, disabled_at, disabled_reason
+DELETE FROM outgoing_webhooks WHERE id = $1 RETURNING id, space_id, channel_id, url, secret, event_types, sequence, name, created_by, created_at, disabled_at, disabled_reason, mention_user_id
 `
 
 func (q *Queries) DeleteOutgoingWebhook(ctx context.Context, id string) (OutgoingWebhook, error) {
@@ -89,6 +92,7 @@ func (q *Queries) DeleteOutgoingWebhook(ctx context.Context, id string) (Outgoin
 		&i.CreatedAt,
 		&i.DisabledAt,
 		&i.DisabledReason,
+		&i.MentionUserID,
 	)
 	return i, err
 }
@@ -117,7 +121,7 @@ func (q *Queries) EnableOutgoingWebhook(ctx context.Context, id string) error {
 }
 
 const getOutgoingWebhook = `-- name: GetOutgoingWebhook :one
-SELECT id, space_id, channel_id, url, secret, event_types, sequence, name, created_by, created_at, disabled_at, disabled_reason FROM outgoing_webhooks WHERE id = $1
+SELECT id, space_id, channel_id, url, secret, event_types, sequence, name, created_by, created_at, disabled_at, disabled_reason, mention_user_id FROM outgoing_webhooks WHERE id = $1
 `
 
 func (q *Queries) GetOutgoingWebhook(ctx context.Context, id string) (OutgoingWebhook, error) {
@@ -136,12 +140,13 @@ func (q *Queries) GetOutgoingWebhook(ctx context.Context, id string) (OutgoingWe
 		&i.CreatedAt,
 		&i.DisabledAt,
 		&i.DisabledReason,
+		&i.MentionUserID,
 	)
 	return i, err
 }
 
 const listEnabledOutgoingWebhooksBySpace = `-- name: ListEnabledOutgoingWebhooksBySpace :many
-SELECT id, space_id, channel_id, url, secret, event_types, sequence, name, created_by, created_at, disabled_at, disabled_reason FROM outgoing_webhooks WHERE space_id = $1 AND disabled_at IS NULL ORDER BY id
+SELECT id, space_id, channel_id, url, secret, event_types, sequence, name, created_by, created_at, disabled_at, disabled_reason, mention_user_id FROM outgoing_webhooks WHERE space_id = $1 AND disabled_at IS NULL ORDER BY id
 `
 
 // ListEnabledOutgoingWebhooksBySpace is the subscriber's match list.
@@ -167,6 +172,7 @@ func (q *Queries) ListEnabledOutgoingWebhooksBySpace(ctx context.Context, spaceI
 			&i.CreatedAt,
 			&i.DisabledAt,
 			&i.DisabledReason,
+			&i.MentionUserID,
 		); err != nil {
 			return nil, err
 		}
@@ -179,7 +185,7 @@ func (q *Queries) ListEnabledOutgoingWebhooksBySpace(ctx context.Context, spaceI
 }
 
 const listOutgoingWebhooks = `-- name: ListOutgoingWebhooks :many
-SELECT id, space_id, channel_id, url, secret, event_types, sequence, name, created_by, created_at, disabled_at, disabled_reason FROM outgoing_webhooks ORDER BY space_id, created_at, id
+SELECT id, space_id, channel_id, url, secret, event_types, sequence, name, created_by, created_at, disabled_at, disabled_reason, mention_user_id FROM outgoing_webhooks ORDER BY space_id, created_at, id
 `
 
 func (q *Queries) ListOutgoingWebhooks(ctx context.Context) ([]OutgoingWebhook, error) {
@@ -204,6 +210,7 @@ func (q *Queries) ListOutgoingWebhooks(ctx context.Context) ([]OutgoingWebhook, 
 			&i.CreatedAt,
 			&i.DisabledAt,
 			&i.DisabledReason,
+			&i.MentionUserID,
 		); err != nil {
 			return nil, err
 		}
@@ -216,7 +223,7 @@ func (q *Queries) ListOutgoingWebhooks(ctx context.Context) ([]OutgoingWebhook, 
 }
 
 const listOutgoingWebhooksBySpace = `-- name: ListOutgoingWebhooksBySpace :many
-SELECT id, space_id, channel_id, url, secret, event_types, sequence, name, created_by, created_at, disabled_at, disabled_reason FROM outgoing_webhooks WHERE space_id = $1 ORDER BY created_at, id
+SELECT id, space_id, channel_id, url, secret, event_types, sequence, name, created_by, created_at, disabled_at, disabled_reason, mention_user_id FROM outgoing_webhooks WHERE space_id = $1 ORDER BY created_at, id
 `
 
 func (q *Queries) ListOutgoingWebhooksBySpace(ctx context.Context, spaceID string) ([]OutgoingWebhook, error) {
@@ -241,6 +248,7 @@ func (q *Queries) ListOutgoingWebhooksBySpace(ctx context.Context, spaceID strin
 			&i.CreatedAt,
 			&i.DisabledAt,
 			&i.DisabledReason,
+			&i.MentionUserID,
 		); err != nil {
 			return nil, err
 		}
@@ -253,7 +261,7 @@ func (q *Queries) ListOutgoingWebhooksBySpace(ctx context.Context, spaceID strin
 }
 
 const listOutgoingWebhooksBySpaceForReader = `-- name: ListOutgoingWebhooksBySpaceForReader :many
-SELECT h.id, h.space_id, h.channel_id, h.url, h.secret, h.event_types, h.sequence, h.name, h.created_by, h.created_at, h.disabled_at, h.disabled_reason FROM outgoing_webhooks h
+SELECT h.id, h.space_id, h.channel_id, h.url, h.secret, h.event_types, h.sequence, h.name, h.created_by, h.created_at, h.disabled_at, h.disabled_reason, h.mention_user_id FROM outgoing_webhooks h
 WHERE h.space_id = $1
   AND (h.channel_id IS NULL OR EXISTS (
       SELECT 1 FROM channel_readers r
@@ -290,6 +298,7 @@ func (q *Queries) ListOutgoingWebhooksBySpaceForReader(ctx context.Context, arg 
 			&i.CreatedAt,
 			&i.DisabledAt,
 			&i.DisabledReason,
+			&i.MentionUserID,
 		); err != nil {
 			return nil, err
 		}
@@ -329,16 +338,17 @@ func (q *Queries) SetOutgoingWebhookSecret(ctx context.Context, arg SetOutgoingW
 
 const updateOutgoingWebhook = `-- name: UpdateOutgoingWebhook :exec
 UPDATE outgoing_webhooks
-SET name = $2, url = $3, channel_id = $4, event_types = $5
+SET name = $2, url = $3, channel_id = $4, event_types = $5, mention_user_id = $6
 WHERE id = $1
 `
 
 type UpdateOutgoingWebhookParams struct {
-	ID         string
-	Name       string
-	Url        string
-	ChannelID  *string
-	EventTypes []string
+	ID            string
+	Name          string
+	Url           string
+	ChannelID     *string
+	EventTypes    []string
+	MentionUserID *string
 }
 
 func (q *Queries) UpdateOutgoingWebhook(ctx context.Context, arg UpdateOutgoingWebhookParams) error {
@@ -348,6 +358,7 @@ func (q *Queries) UpdateOutgoingWebhook(ctx context.Context, arg UpdateOutgoingW
 		arg.Url,
 		arg.ChannelID,
 		arg.EventTypes,
+		arg.MentionUserID,
 	)
 	return err
 }

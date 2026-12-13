@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -431,4 +432,86 @@ func TestE2EFailedFanOutIsRetriedWhole(t *testing.T) {
 	if done := countRows(`SELECT count(*) FROM jobs WHERE kind = 'fan_out_webhook_event' AND state = 'succeeded' AND attempt = 2`); done != 1 {
 		t.Errorf("fan-out jobs that succeeded on the retry: %d, want 1", done)
 	}
+}
+
+// A hook that takes only message.mentioned hears a message that names its
+// bot with a token, typed message.mentioned, and nothing else: not a
+// message without the mention, the bot's handle as text, a token in
+// code, or @channel. (A group can't include a bot, so a group mention
+// never reaches one.)
+func TestE2EOutgoingMentionTrigger(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey")
+	ada := site.person("ada")
+	stoop, general := site.space(casey, "The Stoop")
+	site.join(ada, site.invite(casey, stoop))
+	rcv := newReceiver(t)
+	site.rpc(casey, "stoop.instance.v1.InstanceService/UpdateSettings", map[string]any{"webhooksAllowPrivateTargets": true}).expect(t, "ok")
+	helper, stranger := site.bot(casey, "helper"), site.bot(casey, "stranger")
+	site.addBot(casey, helper, stoop)
+	create := func(botID string) reply {
+		return site.rpc(casey, "stoop.integrations.v1.IntegrationService/CreateOutgoing", map[string]any{
+			"spaceId": stoop, "name": "receiver", "url": rcv.srv.URL, "eventTypes": []string{"message.mentioned"}, "mentionUserId": botID,
+		})
+	}
+
+	// The trigger needs a bot of the space.
+	for what, refusal := range map[string]reply{
+		"no bot":                  create("").expect(t, "invalid_argument"),
+		"a person":                create(site.userID(ada)).expect(t, "invalid_argument"),
+		"a bot outside the space": create(stranger).expect(t, "failed_precondition", "isn't in this space"),
+	} {
+		if refusal.field() != "mention_user_id" {
+			t.Errorf("%s: refused on %q, want mention_user_id", what, refusal.field())
+		}
+	}
+	created := create(helper).expect(t, "ok")
+	if created.str("webhook.mentionUserId") != helper {
+		t.Fatalf("created hook = %s", created.raw)
+	}
+	listed := site.rpc(ada, "stoop.integrations.v1.IntegrationService/ListWebhooks", map[string]any{"spaceId": stoop}).expect(t, "ok")
+	if out := listed.list("outgoing"); len(out) != 1 || out[0].(map[string]any)["mentionUserId"] != helper {
+		t.Errorf("a member's view of the hook = %v", out)
+	}
+
+	// A person names the bot with a token: one delivery, typed
+	// message.mentioned, carrying the message with its token.
+	mention := "<@u:" + helper + ":helper>"
+	site.send(ada, general, "hey "+mention+" what's on tonight?").expect(t, "ok")
+	got := rcv.next(t)
+	verify(t, created.str("secret"), got)
+	if got.headers.Get("Stoop-Event") != "message.mentioned" || got.body["type"] != "message.mentioned" || got.headers.Get("Stoop-Sequence") != "1" {
+		t.Errorf("mention delivery: %v %s", got.headers, got.raw)
+	}
+	if content := got.body["data"].(map[string]any)["content"]; content != "hey "+mention+" what's on tonight?" {
+		t.Errorf("mention delivery content = %v", content)
+	}
+
+	// Everything else reaches the bot some other way, or not at all.
+	site.rpc(casey, "stoop.chat.v1.ChatService/CreateGroup", map[string]any{
+		"spaceId": stoop, "handle": "helpers", "name": "Helpers", "userIds": []string{helper},
+	}).expect(t, "invalid_argument", "can't include bots")
+	for _, quiet := range []struct{ what, token, content string }{
+		{"no mention", ada, "what's on tonight?"},
+		{"the handle as text", ada, "hey @helper what's on tonight?"},
+		{"a token in code", ada, "write `" + mention + "` to ask"},
+		{"@channel", casey, "@channel what's on tonight?"},
+	} {
+		sent := site.send(quiet.token, general, quiet.content).expect(t, "ok")
+		if quiet.what == "@channel" && !slices.Contains(sent.list("message.mentionUserIds"), any(helper)) {
+			t.Errorf("@channel did not reach the bot at all: %s", sent.raw)
+		}
+	}
+	rcv.none(t)
+
+	// A hook that also takes message.created gets the mention once, as
+	// message.created.
+	site.rpc(casey, "stoop.integrations.v1.IntegrationService/UpdateOutgoing", map[string]any{
+		"id": created.str("webhook.id"), "eventTypes": []string{"message.created", "message.mentioned"}, "setEventTypes": true,
+	}).expect(t, "ok")
+	site.send(ada, general, mention+" still there?").expect(t, "ok")
+	if got := rcv.next(t); got.headers.Get("Stoop-Event") != "message.created" {
+		t.Errorf("with both ticked the mention arrived as %s", got.headers.Get("Stoop-Event"))
+	}
+	rcv.none(t)
 }

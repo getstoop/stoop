@@ -144,8 +144,9 @@ part-way takes back the credential, the admin role and a bot it made.
 
 ## Outgoing
 
-An outgoing hook holds a URL, a raw signing secret, a set of event types
-and an optional channel filter. A goroutine and two job kinds that never
+An outgoing hook holds a URL, a raw signing secret, a set of event types,
+an optional channel filter and, for `message.mentioned`, the bot whose
+mentions it watches for. A goroutine and two job kinds that never
 share work:
 
 - **The subscriber** watches the `space:ID` topic of every space with an
@@ -175,12 +176,51 @@ share work:
 | Type | `data` |
 | --- | --- |
 | `message.created`, `message.updated` | `chat.v1.Message` |
+| `message.mentioned` | `chat.v1.Message`: a created message that directly mentions the hook's bot |
 | `message.deleted` | `{channel_id, message_id}` |
 | `member.joined` | `chat.v1.Member` |
 | `member.left` | `{space_id, user_id, reason}` |
 | `channel.created` | `chat.v1.Channel` |
 | `channel.deleted` | `{space_id, channel_id}` |
 | `webhook.test` | `{}`, from the Test button |
+
+A hook takes an event when its types hold the event's type and, if the
+hook has a channel filter and the event a channel, the two match
+(`hookEventType`, read by the subscriber and by the fan-out).
+
+`message.mentioned` is not an event of its own on the bus: it is a
+`message.created` that names the hook's bot, so a receiver that only
+answers when spoken to need not take every message in the space and
+discard most of them. The hook stores the bot
+(`outgoing_webhooks.mention_user_id`, `OutgoingWebhook.mention_user_id`);
+`CreateOutgoing` and `UpdateOutgoing` refuse the type without an active
+bot that is a member of the hook's space, checked when the bot is picked,
+and store no bot on a hook without the type. What counts:
+
+- **A direct mention only**: the message's saved `content` holds a whole
+  `<@u:ID:handle>` token for the bot and the bot is in
+  `mention_user_ids`. Chat saves a token that reaches nobody (in code, a
+  spoiler or a link's words, or for someone who can't read the channel)
+  as its plain handle ([messaging.md](messaging.md#mentions)), so a whole
+  token left in `content` is a mention the message shows. `@channel` and
+  `@here` put the bot in `mention_user_ids` without a token and do not
+  count; a group can't include a bot. The subscriber reads this off the
+  event it already holds (`directMentions`) and puts the people named on
+  the fan-out job's arguments, so matching costs no query.
+- **A message being created**, never an edit that adds the token, and
+  never a [system message](messaging.md#system-messages). The author is
+  not in `mention_user_ids`, so a bot naming itself fires nothing.
+- **Where outgoing hooks already see**: public channels, and the hook's
+  channel filter applies.
+- **One delivery per message per hook.** A hook with both
+  `message.created` and `message.mentioned` gets the message once, typed
+  `message.created`; a hook with `message.mentioned` alone gets it typed
+  `message.mentioned`, in the envelope, `Stoop-Event` and the log, and
+  only when its bot is named. The delivery's id is derived the same way
+  under either type.
+- A bot that later leaves the space or is deactivated stays on the hook:
+  nobody can mention it there, so the trigger no longer fires, and
+  nothing turns the hook off.
 
 A [system message](messaging.md#system-messages) (a row that records
 an event, such as a rename, with `Message.event` set) is not something a

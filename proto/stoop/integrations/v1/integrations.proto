@@ -88,6 +88,9 @@ message CreateOutgoingRequest {
   string url = 4;
   // At least one, from the catalogue.
   repeated string event_types = 5;
+  // Required with message.mentioned in event_types, and ignored without
+  // it: a bot that is a member of the space.
+  string mention_user_id = 6;
 }
 
 message CreateOutgoingResponse {
@@ -118,6 +121,10 @@ message UpdateOutgoingRequest {
   repeated string event_types = 5;
   bool set_event_types = 6;
   optional bool enabled = 7;
+  // The bot message.mentioned watches for, as on create. Left as it is
+  // when absent; stored empty whenever event_types is without
+  // message.mentioned.
+  optional string mention_user_id = 8;
 }
 
 message UpdateOutgoingResponse {

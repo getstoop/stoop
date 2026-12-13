@@ -48,6 +48,12 @@ func (s *Service) CreateOutgoing(ctx context.Context, req *connect.Request[integ
 	if err != nil {
 		return nil, err
 	}
+	var mentionUserID *string
+	if slices.Contains(types, EventMessageMentioned) {
+		if mentionUserID, err = s.mentionBot(ctx, req.Msg.SpaceId, req.Msg.MentionUserId); err != nil {
+			return nil, err
+		}
+	}
 	target, err := s.checkTarget(ctx, req.Msg.Url)
 	if err != nil {
 		return nil, err
@@ -66,7 +72,7 @@ func (s *Service) CreateOutgoing(ctx context.Context, req *connect.Request[integ
 	}
 	row, err := s.q.CreateOutgoingWebhook(ctx, dbgen.CreateOutgoingWebhookParams{
 		ID: rowid.New(), SpaceID: req.Msg.SpaceId, ChannelID: channelID, Url: target, Secret: []byte(secret),
-		EventTypes: types, Name: name, CreatedBy: authctx.UserID(ctx),
+		EventTypes: types, Name: name, CreatedBy: authctx.UserID(ctx), MentionUserID: mentionUserID,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create hook: %w", err)
@@ -104,8 +110,23 @@ func (s *Service) UpdateOutgoing(ctx context.Context, req *connect.Request[integ
 			return nil, err
 		}
 	}
+	// The bot is checked when it is picked, not on every later save: one
+	// that has since left the space stays, and its trigger never fires.
+	mentionUserID := hook.MentionUserID
+	switch {
+	case !slices.Contains(types, EventMessageMentioned):
+		mentionUserID = nil
+	case req.Msg.MentionUserId != nil && (mentionUserID == nil || *mentionUserID != *req.Msg.MentionUserId):
+		if mentionUserID, err = s.mentionBot(ctx, hook.SpaceID, *req.Msg.MentionUserId); err != nil {
+			return nil, err
+		}
+	case mentionUserID == nil:
+		if mentionUserID, err = s.mentionBot(ctx, hook.SpaceID, ""); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.q.UpdateOutgoingWebhook(ctx, dbgen.UpdateOutgoingWebhookParams{
-		ID: hook.ID, Name: name, Url: target, ChannelID: channelID, EventTypes: types,
+		ID: hook.ID, Name: name, Url: target, ChannelID: channelID, EventTypes: types, MentionUserID: mentionUserID,
 	}); err != nil {
 		return nil, fmt.Errorf("update hook: %w", err)
 	}
@@ -295,6 +316,27 @@ func (s *Service) filterChannel(ctx context.Context, spaceID, channelID string) 
 		return nil, apierr.Field(connect.CodeInvalidArgument, "channel_id", errors.New("that channel is in another space"))
 	}
 	return &channelID, nil
+}
+
+// mentionBot validates the bot a message.mentioned hook watches for: an
+// active bot that is a member of the hook's space.
+func (s *Service) mentionBot(ctx context.Context, spaceID, botID string) (*string, error) {
+	if botID == "" {
+		return nil, apierr.Field(connect.CodeInvalidArgument, "mention_user_id", errors.New("choose the bot this webhook watches for"))
+	}
+	bot, err := s.activeBot(ctx, botID,
+		apierr.Field(connect.CodeFailedPrecondition, "mention_user_id", errors.New("that bot is deactivated")))
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return nil, apierr.Field(connect.CodeInvalidArgument, "mention_user_id", errors.New("that isn't a bot"))
+	}
+	if err != nil {
+		return nil, apierr.WithField(err, "mention_user_id")
+	}
+	if err := s.requireBotMember(ctx, bot.ID, spaceID, apierr.Field(connect.CodeFailedPrecondition, "mention_user_id",
+		errors.New("that bot isn't in this space; add it from Server admin → Integrations first"))); err != nil {
+		return nil, err
+	}
+	return &bot.ID, nil
 }
 
 func eventTypes(raw []string) ([]string, error) {

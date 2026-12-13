@@ -25,7 +25,8 @@ const FanOutWebhookEventKind = "fan_out_webhook_event"
 // FanOutWebhookEvent writes a delivery row and queues a deliver_webhook
 // job for every enabled hook in the space that wants the event, all in
 // one transaction: a failure leaves nothing and the job's retry starts
-// over. A hook that already has the event's delivery is skipped, so a
+// over. A hook gets the event once, under the type hookEventType gives
+// it. A hook that already has the event's delivery is skipped, so a
 // fan-out run again after it committed queues nothing twice. With
 // outgoing off nothing is written.
 func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) error {
@@ -42,7 +43,8 @@ func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) erro
 			return fmt.Errorf("list hooks: %w", err)
 		}
 		for _, hook := range hooks {
-			if !hookWants(hook, ev) {
+			eventType, wanted := hookEventType(hook, ev)
+			if !wanted {
 				continue
 			}
 			id := eventDeliveryID(ev, hook.ID)
@@ -53,7 +55,9 @@ func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) erro
 			if done {
 				continue
 			}
-			if err := s.enqueueFor(ctx, tx, id, hook.ID, ev, spaceName, instance); err != nil {
+			sent := ev
+			sent.Type = eventType
+			if err := s.enqueueFor(ctx, tx, id, hook.ID, sent, spaceName, instance); err != nil {
 				return fmt.Errorf("hook %s: %w", hook.ID, err)
 			}
 		}

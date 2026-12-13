@@ -252,7 +252,10 @@ type CreateOutgoingRequest struct {
 	Name      string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	Url       string `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
 	// At least one, from the catalogue.
-	EventTypes    []string `protobuf:"bytes,5,rep,name=event_types,json=eventTypes,proto3" json:"event_types,omitempty"`
+	EventTypes []string `protobuf:"bytes,5,rep,name=event_types,json=eventTypes,proto3" json:"event_types,omitempty"`
+	// Required with message.mentioned in event_types, and ignored without
+	// it: a bot that is a member of the space.
+	MentionUserId string `protobuf:"bytes,6,opt,name=mention_user_id,json=mentionUserId,proto3" json:"mention_user_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -320,6 +323,13 @@ func (x *CreateOutgoingRequest) GetEventTypes() []string {
 		return x.EventTypes
 	}
 	return nil
+}
+
+func (x *CreateOutgoingRequest) GetMentionUserId() string {
+	if x != nil {
+		return x.MentionUserId
+	}
+	return ""
 }
 
 type CreateOutgoingResponse struct {
@@ -499,6 +509,10 @@ type UpdateOutgoingRequest struct {
 	EventTypes    []string `protobuf:"bytes,5,rep,name=event_types,json=eventTypes,proto3" json:"event_types,omitempty"`
 	SetEventTypes bool     `protobuf:"varint,6,opt,name=set_event_types,json=setEventTypes,proto3" json:"set_event_types,omitempty"`
 	Enabled       *bool    `protobuf:"varint,7,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	// The bot message.mentioned watches for, as on create. Left as it is
+	// when absent; stored empty whenever event_types is without
+	// message.mentioned.
+	MentionUserId *string `protobuf:"bytes,8,opt,name=mention_user_id,json=mentionUserId,proto3,oneof" json:"mention_user_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -580,6 +594,13 @@ func (x *UpdateOutgoingRequest) GetEnabled() bool {
 		return *x.Enabled
 	}
 	return false
+}
+
+func (x *UpdateOutgoingRequest) GetMentionUserId() string {
+	if x != nil && x.MentionUserId != nil {
+		return *x.MentionUserId
+	}
+	return ""
 }
 
 type UpdateOutgoingResponse struct {
@@ -1862,7 +1883,7 @@ const file_stoop_integrations_v1_integrations_proto_rawDesc = "" +
 	"\x15notify_entire_channel\x18\x04 \x01(\bR\x13notifyEntireChannel\"l\n" +
 	"\x16CreateIncomingResponse\x12@\n" +
 	"\awebhook\x18\x01 \x01(\v2&.stoop.integrations.v1.IncomingWebhookR\awebhook\x12\x10\n" +
-	"\x03url\x18\x02 \x01(\tR\x03url\"\x98\x01\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\"\xc0\x01\n" +
 	"\x15CreateOutgoingRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1d\n" +
 	"\n" +
@@ -1870,7 +1891,8 @@ const file_stoop_integrations_v1_integrations_proto_rawDesc = "" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x10\n" +
 	"\x03url\x18\x04 \x01(\tR\x03url\x12\x1f\n" +
 	"\vevent_types\x18\x05 \x03(\tR\n" +
-	"eventTypes\"r\n" +
+	"eventTypes\x12&\n" +
+	"\x0fmention_user_id\x18\x06 \x01(\tR\rmentionUserId\"r\n" +
 	"\x16CreateOutgoingResponse\x12@\n" +
 	"\awebhook\x18\x01 \x01(\v2&.stoop.integrations.v1.OutgoingWebhookR\awebhook\x12\x16\n" +
 	"\x06secret\x18\x02 \x01(\tR\x06secret\"\xc7\x01\n" +
@@ -1884,7 +1906,7 @@ const file_stoop_integrations_v1_integrations_proto_rawDesc = "" +
 	"\n" +
 	"\b_enabled\"Z\n" +
 	"\x16UpdateIncomingResponse\x12@\n" +
-	"\awebhook\x18\x01 \x01(\v2&.stoop.integrations.v1.IncomingWebhookR\awebhook\"\x8f\x02\n" +
+	"\awebhook\x18\x01 \x01(\v2&.stoop.integrations.v1.IncomingWebhookR\awebhook\"\xd0\x02\n" +
 	"\x15UpdateOutgoingRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x15\n" +
@@ -1894,12 +1916,14 @@ const file_stoop_integrations_v1_integrations_proto_rawDesc = "" +
 	"\vevent_types\x18\x05 \x03(\tR\n" +
 	"eventTypes\x12&\n" +
 	"\x0fset_event_types\x18\x06 \x01(\bR\rsetEventTypes\x12\x1d\n" +
-	"\aenabled\x18\a \x01(\bH\x03R\aenabled\x88\x01\x01B\a\n" +
+	"\aenabled\x18\a \x01(\bH\x03R\aenabled\x88\x01\x01\x12+\n" +
+	"\x0fmention_user_id\x18\b \x01(\tH\x04R\rmentionUserId\x88\x01\x01B\a\n" +
 	"\x05_nameB\x06\n" +
 	"\x04_urlB\r\n" +
 	"\v_channel_idB\n" +
 	"\n" +
-	"\b_enabled\"Z\n" +
+	"\b_enabledB\x12\n" +
+	"\x10_mention_user_id\"Z\n" +
 	"\x16UpdateOutgoingResponse\x12@\n" +
 	"\awebhook\x18\x01 \x01(\v2&.stoop.integrations.v1.OutgoingWebhookR\awebhook\"&\n" +
 	"\x14DeleteWebhookRequest\x12\x0e\n" +
