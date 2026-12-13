@@ -1,4 +1,4 @@
-.PHONY: dev storybook dev-git-check dev-port-check dev-services dev-services-stop dev-reset dev-flood generate build build-web denoise-model denoise-model-check notices notices-check brand lint test e2e migrate-new docker clean mobile-prebuild mobile-ios mobile-ios-provision mobile-android mobile-typecheck mobile-theme mobile-metro mobile-ios-release mobile-android-release mobile-sim mobile-e2e
+.PHONY: dev storybook dev-git-check dev-port-check dev-services dev-services-stop dev-reset dev-flood generate build build-mcp build-web denoise-model denoise-model-check notices notices-check brand lint test e2e migrate-new docker clean mobile-prebuild mobile-ios mobile-ios-provision mobile-android mobile-typecheck mobile-theme mobile-metro mobile-ios-release mobile-android-release mobile-sim mobile-e2e
 
 BINARY := bin/stoop
 # The Go hot-reloader, by path: Homebrew ships an unrelated `air` (the R
@@ -92,6 +92,11 @@ build-web:
 ## build: produce the single self-contained server binary
 build: build-web
 	CGO_ENABLED=0 go build -trimpath -o $(BINARY) ./cmd/stoop
+
+## build-mcp: build stoop-mcp, the MCP program that calls a Stoop server's
+## API with a token (docs/architecture/mcp.md). Not part of a release yet.
+build-mcp:
+	CGO_ENABLED=0 go build -trimpath -o bin/stoop-mcp ./cmd/stoop-mcp
 
 ## denoise-model: build the noise-removal model's files (WebAssembly binary,
 ## its glue, the weights, upstream's licences, the notices for the crates in

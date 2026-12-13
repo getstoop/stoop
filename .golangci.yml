@@ -194,6 +194,20 @@ linters:
               desc: modules must not import each other (use ports via internal/app)
             - pkg: github.com/getstoop/stoop/internal/jobs
               desc: modules reach the job queue through their own port (wired in internal/app)
+        # stoop-mcp is a client of the API: generated code and the MCP SDK,
+        # never a server module. See docs/architecture/mcp.md.
+        mcp-tools:
+          files: ["**/internal/mcptools/**", "**/cmd/stoop-mcp/**"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - connectrpc.com/connect
+            - google.golang.org/protobuf
+            - github.com/modelcontextprotocol/go-sdk
+            - github.com/getstoop/stoop/gen
+            - github.com/getstoop/stoop/internal/mcptools
+            - github.com/getstoop/stoop/internal/buildinfo
+            - github.com/getstoop/stoop/internal/accesswire
         events-package:
           files: ["**/internal/events/**"]
           deny:

@@ -59,6 +59,10 @@ an account may have and pruned when one ends
 `internal/app` is neither. It is the composition root, and it is allowed to
 know everything.
 
+`cmd/stoop-mcp` and `internal/mcptools` are not part of the server at
+all: they make up the MCP program, which reaches the server
+only through its Connect API with a token ([mcp.md](mcp.md)).
+
 ## Rule 1 — modules never import each other
 
 `internal/chat` must not import `internal/auth`, and so on for every pair.
@@ -84,6 +88,14 @@ Two extra deny entries encode boundaries that are not module-to-module:
 - **`internal/blob` may not import `internal/dbgen`.** The blob store is
   bytes by key; the metadata that gives those bytes meaning belongs to the
   files module.
+
+One rule is an allow list rather than a deny list: **`mcp-tools`**, for
+`internal/mcptools` and `cmd/stoop-mcp`, admits the standard library,
+Connect, protobuf, the MCP SDK, `gen/`, itself, and two small helpers
+that touch no database or module (`internal/buildinfo`,
+`internal/accesswire`), so no
+server module can creep into a program that is only a client
+([mcp.md](mcp.md#the-package-split)).
 
 ## Rule 2 — cross-module needs are consumer-owned ports
 
