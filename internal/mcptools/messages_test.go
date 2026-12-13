@@ -17,7 +17,7 @@ import (
 )
 
 var (
-	msgAda = &chatv1.MessageAuthor{Id: "u1", Username: "ada", DisplayName: "Ada Lovelace", Kind: accessv1.IdentityKind_IDENTITY_KIND_PERSON}
+	msgAda = &chatv1.MessageAuthor{Id: "u1", Username: "ada", DisplayName: "Ada Quill", Kind: accessv1.IdentityKind_IDENTITY_KIND_PERSON}
 	msgBob = &chatv1.MessageAuthor{Id: "u2", Username: "bob", DisplayName: "Bob", Kind: accessv1.IdentityKind_IDENTITY_KIND_PERSON}
 	msgBot = &chatv1.MessageAuthor{Id: "u3", Username: "helper", DisplayName: "Helper", Kind: accessv1.IdentityKind_IDENTITY_KIND_BOT}
 )
@@ -87,7 +87,7 @@ func TestReadChannel(t *testing.T) {
 	}}}, Options{})
 
 	wantText(t, tools.call(t, "read_channel", map[string]any{"channel_id": "c1", "limit": 5}), `5 messages, oldest first.
-- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · edited · pinned · replies: 3 · reactions: 👍 2, 🎉 1
+- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · edited · pinned · replies: 3 · reactions: 👍 2, 🎉 1
   Plan for Saturday:
 
   - bring chairs
@@ -113,7 +113,7 @@ func TestReadChannelLastPage(t *testing.T) {
 	}}}, Options{})
 
 	wantText(t, tools.call(t, "read_channel", map[string]any{"channel_id": "dm1", "before_id": "m2"}), `1 message, oldest first.
-- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z
+- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z
   hi
 No older messages.`)
 	if got := <-requests; got.GetBeforeId() != "m2" || got.GetLimit() != 0 {
@@ -156,12 +156,12 @@ func TestReadThread(t *testing.T) {
 	chat.requests = make(chan *chatv1.ListMessagesRequest, 4)
 	tools := startHarness(t, fakes{Chat: chat}, Options{})
 	wantText(t, tools.call(t, "read_thread", map[string]any{"channel_id": "c1", "thread_id": "m1", "limit": 2}), `First message:
-- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · replies: 3
+- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · replies: 3
   Who has a ladder?
 2 replies, oldest first.
 - Bob (@bob) · id: r2 · 2026-12-01T10:06:00Z
   I do
-- Ada Lovelace (@ada) · id: r3 · 2026-12-01T10:07:00Z · reactions: ❤️ 1
+- Ada Quill (@ada) · id: r3 · 2026-12-01T10:07:00Z · reactions: ❤️ 1
   Thanks!
 Older replies: call read_thread again with the same input and before_id "r2".`)
 

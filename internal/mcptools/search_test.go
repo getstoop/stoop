@@ -44,7 +44,7 @@ func TestSearchMessages(t *testing.T) {
 	wantText(t, tools.call(t, "search_messages", map[string]any{"space_id": "s1", "query": "ladder in:#general", "limit": 2}), `2 matches, newest first.
 - Bob (@bob) · id: m9 · 2026-12-01T10:09:00Z · channel: c2 · in thread: m1
   the ladder is in the shed
-- Ada Lovelace (@ada) · id: m4 · 2026-12-01T10:04:00Z · replies: 2 · channel: c1
+- Ada Quill (@ada) · id: m4 · 2026-12-01T10:04:00Z · replies: 2 · channel: c1
   Who has a ladder?
 Older matches: call search_messages again with the same input and before_id "m4".`)
 	if got := <-requests; got.GetQuery() != "ladder in:#general" || got.GetLimit() != 2 || got.GetBeforeId() != "" {

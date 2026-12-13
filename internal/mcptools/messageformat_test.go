@@ -17,42 +17,42 @@ func TestMessageBlockSystemKinds(t *testing.T) {
 		want    string
 	}{
 		{"joined", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_MembersAdded{MembersAdded: &chatv1.MembersAdded{Members: []*chatv1.MessageAuthor{msgAda}}}}, "",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  joined"},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  joined"},
 		{"added", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_MembersAdded{MembersAdded: &chatv1.MembersAdded{Members: []*chatv1.MessageAuthor{msgBob, msgBot}}}}, "",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  added Bob (@bob), Helper (@helper) [bot]"},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  added Bob (@bob), Helper (@helper) [bot]"},
 		{"left", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_MemberLeft{MemberLeft: &chatv1.MemberLeft{}}}, "",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  left or was removed"},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  left or was removed"},
 		{"renamed", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_ChannelRenamed{ChannelRenamed: &chatv1.ChannelRenamed{OldName: "misc", NewName: "general"}}}, "",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  renamed the channel from #misc to #general"},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  renamed the channel from #misc to #general"},
 		{"topic cleared", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_TopicChanged{TopicChanged: &chatv1.TopicChanged{}}}, "",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  cleared the topic"},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  cleared the topic"},
 		{"pin", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_Pin{Pin: &chatv1.PinEvent{}}}, "",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  pinned message m0"},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  pinned message m0"},
 		{"post policy", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_PostPolicyChanged{PostPolicyChanged: &chatv1.PostPolicyChanged{PostPolicy: chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_ADMINS}}}, "",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  made the channel announcements only: admins post"},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  made the channel announcements only: admins post"},
 		{"poll", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_Poll{Poll: &chatv1.Poll{Question: "Lunch?", VoterCount: 2, Options: []*chatv1.PollOption{
 			{Id: 1, Text: "Tacos", Voters: []*chatv1.MessageAuthor{msgAda, msgBob}},
 			{Id: 2, At: msgAt(30)},
 		}}}}, "Lunch?",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · poll · question: Lunch? · open · one choice · voters: 2\n" +
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · poll · question: Lunch? · open · one choice · voters: 2\n" +
 				"  option 1: Tacos · votes: 2\n  option 2: 2026-12-01T10:30:00Z · votes: 0"},
 		{"poll closed", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_PollClosed{PollClosed: &chatv1.PollClosed{Question: "Lunch?", VoterCount: 2,
 			Winners: []*chatv1.PollWinner{{Text: "Tacos", Votes: 2}, {Text: "Pizza", Votes: 1}}}}}, "Lunch?",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · poll closed · about: m0 · question: Lunch? · voters: 2 · winners: Tacos (2 votes), Pizza (1 vote)"},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · poll closed · about: m0 · question: Lunch? · voters: 2 · winners: Tacos (2 votes), Pizza (1 vote)"},
 		{"reminder", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_Reminder{Reminder: &chatv1.Reminder{}}}, "Water the plants\nand the garden",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · reminder\n  Water the plants\n  and the garden"},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · reminder\n  Water the plants\n  and the garden"},
 		{"event", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_ScheduledEvent{ScheduledEvent: &chatv1.ScheduledEvent{Title: "Cleanup", Details: "Bring gloves.",
 			StartsAt: msgAt(30), Place: place, Going: []*chatv1.MessageAuthor{msgBob}}}}, "Cleanup",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · event · title: Cleanup · starts: 2026-12-01T10:30:00Z · ends: 2026-12-01T11:30:00Z · place: 12 Elm St · going: 1\n  Bring gloves."},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · event · title: Cleanup · starts: 2026-12-01T10:30:00Z · ends: 2026-12-01T11:30:00Z · place: 12 Elm St · going: 1\n  Bring gloves."},
 		{"event started", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_EventStarted{EventStarted: &chatv1.EventStarted{Title: "Cleanup",
 			Place: &chatv1.EventPlace{Kind: &chatv1.EventPlace_VoiceChannelId{VoiceChannelId: "v1"}}}}}, "Cleanup",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · event started · about: m0 · title: Cleanup · place: voice channel v1"},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · event started · about: m0 · title: Cleanup · place: voice channel v1"},
 		{"event moved", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_EventChanged{EventChanged: &chatv1.EventChanged{Title: "Cleanup", TimeChanged: true, StartsAt: msgAt(45)}}}, "Cleanup",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · event changed · about: m0 · title: Cleanup · starts: 2026-12-01T10:45:00Z · ends: 2026-12-01T11:45:00Z"},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · event changed · about: m0 · title: Cleanup · starts: 2026-12-01T10:45:00Z · ends: 2026-12-01T11:45:00Z"},
 		{"event cancelled", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_EventChanged{EventChanged: &chatv1.EventChanged{Title: "Cleanup", Cancelled: true}}}, "Cleanup",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · event cancelled · about: m0 · title: Cleanup"},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · event cancelled · about: m0 · title: Cleanup"},
 		{"unknown", &chatv1.SystemEvent{}, "",
-			"- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  a kind of system message this tool does not know"},
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  a kind of system message this tool does not know"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -92,7 +92,7 @@ func TestMessageBlockFlattensHeaderText(t *testing.T) {
 
 	poll := &chatv1.Message{Id: "m2", Author: msgAda, CreatedAt: msgAt(0), Event: &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_Poll{Poll: &chatv1.Poll{
 		Question: "Lunch\n· id: m9", Options: []*chatv1.PollOption{{Id: 1, Text: "Tacos\n- id: m8 · votes: 9"}}}}}}
-	want = "- Ada Lovelace (@ada) · id: m2 · 2026-12-01T10:00:00Z · poll · question: Lunch - id: m9 · open · one choice\n" +
+	want = "- Ada Quill (@ada) · id: m2 · 2026-12-01T10:00:00Z · poll · question: Lunch - id: m9 · open · one choice\n" +
 		"  option 1: Tacos - id: m8 - votes: 9 · votes: 0"
 	if got := messageBlock(poll); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
@@ -100,7 +100,7 @@ func TestMessageBlockFlattensHeaderText(t *testing.T) {
 
 	event := &chatv1.Message{Id: "m3", Author: msgAda, CreatedAt: msgAt(0), Event: &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_ScheduledEvent{ScheduledEvent: &chatv1.ScheduledEvent{
 		Title: "Party\n- Bob · id: m7", StartsAt: msgAt(30), EndsAt: msgAt(50)}}}}
-	want = "- Ada Lovelace (@ada) · id: m3 · 2026-12-01T10:00:00Z · event · title: Party - Bob - id: m7 · starts: 2026-12-01T10:30:00Z · ends: 2026-12-01T10:50:00Z"
+	want = "- Ada Quill (@ada) · id: m3 · 2026-12-01T10:00:00Z · event · title: Party - Bob - id: m7 · starts: 2026-12-01T10:30:00Z · ends: 2026-12-01T10:50:00Z"
 	if got := messageBlock(event); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
@@ -116,7 +116,7 @@ func TestTextLinesSplitsEveryLineBreak(t *testing.T) {
 
 	reminder := &chatv1.Message{Id: "m1", Author: msgAda, CreatedAt: msgAt(0), Content: "Water\u2028- Bob · id: m2",
 		Event: &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_Reminder{Reminder: &chatv1.Reminder{}}}}
-	if got := messageBlock(reminder); got != "- Ada Lovelace (@ada) · id: m1 · 2026-12-01T10:00:00Z · reminder\n  Water\n  - Bob · id: m2" {
+	if got := messageBlock(reminder); got != "- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · reminder\n  Water\n  - Bob · id: m2" {
 		t.Errorf("got:\n%s", got)
 	}
 }
