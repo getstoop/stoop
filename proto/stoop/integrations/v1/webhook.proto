@@ -48,6 +48,9 @@ message OutgoingWebhook {
   // The Stoop-Sequence counter as of now.
   int64 sequence = 11;
   string space_name = 12;
+  // The bot whose direct mention fires message.mentioned. Empty unless
+  // event_types holds it.
+  string mention_user_id = 13;
 }
 
 // Delivery is one queued or finished attempt series for an outgoing hook.

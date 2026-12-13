@@ -54,6 +54,33 @@
   border: none;
 }
 
+/* The mention trigger: its tick, then the bot picker, across the grid. */
+.integration-form .mention-event {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.integration-form .mention-event .toggle-row {
+  align-items: center;
+}
+
+.integration-form .mention-event .toggle-row input[type="checkbox"] {
+  margin: 0;
+}
+
+/* Outside a <Field>, so it takes the dialog's control size from here. */
+.integration-form .mention-event .select {
+  font-size: var(--text-ui);
+}
+
+.integration-form .mention-event .field-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .integration-form .toggle-row .hint {
   display: block;
 }

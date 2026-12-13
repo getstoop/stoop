@@ -110,6 +110,7 @@ export function IntegrationsSection({ space }: { space: Space }) {
         )}
         <OutgoingTable
           hooks={hooks?.outgoing}
+          members={members}
           channelLabel={channelLabel}
           manage={manage}
           onEdit={(existing) => setOutgoing({ existing })}

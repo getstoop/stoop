@@ -2,6 +2,7 @@ package integrations
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -254,5 +255,136 @@ func TestFanOutWithOutgoingOffWritesNothing(t *testing.T) {
 	f.fanOut(t)
 	if f.jobs.pending() != 0 || f.countRows(t, `SELECT count(*) FROM webhook_deliveries`) != 0 {
 		t.Error("a fan-out with outgoing off queued a delivery")
+	}
+}
+
+// A message that mentions the bot is one delivery to each hook: typed
+// message.created for a hook that takes every message, the mention
+// trigger ticked or not, and message.mentioned for a hook that takes
+// only mentions. A message without the mention skips the mention-only
+// hook.
+func TestMentionedMessageIsOneDeliveryPerHook(t *testing.T) {
+	fixture, endpoint := outgoingFixture(t)
+	bot := fixture.spaceBot(t, "helper")
+	both := fixture.mentionHook(t, endpoint.srv.URL+"/both", []string{EventMessageCreated, EventMessageMentioned}, "", bot.ID)
+	mentionOnly := fixture.mentionHook(t, endpoint.srv.URL+"/mention", []string{EventMessageMentioned}, "", bot.ID)
+	every, _ := fixture.createOutgoing(t, endpoint.srv.URL+"/every", []string{EventMessageCreated}, "")
+
+	mention := message(fixture.channel, fixture.space, "hey "+personMention(bot.ID))
+	mention.GetMessageCreated().MentionUserIds = []string{bot.ID}
+	out, ok := fixture.svc.translate(context.Background(), mention)
+	if !ok || out.Type != EventMessageCreated {
+		t.Fatalf("the mention was translated as %v %+v", ok, out)
+	}
+	fixture.enqueue(t, out)
+	// The fan-out run again finds each hook's delivery and adds none.
+	if err := fixture.svc.FanOutWebhookEvent(context.Background(), out); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{both.Id: EventMessageCreated, mentionOnly.Id: EventMessageMentioned, every.Id: EventMessageCreated}
+	if fixture.jobs.pending() != len(want) {
+		t.Fatalf("%d deliveries queued, want one per hook", fixture.jobs.pending())
+	}
+	for fixture.jobs.pending() > 0 {
+		job := fixture.jobs.pop(t)
+		if job.args.Event != want[job.args.HookID] {
+			t.Errorf("hook %s: delivered as %q, want %q", job.args.HookID, job.args.Event, want[job.args.HookID])
+		}
+		var body struct {
+			Type string `json:"type"`
+			Data struct {
+				Content string `json:"content"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(job.args.Body, &body); err != nil {
+			t.Fatal(err)
+		}
+		if body.Type != job.args.Event || body.Data.Content != "hey "+personMention(bot.ID) {
+			t.Errorf("hook %s: body type %q, content %q", job.args.HookID, body.Type, body.Data.Content)
+		}
+	}
+	for hookID, eventType := range want {
+		if logged := fixture.listDeliveries(t, hookID); len(logged) != 1 || logged[0].EventType != eventType {
+			t.Errorf("hook %s logged %+v, want one %s", hookID, logged, eventType)
+		}
+	}
+
+	fixture.enqueueMessage(t, "nobody named")
+	for fixture.jobs.pending() > 0 {
+		if job := fixture.jobs.pop(t); job.args.HookID == mentionOnly.Id {
+			t.Errorf("the mention-only hook got a message without a mention as %s", job.args.Event)
+		}
+	}
+}
+
+// A deactivated bot is still a member of its spaces, so a message can
+// still mention it; its hook's mention trigger delivers nothing, while
+// message.created goes out as ever. A failed read of the bot fails the
+// fan-out, and its retry delivers.
+func TestDeactivatedBotsMentionTriggerDoesNotFire(t *testing.T) {
+	fixture, endpoint := outgoingFixture(t)
+	bot := fixture.spaceBot(t, "helper")
+	fixture.mentionHook(t, endpoint.srv.URL+"/mention", []string{EventMessageMentioned}, "", bot.ID)
+	mentioned := func() OutgoingEvent {
+		mention := message(fixture.channel, fixture.space, "hey "+personMention(bot.ID))
+		mention.GetMessageCreated().MentionUserIds = []string{bot.ID}
+		out, ok := fixture.svc.translate(context.Background(), mention)
+		if !ok {
+			t.Fatal("message not translated")
+		}
+		return out
+	}
+	// Queued while the bot was active, fanned out after it was not.
+	if err := fixture.svc.enqueue(context.Background(), mentioned()); err != nil {
+		t.Fatal(err)
+	}
+	// The bot is read before the fan-out's transaction opens: a read made
+	// inside it would need a second connection while the first is held,
+	// which a pool of two can't give two fan-outs at once.
+	fixture.bots.onGet = func() {
+		if held := fixture.pool.Stat().AcquiredConns(); held != 0 {
+			t.Errorf("the bot was read with %d connections held", held)
+		}
+	}
+	// The bot's state can't be read: the fan-out fails whole, and run
+	// again with the bot readable and active it delivers.
+	unreadable := errors.New("auth is down")
+	fixture.bots.failGet = unreadable
+	fanOuts := fixture.jobs.takeFanOuts()
+	if len(fanOuts) != 1 {
+		t.Fatalf("%d fan-outs queued", len(fanOuts))
+	}
+	if err := fixture.svc.FanOutWebhookEvent(context.Background(), fanOuts[0].event); !errors.Is(err, unreadable) {
+		t.Fatalf("fan-out with the bot unreadable: %v", err)
+	}
+	if pending := fixture.jobs.pending(); pending != 0 {
+		t.Fatalf("%d deliveries queued by the failed fan-out", pending)
+	}
+	fixture.bots.failGet = nil
+	if err := fixture.svc.FanOutWebhookEvent(context.Background(), fanOuts[0].event); err != nil {
+		t.Fatal(err)
+	}
+	if job := fixture.jobs.pop(t); job.args.Event != EventMessageMentioned || fixture.jobs.pending() != 0 {
+		t.Fatalf("the retry delivered %s with %d more queued", job.args.Event, fixture.jobs.pending())
+	}
+
+	if err := fixture.bots.DeactivateBot(context.Background(), bot.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.svc.enqueue(context.Background(), mentioned()); err != nil {
+		t.Fatal(err)
+	}
+	fixture.fanOut(t)
+	if pending := fixture.jobs.pending(); pending != 0 {
+		t.Errorf("%d deliveries queued for a deactivated bot's mention", pending)
+	}
+
+	every := fixture.mentionHook(t, endpoint.srv.URL+"/every", []string{EventMessageCreated}, "", "")
+	fixture.enqueue(t, mentioned())
+	if fixture.jobs.pending() != 1 {
+		t.Fatalf("%d deliveries queued, want message.created alone", fixture.jobs.pending())
+	}
+	if job := fixture.jobs.pop(t); job.args.HookID != every.Id || job.args.Event != EventMessageCreated {
+		t.Errorf("delivered %s to hook %s", job.args.Event, job.args.HookID)
 	}
 }

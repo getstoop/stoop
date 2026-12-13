@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
@@ -25,7 +26,9 @@ const FanOutWebhookEventKind = "fan_out_webhook_event"
 // FanOutWebhookEvent writes a delivery row and queues a deliver_webhook
 // job for every enabled hook in the space that wants the event, all in
 // one transaction: a failure leaves nothing and the job's retry starts
-// over. A hook that already has the event's delivery is skipped, so a
+// over. A hook gets the event once, under the type hookEventType gives
+// it; one that would get it as message.mentioned is skipped when its bot
+// is deactivated. A hook that already has the event's delivery is skipped, so a
 // fan-out run again after it committed queues nothing twice. With
 // outgoing off nothing is written.
 func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) error {
@@ -36,14 +39,30 @@ func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) erro
 		return err
 	}
 	spaceName, instance := s.envelopeNames(ctx, ev.SpaceID)
+	activeBots, err := s.mentionBotsActive(ctx, ev)
+	if err != nil {
+		return err
+	}
 	return db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		hooks, err := s.q.WithTx(tx).ListEnabledOutgoingWebhooksBySpace(ctx, ev.SpaceID)
 		if err != nil {
 			return fmt.Errorf("list hooks: %w", err)
 		}
 		for _, hook := range hooks {
-			if !hookWants(hook, ev) {
+			eventType, wanted := hookEventType(hook, ev)
+			if !wanted {
 				continue
+			}
+			if eventType == EventMessageMentioned {
+				active, known := activeBots[*hook.MentionUserID]
+				if !known {
+					// The hook took this bot after the read above; the
+					// retry reads it.
+					return fmt.Errorf("hook %s: its mention bot changed during the fan-out", hook.ID)
+				}
+				if !active {
+					continue
+				}
 			}
 			id := eventDeliveryID(ev, hook.ID)
 			done, err := s.deliveryExists(ctx, tx, id)
@@ -53,12 +72,63 @@ func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) erro
 			if done {
 				continue
 			}
-			if err := s.enqueueFor(ctx, tx, id, hook.ID, ev, spaceName, instance); err != nil {
+			sent := ev
+			sent.Type = eventType
+			if err := s.enqueueFor(ctx, tx, id, hook.ID, sent, spaceName, instance); err != nil {
 				return fmt.Errorf("hook %s: %w", hook.ID, err)
 			}
 		}
 		return nil
 	})
+}
+
+// mentionBotsActive is, for each bot a hook would get the event as
+// message.mentioned for, whether it is still active. It runs before the
+// fan-out's transaction, so the port's read never waits for a second
+// connection while the transaction holds one, and only for an event
+// with direct mentions: any other costs nothing here.
+func (s *Service) mentionBotsActive(ctx context.Context, ev OutgoingEvent) (map[string]bool, error) {
+	if len(ev.DirectMentions) == 0 {
+		return nil, nil
+	}
+	hooks, err := s.q.ListEnabledOutgoingWebhooksBySpace(ctx, ev.SpaceID)
+	if err != nil {
+		return nil, fmt.Errorf("list hooks: %w", err)
+	}
+	active := map[string]bool{}
+	for _, hook := range hooks {
+		if eventType, _ := hookEventType(hook, ev); eventType != EventMessageMentioned {
+			continue
+		}
+		botID := *hook.MentionUserID
+		if _, known := active[botID]; known {
+			continue
+		}
+		if active[botID], err = s.mentionBotActive(ctx, botID); err != nil {
+			return nil, fmt.Errorf("hook %s: %w", hook.ID, err)
+		}
+	}
+	return active, nil
+}
+
+// mentionBotActive is whether a mention trigger's bot is still active. A
+// deactivated bot keeps its memberships, so chat still records a mention
+// of it, and the trigger must not fire. Asked of auth through the port,
+// and only by the fan-out: the subscriber does not read it, so after a
+// deactivation it may queue a fan-out that delivers nothing. A failed
+// read fails the fan-out, which is retried.
+func (s *Service) mentionBotActive(ctx context.Context, botID string) (bool, error) {
+	if s.bots == nil {
+		return false, errors.New("integrations are not wired")
+	}
+	bot, err := s.bots.GetBot(ctx, botID)
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read mention bot: %w", err)
+	}
+	return bot.DeactivatedAt == nil, nil
 }
 
 // eventDeliveryID is the event's delivery to the hook, derived from both

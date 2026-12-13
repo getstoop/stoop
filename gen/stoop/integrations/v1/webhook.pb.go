@@ -182,8 +182,11 @@ type OutgoingWebhook struct {
 	DisabledReason string                 `protobuf:"bytes,9,opt,name=disabled_reason,json=disabledReason,proto3" json:"disabled_reason,omitempty"`
 	CreatedAt      *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// The Stoop-Sequence counter as of now.
-	Sequence      int64  `protobuf:"varint,11,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	SpaceName     string `protobuf:"bytes,12,opt,name=space_name,json=spaceName,proto3" json:"space_name,omitempty"`
+	Sequence  int64  `protobuf:"varint,11,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	SpaceName string `protobuf:"bytes,12,opt,name=space_name,json=spaceName,proto3" json:"space_name,omitempty"`
+	// The bot whose direct mention fires message.mentioned. Empty unless
+	// event_types holds it.
+	MentionUserId string `protobuf:"bytes,13,opt,name=mention_user_id,json=mentionUserId,proto3" json:"mention_user_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -298,6 +301,13 @@ func (x *OutgoingWebhook) GetSequence() int64 {
 func (x *OutgoingWebhook) GetSpaceName() string {
 	if x != nil {
 		return x.SpaceName
+	}
+	return ""
+}
+
+func (x *OutgoingWebhook) GetMentionUserId() string {
+	if x != nil {
+		return x.MentionUserId
 	}
 	return ""
 }
@@ -435,7 +445,7 @@ const file_stoop_integrations_v1_webhook_proto_rawDesc = "" +
 	"\flast_used_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"lastUsedAt\x12\x1d\n" +
 	"\n" +
-	"space_name\x18\f \x01(\tR\tspaceName\"\xef\x02\n" +
+	"space_name\x18\f \x01(\tR\tspaceName\"\x97\x03\n" +
 	"\x0fOutgoingWebhook\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x1d\n" +
@@ -453,7 +463,8 @@ const file_stoop_integrations_v1_webhook_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1a\n" +
 	"\bsequence\x18\v \x01(\x03R\bsequence\x12\x1d\n" +
 	"\n" +
-	"space_name\x18\f \x01(\tR\tspaceName\"\xea\x02\n" +
+	"space_name\x18\f \x01(\tR\tspaceName\x12&\n" +
+	"\x0fmention_user_id\x18\r \x01(\tR\rmentionUserId\"\xea\x02\n" +
 	"\bDelivery\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +

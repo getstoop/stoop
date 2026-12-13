@@ -29,6 +29,15 @@ mine = hmac.new(secret, f"{t}.".encode() + body, hashlib.sha256).hexdigest()
 assert hmac.compare_digest(mine, v1) and time.time() - int(t) < 300
 ```
 
+**To have a bot answer when it is mentioned**, tick *A message mentions*
+and pick the bot, which must already be in the space. Your endpoint then
+gets a `message.mentioned` event only for a new message that @mentions
+that bot by name, with the message as its `data`; `@channel` and `@here`
+do not count, and nor does an edit. Reply with the bot's own token
+(`SendMessage`) or an incoming webhook that posts as the same bot. If you
+also tick *A message is posted*, every message arrives once as
+`message.created`, the ones that mention the bot included.
+
 Deliveries retry four times over two and a half minutes and then stop;
 the page shows each hook's log and lets you send a failed one again.
 `Stoop-Sequence` counts up per hook, so a receiver can tell when it

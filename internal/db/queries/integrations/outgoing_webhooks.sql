@@ -2,8 +2,8 @@
 -- Only internal/integrations may use these queries.
 
 -- name: CreateOutgoingWebhook :one
-INSERT INTO outgoing_webhooks (id, space_id, channel_id, url, secret, event_types, name, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO outgoing_webhooks (id, space_id, channel_id, url, secret, event_types, name, created_by, mention_user_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING *;
 
 -- name: GetOutgoingWebhook :one
@@ -34,7 +34,7 @@ SELECT count(*) FROM outgoing_webhooks WHERE space_id = $1;
 
 -- name: UpdateOutgoingWebhook :exec
 UPDATE outgoing_webhooks
-SET name = $2, url = $3, channel_id = $4, event_types = $5
+SET name = $2, url = $3, channel_id = $4, event_types = $5, mention_user_id = $6
 WHERE id = $1;
 
 -- name: SetOutgoingWebhookSecret :exec

@@ -28,6 +28,7 @@ import (
 	integrationsv1 "github.com/getstoop/stoop/gen/stoop/integrations/v1"
 	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
 	"github.com/getstoop/stoop/internal/apierr/apierrtest"
+	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/dbgen"
 	"github.com/getstoop/stoop/internal/events"
 	"github.com/getstoop/stoop/internal/rowid"
@@ -1026,5 +1027,76 @@ func TestOutgoingLogsARefusedReply(t *testing.T) {
 		if got != test.logged {
 			t.Errorf("status %d: reply logged %v, want %v\n%s", test.status, got, test.logged, logs.String())
 		}
+	}
+}
+
+// message.mentioned needs a bot of the hook's space, on create and on
+// update; without the trigger no bot is kept.
+func TestMentionTriggerNeedsABotOfTheSpace(t *testing.T) {
+	fixture, endpoint := outgoingFixture(t)
+	bot, outsider := fixture.spaceBot(t, "helper"), fixture.spaceBot(t, "outsider")
+	if err := fixture.spaces.RemoveBotMember(context.Background(), fixture.space, outsider.ID); err != nil {
+		t.Fatal(err)
+	}
+	retired := fixture.spaceBot(t, "retired")
+	if err := fixture.bots.DeactivateBot(context.Background(), retired.ID); err != nil {
+		t.Fatal(err)
+	}
+	identity, _ := authctx.From(fixture.member)
+	refusals := []struct {
+		what, botID string
+		code        connect.Code
+	}{
+		{"no bot", "", connect.CodeInvalidArgument},
+		{"a person", identity.UserID, connect.CodeInvalidArgument},
+		{"a bot outside the space", outsider.ID, connect.CodeFailedPrecondition},
+		{"a deactivated bot", retired.ID, connect.CodeFailedPrecondition},
+	}
+	for _, refusal := range refusals {
+		_, err := fixture.svc.CreateOutgoing(fixture.admin, connect.NewRequest(&integrationsv1.CreateOutgoingRequest{
+			SpaceId: fixture.space, Name: "receiver", Url: endpoint.srv.URL, EventTypes: []string{EventMessageMentioned}, MentionUserId: refusal.botID,
+		}))
+		apierrtest.ExpectCode(t, err, refusal.code, "create with "+refusal.what)
+	}
+
+	// Without the trigger a bot sent along is not kept.
+	hook := fixture.mentionHook(t, endpoint.srv.URL, []string{EventMessageCreated}, "", bot.ID)
+	if hook.MentionUserId != "" {
+		t.Errorf("a hook without the trigger kept bot %q", hook.MentionUserId)
+	}
+	update := func(req *integrationsv1.UpdateOutgoingRequest) (*integrationsv1.OutgoingWebhook, error) {
+		req.Id = hook.Id
+		res, err := fixture.svc.UpdateOutgoing(fixture.admin, connect.NewRequest(req))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg.Webhook, nil
+	}
+	mentioned := []string{EventMessageMentioned}
+	for _, refusal := range refusals {
+		_, err := update(&integrationsv1.UpdateOutgoingRequest{EventTypes: mentioned, SetEventTypes: true, MentionUserId: &refusal.botID})
+		apierrtest.ExpectCode(t, err, refusal.code, "update with "+refusal.what)
+	}
+	_, err := update(&integrationsv1.UpdateOutgoingRequest{EventTypes: mentioned, SetEventTypes: true})
+	apierrtest.ExpectCode(t, err, connect.CodeInvalidArgument, "ticking the trigger without a bot")
+
+	updated, err := update(&integrationsv1.UpdateOutgoingRequest{EventTypes: mentioned, SetEventTypes: true, MentionUserId: &bot.ID})
+	if err != nil || updated.MentionUserId != bot.ID {
+		t.Fatalf("picking a bot: %v %+v", err, updated)
+	}
+	// A save that leaves the bot alone keeps it, even after it has left
+	// the space: the trigger just never fires.
+	if err := fixture.spaces.RemoveBotMember(context.Background(), fixture.space, bot.ID); err != nil {
+		t.Fatal(err)
+	}
+	renamed := "renamed"
+	updated, err = update(&integrationsv1.UpdateOutgoingRequest{Name: &renamed, EventTypes: mentioned, SetEventTypes: true, MentionUserId: &bot.ID})
+	if err != nil || updated.MentionUserId != bot.ID || updated.Name != renamed {
+		t.Fatalf("saving with the bot gone: %v %+v", err, updated)
+	}
+	// Unticking the trigger forgets the bot.
+	updated, err = update(&integrationsv1.UpdateOutgoingRequest{EventTypes: []string{EventMessageCreated}, SetEventTypes: true})
+	if err != nil || updated.MentionUserId != "" {
+		t.Fatalf("unticking the trigger: %v %+v", err, updated)
 	}
 }
