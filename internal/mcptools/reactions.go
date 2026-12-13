@@ -14,14 +14,15 @@ import (
 
 type addReactionInput struct {
 	MessageID string `json:"message_id" jsonschema:"The message's id, as the tools that read messages give it."`
-	Emoji     string `json:"emoji" jsonschema:"One emoji as its Unicode character, such as 👍 or 👍🏽 (a skin tone makes a different reaction). Names like :thumbsup: and custom emoji are refused."`
+	Emoji     string `json:"emoji" jsonschema:"One emoji as its Unicode character, fully qualified as the app shows it, such as 👍, 👍🏽 or ❤️ with its variation selector: a different byte sequence or skin tone makes a separate reaction. Names like :thumbsup: and custom emoji are refused."`
 }
 
 func registerAddReaction(server *mcp.Server, clients Clients) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "add_reaction",
 		Description: "Adds an emoji reaction to a message as the token's account; everyone who can read " +
-			"the message will see it. A reaction already there is left as it is, never removed.",
+			"the message will see it. If the account had already reacted with that emoji, the call takes it off " +
+			"and puts it straight back.",
 		Annotations: writes("Add a reaction", true),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input addReactionInput) (*mcp.CallToolResult, any, error) {
 		if input.MessageID == "" {
@@ -35,6 +36,9 @@ func registerAddReaction(server *mcp.Server, clients Clients) {
 			return apiError(err), nil, nil
 		}
 		myID := me.Msg.GetUser().GetId()
+		if myID == "" {
+			return toolError("The account could not be identified, so no reaction was sent; nothing changed."), nil, nil
+		}
 		toggle := func() (*chatv1.Message, error) {
 			resp, err := clients.Chat.ToggleReaction(ctx, connect.NewRequest(&chatv1.ToggleReactionRequest{
 				MessageId: input.MessageID, Emoji: input.Emoji,
@@ -59,16 +63,16 @@ func registerAddReaction(server *mcp.Server, clients Clients) {
 		}
 		message, err = toggle()
 		if err != nil {
-			return toolError("The reaction was already there, and the server only toggles: the call took it off, " +
-				"and putting it back failed. " + describeAPIError(err)), nil, nil
+			return toolError("The reaction is now off: it was already there, the server only toggles, so the call " +
+				"took it off, and putting it back failed. " + describeAPIError(err)), nil, nil
 		}
 		if message == nil {
 			return toolError(unknownReactionState), nil, nil
 		}
 		reactors := reactorsOf(message, input.Emoji)
 		if !slices.Contains(reactors, myID) {
-			return toolError("The reaction was already there, and the server only toggles: the call took it off " +
-				"and could not put it back."), nil, nil
+			return toolError("The reaction is now off: the call took it off and toggling it back left it off, " +
+				"perhaps because the account changed it at the same moment. Call add_reaction again."), nil, nil
 		}
 		return textResult(formatReaction("The reaction was already there; it is left in place.", message.GetId(), input.Emoji, len(reactors))), nil, nil
 	})

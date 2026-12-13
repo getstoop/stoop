@@ -52,10 +52,16 @@ func TestOpenDirectMessage(t *testing.T) {
 func TestOpenDirectMessageRefusesEmptyInput(t *testing.T) {
 	fake := openDMChat{opened: &received[*chatv1.OpenDirectMessageRequest]{}}
 	tools := startHarness(t, fakes{Chat: fake}, Options{Write: true})
-	want := "user_ids needs at least one user id, and no empty one: take them from find_member."
-	for _, ids := range [][]string{{}, {"u2", ""}} {
-		if got := tools.call(t, "open_direct_message", map[string]any{"user_ids": ids}); !got.IsError || got.Text != want {
-			t.Errorf("%v: got %+v, want error %q", ids, got, want)
+	cases := []struct {
+		ids  []string
+		want string
+	}{
+		{[]string{}, "Give at least one user id in user_ids: take them from find_member."},
+		{[]string{"u2", ""}, "user_ids holds an empty id: take the ids from find_member."},
+	}
+	for _, tc := range cases {
+		if got := tools.call(t, "open_direct_message", map[string]any{"user_ids": tc.ids}); !got.IsError || got.Text != tc.want {
+			t.Errorf("%v: got %+v, want error %q", tc.ids, got, tc.want)
 		}
 	}
 	if opened := fake.opened.all(); len(opened) != 0 {

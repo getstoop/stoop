@@ -22,8 +22,11 @@ func registerOpenDirectMessage(server *mcp.Server, clients Clients) {
 			"to pass as channel_id to send_message or read_channel.",
 		Annotations: writes("Open a direct message", true),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input openDirectMessageInput) (*mcp.CallToolResult, any, error) {
-		if len(input.UserIDs) == 0 || slices.Contains(input.UserIDs, "") {
-			return toolError("user_ids needs at least one user id, and no empty one: take them from find_member."), nil, nil
+		if len(input.UserIDs) == 0 {
+			return toolError("Give at least one user id in user_ids: take them from find_member."), nil, nil
+		}
+		if slices.Contains(input.UserIDs, "") {
+			return toolError("user_ids holds an empty id: take the ids from find_member."), nil, nil
 		}
 		resp, err := clients.Chat.OpenDirectMessage(ctx, connect.NewRequest(&chatv1.OpenDirectMessageRequest{UserIds: input.UserIDs}))
 		if err != nil {

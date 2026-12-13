@@ -19,23 +19,28 @@ import (
 var reactionAuth = meAuth{me: &authv1.GetMeResponse{User: &authv1.User{Id: "u1", Username: "casey"}}}
 
 // reactionChat toggles u1's reaction on m1 as the server does, starting
-// from reactors. failAfter refuses every toggle past that many, and
-// noMessage answers a toggle without the message.
+// from reactors; partyReactors have 🎉 on it. failAfter refuses every
+// toggle past that many, stuckAfter lets every toggle past that many
+// change nothing, and noMessage answers a toggle without the message.
 type reactionChat struct {
 	chatv1connect.UnimplementedChatServiceHandler
-	toggled   *received[*chatv1.ToggleReactionRequest]
-	mu        *sync.Mutex
-	reactors  *[]string
-	failAfter int
-	noMessage bool
+	toggled       *received[*chatv1.ToggleReactionRequest]
+	mu            *sync.Mutex
+	reactors      *[]string
+	partyReactors []string
+	failAfter     int
+	stuckAfter    int
+	noMessage     bool
 }
 
 func newReactionChat(reactors ...string) reactionChat {
 	return reactionChat{
-		toggled:   &received[*chatv1.ToggleReactionRequest]{},
-		mu:        &sync.Mutex{},
-		reactors:  &reactors,
-		failAfter: -1,
+		toggled:       &received[*chatv1.ToggleReactionRequest]{},
+		mu:            &sync.Mutex{},
+		reactors:      &reactors,
+		partyReactors: []string{"u7"},
+		failAfter:     -1,
+		stuckAfter:    -1,
 	}
 }
 
@@ -49,15 +54,21 @@ func (fake reactionChat) ToggleReaction(_ context.Context, req *connect.Request[
 	}
 	fake.mu.Lock()
 	defer fake.mu.Unlock()
-	if at := slices.Index(*fake.reactors, "u1"); at >= 0 {
+	// A stuck toggle stands for someone else's toggle at the same moment
+	// undoing this one.
+	stuck := fake.stuckAfter >= 0 && len(fake.toggled.all()) > fake.stuckAfter
+	at := slices.Index(*fake.reactors, "u1")
+	switch {
+	case stuck:
+	case at >= 0:
 		*fake.reactors = slices.Delete(*fake.reactors, at, at+1)
-	} else {
+	default:
 		*fake.reactors = append(*fake.reactors, "u1")
 	}
 	if fake.noMessage {
 		return connect.NewResponse(&chatv1.ToggleReactionResponse{}), nil
 	}
-	message := &chatv1.Message{Id: "m1", Reactions: []*chatv1.Reaction{{Emoji: "🎉", UserIds: []string{"u7"}}}}
+	message := &chatv1.Message{Id: "m1", Reactions: []*chatv1.Reaction{{Emoji: "🎉", UserIds: fake.partyReactors}}}
 	if len(*fake.reactors) > 0 {
 		message.Reactions = append(message.Reactions, &chatv1.Reaction{Emoji: req.Msg.GetEmoji(), UserIds: slices.Clone(*fake.reactors)})
 	}
@@ -117,13 +128,55 @@ People with this reaction: 1`)
 	fake.wantToggles(t, 2)
 }
 
+// A different emoji of the caller's own on the message is not this one.
+func TestAddReactionBesideOwnOtherEmoji(t *testing.T) {
+	fake := newReactionChat()
+	fake.partyReactors = []string{"u7", "u1"}
+	tools := startHarness(t, fakes{Auth: reactionAuth, Chat: fake}, Options{Write: true})
+
+	wantText(t, tools.call(t, "add_reaction", map[string]any{"message_id": "m1", "emoji": "👍🏽"}), `Reaction added.
+Message: m1
+Emoji: 👍🏽
+People with this reaction: 1`)
+	fake.wantToggles(t, 1)
+}
+
+// Without the caller's id the tool can't tell added from removed, so it
+// sends nothing.
+func TestAddReactionUnknownAccount(t *testing.T) {
+	fake := newReactionChat("u1")
+	nobody := meAuth{me: &authv1.GetMeResponse{User: &authv1.User{}}}
+	tools := startHarness(t, fakes{Auth: nobody, Chat: fake}, Options{Write: true})
+
+	got := tools.call(t, "add_reaction", map[string]any{"message_id": "m1", "emoji": "👍🏽"})
+	if want := "The account could not be identified, so no reaction was sent; nothing changed."; !got.IsError || got.Text != want {
+		t.Errorf("got %+v, want error %q", got, want)
+	}
+	fake.wantToggles(t, 0)
+}
+
+// A put-back that leaves the reaction off says it is off.
+func TestAddReactionPutBackLeftOff(t *testing.T) {
+	fake := newReactionChat("u1")
+	fake.stuckAfter = 1
+	tools := startHarness(t, fakes{Auth: reactionAuth, Chat: fake}, Options{Write: true})
+
+	got := tools.call(t, "add_reaction", map[string]any{"message_id": "m1", "emoji": "👍🏽"})
+	want := "The reaction is now off: the call took it off and toggling it back left it off, " +
+		"perhaps because the account changed it at the same moment. Call add_reaction again."
+	if !got.IsError || got.Text != want {
+		t.Errorf("got %+v, want error %q", got, want)
+	}
+	fake.wantToggles(t, 2)
+}
+
 func TestAddReactionPutBackFails(t *testing.T) {
 	fake := newReactionChat("u1")
 	fake.failAfter = 1
 	tools := startHarness(t, fakes{Auth: reactionAuth, Chat: fake}, Options{Write: true})
 
 	got := tools.call(t, "add_reaction", map[string]any{"message_id": "m1", "emoji": "👍🏽"})
-	want := "The reaction was already there, and the server only toggles: the call took it off, and putting it back failed. " +
+	want := "The reaction is now off: it was already there, the server only toggles, so the call took it off, and putting it back failed. " +
 		"Permission denied: this token isn't allowed to react."
 	if !got.IsError || got.Text != want {
 		t.Errorf("got %+v, want error %q", got, want)

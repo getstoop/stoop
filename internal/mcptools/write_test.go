@@ -10,6 +10,14 @@ import (
 
 var writeToolNames = []string{"send_message", "add_reaction", "open_direct_message"}
 
+// writeToolIdempotent is whether each write tool may be called twice to
+// no further effect.
+var writeToolIdempotent = map[string]bool{
+	"send_message":        false,
+	"add_reaction":        true,
+	"open_direct_message": true,
+}
+
 func TestWriteToolsWithWrite(t *testing.T) {
 	tools := startHarness(t, fakes{}, Options{Write: true})
 	listed := map[string]bool{}
@@ -29,7 +37,10 @@ func TestWriteToolsWithWrite(t *testing.T) {
 		if notes.OpenWorldHint == nil || *notes.OpenWorldHint {
 			t.Errorf("%s is not marked closed-world", tool.Name)
 		}
-		if want := tool.Name != "send_message"; notes.IdempotentHint != want {
+		want, known := writeToolIdempotent[tool.Name]
+		if !known {
+			t.Errorf("%s has no expected idempotent hint", tool.Name)
+		} else if notes.IdempotentHint != want {
 			t.Errorf("%s idempotent = %v, want %v", tool.Name, notes.IdempotentHint, want)
 		}
 	}
