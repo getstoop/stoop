@@ -49,7 +49,10 @@ hook made with a new bot creates that bot as a member of that one space. It acts
 The grant gates the credential and the bot's role gates the identity;
 both must pass, checked by the same gates every request goes through. A
 hook token is refused as a bearer token everywhere, and a bot token is
-refused in the hook path. Bot tokens are refused on `/ws`.
+refused in the hook path. Bot tokens are refused on `/ws`, but download
+and upload files like a personal token
+([files.md](files.md#serving)): no direct-message attachments, since a
+bot never holds `dms.read`.
 
 Only instance admins create or change any of this
 (`instance.integrations.manage`), including the bot's names, its avatar
