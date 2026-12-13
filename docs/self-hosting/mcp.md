@@ -94,9 +94,9 @@ the entry usually looks like this:
 }
 ```
 
-Add `"STOOP_MCP_WRITE": "true"` to `env` to turn writing on. If a variable is missing or wrong, the
-program stops at once with one line saying which, and your client shows
-that it failed to start.
+Add `"STOOP_MCP_WRITE": "true"` to `env` to turn writing on. If a
+variable is missing or wrong, the program stops at once with one line
+saying which, and your client shows that it failed to start.
 
 ## What it can do
 
