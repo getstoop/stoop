@@ -1,0 +1,172 @@
+package mcptools
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync"
+	"testing"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+
+	authv1 "github.com/getstoop/stoop/gen/stoop/auth/v1"
+	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
+	"github.com/getstoop/stoop/gen/stoop/chat/v1/chatv1connect"
+)
+
+// reactionAuth answers GetMe as u1, the caller in these tests.
+var reactionAuth = meAuth{me: &authv1.GetMeResponse{User: &authv1.User{Id: "u1", Username: "casey"}}}
+
+// reactionChat toggles u1's reaction on m1 as the server does, starting
+// from reactors. failAfter refuses every toggle past that many, and
+// noMessage answers a toggle without the message.
+type reactionChat struct {
+	chatv1connect.UnimplementedChatServiceHandler
+	toggled   *received[*chatv1.ToggleReactionRequest]
+	mu        *sync.Mutex
+	reactors  *[]string
+	failAfter int
+	noMessage bool
+}
+
+func newReactionChat(reactors ...string) reactionChat {
+	return reactionChat{
+		toggled:   &received[*chatv1.ToggleReactionRequest]{},
+		mu:        &sync.Mutex{},
+		reactors:  &reactors,
+		failAfter: -1,
+	}
+}
+
+func (fake reactionChat) ToggleReaction(_ context.Context, req *connect.Request[chatv1.ToggleReactionRequest]) (*connect.Response[chatv1.ToggleReactionResponse], error) {
+	fake.toggled.add(req.Msg)
+	if fake.failAfter >= 0 && len(fake.toggled.all()) > fake.failAfter {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this token isn't allowed to react"))
+	}
+	if req.Msg.GetMessageId() != "m1" {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("message not found"))
+	}
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	if at := slices.Index(*fake.reactors, "u1"); at >= 0 {
+		*fake.reactors = slices.Delete(*fake.reactors, at, at+1)
+	} else {
+		*fake.reactors = append(*fake.reactors, "u1")
+	}
+	if fake.noMessage {
+		return connect.NewResponse(&chatv1.ToggleReactionResponse{}), nil
+	}
+	message := &chatv1.Message{Id: "m1", Reactions: []*chatv1.Reaction{{Emoji: "🎉", UserIds: []string{"u7"}}}}
+	if len(*fake.reactors) > 0 {
+		message.Reactions = append(message.Reactions, &chatv1.Reaction{Emoji: req.Msg.GetEmoji(), UserIds: slices.Clone(*fake.reactors)})
+	}
+	return connect.NewResponse(&chatv1.ToggleReactionResponse{Message: message}), nil
+}
+
+func (fake reactionChat) wantToggles(t *testing.T, count int) {
+	t.Helper()
+	got := fake.toggled.all()
+	if len(got) != count {
+		t.Fatalf("toggled %d times, want %d", len(got), count)
+	}
+	want := &chatv1.ToggleReactionRequest{MessageId: "m1", Emoji: "👍🏽"}
+	for _, request := range got {
+		if !proto.Equal(request, want) {
+			t.Errorf("toggled %v, want %v", request, want)
+		}
+	}
+}
+
+func TestAddReaction(t *testing.T) {
+	fake := newReactionChat("u2")
+	tools := startHarness(t, fakes{Auth: reactionAuth, Chat: fake}, Options{Write: true})
+
+	wantText(t, tools.call(t, "add_reaction", map[string]any{"message_id": "m1", "emoji": "👍🏽"}), `Reaction added.
+Message: m1
+Emoji: 👍🏽
+People with this reaction: 2`)
+	fake.wantToggles(t, 1)
+}
+
+// A reaction already there is toggled off and straight back on.
+func TestAddReactionAlreadyThere(t *testing.T) {
+	fake := newReactionChat("u1", "u2")
+	tools := startHarness(t, fakes{Auth: reactionAuth, Chat: fake}, Options{Write: true})
+
+	wantText(t, tools.call(t, "add_reaction", map[string]any{"message_id": "m1", "emoji": "👍🏽"}), `The reaction was already there; it is left in place.
+Message: m1
+Emoji: 👍🏽
+People with this reaction: 2`)
+	fake.wantToggles(t, 2)
+	if got := *fake.reactors; !slices.Contains(got, "u1") {
+		t.Errorf("reactors %v lost u1", got)
+	}
+}
+
+// The only reaction with that emoji, taken off: the group vanishes from
+// the first answer, and the tool still puts it back.
+func TestAddReactionAlreadyThereAlone(t *testing.T) {
+	fake := newReactionChat("u1")
+	tools := startHarness(t, fakes{Auth: reactionAuth, Chat: fake}, Options{Write: true})
+
+	wantText(t, tools.call(t, "add_reaction", map[string]any{"message_id": "m1", "emoji": "👍🏽"}), `The reaction was already there; it is left in place.
+Message: m1
+Emoji: 👍🏽
+People with this reaction: 1`)
+	fake.wantToggles(t, 2)
+}
+
+func TestAddReactionPutBackFails(t *testing.T) {
+	fake := newReactionChat("u1")
+	fake.failAfter = 1
+	tools := startHarness(t, fakes{Auth: reactionAuth, Chat: fake}, Options{Write: true})
+
+	got := tools.call(t, "add_reaction", map[string]any{"message_id": "m1", "emoji": "👍🏽"})
+	want := "The reaction was already there, and the server only toggles: the call took it off, and putting it back failed. " +
+		"Permission denied: this token isn't allowed to react."
+	if !got.IsError || got.Text != want {
+		t.Errorf("got %+v, want error %q", got, want)
+	}
+}
+
+func TestAddReactionNoMessageBack(t *testing.T) {
+	fake := newReactionChat()
+	fake.noMessage = true
+	tools := startHarness(t, fakes{Auth: reactionAuth, Chat: fake}, Options{Write: true})
+
+	got := tools.call(t, "add_reaction", map[string]any{"message_id": "m1", "emoji": "👍🏽"})
+	if !got.IsError || got.Text != unknownReactionState {
+		t.Errorf("got %+v", got)
+	}
+	fake.wantToggles(t, 1)
+}
+
+func TestAddReactionPermissionDenied(t *testing.T) {
+	fake := newReactionChat()
+	fake.failAfter = 0
+	tools := startHarness(t, fakes{Auth: reactionAuth, Chat: fake}, Options{Write: true})
+
+	got := tools.call(t, "add_reaction", map[string]any{"message_id": "m1", "emoji": "👍🏽"})
+	if want := "Permission denied: this token isn't allowed to react."; !got.IsError || got.Text != want {
+		t.Errorf("got %+v, want error %q", got, want)
+	}
+}
+
+func TestAddReactionRefusesEmptyInput(t *testing.T) {
+	fake := newReactionChat()
+	tools := startHarness(t, fakes{Auth: reactionAuth, Chat: fake}, Options{Write: true})
+	cases := []struct {
+		args map[string]any
+		want string
+	}{
+		{map[string]any{"message_id": "", "emoji": "👍"}, "message_id is required: take it from the tools that read messages."},
+		{map[string]any{"message_id": "m1", "emoji": ""}, "emoji is required: one emoji character, such as 👍."},
+	}
+	for _, tc := range cases {
+		if got := tools.call(t, "add_reaction", tc.args); !got.IsError || got.Text != tc.want {
+			t.Errorf("%v: got %+v, want error %q", tc.args, got, tc.want)
+		}
+	}
+	fake.wantToggles(t, 0)
+}
