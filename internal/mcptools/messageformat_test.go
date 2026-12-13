@@ -120,3 +120,12 @@ func TestTextLinesSplitsEveryLineBreak(t *testing.T) {
 		t.Errorf("got:\n%s", got)
 	}
 }
+
+// A clip shorter than half a second still has a length.
+func TestClipSecondsNeverZero(t *testing.T) {
+	for milliseconds, want := range map[int32]string{0: "", 1: "1s", 499: "1s", 1499: "1s", 1500: "2s", 12400: "12s"} {
+		if got := clipSeconds(milliseconds); got != want {
+			t.Errorf("clipSeconds(%d) = %q, want %q", milliseconds, got, want)
+		}
+	}
+}
