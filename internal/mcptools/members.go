@@ -23,7 +23,8 @@ func registerMembers(server *mcp.Server, clients Clients) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "find_member",
 		Description: "Finds members of one Stoop space by display name or handle, with each one's user id, handle, " +
-			"person or bot, role, and the token to put in a message to mention them. " +
+			"person or bot, role, and the token to put in a message to mention them " +
+			"(it notifies only someone who can read the channel it is posted in). " +
 			"Lists at most 25; with no query, lists members from the owner down.",
 		Annotations: readOnly("Find a member"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input findMemberInput) (*mcp.CallToolResult, any, error) {
@@ -39,7 +40,7 @@ func registerMembers(server *mcp.Server, clients Clients) {
 }
 
 func formatMembers(members []*chatv1.Member, query string) string {
-	query = strings.TrimPrefix(strings.TrimSpace(query), "@")
+	query = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(query), "@"))
 	matched := members
 	if query != "" {
 		matched = nil

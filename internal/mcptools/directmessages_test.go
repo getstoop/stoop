@@ -59,10 +59,15 @@ func TestListDirectMessages(t *testing.T) {
 				Channel:      &chatv1.Channel{Id: "d4", Kind: chatv1.ChannelKind_CHANNEL_KIND_DM},
 				Participants: []*chatv1.MessageAuthor{me, {Id: "u5", Username: "builds", DisplayName: "Build Bot", Kind: accessv1.IdentityKind_IDENTITY_KIND_BOT}},
 			},
+			{
+				Channel:      &chatv1.Channel{Id: "d5", Kind: chatv1.ChannelKind_CHANNEL_KIND_DM},
+				Participants: []*chatv1.MessageAuthor{me, bea},
+				LastMessage:  &chatv1.DirectMessageLast{MessageId: "m5", Author: bea, CreatedAt: at(7)},
+			},
 		}},
 	}, Options{})
 
-	wantText(t, tools.call(t, "list_direct_messages", nil), `4 direct messages.
+	wantText(t, tools.call(t, "list_direct_messages", nil), `5 direct messages.
 Each id is the conversation's channel id: pass it to read_channel as channel_id.
 - Ada Lovelace · id: d1 · one-to-one · unread: 2 · last activity: 2026-12-10T12:00:00Z
   with: Ada Lovelace (@ada, id: u2, person)
@@ -73,7 +78,10 @@ Each id is the conversation's channel id: pass it to read_channel as channel_id.
   with: Ada Lovelace (@ada, id: u2, person); bea (@bea, id: u3, person); a deleted account (id: u4)
   Newest, from bea: (deleted)
 - Build Bot · id: d4 · one-to-one
-  with: Build Bot (@builds, id: u5, bot)`)
+  with: Build Bot (@builds, id: u5, bot)
+- bea · id: d5 · one-to-one · last activity: 2026-12-10T07:00:00Z
+  with: bea (@bea, id: u3, person)
+  Newest, from bea: (no text)`)
 }
 
 func TestListDirectMessagesNone(t *testing.T) {
@@ -91,6 +99,19 @@ func TestListDirectMessagesRefused(t *testing.T) {
 	}}, Options{})
 	got := tools.call(t, "list_direct_messages", nil)
 	want := "Permission denied: this token isn't allowed to read direct messages."
+	if !got.IsError || got.Text != want {
+		t.Errorf("got %+v, want error %q", got, want)
+	}
+}
+
+// GetMe failing after the list succeeded is the tool's error.
+func TestListDirectMessagesGetMeFails(t *testing.T) {
+	tools := startHarness(t, fakes{
+		Auth: refusingAuth{err: connect.NewError(connect.CodeUnavailable, errors.New("down for maintenance"))},
+		Chat: directMessagesChat{},
+	}, Options{})
+	got := tools.call(t, "list_direct_messages", nil)
+	want := "The Stoop server is unavailable: down for maintenance."
 	if !got.IsError || got.Text != want {
 		t.Errorf("got %+v, want error %q", got, want)
 	}

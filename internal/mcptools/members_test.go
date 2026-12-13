@@ -48,6 +48,8 @@ func TestFindMemberQuery(t *testing.T) {
 	tools := startHarness(t, fakes{Chat: membersChat{spaceID: "s1", members: someMembers}}, Options{})
 	wantText(t, tools.call(t, "find_member", map[string]any{"space_id": "s1", "query": " @BU "}), `1 member matches "BU" (of 4).
 - Build Bot · id: u3 · handle: @builds · bot · role: member · mention: <@u:u3:builds>`)
+	wantText(t, tools.call(t, "find_member", map[string]any{"space_id": "s1", "query": "@ bu"}), `1 member matches "bu" (of 4).
+- Build Bot · id: u3 · handle: @builds · bot · role: member · mention: <@u:u3:builds>`)
 	wantText(t, tools.call(t, "find_member", map[string]any{"space_id": "s1", "query": "lovelace"}), `1 member matches "lovelace" (of 4).
 - Ada Lovelace · id: u2 · handle: @ada · person · role: admin · server admin · mention: <@u:u2:ada>`)
 	wantText(t, tools.call(t, "find_member", map[string]any{"space_id": "s1", "query": "zed"}), `No members match "zed" (of 4).`)
@@ -68,7 +70,7 @@ func TestFindMemberCaps(t *testing.T) {
 
 	got = tools.call(t, "find_member", map[string]any{"space_id": "s1", "query": "user"})
 	text = strings.Split(got.Text, "\n")
-	if got.IsError || text[0] != `30 members match "user" (of 30).` || text[len(text)-1] != "5 more not shown: narrow the query." {
+	if got.IsError || len(text) != 1+memberCap+1 || text[0] != `30 members match "user" (of 30).` || text[len(text)-1] != "5 more not shown: narrow the query." {
 		t.Errorf("got %+v", got)
 	}
 }
