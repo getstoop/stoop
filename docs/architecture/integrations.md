@@ -224,9 +224,11 @@ and store no bot on a hook without the type. What counts:
   the trigger no longer fires, and nothing turns the hook off. A bot
   outside the space can't read the channel, so chat saves its token as
   text. A deactivated bot keeps its memberships and chat still records
-  the mention, so the hook list the subscriber and the fan-out read
-  (`ListEnabledOutgoingWebhooksBySpace`, `enabledHooks`) joins the bot's
-  account and reads the hook as naming no bot.
+  the mention, so the fan-out asks auth for the bot through the
+  `BotIdentities` port (`mentionBotActive`) before a delivery typed
+  `message.mentioned` and skips the hook when the bot is deactivated.
+  The subscriber does not ask, so it may queue a fan-out that delivers
+  nothing; a failed read fails the fan-out, which is retried.
 
 A [system message](messaging.md#system-messages) (a row that records
 an event, such as a rename, with `Message.event` set) is not something a

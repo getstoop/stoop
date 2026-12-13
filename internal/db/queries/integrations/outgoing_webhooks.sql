@@ -26,15 +26,8 @@ ORDER BY h.created_at, h.id;
 SELECT * FROM outgoing_webhooks ORDER BY space_id, created_at, id;
 
 -- ListEnabledOutgoingWebhooksBySpace is the subscriber's match list.
--- mention_bot_active is whether the hook's mention trigger has a bot
--- that is not deactivated: a deactivated bot keeps its memberships, so
--- chat still records a mention of it.
 -- name: ListEnabledOutgoingWebhooksBySpace :many
-SELECT sqlc.embed(h), (u.id IS NOT NULL AND u.deactivated_at IS NULL)::boolean AS mention_bot_active
-FROM outgoing_webhooks h
-LEFT JOIN users u ON u.id = h.mention_user_id
-WHERE h.space_id = $1 AND h.disabled_at IS NULL
-ORDER BY h.id;
+SELECT * FROM outgoing_webhooks WHERE space_id = $1 AND disabled_at IS NULL ORDER BY id;
 
 -- name: CountOutgoingWebhooksBySpace :one
 SELECT count(*) FROM outgoing_webhooks WHERE space_id = $1;

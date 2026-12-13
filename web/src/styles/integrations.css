@@ -71,6 +71,11 @@
   margin: 0;
 }
 
+/* Outside a <Field>, so it takes the dialog's control size from here. */
+.integration-form .mention-event .select {
+  font-size: var(--text-ui);
+}
+
 .integration-form .mention-event .field-error {
   flex-basis: 100%;
   margin: 0;

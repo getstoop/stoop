@@ -33,6 +33,8 @@ type fakeBots struct {
 	revoked []string
 	// failMint and failCredentials, when set, are what those calls return.
 	failMint, failCredentials error
+	// failGet, when set, is what GetBot returns.
+	failGet error
 }
 
 func newFakeBots(pool *pgxpool.Pool) *fakeBots {
@@ -55,6 +57,9 @@ func (f *fakeBots) CreateBot(ctx context.Context, username, displayName string) 
 }
 
 func (f *fakeBots) GetBot(_ context.Context, id string) (Bot, error) {
+	if f.failGet != nil {
+		return Bot{}, f.failGet
+	}
 	bot, ok := f.bots[id]
 	if !ok {
 		return Bot{}, connect.NewError(connect.CodeNotFound, errors.New("bot not found"))

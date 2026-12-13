@@ -227,7 +227,7 @@ func (s *Service) enqueue(ctx context.Context, ev OutgoingEvent) error {
 	if on, err := s.policy.WebhooksOutgoing(ctx); err != nil || !on {
 		return err
 	}
-	hooks, err := enabledHooks(ctx, s.q, ev.SpaceID)
+	hooks, err := s.q.ListEnabledOutgoingWebhooksBySpace(ctx, ev.SpaceID)
 	if err != nil {
 		return fmt.Errorf("list hooks: %w", err)
 	}
@@ -238,24 +238,6 @@ func (s *Service) enqueue(ctx context.Context, ev OutgoingEvent) error {
 		return fmt.Errorf("queue fan-out: %w", err)
 	}
 	return nil
-}
-
-// enabledHooks is the space's enabled hooks as matching reads them: a
-// hook whose mention trigger names a deactivated bot is read as naming
-// none, so the trigger does not fire.
-func enabledHooks(ctx context.Context, queries *dbgen.Queries, spaceID string) ([]dbgen.OutgoingWebhook, error) {
-	rows, err := queries.ListEnabledOutgoingWebhooksBySpace(ctx, spaceID)
-	if err != nil {
-		return nil, err
-	}
-	hooks := make([]dbgen.OutgoingWebhook, len(rows))
-	for index, row := range rows {
-		hooks[index] = row.OutgoingWebhook
-		if !row.MentionBotActive {
-			hooks[index].MentionUserID = nil
-		}
-	}
-	return hooks, nil
 }
 
 // hookWants reports whether the hook takes the event.

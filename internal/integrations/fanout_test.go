@@ -318,8 +318,9 @@ func TestMentionedMessageIsOneDeliveryPerHook(t *testing.T) {
 }
 
 // A deactivated bot is still a member of its spaces, so a message can
-// still mention it; its hook's mention trigger does not fire, at the
-// subscriber or at the fan-out, while message.created goes out as ever.
+// still mention it; its hook's mention trigger delivers nothing, while
+// message.created goes out as ever. A failed read of the bot fails the
+// fan-out, and its retry delivers.
 func TestDeactivatedBotsMentionTriggerDoesNotFire(t *testing.T) {
 	fixture, endpoint := outgoingFixture(t)
 	bot := fixture.spaceBot(t, "helper")
@@ -337,18 +338,37 @@ func TestDeactivatedBotsMentionTriggerDoesNotFire(t *testing.T) {
 	if err := fixture.svc.enqueue(context.Background(), mentioned()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fixture.pool.Exec(context.Background(), `UPDATE users SET deactivated_at = now() WHERE id = $1`, bot.ID); err != nil {
+	// The bot's state can't be read: the fan-out fails whole, and run
+	// again with the bot readable and active it delivers.
+	unreadable := errors.New("auth is down")
+	fixture.bots.failGet = unreadable
+	fanOuts := fixture.jobs.takeFanOuts()
+	if len(fanOuts) != 1 {
+		t.Fatalf("%d fan-outs queued", len(fanOuts))
+	}
+	if err := fixture.svc.FanOutWebhookEvent(context.Background(), fanOuts[0].event); !errors.Is(err, unreadable) {
+		t.Fatalf("fan-out with the bot unreadable: %v", err)
+	}
+	if pending := fixture.jobs.pending(); pending != 0 {
+		t.Fatalf("%d deliveries queued by the failed fan-out", pending)
+	}
+	fixture.bots.failGet = nil
+	if err := fixture.svc.FanOutWebhookEvent(context.Background(), fanOuts[0].event); err != nil {
 		t.Fatal(err)
 	}
-	fixture.fanOut(t)
-	if pending := fixture.jobs.pending(); pending != 0 {
-		t.Errorf("%d deliveries queued by a fan-out after the bot was deactivated", pending)
+	if job := fixture.jobs.pop(t); job.args.Event != EventMessageMentioned || fixture.jobs.pending() != 0 {
+		t.Fatalf("the retry delivered %s with %d more queued", job.args.Event, fixture.jobs.pending())
+	}
+
+	if err := fixture.bots.DeactivateBot(context.Background(), bot.ID); err != nil {
+		t.Fatal(err)
 	}
 	if err := fixture.svc.enqueue(context.Background(), mentioned()); err != nil {
 		t.Fatal(err)
 	}
-	if fanOuts := fixture.jobs.takeFanOuts(); len(fanOuts) != 0 {
-		t.Errorf("the subscriber queued %d fan-outs for a deactivated bot's mention", len(fanOuts))
+	fixture.fanOut(t)
+	if pending := fixture.jobs.pending(); pending != 0 {
+		t.Errorf("%d deliveries queued for a deactivated bot's mention", pending)
 	}
 
 	every := fixture.mentionHook(t, endpoint.srv.URL+"/every", []string{EventMessageCreated}, "", "")

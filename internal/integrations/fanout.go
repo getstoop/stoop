@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
@@ -26,7 +27,8 @@ const FanOutWebhookEventKind = "fan_out_webhook_event"
 // job for every enabled hook in the space that wants the event, all in
 // one transaction: a failure leaves nothing and the job's retry starts
 // over. A hook gets the event once, under the type hookEventType gives
-// it. A hook that already has the event's delivery is skipped, so a
+// it; one that would get it as message.mentioned is skipped when its bot
+// is deactivated. A hook that already has the event's delivery is skipped, so a
 // fan-out run again after it committed queues nothing twice. With
 // outgoing off nothing is written.
 func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) error {
@@ -38,7 +40,7 @@ func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) erro
 	}
 	spaceName, instance := s.envelopeNames(ctx, ev.SpaceID)
 	return db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
-		hooks, err := enabledHooks(ctx, s.q.WithTx(tx), ev.SpaceID)
+		hooks, err := s.q.WithTx(tx).ListEnabledOutgoingWebhooksBySpace(ctx, ev.SpaceID)
 		if err != nil {
 			return fmt.Errorf("list hooks: %w", err)
 		}
@@ -46,6 +48,15 @@ func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) erro
 			eventType, wanted := hookEventType(hook, ev)
 			if !wanted {
 				continue
+			}
+			if eventType == EventMessageMentioned {
+				active, err := s.mentionBotActive(ctx, *hook.MentionUserID)
+				if err != nil {
+					return fmt.Errorf("hook %s: %w", hook.ID, err)
+				}
+				if !active {
+					continue
+				}
 			}
 			id := eventDeliveryID(ev, hook.ID)
 			done, err := s.deliveryExists(ctx, tx, id)
@@ -63,6 +74,26 @@ func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) erro
 		}
 		return nil
 	})
+}
+
+// mentionBotActive is whether a mention trigger's bot is still active. A
+// deactivated bot keeps its memberships, so chat still records a mention
+// of it, and the trigger must not fire. Asked of auth through the port,
+// and only here: the subscriber does not read it, so after a
+// deactivation it may queue a fan-out that delivers nothing. A failed
+// read fails the fan-out, which is retried.
+func (s *Service) mentionBotActive(ctx context.Context, botID string) (bool, error) {
+	if s.bots == nil {
+		return false, errors.New("integrations are not wired")
+	}
+	bot, err := s.bots.GetBot(ctx, botID)
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read mention bot: %w", err)
+	}
+	return bot.DeactivatedAt == nil, nil
 }
 
 // eventDeliveryID is the event's delivery to the hook, derived from both
