@@ -94,6 +94,10 @@ in-memory instruments behind the Diagnostics tab and `/metrics`),
 `internal/cftunnel` (the optional Cloudflare Tunnel connector), `internal/webui`
 (the embedded SPA), `internal/app` (the composition root), and `cmd/stoop`.
 
+Outside the server: `cmd/stoop-mcp` and `internal/mcptools`, the MCP
+program, a client of the API that imports no module
+([mcp.md](mcp.md)).
+
 ## The five rules
 
 These are the load-bearing constraints. [modules.md](modules.md) gives each
@@ -130,6 +134,7 @@ one its reasoning, its enforcement, and what it costs.
 | [email.md](email.md) | The SMTP settings, `internal/mail`, the hourly cap, the test send and its refusals, and the rules for features that will send mail. |
 | [push-payload.md](push-payload.md) | When an activity item is pushed, the encrypted payload a device decrypts (the contract), the Topic, and what each push service answer does. |
 | [integrations.md](integrations.md) | Bots and their credentials, incoming webhooks and their adapters, outgoing webhooks, deliveries as jobs, egress, and the switches. |
+| [mcp.md](mcp.md) | `stoop-mcp`, the MCP program: a client of the API with a token, the tools package and why it takes clients, configuration, the tools, the write switch, errors, the test harness, and adding a tool. |
 
 Related documents outside this directory: [../vision.md](../vision.md) for
 why Stoop exists, [../conventions.md](../conventions.md) for how files are
