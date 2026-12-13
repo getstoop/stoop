@@ -9,8 +9,9 @@ nothing new; it sees the same calls a script with that token would make.
 ## Get the program
 
 It is built from source for now: it is not in the release downloads or
-the container image. You need Git and Go (the version named in
-`go.mod`).
+the container image. Building from a clone needs Git, Go (the version
+named in `go.mod`) and `make`; the `go install` route below needs only
+Go.
 
 ```sh
 git clone https://github.com/getstoop/stoop.git
@@ -46,8 +47,16 @@ Tick only what you need:
 | Post and react in direct messages, and start a conversation | *Send direct messages* |
 | Mention @channel and @here in what it posts | *Mention @channel and @here* |
 
-Starting a conversation means finding the person first, which takes
-*Read messages*.
+Posting goes with reading: the ids it posts to come from the read tools,
+so tick *Post messages* together with *Read messages*. Someone you have
+already messaged is listed with their id by the direct-message tools,
+so *Read direct messages* is enough to write to them again; starting a
+conversation with someone new means finding them in a space first,
+which takes *Read messages*.
+
+*Mention @channel and @here* is only offered if your role allows it in
+some space. Without it, an @channel or @here your assistant writes is
+posted as plain text and notifies nobody.
 
 Start with *Read messages* alone and an expiry, and add more once you
 trust how it behaves. Posting also needs the write switch below. The
@@ -95,8 +104,12 @@ the entry usually looks like this:
 ```
 
 Add `"STOOP_MCP_WRITE": "true"` to `env` to turn writing on. If a
-variable is missing or wrong, the program stops at once with one line
-saying which, and your client shows that it failed to start.
+variable is missing or malformed (such as an address without `http://` or
+`https://`, a token that doesn't start `stp_pat_` or `stp_bot_`, a write
+switch that isn't true or false), the program stops at once with one line
+saying which, and your client shows that it failed to start. A token that
+was revoked, or an address that looks right but is wrong, shows up on
+the first tool call instead: see [If something fails](#if-something-fails).
 
 ## What it can do
 
@@ -106,7 +119,7 @@ saying which, and your client shows that it failed to start.
 | `list_spaces` | Lists your spaces, with what's unread and what the token may do in each. |
 | `list_channels` | Lists the channels in a space that you can see. |
 | `list_direct_messages` | Lists your direct-message conversations, newest first, with who is in each. |
-| `find_member` | Finds people in a space by name or handle (at most 25 at a time). |
+| `find_member` | Finds people in a space by name or handle (at most 25). |
 | `read_channel` | Reads a channel's or conversation's latest messages, and older ones on request. |
 | `read_thread` | Reads a thread's first message and its replies. |
 | `search_messages` | Searches a space's messages, with the same filters as the app's search (`from:`, `in:`, `before:`, `after:`). |
@@ -137,6 +150,6 @@ to see:
 | "The Stoop server did not accept the token: it is wrong, expired or revoked, or the server no longer accepts it." | Check the token in your client's settings, and on Profile → Security whether it has expired or been revoked. Make a new one if so. If it looks fine, ask an admin whether personal tokens are turned off. |
 | "Permission denied: this token isn't allowed to read direct messages." (or another action) | The token is missing that permission. Make a new token with it ticked; a token's permissions can't be changed. |
 | "The Stoop server refused the call: Add an email address to carry on." | This server requires a confirmed email address. Add and confirm one in the Stoop app, then try again. |
-| "The Stoop server is unavailable: …" or "The server does not support this call: it may be an older Stoop, or the URL may not be a Stoop server's." | Check `STOOP_URL`: it should be the address you open Stoop at, with `https://`. |
+| "The Stoop server is unavailable: …" or "The server does not support this call: it may be an older Stoop, or the URL may not be a Stoop server's." | Check `STOOP_URL`: it should be the address you open Stoop at, starting `http://` or `https://`. Check the server is up, then try again. "Unavailable" can also mean the server is down or its search is briefly unavailable. |
 
 More on how it works: [architecture/mcp.md](../architecture/mcp.md).

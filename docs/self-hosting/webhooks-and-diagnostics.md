@@ -43,6 +43,7 @@ against the API rather than a webhook; a program that can set a header
 should use a bot token, made from the same admin page. Never paste a bot
 token into someone else's appliance: a hook URL can only post, a bot
 token can read everything its bot can.
+
 To let an AI assistant read or post with a token, see
 [Connecting an AI assistant](mcp.md).
 
