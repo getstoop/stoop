@@ -77,8 +77,9 @@ Two tools, at two levels:
   are hidden behind a line with a Show button; nobody else sees a
   difference, and the blocked person cannot tell.
 
-Neither tells the other person why. Deleting someone's account outright
-is the server admin's job on the admin page.
+Neither tells the other person why. A server admin can deactivate an
+account from **Server admin → Accounts**; deleting an account is the
+person's own to do ([below](#deleting-your-own-account)).
 
 A member can also report a person from their profile. That goes to the
 server's admins, not a space's: it shows under **Server admin → Reports**,
@@ -87,7 +88,9 @@ case is open. Each case lists who reported the person and why, and what
 they were reported for in the last 90 days. **Dismiss** closes it and
 leaves the account; **Deactivate account** does what deactivating from
 Accounts does (signed out everywhere, no login until reactivated) and
-closes the case. The owner can't be deactivated, nor can the last active
+closes the case. A server admin's [bots](webhooks-and-diagnostics.md#bots)
+stop while they are deactivated and start again when they are
+reactivated; what falls due meanwhile is lost. The owner can't be deactivated, nor can the last active
 admin. Closed reports are kept for 90 days, and a deactivation can be
 undone from the Closed list with **Reactivate account**. The person
 reported is never told.
@@ -185,7 +188,9 @@ their profile, avatar and bio go, every device is signed out, their tokens
 stop working, and any space they owned passes to its longest-serving
 admin, or to yours when it had none. The username stays taken, so nobody
 can register it and be mistaken for them. There is no undo, and an admin
-cannot reactivate the account.
+cannot reactivate the account. If they were a server admin, the
+[bots](webhooks-and-diagnostics.md#bots) they own are deactivated for
+good too, and cannot be brought back.
 
 To turn this off, untick **People can delete their own accounts** under
 **Server admin → Accounts**. The account page then says to ask an admin,
@@ -232,6 +237,13 @@ way back from a wrong public URL or tunnel token. `setting list` shows
 every name. `reset` forgets the saved value, so `.env` applies again.
 Restart the server after changing Tailscale, the tunnel or trusted
 proxies, and after a `reset` if you have edited `.env` since it started.
+
+Taking the server admin role from someone, from the admin page or with
+`stoop admin demote`, deactivates for good every
+[bot](webhooks-and-diagnostics.md#bots) they own. Its tokens are
+revoked and its webhooks stop. Making them an admin again brings nothing
+back. Make sure a bot
+you still need is owned by an admin who is staying.
 
 The first account owns the server: no admin can demote, deactivate or
 reset it from the admin page. `reset-password` and `transfer-owner` work
