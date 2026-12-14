@@ -52,6 +52,11 @@ describe("staleAfter", () => {
     expect(stale({ case: "memberUpdated", value: { spaceId: "s", userId: "me" } })).toBe(false);
   });
 
+  it("asks again when the reader's own role changes, promoted or demoted", () => {
+    expect(stale({ case: "memberRoleChanged", value: { spaceId: "s", userId: "me" } })).toBe(true);
+    expect(stale({ case: "memberRoleChanged", value: { spaceId: "s", userId: "someone" } })).toBe(false);
+  });
+
   it("asks again for this person's membership or profile only", () => {
     for (const kind of ["memberJoined", "memberRoleChanged", "memberUpdated", "memberRemoved"]) {
       expect(stale({ case: kind, value: { spaceId: "s", userId: "ada" } })).toBe(true);

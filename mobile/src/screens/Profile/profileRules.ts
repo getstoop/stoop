@@ -51,8 +51,11 @@ export function staleAfter(payload: ServerEvent["payload"], userId: string, myUs
       return true;
     case "memberRemoved":
       return payload.value.userId === userId || payload.value.userId === myUserId;
-    case "memberJoined":
+    // The reader's own role decides whether a bot's access is theirs to
+    // see (GetBotAccess), so a change to it asks again too.
     case "memberRoleChanged":
+      return payload.value.userId === userId || payload.value.userId === myUserId;
+    case "memberJoined":
     case "memberUpdated":
       return payload.value.userId === userId;
     default:
