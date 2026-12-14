@@ -103,9 +103,9 @@ export function IncomingTable({
     if (announcing) {
       cols.push({
         id: "announce",
-        header: "Announcements",
+        header: "Announce",
         enableSorting: false,
-        meta: { width: 120, align: "center" },
+        meta: { width: 96, align: "center" },
         cell: ({ row: { original: h } }) => {
           const channel = latest.current.channelOf(h.channelId);
           if (!isAnnouncement(channel)) return null;
@@ -128,13 +128,13 @@ export function IncomingTable({
         id: "state",
         header: "State",
         accessorFn: (h) => (h.enabled ? 0 : 1),
-        meta: { width: "12%" },
+        meta: { width: "13%" },
         cell: ({ row: { original: h } }) =>
           hookNotPosting(h, latest.current.channelOf(h.channelId)) ? (
             <>
               <span className="dt-state off">Not posting</span>
               <span className="dt-subline dt-state-reason">
-                It may not post in an announcement channel
+                Announcement channel
               </span>
             </>
           ) : (

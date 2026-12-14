@@ -25,24 +25,24 @@ type accessSite struct {
 func newAccessSite(t *testing.T) *accessSite {
 	t.Helper()
 	site := &accessSite{harness: newHarness(t)}
-	h := site.harness
-	site.casey = h.person("casey")
-	h.rpc(site.casey, instanceService+"UpdateSettings", map[string]any{"spaceCreation": "SPACE_CREATION_POLICY_EVERYONE"}).expect(t, "ok")
-	site.sam, site.olive, site.adam = h.person("sam"), h.person("olive"), h.person("adam")
-	site.mia, site.otto, site.nora = h.person("mia"), h.person("otto"), h.person("nora")
-	h.rpc(site.casey, instanceService+"SetUserRole", map[string]any{"userId": h.userID(site.sam), "role": "INSTANCE_ROLE_ADMIN"}).expect(t, "ok")
+	base := site.harness
+	site.casey = base.person("casey")
+	base.rpc(site.casey, instanceService+"UpdateSettings", map[string]any{"spaceCreation": "SPACE_CREATION_POLICY_EVERYONE"}).expect(t, "ok")
+	site.sam, site.olive, site.adam = base.person("sam"), base.person("olive"), base.person("adam")
+	site.mia, site.otto, site.nora = base.person("mia"), base.person("otto"), base.person("nora")
+	base.rpc(site.casey, instanceService+"SetUserRole", map[string]any{"userId": base.userID(site.sam), "role": "INSTANCE_ROLE_ADMIN"}).expect(t, "ok")
 
-	site.yard, site.yardGeneral = h.space(site.olive, "Yard")
+	site.yard, site.yardGeneral = base.space(site.olive, "Yard")
 	for _, person := range []string{site.adam, site.mia, site.otto, site.casey} {
-		h.join(person, h.invite(site.olive, site.yard))
+		base.join(person, base.invite(site.olive, site.yard))
 	}
-	h.rpc(site.olive, "stoop.chat.v1.ChatService/SetMemberRole", map[string]any{
-		"spaceId": site.yard, "userId": h.userID(site.adam), "role": "SPACE_ROLE_ADMIN",
+	base.rpc(site.olive, "stoop.chat.v1.ChatService/SetMemberRole", map[string]any{
+		"spaceId": site.yard, "userId": base.userID(site.adam), "role": "SPACE_ROLE_ADMIN",
 	}).expect(t, "ok")
-	site.yardNews = h.rpc(site.olive, "stoop.chat.v1.ChatService/CreateChannel", map[string]any{
+	site.yardNews = base.rpc(site.olive, "stoop.chat.v1.ChatService/CreateChannel", map[string]any{
 		"spaceId": site.yard, "name": "news", "kind": "CHANNEL_KIND_TEXT",
 	}).expect(t, "ok").str("channel.id")
-	site.shed, _ = h.space(site.otto, "Shed")
+	site.shed, _ = base.space(site.otto, "Shed")
 	return site
 }
 
@@ -52,8 +52,8 @@ func (s *accessSite) access(caller, botID string) reply {
 }
 
 // spaceAccess is the answer's entry for one space, nil when it has none.
-func spaceAccess(r reply, spaceID string) map[string]any {
-	for _, item := range r.list("access.spaces") {
+func spaceAccess(answer reply, spaceID string) map[string]any {
+	for _, item := range answer.list("access.spaces") {
 		entry, _ := item.(map[string]any)
 		if entry["spaceId"] == spaceID {
 			return entry
@@ -62,9 +62,9 @@ func spaceAccess(r reply, spaceID string) map[string]any {
 	return nil
 }
 
-func spaceIDsOf(r reply) []string {
+func spaceIDsOf(answer reply) []string {
 	var out []string
-	for _, item := range r.list("access.spaces") {
+	for _, item := range answer.list("access.spaces") {
 		entry, _ := item.(map[string]any)
 		id, _ := entry["spaceId"].(string)
 		out = append(out, id)

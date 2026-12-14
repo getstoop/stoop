@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useMemo, useRef } from "react";
 import { botState } from "../../api/integrations";
 import {
@@ -29,7 +29,10 @@ export function BotsTable({
   onEdit: (bot: Bot) => void;
   onDeactivate: (bot: Bot) => void;
 }) {
-  const view = { spaceName, onEdit, onDeactivate };
+  const navigate = useNavigate();
+  const open = (b: Bot) =>
+    navigate({ to: "/admin", search: { tab: "integrations", bot: b.id } });
+  const view = { spaceName, onEdit, onDeactivate, open };
   const latest = useRef(view);
   latest.current = view;
 
@@ -92,13 +95,9 @@ export function BotsTable({
           const v = latest.current;
           return (
             <>
-              <Link
-                to="/admin"
-                search={{ tab: "integrations", bot: b.id }}
-                className="chip"
-              >
+              <button type="button" className="chip" onClick={() => v.open(b)}>
                 Open
-              </Link>
+              </button>
               <DotsMenu
                 label={`Actions for @${b.username}`}
                 items={[

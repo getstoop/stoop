@@ -85,7 +85,7 @@ test("creating a bot in three steps, then a second token", async ({
   await expect(row).toContainText(space.name);
 
   // Its page: the token under its space, and a second one minted there.
-  await row.locator("a.chip", { hasText: "Open" }).click();
+  await row.locator("button.chip", { hasText: "Open" }).click();
   await expect(P).toHaveURL(/bot=/);
   await expect(P.locator(".settings-title")).toHaveText("Deploy bot");
   await expect(P.locator(".bot-page-head")).toContainText(
