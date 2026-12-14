@@ -14,7 +14,7 @@ export type BotPermissionOption = {
   label: string;
   group: BotPermissionGroup;
   permissions: Permission[];
-  // A short note under the label.
+  // A short note under the label (under the consequence, when both).
   hint?: string;
   // What it lets the bot do to others, naming the space: the moderation
   // and management options carry one in place of a hint.
@@ -85,8 +85,12 @@ export const BOT_PERMISSION_OPTIONS: BotPermissionOption[] = [
   {
     key: "moderate",
     label: "Delete other people's messages",
+    // The server asks a bot to post as well when it deletes, closes or
+    // cancels someone else's message (internal/app/procedures.go).
+    hint: "needs Post messages",
     group: "manage",
     permissions: [Permission.MESSAGES_MODERATE],
+    needs: "post",
     consequence: (space) =>
       `Can delete anyone's messages and threads in ${space}, close their polls, and see and resolve reports.`,
   },

@@ -66,6 +66,24 @@ describe("the options a bot's token is offered", () => {
     ]);
   });
 
+  it("say what each needs", () => {
+    const needs = Object.fromEntries(
+      BOT_PERMISSION_OPTIONS.filter((o) => o.needs).map((o) => [
+        o.key,
+        o.needs,
+      ]),
+    );
+    expect(needs).toEqual({
+      announcements: "post",
+      report: "read",
+      moderate: "post",
+    });
+    for (const option of BOT_PERMISSION_OPTIONS.filter((o) => o.needs)) {
+      const needed = BOT_PERMISSION_OPTIONS.find((o) => o.key === option.needs);
+      expect(option.hint).toContain(`needs ${needed?.label}`);
+    }
+  });
+
   it("name the space in what moderation and management allow", () => {
     for (const option of BOT_PERMISSION_OPTIONS.filter(
       (o) => o.group === "manage",
@@ -88,6 +106,10 @@ describe("toggleBotPermission", () => {
       "announcements",
     ]);
     expect(toggleBotPermission([], "report", true)).toEqual(["read", "report"]);
+    expect(toggleBotPermission([], "moderate", true)).toEqual([
+      "post",
+      "moderate",
+    ]);
   });
 
   it("unticks what needs an option along with it", () => {
@@ -97,6 +119,9 @@ describe("toggleBotPermission", () => {
     expect(
       toggleBotPermission(["read", "report", "post"], "read", false),
     ).toEqual(["post"]);
+    expect(
+      toggleBotPermission(["post", "announcements", "moderate"], "post", false),
+    ).toEqual([]);
   });
 
   it("leaves what is needed ticked when a dependant goes", () => {

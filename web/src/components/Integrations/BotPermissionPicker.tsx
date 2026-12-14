@@ -33,11 +33,10 @@ export function BotPermissionPicker({
       />
       <span>
         {option.label}
-        {(option.consequence || option.hint) && (
-          <span className="hint">
-            {option.consequence ? option.consequence(spaceName) : option.hint}
-          </span>
+        {option.consequence && (
+          <span className="hint">{option.consequence(spaceName)}</span>
         )}
+        {option.hint && <span className="hint">{option.hint}</span>}
       </span>
     </label>
   );
