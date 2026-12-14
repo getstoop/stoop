@@ -1,19 +1,14 @@
 import { Permission } from "../gen/stoop/access/v1/access_pb";
 
-// The token pickers' choices: a few permissions under one plain label,
+// A personal token's choices: a few permissions under one plain label,
 // grouped by where they apply. The server holds the real list; this is
-// only how it's offered. People and bots get different sets, phrased for
-// each: a person's token is offered only what they hold somewhere; a
-// bot's token is offered what a member holds in its spaces and nothing
-// else (a bot is never a server admin, has no profile, DMs or mutes of
-// its own, and gets its mentions from outgoing webhooks).
+// only how it's offered, and a person is offered only what they hold
+// somewhere. A bot's token has its own set (core/botPermissions.ts).
 //
 // Deliberately offered to nobody, and listed by name if a token somehow
 // holds one: SPACE_TRANSFER and SPACE_DELETE (one-off, destructive, done
-// in the app); for bots also every server action and SPACES_CREATE,
-// SPACES_JOIN_ANY and DMS_REACH_ANYONE, which the server refuses a bot;
-// for people VOICE_JOIN, MESSAGES_POST_ANNOUNCEMENTS and MESSAGES_REPORT,
-// which the server refuses a personal token.
+// in the app), and VOICE_JOIN, MESSAGES_POST_ANNOUNCEMENTS and
+// MESSAGES_REPORT, which the server refuses a personal token.
 
 export type TokenGroup = "space" | "account" | "server";
 
@@ -39,26 +34,6 @@ const ALL_OPTIONS: TokenOption[] = [
     hint: "and edit, react to and delete its own",
     group: "space",
     permissions: [Permission.MESSAGES_POST],
-  },
-  {
-    key: "announcements",
-    label: "Post in announcement channels",
-    hint: "needs Post messages",
-    group: "space",
-    permissions: [Permission.MESSAGES_POST_ANNOUNCEMENTS],
-  },
-  {
-    key: "report",
-    label: "Report messages",
-    hint: "that it can read; needs Read messages",
-    group: "space",
-    permissions: [Permission.MESSAGES_REPORT],
-  },
-  {
-    key: "voice",
-    label: "Join voice",
-    group: "space",
-    permissions: [Permission.VOICE_JOIN],
   },
   {
     key: "invites",
@@ -184,39 +159,13 @@ const ALL_OPTIONS: TokenOption[] = [
   },
 ];
 
-// Asked of bots alone: a person posts in an announcement channel by
-// their role and reports what they can read.
-const BOT_ONLY_KEYS = ["voice", "announcements", "report"];
-
-export const TOKEN_OPTIONS: TokenOption[] = ALL_OPTIONS.filter(
-  (o) => !BOT_ONLY_KEYS.includes(o.key),
-);
+export const TOKEN_OPTIONS: TokenOption[] = ALL_OPTIONS;
 
 export const GROUP_LABELS: Record<TokenGroup, string> = {
   space: "In spaces",
   account: "Your account",
   server: "On this server",
 };
-
-// A bot's token: the space options in a bot's words, and nothing about
-// itself. Never invites: a bot brings nobody into a space. A bot that
-// wants its mentions has outgoing webhooks.
-const BOT_SPACE_KEYS = [
-  "read",
-  "post",
-  "announcements",
-  "report",
-  "entire-channel",
-  "moderate",
-  "voice",
-  "channels",
-  "members",
-  "space",
-];
-
-export const BOT_TOKEN_OPTIONS: TokenOption[] = ALL_OPTIONS.filter((o) =>
-  BOT_SPACE_KEYS.includes(o.key),
-);
 
 // Every activity item previews a message from a space or a direct
 // message, so Read activity needs both read options beside it: ticking
@@ -234,12 +183,6 @@ export function withoutOrphans(keys: string[]): string[] {
   }
   return keys;
 }
-
-export const BOT_GROUP_LABELS: Record<TokenGroup, string> = {
-  space: "In the spaces it's in",
-  account: "About itself",
-  server: "On this server",
-};
 
 // Options whose every permission the person holds somewhere.
 export function heldOptions(held: Iterable<Permission>): TokenOption[] {

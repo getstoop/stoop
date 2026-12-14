@@ -7,9 +7,12 @@ import { tenureLabel } from "../../core/tenure";
 export function Tenure({
   createdAt,
   bot = false,
+  by,
 }: {
   createdAt: Timestamp | undefined;
   bot?: boolean;
+  // Who added a bot, for those who may know.
+  by?: string;
 }) {
   if (!createdAt) return null;
   const created = timestampDate(createdAt);
@@ -20,6 +23,7 @@ export function Tenure({
       <p className="muted small">
         {bot ? "Added" : "Member since"}{" "}
         {created.toLocaleDateString(undefined, { dateStyle: "long" })}
+        {by && <> by {by}</>}
       </p>
     </section>
   );

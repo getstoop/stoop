@@ -3,11 +3,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { instanceClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
+import { useBots } from "../../api/queries";
 import type { MenuItem } from "../../components/DotsMenu";
 import { isBot } from "../../core/identity";
 import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
 import type { InstanceUser } from "../../gen/stoop/instance/v1/user_pb";
 import { confirm, prompt } from "../../stores/dialogs";
+import { confirmDeactivateBot } from "./botConfirms";
 
 // What a server admin can do to an account from its row in Accounts, and
 // the state those actions leave behind: the row that failed, a temporary
@@ -31,6 +33,16 @@ export function useAccountActions(
     }
   };
   const iOwn = users?.some((u) => u.id === meId && u.owner) ?? false;
+  // The bots someone made, which go or stop with them; listed before an
+  // admin confirms.
+  const { data: bots } = useBots(true);
+  const botsOf = (u: InstanceUser) =>
+    (bots ?? [])
+      .filter((b) => b.creator?.id === u.id && !b.deactivatedAt)
+      .map((b) => ({
+        label: b.displayName || b.username,
+        detail: `@${b.username}`,
+      }));
   // Who may rename or clear whom: the owner over admins, admins over
   // members. The server holds the same rule.
   const rank = (u: InstanceUser) =>
@@ -46,16 +58,30 @@ export function useAccountActions(
     if (!ok) return;
     act(u, () => instanceClient.transferOwnership({ userId: u.id }));
   };
-  const toggleRole = (u: InstanceUser) =>
+  const toggleRole = async (u: InstanceUser) => {
+    const demoting = u.role === InstanceRole.ADMIN;
+    if (demoting) {
+      const theirs = botsOf(u);
+      const ok = await confirm({
+        title: `Remove @${u.username} as an admin?`,
+        ...(theirs.length > 0 && {
+          list: {
+            lead: `They keep their account, but these bots they created will be deactivated for good. Making ${u.displayName || u.username} an admin again won't bring them back.`,
+            items: theirs,
+          },
+        }),
+        action: "Remove admin",
+        danger: true,
+      });
+      if (!ok) return;
+    }
     act(u, () =>
       instanceClient.setUserRole({
         userId: u.id,
-        role:
-          u.role === InstanceRole.ADMIN
-            ? InstanceRole.MEMBER
-            : InstanceRole.ADMIN,
+        role: demoting ? InstanceRole.MEMBER : InstanceRole.ADMIN,
       }),
     );
+  };
   const [tempPassword, setTempPassword] = useState<{
     username: string;
     password: string;
@@ -138,16 +164,23 @@ export function useAccountActions(
     );
   const toggleActive = async (u: InstanceUser) => {
     const deactivating = !u.deactivatedAt;
-    if (
-      deactivating &&
-      !(await confirm({
-        title: `Deactivate @${u.username}?`,
-        body: "They'll be signed out everywhere and can't log in until reactivated.",
-        action: "Deactivate",
-        danger: true,
-      }))
-    ) {
-      return;
+    if (deactivating) {
+      const theirs = botsOf(u);
+      const ok = isBot(u.kind)
+        ? await confirmDeactivateBot(u.displayName || u.username)
+        : await confirm({
+            title: `Deactivate @${u.username}?`,
+            body: "They'll be signed out everywhere and can't log in until reactivated.",
+            ...(theirs.length > 0 && {
+              list: {
+                lead: "These bots they created stop until then:",
+                items: theirs,
+              },
+            }),
+            action: "Deactivate",
+            danger: true,
+          });
+      if (!ok) return;
     }
     act(u, () =>
       instanceClient.setUserActive({ userId: u.id, active: !deactivating }),
@@ -155,13 +188,15 @@ export function useAccountActions(
   };
 
   // A deactivated account can only be reactivated; everything else
-  // waits until it is. A bot has no password to reset, no username to
-  // freeze and is never a server admin, and its spaces, tokens and
-  // webhooks are managed under Integrations; the server refuses those
-  // actions for a bot too.
+  // waits until it is. A deactivated bot never comes back, so it offers
+  // nothing. A bot has no password to reset, no username to freeze and is
+  // never a server admin, and its spaces, tokens and webhooks are managed
+  // under Integrations; the server refuses those actions for a bot too.
   const actionsFor = (u: InstanceUser): MenuItem[] => {
     if (u.deactivatedAt) {
-      return [{ label: "Reactivate", onSelect: () => toggleActive(u) }];
+      return isBot(u.kind)
+        ? []
+        : [{ label: "Reactivate", onSelect: () => toggleActive(u) }];
     }
     const admin = u.role === InstanceRole.ADMIN;
     const bot = isBot(u.kind);
@@ -184,7 +219,10 @@ export function useAccountActions(
       items.push({
         label: "Manage integrations",
         onSelect: () =>
-          navigate({ to: "/admin", search: { tab: "integrations" } }),
+          navigate({
+            to: "/admin",
+            search: { tab: "integrations", bot: u.id },
+          }),
         title: "Its tokens, webhooks and spaces",
       });
     } else {

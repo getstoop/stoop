@@ -1,42 +1,35 @@
+import { Link } from "@tanstack/react-router";
 import { useMemo, useRef } from "react";
+import { botState } from "../../api/integrations";
 import {
   DataTable,
   PersonCell,
-  StateCell,
   type TableColumn,
 } from "../../components/DataTable";
 import { DotsMenu } from "../../components/DotsMenu";
 import { IdentityKind } from "../../gen/stoop/access/v1/access_pb";
-import type { Bot, BotToken } from "../../gen/stoop/integrations/v1/bot_pb";
-import type { IncomingWebhook } from "../../gen/stoop/integrations/v1/webhook_pb";
-import { BotCredentials } from "./BotCredentials";
+import type { Bot } from "../../gen/stoop/integrations/v1/bot_pb";
+import { BotStateCell } from "./BotStateCell";
 
 const isDeactivated = (b: Bot) => !!b.deactivatedAt;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-// Every bot on the server. Its tokens and webhooks open under its row;
-// deactivated bots wait behind the toolbar's switch.
+// Every bot on the server: who created it, where it is and whether it
+// runs. A row opens the bot's own page, where its tokens and webhooks
+// are; deactivated bots wait behind the toolbar's switch.
 export function BotsTable({
   bots,
-  hooks,
   spaceName,
   failed,
-  onNewToken,
   onEdit,
   onDeactivate,
-  onRevoke,
 }: {
   bots: Bot[] | undefined;
-  hooks: IncomingWebhook[] | undefined;
   spaceName: (id: string) => string | undefined;
   failed: { id: string; text: string } | null;
-  onNewToken: (bot: Bot) => void;
   onEdit: (bot: Bot) => void;
   onDeactivate: (bot: Bot) => void;
-  onRevoke: (bot: Bot, token: BotToken) => void;
 }) {
-  const hooksOf = (b: Bot) => hooks?.filter((h) => h.botUserId === b.id) ?? [];
-  const view = { hooksOf, spaceName, onNewToken, onEdit, onDeactivate };
+  const view = { spaceName, onEdit, onDeactivate };
   const latest = useRef(view);
   latest.current = view;
 
@@ -56,37 +49,25 @@ export function BotsTable({
         ),
       },
       {
-        id: "credentials",
-        header: "Credentials",
+        id: "creator",
+        header: "Created by",
         enableSorting: false,
-        meta: { width: "24%" },
-        cell: ({ row: { original: b } }) => {
-          if (b.deactivatedAt) return "Deactivated";
-          const own = latest.current.hooksOf(b);
-          const off = own.filter((h) => !h.enabled).length;
-          if (own.length === 0 && b.tokens.length === 0) return "None";
-          return (
+        meta: { width: "15%" },
+        cell: ({ row: { original: b } }) =>
+          b.creator ? (
             <>
-              {[
-                own.length > 0 && plural(own.length, "webhook"),
-                b.tokens.length > 0 && plural(b.tokens.length, "token"),
-              ]
-                .filter(Boolean)
-                .join(", ")}
-              {off > 0 && (
-                <span className="dt-subline">
-                  <StateCell on={false} reason={`${off} off`} />
-                </span>
-              )}
+              {b.creator.displayName || b.creator.username}
+              <span className="dt-subline small">@{b.creator.username}</span>
             </>
-          );
-        },
+          ) : (
+            "Unknown"
+          ),
       },
       {
         id: "spaces",
         header: "Spaces",
         enableSorting: false,
-        meta: { width: "22%" },
+        meta: { width: "15%" },
         cell: ({ row: { original: b } }) =>
           b.spaceIds.length === 0
             ? "None yet"
@@ -95,22 +76,29 @@ export function BotsTable({
                 .join(", "),
       },
       {
+        id: "state",
+        header: "State",
+        enableSorting: false,
+        meta: { width: "25%" },
+        cell: ({ row: { original: b } }) => <BotStateCell bot={b} />,
+      },
+      {
         id: "actions",
         header: "",
         enableSorting: false,
-        meta: { width: 170, actions: true },
+        meta: { width: 120, actions: true },
         cell: ({ row: { original: b } }) => {
-          if (b.deactivatedAt) return null;
+          if (botState(b) === "deactivated") return null;
           const v = latest.current;
           return (
             <>
-              <button
-                type="button"
+              <Link
+                to="/admin"
+                search={{ tab: "integrations", bot: b.id }}
                 className="chip"
-                onClick={() => v.onNewToken(b)}
               >
-                New token
-              </button>
+                Open
+              </Link>
               <DotsMenu
                 label={`Actions for @${b.username}`}
                 items={[
@@ -146,18 +134,6 @@ export function BotsTable({
       rowInactive={isDeactivated}
       rowError={(b) => (failed && failed.id === b.id ? failed.text : null)}
       rowProps={(b) => ({ "data-bot": b.username })}
-      detail={{
-        canExpand: (b) => b.tokens.length > 0 || hooksOf(b).length > 0,
-        label: (b) => `Tokens and webhooks of @${b.username}`,
-        render: (b) => (
-          <BotCredentials
-            tokens={b.tokens}
-            hooks={hooksOf(b)}
-            spaceName={spaceName}
-            onRevoke={(t) => onRevoke(b, t)}
-          />
-        ),
-      }}
     />
   );
 }

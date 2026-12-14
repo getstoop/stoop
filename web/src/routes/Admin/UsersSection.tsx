@@ -88,13 +88,15 @@ export function UsersSection({ meId }: { meId: string }) {
         header: "",
         enableSorting: false,
         meta: { width: 64, actions: true },
-        cell: ({ row: { original: u } }) =>
-          u.id !== meId && (
-            <DotsMenu
-              label={`Actions for @${u.username}`}
-              items={actionsFor.current(u)}
-            />
-          ),
+        cell: ({ row: { original: u } }) => {
+          // A deactivated bot has nothing left to do to it.
+          const items = u.id === meId ? [] : actionsFor.current(u);
+          return (
+            items.length > 0 && (
+              <DotsMenu label={`Actions for @${u.username}`} items={items} />
+            )
+          );
+        },
       },
     ],
     [meId],

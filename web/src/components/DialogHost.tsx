@@ -91,7 +91,22 @@ function ConfirmDialog({
         </>
       }
     >
-      {opts.body && <p className="modal-body">{opts.body}</p>}
+      {opts.list ? (
+        <div className="modal-body confirm-body">
+          {opts.body && <p>{opts.body}</p>}
+          {opts.list.lead && <p>{opts.list.lead}</p>}
+          <ul>
+            {opts.list.items.map((item) => (
+              <li key={`${item.label} ${item.detail ?? ""}`}>
+                {item.label}
+                {item.detail && <span className="muted"> {item.detail}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        opts.body && <p className="modal-body">{opts.body}</p>
+      )}
     </Modal>
   );
 }

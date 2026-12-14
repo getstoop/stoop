@@ -379,6 +379,19 @@ export function useBots(enabled: boolean) {
   });
 }
 
+// What a bot may do in each space the reader oversees, for its profile;
+// nothing (access unset) for anyone else.
+export function useBotAccess(botId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["bot-access", botId],
+    queryFn: async () =>
+      (await integrationsClient.getBotAccess({ botUserId: botId })).access ??
+      null,
+    enabled: enabled && botId !== "",
+    staleTime: 30_000,
+  });
+}
+
 // An outgoing webhook's recent deliveries, fetched when its log is open.
 export function useDeliveries(webhookId: string, enabled: boolean) {
   return useQuery({

@@ -12,6 +12,7 @@ import { badgeCount } from "../../core/unreads";
 import { Permission } from "../../gen/stoop/access/v1/access_pb";
 import { CheckState } from "../../gen/stoop/instance/v1/diagnostics_pb";
 import { AboutSection } from "./AboutSection";
+import { BotPage } from "./BotPage";
 import { CleanupSection } from "./CleanupSection";
 import { Diagnostics } from "./Diagnostics";
 import { EmailSection } from "./EmailSection";
@@ -70,8 +71,9 @@ const TABS: { key: Tab; label: string }[] = [
 export function AdminPage() {
   const { data: me } = useMe();
   const { data: permissions } = useMyPermissions();
-  const { tab } = useSearch({ strict: false }) as {
+  const { tab, bot } = useSearch({ strict: false }) as {
     tab?: Exclude<Tab, "server">;
+    bot?: string;
   };
   const active: Tab = tab ?? "server";
   const admin = permissions?.includes(Permission.INSTANCE_READ) ?? false;
@@ -98,7 +100,12 @@ export function AdminPage() {
           </div>
         </header>
       }
-      title={tabs.find((t) => t.key === active)?.label ?? "Server"}
+      // A bot's page heads itself with the bot.
+      title={
+        bot && active === "integrations"
+          ? undefined
+          : (tabs.find((t) => t.key === active)?.label ?? "Server")
+      }
       hint={
         active === "reports"
           ? `People on ${status?.instanceName ?? "this server"} that someone has asked the admins to look at. The person reported is not told.`
@@ -109,7 +116,11 @@ export function AdminPage() {
           key={t.key}
           to="/admin"
           search={t.key === "server" ? {} : { tab: t.key }}
-          activeOptions={{ exact: true, includeSearch: true }}
+          activeOptions={{
+            exact: true,
+            // A bot's page is still Integrations.
+            includeSearch: !(bot && t.key === "integrations"),
+          }}
           className="settings-tab"
           data-tab={t.key}
         >
@@ -161,7 +172,8 @@ export function AdminPage() {
         </>
       )}
       {active === "email" && <EmailSection />}
-      {active === "integrations" && <IntegrationsSection />}
+      {active === "integrations" &&
+        (bot ? <BotPage botId={bot} /> : <IntegrationsSection />)}
       {active === "previews" && <LinkPreviewSetting />}
       {active === "diagnostics" && <Diagnostics />}
       {active === "storage" && (

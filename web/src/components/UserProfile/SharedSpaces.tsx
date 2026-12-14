@@ -1,17 +1,22 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { roleLabel } from "../../core/permissions";
 import type { SharedSpace } from "../../core/profile";
+import type { BotSpaceAccess } from "../../gen/stoop/integrations/v1/bot_pb";
 import { SpaceIcon } from "../SpaceIcon";
+import { BotAccess } from "./BotAccess";
 
 // The spaces the reader and this person are both in: what they are in
 // each, and since when; on the reader's own page, every space they are
-// in. Nothing at all when there are none.
+// in. Nothing at all when there are none. For a bot, a space the reader
+// oversees also says what the bot may do there (access).
 export function SharedSpaces({
   heading,
   rows,
+  access,
 }: {
   heading: string;
   rows: SharedSpace[];
+  access?: BotSpaceAccess[];
 }) {
   if (rows.length === 0) return null;
   return (
@@ -24,7 +29,9 @@ export function SharedSpaces({
               <SpaceIcon name={space.name} fileId={space.iconFileId} />
             </span>
             <strong>{space.name}</strong>
-            <span className="badge">{roleLabel(member.role)}</span>
+            <span className="badge">
+              {roleLabel(member.role).toLowerCase()}
+            </span>
             {member.joinedAt && (
               <span className="user-profile-joined muted small">
                 Joined{" "}
@@ -33,6 +40,15 @@ export function SharedSpaces({
                 })}
               </span>
             )}
+            {access
+              ?.filter((entry) => entry.spaceId === space.id)
+              .map((entry) => (
+                <BotAccess
+                  key={entry.spaceId}
+                  access={entry}
+                  spaceName={space.name}
+                />
+              ))}
           </li>
         ))}
       </ul>

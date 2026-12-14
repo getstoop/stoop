@@ -65,3 +65,45 @@ export function sendMessage(
   channelId: string,
   content: string,
 ): Promise<unknown>;
+
+export function createBot(
+  token: string,
+  username: string,
+  displayName: string,
+  bio?: string,
+): Promise<string>;
+
+export function addBotToSpace(
+  token: string,
+  botUserId: string,
+  spaceId: string,
+): Promise<void>;
+
+export function createBotToken(
+  token: string,
+  botUserId: string,
+  spaceId: string,
+  permissions: string[],
+  name?: string,
+): Promise<{ id: string; secret: string }>;
+
+export function createIncomingWebhook(
+  token: string,
+  channelId: string,
+  botUserId: string,
+  name: string,
+  options?: { notifyEntireChannel?: boolean; postAnnouncements?: boolean },
+): Promise<string>;
+
+export function setServerAdmin(
+  token: string,
+  userId: string,
+  admin: boolean,
+): Promise<void>;
+
+export function setSpaceRole(
+  token: string,
+  spaceId: string,
+  userId: string,
+  role: "SPACE_ROLE_ADMIN" | "SPACE_ROLE_MEMBER",
+): Promise<void>;

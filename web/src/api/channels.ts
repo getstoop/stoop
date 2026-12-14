@@ -8,8 +8,9 @@ import {
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { announce } from "../stores/announcer";
 import { confirm, notice, prompt } from "../stores/dialogs";
-import { chatClient } from "./clients";
+import { chatClient, integrationsClient } from "./clients";
 import { errorText } from "./errors";
+import { hooksStoppedBy } from "./integrations";
 import { patchChannel, recomputeSpaceUnread } from "./unreads";
 
 // A space's channels in sidebar order, as the server lists them: by
@@ -127,20 +128,30 @@ export const isAnnouncement = (channel: Channel | undefined) =>
 
 // Make a channel an announcement channel or let everyone post again.
 // Shared by the channel's ⋮ and space settings; only the ⋮ asks first
-// (ask), since turning it on stops people mid-conversation.
+// (ask), since turning it on stops people mid-conversation. Turning it on
+// always asks when it would stop a webhook, and names each one.
 export async function setAnnouncement(
   channel: Channel,
   on: boolean,
   queryClient: QueryClient,
   ask = false,
 ): Promise<void> {
-  if (on && ask) {
-    const ok = await confirm({
-      title: `Make ${channelNameText(channel)} an announcement channel?`,
-      body: "Members will still read and react, but they won't be able to send, reply or edit their earlier messages here. Bots in the space can still post.",
-      action: "Make announcement channel",
-    });
-    if (!ok) return;
+  if (on) {
+    const stopped = await webhooksStoppedBy(queryClient, channel);
+    if (ask || stopped.length > 0) {
+      const ok = await confirm({
+        title: `Make ${channelNameText(channel)} an announcement channel?`,
+        body: "Members will still read and react, but they won't be able to send, reply or edit their earlier messages here. A bot posts here only if its token allows it.",
+        ...(stopped.length > 0 && {
+          list: {
+            lead: "These webhooks will stop posting here until their announcement option is turned on:",
+            items: stopped.map((h) => ({ label: h.name })),
+          },
+        }),
+        action: "Make announcement channel",
+      });
+      if (!ok) return;
+    }
   }
   try {
     await chatClient.updateChannel({
@@ -152,6 +163,26 @@ export async function setAnnouncement(
     });
   } catch (err) {
     notice({ title: "Couldn't update the channel", body: errorText(err) });
+  }
+}
+
+// The space's incoming webhooks this channel would stop as an
+// announcement channel. Webhooks the reader can't list stop unnamed.
+async function webhooksStoppedBy(
+  queryClient: QueryClient,
+  channel: Channel,
+): Promise<{ name: string }[]> {
+  if (!channel.spaceId) return [];
+  try {
+    const hooks = await queryClient.fetchQuery({
+      queryKey: ["webhooks", channel.spaceId],
+      queryFn: () =>
+        integrationsClient.listWebhooks({ spaceId: channel.spaceId }),
+      staleTime: 0,
+    });
+    return hooksStoppedBy(hooks.incoming, channel.id);
+  } catch {
+    return [];
   }
 }
 

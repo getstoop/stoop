@@ -29,6 +29,15 @@ export function MembersSection({ space }: { space: Space }) {
     null,
   );
   const viewerIsInstanceAdmin = me?.role === InstanceRole.ADMIN;
+  // People first, then bots, each in the server's order.
+  const rows = useMemo(
+    () =>
+      members && [
+        ...members.filter((m) => m.role !== SpaceRole.BOT),
+        ...members.filter((m) => m.role === SpaceRole.BOT),
+      ],
+    [members],
+  );
   const myId = me?.id;
 
   const act = useCallback(
@@ -173,8 +182,12 @@ export function MembersSection({ space }: { space: Space }) {
         - <strong>Ban</strong> removes them and keeps them out until you unban
         them below.
       </p>
+      <p className="hint">
+        A bot's role is always Bot. What it may do here comes from its tokens,
+        listed on its profile.
+      </p>
       <DataTable
-        rows={members}
+        rows={rows}
         columns={columns}
         rowId={(m) => m.userId}
         search={{
