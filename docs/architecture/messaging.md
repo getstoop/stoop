@@ -2065,16 +2065,14 @@ are shared by the two apps.
      `@handle` or `#name` text; a kept token takes its current handle
      or name; `@channel` and `@here` count only if the person holds
      `messages.notify_entire_channel` now, and `@here` is whoever is
-     online now. A bot's identity carries the token its reminder
-     recorded, as that token reads now (`scheduledPoster`, through
-     `BotTokens.BotToken`): it must still exist and be the bot's, and its
-     bound still reach the channel's space through the membership it was
-     minted under, so every check above asks it as a request with it
-     would: `messages.post`, `messages.post_announcements` if the
-     channel is an announcement channel now, and for `@channel` and
-     `@here` `messages.notify_entire_channel`. A bot that is stopped,
-     or a reminder of a bot's with no token recorded (one set before
-     tokens were), is refused here. A person's reminder whose row says
+     online now. A bot's reminder (one that records a token) is not
+     judged in this step: it is only prepared, under the bot with the
+     token it recorded as that token reads now, or with no grant once
+     the token is gone (`botPoster`, through `BotTokens.BotToken`), so
+     its mentions are checked as that token would have them and
+     `@channel` and `@here` count only if it carries
+     `messages.notify_entire_channel`. Whether it posts is decided once,
+     in step 3 (below). A person's reminder whose row says
      the credential that set it did not cover that grant
      (`may_notify_entire_channel` false)
      addresses nobody through the two words, whoever the person is:
@@ -2092,10 +2090,12 @@ are shared by the two apps.
      first would deadlock with it. No channel means its delete took the
      reminder with it; no row back means an Undo or another dispatcher
      got there first. Either way there is nothing to do.
-  3. A reminder whose person was refused in step 1 is dropped: the
-     claim commits and nothing is posted. Otherwise the transaction
-     asks once more, under the lock, that the person can still read the
-     channel (one statement, for a removal that landed since step 1),
+  3. A bot's reminder is decided here, under the lock
+     (`botMayPostNow`, below); refused, it is dropped. A person's
+     reminder refused in step 1 is dropped: the claim commits and
+     nothing is posted. Otherwise, for a person, the transaction asks
+     once more, under the lock, that they can still read the channel
+     (one statement, for a removal that landed since step 1); then it
      reads the channel's people, and records the row (`recordEvent`)
      with the checked text, its two mention flags and its
      `message_mentions` rows, as `SendMessage` stores a message's.

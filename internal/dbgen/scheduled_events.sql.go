@@ -194,7 +194,7 @@ func (q *Queries) GetScheduledEvent(ctx context.Context, messageID string) (Sche
 }
 
 const listDueEventStarts = `-- name: ListDueEventStarts :many
-SELECT e.message_id, e.channel_id, e.credential_id, m.author_id, u.kind AS author_kind FROM scheduled_events e
+SELECT e.message_id, e.channel_id, m.author_id, u.kind AS author_kind FROM scheduled_events e
 JOIN messages m ON m.id = e.message_id
 JOIN users u ON u.id = m.author_id
 WHERE e.starts_at <= $1::timestamptz
@@ -210,11 +210,10 @@ type ListDueEventStartsParams struct {
 }
 
 type ListDueEventStartsRow struct {
-	MessageID    string
-	ChannelID    string
-	CredentialID *string
-	AuthorID     string
-	AuthorKind   string
+	MessageID  string
+	ChannelID  string
+	AuthorID   string
+	AuthorKind string
 }
 
 // ListDueEventStarts is what a start run works through, earliest start
@@ -222,8 +221,8 @@ type ListDueEventStartsRow struct {
 // skipped yet, not cancelled, whose card is live. It locks nothing: the
 // run takes the channel row before the event (internal/chat/seq.go) and
 // claims each with ClaimEventStart.
-// The author's kind says whether the line is a bot's, checked against
-// the token recorded (credential_id) before it is posted.
+// The author's kind says whether the line is a bot's, decided under the
+// channel's lock on the token the claimed row records then.
 func (q *Queries) ListDueEventStarts(ctx context.Context, arg ListDueEventStartsParams) ([]ListDueEventStartsRow, error) {
 	rows, err := q.db.Query(ctx, listDueEventStarts, arg.Now, arg.Lim)
 	if err != nil {
@@ -236,7 +235,6 @@ func (q *Queries) ListDueEventStarts(ctx context.Context, arg ListDueEventStarts
 		if err := rows.Scan(
 			&i.MessageID,
 			&i.ChannelID,
-			&i.CredentialID,
 			&i.AuthorID,
 			&i.AuthorKind,
 		); err != nil {

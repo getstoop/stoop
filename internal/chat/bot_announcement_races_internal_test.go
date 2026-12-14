@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -136,13 +137,27 @@ type tableTokens struct{ pool *pgxpool.Pool }
 
 func (tableTokens) DeleteDeadTokens(context.Context, string) error { return nil }
 
+// BotToken answers as auth's does: from the credential and its bounds,
+// whether or not its bot runs.
 func (tokens tableTokens) BotToken(ctx context.Context, id string) (authctx.Credential, string, bool, error) {
-	tx, err := tokens.pool.Begin(ctx)
+	rows, err := dbgen.New(tokens.pool).GetBotCredentials(ctx, []string{id})
 	if err != nil {
 		return authctx.Credential{}, "", false, err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	return tokens.RunningBotTokenIn(ctx, tx, id)
+	if len(rows) != 1 || rows[0].Kind != string(authctx.CredentialBotToken) {
+		return authctx.Credential{}, "", false, nil
+	}
+	return authctx.Credential{
+		ID: rows[0].ID, Kind: authctx.CredentialBotToken, Grants: actionsOf(rows[0].Grants), Bounded: true, Spaces: rows[0].BoundSpaces,
+	}, rows[0].HolderID, true, nil
+}
+
+func actionsOf(grants []string) []authctx.Action {
+	out := make([]authctx.Action, len(grants))
+	for index, grant := range grants {
+		out[index] = authctx.Action(grant)
+	}
+	return out
 }
 
 func (tableTokens) RunningBotTokenIn(ctx context.Context, tx pgx.Tx, id string) (authctx.Credential, string, bool, error) {
@@ -153,12 +168,8 @@ func (tableTokens) RunningBotTokenIn(ctx context.Context, tx pgx.Tx, id string) 
 	if err != nil {
 		return authctx.Credential{}, "", false, err
 	}
-	grants := make([]authctx.Action, len(row.Grants))
-	for index, grant := range row.Grants {
-		grants[index] = authctx.Action(grant)
-	}
 	return authctx.Credential{
-		ID: row.ID, Kind: authctx.CredentialBotToken, Grants: grants, Bounded: true, Spaces: row.BoundSpaces,
+		ID: row.ID, Kind: authctx.CredentialBotToken, Grants: actionsOf(row.Grants), Bounded: true, Spaces: row.BoundSpaces,
 	}, row.HolderID, true, nil
 }
 
@@ -198,8 +209,7 @@ func (f *systemRows) eventByBot(botID string) (dbgen.ListDueEventStartsRow, time
 		f.t.Fatal(err)
 	}
 	due := dbgen.ListDueEventStartsRow{
-		MessageID: card.Id, ChannelID: f.channel.ID, CredentialID: &tokenID,
-		AuthorID: botID, AuthorKind: string(authctx.KindBot),
+		MessageID: card.Id, ChannelID: f.channel.ID, AuthorID: botID, AuthorKind: string(authctx.KindBot),
 	}
 	return due, startOf(card).Add(30 * time.Minute)
 }
@@ -264,11 +274,10 @@ func (f *systemRows) alertCount() int {
 	return count
 }
 
-// A bot's start line is decided again under the channel's lock, on
+// A bot's start line is decided under the channel's lock, on
 // everything as it reads then: a policy changed or a creator
 // deactivated while the run waited is a final refusal (claimed, no
-// line, nobody told), and a stale listing is judged by the token the
-// event records now.
+// line, nobody told); with nothing changed the line goes in.
 func TestBotEventStartIsDecidedUnderTheLock(t *testing.T) {
 	fixture := newBotRows(t)
 	ctx := context.Background()
@@ -281,11 +290,9 @@ func TestBotEventStartIsDecidedUnderTheLock(t *testing.T) {
 		}
 	}
 
-	// Listed with a token since replaced: the one recorded now decides.
+	// Nothing changed: the line goes in.
 	due, at := fixture.eventByBot(botID)
-	listed := due
-	listed.CredentialID = nil
-	deliver(listed, at, eventStartDelivered)
+	deliver(due, at, eventStartDelivered)
 
 	for _, change := range fixture.changesWhileWaiting(botID) {
 		due, at := fixture.eventByBot(botID)
@@ -310,7 +317,7 @@ func TestBotEventStartIsDecidedUnderTheLock(t *testing.T) {
 	}
 }
 
-// A bot's reminder is decided again under the channel's lock: a policy
+// A bot's reminder is decided under the channel's lock: a policy
 // changed or a creator deactivated while the run waited drops it,
 // unposted, and nobody is told.
 func TestBotReminderIsDecidedUnderTheLock(t *testing.T) {
@@ -427,5 +434,69 @@ func TestBotRowsAreJudgedUnderTheLock(t *testing.T) {
 			t.Errorf("%s: %d system rows, want %d", path.name, got, rows)
 		}
 		fixture.undo(change)
+	}
+}
+
+// The refusals in the one decision that turn on whose token it is and
+// where the bot is, for a reminder and for an event start line: a token
+// that is another bot's; a bot taken out of the private channel; and a
+// bot removed from the space and added back, whose old token's bound
+// went with the old membership.
+func TestBotLaterRowsNeedTheBotsOwnTokenAndPlace(t *testing.T) {
+	fixture := newBotRows(t)
+	ctx := context.Background()
+	cases := []struct {
+		name  string
+		setup func(botID string) (channelID, tokenID string)
+	}{
+		{"another bot's token", func(botID string) (string, string) {
+			otherID, _ := fixture.botInSpace("other-" + botID[:8])
+			return fixture.channel.ID, fixture.botTokenFor(otherID)
+		}},
+		{"out of the private channel", func(botID string) (string, string) {
+			room := fixture.privateChannel("room-"+botID[:8], botID)
+			if _, err := fixture.pool.Exec(ctx, `DELETE FROM channel_members WHERE channel_id = $1 AND user_id = $2`, room, botID); err != nil {
+				t.Fatal(err)
+			}
+			return room, fixture.botTokenFor(botID)
+		}},
+		{"removed and added back", func(botID string) (string, string) {
+			tokenID := fixture.botTokenFor(botID)
+			if err := fixture.svc.RemoveBotMember(ctx, fixture.spaceID, botID); err != nil {
+				t.Fatal(err)
+			}
+			if err := fixture.svc.AddBotMember(ctx, fixture.spaceID, botID); err != nil {
+				t.Fatal(err)
+			}
+			return fixture.channel.ID, tokenID
+		}},
+	}
+	for index, tc := range cases {
+		// Each case its own bot, for the reminder and for the event.
+		reminderBot, _ := fixture.botInSpace(fmt.Sprintf("reminder-%d", index))
+		channelID, tokenID := tc.setup(reminderBot)
+		var reminderID string
+		if err := fixture.pool.QueryRow(ctx, `INSERT INTO reminders (id, channel_id, user_id, content, remind_at, credential_id)
+			VALUES (gen_random_uuid(), $1, $2, 'Bins out', now(), $3) RETURNING id`, channelID, reminderBot, tokenID).Scan(&reminderID); err != nil {
+			t.Fatal(err)
+		}
+		due := dbgen.ListDueRemindersRow{ID: reminderID, ChannelID: channelID, UserID: reminderBot, Content: "Bins out", CredentialID: &tokenID}
+		if outcome, err := fixture.svc.deliverReminder(ctx, due, time.Now()); err != nil || outcome != reminderDropped {
+			t.Errorf("%s, a reminder: %v, %v, want dropped", tc.name, outcome, err)
+		}
+
+		eventBot, _ := fixture.botInSpace(fmt.Sprintf("event-%d", index))
+		channelID, tokenID = tc.setup(eventBot)
+		card := fixture.event(fixture.ada, &chatv1.CreateEventRequest{ChannelId: channelID})
+		if _, err := fixture.pool.Exec(ctx, `UPDATE scheduled_events SET credential_id = $1 WHERE message_id = $2`, tokenID, card.Id); err != nil {
+			t.Fatal(err)
+		}
+		event := dbgen.ListDueEventStartsRow{MessageID: card.Id, ChannelID: channelID, AuthorID: eventBot, AuthorKind: string(authctx.KindBot)}
+		if outcome, err := fixture.svc.deliverEventStart(ctx, event, startOf(card).Add(30*time.Minute)); err != nil || outcome != eventStartSkipped {
+			t.Errorf("%s, an event: %v, %v, want skipped", tc.name, outcome, err)
+		}
+		if len(fixture.startLines(channelID)) != 0 {
+			t.Errorf("%s, an event: a start line was posted", tc.name)
+		}
 	}
 }

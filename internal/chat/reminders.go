@@ -360,15 +360,18 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 		if refusal != nil {
 			return nil
 		}
-		// Under the lock, what one statement can ask again: a removal
-		// from the channel that landed since the checks above.
-		member, err := qtx.IsChannelMember(ctx, dbgen.IsChannelMemberParams{ChannelID: channel.ID, UserID: reminder.UserID})
-		if err != nil {
-			return fmt.Errorf("check membership: %w", err)
-		}
-		if !member {
-			refusal = errors.New("no longer in the channel")
-			return nil
+		// Under the lock, what one statement can ask again of a person:
+		// a removal from the channel that landed since the checks above.
+		// A bot's place was asked just now, by botMayPostNow.
+		if !bot {
+			member, err := qtx.IsChannelMember(ctx, dbgen.IsChannelMemberParams{ChannelID: channel.ID, UserID: reminder.UserID})
+			if err != nil {
+				return fmt.Errorf("check membership: %w", err)
+			}
+			if !member {
+				refusal = errors.New("no longer in the channel")
+				return nil
+			}
 		}
 		if participants, err = peopleWith(ctx, qtx, channel); err != nil {
 			return fmt.Errorf("list participants: %w", err)

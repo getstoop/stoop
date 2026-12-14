@@ -48,10 +48,10 @@ LIMIT sqlc.arg(lim);
 -- skipped yet, not cancelled, whose card is live. It locks nothing: the
 -- run takes the channel row before the event (internal/chat/seq.go) and
 -- claims each with ClaimEventStart.
--- The author's kind says whether the line is a bot's, checked against
--- the token recorded (credential_id) before it is posted.
+-- The author's kind says whether the line is a bot's, decided under the
+-- channel's lock on the token the claimed row records then.
 -- name: ListDueEventStarts :many
-SELECT e.message_id, e.channel_id, e.credential_id, m.author_id, u.kind AS author_kind FROM scheduled_events e
+SELECT e.message_id, e.channel_id, m.author_id, u.kind AS author_kind FROM scheduled_events e
 JOIN messages m ON m.id = e.message_id
 JOIN users u ON u.id = m.author_id
 WHERE e.starts_at <= sqlc.arg(now)::timestamptz
