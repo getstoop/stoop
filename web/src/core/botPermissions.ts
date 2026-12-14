@@ -5,7 +5,7 @@ import { Permission } from "../gen/stoop/access/v1/access_pb";
 // one or two of the server's permissions. Exactly what the server lets a
 // bot token carry (authctx GrantableTo): never invites, the owner's
 // actions, or anything on the server or an account. Shared with the
-// phone app, which shows the same "It may" line on a bot's profile.
+// mobile app, which shows the same "It may" line on a bot's profile.
 
 export type BotPermissionGroup = "reading" | "posting" | "reporting" | "manage";
 

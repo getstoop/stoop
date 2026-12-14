@@ -2,7 +2,7 @@ import type { Bot, BotHookAccess } from "../gen/stoop/integrations/v1/bot_pb";
 import { botMayText } from "./botPermissions";
 import { channelNameText } from "./channelName";
 
-// The words of a bot's profile, shared by the web page and the phone
+// The words of a bot's profile, shared by the web page and the mobile
 // app so the two cannot drift: what it may do in a space, where it
 // posts, who added it, and the notice for a bot that is not running.
 // Dates are formatted by each app in the reader's locale and passed in.

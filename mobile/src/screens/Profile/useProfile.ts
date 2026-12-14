@@ -1,6 +1,6 @@
+import { isBot } from "@stoop/core/identity";
 import type { SharedSpace } from "@stoop/core/profile";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isBot } from "@stoop/core/identity";
 import { type BotAccessLoaded, loadBotAccess } from "../../api/botAccess";
 import { loadMe } from "../../api/me";
 import { loadProfile, loadSharedSpaces } from "../../api/profiles";

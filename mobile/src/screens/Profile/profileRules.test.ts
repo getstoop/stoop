@@ -1,12 +1,12 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { Code, ConnectError } from "@connectrpc/connect";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { Permission } from "@stoop/gen/stoop/access/v1/access_pb";
 import { InstanceRole, PublicProfileSchema, UserSchema } from "@stoop/gen/stoop/auth/v1/auth_pb";
-import { MessageAuthorSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
-import { BotAccessSchema } from "@stoop/gen/stoop/integrations/v1/bot_pb";
 import { MemberSchema } from "@stoop/gen/stoop/chat/v1/member_pb";
+import { MessageAuthorSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { SpaceSchema } from "@stoop/gen/stoop/chat/v1/space_pb";
+import { BotAccessSchema } from "@stoop/gen/stoop/integrations/v1/bot_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { describe, expect, it } from "vitest";
 import { OFFLINE } from "../../realtime/presence";

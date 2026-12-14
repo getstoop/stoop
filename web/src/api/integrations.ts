@@ -91,8 +91,9 @@ export function hooksStoppedBy<
   );
 }
 
-// Shared with the phone app (core/botAccess.ts).
-export { type BotState, botState } from "../core/botAccess";
+// Shared with the mobile app (core/botAccess.ts).
+export type { BotState } from "../core/botAccess";
+export { botState };
 
 // The bots a new webhook in this space may post as: in the space and
 // running, neither stopped nor deactivated. Nothing until both lists are

@@ -75,7 +75,7 @@ export function landingChannel(
   );
 }
 
-// Shared with the phone app (core/channelName.ts).
+// Shared with the mobile app (core/channelName.ts).
 export { channelNameText };
 
 // What deleting a channel takes with it, said in both of its

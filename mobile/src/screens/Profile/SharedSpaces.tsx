@@ -42,7 +42,7 @@ export default function SharedSpaces({
             here?.postsInto && `${BOT_POSTS_INTO_LABEL} ${here.postsInto}`,
           ]
             .filter(Boolean)
-            .join(", ");
+            .join(". ");
           return (
             <View key={space.id} style={styles.row} accessible accessibilityLabel={label}>
               <View style={styles.top}>

@@ -8,8 +8,8 @@ import {
 } from "@stoop/core/botAccess";
 import { presenceLabel } from "@stoop/core/presence";
 import type { SharedSpace } from "@stoop/core/profile";
-import type { BotAccess } from "@stoop/gen/stoop/integrations/v1/bot_pb";
 import { InstanceRole, type PublicProfile, type User } from "@stoop/gen/stoop/auth/v1/auth_pb";
+import type { BotAccess } from "@stoop/gen/stoop/integrations/v1/bot_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import type { ChannelNames } from "../../api/botAccess";
 import type { Presence } from "../../realtime/presence";
