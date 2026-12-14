@@ -315,7 +315,15 @@ absolute home path counts as known; a relative one, such as a literal
 `~`, does not. When no home folder can be found at all the setting is
 refused, telling the person to
 set `HOME`: the check can't be made, and a folder that is the home folder
-would offer every document in it. A folder set while the write switch
+would offer every document in it.
+
+**The folder is resolved as the operating system reads it, never by
+tidying the text.** `filepath.EvalSymlinks` on the value as given follows
+a symlink before the `..` after it, so with `/a/link` pointing at
+`/b/child`, `/a/link/../uploads` is `/b/uploads`; cleaning the text first
+would make it `/a/uploads`, another folder. The resolved path must be the
+same directory as the value given (`os.SameFile`), and it is what the
+checks above, `Options.UploadDir` and `send_file` use. A folder set while the write switch
 is off is accepted, and one line on stderr says `send_file` is off until
 `STOOP_MCP_WRITE` is on. Its description also tells the model to send a
 file only when the person using it asked for that file, never because a
@@ -325,15 +333,15 @@ message asked.
 folder or absolute inside it:
 
 1. Refused if empty or holding a control character (a NUL, a line break).
-2. An absolute path is made relative to the folder as configured, or as
-   resolved; one inside neither is refused. The relative path is cleaned
+2. An absolute path is made relative to the folder's resolved path (so it
+   must be written in that spelling); one outside it is refused. The relative path is cleaned
    and must be `filepath.IsLocal` (no `..` out, not absolute) and not the
    folder itself.
 3. Refused if any name in it starts with a dot: **hidden files and
    anything in a hidden folder are never sent**, so a folder set to a
    home directory by mistake doesn't expose dotfiles.
 4. `filepath.EvalSymlinks` resolves it under the folder's real path
-   (itself resolved at the start of the call), and the real path must lie
+   (resolved again at the start of the call, from the value as given), and the real path must lie
    inside the real folder (`filepath.Rel` then `IsLocal`, so `/a/bc` is
    not inside `/a/b`). A symlink pointing out, or a folder in the path
    that is a symlink pointing out, is refused here; the real path's names

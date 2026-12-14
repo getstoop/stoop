@@ -169,7 +169,12 @@ Files:
 func TestSendFileSeveralInThread(t *testing.T) {
 	rig := startSendFile(t, &fakeUploads{}, nil)
 	rig.write(t, "photos/cat.png", pngBytes)
-	notes := rig.write(t, "notes.txt", []byte("hello\n"))
+	rig.write(t, "notes.txt", []byte("hello\n"))
+	realFolder, err := filepath.EvalSymlinks(rig.folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes := filepath.Join(realFolder, "notes.txt")
 
 	// The second path is absolute, inside the folder.
 	wantText(t, rig.tools.call(t, "send_file", map[string]any{
@@ -601,5 +606,43 @@ func TestSendFileRefusesAFileThatShrank(t *testing.T) {
 	}
 	if got := uploads.all(); len(got) != 0 {
 		t.Errorf("the server took %d uploads, want none", len(got))
+	}
+}
+
+// TestSendFileFolderResolvedAsTheSystemReadsIt: a/link points at
+// b/child, so a/link/../uploads is b/uploads to the file system, though
+// its text tidies to a/uploads.
+func TestSendFileFolderResolvedAsTheSystemReadsIt(t *testing.T) {
+	base := t.TempDir()
+	for _, dir := range []string{"a/uploads", "b/child", "b/uploads"} {
+		if err := os.MkdirAll(filepath.Join(base, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(base, "b", "child"), filepath.Join(base, "a", "link")); err != nil {
+		t.Fatal(err)
+	}
+	for rel, data := range map[string]string{"a/uploads/only-a.txt": "a", "b/uploads/only-b.txt": "b"} {
+		if err := os.WriteFile(filepath.Join(base, rel), []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	uploads := &fakeUploads{}
+	chat := sendChat{sent: &received[*chatv1.SendMessageRequest]{}}
+	dir := base + "/a/link/../uploads"
+	tools := startHarness(t, fakes{Chat: chat, Files: uploads}, Options{Write: true, UploadDir: dir})
+
+	got := tools.call(t, "send_file", map[string]any{"channel_id": "c1", "paths": []string{"only-a.txt"}})
+	if !got.IsError || !strings.HasPrefix(got.Text, "Path 1 is not a file in the upload folder") {
+		t.Errorf("only-a.txt: got %+v, want the refusal", got)
+	}
+	if len(uploads.all()) != 0 {
+		t.Fatal("a file from a/uploads was sent")
+	}
+	if got := tools.call(t, "send_file", map[string]any{"channel_id": "c1", "paths": []string{"only-b.txt"}}); got.IsError {
+		t.Errorf("only-b.txt: %s", got.Text)
+	}
+	if sent := uploads.all(); len(sent) != 1 || string(sent[0].data) != "b" {
+		t.Errorf("sent %v, want only-b.txt", sent)
 	}
 }

@@ -177,11 +177,12 @@ func fileCount(count int) string {
 
 // uploadFolder is the folder send_file reads from, opened for one call.
 type uploadFolder struct {
-	given    string // as configured
-	resolved string // with symlinks resolved
+	resolved string // as the file system resolves the configured path
 	root     *os.Root
 }
 
+// openUploadFolder resolves dir as the file system reads it, symlinks
+// before "..", never by tidying the text, and opens it as a root.
 func openUploadFolder(dir string) (*uploadFolder, error) {
 	resolved, err := filepath.EvalSymlinks(dir)
 	if err != nil {
@@ -191,7 +192,7 @@ func openUploadFolder(dir string) (*uploadFolder, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &uploadFolder{given: filepath.Clean(dir), resolved: resolved, root: root}, nil
+	return &uploadFolder{resolved: resolved, root: root}, nil
 }
 
 // notInFolder is the one refusal for any path that is not a regular file
@@ -274,13 +275,12 @@ func (folder *uploadFolder) openChecked(realRel string, checked os.FileInfo) (*o
 	return file, opened, true
 }
 
-// relative is an absolute path made relative to the folder, as
-// configured or resolved; "" (refused) when it lies in neither.
+// relative is an absolute path made relative to the resolved folder, or
+// "" (refused) when it lies outside it. This is the model's path, judged
+// by its text: whatever it names is then opened inside the root.
 func (folder *uploadFolder) relative(absolute string) string {
-	for _, base := range []string{folder.given, folder.resolved} {
-		if rel, err := filepath.Rel(base, absolute); err == nil && filepath.IsLocal(rel) {
-			return rel
-		}
+	if rel, err := filepath.Rel(folder.resolved, absolute); err == nil && filepath.IsLocal(rel) {
+		return rel
 	}
 	return ""
 }

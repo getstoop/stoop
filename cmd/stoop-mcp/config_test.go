@@ -75,7 +75,11 @@ func TestLoadConfigUploadDir(t *testing.T) {
 	}
 
 	users, home, uploads := homeLayout(t)
-	if cfg, err := loadConfig(uploadEnv(uploads+"/", home)); err != nil || cfg.uploadDir != uploads {
+	realUploads, err := filepath.EvalSymlinks(uploads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err := loadConfig(uploadEnv(uploads+"/", home)); err != nil || cfg.uploadDir != realUploads {
 		t.Errorf("valid: got %+v, %v", cfg, err)
 	}
 
@@ -234,5 +238,33 @@ func TestLoadConfigUploadDirRootAlwaysRefused(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestLoadConfigUploadDirResolvedAsTheSystemReadsIt: with a/link pointing
+// at b/child, a/link/../uploads is b/uploads, though its text tidies to
+// a/uploads.
+func TestLoadConfigUploadDirResolvedAsTheSystemReadsIt(t *testing.T) {
+	_, home, _ := homeLayout(t)
+	withUser(t, "")
+	base := t.TempDir()
+	for _, dir := range []string{"a/uploads", "b/child", "b/uploads"} {
+		if err := os.MkdirAll(filepath.Join(base, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(base, "b", "child"), filepath.Join(base, "a", "link")); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := loadConfig(uploadEnv(base+"/a/link/../uploads", home))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := filepath.EvalSymlinks(filepath.Join(base, "b", "uploads"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.uploadDir != want {
+		t.Errorf("uploadDir %q, want %q", cfg.uploadDir, want)
 	}
 }

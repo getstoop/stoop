@@ -54,10 +54,20 @@ func loadConfig(getenv func(string) string) (config, error) {
 		if !filepath.IsAbs(uploadDir) {
 			return config{}, errors.New("STOOP_MCP_UPLOAD_DIR must be an absolute path to a folder")
 		}
-		if info, err := os.Stat(uploadDir); err != nil || !info.IsDir() {
+		given, err := os.Stat(uploadDir)
+		if err != nil || !given.IsDir() {
 			return config{}, errors.New("STOOP_MCP_UPLOAD_DIR must be a folder that exists")
 		}
-		uploadDir = filepath.Clean(uploadDir)
+		// Resolved as the file system reads it (a symlink before ".."),
+		// never by tidying the text, which could name another folder.
+		resolved, err := filepath.EvalSymlinks(uploadDir)
+		if err != nil {
+			return config{}, errors.New("STOOP_MCP_UPLOAD_DIR must be a folder that exists")
+		}
+		if info, err := os.Stat(resolved); err != nil || !os.SameFile(given, info) {
+			return config{}, errors.New("STOOP_MCP_UPLOAD_DIR could not be resolved to the folder it names; give the folder's real path")
+		}
+		uploadDir = resolved
 		if err := checkNotTooBroad(uploadDir, homeFolders(getenv)); err != nil {
 			return config{}, err
 		}
