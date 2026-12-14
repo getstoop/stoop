@@ -122,5 +122,5 @@ func TestE2EBotIsNeverAnAdmin(t *testing.T) {
 		}
 	}
 	// JoinSpace admits any caller; a bot's token reaches only its own space.
-	h.rpc(wide, "stoop.chat.v1.ChatService/JoinSpace", map[string]any{"code": h.invite(casey, porch)}).expect(t, "permission_denied")
+	h.rpc(wide, "stoop.chat.v1.ChatService/JoinSpace", map[string]any{"code": h.invite(casey, porch)}).expect(t, "permission_denied", "this token isn't allowed here")
 }

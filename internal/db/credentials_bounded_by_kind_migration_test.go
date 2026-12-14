@@ -14,8 +14,9 @@ import (
 
 // The credentials_bounded_by_kind migration revokes a personal token
 // still marked bounded, which would otherwise reach everything its holder
-// does, keeps every other credential, drops credentials.bounded, and
-// gives a message.mentioned delivery that recorded no bot its hook's.
+// does, keeps every other credential, drops credentials.bounded, gives a
+// message.mentioned delivery that recorded no bot its hook's, and deletes
+// a bot's reminder that records no token, keeping the rest.
 func TestCredentialsBoundedByKindMigration(t *testing.T) {
 	version := migrationVersion(t, "credentials_bounded_by_kind")
 	pool := dbtest.New(t)
@@ -57,6 +58,14 @@ func TestCredentialsBoundedByKindMigration(t *testing.T) {
 			VALUES (gen_random_uuid(), $1, $2, 1) RETURNING id`, hook, eventType)
 	}
 	mentioned, created := delivery("message.mentioned"), delivery("message.created")
+
+	channel := row(`INSERT INTO channels (id, space_id, name) VALUES (gen_random_uuid(), $1, 'general') RETURNING id`, space)
+	reminder := func(user, content string, credentialID any) string {
+		return row(`INSERT INTO reminders (id, channel_id, user_id, content, remind_at, credential_id)
+			VALUES (gen_random_uuid(), $1, $2, $3, now() + interval '1 hour', $4) RETURNING id`, channel, user, content, credentialID)
+	}
+	tokenless := reminder(bot, "no token", nil)
+	keptReminders := []string{reminder(bot, "with its token", kept[1]), reminder(casey, "a person's", nil)}
 
 	if err := goose.UpToContext(ctx, sqlDB, "migrations", version); err != nil {
 		t.Fatal(err)
@@ -101,5 +110,26 @@ func TestCredentialsBoundedByKindMigration(t *testing.T) {
 	}
 	if got := mentionBot(created); got != nil {
 		t.Errorf("a message.created delivery records bot %s, want none", *got)
+	}
+
+	var reminders []string
+	reminderRows, err := pool.Query(ctx, `SELECT id::text FROM reminders`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for reminderRows.Next() {
+		var id string
+		if err := reminderRows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		reminders = append(reminders, id)
+	}
+	if err := reminderRows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(reminders)
+	slices.Sort(keptReminders)
+	if !slices.Equal(reminders, keptReminders) || slices.Contains(reminders, tokenless) {
+		t.Errorf("reminders after the migration = %v, want %v", reminders, keptReminders)
 	}
 }

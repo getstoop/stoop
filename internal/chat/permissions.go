@@ -298,8 +298,8 @@ func requireChannelAction(ctx context.Context, channel dbgen.Channel, inSpace, i
 // carry but a bot never does: changing a member's role (SetMemberRole),
 // adding someone to a space (AddMember), unbanning (UnbanMember), and
 // changing who is in a private channel (AddChannelMembers,
-// RemoveChannelMember). JoinSpace asks it too, behind its own refusal of
-// a bounded token. Where a bot is, is a server admin's to set from
+// RemoveChannelMember). JoinSpace refuses every bot credential as a
+// bounded one instead. Where a bot is, is a server admin's to set from
 // Integrations. What no bot credential carries is the gate's to refuse
 // (internal/app/procedures.go, authctx.Action.GrantableTo).
 func refuseBot(ctx context.Context, reason string) error {

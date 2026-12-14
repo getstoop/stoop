@@ -224,7 +224,8 @@ credential decides.
   `AddChannelMembers` and `RemoveChannelMember` are in the handlers
   (`refuseBot`), not the table: the role still holds the action, a bot
   token may carry it, and `my_permissions` still lists it. `JoinSpace`
-  asks `refuseBot` too, behind its refusal of a bot's bounded token.
+  refuses every bot credential as a bounded one (a token can't widen its
+  own reach).
   Everything else a bot never does (making a space, leaving one,
   opening a direct message, reporting a person, its own profile and
   avatar, invites) is refused at the request gate, because no bot

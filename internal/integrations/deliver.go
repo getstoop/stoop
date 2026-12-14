@@ -188,7 +188,10 @@ func (s *Service) tryDelivery(ctx context.Context, args DeliveryArgs, attempt, m
 // runs. The fan-out asks the same when it queues one; this is for a
 // delivery queued, or sent again by hand, since. The bot is the one the
 // delivery recorded (botID), whatever the hook names now; one that
-// recorded none is not sent, as for a bot that does not run.
+// recorded none is not sent, as for a bot that does not run. That is a
+// job queued before migration 00094, whose arguments name no bot: 00096
+// gave its log row the hook's bot, so a redelivery by hand is checked
+// against that bot, but the queued job is ended unsent.
 func (s *Service) mentionDeliveryRuns(ctx context.Context, eventType, botID string) (bool, error) {
 	if eventType != EventMessageMentioned {
 		return true, nil

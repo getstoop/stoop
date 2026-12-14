@@ -47,7 +47,9 @@ func botCredentialID(ctx context.Context) *string {
 // them as the caller. It carries no credential, so it covers every grant
 // (a reminder applies the one grant it recorded itself). A bot's row
 // records its token and is never checked here, but under its channel's
-// lock (botMayPostNow).
+// lock (botMayPostNow). A bot's reminder always records one: deleting the
+// token cascades to the reminder, and migrations 00095 and 00096 deleted
+// the bot reminders that had none, so only a person's reaches here.
 func (s *Service) scheduledPoster(ctx context.Context, userID string) (context.Context, *chatv1.MessageAuthor, error) {
 	user, found, err := s.lookupUser(ctx, userID)
 	if err != nil {
