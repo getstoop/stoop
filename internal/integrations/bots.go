@@ -31,9 +31,13 @@ func (s *Service) ListBots(ctx context.Context, _ *connect.Request[integrationsv
 	if err != nil {
 		return nil, err
 	}
+	people, err := s.creatorsOf(ctx, botCreatorIDs(bots, creds)...)
+	if err != nil {
+		return nil, err
+	}
 	res := &integrationsv1.ListBotsResponse{}
 	for _, b := range bots {
-		out, err := s.protoBot(ctx, b, creds)
+		out, err := s.protoBot(ctx, b, creds, people)
 		if err != nil {
 			return nil, err
 		}
@@ -46,7 +50,7 @@ func (s *Service) CreateBot(ctx context.Context, req *connect.Request[integratio
 	if err := s.requireManageWired(ctx); err != nil {
 		return nil, err
 	}
-	bot, err := s.bots.CreateBot(ctx, req.Msg.Username, req.Msg.DisplayName)
+	bot, err := s.bots.CreateBot(ctx, req.Msg.Username, req.Msg.DisplayName, authctx.UserID(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +59,12 @@ func (s *Service) CreateBot(ctx context.Context, req *connect.Request[integratio
 			return nil, err
 		}
 	}
-	return connect.NewResponse(&integrationsv1.CreateBotResponse{Bot: toProtoBot(bot, nil, nil)}), nil
+	// The bot exists: a failed read of its creator's name leaves it out.
+	people, err := s.creatorsOf(ctx, bot.CreatedBy)
+	if err != nil {
+		s.log.Error("bot create: read its creator", "bot", bot.ID, "err", err)
+	}
+	return connect.NewResponse(&integrationsv1.CreateBotResponse{Bot: toProtoBot(bot, nil, nil, people)}), nil
 }
 
 func (s *Service) UpdateBot(ctx context.Context, req *connect.Request[integrationsv1.UpdateBotRequest]) (*connect.Response[integrationsv1.UpdateBotResponse], error) {
@@ -79,7 +88,11 @@ func (s *Service) botWithTokens(ctx context.Context, bot Bot) (*integrationsv1.B
 	if err != nil {
 		return nil, err
 	}
-	return s.protoBot(ctx, bot, creds)
+	people, err := s.creatorsOf(ctx, botCreatorIDs([]Bot{bot}, creds)...)
+	if err != nil {
+		return nil, err
+	}
+	return s.protoBot(ctx, bot, creds, people)
 }
 
 // AddBotToSpace makes the bot a member of a space; bans hold. A bot
@@ -215,7 +228,13 @@ func (s *Service) CreateBotToken(ctx context.Context, req *connect.Request[integ
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&integrationsv1.CreateBotTokenResponse{Token: toProtoBotToken(cred), Secret: secret}), nil
+	// The token exists and its secret is shown only here: a failed read
+	// of its creator's name leaves the name out.
+	people, err := s.creatorsOf(ctx, cred.CreatedBy)
+	if err != nil {
+		s.log.Error("token create: read its creator", "credential", cred.ID, "err", err)
+	}
+	return connect.NewResponse(&integrationsv1.CreateBotTokenResponse{Token: toProtoBotToken(cred, people), Secret: secret}), nil
 }
 
 // requireTokenGrants refuses, by name, a permission a bot token may not

@@ -176,7 +176,7 @@ func TestEveryDepartureRecordsLeft(t *testing.T) {
 			if cause.bot {
 				leaverID = uuid.NewString()
 				if _, err := fixture.pool.Exec(ctx,
-					`INSERT INTO users (id, username, display_name, role, kind) VALUES ($1, 'uptime', 'uptime', 'member', 'bot')`, leaverID); err != nil {
+					`INSERT INTO users (id, username, display_name, role, kind, created_by) VALUES ($1, 'uptime', 'uptime', 'member', 'bot', $2)`, leaverID, adaID); err != nil {
 					t.Fatal(err)
 				}
 				if err := fixture.svc.AddBotMember(ctx, fixture.spaceID, leaverID); err != nil {

@@ -392,8 +392,9 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 }
 
 // errReminderOwnerGone is the person who set a reminder no longer being
-// someone who posts: no such account, a deleted one or a deactivated one.
-var errReminderOwnerGone = errors.New("the account is gone or deactivated")
+// someone who posts: no such account, a deleted one, a deactivated one,
+// or a bot stopped because its creator is deactivated.
+var errReminderOwnerGone = errors.New("the account is gone, deactivated or stopped")
 
 // reminderPoster is the context a reminder is checked and posted under:
 // the identity of the person who set it, as a session of theirs would
@@ -407,7 +408,7 @@ func (s *Service) reminderPoster(ctx context.Context, userID string) (context.Co
 	if err != nil {
 		return nil, nil, fmt.Errorf("look up the reminder's person: %w", err)
 	}
-	if !found || user.Deleted || user.Deactivated {
+	if !found || user.Deleted || user.Deactivated || user.Stopped {
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errReminderOwnerGone)
 	}
 	role := authctx.RoleMember

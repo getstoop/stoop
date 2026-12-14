@@ -40,6 +40,10 @@ type UserRecord struct {
 	// Deactivated: an admin turned the account off, or it was deleted. It
 	// signs in nowhere, so nothing is posted in its name (reminders.go).
 	Deactivated bool
+	// Stopped: a bot that is not deactivated whose creator is. It does
+	// not run until they are reactivated, so nothing is posted in its
+	// name either.
+	Stopped bool
 	// Owner: the server owner, whom no admin can deactivate.
 	Owner bool
 	// CreatedAt: when the account was made.

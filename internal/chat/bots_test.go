@@ -42,7 +42,9 @@ func newBot(t *testing.T, pool *pgxpool.Pool, name string) string {
 	t.Helper()
 	id := uuid.NewString()
 	if _, err := pool.Exec(context.Background(),
-		`INSERT INTO users (id, username, display_name, role, kind) VALUES ($1, $2, $3, 'member', 'bot')`, id, name, name); err != nil {
+		// Any person serves as the creator a bot's row must name.
+		`INSERT INTO users (id, username, display_name, role, kind, created_by)
+		 VALUES ($1, $2, $3, 'member', 'bot', (SELECT id FROM users WHERE kind = 'person' ORDER BY created_at LIMIT 1))`, id, name, name); err != nil {
 		t.Fatal(err)
 	}
 	return id

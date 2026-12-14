@@ -50,8 +50,12 @@ SELECT * FROM users WHERE username = $1;
 -- name: GetUserByID :one
 SELECT * FROM users WHERE id = $1;
 
+-- GetUsersByIDs is the lookup other modules read through ports. runs is
+-- whether the account may act now (running_accounts).
 -- name: GetUsersByIDs :many
-SELECT id, username, display_name, role, kind, avatar_file_id, deleted_at, deactivated_at, is_owner, created_at FROM users WHERE id = ANY($1::uuid[]);
+SELECT id, username, display_name, role, kind, avatar_file_id, deleted_at, deactivated_at, is_owner, created_at,
+       EXISTS (SELECT 1 FROM running_accounts running WHERE running.id = users.id)::boolean AS runs
+FROM users WHERE id = ANY($1::uuid[]);
 
 -- GetUserProfile is one person's public face, for their profile card. Its
 -- own query rather than GetUserByID because that one is SELECT * and would

@@ -388,3 +388,120 @@ func TestDeactivatedBotsMentionTriggerDoesNotFire(t *testing.T) {
 		t.Errorf("delivered %s to hook %s", job.args.Event, job.args.HookID)
 	}
 }
+
+// A message.mentioned delivery queued while its bot ran is not sent
+// once the bot does not: it ends dead with the reason, the receiver
+// hears nothing, the hook stays on, and it cannot be sent again by
+// hand. A failed read of the bot is retried without using up a try. A
+// message.created delivery of the same message is sent as ever.
+func TestQueuedMentionDeliveryIsNotSentOnceItsBotStops(t *testing.T) {
+	for name, stop := range map[string]func(bot *Bot){
+		"stopped":     func(bot *Bot) { bot.Stopped = true },
+		"deactivated": func(bot *Bot) { now := time.Now(); bot.DeactivatedAt = &now },
+	} {
+		t.Run(name, func(t *testing.T) {
+			fixture, endpoint := outgoingFixture(t)
+			bot := fixture.spaceBot(t, "helper")
+			mentionOnly := fixture.mentionHook(t, endpoint.srv.URL+"/mention", []string{EventMessageMentioned}, "", bot.ID)
+			both := fixture.mentionHook(t, endpoint.srv.URL+"/both", []string{EventMessageCreated, EventMessageMentioned}, "", bot.ID)
+			mention := message(fixture.channel, fixture.space, "hey "+personMention(bot.ID))
+			mention.GetMessageCreated().MentionUserIds = []string{bot.ID}
+			out, ok := fixture.svc.translate(context.Background(), mention)
+			if !ok {
+				t.Fatal("message not translated")
+			}
+			fixture.enqueue(t, out)
+			if fixture.jobs.pending() != 2 {
+				t.Fatalf("%d deliveries queued, want one per hook", fixture.jobs.pending())
+			}
+
+			stopped := fixture.bots.bots[bot.ID]
+			stop(&stopped)
+			fixture.bots.bots[bot.ID] = stopped
+			for fixture.jobs.pending() > 0 {
+				job := fixture.jobs.pop(t)
+				if job.args.HookID == both.Id {
+					if res := fixture.deliver(t, job, 1); !res.Delivered {
+						t.Errorf("the message.created delivery: %+v, want delivered", res)
+					}
+					continue
+				}
+				fixture.bots.failGet = errors.New("auth is down")
+				if _, err := fixture.svc.DeliverWebhook(context.Background(), job.args, 1, testMaxAttempts); !NotSent(err) {
+					t.Errorf("with the bot unreadable: %v, want an error from before the POST", err)
+				}
+				fixture.bots.failGet = nil
+				if res := fixture.deliver(t, job, 1); !res.Dead || res.Delivered || res.Error != reasonBotNotRunning {
+					t.Errorf("the message.mentioned delivery: %+v, want dead with the reason", res)
+				}
+			}
+			if got := endpoint.deliveries(); len(got) != 1 || got[0].headers.Get("Stoop-Event") != EventMessageCreated {
+				t.Errorf("the receiver heard %d deliveries, want the message.created alone", len(got))
+			}
+			logged := fixture.listDeliveries(t, mentionOnly.Id)
+			if len(logged) != 1 || logged[0].FinishedAt == nil || logged[0].Error != reasonBotNotRunning || logged[0].StatusCode != nil {
+				t.Fatalf("the log = %+v, want one finished row with the reason and no status", logged)
+			}
+			if disabled, reason := fixture.hook(t, mentionOnly.Id); disabled {
+				t.Errorf("the hook was disabled: %s", reason)
+			}
+
+			_, err := fixture.svc.RedeliverDelivery(fixture.admin, connect.NewRequest(&integrationsv1.RedeliverDeliveryRequest{DeliveryId: logged[0].Id}))
+			var refusal *connect.Error
+			if !errors.As(err, &refusal) || refusal.Code() != connect.CodeFailedPrecondition || refusal.Message() != "this webhook's bot is not running" {
+				t.Errorf("redelivering it: %v, want the refusal", err)
+			}
+			if fixture.jobs.pending() != 0 {
+				t.Errorf("the refused redelivery queued %d jobs", fixture.jobs.pending())
+			}
+
+			// Running again (a stopped bot's creator is back): it can be sent.
+			fixture.bots.bots[bot.ID] = bot
+			if _, err := fixture.svc.RedeliverDelivery(fixture.admin, connect.NewRequest(&integrationsv1.RedeliverDeliveryRequest{DeliveryId: logged[0].Id})); err != nil {
+				t.Fatal(err)
+			}
+			if results := fixture.drain(t); len(results) != 1 || !results[0].Delivered {
+				t.Errorf("the redelivery once the bot runs: %+v", results)
+			}
+		})
+	}
+}
+
+// Dead deliveries ended because the bot does not run never disable the
+// hook, however many there are.
+func TestBotNotRunningNeverDisablesTheHook(t *testing.T) {
+	fixture, endpoint := outgoingFixture(t)
+	bot := fixture.spaceBot(t, "helper")
+	hook := fixture.mentionHook(t, endpoint.srv.URL, []string{EventMessageMentioned}, "", bot.ID)
+	queue := func() {
+		mention := message(fixture.channel, fixture.space, "hey "+personMention(bot.ID))
+		mention.GetMessageCreated().MentionUserIds = []string{bot.ID}
+		out, ok := fixture.svc.translate(context.Background(), mention)
+		if !ok {
+			t.Fatal("message not translated")
+		}
+		fixture.enqueue(t, out)
+	}
+	for range deadToDisable {
+		queue()
+	}
+	queue()
+	stopped := bot
+	stopped.Stopped = true
+	fixture.bots.bots[bot.ID] = stopped
+	for range deadToDisable {
+		if res := fixture.deliver(t, fixture.jobs.pop(t), 1); !res.Dead {
+			t.Fatalf("a stopped bot's delivery: %+v", res)
+		}
+	}
+	// The bot is back and its receiver fails: one real dead delivery
+	// after twenty unsent ones is not twenty failures in a row.
+	fixture.bots.bots[bot.ID] = bot
+	endpoint.status = []int{500, 500, 500, 500}
+	if results := fixture.drain(t); len(results) != 1 || !results[0].Dead {
+		t.Fatalf("the failing delivery: %+v", results)
+	}
+	if disabled, reason := fixture.hook(t, hook.Id); disabled {
+		t.Errorf("the hook was disabled: %s", reason)
+	}
+}

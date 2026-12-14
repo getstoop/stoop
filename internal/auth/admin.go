@@ -75,18 +75,26 @@ var errLastAdmin = connect.NewError(connect.CodeFailedPrecondition,
 // SetAccountRole changes an account's instance role. A bot never holds
 // the admin role: its reach is the spaces it has been put in, and the
 // instance actions belong to a person's own token. A demotion runs under
-// the admin guard.
+// the admin guard and deactivates the bots the person created, for good.
 func (s *Service) SetAccountRole(ctx context.Context, userID string, role authctx.Role) (AccountSummary, error) {
 	if err := rowid.Require(userID, "user"); err != nil {
 		return AccountSummary{}, err
 	}
 	if role == authctx.RoleMember {
+		// The bots they created end in the same transaction, so none
+		// outlives its creator's admin role.
+		var retired retiredBots
 		u, err := s.underAdminGuard(ctx, userID, func(qtx *dbgen.Queries) (dbgen.User, error) {
+			var err error
+			if retired, err = retireBotsOf(ctx, qtx, userID); err != nil {
+				return dbgen.User{}, err
+			}
 			return qtx.SetUserRole(ctx, dbgen.SetUserRoleParams{ID: userID, Role: string(role)})
 		})
 		if err != nil {
 			return AccountSummary{}, err
 		}
+		s.announceRetired(ctx, retired)
 		return toSummary(u), nil
 	}
 	target, err := s.q.GetUserByID(ctx, userID)
@@ -105,17 +113,27 @@ func (s *Service) SetAccountRole(ctx context.Context, userID string, role authct
 
 // SetAccountActive deactivates or reactivates an account. Deactivating
 // runs under the admin guard and revokes every credential immediately;
-// the row (and the user's messages) remain.
+// the row (and the user's messages) remain. A deactivated bot is never
+// reactivated.
+// A person's bots stop while the person is deactivated and run again
+// once they are reactivated: nothing of the bots' is written either way.
 func (s *Service) SetAccountActive(ctx context.Context, userID string, active bool) (AccountSummary, error) {
 	if err := rowid.Require(userID, "user"); err != nil {
 		return AccountSummary{}, err
 	}
 	if active {
-		if cur, err := s.q.GetUserByID(ctx, userID); err != nil {
+		cur, err := s.q.GetUserByID(ctx, userID)
+		if err != nil {
 			return AccountSummary{}, apierr.NotFoundOr(err, "user")
-		} else if cur.DeletedAt != nil {
+		}
+		if cur.DeletedAt != nil {
 			return AccountSummary{}, connect.NewError(connect.CodeFailedPrecondition,
 				errors.New("they deleted their account; it can't be brought back"))
+		}
+		// A bot that is not deactivated (active, or stopped with its
+		// creator) falls through to the write, which changes nothing.
+		if cur.Kind == string(authctx.KindBot) && cur.DeactivatedAt != nil {
+			return AccountSummary{}, errBotStaysDeactivated
 		}
 		u, err := s.q.SetUserDeactivated(ctx, dbgen.SetUserDeactivatedParams{ID: userID, Deactivated: false})
 		if err != nil {
@@ -158,11 +176,10 @@ func (s *Service) deactivate(ctx context.Context, userID string, write func(qtx 
 		return dbgen.User{}, err
 	}
 	// The account is deactivated from here on, so the person leaves their
-	// calls whether or not revoking the credentials below succeeds. The
-	// media room is the SFU's: closing sockets does not end a call.
-	if s.voice != nil {
-		defer s.voice.EvictFromVoice(ctx, userID)
-	}
+	// calls, and the bots they created with them, whether or not revoking
+	// the credentials below succeeds. The media room is the SFU's:
+	// closing sockets does not end a call.
+	defer s.evictWithBots(ctx, userID)
 	if err := s.revokeAll(ctx, userID); err != nil {
 		return dbgen.User{}, err
 	}

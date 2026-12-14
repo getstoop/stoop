@@ -4,6 +4,7 @@ package stoop.integrations.v1;
 
 import "google/protobuf/timestamp.proto";
 import "stoop/access/v1/access.proto";
+import "stoop/chat/v1/message.proto";
 
 // Bot is an account of kind bot: a member like any other, authenticated
 // only through the credentials it holds.
@@ -16,8 +17,10 @@ message Bot {
   reserved 5;
   reserved "instance_admin";
   google.protobuf.Timestamp created_at = 6;
-  // Set once deactivated, which only DeactivateBot does; its credentials
-  // are revoked with it. A bot left with no credential stays active.
+  // Set once deactivated: by DeactivateBot, or when its creator deletes
+  // their account or loses the server admin role. Its credentials are
+  // revoked with it and it is never reactivated. A bot left with no
+  // credential stays active.
   google.protobuf.Timestamp deactivated_at = 7;
   repeated BotToken tokens = 8;
   // What the bot is and does, shown on its profile card. Set by an
@@ -27,6 +30,14 @@ message Bot {
   // AddBotToSpace and RemoveBotFromSpace; every credential the bot holds
   // works only inside them, and a bot token only in its own one.
   repeated string space_ids = 10;
+  // The server admin who created it. A bot runs only while this person
+  // is active.
+  stoop.chat.v1.MessageAuthor creator = 11;
+  // True while the bot is not deactivated and does not run because its
+  // creator is deactivated: every credential it holds is refused until
+  // the creator is reactivated. With deactivated_at this tells active,
+  // stopped and deactivated apart.
+  bool stopped = 12;
 }
 
 // BotToken is a bearer credential of kind bot_token, shown once at
@@ -49,4 +60,6 @@ message BotToken {
   // The one space the token works in. It is revoked when the bot leaves
   // that space; a bot may hold several tokens for one space.
   string space_id = 10;
+  // Who minted it. Unset when unknown.
+  stoop.chat.v1.MessageAuthor creator = 11;
 }

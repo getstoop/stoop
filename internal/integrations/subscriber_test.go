@@ -12,6 +12,7 @@ import (
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	integrationsv1 "github.com/getstoop/stoop/gen/stoop/integrations/v1"
 	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
+	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/events"
 )
 
@@ -107,7 +108,7 @@ func TestUserReportsChangedIsNotDelivered(t *testing.T) {
 // spaceBot makes a bot and puts it in the fixture's space.
 func (f *fixture) spaceBot(t *testing.T, username string) Bot {
 	t.Helper()
-	bot, err := f.bots.CreateBot(context.Background(), username, username)
+	bot, err := f.bots.CreateBot(context.Background(), username, username, authctx.UserID(f.admin))
 	if err != nil {
 		t.Fatal(err)
 	}

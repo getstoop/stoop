@@ -1,16 +1,42 @@
 -- Bots and the credentials they hold. Owned by the auth module.
 -- Only internal/auth may use these queries.
 
+-- CreateBot inserts only while the creator is an active server admin;
+-- otherwise no row. The caller holds the roster lock, so a demotion
+-- cannot pass between this test and the insert.
 -- name: CreateBot :one
-INSERT INTO users (id, username, display_name, password_hash, role, kind)
-VALUES ($1, $2, $3, NULL, 'member', 'bot')
+INSERT INTO users (id, username, display_name, password_hash, role, kind, created_by)
+SELECT sqlc.arg(id)::uuid, sqlc.arg(username)::text, sqlc.arg(display_name)::text, NULL, 'member', 'bot', creator.id
+FROM users creator
+WHERE creator.id = sqlc.arg(created_by)::uuid
+  AND creator.kind = 'person' AND creator.role = 'admin' AND creator.deactivated_at IS NULL
 RETURNING *;
 
 -- name: ListBots :many
 SELECT * FROM users WHERE kind = 'bot' ORDER BY created_at, id;
 
+-- RetireBotsCreatedBy deactivates every bot the person made that is not
+-- deactivated yet: their deletion or demotion, in its transaction.
+-- name: RetireBotsCreatedBy :many
+UPDATE users SET deactivated_at = now()
+WHERE created_by = $1 AND kind = 'bot' AND deactivated_at IS NULL
+RETURNING id;
+
+-- DeleteCredentialsOfHolders revokes everything the given accounts hold.
+-- name: DeleteCredentialsOfHolders :many
+DELETE FROM credentials WHERE holder_id = ANY(sqlc.arg(holder_ids)::uuid[])
+RETURNING id, holder_id;
+
+-- ListActiveBotIDsCreatedBy is the person's bots that are not
+-- deactivated, to put out of voice when the person is deactivated.
+-- name: ListActiveBotIDsCreatedBy :many
+SELECT id FROM users WHERE created_by = $1 AND kind = 'bot' AND deactivated_at IS NULL;
+
 -- CreateBotCredential mints a bot token or hook token; the holder must be
--- a bot, or no row is inserted.
+-- a bot that is not deactivated, or no row is inserted. The share lock
+-- on the bot's row orders it against a deactivation: one in flight is
+-- waited for and then seen, and one that follows finds the credential
+-- to revoke.
 -- name: CreateBotCredential :one
 INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, bounded, created_by, hint)
 SELECT sqlc.arg(id)::uuid, u.id, sqlc.arg(kind)::text, sqlc.arg(token_hash)::bytea,
@@ -18,6 +44,7 @@ SELECT sqlc.arg(id)::uuid, u.id, sqlc.arg(kind)::text, sqlc.arg(token_hash)::byt
        sqlc.narg(created_by)::uuid, sqlc.arg(hint)::text
 FROM users u
 WHERE u.id = sqlc.arg(holder_id)::uuid AND u.kind = 'bot' AND u.deactivated_at IS NULL
+FOR SHARE OF u
 RETURNING *;
 
 -- name: AddCredentialChannelBound :exec
@@ -40,7 +67,7 @@ WHERE id = $1 AND kind IN ('bot_token', 'incoming_hook');
 -- ListBotCredentials is every token and hook credential, for the given
 -- holders or, with an empty list, for every bot.
 -- name: ListBotCredentials :many
-SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint,
+SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint, c.created_by,
        coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
@@ -51,7 +78,7 @@ GROUP BY c.id
 ORDER BY c.created_at, c.id;
 
 -- name: GetBotCredentials :many
-SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint,
+SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint, c.created_by,
        coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c

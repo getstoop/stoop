@@ -68,10 +68,15 @@ Only instance admins create or change any of this
 (`instance.integrations.manage`), including the bot's names, its avatar
 (`FileService.UploadBotAvatar`) and its bio (`UpdateBot`), which shows on
 the bot's profile card so a reader can tell what it does; a bot token
-can't edit any of them. Deleting a hook or revoking a token
+can't edit any of them. Every bot records the admin who created it and
+runs only while that person is an active server admin; a bot, a token
+and a webhook each return their creator
+([identity.md](identity.md#a-bots-creator)). Deactivating a bot is
+permanent. Deleting a hook or revoking a token
 removes a credential, never the member, and never deactivates the bot: a
 bot left holding no credential stays active and idle, and only
-`DeactivateBot` deactivates one. A bot token is minted for one space the
+`DeactivateBot`, or its creator being deleted or demoted, deactivates
+one. A bot token is minted for one space the
 bot is in (`CreateBotToken` takes `space_id`), and the bot leaving that
 space ends it: the token's bound is tied to the membership row and goes
 with it, in the removal's own transaction. `RemoveBotFromSpace`, a kick
@@ -244,14 +249,24 @@ and store no bot on a hook without the type. What counts:
   `message.mentioned`, in the envelope, `Stoop-Event` and the log, and
   only when its bot is named. The delivery's id is derived the same way
   under either type.
-- A bot that later leaves the space or is deactivated stays on the hook,
-  the trigger no longer fires, and nothing turns the hook off. A bot
+- A bot that later leaves the space, is deactivated or is stopped
+  (its creator is deactivated) stays on the hook, the trigger does not
+  fire, and nothing turns the hook off. A bot
   outside the space can't read the channel, so chat saves its token as
-  text. A deactivated bot keeps its memberships and chat still records
-  the mention, so the fan-out asks auth for the bot through the
-  `BotIdentities` port (`mentionBotsActive`), before its transaction
-  opens and only for an event with direct mentions, and skips a hook
-  that would get `message.mentioned` when its bot is deactivated.
+  text. A deactivated or stopped bot keeps its memberships and chat
+  still records the mention, and the server sends the delivery with no
+  credential of the bot's, so the fan-out asks auth whether the bot
+  runs through the `BotIdentities` port (`mentionBotsActive`), before
+  its transaction opens and only for an event with direct mentions, and
+  skips a hook that would get `message.mentioned` when it does not. A
+  stopped bot's trigger fires again once its creator is reactivated.
+  A `message.mentioned` delivery queued before the bot stopped is asked
+  the same at each attempt (`tryDelivery`): when the bot no longer
+  runs it is not sent and ends dead with "the webhook's bot is not
+  running", which does not count toward disabling the hook; a read
+  that fails is retried without using up a try. `RedeliverDelivery`
+  refuses such a delivery ("this webhook's bot is not running") until
+  the bot runs again.
   The subscriber does not ask, so it may queue a fan-out that delivers
   nothing; a failed read fails the fan-out, which is retried.
 

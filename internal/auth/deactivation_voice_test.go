@@ -12,10 +12,17 @@ import (
 	"github.com/getstoop/stoop/internal/db/dbtest"
 )
 
-type voiceSpy struct{ evicted, evictedFromSpace []string }
+type voiceSpy struct {
+	evicted, evictedFromSpace []string
+	// onEvict, when set, runs at each eviction.
+	onEvict func()
+}
 
 func (v *voiceSpy) EvictFromVoice(_ context.Context, userID string) {
 	v.evicted = append(v.evicted, userID)
+	if v.onEvict != nil {
+		v.onEvict()
+	}
 }
 
 func (v *voiceSpy) EvictFromSpaceVoice(_ context.Context, spaceID, userID string) {
@@ -31,7 +38,7 @@ func TestRevokingABotTokenEvictsFromItsSpacesVoice(t *testing.T) {
 	svc.UseVoiceEviction(spy)
 	casey, _ := signIn(t, svc, "casey", "correct horse battery")
 	ctx := context.Background()
-	bot, err := svc.CreateBot(ctx, "uptime", "Uptime")
+	bot, err := svc.CreateBot(ctx, "uptime", "Uptime", authctx.UserID(casey))
 	if err != nil {
 		t.Fatal(err)
 	}

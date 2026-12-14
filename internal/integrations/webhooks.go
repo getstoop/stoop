@@ -64,13 +64,21 @@ func (s *Service) ListWebhooks(ctx context.Context, req *connect.Request[integra
 	for _, h := range incoming {
 		h.SpaceName = nameOf(h.SpaceId)
 	}
+	creatorIDs := make([]string, len(out))
+	for i, o := range out {
+		creatorIDs[i] = o.CreatedBy
+	}
+	people, err := s.creatorsOf(ctx, creatorIDs...)
+	if err != nil {
+		return nil, err
+	}
 	for _, o := range out {
-		p := toProtoOutgoing(o)
-		p.SpaceName = nameOf(o.SpaceID)
+		hook := toProtoOutgoing(o, people)
+		hook.SpaceName = nameOf(o.SpaceID)
 		if !manages {
-			p.Url = targetHost(o.Url)
+			hook.Url = targetHost(o.Url)
 		}
-		res.Outgoing = append(res.Outgoing, p)
+		res.Outgoing = append(res.Outgoing, hook)
 	}
 	return connect.NewResponse(res), nil
 }

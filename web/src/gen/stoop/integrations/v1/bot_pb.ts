@@ -8,13 +8,15 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Permission } from "../../access/v1/access_pb";
 import { file_stoop_access_v1_access } from "../../access/v1/access_pb";
+import type { MessageAuthor } from "../../chat/v1/message_pb";
+import { file_stoop_chat_v1_message } from "../../chat/v1/message_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file stoop/integrations/v1/bot.proto.
  */
 export const file_stoop_integrations_v1_bot: GenFile = /*@__PURE__*/
-  fileDesc("Ch9zdG9vcC9pbnRlZ3JhdGlvbnMvdjEvYm90LnByb3RvEhVzdG9vcC5pbnRlZ3JhdGlvbnMudjEinAIKA0JvdBIKCgJpZBgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFgoOYXZhdGFyX2ZpbGVfaWQYBCABKAkSLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoOZGVhY3RpdmF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KBnRva2VucxgIIAMoCzIfLnN0b29wLmludGVncmF0aW9ucy52MS5Cb3RUb2tlbhILCgNiaW8YCSABKAkSEQoJc3BhY2VfaWRzGAogAygJSgQIBRAGUg5pbnN0YW5jZV9hZG1pbiKNAgoIQm90VG9rZW4SCgoCaWQYASABKAkSEwoLYm90X3VzZXJfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRIwCgtwZXJtaXNzaW9ucxgEIAMoDjIbLnN0b29wLmFjY2Vzcy52MS5QZXJtaXNzaW9uEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEaGludBgJIAEoCRIQCghzcGFjZV9pZBgKIAEoCUoECAUQBkoECAYQB1IHbGltaXRlZFIJc3BhY2VfaWRzQt8BChljb20uc3Rvb3AuaW50ZWdyYXRpb25zLnYxQghCb3RQcm90b1ABWkJnaXRodWIuY29tL2dldHN0b29wL3N0b29wL2dlbi9zdG9vcC9pbnRlZ3JhdGlvbnMvdjE7aW50ZWdyYXRpb25zdjGiAgNTSViqAhVTdG9vcC5JbnRlZ3JhdGlvbnMuVjHKAhVTdG9vcFxJbnRlZ3JhdGlvbnNcVjHiAiFTdG9vcFxJbnRlZ3JhdGlvbnNcVjFcR1BCTWV0YWRhdGHqAhdTdG9vcDo6SW50ZWdyYXRpb25zOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_stoop_access_v1_access]);
+  fileDesc("Ch9zdG9vcC9pbnRlZ3JhdGlvbnMvdjEvYm90LnByb3RvEhVzdG9vcC5pbnRlZ3JhdGlvbnMudjEi3AIKA0JvdBIKCgJpZBgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFgoOYXZhdGFyX2ZpbGVfaWQYBCABKAkSLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoOZGVhY3RpdmF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KBnRva2VucxgIIAMoCzIfLnN0b29wLmludGVncmF0aW9ucy52MS5Cb3RUb2tlbhILCgNiaW8YCSABKAkSEQoJc3BhY2VfaWRzGAogAygJEi0KB2NyZWF0b3IYCyABKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3ISDwoHc3RvcHBlZBgMIAEoCEoECAUQBlIOaW5zdGFuY2VfYWRtaW4ivAIKCEJvdFRva2VuEgoKAmlkGAEgASgJEhMKC2JvdF91c2VyX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSMAoLcGVybWlzc2lvbnMYBCADKA4yGy5zdG9vcC5hY2Nlc3MudjEuUGVybWlzc2lvbhIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3VzZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGhpbnQYCSABKAkSEAoIc3BhY2VfaWQYCiABKAkSLQoHY3JlYXRvchgLIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvckoECAUQBkoECAYQB1IHbGltaXRlZFIJc3BhY2VfaWRzQt8BChljb20uc3Rvb3AuaW50ZWdyYXRpb25zLnYxQghCb3RQcm90b1ABWkJnaXRodWIuY29tL2dldHN0b29wL3N0b29wL2dlbi9zdG9vcC9pbnRlZ3JhdGlvbnMvdjE7aW50ZWdyYXRpb25zdjGiAgNTSViqAhVTdG9vcC5JbnRlZ3JhdGlvbnMuVjHKAhVTdG9vcFxJbnRlZ3JhdGlvbnNcVjHiAiFTdG9vcFxJbnRlZ3JhdGlvbnNcVjFcR1BCTWV0YWRhdGHqAhdTdG9vcDo6SW50ZWdyYXRpb25zOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_stoop_access_v1_access, file_stoop_chat_v1_message]);
 
 /**
  * Bot is an account of kind bot: a member like any other, authenticated
@@ -49,8 +51,10 @@ export type Bot = Message<"stoop.integrations.v1.Bot"> & {
   createdAt?: Timestamp | undefined;
 
   /**
-   * Set once deactivated, which only DeactivateBot does; its credentials
-   * are revoked with it. A bot left with no credential stays active.
+   * Set once deactivated: by DeactivateBot, or when its creator deletes
+   * their account or loses the server admin role. Its credentials are
+   * revoked with it and it is never reactivated. A bot left with no
+   * credential stays active.
    *
    * @generated from field: google.protobuf.Timestamp deactivated_at = 7;
    */
@@ -77,6 +81,24 @@ export type Bot = Message<"stoop.integrations.v1.Bot"> & {
    * @generated from field: repeated string space_ids = 10;
    */
   spaceIds: string[];
+
+  /**
+   * The server admin who created it. A bot runs only while this person
+   * is active.
+   *
+   * @generated from field: stoop.chat.v1.MessageAuthor creator = 11;
+   */
+  creator?: MessageAuthor | undefined;
+
+  /**
+   * True while the bot is not deactivated and does not run because its
+   * creator is deactivated: every credential it holds is refused until
+   * the creator is reactivated. With deactivated_at this tells active,
+   * stopped and deactivated apart.
+   *
+   * @generated from field: bool stopped = 12;
+   */
+  stopped: boolean;
 };
 
 /**
@@ -140,6 +162,13 @@ export type BotToken = Message<"stoop.integrations.v1.BotToken"> & {
    * @generated from field: string space_id = 10;
    */
   spaceId: string;
+
+  /**
+   * Who minted it. Unset when unknown.
+   *
+   * @generated from field: stoop.chat.v1.MessageAuthor creator = 11;
+   */
+  creator?: MessageAuthor | undefined;
 };
 
 /**

@@ -117,8 +117,13 @@ func (s *Service) CreateIncoming(ctx context.Context, req *connect.Request[integ
 	if _, err := s.spaces.AddBotToChannel(ctx, req.Msg.ChannelId, bot.ID); err != nil {
 		s.log.Error("hook create: keep the bot in its channel", "bot", bot.ID, "err", err)
 	}
+	// The hook exists: a failed read of its creator's name leaves it out.
+	people, err := s.creatorsOf(ctx, row.CreatedBy)
+	if err != nil {
+		s.log.Error("hook create: read its creator", "hook", row.ID, "err", err)
+	}
 	return connect.NewResponse(&integrationsv1.CreateIncomingResponse{
-		Webhook: toProtoIncoming(row, &cred), Url: url,
+		Webhook: toProtoIncoming(row, &cred, people), Url: url,
 	}), nil
 }
 
@@ -299,7 +304,7 @@ func (s *Service) newBotNamed(ctx context.Context, name string) (Bot, error) {
 		if i > 0 {
 			username = fmt.Sprintf("%s_%d", base[:min(len(base), 29)], i+1)
 		}
-		bot, err := s.bots.CreateBot(ctx, username, name)
+		bot, err := s.bots.CreateBot(ctx, username, name, authctx.UserID(ctx))
 		if connect.CodeOf(err) == connect.CodeAlreadyExists {
 			continue
 		}

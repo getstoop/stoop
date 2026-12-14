@@ -12,6 +12,7 @@ import (
 	"github.com/alexedwards/argon2id"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	accessv1 "github.com/getstoop/stoop/gen/stoop/access/v1"
 	authv1 "github.com/getstoop/stoop/gen/stoop/auth/v1"
@@ -26,17 +27,17 @@ func TestBotsAndHookTokens(t *testing.T) {
 	casey, _ := signIn(t, svc, "casey", "correct horse battery")
 	bg := context.Background()
 
-	bot, err := svc.CreateBot(bg, "Uptime", "Uptime Kuma")
+	bot, err := svc.CreateBot(bg, "Uptime", "Uptime Kuma", authctx.UserID(casey))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bot.Username != "uptime" || bot.DeactivatedAt != nil {
+	if bot.Username != "uptime" || bot.DeactivatedAt != nil || bot.CreatedBy != authctx.UserID(casey) || bot.Stopped {
 		t.Errorf("bot = %+v", bot)
 	}
-	if _, err := svc.CreateBot(bg, "uptime", "again"); codeOf(err) != connect.CodeAlreadyExists {
+	if _, err := svc.CreateBot(bg, "uptime", "again", authctx.UserID(casey)); codeOf(err) != connect.CodeAlreadyExists {
 		t.Errorf("duplicate username: %v", err)
 	}
-	if _, err := svc.CreateBot(bg, "everyone", "x"); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := svc.CreateBot(bg, "everyone", "x", authctx.UserID(casey)); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("reserved username: %v", err)
 	}
 	if _, err := svc.GetBot(bg, authctx.UserID(casey)); codeOf(err) != connect.CodeNotFound {
@@ -299,7 +300,7 @@ func TestBotTokenIsBoundToItsMembership(t *testing.T) {
 	svc := auth.New(pool, auth.Options{Argon2Params: testArgon2})
 	casey, _ := signIn(t, svc, "casey", "correct horse battery")
 	bg := context.Background()
-	bot, err := svc.CreateBot(bg, "uptime", "Uptime")
+	bot, err := svc.CreateBot(bg, "uptime", "Uptime", authctx.UserID(casey))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -404,4 +405,15 @@ func TestBotTokenIsBoundToItsMembership(t *testing.T) {
 	if _, err := svc.VerifyToken(bg, borrowed); err == nil {
 		t.Error("a bot token bound to another account's membership was accepted")
 	}
+}
+
+// ownerID is the server's owner: the first account a test signed in,
+// and so an admin who can be a bot's creator.
+func ownerID(t *testing.T, pool *pgxpool.Pool) string {
+	t.Helper()
+	var id string
+	if err := pool.QueryRow(context.Background(), `SELECT id::text FROM users WHERE is_owner`).Scan(&id); err != nil {
+		t.Fatalf("find the owner: %v", err)
+	}
+	return id
 }

@@ -2076,7 +2076,10 @@ are shared by the two apps.
   `PermissionDenied` or `FailedPrecondition` from the checks above
   (left or removed, a private channel they are no longer in, an
   announcement channel, a block, the account deleted or deactivated, a
-  voice channel's chat while voice is off). Any other error is taken to
+  bot stopped because its creator is deactivated
+  ([identity.md](identity.md#a-bots-creator)), a voice channel's chat
+  while voice is off). A stopped bot's reminder is dropped like the
+  rest, not held for the creator's return. Any other error is taken to
   be passing: the transaction rolls back, the reminder stays and the
   next run takes it again. A failure is logged and the run goes on to
   the next reminder, then ends in an error naming how many failed, so

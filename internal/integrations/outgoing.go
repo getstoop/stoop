@@ -78,7 +78,12 @@ func (s *Service) CreateOutgoing(ctx context.Context, req *connect.Request[integ
 		return nil, fmt.Errorf("create hook: %w", err)
 	}
 	s.watchSpace(row.SpaceID)
-	return connect.NewResponse(&integrationsv1.CreateOutgoingResponse{Webhook: toProtoOutgoing(row), Secret: secret}), nil
+	// The hook exists: a failed read of its creator's name leaves it out.
+	people, err := s.creatorsOf(ctx, row.CreatedBy)
+	if err != nil {
+		s.log.Error("hook create: read its creator", "hook", row.ID, "err", err)
+	}
+	return connect.NewResponse(&integrationsv1.CreateOutgoingResponse{Webhook: toProtoOutgoing(row, people), Secret: secret}), nil
 }
 
 func (s *Service) UpdateOutgoing(ctx context.Context, req *connect.Request[integrationsv1.UpdateOutgoingRequest]) (*connect.Response[integrationsv1.UpdateOutgoingResponse], error) {
@@ -144,7 +149,11 @@ func (s *Service) UpdateOutgoing(ctx context.Context, req *connect.Request[integ
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&integrationsv1.UpdateOutgoingResponse{Webhook: toProtoOutgoing(hook)}), nil
+	out, err := s.protoOutgoing(ctx, hook)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&integrationsv1.UpdateOutgoingResponse{Webhook: out}), nil
 }
 
 // TestWebhook queues a webhook.test delivery so the receiver's wiring can
@@ -238,6 +247,13 @@ func (s *Service) RedeliverDelivery(ctx context.Context, req *connect.Request[in
 	}
 	if hook.DisabledAt != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this webhook is disabled"))
+	}
+	runs, err := s.mentionDeliveryRuns(ctx, hook, dead.EventType)
+	if err != nil {
+		return nil, err
+	}
+	if !runs {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this webhook's bot is not running"))
 	}
 	id := rowid.New()
 	args := DeliveryArgs{DeliveryID: id, HookID: dead.WebhookID, Event: dead.EventType, Sequence: dead.Sequence, Body: dead.Body}

@@ -57,7 +57,8 @@ func (s *Service) UseDeletionPorts(policy DeletionPolicy, departure AccountDepar
 // so their messages keep their author and the username stays held;
 // everything that was theirs to show goes, and so do their sessions,
 // tokens, provider links and email addresses. The spaces they owned are handed on first,
-// so a failure there leaves an account that can still be used.
+// so a failure there leaves an account that can still be used. The bots
+// they created are deactivated with the account, for good.
 func (s *Service) DeleteAccount(ctx context.Context, req *connect.Request[authv1.DeleteAccountRequest]) (*connect.Response[authv1.DeleteAccountResponse], error) {
 	id, ok := authctx.From(ctx)
 	if !ok {
@@ -117,7 +118,13 @@ func (s *Service) DeleteAccount(ctx context.Context, req *connect.Request[authv1
 		// later step fails (deleting it again finishes the rest).
 		defer s.departure.AnnounceDeparture(ctx, id.UserID, left)
 	}
+	// The bots they created end in the same transaction as the account.
+	var retired retiredBots
 	if _, err := s.underAdminGuard(ctx, id.UserID, func(qtx *dbgen.Queries) (dbgen.User, error) {
+		var err error
+		if retired, err = retireBotsOf(ctx, qtx, id.UserID); err != nil {
+			return dbgen.User{}, err
+		}
 		if err := qtx.DeleteUserIdentities(ctx, id.UserID); err != nil {
 			return dbgen.User{}, fmt.Errorf("unlink identities: %w", err)
 		}
@@ -128,6 +135,7 @@ func (s *Service) DeleteAccount(ctx context.Context, req *connect.Request[authv1
 	}); err != nil {
 		return nil, err
 	}
+	s.announceRetired(ctx, retired)
 	if err := s.revokeAll(ctx, id.UserID); err != nil {
 		return nil, err
 	}

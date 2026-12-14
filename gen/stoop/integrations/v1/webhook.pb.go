@@ -8,6 +8,7 @@ package integrationsv1
 
 import (
 	v1 "github.com/getstoop/stoop/gen/stoop/access/v1"
+	v11 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -45,7 +46,9 @@ type IncomingWebhook struct {
 	// Unset when never used. Recorded at most once a minute.
 	LastUsedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
 	// The space's name, for the server-wide list.
-	SpaceName     string `protobuf:"bytes,12,opt,name=space_name,json=spaceName,proto3" json:"space_name,omitempty"`
+	SpaceName string `protobuf:"bytes,12,opt,name=space_name,json=spaceName,proto3" json:"space_name,omitempty"`
+	// Who created the webhook.
+	Creator       *v11.MessageAuthor `protobuf:"bytes,13,opt,name=creator,proto3" json:"creator,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -164,6 +167,13 @@ func (x *IncomingWebhook) GetSpaceName() string {
 	return ""
 }
 
+func (x *IncomingWebhook) GetCreator() *v11.MessageAuthor {
+	if x != nil {
+		return x.Creator
+	}
+	return nil
+}
+
 // OutgoingWebhook is a URL somebody else hosts that the server POSTs
 // signed events to. The signing secret appears only in the create and
 // rotate responses.
@@ -187,6 +197,8 @@ type OutgoingWebhook struct {
 	// The bot whose direct mention fires message.mentioned. Empty unless
 	// event_types holds it.
 	MentionUserId string `protobuf:"bytes,13,opt,name=mention_user_id,json=mentionUserId,proto3" json:"mention_user_id,omitempty"`
+	// Who created the webhook.
+	Creator       *v11.MessageAuthor `protobuf:"bytes,14,opt,name=creator,proto3" json:"creator,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -312,6 +324,13 @@ func (x *OutgoingWebhook) GetMentionUserId() string {
 	return ""
 }
 
+func (x *OutgoingWebhook) GetCreator() *v11.MessageAuthor {
+	if x != nil {
+		return x.Creator
+	}
+	return nil
+}
+
 // Delivery is one queued or finished attempt series for an outgoing hook.
 type Delivery struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
@@ -427,7 +446,7 @@ var File_stoop_integrations_v1_webhook_proto protoreflect.FileDescriptor
 
 const file_stoop_integrations_v1_webhook_proto_rawDesc = "" +
 	"\n" +
-	"#stoop/integrations/v1/webhook.proto\x12\x15stoop.integrations.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cstoop/access/v1/access.proto\"\xbd\x03\n" +
+	"#stoop/integrations/v1/webhook.proto\x12\x15stoop.integrations.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cstoop/access/v1/access.proto\x1a\x1bstoop/chat/v1/message.proto\"\xf5\x03\n" +
 	"\x0fIncomingWebhook\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x1d\n" +
@@ -445,7 +464,8 @@ const file_stoop_integrations_v1_webhook_proto_rawDesc = "" +
 	"\flast_used_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"lastUsedAt\x12\x1d\n" +
 	"\n" +
-	"space_name\x18\f \x01(\tR\tspaceName\"\x97\x03\n" +
+	"space_name\x18\f \x01(\tR\tspaceName\x126\n" +
+	"\acreator\x18\r \x01(\v2\x1c.stoop.chat.v1.MessageAuthorR\acreator\"\xcf\x03\n" +
 	"\x0fOutgoingWebhook\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x1d\n" +
@@ -464,7 +484,8 @@ const file_stoop_integrations_v1_webhook_proto_rawDesc = "" +
 	"\bsequence\x18\v \x01(\x03R\bsequence\x12\x1d\n" +
 	"\n" +
 	"space_name\x18\f \x01(\tR\tspaceName\x12&\n" +
-	"\x0fmention_user_id\x18\r \x01(\tR\rmentionUserId\"\xea\x02\n" +
+	"\x0fmention_user_id\x18\r \x01(\tR\rmentionUserId\x126\n" +
+	"\acreator\x18\x0e \x01(\v2\x1c.stoop.chat.v1.MessageAuthorR\acreator\"\xea\x02\n" +
 	"\bDelivery\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -503,19 +524,22 @@ var file_stoop_integrations_v1_webhook_proto_goTypes = []any{
 	(*Delivery)(nil),              // 2: stoop.integrations.v1.Delivery
 	(v1.Permission)(0),            // 3: stoop.access.v1.Permission
 	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
+	(*v11.MessageAuthor)(nil),     // 5: stoop.chat.v1.MessageAuthor
 }
 var file_stoop_integrations_v1_webhook_proto_depIdxs = []int32{
 	3, // 0: stoop.integrations.v1.IncomingWebhook.permissions:type_name -> stoop.access.v1.Permission
 	4, // 1: stoop.integrations.v1.IncomingWebhook.created_at:type_name -> google.protobuf.Timestamp
 	4, // 2: stoop.integrations.v1.IncomingWebhook.last_used_at:type_name -> google.protobuf.Timestamp
-	4, // 3: stoop.integrations.v1.OutgoingWebhook.created_at:type_name -> google.protobuf.Timestamp
-	4, // 4: stoop.integrations.v1.Delivery.created_at:type_name -> google.protobuf.Timestamp
-	4, // 5: stoop.integrations.v1.Delivery.finished_at:type_name -> google.protobuf.Timestamp
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	5, // 3: stoop.integrations.v1.IncomingWebhook.creator:type_name -> stoop.chat.v1.MessageAuthor
+	4, // 4: stoop.integrations.v1.OutgoingWebhook.created_at:type_name -> google.protobuf.Timestamp
+	5, // 5: stoop.integrations.v1.OutgoingWebhook.creator:type_name -> stoop.chat.v1.MessageAuthor
+	4, // 6: stoop.integrations.v1.Delivery.created_at:type_name -> google.protobuf.Timestamp
+	4, // 7: stoop.integrations.v1.Delivery.finished_at:type_name -> google.protobuf.Timestamp
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_stoop_integrations_v1_webhook_proto_init() }

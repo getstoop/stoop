@@ -55,7 +55,7 @@ func TestRenamesAreAnnounced(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	bot, err := svc.CreateBot(bg, "uptime", "Uptime")
+	bot, err := svc.CreateBot(bg, "uptime", "Uptime", ownerID(t, pool))
 	if err != nil {
 		t.Fatal(err)
 	}

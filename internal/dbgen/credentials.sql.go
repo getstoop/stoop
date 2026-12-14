@@ -360,10 +360,10 @@ SELECT c.id, c.holder_id, c.kind, c.grants, c.bounded, c.last_used_at,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
 JOIN users u ON u.id = c.holder_id
+JOIN running_accounts running ON running.id = c.holder_id
 LEFT JOIN credential_bounds b ON b.credential_id = c.id
 WHERE c.token_hash = $1
   AND (c.expires_at IS NULL OR c.expires_at > now())
-  AND u.deactivated_at IS NULL
 GROUP BY c.id, u.role, u.kind, u.email
 `
 
@@ -385,7 +385,9 @@ type GetCredentialByTokenHashRow struct {
 // its holder's role and kind, whether they have a confirmed email
 // address, and its bounds. A space bound counts only while it names the
 // holder's own membership of that space (member_id); the foreign key
-// holds it to a membership that still exists.
+// holds it to a membership that still exists. Only an account that runs
+// has one: not deactivated, and for a bot neither is its creator
+// (running_accounts).
 func (q *Queries) GetCredentialByTokenHash(ctx context.Context, tokenHash []byte) (GetCredentialByTokenHashRow, error) {
 	row := q.db.QueryRow(ctx, getCredentialByTokenHash, tokenHash)
 	var i GetCredentialByTokenHashRow

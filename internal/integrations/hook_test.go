@@ -37,6 +37,8 @@ type fakeBots struct {
 	failMint, failCredentials error
 	// failGet, when set, is what GetBot returns.
 	failGet error
+	// failPeople, when set, is what People returns.
+	failPeople error
 	// onGet, when set, runs at each GetBot.
 	onGet func()
 }
@@ -45,17 +47,17 @@ func newFakeBots(pool *pgxpool.Pool) *fakeBots {
 	return &fakeBots{pool: pool, tokens: map[string]authctx.Identity{}, creds: map[string]Credential{}, bots: map[string]Bot{}}
 }
 
-func (f *fakeBots) CreateBot(ctx context.Context, username, displayName string) (Bot, error) {
+func (f *fakeBots) CreateBot(ctx context.Context, username, displayName, createdBy string) (Bot, error) {
 	for _, bot := range f.bots {
 		if bot.Username == username {
 			return Bot{}, connect.NewError(connect.CodeAlreadyExists, errors.New("username is taken"))
 		}
 	}
 	id := uuid.NewString()
-	if _, err := f.pool.Exec(ctx, `INSERT INTO users (id, username, display_name, role, kind) VALUES ($1, $2, $3, 'member', 'bot')`, id, username, displayName); err != nil {
+	if _, err := f.pool.Exec(ctx, `INSERT INTO users (id, username, display_name, role, kind, created_by) VALUES ($1, $2, $3, 'member', 'bot', $4)`, id, username, displayName, createdBy); err != nil {
 		return Bot{}, err
 	}
-	bot := Bot{ID: id, Username: username, DisplayName: displayName}
+	bot := Bot{ID: id, Username: username, DisplayName: displayName, CreatedBy: createdBy}
 	f.bots[id] = bot
 	return bot, nil
 }
@@ -201,6 +203,27 @@ func (f *fakeBots) Credentials(_ context.Context, holderIDs, ids []string) ([]Cr
 		out = append(out, credential)
 	}
 	return out, nil
+}
+
+// People reads the accounts from the database, as auth would.
+func (f *fakeBots) People(ctx context.Context, ids []string) (map[string]Person, error) {
+	if f.failPeople != nil {
+		return nil, f.failPeople
+	}
+	rows, err := f.pool.Query(ctx, `SELECT id::text, username, display_name FROM users WHERE id = ANY($1::uuid[])`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]Person{}
+	for rows.Next() {
+		person := Person{Kind: authctx.KindPerson}
+		if err := rows.Scan(&person.ID, &person.Username, &person.DisplayName); err != nil {
+			return nil, err
+		}
+		out[person.ID] = person
+	}
+	return out, rows.Err()
 }
 
 func (f *fakeBots) VerifyHookToken(_ context.Context, token string) (authctx.Identity, error) {

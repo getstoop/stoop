@@ -389,6 +389,10 @@ type Reminder struct {
 	MayNotifyEntireChannel bool
 }
 
+type RunningAccount struct {
+	ID string
+}
+
 type ScheduledEvent struct {
 	MessageID      string
 	ChannelID      string
@@ -497,6 +501,7 @@ type User struct {
 	ShowLocalTime        bool
 	AcceptedTermsVersion int32
 	FirstSessionPending  bool
+	CreatedBy            *string
 }
 
 type UserBlock struct {

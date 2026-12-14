@@ -146,7 +146,7 @@ func TestNoLocalTimeForBotsOrDeletedAccounts(t *testing.T) {
 	adaID := authctx.UserID(adaCtx)
 	bg := context.Background()
 
-	bot, err := svc.CreateBot(bg, "uptime", "Uptime")
+	bot, err := svc.CreateBot(bg, "uptime", "Uptime", ownerID(t, pool))
 	if err != nil {
 		t.Fatal(err)
 	}

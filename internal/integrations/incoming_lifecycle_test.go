@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 
 	integrationsv1 "github.com/getstoop/stoop/gen/stoop/integrations/v1"
+	"github.com/getstoop/stoop/internal/accesswire"
+	"github.com/getstoop/stoop/internal/authctx"
 )
 
 func (f *fixture) hookRow(t *testing.T, id string) (disabled bool, reason string) {
@@ -255,5 +257,38 @@ func TestFailedHookLeavesAChannelOnlyWhenNothingElseNeedsTheBot(t *testing.T) {
 	fail(other)
 	if len(fixture.spaces.leftChannel) != 0 {
 		t.Errorf("a bot that was already in the channel was taken out: %v", fixture.spaces.leftChannel)
+	}
+}
+
+// A bot and a token are made before their creator's name is read: a
+// failed read leaves the name out and the call still answers, with the
+// token's secret, which is shown nowhere else.
+func TestCreatorLookupFailureDoesNotFailACreate(t *testing.T) {
+	fixture := setup(t)
+	fixture.bots.failPeople = errors.New("auth is down")
+	made, err := fixture.svc.CreateBot(fixture.admin, connect.NewRequest(&integrationsv1.CreateBotRequest{Username: "uptime", DisplayName: "Uptime"}))
+	if err != nil {
+		t.Fatalf("CreateBot with the creator unreadable: %v", err)
+	}
+	if made.Msg.Bot.Id == "" || made.Msg.Bot.Creator != nil {
+		t.Errorf("the bot = %+v, want it made, without a creator", made.Msg.Bot)
+	}
+	minted, err := fixture.svc.CreateBotToken(fixture.admin, connect.NewRequest(&integrationsv1.CreateBotTokenRequest{
+		BotUserId: made.Msg.Bot.Id, Name: "probe", Permissions: accesswire.ToProto([]authctx.Action{authctx.MessagesPost}),
+	}))
+	if err != nil {
+		t.Fatalf("CreateBotToken with the creator unreadable: %v", err)
+	}
+	if minted.Msg.Secret == "" || minted.Msg.Token.Creator != nil {
+		t.Errorf("the token = %+v with secret %q, want its secret and no creator", minted.Msg.Token, minted.Msg.Secret)
+	}
+
+	fixture.bots.failPeople = nil
+	again, err := fixture.svc.CreateBot(fixture.admin, connect.NewRequest(&integrationsv1.CreateBotRequest{Username: "second", DisplayName: "Second"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Msg.Bot.Creator.GetId() != authctx.UserID(fixture.admin) {
+		t.Errorf("CreateBot with the creator readable: creator %+v", again.Msg.Bot.Creator)
 	}
 }

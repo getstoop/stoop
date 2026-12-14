@@ -47,7 +47,7 @@ func TestARefusedSaveChangesNothing(t *testing.T) {
 		t.Errorf("admin rename: username = %q after a refused save, want bea", got)
 	}
 
-	bot, err := svc.CreateBot(background, "uptime", "Uptime Kuma")
+	bot, err := svc.CreateBot(background, "uptime", "Uptime Kuma", authctx.UserID(ada))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestAFailedLaterWriteRollsBackTheUsername(t *testing.T) {
 		t.Errorf("admin rename: username = %q after a failed write, want bea", got)
 	}
 
-	bot, err := svc.CreateBot(background, "uptime", "Uptime Kuma")
+	bot, err := svc.CreateBot(background, "uptime", "Uptime Kuma", authctx.UserID(ada))
 	if err != nil {
 		t.Fatal(err)
 	}

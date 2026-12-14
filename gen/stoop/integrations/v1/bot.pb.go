@@ -7,7 +7,8 @@
 package integrationsv1
 
 import (
-	v1 "github.com/getstoop/stoop/gen/stoop/access/v1"
+	v11 "github.com/getstoop/stoop/gen/stoop/access/v1"
+	v1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -32,8 +33,10 @@ type Bot struct {
 	DisplayName  string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	AvatarFileId string                 `protobuf:"bytes,4,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
 	CreatedAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// Set once deactivated, which only DeactivateBot does; its credentials
-	// are revoked with it. A bot left with no credential stays active.
+	// Set once deactivated: by DeactivateBot, or when its creator deletes
+	// their account or loses the server admin role. Its credentials are
+	// revoked with it and it is never reactivated. A bot left with no
+	// credential stays active.
 	DeactivatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=deactivated_at,json=deactivatedAt,proto3" json:"deactivated_at,omitempty"`
 	Tokens        []*BotToken            `protobuf:"bytes,8,rep,name=tokens,proto3" json:"tokens,omitempty"`
 	// What the bot is and does, shown on its profile card. Set by an
@@ -42,7 +45,15 @@ type Bot struct {
 	// The spaces it is a member of. Set by an instance admin through
 	// AddBotToSpace and RemoveBotFromSpace; every credential the bot holds
 	// works only inside them, and a bot token only in its own one.
-	SpaceIds      []string `protobuf:"bytes,10,rep,name=space_ids,json=spaceIds,proto3" json:"space_ids,omitempty"`
+	SpaceIds []string `protobuf:"bytes,10,rep,name=space_ids,json=spaceIds,proto3" json:"space_ids,omitempty"`
+	// The server admin who created it. A bot runs only while this person
+	// is active.
+	Creator *v1.MessageAuthor `protobuf:"bytes,11,opt,name=creator,proto3" json:"creator,omitempty"`
+	// True while the bot is not deactivated and does not run because its
+	// creator is deactivated: every credential it holds is refused until
+	// the creator is reactivated. With deactivated_at this tells active,
+	// stopped and deactivated apart.
+	Stopped       bool `protobuf:"varint,12,opt,name=stopped,proto3" json:"stopped,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -140,6 +151,20 @@ func (x *Bot) GetSpaceIds() []string {
 	return nil
 }
 
+func (x *Bot) GetCreator() *v1.MessageAuthor {
+	if x != nil {
+		return x.Creator
+	}
+	return nil
+}
+
+func (x *Bot) GetStopped() bool {
+	if x != nil {
+		return x.Stopped
+	}
+	return false
+}
+
 // BotToken is a bearer credential of kind bot_token, shown once at
 // creation and by fingerprint afterwards. It is bound to one space and
 // works there and nowhere else.
@@ -148,7 +173,7 @@ type BotToken struct {
 	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	BotUserId   string                 `protobuf:"bytes,2,opt,name=bot_user_id,json=botUserId,proto3" json:"bot_user_id,omitempty"`
 	Name        string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Permissions []v1.Permission        `protobuf:"varint,4,rep,packed,name=permissions,proto3,enum=stoop.access.v1.Permission" json:"permissions,omitempty"`
+	Permissions []v11.Permission       `protobuf:"varint,4,rep,packed,name=permissions,proto3,enum=stoop.access.v1.Permission" json:"permissions,omitempty"`
 	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Unset when never used. Recorded at most once a minute.
 	LastUsedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
@@ -156,7 +181,9 @@ type BotToken struct {
 	Hint string `protobuf:"bytes,9,opt,name=hint,proto3" json:"hint,omitempty"`
 	// The one space the token works in. It is revoked when the bot leaves
 	// that space; a bot may hold several tokens for one space.
-	SpaceId       string `protobuf:"bytes,10,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	SpaceId string `protobuf:"bytes,10,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	// Who minted it. Unset when unknown.
+	Creator       *v1.MessageAuthor `protobuf:"bytes,11,opt,name=creator,proto3" json:"creator,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -212,7 +239,7 @@ func (x *BotToken) GetName() string {
 	return ""
 }
 
-func (x *BotToken) GetPermissions() []v1.Permission {
+func (x *BotToken) GetPermissions() []v11.Permission {
 	if x != nil {
 		return x.Permissions
 	}
@@ -247,11 +274,18 @@ func (x *BotToken) GetSpaceId() string {
 	return ""
 }
 
+func (x *BotToken) GetCreator() *v1.MessageAuthor {
+	if x != nil {
+		return x.Creator
+	}
+	return nil
+}
+
 var File_stoop_integrations_v1_bot_proto protoreflect.FileDescriptor
 
 const file_stoop_integrations_v1_bot_proto_rawDesc = "" +
 	"\n" +
-	"\x1fstoop/integrations/v1/bot.proto\x12\x15stoop.integrations.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cstoop/access/v1/access.proto\"\xf6\x02\n" +
+	"\x1fstoop/integrations/v1/bot.proto\x12\x15stoop.integrations.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cstoop/access/v1/access.proto\x1a\x1bstoop/chat/v1/message.proto\"\xc8\x03\n" +
 	"\x03Bot\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12!\n" +
@@ -263,7 +297,9 @@ const file_stoop_integrations_v1_bot_proto_rawDesc = "" +
 	"\x06tokens\x18\b \x03(\v2\x1f.stoop.integrations.v1.BotTokenR\x06tokens\x12\x10\n" +
 	"\x03bio\x18\t \x01(\tR\x03bio\x12\x1b\n" +
 	"\tspace_ids\x18\n" +
-	" \x03(\tR\bspaceIdsJ\x04\b\x05\x10\x06R\x0einstance_admin\"\xd5\x02\n" +
+	" \x03(\tR\bspaceIds\x126\n" +
+	"\acreator\x18\v \x01(\v2\x1c.stoop.chat.v1.MessageAuthorR\acreator\x12\x18\n" +
+	"\astopped\x18\f \x01(\bR\astoppedJ\x04\b\x05\x10\x06R\x0einstance_admin\"\x8d\x03\n" +
 	"\bBotToken\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
 	"\vbot_user_id\x18\x02 \x01(\tR\tbotUserId\x12\x12\n" +
@@ -275,7 +311,8 @@ const file_stoop_integrations_v1_bot_proto_rawDesc = "" +
 	"lastUsedAt\x12\x12\n" +
 	"\x04hint\x18\t \x01(\tR\x04hint\x12\x19\n" +
 	"\bspace_id\x18\n" +
-	" \x01(\tR\aspaceIdJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\alimitedR\tspace_idsB\xdf\x01\n" +
+	" \x01(\tR\aspaceId\x126\n" +
+	"\acreator\x18\v \x01(\v2\x1c.stoop.chat.v1.MessageAuthorR\acreatorJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\alimitedR\tspace_idsB\xdf\x01\n" +
 	"\x19com.stoop.integrations.v1B\bBotProtoP\x01ZBgithub.com/getstoop/stoop/gen/stoop/integrations/v1;integrationsv1\xa2\x02\x03SIX\xaa\x02\x15Stoop.Integrations.V1\xca\x02\x15Stoop\\Integrations\\V1\xe2\x02!Stoop\\Integrations\\V1\\GPBMetadata\xea\x02\x17Stoop::Integrations::V1b\x06proto3"
 
 var (
@@ -295,20 +332,23 @@ var file_stoop_integrations_v1_bot_proto_goTypes = []any{
 	(*Bot)(nil),                   // 0: stoop.integrations.v1.Bot
 	(*BotToken)(nil),              // 1: stoop.integrations.v1.BotToken
 	(*timestamppb.Timestamp)(nil), // 2: google.protobuf.Timestamp
-	(v1.Permission)(0),            // 3: stoop.access.v1.Permission
+	(*v1.MessageAuthor)(nil),      // 3: stoop.chat.v1.MessageAuthor
+	(v11.Permission)(0),           // 4: stoop.access.v1.Permission
 }
 var file_stoop_integrations_v1_bot_proto_depIdxs = []int32{
 	2, // 0: stoop.integrations.v1.Bot.created_at:type_name -> google.protobuf.Timestamp
 	2, // 1: stoop.integrations.v1.Bot.deactivated_at:type_name -> google.protobuf.Timestamp
 	1, // 2: stoop.integrations.v1.Bot.tokens:type_name -> stoop.integrations.v1.BotToken
-	3, // 3: stoop.integrations.v1.BotToken.permissions:type_name -> stoop.access.v1.Permission
-	2, // 4: stoop.integrations.v1.BotToken.created_at:type_name -> google.protobuf.Timestamp
-	2, // 5: stoop.integrations.v1.BotToken.last_used_at:type_name -> google.protobuf.Timestamp
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	3, // 3: stoop.integrations.v1.Bot.creator:type_name -> stoop.chat.v1.MessageAuthor
+	4, // 4: stoop.integrations.v1.BotToken.permissions:type_name -> stoop.access.v1.Permission
+	2, // 5: stoop.integrations.v1.BotToken.created_at:type_name -> google.protobuf.Timestamp
+	2, // 6: stoop.integrations.v1.BotToken.last_used_at:type_name -> google.protobuf.Timestamp
+	3, // 7: stoop.integrations.v1.BotToken.creator:type_name -> stoop.chat.v1.MessageAuthor
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_stoop_integrations_v1_bot_proto_init() }

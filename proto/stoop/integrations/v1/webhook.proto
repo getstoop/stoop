@@ -4,6 +4,7 @@ package stoop.integrations.v1;
 
 import "google/protobuf/timestamp.proto";
 import "stoop/access/v1/access.proto";
+import "stoop/chat/v1/message.proto";
 
 // IncomingWebhook is a URL the server hosts that posts into one channel
 // as its bot. The token is a credential; it appears only in the create
@@ -27,6 +28,8 @@ message IncomingWebhook {
   google.protobuf.Timestamp last_used_at = 11;
   // The space's name, for the server-wide list.
   string space_name = 12;
+  // Who created the webhook.
+  stoop.chat.v1.MessageAuthor creator = 13;
 }
 
 // OutgoingWebhook is a URL somebody else hosts that the server POSTs
@@ -51,6 +54,8 @@ message OutgoingWebhook {
   // The bot whose direct mention fires message.mentioned. Empty unless
   // event_types holds it.
   string mention_user_id = 13;
+  // Who created the webhook.
+  stoop.chat.v1.MessageAuthor creator = 14;
 }
 
 // Delivery is one queued or finished attempt series for an outgoing hook.

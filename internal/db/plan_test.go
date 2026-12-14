@@ -88,8 +88,9 @@ func TestInspectAheadAndRefused(t *testing.T) {
 // A database 0.15.0 made (newest 69) upgrading to this binary meets the
 // contract migration 00070, which drops a column 0.15.0's generated
 // queries name (sqlc expands channels.* into column lists): the floor
-// goes from 68 to 70, so the plan says the release that made the database
-// cannot start against the result, only the one that ships 00070.
+// rises from 68 (to db.Floor once every pending migration has run), so
+// the plan says the release that made the database cannot start against
+// the result.
 func TestInspectContractFromPreviousRelease(t *testing.T) {
 	ctx := context.Background()
 	pool, err := db.Connect(ctx, dbtest.NewURL(t), 0)

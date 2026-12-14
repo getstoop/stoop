@@ -37,6 +37,9 @@ const (
 	userAgent       = userAgentPrefix + "0.1 (+https://github.com/getstoop/stoop)"
 	signatureScheme = "v1"
 	reasonOff       = "outgoing webhooks are turned off on this server"
+	// reasonBotNotRunning ends a message.mentioned delivery whose bot
+	// was deactivated or stopped after it was queued.
+	reasonBotNotRunning = "the webhook's bot is not running"
 )
 
 // DeliveryBackoff is the wait before attempts 2, 3 and 4. internal/app
@@ -96,7 +99,7 @@ type verdict struct {
 	result DeliveryResult
 	// settle is set when a dead delivery counts toward disabling the
 	// hook; not when the hook was already gone or disabled, and not when
-	// the server's switch stopped it.
+	// the server's switch or a bot that does not run stopped it.
 	settle bool
 }
 
@@ -150,6 +153,13 @@ func (s *Service) tryDelivery(ctx context.Context, args DeliveryArgs, attempt, m
 	if hook.DisabledAt != nil {
 		return deadVerdict("webhook is disabled", false), nil
 	}
+	runs, err := s.mentionDeliveryRuns(ctx, hook, args.Event)
+	if err != nil {
+		return verdict{}, &notSentError{err}
+	}
+	if !runs {
+		return deadVerdict(reasonBotNotRunning, false), nil
+	}
 	tried, retryAfter := s.post(ctx, hook, args, attempt)
 	out := verdict{tried: tried, result: DeliveryResult{Error: tried.describe()}}
 	switch {
@@ -168,6 +178,17 @@ func (s *Service) tryDelivery(ctx context.Context, args DeliveryArgs, attempt, m
 		out.settle = true
 	}
 	return out, nil
+}
+
+// mentionDeliveryRuns is whether a delivery of this type may still be
+// sent for the hook: always, unless it is a message.mentioned whose bot
+// no longer runs. The fan-out asks the same when it queues one; this is
+// for a delivery queued, or sent again by hand, since.
+func (s *Service) mentionDeliveryRuns(ctx context.Context, hook dbgen.OutgoingWebhook, eventType string) (bool, error) {
+	if eventType != EventMessageMentioned || hook.MentionUserID == nil {
+		return true, nil
+	}
+	return s.mentionBotActive(ctx, *hook.MentionUserID)
 }
 
 func deadVerdict(reason string, settle bool) verdict {
@@ -268,7 +289,7 @@ func (s *Service) settleDead(ctx context.Context, hookID string) error {
 		return nil
 	}
 	for _, row := range recent {
-		if delivered(row) || row.Error == reasonOff {
+		if delivered(row) || row.Error == reasonOff || row.Error == reasonBotNotRunning {
 			return nil
 		}
 	}

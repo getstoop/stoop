@@ -105,7 +105,7 @@ func TestBotsNeverGetASession(t *testing.T) {
 	}
 	// The first account is admin and owner; a bot can be neither, so it
 	// steps down as it changes kind.
-	if _, err := pool.Exec(ctx, `UPDATE users SET kind = 'bot', role = 'member', is_owner = false WHERE username = 'uptime'`); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE users SET kind = 'bot', role = 'member', is_owner = false, created_by = id WHERE username = 'uptime'`); err != nil {
 		t.Fatal(err)
 	}
 	res, err := svc.Login(ctx, connect.NewRequest(&authv1.LoginRequest{Username: creds.Username, Password: creds.Password}))
@@ -234,11 +234,11 @@ func TestLastAdminIsAlwaysAPerson(t *testing.T) {
 	// A bot can't be an admin at all, so it can never be the one that
 	// keeps the guard satisfied.
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO users (id, username, role, kind) VALUES ($1, 'opsbot', 'admin', 'bot')`, uuid.NewString()); err == nil {
+		`INSERT INTO users (id, username, role, kind, created_by) VALUES ($1, 'opsbot', 'admin', 'bot', (SELECT id FROM users WHERE kind = 'person' ORDER BY created_at LIMIT 1))`, uuid.NewString()); err == nil {
 		t.Fatal("the schema accepted an admin bot")
 	}
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO users (id, username, role, kind) VALUES ($1, 'opsbot', 'member', 'bot')`, uuid.NewString()); err != nil {
+		`INSERT INTO users (id, username, role, kind, created_by) VALUES ($1, 'opsbot', 'member', 'bot', (SELECT id FROM users WHERE kind = 'person' ORDER BY created_at LIMIT 1))`, uuid.NewString()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.SetRoleByUsername(ctx, "opsbot", authctx.RoleAdmin); err == nil {
