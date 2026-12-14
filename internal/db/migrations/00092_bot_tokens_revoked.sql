@@ -29,12 +29,19 @@ ALTER TABLE credential_bounds
     ADD CONSTRAINT credential_bounds_membership_fkey
         FOREIGN KEY (space_id, member_id, member_since)
         REFERENCES space_members (space_id, user_id, joined_at) MATCH FULL ON DELETE CASCADE;
+-- The cascade looks bounds up by the membership they name; without this
+-- every membership deleted (a leave, a kick, a ban, a space or account
+-- going) would scan the whole table while the removal holds its locks.
+-- Partial: only a space bound names a membership.
+CREATE INDEX credential_bounds_membership_idx ON credential_bounds (space_id, member_id, member_since)
+    WHERE member_id IS NOT NULL;
 
 -- Not a contract: an older binary reads credential_bounds by naming its
 -- columns, writes no space bound, and finds no bot tokens.
 
 -- +goose Down
 -- A revoked token's secret was never stored, so it can't come back.
+DROP INDEX credential_bounds_membership_idx;
 ALTER TABLE credential_bounds
     DROP CONSTRAINT credential_bounds_membership_fkey,
     DROP COLUMN member_id,

@@ -3,6 +3,7 @@ package auth_test
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/alexedwards/argon2id"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	accessv1 "github.com/getstoop/stoop/gen/stoop/access/v1"
 	authv1 "github.com/getstoop/stoop/gen/stoop/auth/v1"
@@ -372,8 +374,18 @@ func TestBotTokenIsBoundToItsMembership(t *testing.T) {
 	// The tie can't be left out: a space bound without its membership is
 	// refused by the database, and one naming someone else's membership
 	// counts for nothing when the token is verified.
-	if _, err := pool.Exec(bg, `INSERT INTO credential_bounds (credential_id, space_id) VALUES ($1, $2)`, creds(t, svc, bot.ID)[0], spaceID); err == nil {
-		t.Error("a space bound with no membership was stored")
+	// A credential of its own with no bound yet, so the one thing that can
+	// refuse the row below is the tie: MATCH FULL on the membership key.
+	var bare string
+	if err := pool.QueryRow(bg, `INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, bounded)
+		VALUES (gen_random_uuid(), $1, 'bot_token', $2, 'bare', '{messages.read}', true) RETURNING id`,
+		bot.ID, []byte("bare-token-hash")).Scan(&bare); err != nil {
+		t.Fatal(err)
+	}
+	_, err = pool.Exec(bg, `INSERT INTO credential_bounds (credential_id, space_id) VALUES ($1, $2)`, bare, spaceID)
+	var refusal *pgconn.PgError
+	if !errors.As(err, &refusal) || refusal.Code != "23503" || refusal.ConstraintName != "credential_bounds_membership_fkey" {
+		t.Errorf("a space bound with no membership: %v, want the membership key's refusal", err)
 	}
 	if _, err := pool.Exec(bg, `INSERT INTO space_members (space_id, user_id, role, user_kind) VALUES ($1, $2, 'owner', 'person')`,
 		spaceID, authctx.UserID(casey)); err != nil {
@@ -392,18 +404,4 @@ func TestBotTokenIsBoundToItsMembership(t *testing.T) {
 	if _, err := svc.VerifyToken(bg, borrowed); err == nil {
 		t.Error("a bot token bound to another account's membership was accepted")
 	}
-}
-
-// creds is the ids of the holder's bot credentials.
-func creds(t *testing.T, svc *auth.Service, holderID string) []string {
-	t.Helper()
-	listed, err := svc.BotCredentials(context.Background(), []string{holderID}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ids := make([]string, len(listed))
-	for index, credential := range listed {
-		ids[index] = credential.ID
-	}
-	return ids
 }

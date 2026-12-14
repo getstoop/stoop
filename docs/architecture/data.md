@@ -62,7 +62,10 @@ has one and a channel bound has none, that cascades: the bot leaving the
 space, or the space going, takes the row, and the hook sweep revokes the
 token. A space bound counts, when a credential is verified, only while
 `member_id` is the credential's holder. `joined_at` is a membership's
-generation: set once, never updated. `hint` keeps the token's last four characters, for telling tokens
+generation: set once, never updated. An index on the bound's membership
+columns (`credential_bounds_membership_idx`, space bounds only) is what
+the cascade looks bounds up by, so deleting a membership doesn't scan
+every bound on the server while the removal holds its locks. `hint` keeps the token's last four characters, for telling tokens
 apart in a list. See [identity.md](identity.md#personal-tokens).
 `recent_until` is set on one session only, the first of the server's first
 account: until then it counts as a recent sign-in whatever its age
