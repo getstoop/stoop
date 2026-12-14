@@ -308,8 +308,12 @@ the account record (`os/user`), both checked when both are known, since
 an MCP client started from a desktop app may pass no `HOME`. Folders are
 compared by identity (`os.Stat` and `os.SameFile`, from each home folder,
 as given and resolved, up to the root), so a symlink or another letter
-case on a case-insensitive disk names the same folder. When no home
-folder can be found at all the setting is refused, telling the person to
+case on a case-insensitive disk names the same folder. The root is
+refused first, on its own: a folder that is its own parent (its `..`
+followed by the file system, so a symlink to the root counts). Only an
+absolute home path counts as known; a relative one, such as a literal
+`~`, does not. When no home folder can be found at all the setting is
+refused, telling the person to
 set `HOME`: the check can't be made, and a folder that is the home folder
 would offer every document in it. A folder set while the write switch
 is off is accepted, and one line on stderr says `send_file` is off until
@@ -389,8 +393,9 @@ chunked upload and answers `409` for a finished one
 ([files.md](files.md#chunked-uploads)), and there is no other call that
 removes one. The answer says so whenever an upload succeeded or may
 have. A `SendMessage` that fails without a refusal (a timeout, a
-lost answer) may have posted, so that answer says to read the channel
-before trying again.
+lost answer) may have posted, so that answer says to look before trying
+again: with `read_thread` when a thread id was given (a thread reply
+doesn't show in `read_channel`), with `read_channel` otherwise.
 
 **Not Windows yet.** stoop-mcp is built only from source with
 `make build-mcp`, and these checks are written and tested for macOS and

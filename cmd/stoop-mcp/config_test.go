@@ -192,3 +192,47 @@ func TestRunVersion(t *testing.T) {
 		t.Errorf("stdout %q", out.String())
 	}
 }
+
+func TestLoadConfigUploadDirRelativeHome(t *testing.T) {
+	_, home, uploads := homeLayout(t)
+	mustNot := "STOOP_MCP_UPLOAD_DIR must not be"
+	setHome := "STOOP_MCP_UPLOAD_DIR can't be checked against your home folder because none is known; set HOME"
+
+	// A literal ~ is no home folder; with no account record either, only
+	// the root can be judged.
+	withUser(t, "")
+	if _, err := loadConfig(uploadEnv("/", "~")); err == nil || !strings.HasPrefix(err.Error(), mustNot) {
+		t.Errorf("root: got %v", err)
+	}
+	if _, err := loadConfig(uploadEnv(uploads, "~")); err == nil || err.Error() != setHome {
+		t.Errorf("other folder: got %v, want %q", err, setHome)
+	}
+
+	// With an account record, that home is used.
+	withUser(t, home)
+	if _, err := loadConfig(uploadEnv(home, "~")); err == nil || !strings.HasPrefix(err.Error(), mustNot) {
+		t.Errorf("home by the record: got %v", err)
+	}
+	if _, err := loadConfig(uploadEnv(uploads, "~")); err != nil {
+		t.Errorf("a folder in it: got %v", err)
+	}
+}
+
+func TestLoadConfigUploadDirRootAlwaysRefused(t *testing.T) {
+	_, home, _ := homeLayout(t)
+	rootLink := filepath.Join(t.TempDir(), "root-link")
+	if err := os.Symlink(string(filepath.Separator), rootLink); err != nil {
+		t.Fatal(err)
+	}
+	for _, record := range []string{home, ""} {
+		for _, envHome := range []string{home, "", "~", "relative/home"} {
+			withUser(t, record)
+			for _, dir := range []string{string(filepath.Separator), rootLink} {
+				_, err := loadConfig(uploadEnv(dir, envHome))
+				if err == nil || !strings.HasPrefix(err.Error(), "STOOP_MCP_UPLOAD_DIR must not be") {
+					t.Errorf("record %q, HOME %q, %s: got %v", record, envHome, dir, err)
+				}
+			}
+		}
+	}
+}

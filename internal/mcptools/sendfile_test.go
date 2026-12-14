@@ -370,24 +370,36 @@ func TestSendFileUploadRefusals(t *testing.T) {
 }
 
 func TestSendFileSendMessageFails(t *testing.T) {
+	unavailable := connect.NewError(connect.CodeUnavailable, errors.New("connection reset"))
 	cases := []struct {
-		err  error
-		want string
+		err    error
+		thread string
+		want   string
 	}{
 		{
-			connect.NewError(connect.CodePermissionDenied, errors.New("only admins can post in this channel")),
+			connect.NewError(connect.CodePermissionDenied, errors.New("only admins can post in this channel")), "",
 			"Permission denied: only admins can post in this channel. Nothing was posted. " +
 				"Any files already uploaded are attached to nothing; the server deletes such files after a while.",
 		},
 		{
-			connect.NewError(connect.CodeUnavailable, errors.New("connection reset")),
-			"The Stoop server is unavailable: connection reset. The message may or may not have been posted: read the channel before trying again.",
+			unavailable, "",
+			"The Stoop server is unavailable: connection reset. The message may or may not have been posted: " +
+				"check with read_channel with this channel id before trying again.",
+		},
+		{
+			unavailable, "r1",
+			"The Stoop server is unavailable: connection reset. The message may or may not have been posted: " +
+				"check with read_thread with this channel and thread id before trying again.",
 		},
 	}
 	for _, tc := range cases {
 		rig := startSendFile(t, &fakeUploads{}, tc.err)
 		rig.write(t, "a.txt", []byte("a"))
-		got := rig.tools.call(t, "send_file", map[string]any{"channel_id": "c1", "paths": []string{"a.txt"}})
+		args := map[string]any{"channel_id": "c1", "paths": []string{"a.txt"}}
+		if tc.thread != "" {
+			args["thread_id"] = tc.thread
+		}
+		got := rig.tools.call(t, "send_file", args)
 		if !got.IsError || got.Text != tc.want {
 			t.Errorf("got %+v, want error %q", got, tc.want)
 		}

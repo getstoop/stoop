@@ -143,7 +143,11 @@ func sendFiles(ctx context.Context, clients Clients, uploadDir string, input sen
 		if refused(err) {
 			return toolError(describeAPIError(err) + " Nothing was posted." + unattachedNote)
 		}
-		return toolError(describeAPIError(err) + " The message may or may not have been posted: read the channel before trying again.")
+		check := "read_channel with this channel id"
+		if input.ThreadID != "" { // a thread reply shows only in its thread
+			check = "read_thread with this channel and thread id"
+		}
+		return toolError(describeAPIError(err) + " The message may or may not have been posted: check with " + check + " before trying again.")
 	}
 	return textResult(formatSentFiles(resp.Msg.GetMessage(), sent))
 }

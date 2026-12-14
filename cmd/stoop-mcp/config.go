@@ -72,13 +72,14 @@ func loadConfig(getenv func(string) string) (config, error) {
 var currentUser = user.Current
 
 // homeFolders are the account's home folder as HOME and the account
-// record give it; empty when neither does.
+// record give it; empty when neither does. Only an absolute path counts:
+// a relative one (a literal ~) says nothing about where home is.
 func homeFolders(getenv func(string) string) []string {
 	var homes []string
-	if home := strings.TrimSpace(getenv("HOME")); home != "" {
+	if home := strings.TrimSpace(getenv("HOME")); filepath.IsAbs(home) {
 		homes = append(homes, home)
 	}
-	if account, err := currentUser(); err == nil && account.HomeDir != "" {
+	if account, err := currentUser(); err == nil && filepath.IsAbs(account.HomeDir) {
 		homes = append(homes, account.HomeDir)
 	}
 	return homes
@@ -87,12 +88,16 @@ func homeFolders(getenv func(string) string) []string {
 // checkNotTooBroad refuses dir when it is the file system root, a home
 // folder or a folder above one: everything in it could be posted. It
 // compares folders by identity (os.SameFile), so a symlink or another
-// letter case on a case-insensitive disk is the same folder. With no
-// home folder known it refuses, since it can't tell.
+// letter case on a case-insensitive disk is the same folder. The root is
+// refused first, on its own; with no home folder known the rest refuses,
+// since it can't tell.
 func checkNotTooBroad(dir string, homes []string) error {
 	tooBroad := errors.New("STOOP_MCP_UPLOAD_DIR must not be the file system root, your home folder or a folder above it; use a folder made for this")
 	folder, err := os.Stat(dir)
 	if err != nil {
+		return tooBroad
+	}
+	if isRoot(dir, folder) {
 		return tooBroad
 	}
 	if len(homes) == 0 {
@@ -104,18 +109,39 @@ func checkNotTooBroad(dir string, homes []string) error {
 			starts = append(starts, resolved)
 		}
 		for _, start := range starts {
-			// From the home folder up to the root, which this covers too.
-			for above := filepath.Clean(start); ; above = filepath.Dir(above) {
-				if info, err := os.Stat(above); err == nil && os.SameFile(folder, info) {
-					return tooBroad
-				}
-				if filepath.Dir(above) == above {
-					break
-				}
+			if aboveOrSame(folder, start) {
+				return tooBroad
 			}
 		}
 	}
 	return nil
+}
+
+// isRoot is true when folder, at dir, is its own parent. The ".." is
+// left for the file system to follow (Join would clean it away), so a
+// symlink to the root is the root.
+func isRoot(dir string, folder os.FileInfo) bool {
+	parent, err := os.Stat(dir + string(filepath.Separator) + "..")
+	return err == nil && os.SameFile(folder, parent)
+}
+
+// aboveOrSame is true when folder is start or a folder above it. The walk
+// ends at the folder that is its own parent, the root.
+func aboveOrSame(folder os.FileInfo, start string) bool {
+	for above := filepath.Clean(start); ; above = filepath.Dir(above) {
+		info, err := os.Stat(above)
+		if err == nil {
+			if os.SameFile(folder, info) {
+				return true
+			}
+			if isRoot(above, info) {
+				return false
+			}
+		}
+		if filepath.Dir(above) == above {
+			return false
+		}
+	}
 }
 
 // uploadDirNote is the line to print when an upload folder is set but
