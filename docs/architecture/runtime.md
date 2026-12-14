@@ -286,10 +286,16 @@ reason:
 `running`, `succeeded` or `discarded`, with the attempt count and the
 latest attempt's timing, error and counters. `job_schedules` is one row
 per periodic kind: its interval, whether it is enabled and when it is
-next due; the dispatcher inserts a `jobs` row when that passes. A new
+next due; the dispatcher inserts a `jobs` row when that passes, and
+moves `next_due` on by the interval from then. A kind registered with
+`Options{Aligned: true}` runs on the clock instead: its next run is the
+next whole multiple of the interval after now, so a one-minute kind runs
+on the minute, and one that ran late runs once at the next boundary, not
+once for every boundary it missed. A new
 schedule row is due two minutes after it is created; an existing one
 keeps its `next_due` across a restart, moved earlier only when a
-shortened interval would pass first; one whose kind this build no longer
+shortened interval (or, for an aligned kind, the next boundary) would
+pass first; one whose kind this build no longer
 registers is disabled when it falls due. `job_dispatchers` is a heartbeat
 row per dispatcher.
 
@@ -308,31 +314,34 @@ except `sweep_jobs`, which the module owns. Nine are sweeps:
 | `reap_uploads` | every 15 minutes | chunked uploads that have received nothing for an hour ([files.md](files.md#chunked-uploads)) |
 | `sweep_jobs` | hourly | finished `jobs` rows older than `STOOP_JOBS_RETENTION`, and dispatcher rows not seen for an hour |
 
-The other two do work people wait for. `deliver_reminders`, every 30
-seconds, posts the reminders whose time has come
-([messaging.md](messaging.md#reminders)). It is registered with
-`MaxAttempts: 1`: the scheduler queues no new run of a kind while one
-is queued or running, so a failed run waiting on the retry ladder would
+The other two do work people wait for. `deliver_reminders`, every minute
+on the minute, posts the reminders whose time has come
+([messaging.md](messaging.md#reminders)). Reminder times are whole
+minutes, so an aligned run, which the dispatcher's due timer starts as
+the minute begins, posts them within a fraction of a second. It is
+registered with `MaxAttempts: 1` and `Aligned: true`. One try because
+the scheduler queues no new run of a kind while one is queued or
+running, so a failed run waiting on the retry ladder would
 hold delivery up for about two and a half minutes, and the next
 scheduled run takes the same reminders anyway. A run that could not
 post one keeps it, goes on, and ends as failed with the count. A
 dispatcher killed in the middle of a run leaves its row `running` until
 the lease lapses, and delivery waits that long. Each run leaves one
-`jobs` row: 2,880 a day, so 20,160 held at the default
+`jobs` row: 1,440 a day, so 10,080 held at the default
 `STOOP_JOBS_RETENTION` of a week, which is far more than the other
 kinds leave together (about 800 a week). With
-`STOOP_JOBS_RETENTION=0` they are all kept, about a million rows a
-year.
+`STOOP_JOBS_RETENTION=0` they are all kept, about half a million rows
+a year.
 
-`deliver_event_starts` is the same shape: every 30 seconds, one
-attempt, it posts the line at the start of each
-[event](messaging.md#events) that is due and tells the people going. An
+`deliver_event_starts` is the same shape: every minute on the minute
+(event start times are whole minutes too), one attempt, it posts the
+line at the start of each [event](messaging.md#events) that is due and tells the people going. An
 event it could not post for stays due, and the run ends as failed with
 the count; one whose whole length passed while no dispatcher ran is
 marked done with nothing posted. Its counters are
 `event_starts_delivered`, `event_starts_skipped` and
 `event_starts_failed`. It leaves as many `jobs` rows as reminder
-delivery does, so the two together are 40,320 held at the default
+delivery does, so the two together are 20,160 held at the default
 retention.
 
 Four one-shot kinds. `fan_out_webhook_event` is queued by the
@@ -379,9 +388,19 @@ stream of uncapped work cannot starve them; the uncapped kinds then
 share one query for the slots left. A capped job's finish wakes the
 dispatcher, since nothing else announces the freed slot.
 
-The dispatcher (`RunDispatcher`) is woken by the `NOTIFY` the insert of
-a job raises, on a connection of its own outside the pool, and polls for
-due rows every `STOOP_JOBS_POLL` as the backstop; it leases them with
+The dispatcher (`RunDispatcher`) runs a pass when the insert of a job
+raises a `NOTIFY` (heard on a connection of its own outside the pool),
+when a capped or laned job finishes, when the next thing falls due, and
+every `STOOP_JOBS_POLL` as the backstop. For the next thing it reads,
+after each pass, the earliest `not_before` of a queued row and
+`next_due` of an enabled schedule that is later than the instant the
+pass began, and sets a timer for it, so a job queued for later or a
+schedule's next run starts on time rather than up to a poll late. Only
+times after the pass began count, so a row that was due but could not
+be leased (no free worker, a kind at its cap, a held lane) never sets
+the timer and cannot spin the dispatcher; it waits for the other
+wake-ups and the poll. Running rows' leases are left out: a lapsed lease
+is crash recovery, and the poll finds it. The pass leases due rows with
 `FOR UPDATE SKIP LOCKED` to `STOOP_JOBS_WORKERS` goroutines, never a row
 it is itself still performing. `running` means the lease (10 minutes by
 default, renewed while the performer runs; a performer may extend it) is
@@ -410,7 +429,7 @@ the `jobs_runner` health row
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `STOOP_JOBS_WORKERS` | `16` | Jobs run at once; `deliver_webhook` and `deliver_push` together are capped at three quarters of them, at least one, and each at half of that, rounded up (a shared cap group). Like every cap it counts live leases in the database, so a second dispatcher adds no delivery slots. |
-| `STOOP_JOBS_POLL` | `2s` | How often due rows are looked for when no insert has woken the dispatcher. |
+| `STOOP_JOBS_POLL` | `2s` | How often due rows are looked for when nothing else has woken the dispatcher: the backstop. A row queued for later and a schedule's next run start on their own timer. |
 | `STOOP_JOBS_RETENTION` | `168h` | How long finished rows are kept; `0` keeps them forever. |
 | `STOOP_FILE_SWEEP_INTERVAL` | `6h` | `0` disables the four schedules on it; the Storage tab can still queue a file sweep. |
 | `STOOP_JOBS` | `embedded` | Where the dispatcher runs: in the server, in a `stoop jobs` the server starts and supervises (`child`, restarted with backoff like cloudflared; on Linux it is sent `SIGTERM` when the server dies, however it dies), or in none of it (`external`, the `jobs` compose service or a bare `stoop jobs`). Events a job publishes in either separate process reach the server over Postgres `NOTIFY` ([realtime.md](realtime.md#across-processes)). The image jobs' measured peaks (up to about 300 MiB, [files.md](files.md#thumbnails)) are for the job alone; embedded, the server's own heap shares the memory limit, so leave headroom above them. |

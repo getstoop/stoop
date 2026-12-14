@@ -22,7 +22,9 @@ const (
 // RunDispatcher leases due rows and hands them to the worker pool, inserts
 // jobs for due schedules and heartbeats job_dispatchers, until ctx ends.
 // It runs a pass when an insert notifies NotifyChannel, when a job of a
-// capped kind or in a lane finishes, and every Poll as the backstop. It then stops leasing, gives in-flight jobs ShutdownGrace
+// capped kind or in a lane finishes, when the next queued row or schedule
+// falls due (armWake), and every Poll as the backstop. When ctx ends it
+// stops leasing, gives in-flight jobs ShutdownGrace
 // (five seconds by default) to finish, three seconds to release any still
 // running so they are retried on the next start, and one second for the
 // cancelled workers to leave: under ten seconds in all, whatever a
@@ -52,12 +54,24 @@ func (s *Service) RunDispatcher(ctx context.Context) {
 	defer ticker.Stop()
 	heartbeat := time.NewTicker(s.heartbeat)
 	defer heartbeat.Stop()
+	// due is armed for the next due time after each pass; it starts
+	// stopped. Since Go 1.23 Stop and Reset leave no stale tick behind, so
+	// it needs no draining.
+	due := time.NewTimer(time.Hour)
+	due.Stop()
+	defer due.Stop()
 	for ctx.Err() == nil {
+		passStart := s.now()
 		s.tick(ctx, registration, queue, tracked)
+		s.armWake(ctx, due, passStart)
+		if s.passed != nil {
+			s.passed()
+		}
 		select {
 		case <-ctx.Done():
 		case <-ticker.C:
 		case <-wake:
+		case <-due.C:
 		case <-heartbeat.C:
 			// Between passes the row is kept fresh on its own clock, so a
 			// long poll never reads as a dead runner.
@@ -71,7 +85,7 @@ func (s *Service) RunDispatcher(ctx context.Context) {
 	<-listenerDone
 }
 
-// tick is one poll: heartbeat, materialise due schedules, then lease
+// tick is one pass: heartbeat, materialise due schedules, then lease
 // until a batch comes back short.
 func (s *Service) tick(ctx context.Context, registration dbgen.UpsertDispatcherParams, queue chan<- dbgen.Job, tracked *inflight) {
 	s.touch(ctx, registration)
@@ -80,6 +94,34 @@ func (s *Service) tick(ctx context.Context, registration dbgen.UpsertDispatcherP
 	}
 	for s.leaseBatch(ctx, queue, tracked) {
 	}
+}
+
+// armWake sets due to fire when the earliest queued row or enabled
+// schedule due strictly after passStart falls due, or stops it when there
+// is none or the query fails (the poll covers that).
+//
+// passStart is read before the pass, so this cannot spin: a row due by
+// then that the pass could not lease (no free worker, a capped kind at
+// its cap, a lane held) is never the reason for the timer, and waits on
+// the other wake-ups and the poll as it would without one. A row due
+// after passStart but already past now fires the timer at once; the pass
+// that follows starts after it is due, so it cannot arm for that row
+// again. A future row of a kind this build does not perform costs one
+// empty pass.
+func (s *Service) armWake(ctx context.Context, due *time.Timer, passStart time.Time) {
+	due.Stop()
+	if ctx.Err() != nil {
+		return
+	}
+	next, err := s.queries.NextDue(ctx, passStart)
+	if err != nil {
+		s.logUnlessStopping(ctx, "jobs: next due", err)
+		return
+	}
+	if next.IsZero() {
+		return
+	}
+	due.Reset(next.Sub(s.now()))
 }
 
 // touch is the heartbeat: an upsert of this dispatcher's row with seen_at

@@ -22,8 +22,8 @@ func TestE2EEventStartIsDeliveredByTheJob(t *testing.T) {
 	site.join(bea, code)
 
 	row := jobRow(site.rpc(casey, diagnostics+"ListJobs", map[string]any{}).expect(t, "ok"), "deliver_event_starts")
-	if row == nil || row["interval"] != "30s" {
-		t.Fatalf("deliver_event_starts = %v, want it scheduled every 30 seconds", row)
+	if row == nil || row["interval"] != "60s" {
+		t.Fatalf("deliver_event_starts = %v, want it scheduled every minute", row)
 	}
 
 	starts := time.Now().Add(2 * time.Hour).UTC()

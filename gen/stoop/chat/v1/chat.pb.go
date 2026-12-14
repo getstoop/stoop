@@ -7000,10 +7000,10 @@ type CreateReminderResponse struct {
 	// What DeleteReminder takes.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// The instant the server worked out, as stored: rounded down to the
-	// whole minute. The reminder is never posted before it, and normally within the delivery
-	// job's interval (30 seconds) and the dispatcher's poll after it; later
-	// when no dispatcher was running then. docs/architecture/messaging.md
-	// → Reminders → Timing.
+	// whole minute. The reminder is never posted before it, and normally
+	// within a fraction of a second after it, when the delivery job's
+	// run on that minute takes it; later when no dispatcher was running
+	// then. docs/architecture/messaging.md → Reminders → Timing.
 	RemindAt      *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=remind_at,json=remindAt,proto3" json:"remind_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

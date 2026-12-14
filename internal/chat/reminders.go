@@ -45,7 +45,7 @@ const (
 	// DeliverRemindersKind is the job kind internal/app registers for
 	// DeliverReminders, and DeliverRemindersInterval how often it runs.
 	DeliverRemindersKind     = "deliver_reminders"
-	DeliverRemindersInterval = 30 * time.Second
+	DeliverRemindersInterval = time.Minute
 )
 
 // reminderFired is a delivered reminder's row. Text is stored in the

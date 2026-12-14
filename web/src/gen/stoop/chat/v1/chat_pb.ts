@@ -3125,10 +3125,10 @@ export type CreateReminderResponse = Message<"stoop.chat.v1.CreateReminderRespon
 
   /**
    * The instant the server worked out, as stored: rounded down to the
-   * whole minute. The reminder is never posted before it, and normally within the delivery
-   * job's interval (30 seconds) and the dispatcher's poll after it; later
-   * when no dispatcher was running then. docs/architecture/messaging.md
-   * → Reminders → Timing.
+   * whole minute. The reminder is never posted before it, and normally
+   * within a fraction of a second after it, when the delivery job's
+   * run on that minute takes it; later when no dispatcher was running
+   * then. docs/architecture/messaging.md → Reminders → Timing.
    *
    * @generated from field: google.protobuf.Timestamp remind_at = 2;
    */

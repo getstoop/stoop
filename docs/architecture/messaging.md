@@ -2010,8 +2010,8 @@ are shared by the two apps.
   exist): the app's notice with Undo is the one way to it, and the
   table keeps what a list would need. A reminder already posted is
   deleted as a message is.
-- **Delivery** (`DeliverReminders`, the `deliver_reminders` job every 30
-  seconds, [runtime.md](runtime.md#background-work)). A run reads the
+- **Delivery** (`DeliverReminders`, the `deliver_reminders` job every
+  minute on the minute, [runtime.md](runtime.md#background-work)). A run reads the
   reminders due now without locking them, oldest first and at most 500,
   and takes each in turn:
   1. The person is looked up through `UserDirectory`, and an identity
@@ -2080,9 +2080,13 @@ are shared by the two apps.
   the next reminder, then ends in an error naming how many failed, so
   it shows on the Diagnostics tab. Someone removed and added back
   before the time gets their reminder.
-- **Timing.** A reminder is never early. Normally it is posted within
-  one interval (30 seconds) plus the dispatcher's poll (`STOOP_JOBS_POLL`,
-  2 seconds) of its minute beginning. Three cases are later. On a fresh
+- **Timing.** A reminder is never early. Normally it is posted within a
+  fraction of a second of its minute beginning: the delivery job runs on
+  the minute, started by the dispatcher's timer for the next schedule
+  due. Four cases are later. If every worker is busy as the minute
+  begins, or the minute before's run is still going, the run starts
+  when the dispatcher's poll next finds room, `STOOP_JOBS_POLL` (2
+  seconds) at most after there is some. On a fresh
   install the job's first run is two minutes after the server first
   started, since a new schedule row is due then. If the dispatcher was
   not running at the time (the server down, or `STOOP_JOBS=external`
@@ -2302,7 +2306,7 @@ newer, the release that carries events.
   earliest start first, at most 100. Each is the card as `ListMessages`
   returns it.
 - **The start** (`DeliverEventStarts`, the `deliver_event_starts` job
-  every 30 seconds, [runtime.md](runtime.md#background-work)). A run
+  every minute on the minute, [runtime.md](runtime.md#background-work)). A run
   reads the events whose start has come, with `started_at` empty, not
   cancelled and with a live card, without locking them, earliest first
   and at most 500 (`ListDueEventStarts`, on the `scheduled_events_due`
@@ -2340,7 +2344,7 @@ newer, the release that carries events.
   next run. The job's counters are `event_starts_delivered`,
   `event_starts_skipped` and `event_starts_failed`. Timing is a
   reminder's ([Reminders](#reminders) → Timing): never early, normally
-  within about half a minute of the start.
+  within a fraction of a second of the start.
 - **Who is told at the start.** The line is the channel's last message
   and is unread for everyone, its creator included: nobody's read
   marker moves, since nobody was at the keyboard, and both apps agree
