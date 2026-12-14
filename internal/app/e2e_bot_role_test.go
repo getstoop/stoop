@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"context"
 	"testing"
 )
 
@@ -88,8 +89,8 @@ func TestE2EBotManagesMembersOnly(t *testing.T) {
 	warden, uptime := site.bot(casey, "warden"), site.bot(casey, "uptime")
 	site.addBot(casey, warden, stoop)
 	site.addBot(casey, uptime, stoop)
-	manages := site.botToken(casey, warden, "space.read", "members.manage")
-	posts := site.botToken(casey, warden, "space.read", "messages.post")
+	manages := site.botToken(casey, warden, stoop, "space.read", "members.manage")
+	posts := site.botToken(casey, warden, stoop, "space.read", "messages.post")
 	target := func(userID string) map[string]any { return map[string]any{"spaceId": stoop, "userId": userID} }
 
 	// The credential still decides: without the grant, nothing.
@@ -160,9 +161,12 @@ func TestE2EBotManagesMembersOnly(t *testing.T) {
 }
 
 // Invites add people by another route, so a bot never creates, lists or
-// revokes one, whatever its token carries; a space admin still does.
+// revokes one: no bot credential carries an invite permission, and the
+// handlers refuse a bot whatever its credential carries, which a
+// credential inserted behind minting's back shows. A space admin still
+// does all four.
 func TestE2EBotNeverHandlesInvites(t *testing.T) {
-	site := newHarness(t)
+	site, pool := newHarnessWithPool(t)
 	casey := site.person("casey")
 	stoop, _ := site.space(casey, "The Stoop")
 	dee := site.person("dee")
@@ -172,7 +176,9 @@ func TestE2EBotNeverHandlesInvites(t *testing.T) {
 	}).expect(t, "ok")
 	warden := site.bot(casey, "warden")
 	site.addBot(casey, warden, stoop)
-	token := site.botToken(casey, warden, "space.read", "invites.create", "invites.manage")
+	site.mintBotToken(casey, warden, stoop, "space.read", "invites.create").expect(t, "invalid_argument", "create invites")
+	site.mintBotToken(casey, warden, stoop, "space.read", "invites.manage").expect(t, "invalid_argument", "revoke other people's invites")
+	token := insertCredential(t, pool, warden, "personal_token", false, "{space.read,invites.create,invites.manage}")
 	inviteID := site.rpc(casey, chatService+"CreateInvite", map[string]any{"spaceId": stoop}).expect(t, "ok").str("invite.id")
 
 	const refusal = "a bot can't create or manage invites"
@@ -198,7 +204,9 @@ func TestE2EBotNeverHandlesInvites(t *testing.T) {
 
 // Managing is not reading, for a bot without exception: with
 // channels.manage it neither reads a private channel it was not put in
-// nor changes who is in one. An admin puts it in, and it may leave.
+// nor changes who is in one. An admin puts it in and takes it out: a bot
+// does not leave a private channel on its own, since leaving needs an
+// account permission no bot token carries.
 func TestE2EBotAndPrivateChannelPeople(t *testing.T) {
 	site := newHarness(t)
 	casey := site.person("casey")
@@ -212,7 +220,7 @@ func TestE2EBotAndPrivateChannelPeople(t *testing.T) {
 	}).expect(t, "ok")
 	warden := site.bot(casey, "warden")
 	site.addBot(casey, warden, stoop)
-	token := site.botToken(casey, warden, "space.read", "messages.read", "messages.post", "channels.manage")
+	token := site.botToken(casey, warden, stoop, "space.read", "messages.read", "messages.post", "channels.manage")
 	captains := site.rpc(casey, chatService+"CreateChannel", map[string]any{"spaceId": stoop, "name": "captains", "private": true}).
 		expect(t, "ok").str("channel.id")
 	site.send(casey, captains, "the plan").expect(t, "ok")
@@ -245,18 +253,19 @@ func TestE2EBotAndPrivateChannelPeople(t *testing.T) {
 	}
 
 	// An admin outside the channel still manages its people, and puts
-	// the bot in; the bot then reads, and may leave.
+	// the bot in; the bot then reads, and the admin takes it out.
 	site.rpc(dee, chatService+"RemoveChannelMember", map[string]any{"channelId": captains, "userId": site.userID(ada)}).expect(t, "ok")
 	site.rpc(dee, chatService+"AddChannelMembers", map[string]any{"channelId": captains, "userIds": []string{warden}}).expect(t, "ok")
 	site.list(token, captains).expect(t, "ok")
 	site.rpc(token, chatService+"RemoveChannelMember", map[string]any{"channelId": captains, "userId": site.userID(casey)}).
 		expect(t, "permission_denied", refusal)
-	// Leaving is gated on preferences.manage, for a bot as for a person.
+	// Leaving is gated on preferences.manage, which a bot token can't
+	// carry: an admin takes the bot out.
 	site.rpc(token, chatService+"LeaveChannel", map[string]any{"channelId": captains}).expect(t, "permission_denied")
-	leaves := site.botToken(casey, warden, "space.read", "preferences.manage")
-	site.rpc(leaves, chatService+"LeaveChannel", map[string]any{"channelId": captains}).expect(t, "ok")
+	site.mintBotToken(casey, warden, stoop, "space.read", "preferences.manage").expect(t, "invalid_argument", "change your preferences")
+	site.rpc(dee, chatService+"RemoveChannelMember", map[string]any{"channelId": captains, "userId": warden}).expect(t, "ok")
 	if code := site.list(token, captains).code(); code == "ok" {
-		t.Error("a bot read a private channel it left")
+		t.Error("a bot read a private channel it was taken out of")
 	}
 }
 
@@ -264,7 +273,7 @@ func TestE2EBotAndPrivateChannelPeople(t *testing.T) {
 // its token carries. It still files a report, and still posts in an
 // announcement channel, as before the Bot role.
 func TestE2EBotIsNotAModerator(t *testing.T) {
-	site := newHarness(t)
+	site, pool := newHarnessWithPool(t)
 	casey := site.person("casey")
 	stoop, general := site.space(casey, "The Stoop")
 	ada, bea, dee := site.person("ada"), site.person("bea"), site.person("dee")
@@ -276,33 +285,34 @@ func TestE2EBotIsNotAModerator(t *testing.T) {
 	}).expect(t, "ok")
 	warden := site.bot(casey, "warden")
 	site.addBot(casey, warden, stoop)
-	token := site.botToken(casey, warden, "space.read", "messages.read", "messages.post", "messages.moderate", "activity.read", "dms.read")
-	reportItems := func(caller string) int {
+	token := site.botToken(casey, warden, stoop, "space.read", "messages.read", "messages.post", "messages.moderate")
+	// A bot token can't read an activity feed, so the rows are counted
+	// in the database.
+	reportItems := func(userID string) int {
 		t.Helper()
-		count := 0
-		for _, item := range site.rpc(caller, chatService+"ListActivity", map[string]any{}).expect(t, "ok").list("items") {
-			if object, ok := item.(map[string]any); ok && object["kind"] == "ACTIVITY_KIND_REPORT" {
-				count++
-			}
+		var count int
+		if err := pool.QueryRow(context.Background(),
+			`SELECT count(*) FROM activity_items WHERE user_id = $1 AND kind = 'report'`, userID).Scan(&count); err != nil {
+			t.Fatal(err)
 		}
 		return count
 	}
 
 	byBea := site.send(bea, general, "buy my coins").expect(t, "ok").str("message.id")
 	site.reportMessage(ada, byBea).expect(t, "ok")
-	if reportItems(dee) != 1 {
-		t.Fatalf("the admin has %d report items, want 1", reportItems(dee))
+	if got := reportItems(site.userID(dee)); got != 1 {
+		t.Fatalf("the admin has %d report items, want 1", got)
 	}
-	if reportItems(token) != 0 {
-		t.Errorf("the bot has %d report items, want none", reportItems(token))
+	if got := reportItems(warden); got != 0 {
+		t.Errorf("the bot has %d report items, want none", got)
 	}
-	unread := site.rpc(token, chatService+"ListActivity", map[string]any{}).expect(t, "ok")
-	if count, _ := unread.body["unreadCount"].(float64); count != 0 {
-		t.Errorf("the bot's unread activity = %v", unread.body["unreadCount"])
+	// With messages.moderate it still reads the space's reports by asking.
+	if open := site.reports(token, stoop, false); len(open) != 1 {
+		t.Errorf("the bot lists %d open reports, want 1", len(open))
 	}
 
 	// Filing takes messages.read alone, for a bot as for a person.
-	reads := site.botToken(casey, warden, "space.read", "messages.read")
+	reads := site.botToken(casey, warden, stoop, "space.read", "messages.read")
 	byAda := site.send(ada, general, "a second advert").expect(t, "ok").str("message.id")
 	site.reportMessage(reads, byAda).expect(t, "ok")
 	if open := site.reports(casey, stoop, false); len(open) != 2 {

@@ -277,3 +277,104 @@ func TestE2EBotTokenSeesOnlyItsSpacesPeople(t *testing.T) {
 		site.rpc(caller, admins, map[string]any{}).expect(t, "ok")
 	}
 }
+
+// With the Bot role holding what an admin holds, the credential alone
+// limits a bot in its space. A token that only reads and posts is refused
+// every admin-level call in its own space; one carrying everything a bot
+// token may carry makes each of them there, and none in another space
+// the bot is also in.
+func TestE2EBotTokenAloneLimitsItsBot(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey")
+	ada, bea := site.person("ada"), site.person("bea")
+	bot := site.bot(casey, "warden")
+	type place struct{ space, general, pinMe, deleteMe string }
+	open := func(name string) place {
+		spaceID, general := site.space(casey, name)
+		for _, person := range []string{ada, bea} {
+			site.join(person, site.invite(casey, spaceID))
+		}
+		site.addBot(casey, bot, spaceID)
+		return place{space: spaceID, general: general,
+			pinMe:    site.send(ada, general, "pin me").expect(t, "ok").str("message.id"),
+			deleteMe: site.send(ada, general, "delete me").expect(t, "ok").str("message.id")}
+	}
+	stoop, yard := open("The Stoop"), open("Yard")
+	reader := site.botToken(casey, bot, stoop.space, "space.read", "messages.read", "messages.post")
+	full := site.botToken(casey, bot, stoop.space, "space.read", "messages.read", "messages.post",
+		"messages.notify_entire_channel", "messages.moderate", "voice.join", "channels.manage", "members.manage", "space.manage")
+	adaID, beaID := site.userID(ada), site.userID(bea)
+
+	type call struct {
+		name string
+		do   func(token string, at place, channelID string) reply
+	}
+	calls := []call{
+		{"UpdateSpace", func(token string, at place, _ string) reply {
+			return site.rpc(token, chatService+"UpdateSpace", map[string]any{"spaceId": at.space, "description": "kept by a bot"})
+		}},
+		{"CreateChannel", func(token string, at place, _ string) reply {
+			return site.rpc(token, chatService+"CreateChannel", map[string]any{"spaceId": at.space, "name": "bot-made"})
+		}},
+		{"UpdateChannel", func(token string, _ place, channelID string) reply {
+			return site.rpc(token, chatService+"UpdateChannel", map[string]any{"channelId": channelID, "topic": "set by a bot"})
+		}},
+		{"ReorderChannels", func(token string, at place, channelID string) reply {
+			return site.rpc(token, chatService+"ReorderChannels", map[string]any{"spaceId": at.space, "channelIds": []string{channelID, at.general}})
+		}},
+		{"SetMessagePinned", func(token string, at place, _ string) reply {
+			return site.rpc(token, chatService+"SetMessagePinned", map[string]any{"messageId": at.pinMe, "pinned": true})
+		}},
+		{"DeleteMessage of someone else's", func(token string, at place, _ string) reply {
+			return site.rpc(token, chatService+"DeleteMessage", map[string]any{"messageId": at.deleteMe})
+		}},
+		{"ListMessageReports", func(token string, at place, _ string) reply {
+			return site.rpc(token, chatService+"ListMessageReports", map[string]any{"spaceId": at.space})
+		}},
+		{"CreateGroup", func(token string, at place, _ string) reply {
+			return site.rpc(token, chatService+"CreateGroup", map[string]any{"spaceId": at.space, "handle": "crew", "name": "Crew", "userIds": []string{adaID}})
+		}},
+		{"ListBans", func(token string, at place, _ string) reply {
+			return site.rpc(token, chatService+"ListBans", map[string]any{"spaceId": at.space})
+		}},
+		{"DeleteChannel", func(token string, _ place, channelID string) reply {
+			return site.rpc(token, chatService+"DeleteChannel", map[string]any{"channelId": channelID})
+		}},
+		{"KickMember", func(token string, at place, _ string) reply {
+			return site.rpc(token, chatService+"KickMember", map[string]any{"spaceId": at.space, "userId": adaID})
+		}},
+		{"BanMember", func(token string, at place, _ string) reply {
+			return site.rpc(token, chatService+"BanMember", map[string]any{"spaceId": at.space, "userId": beaID})
+		}},
+	}
+
+	// Refused: the reader in its own space, everything in the other.
+	for _, refused := range []struct {
+		who, token string
+		at         place
+	}{{"the reader in its own space", reader, stoop}, {"the full token in another space", full, yard}} {
+		for _, each := range calls {
+			if got := each.do(refused.token, refused.at, refused.at.general); got.code() != "permission_denied" {
+				t.Errorf("%s: %s answered %s", refused.who, each.name, got.raw)
+			}
+		}
+	}
+
+	// Allowed: the full token in its own space, each in turn.
+	made := ""
+	for _, each := range calls {
+		channelID := made
+		got := each.do(full, stoop, channelID)
+		if got.code() != "ok" {
+			t.Errorf("the full token in its own space: %s answered %s", each.name, got.raw)
+			continue
+		}
+		if each.name == "CreateChannel" {
+			made = got.str("channel.id")
+		}
+	}
+	if bans := site.rpc(casey, chatService+"ListBans", map[string]any{"spaceId": yard.space}).expect(t, "ok").list("bans"); len(bans) != 0 {
+		t.Errorf("bans in the other space = %v", bans)
+	}
+	site.send(ada, yard.general, "still in the yard").expect(t, "ok")
+}

@@ -28,17 +28,39 @@ type botSite struct {
 	yard, yardGeneral          string
 }
 
-func newBotSite(t *testing.T) botSite {
+// newHarnessWithPool is a fresh server and a pool onto its database, for
+// what a test must write behind the server's back.
+func newHarnessWithPool(t *testing.T, env ...string) (*harness, *pgxpool.Pool) {
 	t.Helper()
 	databaseURL := dbtest.NewURL(t)
-	site := newHarnessOn(t, databaseURL,
-		"STOOP_LIVEKIT_URL", "http://127.0.0.1:7880",
-		"STOOP_LIVEKIT_KEY_FILE", filepath.Join(t.TempDir(), "keys.yaml"))
+	site := newHarnessOn(t, databaseURL, env...)
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
+	return site, pool
+}
+
+// insertCredential stores a credential for the holder with a secret of
+// our own, as auth would hash it, and returns the secret: a credential
+// no path would mint, to reach what stands behind minting.
+func insertCredential(t *testing.T, pool *pgxpool.Pool, holderID, kind string, bounded bool, grants string) string {
+	t.Helper()
+	secret := "stp_test_" + uuid.NewString()
+	sum := sha256.Sum256([]byte(secret))
+	if _, err := pool.Exec(context.Background(), `INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, bounded)
+		VALUES (gen_random_uuid(), $1, $2, $3, 'inserted', $4, $5)`, holderID, kind, sum[:], grants, bounded); err != nil {
+		t.Fatal(err)
+	}
+	return secret
+}
+
+func newBotSite(t *testing.T) botSite {
+	t.Helper()
+	site, pool := newHarnessWithPool(t,
+		"STOOP_LIVEKIT_URL", "http://127.0.0.1:7880",
+		"STOOP_LIVEKIT_KEY_FILE", filepath.Join(t.TempDir(), "keys.yaml"))
 	casey := site.person("casey")
 	stoop, general := site.space(casey, "The Stoop")
 	yard, yardGeneral := site.space(casey, "Yard")
@@ -67,15 +89,10 @@ func (site botSite) dropMembership(spaceID string) {
 	site.exec(`DELETE FROM space_members WHERE space_id = $1 AND user_id = $2`, spaceID, site.bot)
 }
 
-// insertCredential stores a credential for the bot with a secret of our
-// own, as auth would hash it, and returns the secret.
+// insertCredential stores a credential for the site's bot.
 func (site botSite) insertCredential(kind string, bounded bool, grants string) string {
 	site.t.Helper()
-	secret := "stp_test_" + uuid.NewString()
-	sum := sha256.Sum256([]byte(secret))
-	site.exec(`INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, bounded)
-		VALUES (gen_random_uuid(), $1, $2, $3, 'inserted', $4, $5)`, site.bot, kind, sum[:], grants, bounded)
-	return secret
+	return insertCredential(site.t, site.pool, site.bot, kind, bounded, grants)
 }
 
 func (site botSite) startUpload(token, channelID string) reply {

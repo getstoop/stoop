@@ -206,13 +206,16 @@ credential decides.
   creating, changing and deleting [groups](messaging.md#groups).
 - **A bot never handles invites.** An invite adds people by another
   route, so `CreateInvite`, `ListInvites`, `ListInviteUses` and
-  `RevokeInvite` refuse a bot caller whatever its credential carries.
+  `RevokeInvite` refuse a bot caller whatever its credential carries,
+  and no bot credential carries `invites.create` or `invites.manage`
+  in the first place ([identity.md](identity.md#bots-and-their-credentials)).
 - **A bot never changes who is in a private channel.**
   `AddChannelMembers` and `RemoveChannelMember` refuse a bot caller, so
   one with `channels.manage` can neither put itself in nor take anyone
   out, and reads nothing of a channel it was not put in. An admin puts a
-  bot in (by name, or by making a webhook into the channel), and a bot
-  may leave one. The rest of `channels.manage` is as for an admin, and
+  bot in (by name, or by making a webhook into the channel) and takes it
+  out. A bot does not leave a private channel on its own: `LeaveChannel`
+  needs `preferences.manage`, which no bot credential carries. The rest of `channels.manage` is as for an admin, and
   that includes creating a private channel, whose maker is its first
   person.
 - These four refusals are in the handlers (`refuseBot`), not the table:
@@ -229,6 +232,10 @@ credential decides.
   `ReportsChanged` go to admins, the owner and server admins who joined
   ([Reports](#reports)); a bot whose credential carries
   `messages.moderate` lists and closes cases by asking.
+
+Since the Bot role holds what an admin holds, what a bot may do in a
+space is what its credential carries there and nothing more: a token
+that reads and posts is refused every admin-level call in its own space.
 
 Reading, posting and joining voice need membership and nothing else.
 They are actions only so that a *credential* can withhold them — a
