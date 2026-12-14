@@ -78,7 +78,11 @@ func TestE2EAcceptTerms(t *testing.T) {
 	}
 	server.rpc(server.pat(casey, "profile.manage"), accept, map[string]any{"version": 1}).expect(t, "ok")
 
-	// A bot never accepts terms.
+	// A bot never accepts terms: its token can't carry profile.manage,
+	// and one without it is refused.
 	botID := server.bot(casey, "uptime")
-	server.rpc(server.botToken(casey, botID, "profile.manage"), accept, map[string]any{"version": 1}).expect(t, "failed_precondition")
+	botSpace, _ := server.space(casey, "Bot porch")
+	server.addBot(casey, botID, botSpace)
+	server.mintBotToken(casey, botID, botSpace, "profile.manage").expect(t, "invalid_argument", "change your profile")
+	server.rpc(server.botToken(casey, botID, botSpace, "space.read"), accept, map[string]any{"version": 1}).expect(t, "permission_denied")
 }

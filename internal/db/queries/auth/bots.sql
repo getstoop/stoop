@@ -24,6 +24,11 @@ RETURNING *;
 INSERT INTO credential_bounds (credential_id, channel_id)
 VALUES (sqlc.arg(credential_id)::uuid, sqlc.arg(channel_id)::uuid);
 
+-- AddCredentialSpaceBound binds a bot token to its one space.
+-- name: AddCredentialSpaceBound :exec
+INSERT INTO credential_bounds (credential_id, space_id)
+VALUES (sqlc.arg(credential_id)::uuid, sqlc.arg(space_id)::uuid);
+
 -- name: SetBotCredentialGrants :execrows
 UPDATE credentials SET grants = $2
 WHERE id = $1 AND kind IN ('bot_token', 'incoming_hook');
@@ -55,5 +60,13 @@ DELETE FROM credentials
 WHERE id = $1 AND kind IN ('bot_token', 'incoming_hook')
 RETURNING id, holder_id;
 
--- name: CountBotCredentials :one
-SELECT count(*) FROM credentials WHERE holder_id = $1 AND kind IN ('bot_token', 'incoming_hook');
+-- DeleteBotSpaceTokens revokes a bot's tokens bound to one space: it has
+-- left the space.
+-- name: DeleteBotSpaceTokens :many
+DELETE FROM credentials c
+WHERE c.holder_id = sqlc.arg(holder_id)::uuid AND c.kind = 'bot_token'
+  AND EXISTS (
+    SELECT 1 FROM credential_bounds b
+    WHERE b.credential_id = c.id AND b.space_id = sqlc.arg(space_id)::uuid
+  )
+RETURNING c.id, c.holder_id;

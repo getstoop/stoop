@@ -12,27 +12,32 @@ import { useFieldErrors } from "../../hooks/useFieldErrors";
 import { Field } from "../Field";
 import { Modal } from "../Modal";
 import { PermissionPicker } from "../PermissionPicker";
+import { Select } from "../Select";
 import type { Secret } from "./SecretModal";
 
-// A bearer token for a bot: any grantable permission, working wherever
-// the bot is a member. Unlike a personal token it never expires; revoke
-// it instead.
+// A bearer token for a bot, bound to one space the bot is in and
+// carrying only that space's permissions. Unlike a personal token it
+// never expires; revoke it instead.
 export function NewBotTokenModal({
   bot,
+  spaceName,
   onClose,
   onCreated,
 }: {
   bot: Bot;
+  spaceName: (id: string) => string | undefined;
   onClose: () => void;
   onCreated: (secret: Secret) => void;
 }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
+  const [spaceId, setSpaceId] = useState("");
   const [keys, setKeys] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const form = useFieldErrors(["name"]);
+  const form = useFieldErrors(["name", "spaceId"]);
   const formId = useId();
-  const ready = canCreate({ name, keys });
+  const chosen = spaceId || bot.spaceIds[0] || "";
+  const ready = canCreate({ name, keys }) && chosen !== "";
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -43,6 +48,7 @@ export function NewBotTokenModal({
       const res = await integrationsClient.createBotToken({
         botUserId: bot.id,
         name: name.trim(),
+        spaceId: chosen,
         permissions: permissionsFor(keys),
       });
       await queryClient.invalidateQueries({ queryKey: ["bots"] });
@@ -83,10 +89,7 @@ export function NewBotTokenModal({
         className="modal-body token-form"
         onSubmit={create}
       >
-        <p className="hint">
-          The token works in every space the bot is in, and only what you tick
-          here. It doesn't expire; revoke it when it's done.
-        </p>
+        <p className="hint">It doesn't expire; revoke it when it's done.</p>
         <Field label="Name" error={form.errors.name}>
           <input
             name="bot-token-name"
@@ -98,6 +101,23 @@ export function NewBotTokenModal({
             autoFocus
           />
         </Field>
+        <Field label="Space" error={form.errors.spaceId}>
+          <Select
+            name="bot-token-space"
+            value={chosen}
+            onChange={(e) => setSpaceId(e.target.value)}
+            required
+          >
+            {bot.spaceIds.map((id) => (
+              <option key={id} value={id}>
+                {spaceName(id) ?? id}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {bot.spaceIds.length === 0 && (
+          <p className="error">Add the bot to a space first.</p>
+        )}
         <PermissionPicker
           options={BOT_TOKEN_OPTIONS}
           groupLabels={BOT_GROUP_LABELS}

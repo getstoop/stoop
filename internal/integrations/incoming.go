@@ -198,7 +198,8 @@ func (s *Service) undoBotInChannel(ctx context.Context, channelID, botID string)
 }
 
 // undoCreateIncoming takes back what a failed CreateIncoming did: the
-// credential, and a bot it made. It logs what it can't.
+// credential, and a bot it made, which it deactivates because this call
+// made it, not because it holds nothing. It logs what it can't.
 func (s *Service) undoCreateIncoming(ctx context.Context, botID, credID string, newBot bool) {
 	if credID != "" {
 		if err := s.bots.RevokeCredential(ctx, credID); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
@@ -208,13 +209,13 @@ func (s *Service) undoCreateIncoming(ctx context.Context, botID, credID string, 
 	if !newBot {
 		return
 	}
-	if err := s.retireIfIdle(ctx, botID); err != nil {
-		s.log.Error("undo hook create: retire bot", "bot", botID, "err", err)
+	if err := s.bots.DeactivateBot(ctx, botID); err != nil {
+		s.log.Error("undo hook create: deactivate the bot it made", "bot", botID, "err", err)
 	}
 }
 
-// deleteIncoming removes the hook and its credential, and deactivates a
-// bot left with nothing.
+// deleteIncoming removes the hook and its credential. The bot stays
+// active, with or without credentials.
 func (s *Service) deleteIncoming(ctx context.Context, hook dbgen.IncomingWebhook) error {
 	if _, err := s.q.DeleteIncomingWebhook(ctx, hook.ID); err != nil {
 		return fmt.Errorf("delete hook: %w", err)
@@ -224,7 +225,7 @@ func (s *Service) deleteIncoming(ctx context.Context, hook dbgen.IncomingWebhook
 			return err
 		}
 	}
-	return s.retireIfIdle(ctx, hook.BotUserID)
+	return nil
 }
 
 // rotateIncoming mints a new token with the old one's grant and revokes
@@ -288,18 +289,6 @@ func (s *Service) disableHooksOfBotInSpace(ctx context.Context, spaceID, botID s
 		}
 	}
 	return nil
-}
-
-// retireIfIdle deactivates a bot that holds no credentials.
-func (s *Service) retireIfIdle(ctx context.Context, botID string) error {
-	n, err := s.bots.CountCredentials(ctx, botID)
-	if err != nil {
-		return err
-	}
-	if n > 0 {
-		return nil
-	}
-	return s.bots.DeactivateBot(ctx, botID)
 }
 
 // newBotNamed creates a bot for a hook, deriving a free username.

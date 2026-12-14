@@ -307,11 +307,18 @@ func (h *harness) removeBot(admin, botID, spaceID string) {
 }
 
 // botToken mints a bearer token for a bot and returns its secret.
-func (h *harness) botToken(admin, botID string, permissions ...string) string {
+func (h *harness) botToken(admin, botID, spaceID string, permissions ...string) string {
+	h.t.Helper()
+	return h.mintBotToken(admin, botID, spaceID, permissions...).expect(h.t, "ok").str("secret")
+}
+
+// mintBotToken asks for a bot token bound to one space, for a test that
+// expects a refusal or wants the token's id.
+func (h *harness) mintBotToken(admin, botID, spaceID string, permissions ...string) reply {
 	h.t.Helper()
 	return h.rpc(admin, "stoop.integrations.v1.IntegrationService/CreateBotToken", map[string]any{
-		"botUserId": botID, "name": "probe", "permissions": perms(permissions),
-	}).expect(h.t, "ok").str("secret")
+		"botUserId": botID, "name": "probe", "spaceId": spaceID, "permissions": perms(permissions),
+	})
 }
 
 // hook makes an incoming webhook for a bot in a channel and returns its

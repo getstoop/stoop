@@ -570,15 +570,24 @@ admin mints for it ([integrations.md](integrations.md#bots)):
   URL, is granted `messages.post` and optionally
   `messages.notify_entire_channel`, and is bounded to one channel. It is
   refused as a bearer token everywhere.
-- **A bot token** (`stp_bot_`, kind `bot_token`) is a bearer token with
-  any grantable actions, like a personal token without an expiry. It has
-  no space limit of its own: it works wherever the bot is a member, so
-  adding the bot to a space extends it and removing the bot shrinks it.
-  It is refused in the hook path and on `/ws`.
+- **A bot token** (`stp_bot_`, kind `bot_token`) is a bearer token
+  bound to one space, with one row in `credential_bounds` naming it, and
+  works there and nowhere else, like a personal token without an expiry.
+  It is minted for a space the bot is a member of, and carries only
+  actions on a space (`authctx.Action.GrantableTo`): never one on the
+  server or on an account, and never transferring or deleting the space.
+  Each one is checked against what the admin minting it holds in that
+  space, and one they lack is refused by name. A bot may hold several
+  for one space. Adding the bot to another space extends none of them;
+  the bot leaving a space (removed from Integrations, kicked or banned)
+  revokes its tokens for it in the same step, and a deleted space leaves
+  its tokens reaching nothing until the hook sweep revokes them. It is
+  refused in the hook path and on `/ws`.
 
 Both are stored as SHA-256 with a four-character hint, shown once, and
 verified by the same code as a session. Deactivating the bot revokes
-everything; revoking the last credential deactivates the bot. A bot is
+everything, and only `DeactivateBot` deactivates it: a bot left with no
+credential stays active and idle until it is given another. A bot is
 never an instance admin: `users_bot_never_admin` refuses the row, and the
 promote paths refuse before it. Break-glass sign-in and the last-admin
 guard therefore only ever see people.

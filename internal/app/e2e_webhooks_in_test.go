@@ -91,14 +91,14 @@ func TestE2EIncomingHookAnswers(t *testing.T) {
 	h.rpc(casey, "stoop.instance.v1.InstanceService/UpdateSettings", map[string]any{"webhooksIncoming": true}).expect(t, "ok")
 
 	// Deleting the hooks revokes their credentials; a bot left with
-	// nothing is retired, and its messages stay.
+	// nothing stays active, and its messages stay.
 	for _, hk := range h.rpc(casey, "stoop.integrations.v1.IntegrationService/ListWebhooks", map[string]any{"spaceId": stoop}).expect(t, "ok").list("incoming") {
 		h.rpc(casey, "stoop.integrations.v1.IntegrationService/DeleteWebhook", map[string]any{"id": hk.(map[string]any)["id"]}).expect(t, "ok")
 	}
 	h.post(rotated, "text/plain", "deleted").expectStatus(t, http.StatusNotFound)
 	for _, b := range h.rpc(casey, "stoop.integrations.v1.IntegrationService/ListBots", map[string]any{}).expect(t, "ok").list("bots") {
-		if bm := b.(map[string]any); bm["id"] == bot && bm["deactivatedAt"] == nil {
-			t.Error("a bot with no credentials left was not retired")
+		if bm := b.(map[string]any); bm["id"] == bot && bm["deactivatedAt"] != nil {
+			t.Error("deleting a bot's last webhook deactivated it")
 		}
 	}
 	h.message(casey, general, "tick")

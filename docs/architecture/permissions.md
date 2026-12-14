@@ -50,8 +50,9 @@ the two, either way round ([Blocks](#blocks)).
 
 A bot never holds the role: the schema refuses it, and both promote
 paths (the admin page and `stoop admin promote`) say so. A bot's reach is
-the spaces an instance admin has put it in, and the server actions belong
-to a person's own token ([integrations.md](integrations.md#bots)).
+the spaces an instance admin has put it in, each of its tokens one of
+them, and the server actions belong to a person's own token
+([integrations.md](integrations.md#bots)).
 
 Inheritance is a *permission check, not a membership row*. An instance
 admin who hasn't joined a space is not listed as a member, does not appear

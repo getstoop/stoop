@@ -55,6 +55,10 @@ type SpaceAccess interface {
 	// ListSpaceIDs is the spaces the user is a member of.
 	ListSpaceIDs(ctx context.Context, userID string) ([]string, error)
 	IsSpaceMember(ctx context.Context, userID, spaceID string) (bool, error)
+	// HeldSpaceActions is every space action the caller's identity in ctx
+	// holds in the space, whatever its credential carries: the cap on
+	// what it may give a bot's token there.
+	HeldSpaceActions(ctx context.Context, spaceID string) ([]authctx.Action, error)
 	// Member is a space member as chat renders it, for member.joined.
 	Member(ctx context.Context, spaceID, userID string) (*chatv1.Member, error)
 }
@@ -86,13 +90,14 @@ type Credential struct {
 }
 
 // MintRequest describes a credential to mint for a bot. A hook is bounded
-// to ChannelID; a token has no bound and works wherever the bot is.
+// to ChannelID, a token to SpaceID.
 type MintRequest struct {
 	HolderID  string
 	Kind      authctx.CredentialKind
 	Name      string
 	Grants    []authctx.Action
 	ChannelID string
+	SpaceID   string
 	CreatedBy string
 }
 
@@ -104,7 +109,8 @@ type BotIdentities interface {
 	ListBots(ctx context.Context) ([]Bot, error)
 	// UpdateBot changes what is set; a nil field is left alone.
 	UpdateBot(ctx context.Context, id string, username, displayName, bio *string) (Bot, error)
-	// DeactivateBot revokes everything the bot holds.
+	// DeactivateBot revokes everything the bot holds. Nothing else
+	// deactivates a bot.
 	DeactivateBot(ctx context.Context, id string) error
 	// MintCredential returns the credential and its secret, shown once.
 	MintCredential(ctx context.Context, req MintRequest) (Credential, string, error)
@@ -113,7 +119,6 @@ type BotIdentities interface {
 	// Credentials lists by id, or with no ids every bot credential of the
 	// holders (of every bot when both are empty).
 	Credentials(ctx context.Context, holderIDs, ids []string) ([]Credential, error)
-	CountCredentials(ctx context.Context, holderID string) (int64, error)
 	// VerifyHookToken resolves an incoming_hook token to its bot's
 	// identity, or fails for any other kind.
 	VerifyHookToken(ctx context.Context, token string) (authctx.Identity, error)

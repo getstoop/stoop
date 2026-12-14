@@ -63,7 +63,7 @@ func TestSweepingAnOrphanedHookKeepsABotWithALiveHook(t *testing.T) {
 		t.Fatalf("sweep = %d, %v", n, err)
 	}
 	if f.bots.bots[bot].DeactivatedAt != nil {
-		t.Error("a bot with a live hook was retired")
+		t.Error("the sweep deactivated the bot")
 	}
 }
 

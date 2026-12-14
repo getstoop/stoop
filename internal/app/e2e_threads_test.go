@@ -91,7 +91,7 @@ func TestE2EBotTokenRepliesInAThread(t *testing.T) {
 	stoop, general := server.space(casey, "The Stoop")
 	bot := server.bot(casey, "deploy")
 	server.addBot(casey, bot, stoop)
-	token := server.botToken(casey, bot, "space.read", "messages.read", "messages.post")
+	token := server.botToken(casey, bot, stoop, "space.read", "messages.read", "messages.post")
 
 	rootID := server.send(casey, general, "deploying 2.4 tonight").expect(t, "ok").str("message.id")
 	reply := server.rpc(token, "stoop.chat.v1.ChatService/SendMessage", map[string]any{

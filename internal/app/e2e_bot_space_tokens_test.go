@@ -1,0 +1,233 @@
+package app_test
+
+import (
+	"net/http"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/getstoop/stoop/internal/db/dbtest"
+)
+
+// A bot token is bound to one space. The bot here is in two, and a token
+// for one is refused in the other on every path, though the bot is a
+// member of both.
+func TestE2EBotTokenWorksOnlyInItsSpace(t *testing.T) {
+	site := newHarnessOn(t, dbtest.NewURL(t),
+		"STOOP_LIVEKIT_URL", "http://127.0.0.1:7880",
+		"STOOP_LIVEKIT_KEY_FILE", filepath.Join(t.TempDir(), "keys.yaml"))
+	casey := site.person("casey")
+	stoop, general := site.space(casey, "The Stoop")
+	yard, yardGeneral := site.space(casey, "Yard")
+	voice := func(spaceID string) string {
+		return site.rpc(casey, "stoop.chat.v1.ChatService/CreateChannel", map[string]any{
+			"spaceId": spaceID, "name": "hangout", "kind": "CHANNEL_KIND_VOICE",
+		}).expect(t, "ok").str("channel.id")
+	}
+	stoopVoice, yardVoice := voice(stoop), voice(yard)
+	bot := site.bot(casey, "uptime")
+	site.addBot(casey, bot, stoop)
+	site.addBot(casey, bot, yard)
+	tok := site.botToken(casey, bot, stoop, "space.read", "messages.read", "messages.post", "voice.join")
+	site.send(casey, general, "in the stoop").expect(t, "ok")
+	site.send(casey, yardGeneral, "in the yard").expect(t, "ok")
+	stoopFile := site.upload(casey, general, "stoop.txt", "stoop").expectStatus(t, http.StatusCreated).str("id")
+	yardFile := site.upload(casey, yardGeneral, "yard.txt", "yard").expectStatus(t, http.StatusCreated).str("id")
+	search := func(spaceID string) reply {
+		return site.rpc(tok, "stoop.chat.v1.ChatService/SearchMessages", map[string]any{"spaceId": spaceID, "query": "in"})
+	}
+	members := func(spaceID string) reply {
+		return site.rpc(tok, "stoop.chat.v1.ChatService/ListMembers", map[string]any{"spaceId": spaceID})
+	}
+	join := func(channelID string) reply {
+		return site.rpc(tok, "stoop.voice.v1.VoiceService/JoinVoiceChannel", map[string]any{"channelId": channelID})
+	}
+
+	// Its own space: everything it was given.
+	site.list(tok, general).expect(t, "ok")
+	site.send(tok, general, "inside").expect(t, "ok")
+	search(stoop).expect(t, "ok")
+	members(stoop).expect(t, "ok")
+	site.upload(tok, general, "up.txt", "up").expectStatus(t, http.StatusCreated)
+	site.get(tok, "/files/"+stoopFile).expectStatus(t, http.StatusOK)
+	join(stoopVoice).expect(t, "ok")
+
+	// The other space the bot is in: nothing.
+	site.list(tok, yardGeneral).expect(t, "permission_denied", "isn't allowed here")
+	site.send(tok, yardGeneral, "outside").expect(t, "permission_denied", "isn't allowed here")
+	search(yard).expect(t, "permission_denied")
+	members(yard).expect(t, "permission_denied")
+	if status := site.upload(tok, yardGeneral, "up.txt", "up").status; status == http.StatusCreated {
+		t.Error("the token uploaded into the other space")
+	}
+	if status := site.get(tok, "/files/"+yardFile).status; status == http.StatusOK {
+		t.Error("the token downloaded a file of the other space")
+	}
+	join(yardVoice).expect(t, "permission_denied")
+
+	// What it sees of the server is its one space, and no permission
+	// outside it.
+	if got := site.spaceNames(tok); len(got) != 1 || got[0] != "The Stoop" {
+		t.Errorf("ListSpaces = %v", got)
+	}
+	me := site.rpc(tok, "stoop.auth.v1.AuthService/GetMe", map[string]any{}).expect(t, "ok")
+	if me.str("user.id") != bot || len(me.list("permissions")) != 0 {
+		t.Errorf("GetMe with a space token = %s", me.raw)
+	}
+}
+
+// Minting: one space the bot is in, only that space's actions, never the
+// owner's, and each refusal says what it refused.
+func TestE2EBotTokenMintingRules(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey")
+	stoop, _ := site.space(casey, "The Stoop")
+	yard, _ := site.space(casey, "Yard")
+	bot := site.bot(casey, "uptime")
+	site.addBot(casey, bot, stoop)
+
+	site.mintBotToken(casey, bot, "", "messages.read").expect(t, "invalid_argument", "choose a space")
+	site.mintBotToken(casey, bot, yard, "messages.read").expect(t, "failed_precondition", "isn't a member of that space")
+	for action, words := range map[string]string{
+		"activity.read":         "read your activity",
+		"preferences.manage":    "change your preferences",
+		"dms.read":              "read direct messages",
+		"instance.read":         "view this server's administration",
+		"spaces.create":         "create spaces",
+		"space.transfer":        "transfer ownership of this space",
+		"space.delete":          "delete this space",
+		"instance.users.manage": "manage accounts on this server",
+	} {
+		site.mintBotToken(casey, bot, stoop, "messages.read", action).expect(t, "invalid_argument", "a bot token can't be allowed to "+words)
+	}
+
+	// Several tokens for one space; revoking one leaves the other, and
+	// the list says each one's space.
+	first := site.mintBotToken(casey, bot, stoop, "messages.read").expect(t, "ok")
+	second := site.botToken(casey, bot, stoop, "messages.read")
+	if first.str("token.spaceId") != stoop {
+		t.Errorf("minted token = %s", first.raw)
+	}
+	listed := site.rpc(casey, "stoop.integrations.v1.IntegrationService/ListBots", map[string]any{}).expect(t, "ok")
+	tokens := listed.list("bots")[0].(map[string]any)["tokens"].([]any)
+	if len(tokens) != 2 || tokens[0].(map[string]any)["spaceId"] != stoop || tokens[1].(map[string]any)["spaceId"] != stoop {
+		t.Errorf("listed tokens = %v", tokens)
+	}
+	site.rpc(casey, "stoop.integrations.v1.IntegrationService/RevokeBotToken", map[string]any{"tokenId": first.str("token.id")}).expect(t, "ok")
+	site.list(first.str("secret"), site.channelOf(casey, stoop)).expect(t, "unauthenticated")
+	site.list(second, site.channelOf(casey, stoop)).expect(t, "ok")
+}
+
+// A bot with no credential left stays active: revoking its last token and
+// deleting its last webhook each leave it idle, and it takes a new token.
+func TestE2EBotWithNoCredentialStaysActive(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey")
+	stoop, general := site.space(casey, "The Stoop")
+	bot := site.bot(casey, "uptime")
+	site.addBot(casey, bot, stoop)
+	active := func(when string) {
+		t.Helper()
+		for _, listed := range site.rpc(casey, "stoop.integrations.v1.IntegrationService/ListBots", map[string]any{}).expect(t, "ok").list("bots") {
+			object := listed.(map[string]any)
+			if object["id"] == bot && object["deactivatedAt"] != nil {
+				t.Errorf("%s: the bot was deactivated", when)
+			}
+		}
+	}
+
+	token := site.mintBotToken(casey, bot, stoop, "messages.read").expect(t, "ok").str("token.id")
+	site.rpc(casey, "stoop.integrations.v1.IntegrationService/RevokeBotToken", map[string]any{"tokenId": token}).expect(t, "ok")
+	active("after revoking its last token")
+
+	hookID, _ := site.hook(casey, bot, general, "alerts")
+	site.rpc(casey, "stoop.integrations.v1.IntegrationService/DeleteWebhook", map[string]any{"id": hookID}).expect(t, "ok")
+	active("after deleting its last webhook")
+
+	site.send(site.botToken(casey, bot, stoop, "messages.post"), general, "still here").expect(t, "ok")
+}
+
+// Its tokens for a space end with its membership there, however that
+// ends: removed from Integrations, kicked or banned by the space. Its
+// tokens for another space are untouched.
+func TestE2EBotTokensEndWithItsMembership(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey")
+	stoop, general := site.space(casey, "The Stoop")
+	yard, yardGeneral := site.space(casey, "Yard")
+	bot := site.bot(casey, "uptime")
+	site.addBot(casey, bot, yard)
+	yardToken := site.botToken(casey, bot, yard, "messages.read")
+
+	for _, removal := range []struct {
+		name   string
+		remove func()
+	}{
+		{"removed", func() { site.removeBot(casey, bot, stoop) }},
+		{"kicked", func() {
+			site.rpc(casey, "stoop.chat.v1.ChatService/KickMember", map[string]any{"spaceId": stoop, "userId": bot}).expect(t, "ok")
+		}},
+		{"banned", func() {
+			site.rpc(casey, "stoop.chat.v1.ChatService/BanMember", map[string]any{"spaceId": stoop, "userId": bot}).expect(t, "ok")
+		}},
+	} {
+		site.addBot(casey, bot, stoop)
+		first, second := site.botToken(casey, bot, stoop, "messages.read"), site.botToken(casey, bot, stoop, "messages.read")
+		site.list(first, general).expect(t, "ok")
+		removal.remove()
+		site.list(first, general).expect(t, "unauthenticated")
+		site.list(second, general).expect(t, "unauthenticated")
+		if got := site.list(yardToken, yardGeneral); got.code() != "ok" {
+			t.Errorf("%s: the other space's token stopped: %s", removal.name, got.raw)
+		}
+		if removal.name == "banned" {
+			site.rpc(casey, "stoop.chat.v1.ChatService/UnbanMember", map[string]any{"spaceId": stoop, "userId": bot}).expect(t, "ok")
+		}
+	}
+}
+
+// Deleting a space cascades a token's bound away: the token reaches
+// nothing at once, and the hook sweep revokes it.
+func TestE2EBotTokenOfADeletedSpace(t *testing.T) {
+	databaseURL := dbtest.NewURL(t)
+	site := newHarnessOn(t, databaseURL)
+	casey := site.person("casey")
+	stoop, _ := site.space(casey, "The Stoop")
+	yard, yardGeneral := site.space(casey, "Yard")
+	bot := site.bot(casey, "uptime")
+	site.addBot(casey, bot, stoop)
+	site.addBot(casey, bot, yard)
+	doomed := site.botToken(casey, bot, yard, "space.read", "messages.read")
+	site.botToken(casey, bot, stoop, "messages.read")
+
+	site.rpc(casey, "stoop.chat.v1.ChatService/DeleteSpace", map[string]any{"spaceId": yard}).expect(t, "ok")
+	if got := site.spaceNames(doomed); len(got) != 0 {
+		t.Errorf("a token whose space is gone lists %v", got)
+	}
+	site.rpc(doomed, "stoop.chat.v1.ChatService/ListMembers", map[string]any{"spaceId": yard}).expect(t, "permission_denied")
+	site.rpc(doomed, "stoop.chat.v1.ChatService/ListMembers", map[string]any{"spaceId": stoop}).expect(t, "permission_denied")
+
+	// A restart with a short interval brings the sweep forward, which a
+	// fresh schedule holds back for two minutes.
+	site = newHarnessOn(t, databaseURL, "STOOP_FILE_SWEEP_INTERVAL", "300ms")
+	until := time.Now().Add(15 * time.Second)
+	for {
+		listed := site.rpc(casey, "stoop.integrations.v1.IntegrationService/ListBots", map[string]any{}).expect(t, "ok")
+		tokens, _ := listed.list("bots")[0].(map[string]any)["tokens"].([]any)
+		if len(tokens) == 1 && tokens[0].(map[string]any)["spaceId"] == stoop {
+			break
+		}
+		if time.Now().After(until) {
+			t.Fatalf("the sweep left the tokens as %v", tokens)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	site.list(doomed, yardGeneral).expect(t, "unauthenticated")
+}
+
+// channelOf is the id of a space's first channel as the caller lists it.
+func (h *harness) channelOf(token, spaceID string) string {
+	h.t.Helper()
+	channels := h.rpc(token, "stoop.chat.v1.ChatService/ListChannels", map[string]any{"spaceId": spaceID}).expect(h.t, "ok").list("channels")
+	return channels[0].(map[string]any)["id"].(string)
+}

@@ -29,7 +29,7 @@ func newHeldSite(t *testing.T) heldSite {
 	rileyToken := site.pat(riley, "messages.read")
 	bot := site.bot(casey, "relay")
 	site.addBot(casey, bot, spaceID)
-	botToken := site.botToken(casey, bot, "messages.post")
+	botToken := site.botToken(casey, bot, spaceID, "messages.post")
 	fileID := site.upload(casey, channelID, "note.txt", "hello").expectStatus(t, http.StatusCreated).str("id")
 	site.rpc(casey, email+"UpdateSettings", map[string]any{"requireEmail": true}).expect(t, "ok")
 	return heldSite{

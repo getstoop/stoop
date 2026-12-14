@@ -42,13 +42,15 @@ service IntegrationService {
   // AddBotToSpace makes the bot a member of a space; bans are honoured.
   // Membership is what every bot credential works inside of.
   rpc AddBotToSpace(AddBotToSpaceRequest) returns (AddBotToSpaceResponse) {}
-  // RemoveBotFromSpace removes it, as a kick does.
+  // RemoveBotFromSpace removes it, as a kick does, and revokes its tokens
+  // for that space.
   rpc RemoveBotFromSpace(RemoveBotFromSpaceRequest) returns (RemoveBotFromSpaceResponse) {}
   // DeactivateBot revokes every credential the bot holds. Its messages
-  // stay.
+  // stay. It is the only way a bot is deactivated: revoking its last
+  // credential leaves it active.
   rpc DeactivateBot(DeactivateBotRequest) returns (DeactivateBotResponse) {}
-  // CreateBotToken mints a bearer token for an existing bot and returns
-  // it once.
+  // CreateBotToken mints a bearer token for an existing bot, bound to one
+  // space it is in, and returns it once.
   rpc CreateBotToken(CreateBotTokenRequest) returns (CreateBotTokenResponse) {}
   rpc RevokeBotToken(RevokeBotTokenRequest) returns (RevokeBotTokenResponse) {}
 }
@@ -231,12 +233,17 @@ message CreateBotTokenRequest {
   string bot_user_id = 1;
   // 1-50 characters after trimming.
   string name = 2;
-  // At least one; never PERMISSION_ACCOUNT_SECURITY. The token works
-  // wherever the bot is a member (Bot.space_ids); there is no limit of
-  // its own.
+  // At least one, each an action on a space that the caller holds in
+  // space_id. Never one on the server or an account, and never
+  // transferring or deleting the space.
   repeated stoop.access.v1.Permission permissions = 3;
+  // Numbers and names from an earlier design, when a token could span
+  // several spaces.
   reserved 4, 5;
   reserved "limited", "space_ids";
+  // Required: the one space the token works in. The bot must be a
+  // member of it.
+  string space_id = 6;
 }
 
 message CreateBotTokenResponse {

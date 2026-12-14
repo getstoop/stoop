@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stoop/integrations/v1/bot.proto.
  */
 export const file_stoop_integrations_v1_bot: GenFile = /*@__PURE__*/
-  fileDesc("Ch9zdG9vcC9pbnRlZ3JhdGlvbnMvdjEvYm90LnByb3RvEhVzdG9vcC5pbnRlZ3JhdGlvbnMudjEinAIKA0JvdBIKCgJpZBgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFgoOYXZhdGFyX2ZpbGVfaWQYBCABKAkSLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoOZGVhY3RpdmF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KBnRva2VucxgIIAMoCzIfLnN0b29wLmludGVncmF0aW9ucy52MS5Cb3RUb2tlbhILCgNiaW8YCSABKAkSEQoJc3BhY2VfaWRzGAogAygJSgQIBRAGUg5pbnN0YW5jZV9hZG1pbiL7AQoIQm90VG9rZW4SCgoCaWQYASABKAkSEwoLYm90X3VzZXJfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRIwCgtwZXJtaXNzaW9ucxgEIAMoDjIbLnN0b29wLmFjY2Vzcy52MS5QZXJtaXNzaW9uEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEaGludBgJIAEoCUoECAUQBkoECAYQB1IHbGltaXRlZFIJc3BhY2VfaWRzQt8BChljb20uc3Rvb3AuaW50ZWdyYXRpb25zLnYxQghCb3RQcm90b1ABWkJnaXRodWIuY29tL2dldHN0b29wL3N0b29wL2dlbi9zdG9vcC9pbnRlZ3JhdGlvbnMvdjE7aW50ZWdyYXRpb25zdjGiAgNTSViqAhVTdG9vcC5JbnRlZ3JhdGlvbnMuVjHKAhVTdG9vcFxJbnRlZ3JhdGlvbnNcVjHiAiFTdG9vcFxJbnRlZ3JhdGlvbnNcVjFcR1BCTWV0YWRhdGHqAhdTdG9vcDo6SW50ZWdyYXRpb25zOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_stoop_access_v1_access]);
+  fileDesc("Ch9zdG9vcC9pbnRlZ3JhdGlvbnMvdjEvYm90LnByb3RvEhVzdG9vcC5pbnRlZ3JhdGlvbnMudjEinAIKA0JvdBIKCgJpZBgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFgoOYXZhdGFyX2ZpbGVfaWQYBCABKAkSLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoOZGVhY3RpdmF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KBnRva2VucxgIIAMoCzIfLnN0b29wLmludGVncmF0aW9ucy52MS5Cb3RUb2tlbhILCgNiaW8YCSABKAkSEQoJc3BhY2VfaWRzGAogAygJSgQIBRAGUg5pbnN0YW5jZV9hZG1pbiKNAgoIQm90VG9rZW4SCgoCaWQYASABKAkSEwoLYm90X3VzZXJfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRIwCgtwZXJtaXNzaW9ucxgEIAMoDjIbLnN0b29wLmFjY2Vzcy52MS5QZXJtaXNzaW9uEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEaGludBgJIAEoCRIQCghzcGFjZV9pZBgKIAEoCUoECAUQBkoECAYQB1IHbGltaXRlZFIJc3BhY2VfaWRzQt8BChljb20uc3Rvb3AuaW50ZWdyYXRpb25zLnYxQghCb3RQcm90b1ABWkJnaXRodWIuY29tL2dldHN0b29wL3N0b29wL2dlbi9zdG9vcC9pbnRlZ3JhdGlvbnMvdjE7aW50ZWdyYXRpb25zdjGiAgNTSViqAhVTdG9vcC5JbnRlZ3JhdGlvbnMuVjHKAhVTdG9vcFxJbnRlZ3JhdGlvbnNcVjHiAiFTdG9vcFxJbnRlZ3JhdGlvbnNcVjFcR1BCTWV0YWRhdGHqAhdTdG9vcDo6SW50ZWdyYXRpb25zOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_stoop_access_v1_access]);
 
 /**
  * Bot is an account of kind bot: a member like any other, authenticated
@@ -49,7 +49,8 @@ export type Bot = Message<"stoop.integrations.v1.Bot"> & {
   createdAt?: Timestamp | undefined;
 
   /**
-   * Set once deactivated; its credentials are revoked with it.
+   * Set once deactivated, which only DeactivateBot does; its credentials
+   * are revoked with it. A bot left with no credential stays active.
    *
    * @generated from field: google.protobuf.Timestamp deactivated_at = 7;
    */
@@ -71,7 +72,7 @@ export type Bot = Message<"stoop.integrations.v1.Bot"> & {
   /**
    * The spaces it is a member of. Set by an instance admin through
    * AddBotToSpace and RemoveBotFromSpace; every credential the bot holds
-   * works only inside them.
+   * works only inside them, and a bot token only in its own one.
    *
    * @generated from field: repeated string space_ids = 10;
    */
@@ -87,7 +88,8 @@ export const BotSchema: GenMessage<Bot> = /*@__PURE__*/
 
 /**
  * BotToken is a bearer credential of kind bot_token, shown once at
- * creation and by fingerprint afterwards.
+ * creation and by fingerprint afterwards. It is bound to one space and
+ * works there and nowhere else.
  *
  * @generated from message stoop.integrations.v1.BotToken
  */
@@ -130,6 +132,14 @@ export type BotToken = Message<"stoop.integrations.v1.BotToken"> & {
    * @generated from field: string hint = 9;
    */
   hint: string;
+
+  /**
+   * The one space the token works in. It is revoked when the bot leaves
+   * that space; a bot may hold several tokens for one space.
+   *
+   * @generated from field: string space_id = 10;
+   */
+  spaceId: string;
 };
 
 /**

@@ -42,6 +42,18 @@ func TestGrantCoversOnlyItsList(t *testing.T) {
 	}
 }
 
+func TestBotTokenCarriesOnlyTheSpacesActions(t *testing.T) {
+	for _, action := range AllActions() {
+		want := action.OnSpace() && action != SpaceTransfer && action != SpaceDelete
+		if got := action.GrantableTo(CredentialBotToken); got != want {
+			t.Errorf("a bot token may carry %s: %v, want %v", action, got, want)
+		}
+	}
+	if !ActivityRead.GrantableTo(CredentialIncomingHook) || !ActivityRead.GrantableTo(CredentialPersonalToken) {
+		t.Error("the bot token's rule reached another kind")
+	}
+}
+
 func TestBounds(t *testing.T) {
 	token := Credential{Grants: []Action{MessagesRead}, Bounded: true, Spaces: []string{"homelab"}, Channels: []string{"alerts"}}
 	cases := []struct {

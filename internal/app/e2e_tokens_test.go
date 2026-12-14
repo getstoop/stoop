@@ -42,7 +42,7 @@ func TestE2EPersonalTokenGates(t *testing.T) {
 	h.addBot(casey, bot, h.spaceIDOf(casey, "The Stoop"))
 	_, url := h.hook(casey, bot, general, "alerts")
 	h.list(url[strings.LastIndex(url, "/")+1:], general).expect(t, "unauthenticated")
-	if status := h.socket(h.botToken(casey, bot, "messages.read")); status != http.StatusForbidden {
+	if status := h.socket(h.botToken(casey, bot, h.spaceIDOf(casey, "The Stoop"), "messages.read")); status != http.StatusForbidden {
 		t.Errorf("a bot token opened the socket: %d", status)
 	}
 	if status := h.socket(reader); status != http.StatusForbidden {

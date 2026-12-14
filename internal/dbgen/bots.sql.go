@@ -25,15 +25,20 @@ func (q *Queries) AddCredentialChannelBound(ctx context.Context, arg AddCredenti
 	return err
 }
 
-const countBotCredentials = `-- name: CountBotCredentials :one
-SELECT count(*) FROM credentials WHERE holder_id = $1 AND kind IN ('bot_token', 'incoming_hook')
+const addCredentialSpaceBound = `-- name: AddCredentialSpaceBound :exec
+INSERT INTO credential_bounds (credential_id, space_id)
+VALUES ($1::uuid, $2::uuid)
 `
 
-func (q *Queries) CountBotCredentials(ctx context.Context, holderID string) (int64, error) {
-	row := q.db.QueryRow(ctx, countBotCredentials, holderID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+type AddCredentialSpaceBoundParams struct {
+	CredentialID string
+	SpaceID      string
+}
+
+// AddCredentialSpaceBound binds a bot token to its one space.
+func (q *Queries) AddCredentialSpaceBound(ctx context.Context, arg AddCredentialSpaceBoundParams) error {
+	_, err := q.db.Exec(ctx, addCredentialSpaceBound, arg.CredentialID, arg.SpaceID)
+	return err
 }
 
 const createBot = `-- name: CreateBot :one
@@ -160,6 +165,48 @@ func (q *Queries) DeleteBotCredential(ctx context.Context, id string) ([]DeleteB
 	var items []DeleteBotCredentialRow
 	for rows.Next() {
 		var i DeleteBotCredentialRow
+		if err := rows.Scan(&i.ID, &i.HolderID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteBotSpaceTokens = `-- name: DeleteBotSpaceTokens :many
+DELETE FROM credentials c
+WHERE c.holder_id = $1::uuid AND c.kind = 'bot_token'
+  AND EXISTS (
+    SELECT 1 FROM credential_bounds b
+    WHERE b.credential_id = c.id AND b.space_id = $2::uuid
+  )
+RETURNING c.id, c.holder_id
+`
+
+type DeleteBotSpaceTokensParams struct {
+	HolderID string
+	SpaceID  string
+}
+
+type DeleteBotSpaceTokensRow struct {
+	ID       string
+	HolderID string
+}
+
+// DeleteBotSpaceTokens revokes a bot's tokens bound to one space: it has
+// left the space.
+func (q *Queries) DeleteBotSpaceTokens(ctx context.Context, arg DeleteBotSpaceTokensParams) ([]DeleteBotSpaceTokensRow, error) {
+	rows, err := q.db.Query(ctx, deleteBotSpaceTokens, arg.HolderID, arg.SpaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeleteBotSpaceTokensRow
+	for rows.Next() {
+		var i DeleteBotSpaceTokensRow
 		if err := rows.Scan(&i.ID, &i.HolderID); err != nil {
 			return nil, err
 		}

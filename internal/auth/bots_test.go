@@ -170,12 +170,15 @@ func TestBotsAndHookTokens(t *testing.T) {
 	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialIncomingHook, Name: "x", Grants: []authctx.Action{authctx.InstanceRead}, ChannelID: channelID}); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("bounded hook with an instance action: %v", err)
 	}
-	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: authctx.UserID(casey), Kind: authctx.CredentialBotToken, Name: "x", Grants: []authctx.Action{authctx.MessagesRead}}); codeOf(err) != connect.CodeNotFound {
+	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: authctx.UserID(casey), Kind: authctx.CredentialBotToken, Name: "x", Grants: []authctx.Action{authctx.MessagesRead}, SpaceID: spaceID}); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("a person got a bot credential: %v", err)
+	}
+	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "x", Grants: []authctx.Action{authctx.MessagesRead}}); codeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a bot token without a space: %v", err)
 	}
 	token, tokenSecret, err := svc.MintCredential(bg, auth.MintBotCredential{
 		HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "reader",
-		Grants: []authctx.Action{authctx.SpaceRead, authctx.MessagesRead},
+		Grants: []authctx.Action{authctx.SpaceRead, authctx.MessagesRead}, SpaceID: spaceID,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -183,13 +186,18 @@ func TestBotsAndHookTokens(t *testing.T) {
 	if !strings.HasPrefix(tokenSecret, "stp_bot_") {
 		t.Errorf("bot token secret %q", tokenSecret)
 	}
-	if tid, err := svc.VerifyToken(bg, tokenSecret); err != nil || tid.Credential.Kind != authctx.CredentialBotToken || tid.Credential.Bounded || !tid.Credential.Reaches(spaceID, "") {
+	if tid, err := svc.VerifyToken(bg, tokenSecret); err != nil || tid.Credential.Kind != authctx.CredentialBotToken || !tid.Credential.Bounded ||
+		!tid.Credential.Reaches(spaceID, "") || tid.Credential.Reaches(uuid.NewString(), "") || tid.Credential.Reaches("", "") {
 		t.Errorf("bot token verified as %+v, %v", tid, err)
 	}
-	// Activity is a preview of messages: a bot token can't be granted it
-	// without a read grant beside it.
-	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "x", Grants: []authctx.Action{authctx.ActivityRead}}); codeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("activity without a read: %v", err)
+	// A bot token carries actions on a space and nothing else: not the
+	// account's, not the server's, not the owner's.
+	for _, action := range []authctx.Action{authctx.ActivityRead, authctx.InstanceRead, authctx.SpaceDelete} {
+		_, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "x",
+			Grants: []authctx.Action{authctx.MessagesRead, action}, SpaceID: spaceID})
+		if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), action.Describe()) {
+			t.Errorf("a bot token with %s: %v", action, err)
+		}
 	}
 	if _, err := svc.VerifyHookToken(bg, tokenSecret); err == nil {
 		t.Error("a bot token worked as a hook token")
@@ -210,8 +218,25 @@ func TestBotsAndHookTokens(t *testing.T) {
 	if err != nil || len(byID) != 1 || len(byID[0].Grants) != 2 || byID[0].ChannelIDs[0] != channelID {
 		t.Errorf("by id = %+v, %v", byID, err)
 	}
-	if n, _ := svc.CountCredentials(bg, bot.ID); n != 2 {
-		t.Errorf("count = %d", n)
+	if byID, _ := svc.BotCredentials(bg, nil, []string{token.ID}); len(byID) != 1 || len(byID[0].SpaceIDs) != 1 || byID[0].SpaceIDs[0] != spaceID {
+		t.Errorf("token by id = %+v", byID)
+	}
+
+	// Leaving a space takes the tokens for it; a person holds none.
+	second, _, err := svc.MintCredential(bg, auth.MintBotCredential{
+		HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "second", Grants: []authctx.Action{authctx.MessagesRead}, SpaceID: spaceID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RevokeSpaceTokens(bg, spaceID, authctx.UserID(casey)); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RevokeSpaceTokens(bg, spaceID, bot.ID); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := svc.BotCredentials(bg, []string{bot.ID}, nil); len(left) != 1 || left[0].ID != hook.ID {
+		t.Errorf("after leaving the space = %+v (second token %s)", left, second.ID)
 	}
 
 	// Revoking and deactivating.
@@ -224,13 +249,13 @@ func TestBotsAndHookTokens(t *testing.T) {
 	if err := svc.RevokeCredential(bg, hook.ID); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("revoking twice: %v", err)
 	}
-	if _, err := svc.RevokeCredential(bg, token.ID), svc.DeactivateBot(bg, bot.ID); err != nil {
+	if err := svc.DeactivateBot(bg, bot.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := svc.GetBot(bg, bot.ID); got.DeactivatedAt == nil {
 		t.Error("bot not deactivated")
 	}
-	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "x", Grants: []authctx.Action{authctx.MessagesRead}}); codeOf(err) != connect.CodeNotFound {
+	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "x", Grants: []authctx.Action{authctx.MessagesRead}, SpaceID: spaceID}); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("a deactivated bot got a credential: %v", err)
 	}
 	if err := svc.DeactivateBot(bg, authctx.UserID(casey)); codeOf(err) != connect.CodeNotFound {

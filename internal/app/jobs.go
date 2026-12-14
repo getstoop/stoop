@@ -100,6 +100,11 @@ func sweepHooks(ctx context.Context, job *jobs.Job, hooksSvc *integrations.Servi
 	} else if revoked > 0 {
 		log.Info("revoked orphaned hook credentials", "count", revoked)
 	}
+	if revoked, err := hooksSvc.SweepOrphanBotTokens(ctx); err != nil {
+		keep(err)
+	} else if revoked > 0 {
+		log.Info("revoked bot tokens whose space is gone or no longer has the bot", "count", revoked)
+	}
 	if disabled, err := hooksSvc.SweepRemovedBotHooks(ctx); err != nil {
 		keep(err)
 	} else if disabled > 0 {

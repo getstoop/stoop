@@ -42,7 +42,9 @@ func TestE2EUserReports(t *testing.T) {
 	site.reportUser(ada, "018f0000-0000-7000-8000-000000000000").expect(t, "not_found")
 	botID := site.bot(casey, "uptime")
 	site.reportUser(ada, botID).expect(t, "failed_precondition", "bot")
-	site.reportUser(site.botToken(casey, botID, "preferences.manage"), beaID).expect(t, "permission_denied")
+	porch, _ := site.space(casey, "Porch")
+	site.addBot(casey, botID, porch)
+	site.reportUser(site.botToken(casey, botID, porch, "messages.read"), beaID).expect(t, "permission_denied")
 
 	// The answer is the same for the first report, a repeat, and a
 	// second person's; a token needs preferences.manage.

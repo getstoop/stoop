@@ -76,9 +76,10 @@ already exist until it goes back up.
 
 **For something that isn't a person**, such as a shared assistant for a
 space, a server admin can make a bot and give it a bot token
-(`stp_bot_…`) under Server admin → Integrations. It works in the spaces
-the bot is in, with what the admin ticked. A bot can't use direct
-messages.
+(`stp_bot_…`) under Server admin → Integrations. It works in the one
+space it was made for, with what the admin ticked; a bot in several
+spaces needs a token, and a `stoop-mcp`, for each. A bot can't use
+direct messages.
 
 ## Connect a client
 

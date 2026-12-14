@@ -15,8 +15,7 @@ func TestE2EBotReachIsItsMembership(t *testing.T) {
 	foobar, foobarGeneral := h.space(casey, "Foobar")
 	bot := h.bot(casey, "uptime")
 	h.addBot(casey, bot, stoop)
-	tok := h.botToken(casey, bot, "space.read", "messages.read", "messages.post", "voice.join",
-		"preferences.manage", "dms.post", "spaces.create", "invites.create")
+	tok := h.botToken(casey, bot, stoop, "space.read", "messages.read", "messages.post", "voice.join", "invites.create")
 
 	// Inside its space: yes. Outside: no, on every path.
 	h.send(tok, general, "inside").expect(t, "ok")
@@ -28,10 +27,11 @@ func TestE2EBotReachIsItsMembership(t *testing.T) {
 		t.Errorf("ListSpaces = %v", got)
 	}
 
-	// It can't widen itself, whatever it was granted.
-	h.rpc(tok, "stoop.chat.v1.ChatService/JoinSpace", map[string]any{"code": h.invite(casey, foobar)}).expect(t, "permission_denied", "Server admin")
+	// It can't widen itself: its token reaches one space and carries only
+	// that space's actions.
+	h.rpc(tok, "stoop.chat.v1.ChatService/JoinSpace", map[string]any{"code": h.invite(casey, foobar)}).expect(t, "permission_denied")
 	h.rpc(tok, "stoop.chat.v1.ChatService/JoinSpace", map[string]any{"spaceId": foobar}).expect(t, "permission_denied")
-	h.rpc(tok, "stoop.chat.v1.ChatService/CreateSpace", map[string]any{"name": "Bot's own"}).expect(t, "permission_denied", "can't create a space")
+	h.rpc(tok, "stoop.chat.v1.ChatService/CreateSpace", map[string]any{"name": "Bot's own"}).expect(t, "permission_denied", "isn't allowed to create spaces")
 	h.rpc(tok, "stoop.chat.v1.ChatService/LeaveSpace", map[string]any{"spaceId": stoop}).expect(t, "permission_denied")
 	h.rpc(tok, "stoop.chat.v1.ChatService/OpenDirectMessage", map[string]any{"userIds": []string{h.userID(casey)}}).expect(t, "permission_denied", "direct messages")
 	h.rpc(tok, "stoop.chat.v1.ChatService/CreateInvite", map[string]any{"spaceId": stoop}).expect(t, "permission_denied")
@@ -44,11 +44,12 @@ func TestE2EBotReachIsItsMembership(t *testing.T) {
 	hookID, url := h.hook(casey, bot, general, "alerts")
 	h.post(url, "text/plain", "via hook").expectStatus(t, http.StatusOK)
 
-	// Removing it from the space cuts the token and the hook off at once;
-	// the hook reads as off, and can't be turned on until the bot is back.
+	// Removing it from the space revokes the token and cuts the hook off
+	// at once; the hook reads as off, and can't be turned on until the
+	// bot is back.
 	h.removeBot(casey, bot, stoop)
-	h.send(tok, general, "after removal").expect(t, "permission_denied", "not a member")
-	h.list(tok, general).expect(t, "permission_denied")
+	h.send(tok, general, "after removal").expect(t, "unauthenticated")
+	h.list(tok, general).expect(t, "unauthenticated")
 	h.post(url, "text/plain", "hook after removal").expectStatus(t, http.StatusNotFound)
 	hooks := h.rpc(casey, "stoop.integrations.v1.IntegrationService/ListWebhooks", map[string]any{"spaceId": stoop}).expect(t, "ok")
 	if in := hooks.list("incoming"); len(in) != 1 || in[0].(map[string]any)["enabled"] == true || in[0].(map[string]any)["disabledReason"] != "the bot was removed from this space" {
@@ -57,8 +58,11 @@ func TestE2EBotReachIsItsMembership(t *testing.T) {
 	h.rpc(casey, "stoop.integrations.v1.IntegrationService/UpdateIncoming", map[string]any{"id": hookID, "enabled": true}).expect(t, "failed_precondition", "isn't in this space")
 	h.rpc(casey, "stoop.auth.v1.AuthService/GetMe", map[string]any{}).expect(t, "ok")
 
-	// Back in: the token works again; the hook waits for an admin.
+	// Back in: the old token stays revoked and a new one is minted; the
+	// hook waits for an admin.
 	h.addBot(casey, bot, stoop)
+	h.send(tok, general, "back").expect(t, "unauthenticated")
+	tok = h.botToken(casey, bot, stoop, "messages.post")
 	h.send(tok, general, "back").expect(t, "ok")
 	h.post(url, "text/plain", "still off").expectStatus(t, http.StatusNotFound)
 	h.rpc(casey, "stoop.integrations.v1.IntegrationService/UpdateIncoming", map[string]any{"id": hookID, "enabled": true}).expect(t, "ok")
@@ -82,11 +86,14 @@ func TestE2EBotIsNeverAnAdmin(t *testing.T) {
 	h.rpc(casey, "stoop.instance.v1.InstanceService/SetUsernameFrozen", map[string]any{"userId": bot, "frozen": true}).expect(t, "failed_precondition")
 	h.rpc("", "stoop.auth.v1.AuthService/Login", map[string]any{"username": "opsbot", "password": ""}).expect(t, "unauthenticated")
 
-	// Granted the instance action, the token still can't use it: the
-	// identity gate asks the role, and a bot's is member.
-	tok := h.botToken(casey, bot, "instance.read", "space.read")
+	// Its token can't be given the instance action, and without it the
+	// token can't use one. Nor can it repaint the bot: that is the
+	// admin's, from Integrations.
+	porch, _ := h.space(casey, "Porch")
+	h.addBot(casey, bot, porch)
+	h.mintBotToken(casey, bot, porch, "instance.read", "space.read").expect(t, "invalid_argument", "view this server's administration")
+	h.mintBotToken(casey, bot, porch, "profile.manage", "space.read").expect(t, "invalid_argument", "change your profile")
+	tok := h.botToken(casey, bot, porch, "space.read")
 	h.rpc(tok, "stoop.instance.v1.InstanceService/ListUsers", map[string]any{}).expect(t, "permission_denied")
-	// Nor can it repaint the bot: that is the admin's, from Integrations.
-	prof := h.botToken(casey, bot, "profile.manage", "space.read")
-	h.rpc(prof, "stoop.auth.v1.AuthService/UpdateProfile", map[string]any{"displayName": "Sneaky"}).expect(t, "failed_precondition", "server admin")
+	h.rpc(tok, "stoop.auth.v1.AuthService/UpdateProfile", map[string]any{"displayName": "Sneaky"}).expect(t, "permission_denied")
 }

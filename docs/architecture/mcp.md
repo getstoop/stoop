@@ -64,7 +64,9 @@ exception, and it serves nothing. `make build-mcp` writes
 What a token can reach is the server's business, not this program's:
 [identity.md](identity.md#personal-tokens) lists what a personal token
 can't do (it never opens `/ws`, makes tokens or joins voice), and a bot
-token reaches only the spaces its bot is in.
+token reaches only the one space it was minted for, so a bot in several
+spaces runs one `stoop-mcp` per space. `ListSpaces` and `GetMe` already
+answer for that one space, so the program needs no case for it.
 
 ## The tools
 
