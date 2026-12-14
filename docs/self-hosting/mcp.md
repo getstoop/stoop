@@ -76,10 +76,26 @@ already exist until it goes back up.
 
 **For something that isn't a person**, such as a shared assistant for a
 space, a server admin can make a bot and give it a bot token
-(`stp_bot_…`) under Server admin → Integrations. It works in the one
-space it was made for, with what the admin ticked; a bot in several
-spaces needs a token, and a `stoop-mcp`, for each. A bot can't use
-direct messages.
+(`stp_bot_…`) under Server admin → Integrations. A bot token is for one
+space and carries only what the admin ticks, so a running `stoop-mcp`
+serves that one space: `list_spaces` shows only it. A bot in several
+spaces needs a token for each, and one `stoop-mcp` for each. A bot's
+role in a space is always Bot, which gives it nothing by itself.
+
+A bot token is ticked from a different list. These are the options that
+matter to an assistant; the rest, and what a bot can never do, are in
+[Webhooks and diagnostics](webhooks-and-diagnostics.md#bots):
+
+| To let your assistant | Tick |
+| --- | --- |
+| Read channels, threads and members, search, and view images | *Read messages* |
+| Post, react and send files, make polls, reminders and events, and edit and delete its own messages | *Post messages* |
+| Post in a channel where only admins post | *Post in announcement channels*, with *Post messages* |
+| Mention @channel and @here | *Mention @channel and @here* |
+
+A bot can't use direct messages, so the direct-message tools don't work
+for it. A bot works only while its owner, the server admin who made it, is an
+active server admin; see [Bots](webhooks-and-diagnostics.md#bots).
 
 ## Connect a client
 
@@ -128,7 +144,7 @@ the first tool call instead: see [If something fails](#if-something-fails).
 | Tool | What it does |
 | --- | --- |
 | `whoami` | Says which account the token acts as and what it may do. |
-| `list_spaces` | Lists your spaces, with what's unread and what the token may do in each. |
+| `list_spaces` | Lists your spaces, with your role and what's unread and what the token may do in each. A bot token's list is its one space, with the role Bot. |
 | `list_channels` | Lists the channels in a space that you can see. |
 | `list_direct_messages` | Lists your direct-message conversations, newest first, with who is in each. |
 | `find_member` | Finds people in a space by name or handle (at most 25). |
@@ -176,8 +192,8 @@ to see:
 
 | It says | What to do |
 | --- | --- |
-| "The Stoop server did not accept the token: it is wrong, expired or revoked, or the server no longer accepts it." | Check the token in your client's settings, and on Profile → Security whether it has expired or been revoked. Make a new one if so. If it looks fine, ask an admin whether personal tokens are turned off. |
-| "Permission denied: this token isn't allowed to read direct messages." (or another action) | The token is missing that permission. Make a new token with it ticked; a token's permissions can't be changed. |
+| "The Stoop server did not accept the token: it is wrong, expired or revoked, or the server no longer accepts it." | Check the token in your client's settings, and on Profile → Security whether it has expired or been revoked. Make a new one if so. If it looks fine, ask an admin whether personal tokens are turned off. For a bot token, ask a server admin whether the token was revoked, the bot was removed from the space or deactivated, or its owner is no longer an active server admin. |
+| "Permission denied: this token isn't allowed to read direct messages." (or another action, such as "post in announcement channels") | The token is missing that permission. Make a new token with it ticked; a token's permissions can't be changed. A bot token can't be given direct messages at all. |
 | "The Stoop server refused the call: Add an email address to carry on." | This server requires a confirmed email address. Add and confirm one in the Stoop app, then try again. |
 | "The Stoop server is unavailable: …" or "The server does not support this call: it may be an older Stoop, or the URL may not be a Stoop server's." | Check `STOOP_URL`: it should be the address you open Stoop at, starting `http://` or `https://`. Check the server is up, then try again. "Unavailable" can also mean the server is down or its search is briefly unavailable. |
 
