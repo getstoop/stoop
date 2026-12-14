@@ -93,6 +93,9 @@ func (s *Service) UnbanMember(ctx context.Context, req *connect.Request[chatv1.U
 	if err := s.requirePermission(ctx, req.Msg.SpaceId, authctx.MembersManage); err != nil {
 		return nil, err
 	}
+	if err := refuseBot(ctx, "a bot can't unban anyone"); err != nil {
+		return nil, err
+	}
 	n, err := s.q.UnbanUser(ctx, dbgen.UnbanUserParams{SpaceID: req.Msg.SpaceId, UserID: req.Msg.UserId})
 	if err != nil {
 		return nil, fmt.Errorf("unban: %w", err)

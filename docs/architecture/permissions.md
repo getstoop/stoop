@@ -157,10 +157,10 @@ Ownership is transferable, and the owner cannot leave without transferring
 | Action | owner | admin | bot | member |
 | ------ | :---: | :---: | :---: | :----: |
 | `space.read`, `messages.read`, `messages.post`, `voice.join` | ✓ | ✓ | ✓ | ✓ |
-| `invites.create` | ✓ | ✓ | ✓ | if `spaces.members_can_invite` (default off) |
-| `invites.manage` (revoke anyone's) | ✓ | ✓ | ✓ | |
-| `channels.manage` (create, rename, set topic, delete, reorder, pin) | ✓ | ✓ | ✓ | |
-| `members.manage` (kick, ban, set role ≤ admin) | ✓ | ✓ | kick, ban and unban members only | |
+| `invites.create` | ✓ | ✓ | held, and every invite call refused | if `spaces.members_can_invite` (default off) |
+| `invites.manage` (revoke anyone's) | ✓ | ✓ | held, and every invite call refused | |
+| `channels.manage` (create, rename, set topic, delete, reorder, pin; a private channel's people) | ✓ | ✓ | all but a private channel's people | |
+| `members.manage` (kick, ban, unban, set role ≤ admin) | ✓ | ✓ | kick and ban members only, and list bans | |
 | `space.manage` (name, icon, description, welcome, settings) | ✓ | ✓ | ✓ | |
 | `messages.notify_entire_channel` (`@channel`, `@here`) | ✓ | ✓ | ✓ | |
 | `messages.moderate` (delete others' messages, and any [system message](messaging.md#system-messages); own always, a [poll](messaging.md#polls) among them; close others' polls; review [reports](#reports)) | ✓ | ✓ | ✓ | |
@@ -193,14 +193,28 @@ credential decides.
   admins, its owner and server admins kick and ban a bot as they would a
   member.
 - **A bot acts on members only** (`canActOn`). With `members.manage` on
-  its credential it kicks and bans members, and unbans; it is refused on
+  its credential it kicks and bans members; it is refused on
   an admin, the owner and another bot, on a member who is a server
   admin, since they hold admin in the space (`mayActOn` asks the user
   directory, for a bot caller alone), and on someone who is not in the
   space, since nothing shows what they were. It never changes a role
-  (`SetMemberRole`) and never adds a person (`AddMember`). The rest of
-  what `members.manage` gates is as for an admin: listing bans, and
+  (`SetMemberRole`), never adds a person (`AddMember`) and never unbans
+  one (`UnbanMember`). The rest of what `members.manage` gates is as for
+  an admin: listing bans, so it can see who is banned already, and
   creating, changing and deleting [groups](messaging.md#groups).
+- **A bot never handles invites.** An invite adds people by another
+  route, so `CreateInvite`, `ListInvites`, `ListInviteUses` and
+  `RevokeInvite` refuse a bot caller whatever its credential carries.
+- **A bot never changes who is in a private channel.**
+  `AddChannelMembers` and `RemoveChannelMember` refuse a bot caller, so
+  one with `channels.manage` can neither put itself in nor take anyone
+  out, and reads nothing of a channel it was not put in. An admin puts a
+  bot in (by name, or by making a webhook into the channel), and a bot
+  may leave one. The rest of `channels.manage` is as for an admin, and
+  that includes creating a private channel, whose maker is its first
+  person.
+- These four refusals are in the handlers (`refuseBot`), not the table:
+  the role still holds the action, and `my_permissions` still lists it.
 - **It is fixed, not assigned.** Adding a bot to a space writes it
   (`AddBotMember`); `SetMemberRole` refuses it as a value and refuses a
   bot as its target; nothing else writes a bot's role. The database
@@ -245,7 +259,8 @@ The rule is one view, `channel_readers` ([data.md](data.md#chat)).
 - **Managing is not reading.** Someone with `channels.manage` who is not
   in it sees that it exists, its name and who is in it, and may rename,
   reorder or delete it, or add themself. They read nothing in it until
-  they do, and joining is visible to its people.
+  they do, and joining is visible to its people. A bot cannot add
+  itself ([The Bot role](#the-bot-role)).
 - Who joins and goes is on its record: adding people writes a row in
   its timeline naming them ("joined" when an admin adds themself), and
   leaving or being removed writes "left" by the person who went. A
@@ -395,8 +410,8 @@ Invites made before admin invites were withdrawn may still store `admin`.
 They are honoured until spent, capped at the creator's **current**
 effective role when redeemed: a creator who has since been demoted or has
 left the space should not still be minting admins through a code they
-made earlier, so a stale admin invite quietly grants `member`. So does
-one a bot made: a bot gives nobody a role.
+made earlier, so a stale admin invite quietly grants `member`. A bot
+makes no invites; one it made before that rule grants `member` too.
 
 Validity is evaluated at join time — not revoked, not past `expires_at`
 (NULL = never), `use_count < max_uses` (NULL = unlimited) — so expiry needs
@@ -422,7 +437,8 @@ and see who joined through it; for anyone else's that takes
 when the target is still a member (the owner cannot be banned), and may
 name someone who has already left. A bot is the exception to the last:
 it bans members only, and someone who has left is not one. `UnbanMember`
-and `ListBans` need `members.manage` and nothing else, for a bot too.
+and `ListBans` need `members.manage` and nothing else; a bot lists bans
+and is refused an unban.
 **Every join path consults it**: an invite redemption, and `JoinSpace`
 by id for an instance admin.
 

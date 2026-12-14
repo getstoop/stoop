@@ -51,12 +51,13 @@ hook made with a new bot puts that bot in that one space. It acts only through t
 The grant gates the credential and the bot's role gates the identity;
 both must pass, checked by the same gates every request goes through.
 The Bot role holds every action an admin's does and neither of the
-owner's, so for those the grant alone decides. Two limits sit outside
-the grant: with `members.manage` a bot kicks, bans and unbans members
-only, never an admin, the owner, another bot or a server admin, and it
-never changes a
-role or adds a person; and a space's admins and owner kick or ban a bot
-as they would a member. A
+owner's, so for those the grant alone decides. Some limits sit outside
+the grant ([permissions.md](permissions.md#the-bot-role)): with
+`members.manage` a bot kicks and bans members only, never an admin, the
+owner, another bot or a server admin, and it never changes a role, adds
+a person or unbans one; it never creates, lists or revokes invites; and
+with `channels.manage` it never changes who is in a private channel. A
+space's admins and owner kick or ban a bot as they would a member. A
 hook token is refused as a bearer token everywhere, and a bot token is
 refused in the hook path. Bot tokens are refused on `/ws`, but download
 and upload files like a personal token

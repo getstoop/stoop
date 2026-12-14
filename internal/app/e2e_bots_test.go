@@ -34,9 +34,7 @@ func TestE2EBotReachIsItsMembership(t *testing.T) {
 	h.rpc(tok, "stoop.chat.v1.ChatService/CreateSpace", map[string]any{"name": "Bot's own"}).expect(t, "permission_denied", "can't create a space")
 	h.rpc(tok, "stoop.chat.v1.ChatService/LeaveSpace", map[string]any{"spaceId": stoop}).expect(t, "permission_denied")
 	h.rpc(tok, "stoop.chat.v1.ChatService/OpenDirectMessage", map[string]any{"userIds": []string{h.userID(casey)}}).expect(t, "permission_denied", "direct messages")
-	// An invite is its token's to grant: the Bot role holds what an admin does.
-	h.rpc(tok, "stoop.chat.v1.ChatService/CreateInvite", map[string]any{"spaceId": stoop}).expect(t, "ok")
-	h.rpc(h.botToken(casey, bot, "space.read", "messages.post"), "stoop.chat.v1.ChatService/CreateInvite", map[string]any{"spaceId": stoop}).expect(t, "permission_denied")
+	h.rpc(tok, "stoop.chat.v1.ChatService/CreateInvite", map[string]any{"spaceId": stoop}).expect(t, "permission_denied")
 	h.rpc(casey, "stoop.chat.v1.ChatService/AddMember", map[string]any{"spaceId": foobar, "userId": bot}).expect(t, "failed_precondition", "Server admin")
 
 	// A hook never widens it either; inside its space a hook posts.

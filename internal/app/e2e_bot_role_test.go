@@ -140,8 +140,104 @@ func TestE2EBotManagesMembersOnly(t *testing.T) {
 	}
 	code := site.invite(casey, stoop)
 	site.rpc(bea, chatService+"JoinSpace", map[string]any{"code": code}).expect(t, "permission_denied")
-	site.rpc(manages, chatService+"UnbanMember", target(site.userID(bea))).expect(t, "ok")
+	// Unbanning is a person's: the bot is refused and the ban holds.
+	site.rpc(manages, chatService+"UnbanMember", target(site.userID(bea))).expect(t, "permission_denied", "a bot can't unban anyone")
+	site.rpc(bea, chatService+"JoinSpace", map[string]any{"code": code}).expect(t, "permission_denied")
+	site.rpc(dee, chatService+"UnbanMember", target(site.userID(bea))).expect(t, "ok")
 	site.join(bea, code)
+}
+
+// Invites add people by another route, so a bot never creates, lists or
+// revokes one, whatever its token carries; a space admin still does.
+func TestE2EBotNeverHandlesInvites(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey")
+	stoop, _ := site.space(casey, "The Stoop")
+	dee := site.person("dee")
+	site.join(dee, site.invite(casey, stoop))
+	site.rpc(casey, chatService+"SetMemberRole", map[string]any{
+		"spaceId": stoop, "userId": site.userID(dee), "role": "SPACE_ROLE_ADMIN",
+	}).expect(t, "ok")
+	warden := site.bot(casey, "warden")
+	site.addBot(casey, warden, stoop)
+	token := site.botToken(casey, warden, "space.read", "invites.create", "invites.manage")
+	inviteID := site.rpc(casey, chatService+"CreateInvite", map[string]any{"spaceId": stoop}).expect(t, "ok").str("invite.id")
+
+	const refusal = "a bot can't create or manage invites"
+	site.rpc(token, chatService+"CreateInvite", map[string]any{"spaceId": stoop}).expect(t, "permission_denied", refusal)
+	site.rpc(token, chatService+"ListInvites", map[string]any{"spaceId": stoop}).expect(t, "permission_denied", refusal)
+	site.rpc(token, chatService+"ListInviteUses", map[string]any{"inviteId": inviteID}).expect(t, "permission_denied", refusal)
+	site.rpc(token, chatService+"RevokeInvite", map[string]any{"inviteId": inviteID}).expect(t, "permission_denied", refusal)
+
+	// The invite is untouched, and an admin does all four.
+	listed := site.rpc(dee, chatService+"ListInvites", map[string]any{"spaceId": stoop}).expect(t, "ok").list("invites")
+	if len(listed) != 2 {
+		t.Fatalf("the admin lists %d invites, want 2", len(listed))
+	}
+	for _, invite := range listed {
+		if object, ok := invite.(map[string]any); ok && object["revokedAt"] != nil {
+			t.Errorf("an invite was revoked: %v", object)
+		}
+	}
+	site.rpc(dee, chatService+"CreateInvite", map[string]any{"spaceId": stoop}).expect(t, "ok")
+	site.rpc(dee, chatService+"ListInviteUses", map[string]any{"inviteId": inviteID}).expect(t, "ok")
+	site.rpc(dee, chatService+"RevokeInvite", map[string]any{"inviteId": inviteID}).expect(t, "ok")
+}
+
+// Managing is not reading, for a bot without exception: with
+// channels.manage it neither reads a private channel it was not put in
+// nor changes who is in one. An admin puts it in, and it may leave.
+func TestE2EBotAndPrivateChannelPeople(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey")
+	stoop, _ := site.space(casey, "The Stoop")
+	ada, dee := site.person("ada"), site.person("dee")
+	for _, person := range []string{ada, dee} {
+		site.join(person, site.invite(casey, stoop))
+	}
+	site.rpc(casey, chatService+"SetMemberRole", map[string]any{
+		"spaceId": stoop, "userId": site.userID(dee), "role": "SPACE_ROLE_ADMIN",
+	}).expect(t, "ok")
+	warden := site.bot(casey, "warden")
+	site.addBot(casey, warden, stoop)
+	token := site.botToken(casey, warden, "space.read", "messages.read", "messages.post", "channels.manage")
+	captains := site.rpc(casey, chatService+"CreateChannel", map[string]any{"spaceId": stoop, "name": "captains", "private": true}).
+		expect(t, "ok").str("channel.id")
+	site.send(casey, captains, "the plan").expect(t, "ok")
+	site.rpc(casey, chatService+"AddChannelMembers", map[string]any{"channelId": captains, "userIds": []string{site.userID(ada)}}).expect(t, "ok")
+
+	const refusal = "a bot can't change who is in a private channel"
+	if code := site.list(token, captains).code(); code == "ok" {
+		t.Fatal("a bot read a private channel it is not in")
+	}
+	site.rpc(token, chatService+"AddChannelMembers", map[string]any{"channelId": captains, "userIds": []string{warden}}).
+		expect(t, "permission_denied", refusal)
+	site.rpc(token, chatService+"AddChannelMembers", map[string]any{"channelId": captains, "userIds": []string{site.userID(dee)}}).
+		expect(t, "permission_denied", refusal)
+	site.rpc(token, chatService+"RemoveChannelMember", map[string]any{"channelId": captains, "userId": site.userID(casey)}).
+		expect(t, "permission_denied", refusal)
+	if code := site.list(token, captains).code(); code == "ok" {
+		t.Error("a bot read a private channel after trying to get in")
+	}
+	site.send(casey, captains, "still mine").expect(t, "ok")
+	site.send(ada, captains, "and mine").expect(t, "ok")
+	// The rest of channels.manage is the bot's as before.
+	site.rpc(token, chatService+"CreateChannel", map[string]any{"spaceId": stoop, "name": "alerts"}).expect(t, "ok")
+
+	// An admin outside the channel still manages its people, and puts
+	// the bot in; the bot then reads, and may leave.
+	site.rpc(dee, chatService+"RemoveChannelMember", map[string]any{"channelId": captains, "userId": site.userID(ada)}).expect(t, "ok")
+	site.rpc(dee, chatService+"AddChannelMembers", map[string]any{"channelId": captains, "userIds": []string{warden}}).expect(t, "ok")
+	site.list(token, captains).expect(t, "ok")
+	site.rpc(token, chatService+"RemoveChannelMember", map[string]any{"channelId": captains, "userId": site.userID(casey)}).
+		expect(t, "permission_denied", refusal)
+	// Leaving is gated on preferences.manage, for a bot as for a person.
+	site.rpc(token, chatService+"LeaveChannel", map[string]any{"channelId": captains}).expect(t, "permission_denied")
+	leaves := site.botToken(casey, warden, "space.read", "preferences.manage")
+	site.rpc(leaves, chatService+"LeaveChannel", map[string]any{"channelId": captains}).expect(t, "ok")
+	if code := site.list(token, captains).code(); code == "ok" {
+		t.Error("a bot read a private channel it left")
+	}
 }
 
 // A bot is never a moderator: a report raises nothing for it, whatever

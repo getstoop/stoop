@@ -111,7 +111,15 @@ func (s *Service) privateChannelToManage(ctx context.Context, channelID string) 
 	return channel, nil
 }
 
+// botChannelPeopleRefusal keeps a private channel's people from a bot
+// whatever its token carries: an admin puts a bot in one, and a bot may
+// only leave.
+const botChannelPeopleRefusal = "a bot can't change who is in a private channel"
+
 func (s *Service) AddChannelMembers(ctx context.Context, req *connect.Request[chatv1.AddChannelMembersRequest]) (*connect.Response[chatv1.AddChannelMembersResponse], error) {
+	if err := refuseBot(ctx, botChannelPeopleRefusal); err != nil {
+		return nil, err
+	}
 	channel, err := s.privateChannelToManage(ctx, req.Msg.ChannelId)
 	if err != nil {
 		return nil, err
@@ -243,6 +251,9 @@ func (s *Service) announceJoined(ctx context.Context, channel dbgen.Channel, use
 }
 
 func (s *Service) RemoveChannelMember(ctx context.Context, req *connect.Request[chatv1.RemoveChannelMemberRequest]) (*connect.Response[chatv1.RemoveChannelMemberResponse], error) {
+	if err := refuseBot(ctx, botChannelPeopleRefusal); err != nil {
+		return nil, err
+	}
 	channel, err := s.privateChannelToManage(ctx, req.Msg.ChannelId)
 	if err != nil {
 		return nil, err

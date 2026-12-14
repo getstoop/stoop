@@ -41,8 +41,15 @@ const (
 // row turned out to exist: the race between two joins by one person.
 var errAlreadyMember = errors.New("already a member")
 
+// botInvitesRefusal keeps invites from a bot whatever its token
+// carries: an invite adds people by another route.
+const botInvitesRefusal = "a bot can't create or manage invites"
+
 func (s *Service) CreateInvite(ctx context.Context, req *connect.Request[chatv1.CreateInviteRequest]) (*connect.Response[chatv1.CreateInviteResponse], error) {
 	if err := s.requirePermission(ctx, req.Msg.SpaceId, authctx.InvitesCreate); err != nil {
+		return nil, err
+	}
+	if err := refuseBot(ctx, botInvitesRefusal); err != nil {
 		return nil, err
 	}
 
@@ -113,6 +120,9 @@ func (s *Service) ListInvites(ctx context.Context, req *connect.Request[chatv1.L
 	if err := s.requirePermission(ctx, req.Msg.SpaceId, authctx.InvitesCreate); err != nil {
 		return nil, err
 	}
+	if err := refuseBot(ctx, botInvitesRefusal); err != nil {
+		return nil, err
+	}
 	manages, err := s.managesInvites(ctx, req.Msg.SpaceId)
 	if err != nil {
 		return nil, err
@@ -160,6 +170,9 @@ func (s *Service) managesInvites(ctx context.Context, spaceID string) (bool, err
 }
 
 func (s *Service) RevokeInvite(ctx context.Context, req *connect.Request[chatv1.RevokeInviteRequest]) (*connect.Response[chatv1.RevokeInviteResponse], error) {
+	if err := refuseBot(ctx, botInvitesRefusal); err != nil {
+		return nil, err
+	}
 	invite, err := s.q.GetInvite(ctx, req.Msg.InviteId)
 	if err != nil {
 		return nil, apierr.NotFoundOr(err, "invite")
@@ -177,6 +190,9 @@ func (s *Service) RevokeInvite(ctx context.Context, req *connect.Request[chatv1.
 // ListInviteUses lists who joined through one invite, newest first, for
 // whoever may act on the invite.
 func (s *Service) ListInviteUses(ctx context.Context, req *connect.Request[chatv1.ListInviteUsesRequest]) (*connect.Response[chatv1.ListInviteUsesResponse], error) {
+	if err := refuseBot(ctx, botInvitesRefusal); err != nil {
+		return nil, err
+	}
 	invite, err := s.q.GetInvite(ctx, req.Msg.InviteId)
 	if err != nil {
 		return nil, apierr.NotFoundOr(err, "invite")
