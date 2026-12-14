@@ -12,7 +12,8 @@ import (
 )
 
 // RemovePerson is auth's port for an account being deleted. Every space
-// they own goes to its longest-serving admin, or to fallbackOwnerID
+// they own goes to its longest-serving admin (never a bot, whose role is
+// not admin), or to fallbackOwnerID
 // (the longest-serving instance admin) when it has none; then they leave
 // every space, and the spaces left are returned for AnnounceDeparture.
 // Conversations are left as they are: a deleted person's messages stay,

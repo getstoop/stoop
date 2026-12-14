@@ -78,15 +78,39 @@ export function canReportMessage(
   return message.author?.id !== me.id;
 }
 
-const rank: Record<SpaceRole, number> = {
+// What a role holds: Bot, every bot's role, holds what an admin does.
+const holding: Record<SpaceRole, number> = {
   [SpaceRole.UNSPECIFIED]: 0,
   [SpaceRole.MEMBER]: 1,
+  [SpaceRole.ADMIN]: 2,
+  [SpaceRole.BOT]: 2,
+  [SpaceRole.OWNER]: 3,
+};
+
+// Who may act on a role's holder: a bot stands where a member stands.
+const standing: Record<SpaceRole, number> = {
+  [SpaceRole.UNSPECIFIED]: 0,
+  [SpaceRole.MEMBER]: 1,
+  [SpaceRole.BOT]: 1,
   [SpaceRole.ADMIN]: 2,
   [SpaceRole.OWNER]: 3,
 };
 
+// The order a member list shows roles in: people by rank, then bots.
+const listOrder: Record<SpaceRole, number> = {
+  [SpaceRole.OWNER]: 0,
+  [SpaceRole.ADMIN]: 1,
+  [SpaceRole.MEMBER]: 2,
+  [SpaceRole.UNSPECIFIED]: 2,
+  [SpaceRole.BOT]: 3,
+};
+
 export function atLeast(role: SpaceRole, min: SpaceRole): boolean {
-  return rank[role] >= rank[min];
+  return holding[role] >= holding[min];
+}
+
+export function roleListOrder(role: SpaceRole): number {
+  return listOrder[role];
 }
 
 export function roleLabel(role: SpaceRole): string {
@@ -95,20 +119,27 @@ export function roleLabel(role: SpaceRole): string {
       return "owner";
     case SpaceRole.ADMIN:
       return "admin";
+    case SpaceRole.BOT:
+      return "Bot";
     default:
       return "member";
   }
 }
 
-// Mirror of the server's hierarchy rule: never the owner; the owner and
-// instance admins may act on anyone else; others only on lower roles.
+// Mirror of the server's hierarchy rule: never the owner; a bot only on
+// members who are not instance admins; the owner and instance admins on
+// anyone else; others only on those who stand lower, where a bot stands
+// as a member.
 export function canActOn(
   space: Space,
   viewerIsInstanceAdmin: boolean,
   targetRole: SpaceRole,
+  targetIsInstanceAdmin = false,
 ): boolean {
   if (!canManageMembers(space)) return false;
   if (targetRole === SpaceRole.OWNER) return false;
+  if (space.myRole === SpaceRole.BOT)
+    return targetRole === SpaceRole.MEMBER && !targetIsInstanceAdmin;
   if (space.myRole === SpaceRole.OWNER || viewerIsInstanceAdmin) return true;
-  return rank[space.myRole] > rank[targetRole];
+  return standing[space.myRole] > standing[targetRole];
 }

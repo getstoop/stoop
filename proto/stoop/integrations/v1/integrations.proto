@@ -69,7 +69,7 @@ message CreateIncomingRequest {
   string name = 2;
   // Empty creates a new bot named after the hook.
   string bot_user_id = 3;
-  // Grants messages.notify_entire_channel and makes the bot a space admin.
+  // Grants messages.notify_entire_channel to the hook's credential.
   bool notify_entire_channel = 4;
 }
 

@@ -32,13 +32,15 @@ what the code does.
 A bot is a `users` row with `kind = 'bot'`, no password and never a
 session; a member of the spaces an instance admin puts it in
 (`AddBotToSpace`, `RemoveBotFromSpace`; bans hold, removal is a kick), so
-authorship, mentions and roles need no special case, and every member,
-author and profile on the wire says which kind it is. Membership is set
+authorship and mentions need no special case, and every member, author
+and profile on the wire says which kind it is. Its role in every space
+is `bot`, which nobody else holds and nothing changes
+([permissions.md](permissions.md#the-bot-role)). Membership is set
 on the bot and nowhere else: chat's `AddMember` refuses a bot, an
 incoming hook for an existing bot is refused unless the bot is already in
 the channel's space, and a bot's own token can't redeem an invite, leave
 a space, create one, or open a direct message, whatever it was granted. A
-hook made with a new bot creates that bot as a member of that one space. It acts only through the credentials it holds
+hook made with a new bot puts that bot in that one space. It acts only through the credentials it holds
 ([identity.md](identity.md#bots-and-their-credentials)):
 
 | Credential | Kind | Grant | Bound to | Presented as |
@@ -47,7 +49,15 @@ hook made with a new bot creates that bot as a member of that one space. It acts
 | bot token | `bot_token` | any grantable actions | the bot's memberships | `Authorization: Bearer stp_bot_…` |
 
 The grant gates the credential and the bot's role gates the identity;
-both must pass, checked by the same gates every request goes through. A
+both must pass, checked by the same gates every request goes through.
+The Bot role holds every action an admin's does and neither of the
+owner's, so for those the grant alone decides. Some limits sit outside
+the grant ([permissions.md](permissions.md#the-bot-role)): with
+`members.manage` a bot kicks and bans members only, never an admin, the
+owner, another bot or a server admin, and it never changes a role, adds
+a person or unbans one; it never creates, lists or revokes invites; and
+with `channels.manage` it never changes who is in a private channel. A
+space's admins and owner kick or ban a bot as they would a member. A
 hook token is refused as a bearer token everywhere, and a bot token is
 refused in the hook path. Bot tokens are refused on `/ws`, but download
 and upload files like a personal token
@@ -136,14 +146,16 @@ list on read and by the sweep on its timer. Adding the bot back doesn't
 turn the hook on again; the admin does, and *Turn on* is refused while
 the bot is out.
 
-Ticking *may use @channel and @here* on a hook grants `messages.notify_entire_channel`
-and makes the bot a space admin, since only admins hold it; unticking,
-deleting or sweeping away the last such grant returns the bot to member.
+Ticking *may use @channel and @here* on a hook grants
+`messages.notify_entire_channel` to that hook's own credential, and
+unticking takes it away. Nothing else changes: the Bot role holds the
+action already, so the bot's role stays `bot` and its other hooks, which
+lack the grant, still post `@channel` as plain words.
 Rotating a hook mints a new credential with the old one's grant and
 revokes the old one; a hook that was off stays off, unless it was off only
 because its token was revoked, which rotating is the remedy for (the grant
 went with the token, so it comes back post-only). A create that fails
-part-way takes back the credential, the admin role and a bot it made.
+part-way takes back the credential and a bot it made.
 
 ## Outgoing
 
@@ -349,7 +361,7 @@ switch is on, and the settings page says so.
 | Level | Controls | Sees |
 | --- | --- | --- |
 | Instance admin | everything, from Space settings → Integrations and Server admin → Integrations | everything but a token or secret after the moment it's shown |
-| Space owner or admin | removing a bot from the space | the member's view |
+| Space owner or admin | removing a bot from the space (a kick or a ban), never its role | the member's view |
 | Member | nothing | the space's hooks: name, channel, grant, fingerprint, and an outgoing hook's host only. Not a hook that names a private channel they are not in |
 
 Secrets appear once: `CreateIncoming`, `CreateOutgoing`, `RotateSecret`

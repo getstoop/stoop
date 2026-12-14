@@ -176,7 +176,7 @@ func TestGroupRefusals(t *testing.T) {
 	stranger := authctx.UserID(newUser(t, fixture.pool, "stranger", authctx.RoleMember))
 	bot := newBot(t, fixture.pool, "sprinkler_bot")
 	if _, err := fixture.pool.Exec(context.Background(),
-		"INSERT INTO space_members (space_id, user_id, role) VALUES ($1, $2, 'member')", fixture.spaceID, bot); err != nil {
+		"INSERT INTO space_members (space_id, user_id, role, user_kind) VALUES ($1, $2, 'bot', 'bot')", fixture.spaceID, bot); err != nil {
 		t.Fatal(err)
 	}
 

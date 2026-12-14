@@ -69,7 +69,7 @@ func TestEntireChannelMentionQueriesDoNotGrowWithTheSpace(t *testing.T) {
 		}
 		for index := 1; index < members; index++ {
 			memberID := dbtest.NewUser(t, pool, fmt.Sprintf("member%d_%d", members, index), "member")
-			if _, err := pool.Exec(ctx, `INSERT INTO space_members (space_id, user_id, role) VALUES ($1, $2, 'member')`, space.Msg.Space.Id, memberID); err != nil {
+			if _, err := pool.Exec(ctx, `INSERT INTO space_members (space_id, user_id, role, user_kind) VALUES ($1, $2, 'member', 'person')`, space.Msg.Space.Id, memberID); err != nil {
 				t.Fatal(err)
 			}
 		}

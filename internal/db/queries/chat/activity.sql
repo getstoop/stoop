@@ -39,7 +39,7 @@ RETURNING *;
 -- a channel the recipient can no longer read is left out: its preview
 -- shows the message as it now reads. A report item has no channel and no
 -- message: it is listed while its holder moderates its space, which is
--- chat.ReportModerators' rule (a member whose role is not member, or a
+-- chat.ReportModerators' rule (a member whose role is admin or owner, or a
 -- member who is a server admin, which the caller says in server_admin
 -- since the users table is auth's) and while the caller's credential
 -- covers messages.moderate (reads_reports), as ListMessageReports asks.
@@ -72,7 +72,7 @@ WHERE a.user_id = $1
            ELSE sqlc.arg(reads_reports)::bool
                 AND EXISTS (SELECT 1 FROM space_members sm
                             WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
-                              AND (sm.role <> 'member' OR sqlc.arg(server_admin)::bool))
+                              AND (sm.role IN ('admin', 'owner') OR sqlc.arg(server_admin)::bool))
       END
   AND (sqlc.narg('before_id')::uuid IS NULL OR a.id < sqlc.narg('before_id')::uuid)
 ORDER BY a.id DESC
@@ -89,7 +89,7 @@ WHERE a.user_id = $1 AND a.read_at IS NULL
            ELSE sqlc.arg(reads_reports)::bool
                 AND EXISTS (SELECT 1 FROM space_members sm
                             WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
-                              AND (sm.role <> 'member' OR sqlc.arg(server_admin)::bool))
+                              AND (sm.role IN ('admin', 'owner') OR sqlc.arg(server_admin)::bool))
       END;
 
 -- MarkActivityRead reads the named items. An id that no longer exists is
@@ -273,7 +273,7 @@ WHERE a.id = sqlc.arg(id)::uuid AND a.user_id = sqlc.arg(user_id)::uuid AND a.re
            ELSE sqlc.arg(reads_reports)::bool
                 AND EXISTS (SELECT 1 FROM space_members sm
                             WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
-                              AND (sm.role <> 'member' OR sqlc.arg(server_admin)::bool))
+                              AND (sm.role IN ('admin', 'owner') OR sqlc.arg(server_admin)::bool))
       END;
 
 -- RefreshReportActivityItems is a later filing on an open case, for the

@@ -30,7 +30,7 @@ func (fake membersChat) ListMembers(_ context.Context, req *connect.Request[chat
 var someMembers = []*chatv1.Member{
 	{UserId: "u1", Username: "casey", DisplayName: "Casey Jones", Role: chatv1.SpaceRole_SPACE_ROLE_OWNER, Kind: accessv1.IdentityKind_IDENTITY_KIND_PERSON},
 	{UserId: "u2", Username: "ada", DisplayName: "Ada Quill", Role: chatv1.SpaceRole_SPACE_ROLE_ADMIN, InstanceAdmin: true},
-	{UserId: "u3", Username: "builds", DisplayName: "Build Bot", Role: chatv1.SpaceRole_SPACE_ROLE_MEMBER, Kind: accessv1.IdentityKind_IDENTITY_KIND_BOT},
+	{UserId: "u3", Username: "builds", DisplayName: "Build Bot", Role: chatv1.SpaceRole_SPACE_ROLE_BOT, Kind: accessv1.IdentityKind_IDENTITY_KIND_BOT},
 	{UserId: "u4", Username: "bea", Role: chatv1.SpaceRole_SPACE_ROLE_MEMBER},
 }
 
@@ -39,7 +39,7 @@ func TestFindMemberWithoutQuery(t *testing.T) {
 	wantText(t, tools.call(t, "find_member", map[string]any{"space_id": "s1"}), `4 members.
 - Casey Jones · id: u1 · handle: @casey · person · role: owner · mention: <@u:u1:casey>
 - Ada Quill · id: u2 · handle: @ada · person · role: admin · server admin · mention: <@u:u2:ada>
-- Build Bot · id: u3 · handle: @builds · bot · role: member · mention: <@u:u3:builds>
+- Build Bot · id: u3 · handle: @builds · bot · role: bot · mention: <@u:u3:builds>
 - bea · id: u4 · handle: @bea · person · role: member · mention: <@u:u4:bea>`)
 }
 
@@ -47,9 +47,9 @@ func TestFindMemberWithoutQuery(t *testing.T) {
 func TestFindMemberQuery(t *testing.T) {
 	tools := startHarness(t, fakes{Chat: membersChat{spaceID: "s1", members: someMembers}}, Options{})
 	wantText(t, tools.call(t, "find_member", map[string]any{"space_id": "s1", "query": " @BU "}), `1 member matches "BU" (of 4).
-- Build Bot · id: u3 · handle: @builds · bot · role: member · mention: <@u:u3:builds>`)
+- Build Bot · id: u3 · handle: @builds · bot · role: bot · mention: <@u:u3:builds>`)
 	wantText(t, tools.call(t, "find_member", map[string]any{"space_id": "s1", "query": "@ bu"}), `1 member matches "bu" (of 4).
-- Build Bot · id: u3 · handle: @builds · bot · role: member · mention: <@u:u3:builds>`)
+- Build Bot · id: u3 · handle: @builds · bot · role: bot · mention: <@u:u3:builds>`)
 	wantText(t, tools.call(t, "find_member", map[string]any{"space_id": "s1", "query": "quill"}), `1 member matches "quill" (of 4).
 - Ada Quill · id: u2 · handle: @ada · person · role: admin · server admin · mention: <@u:u2:ada>`)
 	wantText(t, tools.call(t, "find_member", map[string]any{"space_id": "s1", "query": "zed"}), `No members match "zed" (of 4).`)

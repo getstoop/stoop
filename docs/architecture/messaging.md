@@ -1358,7 +1358,9 @@ the code does:
 A text channel's `post_policy` is `everyone` (the default) or `admins`,
 which the UI calls an announcement channel. There, only the space's
 admins and owner (instance admins inherit admin) and bots in the space
-post; everyone else reads, reacts, and deletes their own messages.
+post, a bot because it is a bot and whatever its credential carries
+beyond `messages.post`; everyone else reads, reacts, and deletes their
+own messages.
 Changed with `UpdateChannel` under `manage_channels`, and carried to
 clients by the ordinary `ChannelUpdated`.
 
@@ -2580,7 +2582,7 @@ Closed cases are shown on web alone.
 - **Realtime.** `ReportsChanged` carries the space's id and nothing
   else, to the own topic of each member who moderates the space
   (`ReportModerators`: its admins, its owner and a server admin who
-  joined), when a case opens, gains a filing or closes
+  joined, never a bot), when a case opens, gains a filing or closes
   ([realtime.md](realtime.md#serverevent)). Whoever wrote the reported
   message is left out ([permissions.md](permissions.md#reports)). It is
   published after the commit, and not at all for a call that changed
@@ -2651,15 +2653,16 @@ as the fifth kind, `report` (`report_activity.go`,
   what push asks (`ListActivity`, `CountUnreadActivity`,
   `GetPendingActivityItem`) admit a report item only while its holder
   moderates its space by `ReportModerators`' rule (a member whose role
-  is admin or owner, or a member who is a server admin) and only for a
+  is admin or owner, or a member who is a server admin; a bot's role is
+  neither) and only for a
   credential that covers `messages.moderate`, as `ListMessageReports`
   requires: a token narrowed to reading gets none. So an item is never
   shown past the role, whatever left its row behind (a server admin who
   stops being one, a role change racing the report).
 - **Losing the role deletes it.** Leaving the space, a kick or a ban
-  deletes the person's report items for it (`removeMember`), and so do
-  `SetMemberRole` and a bot's admin role being cleared when they leave
-  the person outside `ReportModerators`. This is tidying behind the
+  deletes the person's report items for it (`removeMember`), and so
+  does `SetMemberRole` when it leaves the person outside
+  `ReportModerators`. This is tidying behind the
   rule above; a row it misses is unseen and goes when its case closes.
 - **An empty preview is not a deletion.** A report item whose copy the
   retention sweep emptied has no preview, and a client shows no preview

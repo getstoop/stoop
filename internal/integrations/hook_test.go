@@ -215,9 +215,6 @@ func contains(list []string, want string) bool {
 type fakeSpaces struct {
 	pool    *pgxpool.Pool
 	channel map[string]string
-	admin   map[string]bool
-	// failAdmin, when set, is what SetBotAdmin returns.
-	failAdmin error
 	// joinsChannel is what AddBotToChannel answers: whether the call put
 	// the bot into a private channel. leftChannel records each undo.
 	joinsChannel bool
@@ -233,7 +230,7 @@ func (f *fakeSpaces) ChannelSpace(_ context.Context, channelID string) (string, 
 }
 func (f *fakeSpaces) SpaceName(context.Context, string) (string, error) { return "Porch", nil }
 func (f *fakeSpaces) AddBotMember(ctx context.Context, spaceID, userID string) error {
-	_, err := f.pool.Exec(ctx, `INSERT INTO space_members (space_id, user_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING`, spaceID, userID)
+	_, err := f.pool.Exec(ctx, `INSERT INTO space_members (space_id, user_id, role, user_kind) VALUES ($1, $2, 'bot', 'bot') ON CONFLICT DO NOTHING`, spaceID, userID)
 	return err
 }
 func (f *fakeSpaces) AddBotToChannel(context.Context, string, string) (bool, error) {
@@ -267,21 +264,6 @@ func (f *fakeSpaces) ListSpaceIDs(ctx context.Context, userID string) ([]string,
 	return out, rows.Err()
 }
 
-// SetBotAdmin refuses a bot outside the space, as chat does.
-func (f *fakeSpaces) SetBotAdmin(ctx context.Context, spaceID, userID string, admin bool) error {
-	if f.failAdmin != nil {
-		return f.failAdmin
-	}
-	member, err := f.IsSpaceMember(ctx, userID, spaceID)
-	if err != nil {
-		return err
-	}
-	if !member {
-		return connect.NewError(connect.CodeNotFound, errors.New("the bot is not a member of that space"))
-	}
-	f.admin[spaceID+"/"+userID] = admin
-	return nil
-}
 func (f *fakeSpaces) Member(_ context.Context, spaceID, userID string) (*chatv1.Member, error) {
 	return &chatv1.Member{UserId: userID, Username: "member-" + userID[:4], Role: chatv1.SpaceRole_SPACE_ROLE_MEMBER}, nil
 }
@@ -468,19 +450,17 @@ func TestIncomingHookAuthorisationAndListing(t *testing.T) {
 	apierrtest.ExpectCode(t, err, connect.CodePermissionDenied, "an admin's narrow token created a hook")
 
 	made := f.create(t, "UPS", true)
-	if !f.spaces.admin[f.space+"/"+made.Webhook.BotUserId] {
-		t.Error("notify_entire_channel should make the bot a space admin")
-	}
 	perms := made.Webhook.Permissions
 	if len(perms) != 2 {
 		t.Errorf("permissions = %v", perms)
 	}
 	no := false
-	if _, err := f.svc.UpdateIncoming(f.admin, connect.NewRequest(&integrationsv1.UpdateIncomingRequest{Id: made.Webhook.Id, NotifyEntireChannel: &no})); err != nil {
+	quieted, err := f.svc.UpdateIncoming(f.admin, connect.NewRequest(&integrationsv1.UpdateIncomingRequest{Id: made.Webhook.Id, NotifyEntireChannel: &no}))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if f.spaces.admin[f.space+"/"+made.Webhook.BotUserId] {
-		t.Error("unticking the last notify grant should revert the bot to member")
+	if len(quieted.Msg.Webhook.Permissions) != 1 {
+		t.Errorf("permissions after unticking = %v", quieted.Msg.Webhook.Permissions)
 	}
 
 	// Members see the space's list without secrets; the server-wide list

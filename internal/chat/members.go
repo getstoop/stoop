@@ -56,9 +56,15 @@ func (s *Service) SetMemberRole(ctx context.Context, req *connect.Request[chatv1
 	if err := s.requirePermission(ctx, req.Msg.SpaceId, authctx.MembersManage); err != nil {
 		return nil, err
 	}
+	if err := refuseBot(ctx, "a bot can't change anyone's role"); err != nil {
+		return nil, err
+	}
 	actor, target, err := s.actorAndTarget(ctx, req.Msg.SpaceId, req.Msg.UserId)
 	if err != nil {
 		return nil, err
+	}
+	if Role(target.Role) == RoleBot {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("a bot's role can't be changed"))
 	}
 	newRole := roleFromProto(req.Msg.Role)
 	if req.Msg.Role == chatv1.SpaceRole_SPACE_ROLE_UNSPECIFIED {
@@ -99,6 +105,9 @@ func (s *Service) AddMember(ctx context.Context, req *connect.Request[chatv1.Add
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("user_id is required"))
 	}
 	if err := s.requirePermission(ctx, req.Msg.SpaceId, authctx.MembersManage); err != nil {
+		return nil, err
+	}
+	if err := refuseBot(ctx, "a bot can't add people to a space"); err != nil {
 		return nil, err
 	}
 	space, err := s.q.GetSpace(ctx, req.Msg.SpaceId)
@@ -356,11 +365,21 @@ func (s *Service) actorAndTarget(ctx context.Context, spaceID, targetID string) 
 	if err != nil {
 		return a, target, apierr.NotFoundOr(err, "member")
 	}
-	if !canActOn(a, Role(target.Role)) {
-		return a, target, connect.NewError(connect.CodePermissionDenied,
-			fmt.Errorf("you can't change or remove the space's %s", target.Role))
+	if ok, err := s.mayActOn(ctx, a, target); err != nil {
+		return a, target, err
+	} else if !ok {
+		return a, target, connect.NewError(connect.CodePermissionDenied, errCantActOn(a, Role(target.Role), "change or remove"))
 	}
 	return a, target, nil
+}
+
+// errCantActOn words a canActOn refusal: a bot is told its own limit,
+// anyone else the role that is out of their reach.
+func errCantActOn(a actor, targetRole Role, verb string) error {
+	if a.role == RoleBot && targetRole != RoleOwner {
+		return fmt.Errorf("a bot can only %s members", verb)
+	}
+	return fmt.Errorf("you can't %s the space's %s", verb, targetRole)
 }
 
 func (s *Service) publishRoleChanged(spaceID, userID string, role Role) {

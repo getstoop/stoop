@@ -1,17 +1,20 @@
 -- Space membership and roles. Owned by the chat module.
 -- Only internal/chat may use these queries.
 
+-- A membership row carries its account's kind (user_kind), which ties the
+-- bot role to bots. An account that does not exist reads as a person, so
+-- the insert still fails on the foreign key to users.
 -- name: CreateSpaceMember :exec
-INSERT INTO space_members (space_id, user_id, role)
-VALUES ($1, $2, $3)
+INSERT INTO space_members (space_id, user_id, role, user_kind)
+VALUES ($1, $2, $3, COALESCE((SELECT u.kind FROM users u WHERE u.id = $2), 'person'))
 ON CONFLICT DO NOTHING;
 
 -- JoinSpaceMember is CreateSpaceMember for a join through an invite,
 -- which needs to know whether the row was its to make: 0 rows means the
 -- person was already in, and the join backs out.
 -- name: JoinSpaceMember :execrows
-INSERT INTO space_members (space_id, user_id, role)
-VALUES ($1, $2, $3)
+INSERT INTO space_members (space_id, user_id, role, user_kind)
+VALUES ($1, $2, $3, COALESCE((SELECT u.kind FROM users u WHERE u.id = $2), 'person'))
 ON CONFLICT DO NOTHING;
 
 -- name: IsSpaceMember :one
@@ -41,10 +44,11 @@ SELECT space_id FROM space_members WHERE user_id = $1 ORDER BY joined_at, space_
 -- name: GetSpaceMemberRole :one
 SELECT role FROM space_members WHERE space_id = $1 AND user_id = $2;
 
+-- ListSpaceMembers is the owner, the admins, the members, then the bots.
 -- name: ListSpaceMembers :many
 SELECT * FROM space_members
 WHERE space_id = $1
-ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, joined_at;
+ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'member' THEN 2 ELSE 3 END, joined_at;
 
 -- name: SetSpaceMemberRole :execrows
 UPDATE space_members SET role = $3 WHERE space_id = $1 AND user_id = $2;
@@ -73,7 +77,7 @@ ORDER BY c.id;
 SELECT * FROM space_members WHERE space_id = $1 AND user_id = $2;
 
 -- LongestServingAdmin is who takes a space when its owner's account is
--- deleted: the admin who joined first.
+-- deleted: the admin who joined first. Never a bot: its role is bot.
 -- name: LongestServingAdmin :one
 SELECT user_id FROM space_members
 WHERE space_id = $1 AND role = 'admin'

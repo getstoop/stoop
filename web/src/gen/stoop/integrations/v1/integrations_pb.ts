@@ -83,7 +83,7 @@ export type CreateIncomingRequest = Message<"stoop.integrations.v1.CreateIncomin
   botUserId: string;
 
   /**
-   * Grants messages.notify_entire_channel and makes the bot a space admin.
+   * Grants messages.notify_entire_channel to the hook's credential.
    *
    * @generated from field: bool notify_entire_channel = 4;
    */

@@ -35,8 +35,12 @@ func TestSweptSeqDropMigration(t *testing.T) {
 		return minMigration
 	}
 
+	// Back to 00070, below any later contract migration and its floor.
+	if err := goose.DownToContext(ctx, sqlDB, "migrations", 70); err != nil {
+		t.Fatal(err)
+	}
 	if hasColumn() || floor() != 70 {
-		t.Fatalf("after every migration: swept_seq present %v, floor %d; want absent and 70", hasColumn(), floor())
+		t.Fatalf("at 00070: swept_seq present %v, floor %d; want absent and 70", hasColumn(), floor())
 	}
 	if err := goose.DownToContext(ctx, sqlDB, "migrations", 69); err != nil {
 		t.Fatal(err)
@@ -54,7 +58,7 @@ func TestSweptSeqDropMigration(t *testing.T) {
 	if swept != 0 {
 		t.Errorf("swept_seq on a new channel = %d, want the default 0", swept)
 	}
-	if err := goose.UpContext(ctx, sqlDB, "migrations"); err != nil {
+	if err := goose.UpToContext(ctx, sqlDB, "migrations", 70); err != nil {
 		t.Fatal(err)
 	}
 	if hasColumn() || floor() != 70 {

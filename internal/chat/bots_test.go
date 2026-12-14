@@ -111,7 +111,8 @@ func TestBotsInSpaces(t *testing.T) {
 		t.Errorf("SpaceName = %q, %v", name, err)
 	}
 
-	// The hook's grant alone doesn't ping: the bot must hold it too.
+	// The Bot role holds @channel, so the hook's grant alone decides, and
+	// neither answer touches the role.
 	post := func(ctx context.Context) *chatv1.Message {
 		t.Helper()
 		res, err := svc.SendMessage(ctx, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: "@channel disk failing"}))
@@ -125,26 +126,14 @@ func TestBotsInSpaces(t *testing.T) {
 	} else if quiet.Author.Kind != accessv1.IdentityKind_IDENTITY_KIND_BOT {
 		t.Errorf("author kind = %v", quiet.Author.Kind)
 	}
-	if m := post(hookIdentity(bot, channelID, authctx.MessagesPost, authctx.MessagesNotifyEntireChannel)); m.MentionsEntireChannel {
-		t.Error("a member bot pinged the entire channel")
-	}
-	if err := svc.SetBotAdmin(bg, spaceID, bot, true); err != nil {
-		t.Fatal(err)
-	}
-	if m := post(hookIdentity(bot, channelID, authctx.MessagesPost)); m.MentionsEntireChannel {
-		t.Error("an admin bot without the grant pinged the entire channel")
-	}
 	if m := post(hookIdentity(bot, channelID, authctx.MessagesPost, authctx.MessagesNotifyEntireChannel)); !m.MentionsEntireChannel || len(m.MentionUserIds) != 1 {
-		t.Errorf("grant + admin should ping: %+v", m)
+		t.Errorf("the grant should ping: %+v", m)
 	}
-	if memberRole(t, pool, spaceID, hookIdentity(bot, channelID)) != "admin" {
-		t.Error("bot is not admin")
+	if role := memberRole(t, pool, spaceID, hookIdentity(bot, channelID)); role != "bot" {
+		t.Errorf("bot's role = %q, want bot", role)
 	}
-	if err := svc.SetBotAdmin(bg, spaceID, bot, false); err != nil {
-		t.Fatal(err)
-	}
-	if memberRole(t, pool, spaceID, hookIdentity(bot, channelID)) != "member" {
-		t.Error("bot is not back to member")
+	if member.Role != chatv1.SpaceRole_SPACE_ROLE_BOT {
+		t.Errorf("bot member role = %v", member.Role)
 	}
 
 	// The bound channel is the only one the hook reaches.

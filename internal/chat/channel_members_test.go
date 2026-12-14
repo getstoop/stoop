@@ -220,32 +220,32 @@ func TestPrivateChannelPeople(t *testing.T) {
 // A webhook's bot goes into a private channel only for someone in it.
 func TestAddBotToChannel(t *testing.T) {
 	fixture := newPrivateFixture(t)
-	bot := newUser(t, fixture.pool, "uptime", authctx.RoleMember)
-	if err := fixture.svc.AddBotMember(fixture.owner, fixture.spaceID, authctx.UserID(bot)); err != nil {
+	bot := newBot(t, fixture.pool, "uptime")
+	if err := fixture.svc.AddBotMember(fixture.owner, fixture.spaceID, bot); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fixture.svc.AddBotToChannel(fixture.owner, fixture.secretID, authctx.UserID(bot)); code(err) != connect.CodeNotFound {
+	if _, err := fixture.svc.AddBotToChannel(fixture.owner, fixture.secretID, bot); code(err) != connect.CodeNotFound {
 		t.Errorf("by someone outside the channel: %v, want not found", err)
 	}
-	if added, err := fixture.svc.AddBotToChannel(fixture.bea, fixture.secretID, authctx.UserID(bot)); err != nil || !added {
+	if added, err := fixture.svc.AddBotToChannel(fixture.bea, fixture.secretID, bot); err != nil || !added {
 		t.Fatalf("adding the bot: %v %v", added, err)
 	}
-	if added, err := fixture.svc.AddBotToChannel(fixture.bea, fixture.secretID, authctx.UserID(bot)); err != nil || added {
+	if added, err := fixture.svc.AddBotToChannel(fixture.bea, fixture.secretID, bot); err != nil || added {
 		t.Errorf("adding a bot already in it: %v %v", added, err)
 	}
-	if ok, err := fixture.svc.IsChannelMember(bot, authctx.UserID(bot), fixture.secretID); err != nil || !ok {
+	if ok, err := fixture.svc.IsChannelMember(context.Background(), bot, fixture.secretID); err != nil || !ok {
 		t.Errorf("the bot is not in the channel: %v %v", ok, err)
 	}
-	if added, err := fixture.svc.AddBotToChannel(fixture.owner, fixture.generalID, authctx.UserID(bot)); err != nil || added {
+	if added, err := fixture.svc.AddBotToChannel(fixture.owner, fixture.generalID, bot); err != nil || added {
 		t.Errorf("a public channel needs nothing: %v %v", added, err)
 	}
 	// Undoing takes it out, and undoing twice is fine.
 	for range 2 {
-		if err := fixture.svc.RemoveBotFromChannel(fixture.bea, fixture.secretID, authctx.UserID(bot)); err != nil {
+		if err := fixture.svc.RemoveBotFromChannel(fixture.bea, fixture.secretID, bot); err != nil {
 			t.Errorf("taking the bot back out: %v", err)
 		}
 	}
-	if ok, err := fixture.svc.IsChannelMember(bot, authctx.UserID(bot), fixture.secretID); err != nil || ok {
+	if ok, err := fixture.svc.IsChannelMember(context.Background(), bot, fixture.secretID); err != nil || ok {
 		t.Errorf("the bot is still in the channel: %v %v", ok, err)
 	}
 }

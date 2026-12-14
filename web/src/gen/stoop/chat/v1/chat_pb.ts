@@ -3797,7 +3797,8 @@ export const ChatService: GenService<{
     output: typeof GetMemberResponseSchema;
   },
   /**
-   * ListMembers lists a space's members, owner first. Members only.
+   * ListMembers lists a space's members, owner first and bots last.
+   * Members only.
    *
    * @generated from rpc stoop.chat.v1.ChatService.ListMembers
    */
@@ -3810,7 +3811,8 @@ export const ChatService: GenService<{
    * SetMemberRole promotes or demotes a member (MEMBER or ADMIN; never
    * OWNER — see TransferOwnership). Requires members.manage, and the target
    * must rank below the caller (the owner and instance admins may act on
-   * anyone but the owner).
+   * anyone but the owner). BOT is never set and a bot's role never
+   * changes; a bot caller is refused.
    *
    * @generated from rpc stoop.chat.v1.ChatService.SetMemberRole
    */
@@ -3820,8 +3822,9 @@ export const ChatService: GenService<{
     output: typeof SetMemberRoleResponseSchema;
   },
   /**
-   * KickMember removes another member. Same rules as SetMemberRole; use
-   * LeaveSpace for yourself.
+   * KickMember removes another member. Requires members.manage, and the
+   * target must rank below the caller, where a bot ranks as a member; a
+   * bot caller removes members only. Use LeaveSpace for yourself.
    *
    * @generated from rpc stoop.chat.v1.ChatService.KickMember
    */
@@ -3833,7 +3836,8 @@ export const ChatService: GenService<{
   /**
    * AddMember puts an existing account into the space directly, without
    * an invite — the admin page's "Add to space". Requires members.manage;
-   * refused for banned users; a no-op error if they're already in.
+   * refused for banned users and for a bot caller; a no-op error if
+   * they're already in.
    *
    * @generated from rpc stoop.chat.v1.ChatService.AddMember
    */
@@ -3846,7 +3850,7 @@ export const ChatService: GenService<{
    * BanMember removes someone from the space (if they're in it) and keeps
    * them out: invites and JoinSpace refuse them until UnbanMember. Needs
    * members.manage and the same hierarchy rule as KickMember; the owner
-   * can't be banned.
+   * can't be banned. A bot caller bans only someone who is a member.
    *
    * @generated from rpc stoop.chat.v1.ChatService.BanMember
    */
@@ -3953,7 +3957,7 @@ export const ChatService: GenService<{
   },
   /**
    * TransferOwnership makes another member the owner; the caller (owner)
-   * becomes an admin.
+   * becomes an admin. Never a bot.
    *
    * @generated from rpc stoop.chat.v1.ChatService.TransferOwnership
    */

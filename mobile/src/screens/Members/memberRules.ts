@@ -106,15 +106,15 @@ export function roleBadge(member: Member): string {
 
 // A row read aloud, one stop per person: their name ("you" on the
 // reader's own), handle, that they are a bot, their role where it is
-// not plain member, and their presence once it is known. A bot has no
-// presence.
+// not plain member, and their presence once it is known. A bot's role
+// says what it is, so it is said once. A bot has no presence.
 export function memberRowLabel(member: Member, self: boolean, presence: Presence | undefined): string {
   const bot = isBot(member.kind);
   return [
     memberName(member),
     self ? "you" : "",
     `@${member.username}`,
-    bot ? "Bot" : "",
+    bot && member.role !== SpaceRole.BOT ? "Bot" : "",
     roleBadge(member),
     !bot && presence ? presenceLabel(presence.online, presence.dnd, presence.mobile) : "",
   ]

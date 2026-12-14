@@ -71,9 +71,10 @@ the provider is consulted at sign-in and never again.
 invite shows a stranger), `welcome` (Markdown a new member reads on
 arrival, not public), `members_can_invite`, `voice_enabled`, `icon_file_id`.
 
-**`space_members`** — `PRIMARY KEY (space_id, user_id)` plus `role`. A
-partial unique index enforces the model's most important invariant in the
-database rather than in code:
+**`space_members`** — `PRIMARY KEY (space_id, user_id)` plus `role`
+(`owner`, `admin`, `member` or `bot`, checked by constraint) and
+`user_kind`. A partial unique index enforces the model's most important
+invariant in the database rather than in code:
 
 ```sql
 CREATE UNIQUE INDEX space_members_one_owner_idx
@@ -82,6 +83,22 @@ CREATE UNIQUE INDEX space_members_one_owner_idx
 
 Exactly one owner per space, always — an ownership transfer that half-ran
 cannot leave a space with two owners or none.
+
+`user_kind` (00091) is a copy of the account's `users.kind`, there so the
+database can tie the `bot` role to bots without a trigger
+([permissions.md](permissions.md#the-bot-role)): a foreign key on the
+pair keeps the copy true, and a check reads it.
+
+```sql
+FOREIGN KEY (user_id, user_kind) REFERENCES users (id, kind) ON DELETE CASCADE
+CHECK ((role = 'bot') = (user_kind = 'bot'))   -- space_members_bot_role
+```
+
+So a bot's row always holds `bot` and a person's never does, whatever
+writes it, and a bot can be neither an owner nor an admin. `users` has
+`UNIQUE (id, kind)` for the key to point at. Every insert of a membership
+names the kind: chat's two insert queries read it from `users` in the
+statement, the one place chat reads that table to write.
 
 **`space_bans`** — `(space_id, user_id)`, with `banned_by` and a `reason`
 kept for the people who manage members. A ban is a kick that survives
@@ -617,11 +634,20 @@ query. Expand-only releases never touch the floor, so rolling back across
 several of them still works. The fix for a refused start is the newer
 binary, or the backup taken before it ran.
 
-One migration raises the floor to itself without dropping anything:
-00063, which adds private channels. An older binary would start against
-it and treat every private channel as public, so it has to be refused.
-Until the release that ships it is tagged, the floor names a migration no
-release has.
+Two migrations raise the floor to themselves without dropping anything.
+00063 adds private channels: an older binary would start against it and
+treat every private channel as public, so it has to be refused. 00091
+adds the `bot` space role: an older binary ranks a role it does not know
+below member and inserts memberships with no `user_kind`. Until the
+release that ships such a migration is tagged, the floor names a
+migration no release has.
+
+00091 also moves data: every bot's membership becomes `bot`, and a space
+a bot owned goes to the server's owner, or to the longest-standing
+active server admin on a server with no owner, who joins it as its owner
+when not already in it. With a bot-owned space and neither person, the
+migration stops with an error. A report activity item a bot held is
+deleted.
 
 The usual shape is 00069, which makes `messages.seq` `NOT NULL` one
 release after 00068 added it nullable: the floor goes to 68, the last

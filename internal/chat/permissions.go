@@ -22,11 +22,31 @@ const (
 	RoleMember Role = "member"
 	RoleAdmin  Role = "admin"
 	RoleOwner  Role = "owner"
+	// RoleBot is every bot's role and nobody else's: it holds what an
+	// admin holds and stands where a member stands.
+	RoleBot Role = "bot"
 )
 
-func (r Role) rank() int {
+// holding ranks a role by the actions it holds; Bot holds what an admin
+// does. Who may act on whom is standing's, never this.
+func (r Role) holding() int {
 	switch r {
 	case RoleMember:
+		return 1
+	case RoleAdmin, RoleBot:
+		return 2
+	case RoleOwner:
+		return 3
+	default:
+		return 0 // not a member
+	}
+}
+
+// standing ranks a role by who may act on its holder: a role is acted
+// on only from a higher standing, and a bot stands as a member.
+func (r Role) standing() int {
+	switch r {
+	case RoleMember, RoleBot:
 		return 1
 	case RoleAdmin:
 		return 2
@@ -37,7 +57,8 @@ func (r Role) rank() int {
 	}
 }
 
-func (r Role) atLeast(o Role) bool { return r.rank() >= o.rank() }
+// atLeast reports whether r holds everything o holds.
+func (r Role) atLeast(o Role) bool { return r.holding() >= o.holding() }
 
 // minRole is the fixed permission table: the least space role that holds
 // each space action. Two exceptions live in allowed(): members get
@@ -244,17 +265,23 @@ func (s *Service) isInstanceAdmin(ctx context.Context, userID string) bool {
 	return err == nil && user.InstanceAdmin
 }
 
-// grantableRole validates the role an invite may confer: member or admin,
-// never above the granting actor's own effective role.
+// grantableRole validates the role an actor may give a member: member or
+// admin, never above the actor's own effective role. A bot gives none.
 func grantableRole(a actor, requested Role) error {
 	switch requested {
 	case RoleMember, RoleAdmin:
 	case RoleOwner:
 		return connect.NewError(connect.CodeInvalidArgument,
 			errors.New("ownership can't be granted by invite; transfer it instead"))
+	case RoleBot:
+		return connect.NewError(connect.CodeInvalidArgument,
+			errors.New("the Bot role belongs to bots and can't be given"))
 	default:
 		return connect.NewError(connect.CodeInvalidArgument,
 			fmt.Errorf("unknown role %q", requested))
+	}
+	if a.role == RoleBot {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("a bot can't change anyone's role"))
 	}
 	if !a.role.atLeast(requested) {
 		return connect.NewError(connect.CodePermissionDenied,
@@ -263,10 +290,12 @@ func grantableRole(a actor, requested Role) error {
 	return nil
 }
 
-// capRole lowers granted to member unless the actor currently holds it.
+// capRole is the role a stale admin invite confers: admin while its
+// creator is still an admin or the owner, member otherwise. A bot's
+// invite joins people as a member.
 func capRole(a actor, granted Role) Role {
-	if a.role.atLeast(granted) {
-		return granted
+	if granted == RoleAdmin && a.role != RoleBot && a.role.atLeast(RoleAdmin) {
+		return RoleAdmin
 	}
 	return RoleMember
 }
@@ -279,6 +308,8 @@ func toProtoRole(r Role) chatv1.SpaceRole {
 		return chatv1.SpaceRole_SPACE_ROLE_ADMIN
 	case RoleMember:
 		return chatv1.SpaceRole_SPACE_ROLE_MEMBER
+	case RoleBot:
+		return chatv1.SpaceRole_SPACE_ROLE_BOT
 	default:
 		return chatv1.SpaceRole_SPACE_ROLE_UNSPECIFIED
 	}
@@ -293,20 +324,43 @@ func roleFromProto(r chatv1.SpaceRole) Role {
 		return RoleAdmin
 	case chatv1.SpaceRole_SPACE_ROLE_MEMBER, chatv1.SpaceRole_SPACE_ROLE_UNSPECIFIED:
 		return RoleMember
+	case chatv1.SpaceRole_SPACE_ROLE_BOT:
+		return RoleBot
 	default:
 		return Role(r.String())
 	}
 }
 
 // canActOn reports whether an actor may change or remove a member holding
-// targetRole: never the owner; the owner and instance admins may act on
-// anyone else; everyone else only on members strictly below them.
-func canActOn(a actor, targetRole Role) bool {
+// targetRole: never the owner; a bot only on members, never an admin,
+// another bot, or a member who is an instance admin and so holds admin
+// here (targetInstanceAdmin, read for a bot actor alone); the owner and
+// instance admins on anyone else; everyone else only on those who stand
+// strictly below them, where a bot stands as a member.
+func canActOn(acting actor, targetRole Role, targetInstanceAdmin bool) bool {
 	if targetRole == RoleOwner {
 		return false
 	}
-	if a.role == RoleOwner || a.instanceAdmin {
+	if acting.role == RoleBot {
+		return targetRole == RoleMember && !targetInstanceAdmin
+	}
+	if acting.role == RoleOwner || acting.instanceAdmin {
 		return true
 	}
-	return a.role.rank() > targetRole.rank()
+	return acting.role.standing() > targetRole.standing()
+}
+
+// mayActOn is canActOn for a member row. The directory is asked whether
+// the target is an instance admin only when the answer can matter: a bot
+// acting on a member row. A lookup that fails refuses.
+func (s *Service) mayActOn(ctx context.Context, acting actor, target dbgen.SpaceMember) (bool, error) {
+	targetInstanceAdmin := false
+	if acting.role == RoleBot && Role(target.Role) == RoleMember {
+		user, found, err := s.lookupUser(ctx, target.UserID)
+		if err != nil {
+			return false, fmt.Errorf("look up member: %w", err)
+		}
+		targetInstanceAdmin = !found || user.InstanceAdmin
+	}
+	return canActOn(acting, Role(target.Role), targetInstanceAdmin), nil
 }

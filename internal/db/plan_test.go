@@ -105,7 +105,8 @@ func TestInspectContractFromPreviousRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.Applied != 69 || plan.Floor != 68 || plan.FloorAfter != 70 || !plan.Contract() || plan.Refused() != nil {
+	// The floor after is the newest contract migration's, 00070 or later.
+	if plan.Applied != 69 || plan.Floor != 68 || plan.FloorAfter != db.Floor || db.Floor < 70 || !plan.Contract() || plan.Refused() != nil {
 		t.Errorf("database at 69: %+v", plan)
 	}
 	if len(plan.Pending) == 0 || plan.Pending[0].Version != 70 || plan.Pending[0].Name != "drop_swept_seq" {

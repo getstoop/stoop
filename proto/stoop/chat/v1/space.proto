@@ -13,6 +13,9 @@ enum SpaceRole {
   SPACE_ROLE_MEMBER = 1;
   SPACE_ROLE_ADMIN = 2;
   SPACE_ROLE_OWNER = 3;
+  // Every bot's role, and only a bot's: it holds what an admin holds and
+  // is acted on as a member is. Never set through SetMemberRole.
+  SPACE_ROLE_BOT = 4;
 }
 
 message Space {

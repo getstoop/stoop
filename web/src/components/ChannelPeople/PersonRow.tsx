@@ -44,7 +44,7 @@ export function PersonRow({
       <span className="member-name">{name}</span>
       {self && <span className="people-you">you</span>}
       <BotMark kind={member.kind} />
-      {member.role !== SpaceRole.MEMBER && (
+      {member.role !== SpaceRole.MEMBER && !bot && (
         <span className="badge">{roleLabel(member.role)}</span>
       )}
       {onRemove && !self && (
