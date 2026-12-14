@@ -55,6 +55,9 @@ func registerCreatePoll(server *mcp.Server, clients Clients) {
 
 func formatPollPosted(message *chatv1.Message) string {
 	poll := message.GetEvent().GetPoll()
+	if poll == nil {
+		return lines("Poll posted.", field("Id", message.GetId()), "The server sent no details: read the channel to see it.")
+	}
 	out := []string{
 		"Poll posted.",
 		field("Id", message.GetId()),

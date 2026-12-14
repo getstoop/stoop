@@ -147,8 +147,10 @@ delete finds the message gone and sends nothing.
   time, and an event with no place or more than one of `address`,
   `link` and `voice_channel_id`. Polls are text options only; time polls
   are not offered. Each description says what it posts and, for the
-  last two, whom it alerts later: a reminder alerts the people it
-  mentions when posted, an event everyone going when it starts.
+  last two, whom it alerts later: a reminder, when posted, alerts the people it
+  mentions in a channel and everyone in a direct message; an event
+  alerts everyone going when it starts. The event's place is sent
+  trimmed, as it is checked.
 - **A reminder takes wall-clock time, an event an instant.** That is
   the API's own split. `CreateReminderRequest` never takes an instant:
   the server reads `local_time` (`2026-12-02T09:00`, seconds optional)
@@ -156,9 +158,12 @@ delete finds the message gone and sends nothing.
   answers with the instant the server worked out. The descriptions tell
   the model to use the asker's zone, and to ask for it rather than
   assume UTC. `CreateEventRequest` takes timestamps, so `starts_at` and
-  `ends_at` are RFC 3339 with an offset (`2026-12-19T14:00:00-05:00`);
-  one without an offset is refused, since which zone it meant can't be
-  known. Whether the times are ahead, an end after its start, and every
+  `ends_at` are RFC 3339 with an offset (`2026-12-19T14:00:00-05:00`;
+  a lower-case `t` or `z` is read too); one without an offset is
+  refused, since which zone it meant can't be known. The descriptions
+  ask for the offset the asker's zone has on the event's own date, which
+  differs from today's across a clock change, and to ask for the zone
+  when it is not known. Whether the times are ahead, an end after its start, and every
   length are the server's to judge.
 - **`delete_message`** is below.
 - **`add_reaction`** is below.

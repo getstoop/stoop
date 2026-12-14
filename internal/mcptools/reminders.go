@@ -26,9 +26,9 @@ func registerCreateReminder(server *mcp.Server, clients Clients) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "create_reminder",
 		Description: "Sets a reminder as the token's account: at the given time the server posts the text in the channel " +
-			"or direct message (never in a thread) as a reminder from the account, everyone there sees it, and the people it mentions are " +
-			"alerted then. Until then only the account knows of it, and these tools cannot list or cancel it, so set " +
-			"one only when asked. Each call sets another reminder.",
+			"or direct message (never in a thread) as a reminder from the account. Everyone there sees it; in a channel " +
+			"it alerts the people it mentions, in a direct message everyone in it. Until then only the account knows " +
+			"of it, and these tools cannot list or cancel it, so set one only when asked. Each call sets another reminder.",
 		Annotations: writes("Set a reminder", false),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input createReminderInput) (*mcp.CallToolResult, any, error) {
 		if input.ChannelID == "" {

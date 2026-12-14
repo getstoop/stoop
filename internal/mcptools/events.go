@@ -16,10 +16,10 @@ type createEventInput struct {
 	ChannelID      string `json:"channel_id" jsonschema:"A text channel's id from list_channels. Not a direct message or a voice channel."`
 	Title          string `json:"title" jsonschema:"The event's title, 1 to 80 characters on one line."`
 	Details        string `json:"details,omitempty" jsonschema:"Optional: more about it, up to 500 characters; line breaks are kept."`
-	StartsAt       string `json:"starts_at" jsonschema:"When it starts, as RFC 3339 with an offset: 2026-12-19T14:00:00-05:00. Use the offset of the person asking. After now and at most a year ahead; rounded down to the minute."`
-	EndsAt         string `json:"ends_at,omitempty" jsonschema:"Optional: when it ends, in the same form as starts_at. After the start and at most 7 days after it; without one it is treated as an hour long."`
+	StartsAt       string `json:"starts_at" jsonschema:"When it starts, as RFC 3339 with an offset: 2026-12-19T14:00:00-05:00. Use the offset the asker's time zone has on that date (it can differ from today's across a clock change), and ask them for their zone if you do not know it. After now and at most a year ahead; rounded down to the minute."`
+	EndsAt         string `json:"ends_at,omitempty" jsonschema:"Optional: when it ends, in the same form as starts_at, with the offset for its own date. After the start and at most 7 days after it; without one it is treated as an hour long."`
 	Address        string `json:"address,omitempty" jsonschema:"Where it happens in person, up to 120 characters on one line. Give exactly one of address, link and voice_channel_id."`
-	Link           string `json:"link,omitempty" jsonschema:"Where it happens online: a web address starting http:// or https://. Give exactly one of address, link and voice_channel_id."`
+	Link           string `json:"link,omitempty" jsonschema:"Where it happens online: a web address starting http:// or https://, up to 500 characters. Give exactly one of address, link and voice_channel_id."`
 	VoiceChannelID string `json:"voice_channel_id,omitempty" jsonschema:"Where it happens in Stoop: a voice channel's id from list_channels, in the same space. Give exactly one of address, link and voice_channel_id."`
 }
 
@@ -38,7 +38,7 @@ func registerCreateEvent(server *mcp.Server, clients Clients) {
 		if strings.TrimSpace(input.Title) == "" {
 			return toolError("title is empty: write the event's title."), nil, nil
 		}
-		startsAt, err := time.Parse(time.RFC3339, input.StartsAt)
+		startsAt, err := parseInstant(input.StartsAt)
 		if err != nil {
 			return toolError("starts_at must be RFC 3339 with an offset, such as 2026-12-19T14:00:00-05:00."), nil, nil
 		}
@@ -49,7 +49,7 @@ func registerCreateEvent(server *mcp.Server, clients Clients) {
 			StartsAt:  timestamppb.New(startsAt),
 		}
 		if input.EndsAt != "" {
-			endsAt, endErr := time.Parse(time.RFC3339, input.EndsAt)
+			endsAt, endErr := parseInstant(input.EndsAt)
 			if endErr != nil {
 				return toolError("ends_at must be RFC 3339 with an offset, such as 2026-12-19T16:00:00-05:00, or left out."), nil, nil
 			}
@@ -68,18 +68,24 @@ func registerCreateEvent(server *mcp.Server, clients Clients) {
 	})
 }
 
+// parseInstant reads an RFC 3339 instant, which may write T and Z in
+// lower case. Upper-casing is safe: a valid instant holds no other letter.
+func parseInstant(value string) (time.Time, error) {
+	return time.Parse(time.RFC3339, strings.ToUpper(value))
+}
+
 // requestedPlace is the one place the input names, or false when it
 // names none or more than one.
 func requestedPlace(input createEventInput) (*chatv1.EventPlace, bool) {
 	var places []*chatv1.EventPlace
-	if strings.TrimSpace(input.Address) != "" {
-		places = append(places, &chatv1.EventPlace{Kind: &chatv1.EventPlace_Address{Address: input.Address}})
+	if address := strings.TrimSpace(input.Address); address != "" {
+		places = append(places, &chatv1.EventPlace{Kind: &chatv1.EventPlace_Address{Address: address}})
 	}
-	if strings.TrimSpace(input.Link) != "" {
-		places = append(places, &chatv1.EventPlace{Kind: &chatv1.EventPlace_Link{Link: input.Link}})
+	if link := strings.TrimSpace(input.Link); link != "" {
+		places = append(places, &chatv1.EventPlace{Kind: &chatv1.EventPlace_Link{Link: link}})
 	}
-	if strings.TrimSpace(input.VoiceChannelID) != "" {
-		places = append(places, &chatv1.EventPlace{Kind: &chatv1.EventPlace_VoiceChannelId{VoiceChannelId: input.VoiceChannelID}})
+	if voice := strings.TrimSpace(input.VoiceChannelID); voice != "" {
+		places = append(places, &chatv1.EventPlace{Kind: &chatv1.EventPlace_VoiceChannelId{VoiceChannelId: voice}})
 	}
 	if len(places) != 1 {
 		return nil, false

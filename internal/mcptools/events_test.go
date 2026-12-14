@@ -175,3 +175,50 @@ func TestCreateEventServerRefusals(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateEventLowerCaseInstant(t *testing.T) {
+	fake := newEventChat()
+	tools := startHarness(t, fakes{Chat: fake}, Options{Write: true})
+	got := tools.call(t, "create_event", map[string]any{
+		"channel_id": "c1", "title": "Game night", "address": "The hall",
+		"starts_at": "2026-12-19t20:00:00z", "ends_at": "2026-12-19t22:00:00-05:00",
+	})
+	if got.IsError {
+		t.Fatalf("got error %q", got.Text)
+	}
+	sent := fake.sent.only(t)
+	if want := stamp(2026, 12, 19, 20, 0); !proto.Equal(sent.GetStartsAt(), want) {
+		t.Errorf("starts_at %v, want %v", sent.GetStartsAt(), want)
+	}
+	if want := stamp(2026, 12, 20, 3, 0); !proto.Equal(sent.GetEndsAt(), want) {
+		t.Errorf("ends_at %v, want %v", sent.GetEndsAt(), want)
+	}
+}
+
+func TestCreateEventTrimsPlace(t *testing.T) {
+	cases := []struct {
+		args  map[string]any
+		place *chatv1.EventPlace
+	}{
+		{map[string]any{"address": "  The hall \n"},
+			&chatv1.EventPlace{Kind: &chatv1.EventPlace_Address{Address: "The hall"}}},
+		{map[string]any{"link": " https://example.net/meet "},
+			&chatv1.EventPlace{Kind: &chatv1.EventPlace_Link{Link: "https://example.net/meet"}}},
+		{map[string]any{"voice_channel_id": " v1 ", "address": " "},
+			&chatv1.EventPlace{Kind: &chatv1.EventPlace_VoiceChannelId{VoiceChannelId: "v1"}}},
+	}
+	for _, tc := range cases {
+		fake := newEventChat()
+		tools := startHarness(t, fakes{Chat: fake}, Options{Write: true})
+		args := map[string]any{"channel_id": "c1", "title": "Game night", "starts_at": "2026-12-19T20:00:00Z"}
+		for key, value := range tc.args {
+			args[key] = value
+		}
+		if got := tools.call(t, "create_event", args); got.IsError {
+			t.Fatalf("%v: got error %q", tc.args, got.Text)
+		}
+		if sent := fake.sent.only(t); !proto.Equal(sent.GetPlace(), tc.place) {
+			t.Errorf("%v: place %v, want %v", tc.args, sent.GetPlace(), tc.place)
+		}
+	}
+}

@@ -128,3 +128,18 @@ func TestCreatePollServerRefusals(t *testing.T) {
 		}
 	}
 }
+
+type emptyPollChat struct {
+	chatv1connect.UnimplementedChatServiceHandler
+}
+
+func (emptyPollChat) CreatePoll(context.Context, *connect.Request[chatv1.CreatePollRequest]) (*connect.Response[chatv1.CreatePollResponse], error) {
+	return connect.NewResponse(&chatv1.CreatePollResponse{}), nil
+}
+
+func TestCreatePollWithoutMessageBack(t *testing.T) {
+	tools := startHarness(t, fakes{Chat: emptyPollChat{}}, Options{Write: true})
+	wantText(t, tools.call(t, "create_poll", map[string]any{"channel_id": "c1", "question": "Q?", "options": []string{"A", "B"}}),
+		`Poll posted.
+The server sent no details: read the channel to see it.`)
+}
