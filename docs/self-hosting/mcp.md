@@ -89,7 +89,7 @@ messages.
 | `STOOP_URL` | Required. Your server's address, e.g. `https://chat.example.net`. |
 | `STOOP_TOKEN` | Required. The token you made (`stp_pat_…` or `stp_bot_…`). |
 | `STOOP_MCP_WRITE` | Optional, off by default. Set it to `true` to add the tools that post, react, open conversations, and edit and delete your own messages. |
-| `STOOP_MCP_UPLOAD_DIR` | Optional, off by default. The full path of a folder your assistant may send files from; it needs the write switch too. Make an empty folder for this and put in it only what you mean to share, never your home or documents folder: anything in it can be posted. The program refuses the file system root and your home folder. Not for Windows yet. |
+| `STOOP_MCP_UPLOAD_DIR` | Optional, off by default. The full path of a folder your assistant may send files from; it needs the write switch too. Make an empty folder for this and put in it only what you mean to share, never your home or documents folder: anything in it can be posted. The program refuses the file system root, your home folder and any folder above it, and asks you to set `HOME` if it can't find your home folder. Not for Windows yet. |
 
 Most MCP clients are set up with a JSON file that names the program to
 start and the environment to give it. The outer key and the file's

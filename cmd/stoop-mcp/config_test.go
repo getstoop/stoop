@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
+	"os/user"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,46 +35,107 @@ func TestLoadConfigWriteOffByDefault(t *testing.T) {
 	}
 }
 
-func TestLoadConfigUploadDir(t *testing.T) {
-	base := map[string]string{"STOOP_URL": "https://chat.example.net", "STOOP_TOKEN": "stp_pat_secret"}
-	with := func(dir string) map[string]string {
-		env := map[string]string{"STOOP_MCP_UPLOAD_DIR": dir}
-		for key, value := range base {
-			env[key] = value
+// withUser makes currentUser answer home, or fail when home is "".
+func withUser(t *testing.T, home string) {
+	t.Helper()
+	saved := currentUser
+	t.Cleanup(func() { currentUser = saved })
+	currentUser = func() (*user.User, error) {
+		if home == "" {
+			return nil, errors.New("no account record")
 		}
-		return env
+		return &user.User{HomeDir: home}, nil
 	}
+}
 
-	if cfg, err := loadConfig(envOf(base)); err != nil || cfg.uploadDir != "" {
+// uploadEnv is a valid environment with the upload folder and HOME set.
+func uploadEnv(dir, home string) func(string) string {
+	return envOf(map[string]string{
+		"STOOP_URL": "https://chat.example.net", "STOOP_TOKEN": "stp_pat_secret",
+		"STOOP_MCP_UPLOAD_DIR": dir, "HOME": home,
+	})
+}
+
+// homeLayout makes <temp>/Users/casey with a folder for uploads in it.
+func homeLayout(t *testing.T) (users, home, uploads string) {
+	t.Helper()
+	users = filepath.Join(t.TempDir(), "Users")
+	home = filepath.Join(users, "casey")
+	uploads = filepath.Join(home, "stoop-uploads")
+	if err := os.MkdirAll(uploads, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return users, home, uploads
+}
+
+func TestLoadConfigUploadDir(t *testing.T) {
+	withUser(t, "")
+	if cfg, err := loadConfig(envOf(map[string]string{"STOOP_URL": "https://chat.example.net", "STOOP_TOKEN": "stp_pat_secret"})); err != nil || cfg.uploadDir != "" {
 		t.Errorf("unset: got %+v, %v", cfg, err)
 	}
 
-	folder := t.TempDir()
-	if cfg, err := loadConfig(envOf(with(folder + "/"))); err != nil || cfg.uploadDir != folder {
+	users, home, uploads := homeLayout(t)
+	if cfg, err := loadConfig(uploadEnv(uploads+"/", home)); err != nil || cfg.uploadDir != uploads {
 		t.Errorf("valid: got %+v, %v", cfg, err)
 	}
 
-	aFile := filepath.Join(folder, "notes.txt")
+	aFile := filepath.Join(uploads, "notes.txt")
 	if err := os.WriteFile(aFile, []byte("hi"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	home := t.TempDir()
-	t.Setenv("HOME", home)
+	link := filepath.Join(t.TempDir(), "home-link")
+	if err := os.Symlink(home, link); err != nil {
+		t.Fatal(err)
+	}
 	refusals := map[string]string{
 		"relative":     "uploads",
-		"missing":      filepath.Join(folder, "missing"),
+		"missing":      filepath.Join(uploads, "missing"),
 		"a file":       aFile,
 		"root":         string(filepath.Separator),
 		"home":         home,
-		"home, dotted": filepath.Join(home, "sub", ".."),
+		"home, dotted": filepath.Join(home, "stoop-uploads", ".."),
+		"home by link": link,
+		"above home":   users,
 	}
 	for name, dir := range refusals {
-		_, err := loadConfig(envOf(with(dir)))
+		_, err := loadConfig(uploadEnv(dir, home))
 		if err == nil || !strings.HasPrefix(err.Error(), "STOOP_MCP_UPLOAD_DIR must ") {
 			t.Errorf("%s: got %v", name, err)
-		} else if strings.Contains(err.Error(), folder) {
+		} else if strings.Contains(err.Error(), home) {
 			t.Errorf("%s: the error repeats the path: %v", name, err)
 		}
+	}
+}
+
+func TestLoadConfigUploadDirHomeInOtherCase(t *testing.T) {
+	withUser(t, "")
+	_, home, _ := homeLayout(t)
+	variant := filepath.Join(filepath.Dir(home), "CASEY")
+	if _, err := os.Stat(variant); err != nil {
+		t.Skip("the file system is case-sensitive")
+	}
+	if _, err := loadConfig(uploadEnv(variant, home)); err == nil || !strings.HasPrefix(err.Error(), "STOOP_MCP_UPLOAD_DIR must not be") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestLoadConfigUploadDirWithoutHome(t *testing.T) {
+	_, home, uploads := homeLayout(t)
+
+	// HOME unset: the account record's home is checked instead.
+	withUser(t, home)
+	if _, err := loadConfig(uploadEnv(home, "")); err == nil || !strings.HasPrefix(err.Error(), "STOOP_MCP_UPLOAD_DIR must not be") {
+		t.Errorf("home from the account record: got %v", err)
+	}
+	if _, err := loadConfig(uploadEnv(uploads, "")); err != nil {
+		t.Errorf("a folder in it: got %v", err)
+	}
+
+	// No home folder at all: refused, since it can't be checked.
+	withUser(t, "")
+	_, err := loadConfig(uploadEnv(uploads, ""))
+	if want := "STOOP_MCP_UPLOAD_DIR can't be checked against your home folder because none is known; set HOME"; err == nil || err.Error() != want {
+		t.Errorf("no home: got %v, want %q", err, want)
 	}
 }
 

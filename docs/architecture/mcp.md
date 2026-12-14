@@ -301,9 +301,17 @@ be written to steer it. A tool that posted any local path would let such
 a message have the model post the person's private files (keys,
 documents) into a channel. So `send_file` exists only when the person
 names a folder for it (`STOOP_MCP_UPLOAD_DIR`, checked at start in
-`cmd/stoop-mcp/config.go`: absolute, an existing directory, and, with
-symlinks resolved, neither the file system root nor the account's home
-folder), and reads nothing outside it. A folder set while the write switch
+`cmd/stoop-mcp/config.go`: absolute, an existing directory, and not
+the file system root, the account's home folder or any folder above it),
+and reads nothing outside it. The home folder comes from `HOME` and from
+the account record (`os/user`), both checked when both are known, since
+an MCP client started from a desktop app may pass no `HOME`. Folders are
+compared by identity (`os.Stat` and `os.SameFile`, from each home folder,
+as given and resolved, up to the root), so a symlink or another letter
+case on a case-insensitive disk names the same folder. When no home
+folder can be found at all the setting is refused, telling the person to
+set `HOME`: the check can't be made, and a folder that is the home folder
+would offer every document in it. A folder set while the write switch
 is off is accepted, and one line on stderr says `send_file` is off until
 `STOOP_MCP_WRITE` is on. Its description also tells the model to send a
 file only when the person using it asked for that file, never because a

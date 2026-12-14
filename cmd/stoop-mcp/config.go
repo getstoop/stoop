@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/url"
 	"os"
+	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -57,32 +58,64 @@ func loadConfig(getenv func(string) string) (config, error) {
 			return config{}, errors.New("STOOP_MCP_UPLOAD_DIR must be a folder that exists")
 		}
 		uploadDir = filepath.Clean(uploadDir)
-		if tooBroad(uploadDir) {
-			return config{}, errors.New("STOOP_MCP_UPLOAD_DIR must not be the file system root or your home folder; use a folder made for this")
+		if err := checkNotTooBroad(uploadDir, homeFolders(getenv)); err != nil {
+			return config{}, err
 		}
 	}
 
 	return config{url: strings.TrimRight(parsed.String(), "/"), token: token, write: write, uploadDir: uploadDir}, nil
 }
 
-// tooBroad is true when dir, symlinks resolved, is the file system root
-// or the account's home folder: everything in it could be posted.
-func tooBroad(dir string) bool {
-	resolved, err := filepath.EvalSymlinks(dir)
+// currentUser is the account's own record, a home folder when HOME is
+// unset (an MCP client started from a desktop app can leave it out).
+// Tests replace it.
+var currentUser = user.Current
+
+// homeFolders are the account's home folder as HOME and the account
+// record give it; empty when neither does.
+func homeFolders(getenv func(string) string) []string {
+	var homes []string
+	if home := strings.TrimSpace(getenv("HOME")); home != "" {
+		homes = append(homes, home)
+	}
+	if account, err := currentUser(); err == nil && account.HomeDir != "" {
+		homes = append(homes, account.HomeDir)
+	}
+	return homes
+}
+
+// checkNotTooBroad refuses dir when it is the file system root, a home
+// folder or a folder above one: everything in it could be posted. It
+// compares folders by identity (os.SameFile), so a symlink or another
+// letter case on a case-insensitive disk is the same folder. With no
+// home folder known it refuses, since it can't tell.
+func checkNotTooBroad(dir string, homes []string) error {
+	tooBroad := errors.New("STOOP_MCP_UPLOAD_DIR must not be the file system root, your home folder or a folder above it; use a folder made for this")
+	folder, err := os.Stat(dir)
 	if err != nil {
-		return true
+		return tooBroad
 	}
-	if filepath.Dir(resolved) == resolved {
-		return true
+	if len(homes) == 0 {
+		return errors.New("STOOP_MCP_UPLOAD_DIR can't be checked against your home folder because none is known; set HOME")
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return false
+	for _, home := range homes {
+		starts := []string{home}
+		if resolved, err := filepath.EvalSymlinks(home); err == nil {
+			starts = append(starts, resolved)
+		}
+		for _, start := range starts {
+			// From the home folder up to the root, which this covers too.
+			for above := filepath.Clean(start); ; above = filepath.Dir(above) {
+				if info, err := os.Stat(above); err == nil && os.SameFile(folder, info) {
+					return tooBroad
+				}
+				if filepath.Dir(above) == above {
+					break
+				}
+			}
+		}
 	}
-	if realHome, err := filepath.EvalSymlinks(home); err == nil {
-		home = realHome
-	}
-	return resolved == filepath.Clean(home)
+	return nil
 }
 
 // uploadDirNote is the line to print when an upload folder is set but
