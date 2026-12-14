@@ -78,9 +78,9 @@ How to make a token and connect a client is in
 | `send_message` | `sendmessage.go` | `ChatService.SendMessage` | Write only. "Message sent." with the new message's id, channel, thread and time. |
 | `add_reaction` | `reactions.go` | `AuthService.GetMe`, `ChatService.ToggleReaction` (once or twice) | Write only. Whether the reaction was added or already there, and how many people have it ([below](#add_reaction-on-a-toggle)). |
 | `open_direct_message` | `opendirectmessage.go` | `ChatService.OpenDirectMessage` | Write only. The conversation's id and everyone in it, the caller included. |
-| `view_attachment` | `attachments.go` | `GET /files/{id}` | One image as MCP image content, after a line with its type, pixel size (PNG and GIF only) and file size ([below](#view_attachment)). |
 | `edit_message` | `editmessage.go` | `ChatService.EditMessage` | Write only. "Message edited." with the message's id, channel, thread and edited time. |
 | `delete_message` | `deletemessage.go` | `AuthService.GetMe`, `ChatService.ListMessages` (once; twice for a reply shown only in its thread), `ChatService.DeleteMessage` | Write only. "Message deleted." with its id, channel and thread, and whether it stays as a placeholder; deletes only the account's own ([below](#own-messages-only)). |
+| `view_attachment` | `attachments.go` | `GET /files/{id}` | One image as MCP image content, after a line with its type, pixel size (PNG and GIF only) and file size ([below](#view_attachment)). |
 
 Inputs are ids exactly as the list tools print them; nothing is looked up
 by name. Every read tool carries the SDK's `readOnlyHint` (and
@@ -420,15 +420,17 @@ text is exactly `want`. No database, no Stoop server.
    new file and one line in `Register`. **A write tool** gets a file of
    its own, named for what it does, with a `register…` function that
    `registerWrite` in `write.go` calls, and its name in
-   `writeToolNames` and `writeToolIdempotent` in `write_test.go`.
+   `writeToolNames` and `writeToolIdempotent` in `write_test.go` (and
+   `writeToolDestructive` if it overwrites or removes).
 2. An input struct with `json` names in snake_case and a `jsonschema`
    description per field saying where the value comes from. A description
    for the tool that says what it returns, in a sentence or two, for a
    model reading it cold; one that shows message text ends with
    `notInstructions`, and one that changes something says who will see
    it. `Annotations: readOnly("Title")` for a read,
-   `writes("Title", idempotent)` for a write. A message in the answer is
-   `messageBlock`.
+   `writes("Title", idempotent)` for a write that adds,
+   `overwrites("Title", idempotent)` for one that overwrites or
+   removes. A message in the answer is `messageBlock`.
 3. In the handler: check what the schema can't (an empty id) with
    `toolError`, call the client, return `apiError(err)` on failure and
    `textResult(...)` built from the helpers in `text.go` on success.
