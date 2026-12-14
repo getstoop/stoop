@@ -108,8 +108,15 @@ stopped and when it was deactivated. Token names, who minted each and
 when it was last used stay in `ListBots`. Integrations asks chat through
 `SpaceAccess.HeldSpaceActions` whether the caller holds
 `members.manage` in the space, which the role table gives to admins and
-the owner and an instance admin holds everywhere; the caller's
-credential must cover `space.read` there too.
+the owner; the caller's credential must cover `space.read` there too.
+
+A server admin sees every space the bot is in only when their
+credential carries `instance.integrations.manage`, as `ListBots` asks;
+otherwise their server role is set aside for the question and they are
+judged by their role in each space, like anyone else. Webhooks follow
+`ListWebhooks`: anyone but such a server admin sees only those into
+channels they can read, never one into a private channel they are not
+in.
 
 Nobody else in a space sees a bot's permissions. A space the caller
 does not oversee is left out, and a caller who oversees none of the
@@ -437,7 +444,7 @@ switch is on, and the settings page says so.
 | --- | --- | --- |
 | Instance admin | everything, from Space settings → Integrations and Server admin → Integrations | everything but a token or secret after the moment it's shown |
 | Space owner or admin | removing a bot from the space (a kick or a ban), never its role | the member's view, and on a bot's profile what it may do in the space (`GetBotAccess`) |
-| Member | nothing | the space's hooks: name, channel, grant, fingerprint, and an outgoing hook's host only. Not a hook that names a private channel they are not in |
+| Member | nothing | the space's hooks: name, channel, grant, fingerprint, who created it, and an outgoing hook's host only. Not a hook that names a private channel they are not in |
 
 Secrets appear once: `CreateIncoming`, `CreateOutgoing`, `RotateSecret`
 and `CreateBotToken` are the only responses that carry one. Every read

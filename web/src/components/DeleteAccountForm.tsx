@@ -28,15 +28,21 @@ export function DeleteAccountForm({
   // A server admin's bots stop for good with the account: listed first.
   const { data: me } = useMe();
   const { data: permissions } = useMyPermissions();
-  const { data: bots } = useBots(
-    open && !!permissions?.includes(Permission.INSTANCE_INTEGRATIONS_MANAGE),
+  const managesBots = !!permissions?.includes(
+    Permission.INSTANCE_INTEGRATIONS_MANAGE,
   );
+  const { data: bots, isPending: botsPending } = useBots(open && managesBots);
+  // A server admin can't delete before the list is in (or has failed),
+  // so the warning can't be skipped by a fast click.
+  const waitingForBots =
+    permissions === undefined || (managesBots && botsPending);
   const mine = (bots ?? []).filter(
     (b) => me && b.creator?.id === me.id && !b.deactivatedAt,
   );
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (waitingForBots) return;
     setBusy(true);
     form.begin();
     try {
@@ -113,7 +119,7 @@ export function DeleteAccountForm({
             <button
               type="submit"
               className="primary danger"
-              disabled={busy || blocked}
+              disabled={busy || blocked || waitingForBots}
             >
               {busy ? "Deleting…" : "Delete my account"}
             </button>

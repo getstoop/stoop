@@ -192,6 +192,8 @@ export function NewBot({ onClose }: { onClose: () => void }) {
       key="where"
       title="New bot"
       onClose={onClose}
+      // Closing mid-create would lose a token minted for good.
+      dismissable={!busy}
       footer={
         <>
           <button
@@ -231,6 +233,9 @@ export function NewBot({ onClose }: { onClose: () => void }) {
           keys={keys}
           onKeys={setKeys}
           errors={whereForm.errors}
+          // Once the bot is in a space, a retry finishes there: another
+          // space would leave it in this one without a token.
+          spaceLocked={!!made?.inSpace}
         />
         {whereForm.formError && (
           <p className="error" role="alert">

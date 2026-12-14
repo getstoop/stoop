@@ -112,7 +112,7 @@ var procedures = map[string]authctx.Rule{
 	integrationsv1connect.IntegrationServiceListDeliveriesProcedure:     needs(authctx.InstanceIntegrationsManage),
 	integrationsv1connect.IntegrationServiceRedeliverDeliveryProcedure:  needs(authctx.InstanceIntegrationsManage),
 	integrationsv1connect.IntegrationServiceListBotsProcedure:           needs(authctx.InstanceIntegrationsManage),
-	integrationsv1connect.IntegrationServiceCreateBotProcedure:          needs(authctx.InstanceIntegrationsManage),
+	integrationsv1connect.IntegrationServiceCreateBotProcedure:          confirmed(authctx.InstanceIntegrationsManage),
 	integrationsv1connect.IntegrationServiceUpdateBotProcedure:          needs(authctx.InstanceIntegrationsManage),
 	integrationsv1connect.IntegrationServiceAddBotToSpaceProcedure:      needs(authctx.InstanceIntegrationsManage),
 	integrationsv1connect.IntegrationServiceRemoveBotFromSpaceProcedure: needs(authctx.InstanceIntegrationsManage),

@@ -152,12 +152,16 @@ Webhooks and bots ([integrations.md](integrations.md)):
 `RedeliverDelivery`, `ListBots`, `CreateBot`, `UpdateBot`, `AddBotToSpace`,
 `RemoveBotFromSpace`, `DeactivateBot`,
 `CreateBotToken`, `RevokeBotToken` — all behind
-`instance.integrations.manage`, except `ListWebhooks` per space, which
+`instance.integrations.manage` (`CreateBot`, `CreateBotToken` and the
+calls that hand out a hook's URL or secret also need a recent sign-in,
+[identity.md](identity.md#confirm-its-you)), except `ListWebhooks` per space, which
 any member may call and which never carries a token, a secret or more of
 a receiver's URL than its host, and `GetBotAccess`, which needs
 `space.read` and answers a bot's combined token permissions and webhook
 channels only for the spaces where the caller is an admin or the owner
-(every space for a server admin); anyone else gets the empty answer an
+(every space for a server admin whose credential carries
+`instance.integrations.manage`), and only webhooks into channels the
+caller can read; anyone else gets the empty answer an
 account that is not a bot gets, and bots and webhooks are refused
 ([integrations.md](integrations.md#what-a-bot-may-do-on-its-profile)).
 

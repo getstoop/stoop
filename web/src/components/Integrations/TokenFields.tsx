@@ -18,6 +18,7 @@ export function TokenFields({
   onKeys,
   errors,
   autoFocusName,
+  spaceLocked,
 }: {
   spaces: { id: string; name: string }[];
   spaceId: string;
@@ -31,6 +32,8 @@ export function TokenFields({
   onKeys: (keys: string[]) => void;
   errors: { spaceId?: string | null; name?: string | null };
   autoFocusName?: boolean;
+  // The space is settled: the bot was already put in it.
+  spaceLocked?: boolean;
 }) {
   const spaceName = spaces.find((s) => s.id === spaceId)?.name ?? "this space";
   return (
@@ -40,6 +43,7 @@ export function TokenFields({
           name="bot-token-space"
           value={spaceId}
           onChange={(e) => onSpace(e.target.value)}
+          disabled={spaceLocked}
           required
         >
           {spaces.map((s) => (

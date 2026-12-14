@@ -184,7 +184,16 @@ func TestE2EBotAccessStatesAndEmptySpaces(t *testing.T) {
 	retired := site.bot(site.casey, "retired")
 	site.addBot(site.casey, retired, site.yard)
 	site.botToken(site.casey, retired, site.yard, "space.read")
+	site.hook(site.casey, retired, site.yardGeneral, "Old alerts")
 	site.rpc(site.casey, integrationService+"DeactivateBot", map[string]any{"id": retired}).expect(t, "ok")
+	// A webhook turned off is not something the bot posts through.
+	quiet := site.bot(site.casey, "quiet")
+	site.addBot(site.casey, quiet, site.yard)
+	quietHook, _ := site.hook(site.casey, quiet, site.yardGeneral, "Paused")
+	site.rpc(site.casey, integrationService+"UpdateIncoming", map[string]any{"id": quietHook, "enabled": false}).expect(t, "ok")
+	if entry := spaceAccess(site.access(site.olive, quiet).expect(t, "ok"), site.yard); entry == nil || entry["webhooks"] != nil {
+		t.Errorf("a webhook that is off is listed: %v", entry)
+	}
 
 	// No token: the space is there, with nothing it may do.
 	got := site.access(site.olive, idle).expect(t, "ok")
@@ -205,7 +214,7 @@ func TestE2EBotAccessStatesAndEmptySpaces(t *testing.T) {
 	if got.str("access.deactivatedAt") == "" {
 		t.Errorf("want the deactivation, got %s", got.raw)
 	}
-	if entry := spaceAccess(got, site.yard); entry == nil || entry["permissions"] != nil {
+	if entry := spaceAccess(got, site.yard); entry == nil || entry["permissions"] != nil || entry["webhooks"] != nil {
 		t.Errorf("a deactivated bot may still do something: %v", entry)
 	}
 
@@ -237,4 +246,75 @@ func TestE2EBotAccessCallers(t *testing.T) {
 		t.Errorf("a personal token that reads spaces sees nothing: %s", got.raw)
 	}
 	site.access(site.pat(site.olive, "messages.read"), bot).expect(t, "permission_denied")
+}
+
+// A webhook into a private channel is shown only to those who can read
+// the channel, as the space's webhook list shows it: a space admin who is
+// not in it does not learn of it.
+func TestE2EBotAccessHidesPrivateChannelsTheCallerIsNotIn(t *testing.T) {
+	site := newAccessSite(t)
+	secret := site.rpc(site.olive, "stoop.chat.v1.ChatService/CreateChannel", map[string]any{
+		"spaceId": site.yard, "name": "secret", "kind": "CHANNEL_KIND_TEXT", "private": true,
+	}).expect(t, "ok").str("channel.id")
+	site.rpc(site.olive, "stoop.chat.v1.ChatService/AddChannelMembers", map[string]any{
+		"channelId": secret, "userIds": []string{site.userID(site.casey)},
+	}).expect(t, "ok")
+	bot := site.bot(site.casey, "deploy")
+	site.addBot(site.casey, bot, site.yard)
+	site.hook(site.casey, bot, secret, "Hidden")
+	hookIn := func(caller string) bool {
+		t.Helper()
+		entry := spaceAccess(site.access(caller, bot).expect(t, "ok"), site.yard)
+		if entry == nil {
+			t.Fatal("the space is missing")
+		}
+		hooks, _ := entry["webhooks"].([]any)
+		return len(hooks) == 1 && hooks[0].(map[string]any)["channelId"] == secret
+	}
+
+	if hookIn(site.adam) {
+		t.Error("a space admin outside the private channel sees its webhook")
+	}
+	if site.rpc(site.adam, integrationService+"ListWebhooks", map[string]any{"spaceId": site.yard}).expect(t, "ok").list("incoming") != nil {
+		t.Error("the space's webhook list shows it to them too")
+	}
+	if !hookIn(site.olive) {
+		t.Error("the owner, in the channel, does not see its webhook")
+	}
+	if !hookIn(site.sam) {
+		t.Error("a server admin does not see its webhook")
+	}
+	site.rpc(site.olive, "stoop.chat.v1.ChatService/AddChannelMembers", map[string]any{
+		"channelId": secret, "userIds": []string{site.userID(site.adam)},
+	}).expect(t, "ok")
+	if !hookIn(site.adam) {
+		t.Error("a space admin in the private channel does not see its webhook")
+	}
+}
+
+// A server admin sees every space only through a credential that may
+// manage integrations, as ListBots asks; a token that only reads spaces
+// is judged by its person's role in each space.
+func TestE2EBotAccessServerAdminNeedsTheCredential(t *testing.T) {
+	site := newAccessSite(t)
+	bot := site.bot(site.casey, "deploy")
+	site.addBot(site.casey, bot, site.yard)
+	site.addBot(site.casey, bot, site.shed)
+
+	// casey is a server admin and an ordinary member of Yard; sam is a
+	// server admin in no space.
+	for name, session := range map[string]string{"member of Yard": site.casey, "in no space": site.sam} {
+		reader := site.pat(session, "space.read")
+		if got := site.access(reader, bot).expect(t, "ok"); got.raw != "{}" {
+			t.Errorf("server admin %s, by a reading token: want nothing, got %s", name, got.raw)
+		}
+		site.rpc(reader, integrationService+"ListBots", map[string]any{}).expect(t, "permission_denied")
+		if got := site.access(session, bot).expect(t, "ok"); len(spaceIDsOf(got)) != 2 {
+			t.Errorf("server admin %s, by session: want both spaces, got %s", name, got.raw)
+		}
+	}
+	// The owner of Yard, by a reading token, still sees Yard.
+	if got := site.access(site.pat(site.olive, "space.read"), bot).expect(t, "ok"); spaceAccess(got, site.yard) == nil {
+		t.Errorf("the owner's reading token sees nothing: %s", got.raw)
+	}
 }

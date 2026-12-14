@@ -167,7 +167,10 @@ export async function setAnnouncement(
 }
 
 // The space's incoming webhooks this channel would stop as an
-// announcement channel. Webhooks the reader can't list stop unnamed.
+// announcement channel, of those the reader can list. Ones they can't
+// list (and all of them, if listing fails) stop all the same without
+// being named; a caller that doesn't ask then changes the channel with no
+// confirm at all. Both callers today ask.
 async function webhooksStoppedBy(
   queryClient: QueryClient,
   channel: Channel,
