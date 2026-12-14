@@ -1047,8 +1047,9 @@ export const IntegrationService: GenService<{
     output: typeof RemoveBotFromSpaceResponseSchema;
   },
   /**
-   * DeactivateBot revokes every credential the bot holds. Its messages
-   * stay. It is the only way a bot is deactivated: revoking its last
+   * DeactivateBot revokes every credential the bot holds, for good. Its
+   * messages stay. Besides it, only its creator deleting their account or
+   * losing the server admin role deactivates a bot; revoking its last
    * credential leaves it active.
    *
    * @generated from rpc stoop.integrations.v1.IntegrationService.DeactivateBot

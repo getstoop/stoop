@@ -186,7 +186,7 @@ func (s *Service) DeleteReminder(ctx context.Context, req *connect.Request[chatv
 		if err != nil {
 			return fmt.Errorf("delete reminder: %w", err)
 		}
-		if id, _ := authctx.From(ctx); !id.Credential.Bounded {
+		if id, _ := authctx.From(ctx); !id.Credential.Kind.Bounded() {
 			return nil
 		}
 		channel, err := qtx.GetChannel(ctx, channelID)

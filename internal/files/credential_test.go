@@ -16,9 +16,15 @@ import (
 // already checks the credential.
 func TestDownloadsFollowTheCredential(t *testing.T) {
 	f := setup(t)
+	// A bounded token is a bot's; the holder stays the member, so only
+	// the credential differs.
 	token := func(bounded bool, grants ...authctx.Action) authctx.Identity {
+		kind := authctx.CredentialPersonalToken
+		if bounded {
+			kind = authctx.CredentialBotToken
+		}
 		return authctx.Identity{UserID: f.member, Role: authctx.RoleMember, Credential: authctx.Credential{
-			ID: "t", Kind: authctx.CredentialPersonalToken, Grants: grants, Bounded: bounded, Spaces: []string{f.space},
+			ID: "t", Kind: kind, Grants: grants, Spaces: []string{f.space},
 		}}
 	}
 	f.sess.users["member-messages"] = token(false, authctx.MessagesRead)

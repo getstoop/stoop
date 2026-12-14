@@ -24,8 +24,8 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Bot is an account of kind bot: a member like any other, authenticated
-// only through the credentials it holds.
+// Bot is an account of kind bot: in each space it is in it holds the Bot
+// role, and it is authenticated only through the credentials it holds.
 type Bot struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Id           string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`

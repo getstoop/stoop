@@ -18,9 +18,6 @@ import (
 // says what time it is there while their show_local_time switch is on.
 
 func (s *Service) ReportTimeZone(ctx context.Context, req *connect.Request[authv1.ReportTimeZoneRequest]) (*connect.Response[authv1.ReportTimeZoneResponse], error) {
-	if err := refuseBotCaller(ctx, "a bot has no local time"); err != nil {
-		return nil, err
-	}
 	if _, ok := zone.Load(req.Msg.TimeZone); !ok {
 		return nil, apierr.Field(connect.CodeInvalidArgument, "time_zone",
 			errors.New("that time zone is not one the server knows"))

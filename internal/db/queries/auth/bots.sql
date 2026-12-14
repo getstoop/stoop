@@ -38,9 +38,9 @@ SELECT id FROM users WHERE created_by = $1 AND kind = 'bot' AND deactivated_at I
 -- waited for and then seen, and one that follows finds the credential
 -- to revoke.
 -- name: CreateBotCredential :one
-INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, bounded, created_by, hint)
+INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, created_by, hint)
 SELECT sqlc.arg(id)::uuid, u.id, sqlc.arg(kind)::text, sqlc.arg(token_hash)::bytea,
-       sqlc.arg(name)::text, sqlc.arg(grants)::text[], sqlc.arg(bounded)::boolean,
+       sqlc.arg(name)::text, sqlc.arg(grants)::text[],
        sqlc.narg(created_by)::uuid, sqlc.arg(hint)::text
 FROM users u
 WHERE u.id = sqlc.arg(holder_id)::uuid AND u.kind = 'bot' AND u.deactivated_at IS NULL
@@ -76,7 +76,7 @@ WHERE id = sqlc.arg(id) AND kind IN ('bot_token', 'incoming_hook');
 -- ListBotCredentials is every token and hook credential, for the given
 -- holders or, with an empty list, for every bot.
 -- name: ListBotCredentials :many
-SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint, c.created_by,
+SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.created_at, c.last_used_at, c.hint, c.created_by,
        coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
@@ -87,7 +87,7 @@ GROUP BY c.id
 ORDER BY c.created_at, c.id;
 
 -- name: GetBotCredentials :many
-SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint, c.created_by,
+SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.created_at, c.last_used_at, c.hint, c.created_by,
        coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
@@ -116,14 +116,16 @@ RETURNING id, holder_id, kind,
   (SELECT b.space_id FROM credential_bounds b
    WHERE b.credential_id = credentials.id AND b.space_id IS NOT NULL LIMIT 1) AS space_id;
 
--- DeleteDeadBotTokens deletes a bot's tokens that no longer name its
--- membership of any space: the membership they were minted under ended
--- and took the bound with it. A token bound to a membership the bot holds
--- now is never touched, however late this runs, and a mint's credential
--- and bound are written together, so it never sees one half made.
+-- DeleteDeadBotTokens deletes a bot's tokens, or with a null holder_id
+-- every bot's, that no longer name their bot's membership of any space:
+-- the membership they were minted under ended and took the bound with
+-- it. A token bound to a membership the bot holds now is never touched,
+-- however late this runs, and a mint's credential and bound are written
+-- together, so it never sees one half made.
 -- name: DeleteDeadBotTokens :many
 DELETE FROM credentials c
-WHERE c.holder_id = sqlc.arg(holder_id)::uuid AND c.kind = 'bot_token'
+WHERE (sqlc.narg(holder_id)::uuid IS NULL OR c.holder_id = sqlc.narg(holder_id)::uuid)
+  AND c.kind = 'bot_token'
   AND NOT EXISTS (
     SELECT 1 FROM credential_bounds b
     WHERE b.credential_id = c.id AND b.space_id IS NOT NULL AND b.member_id = c.holder_id

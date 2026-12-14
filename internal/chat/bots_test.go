@@ -57,7 +57,7 @@ func hookIdentity(botID, channelID string, grants ...authctx.Action) context.Con
 		UserID: botID, Role: authctx.RoleMember, Kind: authctx.KindBot,
 		Credential: authctx.Credential{
 			ID: uuid.NewString(), Kind: authctx.CredentialIncomingHook, Grants: grants,
-			Bounded: true, Channels: []string{channelID},
+			Channels: []string{channelID},
 		},
 	})
 }

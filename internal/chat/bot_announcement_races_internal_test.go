@@ -38,7 +38,7 @@ func (f *systemRows) botInSpace(name string, grants ...authctx.Action) (string, 
 		UserID: botID, Role: authctx.RoleMember, Kind: authctx.KindBot,
 		Credential: authctx.Credential{
 			ID: f.botTokenFor(botID, grants...), Kind: authctx.CredentialBotToken, Grants: grants,
-			Bounded: true, Spaces: []string{f.spaceID},
+			Spaces: []string{f.spaceID},
 		},
 	})
 }
@@ -101,8 +101,8 @@ func TestBotChannelChangeIsJudgedUnderTheLock(t *testing.T) {
 	}
 }
 
-// kindedUsers is tableUsers that also says which accounts are bots and
-// which bots are stopped, as auth's directory does.
+// kindedUsers is tableUsers that also says which accounts are bots, as
+// auth's directory does.
 type kindedUsers struct{ tableUsers }
 
 func (users kindedUsers) GetUsers(ctx context.Context, ids []string) ([]UserRecord, error) {
@@ -112,9 +112,7 @@ func (users kindedUsers) GetUsers(ctx context.Context, ids []string) ([]UserReco
 	}
 	for index := range records {
 		var kind string
-		if err := users.pool.QueryRow(ctx, `SELECT kind, deactivated_at IS NULL AND EXISTS (
-				SELECT 1 FROM users creator WHERE creator.id = users.created_by AND creator.deactivated_at IS NOT NULL)
-			FROM users WHERE id = $1`, records[index].ID).Scan(&kind, &records[index].Stopped); err != nil {
+		if err := users.pool.QueryRow(ctx, `SELECT kind FROM users WHERE id = $1`, records[index].ID).Scan(&kind); err != nil {
 			return nil, err
 		}
 		records[index].Kind = authctx.IdentityKind(kind)
@@ -148,7 +146,7 @@ func (tokens tableTokens) BotToken(ctx context.Context, id string) (authctx.Cred
 		return authctx.Credential{}, "", false, nil
 	}
 	return authctx.Credential{
-		ID: rows[0].ID, Kind: authctx.CredentialBotToken, Grants: actionsOf(rows[0].Grants), Bounded: true, Spaces: rows[0].BoundSpaces,
+		ID: rows[0].ID, Kind: authctx.CredentialBotToken, Grants: actionsOf(rows[0].Grants), Spaces: rows[0].BoundSpaces,
 	}, rows[0].HolderID, true, nil
 }
 
@@ -169,7 +167,7 @@ func (tableTokens) RunningBotTokenIn(ctx context.Context, tx pgx.Tx, id string) 
 		return authctx.Credential{}, "", false, err
 	}
 	return authctx.Credential{
-		ID: row.ID, Kind: authctx.CredentialBotToken, Grants: actionsOf(row.Grants), Bounded: true, Spaces: row.BoundSpaces,
+		ID: row.ID, Kind: authctx.CredentialBotToken, Grants: actionsOf(row.Grants), Spaces: row.BoundSpaces,
 	}, row.HolderID, true, nil
 }
 
@@ -186,8 +184,8 @@ func (f *systemRows) botTokenFor(botID string, grants ...authctx.Action) string 
 		}
 	}
 	var tokenID string
-	if err := f.pool.QueryRow(ctx, `INSERT INTO credentials (id, holder_id, kind, token_hash, grants, bounded)
-		VALUES (gen_random_uuid(), $1, 'bot_token', $2, $3, true) RETURNING id`,
+	if err := f.pool.QueryRow(ctx, `INSERT INTO credentials (id, holder_id, kind, token_hash, grants)
+		VALUES (gen_random_uuid(), $1, 'bot_token', $2, $3) RETURNING id`,
 		botID, []byte(uuid.NewString()), names).Scan(&tokenID); err != nil {
 		f.t.Fatal(err)
 	}

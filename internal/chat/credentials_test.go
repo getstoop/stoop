@@ -63,7 +63,7 @@ func TestBoundsReachEveryPath(t *testing.T) {
 
 	id, _ := authctx.From(owner)
 	id.Credential = authctx.Credential{
-		Kind: authctx.CredentialPersonalToken, Bounded: true, Spaces: []string{homeID},
+		Kind: authctx.CredentialBotToken, Spaces: []string{homeID},
 		Grants: []authctx.Action{authctx.SpaceRead, authctx.MessagesRead, authctx.MessagesPost, authctx.VoiceJoin},
 	}
 	tok := authctx.WithIdentity(bg, id)
@@ -163,7 +163,7 @@ func TestMyPermissions(t *testing.T) {
 		t.Errorf("the owner's read-only token permissions = %v", readOnly.Msg.Space.MyPermissions)
 	}
 
-	id.Credential.Bounded = true
+	id.Credential.Kind = authctx.CredentialBotToken
 	id.Credential.Spaces = []string{"00000000-0000-0000-0000-000000000001"}
 	listed, err := svc.ListSpaces(authctx.WithIdentity(context.Background(), id), connect.NewRequest(&chatv1.ListSpacesRequest{}))
 	if err != nil {
@@ -227,9 +227,9 @@ func TestCredentialNarrowsRole(t *testing.T) {
 
 	// The right grant, bounded to a different space.
 	id.Credential = authctx.Credential{
-		ID: "t", Kind: authctx.CredentialPersonalToken,
-		Grants:  []authctx.Action{authctx.ChannelsManage, authctx.MessagesRead},
-		Bounded: true, Spaces: []string{"00000000-0000-0000-0000-000000000001"},
+		ID: "t", Kind: authctx.CredentialBotToken,
+		Grants: []authctx.Action{authctx.ChannelsManage, authctx.MessagesRead},
+		Spaces: []string{"00000000-0000-0000-0000-000000000001"},
 	}
 	elsewhere := authctx.WithIdentity(context.Background(), id)
 	_, err = svc.CreateChannel(elsewhere, connect.NewRequest(&chatv1.CreateChannelRequest{SpaceId: spaceID, Name: "nope"}))

@@ -196,15 +196,6 @@ func TestDeactivatedCreatorStopsTheirBots(t *testing.T) {
 	if fixture.verifies(t, fixture.adaTok) {
 		t.Error("a stopped bot's token verifies")
 	}
-	users, err := fixture.svc.GetPublicUsers(ctx, []string{fixture.adaBot.ID, fixture.caseyBot.ID, fixture.adaID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, user := range users {
-		if user.Stopped != (user.ID == fixture.adaBot.ID) {
-			t.Errorf("%s: stopped = %v", user.Username, user.Stopped)
-		}
-	}
 	if want := []string{fixture.adaID, fixture.adaBot.ID}; !slices.Equal(fixture.voice.evicted, want) {
 		t.Errorf("evicted %v, want ada and her bot %v", fixture.voice.evicted, want)
 	}

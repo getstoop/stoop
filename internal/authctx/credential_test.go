@@ -92,7 +92,7 @@ func TestBotOnlyActions(t *testing.T) {
 }
 
 func TestBounds(t *testing.T) {
-	token := Credential{Grants: []Action{MessagesRead}, Bounded: true, Spaces: []string{"homelab"}, Channels: []string{"alerts"}}
+	token := Credential{Kind: CredentialBotToken, Grants: []Action{MessagesRead}, Spaces: []string{"homelab"}, Channels: []string{"alerts"}}
 	cases := []struct {
 		space, channel string
 		want           bool
@@ -110,7 +110,7 @@ func TestBounds(t *testing.T) {
 		}
 	}
 	// Every bound row gone: bounded still, so it reaches nothing.
-	orphan := Credential{Grants: []Action{MessagesRead}, Bounded: true}
+	orphan := Credential{Kind: CredentialBotToken, Grants: []Action{MessagesRead}}
 	if orphan.Reaches("homelab", "general") {
 		t.Error("a bounded credential with no bounds left must reach nothing")
 	}
@@ -146,7 +146,7 @@ func TestContextGates(t *testing.T) {
 		t.Error("no identity allows nothing")
 	}
 
-	bounded := with(Credential{Grants: []Action{InstanceRead, ChannelsManage}, Bounded: true, Spaces: []string{"homelab"}})
+	bounded := with(Credential{Kind: CredentialBotToken, Grants: []Action{InstanceRead, ChannelsManage}, Spaces: []string{"homelab"}})
 	if Allows(bounded, InstanceRead) {
 		t.Error("a bounded credential never reaches the instance")
 	}
@@ -162,14 +162,14 @@ func TestContextGates(t *testing.T) {
 }
 
 func TestBoundedCredentialOnlyUsesSpaceActions(t *testing.T) {
-	c := Credential{Grants: []Action{MessagesRead, DMsRead, InstanceRead}, Bounded: true, Spaces: []string{"s"}}
-	if !(Rule{AnyOf: []Action{MessagesRead, DMsRead}}).CoveredBy(c) {
+	token := Credential{Kind: CredentialBotToken, Grants: []Action{MessagesRead, DMsRead, InstanceRead}, Spaces: []string{"s"}}
+	if !(Rule{AnyOf: []Action{MessagesRead, DMsRead}}).CoveredBy(token) {
 		t.Error("a space action in the rule should pass")
 	}
-	if (Rule{AnyOf: []Action{DMsRead}}).CoveredBy(c) || (Rule{AnyOf: []Action{InstanceRead}}).CoveredBy(c) {
+	if (Rule{AnyOf: []Action{DMsRead}}).CoveredBy(token) || (Rule{AnyOf: []Action{InstanceRead}}).CoveredBy(token) {
 		t.Error("a bounded credential used a DM or instance action")
 	}
-	unbounded := Credential{Grants: []Action{DMsRead}}
+	unbounded := Credential{Kind: CredentialPersonalToken, Grants: []Action{DMsRead}}
 	if !(Rule{AnyOf: []Action{DMsRead}}).CoveredBy(unbounded) {
 		t.Error("an unbounded credential should use its DM grant")
 	}

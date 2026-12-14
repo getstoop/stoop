@@ -80,7 +80,6 @@ func TestCanActOn(t *testing.T) {
 
 func TestGrantableRole(t *testing.T) {
 	member, admin, owner := actor{role: RoleMember, member: true}, actor{role: RoleAdmin, member: true}, actor{role: RoleOwner, member: true}
-	bot := actor{role: RoleBot, member: true}
 	cases := []struct {
 		name      string
 		actor     actor
@@ -93,8 +92,6 @@ func TestGrantableRole(t *testing.T) {
 		{"owner gives ownership", owner, RoleOwner, connect.CodeInvalidArgument},
 		{"owner gives the Bot role", owner, RoleBot, connect.CodeInvalidArgument},
 		{"admin gives the Bot role", admin, RoleBot, connect.CodeInvalidArgument},
-		{"bot makes an admin", bot, RoleAdmin, connect.CodePermissionDenied},
-		{"bot makes a member", bot, RoleMember, connect.CodePermissionDenied},
 		{"an unknown role", owner, Role("janitor"), connect.CodeInvalidArgument},
 	}
 	for _, tc := range cases {
@@ -138,19 +135,5 @@ func TestRoleProtoMapping(t *testing.T) {
 		if back := roleFromProto(wire); back != role {
 			t.Errorf("%s round-trips to %s", role, back)
 		}
-	}
-}
-
-// A bot posts in an announcement channel by its credential: the Bot
-// role holds what an admin holds, so the grant is what decides.
-func TestMayPostWithTheBotRole(t *testing.T) {
-	if !mayPost(actor{role: RoleBot, member: true}, true, true, postPolicyAdmins) {
-		t.Error("a bot whose credential carries the grant should post in an announcement channel")
-	}
-	if mayPost(actor{role: RoleBot, member: true}, true, false, postPolicyAdmins) {
-		t.Error("a bot without the grant should not post in an announcement channel")
-	}
-	if mayPost(actor{role: RoleMember, member: true}, false, false, postPolicyAdmins) {
-		t.Error("a member should not post in an announcement channel")
 	}
 }

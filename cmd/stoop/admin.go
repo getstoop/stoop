@@ -93,10 +93,7 @@ func runAdmin(ctx context.Context, args []string, console streams) int {
 			if account.IsOwner {
 				role = "owner"
 			}
-			status := "active"
-			if account.DeactivatedAt != nil {
-				status = "deactivated"
-			}
+			status := accountStatus(account)
 			_, _ = fmt.Fprintf(writer, "%s\t%s\t%s\t%s\n", account.Username, role, status, account.CreatedAt.Format("2006-01-02"))
 		}
 		return flush(writer, console)
@@ -144,4 +141,17 @@ func flush(writer *tabwriter.Writer, console streams) int {
 		return console.fail(1, err)
 	}
 	return 0
+}
+
+// accountStatus is the STATUS column: a bot whose creator is deactivated
+// is stopped, as the bots table on the web says.
+func accountStatus(account auth.AccountSummary) string {
+	switch {
+	case account.DeactivatedAt != nil:
+		return "deactivated"
+	case account.Stopped:
+		return "stopped"
+	default:
+		return "active"
+	}
 }

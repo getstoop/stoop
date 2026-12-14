@@ -178,7 +178,7 @@ func TestE2EBotNeverHandlesInvites(t *testing.T) {
 	site.addBot(casey, warden, stoop)
 	site.mintBotToken(casey, warden, stoop, "space.read", "invites.create").expect(t, "invalid_argument", "create invites")
 	site.mintBotToken(casey, warden, stoop, "space.read", "invites.manage").expect(t, "invalid_argument", "revoke other people's invites")
-	token := insertCredential(t, pool, warden, "personal_token", false, "{space.read,invites.create,invites.manage}")
+	token := insertCredential(t, pool, warden, "personal_token", "{space.read,invites.create,invites.manage}")
 	inviteID := site.rpc(casey, chatService+"CreateInvite", map[string]any{"spaceId": stoop}).expect(t, "ok").str("invite.id")
 
 	const refusal = "a bot can't create or manage invites"

@@ -128,8 +128,9 @@ type IntegrationServiceClient interface {
 	// RemoveBotFromSpace removes it, as a kick does, and revokes its tokens
 	// for that space.
 	RemoveBotFromSpace(context.Context, *connect.Request[v1.RemoveBotFromSpaceRequest]) (*connect.Response[v1.RemoveBotFromSpaceResponse], error)
-	// DeactivateBot revokes every credential the bot holds. Its messages
-	// stay. It is the only way a bot is deactivated: revoking its last
+	// DeactivateBot revokes every credential the bot holds, for good. Its
+	// messages stay. Besides it, only its creator deleting their account or
+	// losing the server admin role deactivates a bot; revoking its last
 	// credential leaves it active.
 	DeactivateBot(context.Context, *connect.Request[v1.DeactivateBotRequest]) (*connect.Response[v1.DeactivateBotResponse], error)
 	// CreateBotToken mints a bearer token for an existing bot, bound to one
@@ -427,8 +428,9 @@ type IntegrationServiceHandler interface {
 	// RemoveBotFromSpace removes it, as a kick does, and revokes its tokens
 	// for that space.
 	RemoveBotFromSpace(context.Context, *connect.Request[v1.RemoveBotFromSpaceRequest]) (*connect.Response[v1.RemoveBotFromSpaceResponse], error)
-	// DeactivateBot revokes every credential the bot holds. Its messages
-	// stay. It is the only way a bot is deactivated: revoking its last
+	// DeactivateBot revokes every credential the bot holds, for good. Its
+	// messages stay. Besides it, only its creator deleting their account or
+	// losing the server admin role deactivates a bot; revoking its last
 	// credential leaves it active.
 	DeactivateBot(context.Context, *connect.Request[v1.DeactivateBotRequest]) (*connect.Response[v1.DeactivateBotResponse], error)
 	// CreateBotToken mints a bearer token for an existing bot, bound to one

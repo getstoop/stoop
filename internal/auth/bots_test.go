@@ -93,10 +93,7 @@ func TestBotsAndHookTokens(t *testing.T) {
 		t.Errorf("freeze a bot's username: %v", err)
 	}
 	asBot := authctx.WithIdentity(bg, authctx.Identity{UserID: bot.ID, Role: authctx.RoleMember, Kind: authctx.KindBot,
-		Credential: authctx.Credential{Kind: authctx.CredentialBotToken, Grants: []authctx.Action{authctx.ProfileManage}}})
-	if _, err := svc.UpdateProfile(asBot, connect.NewRequest(&authv1.UpdateProfileRequest{DisplayName: "Sneaky"})); codeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("a bot edited its own profile: %v", err)
-	}
+		Credential: authctx.Credential{Kind: authctx.CredentialBotToken, Grants: []authctx.Action{}}})
 
 	// An admin writes the bio; it takes a person's shape and shows on the
 	// card. Files asks who is a bot before setting an avatar for them.
@@ -159,7 +156,7 @@ func TestBotsAndHookTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(secret, "stp_hook_") || hook.Hint != secret[len(secret)-4:] || !hook.Bounded {
+	if !strings.HasPrefix(secret, "stp_hook_") || hook.Hint != secret[len(secret)-4:] {
 		t.Errorf("hook = %+v secret %q", hook, secret)
 	}
 	if _, err := svc.VerifyToken(bg, secret); err == nil {
@@ -197,7 +194,7 @@ func TestBotsAndHookTokens(t *testing.T) {
 	if !strings.HasPrefix(tokenSecret, "stp_bot_") {
 		t.Errorf("bot token secret %q", tokenSecret)
 	}
-	if tid, err := svc.VerifyToken(bg, tokenSecret); err != nil || tid.Credential.Kind != authctx.CredentialBotToken || !tid.Credential.Bounded ||
+	if tid, err := svc.VerifyToken(bg, tokenSecret); err != nil || tid.Credential.Kind != authctx.CredentialBotToken ||
 		!tid.Credential.Reaches(spaceID, "") || tid.Credential.Reaches(uuid.NewString(), "") || tid.Credential.Reaches("", "") {
 		t.Errorf("bot token verified as %+v, %v", tid, err)
 	}
@@ -273,8 +270,9 @@ func TestBotsAndHookTokens(t *testing.T) {
 	if _, err := pool.Exec(bg, `DELETE FROM space_members WHERE space_id = $1 AND user_id = $2`, spaceID, bot.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.DeleteDeadTokens(bg, bot.ID); err != nil {
-		t.Fatal(err)
+	// The sweep deletes by the same rule, for every bot at once.
+	if swept, err := svc.SweepDeadTokens(bg); err != nil || swept != 2 {
+		t.Fatalf("sweep = %d, %v", swept, err)
 	}
 	if left, _ := svc.BotCredentials(bg, []string{bot.ID}, nil); len(left) != 1 || left[0].ID != hook.ID {
 		t.Errorf("after leaving the space = %+v (second token %s)", left, second.ID)
@@ -390,8 +388,8 @@ func TestBotTokenIsBoundToItsMembership(t *testing.T) {
 	// A credential of its own with no bound yet, so the one thing that can
 	// refuse the row below is the tie: MATCH FULL on the membership key.
 	var bare string
-	if err := pool.QueryRow(bg, `INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, bounded)
-		VALUES (gen_random_uuid(), $1, 'bot_token', $2, 'bare', '{messages.read}', true) RETURNING id`,
+	if err := pool.QueryRow(bg, `INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants)
+		VALUES (gen_random_uuid(), $1, 'bot_token', $2, 'bare', '{messages.read}') RETURNING id`,
 		bot.ID, []byte("bare-token-hash")).Scan(&bare); err != nil {
 		t.Fatal(err)
 	}
@@ -407,8 +405,8 @@ func TestBotTokenIsBoundToItsMembership(t *testing.T) {
 	borrowed := "stp_bot_borrowed"
 	sum := sha256.Sum256([]byte(borrowed))
 	if _, err := pool.Exec(bg, `WITH made AS (
-			INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, bounded)
-			VALUES (gen_random_uuid(), $1, 'bot_token', $2, 'borrowed', '{messages.read}', true) RETURNING id)
+			INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants)
+			VALUES (gen_random_uuid(), $1, 'bot_token', $2, 'borrowed', '{messages.read}') RETURNING id)
 		INSERT INTO credential_bounds (credential_id, space_id, member_id, member_since)
 		SELECT made.id, m.space_id, m.user_id, m.joined_at FROM made, space_members m
 		WHERE m.space_id = $3 AND m.user_id = $4`, bot.ID, sum[:], spaceID, authctx.UserID(casey)); err != nil {

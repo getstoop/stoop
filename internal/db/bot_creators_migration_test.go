@@ -82,7 +82,8 @@ func TestBotCreatorsMigrationGivesBotsToTheOwner(t *testing.T) {
 		{name: "retired", role: "member", kind: "bot", created: "2026-02-02", deactivated: true},
 	})
 	ctx := context.Background()
-	if err := goose.UpContext(ctx, sqlDB, "migrations"); err != nil {
+	// To 00093 itself: a later contract migration raises the floor again.
+	if err := goose.UpToContext(ctx, sqlDB, "migrations", 93); err != nil {
 		t.Fatal(err)
 	}
 	if creator, deactivated, credentials := botAfter(t, pool, "uptime"); creator != "casey" || deactivated || credentials != 1 {

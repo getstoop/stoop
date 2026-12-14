@@ -42,7 +42,7 @@ func TestLiveSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	adaID, _ := authctx.From(ada)
-	mintToken(t, pool, adaID.UserID, []string{"preferences.manage"}, false)
+	mintToken(t, pool, adaID.UserID, []string{"preferences.manage"})
 	var tokenID string
 	if err := pool.QueryRow(context.Background(),
 		`SELECT id FROM credentials WHERE kind = 'personal_token'`).Scan(&tokenID); err != nil {

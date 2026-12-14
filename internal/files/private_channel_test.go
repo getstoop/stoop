@@ -23,16 +23,20 @@ func TestPrivateChannelAttachmentDownloads(t *testing.T) {
 	fixture.spaces.privateChannelID = private
 	fixture.spaces.privateMembers = map[string]bool{fixture.owner: true}
 	fixture.spaces.members[fixture.other] = true
+	// A token with bounds is a bot's kind; one without, a personal token.
 	token := func(credential authctx.Credential) authctx.Identity {
 		credential.ID, credential.Kind = "t", authctx.CredentialPersonalToken
+		if credential.Spaces != nil || credential.Channels != nil {
+			credential.Kind = authctx.CredentialBotToken
+		}
 		return authctx.Identity{UserID: fixture.member, Role: authctx.RoleMember, Credential: credential}
 	}
 	read := []authctx.Action{authctx.MessagesRead}
 	fixture.sess.users["no-messages"] = token(authctx.Credential{Grants: []authctx.Action{authctx.DMsRead}})
 	fixture.sess.users["whole-account"] = token(authctx.Credential{Grants: read})
-	fixture.sess.users["this-space"] = token(authctx.Credential{Grants: read, Bounded: true, Spaces: []string{fixture.space}})
-	fixture.sess.users["this-channel"] = token(authctx.Credential{Grants: read, Bounded: true, Channels: []string{private}})
-	fixture.sess.users["elsewhere"] = token(authctx.Credential{Grants: read, Bounded: true, Spaces: []string{uuid.NewString()}})
+	fixture.sess.users["this-space"] = token(authctx.Credential{Grants: read, Spaces: []string{fixture.space}})
+	fixture.sess.users["this-channel"] = token(authctx.Credential{Grants: read, Channels: []string{private}})
+	fixture.sess.users["elsewhere"] = token(authctx.Credential{Grants: read, Spaces: []string{uuid.NewString()}})
 
 	status, body := fixture.upload(t, "owner", private, "flyer.txt", []byte("the 24th"))
 	if status != http.StatusCreated {

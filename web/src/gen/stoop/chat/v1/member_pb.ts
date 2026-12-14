@@ -69,7 +69,8 @@ export type Member = Message<"stoop.chat.v1.Member"> & {
   avatarFileId: string;
 
   /**
-   * Person or bot. A bot is a member like any other; clients mark it.
+   * Person or bot. A bot's role is always SPACE_ROLE_BOT; clients mark
+   * it.
    *
    * @generated from field: stoop.access.v1.IdentityKind kind = 8;
    */

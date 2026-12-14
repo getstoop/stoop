@@ -40,6 +40,9 @@ type AccountSummary struct {
 	IsOwner bool
 	// Email is the confirmed address; empty when none.
 	Email string
+	// Stopped: a bot that is not deactivated whose creator is. Set by
+	// ListAccounts only.
+	Stopped bool
 }
 
 func (s *Service) ListAccounts(ctx context.Context) ([]AccountSummary, error) {
@@ -55,10 +58,25 @@ func (s *Service) ListAccounts(ctx context.Context) ([]AccountSummary, error) {
 	for _, c := range counts {
 		byHolder[c.HolderID] = int(c.N)
 	}
+	var bots []dbgen.User
+	for _, row := range rows {
+		if row.Kind == string(authctx.KindBot) {
+			bots = append(bots, row)
+		}
+	}
+	stopped, err := s.botsFrom(ctx, bots)
+	if err != nil {
+		return nil, err
+	}
+	byBot := make(map[string]bool, len(stopped))
+	for _, bot := range stopped {
+		byBot[bot.ID] = bot.Stopped
+	}
 	out := make([]AccountSummary, len(rows))
 	for i, r := range rows {
 		out[i] = toSummary(r)
 		out[i].PersonalTokens = byHolder[r.ID]
+		out[i].Stopped = byBot[r.ID]
 	}
 	return out, nil
 }
@@ -147,7 +165,7 @@ func (s *Service) SetAccountActive(ctx context.Context, userID string, active bo
 		return toSummary(reactivated), nil
 	}
 	deactivated, err := s.deactivate(ctx, userID, func(qtx *dbgen.Queries) (dbgen.User, error) {
-		return qtx.SetUserDeactivated(ctx, dbgen.SetUserDeactivatedParams{ID: userID, Deactivated: true})
+		return qtx.DeactivateUser(ctx, userID)
 	})
 	if err != nil {
 		return AccountSummary{}, err

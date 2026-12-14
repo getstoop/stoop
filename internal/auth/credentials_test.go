@@ -21,29 +21,15 @@ import (
 
 // mintToken writes a personal token straight into the table; the RPC that
 // mints one arrives with personal tokens.
-func mintToken(t *testing.T, pool *pgxpool.Pool, holderID string, grants []string, bounded bool, spaces ...string) string {
+func mintToken(t *testing.T, pool *pgxpool.Pool, holderID string, grants []string) string {
 	t.Helper()
-	ctx := context.Background()
 	token := uuid.NewString()
 	hash := sha256.Sum256([]byte(token))
-	credID := uuid.NewString()
-	if _, err := pool.Exec(ctx,
-		`INSERT INTO credentials (id, holder_id, kind, token_hash, grants, bounded)
-		 VALUES ($1, $2, 'personal_token', $3, $4, $5)`,
-		credID, holderID, hash[:], grants, bounded); err != nil {
+	if _, err := pool.Exec(context.Background(),
+		`INSERT INTO credentials (id, holder_id, kind, token_hash, grants)
+		 VALUES ($1, $2, 'personal_token', $3, $4)`,
+		uuid.NewString(), holderID, hash[:], grants); err != nil {
 		t.Fatal(err)
-	}
-	// A space bound names its holder's membership of the space, which
-	// the database requires to exist.
-	for _, spaceID := range spaces {
-		if _, err := pool.Exec(ctx, `INSERT INTO space_members (space_id, user_id, role, user_kind)
-			VALUES ($1, $2, 'member', 'person') ON CONFLICT DO NOTHING`, spaceID, holderID); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := pool.Exec(ctx, `INSERT INTO credential_bounds (credential_id, space_id, member_id, member_since)
-			SELECT $1, space_id, user_id, joined_at FROM space_members WHERE space_id = $2 AND user_id = $3`, credID, spaceID, holderID); err != nil {
-			t.Fatal(err)
-		}
 	}
 	return token
 }
@@ -58,7 +44,7 @@ func TestSessionIsACredential(t *testing.T) {
 	if id.SessionID == "" || id.SessionID != id.Credential.ID {
 		t.Errorf("session id %q should be the credential id %q", id.SessionID, id.Credential.ID)
 	}
-	if id.Credential.Grants != nil || id.Credential.Bounded {
+	if id.Credential.Grants != nil {
 		t.Error("a session covers everything, unbounded")
 	}
 }
@@ -114,46 +100,6 @@ func TestBotsNeverGetASession(t *testing.T) {
 	}
 }
 
-func TestTokenBounds(t *testing.T) {
-	pool := dbtest.New(t)
-	svc := auth.New(pool, auth.Options{Argon2Params: testArgon2})
-	signedIn, _ := signIn(t, svc, "ada", "correct horse battery")
-	ada, _ := authctx.From(signedIn)
-	ctx := context.Background()
-
-	spaceID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `INSERT INTO spaces (id, name, owner_id) VALUES ($1, 'Homelab', $2)`, spaceID, ada.UserID); err != nil {
-		t.Fatal(err)
-	}
-	token := mintToken(t, pool, ada.UserID, []string{"messages.read"}, true, spaceID)
-
-	id, err := svc.VerifyToken(ctx, token)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if id.SessionID != "" || id.Credential.Kind != authctx.CredentialPersonalToken {
-		t.Errorf("a token is not a session: %+v", id)
-	}
-	if !slices.Equal(id.Credential.Grants, []authctx.Action{authctx.MessagesRead}) {
-		t.Errorf("grants = %v", id.Credential.Grants)
-	}
-	if !id.Credential.Reaches(spaceID, "") || id.Credential.Reaches("", "") {
-		t.Error("the token should reach its space and nothing else")
-	}
-
-	// The space goes, and its bound row with it: the token must not widen.
-	if _, err := pool.Exec(ctx, `DELETE FROM spaces WHERE id = $1`, spaceID); err != nil {
-		t.Fatal(err)
-	}
-	id, err = svc.VerifyToken(ctx, token)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !id.Credential.Bounded || len(id.Credential.Spaces) != 0 || id.Credential.Reaches(spaceID, "") {
-		t.Errorf("a token whose bounds are gone must reach nothing: %+v", id.Credential)
-	}
-}
-
 func TestDeactivationRevokesEveryCredential(t *testing.T) {
 	pool := dbtest.New(t)
 	svc := auth.New(pool, auth.Options{Argon2Params: testArgon2})
@@ -161,7 +107,7 @@ func TestDeactivationRevokesEveryCredential(t *testing.T) {
 	signedIn, session := signIn(t, svc, "ada", "correct horse battery")
 	ada, _ := authctx.From(signedIn)
 	ctx := context.Background()
-	mintToken(t, pool, ada.UserID, []string{"messages.read"}, false)
+	mintToken(t, pool, ada.UserID, []string{"messages.read"})
 
 	if _, err := svc.SetAccountActive(ctx, ada.UserID, false); err != nil {
 		t.Fatal(err)
@@ -190,7 +136,7 @@ func TestEnsureDeactivatedRevokesOnRetry(t *testing.T) {
 	signedIn, session := signIn(t, svc, "ada", "correct horse battery")
 	ada, _ := authctx.From(signedIn)
 	ctx := context.Background()
-	mintToken(t, pool, ada.UserID, []string{"messages.read"}, false)
+	mintToken(t, pool, ada.UserID, []string{"messages.read"})
 	// Deactivated an hour ago, with every credential still there.
 	var deactivatedAt time.Time
 	if err := pool.QueryRow(ctx,

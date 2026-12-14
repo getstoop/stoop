@@ -77,7 +77,6 @@ type Credential struct {
 	TokenHash   []byte
 	Name        string
 	Grants      []string
-	Bounded     bool
 	CreatedBy   *string
 	CreatedAt   time.Time
 	ExpiresAt   *time.Time

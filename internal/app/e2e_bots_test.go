@@ -96,4 +96,14 @@ func TestE2EBotIsNeverAnAdmin(t *testing.T) {
 	tok := h.botToken(casey, bot, porch, "space.read")
 	h.rpc(tok, "stoop.instance.v1.InstanceService/ListUsers", map[string]any{}).expect(t, "permission_denied")
 	h.rpc(tok, "stoop.auth.v1.AuthService/UpdateProfile", map[string]any{"displayName": "Sneaky"}).expect(t, "permission_denied")
+	// Nor anything else that belongs to a person's own account: the gate
+	// refuses each before its handler runs.
+	for _, procedure := range []string{
+		"SetDoNotDisturb", "ReportTimeZone", "AcceptTerms", "RequestEmailChange",
+		"ResendEmailConfirmation", "DeleteAccount",
+	} {
+		if got := h.rpc(tok, "stoop.auth.v1.AuthService/"+procedure, map[string]any{}); got.code() != "permission_denied" {
+			t.Errorf("%s with a bot token: %s", procedure, got.raw)
+		}
+	}
 }

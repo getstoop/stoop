@@ -154,16 +154,17 @@ func (s *Service) requirePostPolicy(ctx context.Context, channel dbgen.Channel) 
 // requireBotPostPolicy holds a bot, and only a bot, to the announcement
 // rule on a path that puts a row in a channel without being a post a
 // person is held to it for: closing a poll, cancelling an event and
-// pinning. Its credential must carry messages.post as well as
-// messages.post_announcements there, as for a post. A person does these
+// pinning. Its credential must carry messages.post (asked here) as well
+// as messages.post_announcements (requirePostPolicy) there, as for a
+// post. A person does these
 // as before. A channel change asks botAnnounceRefusal under its lock
 // (updateChannel).
 func (s *Service) requireBotPostPolicy(ctx context.Context, channel dbgen.Channel) error {
 	if !callerIsBot(ctx) || isDM(channel) || channel.PostPolicy != postPolicyAdmins {
 		return nil
 	}
-	if refusal := botAnnounceRefusal(ctx, channel); refusal != nil {
-		return refusal
+	if err := requireChannelAction(ctx, channel, authctx.MessagesPost, authctx.DMsPost); err != nil {
+		return err
 	}
 	return s.requirePostPolicy(ctx, channel)
 }
@@ -293,9 +294,12 @@ func requireChannelAction(ctx context.Context, channel dbgen.Channel, inSpace, i
 	return nil
 }
 
-// refuseBot keeps an action that shapes a person's own standing away from
-// a bot: where a bot is, and whom it talks to, is an instance admin's to
-// set, never the bot's own. The reason names the door to use instead.
+// refuseBot keeps an action away from a bot, whatever its role and
+// credential hold: changing who is in a space or a channel, or a
+// member's role; making a space; and reaching a person outside a channel
+// (a direct message, a report). Where a bot is, is a server admin's to
+// set from Integrations. The reason names the way to do it instead,
+// where there is one.
 func refuseBot(ctx context.Context, reason string) error {
 	if id, _ := authctx.From(ctx); id.Kind == authctx.KindBot {
 		return connect.NewError(connect.CodePermissionDenied, errors.New(reason))
@@ -342,7 +346,7 @@ func (s *Service) isInstanceAdmin(ctx context.Context, userID string) bool {
 }
 
 // grantableRole validates the role an actor may give a member: member or
-// admin, never above the actor's own effective role. A bot gives none.
+// admin, never above the actor's own effective role.
 func grantableRole(a actor, requested Role) error {
 	switch requested {
 	case RoleMember, RoleAdmin:
@@ -355,9 +359,6 @@ func grantableRole(a actor, requested Role) error {
 	default:
 		return connect.NewError(connect.CodeInvalidArgument,
 			fmt.Errorf("unknown role %q", requested))
-	}
-	if a.role == RoleBot {
-		return connect.NewError(connect.CodePermissionDenied, errors.New("a bot can't change anyone's role"))
 	}
 	if !a.role.atLeast(requested) {
 		return connect.NewError(connect.CodePermissionDenied,

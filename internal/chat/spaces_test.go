@@ -435,8 +435,8 @@ func TestListAllSpacesForAdmin(t *testing.T) {
 	scoped := authctx.WithIdentity(context.Background(), authctx.Identity{
 		UserID: authctx.UserID(admin), Role: authctx.RoleAdmin,
 		Credential: authctx.Credential{
-			ID: uuid.NewString(), Kind: authctx.CredentialPersonalToken,
-			Bounded: true, Spaces: []string{joined.Msg.Space.Id},
+			ID: uuid.NewString(), Kind: authctx.CredentialBotToken,
+			Spaces: []string{joined.Msg.Space.Id},
 		},
 	})
 	if _, err := svc.ListAllSpaces(scoped, connect.NewRequest(&chatv1.ListAllSpacesRequest{})); code(err) != connect.CodePermissionDenied {

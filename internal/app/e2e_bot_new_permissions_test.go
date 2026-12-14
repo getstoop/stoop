@@ -324,13 +324,6 @@ func TestE2EBotRemindersAnswerToTheirToken(t *testing.T) {
 	remindIn(site, casey, general, "@channel from casey", time.Hour).expect(t, "ok")
 	remindIn(site, site.pat(casey, "messages.post"), general, "@channel from casey's token", time.Hour).expect(t, "ok")
 
-	// A bot's reminder with no token recorded, as one set before tokens
-	// were recorded would be.
-	if _, err := pool.Exec(context.Background(), `INSERT INTO reminders (id, channel_id, user_id, content, remind_at)
-		VALUES (gen_random_uuid(), $1, $2, 'no token recorded', now() + interval '1 hour')`, general, keeper); err != nil {
-		t.Fatal(err)
-	}
-
 	revoke(revokedID)
 	if waiting("from a revoked token") != 0 {
 		t.Error("revoking the token left its reminder waiting")
@@ -358,8 +351,8 @@ func TestE2EBotRemindersAnswerToTheirToken(t *testing.T) {
 
 	ran := deliverRemindersNow(t, site, pool, casey)
 	counters, _ := ran["counters"].(map[string]any)
-	if counters["reminders_delivered"] != "6" || counters["reminders_dropped"] != "3" {
-		t.Errorf("the run's counters = %v, want six delivered and three dropped", counters)
+	if counters["reminders_delivered"] != "6" || counters["reminders_dropped"] != "2" {
+		t.Errorf("the run's counters = %v, want six delivered and two dropped", counters)
 	}
 	posted := map[string]map[string]any{}
 	for _, channel := range []string{general, news} {
@@ -373,7 +366,7 @@ func TestE2EBotRemindersAnswerToTheirToken(t *testing.T) {
 			t.Errorf("%q was not delivered", text)
 		}
 	}
-	for _, text := range []string{"before news became announcements", "from a revoked token", "from a replaced token", "from a stopped bot", "no token recorded"} {
+	for _, text := range []string{"before news became announcements", "from a revoked token", "from a replaced token", "from a stopped bot"} {
 		if posted[text] != nil {
 			t.Errorf("%q was delivered", text)
 		}

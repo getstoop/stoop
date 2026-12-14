@@ -139,8 +139,10 @@ type AuthServiceClient interface {
 	// own. Refused for a bot, which never accepts terms.
 	AcceptTerms(context.Context, *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error)
 	// GetUserProfile is one person's public face, for their profile card.
-	// Any signed-in caller may read any profile — the same line drawn for
+	// Any signed-in person may read any profile — the same line drawn for
 	// avatars in docs/architecture/files.md; there is no shared-space test.
+	// A bot reads only its own and those of the members of its token's
+	// space; anyone else reads as unknown.
 	GetUserProfile(context.Context, *connect.Request[v1.GetUserProfileRequest]) (*connect.Response[v1.GetUserProfileResponse], error)
 	// ChangePassword requires the current password and signs the caller out
 	// of every other session. An account that has no password yet (created
@@ -578,8 +580,10 @@ type AuthServiceHandler interface {
 	// own. Refused for a bot, which never accepts terms.
 	AcceptTerms(context.Context, *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error)
 	// GetUserProfile is one person's public face, for their profile card.
-	// Any signed-in caller may read any profile — the same line drawn for
+	// Any signed-in person may read any profile — the same line drawn for
 	// avatars in docs/architecture/files.md; there is no shared-space test.
+	// A bot reads only its own and those of the members of its token's
+	// space; anyone else reads as unknown.
 	GetUserProfile(context.Context, *connect.Request[v1.GetUserProfileRequest]) (*connect.Response[v1.GetUserProfileResponse], error)
 	// ChangePassword requires the current password and signs the caller out
 	// of every other session. An account that has no password yet (created

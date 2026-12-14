@@ -51,7 +51,6 @@ type BotCredential struct {
 	Kind       authctx.CredentialKind
 	Name       string
 	Grants     []authctx.Action
-	Bounded    bool
 	SpaceIDs   []string
 	ChannelIDs []string
 	Hint       string
@@ -269,7 +268,7 @@ func (s *Service) MintCredential(ctx context.Context, mint MintBotCredential) (c
 		var err error
 		row, err = qtx.CreateBotCredential(ctx, dbgen.CreateBotCredentialParams{
 			ID: credID, HolderID: mint.HolderID, Kind: string(mint.Kind), TokenHash: hash, Name: name,
-			Grants: grants, Bounded: true, CreatedBy: createdBy, Hint: secret[len(secret)-4:],
+			Grants: grants, CreatedBy: createdBy, Hint: secret[len(secret)-4:],
 		})
 		if err != nil {
 			if isBadReference(err) {
@@ -304,7 +303,7 @@ func (s *Service) MintCredential(ctx context.Context, mint MintBotCredential) (c
 	}
 	return BotCredential{
 		ID: row.ID, HolderID: row.HolderID, Kind: mint.Kind, Name: row.Name, Grants: mint.Grants,
-		Bounded: row.Bounded, SpaceIDs: idList(mint.SpaceID), ChannelIDs: idList(mint.ChannelID),
+		SpaceIDs: idList(mint.SpaceID), ChannelIDs: idList(mint.ChannelID),
 		Hint: row.Hint, CreatedAt: row.CreatedAt, CreatedBy: deref(row.CreatedBy),
 	}, secret, nil
 }
@@ -385,7 +384,7 @@ func (s *Service) BotToken(ctx context.Context, id string) (authctx.Credential, 
 	}
 	found := creds[0]
 	return authctx.Credential{
-		ID: found.ID, Kind: found.Kind, Grants: found.Grants, Bounded: true, Spaces: found.SpaceIDs,
+		ID: found.ID, Kind: found.Kind, Grants: found.Grants, Spaces: found.SpaceIDs,
 	}, found.HolderID, true, nil
 }
 
@@ -403,7 +402,7 @@ func (s *Service) RunningBotTokenIn(ctx context.Context, tx pgx.Tx, id string) (
 		return authctx.Credential{}, "", false, fmt.Errorf("read bot token: %w", err)
 	}
 	return authctx.Credential{
-		ID: row.ID, Kind: authctx.CredentialBotToken, Grants: toActions(row.Grants), Bounded: true, Spaces: row.BoundSpaces,
+		ID: row.ID, Kind: authctx.CredentialBotToken, Grants: toActions(row.Grants), Spaces: row.BoundSpaces,
 	}, row.HolderID, true, nil
 }
 
@@ -432,7 +431,7 @@ func (s *Service) BotCredentials(ctx context.Context, holderIDs, ids []string) (
 	for i, r := range rows {
 		out[i] = BotCredential{
 			ID: r.ID, HolderID: r.HolderID, Kind: authctx.CredentialKind(r.Kind), Name: r.Name,
-			Grants: toActions(r.Grants), Bounded: r.Bounded, SpaceIDs: r.BoundSpaces, ChannelIDs: r.BoundChannels,
+			Grants: toActions(r.Grants), SpaceIDs: r.BoundSpaces, ChannelIDs: r.BoundChannels,
 			Hint: r.Hint, CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt, CreatedBy: deref(r.CreatedBy),
 		}
 	}
@@ -450,16 +449,29 @@ func errNotSpaceMember() error {
 // which took its bound. A token of a membership held now is never touched,
 // however late this runs. A person holds none, so it finds nothing.
 func (s *Service) DeleteDeadTokens(ctx context.Context, holderID string) error {
+	_, err := s.deleteDeadTokens(ctx, &holderID)
+	return err
+}
+
+// SweepDeadTokens is DeleteDeadTokens for every bot at once, for the
+// sweep, and reports how many it deleted.
+func (s *Service) SweepDeadTokens(ctx context.Context) (int, error) {
+	return s.deleteDeadTokens(ctx, nil)
+}
+
+// deleteDeadTokens is both: the holder's dead tokens, or with a nil
+// holderID every bot's.
+func (s *Service) deleteDeadTokens(ctx context.Context, holderID *string) (int, error) {
 	rows, err := s.q.DeleteDeadBotTokens(ctx, holderID)
 	if err != nil {
-		return fmt.Errorf("delete dead tokens: %w", err)
+		return 0, fmt.Errorf("delete dead tokens: %w", err)
 	}
 	// Each stopped working when its membership ended; the removal put the
 	// bot out of that space's voice.
 	for _, r := range rows {
 		s.announceRevoked(r.ID, r.HolderID)
 	}
-	return nil
+	return len(rows), nil
 }
 
 // checkBotGrant refuses an action a bot credential of this kind may not

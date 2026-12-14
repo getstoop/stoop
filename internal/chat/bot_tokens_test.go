@@ -32,7 +32,7 @@ func TestABotTokenOfANonMemberReachesNothing(t *testing.T) {
 	asBot := authctx.WithIdentity(context.Background(), authctx.Identity{
 		UserID: bot, Role: authctx.RoleMember, Kind: authctx.KindBot,
 		Credential: authctx.Credential{
-			ID: uuid.NewString(), Kind: authctx.CredentialBotToken, Bounded: true, Spaces: []string{spaceID},
+			ID: uuid.NewString(), Kind: authctx.CredentialBotToken, Spaces: []string{spaceID},
 			Grants: []authctx.Action{authctx.SpaceRead, authctx.MessagesRead, authctx.MessagesPost},
 		},
 	})

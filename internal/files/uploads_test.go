@@ -1093,7 +1093,7 @@ func TestChunkedUploadAsksAgainAtEveryPart(t *testing.T) {
 	fixture := setup(t)
 	token := func(spaceID string, grants ...authctx.Action) authctx.Identity {
 		return authctx.Identity{UserID: fixture.member, Role: authctx.RoleMember, Kind: authctx.KindBot, Credential: authctx.Credential{
-			ID: uuid.NewString(), Kind: authctx.CredentialBotToken, Grants: grants, Bounded: true, Spaces: []string{spaceID},
+			ID: uuid.NewString(), Kind: authctx.CredentialBotToken, Grants: grants, Spaces: []string{spaceID},
 		}}
 	}
 	fixture.sess.users["posts"] = token(fixture.space, authctx.MessagesRead, authctx.MessagesPost)

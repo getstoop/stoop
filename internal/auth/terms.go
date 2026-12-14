@@ -17,9 +17,6 @@ import (
 // The clients gate on it; the server refuses nothing on account of terms.
 
 func (s *Service) AcceptTerms(ctx context.Context, req *connect.Request[authv1.AcceptTermsRequest]) (*connect.Response[authv1.AcceptTermsResponse], error) {
-	if err := refuseBotCaller(ctx, "a bot does not accept terms"); err != nil {
-		return nil, err
-	}
 	if req.Msg.Version <= 0 {
 		return nil, apierr.Field(connect.CodeInvalidArgument, "version",
 			errors.New("the terms version must be 1 or more"))

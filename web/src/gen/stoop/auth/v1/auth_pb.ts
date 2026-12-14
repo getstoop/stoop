@@ -1585,8 +1585,10 @@ export const AuthService: GenService<{
   },
   /**
    * GetUserProfile is one person's public face, for their profile card.
-   * Any signed-in caller may read any profile — the same line drawn for
+   * Any signed-in person may read any profile — the same line drawn for
    * avatars in docs/architecture/files.md; there is no shared-space test.
+   * A bot reads only its own and those of the members of its token's
+   * space; anyone else reads as unknown.
    *
    * @generated from rpc stoop.auth.v1.AuthService.GetUserProfile
    */

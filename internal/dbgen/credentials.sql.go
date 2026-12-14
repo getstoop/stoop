@@ -40,16 +40,16 @@ func (q *Queries) CountPersonalTokensByHolder(ctx context.Context) ([]CountPerso
 }
 
 const createPersonalToken = `-- name: CreatePersonalToken :one
-INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, bounded, created_by, expires_at, hint)
+INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, created_by, expires_at, hint)
 SELECT $1::uuid, $2::uuid, 'personal_token', $3::bytea,
-       $4::text, $5::text[], $6::boolean, $2::uuid,
-       $7::timestamptz, $8::text
+       $4::text, $5::text[], $2::uuid,
+       $6::timestamptz, $7::text
 WHERE EXISTS (
   SELECT 1 FROM credentials s
-  WHERE s.id = $9::uuid AND s.kind = 'session'
+  WHERE s.id = $8::uuid AND s.kind = 'session'
   FOR SHARE
 )
-RETURNING id, holder_id, kind, token_hash, name, grants, bounded, created_by, created_at, expires_at, last_used_at, hint, user_agent, recent_until
+RETURNING id, holder_id, kind, token_hash, name, grants, created_by, created_at, expires_at, last_used_at, hint, user_agent, recent_until
 `
 
 type CreatePersonalTokenParams struct {
@@ -58,7 +58,6 @@ type CreatePersonalTokenParams struct {
 	TokenHash []byte
 	Name      string
 	Grants    []string
-	Bounded   bool
 	ExpiresAt *time.Time
 	Hint      string
 	SessionID string
@@ -74,7 +73,6 @@ func (q *Queries) CreatePersonalToken(ctx context.Context, arg CreatePersonalTok
 		arg.TokenHash,
 		arg.Name,
 		arg.Grants,
-		arg.Bounded,
 		arg.ExpiresAt,
 		arg.Hint,
 		arg.SessionID,
@@ -87,7 +85,6 @@ func (q *Queries) CreatePersonalToken(ctx context.Context, arg CreatePersonalTok
 		&i.TokenHash,
 		&i.Name,
 		&i.Grants,
-		&i.Bounded,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.ExpiresAt,
@@ -353,7 +350,7 @@ func (q *Queries) DeleteUserSessions(ctx context.Context, holderID string) ([]De
 }
 
 const getCredentialByTokenHash = `-- name: GetCredentialByTokenHash :one
-SELECT c.id, c.holder_id, c.kind, c.grants, c.bounded, c.last_used_at,
+SELECT c.id, c.holder_id, c.kind, c.grants, c.last_used_at,
        u.role AS holder_role, u.kind AS holder_kind,
        (u.email IS NOT NULL)::boolean AS holder_has_email,
        coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
@@ -372,7 +369,6 @@ type GetCredentialByTokenHashRow struct {
 	HolderID       string
 	Kind           string
 	Grants         []string
-	Bounded        bool
 	LastUsedAt     *time.Time
 	HolderRole     string
 	HolderKind     string
@@ -396,7 +392,6 @@ func (q *Queries) GetCredentialByTokenHash(ctx context.Context, tokenHash []byte
 		&i.HolderID,
 		&i.Kind,
 		&i.Grants,
-		&i.Bounded,
 		&i.LastUsedAt,
 		&i.HolderRole,
 		&i.HolderKind,
@@ -436,8 +431,9 @@ WHERE c.id = ANY($1::uuid[]) AND c.kind = 'session'
 
 // ListLiveSessions is which of these ids are sessions that would verify
 // now, for push: not expired, and held by an account that is not
-// deactivated (deletion deactivates too), the conditions
-// GetCredentialByTokenHash applies. A subscription outlives its session
+// deactivated (deletion deactivates too). A session's holder is a
+// person, who has no creator, so that is all running_accounts asks of
+// it in GetCredentialByTokenHash. A subscription outlives its session
 // only until the sweep, and a deactivated account's sessions only until
 // revokeAll; nothing is sent to either meanwhile.
 func (q *Queries) ListLiveSessions(ctx context.Context, ids []string) ([]string, error) {
@@ -461,25 +457,20 @@ func (q *Queries) ListLiveSessions(ctx context.Context, ids []string) ([]string,
 }
 
 const listPersonalTokens = `-- name: ListPersonalTokens :many
-SELECT c.id, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.expires_at, c.hint,
-       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces
-FROM credentials c
-LEFT JOIN credential_bounds b ON b.credential_id = c.id
-WHERE c.holder_id = $1 AND c.kind = 'personal_token'
-GROUP BY c.id
-ORDER BY c.created_at DESC
+SELECT id, name, grants, created_at, last_used_at, expires_at, hint
+FROM credentials
+WHERE holder_id = $1 AND kind = 'personal_token'
+ORDER BY created_at DESC
 `
 
 type ListPersonalTokensRow struct {
-	ID          string
-	Name        string
-	Grants      []string
-	Bounded     bool
-	CreatedAt   time.Time
-	LastUsedAt  *time.Time
-	ExpiresAt   *time.Time
-	Hint        string
-	BoundSpaces []string
+	ID         string
+	Name       string
+	Grants     []string
+	CreatedAt  time.Time
+	LastUsedAt *time.Time
+	ExpiresAt  *time.Time
+	Hint       string
 }
 
 // ListPersonalTokens is one account's tokens, expired ones included.
@@ -496,12 +487,10 @@ func (q *Queries) ListPersonalTokens(ctx context.Context, holderID string) ([]Li
 			&i.ID,
 			&i.Name,
 			&i.Grants,
-			&i.Bounded,
 			&i.CreatedAt,
 			&i.LastUsedAt,
 			&i.ExpiresAt,
 			&i.Hint,
-			&i.BoundSpaces,
 		); err != nil {
 			return nil, err
 		}

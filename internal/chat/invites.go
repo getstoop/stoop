@@ -248,7 +248,7 @@ func (s *Service) requireInviteAccess(ctx context.Context, invite dbgen.Invite) 
 func (s *Service) JoinSpace(ctx context.Context, req *connect.Request[chatv1.JoinSpaceRequest]) (*connect.Response[chatv1.JoinSpaceResponse], error) {
 	// A token limited to spaces can't widen its own reach by joining another,
 	// and a bot never joins on its own: its spaces are set on the bot.
-	if id, _ := authctx.From(ctx); id.Credential.Bounded {
+	if id, _ := authctx.From(ctx); id.Credential.Kind.Bounded() {
 		return nil, connect.NewError(connect.CodePermissionDenied, authctx.ErrOutOfBounds)
 	}
 	if err := refuseBot(ctx, "a bot's spaces are set from Server admin → Integrations"); err != nil {
