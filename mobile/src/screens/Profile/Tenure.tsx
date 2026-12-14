@@ -1,4 +1,5 @@
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
+import { sinceLine } from "@stoop/core/botAccess";
 import { tenureLabel } from "@stoop/core/tenure";
 import { StyleSheet, Text, View } from "react-native";
 import { type Theme, tokens, useTheme } from "../../theme";
@@ -7,7 +8,16 @@ import { longDate } from "./profileRules";
 
 // How long they have been on the server. Nothing without a date: a
 // deleted account, or a server from before it gave one.
-export default function Tenure({ createdAt, bot }: { createdAt: Timestamp | undefined; bot: boolean }) {
+export default function Tenure({
+  createdAt,
+  bot,
+  by,
+}: {
+  createdAt: Timestamp | undefined;
+  bot: boolean;
+  // Who added a bot, for those who may know.
+  by?: string;
+}) {
   const styles = makeStyles(useTheme());
   if (!createdAt) return null;
   const created = timestampDate(createdAt);
@@ -16,7 +26,7 @@ export default function Tenure({ createdAt, bot }: { createdAt: Timestamp | unde
       <View style={styles.lines}>
         <Text style={styles.tenure}>{tenureLabel(created)}</Text>
         <Text style={styles.since}>
-          {bot ? "Added" : "Member since"} {longDate(created)}
+          {sinceLine(bot, longDate(created), by)}
         </Text>
       </View>
     </ProfileSection>

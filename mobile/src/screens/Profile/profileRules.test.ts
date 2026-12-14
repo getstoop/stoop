@@ -1,12 +1,16 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Permission } from "@stoop/gen/stoop/access/v1/access_pb";
 import { InstanceRole, PublicProfileSchema, UserSchema } from "@stoop/gen/stoop/auth/v1/auth_pb";
+import { MessageAuthorSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
+import { BotAccessSchema } from "@stoop/gen/stoop/integrations/v1/bot_pb";
 import { MemberSchema } from "@stoop/gen/stoop/chat/v1/member_pb";
 import { SpaceSchema } from "@stoop/gen/stoop/chat/v1/space_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { describe, expect, it } from "vitest";
 import { OFFLINE } from "../../realtime/presence";
-import { afterFailure, isServerAdmin, NOTHING_YET, presenceWords, profileFailure, staleAfter } from "./profileRules";
+import { afterFailure, botView, isServerAdmin, NOTHING_YET, presenceWords, profileFailure, staleAfter } from "./profileRules";
 
 const person = (id: string, me: MessageInitShape<typeof UserSchema>) => ({
   profile: create(PublicProfileSchema, { id }),
@@ -83,5 +87,83 @@ describe("presenceWords", () => {
     expect(presenceWords(OFFLINE)).toBe("Offline");
     expect(presenceWords({ online: true, dnd: true, mobile: false })).toBe("Do not disturb");
     expect(presenceWords({ online: true, dnd: false, mobile: true })).toBe("Online on mobile");
+  });
+});
+
+describe("botView", () => {
+  const home = { space: create(SpaceSchema, { id: "s1", name: "Test" }), member: create(MemberSchema, {}) };
+  const lab = { space: create(SpaceSchema, { id: "s2", name: "Home lab" }), member: create(MemberSchema, {}) };
+  const rows = [home, lab];
+  const channels = { c1: { name: "general", private: false } };
+  const admin = (init: MessageInitShape<typeof BotAccessSchema>) =>
+    create(BotAccessSchema, { creator: create(MessageAuthorSchema, { username: "casey", displayName: "Casey" }), ...init });
+  const tokens = {
+    spaceId: "s1",
+    permissions: [Permission.SPACE_READ, Permission.MESSAGES_READ, Permission.MESSAGES_POST],
+    webhooks: [{ channelId: "c1", name: "Build status" }],
+  };
+
+  it("adds nothing for a member, whose answer is empty, or before it loads", () => {
+    for (const access of [undefined, create(BotAccessSchema, {})]) {
+      expect(botView(access, {}, "Deploy bot", rows)).toEqual({
+        state: "active",
+        notice: "",
+        by: undefined,
+        spaces: {},
+      });
+    }
+  });
+
+  it("says what it may do and where it posts in each space an admin oversees", () => {
+    const view = botView(
+      admin({ spaces: [tokens, { spaceId: "s2", permissions: [], webhooks: [] }] }),
+      channels,
+      "Deploy bot",
+      rows,
+    );
+    expect(view.state).toBe("active");
+    expect(view.notice).toBe("");
+    expect(view.by).toBe("Casey");
+    expect(view.spaces.s1).toEqual({
+      may: "Read messages, Post messages",
+      postsInto: "#general, through the webhook “Build status”",
+    });
+    expect(view.spaces.s2).toEqual({ may: "Nothing yet. It has no token for Home lab.", postsInto: "" });
+  });
+
+  it("names a webhook-only bot's channel, and a channel not yet known as a channel", () => {
+    const only = admin({ spaces: [{ ...tokens, permissions: [] }] });
+    expect(botView(only, channels, "Deploy bot", rows).spaces.s1).toEqual({
+      may: "Nothing yet. It has no token for Test.",
+      postsInto: "#general, through the webhook “Build status”",
+    });
+    expect(botView(only, {}, "Deploy bot", rows).spaces.s1?.postsInto).toBe(
+      "a channel, through the webhook “Build status”",
+    );
+  });
+
+  it("leaves out a space the reader does not share", () => {
+    const view = botView(admin({ spaces: [{ ...tokens, spaceId: "elsewhere" }] }), channels, "Deploy bot", rows);
+    expect(view.spaces).toEqual({});
+  });
+
+  it("tells a stopped bot with its access still shown", () => {
+    const view = botView(admin({ stopped: true, spaces: [tokens] }), channels, "Deploy bot", rows);
+    expect(view.state).toBe("stopped");
+    expect(view.notice).toBe("Deploy bot is deactivated.");
+    expect(view.spaces.s1?.may).toBe("Read messages, Post messages");
+  });
+
+  it("tells a deactivated bot for good, with no access shown", () => {
+    const view = botView(
+      admin({ deactivatedAt: timestampFromDate(new Date("2026-12-01")), spaces: [tokens] }),
+      channels,
+      "Deploy bot",
+      rows,
+    );
+    expect(view.state).toBe("deactivated");
+    expect(view.notice).toBe("Deploy bot is deactivated. It can't act again; its messages stay.");
+    expect(view.by).toBe("Casey");
+    expect(view.spaces).toEqual({});
   });
 });

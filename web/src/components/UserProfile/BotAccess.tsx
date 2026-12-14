@@ -1,6 +1,10 @@
 import { useAllChannels } from "../../api/channelPeople";
-import { channelNameText } from "../../api/channels";
-import { botMayText } from "../../core/botPermissions";
+import {
+  BOT_MAY_LABEL,
+  BOT_POSTS_INTO_LABEL,
+  botMayValue,
+  botPostsIntoValue,
+} from "../../core/botAccess";
 import type { BotSpaceAccess } from "../../gen/stoop/integrations/v1/bot_pb";
 
 // Under a space on a bot's profile, for that space's admins and owner:
@@ -16,26 +20,16 @@ export function BotAccess({
     access.spaceId,
     access.webhooks.length > 0,
   );
-  const channelName = (id: string) => {
-    const channel = channels?.find((c) => c.channel?.id === id)?.channel;
-    return channel ? channelNameText(channel) : "a channel";
-  };
-  const may = botMayText(access.permissions);
+  const channelName = (id: string) =>
+    channels?.find((c) => c.channel?.id === id)?.channel;
   return (
     <dl className="bot-access">
-      <dt className="muted">It may</dt>
-      <dd>{may || `Nothing yet. It has no token for ${spaceName}.`}</dd>
+      <dt className="muted">{BOT_MAY_LABEL}</dt>
+      <dd>{botMayValue(access.permissions, spaceName)}</dd>
       {access.webhooks.length > 0 && (
         <>
-          <dt className="muted">Posts into</dt>
-          <dd>
-            {access.webhooks
-              .map(
-                (hook) =>
-                  `${channelName(hook.channelId)}, through the webhook “${hook.name}”`,
-              )
-              .join("; ")}
-          </dd>
+          <dt className="muted">{BOT_POSTS_INTO_LABEL}</dt>
+          <dd>{botPostsIntoValue(access.webhooks, channelName)}</dd>
         </>
       )}
     </dl>

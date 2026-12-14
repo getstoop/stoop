@@ -1,5 +1,7 @@
 import type { SharedSpace } from "@stoop/core/profile";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isBot } from "@stoop/core/identity";
+import { type BotAccessLoaded, loadBotAccess } from "../../api/botAccess";
 import { loadMe } from "../../api/me";
 import { loadProfile, loadSharedSpaces } from "../../api/profiles";
 import { sessionToken } from "../../api/servers";
@@ -13,12 +15,14 @@ const RELOAD_DELAY_MS = 300;
 // Someone's profile, loaded whenever the screen comes to the front and,
 // while it is there, on the events that may have changed it. The spaces
 // shared are asked for beside it and drawn as they come; a load that
-// fails leaves what was known. Only the latest load counts. Whether the
+// fails leaves what was known. A bot's profile asks too what it may do
+// in the spaces the reader oversees (api/botAccess.ts). Only the latest load counts. Whether the
 // person is blocked is read from the server's held list (src/blocks),
 // asked for here only while it has never loaded.
 export function useProfile(server: SavedServer, userId: string, focused: boolean) {
   const [state, setState] = useState<ProfileState>(NOTHING_YET);
   const [spaces, setSpaces] = useState<SharedSpace[]>([]);
+  const [bot, setBot] = useState<BotAccessLoaded | undefined>(undefined);
   const blocks = useBlocks();
   const blockedPeople = useBlockedPeople(server.id);
   const blockedIds = useBlockedIds(server.id);
@@ -48,7 +52,17 @@ export function useProfile(server: SavedServer, userId: string, focused: boolean
       if (!current()) return;
       if (!me) setState({ person: null, failure: "ended" });
       else if (!profile) setState({ person: null, failure: "gone" });
-      else setState({ person: { profile, me, token }, failure: null });
+      else {
+        setState({ person: { profile, me, token }, failure: null });
+        // Only a bot's profile asks what it may do; a failed ask leaves
+        // what was known, and nothing is said of it.
+        if (isBot(profile.kind)) {
+          loadBotAccess(origin, token, userId).then(
+            (next) => current() && setBot(next),
+            () => {},
+          );
+        }
+      }
     } catch (err) {
       if (current()) setState((before) => afterFailure(before, profileFailure(err)));
     }
@@ -74,5 +88,5 @@ export function useProfile(server: SavedServer, userId: string, focused: boolean
     setState(NOTHING_YET);
     void load();
   }, [load]);
-  return { state, spaces, blocked, retry };
+  return { state, spaces, bot, blocked, retry };
 }

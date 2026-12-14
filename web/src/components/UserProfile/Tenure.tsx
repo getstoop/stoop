@@ -1,5 +1,6 @@
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { sinceLine } from "../../core/botAccess";
 import { tenureLabel } from "../../core/tenure";
 
 // How long someone has been on the server: the duration, and the date
@@ -21,9 +22,11 @@ export function Tenure({
       <h2 className="eyebrow">On this server</h2>
       <p className="user-profile-tenure">{tenureLabel(created)}</p>
       <p className="muted small">
-        {bot ? "Added" : "Member since"}{" "}
-        {created.toLocaleDateString(undefined, { dateStyle: "long" })}
-        {by && <> by {by}</>}
+        {sinceLine(
+          bot,
+          created.toLocaleDateString(undefined, { dateStyle: "long" }),
+          by,
+        )}
       </p>
     </section>
   );

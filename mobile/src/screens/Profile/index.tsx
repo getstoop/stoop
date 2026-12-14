@@ -12,6 +12,7 @@ import EdgeFade from "../Channel/EdgeFade";
 import ScreenHeader, { useHeaderClearance } from "../Channel/ScreenHeader";
 import Unavailable from "../Channel/Unavailable";
 import Bio from "./Bio";
+import BotNotice from "./BotNotice";
 import ProfileActions from "./ProfileActions";
 import ProfileHeader from "./ProfileHeader";
 import ProfileMenu from "./ProfileMenu";
@@ -19,7 +20,7 @@ import ProfileNotice from "./ProfileNotice";
 import ProfileReportSheet from "./ProfileReportSheet";
 import ProfileSkeleton from "./ProfileSkeleton";
 import ProfileTitle from "./ProfileTitle";
-import { isServerAdmin } from "./profileRules";
+import { botView, isServerAdmin } from "./profileRules";
 import SharedSpaces from "./SharedSpaces";
 import Tenure from "./Tenure";
 import { useProfile } from "./useProfile";
@@ -48,7 +49,7 @@ export default function Profile({
   const headerHeight = useHeaderClearance();
   const focused = useIsFocused();
   const signInAgain = useSignInAgain(server.origin);
-  const { state, spaces, blocked, retry } = useProfile(server, userId, focused);
+  const { state, spaces, bot: botAccess, blocked, retry } = useProfile(server, userId, focused);
   const { person, failure } = state;
   const profile = person?.profile;
   const token = person?.token ?? "";
@@ -87,12 +88,14 @@ export default function Profile({
     );
   } else {
     const bot = isBot(profile.kind);
+    const view = botView(botAccess?.access, botAccess?.channels ?? {}, profile.displayName || profile.username, spaces);
     body = (
       <ScrollView
         contentContainerStyle={[styles.content, { paddingTop: headerHeight + 12, paddingBottom: insets.bottom + 24 }]}
         scrollIndicatorInsets={{ top: headerHeight - insets.top }}
         testID="profile"
       >
+        {view.notice !== "" && <BotNotice words={view.notice} warn={view.state === "stopped"} />}
         <ProfileHeader
           profile={profile}
           serverAdmin={isServerAdmin(person, spaces)}
@@ -112,13 +115,14 @@ export default function Profile({
           />
         )}
         {profile.bio !== "" && <Bio bio={profile.bio} />}
-        <Tenure createdAt={profile.createdAt} bot={bot} />
+        <Tenure createdAt={profile.createdAt} bot={bot} by={view.by} />
         {!profile.deleted && (
           <SharedSpaces
             heading={self ? "Your spaces" : "Spaces you share"}
             rows={spaces}
             origin={server.origin}
             token={token}
+            access={view.spaces}
           />
         )}
       </ScrollView>

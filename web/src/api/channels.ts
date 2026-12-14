@@ -1,5 +1,6 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { QueryClient } from "@tanstack/react-query";
+import { channelNameText } from "../core/channelName";
 import {
   type Channel,
   ChannelKind,
@@ -74,10 +75,8 @@ export function landingChannel(
   );
 }
 
-// A channel's name in a sentence: "#general", and the bare name for a
-// private channel, whose lock has no place in text.
-export const channelNameText = (channel: Pick<Channel, "name" | "private">) =>
-  channel.private ? channel.name : `#${channel.name}`;
+// Shared with the phone app (core/channelName.ts).
+export { channelNameText };
 
 // What deleting a channel takes with it, said in both of its
 // confirmations (the channel's menu, Space settings → Channels). A text
