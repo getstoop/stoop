@@ -53,8 +53,9 @@ messages always takes *Send direct messages*, with *Read direct messages*
 to read and list them. Editing and deleting go with posting; deleting
 also takes the read permission, since the tool reads the message first.
 *Delete other people's messages* is never needed: the assistant deletes
-only its own account's messages even when the token has it. A conversation you already have is listed by the
-direct-message tools, so those two are enough to write in it again;
+only its own account's messages even when the token has it. A
+conversation you already have is listed by the direct-message tools, so
+those two are enough to write in it again;
 starting one with someone new means finding them in a space first,
 which also takes *Read messages*.
 

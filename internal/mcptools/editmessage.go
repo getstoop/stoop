@@ -35,8 +35,12 @@ func registerEditMessage(server *mcp.Server, clients Clients) {
 			MessageId: input.MessageID,
 			Content:   input.Text,
 		}))
-		if err != nil {
+		if err != nil && refused(err) {
 			return apiError(err), nil, nil
+		}
+		if err != nil {
+			return toolError(describeAPIError(err) + " The edit may or may not have been saved: read the message " +
+				"to check before trying again."), nil, nil
 		}
 		message := resp.Msg.GetMessage()
 		if message == nil {

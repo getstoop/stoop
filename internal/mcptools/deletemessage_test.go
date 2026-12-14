@@ -228,6 +228,7 @@ func TestDeleteMessageTimedOut(t *testing.T) {
 	fake.deleteErr = connect.NewError(connect.CodeDeadlineExceeded, errors.New("timed out"))
 	wantDeleteError(t, callDelete(t, fake, deleteAuth, "m1"), "The call to the Stoop server was cancelled or timed out. "+
 		"The message may or may not have been deleted: read the channel to check before trying again.")
+	fake.wantDeleted(t, "m1")
 }
 
 func TestDeleteMessageRefusesEmptyInput(t *testing.T) {

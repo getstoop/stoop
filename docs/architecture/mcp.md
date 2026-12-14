@@ -80,7 +80,7 @@ How to make a token and connect a client is in
 | `open_direct_message` | `opendirectmessage.go` | `ChatService.OpenDirectMessage` | Write only. The conversation's id and everyone in it, the caller included. |
 | `view_attachment` | `attachments.go` | `GET /files/{id}` | One image as MCP image content, after a line with its type, pixel size (PNG and GIF only) and file size ([below](#view_attachment)). |
 | `edit_message` | `editmessage.go` | `ChatService.EditMessage` | Write only. "Message edited." with the message's id, channel, thread and edited time. |
-| `delete_message` | `deletemessage.go` | `AuthService.GetMe`, `ChatService.ListMessages` (once, twice for a reply), `ChatService.DeleteMessage` | Write only. "Message deleted." with its id, channel and thread, and whether it stays as a placeholder; deletes only the account's own ([below](#own-messages-only)). |
+| `delete_message` | `deletemessage.go` | `AuthService.GetMe`, `ChatService.ListMessages` (once; twice for a reply shown only in its thread), `ChatService.DeleteMessage` | Write only. "Message deleted." with its id, channel and thread, and whether it stays as a placeholder; deletes only the account's own ([below](#own-messages-only)). |
 
 Inputs are ids exactly as the list tools print them; nothing is looked up
 by name. Every read tool carries the SDK's `readOnlyHint` (and
@@ -131,7 +131,8 @@ delete finds the message gone and sends nothing.
   nobody: a mention token it adds is checked and shown but tells no one
   ([messaging.md](messaging.md#mentions)). The tool needs no own-only
   check of its own, since the server refuses non-authors for everyone,
-  moderators included.
+  moderators included. A refusal is passed on; a timeout or lost answer
+  says the edit may or may not have been saved.
 - **`delete_message`** is below.
 - **`add_reaction`** is below.
 

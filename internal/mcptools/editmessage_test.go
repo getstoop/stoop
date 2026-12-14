@@ -96,6 +96,20 @@ func TestEditMessagePoll(t *testing.T) {
 	}
 }
 
+func TestEditMessageTimedOut(t *testing.T) {
+	fake := newEditChat()
+	fake.err = connect.NewError(connect.CodeDeadlineExceeded, errors.New("timed out"))
+	tools := startHarness(t, fakes{Chat: fake}, Options{Write: true})
+
+	got := tools.call(t, "edit_message", map[string]any{"message_id": "m1", "text": "Fixed."})
+	want := "The call to the Stoop server was cancelled or timed out. " +
+		"The edit may or may not have been saved: read the message to check before trying again."
+	if !got.IsError || got.Text != want {
+		t.Errorf("got %+v, want error %q", got, want)
+	}
+	fake.edited.only(t)
+}
+
 func TestEditMessageRefusesEmptyInput(t *testing.T) {
 	fake := newEditChat()
 	tools := startHarness(t, fakes{Chat: fake}, Options{Write: true})
