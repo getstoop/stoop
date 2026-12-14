@@ -24,10 +24,14 @@ RETURNING *;
 INSERT INTO credential_bounds (credential_id, channel_id)
 VALUES (sqlc.arg(credential_id)::uuid, sqlc.arg(channel_id)::uuid);
 
--- AddCredentialSpaceBound binds a bot token to its one space.
+-- AddCredentialSpaceBound binds a bot token to its one space and to the
+-- membership it was minted under, which must still exist: the foreign
+-- key onto space_members refuses it otherwise, and removes the bound
+-- when that membership ends.
 -- name: AddCredentialSpaceBound :exec
-INSERT INTO credential_bounds (credential_id, space_id)
-VALUES (sqlc.arg(credential_id)::uuid, sqlc.arg(space_id)::uuid);
+INSERT INTO credential_bounds (credential_id, space_id, member_id, member_since)
+VALUES (sqlc.arg(credential_id)::uuid, sqlc.arg(space_id)::uuid,
+        sqlc.arg(member_id)::uuid, sqlc.arg(member_since)::timestamptz);
 
 -- name: SetBotCredentialGrants :execrows
 UPDATE credentials SET grants = $2
@@ -64,13 +68,16 @@ RETURNING id, holder_id, kind,
   (SELECT b.space_id FROM credential_bounds b
    WHERE b.credential_id = credentials.id AND b.space_id IS NOT NULL LIMIT 1) AS space_id;
 
--- DeleteBotSpaceTokens revokes a bot's tokens bound to one space: it has
--- left the space.
+-- DeleteBotSpaceTokens revokes a bot's tokens bound to one space, and
+-- those already left with no bound (its membership there ended and took
+-- the bound with it): it has left, or is joining, the space.
 -- name: DeleteBotSpaceTokens :many
 DELETE FROM credentials c
 WHERE c.holder_id = sqlc.arg(holder_id)::uuid AND c.kind = 'bot_token'
-  AND EXISTS (
+  AND (EXISTS (
     SELECT 1 FROM credential_bounds b
     WHERE b.credential_id = c.id AND b.space_id = sqlc.arg(space_id)::uuid
-  )
+  ) OR NOT EXISTS (
+    SELECT 1 FROM credential_bounds b WHERE b.credential_id = c.id
+  ))
 RETURNING c.id, c.holder_id;

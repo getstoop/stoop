@@ -113,10 +113,10 @@ func (s *Service) AddBotToSpace(ctx context.Context, req *connect.Request[integr
 	return connect.NewResponse(&integrationsv1.AddBotToSpaceResponse{Bot: out}), nil
 }
 
-// RemoveBotFromSpace takes the bot out of a space as a kick would: once
-// the removal commits, chat revokes its tokens for the space, best-effort
-// (a token left by a failure reaches nothing there, is revoked when the
-// bot is added back, and is swept). Its hooks there keep their
+// RemoveBotFromSpace takes the bot out of a space as a kick would. Its
+// tokens for the space are bound to the membership and stop with it, in
+// the same transaction; chat then deletes them, best-effort (adding the
+// bot back and the sweep delete any left). Its hooks there keep their
 // configuration and stop posting.
 func (s *Service) RemoveBotFromSpace(ctx context.Context, req *connect.Request[integrationsv1.RemoveBotFromSpaceRequest]) (*connect.Response[integrationsv1.RemoveBotFromSpaceResponse], error) {
 	bot, err := s.liveBot(ctx, req.Msg.BotUserId)
@@ -194,9 +194,17 @@ func (s *Service) CreateBotToken(ctx context.Context, req *connect.Request[integ
 	if err := rowid.Require(spaceID, "space"); err != nil {
 		return nil, err
 	}
-	if err := s.requireBotMember(ctx, bot.ID, spaceID, connect.NewError(connect.CodeFailedPrecondition,
-		errors.New("the bot isn't a member of that space; add it to the space first"))); err != nil {
+	// The membership the token is minted under: auth binds the token to
+	// it, so a removal (even one followed by the bot being added back)
+	// between here and the insert fails the mint instead of leaving a
+	// token behind.
+	joined, member, err := s.spaces.MemberSince(ctx, bot.ID, spaceID)
+	if err != nil {
 		return nil, err
+	}
+	if !member {
+		return nil, connect.NewError(connect.CodeFailedPrecondition,
+			errors.New("the bot isn't a member of that space; add it to the space first"))
 	}
 	grants, ok := accesswire.FromProto(req.Msg.Permissions)
 	if !ok {
@@ -207,7 +215,7 @@ func (s *Service) CreateBotToken(ctx context.Context, req *connect.Request[integ
 	}
 	cred, secret, err := s.bots.MintCredential(ctx, MintRequest{
 		HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: req.Msg.Name, Grants: grants,
-		SpaceID: spaceID, CreatedBy: authctx.UserID(ctx),
+		SpaceID: spaceID, MemberSince: joined, CreatedBy: authctx.UserID(ctx),
 	})
 	if err != nil {
 		return nil, err

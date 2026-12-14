@@ -91,6 +91,8 @@ type CredentialBound struct {
 	CredentialID string
 	SpaceID      *string
 	ChannelID    *string
+	MemberID     *string
+	MemberSince  *time.Time
 }
 
 type DmMember struct {

@@ -55,6 +55,9 @@ type SpaceAccess interface {
 	// ListSpaceIDs is the spaces the user is a member of.
 	ListSpaceIDs(ctx context.Context, userID string) ([]string, error)
 	IsSpaceMember(ctx context.Context, userID, spaceID string) (bool, error)
+	// MemberSince is when the user joined the space, and false when they
+	// are not in it: which membership a bot token is minted under.
+	MemberSince(ctx context.Context, userID, spaceID string) (time.Time, bool, error)
 	// HeldSpaceActions is every space action the caller's identity in ctx
 	// holds in the space, whatever its credential carries: the cap on
 	// what it may give a bot's token there.
@@ -90,15 +93,17 @@ type Credential struct {
 }
 
 // MintRequest describes a credential to mint for a bot. A hook is bounded
-// to ChannelID, a token to SpaceID.
+// to ChannelID, a token to SpaceID and the membership that began at
+// MemberSince.
 type MintRequest struct {
-	HolderID  string
-	Kind      authctx.CredentialKind
-	Name      string
-	Grants    []authctx.Action
-	ChannelID string
-	SpaceID   string
-	CreatedBy string
+	HolderID    string
+	Kind        authctx.CredentialKind
+	Name        string
+	Grants      []authctx.Action
+	ChannelID   string
+	SpaceID     string
+	MemberSince time.Time
+	CreatedBy   string
 }
 
 // BotIdentities is integrations' port onto auth, which keeps owning

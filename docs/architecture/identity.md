@@ -585,13 +585,16 @@ admin mints for it ([integrations.md](integrations.md#bots)):
   space, and one they lack is refused by name; changing a credential's
   grant later follows the same rule for its kind. A bot may hold several
   for one space. Adding the bot to another space extends none of them.
+  The token's bound names the membership it was minted under (the bot
+  and when it joined), as a foreign key onto that `space_members` row.
   When the bot leaves a space (removed from Integrations, kicked or
-  banned), its tokens for it are revoked once the removal has committed,
-  best-effort: one that survives a failure, or that was minted while the
-  removal ran, reaches nothing while the bot is out, is revoked when the
-  bot is added to that space again (a bot always enters a space with no
-  tokens for it), and is revoked by the hook sweep. A bot token not
-  bound to exactly one space (a deleted space's, or one an older
+  banned), the row goes and takes the bound with it in the same
+  transaction, so the token authenticates nothing from that moment; a
+  mint checked against a membership that has since ended fails its
+  insert, even if the bot has been added back. The dead credentials are
+  then deleted: right after the removal commits, when the bot is added
+  to that space again, and by the hook sweep. A bot token not bound to
+  exactly one space (a removed bot's, a deleted space's, or one an older
   binary made) authenticates nothing. Revoking a token puts the bot out
   of voice in its space. It is refused in the hook path and on `/ws`.
 

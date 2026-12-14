@@ -54,8 +54,11 @@ dump does not hand over live credentials. `grants` is NULL only for a
 session, which covers every action. `bounded`, with rows in
 **`credential_bounds`** (one space or one channel each, cascading with it),
 limits where a credential reaches; bounded with no rows left reaches
-nothing. A hook token has one channel row and a bot token one space row;
-a deleted space takes the row and the hook sweep revokes the token. `hint` keeps the token's last four characters, for telling tokens
+nothing. A hook token has one channel row and a bot token one space row.
+A bot token's row also names the membership it was minted under
+(`member_id`, `member_since`), a foreign key onto `space_members
+(space_id, user_id, joined_at)` that cascades: the bot leaving the space,
+or the space going, takes the row, and the hook sweep revokes the token. `hint` keeps the token's last four characters, for telling tokens
 apart in a list. See [identity.md](identity.md#personal-tokens).
 `recent_until` is set on one session only, the first of the server's first
 account: until then it counts as a recent sign-in whatever its age

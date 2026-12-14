@@ -16,10 +16,10 @@ type BotTokens interface {
 // UseBotTokens wires the bot token port.
 func (s *Service) UseBotTokens(b BotTokens) { s.botTokens = b }
 
-// revokeSpaceTokens ends a departed member's tokens for the space, once
-// the removal has committed. A failure is logged: the member is already
-// gone, so the tokens reach nothing there, and the integrations sweep
-// revokes them on its next run.
+// revokeSpaceTokens deletes a departed member's tokens for the space once
+// the removal has committed. They already reach nothing: each is bound
+// to the membership row the removal deleted. A failure is logged, and
+// the integrations sweep deletes them on its next run.
 func (s *Service) revokeSpaceTokens(ctx context.Context, spaceID, userID string) {
 	if s.botTokens == nil {
 		return

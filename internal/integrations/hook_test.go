@@ -8,9 +8,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	accessv1 "github.com/getstoop/stoop/gen/stoop/access/v1"
@@ -285,6 +287,14 @@ func (f *fakeSpaces) HeldSpaceActions(context.Context, string) ([]authctx.Action
 		}
 	}
 	return all, nil
+}
+func (f *fakeSpaces) MemberSince(ctx context.Context, userID, spaceID string) (time.Time, bool, error) {
+	var joined time.Time
+	err := f.pool.QueryRow(ctx, `SELECT joined_at FROM space_members WHERE space_id = $1 AND user_id = $2`, spaceID, userID).Scan(&joined)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	return joined, err == nil, err
 }
 func (f *fakeSpaces) IsSpaceMember(ctx context.Context, userID, spaceID string) (bool, error) {
 	var ok bool

@@ -121,7 +121,7 @@ rather than by what the provider happens to expose, and it stays small.
 | `chat` | `PreviewImages` | files | Store a fetched preview image as a file. |
 | `chat` | `VoiceRooms` | voice | Clear a voice room when its channel or space goes, or a member is removed. |
 | `chat` | `ServerAdmins` | auth | The active server admins, who review reports of a person and hear `user_reports_changed`. |
-| `chat` | `BotTokens` | auth | Revoke a departing member's bot tokens for the space, from the one removal path that leaving, a kick, a ban and `RemoveBotFromSpace` share. Best-effort after the removal commits; the hook sweep revokes any it missed. |
+| `chat` | `BotTokens` | auth | Delete a departing member's bot tokens for the space, from the one removal path that leaving, a kick, a ban and `RemoveBotFromSpace` share. They already reach nothing (each is bound to the membership row the removal deleted); this is clean-up after the commit, and the hook sweep deletes any it missed. |
 | `chat` | `AccountDeactivator` | auth | Deactivate an account through a report of the person: `auth.EnsureDeactivated`, the Accounts page's refusals (the owner, the last active admin), safe to retry (keeps an earlier deactivation's time, revokes every credential again). |
 | `auth` | `RegistrationPolicy` | instance | May this registration proceed? |
 | `auth` | `InviteRedeemer` | chat | Validate a code before creating an account; redeem it after. |

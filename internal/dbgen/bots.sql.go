@@ -26,18 +26,29 @@ func (q *Queries) AddCredentialChannelBound(ctx context.Context, arg AddCredenti
 }
 
 const addCredentialSpaceBound = `-- name: AddCredentialSpaceBound :exec
-INSERT INTO credential_bounds (credential_id, space_id)
-VALUES ($1::uuid, $2::uuid)
+INSERT INTO credential_bounds (credential_id, space_id, member_id, member_since)
+VALUES ($1::uuid, $2::uuid,
+        $3::uuid, $4::timestamptz)
 `
 
 type AddCredentialSpaceBoundParams struct {
 	CredentialID string
 	SpaceID      string
+	MemberID     string
+	MemberSince  time.Time
 }
 
-// AddCredentialSpaceBound binds a bot token to its one space.
+// AddCredentialSpaceBound binds a bot token to its one space and to the
+// membership it was minted under, which must still exist: the foreign
+// key onto space_members refuses it otherwise, and removes the bound
+// when that membership ends.
 func (q *Queries) AddCredentialSpaceBound(ctx context.Context, arg AddCredentialSpaceBoundParams) error {
-	_, err := q.db.Exec(ctx, addCredentialSpaceBound, arg.CredentialID, arg.SpaceID)
+	_, err := q.db.Exec(ctx, addCredentialSpaceBound,
+		arg.CredentialID,
+		arg.SpaceID,
+		arg.MemberID,
+		arg.MemberSince,
+	)
 	return err
 }
 
@@ -190,10 +201,12 @@ func (q *Queries) DeleteBotCredential(ctx context.Context, id string) ([]DeleteB
 const deleteBotSpaceTokens = `-- name: DeleteBotSpaceTokens :many
 DELETE FROM credentials c
 WHERE c.holder_id = $1::uuid AND c.kind = 'bot_token'
-  AND EXISTS (
+  AND (EXISTS (
     SELECT 1 FROM credential_bounds b
     WHERE b.credential_id = c.id AND b.space_id = $2::uuid
-  )
+  ) OR NOT EXISTS (
+    SELECT 1 FROM credential_bounds b WHERE b.credential_id = c.id
+  ))
 RETURNING c.id, c.holder_id
 `
 
@@ -207,8 +220,9 @@ type DeleteBotSpaceTokensRow struct {
 	HolderID string
 }
 
-// DeleteBotSpaceTokens revokes a bot's tokens bound to one space: it has
-// left the space.
+// DeleteBotSpaceTokens revokes a bot's tokens bound to one space, and
+// those already left with no bound (its membership there ended and took
+// the bound with it): it has left, or is joining, the space.
 func (q *Queries) DeleteBotSpaceTokens(ctx context.Context, arg DeleteBotSpaceTokensParams) ([]DeleteBotSpaceTokensRow, error) {
 	rows, err := q.db.Query(ctx, deleteBotSpaceTokens, arg.HolderID, arg.SpaceID)
 	if err != nil {

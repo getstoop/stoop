@@ -3,6 +3,7 @@ package auth_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -43,8 +44,13 @@ func TestRevokingABotTokenEvictsFromItsSpacesVoice(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	var joined time.Time
+	if err := pool.QueryRow(ctx, `INSERT INTO space_members (space_id, user_id, role, user_kind) VALUES ($1, $2, 'bot', 'bot') RETURNING joined_at`,
+		spaceID, bot.ID).Scan(&joined); err != nil {
+		t.Fatal(err)
+	}
 	token, _, err := svc.MintCredential(ctx, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialBotToken,
-		Name: "voice", Grants: []authctx.Action{authctx.VoiceJoin}, SpaceID: spaceID})
+		Name: "voice", Grants: []authctx.Action{authctx.VoiceJoin}, SpaceID: spaceID, MemberSince: joined})
 	if err != nil {
 		t.Fatal(err)
 	}

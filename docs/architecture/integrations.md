@@ -73,12 +73,12 @@ removes a credential, never the member, and never deactivates the bot: a
 bot left holding no credential stays active and idle, and only
 `DeactivateBot` deactivates one. A bot token is minted for one space the
 bot is in (`CreateBotToken` takes `space_id`), and the bot leaving that
-space revokes it: `RemoveBotFromSpace`, a kick and a ban all go through
-chat's one removal path, which asks auth through chat's `BotTokens`
-port to revoke the bot's tokens for the space once the removal has
-committed. That is best-effort, so `AddBotToSpace` revokes any tokens
-for the space before a bot that is not in it joins, and the sweep
-catches the rest ([identity.md](identity.md#bots-and-their-credentials)). Bots are refused as direct-message targets and left out of
+space ends it: the token's bound is tied to the membership row and goes
+with it, in the removal's own transaction. `RemoveBotFromSpace`, a kick
+and a ban all go through chat's one removal path, which then asks auth
+through chat's `BotTokens` port to delete the dead tokens;
+`AddBotToSpace` does the same before a bot that is not in the space
+joins, and the sweep catches the rest ([identity.md](identity.md#bots-and-their-credentials)). Bots are refused as direct-message targets and left out of
 the candidates list. A deleted channel or space cascades its hook rows,
 and a deleted space a token's bound; the sweep revokes the credentials
 the hooks pointed at and the tokens that no longer name a space their
