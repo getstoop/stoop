@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"strings"
 	"testing"
 	"time"
@@ -245,10 +246,19 @@ func TestBotsAndHookTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RevokeSpaceTokens(bg, spaceID, authctx.UserID(casey)); err != nil {
+	if err := svc.DeleteDeadTokens(bg, authctx.UserID(casey)); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RevokeSpaceTokens(bg, spaceID, bot.ID); err != nil {
+	if err := svc.DeleteDeadTokens(bg, bot.ID); err != nil {
+		t.Fatal(err)
+	}
+	if live, _ := svc.BotCredentials(bg, []string{bot.ID}, nil); len(live) != 3 {
+		t.Errorf("the clean-up took live tokens: %+v", live)
+	}
+	if _, err := pool.Exec(bg, `DELETE FROM space_members WHERE space_id = $1 AND user_id = $2`, spaceID, bot.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeleteDeadTokens(bg, bot.ID); err != nil {
 		t.Fatal(err)
 	}
 	if left, _ := svc.BotCredentials(bg, []string{bot.ID}, nil); len(left) != 1 || left[0].ID != hook.ID {
@@ -342,4 +352,58 @@ func TestBotTokenIsBoundToItsMembership(t *testing.T) {
 	if creds, _ := svc.BotCredentials(bg, []string{bot.ID}, nil); len(creds) != 1 || len(creds[0].SpaceIDs) != 0 {
 		t.Errorf("credentials = %+v, want only the first token, with no bound", creds)
 	}
+
+	// The clean-up for that old removal runs late, after the bot is back
+	// and has a new token: it deletes the dead token and never the new.
+	fresh, err := mint(join())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeleteDeadTokens(bg, bot.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.VerifyToken(bg, fresh); err != nil {
+		t.Errorf("the late clean-up took the new token: %v", err)
+	}
+	if creds, _ := svc.BotCredentials(bg, []string{bot.ID}, nil); len(creds) != 1 || len(creds[0].SpaceIDs) != 1 {
+		t.Errorf("after the clean-up = %+v, want the new token alone", creds)
+	}
+
+	// The tie can't be left out: a space bound without its membership is
+	// refused by the database, and one naming someone else's membership
+	// counts for nothing when the token is verified.
+	if _, err := pool.Exec(bg, `INSERT INTO credential_bounds (credential_id, space_id) VALUES ($1, $2)`, creds(t, svc, bot.ID)[0], spaceID); err == nil {
+		t.Error("a space bound with no membership was stored")
+	}
+	if _, err := pool.Exec(bg, `INSERT INTO space_members (space_id, user_id, role, user_kind) VALUES ($1, $2, 'owner', 'person')`,
+		spaceID, authctx.UserID(casey)); err != nil {
+		t.Fatal(err)
+	}
+	borrowed := "stp_bot_borrowed"
+	sum := sha256.Sum256([]byte(borrowed))
+	if _, err := pool.Exec(bg, `WITH made AS (
+			INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, bounded)
+			VALUES (gen_random_uuid(), $1, 'bot_token', $2, 'borrowed', '{messages.read}', true) RETURNING id)
+		INSERT INTO credential_bounds (credential_id, space_id, member_id, member_since)
+		SELECT made.id, m.space_id, m.user_id, m.joined_at FROM made, space_members m
+		WHERE m.space_id = $3 AND m.user_id = $4`, bot.ID, sum[:], spaceID, authctx.UserID(casey)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.VerifyToken(bg, borrowed); err == nil {
+		t.Error("a bot token bound to another account's membership was accepted")
+	}
+}
+
+// creds is the ids of the holder's bot credentials.
+func creds(t *testing.T, svc *auth.Service, holderID string) []string {
+	t.Helper()
+	listed, err := svc.BotCredentials(context.Background(), []string{holderID}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, len(listed))
+	for index, credential := range listed {
+		ids[index] = credential.ID
+	}
+	return ids
 }

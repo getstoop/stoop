@@ -41,7 +41,7 @@ WHERE id = $1 AND kind IN ('bot_token', 'incoming_hook');
 -- holders or, with an empty list, for every bot.
 -- name: ListBotCredentials :many
 SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint,
-       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL), '{}')::uuid[] AS bound_spaces,
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
 LEFT JOIN credential_bounds b ON b.credential_id = c.id
@@ -52,7 +52,7 @@ ORDER BY c.created_at, c.id;
 
 -- name: GetBotCredentials :many
 SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint,
-       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL), '{}')::uuid[] AS bound_spaces,
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
 LEFT JOIN credential_bounds b ON b.credential_id = c.id
@@ -68,16 +68,16 @@ RETURNING id, holder_id, kind,
   (SELECT b.space_id FROM credential_bounds b
    WHERE b.credential_id = credentials.id AND b.space_id IS NOT NULL LIMIT 1) AS space_id;
 
--- DeleteBotSpaceTokens revokes a bot's tokens bound to one space, and
--- those already left with no bound (its membership there ended and took
--- the bound with it): it has left, or is joining, the space.
--- name: DeleteBotSpaceTokens :many
+-- DeleteDeadBotTokens deletes a bot's tokens that no longer name its
+-- membership of any space: the membership they were minted under ended
+-- and took the bound with it. A token bound to a membership the bot holds
+-- now is never touched, however late this runs, and a mint's credential
+-- and bound are written together, so it never sees one half made.
+-- name: DeleteDeadBotTokens :many
 DELETE FROM credentials c
 WHERE c.holder_id = sqlc.arg(holder_id)::uuid AND c.kind = 'bot_token'
-  AND (EXISTS (
+  AND NOT EXISTS (
     SELECT 1 FROM credential_bounds b
-    WHERE b.credential_id = c.id AND b.space_id = sqlc.arg(space_id)::uuid
-  ) OR NOT EXISTS (
-    SELECT 1 FROM credential_bounds b WHERE b.credential_id = c.id
-  ))
+    WHERE b.credential_id = c.id AND b.space_id IS NOT NULL AND b.member_id = c.holder_id
+  )
 RETURNING c.id, c.holder_id;

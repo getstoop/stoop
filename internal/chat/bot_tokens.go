@@ -5,29 +5,31 @@ import (
 	"log/slog"
 )
 
-// BotTokens is chat's port onto auth for the tokens a bot holds for one
-// space: they end when its membership does, however it ends.
+// BotTokens is chat's port onto auth for the tokens a bot holds: each is
+// bound to the membership it was minted under and stops when that row
+// goes; this deletes what is left.
 type BotTokens interface {
-	// RevokeSpaceTokens revokes the bot tokens userID holds for spaceID.
-	// A person holds none, so for one it finds nothing.
-	RevokeSpaceTokens(ctx context.Context, spaceID, userID string) error
+	// DeleteDeadTokens deletes userID's bot tokens whose membership ended.
+	// A token of a membership held now is never touched, and a person
+	// holds none.
+	DeleteDeadTokens(ctx context.Context, userID string) error
 }
 
 // UseBotTokens wires the bot token port.
 func (s *Service) UseBotTokens(b BotTokens) { s.botTokens = b }
 
-// revokeSpaceTokens deletes a departed member's tokens for the space once
-// the removal has committed. They already reach nothing: each is bound
-// to the membership row the removal deleted. A failure is logged, and
-// the integrations sweep deletes them on its next run.
-func (s *Service) revokeSpaceTokens(ctx context.Context, spaceID, userID string) {
+// deleteDeadTokens deletes a departed member's dead tokens once the
+// removal has committed. They already reach nothing: each was bound to
+// the membership row the removal deleted. A failure is logged, and the
+// integrations sweep deletes them on its next run.
+func (s *Service) deleteDeadTokens(ctx context.Context, spaceID, userID string) {
 	if s.botTokens == nil {
 		return
 	}
 	ctx, cancel := cleanupCtx(ctx)
 	defer cancel()
-	if err := s.botTokens.RevokeSpaceTokens(ctx, spaceID, userID); err != nil {
-		slog.Default().Warn("could not revoke a departed member's tokens for the space",
+	if err := s.botTokens.DeleteDeadTokens(ctx, userID); err != nil {
+		slog.Default().Warn("could not delete a departed member's dead tokens",
 			"space_id", spaceID, "user_id", userID, "err", err)
 	}
 }

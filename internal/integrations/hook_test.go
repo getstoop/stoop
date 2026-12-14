@@ -173,9 +173,11 @@ func (f *fakeBots) RevokeCredential(ctx context.Context, id string) error {
 	return err
 }
 
-func (f *fakeBots) RevokeSpaceTokens(ctx context.Context, spaceID, botID string) error {
+// DeleteDeadTokens deletes the bot's tokens left with no space, as auth's
+// does once a membership's end has taken their bound.
+func (f *fakeBots) DeleteDeadTokens(ctx context.Context, botID string) error {
 	for id, credential := range f.creds {
-		if credential.Kind == authctx.CredentialBotToken && credential.HolderID == botID && contains(credential.SpaceIDs, spaceID) {
+		if credential.Kind == authctx.CredentialBotToken && credential.HolderID == botID && len(credential.SpaceIDs) == 0 {
 			if err := f.RevokeCredential(ctx, id); err != nil {
 				return err
 			}
@@ -685,8 +687,8 @@ func TestBotTokens(t *testing.T) {
 	apierrtest.ExpectCode(t, err, connect.CodeFailedPrecondition, "a token for a deactivated bot")
 }
 
-// A token whose space is gone, or whose bot left it by a path that did
-// not revoke it, is swept; one in place is kept.
+// A token whose membership ended (its bot left, or the space went) is
+// left with no bound, and is swept; one in place is kept.
 func TestOrphanBotTokensAreSwept(t *testing.T) {
 	fixture := setup(t)
 	made := fixture.create(t, "Mirror", false)
@@ -711,11 +713,14 @@ func TestOrphanBotTokensAreSwept(t *testing.T) {
 	if swept, err := fixture.svc.SweepOrphanBotTokens(context.Background()); err != nil || swept != 0 {
 		t.Fatalf("sweep on a clean table: %d, %v", swept, err)
 	}
-	// The fake takes the bot out without revoking, as a removal whose
-	// revocation failed would leave it.
+	// The bot leaves the other space: the database's cascade takes the
+	// token's bound, which the fake does by hand, and no clean-up ran.
 	if err := fixture.spaces.RemoveBotMember(context.Background(), other, bot); err != nil {
 		t.Fatal(err)
 	}
+	gone := fixture.bots.creds[left]
+	gone.SpaceIDs = nil
+	fixture.bots.creds[left] = gone
 	if swept, err := fixture.svc.SweepOrphanBotTokens(context.Background()); err != nil || swept != 1 {
 		t.Fatalf("sweep = %d, %v", swept, err)
 	}

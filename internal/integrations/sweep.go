@@ -12,10 +12,11 @@ import (
 )
 
 // A deleted channel or space cascades its hook rows but not their
-// credentials, which live in auth's table, and a deleted space cascades
-// a bot token's bound but not the token. The sweeps revoke those, and
-// turn off the hooks of bots kicked or banned out of their space. A bot
-// left with no credential stays active.
+// credentials, which live in auth's table, and the end of a bot's
+// membership (a removal, or the space being deleted) cascades a bot
+// token's bound but not the token. The sweeps delete those, and turn off
+// the hooks of bots kicked or banned out of their space. A bot left with
+// no credential stays active.
 
 // SweepOrphanHooks revokes hook credentials no hook row points at and
 // reports how many it revoked.
@@ -50,13 +51,16 @@ func (s *Service) SweepOrphanHooks(ctx context.Context) (int, error) {
 	return revoked, nil
 }
 
-// SweepOrphanBotTokens revokes the bot tokens that no longer name one
-// space their bot is in, and reports how many. A deleted space cascades
-// the token's bound away, which leaves it reaching nothing; a removal
-// revokes the space's tokens as it happens, and this catches one that
-// failed, or a token minted while its bot was being removed.
+// SweepOrphanBotTokens deletes the bot tokens that name no membership
+// of their bot's, and reports how many. Each is bound to the membership
+// it was minted under, and that row's end (a removal, or the space being
+// deleted) takes the bound with it in the same transaction, so such a
+// token has already stopped; this deletes it, as the clean-up after a
+// removal does, for when that did not run. A token is listed with its
+// bound or without one, never half made, so one bound to a membership
+// the bot holds now is never deleted.
 func (s *Service) SweepOrphanBotTokens(ctx context.Context) (int, error) {
-	if s.bots == nil || s.spaces == nil {
+	if s.bots == nil {
 		return 0, nil
 	}
 	creds, err := s.bots.Credentials(ctx, nil, nil)
@@ -65,18 +69,7 @@ func (s *Service) SweepOrphanBotTokens(ctx context.Context) (int, error) {
 	}
 	revoked := 0
 	for _, cred := range creds {
-		if cred.Kind != authctx.CredentialBotToken {
-			continue
-		}
-		orphan := !cred.Bounded || len(cred.SpaceIDs) != 1
-		if !orphan {
-			member, err := s.spaces.IsSpaceMember(ctx, cred.HolderID, cred.SpaceIDs[0])
-			if err != nil {
-				return revoked, err
-			}
-			orphan = !member
-		}
-		if !orphan {
+		if cred.Kind != authctx.CredentialBotToken || (cred.Bounded && len(cred.SpaceIDs) == 1) {
 			continue
 		}
 		if err := s.bots.RevokeCredential(ctx, cred.ID); err != nil && connect.CodeOf(err) != connect.CodeNotFound {

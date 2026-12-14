@@ -198,40 +198,35 @@ func (q *Queries) DeleteBotCredential(ctx context.Context, id string) ([]DeleteB
 	return items, nil
 }
 
-const deleteBotSpaceTokens = `-- name: DeleteBotSpaceTokens :many
+const deleteDeadBotTokens = `-- name: DeleteDeadBotTokens :many
 DELETE FROM credentials c
 WHERE c.holder_id = $1::uuid AND c.kind = 'bot_token'
-  AND (EXISTS (
+  AND NOT EXISTS (
     SELECT 1 FROM credential_bounds b
-    WHERE b.credential_id = c.id AND b.space_id = $2::uuid
-  ) OR NOT EXISTS (
-    SELECT 1 FROM credential_bounds b WHERE b.credential_id = c.id
-  ))
+    WHERE b.credential_id = c.id AND b.space_id IS NOT NULL AND b.member_id = c.holder_id
+  )
 RETURNING c.id, c.holder_id
 `
 
-type DeleteBotSpaceTokensParams struct {
-	HolderID string
-	SpaceID  string
-}
-
-type DeleteBotSpaceTokensRow struct {
+type DeleteDeadBotTokensRow struct {
 	ID       string
 	HolderID string
 }
 
-// DeleteBotSpaceTokens revokes a bot's tokens bound to one space, and
-// those already left with no bound (its membership there ended and took
-// the bound with it): it has left, or is joining, the space.
-func (q *Queries) DeleteBotSpaceTokens(ctx context.Context, arg DeleteBotSpaceTokensParams) ([]DeleteBotSpaceTokensRow, error) {
-	rows, err := q.db.Query(ctx, deleteBotSpaceTokens, arg.HolderID, arg.SpaceID)
+// DeleteDeadBotTokens deletes a bot's tokens that no longer name its
+// membership of any space: the membership they were minted under ended
+// and took the bound with it. A token bound to a membership the bot holds
+// now is never touched, however late this runs, and a mint's credential
+// and bound are written together, so it never sees one half made.
+func (q *Queries) DeleteDeadBotTokens(ctx context.Context, holderID string) ([]DeleteDeadBotTokensRow, error) {
+	rows, err := q.db.Query(ctx, deleteDeadBotTokens, holderID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []DeleteBotSpaceTokensRow
+	var items []DeleteDeadBotTokensRow
 	for rows.Next() {
-		var i DeleteBotSpaceTokensRow
+		var i DeleteDeadBotTokensRow
 		if err := rows.Scan(&i.ID, &i.HolderID); err != nil {
 			return nil, err
 		}
@@ -245,7 +240,7 @@ func (q *Queries) DeleteBotSpaceTokens(ctx context.Context, arg DeleteBotSpaceTo
 
 const getBotCredentials = `-- name: GetBotCredentials :many
 SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint,
-       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL), '{}')::uuid[] AS bound_spaces,
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
 LEFT JOIN credential_bounds b ON b.credential_id = c.id
@@ -301,7 +296,7 @@ func (q *Queries) GetBotCredentials(ctx context.Context, ids []string) ([]GetBot
 
 const listBotCredentials = `-- name: ListBotCredentials :many
 SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint,
-       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL), '{}')::uuid[] AS bound_spaces,
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
 LEFT JOIN credential_bounds b ON b.credential_id = c.id

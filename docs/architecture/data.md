@@ -57,8 +57,12 @@ limits where a credential reaches; bounded with no rows left reaches
 nothing. A hook token has one channel row and a bot token one space row.
 A bot token's row also names the membership it was minted under
 (`member_id`, `member_since`), a foreign key onto `space_members
-(space_id, user_id, joined_at)` that cascades: the bot leaving the space,
-or the space going, takes the row, and the hook sweep revokes the token. `hint` keeps the token's last four characters, for telling tokens
+(space_id, user_id, joined_at)`, `MATCH FULL` so every space bound
+has one and a channel bound has none, that cascades: the bot leaving the
+space, or the space going, takes the row, and the hook sweep revokes the
+token. A space bound counts, when a credential is verified, only while
+`member_id` is the credential's holder. `joined_at` is a membership's
+generation: set once, never updated. `hint` keeps the token's last four characters, for telling tokens
 apart in a list. See [identity.md](identity.md#personal-tokens).
 `recent_until` is set on one session only, the first of the server's first
 account: until then it counts as a recent sign-in whatever its age

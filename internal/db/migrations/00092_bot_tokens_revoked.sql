@@ -8,23 +8,27 @@
 -- revoked token cascade with it.
 DELETE FROM credentials WHERE kind = 'bot_token';
 
--- A bot token's bound names the membership it was minted under: the bot
--- (member_id) and when it joined (member_since), a foreign key onto that
+-- A space bound names the membership it was made under: the member
+-- (member_id) and when they joined (member_since), a foreign key onto that
 -- one space_members row. Removing the bot from the space, however it
 -- happens, deletes the row and with it the bound, in the same
 -- transaction, which leaves the token reaching nothing; and a mint
 -- checked against a membership that has since ended, even one the bot
--- has been given again, fails its insert. A channel bound (a hook's)
--- leaves both empty, which the key does not check. The unique index on
--- chat's table is what the key needs to point at; joined_at is set once,
--- when a membership row is made.
+-- has been given again, fails its insert. MATCH FULL makes the tie
+-- unavoidable: the three columns are all set (a space bound, which the
+-- key then checks) or all empty (a channel bound, a hook's), and a space
+-- bound with no membership is refused, where the default MATCH SIMPLE
+-- would skip the check for a row with any column empty. It says the rule
+-- in the key itself, with no separate check to keep in step. The unique
+-- index on chat's table is what the key needs to point at; joined_at is
+-- set once, when a membership row is made, and is never updated.
 CREATE UNIQUE INDEX space_members_generation_idx ON space_members (space_id, user_id, joined_at);
 ALTER TABLE credential_bounds
     ADD COLUMN member_id uuid,
     ADD COLUMN member_since timestamptz,
     ADD CONSTRAINT credential_bounds_membership_fkey
         FOREIGN KEY (space_id, member_id, member_since)
-        REFERENCES space_members (space_id, user_id, joined_at) ON DELETE CASCADE;
+        REFERENCES space_members (space_id, user_id, joined_at) MATCH FULL ON DELETE CASCADE;
 
 -- Not a contract: an older binary reads credential_bounds by naming its
 -- columns, writes no space bound, and finds no bot tokens.

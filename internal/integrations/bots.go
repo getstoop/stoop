@@ -83,9 +83,10 @@ func (s *Service) botWithTokens(ctx context.Context, bot Bot) (*integrationsv1.B
 }
 
 // AddBotToSpace makes the bot a member of a space; bans hold. A bot
-// joining a space it is not in comes with no tokens for it: any left from
-// an earlier membership (a revocation that failed after its removal, or
-// a token minted while it was being removed) are revoked first.
+// enters a space with no live token for it by construction: each token
+// is bound to the membership it was minted under and ended with it. The
+// dead ones left by an earlier membership are deleted first as clean-up;
+// that never touches a token of a membership the bot holds.
 func (s *Service) AddBotToSpace(ctx context.Context, req *connect.Request[integrationsv1.AddBotToSpaceRequest]) (*connect.Response[integrationsv1.AddBotToSpaceResponse], error) {
 	bot, err := s.liveBot(ctx, req.Msg.BotUserId)
 	if err != nil {
@@ -94,14 +95,8 @@ func (s *Service) AddBotToSpace(ctx context.Context, req *connect.Request[integr
 	if err := rowid.Require(req.Msg.SpaceId, "space"); err != nil {
 		return nil, err
 	}
-	member, err := s.spaces.IsSpaceMember(ctx, bot.ID, req.Msg.SpaceId)
-	if err != nil {
+	if err := s.bots.DeleteDeadTokens(ctx, bot.ID); err != nil {
 		return nil, err
-	}
-	if !member {
-		if err := s.bots.RevokeSpaceTokens(ctx, req.Msg.SpaceId, bot.ID); err != nil {
-			return nil, err
-		}
 	}
 	if err := s.spaces.AddBotMember(ctx, req.Msg.SpaceId, bot.ID); err != nil {
 		return nil, err

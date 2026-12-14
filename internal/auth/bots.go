@@ -354,14 +354,17 @@ func errNotSpaceMember() error {
 		errors.New("the bot isn't a member of that space; add it to the space first"))
 }
 
-// RevokeSpaceTokens revokes the bot tokens holderID holds for one space,
-// as it leaves the space. A person holds none, so it finds nothing.
-func (s *Service) RevokeSpaceTokens(ctx context.Context, spaceID, holderID string) error {
-	rows, err := s.q.DeleteBotSpaceTokens(ctx, dbgen.DeleteBotSpaceTokensParams{HolderID: holderID, SpaceID: spaceID})
+// DeleteDeadTokens deletes the holder's bot tokens that name no
+// membership it holds: each ended with the membership it was minted under,
+// which took its bound. A token of a membership held now is never touched,
+// however late this runs. A person holds none, so it finds nothing.
+func (s *Service) DeleteDeadTokens(ctx context.Context, holderID string) error {
+	rows, err := s.q.DeleteDeadBotTokens(ctx, holderID)
 	if err != nil {
-		return fmt.Errorf("revoke space tokens: %w", err)
+		return fmt.Errorf("delete dead tokens: %w", err)
 	}
-	// Chat's removal puts the bot out of the space's voice itself.
+	// Each stopped working when its membership ended; the removal put the
+	// bot out of that space's voice.
 	for _, r := range rows {
 		s.announceRevoked(r.ID, r.HolderID)
 	}

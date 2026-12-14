@@ -121,8 +121,9 @@ type BotIdentities interface {
 	MintCredential(ctx context.Context, req MintRequest) (Credential, string, error)
 	SetCredentialGrants(ctx context.Context, id string, grants []authctx.Action) error
 	RevokeCredential(ctx context.Context, id string) error
-	// RevokeSpaceTokens revokes the bot's tokens bound to one space.
-	RevokeSpaceTokens(ctx context.Context, spaceID, botID string) error
+	// DeleteDeadTokens deletes the bot's tokens whose membership ended;
+	// a token of a membership it holds now is never touched.
+	DeleteDeadTokens(ctx context.Context, botID string) error
 	// Credentials lists by id, or with no ids every bot credential of the
 	// holders (of every bot when both are empty).
 	Credentials(ctx context.Context, holderIDs, ids []string) ([]Credential, error)

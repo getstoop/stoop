@@ -84,8 +84,8 @@ func (b botIdentities) RevokeCredential(ctx context.Context, id string) error {
 	return b.auth.RevokeCredential(ctx, id)
 }
 
-func (b botIdentities) RevokeSpaceTokens(ctx context.Context, spaceID, botID string) error {
-	return b.auth.RevokeSpaceTokens(ctx, spaceID, botID)
+func (b botIdentities) DeleteDeadTokens(ctx context.Context, botID string) error {
+	return b.auth.DeleteDeadTokens(ctx, botID)
 }
 
 func (b botIdentities) Credentials(ctx context.Context, holderIDs, ids []string) ([]integrations.Credential, error) {

@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/blob"
 	"github.com/getstoop/stoop/internal/files"
 )
@@ -1080,5 +1081,49 @@ func TestUploadCap(t *testing.T) {
 		if status != testCase.want || message != testCase.says {
 			t.Errorf("%s: %d %v, want %d %q", testCase.name, status, body, testCase.want, testCase.says)
 		}
+	}
+}
+
+// Each part, status and cancel asks what starting the upload asked, of
+// whatever credential the caller holds. With the identity built directly:
+// a bot token for the upload's space that may post goes on; one for
+// another space, one that may not post, and the same one once its holder
+// is no longer in the space are refused on all three routes.
+func TestChunkedUploadAsksAgainAtEveryPart(t *testing.T) {
+	fixture := setup(t)
+	token := func(spaceID string, grants ...authctx.Action) authctx.Identity {
+		return authctx.Identity{UserID: fixture.member, Role: authctx.RoleMember, Kind: authctx.KindBot, Credential: authctx.Credential{
+			ID: uuid.NewString(), Kind: authctx.CredentialBotToken, Grants: grants, Bounded: true, Spaces: []string{spaceID},
+		}}
+	}
+	fixture.sess.users["posts"] = token(fixture.space, authctx.MessagesRead, authctx.MessagesPost)
+	fixture.sess.users["reads"] = token(fixture.space, authctx.MessagesRead)
+	fixture.sess.users["elsewhere"] = token(uuid.NewString(), authctx.MessagesRead, authctx.MessagesPost)
+	data := patterned(100)
+	status, body := fixture.createUpload("posts", map[string]any{"channelId": fixture.spaces.channelID, "name": "a.bin", "size": len(data)})
+	if status != http.StatusCreated {
+		t.Fatalf("create upload: %d %v", status, body)
+	}
+	id := body["id"].(string)
+	if status, body := fixture.putPart("posts", id, 0, data[:40]); status != http.StatusOK {
+		t.Fatalf("first part: %d %v", status, body)
+	}
+	refused := func(user, why string) {
+		t.Helper()
+		if status, _ := fixture.putPart(user, id, 40, data[40:]); status != http.StatusForbidden {
+			t.Errorf("%s: PUT answered %d", why, status)
+		}
+		for _, method := range []string{http.MethodGet, http.MethodDelete} {
+			if status, _ := fixture.uploadsAs(method, "/files/uploads/"+id, user, nil); status != http.StatusForbidden {
+				t.Errorf("%s: %s answered %d", why, method, status)
+			}
+		}
+	}
+	refused("elsewhere", "another space's token")
+	refused("reads", "a token that may not post")
+	delete(fixture.spaces.members, fixture.member)
+	refused("posts", "a holder no longer in the space")
+	if !fixture.rowExists(t, id) {
+		t.Error("a refused request removed the upload")
 	}
 }

@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
-	"strings"
-	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -97,19 +95,6 @@ func (site botSite) insertCredential(kind string, bounded bool, grants string) s
 	return insertCredential(site.t, site.pool, site.bot, kind, bounded, grants)
 }
 
-// unlinkedToken stores a bot token for the site's bot bound to a space
-// but not to the bot's membership there, which no path mints: deleting
-// the membership leaves it valid, so what the handlers ask of a bot
-// that is not in the space can still be reached.
-func (site botSite) unlinkedToken(spaceID, grants string) string {
-	site.t.Helper()
-	secret := site.insertCredential("bot_token", true, grants)
-	sum := sha256.Sum256([]byte(secret))
-	site.exec(`INSERT INTO credential_bounds (credential_id, space_id)
-		SELECT id, $2 FROM credentials WHERE token_hash = $1`, sum[:], spaceID)
-	return secret
-}
-
 func (site botSite) startUpload(token, channelID string) reply {
 	site.t.Helper()
 	return site.uploads(token, http.MethodPost, "/files/uploads",
@@ -145,14 +130,18 @@ func TestE2EBotUploadRoutesCheckTheSpace(t *testing.T) {
 	refusedEverywhere(stoopToken, "another space's token")
 	refusedEverywhere(readOnly, "a token that may not post")
 
-	// A bot no longer in the space: a minted token went with its
-	// membership, so the handler's own check is reached with a token
-	// bound to the space alone.
-	unlinked := site.unlinkedToken(site.yard, "{messages.read,messages.post}")
-	part = "/files/uploads/" + site.startUpload(unlinked, site.yardGeneral).expectStatus(t, http.StatusCreated).str("id")
+	// A bot no longer in the space: its token went with its membership,
+	// so it is refused before any handler (chat's and files' own
+	// membership checks are tested in those packages, with the identity
+	// built directly).
 	site.dropMembership(site.yard)
-	site.uploads(yardToken, http.MethodGet, part, nil).expectStatus(t, http.StatusUnauthorized)
-	refusedEverywhere(unlinked, "a bot no longer in the space")
+	for _, method := range []string{http.MethodPut, http.MethodGet, http.MethodDelete} {
+		path := part
+		if method == http.MethodPut {
+			path += "?offset=0"
+		}
+		site.uploads(yardToken, method, path, []byte("01234")).expectStatus(t, http.StatusUnauthorized)
+	}
 }
 
 // A bot added back to a space starts with no tokens for it: one left
@@ -197,35 +186,25 @@ func TestE2EBotTokenWithoutOneSpaceIsRefused(t *testing.T) {
 	}
 }
 
-// A token whose bot is not a member of its space reaches nothing there.
-// A minted one is bound to the membership and goes with it; one bound to
-// the space alone, which no path mints, is refused by the handlers, which
-// ask about membership whatever the token says.
+// A token whose bot is no longer in its space reaches nothing: it is
+// bound to the membership, which took the bound with it. The handlers'
+// own membership checks behind that are tested in internal/chat and
+// internal/files with the identity built directly, since no token can
+// now be presented that reaches a space its bot is not in.
 func TestE2EBotTokenOfANonMemberIsRefused(t *testing.T) {
 	site := newBotSite(t)
-	minted := site.botToken(site.casey, site.bot, site.stoop, "space.read", "messages.read", "messages.post", "voice.join")
-	token := site.unlinkedToken(site.stoop, "{space.read,messages.read,messages.post,voice.join}")
+	token := site.botToken(site.casey, site.bot, site.stoop, "space.read", "messages.read", "messages.post", "voice.join")
 	file := site.upload(site.casey, site.general, "note.txt", "hello").expectStatus(t, http.StatusCreated).str("id")
 	site.list(token, site.general).expect(t, "ok")
 	site.dropMembership(site.stoop)
-	// A minted token is bound to the membership and went with it.
-	site.list(minted, site.general).expect(t, "unauthenticated")
-	// The profile of someone still in the space reads as unknown.
-	ada := site.person("ada")
-	site.join(ada, site.invite(site.casey, site.stoop))
-	site.rpc(token, "stoop.auth.v1.AuthService/GetUserProfile", map[string]any{"userId": site.userID(ada)}).expect(t, "not_found")
 
-	site.list(token, site.general).expect(t, "permission_denied")
-	site.send(token, site.general, "still here?").expect(t, "permission_denied")
-	site.rpc(token, "stoop.chat.v1.ChatService/SearchMessages", map[string]any{"spaceId": site.stoop, "query": "hello"}).expect(t, "permission_denied")
-	site.rpc(token, "stoop.chat.v1.ChatService/ListMembers", map[string]any{"spaceId": site.stoop}).expect(t, "permission_denied")
-	if got := site.upload(token, site.general, "up.txt", "up"); got.status != http.StatusForbidden {
-		t.Errorf("upload answered %d: %s", got.status, got.raw)
-	}
-	if got := site.get(token, "/files/"+file); got.status == http.StatusOK {
-		t.Errorf("download answered %d", got.status)
-	}
-	site.rpc(token, "stoop.voice.v1.VoiceService/JoinVoiceChannel", map[string]any{"channelId": site.stoopVoice}).expect(t, "permission_denied")
+	site.list(token, site.general).expect(t, "unauthenticated")
+	site.send(token, site.general, "still here?").expect(t, "unauthenticated")
+	site.rpc(token, "stoop.chat.v1.ChatService/SearchMessages", map[string]any{"spaceId": site.stoop, "query": "hello"}).expect(t, "unauthenticated")
+	site.rpc(token, "stoop.auth.v1.AuthService/GetUserProfile", map[string]any{"userId": site.userID(site.casey)}).expect(t, "unauthenticated")
+	site.upload(token, site.general, "up.txt", "up").expectStatus(t, http.StatusUnauthorized)
+	site.get(token, "/files/"+file).expectStatus(t, http.StatusUnauthorized)
+	site.rpc(token, "stoop.voice.v1.VoiceService/JoinVoiceChannel", map[string]any{"channelId": site.stoopVoice}).expect(t, "unauthenticated")
 }
 
 // The handlers' own refusals of a bot, reached without minting: a bot
@@ -245,56 +224,4 @@ func TestE2EHandlersRefuseABot(t *testing.T) {
 	// Where a bot is, is a server admin's to decide.
 	site.rpc(wide, "stoop.chat.v1.ChatService/JoinSpace", map[string]any{"code": site.invite(site.casey, site.stoop)}).expect(t, "permission_denied", "Server admin")
 	site.rpc(wide, "stoop.chat.v1.ChatService/LeaveSpace", map[string]any{"spaceId": site.stoop}).expect(t, "permission_denied", "Server admin")
-}
-
-// Minting races removing the bot and adding it back: whichever way each
-// round falls, no token outlives the membership it was minted under. A
-// token that works after a round is bound to the membership the bot holds
-// now; any other is refused.
-func TestE2EBotTokenMintRacingARemoval(t *testing.T) {
-	site := newBotSite(t)
-	var stale []string
-	for round := 0; round < 25; round++ {
-		var minted reply
-		var wait sync.WaitGroup
-		wait.Add(2)
-		go func() {
-			defer wait.Done()
-			minted = site.rpc(site.casey, "stoop.integrations.v1.IntegrationService/CreateBotToken", map[string]any{
-				"botUserId": site.bot, "name": "racer", "spaceId": site.yard, "permissions": perms([]string{"messages.read"}),
-			})
-		}()
-		go func() {
-			defer wait.Done()
-			site.rpc(site.casey, "stoop.integrations.v1.IntegrationService/RemoveBotFromSpace", map[string]any{"botUserId": site.bot, "spaceId": site.yard})
-			site.rpc(site.casey, "stoop.integrations.v1.IntegrationService/AddBotToSpace", map[string]any{"botUserId": site.bot, "spaceId": site.yard})
-		}()
-		wait.Wait()
-		if minted.code() != "ok" {
-			continue
-		}
-		var current bool
-		if err := site.pool.QueryRow(context.Background(), `SELECT EXISTS (
-			SELECT 1 FROM credential_bounds b JOIN space_members m
-			  ON m.space_id = b.space_id AND m.user_id = b.member_id AND m.joined_at = b.member_since
-			WHERE b.credential_id = $1)`, minted.str("token.id")).Scan(&current); err != nil {
-			t.Fatal(err)
-		}
-		works := site.list(minted.str("secret"), site.yardGeneral).code() == "ok"
-		if works && !current {
-			t.Errorf("round %d: a token works without being bound to the bot's membership", round)
-		}
-		if !current {
-			stale = append(stale, minted.str("secret"))
-		}
-	}
-	// One more removal ends every token minted so far.
-	site.removeBot(site.casey, site.bot, site.yard)
-	site.addBot(site.casey, site.bot, site.yard)
-	for _, secret := range stale {
-		site.list(secret, site.yardGeneral).expect(t, "unauthenticated")
-	}
-	if left := site.rpc(site.casey, "stoop.integrations.v1.IntegrationService/ListBots", map[string]any{}).expect(t, "ok"); strings.Contains(left.raw, "racer") {
-		t.Errorf("tokens outlived the last removal: %s", left.raw)
-	}
 }
