@@ -84,23 +84,39 @@ func TestMemberActions(t *testing.T) {
 
 func TestMayPost(t *testing.T) {
 	member, admin, owner := actor{role: RoleMember, member: true}, actor{role: RoleAdmin, member: true}, actor{role: RoleOwner, member: true}
+	bot := actor{role: RoleBot, member: true}
 	cases := []struct {
-		name   string
-		a      actor
-		bot    bool
-		policy string
-		want   bool
+		name      string
+		a         actor
+		bot       bool
+		announces bool
+		policy    string
+		want      bool
 	}{
-		{"member, everyone", member, false, postPolicyEveryone, true},
-		{"member, admins", member, false, postPolicyAdmins, false},
-		{"admin, admins", admin, false, postPolicyAdmins, true},
-		{"owner, admins", owner, false, postPolicyAdmins, true},
-		{"inherited admin, admins", memberActor(RoleMember, true), false, postPolicyAdmins, true},
-		{"member bot, admins", member, true, postPolicyAdmins, true},
+		{"member, everyone", member, false, false, postPolicyEveryone, true},
+		{"member, admins", member, false, false, postPolicyAdmins, false},
+		{"admin, admins", admin, false, false, postPolicyAdmins, true},
+		{"owner, admins", owner, false, false, postPolicyAdmins, true},
+		{"inherited admin, admins", memberActor(RoleMember, true), false, false, postPolicyAdmins, true},
+		{"bot, everyone", bot, true, false, postPolicyEveryone, true},
+		{"bot without the grant, admins", bot, true, false, postPolicyAdmins, false},
+		{"bot with the grant, admins", bot, true, true, postPolicyAdmins, true},
+		{"bot with the grant, not a member", actor{}, true, true, postPolicyAdmins, false},
 	}
 	for _, c := range cases {
-		if got := mayPost(c.a, c.bot, c.policy); got != c.want {
+		if got := mayPost(c.a, c.bot, c.announces, c.policy); got != c.want {
 			t.Errorf("%s: mayPost = %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// The two actions asked of bots alone sit where people already stand:
+// reporting with reading, posting in an announcement channel with admin.
+func TestBotOnlyActionsInTheRoleTable(t *testing.T) {
+	if minRole[authctx.MessagesReport] != minRole[authctx.MessagesRead] {
+		t.Errorf("messages.report needs %s, messages.read %s", minRole[authctx.MessagesReport], minRole[authctx.MessagesRead])
+	}
+	if minRole[authctx.MessagesPostAnnouncements] != RoleAdmin {
+		t.Errorf("messages.post_announcements needs %s, want admin", minRole[authctx.MessagesPostAnnouncements])
 	}
 }

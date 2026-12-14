@@ -64,11 +64,15 @@ func (r Role) atLeast(o Role) bool { return r.holding() >= o.holding() }
 // each space action. Two exceptions live in allowed(): members get
 // invites.create when the space opts in, and instance admins get
 // space.delete. Reading, posting and voice are actions only so that a
-// credential can withhold them.
+// credential can withhold them. Posting in an announcement channel and
+// reporting a message are asked of bots alone (mayPost, ReportMessage);
+// their rows say where people already stand: admins post there, and
+// anyone who reads reports.
 var minRole = map[authctx.Action]Role{
 	authctx.SpaceRead:                   RoleMember,
 	authctx.MessagesRead:                RoleMember,
 	authctx.MessagesPost:                RoleMember,
+	authctx.MessagesReport:              RoleMember,
 	authctx.VoiceJoin:                   RoleMember,
 	authctx.InvitesCreate:               RoleAdmin,
 	authctx.InvitesManage:               RoleAdmin,
@@ -76,6 +80,7 @@ var minRole = map[authctx.Action]Role{
 	authctx.MembersManage:               RoleAdmin,
 	authctx.SpaceManage:                 RoleAdmin,
 	authctx.MessagesNotifyEntireChannel: RoleAdmin,
+	authctx.MessagesPostAnnouncements:   RoleAdmin,
 	authctx.MessagesModerate:            RoleAdmin,
 	authctx.SpaceTransfer:               RoleOwner,
 	authctx.SpaceDelete:                 RoleOwner,
@@ -105,14 +110,25 @@ func allowed(a actor, perm authctx.Action, membersCanInvite bool) bool {
 }
 
 // mayPost is the announcement-channel rule, pure so it can be tested as
-// a table: under the admins policy only admins, the owner and bots post.
-func mayPost(a actor, bot bool, policy string) bool {
-	return policy != postPolicyAdmins || bot || a.role.atLeast(RoleAdmin)
+// a table: under the admins policy a person posts when their role is
+// admin or above, and a bot when its credential carries
+// messages.post_announcements (botAnnounces) and its role holds it.
+func mayPost(poster actor, bot, botAnnounces bool, policy string) bool {
+	switch {
+	case policy != postPolicyAdmins:
+		return true
+	case bot:
+		return botAnnounces && allowed(poster, authctx.MessagesPostAnnouncements, false)
+	default:
+		return poster.role.atLeast(RoleAdmin)
+	}
 }
 
-// requirePostPolicy refuses a post in an announcement channel from anyone
-// below admin. Identity only: the credential was already checked for
-// messages.post, so an admin's token that grants just that still posts.
+// requirePostPolicy refuses a post in an announcement channel from a
+// person below admin, and from a bot whose credential does not carry
+// messages.post_announcements there. A person's credential was already
+// checked for messages.post, so an admin's token that grants just that
+// still posts. Every path that posts in a channel asks this.
 func (s *Service) requirePostPolicy(ctx context.Context, channel dbgen.Channel) error {
 	if isDM(channel) || channel.PostPolicy != postPolicyAdmins {
 		return nil
@@ -122,11 +138,16 @@ func (s *Service) requirePostPolicy(ctx context.Context, channel dbgen.Channel) 
 		return err
 	}
 	id, _ := authctx.From(ctx)
-	if !mayPost(a, id.Kind == authctx.KindBot, channel.PostPolicy) {
-		return connect.NewError(connect.CodePermissionDenied,
-			fmt.Errorf("#%s is an announcement channel; only admins can post", channel.Name))
+	bot := id.Kind == authctx.KindBot
+	announces := bot && authctx.CoversChannel(ctx, authctx.MessagesPostAnnouncements, *channel.SpaceID, channel.ID)
+	if mayPost(a, bot, announces, channel.PostPolicy) {
+		return nil
 	}
-	return nil
+	if bot && !announces {
+		return connect.NewError(connect.CodePermissionDenied, authctx.Refusal(ctx, authctx.MessagesPostAnnouncements))
+	}
+	return connect.NewError(connect.CodePermissionDenied,
+		fmt.Errorf("#%s is an announcement channel; only admins can post", channel.Name))
 }
 
 // actorFor describes the caller's standing in a space.

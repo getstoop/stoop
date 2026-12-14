@@ -43,6 +43,12 @@ enum Permission {
   PERMISSION_SPACE_MANAGE = 30;
   PERMISSION_SPACE_TRANSFER = 31;
   PERMISSION_SPACE_DELETE = 32;
+  // Asked of a bot alone: posting in an announcement channel (with
+  // messages.post as well), and reporting a message it can read. A
+  // person's role and reading decide those for people, and a personal
+  // token never carries them.
+  PERMISSION_MESSAGES_POST_ANNOUNCEMENTS = 33;
+  PERMISSION_MESSAGES_REPORT = 34;
 
   // On the caller's own account.
   PERMISSION_PROFILE_MANAGE = 40;

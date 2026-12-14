@@ -1357,10 +1357,10 @@ the code does:
 
 A text channel's `post_policy` is `everyone` (the default) or `admins`,
 which the UI calls an announcement channel. There, only the space's
-admins and owner (instance admins inherit admin) and bots in the space
-post, a bot because it is a bot and whatever its credential carries
-beyond `messages.post`; everyone else reads, reacts, and deletes their
-own messages.
+admins and owner (instance admins inherit admin) post, and bots whose
+credential carries `messages.post_announcements` beside
+`messages.post`; everyone else reads, reacts, and deletes their own
+messages.
 Changed with `UpdateChannel` under `manage_channels`, and carried to
 clients by the ordinary `ChannelUpdated`.
 
@@ -1378,14 +1378,20 @@ A private channel can't be an announcement channel: `UpdateChannel` and
 doesn't offer it. In the New channel dialog either switch, once on,
 disables the other and says why.
 
-`requirePostPolicy` checks the identity, not the credential: the
+`requirePostPolicy` checks a person's role, not their credential: the
 credential was already checked for `messages.post`, so an admin's token
-that grants only that still posts. It guards `SendMessage` (replies
-included), `EditMessage`, and the upload handler through
+that grants only that still posts. For a bot it checks the credential
+for `messages.post_announcements` in that channel, and refuses with
+"this token isn't allowed to post in announcement channels"
+([permissions.md](permissions.md#actions-asked-of-bots-alone)). It
+guards `SendMessage` (replies included), `EditMessage`, `CreatePoll`,
+`CreateEvent` and `UpdateEvent`, `CreateReminder` and a reminder's
+delivery ([Reminders](#reminders)), and the upload handler through
 `ChannelSpaceToPostIn`, so a file that could never be sent isn't stored.
 It stays out of `writableChannel` because reactions go through that too.
-An incoming webhook posts as its bot, so one pointed at an announcement
-channel just works.
+An incoming webhook posts as its bot with the webhook's credential, so
+one pointed at an announcement channel posts only with that option
+ticked ([integrations.md](integrations.md#incoming)).
 
 Voice channels and DMs are always `everyone`.
 
@@ -1953,7 +1959,12 @@ are shared by the two apps.
   reminder leaves that reminder what it had, as it leaves it the right
   to post. It is the only grant the mention checks ask for: a person,
   group or channel token needs none, in a
-  message or a reminder. A person has at most 50
+  message or a reminder. **A bot's reminder records its token
+  instead** (`reminders.credential_id`, the bot token that set it;
+  null for a person's, however they set it) and is checked against that
+  token when it is due, below. Revoking the token deletes the reminders
+  it set, by the foreign key's cascade; so does replacing it, which is a
+  new token and the old one revoked. A person has at most 50
   waiting, across every
   channel: the count and the insert run in one transaction under a
   per-person advisory lock (`LockReminderOwner`), so two requests
@@ -2033,8 +2044,18 @@ are shared by the two apps.
      `@handle` or `#name` text; a kept token takes its current handle
      or name; `@channel` and `@here` count only if the person holds
      `messages.notify_entire_channel` now, and `@here` is whoever is
-     online now. A reminder whose row says the credential that set it
-     did not cover that grant (`may_notify_entire_channel` false)
+     online now. A bot's identity carries the token its reminder
+     recorded, as that token reads now (`reminderPoster`, through
+     `BotTokens.BotToken`): it must still exist and be the bot's, and its
+     bound still reach the channel's space through the membership it was
+     minted under, so every check above asks it as a request with it
+     would: `messages.post`, `messages.post_announcements` if the
+     channel is an announcement channel now, and for `@channel` and
+     `@here` `messages.notify_entire_channel`. A bot that is stopped,
+     or a reminder of a bot's with no token recorded (one set before
+     tokens were), is refused here. A person's reminder whose row says
+     the credential that set it did not cover that grant
+     (`may_notify_entire_channel` false)
      addresses nobody through the two words, whoever the person is:
      `deliverReminder` clears them from what `checkMentions` read off
      the text as it will be stored, after every token was rewritten,
@@ -2077,7 +2098,8 @@ are shared by the two apps.
   (left or removed, a private channel they are no longer in, an
   announcement channel, a block, the account deleted or deactivated, a
   bot stopped because its creator is deactivated
-  ([identity.md](identity.md#a-bots-creator)), a voice channel's chat
+  ([identity.md](identity.md#a-bots-creator)), a bot's token that no
+  longer carries what the post needs or reaches the space, a voice channel's chat
   while voice is off). A stopped bot's reminder is dropped like the
   rest, not held for the creator's return. Any other error is taken to
   be passing: the transaction rolls back, the reminder stays and the
@@ -2536,7 +2558,9 @@ Closed cases are shown on web alone.
 - **Reporting.** `ReportMessage` takes a message id, a reason from a
   closed list of five and a note of up to 500 characters. It needs
   `messages.read` and the channel being one the caller reads, nothing
-  more. It is refused for the caller's own message, a direct message
+  more for a person; a bot's credential must carry `messages.report`
+  too ([permissions.md](permissions.md#actions-asked-of-bots-alone)).
+  It is refused for the caller's own message, a direct message
   (blocking is the answer there), a [system message](#system-messages)
   other than a [poll](#polls) or an [event](#events)'s card, and a
   deleted message. The same person

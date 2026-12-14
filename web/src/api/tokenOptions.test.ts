@@ -108,19 +108,27 @@ describe("every grantable permission has a home", () => {
     Permission.SPACE_TRANSFER,
     Permission.SPACE_DELETE,
   ]);
+  // The server refuses these on a personal token.
+  const botOnly = [
+    Permission.VOICE_JOIN,
+    Permission.MESSAGES_POST_ANNOUNCEMENTS,
+    Permission.MESSAGES_REPORT,
+  ];
 
   it("is offered to people or deliberately left out", () => {
     const offered = new Set(TOKEN_OPTIONS.flatMap((o) => o.permissions));
     for (const p of grantable) {
       expect(
-        offered.has(p) || deliberatelyOut.has(p) || p === Permission.VOICE_JOIN,
+        offered.has(p) || deliberatelyOut.has(p) || botOnly.includes(p),
       ).toBe(true);
     }
   });
 
-  it("never offers a person's token voice", () => {
+  it("never offers a person's token what only a bot is asked for", () => {
     const offered = new Set(TOKEN_OPTIONS.flatMap((o) => o.permissions));
-    expect(offered.has(Permission.VOICE_JOIN)).toBe(false);
+    for (const p of botOnly) {
+      expect(offered.has(p)).toBe(false);
+    }
   });
 
   it("names a permission no option covers", () => {
@@ -159,6 +167,16 @@ describe("BOT_TOKEN_OPTIONS", () => {
   it("offers a bot voice", () => {
     expect(permissionsFor(["voice"])).toEqual([Permission.VOICE_JOIN]);
     expect(BOT_TOKEN_OPTIONS.some((o) => o.key === "voice")).toBe(true);
+  });
+
+  it("offers a bot the two permissions asked of bots alone", () => {
+    expect(permissionsFor(["announcements", "report"])).toEqual([
+      Permission.MESSAGES_POST_ANNOUNCEMENTS,
+      Permission.MESSAGES_REPORT,
+    ]);
+    const keys = BOT_TOKEN_OPTIONS.map((o) => o.key);
+    expect(keys).toContain("announcements");
+    expect(keys).toContain("report");
   });
 
   it("describes a bot's token in the bot's words", () => {

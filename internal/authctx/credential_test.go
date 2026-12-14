@@ -51,12 +51,43 @@ func TestBotTokenCarriesOnlyTheSpacesActions(t *testing.T) {
 		}
 	}
 	for _, action := range AllActions() {
-		if action.GrantableTo(CredentialIncomingHook) != action.GrantableTo(CredentialBotToken) {
-			t.Errorf("a hook and a bot token differ on %s", action)
+		want := action.GrantableTo(CredentialBotToken) && action != MessagesReport
+		if got := action.GrantableTo(CredentialIncomingHook); got != want {
+			t.Errorf("a hook may carry %s: %v, want %v", action, got, want)
 		}
 	}
 	if !ActivityRead.GrantableTo(CredentialPersonalToken) || !SpaceDelete.GrantableTo(CredentialPersonalToken) {
 		t.Error("the bot credentials' rule reached a personal token")
+	}
+}
+
+// The two actions asked of bots alone: both on a bot token, the
+// announcement one on a hook, neither on a personal token, which acts
+// as its person and is never asked for them.
+func TestBotOnlyActions(t *testing.T) {
+	cases := []struct {
+		action                   Action
+		botToken, hook, personal bool
+	}{
+		{MessagesPostAnnouncements, true, true, false},
+		{MessagesReport, true, false, false},
+	}
+	for _, tc := range cases {
+		if !tc.action.OnSpace() {
+			t.Errorf("%s is not a space action", tc.action)
+		}
+		if got := tc.action.GrantableTo(CredentialBotToken); got != tc.botToken {
+			t.Errorf("a bot token may carry %s: %v, want %v", tc.action, got, tc.botToken)
+		}
+		if got := tc.action.GrantableTo(CredentialIncomingHook); got != tc.hook {
+			t.Errorf("a hook may carry %s: %v, want %v", tc.action, got, tc.hook)
+		}
+		if got := tc.action.GrantableTo(CredentialPersonalToken); got != tc.personal {
+			t.Errorf("a personal token may carry %s: %v, want %v", tc.action, got, tc.personal)
+		}
+		if !(Credential{Kind: CredentialSession}).Covers(tc.action) {
+			t.Errorf("a session should cover %s", tc.action)
+		}
 	}
 }
 

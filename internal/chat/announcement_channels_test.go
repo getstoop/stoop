@@ -101,7 +101,8 @@ func TestAnnouncementChannels(t *testing.T) {
 		t.Errorf("member uploads: want permission_denied, got %v", err)
 	}
 
-	// Admins, the owner, an instance admin and a bot post.
+	// Admins, the owner, an instance admin, and a bot whose credential
+	// carries messages.post_announcements post.
 	announcement, err := send(bea, "moving boxes on Saturday", "")
 	if err != nil {
 		t.Errorf("space admin posts: %v", err)
@@ -111,8 +112,14 @@ func TestAnnouncementChannels(t *testing.T) {
 			t.Errorf("%s posts: %v", name, err)
 		}
 	}
-	if _, err := send(hookIdentity(bot, channelID, authctx.MessagesPost), "up again", ""); err != nil {
-		t.Errorf("member bot posts through its hook: %v", err)
+	if _, err := send(hookIdentity(bot, channelID, authctx.MessagesPost), "up again", ""); code(err) != connect.CodePermissionDenied {
+		t.Errorf("bot posts through a hook without the grant: want permission_denied, got %v", err)
+	}
+	if _, err := send(hookIdentity(bot, channelID, authctx.MessagesPost, authctx.MessagesPostAnnouncements), "up again", ""); err != nil {
+		t.Errorf("bot posts through a hook with the grant: %v", err)
+	}
+	if _, err := send(hookIdentity(bot, channelID, authctx.MessagesPostAnnouncements), "no post", ""); code(err) != connect.CodePermissionDenied {
+		t.Errorf("bot posts with the grant and without messages.post: want permission_denied, got %v", err)
 	}
 	if _, _, err := svc.ChannelSpaceToPostIn(bea, beaID, channelID); err != nil {
 		t.Errorf("admin uploads: %v", err)

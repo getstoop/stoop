@@ -53,7 +53,9 @@ export type IncomingWebhook = Message<"stoop.integrations.v1.IncomingWebhook"> &
 
   /**
    * The hook credential's grants: messages.post, optionally
-   * messages.notify_entire_channel.
+   * messages.notify_entire_channel and messages.post_announcements. A
+   * hook without the last does not post while its channel is an
+   * announcement channel.
    *
    * @generated from field: repeated stoop.access.v1.Permission permissions = 6;
    */

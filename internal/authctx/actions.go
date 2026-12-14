@@ -24,6 +24,8 @@ const (
 	SpaceRead                   Action = "space.read"
 	MessagesRead                Action = "messages.read"
 	MessagesPost                Action = "messages.post"
+	MessagesPostAnnouncements   Action = "messages.post_announcements"
+	MessagesReport              Action = "messages.report"
 	MessagesNotifyEntireChannel Action = "messages.notify_entire_channel"
 	MessagesModerate            Action = "messages.moderate"
 	VoiceJoin                   Action = "voice.join"
@@ -60,6 +62,8 @@ var descriptions = map[Action]string{
 	SpaceRead:                   "see this space",
 	MessagesRead:                "read messages",
 	MessagesPost:                "post messages",
+	MessagesPostAnnouncements:   "post in announcement channels",
+	MessagesReport:              "report messages",
 	MessagesNotifyEntireChannel: "mention @channel and @here",
 	MessagesModerate:            "delete other people's messages",
 	VoiceJoin:                   "join voice",
@@ -100,20 +104,32 @@ func (a Action) Grantable() bool { return a.Known() && a != AccountSecurity }
 
 // GrantableTo reports whether a credential of this kind may carry a. A
 // personal token may not join voice: only a session reports who is in a
-// call, and a bot is where a voice client belongs. A bot's credentials
-// (a bot token, bound to one space, and a hook, to one channel) carry
-// only actions on a space, never the owner's own (transferring or
-// deleting it), and never invites: a bot brings nobody into a space.
+// call, and a bot is where a voice client belongs. Nor does it carry the
+// two actions asked of bots alone (botOnly). A bot's credentials (a bot
+// token, bound to one space, and a hook, to one channel) carry only
+// actions on a space, never the owner's own (transferring or deleting
+// it), and never invites: a bot brings nobody into a space. A hook,
+// which posts and reads nothing, never reports a message.
 func (a Action) GrantableTo(kind CredentialKind) bool {
 	switch kind {
 	case CredentialPersonalToken:
-		return a.Grantable() && a != VoiceJoin
-	case CredentialBotToken, CredentialIncomingHook:
+		return a.Grantable() && a != VoiceJoin && !botOnly[a]
+	case CredentialBotToken:
 		return a.OnSpace() && !withheldFromBots[a]
+	case CredentialIncomingHook:
+		return a.OnSpace() && !withheldFromBots[a] && a != MessagesReport
 	default:
 		return a.Grantable()
 	}
 }
+
+// botOnly are the actions checked only when the caller is a bot: a
+// person posts in an announcement channel by their role and reports
+// what they can read (docs/architecture/permissions.md).
+var botOnly = map[Action]bool{MessagesPostAnnouncements: true, MessagesReport: true}
+
+// BotOnly reports whether a is asked of a bot alone.
+func (a Action) BotOnly() bool { return botOnly[a] }
 
 // withheldFromBots are the space actions no bot credential carries: the
 // owner's, and inviting people in.
@@ -133,7 +149,8 @@ var ownActions = map[Action]bool{
 }
 
 var spaceActions = map[Action]bool{
-	SpaceRead: true, MessagesRead: true, MessagesPost: true, MessagesNotifyEntireChannel: true,
+	SpaceRead: true, MessagesRead: true, MessagesPost: true, MessagesPostAnnouncements: true,
+	MessagesReport: true, MessagesNotifyEntireChannel: true,
 	MessagesModerate: true, VoiceJoin: true, InvitesCreate: true, InvitesManage: true,
 	ChannelsManage: true, MembersManage: true, SpaceManage: true, SpaceTransfer: true, SpaceDelete: true,
 }

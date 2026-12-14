@@ -12,7 +12,7 @@ import (
 
 const claimReminder = `-- name: ClaimReminder :one
 DELETE FROM reminders WHERE id = $1::uuid AND remind_at <= $2
-RETURNING id, channel_id, user_id, content, remind_at, created_at, may_notify_entire_channel
+RETURNING id, channel_id, user_id, content, remind_at, created_at, may_notify_entire_channel, credential_id
 `
 
 type ClaimReminderParams struct {
@@ -34,6 +34,7 @@ func (q *Queries) ClaimReminder(ctx context.Context, arg ClaimReminderParams) (R
 		&i.RemindAt,
 		&i.CreatedAt,
 		&i.MayNotifyEntireChannel,
+		&i.CredentialID,
 	)
 	return i, err
 }
@@ -50,10 +51,10 @@ func (q *Queries) CountRemindersByUser(ctx context.Context, userID string) (int6
 }
 
 const createReminder = `-- name: CreateReminder :one
-INSERT INTO reminders (id, channel_id, user_id, content, remind_at, may_notify_entire_channel)
+INSERT INTO reminders (id, channel_id, user_id, content, remind_at, may_notify_entire_channel, credential_id)
 VALUES ($1, $2, $3, $4, $5,
-    $6)
-RETURNING id, channel_id, user_id, content, remind_at, created_at, may_notify_entire_channel
+    $6, $7)
+RETURNING id, channel_id, user_id, content, remind_at, created_at, may_notify_entire_channel, credential_id
 `
 
 type CreateReminderParams struct {
@@ -63,8 +64,10 @@ type CreateReminderParams struct {
 	Content                string
 	RemindAt               time.Time
 	MayNotifyEntireChannel bool
+	CredentialID           *string
 }
 
+// credential_id is the bot token that set it, null for a person's.
 func (q *Queries) CreateReminder(ctx context.Context, arg CreateReminderParams) (Reminder, error) {
 	row := q.db.QueryRow(ctx, createReminder,
 		arg.ID,
@@ -73,6 +76,7 @@ func (q *Queries) CreateReminder(ctx context.Context, arg CreateReminderParams) 
 		arg.Content,
 		arg.RemindAt,
 		arg.MayNotifyEntireChannel,
+		arg.CredentialID,
 	)
 	var i Reminder
 	err := row.Scan(
@@ -83,6 +87,7 @@ func (q *Queries) CreateReminder(ctx context.Context, arg CreateReminderParams) 
 		&i.RemindAt,
 		&i.CreatedAt,
 		&i.MayNotifyEntireChannel,
+		&i.CredentialID,
 	)
 	return i, err
 }
@@ -108,7 +113,7 @@ func (q *Queries) DeleteOwnReminder(ctx context.Context, arg DeleteOwnReminderPa
 }
 
 const listDueReminders = `-- name: ListDueReminders :many
-SELECT id, channel_id, user_id, content, may_notify_entire_channel FROM reminders
+SELECT id, channel_id, user_id, content, may_notify_entire_channel, credential_id FROM reminders
 WHERE remind_at <= $1
 ORDER BY remind_at, id
 LIMIT $2
@@ -125,13 +130,14 @@ type ListDueRemindersRow struct {
 	UserID                 string
 	Content                string
 	MayNotifyEntireChannel bool
+	CredentialID           *string
 }
 
 // ListDueReminders is what a delivery run works through, oldest first.
 // It locks nothing: delivery takes the channel row before the reminder
 // (internal/chat/seq.go), and claims each with ClaimReminder. The
-// content and the grant never change while a reminder waits, so its
-// mentions are checked from this read, before the claim.
+// content, the grant and the credential never change while a reminder
+// waits, so its mentions are checked from this read, before the claim.
 func (q *Queries) ListDueReminders(ctx context.Context, arg ListDueRemindersParams) ([]ListDueRemindersRow, error) {
 	rows, err := q.db.Query(ctx, listDueReminders, arg.Now, arg.Limit)
 	if err != nil {
@@ -147,6 +153,7 @@ func (q *Queries) ListDueReminders(ctx context.Context, arg ListDueRemindersPara
 			&i.UserID,
 			&i.Content,
 			&i.MayNotifyEntireChannel,
+			&i.CredentialID,
 		); err != nil {
 			return nil, err
 		}

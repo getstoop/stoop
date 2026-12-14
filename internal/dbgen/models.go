@@ -387,6 +387,7 @@ type Reminder struct {
 	RemindAt               time.Time
 	CreatedAt              time.Time
 	MayNotifyEntireChannel bool
+	CredentialID           *string
 }
 
 type RunningAccount struct {

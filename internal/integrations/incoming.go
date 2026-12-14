@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -88,7 +89,8 @@ func (s *Service) CreateIncoming(ctx context.Context, req *connect.Request[integ
 	}
 	cred, secret, err := s.bots.MintCredential(ctx, MintRequest{
 		HolderID: bot.ID, Kind: authctx.CredentialIncomingHook, Name: name,
-		Grants: hookGrants(req.Msg.NotifyEntireChannel), ChannelID: req.Msg.ChannelId, CreatedBy: authctx.UserID(ctx),
+		Grants:    hookGrants(hookOptions{notify: req.Msg.NotifyEntireChannel, announce: req.Msg.PostAnnouncements}),
+		ChannelID: req.Msg.ChannelId, CreatedBy: authctx.UserID(ctx),
 	})
 	if err != nil {
 		return nil, err
@@ -139,11 +141,8 @@ func (s *Service) UpdateIncoming(ctx context.Context, req *connect.Request[integ
 			return nil, fmt.Errorf("rename hook: %w", err)
 		}
 	}
-	if req.Msg.NotifyEntireChannel != nil {
-		if hook.CredentialID == nil {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this hook's token was revoked; rotate it first"))
-		}
-		if err := s.bots.SetCredentialGrants(ctx, *hook.CredentialID, hookGrants(*req.Msg.NotifyEntireChannel)); err != nil {
+	if req.Msg.NotifyEntireChannel != nil || req.Msg.PostAnnouncements != nil {
+		if err := s.setHookOptions(ctx, hook, req.Msg.NotifyEntireChannel, req.Msg.PostAnnouncements); err != nil {
 			return nil, err
 		}
 	}
@@ -229,7 +228,7 @@ func (s *Service) rotateIncoming(ctx context.Context, hook dbgen.IncomingWebhook
 	if _, err := s.activeBot(ctx, hook.BotUserID, errHookBotDeactivated()); err != nil {
 		return "", err
 	}
-	grants := hookGrants(false)
+	grants := hookGrants(hookOptions{})
 	if hook.CredentialID != nil {
 		creds, err := s.bots.Credentials(ctx, nil, []string{*hook.CredentialID})
 		if err != nil {
@@ -285,11 +284,46 @@ func (s *Service) disableHooksOfBotInSpace(ctx context.Context, spaceID, botID s
 	return nil
 }
 
-func hookGrants(notifyEntireChannel bool) []authctx.Action {
-	if notifyEntireChannel {
-		return []authctx.Action{authctx.MessagesPost, authctx.MessagesNotifyEntireChannel}
+// hookOptions are the grants a hook's credential may carry beyond
+// posting: @channel and @here (notify), and posting while its channel is
+// an announcement channel (announce).
+type hookOptions struct{ notify, announce bool }
+
+func hookGrants(options hookOptions) []authctx.Action {
+	grants := []authctx.Action{authctx.MessagesPost}
+	if options.notify {
+		grants = append(grants, authctx.MessagesNotifyEntireChannel)
 	}
-	return []authctx.Action{authctx.MessagesPost}
+	if options.announce {
+		grants = append(grants, authctx.MessagesPostAnnouncements)
+	}
+	return grants
+}
+
+// setHookOptions changes the options a request names and keeps the
+// other as the hook's credential has it.
+func (s *Service) setHookOptions(ctx context.Context, hook dbgen.IncomingWebhook, notify, announce *bool) error {
+	if hook.CredentialID == nil {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("this hook's token was revoked; rotate it first"))
+	}
+	creds, err := s.bots.Credentials(ctx, nil, []string{*hook.CredentialID})
+	if err != nil {
+		return err
+	}
+	if len(creds) != 1 {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("this hook's token was revoked; rotate it first"))
+	}
+	options := hookOptions{
+		notify:   slices.Contains(creds[0].Grants, authctx.MessagesNotifyEntireChannel),
+		announce: slices.Contains(creds[0].Grants, authctx.MessagesPostAnnouncements),
+	}
+	if notify != nil {
+		options.notify = *notify
+	}
+	if announce != nil {
+		options.announce = *announce
+	}
+	return s.bots.SetCredentialGrants(ctx, *hook.CredentialID, hookGrants(options))
 }
 
 // hookName is the rule for an incoming or outgoing hook's name; every

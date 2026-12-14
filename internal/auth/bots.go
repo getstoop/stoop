@@ -363,6 +363,25 @@ func (s *Service) RevokeCredential(ctx context.Context, id string) error {
 	return nil
 }
 
+// BotToken is one bot token as a request with it would carry it: its
+// grant and the space its bound still names (none once the membership it
+// was minted under has ended), with the bot that holds it. found is
+// false once it is revoked, and for any other kind of credential. A
+// reminder a bot set is checked against it when due.
+func (s *Service) BotToken(ctx context.Context, id string) (authctx.Credential, string, bool, error) {
+	creds, err := s.BotCredentials(ctx, nil, []string{id})
+	if err != nil {
+		return authctx.Credential{}, "", false, err
+	}
+	if len(creds) != 1 || creds[0].Kind != authctx.CredentialBotToken {
+		return authctx.Credential{}, "", false, nil
+	}
+	found := creds[0]
+	return authctx.Credential{
+		ID: found.ID, Kind: found.Kind, Grants: found.Grants, Bounded: true, Spaces: found.SpaceIDs,
+	}, found.HolderID, true, nil
+}
+
 // BotCredentials lists the given credentials, or with an empty ids every
 // bot credential of the given holders (every bot's when both are empty).
 func (s *Service) BotCredentials(ctx context.Context, holderIDs, ids []string) ([]BotCredential, error) {

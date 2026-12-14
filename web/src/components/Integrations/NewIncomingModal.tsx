@@ -4,7 +4,10 @@ import { integrationsClient } from "../../api/clients";
 import { absoluteHookUrl } from "../../api/integrations";
 import { serverOrigin } from "../../api/origin";
 import { useChannels } from "../../api/queries";
-import { ChannelKind } from "../../gen/stoop/chat/v1/channel_pb";
+import {
+  ChannelKind,
+  ChannelPostPolicy,
+} from "../../gen/stoop/chat/v1/channel_pb";
 import type { Space } from "../../gen/stoop/chat/v1/space_pb";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
 import { Field } from "../Field";
@@ -15,7 +18,8 @@ import type { Secret } from "./SecretModal";
 
 // New incoming webhook: a name, the channel it posts into, the bot it
 // posts as (one already in the space; a webhook never makes a bot) and
-// whether it may use @channel and @here.
+// whether it may use @channel and @here, and, into an announcement
+// channel, whether it may post there.
 export function NewIncomingModal({
   space,
   bots,
@@ -35,11 +39,14 @@ export function NewIncomingModal({
   const [channelId, setChannelId] = useState("");
   const [botUserId, setBotUserId] = useState("");
   const [notify, setNotify] = useState(false);
+  const [announce, setAnnounce] = useState(false);
   const [busy, setBusy] = useState(false);
   const form = useFieldErrors(["name", "channelId", "botUserId"]);
   const formId = useId();
   const chosenChannel = channelId || text[0]?.id || "";
   const chosenBot = botUserId || bots[0]?.id || "";
+  const target = text.find((c) => c.id === chosenChannel);
+  const announcement = target?.postPolicy === ChannelPostPolicy.ADMINS;
   const ready = name.trim() !== "" && chosenChannel !== "" && chosenBot !== "";
 
   const create = async (e: FormEvent) => {
@@ -53,6 +60,7 @@ export function NewIncomingModal({
         name: name.trim(),
         botUserId: chosenBot,
         notifyEntireChannel: notify,
+        postAnnouncements: announcement && announce,
       });
       await queryClient.invalidateQueries({ queryKey: ["webhooks"] });
       await queryClient.invalidateQueries({ queryKey: ["bots"] });
@@ -112,7 +120,7 @@ export function NewIncomingModal({
         <Field
           label="Posts into"
           hint={
-            text.find((c) => c.id === chosenChannel)?.private
+            target?.private
               ? "The webhook's bot will be added to this channel."
               : undefined
           }
@@ -166,6 +174,22 @@ export function NewIncomingModal({
             </span>
           </span>
         </label>
+        {announcement && (
+          <label className="toggle-row">
+            <Switch
+              name="hook-announce"
+              checked={announce}
+              onChange={(e) => setAnnounce(e.target.checked)}
+            />
+            <span>
+              May post in #{target?.name}
+              <span className="hint">
+                It's an announcement channel, so the webhook needs this to post
+                there.
+              </span>
+            </span>
+          </label>
+        )}
         {form.formError && (
           <p className="error" role="alert">
             {form.formError}

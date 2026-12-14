@@ -316,20 +316,27 @@ Unicode string, validated as a single grapheme cluster of at most 16 bytes;
 skin-tone and other modifiers make variants genuinely distinct.
 
 **`reminders`** — `id`, `channel_id`, `user_id`, `content`, `remind_at`,
-`created_at` (00079), `may_notify_entire_channel` (00081): a
+`created_at` (00079), `may_notify_entire_channel` (00081),
+`credential_id` (00095): a
 [reminder](messaging.md#reminders) waiting for
 its time, seen by nobody but the person who set it. `content` holds its
 mention tokens as sent, unchecked until delivery.
 `may_notify_entire_channel` is whether the credential that set it
 covered `messages.notify_entire_channel` in the channel, false by
 default: delivery has no credential to ask, and without it `@channel`
-and `@here` in the text are plain words. Delivery deletes the
+and `@here` in the text are plain words. That is a person's
+reminder; a bot's records the bot token that set it in `credential_id`
+(null for a person's) and is checked against that token when due,
+which decides `@channel` and `@here` too. Its foreign key onto
+`credentials` cascades, so revoking the token deletes the reminders it
+set; nothing else points at a reminder. Delivery deletes the
 row as it posts the message, so the table holds only what is waiting,
 at most 50 rows a person. `remind_at` is a whole minute. `channel_id`
 cascades, so a channel's delete takes its waiting reminders; `user_id`
 does not, since an account is never hard-deleted once anything points
-at it. Two indexes: `remind_at` for the delivery job's read of what is
-due, and `(user_id, remind_at)` for the cap's count.
+at it. Three indexes: `remind_at` for the delivery job's read of what is
+due, `(user_id, remind_at)` for the cap's count, and a partial one on
+`credential_id` for the cascade.
 
 **`scheduled_events`** — one row per [event](messaging.md#events),
 keyed by `message_id`, its card (00088): `channel_id`, `details`,
