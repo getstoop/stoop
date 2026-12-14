@@ -132,7 +132,7 @@ rather than by what the provider happens to expose, and it stays small.
 | `auth` | `DeletionPolicy` | instance | Whether people may delete their own accounts. |
 | `auth` | `EmailRequirement` | instance | Whether the server requires an email address (`require_email`). |
 | `auth` | `AccountDeparture` | chat | Hand on the spaces a deleted account owns, and take it out of every space. |
-| `auth` | `VoiceEviction` | chat | Take a deactivated account out of the voice rooms of every space it is in. Best-effort. |
+| `auth` | `VoiceEviction` | chat | Take a deactivated account out of the voice rooms of every space it is in, and a bot whose token was revoked out of that token's space's. Best-effort. |
 | `instance` | `UserAdmin` | auth | List, promote, deactivate, rename, reset — the admin page's user tab. Also the active admins, for `ListInstanceAdmins`. |
 | `instance` | `TailscaleController` | `internal/tailnet` | Apply saved settings to the embedded node; report its status. |
 | `instance` | `CloudflareTunnelController` | `internal/cftunnel` | Apply saved settings to the cloudflared child process; report its status. |
@@ -155,7 +155,7 @@ rather than by what the provider happens to expose, and it stays small.
 | `files` | `JobQueue` | jobs | Queue the file sweep by hand, a `normalise_image` job per avatar or icon upload in a lane per target, and a `thumbnail_attachment` job per large image attachment; the kinds files performs. |
 | `integrations` | `Poster` | chat | Post a message with the hook's bot identity and credential already on the context. |
 | `integrations` | `SpaceAccess` | chat | A channel's space and the space's name; add a bot to a space, with the Bot role, and take it out; which space actions the caller holds in a space, the cap on what they may give a bot token there. |
-| `integrations` | `BotIdentities` | auth | Create, rename and deactivate bots; mint, revoke and verify their credentials. |
+| `integrations` | `BotIdentities` | auth | Create, rename and deactivate bots; mint, revoke and verify their credentials; revoke a bot's tokens for a space it is about to join. |
 | `integrations` | `Policy` | instance | Whether each webhook direction is on, whether private targets are allowed, the public URL. |
 | `push` | `Accounts` | auth | Whether the recipient is on do not disturb; which of their sessions have not expired, when heard and before each attempt. |
 | `push` | `Sockets` | realtime | Whether a session has a live socket now, so the item is not pushed to that device too; whether the person used another of their sessions in the last 5 minutes, so it is not pushed to this one. |

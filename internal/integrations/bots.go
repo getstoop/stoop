@@ -82,12 +82,26 @@ func (s *Service) botWithTokens(ctx context.Context, bot Bot) (*integrationsv1.B
 	return s.protoBot(ctx, bot, creds)
 }
 
-// AddBotToSpace makes the bot a member of a space. This is the one path
-// that widens where a bot's credentials work; bans hold.
+// AddBotToSpace makes the bot a member of a space; bans hold. A bot
+// joining a space it is not in comes with no tokens for it: any left from
+// an earlier membership (a revocation that failed after its removal, or
+// a token minted while it was being removed) are revoked first.
 func (s *Service) AddBotToSpace(ctx context.Context, req *connect.Request[integrationsv1.AddBotToSpaceRequest]) (*connect.Response[integrationsv1.AddBotToSpaceResponse], error) {
 	bot, err := s.liveBot(ctx, req.Msg.BotUserId)
 	if err != nil {
 		return nil, err
+	}
+	if err := rowid.Require(req.Msg.SpaceId, "space"); err != nil {
+		return nil, err
+	}
+	member, err := s.spaces.IsSpaceMember(ctx, bot.ID, req.Msg.SpaceId)
+	if err != nil {
+		return nil, err
+	}
+	if !member {
+		if err := s.bots.RevokeSpaceTokens(ctx, req.Msg.SpaceId, bot.ID); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.spaces.AddBotMember(ctx, req.Msg.SpaceId, bot.ID); err != nil {
 		return nil, err
@@ -99,9 +113,11 @@ func (s *Service) AddBotToSpace(ctx context.Context, req *connect.Request[integr
 	return connect.NewResponse(&integrationsv1.AddBotToSpaceResponse{Bot: out}), nil
 }
 
-// RemoveBotFromSpace takes the bot out of a space as a kick would: chat
-// revokes its tokens for the space in the same step, and its hooks there
-// keep their configuration and stop posting.
+// RemoveBotFromSpace takes the bot out of a space as a kick would: once
+// the removal commits, chat revokes its tokens for the space, best-effort
+// (a token left by a failure reaches nothing there, is revoked when the
+// bot is added back, and is swept). Its hooks there keep their
+// configuration and stop posting.
 func (s *Service) RemoveBotFromSpace(ctx context.Context, req *connect.Request[integrationsv1.RemoveBotFromSpaceRequest]) (*connect.Response[integrationsv1.RemoveBotFromSpaceResponse], error) {
 	bot, err := s.liveBot(ctx, req.Msg.BotUserId)
 	if err != nil {

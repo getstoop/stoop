@@ -55,10 +55,14 @@ LEFT JOIN credential_bounds b ON b.credential_id = c.id
 WHERE c.kind IN ('bot_token', 'incoming_hook') AND c.id = ANY(sqlc.arg(ids)::uuid[])
 GROUP BY c.id;
 
+-- DeleteBotCredential also returns a bot token's space, read before its
+-- bound cascades away, so the bot can be put out of voice there.
 -- name: DeleteBotCredential :many
 DELETE FROM credentials
 WHERE id = $1 AND kind IN ('bot_token', 'incoming_hook')
-RETURNING id, holder_id;
+RETURNING id, holder_id, kind,
+  (SELECT b.space_id FROM credential_bounds b
+   WHERE b.credential_id = credentials.id AND b.space_id IS NOT NULL LIMIT 1) AS space_id;
 
 -- DeleteBotSpaceTokens revokes a bot's tokens bound to one space: it has
 -- left the space.

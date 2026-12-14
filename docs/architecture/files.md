@@ -97,6 +97,16 @@ holds, another request is writing the upload, or the upload has already
 finished (`received` is then its size, and `GET` has the file). The
 client reads `received` and carries on from there.
 
+**Each part, status and cancel asks again what the start asked.** The
+upload must be the caller's (anyone else's is the same `404`), and the
+caller must still be able to post where it is going: in a private
+channel, the start's whole check (membership, the credential's bounds
+and grant, an announcement channel's rule); in a public channel, whose
+id the row does not keep, the grant and bounds for its space and
+membership of it; in a direct message, the grant. A token for another
+space, one that may not post, and an account no longer in the space are
+refused with `403`.
+
 **An unfinished upload is a pending `attachment` row and a partial
 blob**, with no table of its own. Starting one inserts the row
 (`CreatePendingUpload`) through the quota's lock with the declared size,

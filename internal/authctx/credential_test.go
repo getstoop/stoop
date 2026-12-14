@@ -49,8 +49,13 @@ func TestBotTokenCarriesOnlyTheSpacesActions(t *testing.T) {
 			t.Errorf("a bot token may carry %s: %v, want %v", action, got, want)
 		}
 	}
-	if !ActivityRead.GrantableTo(CredentialIncomingHook) || !ActivityRead.GrantableTo(CredentialPersonalToken) {
-		t.Error("the bot token's rule reached another kind")
+	for _, action := range AllActions() {
+		if action.GrantableTo(CredentialIncomingHook) != action.GrantableTo(CredentialBotToken) {
+			t.Errorf("a hook and a bot token differ on %s", action)
+		}
+	}
+	if !ActivityRead.GrantableTo(CredentialPersonalToken) || !SpaceDelete.GrantableTo(CredentialPersonalToken) {
+		t.Error("the bot credentials' rule reached a personal token")
 	}
 }
 

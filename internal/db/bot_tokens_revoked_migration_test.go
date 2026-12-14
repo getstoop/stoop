@@ -3,6 +3,9 @@ package db_test
 import (
 	"context"
 	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/stdlib"
@@ -11,16 +14,19 @@ import (
 	"github.com/getstoop/stoop/internal/db/dbtest"
 )
 
-// Migration 00091 revokes every bot token, which had no space, and leaves
-// the bots that held them active and their webhook credentials working.
+// The bot_tokens_revoked migration revokes every bot token, which had no
+// space, and leaves the bots that held them active and their webhook
+// credentials working. Its number is read from its file name, so a
+// renumber is a rename.
 func TestBotTokensRevokedMigration(t *testing.T) {
+	version := migrationVersion(t, "bot_tokens_revoked")
 	pool := dbtest.New(t)
 	ctx := context.Background()
 	sqlDB := stdlib.OpenDBFromPool(pool)
 	defer func() { _ = sqlDB.Close() }()
 	goose.SetBaseFS(os.DirFS("."))
 	defer goose.SetBaseFS(nil)
-	if err := goose.DownToContext(ctx, sqlDB, "migrations", 90); err != nil {
+	if err := goose.DownToContext(ctx, sqlDB, "migrations", version-1); err != nil {
 		t.Fatal(err)
 	}
 	var botID, personID string
@@ -77,4 +83,18 @@ func TestBotTokensRevokedMigration(t *testing.T) {
 	if deactivated {
 		t.Error("the migration deactivated the bot that held the tokens")
 	}
+}
+
+// migrationVersion is the number of the one migration named NNNNN_name.sql.
+func migrationVersion(t *testing.T, name string) int64 {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join("migrations", "*_"+name+".sql"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("migration %s: %v %v", name, files, err)
+	}
+	version, err := strconv.ParseInt(strings.SplitN(filepath.Base(files[0]), "_", 2)[0], 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return version
 }

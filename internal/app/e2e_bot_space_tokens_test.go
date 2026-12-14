@@ -186,8 +186,8 @@ func TestE2EBotTokensEndWithItsMembership(t *testing.T) {
 	}
 }
 
-// Deleting a space cascades a token's bound away: the token reaches
-// nothing at once, and the hook sweep revokes it.
+// Deleting a space cascades a token's bound away: the token is refused at
+// once, and the hook sweep revokes it.
 func TestE2EBotTokenOfADeletedSpace(t *testing.T) {
 	databaseURL := dbtest.NewURL(t)
 	site := newHarnessOn(t, databaseURL)
@@ -201,11 +201,10 @@ func TestE2EBotTokenOfADeletedSpace(t *testing.T) {
 	site.botToken(casey, bot, stoop, "messages.read")
 
 	site.rpc(casey, "stoop.chat.v1.ChatService/DeleteSpace", map[string]any{"spaceId": yard}).expect(t, "ok")
-	if got := site.spaceNames(doomed); len(got) != 0 {
-		t.Errorf("a token whose space is gone lists %v", got)
-	}
-	site.rpc(doomed, "stoop.chat.v1.ChatService/ListMembers", map[string]any{"spaceId": yard}).expect(t, "permission_denied")
-	site.rpc(doomed, "stoop.chat.v1.ChatService/ListMembers", map[string]any{"spaceId": stoop}).expect(t, "permission_denied")
+	// Its bound went with the space: it names no space, so it
+	// authenticates nothing.
+	site.rpc(doomed, "stoop.chat.v1.ChatService/ListSpaces", map[string]any{}).expect(t, "unauthenticated")
+	site.rpc(doomed, "stoop.chat.v1.ChatService/ListMembers", map[string]any{"spaceId": stoop}).expect(t, "unauthenticated")
 
 	// A restart with a short interval brings the sweep forward, which a
 	// fresh schedule holds back for two minutes.

@@ -255,17 +255,25 @@ func (s *Service) MintCredential(ctx context.Context, mint MintBotCredential) (c
 	}, secret, nil
 }
 
-// SetCredentialGrants replaces a bot credential's grant.
+// SetCredentialGrants replaces a bot credential's grant, under the same
+// rule for its kind as minting it.
 func (s *Service) SetCredentialGrants(ctx context.Context, id string, grants []authctx.Action) error {
 	if err := rowid.Require(id, "credential"); err != nil {
 		return err
 	}
+	found, err := s.q.GetBotCredentials(ctx, []string{id})
+	if err != nil {
+		return fmt.Errorf("look up credential: %w", err)
+	}
+	if len(found) == 0 {
+		return connect.NewError(connect.CodeNotFound, errors.New("credential not found"))
+	}
 	out := make([]string, 0, len(grants))
-	for _, a := range grants {
-		if !a.Grantable() {
-			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("a credential can't be allowed to %s", a.Describe()))
+	for _, action := range grants {
+		if err := checkBotGrant(authctx.CredentialKind(found[0].Kind), action); err != nil {
+			return err
 		}
-		out = append(out, string(a))
+		out = append(out, string(action))
 	}
 	n, err := s.q.SetBotCredentialGrants(ctx, dbgen.SetBotCredentialGrantsParams{ID: id, Grants: out})
 	if err != nil {
@@ -291,8 +299,23 @@ func (s *Service) RevokeCredential(ctx context.Context, id string) error {
 	}
 	for _, r := range rows {
 		s.announceRevoked(r.ID, r.HolderID)
+		if r.Kind == string(authctx.CredentialBotToken) && s.voice != nil {
+			s.evictRevokedBot(ctx, r.SpaceID, r.HolderID)
+		}
 	}
 	return nil
+}
+
+// evictRevokedBot puts a bot whose token was revoked out of voice in the
+// token's space: a call joined with it must not outlive it. Another valid
+// token joins again. Best-effort, as for a deactivated account; a token
+// with no space left is put out everywhere.
+func (s *Service) evictRevokedBot(ctx context.Context, spaceID *string, botID string) {
+	if spaceID == nil {
+		s.voice.EvictFromVoice(ctx, botID)
+		return
+	}
+	s.voice.EvictFromSpaceVoice(ctx, *spaceID, botID)
 }
 
 // BotCredentials lists the given credentials, or with an empty ids every
@@ -334,6 +357,7 @@ func (s *Service) RevokeSpaceTokens(ctx context.Context, spaceID, holderID strin
 	if err != nil {
 		return fmt.Errorf("revoke space tokens: %w", err)
 	}
+	// Chat's removal puts the bot out of the space's voice itself.
 	for _, r := range rows {
 		s.announceRevoked(r.ID, r.HolderID)
 	}
@@ -341,10 +365,9 @@ func (s *Service) RevokeSpaceTokens(ctx context.Context, spaceID, holderID strin
 }
 
 // checkBotGrant refuses an action a bot credential of this kind may not
-// carry. Both kinds are bounded, so only actions on a space; a bot token
-// never the owner's either.
+// carry: only actions on a space, never the owner's (GrantableTo).
 func checkBotGrant(kind authctx.CredentialKind, action authctx.Action) error {
-	if action.GrantableTo(kind) && action.OnSpace() {
+	if action.GrantableTo(kind) {
 		return nil
 	}
 	what := "a hook"

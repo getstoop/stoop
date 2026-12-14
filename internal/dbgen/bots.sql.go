@@ -148,14 +148,20 @@ func (q *Queries) CreateBotCredential(ctx context.Context, arg CreateBotCredenti
 const deleteBotCredential = `-- name: DeleteBotCredential :many
 DELETE FROM credentials
 WHERE id = $1 AND kind IN ('bot_token', 'incoming_hook')
-RETURNING id, holder_id
+RETURNING id, holder_id, kind,
+  (SELECT b.space_id FROM credential_bounds b
+   WHERE b.credential_id = credentials.id AND b.space_id IS NOT NULL LIMIT 1) AS space_id
 `
 
 type DeleteBotCredentialRow struct {
 	ID       string
 	HolderID string
+	Kind     string
+	SpaceID  *string
 }
 
+// DeleteBotCredential also returns a bot token's space, read before its
+// bound cascades away, so the bot can be put out of voice there.
 func (q *Queries) DeleteBotCredential(ctx context.Context, id string) ([]DeleteBotCredentialRow, error) {
 	rows, err := q.db.Query(ctx, deleteBotCredential, id)
 	if err != nil {
@@ -165,7 +171,12 @@ func (q *Queries) DeleteBotCredential(ctx context.Context, id string) ([]DeleteB
 	var items []DeleteBotCredentialRow
 	for rows.Next() {
 		var i DeleteBotCredentialRow
-		if err := rows.Scan(&i.ID, &i.HolderID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.HolderID,
+			&i.Kind,
+			&i.SpaceID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

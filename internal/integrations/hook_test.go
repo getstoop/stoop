@@ -171,6 +171,17 @@ func (f *fakeBots) RevokeCredential(ctx context.Context, id string) error {
 	return err
 }
 
+func (f *fakeBots) RevokeSpaceTokens(ctx context.Context, spaceID, botID string) error {
+	for id, credential := range f.creds {
+		if credential.Kind == authctx.CredentialBotToken && credential.HolderID == botID && contains(credential.SpaceIDs, spaceID) {
+			if err := f.RevokeCredential(ctx, id); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (f *fakeBots) Credentials(_ context.Context, holderIDs, ids []string) ([]Credential, error) {
 	if f.failCredentials != nil {
 		return nil, f.failCredentials

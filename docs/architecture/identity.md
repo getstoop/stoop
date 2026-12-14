@@ -537,8 +537,8 @@ in, and expires after 30, 90 or 365 days, or never.
 - **It can't join voice.** Who is in a call is reported over `/ws`, which
   a token can't open; a voice client belongs on a bot token.
 - **There is no space limit.** "This token can do what you can, wherever
-  you are" is the whole story. Only a hook is bounded, to its one
-  channel.
+  you are" is the whole story. Only a bot's credentials are bounded: a
+  hook to its one channel, a bot token to its one space.
 - **Some grants need company.** Reading activity is refused without
   reading messages and direct messages beside it, since every activity
   item is a preview of a message from one or the other.
@@ -577,12 +577,18 @@ admin mints for it ([integrations.md](integrations.md#bots)):
   actions on a space (`authctx.Action.GrantableTo`): never one on the
   server or on an account, and never transferring or deleting the space.
   Each one is checked against what the admin minting it holds in that
-  space, and one they lack is refused by name. A bot may hold several
-  for one space. Adding the bot to another space extends none of them;
-  the bot leaving a space (removed from Integrations, kicked or banned)
-  revokes its tokens for it in the same step, and a deleted space leaves
-  its tokens reaching nothing until the hook sweep revokes them. It is
-  refused in the hook path and on `/ws`.
+  space, and one they lack is refused by name; changing a credential's
+  grant later follows the same rule for its kind. A bot may hold several
+  for one space. Adding the bot to another space extends none of them.
+  When the bot leaves a space (removed from Integrations, kicked or
+  banned), its tokens for it are revoked once the removal has committed,
+  best-effort: one that survives a failure, or that was minted while the
+  removal ran, reaches nothing while the bot is out, is revoked when the
+  bot is added to that space again (a bot always enters a space with no
+  tokens for it), and is revoked by the hook sweep. A bot token not
+  bound to exactly one space (a deleted space's, or one an older
+  binary made) authenticates nothing. Revoking a token puts the bot out
+  of voice in its space. It is refused in the hook path and on `/ws`.
 
 Both are stored as SHA-256 with a four-character hint, shown once, and
 verified by the same code as a session. Deactivating the bot revokes
