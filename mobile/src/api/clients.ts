@@ -3,6 +3,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { AuthService } from "@stoop/gen/stoop/auth/v1/auth_pb";
 import { ChatService } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import { FileService } from "@stoop/gen/stoop/files/v1/files_pb";
+import { IntegrationService } from "@stoop/gen/stoop/integrations/v1/integrations_pb";
 import { InstanceService } from "@stoop/gen/stoop/instance/v1/instance_pb";
 import { PushService } from "@stoop/gen/stoop/push/v1/push_pb";
 import { VoiceService } from "@stoop/gen/stoop/voice/v1/voice_pb";
@@ -46,6 +47,10 @@ export function authClient(origin: string, token?: string): Client<typeof AuthSe
 
 export function chatClient(origin: string, token?: string): Client<typeof ChatService> {
   return createClient(ChatService, transport(origin, token));
+}
+
+export function integrationsClient(origin: string, token: string): Client<typeof IntegrationService> {
+  return createClient(IntegrationService, transport(origin, token));
 }
 
 export function filesClient(origin: string, token: string): Client<typeof FileService> {

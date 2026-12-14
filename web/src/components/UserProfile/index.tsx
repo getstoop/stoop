@@ -9,6 +9,7 @@ import {
   useSharedSpaces,
   useUserProfile,
 } from "../../api/queries";
+import { botStateNotice } from "../../core/botAccess";
 import { presenceClass, presenceLabel } from "../../core/presence";
 import { Permission } from "../../gen/stoop/access/v1/access_pb";
 import { useUserActions } from "../../hooks/useUserActions";
@@ -101,13 +102,11 @@ export function UserProfile({
     <article className="user-profile" aria-label={`${shownName}'s profile`}>
       {state === "stopped" && (
         <Banner tone="warn" icon={<AlertIcon />}>
-          {shownName} is deactivated.
+          {botStateNotice(state, shownName)}
         </Banner>
       )}
       {state === "deactivated" && (
-        <Banner icon={<AlertIcon />}>
-          {shownName} is deactivated. It can't act again; its messages stay.
-        </Banner>
+        <Banner icon={<AlertIcon />}>{botStateNotice(state, shownName)}</Banner>
       )}
       <header className="user-profile-header">
         <Avatar

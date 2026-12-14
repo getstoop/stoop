@@ -1,3 +1,4 @@
+import { botState } from "../core/botAccess";
 import { Permission } from "../gen/stoop/access/v1/access_pb";
 import {
   type Channel,
@@ -90,14 +91,9 @@ export function hooksStoppedBy<
   );
 }
 
-export type BotState = "active" | "stopped" | "deactivated";
-
-export function botState(
-  bot: Pick<Bot, "deactivatedAt" | "stopped">,
-): BotState {
-  if (bot.deactivatedAt) return "deactivated";
-  return bot.stopped ? "stopped" : "active";
-}
+// Shared with the mobile app (core/botAccess.ts).
+export type { BotState } from "../core/botAccess";
+export { botState };
 
 // The bots a new webhook in this space may post as: in the space and
 // running, neither stopped nor deactivated. Nothing until both lists are
