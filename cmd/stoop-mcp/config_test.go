@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -28,6 +30,44 @@ func TestLoadConfigWriteOffByDefault(t *testing.T) {
 	cfg, err := loadConfig(envOf(map[string]string{"STOOP_URL": "http://localhost:8091", "STOOP_TOKEN": "stp_bot_secret"}))
 	if err != nil || cfg.write {
 		t.Errorf("got %+v, %v", cfg, err)
+	}
+}
+
+func TestLoadConfigUploadDir(t *testing.T) {
+	base := map[string]string{"STOOP_URL": "https://chat.example.net", "STOOP_TOKEN": "stp_pat_secret"}
+	with := func(dir string) map[string]string {
+		env := map[string]string{"STOOP_MCP_UPLOAD_DIR": dir}
+		for key, value := range base {
+			env[key] = value
+		}
+		return env
+	}
+
+	if cfg, err := loadConfig(envOf(base)); err != nil || cfg.uploadDir != "" {
+		t.Errorf("unset: got %+v, %v", cfg, err)
+	}
+
+	folder := t.TempDir()
+	if cfg, err := loadConfig(envOf(with(folder + "/"))); err != nil || cfg.uploadDir != folder {
+		t.Errorf("valid: got %+v, %v", cfg, err)
+	}
+
+	aFile := filepath.Join(folder, "notes.txt")
+	if err := os.WriteFile(aFile, []byte("hi"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	refusals := map[string]string{
+		"relative": "uploads",
+		"missing":  filepath.Join(folder, "missing"),
+		"a file":   aFile,
+	}
+	for name, dir := range refusals {
+		_, err := loadConfig(envOf(with(dir)))
+		if err == nil || !strings.HasPrefix(err.Error(), "STOOP_MCP_UPLOAD_DIR must be") {
+			t.Errorf("%s: got %v", name, err)
+		} else if strings.Contains(err.Error(), folder) {
+			t.Errorf("%s: the error repeats the path: %v", name, err)
+		}
 	}
 }
 

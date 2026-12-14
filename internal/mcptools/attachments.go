@@ -70,7 +70,7 @@ func isFileID(id string) bool {
 func viewFile(ctx context.Context, files Files, fileID string) *mcp.CallToolResult {
 	resp, err := files.Get(ctx, "/files/"+fileID)
 	if err != nil {
-		return toolError(describeDownloadFailure(ctx, err))
+		return toolError(describeFileFailure(ctx, err))
 	}
 	defer resp.Body.Close() //nolint:errcheck // read-only body
 	if resp.StatusCode != http.StatusOK {
@@ -89,7 +89,7 @@ func viewFile(ctx context.Context, files Files, fileID string) *mcp.CallToolResu
 		return toolError(tooLarge("it is over the 5 MB limit"))
 	}
 	if err != nil {
-		return toolError(describeDownloadFailure(ctx, err))
+		return toolError(describeFileFailure(ctx, err))
 	}
 	if sniffed := http.DetectContentType(data); sniffed != contentType {
 		return toolError("The server says this file is " + contentType + " but its bytes are not, so it is not shown.")
@@ -132,9 +132,10 @@ func tooLarge(why string) string {
 	return "The image is too large to view: " + why + ". If its attachment lists a smaller copy, view that id instead."
 }
 
-// describeDownloadFailure says why a download got no answer, in the
-// words describeAPIError gives a Connect call that failed the same way.
-func describeDownloadFailure(ctx context.Context, err error) string {
+// describeFileFailure says why a download or upload got no answer, in
+// the words describeAPIError gives a Connect call that failed the same
+// way.
+func describeFileFailure(ctx context.Context, err error) string {
 	var timeout interface{ Timeout() bool }
 	if ctx.Err() != nil || errors.As(err, &timeout) && timeout.Timeout() {
 		return describeAPIError(context.DeadlineExceeded)
@@ -142,15 +143,22 @@ func describeDownloadFailure(ctx context.Context, err error) string {
 	return describeAPIError(connect.NewError(connect.CodeUnavailable, err))
 }
 
-// describeDownloadStatus turns a download's HTTP refusal into the
-// sentence describeAPIError gives the matching Connect code. The
-// handler's own message is kept where it says something.
+// describeDownloadStatus turns a download's HTTP refusal into a sentence.
 func describeDownloadStatus(resp *http.Response) string {
-	said := downloadMessage(resp)
+	if resp.StatusCode == http.StatusGone {
+		return "The attachment has expired: the server's retention setting deleted the file."
+	}
+	return describeFileStatus(resp, "the token or its account may not read where this file was posted", "no file has this id")
+}
+
+// describeFileStatus turns a file request's HTTP refusal into the
+// sentence describeAPIError gives the matching Connect code. The
+// handler's own message is kept where it says something; forbidden and
+// notFound stand in for a bare one.
+func describeFileStatus(resp *http.Response, forbidden, notFound string) string {
+	said := refusalMessage(resp)
 	var code connect.Code
 	switch resp.StatusCode {
-	case http.StatusGone:
-		return "The attachment has expired: the server's retention setting deleted the file."
 	case http.StatusUnauthorized:
 		code = connect.CodeUnauthenticated
 	case http.StatusForbidden:
@@ -158,10 +166,10 @@ func describeDownloadStatus(resp *http.Response) string {
 		if resp.Header.Get("Stoop-Email") != "" {
 			code = connect.CodeFailedPrecondition
 		} else if said == "forbidden" {
-			said = "the token or its account may not read where this file was posted"
+			said = forbidden
 		}
 	case http.StatusNotFound:
-		code, said = connect.CodeNotFound, "no file has this id"
+		code, said = connect.CodeNotFound, notFound
 	case http.StatusTooManyRequests:
 		code = connect.CodeResourceExhausted
 	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
@@ -173,9 +181,9 @@ func describeDownloadStatus(resp *http.Response) string {
 	return describeAPIError(connect.NewError(code, errors.New(said)))
 }
 
-// downloadMessage is the refusal's reason: the JSON body's "error", or
+// refusalMessage is the refusal's reason: the JSON body's "error", or
 // the plain-text body, on one line and short.
-func downloadMessage(resp *http.Response) string {
+func refusalMessage(resp *http.Response) string {
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 	var parsed struct {
 		Error string `json:"error"`

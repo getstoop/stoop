@@ -6,6 +6,9 @@ import "github.com/modelcontextprotocol/go-sdk/mcp"
 type Options struct {
 	// Write adds the tools that change something on the server.
 	Write bool
+	// UploadDir, with Write, adds send_file, which posts files from this
+	// folder and nowhere else. An absolute path to a directory.
+	UploadDir string
 }
 
 // Register adds the tools to server. Each tool file has its own register
@@ -20,7 +23,7 @@ func Register(server *mcp.Server, clients Clients, opts Options) {
 	registerMembers(server, clients)
 	registerAttachments(server, clients)
 	if opts.Write {
-		registerWrite(server, clients)
+		registerWrite(server, clients, opts.UploadDir)
 	}
 }
 

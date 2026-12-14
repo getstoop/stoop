@@ -23,7 +23,8 @@ const testToken = "stp_pat_test"
 type fakes struct {
 	Auth authv1connect.AuthServiceHandler
 	Chat chatv1connect.ChatServiceHandler
-	// Files, when set, serves GET /files/{id} on the same server.
+	// Files, when set, serves GET /files/{id} and POST /files/upload on
+	// the same server.
 	Files http.Handler
 }
 
@@ -59,6 +60,7 @@ func startHarness(t *testing.T, services fakes, opts Options) *harness {
 	mux.Handle(chatv1connect.NewChatServiceHandler(services.Chat))
 	if services.Files != nil {
 		mux.Handle("GET /files/{id}", services.Files)
+		mux.Handle("POST /files/upload", services.Files)
 	}
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rig.mu.Lock()

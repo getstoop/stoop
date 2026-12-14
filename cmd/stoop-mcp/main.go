@@ -33,7 +33,7 @@ func run(args []string, getenv func(string) string, out, errOut io.Writer) int {
 		return 2
 	}
 	if flags.NArg() != 0 {
-		_, _ = fmt.Fprintf(errOut, "stoop-mcp: unexpected argument %q; it takes its settings from STOOP_URL, STOOP_TOKEN and STOOP_MCP_WRITE\n", flags.Arg(0))
+		_, _ = fmt.Fprintf(errOut, "stoop-mcp: unexpected argument %q; it takes its settings from STOOP_URL, STOOP_TOKEN, STOOP_MCP_WRITE and STOOP_MCP_UPLOAD_DIR\n", flags.Arg(0))
 		return 2
 	}
 	if *showVersion {
@@ -47,10 +47,11 @@ func run(args []string, getenv func(string) string, out, errOut io.Writer) int {
 		return 1
 	}
 
-	// The timeout covers the whole exchange, which suits unary calls.
+	// The timeout covers the whole exchange, which suits unary calls;
+	// uploads go without it, under a deadline of their own.
 	clients := mcptools.NewClients(cfg.url, &http.Client{Timeout: 30 * time.Second}, cfg.token)
 	server := mcp.NewServer(&mcp.Implementation{Name: "stoop-mcp", Version: buildinfo.Get().Version}, nil)
-	mcptools.Register(server, clients, mcptools.Options{Write: cfg.write})
+	mcptools.Register(server, clients, mcptools.Options{Write: cfg.write, UploadDir: cfg.uploadDir})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

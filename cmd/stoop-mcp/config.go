@@ -3,19 +3,22 @@ package main
 import (
 	"errors"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
 
 // config is what the environment gives stoop-mcp.
 type config struct {
-	url   string
-	token string
-	write bool
+	url       string
+	token     string
+	write     bool
+	uploadDir string
 }
 
-// loadConfig reads STOOP_URL, STOOP_TOKEN and STOOP_MCP_WRITE through
-// getenv. Its errors never contain the token.
+// loadConfig reads STOOP_URL, STOOP_TOKEN, STOOP_MCP_WRITE and
+// STOOP_MCP_UPLOAD_DIR through getenv. Its errors never contain the token.
 func loadConfig(getenv func(string) string) (config, error) {
 	rawURL := strings.TrimSpace(getenv("STOOP_URL"))
 	if rawURL == "" {
@@ -45,5 +48,16 @@ func loadConfig(getenv func(string) string) (config, error) {
 		}
 	}
 
-	return config{url: strings.TrimRight(parsed.String(), "/"), token: token, write: write}, nil
+	uploadDir := strings.TrimSpace(getenv("STOOP_MCP_UPLOAD_DIR"))
+	if uploadDir != "" {
+		if !filepath.IsAbs(uploadDir) {
+			return config{}, errors.New("STOOP_MCP_UPLOAD_DIR must be an absolute path to a folder")
+		}
+		if info, err := os.Stat(uploadDir); err != nil || !info.IsDir() {
+			return config{}, errors.New("STOOP_MCP_UPLOAD_DIR must be a folder that exists")
+		}
+		uploadDir = filepath.Clean(uploadDir)
+	}
+
+	return config{url: strings.TrimRight(parsed.String(), "/"), token: token, write: write, uploadDir: uploadDir}, nil
 }
