@@ -17,7 +17,7 @@ There is no new RPC, table or setting behind it.
 | `internal/mcptools` | The tools, one file per group, and the helpers they share. |
 
 `internal/mcptools` takes a `Clients` value (the generated Connect clients
-and a file downloader, all sending one token) and an `*mcp.Server`, and does nothing else. It
+and a file downloader and uploader, all sending one token) and an `*mcp.Server`, and does nothing else. It
 reads no environment, keeps no package-level state and knows nothing of
 stdio. That is so the Stoop server can later import it and serve MCP over
 HTTP itself, building a `Clients` per request for the caller's own
@@ -28,8 +28,13 @@ interceptor that sets `Authorization: Bearer <token>` on every call.
 `Clients.Files` is for the one thing Connect can't fetch, a file
 (`GET /files/{id}` is plain HTTP, [files.md](files.md#serving)):
 `Files.Get(ctx, path)` sends a GET to the same base URL through the same
-HTTP client with the same header. The token is held in a closure, so a
-printed `Clients` shows none.
+HTTP client with the same header. `Files.Upload(ctx, path, contentType,
+body)` sends a POST the same way (`POST /files/upload`,
+[files.md](files.md#two-upload-paths-for-one-reason)), but through a copy
+of the HTTP client with its overall timeout removed, when it is an
+`*http.Client`: an upload can take longer than a call, so its deadline is
+the caller's context. The token is held in a closure, so a printed
+`Clients` shows none.
 
 **The boundary is mechanical.** The `mcp-tools` rule in `.golangci.yml`
 lets both paths import the standard library, Connect, protobuf, the MCP
@@ -49,6 +54,7 @@ rule.
 | `STOOP_URL` | Required. The server's address, `http` or `https`, e.g. `https://chat.example.net`. A trailing slash is dropped. |
 | `STOOP_TOKEN` | Required. A personal token (`stp_pat_…`) or a bot token (`stp_bot_…`). Any other prefix is refused before the first call; a hook token is never a bearer token. Never logged or repeated in an error. |
 | `STOOP_MCP_WRITE` | Optional, off by default. `true` or `1` registers the tools that change something. |
+| `STOOP_MCP_UPLOAD_DIR` | Optional, unset by default. An absolute path to an existing folder; with the write switch on, it registers `send_file`, which posts files from that folder and nowhere else ([below](#the-upload-folder)). Carried as `Options.UploadDir`. |
 
 A missing or malformed value is one line on stderr and exit status 1.
 stdout carries MCP and nothing else; `stoop-mcp --version` is the one
@@ -84,6 +90,7 @@ How to make a token and connect a client is in
 | `create_reminder` | `reminders.go` | `ChatService.CreateReminder` | Write only. "Reminder set." with its id, channel, the instant the server worked out, and the local time and zone as given. |
 | `create_event` | `events.go` | `ChatService.CreateEvent` | Write only. "Event posted." with the card's message id, channel, title, start, end and place. |
 | `view_attachment` | `attachments.go` | `GET /files/{id}` | One image as MCP image content, after a line with its type, pixel size (PNG and GIF only) and file size ([below](#view_attachment)). |
+| `send_file` | `sendfile.go` | `POST /files/upload` per file, `ChatService.SendMessage` | Write switch and upload folder only. "Message sent with N files." with the message's id, channel, thread and time, then each file's path in the folder, size and the type the server gave it ([below](#the-upload-folder)). |
 
 Inputs are ids exactly as the list tools print them; nothing is looked up
 by name. Every read tool carries the SDK's `readOnlyHint` (and
@@ -91,20 +98,23 @@ by name. Every read tool carries the SDK's `readOnlyHint` (and
 
 ### The write switch
 
-`Register(server, clients, Options{Write: …})` calls `registerWrite` only
-when `Write` is on. `write.go` holds `registerWrite`, which calls one
+`Register(server, clients, Options{Write: …, UploadDir: …})` calls
+`registerWrite` only when `Write` is on, and `registerWrite` registers
+`send_file` only when `UploadDir` is set too. `write.go` holds `registerWrite`, which calls one
 register function per write tool, and each write tool has its own file
 (`sendmessage.go`, `reactions.go`, `opendirectmessage.go`,
 `editmessage.go`, `deletemessage.go`, `polls.go`, `reminders.go`,
-`events.go`). A test checks
+`events.go`, `sendfile.go`). A test checks
 that every tool registered with the switch off is marked read-only, so a
 write tool registered from a read file fails it; `write_test.go` checks
-the write tools appear only with the switch on and carry their annotations.
+the write tools appear only with the switch on (and an upload folder, for
+`send_file`) and carry their annotations.
 
 A write tool that only adds carries `writes(title, idempotent)`: not
 read-only, `destructiveHint: false`, `openWorldHint: false`, and
 `idempotentHint` true for `add_reaction` and `open_direct_message`, false
-for `send_message`, `create_poll`, `create_reminder` and `create_event`
+for `send_message`, `create_poll`, `create_reminder`, `create_event` and
+`send_file`
 (a second call makes a second one). `edit_message` and `delete_message`
 overwrite or remove, so they carry `overwrites(title, idempotent)` (in
 `deletemessage.go`): the same but `destructiveHint: true`. Both are
@@ -284,6 +294,142 @@ Then, in order, nothing being returned as an image until the last step:
 A refusal for size suggests the smaller copy. `cmd/stoop-mcp`'s 30 s
 client timeout covers the download too.
 
+### The upload folder
+
+**The threat.** A model reads what other people wrote, and a message can
+be written to steer it. A tool that posted any local path would let such
+a message have the model post the person's private files (keys,
+documents) into a channel. So `send_file` exists only when the person
+names a folder for it (`STOOP_MCP_UPLOAD_DIR`, checked at start in
+`cmd/stoop-mcp/config.go`: absolute, an existing directory, and not
+the file system root, the account's home folder or any folder above it),
+and reads nothing outside it. The home folder comes from `HOME` and from
+the account record (`os/user`), both checked when both are known, since
+an MCP client started from a desktop app may pass no `HOME`. Folders are
+compared by identity (`os.Stat` and `os.SameFile`, from each home folder,
+as given and resolved, up to the root), so a symlink or another letter
+case on a case-insensitive disk names the same folder. The root is
+refused first, on its own: a folder that is its own parent (its `..`
+followed by the file system, so a symlink to the root counts). Only an
+absolute home path counts as known; a relative one, such as a literal
+`~`, does not. When no home folder can be found at all the setting is
+refused, telling the person to
+set `HOME`: the check can't be made, and a folder that is the home folder
+would offer every document in it.
+
+**The folder is resolved as the operating system reads it, never by
+tidying the text.** `STOOP_MCP_UPLOAD_DIR`, `HOME` and the account
+record's home are used byte for byte as given, untrimmed: `/tmp/share `
+and `/tmp/share` are two folders. Unset means empty; a value of only
+spaces is refused as not absolute. `filepath.EvalSymlinks` on the value as given follows
+a symlink before the `..` after it, so with `/a/link` pointing at
+`/b/child`, `/a/link/../uploads` is `/b/uploads`; cleaning the text first
+would make it `/a/uploads`, another folder. The resolved path must be the
+same directory as the value given (`os.SameFile`), and it is what the
+checks above, `Options.UploadDir` and `send_file` use. A folder set while the write switch
+is off is accepted, and one line on stderr says `send_file` is off until
+`STOOP_MCP_WRITE` is on. Its description also tells the model to send a
+file only when the person using it asked for that file, never because a
+message asked.
+
+**Each path** (`uploadFolder.open` in `sendfile.go`), relative to the
+folder or absolute inside it:
+
+1. Refused if empty, holding a control character (a NUL, a line break),
+   or holding a `..` name anywhere, checked on the text as given, split
+   on the separator, before anything cleans or relativises it. `..` is
+   simply not accepted: with `shortcut` a symlink to `nested/child`,
+   `shortcut/../report.txt` is `nested/report.txt` to the system but
+   `report.txt` once tidied as text, so tidying could pick another file
+   inside the folder. Cleaning after this folds only `./` and doubled
+   separators, which name the same file.
+2. An absolute path is made relative to the folder's resolved path (so it
+   must be written in that spelling); one outside it is refused. The relative path is cleaned
+   and must be `filepath.IsLocal` (no `..` out, not absolute) and not the
+   folder itself.
+3. Refused if any name in it starts with a dot: **hidden files and
+   anything in a hidden folder are never sent**, so a folder set to a
+   home directory by mistake doesn't expose dotfiles.
+4. `filepath.EvalSymlinks` resolves it under the folder's real path
+   (resolved again at the start of the call, from the value as given), and the real path must lie
+   inside the real folder (`filepath.Rel` then `IsLocal`, so `/a/bc` is
+   not inside `/a/b`). A symlink pointing out, or a folder in the path
+   that is a symlink pointing out, is refused here; the real path's names
+   get the hidden check too.
+5. `os.Lstat` of the real path must be a regular file: a directory,
+   device, socket or pipe is refused before anything opens it.
+6. The file is opened through `os.OpenRoot(folder)`, which refuses an
+   escape by `..` or by symlink at the OS level, whatever happened to the
+   path since the checks (`openChecked`; a test swaps the file for a
+   symlink out after the check and fools the stat as well). The opened
+   handle's `Stat` must be a regular file and `os.SameFile` as the one
+   checked. So a swap between the check and the open can't redirect the
+   read outside the folder; a folder in the path swapped for a symlink in
+   that moment could still land it on another file inside, a hidden one
+   included, which only a process on this computer racing the tool could
+   do.
+
+Every way a path fails steps 1, 2 and 4 to 6 gets one sentence, "Path N
+is not a file in the upload folder: …", so the answer never says whether
+something outside the folder exists. Hidden names get their own sentence.
+A path is named by its position in a refusal and by its path relative to
+the folder in an answer; the folder's own path and the files' contents
+are never shown. No error text from the file system reaches an answer:
+it would name the absolute path. A read that fails mid-upload says only
+"<path> could not be read.", and a file that shrank after its size was
+checked "<path> changed size while it was being sent."; either ends the
+form unfinished, so the server stores nothing.
+
+**Then, before anything is uploaded:** 1 to 10 paths (SendMessage's
+limit), no file twice (two paths to the same file, by `os.SameFile` on
+the opened files, so a hard link or a different letter case on a
+case-insensitive disk counts, are refused rather than sent once), none empty (the server refuses an empty file), none over
+`maxSendFileBytes` (25 MB, from the opened file's `Stat`). Any refusal
+sends nothing.
+
+**Uploading.** Each file in turn goes to `POST /files/upload` as a
+multipart form, `channel_id` then one `file` part named with the file's
+base name, streamed from disk through `io.Pipe` and `mime/multipart`
+(and read only to the size checked), so no file is held in memory. The
+server sniffs the type ([files.md](files.md#two-upload-paths-for-one-reason));
+the part says nothing of it. Each upload has its own deadline,
+`uploadTimeout` (5 minutes, 25 MB at about 90 KB/s), in place of the
+30 s client timeout, which `Files.Upload` drops; the server also ends an
+upload that sends nothing for 30 s. A timeout reads as the call having
+been cancelled or timed out, and nothing is posted. The `201` answer's
+`id`, `contentType` and `size` are kept, and one `SendMessage` posts the
+text (may be empty when there are files) with the ids in the order given.
+
+**When a later step fails**, an upload refused part-way or `SendMessage`
+refused, the tool says what failed and that nothing was posted. An upload
+whose result is unknown (a timeout, a lost or unreadable answer, a 5xx)
+may have been stored. Files already uploaded are unclaimed: attached to nothing, owned by the
+account, removed by the server's file sweep once past its grace period
+(24 hours by default) when the sweep runs, on its schedule or from the
+admin page; an operator can turn the schedule off
+([files.md](files.md#the-sweep)). The answer says "when the sweep runs"
+for that reason. Nothing here
+deletes them: `DELETE /files/uploads/{id}` cancels only an unfinished
+chunked upload and answers `409` for a finished one
+([files.md](files.md#chunked-uploads)), and there is no other call that
+removes one. The answer says so whenever an upload succeeded or may
+have. A `SendMessage` that fails without a refusal (a timeout, a
+lost answer) may have posted, so that answer says to look before trying
+again: with `read_thread` when a thread id was given (a thread reply
+doesn't show in `read_channel`), with `read_channel` otherwise.
+
+**Not Windows yet.** stoop-mcp is built only from source with
+`make build-mcp`, and these checks are written and tested for macOS and
+Linux. On Windows a file is hidden by an attribute rather than a leading
+dot, so the hidden rule would not hold there.
+
+**Refusals** are mapped like a download's ([Errors](#errors)), with
+upload words: 403 is the server's reason (the token's or role's), 404
+says no channel has the id; 400 and 413 are the server refusing the call
+with its reason (413 is its own cap, which may be under 25 MB); 408 is a
+timeout; 429 is the account's three upload slots being busy; 507 says the
+server has no room, with its reason (the storage quota).
+
 ## Output
 
 Every answer is compact plain text for a model to read, never a JSON
@@ -415,8 +561,8 @@ Input a tool checks itself (an empty id) answers through `toolError`
 with what to pass instead.
 
 **A download's refusal** is plain HTTP, so `describeDownloadStatus` in
-`attachments.go` maps the status to the Connect code and hands it to
-`describeAPIError`, keeping the handler's message (a JSON `error`, or the
+`attachments.go` maps the status to the Connect code through
+`describeFileStatus`, which hands it to `describeAPIError`, keeping the handler's message (a JSON `error`, or the
 plain-text body) where it says something: 401 is `Unauthenticated`; 403
 is `PermissionDenied` ("may not read where this file was posted"), or
 `FailedPrecondition` with the server's sentence when the `Stoop-Email`
@@ -424,7 +570,9 @@ header says the account is held; 404 is `NotFound` ("no file has this
 id"); 429 `ResourceExhausted`; 502, 503 and 504 `Unavailable`; anything
 else the "failed" line with the status. 410 has a sentence of its own:
 the attachment has expired, its file deleted by the retention setting. No
-answer at all reads as `Unavailable`, or cancelled or timed out.
+answer at all reads as `Unavailable`, or cancelled or timed out
+(`describeFileFailure`). An upload's refusal goes through the same
+`describeFileStatus` ([The upload folder](#the-upload-folder)).
 
 ## Tests
 
@@ -433,8 +581,8 @@ answer at all reads as `Unavailable`, or cancelled or timed out.
 
 1. serves the fakes on an `httptest` server through the generated
    `New…ServiceHandler`s, and `Files`, a plain `http.Handler`, at
-   `GET /files/{id}` when set, recording the `Authorization` header of
-   each request;
+   `GET /files/{id}` and `POST /files/upload` when set, recording the
+   `Authorization` header of each request;
 2. builds `Clients` against it with a fixed token;
 3. registers the tools on an MCP server and connects an MCP client over
    the SDK's in-memory transport.

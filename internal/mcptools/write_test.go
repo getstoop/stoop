@@ -10,7 +10,7 @@ import (
 
 var writeToolNames = []string{
 	"send_message", "add_reaction", "open_direct_message", "edit_message", "delete_message",
-	"create_poll", "create_reminder", "create_event",
+	"create_poll", "create_reminder", "create_event", "send_file",
 }
 
 // writeToolIdempotent is whether each write tool may be called twice to
@@ -24,6 +24,7 @@ var writeToolIdempotent = map[string]bool{
 	"create_poll":         false,
 	"create_reminder":     false,
 	"create_event":        false,
+	"send_file":           false,
 }
 
 // writeToolDestructive are the write tools that overwrite or remove; the
@@ -31,10 +32,11 @@ var writeToolIdempotent = map[string]bool{
 var writeToolDestructive = map[string]bool{
 	"edit_message": true, "delete_message": true,
 	"create_poll": false, "create_reminder": false, "create_event": false,
+	"send_file": false,
 }
 
 func TestWriteToolsWithWrite(t *testing.T) {
-	tools := startHarness(t, fakes{}, Options{Write: true})
+	tools := startHarness(t, fakes{}, Options{Write: true, UploadDir: t.TempDir()})
 	listed := map[string]bool{}
 	for _, tool := range tools.list(t) {
 		if !slices.Contains(writeToolNames, tool.Name) {

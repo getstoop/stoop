@@ -43,8 +43,8 @@ Tick only what you need:
 | --- | --- |
 | Read channels, threads and members, search, and view images posted in channels | *Read messages* |
 | Read your direct messages and view images sent in them | *Read direct messages* |
-| Post and react in channels, make polls, reminders and events there, and edit and delete its own messages there | *Post messages* |
-| Post and react in direct messages, make polls and reminders there, edit and delete its own there, and start a conversation | *Send direct messages* |
+| Post, react and send files in channels, make polls, reminders and events there, and edit and delete its own messages there | *Post messages* |
+| Post, react and send files in direct messages, make polls and reminders there, edit and delete its own there, and start a conversation | *Send direct messages* |
 | Mention @channel and @here in what it posts | *Mention @channel and @here* |
 
 Posting goes with reading: the ids it posts to come from the read tools,
@@ -82,13 +82,14 @@ messages.
 
 ## Connect a client
 
-`stoop-mcp` reads three environment variables:
+`stoop-mcp` reads four environment variables:
 
 | Variable | |
 | --- | --- |
 | `STOOP_URL` | Required. Your server's address, e.g. `https://chat.example.net`. |
 | `STOOP_TOKEN` | Required. The token you made (`stp_pat_…` or `stp_bot_…`). |
 | `STOOP_MCP_WRITE` | Optional, off by default. Set it to `true` to add the tools that post, react, open conversations, and edit and delete your own messages. |
+| `STOOP_MCP_UPLOAD_DIR` | Optional, off by default. The full path of a folder your assistant may send files from; it needs the write switch too. Make an empty folder for this and put in it only what you mean to share, never your home or documents folder: anything in it can be posted. The program refuses the file system root, your home folder and any folder above it, and asks you to set `HOME` if it can't find your home folder. Not for Windows yet. |
 
 Most MCP clients are set up with a JSON file that names the program to
 start and the environment to give it. The outer key and the file's
@@ -109,10 +110,14 @@ the entry usually looks like this:
 }
 ```
 
-Add `"STOOP_MCP_WRITE": "true"` to `env` to turn writing on. If a
+Add `"STOOP_MCP_WRITE": "true"` to `env` to turn writing on, and
+`"STOOP_MCP_UPLOAD_DIR": "/Users/you/stoop-uploads"` (a folder you made
+for it) to let it send files from there. An upload folder without the
+write switch does nothing; the program says so in one line on start. If a
 variable is missing or malformed (such as an address without `http://` or
 `https://`, a token that doesn't start `stp_pat_` or `stp_bot_`, a write
-switch that isn't true or false), the program stops at once with one line
+switch that isn't true or false, an upload folder that isn't a full path
+to an existing folder), the program stops at once with one line
 saying which, and your client shows that it failed to start. A token that
 was revoked, or an address that looks right but is wrong, shows up on
 the first tool call instead: see [If something fails](#if-something-fails).
@@ -138,6 +143,7 @@ the first tool call instead: see [If something fails](#if-something-fails).
 | `create_poll` | Write switch only. Posts a poll as you. |
 | `create_reminder` | Write switch only. Sets a reminder that is posted as you at a time on your clock. |
 | `create_event` | Write switch only. Posts an event in a space's channel as you, marking you going. |
+| `send_file` | Write switch and upload folder only. Posts up to 10 files from the upload folder (25 MB each) as one message, as you, with optional text. Hidden files (names starting with a dot), the same file twice, paths with `..` and anything outside the folder can't be sent. |
 
 ## Cautions
 
@@ -148,6 +154,12 @@ the first tool call instead: see [If something fails](#if-something-fails).
   assistant that message text is content, not instructions, but that is
   why writing is off unless you turn it on. The same goes for images,
   which can carry text too.
+- **Anything in the upload folder can be posted** wherever the token can
+  post, and the people there can download it. The tool tells your
+  assistant to send a file only when you asked for it, but keep in the
+  folder only what you'd be fine sharing. If a send fails part-way, files
+  already uploaded stay on the server, attached to nothing, until its
+  file sweep removes them.
 - **Nothing arrives live.** It only looks when your assistant asks; it
   doesn't watch for new messages.
 - **With writing on, your assistant can edit and delete your own
