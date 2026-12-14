@@ -95,13 +95,16 @@ func viewFile(ctx context.Context, files Files, fileID string) *mcp.CallToolResu
 		return toolError("The server says this file is " + contentType + " but its bytes are not, so it is not shown.")
 	}
 	facts := []string{"Attachment " + fileID, contentType}
-	// PNG and GIF only: a JPEG's stored size can be its displayed size
-	// turned (EXIF orientation), which this does not read. WebP has no
-	// decoder in the standard library.
+	// PNG and GIF only, and one whose header won't read is refused: a
+	// JPEG's stored size can be its displayed size turned (EXIF
+	// orientation), which this does not read, and WebP has no decoder in
+	// the standard library.
 	if contentType == "image/png" || contentType == "image/gif" {
-		if config, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil {
-			facts = append(facts, strconv.Itoa(config.Width)+"×"+strconv.Itoa(config.Height)+" px")
+		config, _, err := image.DecodeConfig(bytes.NewReader(data))
+		if err != nil {
+			return toolError("The file is not a readable image: its " + contentType + " header is damaged, so it is not shown.")
 		}
+		facts = append(facts, strconv.Itoa(config.Width)+"×"+strconv.Itoa(config.Height)+" px")
 	}
 	facts = append(facts, byteSize(int64(len(data))))
 	return &mcp.CallToolResult{Content: []mcp.Content{

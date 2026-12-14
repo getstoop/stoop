@@ -181,6 +181,10 @@ Then, in order, nothing being returned as an image until the last step:
    missing or wrong).
 5. `http.DetectContentType` on the bytes must give the same type, or the
    call says the bytes are not what the server says.
+6. A PNG or GIF whose header `image.DecodeConfig` can't read is refused
+   as not a readable image (the server stores such a file and leaves its
+   size at 0×0). JPEG and WebP go through no decoder, so step 5 is
+   their only check.
 
 A refusal for size suggests the smaller copy. `cmd/stoop-mcp`'s 30 s
 client timeout covers the download too.

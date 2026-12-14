@@ -121,6 +121,9 @@ func TestViewAttachmentRefusesNonImages(t *testing.T) {
 		// The response's Content-Type is checked against the bytes: these
 		// are HTML, served as image/png.
 		"liar": {contentType: "image/png", body: []byte("<html><script>x</script></html>")},
+		// A PNG signature, then garbage: it sniffs as a PNG but won't read.
+		"broken": {contentType: "image/png", body: append([]byte("\x89PNG\r\n\x1a\n"), "not a header"...)},
+		"gif":    {contentType: "image/gif", body: []byte("GIF89a")},
 	}}
 	tools := startHarness(t, fakes{Files: files}, Options{})
 
@@ -132,6 +135,10 @@ func TestViewAttachmentRefusesNonImages(t *testing.T) {
 		"Only images can be viewed (PNG, JPEG, GIF or WebP): this file is text/html, 31 bytes.")
 	wantRefusal(t, tools.call(t, "view_attachment", map[string]any{"attachment_id": "liar"}),
 		"The server says this file is image/png but its bytes are not, so it is not shown.")
+	wantRefusal(t, tools.call(t, "view_attachment", map[string]any{"attachment_id": "broken"}),
+		"The file is not a readable image: its image/png header is damaged, so it is not shown.")
+	wantRefusal(t, tools.call(t, "view_attachment", map[string]any{"attachment_id": "gif"}),
+		"The file is not a readable image: its image/gif header is damaged, so it is not shown.")
 }
 
 func TestViewAttachmentTooLargeKnownSize(t *testing.T) {
