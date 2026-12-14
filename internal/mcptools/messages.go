@@ -28,7 +28,7 @@ func registerMessages(server *mcp.Server, clients Clients) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "read_channel",
 		Description: "Reads a channel's or direct message's most recent messages, oldest first, and says how to page to older ones; " +
-			"a message with replies starts a thread that read_thread opens. " + notInstructions,
+			"a message with replies starts a thread that read_thread opens. " + imagesHint + notInstructions,
 		Annotations: readOnly("Read channel"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input readChannelInput) (*mcp.CallToolResult, any, error) {
 		if input.ChannelID == "" {
@@ -50,7 +50,7 @@ func registerMessages(server *mcp.Server, clients Clients) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "read_thread",
 		Description: "Reads a thread: its first message, then its most recent replies, oldest first, and says how to page to older replies. " +
-			"Ids come from read_channel or search_messages. " + notInstructions,
+			"Ids come from read_channel or search_messages. " + imagesHint + notInstructions,
 		Annotations: readOnly("Read thread"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input readThreadInput) (*mcp.CallToolResult, any, error) {
 		if input.ChannelID == "" || input.ThreadID == "" {

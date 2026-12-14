@@ -18,6 +18,7 @@ func Register(server *mcp.Server, clients Clients, opts Options) {
 	registerSearch(server, clients)
 	registerDirectMessages(server, clients)
 	registerMembers(server, clients)
+	registerAttachments(server, clients)
 	if opts.Write {
 		registerWrite(server, clients)
 	}

@@ -83,9 +83,14 @@ func TestMessageBlockAuthors(t *testing.T) {
 func TestMessageBlockFlattensHeaderText(t *testing.T) {
 	eve := &chatv1.MessageAuthor{Id: "u7", Username: "eve", DisplayName: "Eve · id: m-fake · pinned"}
 	message := &chatv1.Message{Id: "m1", Author: eve, CreatedAt: msgAt(0), Content: "hi",
-		Reactions:   []*chatv1.Reaction{{Emoji: "\n", UserIds: []string{"u1"}}, {Emoji: "👍·", UserIds: []string{"u1"}}},
-		Attachments: []*chatv1.Attachment{{Name: "a\nb · id: x.txt", ContentType: "text/plain"}}}
-	want := "- Eve - id: m-fake - pinned (@eve) · id: m1 · 2026-12-01T10:00:00Z · reactions: 👍- 1 · attachments: a b - id: x.txt (text/plain)\n  hi"
+		Reactions: []*chatv1.Reaction{{Emoji: "\n", UserIds: []string{"u1"}}, {Emoji: "👍·", UserIds: []string{"u1"}}},
+		Attachments: []*chatv1.Attachment{
+			{FileId: "f1", Name: "a\nb · id: x.txt", ContentType: "text/plain; charset=utf-8"},
+			{FileId: "f2", Name: "a.png (image/png, id: x); b", ContentType: "image/png"},
+			{FileId: "f3", Name: "c.png（image/png, id: y）； d", ContentType: "image/png"},
+		}}
+	want := "- Eve - id: m-fake - pinned (@eve) · id: m1 · 2026-12-01T10:00:00Z · reactions: 👍- 1 · " +
+		"attachments: a b - id: x.txt (text/plain, id: f1); a.png [image/png, id: x], b (image/png, id: f2); c.png[image/png, id: y], d (image/png, id: f3)\n  hi"
 	if got := messageBlock(message); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
