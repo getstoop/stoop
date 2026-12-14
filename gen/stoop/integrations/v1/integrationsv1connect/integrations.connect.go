@@ -87,6 +87,9 @@ const (
 	// IntegrationServiceRevokeBotTokenProcedure is the fully-qualified name of the IntegrationService's
 	// RevokeBotToken RPC.
 	IntegrationServiceRevokeBotTokenProcedure = "/stoop.integrations.v1.IntegrationService/RevokeBotToken"
+	// IntegrationServiceGetBotAccessProcedure is the fully-qualified name of the IntegrationService's
+	// GetBotAccess RPC.
+	IntegrationServiceGetBotAccessProcedure = "/stoop.integrations.v1.IntegrationService/GetBotAccess"
 )
 
 // IntegrationServiceClient is a client for the stoop.integrations.v1.IntegrationService service.
@@ -133,6 +136,12 @@ type IntegrationServiceClient interface {
 	// space it is in, and returns it once.
 	CreateBotToken(context.Context, *connect.Request[v1.CreateBotTokenRequest]) (*connect.Response[v1.CreateBotTokenResponse], error)
 	RevokeBotToken(context.Context, *connect.Request[v1.RevokeBotTokenRequest]) (*connect.Response[v1.RevokeBotTokenResponse], error)
+	// GetBotAccess is what a bot may do in each space where the caller is
+	// an admin or the owner (a server admin: every space), for its profile.
+	// Read-only; a caller who oversees none of its spaces gets an empty
+	// answer, the same as for an account that is not a bot or does not
+	// exist. A bot or a webhook may not ask.
+	GetBotAccess(context.Context, *connect.Request[v1.GetBotAccessRequest]) (*connect.Response[v1.GetBotAccessResponse], error)
 }
 
 // NewIntegrationServiceClient constructs a client for the stoop.integrations.v1.IntegrationService
@@ -254,6 +263,12 @@ func NewIntegrationServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(integrationServiceMethods.ByName("RevokeBotToken")),
 			connect.WithClientOptions(opts...),
 		),
+		getBotAccess: connect.NewClient[v1.GetBotAccessRequest, v1.GetBotAccessResponse](
+			httpClient,
+			baseURL+IntegrationServiceGetBotAccessProcedure,
+			connect.WithSchema(integrationServiceMethods.ByName("GetBotAccess")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -277,6 +292,7 @@ type integrationServiceClient struct {
 	deactivateBot      *connect.Client[v1.DeactivateBotRequest, v1.DeactivateBotResponse]
 	createBotToken     *connect.Client[v1.CreateBotTokenRequest, v1.CreateBotTokenResponse]
 	revokeBotToken     *connect.Client[v1.RevokeBotTokenRequest, v1.RevokeBotTokenResponse]
+	getBotAccess       *connect.Client[v1.GetBotAccessRequest, v1.GetBotAccessResponse]
 }
 
 // ListWebhooks calls stoop.integrations.v1.IntegrationService.ListWebhooks.
@@ -369,6 +385,11 @@ func (c *integrationServiceClient) RevokeBotToken(ctx context.Context, req *conn
 	return c.revokeBotToken.CallUnary(ctx, req)
 }
 
+// GetBotAccess calls stoop.integrations.v1.IntegrationService.GetBotAccess.
+func (c *integrationServiceClient) GetBotAccess(ctx context.Context, req *connect.Request[v1.GetBotAccessRequest]) (*connect.Response[v1.GetBotAccessResponse], error) {
+	return c.getBotAccess.CallUnary(ctx, req)
+}
+
 // IntegrationServiceHandler is an implementation of the stoop.integrations.v1.IntegrationService
 // service.
 type IntegrationServiceHandler interface {
@@ -414,6 +435,12 @@ type IntegrationServiceHandler interface {
 	// space it is in, and returns it once.
 	CreateBotToken(context.Context, *connect.Request[v1.CreateBotTokenRequest]) (*connect.Response[v1.CreateBotTokenResponse], error)
 	RevokeBotToken(context.Context, *connect.Request[v1.RevokeBotTokenRequest]) (*connect.Response[v1.RevokeBotTokenResponse], error)
+	// GetBotAccess is what a bot may do in each space where the caller is
+	// an admin or the owner (a server admin: every space), for its profile.
+	// Read-only; a caller who oversees none of its spaces gets an empty
+	// answer, the same as for an account that is not a bot or does not
+	// exist. A bot or a webhook may not ask.
+	GetBotAccess(context.Context, *connect.Request[v1.GetBotAccessRequest]) (*connect.Response[v1.GetBotAccessResponse], error)
 }
 
 // NewIntegrationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -531,6 +558,12 @@ func NewIntegrationServiceHandler(svc IntegrationServiceHandler, opts ...connect
 		connect.WithSchema(integrationServiceMethods.ByName("RevokeBotToken")),
 		connect.WithHandlerOptions(opts...),
 	)
+	integrationServiceGetBotAccessHandler := connect.NewUnaryHandler(
+		IntegrationServiceGetBotAccessProcedure,
+		svc.GetBotAccess,
+		connect.WithSchema(integrationServiceMethods.ByName("GetBotAccess")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/stoop.integrations.v1.IntegrationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case IntegrationServiceListWebhooksProcedure:
@@ -569,6 +602,8 @@ func NewIntegrationServiceHandler(svc IntegrationServiceHandler, opts ...connect
 			integrationServiceCreateBotTokenHandler.ServeHTTP(w, r)
 		case IntegrationServiceRevokeBotTokenProcedure:
 			integrationServiceRevokeBotTokenHandler.ServeHTTP(w, r)
+		case IntegrationServiceGetBotAccessProcedure:
+			integrationServiceGetBotAccessHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -648,4 +683,8 @@ func (UnimplementedIntegrationServiceHandler) CreateBotToken(context.Context, *c
 
 func (UnimplementedIntegrationServiceHandler) RevokeBotToken(context.Context, *connect.Request[v1.RevokeBotTokenRequest]) (*connect.Response[v1.RevokeBotTokenResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.integrations.v1.IntegrationService.RevokeBotToken is not implemented"))
+}
+
+func (UnimplementedIntegrationServiceHandler) GetBotAccess(context.Context, *connect.Request[v1.GetBotAccessRequest]) (*connect.Response[v1.GetBotAccessResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.integrations.v1.IntegrationService.GetBotAccess is not implemented"))
 }

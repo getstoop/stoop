@@ -119,6 +119,10 @@ var procedures = map[string]authctx.Rule{
 	integrationsv1connect.IntegrationServiceDeactivateBotProcedure:      needs(authctx.InstanceIntegrationsManage),
 	integrationsv1connect.IntegrationServiceCreateBotTokenProcedure:     confirmed(authctx.InstanceIntegrationsManage),
 	integrationsv1connect.IntegrationServiceRevokeBotTokenProcedure:     needs(authctx.InstanceIntegrationsManage),
+	// A read of what a bot may do in a space, for its profile: reading the
+	// space, as the member list behind the profile is. The handler gives
+	// each space only to its admins and owner and refuses bots and hooks.
+	integrationsv1connect.IntegrationServiceGetBotAccessProcedure: needs(authctx.SpaceRead),
 
 	filesv1connect.FileServiceUploadAvatarProcedure:       needs(authctx.ProfileManage),
 	filesv1connect.FileServiceUploadBotAvatarProcedure:    needs(authctx.InstanceIntegrationsManage),

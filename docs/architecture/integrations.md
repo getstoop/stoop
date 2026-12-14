@@ -96,6 +96,30 @@ its credential carries `messages.post_announcements`, and files a
 message report only with `messages.report`
 ([permissions.md](permissions.md#actions-asked-of-bots-alone)).
 
+### What a bot may do, on its profile
+
+`GetBotAccess(bot_user_id)` is the one read of a bot's access outside
+Server admin, for the bot's profile. It answers, for each space the bot
+is in where the caller is an admin or the owner (a server admin: every
+space it is in), the permissions of the bot's tokens bound to that space
+combined, and the channels its incoming hooks that are on post into
+there, each with the hook's name; and the bot's creator, whether it is
+stopped and when it was deactivated. Token names, who minted each and
+when it was last used stay in `ListBots`. Integrations asks chat through
+`SpaceAccess.HeldSpaceActions` whether the caller holds
+`members.manage` in the space, which the role table gives to admins and
+the owner and an instance admin holds everywhere; the caller's
+credential must cover `space.read` there too.
+
+Nobody else in a space sees a bot's permissions. A space the caller
+does not oversee is left out, and a caller who oversees none of the
+bot's spaces gets an empty response: the same bytes as for an account
+that is a person or does not exist, so the call can't tell anyone which
+accounts are bots. A bot and a webhook may not call it. The procedure
+needs `space.read`, the grant behind the member list the profile is
+built from, so a personal token that reads spaces may ask as its person
+would.
+
 ## Incoming
 
 `POST /hooks/{token}` verifies the token, coerces the body, puts the bot
@@ -412,7 +436,7 @@ switch is on, and the settings page says so.
 | Level | Controls | Sees |
 | --- | --- | --- |
 | Instance admin | everything, from Space settings → Integrations and Server admin → Integrations | everything but a token or secret after the moment it's shown |
-| Space owner or admin | removing a bot from the space (a kick or a ban), never its role | the member's view |
+| Space owner or admin | removing a bot from the space (a kick or a ban), never its role | the member's view, and on a bot's profile what it may do in the space (`GetBotAccess`) |
 | Member | nothing | the space's hooks: name, channel, grant, fingerprint, and an outgoing hook's host only. Not a hook that names a private channel they are not in |
 
 Secrets appear once: `CreateIncoming`, `CreateOutgoing`, `RotateSecret`

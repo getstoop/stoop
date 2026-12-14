@@ -63,3 +63,34 @@ message BotToken {
   // Who minted it. Unset when unknown.
   stoop.chat.v1.MessageAuthor creator = 11;
 }
+
+// BotAccess is what a bot may do in the spaces the caller oversees, for
+// its profile: GetBotAccess. Token names, who minted each and when they
+// were last used are not here; they are in ListBots.
+message BotAccess {
+  // The server admin who created the bot.
+  stoop.chat.v1.MessageAuthor creator = 1;
+  // As on Bot: the creator is deactivated, so the bot does not run.
+  bool stopped = 2;
+  // As on Bot: set once deactivated, for good.
+  google.protobuf.Timestamp deactivated_at = 3;
+  // One per space the bot is in where the caller is an admin or the
+  // owner, or every space it is in for a server admin.
+  repeated BotSpaceAccess spaces = 4;
+}
+
+// BotSpaceAccess is what a bot may do in one space.
+message BotSpaceAccess {
+  string space_id = 1;
+  // Every permission its tokens bound to this space carry, combined.
+  // Empty when it has no token for the space.
+  repeated stoop.access.v1.Permission permissions = 2;
+  // Its incoming webhooks into this space that are on.
+  repeated BotHookAccess webhooks = 3;
+}
+
+// BotHookAccess is one incoming webhook a bot posts through.
+message BotHookAccess {
+  string channel_id = 1;
+  string name = 2;
+}

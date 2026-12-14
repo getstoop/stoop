@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stoop/integrations/v1/bot.proto.
  */
 export const file_stoop_integrations_v1_bot: GenFile = /*@__PURE__*/
-  fileDesc("Ch9zdG9vcC9pbnRlZ3JhdGlvbnMvdjEvYm90LnByb3RvEhVzdG9vcC5pbnRlZ3JhdGlvbnMudjEi3AIKA0JvdBIKCgJpZBgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFgoOYXZhdGFyX2ZpbGVfaWQYBCABKAkSLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoOZGVhY3RpdmF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KBnRva2VucxgIIAMoCzIfLnN0b29wLmludGVncmF0aW9ucy52MS5Cb3RUb2tlbhILCgNiaW8YCSABKAkSEQoJc3BhY2VfaWRzGAogAygJEi0KB2NyZWF0b3IYCyABKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3ISDwoHc3RvcHBlZBgMIAEoCEoECAUQBlIOaW5zdGFuY2VfYWRtaW4ivAIKCEJvdFRva2VuEgoKAmlkGAEgASgJEhMKC2JvdF91c2VyX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSMAoLcGVybWlzc2lvbnMYBCADKA4yGy5zdG9vcC5hY2Nlc3MudjEuUGVybWlzc2lvbhIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3VzZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGhpbnQYCSABKAkSEAoIc3BhY2VfaWQYCiABKAkSLQoHY3JlYXRvchgLIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvckoECAUQBkoECAYQB1IHbGltaXRlZFIJc3BhY2VfaWRzQt8BChljb20uc3Rvb3AuaW50ZWdyYXRpb25zLnYxQghCb3RQcm90b1ABWkJnaXRodWIuY29tL2dldHN0b29wL3N0b29wL2dlbi9zdG9vcC9pbnRlZ3JhdGlvbnMvdjE7aW50ZWdyYXRpb25zdjGiAgNTSViqAhVTdG9vcC5JbnRlZ3JhdGlvbnMuVjHKAhVTdG9vcFxJbnRlZ3JhdGlvbnNcVjHiAiFTdG9vcFxJbnRlZ3JhdGlvbnNcVjFcR1BCTWV0YWRhdGHqAhdTdG9vcDo6SW50ZWdyYXRpb25zOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_stoop_access_v1_access, file_stoop_chat_v1_message]);
+  fileDesc("Ch9zdG9vcC9pbnRlZ3JhdGlvbnMvdjEvYm90LnByb3RvEhVzdG9vcC5pbnRlZ3JhdGlvbnMudjEi3AIKA0JvdBIKCgJpZBgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFgoOYXZhdGFyX2ZpbGVfaWQYBCABKAkSLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoOZGVhY3RpdmF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KBnRva2VucxgIIAMoCzIfLnN0b29wLmludGVncmF0aW9ucy52MS5Cb3RUb2tlbhILCgNiaW8YCSABKAkSEQoJc3BhY2VfaWRzGAogAygJEi0KB2NyZWF0b3IYCyABKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3ISDwoHc3RvcHBlZBgMIAEoCEoECAUQBlIOaW5zdGFuY2VfYWRtaW4ivAIKCEJvdFRva2VuEgoKAmlkGAEgASgJEhMKC2JvdF91c2VyX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSMAoLcGVybWlzc2lvbnMYBCADKA4yGy5zdG9vcC5hY2Nlc3MudjEuUGVybWlzc2lvbhIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3VzZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGhpbnQYCSABKAkSEAoIc3BhY2VfaWQYCiABKAkSLQoHY3JlYXRvchgLIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvckoECAUQBkoECAYQB1IHbGltaXRlZFIJc3BhY2VfaWRzIrYBCglCb3RBY2Nlc3MSLQoHY3JlYXRvchgBIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvchIPCgdzdG9wcGVkGAIgASgIEjIKDmRlYWN0aXZhdGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1CgZzcGFjZXMYBCADKAsyJS5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQm90U3BhY2VBY2Nlc3MijAEKDkJvdFNwYWNlQWNjZXNzEhAKCHNwYWNlX2lkGAEgASgJEjAKC3Blcm1pc3Npb25zGAIgAygOMhsuc3Rvb3AuYWNjZXNzLnYxLlBlcm1pc3Npb24SNgoId2ViaG9va3MYAyADKAsyJC5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQm90SG9va0FjY2VzcyIxCg1Cb3RIb29rQWNjZXNzEhIKCmNoYW5uZWxfaWQYASABKAkSDAoEbmFtZRgCIAEoCULfAQoZY29tLnN0b29wLmludGVncmF0aW9ucy52MUIIQm90UHJvdG9QAVpCZ2l0aHViLmNvbS9nZXRzdG9vcC9zdG9vcC9nZW4vc3Rvb3AvaW50ZWdyYXRpb25zL3YxO2ludGVncmF0aW9uc3YxogIDU0lYqgIVU3Rvb3AuSW50ZWdyYXRpb25zLlYxygIVU3Rvb3BcSW50ZWdyYXRpb25zXFYx4gIhU3Rvb3BcSW50ZWdyYXRpb25zXFYxXEdQQk1ldGFkYXRh6gIXU3Rvb3A6OkludGVncmF0aW9uczo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_stoop_access_v1_access, file_stoop_chat_v1_message]);
 
 /**
  * Bot is an account of kind bot: a member like any other, authenticated
@@ -177,4 +177,107 @@ export type BotToken = Message<"stoop.integrations.v1.BotToken"> & {
  */
 export const BotTokenSchema: GenMessage<BotToken> = /*@__PURE__*/
   messageDesc(file_stoop_integrations_v1_bot, 1);
+
+/**
+ * BotAccess is what a bot may do in the spaces the caller oversees, for
+ * its profile: GetBotAccess. Token names, who minted each and when they
+ * were last used are not here; they are in ListBots.
+ *
+ * @generated from message stoop.integrations.v1.BotAccess
+ */
+export type BotAccess = Message<"stoop.integrations.v1.BotAccess"> & {
+  /**
+   * The server admin who created the bot.
+   *
+   * @generated from field: stoop.chat.v1.MessageAuthor creator = 1;
+   */
+  creator?: MessageAuthor | undefined;
+
+  /**
+   * As on Bot: the creator is deactivated, so the bot does not run.
+   *
+   * @generated from field: bool stopped = 2;
+   */
+  stopped: boolean;
+
+  /**
+   * As on Bot: set once deactivated, for good.
+   *
+   * @generated from field: google.protobuf.Timestamp deactivated_at = 3;
+   */
+  deactivatedAt?: Timestamp | undefined;
+
+  /**
+   * One per space the bot is in where the caller is an admin or the
+   * owner, or every space it is in for a server admin.
+   *
+   * @generated from field: repeated stoop.integrations.v1.BotSpaceAccess spaces = 4;
+   */
+  spaces: BotSpaceAccess[];
+};
+
+/**
+ * Describes the message stoop.integrations.v1.BotAccess.
+ * Use `create(BotAccessSchema)` to create a new message.
+ */
+export const BotAccessSchema: GenMessage<BotAccess> = /*@__PURE__*/
+  messageDesc(file_stoop_integrations_v1_bot, 2);
+
+/**
+ * BotSpaceAccess is what a bot may do in one space.
+ *
+ * @generated from message stoop.integrations.v1.BotSpaceAccess
+ */
+export type BotSpaceAccess = Message<"stoop.integrations.v1.BotSpaceAccess"> & {
+  /**
+   * @generated from field: string space_id = 1;
+   */
+  spaceId: string;
+
+  /**
+   * Every permission its tokens bound to this space carry, combined.
+   * Empty when it has no token for the space.
+   *
+   * @generated from field: repeated stoop.access.v1.Permission permissions = 2;
+   */
+  permissions: Permission[];
+
+  /**
+   * Its incoming webhooks into this space that are on.
+   *
+   * @generated from field: repeated stoop.integrations.v1.BotHookAccess webhooks = 3;
+   */
+  webhooks: BotHookAccess[];
+};
+
+/**
+ * Describes the message stoop.integrations.v1.BotSpaceAccess.
+ * Use `create(BotSpaceAccessSchema)` to create a new message.
+ */
+export const BotSpaceAccessSchema: GenMessage<BotSpaceAccess> = /*@__PURE__*/
+  messageDesc(file_stoop_integrations_v1_bot, 3);
+
+/**
+ * BotHookAccess is one incoming webhook a bot posts through.
+ *
+ * @generated from message stoop.integrations.v1.BotHookAccess
+ */
+export type BotHookAccess = Message<"stoop.integrations.v1.BotHookAccess"> & {
+  /**
+   * @generated from field: string channel_id = 1;
+   */
+  channelId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message stoop.integrations.v1.BotHookAccess.
+ * Use `create(BotHookAccessSchema)` to create a new message.
+ */
+export const BotHookAccessSchema: GenMessage<BotHookAccess> = /*@__PURE__*/
+  messageDesc(file_stoop_integrations_v1_bot, 4);
 
