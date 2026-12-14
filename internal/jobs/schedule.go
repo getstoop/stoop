@@ -55,10 +55,14 @@ type Schedule struct {
 
 // Schedule makes kind periodic. A new row is due at now + ScheduleLead; an
 // existing row keeps its next_due, moved earlier only if the new interval
-// would pass first. every <= 0 keeps the row and sets enabled = false. An
-// unregistered kind is ErrUnknownKind.
+// would pass first (for an Aligned kind, if the next boundary comes
+// first; a row due before that boundary runs once at its old time and
+// is on the clock from the run after). every <= 0 keeps
+// the row and sets enabled = false. An unregistered kind is
+// ErrUnknownKind.
 func (s *Service) Schedule(ctx context.Context, kind string, every time.Duration) error {
-	if _, ok := s.registry.lookup(kind); !ok {
+	entry, ok := s.registry.lookup(kind)
+	if !ok {
 		return fmt.Errorf("schedule %q: %w", kind, ErrUnknownKind)
 	}
 	now := s.now()
@@ -66,7 +70,7 @@ func (s *Service) Schedule(ctx context.Context, kind string, every time.Duration
 	if every >= time.Millisecond {
 		params.IntervalMs = every.Milliseconds()
 		params.Enabled = true
-		params.MovedDue = now.Add(every)
+		params.MovedDue = entry.nextDue(now, every)
 	}
 	if err := s.queries.UpsertSchedule(ctx, params); err != nil {
 		return fmt.Errorf("schedule %q: %w", kind, err)
@@ -150,11 +154,26 @@ func (s *Service) materialiseDue(ctx context.Context) error {
 			return err
 		}
 		err = queries.AdvanceSchedule(ctx, dbgen.AdvanceScheduleParams{
-			NextDue: now.Add(time.Duration(schedule.IntervalMs) * time.Millisecond), LastJobID: &id, Kind: schedule.Kind,
+			NextDue: entry.nextDue(now, time.Duration(schedule.IntervalMs)*time.Millisecond), LastJobID: &id, Kind: schedule.Kind,
 		})
 		if err != nil {
 			return err
 		}
 	}
 	return tx.Commit(ctx)
+}
+
+// nextDue is when a run of the kind after one at now is due: now + every,
+// or the next boundary for an Aligned kind.
+func (e kindEntry) nextDue(now time.Time, every time.Duration) time.Time {
+	if e.opts.Aligned {
+		return nextBoundary(now, every)
+	}
+	return now.Add(every)
+}
+
+// nextBoundary is the next whole multiple of every strictly after now,
+// counted from Go's zero time; every must be positive.
+func nextBoundary(now time.Time, every time.Duration) time.Time {
+	return now.Truncate(every).Add(every)
 }

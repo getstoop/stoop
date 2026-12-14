@@ -26,7 +26,7 @@ const (
 	// DeliverEventStartsKind is the job kind internal/app registers for
 	// DeliverEventStarts, and DeliverEventStartsInterval how often it runs.
 	DeliverEventStartsKind     = "deliver_event_starts"
-	DeliverEventStartsInterval = 30 * time.Second
+	DeliverEventStartsInterval = time.Minute
 )
 
 // EventStartReport is what one run did with the events that were due.

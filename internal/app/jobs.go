@@ -58,21 +58,24 @@ func registerSweeps(registry *jobs.Registry, cfg config.Config, log *slog.Logger
 	}, jobs.Options{})
 	// One try: a retry's backoff would hold up the next run, which takes
 	// the same reminders anyway (the scheduler queues none while one waits).
+	// Aligned: reminder times are whole minutes, so runs on the minute
+	// post them as their minute begins.
 	jobs.Register(registry, chat.DeliverRemindersKind, func(ctx context.Context, job *jobs.Job, _ jobs.NoArgs) error {
 		report, err := chatSvc.DeliverReminders(ctx, time.Now())
 		job.Record(jobs.Counters{
 			"reminders_delivered": report.Delivered, "reminders_dropped": report.Dropped, "reminders_failed": report.Failed,
 		})
 		return err
-	}, jobs.Options{MaxAttempts: 1})
-	// One try, as reminder delivery: the next run takes the same events.
+	}, jobs.Options{MaxAttempts: 1, Aligned: true})
+	// One try and on the minute, as reminder delivery: the next run takes
+	// the same events, and start times are whole minutes too.
 	jobs.Register(registry, chat.DeliverEventStartsKind, func(ctx context.Context, job *jobs.Job, _ jobs.NoArgs) error {
 		report, err := chatSvc.DeliverEventStarts(ctx, time.Now())
 		job.Record(jobs.Counters{
 			"event_starts_delivered": report.Delivered, "event_starts_skipped": report.Skipped, "event_starts_failed": report.Failed,
 		})
 		return err
-	}, jobs.Options{MaxAttempts: 1})
+	}, jobs.Options{MaxAttempts: 1, Aligned: true})
 	jobs.Register(registry, auth.SweepCredentialsKind, func(ctx context.Context, job *jobs.Job, _ jobs.NoArgs) error {
 		expired, err := authSvc.SweepCredentials(ctx)
 		if err != nil {

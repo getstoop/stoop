@@ -90,6 +90,16 @@ type Options struct {
 	// (Registry.CapGroup): their live leases together stay within it. A
 	// grouped kind must have a MaxInFlight of its own.
 	Group string
+	// Aligned puts a periodic kind's runs on the clock: after each run,
+	// next_due is the next whole multiple of the interval strictly after
+	// now (nextBoundary), not now + interval, so a late run is followed by
+	// one run at the next boundary and never by a catch-up burst. For an
+	// interval that divides a day the boundaries are the wall clock's in
+	// UTC (every minute on the minute); any other interval is simply
+	// multiples counted from Go's zero time. It has no effect on a kind
+	// that is not scheduled. Set it at Register in the process that runs
+	// the dispatcher.
+	Aligned bool
 }
 
 func (o Options) withDefaults() Options {

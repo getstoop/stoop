@@ -50,7 +50,8 @@ var (
 type Config struct {
 	// Workers is how many jobs run at once (STOOP_JOBS_WORKERS).
 	Workers int
-	// Poll is how often due rows are looked for (STOOP_JOBS_POLL).
+	// Poll is how often due rows are looked for when nothing else has
+	// woken the dispatcher (STOOP_JOBS_POLL): the backstop.
 	Poll time.Duration
 	// Retention is how long finished rows are kept (STOOP_JOBS_RETENTION);
 	// 0 keeps them forever.
@@ -89,6 +90,8 @@ type Service struct {
 	heartbeat time.Duration
 	// listening, when set by a test, is called after each LISTEN succeeds.
 	listening func()
+	// passed, when set by a test, is called after each dispatcher pass.
+	passed func()
 	// lastLeased is when this dispatcher last leased each capped kind, so
 	// the one leased least recently is tried first (leaseDue).
 	lastLeased leaseTurns

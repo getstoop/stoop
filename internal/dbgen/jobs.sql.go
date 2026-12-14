@@ -469,6 +469,24 @@ func (q *Queries) LockKindLeasing(ctx context.Context, kind string) error {
 	return err
 }
 
+const nextDue = `-- name: NextDue :one
+SELECT COALESCE(LEAST(
+    (SELECT min(not_before) FROM jobs WHERE state = 'queued' AND not_before > $1::timestamptz),
+    (SELECT min(next_due) FROM job_schedules WHERE enabled AND next_due > $1::timestamptz)
+), '0001-01-01 00:00:00+00'::timestamptz)::timestamptz AS next_due
+`
+
+// NextDue is the earliest time strictly after the caller's instant at
+// which a queued row or an enabled schedule falls due, the zero time when
+// none does. Running rows' leases are left out: they are renewed while
+// the performer runs, and a lapsed one is found by the poll.
+func (q *Queries) NextDue(ctx context.Context, after time.Time) (time.Time, error) {
+	row := q.db.QueryRow(ctx, nextDue, after)
+	var next_due time.Time
+	err := row.Scan(&next_due)
+	return next_due, err
+}
+
 const releaseJobs = `-- name: ReleaseJobs :exec
 UPDATE jobs SET state = 'queued', leased_until = NULL, attempt = attempt - 1
 WHERE state = 'running'

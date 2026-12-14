@@ -157,8 +157,8 @@ func TestE2EReminderIsDeliveredByTheJob(t *testing.T) {
 	site.join(bea, code)
 
 	row := jobRow(site.rpc(casey, diagnostics+"ListJobs", map[string]any{}).expect(t, "ok"), "deliver_reminders")
-	if row == nil || row["interval"] != "30s" {
-		t.Fatalf("deliver_reminders = %v, want it scheduled every 30 seconds", row)
+	if row == nil || row["interval"] != "60s" {
+		t.Fatalf("deliver_reminders = %v, want it scheduled every minute", row)
 	}
 
 	text := "Order the *pizza* <@u:" + site.userID(casey) + ":someone>"

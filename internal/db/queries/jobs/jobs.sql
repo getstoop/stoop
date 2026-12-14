@@ -148,3 +148,13 @@ SELECT count(*) FROM jobs WHERE kind = $1 AND state = 'queued';
 
 -- name: SweepFinishedJobs :execrows
 DELETE FROM jobs WHERE state IN ('succeeded', 'discarded') AND finished_at < sqlc.arg(before)::timestamptz;
+
+-- NextDue is the earliest time strictly after the caller's instant at
+-- which a queued row or an enabled schedule falls due, the zero time when
+-- none does. Running rows' leases are left out: they are renewed while
+-- the performer runs, and a lapsed one is found by the poll.
+-- name: NextDue :one
+SELECT COALESCE(LEAST(
+    (SELECT min(not_before) FROM jobs WHERE state = 'queued' AND not_before > sqlc.arg(after)::timestamptz),
+    (SELECT min(next_due) FROM job_schedules WHERE enabled AND next_due > sqlc.arg(after)::timestamptz)
+), '0001-01-01 00:00:00+00'::timestamptz)::timestamptz AS next_due;
