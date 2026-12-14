@@ -1,7 +1,6 @@
 package chat
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -127,8 +126,10 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 			return fmt.Errorf("claim event start: %w", err)
 		}
 		if bot {
-			if moved, err := botEventMoved(ctx, qtx, due, stored, checkedPolicy, refusal); err != nil || moved {
-				return cmp.Or(err, errEventRecheck)
+			checked := botLaterCheck{botID: due.AuthorID, channelID: due.ChannelID, credentialID: due.CredentialID,
+				policy: checkedPolicy, allowed: refusal == nil}
+			if err := checked.holds(ctx, qtx, stored.CredentialID); err != nil {
+				return err
 			}
 		}
 		outcome = eventStartSkipped
@@ -179,7 +180,7 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		outcome = eventStartDelivered
 		return nil
 	})
-	if errors.Is(err, errEventRecheck) {
+	if errors.Is(err, errBotRecheck) {
 		return eventStartGone, nil
 	}
 	if err != nil {
@@ -215,46 +216,4 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		slog.Default().Warn("event start: could not alert the people going", "message_id", row.ID, "err", err)
 	}
 	return eventStartDelivered, nil
-}
-
-// errEventRecheck rolls back a bot's claim whose check no longer holds,
-// so the next run judges the event again.
-var errEventRecheck = errors.New("the bot's event changed since it was checked")
-
-// botEventMoved reports whether what a bot's event was judged on has
-// changed by the time its channel is locked: the token it records (an
-// edit records the editor's, a revoke clears it), the channel's post
-// policy, or, for a line the check allowed, the bot's place in the
-// channel. A refusal that named no channel is not compared with one.
-func botEventMoved(ctx context.Context, qtx *dbgen.Queries, due dbgen.ListDueEventStartsRow, stored dbgen.ScheduledEvent,
-	checkedPolicy string, refusal error,
-) (bool, error) {
-	if !sameCredential(stored.CredentialID, due.CredentialID) {
-		return true, nil
-	}
-	if checkedPolicy == "" {
-		return false, nil
-	}
-	channel, err := qtx.GetChannel(ctx, due.ChannelID)
-	if err != nil {
-		return false, fmt.Errorf("read channel: %w", err)
-	}
-	if channel.PostPolicy != checkedPolicy {
-		return true, nil
-	}
-	if refusal != nil {
-		return false, nil
-	}
-	member, err := qtx.IsChannelMember(ctx, dbgen.IsChannelMemberParams{ChannelID: due.ChannelID, UserID: due.AuthorID})
-	if err != nil {
-		return false, fmt.Errorf("check membership: %w", err)
-	}
-	return !member, nil
-}
-
-func sameCredential(held, read *string) bool {
-	if held == nil || read == nil {
-		return held == read
-	}
-	return *held == *read
 }

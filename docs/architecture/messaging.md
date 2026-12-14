@@ -2102,8 +2102,13 @@ are shared by the two apps.
   it reads through the pool and the ports: a transaction that held the
   channel row while it waited for a second connection would stall
   behind the senders waiting for that row. So a removal between step 1
-  and the lock is caught only by step 3's one question; a change of
-  announcement mode or a block in that window still posts, and someone
+  and the lock is caught only by step 3's one question; for a person a
+  change of announcement mode or a block in that window still posts. A
+  bot's reminder is asked again under the lock (`botLaterCheck`, shared
+  with an event's start line): if the token it records, the channel's
+  post policy or the bot's place in the channel has changed since step
+  1, the claim rolls back and the next run judges it again. Otherwise
+  a block in that window still posts, and someone
   who left in it keeps the token that names them, though `notify` asks
   again who can read the channel before it writes their alert.
 - **Dropped or kept.** A reminder is dropped, with no word to anyone,

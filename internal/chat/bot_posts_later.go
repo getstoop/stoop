@@ -9,6 +9,7 @@ import (
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/authctx"
+	"github.com/getstoop/stoop/internal/dbgen"
 )
 
 // What the server posts later in someone's name, with no caller: a
@@ -102,4 +103,59 @@ func (s *Service) botMayPostLater(ctx context.Context, botID string, credentialI
 		return "", err
 	}
 	return channel.PostPolicy, s.requirePostPolicy(poster, channel)
+}
+
+// errBotRecheck rolls back the claim of a bot's row posted later whose
+// check no longer holds under the channel's lock, so the next run judges
+// it again.
+var errBotRecheck = errors.New("what the bot's row was checked on changed")
+
+// botLaterCheck is what a bot's row posted later was judged on before
+// the channel was locked: the token recorded, the channel's post policy
+// ("" when the check got no channel) and whether the check allowed the
+// line.
+type botLaterCheck struct {
+	botID, channelID string
+	credentialID     *string
+	policy           string
+	allowed          bool
+}
+
+// holds asks again under the channel's lock what may have moved since
+// the check: the token the row records now (held: an edit records the
+// editor's, a revoke clears or deletes it), the channel's post policy
+// and, for a line the check allowed, the bot's place in the channel. It
+// returns errBotRecheck when any differs.
+func (checked botLaterCheck) holds(ctx context.Context, qtx *dbgen.Queries, held *string) error {
+	if !sameCredential(held, checked.credentialID) {
+		return errBotRecheck
+	}
+	if checked.policy == "" {
+		return nil
+	}
+	channel, err := qtx.GetChannel(ctx, checked.channelID)
+	if err != nil {
+		return fmt.Errorf("read channel: %w", err)
+	}
+	if channel.PostPolicy != checked.policy {
+		return errBotRecheck
+	}
+	if !checked.allowed {
+		return nil
+	}
+	member, err := qtx.IsChannelMember(ctx, dbgen.IsChannelMemberParams{ChannelID: checked.channelID, UserID: checked.botID})
+	if err != nil {
+		return fmt.Errorf("check membership: %w", err)
+	}
+	if !member {
+		return errBotRecheck
+	}
+	return nil
+}
+
+func sameCredential(held, read *string) bool {
+	if held == nil || read == nil {
+		return held == read
+	}
+	return *held == *read
 }

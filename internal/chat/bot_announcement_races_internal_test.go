@@ -167,3 +167,60 @@ func TestBotEventStartIsRecheckedUnderTheLock(t *testing.T) {
 		t.Error("a policy changed under the check claimed the start")
 	}
 }
+
+// A bot's reminder is judged again under the channel's lock: the channel
+// became an announcement channel while the run waited for it, so the
+// claim rolls back and the reminder waits for the next run, unposted.
+func TestBotReminderIsRecheckedUnderTheLock(t *testing.T) {
+	fixture := newSystemRows(t)
+	ctx := context.Background()
+	botID, _ := fixture.botInSpace("caretaker")
+	var tokenID, reminderID string
+	if err := fixture.pool.QueryRow(ctx, `INSERT INTO credentials (id, holder_id, kind, token_hash, grants, bounded)
+		VALUES (gen_random_uuid(), $1, 'bot_token', $2, '{messages.post}', true) RETURNING id`,
+		botID, []byte(uuid.NewString())).Scan(&tokenID); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.pool.QueryRow(ctx, `INSERT INTO reminders (id, channel_id, user_id, content, remind_at, credential_id)
+		VALUES (gen_random_uuid(), $1, $2, 'Bins out', now(), $3) RETURNING id`,
+		fixture.channel.ID, botID, tokenID).Scan(&reminderID); err != nil {
+		t.Fatal(err)
+	}
+	due := dbgen.ListDueRemindersRow{
+		ID: reminderID, ChannelID: fixture.channel.ID, UserID: botID, Content: "Bins out", CredentialID: &tokenID,
+	}
+
+	held, release := fixture.lockChannelFor(fixture.channel.ID)
+	type result struct {
+		outcome reminderOutcome
+		err     error
+	}
+	done := make(chan result, 1)
+	go func() {
+		outcome, err := fixture.svc.deliverReminder(ctx, due, time.Now())
+		done <- result{outcome, err}
+	}()
+	time.Sleep(settleFor)
+	if _, err := held.UpdateChannel(ctx, dbgen.UpdateChannelParams{ID: fixture.channel.ID, PostPolicy: new(postPolicyAdmins)}); err != nil {
+		t.Fatal(err)
+	}
+	release()
+	if got := <-done; got.err != nil || got.outcome != reminderGone {
+		t.Fatalf("a policy changed under the check: %v, %v, want it left for the next run", got.outcome, got.err)
+	}
+	var waiting int
+	if err := fixture.pool.QueryRow(ctx, `SELECT count(*) FROM reminders WHERE id = $1`, reminderID).Scan(&waiting); err != nil {
+		t.Fatal(err)
+	}
+	if waiting != 1 {
+		t.Error("a policy changed under the check claimed the reminder")
+	}
+	var posted int
+	if err := fixture.pool.QueryRow(ctx, `SELECT count(*) FROM messages WHERE channel_id = $1 AND kind = $2`,
+		fixture.channel.ID, kindReminder).Scan(&posted); err != nil {
+		t.Fatal(err)
+	}
+	if posted != 0 {
+		t.Errorf("%d reminder rows posted, want none", posted)
+	}
+}
