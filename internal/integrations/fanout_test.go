@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	integrationsv1 "github.com/getstoop/stoop/gen/stoop/integrations/v1"
+	"github.com/getstoop/stoop/internal/apierr/apierrtest"
 )
 
 // translateMessage is a message.created for the fixture's channel.
@@ -503,5 +504,69 @@ func TestBotNotRunningNeverDisablesTheHook(t *testing.T) {
 	}
 	if disabled, reason := fixture.hook(t, hook.Id); disabled {
 		t.Errorf("the hook was disabled: %s", reason)
+	}
+}
+
+// A queued message.mentioned delivery is judged by the bot whose
+// mention made it, whatever the hook is changed to name afterwards:
+// another bot that runs, or no bot at all. So is its redelivery.
+func TestQueuedMentionDeliveryKeepsItsOwnBot(t *testing.T) {
+	for name, change := range map[string]func(fixture *fixture, hookID, otherBotID string) *integrationsv1.UpdateOutgoingRequest{
+		"the hook now names another bot": func(_ *fixture, hookID, otherBotID string) *integrationsv1.UpdateOutgoingRequest {
+			return &integrationsv1.UpdateOutgoingRequest{Id: hookID, MentionUserId: &otherBotID}
+		},
+		"the hook no longer names a bot": func(_ *fixture, hookID, _ string) *integrationsv1.UpdateOutgoingRequest {
+			return &integrationsv1.UpdateOutgoingRequest{Id: hookID, EventTypes: []string{EventMessageCreated}, SetEventTypes: true}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fixture, endpoint := outgoingFixture(t)
+			bot, other := fixture.spaceBot(t, "helper"), fixture.spaceBot(t, "other")
+			hook := fixture.mentionHook(t, endpoint.srv.URL, []string{EventMessageMentioned}, "", bot.ID)
+			mention := message(fixture.channel, fixture.space, "hey "+personMention(bot.ID))
+			mention.GetMessageCreated().MentionUserIds = []string{bot.ID}
+			out, ok := fixture.svc.translate(context.Background(), mention)
+			if !ok {
+				t.Fatal("message not translated")
+			}
+			fixture.enqueue(t, out)
+			job := fixture.jobs.pop(t)
+			if job.args.MentionUserID != bot.ID {
+				t.Fatalf("the queued delivery records bot %q, want the mentioned one", job.args.MentionUserID)
+			}
+
+			if _, err := fixture.svc.UpdateOutgoing(fixture.admin, connect.NewRequest(change(fixture, hook.Id, other.ID))); err != nil {
+				t.Fatal(err)
+			}
+			stopped := bot
+			stopped.Stopped = true
+			fixture.bots.bots[bot.ID] = stopped
+			if res := fixture.deliver(t, job, 1); !res.Dead || res.Error != reasonBotNotRunning {
+				t.Errorf("the delivery after the hook changed: %+v, want dead with the reason", res)
+			}
+			if got := endpoint.deliveries(); len(got) != 0 {
+				t.Errorf("the receiver heard %d deliveries, want none", len(got))
+			}
+			logged := fixture.listDeliveries(t, hook.Id)
+			if len(logged) != 1 {
+				t.Fatalf("the log holds %d rows", len(logged))
+			}
+			_, err := fixture.svc.RedeliverDelivery(fixture.admin, connect.NewRequest(&integrationsv1.RedeliverDeliveryRequest{DeliveryId: logged[0].Id}))
+			apierrtest.ExpectCode(t, err, connect.CodeFailedPrecondition, "redelivering a mention whose own bot is stopped")
+
+			// Its own bot runs again: the redelivery goes out, and the copy
+			// records the same bot.
+			fixture.bots.bots[bot.ID] = bot
+			if _, err := fixture.svc.RedeliverDelivery(fixture.admin, connect.NewRequest(&integrationsv1.RedeliverDeliveryRequest{DeliveryId: logged[0].Id})); err != nil {
+				t.Fatal(err)
+			}
+			again := fixture.jobs.pop(t)
+			if again.args.MentionUserID != bot.ID {
+				t.Errorf("the redelivery records bot %q, want the original", again.args.MentionUserID)
+			}
+			if res := fixture.deliver(t, again, 1); !res.Delivered {
+				t.Errorf("the redelivery once its bot runs: %+v", res)
+			}
+		})
 	}
 }

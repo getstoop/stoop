@@ -673,8 +673,9 @@ Integrations (`DeactivateBot`), or the two rows above.
 `SetAccountActive` refuses to reactivate a deactivated bot
 ("a deactivated bot can't be reactivated"), whatever its creator's
 standing; people are reactivated as before, and reactivating a bot that
-is not deactivated (active, or stopped) changes nothing and succeeds,
-as it does for any account. A bot that must come back
+is not deactivated (active, or stopped) succeeds and writes nothing, so
+it cannot undo a deactivation that lands while it runs: the write that
+reactivates (`ReactivatePerson`) matches people only. A bot that must come back
 is created again: the old handle stays taken and its messages stay
 under it. The reversible way to pause a bot is to turn its webhooks off
 or revoke its tokens.

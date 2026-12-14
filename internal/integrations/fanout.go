@@ -54,8 +54,10 @@ func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) erro
 			if !wanted {
 				continue
 			}
+			mentionBotID := ""
 			if eventType == EventMessageMentioned {
-				active, known := activeBots[*hook.MentionUserID]
+				mentionBotID = *hook.MentionUserID
+				active, known := activeBots[mentionBotID]
 				if !known {
 					// The hook took this bot after the read above; the
 					// retry reads it.
@@ -75,7 +77,7 @@ func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) erro
 			}
 			sent := ev
 			sent.Type = eventType
-			if err := s.enqueueFor(ctx, tx, id, hook.ID, sent, spaceName, instance); err != nil {
+			if err := s.enqueueFor(ctx, tx, id, hook.ID, mentionBotID, sent, spaceName, instance); err != nil {
 				return fmt.Errorf("hook %s: %w", hook.ID, err)
 			}
 		}
@@ -166,7 +168,7 @@ func (s *Service) envelopeNames(ctx context.Context, spaceID string) (spaceName,
 
 // enqueueFor takes the hook's next sequence number, renders the body and
 // queues the delivery id inside tx.
-func (s *Service) enqueueFor(ctx context.Context, tx pgx.Tx, id, hookID string, ev OutgoingEvent, spaceName, instance string) error {
+func (s *Service) enqueueFor(ctx context.Context, tx pgx.Tx, id, hookID, mentionBotID string, ev OutgoingEvent, spaceName, instance string) error {
 	sequence, err := s.q.WithTx(tx).NextOutgoingSequence(ctx, hookID)
 	if err != nil {
 		return fmt.Errorf("next sequence: %w", err)
@@ -178,15 +180,22 @@ func (s *Service) enqueueFor(ctx context.Context, tx pgx.Tx, id, hookID string, 
 	if err != nil {
 		return err
 	}
-	return s.queueDelivery(ctx, tx, DeliveryArgs{DeliveryID: id, HookID: hookID, Event: ev.Type, Sequence: sequence, Body: body})
+	return s.queueDelivery(ctx, tx, DeliveryArgs{
+		DeliveryID: id, HookID: hookID, Event: ev.Type, Sequence: sequence, Body: body, MentionUserID: mentionBotID,
+	})
 }
 
 // queueDelivery writes the log row, queues its job in the hook's lane and
 // puts the job's id on the row for the sweep, all inside tx.
 func (s *Service) queueDelivery(ctx context.Context, tx pgx.Tx, args DeliveryArgs) error {
 	queries := s.q.WithTx(tx)
+	var mentionBotID *string
+	if args.MentionUserID != "" {
+		mentionBotID = &args.MentionUserID
+	}
 	if err := queries.InsertDelivery(ctx, dbgen.InsertDeliveryParams{
 		ID: args.DeliveryID, WebhookID: args.HookID, EventType: args.Event, Sequence: args.Sequence, Body: args.Body, Now: s.now(),
+		MentionUserID: mentionBotID,
 	}); err != nil {
 		return fmt.Errorf("insert delivery: %w", err)
 	}

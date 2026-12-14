@@ -157,6 +157,13 @@ UPDATE users SET deactivated_at = COALESCE(deactivated_at, now())
 WHERE id = $1
 RETURNING *;
 
+-- ReactivatePerson clears a person's deactivation. Never a bot's: a
+-- bot deactivated since the caller read it stays deactivated.
+-- name: ReactivatePerson :one
+UPDATE users SET deactivated_at = NULL
+WHERE id = $1 AND kind = 'person'
+RETURNING *;
+
 -- name: SetUserDeactivated :one
 UPDATE users
 SET deactivated_at = CASE WHEN sqlc.arg(deactivated)::boolean THEN now() ELSE NULL END

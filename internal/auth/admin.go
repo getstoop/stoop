@@ -130,16 +130,21 @@ func (s *Service) SetAccountActive(ctx context.Context, userID string, active bo
 			return AccountSummary{}, connect.NewError(connect.CodeFailedPrecondition,
 				errors.New("they deleted their account; it can't be brought back"))
 		}
-		// A bot that is not deactivated (active, or stopped with its
-		// creator) falls through to the write, which changes nothing.
-		if cur.Kind == string(authctx.KindBot) && cur.DeactivatedAt != nil {
-			return AccountSummary{}, errBotStaysDeactivated
+		// A bot is never written here. One that is not deactivated
+		// (active, or stopped with its creator) has nothing to
+		// reactivate, and a write would undo a deactivation that
+		// commits after the read above: its creator's demotion, say.
+		if cur.Kind == string(authctx.KindBot) {
+			if cur.DeactivatedAt != nil {
+				return AccountSummary{}, errBotStaysDeactivated
+			}
+			return toSummary(cur), nil
 		}
-		u, err := s.q.SetUserDeactivated(ctx, dbgen.SetUserDeactivatedParams{ID: userID, Deactivated: false})
+		reactivated, err := s.q.ReactivatePerson(ctx, userID)
 		if err != nil {
 			return AccountSummary{}, apierr.NotFoundOr(err, "user")
 		}
-		return toSummary(u), nil
+		return toSummary(reactivated), nil
 	}
 	deactivated, err := s.deactivate(ctx, userID, func(qtx *dbgen.Queries) (dbgen.User, error) {
 		return qtx.SetUserDeactivated(ctx, dbgen.SetUserDeactivatedParams{ID: userID, Deactivated: true})

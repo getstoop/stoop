@@ -179,7 +179,7 @@ func (s *Service) TestWebhook(ctx context.Context, req *connect.Request[integrat
 	ev := OutgoingEvent{Type: EventWebhookTest, SpaceID: hook.SpaceID, Data: rawJSON(map[string]any{}), At: s.now()}
 	id := rowid.New()
 	if err := db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
-		return s.enqueueFor(ctx, tx, id, hook.ID, ev, spaceName, instance)
+		return s.enqueueFor(ctx, tx, id, hook.ID, "", ev, spaceName, instance)
 	}); err != nil {
 		return nil, err
 	}
@@ -248,7 +248,11 @@ func (s *Service) RedeliverDelivery(ctx context.Context, req *connect.Request[in
 	if hook.DisabledAt != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this webhook is disabled"))
 	}
-	runs, err := s.mentionDeliveryRuns(ctx, hook, dead.EventType)
+	mentionBotID := ""
+	if dead.MentionUserID != nil {
+		mentionBotID = *dead.MentionUserID
+	}
+	runs, err := s.mentionDeliveryRuns(ctx, hook, dead.EventType, mentionBotID)
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +260,10 @@ func (s *Service) RedeliverDelivery(ctx context.Context, req *connect.Request[in
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this webhook's bot is not running"))
 	}
 	id := rowid.New()
-	args := DeliveryArgs{DeliveryID: id, HookID: dead.WebhookID, Event: dead.EventType, Sequence: dead.Sequence, Body: dead.Body}
+	args := DeliveryArgs{
+		DeliveryID: id, HookID: dead.WebhookID, Event: dead.EventType, Sequence: dead.Sequence, Body: dead.Body,
+		MentionUserID: mentionBotID,
+	}
 	if err := db.InTx(ctx, s.pool, func(tx pgx.Tx) error { return s.queueDelivery(ctx, tx, args) }); err != nil {
 		return nil, err
 	}

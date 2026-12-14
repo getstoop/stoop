@@ -55,6 +55,9 @@ type DeliveryArgs struct {
 	Event      string          `json:"event"`
 	Sequence   int64           `json:"sequence"`
 	Body       json.RawMessage `json:"body"`
+	// MentionUserID is the bot whose mention made a message.mentioned
+	// delivery; empty for every other type.
+	MentionUserID string `json:"mention_user_id,omitempty"`
 }
 
 // DeliveryResult is one attempt's verdict for the dispatcher. Delivered
@@ -153,7 +156,7 @@ func (s *Service) tryDelivery(ctx context.Context, args DeliveryArgs, attempt, m
 	if hook.DisabledAt != nil {
 		return deadVerdict("webhook is disabled", false), nil
 	}
-	runs, err := s.mentionDeliveryRuns(ctx, hook, args.Event)
+	runs, err := s.mentionDeliveryRuns(ctx, hook, args.Event, args.MentionUserID)
 	if err != nil {
 		return verdict{}, &notSentError{err}
 	}
@@ -183,12 +186,20 @@ func (s *Service) tryDelivery(ctx context.Context, args DeliveryArgs, attempt, m
 // mentionDeliveryRuns is whether a delivery of this type may still be
 // sent for the hook: always, unless it is a message.mentioned whose bot
 // no longer runs. The fan-out asks the same when it queues one; this is
-// for a delivery queued, or sent again by hand, since.
-func (s *Service) mentionDeliveryRuns(ctx context.Context, hook dbgen.OutgoingWebhook, eventType string) (bool, error) {
-	if eventType != EventMessageMentioned || hook.MentionUserID == nil {
+// for a delivery queued, or sent again by hand, since. The bot is the
+// one the delivery recorded (botID), whatever the hook names now. A
+// delivery from before the bot was recorded falls back to the hook's.
+func (s *Service) mentionDeliveryRuns(ctx context.Context, hook dbgen.OutgoingWebhook, eventType, botID string) (bool, error) {
+	if eventType != EventMessageMentioned {
 		return true, nil
 	}
-	return s.mentionBotActive(ctx, *hook.MentionUserID)
+	if botID == "" && hook.MentionUserID != nil {
+		botID = *hook.MentionUserID
+	}
+	if botID == "" {
+		return true, nil
+	}
+	return s.mentionBotActive(ctx, botID)
 }
 
 func deadVerdict(reason string, settle bool) verdict {

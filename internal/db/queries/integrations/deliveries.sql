@@ -4,8 +4,8 @@
 -- these queries. See docs/architecture/integrations.md → Outgoing.
 
 -- name: InsertDelivery :exec
-INSERT INTO webhook_deliveries (id, webhook_id, event_type, sequence, body, created_at)
-VALUES ($1, $2, $3, $4, $5, sqlc.arg(now)::timestamptz);
+INSERT INTO webhook_deliveries (id, webhook_id, event_type, sequence, body, created_at, mention_user_id)
+VALUES ($1, $2, $3, $4, $5, sqlc.arg(now)::timestamptz, sqlc.narg(mention_user_id)::uuid);
 
 -- RecordDeliveryAttempt writes what one try learned; finished_at is set
 -- once the delivery is delivered or dead, and a delivered body is not kept.

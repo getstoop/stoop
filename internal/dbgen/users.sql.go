@@ -618,6 +618,48 @@ func (q *Queries) OldestOtherAdmin(ctx context.Context, id string) (string, erro
 	return id_2, err
 }
 
+const reactivatePerson = `-- name: ReactivatePerson :one
+UPDATE users SET deactivated_at = NULL
+WHERE id = $1 AND kind = 'person'
+RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending, created_by
+`
+
+// ReactivatePerson clears a person's deactivation. Never a bot's: a
+// bot deactivated since the caller read it stays deactivated.
+func (q *Queries) ReactivatePerson(ctx context.Context, id string) (User, error) {
+	row := q.db.QueryRow(ctx, reactivatePerson, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.DisplayName,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.Role,
+		&i.DeactivatedAt,
+		&i.AvatarFileID,
+		&i.UsernamePending,
+		&i.UsernameFrozen,
+		&i.Pronouns,
+		&i.Bio,
+		&i.Kind,
+		&i.Dnd,
+		&i.DndUntil,
+		&i.DeletedAt,
+		&i.IsOwner,
+		&i.Email,
+		&i.EmailConfirmedAt,
+		&i.PendingEmail,
+		&i.PendingEmailAt,
+		&i.TimeZone,
+		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
+		&i.FirstSessionPending,
+		&i.CreatedBy,
+	)
+	return i, err
+}
+
 const referencedAvatarFileIDs = `-- name: ReferencedAvatarFileIDs :many
 SELECT avatar_file_id::uuid AS id FROM users WHERE avatar_file_id = ANY($1::uuid[])
 `

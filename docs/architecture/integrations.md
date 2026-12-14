@@ -263,9 +263,11 @@ and store no bot on a hook without the type. What counts:
   its transaction opens and only for an event with direct mentions, and
   skips a hook that would get `message.mentioned` when it does not. A
   stopped bot's trigger fires again once its creator is reactivated.
-  A `message.mentioned` delivery queued before the bot stopped is asked
-  the same at each attempt (`tryDelivery`): when the bot no longer
-  runs it is not sent and ends dead with "the webhook's bot is not
+  A `message.mentioned` delivery records the bot whose mention made it
+  (`webhook_deliveries.mention_user_id`, and the job's arguments), and
+  is asked the same of that bot at each attempt (`tryDelivery`),
+  whatever the hook has been changed to name since: when the bot no
+  longer runs it is not sent and ends dead with "the webhook's bot is not
   running", which does not count toward disabling the hook; a read
   that fails is retried without using up a try. `RedeliverDelivery`
   refuses such a delivery ("this webhook's bot is not running") until

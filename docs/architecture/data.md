@@ -496,7 +496,9 @@ the `Stoop-Sequence` counter.
 
 **`webhook_deliveries`** — the delivery log: one row per delivery,
 written pending by the `fan_out_webhook_event` job and rewritten by the `deliver_webhook`
-job after each attempt; `body` is cleared on success. The queue is the
+job after each attempt; `body` is cleared on success. `mention_user_id`
+(00094) is the bot whose mention made a `message.mentioned` delivery,
+null for any other. The queue is the
 `jobs` table. One index, `(webhook_id, created_at DESC)`, for the
 settings page. See
 [integrations.md](integrations.md#deliveries-as-jobs).

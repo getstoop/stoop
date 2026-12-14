@@ -442,8 +442,8 @@ func TestBotsLeaveVoiceAfterTheCallerHungUp(t *testing.T) {
 	}
 }
 
-// A demotion racing bot creation and token minting leaves nothing that
-// works: every bot the demoted person created is deactivated and none of
+// A demotion racing bot creation, token minting and a reactivation of
+// the still-active bot leaves nothing that works: every bot the demoted person created is deactivated and none of
 // them holds a credential, whichever side went first. Run under -race.
 func TestDemotionRacesBotCreationAndMinting(t *testing.T) {
 	fixture := newCreatorFixture(t)
@@ -456,8 +456,20 @@ func TestDemotionRacesBotCreationAndMinting(t *testing.T) {
 		stop := make(chan struct{})
 		var workers sync.WaitGroup
 		// One worker mints tokens for ada's bot, one makes her more bots,
-		// each until told to stop; refusals are expected once she is demoted.
-		workers.Add(2)
+		// one "reactivates" the bot while it is still active, each until
+		// told to stop; refusals are expected once she is demoted.
+		workers.Add(3)
+		go func() {
+			defer workers.Done()
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				_, _ = fixture.svc.SetAccountActive(ctx, bot.ID, true)
+			}
+		}()
 		go func() {
 			defer workers.Done()
 			for attempt := 0; ; attempt++ {
