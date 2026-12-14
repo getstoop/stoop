@@ -165,6 +165,12 @@ func (s *Service) inTx(ctx context.Context, fn func(qtx *dbgen.Queries) error) e
 	return db.InTx(ctx, s.pool, func(tx pgx.Tx) error { return fn(s.q.WithTx(tx)) })
 }
 
+// inTxWith is inTx that also hands fn the transaction, for a port that
+// reads in it.
+func (s *Service) inTxWith(ctx context.Context, fn func(tx pgx.Tx, qtx *dbgen.Queries) error) error {
+	return db.InTx(ctx, s.pool, func(tx pgx.Tx) error { return fn(tx, s.q.WithTx(tx)) })
+}
+
 // ListSpaceIDs reports the spaces a user belongs to. Exposed for the
 // realtime gateway's MembershipLister port.
 func (s *Service) ListSpaceIDs(ctx context.Context, userID string) ([]string, error) {
@@ -179,8 +185,9 @@ func (s *Service) IsSpaceMember(ctx context.Context, userID, spaceID string) (bo
 
 // ChannelSpaceToPostIn resolves a channel to its space ("" for a direct
 // message), and whether it is private, for a user who may post in it: a
-// member, and an admin or a bot in an announcement channel. ctx carries
-// that user's identity. Exposed for the files module's upload handler.
+// member, and in an announcement channel an admin, or a bot whose
+// credential carries messages.post_announcements. ctx carries that
+// user's identity. Exposed for the files module's upload handler.
 func (s *Service) ChannelSpaceToPostIn(ctx context.Context, userID, channelID string) (string, bool, error) {
 	ok, err := s.IsChannelMember(ctx, userID, channelID)
 	if err != nil {

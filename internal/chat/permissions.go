@@ -64,11 +64,15 @@ func (r Role) atLeast(o Role) bool { return r.holding() >= o.holding() }
 // each space action. Two exceptions live in allowed(): members get
 // invites.create when the space opts in, and instance admins get
 // space.delete. Reading, posting and voice are actions only so that a
-// credential can withhold them.
+// credential can withhold them. Posting in an announcement channel and
+// reporting a message are asked of bots alone (mayPost, ReportMessage);
+// their rows say where people already stand: admins post there, and
+// anyone who reads reports.
 var minRole = map[authctx.Action]Role{
 	authctx.SpaceRead:                   RoleMember,
 	authctx.MessagesRead:                RoleMember,
 	authctx.MessagesPost:                RoleMember,
+	authctx.MessagesReport:              RoleMember,
 	authctx.VoiceJoin:                   RoleMember,
 	authctx.InvitesCreate:               RoleAdmin,
 	authctx.InvitesManage:               RoleAdmin,
@@ -76,6 +80,7 @@ var minRole = map[authctx.Action]Role{
 	authctx.MembersManage:               RoleAdmin,
 	authctx.SpaceManage:                 RoleAdmin,
 	authctx.MessagesNotifyEntireChannel: RoleAdmin,
+	authctx.MessagesPostAnnouncements:   RoleAdmin,
 	authctx.MessagesModerate:            RoleAdmin,
 	authctx.SpaceTransfer:               RoleOwner,
 	authctx.SpaceDelete:                 RoleOwner,
@@ -105,14 +110,26 @@ func allowed(a actor, perm authctx.Action, membersCanInvite bool) bool {
 }
 
 // mayPost is the announcement-channel rule, pure so it can be tested as
-// a table: under the admins policy only admins, the owner and bots post.
-func mayPost(a actor, bot bool, policy string) bool {
-	return policy != postPolicyAdmins || bot || a.role.atLeast(RoleAdmin)
+// a table: under the admins policy a person posts when their role is
+// admin or above, and a bot when its credential carries
+// messages.post_announcements (botAnnounces) and its role holds it.
+func mayPost(poster actor, bot, botAnnounces bool, policy string) bool {
+	switch {
+	case policy != postPolicyAdmins:
+		return true
+	case bot:
+		return botAnnounces && allowed(poster, authctx.MessagesPostAnnouncements, false)
+	default:
+		return poster.role.atLeast(RoleAdmin)
+	}
 }
 
-// requirePostPolicy refuses a post in an announcement channel from anyone
-// below admin. Identity only: the credential was already checked for
-// messages.post, so an admin's token that grants just that still posts.
+// requirePostPolicy refuses a post in an announcement channel from a
+// person below admin, and from a bot whose credential does not carry
+// messages.post_announcements there. A person's credential was already
+// checked for messages.post, so an admin's token that grants just that
+// still posts. Every path that posts in a channel asks this, and every
+// other path that puts a row in one asks requireBotPostPolicy.
 func (s *Service) requirePostPolicy(ctx context.Context, channel dbgen.Channel) error {
 	if isDM(channel) || channel.PostPolicy != postPolicyAdmins {
 		return nil
@@ -122,11 +139,70 @@ func (s *Service) requirePostPolicy(ctx context.Context, channel dbgen.Channel) 
 		return err
 	}
 	id, _ := authctx.From(ctx)
-	if !mayPost(a, id.Kind == authctx.KindBot, channel.PostPolicy) {
-		return connect.NewError(connect.CodePermissionDenied,
-			fmt.Errorf("#%s is an announcement channel; only admins can post", channel.Name))
+	bot := id.Kind == authctx.KindBot
+	announces := bot && authctx.CoversChannel(ctx, authctx.MessagesPostAnnouncements, *channel.SpaceID, channel.ID)
+	if mayPost(a, bot, announces, channel.PostPolicy) {
+		return nil
+	}
+	if bot && !announces {
+		return connect.NewError(connect.CodePermissionDenied, authctx.Refusal(ctx, authctx.MessagesPostAnnouncements))
+	}
+	return connect.NewError(connect.CodePermissionDenied,
+		fmt.Errorf("#%s is an announcement channel; only admins can post", channel.Name))
+}
+
+// requireBotPostPolicy holds a bot, and only a bot, to the announcement
+// rule on a path that puts a row in a channel without being a post a
+// person is held to it for: closing a poll, cancelling an event and
+// pinning. Its credential must carry messages.post as well as
+// messages.post_announcements there, as for a post. A person does these
+// as before. A channel change asks botAnnounceRefusal under its lock
+// (updateChannel).
+func (s *Service) requireBotPostPolicy(ctx context.Context, channel dbgen.Channel) error {
+	if !callerIsBot(ctx) || isDM(channel) || channel.PostPolicy != postPolicyAdmins {
+		return nil
+	}
+	if refusal := botAnnounceRefusal(ctx, channel); refusal != nil {
+		return refusal
+	}
+	return s.requirePostPolicy(ctx, channel)
+}
+
+// requireBotPostPolicyHeld is requireBotPostPolicy's decision again,
+// for a caller that holds the channel's lock: the policy as it reads
+// under the lock, so a channel made an announcement channel while the
+// request waited for it is judged as one. The Bot role holds both
+// actions, so the credential is all it asks. A person is not asked.
+func requireBotPostPolicyHeld(ctx context.Context, qtx *dbgen.Queries, channelID string) error {
+	if !callerIsBot(ctx) {
+		return nil
+	}
+	channel, err := qtx.GetChannel(ctx, channelID)
+	if err != nil {
+		return apierr.NotFoundOr(err, "channel")
+	}
+	if channel.PostPolicy != postPolicyAdmins {
+		return nil
+	}
+	return botAnnounceRefusal(ctx, channel)
+}
+
+// botAnnounceRefusal is what a bot's credential lacks to put a row in an
+// announcement channel, read from the credential alone: messages.post,
+// then messages.post_announcements. Nil when it lacks neither. Its role,
+// Bot, holds both.
+func botAnnounceRefusal(ctx context.Context, channel dbgen.Channel) error {
+	for _, action := range []authctx.Action{authctx.MessagesPost, authctx.MessagesPostAnnouncements} {
+		if !authctx.CoversChannel(ctx, action, spaceOf(channel), channel.ID) {
+			return connect.NewError(connect.CodePermissionDenied, authctx.Refusal(ctx, action))
+		}
 	}
 	return nil
+}
+
+func callerIsBot(ctx context.Context) bool {
+	id, _ := authctx.From(ctx)
+	return id.Kind == authctx.KindBot
 }
 
 // actorFor describes the caller's standing in a space.

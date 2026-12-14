@@ -141,13 +141,16 @@ func TestRoleProtoMapping(t *testing.T) {
 	}
 }
 
-// This pull request leaves the announcement rule as it was: a bot posts
-// whatever its role, and a person's Bot-free roles decide for people.
+// A bot posts in an announcement channel by its credential: the Bot
+// role holds what an admin holds, so the grant is what decides.
 func TestMayPostWithTheBotRole(t *testing.T) {
-	if !mayPost(actor{role: RoleBot, member: true}, true, postPolicyAdmins) {
-		t.Error("a bot should still post in an announcement channel")
+	if !mayPost(actor{role: RoleBot, member: true}, true, true, postPolicyAdmins) {
+		t.Error("a bot whose credential carries the grant should post in an announcement channel")
 	}
-	if mayPost(actor{role: RoleMember, member: true}, false, postPolicyAdmins) {
+	if mayPost(actor{role: RoleBot, member: true}, true, false, postPolicyAdmins) {
+		t.Error("a bot without the grant should not post in an announcement channel")
+	}
+	if mayPost(actor{role: RoleMember, member: true}, false, false, postPolicyAdmins) {
 		t.Error("a member should not post in an announcement channel")
 	}
 }

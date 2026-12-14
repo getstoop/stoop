@@ -141,7 +141,9 @@ type BotIdentities interface {
 	DeactivateBot(ctx context.Context, id string) error
 	// MintCredential returns the credential and its secret, shown once.
 	MintCredential(ctx context.Context, req MintRequest) (Credential, string, error)
-	SetCredentialGrants(ctx context.Context, id string, grants []authctx.Action) error
+	// ChangeCredentialGrants adds and removes actions on a credential's
+	// grant in one write, leaving the rest as it is.
+	ChangeCredentialGrants(ctx context.Context, id string, add, remove []authctx.Action) error
 	RevokeCredential(ctx context.Context, id string) error
 	// DeleteDeadTokens deletes the bot's tokens whose membership ended;
 	// a token of a membership it holds now is never touched.

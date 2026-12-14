@@ -309,9 +309,10 @@ func (s *Service) MintCredential(ctx context.Context, mint MintBotCredential) (c
 	}, secret, nil
 }
 
-// SetCredentialGrants replaces a bot credential's grant, under the same
-// rule for its kind as minting it.
-func (s *Service) SetCredentialGrants(ctx context.Context, id string, grants []authctx.Action) error {
+// ChangeCredentialGrants adds and removes actions on a bot credential's
+// grant in one statement, under the same rule for its kind as minting
+// it, and leaves the rest of the grant as it is.
+func (s *Service) ChangeCredentialGrants(ctx context.Context, id string, add, remove []authctx.Action) error {
 	if err := rowid.Require(id, "credential"); err != nil {
 		return err
 	}
@@ -322,18 +323,22 @@ func (s *Service) SetCredentialGrants(ctx context.Context, id string, grants []a
 	if len(found) == 0 {
 		return connect.NewError(connect.CodeNotFound, errors.New("credential not found"))
 	}
-	out := make([]string, 0, len(grants))
-	for _, action := range grants {
+	adds := make([]string, 0, len(add))
+	for _, action := range add {
 		if err := checkBotGrant(authctx.CredentialKind(found[0].Kind), action); err != nil {
 			return err
 		}
-		out = append(out, string(action))
+		adds = append(adds, string(action))
 	}
-	n, err := s.q.SetBotCredentialGrants(ctx, dbgen.SetBotCredentialGrantsParams{ID: id, Grants: out})
+	removes := make([]string, 0, len(remove))
+	for _, action := range remove {
+		removes = append(removes, string(action))
+	}
+	changed, err := s.q.ChangeBotCredentialGrants(ctx, dbgen.ChangeBotCredentialGrantsParams{ID: id, Adds: adds, Removes: removes})
 	if err != nil {
-		return fmt.Errorf("set grants: %w", err)
+		return fmt.Errorf("change grants: %w", err)
 	}
-	if n == 0 {
+	if changed == 0 {
 		return connect.NewError(connect.CodeNotFound, errors.New("credential not found"))
 	}
 	return nil
@@ -361,6 +366,45 @@ func (s *Service) RevokeCredential(ctx context.Context, id string) error {
 		}
 	}
 	return nil
+}
+
+// BotToken is one bot token as a request with it would carry it: its
+// grant and the space its bound still names (none once the membership it
+// was minted under has ended), with the bot that holds it. found is
+// false once it is revoked, and for any other kind of credential, and
+// says nothing of whether the bot runs. A bot's reminder is prepared
+// under it (its mentions); whether it posts is decided with
+// RunningBotTokenIn.
+func (s *Service) BotToken(ctx context.Context, id string) (authctx.Credential, string, bool, error) {
+	creds, err := s.BotCredentials(ctx, nil, []string{id})
+	if err != nil {
+		return authctx.Credential{}, "", false, err
+	}
+	if len(creds) != 1 || creds[0].Kind != authctx.CredentialBotToken {
+		return authctx.Credential{}, "", false, nil
+	}
+	found := creds[0]
+	return authctx.Credential{
+		ID: found.ID, Kind: found.Kind, Grants: found.Grants, Bounded: true, Spaces: found.SpaceIDs,
+	}, found.HolderID, true, nil
+}
+
+// RunningBotTokenIn is BotToken read in the caller's transaction tx, as
+// that transaction sees it, and only while the bot runs (it is not
+// deactivated and neither is its creator): found is false otherwise. A
+// bot's reminder or event start line is judged with it under the
+// channel's lock, in the transaction that posts it.
+func (s *Service) RunningBotTokenIn(ctx context.Context, tx pgx.Tx, id string) (authctx.Credential, string, bool, error) {
+	row, err := s.q.WithTx(tx).GetRunningBotToken(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return authctx.Credential{}, "", false, nil
+	}
+	if err != nil {
+		return authctx.Credential{}, "", false, fmt.Errorf("read bot token: %w", err)
+	}
+	return authctx.Credential{
+		ID: row.ID, Kind: authctx.CredentialBotToken, Grants: toActions(row.Grants), Bounded: true, Spaces: row.BoundSpaces,
+	}, row.HolderID, true, nil
 }
 
 // BotCredentials lists the given credentials, or with an empty ids every

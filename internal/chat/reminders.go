@@ -122,11 +122,13 @@ func (s *Service) CreateReminder(ctx context.Context, req *connect.Request[chatv
 	if err := s.requirePostPolicy(ctx, channel); err != nil {
 		return nil, err
 	}
-	// Delivery has no credential to ask, so what this one covers is
-	// recorded now: a token without the grant sets a reminder whose
-	// @channel and @here stay words, as in its own message. The role is
-	// judged at delivery.
+	// A person's reminder is delivered with no credential to ask, so what
+	// this one covers is recorded now: a token without the grant sets a
+	// reminder whose @channel and @here stay words, as in its own
+	// message. The role is judged at delivery. A bot's records the token
+	// that set it instead, and delivery asks that token everything.
 	mayNotify := authctx.CoversChannel(ctx, authctx.MessagesNotifyEntireChannel, spaceOf(channel), channel.ID)
+	credentialID := botCredentialID(ctx)
 	var reminder dbgen.Reminder
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// One count and insert per person at a time, or two requests
@@ -144,9 +146,13 @@ func (s *Service) CreateReminder(ctx context.Context, req *connect.Request[chatv
 		}
 		reminder, err = qtx.CreateReminder(ctx, dbgen.CreateReminderParams{
 			ID: rowid.New(), ChannelID: channel.ID, UserID: userID, Content: content, RemindAt: remindAt,
-			MayNotifyEntireChannel: mayNotify,
+			MayNotifyEntireChannel: mayNotify, CredentialID: credentialID,
 		})
-		// The channel was deleted since the access check.
+		// The token that made the request was revoked since it was
+		// checked, or else the channel was deleted.
+		if db.HasConstraint(err, "reminders_credential_fkey") {
+			return errTokenRevoked()
+		}
 		if db.HasCode(err, db.ForeignKeyViolation) {
 			return errChannelNotFound()
 		}
@@ -259,20 +265,44 @@ const (
 // channel now, and whether the person may address all of it. The
 // transaction then takes the channel row before the reminder (seq.go):
 // a channel delete holds the channel and cascades into reminders, so
-// the other order would deadlock with it. An error that may pass leaves
-// the reminder for the next run.
+// the other order would deadlock with it. A bot's is only prepared
+// before the transaction, and decided in it, under the lock, once, on
+// everything as it reads then (botMayPostNow): refused, it is dropped;
+// allowed, it is posted. An error that may pass leaves the reminder for
+// the next run.
 func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueRemindersRow, now time.Time) (reminderOutcome, error) {
 	var channel dbgen.Channel
 	var readers []string
-	poster, author, refusal := s.reminderPoster(ctx, due.UserID)
-	if refusal == nil {
-		channel, readers, refusal = s.writableChannel(poster, due.ChannelID)
-	}
-	if refusal == nil {
-		refusal = s.requirePostPolicy(poster, channel)
-	}
-	if refusal != nil && !dropsReminder(refusal) {
-		return reminderGone, refusal
+	var poster context.Context
+	var author *chatv1.MessageAuthor
+	var refusal error
+	// A bot's is prepared here and decided under the lock alone
+	// (botMayPostNow); a person's is decided here, as a send is.
+	bot := due.CredentialID != nil
+	if bot {
+		var err error
+		if poster, author, err = s.botPoster(ctx, due.UserID, *due.CredentialID); err != nil {
+			return reminderGone, err
+		}
+		if channel, err = s.q.GetChannel(ctx, due.ChannelID); errors.Is(err, pgx.ErrNoRows) {
+			return reminderGone, nil // its delete took the reminder with it
+		} else if err != nil {
+			return reminderGone, fmt.Errorf("read channel: %w", err)
+		}
+		if readers, err = s.people(ctx, channel); err != nil {
+			return reminderGone, fmt.Errorf("list participants: %w", err)
+		}
+	} else {
+		poster, author, refusal = s.scheduledPoster(ctx, due.UserID)
+		if refusal == nil {
+			channel, readers, refusal = s.writableChannel(poster, due.ChannelID)
+		}
+		if refusal == nil {
+			refusal = s.requirePostPolicy(poster, channel)
+		}
+		if refusal != nil && !dropsReminder(refusal) {
+			return reminderGone, refusal
+		}
 	}
 	var text string
 	var mentions mentionResult
@@ -282,11 +312,13 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 			return reminderGone, err
 		}
 		// targets is read from the text as it will be stored, after
-		// every token was rewritten. A reminder set with a credential
-		// that did not cover @channel and @here addresses nobody through
-		// them, whatever that text has come to read: the words stay
-		// words, and the people and groups it names are still reached.
-		if !due.MayNotifyEntireChannel {
+		// every token was rewritten. A person's reminder set with a
+		// credential that did not cover @channel and @here addresses
+		// nobody through them, whatever that text has come to read: the
+		// words stay words, and the people and groups it names are still
+		// reached. A bot's is decided by its token, now, in
+		// resolveMentions.
+		if due.CredentialID == nil && !due.MayNotifyEntireChannel {
 			targets.entireChannel, targets.here = false, false
 		}
 		// No author is left out: the person who set it is reached by
@@ -300,7 +332,7 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 	outcome := reminderGone
 	var participants []string
 	var row messageRow
-	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
+	err := s.inTxWith(ctx, func(tx pgx.Tx, qtx *dbgen.Queries) error {
 		if _, err := qtx.LockChannel(ctx, due.ChannelID); errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		} else if err != nil {
@@ -313,19 +345,33 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 		if err != nil {
 			return fmt.Errorf("claim reminder: %w", err)
 		}
+		// A bot's is decided here, once, on everything as it reads now.
+		if bot {
+			var decided dbgen.Channel
+			decided, err = s.botMayPostNow(ctx, tx, qtx, due.UserID, due.ChannelID, reminder.CredentialID)
+			if refusal, err = refusedOrErr(err); err != nil {
+				return err
+			}
+			if refusal == nil {
+				channel = decided
+			}
+		}
 		outcome = reminderDropped
 		if refusal != nil {
 			return nil
 		}
-		// Under the lock, what one statement can ask again: a removal
-		// from the channel that landed since the checks above.
-		member, err := qtx.IsChannelMember(ctx, dbgen.IsChannelMemberParams{ChannelID: channel.ID, UserID: reminder.UserID})
-		if err != nil {
-			return fmt.Errorf("check membership: %w", err)
-		}
-		if !member {
-			refusal = errors.New("no longer in the channel")
-			return nil
+		// Under the lock, what one statement can ask again of a person:
+		// a removal from the channel that landed since the checks above.
+		// A bot's place was asked just now, by botMayPostNow.
+		if !bot {
+			member, err := qtx.IsChannelMember(ctx, dbgen.IsChannelMemberParams{ChannelID: channel.ID, UserID: reminder.UserID})
+			if err != nil {
+				return fmt.Errorf("check membership: %w", err)
+			}
+			if !member {
+				refusal = errors.New("no longer in the channel")
+				return nil
+			}
 		}
 		if participants, err = peopleWith(ctx, qtx, channel); err != nil {
 			return fmt.Errorf("list participants: %w", err)
@@ -389,33 +435,6 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 		}
 	}
 	return reminderDelivered, nil
-}
-
-// errReminderOwnerGone is the person who set a reminder no longer being
-// someone who posts: no such account, a deleted one, a deactivated one,
-// or a bot stopped because its creator is deactivated.
-var errReminderOwnerGone = errors.New("the account is gone, deactivated or stopped")
-
-// reminderPoster is the context a reminder is checked and posted under:
-// the identity of the person who set it, as a session of theirs would
-// carry it, so every access check reads them as the caller. A job has no
-// caller of its own. The identity carries no credential, so it covers
-// every grant: the one grant the mention checks ask for is recorded on
-// the reminder when it is set (reminders.may_notify_entire_channel) and
-// applied by deliverReminder.
-func (s *Service) reminderPoster(ctx context.Context, userID string) (context.Context, *chatv1.MessageAuthor, error) {
-	user, found, err := s.lookupUser(ctx, userID)
-	if err != nil {
-		return nil, nil, fmt.Errorf("look up the reminder's person: %w", err)
-	}
-	if !found || user.Deleted || user.Deactivated || user.Stopped {
-		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errReminderOwnerGone)
-	}
-	role := authctx.RoleMember
-	if user.InstanceAdmin {
-		role = authctx.RoleAdmin
-	}
-	return authctx.WithIdentity(ctx, authctx.Identity{UserID: user.ID, Role: role, Kind: user.Kind}), authorOf(user), nil
 }
 
 // dropsReminder says a refusal is the person's standing and not a

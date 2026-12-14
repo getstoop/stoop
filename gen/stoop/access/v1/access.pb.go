@@ -105,6 +105,12 @@ const (
 	Permission_PERMISSION_SPACE_MANAGE                   Permission = 30
 	Permission_PERMISSION_SPACE_TRANSFER                 Permission = 31
 	Permission_PERMISSION_SPACE_DELETE                   Permission = 32
+	// Asked of a bot alone: posting in an announcement channel (with
+	// messages.post as well), and reporting a message it can read. A
+	// person's role and reading decide those for people, and a personal
+	// token never carries them.
+	Permission_PERMISSION_MESSAGES_POST_ANNOUNCEMENTS Permission = 33
+	Permission_PERMISSION_MESSAGES_REPORT             Permission = 34
 	// On the caller's own account.
 	Permission_PERMISSION_PROFILE_MANAGE     Permission = 40
 	Permission_PERMISSION_PREFERENCES_MANAGE Permission = 41
@@ -139,6 +145,8 @@ var (
 		30: "PERMISSION_SPACE_MANAGE",
 		31: "PERMISSION_SPACE_TRANSFER",
 		32: "PERMISSION_SPACE_DELETE",
+		33: "PERMISSION_MESSAGES_POST_ANNOUNCEMENTS",
+		34: "PERMISSION_MESSAGES_REPORT",
 		40: "PERMISSION_PROFILE_MANAGE",
 		41: "PERMISSION_PREFERENCES_MANAGE",
 		42: "PERMISSION_ACTIVITY_READ",
@@ -169,6 +177,8 @@ var (
 		"PERMISSION_SPACE_MANAGE":                   30,
 		"PERMISSION_SPACE_TRANSFER":                 31,
 		"PERMISSION_SPACE_DELETE":                   32,
+		"PERMISSION_MESSAGES_POST_ANNOUNCEMENTS":    33,
+		"PERMISSION_MESSAGES_REPORT":                34,
 		"PERMISSION_PROFILE_MANAGE":                 40,
 		"PERMISSION_PREFERENCES_MANAGE":             41,
 		"PERMISSION_ACTIVITY_READ":                  42,
@@ -213,7 +223,7 @@ const file_stoop_access_v1_access_proto_rawDesc = "" +
 	"\fIdentityKind\x12\x1d\n" +
 	"\x19IDENTITY_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14IDENTITY_KIND_PERSON\x10\x01\x12\x15\n" +
-	"\x11IDENTITY_KIND_BOT\x10\x02*\x93\a\n" +
+	"\x11IDENTITY_KIND_BOT\x10\x02*\xdf\a\n" +
 	"\n" +
 	"Permission\x12\x1a\n" +
 	"\x16PERMISSION_UNSPECIFIED\x10\x00\x12\x1c\n" +
@@ -237,7 +247,9 @@ const file_stoop_access_v1_access_proto_rawDesc = "" +
 	"\x19PERMISSION_MEMBERS_MANAGE\x10\x1d\x12\x1b\n" +
 	"\x17PERMISSION_SPACE_MANAGE\x10\x1e\x12\x1d\n" +
 	"\x19PERMISSION_SPACE_TRANSFER\x10\x1f\x12\x1b\n" +
-	"\x17PERMISSION_SPACE_DELETE\x10 \x12\x1d\n" +
+	"\x17PERMISSION_SPACE_DELETE\x10 \x12*\n" +
+	"&PERMISSION_MESSAGES_POST_ANNOUNCEMENTS\x10!\x12\x1e\n" +
+	"\x1aPERMISSION_MESSAGES_REPORT\x10\"\x12\x1d\n" +
 	"\x19PERMISSION_PROFILE_MANAGE\x10(\x12!\n" +
 	"\x1dPERMISSION_PREFERENCES_MANAGE\x10)\x12\x1c\n" +
 	"\x18PERMISSION_ACTIVITY_READ\x10*\x12\x17\n" +

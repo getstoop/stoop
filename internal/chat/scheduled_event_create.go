@@ -269,7 +269,11 @@ func (s *Service) CreateEvent(ctx context.Context, req *connect.Request[chatv1.C
 			MessageID: row.ID, ChannelID: channel.ID, Details: draft.details,
 			StartsAt: draft.startsAt, EndsAt: draft.endsAt,
 			VoiceChannelID: roomID, Address: draft.place.Address, Link: draft.place.Link,
+			CredentialID: botCredentialID(ctx),
 		})
+		if db.HasConstraint(err, "scheduled_events_credential_fkey") {
+			return errTokenRevoked()
+		}
 		// The voice room was deleted since eventRoom read it.
 		if db.HasCode(err, db.ForeignKeyViolation) {
 			return apierr.Field(connect.CodeNotFound, "place.voice_channel_id", errors.New("channel not found"))

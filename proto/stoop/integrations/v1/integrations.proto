@@ -75,6 +75,9 @@ message CreateIncomingRequest {
   string bot_user_id = 3;
   // Grants messages.notify_entire_channel to the hook's credential.
   bool notify_entire_channel = 4;
+  // Grants messages.post_announcements to the hook's credential: without
+  // it the hook cannot post while its channel is an announcement channel.
+  bool post_announcements = 5;
 }
 
 message CreateIncomingResponse {
@@ -106,9 +109,12 @@ message CreateOutgoingResponse {
 message UpdateIncomingRequest {
   string id = 1;
   optional string name = 2;
+  // Each grant option, when present, adds its permission to the hook's
+  // credential or takes it away, leaving the other as it is.
   optional bool notify_entire_channel = 3;
   // True re-enables a hook disabled by the server; false disables it.
   optional bool enabled = 4;
+  optional bool post_announcements = 5;
 }
 
 message UpdateIncomingResponse {

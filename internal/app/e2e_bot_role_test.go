@@ -311,16 +311,20 @@ func TestE2EBotIsNotAModerator(t *testing.T) {
 		t.Errorf("the bot lists %d open reports, want 1", len(open))
 	}
 
-	// Filing takes messages.read alone, for a bot as for a person.
+	// Filing takes messages.report on a bot's token, beside reading.
 	reads := site.botToken(casey, warden, stoop, "space.read", "messages.read")
 	byAda := site.send(ada, general, "a second advert").expect(t, "ok").str("message.id")
-	site.reportMessage(reads, byAda).expect(t, "ok")
+	site.reportMessage(reads, byAda).expect(t, "permission_denied", "isn't allowed to report messages")
+	reports := site.botToken(casey, warden, stoop, "space.read", "messages.read", "messages.report")
+	site.reportMessage(reports, byAda).expect(t, "ok")
 	if open := site.reports(casey, stoop, false); len(open) != 2 {
 		t.Errorf("open cases after the bot's report = %d, want 2", len(open))
 	}
 
-	// An announcement channel takes a bot's post through its token.
+	// An announcement channel takes a bot's post only with the grant.
 	site.rpc(casey, chatService+"UpdateChannel", map[string]any{"channelId": general, "postPolicy": "CHANNEL_POST_POLICY_ADMINS"}).expect(t, "ok")
-	site.send(token, general, "the gate is open").expect(t, "ok")
+	site.send(token, general, "the gate is open").expect(t, "permission_denied", "isn't allowed to post in announcement channels")
+	announces := site.botToken(casey, warden, stoop, "messages.post", "messages.post_announcements")
+	site.send(announces, general, "the gate is open").expect(t, "ok")
 	site.send(ada, general, "thanks").expect(t, "permission_denied", "announcement channel")
 }

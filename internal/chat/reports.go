@@ -90,6 +90,11 @@ func (s *Service) ReportMessage(ctx context.Context, req *connect.Request[chatv1
 		return nil, connect.NewError(connect.CodeInvalidArgument,
 			errors.New("direct messages can't be reported; you can block the person instead"))
 	}
+	// A person reports what they can read; a bot only with the grant.
+	if id, _ := authctx.From(ctx); id.Kind == authctx.KindBot &&
+		!authctx.CoversChannel(ctx, authctx.MessagesReport, *channel.SpaceID, channel.ID) {
+		return nil, connect.NewError(connect.CodePermissionDenied, authctx.Refusal(ctx, authctx.MessagesReport))
+	}
 	if err := refuseUnreportable(msg, userID); err != nil {
 		return nil, err
 	}

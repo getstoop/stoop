@@ -577,8 +577,9 @@ admin mints for it ([integrations.md](integrations.md#bots)):
 
 - **A hook token** (`stp_hook_`, kind `incoming_hook`) lives in a hook
   URL, is granted `messages.post` and optionally
-  `messages.notify_entire_channel`, and is bounded to one channel. It is
-  refused as a bearer token everywhere.
+  `messages.notify_entire_channel` and `messages.post_announcements`,
+  and is bounded to one channel. It is refused as a bearer token
+  everywhere.
 - **A bot token** (`stp_bot_`, kind `bot_token`) is a bearer token
   bound to one space, with one row in `credential_bounds` naming it, and
   works there and nowhere else, like a personal token without an expiry.
@@ -586,7 +587,11 @@ admin mints for it ([integrations.md](integrations.md#bots)):
   actions on a space (`authctx.Action.GrantableTo`): never one on the
   server or on an account, never transferring or deleting the space, and
   never invites (`invites.create`, `invites.manage`): a bot brings nobody
-  into a space. A hook's credential is held to the same rule.
+  into a space. It may carry the two actions asked of bots alone,
+  `messages.post_announcements` and `messages.report`
+  ([permissions.md](permissions.md#actions-asked-of-bots-alone)); a
+  personal token carries neither. A hook's credential is held to the
+  same rule, less `messages.report`.
   Each one is checked against what the admin minting it holds in that
   space, and one they lack is refused by name; changing a credential's
   grant later follows the same rule for its kind. A bot may hold several
@@ -699,8 +704,10 @@ the one definition, and everything a bot acts through reads it.
   a delivery already queued for one is ended unsent, and it cannot be
   redelivered ([integrations.md](integrations.md#outgoing)), and reminder delivery
   drops a reminder whose bot is stopped
-  ([messaging.md](messaging.md#reminders)): neither path carries a
-  credential.
+  ([messaging.md](messaging.md#reminders)): neither path is a request
+  the credential check sees. A bot's reminder, and a bot's event start
+  line, are also checked against the bot token recorded on them, as it
+  reads when due.
 - **Voice.** Deactivating a person puts the bots they created out of
   voice with them (`evictWithBots`). Reactivating puts nobody back.
 

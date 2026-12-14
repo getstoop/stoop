@@ -166,6 +166,8 @@ Ownership is transferable, and the owner cannot leave without transferring
 | `space.manage` (name, icon, description, welcome, settings) | ✓ | ✓ | ✓ | |
 | `messages.notify_entire_channel` (`@channel`, `@here`) | ✓ | ✓ | ✓ | |
 | `messages.moderate` (delete others' messages, and any [system message](messaging.md#system-messages); own always, a [poll](messaging.md#polls) among them; close others' polls; review [reports](#reports)) | ✓ | ✓ | ✓ | |
+| `messages.post_announcements` (post in an [announcement channel](messaging.md#announcement-channels); asked of bots alone) | ✓ | ✓ | ✓ | |
+| `messages.report` (file a [report](#reports) about a message; asked of bots alone) | ✓ | ✓ | ✓ | ✓ |
 | `space.transfer`, `space.delete` | ✓ | | | |
 
 The bot column is what the role holds. A bot does one of these only
@@ -237,6 +239,37 @@ Since the Bot role holds what an admin holds, what a bot may do in a
 space is what its credential carries there and nothing more: a token
 that reads and posts is refused every admin-level call in its own space.
 
+### Actions asked of bots alone
+
+Two space actions are checked only when the caller is a bot, because a
+person already has an answer for each:
+
+- **`messages.post_announcements`**: posting in an announcement channel.
+  A person posts there when their role is admin or above
+  (`mayPost`); a bot when its credential carries this beside
+  `messages.post`. Every path that posts asks (`requirePostPolicy`): a
+  message, an edit, a poll, an event made or changed, an upload, and a
+  reminder when it is set and again when it is due. So does every other
+  path by which a bot puts a row in such a channel, which needs
+  `messages.post` there too (`requireBotPostPolicy`): closing a poll,
+  cancelling an event, pinning, and renaming the channel or changing its
+  topic or policy;
+  and an event's start line when it is due, by the token the event
+  recorded ([messaging.md](messaging.md#events)). People close, cancel,
+  pin and change channels there as before.
+- **`messages.report`**: filing a [report](#reports). A person reports
+  any message they can read; a bot needs this on its credential as well
+  as `messages.read` (`ReportMessage`).
+
+Their rows in the table above say where people already stand (admins
+post in announcement channels, and anyone who reads reports), so
+nothing about a person changes. A refused bot gets the credential's
+sentence: "this token isn't allowed to post in announcement channels",
+"this token isn't allowed to report messages". A bot token may carry
+both, an incoming webhook's credential only the first, and a personal
+token neither: it acts as its person, who is never asked for them
+(`GrantableTo`). `my_permissions` names them only to a bot.
+
 Reading, posting and joining voice need membership and nothing else.
 They are actions only so that a *credential* can withhold them — a
 read-only token — and never so that a role can. There are still no
@@ -244,9 +277,9 @@ per-channel overrides, which is precisely the complexity being avoided.
 
 One rule belongs to a channel rather than the table: in an
 [announcement channel](messaging.md#announcement-channels) only admins,
-the owner and bots post. It is a fixed meaning a channel either has or
-doesn't, not a per-role or per-person setting, so the table above is
-unchanged.
+the owner, and bots whose credential carries
+`messages.post_announcements` post. It is a fixed meaning a channel
+either has or doesn't, not a per-role or per-person setting.
 
 ### Private channels
 
@@ -284,8 +317,10 @@ The rule is one view, `channel_readers` ([data.md](data.md#chat)).
 
 ### Reports
 
-Reporting a message adds no permission. Anyone who can read a channel
-may report a message in it (`messages.read`), and the people who review
+Reporting a message adds no permission for a person. Anyone who can
+read a channel may report a message in it (`messages.read`); a bot needs
+`messages.report` on its credential as well
+([Actions asked of bots alone](#actions-asked-of-bots-alone)). The people who review
 reports are the holders of `messages.moderate`: the space's owner and
 admins, and a server admin acting on the space
 ([messaging.md](messaging.md#reports)).

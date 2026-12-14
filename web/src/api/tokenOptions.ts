@@ -12,7 +12,8 @@ import { Permission } from "../gen/stoop/access/v1/access_pb";
 // holds one: SPACE_TRANSFER and SPACE_DELETE (one-off, destructive, done
 // in the app); for bots also every server action and SPACES_CREATE,
 // SPACES_JOIN_ANY and DMS_REACH_ANYONE, which the server refuses a bot;
-// for people VOICE_JOIN, which the server refuses a personal token.
+// for people VOICE_JOIN, MESSAGES_POST_ANNOUNCEMENTS and MESSAGES_REPORT,
+// which the server refuses a personal token.
 
 export type TokenGroup = "space" | "account" | "server";
 
@@ -38,6 +39,20 @@ const ALL_OPTIONS: TokenOption[] = [
     hint: "and edit, react to and delete its own",
     group: "space",
     permissions: [Permission.MESSAGES_POST],
+  },
+  {
+    key: "announcements",
+    label: "Post in announcement channels",
+    hint: "needs Post messages",
+    group: "space",
+    permissions: [Permission.MESSAGES_POST_ANNOUNCEMENTS],
+  },
+  {
+    key: "report",
+    label: "Report messages",
+    hint: "that it can read; needs Read messages",
+    group: "space",
+    permissions: [Permission.MESSAGES_REPORT],
   },
   {
     key: "voice",
@@ -169,7 +184,9 @@ const ALL_OPTIONS: TokenOption[] = [
   },
 ];
 
-const BOT_ONLY_KEYS = ["voice"];
+// Asked of bots alone: a person posts in an announcement channel by
+// their role and reports what they can read.
+const BOT_ONLY_KEYS = ["voice", "announcements", "report"];
 
 export const TOKEN_OPTIONS: TokenOption[] = ALL_OPTIONS.filter(
   (o) => !BOT_ONLY_KEYS.includes(o.key),
@@ -187,6 +204,8 @@ export const GROUP_LABELS: Record<TokenGroup, string> = {
 const BOT_SPACE_KEYS = [
   "read",
   "post",
+  "announcements",
+  "report",
   "entire-channel",
   "moderate",
   "voice",

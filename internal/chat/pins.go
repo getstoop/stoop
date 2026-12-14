@@ -54,6 +54,10 @@ func (s *Service) SetMessagePinned(ctx context.Context, req *connect.Request[cha
 		if err := refuseUnpinnable(msg); err != nil {
 			return nil, err
 		}
+		// A pin records a row; an unpin records none.
+		if err := s.requireBotPostPolicy(ctx, channel); err != nil {
+			return nil, err
+		}
 		return s.pin(ctx, msg, channel)
 	}
 	return s.unpin(ctx, msg, channel)
@@ -76,6 +80,9 @@ func (s *Service) pin(ctx context.Context, msg messageRow, channel dbgen.Channel
 		// before any other (seq.go), and the row's seq after it.
 		var err error
 		if seq, err = stampMessage(ctx, qtx, channel.ID, msg.ID); err != nil {
+			return err
+		}
+		if err := requireBotPostPolicyHeld(ctx, qtx, channel.ID); err != nil {
 			return err
 		}
 		// The check above ran before the transaction; a delete that
@@ -106,6 +113,8 @@ func (s *Service) pin(ctx context.Context, msg messageRow, channel dbgen.Channel
 		if err != nil {
 			return nil, fmt.Errorf("get pin: %w", err)
 		}
+	case connect.CodeOf(err) == connect.CodePermissionDenied:
+		return nil, err
 	case err != nil:
 		return nil, fmt.Errorf("pin message: %w", err)
 	default:

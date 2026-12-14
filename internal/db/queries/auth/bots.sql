@@ -60,9 +60,18 @@ INSERT INTO credential_bounds (credential_id, space_id, member_id, member_since)
 VALUES (sqlc.arg(credential_id)::uuid, sqlc.arg(space_id)::uuid,
         sqlc.arg(member_id)::uuid, sqlc.arg(member_since)::timestamptz);
 
--- name: SetBotCredentialGrants :execrows
-UPDATE credentials SET grants = $2
-WHERE id = $1 AND kind IN ('bot_token', 'incoming_hook');
+-- ChangeBotCredentialGrants takes removes out of a credential's grant and
+-- adds adds, keeping the order of what stays, in one statement so two
+-- changes at once each keep the other's.
+-- name: ChangeBotCredentialGrants :execrows
+UPDATE credentials
+SET grants = array_cat(
+    ARRAY(SELECT kept.grant_name FROM unnest(grants) WITH ORDINALITY AS kept(grant_name, position)
+          WHERE NOT kept.grant_name = ANY(sqlc.arg(removes)::text[])
+            AND NOT kept.grant_name = ANY(sqlc.arg(adds)::text[])
+          ORDER BY kept.position),
+    sqlc.arg(adds)::text[])
+WHERE id = sqlc.arg(id) AND kind IN ('bot_token', 'incoming_hook');
 
 -- ListBotCredentials is every token and hook credential, for the given
 -- holders or, with an empty list, for every bot.
@@ -84,6 +93,18 @@ SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.l
 FROM credentials c
 LEFT JOIN credential_bounds b ON b.credential_id = c.id
 WHERE c.kind IN ('bot_token', 'incoming_hook') AND c.id = ANY(sqlc.arg(ids)::uuid[])
+GROUP BY c.id;
+
+-- GetRunningBotToken is a bot token, its grant and the space its bound
+-- still names, while its holder runs (running_accounts). Another
+-- module's due row runs it in its own transaction, under its lock.
+-- name: GetRunningBotToken :one
+SELECT c.id, c.holder_id, c.grants,
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces
+FROM credentials c
+JOIN running_accounts running ON running.id = c.holder_id
+LEFT JOIN credential_bounds b ON b.credential_id = c.id
+WHERE c.id = sqlc.arg(id) AND c.kind = 'bot_token'
 GROUP BY c.id;
 
 -- DeleteBotCredential also returns a bot token's space, read before its

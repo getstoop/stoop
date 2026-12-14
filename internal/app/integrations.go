@@ -76,8 +76,8 @@ func (b botIdentities) MintCredential(ctx context.Context, req integrations.Mint
 	return toIntegrationsCredential(cred), secret, err
 }
 
-func (b botIdentities) SetCredentialGrants(ctx context.Context, id string, grants []authctx.Action) error {
-	return b.auth.SetCredentialGrants(ctx, id, grants)
+func (b botIdentities) ChangeCredentialGrants(ctx context.Context, id string, add, remove []authctx.Action) error {
+	return b.auth.ChangeCredentialGrants(ctx, id, add, remove)
 }
 
 func (b botIdentities) RevokeCredential(ctx context.Context, id string) error {

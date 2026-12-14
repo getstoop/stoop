@@ -21,3 +21,10 @@ func HasCode(err error, codes ...string) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && slices.Contains(codes, pgErr.Code)
 }
+
+// HasConstraint reports whether err is, or wraps, a Postgres error
+// raised by the named constraint.
+func HasConstraint(err error, name string) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.ConstraintName == name
+}

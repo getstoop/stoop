@@ -52,6 +52,34 @@ func (q *Queries) AddCredentialSpaceBound(ctx context.Context, arg AddCredential
 	return err
 }
 
+const changeBotCredentialGrants = `-- name: ChangeBotCredentialGrants :execrows
+UPDATE credentials
+SET grants = array_cat(
+    ARRAY(SELECT kept.grant_name FROM unnest(grants) WITH ORDINALITY AS kept(grant_name, position)
+          WHERE NOT kept.grant_name = ANY($1::text[])
+            AND NOT kept.grant_name = ANY($2::text[])
+          ORDER BY kept.position),
+    $2::text[])
+WHERE id = $3 AND kind IN ('bot_token', 'incoming_hook')
+`
+
+type ChangeBotCredentialGrantsParams struct {
+	Removes []string
+	Adds    []string
+	ID      string
+}
+
+// ChangeBotCredentialGrants takes removes out of a credential's grant and
+// adds adds, keeping the order of what stays, in one statement so two
+// changes at once each keep the other's.
+func (q *Queries) ChangeBotCredentialGrants(ctx context.Context, arg ChangeBotCredentialGrantsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, changeBotCredentialGrants, arg.Removes, arg.Adds, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createBot = `-- name: CreateBot :one
 
 INSERT INTO users (id, username, display_name, password_hash, role, kind, created_by)
@@ -344,6 +372,38 @@ func (q *Queries) GetBotCredentials(ctx context.Context, ids []string) ([]GetBot
 	return items, nil
 }
 
+const getRunningBotToken = `-- name: GetRunningBotToken :one
+SELECT c.id, c.holder_id, c.grants,
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces
+FROM credentials c
+JOIN running_accounts running ON running.id = c.holder_id
+LEFT JOIN credential_bounds b ON b.credential_id = c.id
+WHERE c.id = $1 AND c.kind = 'bot_token'
+GROUP BY c.id
+`
+
+type GetRunningBotTokenRow struct {
+	ID          string
+	HolderID    string
+	Grants      []string
+	BoundSpaces []string
+}
+
+// GetRunningBotToken is a bot token, its grant and the space its bound
+// still names, while its holder runs (running_accounts). Another
+// module's due row runs it in its own transaction, under its lock.
+func (q *Queries) GetRunningBotToken(ctx context.Context, id string) (GetRunningBotTokenRow, error) {
+	row := q.db.QueryRow(ctx, getRunningBotToken, id)
+	var i GetRunningBotTokenRow
+	err := row.Scan(
+		&i.ID,
+		&i.HolderID,
+		&i.Grants,
+		&i.BoundSpaces,
+	)
+	return i, err
+}
+
 const listActiveBotIDsCreatedBy = `-- name: ListActiveBotIDsCreatedBy :many
 SELECT id FROM users WHERE created_by = $1 AND kind = 'bot' AND deactivated_at IS NULL
 `
@@ -509,22 +569,4 @@ func (q *Queries) RetireBotsCreatedBy(ctx context.Context, createdBy *string) ([
 		return nil, err
 	}
 	return items, nil
-}
-
-const setBotCredentialGrants = `-- name: SetBotCredentialGrants :execrows
-UPDATE credentials SET grants = $2
-WHERE id = $1 AND kind IN ('bot_token', 'incoming_hook')
-`
-
-type SetBotCredentialGrantsParams struct {
-	ID     string
-	Grants []string
-}
-
-func (q *Queries) SetBotCredentialGrants(ctx context.Context, arg SetBotCredentialGrantsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setBotCredentialGrants, arg.ID, arg.Grants)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }

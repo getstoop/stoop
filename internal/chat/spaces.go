@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -256,13 +257,18 @@ func cleanSpaceName(name string) (string, bool) {
 }
 
 // toProtoSpace renders a space for one viewer holding cred. A broadcast
-// passes actor{} and carries no role or permissions.
+// passes actor{} and carries no role or permissions. The actions asked
+// of bots alone are named only to a bot: nobody asks them of a person.
 func toProtoSpace(s dbgen.Space, viewer actor, cred authctx.Credential) *chatv1.Space {
+	held := spacePermissions(viewer, s, cred)
+	if viewer.role != RoleBot {
+		held = slices.DeleteFunc(held, authctx.Action.BotOnly)
+	}
 	space := &chatv1.Space{
 		Id: s.ID, Name: s.Name, OwnerId: s.OwnerID, CreatedAt: timestamppb.New(s.CreatedAt),
 		MyRole: toProtoRole(viewer.role), MembersCanInvite: s.MembersCanInvite,
 		VoiceEnabled:  s.VoiceEnabled,
-		MyPermissions: accesswire.ToProto(spacePermissions(viewer, s, cred)),
+		MyPermissions: accesswire.ToProto(held),
 		Description:   s.Description, Welcome: s.Welcome,
 	}
 	if s.IconFileID != nil {

@@ -316,28 +316,37 @@ Unicode string, validated as a single grapheme cluster of at most 16 bytes;
 skin-tone and other modifiers make variants genuinely distinct.
 
 **`reminders`** — `id`, `channel_id`, `user_id`, `content`, `remind_at`,
-`created_at` (00079), `may_notify_entire_channel` (00081): a
+`created_at` (00079), `may_notify_entire_channel` (00081),
+`credential_id` (00095): a
 [reminder](messaging.md#reminders) waiting for
 its time, seen by nobody but the person who set it. `content` holds its
 mention tokens as sent, unchecked until delivery.
 `may_notify_entire_channel` is whether the credential that set it
 covered `messages.notify_entire_channel` in the channel, false by
 default: delivery has no credential to ask, and without it `@channel`
-and `@here` in the text are plain words. Delivery deletes the
+and `@here` in the text are plain words. That is a person's
+reminder; a bot's records the bot token that set it in `credential_id`
+(null for a person's) and is checked against that token when due,
+which decides `@channel` and `@here` too. Its foreign key onto
+`credentials` cascades, so revoking the token deletes the reminders it
+set; nothing else points at a reminder. Delivery deletes the
 row as it posts the message, so the table holds only what is waiting,
 at most 50 rows a person. `remind_at` is a whole minute. `channel_id`
 cascades, so a channel's delete takes its waiting reminders; `user_id`
 does not, since an account is never hard-deleted once anything points
-at it. Two indexes: `remind_at` for the delivery job's read of what is
-due, and `(user_id, remind_at)` for the cap's count.
+at it. Three indexes: `remind_at` for the delivery job's read of what is
+due, `(user_id, remind_at)` for the cap's count, and a partial one on
+`credential_id` for the cascade.
 
 **`scheduled_events`** — one row per [event](messaging.md#events),
 keyed by `message_id`, its card (00088): `channel_id`, `details`,
 `starts_at`, `ends_at` (null for an event with no end, which lasts an
 hour), the place as `voice_channel_id`, `address` and `link`,
 `cancelled_at`, `cancelled_by`, `started_at` (when the start line was
-posted or skipped) and `revision` (the edits and the cancel, counted
-from 0). There is no title or creator column: they are the card's
+posted or skipped), `revision` (the edits and the cancel, counted
+from 0) and `credential_id` (00095: the bot token that made the event
+or last changed it, null for a person's; `ON DELETE SET NULL`, so
+revoking the token keeps the card and its start line is not posted). There is no title or creator column: they are the card's
 `content` and `author_id`. Two checks: an end is after its start, and
 at most one of the three place columns is set. `message_id` and
 `channel_id` cascade, so the retention sweep's hard delete and a
@@ -347,9 +356,10 @@ DELETE SET NULL`: an event outlives its voice room with no place.
 `DeleteChannel` clears it itself first, so it can stamp each card; the
 rule is the backstop ([messaging.md](messaging.md#events)).
 `cancelled_by` has no rule, since an account is never hard-deleted once
-anything points at it. Two indexes: `starts_at` where the event has not
+anything points at it. Three indexes: `starts_at` where the event has not
 started and is not cancelled, for the start job's read of what is due,
-and `(channel_id, starts_at)` for a channel's cap and a space's list.
+`(channel_id, starts_at)` for a channel's cap and a space's list, and a
+partial one on `credential_id` for the key's rule.
 
 **`scheduled_event_responses`** — `(message_id, user_id)` with `going`
 and `created_at` (00088): one answer a person to an event, Going or

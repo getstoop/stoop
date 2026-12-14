@@ -61,6 +61,9 @@ func (s *Service) ClosePoll(ctx context.Context, req *connect.Request[chatv1.Clo
 	if err != nil {
 		return nil, err
 	}
+	if err := s.requireBotPostPolicy(ctx, channel); err != nil {
+		return nil, err
+	}
 	if _, err := openPoll(msg); err != nil {
 		return nil, err
 	}
@@ -86,6 +89,9 @@ func (s *Service) ClosePoll(ctx context.Context, req *connect.Request[chatv1.Clo
 		// The channel row before any other (seq.go).
 		if _, err := qtx.LockChannel(ctx, channel.ID); err != nil {
 			return fmt.Errorf("lock channel: %w", err)
+		}
+		if err := requireBotPostPolicyHeld(ctx, qtx, channel.ID); err != nil {
+			return err
 		}
 		// Under the lock no vote, close or delete can land: the row read
 		// here and the votes counted are what the outcome is of.

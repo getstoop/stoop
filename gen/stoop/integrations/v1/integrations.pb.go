@@ -130,8 +130,11 @@ type CreateIncomingRequest struct {
 	BotUserId string `protobuf:"bytes,3,opt,name=bot_user_id,json=botUserId,proto3" json:"bot_user_id,omitempty"`
 	// Grants messages.notify_entire_channel to the hook's credential.
 	NotifyEntireChannel bool `protobuf:"varint,4,opt,name=notify_entire_channel,json=notifyEntireChannel,proto3" json:"notify_entire_channel,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Grants messages.post_announcements to the hook's credential: without
+	// it the hook cannot post while its channel is an announcement channel.
+	PostAnnouncements bool `protobuf:"varint,5,opt,name=post_announcements,json=postAnnouncements,proto3" json:"post_announcements,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *CreateIncomingRequest) Reset() {
@@ -188,6 +191,13 @@ func (x *CreateIncomingRequest) GetBotUserId() string {
 func (x *CreateIncomingRequest) GetNotifyEntireChannel() bool {
 	if x != nil {
 		return x.NotifyEntireChannel
+	}
+	return false
+}
+
+func (x *CreateIncomingRequest) GetPostAnnouncements() bool {
+	if x != nil {
+		return x.PostAnnouncements
 	}
 	return false
 }
@@ -388,14 +398,17 @@ func (x *CreateOutgoingResponse) GetSecret() string {
 }
 
 type UpdateIncomingRequest struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name                *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	NotifyEntireChannel *bool                  `protobuf:"varint,3,opt,name=notify_entire_channel,json=notifyEntireChannel,proto3,oneof" json:"notify_entire_channel,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	// Each grant option, when present, adds its permission to the hook's
+	// credential or takes it away, leaving the other as it is.
+	NotifyEntireChannel *bool `protobuf:"varint,3,opt,name=notify_entire_channel,json=notifyEntireChannel,proto3,oneof" json:"notify_entire_channel,omitempty"`
 	// True re-enables a hook disabled by the server; false disables it.
-	Enabled       *bool `protobuf:"varint,4,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Enabled           *bool `protobuf:"varint,4,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	PostAnnouncements *bool `protobuf:"varint,5,opt,name=post_announcements,json=postAnnouncements,proto3,oneof" json:"post_announcements,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *UpdateIncomingRequest) Reset() {
@@ -452,6 +465,13 @@ func (x *UpdateIncomingRequest) GetNotifyEntireChannel() bool {
 func (x *UpdateIncomingRequest) GetEnabled() bool {
 	if x != nil && x.Enabled != nil {
 		return *x.Enabled
+	}
+	return false
+}
+
+func (x *UpdateIncomingRequest) GetPostAnnouncements() bool {
+	if x != nil && x.PostAnnouncements != nil {
+		return *x.PostAnnouncements
 	}
 	return false
 }
@@ -1886,13 +1906,14 @@ const file_stoop_integrations_v1_integrations_proto_rawDesc = "" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"\x9e\x01\n" +
 	"\x14ListWebhooksResponse\x12B\n" +
 	"\bincoming\x18\x01 \x03(\v2&.stoop.integrations.v1.IncomingWebhookR\bincoming\x12B\n" +
-	"\boutgoing\x18\x02 \x03(\v2&.stoop.integrations.v1.OutgoingWebhookR\boutgoing\"\x9e\x01\n" +
+	"\boutgoing\x18\x02 \x03(\v2&.stoop.integrations.v1.OutgoingWebhookR\boutgoing\"\xcd\x01\n" +
 	"\x15CreateIncomingRequest\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\tR\tchannelId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1e\n" +
 	"\vbot_user_id\x18\x03 \x01(\tR\tbotUserId\x122\n" +
-	"\x15notify_entire_channel\x18\x04 \x01(\bR\x13notifyEntireChannel\"l\n" +
+	"\x15notify_entire_channel\x18\x04 \x01(\bR\x13notifyEntireChannel\x12-\n" +
+	"\x12post_announcements\x18\x05 \x01(\bR\x11postAnnouncements\"l\n" +
 	"\x16CreateIncomingResponse\x12@\n" +
 	"\awebhook\x18\x01 \x01(\v2&.stoop.integrations.v1.IncomingWebhookR\awebhook\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\"\xc0\x01\n" +
@@ -1907,16 +1928,18 @@ const file_stoop_integrations_v1_integrations_proto_rawDesc = "" +
 	"\x0fmention_user_id\x18\x06 \x01(\tR\rmentionUserId\"r\n" +
 	"\x16CreateOutgoingResponse\x12@\n" +
 	"\awebhook\x18\x01 \x01(\v2&.stoop.integrations.v1.OutgoingWebhookR\awebhook\x12\x16\n" +
-	"\x06secret\x18\x02 \x01(\tR\x06secret\"\xc7\x01\n" +
+	"\x06secret\x18\x02 \x01(\tR\x06secret\"\x92\x02\n" +
 	"\x15UpdateIncomingRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x127\n" +
 	"\x15notify_entire_channel\x18\x03 \x01(\bH\x01R\x13notifyEntireChannel\x88\x01\x01\x12\x1d\n" +
-	"\aenabled\x18\x04 \x01(\bH\x02R\aenabled\x88\x01\x01B\a\n" +
+	"\aenabled\x18\x04 \x01(\bH\x02R\aenabled\x88\x01\x01\x122\n" +
+	"\x12post_announcements\x18\x05 \x01(\bH\x03R\x11postAnnouncements\x88\x01\x01B\a\n" +
 	"\x05_nameB\x18\n" +
 	"\x16_notify_entire_channelB\n" +
 	"\n" +
-	"\b_enabled\"Z\n" +
+	"\b_enabledB\x15\n" +
+	"\x13_post_announcements\"Z\n" +
 	"\x16UpdateIncomingResponse\x12@\n" +
 	"\awebhook\x18\x01 \x01(\v2&.stoop.integrations.v1.IncomingWebhookR\awebhook\"\xd0\x02\n" +
 	"\x15UpdateOutgoingRequest\x12\x0e\n" +

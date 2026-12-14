@@ -48,7 +48,7 @@ bot is made deliberately by the server admin it is tied to. It acts only through
 
 | Credential | Kind | Grant | Bound to | Presented as |
 | --- | --- | --- | --- | --- |
-| hook token | `incoming_hook` | `messages.post`, optionally `messages.notify_entire_channel` | one channel | the path of `/hooks/{token}` |
+| hook token | `incoming_hook` | `messages.post`, optionally `messages.notify_entire_channel` and `messages.post_announcements` | one channel | the path of `/hooks/{token}` |
 | bot token | `bot_token` | actions on a space the minting admin holds there; never the server's, an account's, the owner's, or invites | one space the bot is in | `Authorization: Bearer stp_bot_…` |
 
 The grant gates the credential and the bot's role gates the identity;
@@ -91,8 +91,10 @@ the candidates list. A deleted channel or space cascades its hook rows,
 and a deleted space a token's bound; the sweep revokes the credentials
 the hooks pointed at and the tokens that no longer name a space their
 bot is in. A bot posts in an
-[announcement channel](messaging.md#announcement-channels) whatever its
-space role, so a hook needn't be made an admin to feed one.
+[announcement channel](messaging.md#announcement-channels) only when
+its credential carries `messages.post_announcements`, and files a
+message report only with `messages.report`
+([permissions.md](permissions.md#actions-asked-of-bots-alone)).
 
 ## Incoming
 
@@ -168,6 +170,21 @@ Ticking *may use @channel and @here* on a hook grants
 unticking takes it away. Nothing else changes: the Bot role holds the
 action already, so the bot's role stays `bot` and its other hooks, which
 lack the grant, still post `@channel` as plain words.
+
+The second option, `post_announcements` on `CreateIncoming` and
+`UpdateIncoming`, grants `messages.post_announcements` in the same way:
+a hook posts into an announcement channel only with it. Without it the
+post is refused with 403 and "this token isn't allowed to post in
+announcement channels", the answer the sender gets and the one place a
+hook's failed post shows. Each option in an update changes only its own
+grant. A channel made an announcement channel after a hook into it
+exists does not fail and does not change the hook: the hook stops
+posting until an admin ticks the option. The webhook list carries what
+the app needs to say which hooks those are: each hook's channel and its
+`permissions`, beside the channel's `post_policy` the app already has.
+The upgrade to this version gave every existing hook into an
+announcement channel the grant, so those kept posting; a hook into an
+ordinary channel was not given it.
 Rotating a hook mints a new credential with the old one's grant and
 revokes the old one; a hook that was off stays off, unless it was off only
 because its token was revoked, which rotating is the remedy for (the grant
@@ -326,12 +343,17 @@ skip what it does not want. A token that may post may also call
 `DeleteReminder`, `CreateEvent`, `SetEventResponse`, `UpdateEvent` and
 `CancelEvent`, each under the rules a person's own call meets. `ListEvents` needs a token
 that reads the whole space, as `SearchMessages` does: one bound to a
-channel is refused. A reminder set by a token
-that does not hold `messages.notify_entire_channel` is accepted, and
-`@channel` and `@here` in it are plain words when it is delivered, as
-in a message the token sends; what the token held when it set the
-reminder is what counts
-([messaging.md](messaging.md#reminders)).
+channel is refused. A reminder a bot token sets
+records that token and is checked against it when due: what the token
+carries then (`messages.post`, `messages.post_announcements` in an
+announcement channel, and `messages.notify_entire_channel` for
+`@channel` and `@here` to count) and whether it still reaches the space
+decide, and revoking or replacing the token deletes the reminders it
+set ([messaging.md](messaging.md#reminders)). An event a bot token
+makes or changes records that token in the same way, and its start line
+is posted only if the token could post it then
+([messaging.md](messaging.md#events)). A personal token's reminder
+keeps what that token held when it set it.
 
 ## Deliveries as jobs
 
