@@ -16,7 +16,8 @@ message Bot {
   reserved 5;
   reserved "instance_admin";
   google.protobuf.Timestamp created_at = 6;
-  // Set once deactivated; its credentials are revoked with it.
+  // Set once deactivated, which only DeactivateBot does; its credentials
+  // are revoked with it. A bot left with no credential stays active.
   google.protobuf.Timestamp deactivated_at = 7;
   repeated BotToken tokens = 8;
   // What the bot is and does, shown on its profile card. Set by an
@@ -24,18 +25,20 @@ message Bot {
   string bio = 9;
   // The spaces it is a member of. Set by an instance admin through
   // AddBotToSpace and RemoveBotFromSpace; every credential the bot holds
-  // works only inside them.
+  // works only inside them, and a bot token only in its own one.
   repeated string space_ids = 10;
 }
 
 // BotToken is a bearer credential of kind bot_token, shown once at
-// creation and by fingerprint afterwards.
+// creation and by fingerprint afterwards. It is bound to one space and
+// works there and nowhere else.
 message BotToken {
   string id = 1;
   string bot_user_id = 2;
   string name = 3;
   repeated stoop.access.v1.Permission permissions = 4;
-  // A bot token has no space limit: it works wherever the bot is.
+  // Numbers and names from an earlier design, when a token could span
+  // several spaces.
   reserved 5, 6;
   reserved "limited", "space_ids";
   google.protobuf.Timestamp created_at = 7;
@@ -43,4 +46,7 @@ message BotToken {
   google.protobuf.Timestamp last_used_at = 8;
   // The token's last four characters.
   string hint = 9;
+  // The one space the token works in. It is revoked when the bot leaves
+  // that space; a bot may hold several tokens for one space.
+  string space_id = 10;
 }

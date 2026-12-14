@@ -182,15 +182,14 @@ export const GROUP_LABELS: Record<TokenGroup, string> = {
 };
 
 // A bot's token: the space options in a bot's words, and nothing about
-// itself. A bot that wants its mentions has outgoing webhooks.
+// itself. Never invites: a bot brings nobody into a space. A bot that
+// wants its mentions has outgoing webhooks.
 const BOT_SPACE_KEYS = [
   "read",
   "post",
   "entire-channel",
   "moderate",
   "voice",
-  "invites",
-  "invites-manage",
   "channels",
   "members",
   "space",

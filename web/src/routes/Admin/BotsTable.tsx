@@ -153,6 +153,7 @@ export function BotsTable({
           <BotCredentials
             tokens={b.tokens}
             hooks={hooksOf(b)}
+            spaceName={spaceName}
             onRevoke={(t) => onRevoke(b, t)}
           />
         ),

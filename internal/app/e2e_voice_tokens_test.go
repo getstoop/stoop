@@ -28,7 +28,7 @@ func TestE2EVoiceIsForBotsNotPersonalTokens(t *testing.T) {
 
 	bot := h.bot(casey, "scribe")
 	h.addBot(casey, bot, stoop)
-	h.rpc(h.botToken(casey, bot, "voice.join"), "stoop.voice.v1.VoiceService/JoinVoiceChannel", join).expect(t, "ok")
+	h.rpc(h.botToken(casey, bot, stoop, "voice.join"), "stoop.voice.v1.VoiceService/JoinVoiceChannel", join).expect(t, "ok")
 
 	h.rpc(casey, "stoop.auth.v1.AuthService/CreatePersonalToken", map[string]any{
 		"name": "x", "permissions": perms([]string{"voice.join"}), "expiresInDays": 30,

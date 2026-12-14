@@ -32,7 +32,8 @@ type Bot struct {
 	DisplayName  string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	AvatarFileId string                 `protobuf:"bytes,4,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
 	CreatedAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// Set once deactivated; its credentials are revoked with it.
+	// Set once deactivated, which only DeactivateBot does; its credentials
+	// are revoked with it. A bot left with no credential stays active.
 	DeactivatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=deactivated_at,json=deactivatedAt,proto3" json:"deactivated_at,omitempty"`
 	Tokens        []*BotToken            `protobuf:"bytes,8,rep,name=tokens,proto3" json:"tokens,omitempty"`
 	// What the bot is and does, shown on its profile card. Set by an
@@ -40,7 +41,7 @@ type Bot struct {
 	Bio string `protobuf:"bytes,9,opt,name=bio,proto3" json:"bio,omitempty"`
 	// The spaces it is a member of. Set by an instance admin through
 	// AddBotToSpace and RemoveBotFromSpace; every credential the bot holds
-	// works only inside them.
+	// works only inside them, and a bot token only in its own one.
 	SpaceIds      []string `protobuf:"bytes,10,rep,name=space_ids,json=spaceIds,proto3" json:"space_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -140,7 +141,8 @@ func (x *Bot) GetSpaceIds() []string {
 }
 
 // BotToken is a bearer credential of kind bot_token, shown once at
-// creation and by fingerprint afterwards.
+// creation and by fingerprint afterwards. It is bound to one space and
+// works there and nowhere else.
 type BotToken struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -151,7 +153,10 @@ type BotToken struct {
 	// Unset when never used. Recorded at most once a minute.
 	LastUsedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
 	// The token's last four characters.
-	Hint          string `protobuf:"bytes,9,opt,name=hint,proto3" json:"hint,omitempty"`
+	Hint string `protobuf:"bytes,9,opt,name=hint,proto3" json:"hint,omitempty"`
+	// The one space the token works in. It is revoked when the bot leaves
+	// that space; a bot may hold several tokens for one space.
+	SpaceId       string `protobuf:"bytes,10,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -235,6 +240,13 @@ func (x *BotToken) GetHint() string {
 	return ""
 }
 
+func (x *BotToken) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
 var File_stoop_integrations_v1_bot_proto protoreflect.FileDescriptor
 
 const file_stoop_integrations_v1_bot_proto_rawDesc = "" +
@@ -251,7 +263,7 @@ const file_stoop_integrations_v1_bot_proto_rawDesc = "" +
 	"\x06tokens\x18\b \x03(\v2\x1f.stoop.integrations.v1.BotTokenR\x06tokens\x12\x10\n" +
 	"\x03bio\x18\t \x01(\tR\x03bio\x12\x1b\n" +
 	"\tspace_ids\x18\n" +
-	" \x03(\tR\bspaceIdsJ\x04\b\x05\x10\x06R\x0einstance_admin\"\xba\x02\n" +
+	" \x03(\tR\bspaceIdsJ\x04\b\x05\x10\x06R\x0einstance_admin\"\xd5\x02\n" +
 	"\bBotToken\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
 	"\vbot_user_id\x18\x02 \x01(\tR\tbotUserId\x12\x12\n" +
@@ -261,7 +273,9 @@ const file_stoop_integrations_v1_bot_proto_rawDesc = "" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12<\n" +
 	"\flast_used_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"lastUsedAt\x12\x12\n" +
-	"\x04hint\x18\t \x01(\tR\x04hintJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\alimitedR\tspace_idsB\xdf\x01\n" +
+	"\x04hint\x18\t \x01(\tR\x04hint\x12\x19\n" +
+	"\bspace_id\x18\n" +
+	" \x01(\tR\aspaceIdJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\alimitedR\tspace_idsB\xdf\x01\n" +
 	"\x19com.stoop.integrations.v1B\bBotProtoP\x01ZBgithub.com/getstoop/stoop/gen/stoop/integrations/v1;integrationsv1\xa2\x02\x03SIX\xaa\x02\x15Stoop.Integrations.V1\xca\x02\x15Stoop\\Integrations\\V1\xe2\x02!Stoop\\Integrations\\V1\\GPBMetadata\xea\x02\x17Stoop::Integrations::V1b\x06proto3"
 
 var (

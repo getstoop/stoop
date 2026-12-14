@@ -8,9 +8,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	accessv1 "github.com/getstoop/stoop/gen/stoop/access/v1"
@@ -111,7 +113,8 @@ func (f *fakeBots) DeactivateBot(ctx context.Context, id string) error {
 	return nil
 }
 
-// MintCredential applies auth's grant rules: at least one, each grantable.
+// MintCredential applies auth's grant rules: at least one, each grantable
+// to the kind.
 func (f *fakeBots) MintCredential(ctx context.Context, req MintRequest) (Credential, string, error) {
 	if f.failMint != nil {
 		return Credential{}, "", f.failMint
@@ -120,7 +123,7 @@ func (f *fakeBots) MintCredential(ctx context.Context, req MintRequest) (Credent
 		return Credential{}, "", connect.NewError(connect.CodeInvalidArgument, errors.New("choose at least one permission"))
 	}
 	for _, action := range req.Grants {
-		if !action.Grantable() {
+		if !action.GrantableTo(req.Kind) || !action.OnSpace() {
 			return Credential{}, "", connect.NewError(connect.CodeInvalidArgument, errors.New("not grantable"))
 		}
 	}
@@ -132,16 +135,18 @@ func (f *fakeBots) MintCredential(ctx context.Context, req MintRequest) (Credent
 		id, req.HolderID, string(req.Kind), []byte(id), req.Name); err != nil {
 		return Credential{}, "", err
 	}
-	bounded := req.ChannelID != ""
-	credential := Credential{ID: id, HolderID: req.HolderID, Kind: req.Kind, Name: req.Name, Grants: req.Grants, Bounded: bounded, Hint: id[len(id)-4:]}
+	credential := Credential{ID: id, HolderID: req.HolderID, Kind: req.Kind, Name: req.Name, Grants: req.Grants, Bounded: true, Hint: id[len(id)-4:]}
 	if req.ChannelID != "" {
 		credential.ChannelIDs = []string{req.ChannelID}
+	}
+	if req.SpaceID != "" {
+		credential.SpaceIDs = []string{req.SpaceID}
 	}
 	f.creds[id] = credential
 	secret := "stp_" + string(req.Kind) + "_" + id
 	f.tokens[secret] = authctx.Identity{
 		UserID: req.HolderID, Role: authctx.RoleMember, Kind: authctx.KindBot,
-		Credential: authctx.Credential{ID: id, Kind: req.Kind, Grants: req.Grants, Bounded: bounded, Channels: credential.ChannelIDs},
+		Credential: authctx.Credential{ID: id, Kind: req.Kind, Grants: req.Grants, Bounded: true, Spaces: credential.SpaceIDs, Channels: credential.ChannelIDs},
 	}
 	return credential, secret, nil
 }
@@ -168,6 +173,19 @@ func (f *fakeBots) RevokeCredential(ctx context.Context, id string) error {
 	return err
 }
 
+// DeleteDeadTokens deletes the bot's tokens left with no space, as auth's
+// does once a membership's end has taken their bound.
+func (f *fakeBots) DeleteDeadTokens(ctx context.Context, botID string) error {
+	for id, credential := range f.creds {
+		if credential.Kind == authctx.CredentialBotToken && credential.HolderID == botID && len(credential.SpaceIDs) == 0 {
+			if err := f.RevokeCredential(ctx, id); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (f *fakeBots) Credentials(_ context.Context, holderIDs, ids []string) ([]Credential, error) {
 	if f.failCredentials != nil {
 		return nil, f.failCredentials
@@ -183,16 +201,6 @@ func (f *fakeBots) Credentials(_ context.Context, holderIDs, ids []string) ([]Cr
 		out = append(out, credential)
 	}
 	return out, nil
-}
-
-func (f *fakeBots) CountCredentials(_ context.Context, holderID string) (int64, error) {
-	var count int64
-	for _, credential := range f.creds {
-		if credential.HolderID == holderID {
-			count++
-		}
-	}
-	return count, nil
 }
 
 func (f *fakeBots) VerifyHookToken(_ context.Context, token string) (authctx.Identity, error) {
@@ -219,6 +227,9 @@ type fakeSpaces struct {
 	// the bot into a private channel. leftChannel records each undo.
 	joinsChannel bool
 	leftChannel  []string
+	// held, when set, is what HeldSpaceActions answers; unset, every
+	// space action, as for a server admin.
+	held []authctx.Action
 }
 
 func (f *fakeSpaces) ChannelSpace(_ context.Context, channelID string) (string, error) {
@@ -266,6 +277,26 @@ func (f *fakeSpaces) ListSpaceIDs(ctx context.Context, userID string) ([]string,
 
 func (f *fakeSpaces) Member(_ context.Context, spaceID, userID string) (*chatv1.Member, error) {
 	return &chatv1.Member{UserId: userID, Username: "member-" + userID[:4], Role: chatv1.SpaceRole_SPACE_ROLE_MEMBER}, nil
+}
+func (f *fakeSpaces) HeldSpaceActions(context.Context, string) ([]authctx.Action, error) {
+	if f.held != nil {
+		return f.held, nil
+	}
+	var all []authctx.Action
+	for _, action := range authctx.AllActions() {
+		if action.OnSpace() {
+			all = append(all, action)
+		}
+	}
+	return all, nil
+}
+func (f *fakeSpaces) MemberSince(ctx context.Context, userID, spaceID string) (time.Time, bool, error) {
+	var joined time.Time
+	err := f.pool.QueryRow(ctx, `SELECT joined_at FROM space_members WHERE space_id = $1 AND user_id = $2`, spaceID, userID).Scan(&joined)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	return joined, err == nil, err
 }
 func (f *fakeSpaces) IsSpaceMember(ctx context.Context, userID, spaceID string) (bool, error) {
 	var ok bool
@@ -435,8 +466,8 @@ func TestIncomingHookPosts(t *testing.T) {
 	if status, _ := f.post(t, path(rotated.Msg.Url), "text/plain", "gone"); status != http.StatusNotFound {
 		t.Errorf("deleted hook: %d", status)
 	}
-	if f.bots.bots[made.Webhook.BotUserId].DeactivatedAt == nil {
-		t.Error("a bot with no credentials left should be deactivated")
+	if f.bots.bots[made.Webhook.BotUserId].DeactivatedAt != nil {
+		t.Error("deleting a bot's last hook deactivated it")
 	}
 }
 
@@ -542,15 +573,15 @@ func TestOrphanedHookCredentialsAreSwept(t *testing.T) {
 	if status, _ := f.post(t, path(first.Url), "text/plain", "still here"); status != http.StatusOK {
 		t.Errorf("the surviving hook answered %d", status)
 	}
-	// A space delete orphans a bot's only hook: the bot retires.
+	// A space delete orphans a bot's only hook: the bot stays, idle.
 	if _, err := f.bots.pool.Exec(context.Background(), `DELETE FROM incoming_webhooks WHERE id = $1`, third.Webhook.Id); err != nil {
 		t.Fatal(err)
 	}
 	if swept, err := f.svc.SweepOrphanHooks(context.Background()); err != nil || swept != 1 {
 		t.Fatalf("second sweep = %d, %v", swept, err)
 	}
-	if f.bots.bots[third.Webhook.BotUserId].DeactivatedAt == nil {
-		t.Error("a bot whose only hook was orphaned should retire")
+	if f.bots.bots[third.Webhook.BotUserId].DeactivatedAt != nil {
+		t.Error("a bot whose only hook was orphaned was deactivated")
 	}
 }
 
@@ -575,34 +606,58 @@ func TestBotTokens(t *testing.T) {
 	made := f.create(t, "Mirror", false)
 	bot := made.Webhook.BotUserId
 	read := []accessv1.Permission{accessv1.Permission_PERMISSION_SPACE_READ, accessv1.Permission_PERMISSION_MESSAGES_READ}
+	mint := func(ctx context.Context, name, spaceID string, perms ...accessv1.Permission) (*connect.Response[integrationsv1.CreateBotTokenResponse], error) {
+		return f.svc.CreateBotToken(ctx, connect.NewRequest(&integrationsv1.CreateBotTokenRequest{BotUserId: bot, Name: name, SpaceId: spaceID, Permissions: perms}))
+	}
 
-	_, err := f.svc.CreateBotToken(f.member, connect.NewRequest(&integrationsv1.CreateBotTokenRequest{BotUserId: bot, Name: "x", Permissions: read}))
+	_, err := mint(f.member, "x", f.space, read...)
 	apierrtest.ExpectCode(t, err, connect.CodePermissionDenied, "a member minted a bot token")
-	_, err = f.svc.CreateBotToken(f.admin, connect.NewRequest(&integrationsv1.CreateBotTokenRequest{BotUserId: authctx.UserID(f.member), Name: "x", Permissions: read}))
+	_, err = f.svc.CreateBotToken(f.admin, connect.NewRequest(&integrationsv1.CreateBotTokenRequest{BotUserId: authctx.UserID(f.member), Name: "x", SpaceId: f.space, Permissions: read}))
 	apierrtest.ExpectCode(t, err, connect.CodeNotFound, "a token for a person")
-	_, err = f.svc.CreateBotToken(f.admin, connect.NewRequest(&integrationsv1.CreateBotTokenRequest{BotUserId: bot, Name: "x", Permissions: []accessv1.Permission{accessv1.Permission_PERMISSION_ACCOUNT_SECURITY}}))
-	apierrtest.ExpectCode(t, err, connect.CodeInvalidArgument, "account.security granted")
-	res, err := f.svc.CreateBotToken(f.admin, connect.NewRequest(&integrationsv1.CreateBotTokenRequest{
-		BotUserId: bot, Name: "mirror reader", Permissions: read,
-	}))
+	_, err = mint(f.admin, "x", "", read...)
+	apierrtest.ExpectCode(t, err, connect.CodeInvalidArgument, "a token with no space")
+	elsewhere := uuid.NewString()
+	if _, err := f.pool.Exec(context.Background(), `INSERT INTO spaces (id, name, owner_id) VALUES ($1, 'Yard', $2)`, elsewhere, authctx.UserID(f.admin)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = mint(f.admin, "x", elsewhere, read...)
+	apierrtest.ExpectCode(t, err, connect.CodeFailedPrecondition, "a token for a space the bot is not in")
+
+	// Only space actions, never the owner's, each refused by name.
+	for _, perm := range []accessv1.Permission{
+		accessv1.Permission_PERMISSION_ACCOUNT_SECURITY, accessv1.Permission_PERMISSION_ACTIVITY_READ,
+		accessv1.Permission_PERMISSION_INSTANCE_READ, accessv1.Permission_PERMISSION_SPACE_DELETE,
+	} {
+		_, err = mint(f.admin, "x", f.space, accessv1.Permission_PERMISSION_MESSAGES_READ, perm)
+		apierrtest.ExpectCode(t, err, connect.CodeInvalidArgument, perm.String())
+	}
+	// Nothing past the caller's own permissions in the space.
+	f.spaces.held = []authctx.Action{authctx.SpaceRead, authctx.MessagesRead}
+	_, err = mint(f.admin, "x", f.space, accessv1.Permission_PERMISSION_MESSAGES_READ, accessv1.Permission_PERMISSION_MEMBERS_MANAGE)
+	apierrtest.ExpectCode(t, err, connect.CodePermissionDenied, "a permission the caller lacks")
+	if err == nil || !strings.Contains(err.Error(), authctx.MembersManage.Describe()) {
+		t.Errorf("the refusal does not name the permission: %v", err)
+	}
+
+	res, err := mint(f.admin, "mirror reader", f.space, read...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A token has no limit of its own: it works wherever the bot is.
+	f.spaces.held = nil
 	tok := res.Msg.Token
-	if !strings.HasPrefix(res.Msg.Secret, "stp_bot_token_") || tok.BotUserId != bot || len(tok.Permissions) != 2 || tok.Hint == "" {
+	if !strings.HasPrefix(res.Msg.Secret, "stp_bot_token_") || tok.BotUserId != bot || len(tok.Permissions) != 2 || tok.Hint == "" || tok.SpaceId != f.space {
 		t.Errorf("token = %+v secret %q", tok, res.Msg.Secret)
 	}
 	bots, err := f.svc.ListBots(f.admin, connect.NewRequest(&integrationsv1.ListBotsRequest{}))
-	if err != nil || len(bots.Msg.Bots) != 1 || len(bots.Msg.Bots[0].Tokens) != 1 || bots.Msg.Bots[0].Tokens[0].Id != tok.Id {
+	if err != nil || len(bots.Msg.Bots) != 1 || len(bots.Msg.Bots[0].Tokens) != 1 || bots.Msg.Bots[0].Tokens[0].Id != tok.Id || bots.Msg.Bots[0].Tokens[0].SpaceId != f.space {
 		t.Errorf("ListBots tokens: %v %+v", err, bots.Msg.Bots)
 	}
 	if strings.Contains(bots.Msg.String(), res.Msg.Secret) {
 		t.Error("a listing carried the secret")
 	}
 
-	// Revoking: the hook credential is not a token; the token goes; the
-	// bot stays while its hook remains, and retires once that goes too.
+	// Revoking: the hook credential is not a token; the token goes. The
+	// bot stays active whatever it has left, nothing included.
 	_, err = f.svc.RevokeBotToken(f.admin, connect.NewRequest(&integrationsv1.RevokeBotTokenRequest{TokenId: made.Webhook.Id}))
 	apierrtest.ExpectCode(t, err, connect.CodeNotFound, "revoking a hook id as a token")
 	_, err = f.svc.RevokeBotToken(f.member, connect.NewRequest(&integrationsv1.RevokeBotTokenRequest{TokenId: tok.Id}))
@@ -612,27 +667,79 @@ func TestBotTokens(t *testing.T) {
 	}
 	_, err = f.svc.RevokeBotToken(f.admin, connect.NewRequest(&integrationsv1.RevokeBotTokenRequest{TokenId: tok.Id}))
 	apierrtest.ExpectCode(t, err, connect.CodeNotFound, "revoking twice")
-	if f.bots.bots[bot].DeactivatedAt != nil {
-		t.Error("bot retired while its hook remained")
-	}
-	res, err = f.svc.CreateBotToken(f.admin, connect.NewRequest(&integrationsv1.CreateBotTokenRequest{BotUserId: bot, Name: "again", Permissions: read}))
+	res, err = mint(f.admin, "again", f.space, read...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.svc.DeleteWebhook(f.admin, connect.NewRequest(&integrationsv1.DeleteWebhookRequest{Id: made.Webhook.Id})); err != nil {
 		t.Fatal(err)
 	}
-	if f.bots.bots[bot].DeactivatedAt != nil {
-		t.Error("bot retired while its token remained")
-	}
 	if _, err := f.svc.RevokeBotToken(f.admin, connect.NewRequest(&integrationsv1.RevokeBotTokenRequest{TokenId: res.Msg.Token.Id})); err != nil {
 		t.Fatal(err)
 	}
-	if f.bots.bots[bot].DeactivatedAt == nil {
-		t.Error("a bot with nothing left should retire")
+	if f.bots.bots[bot].DeactivatedAt != nil {
+		t.Error("a bot with no credential left was deactivated")
 	}
-	_, err = f.svc.CreateBotToken(f.admin, connect.NewRequest(&integrationsv1.CreateBotTokenRequest{BotUserId: bot, Name: "x", Permissions: read}))
+	if _, err := f.svc.DeactivateBot(f.admin, connect.NewRequest(&integrationsv1.DeactivateBotRequest{Id: bot})); err != nil {
+		t.Fatal(err)
+	}
+	_, err = mint(f.admin, "x", f.space, read...)
 	apierrtest.ExpectCode(t, err, connect.CodeFailedPrecondition, "a token for a deactivated bot")
+}
+
+// A token whose membership ended (its bot left, or the space went) is
+// left with no bound, and is swept; one in place is kept.
+func TestOrphanBotTokensAreSwept(t *testing.T) {
+	fixture := setup(t)
+	made := fixture.create(t, "Mirror", false)
+	bot := made.Webhook.BotUserId
+	other := uuid.NewString()
+	if _, err := fixture.pool.Exec(context.Background(), `INSERT INTO spaces (id, name, owner_id) VALUES ($1, 'Yard', $2)`, other, authctx.UserID(fixture.admin)); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.spaces.AddBotMember(context.Background(), other, bot); err != nil {
+		t.Fatal(err)
+	}
+	mint := func(spaceID string) string {
+		res, err := fixture.svc.CreateBotToken(fixture.admin, connect.NewRequest(&integrationsv1.CreateBotTokenRequest{
+			BotUserId: bot, Name: "reader", SpaceId: spaceID, Permissions: []accessv1.Permission{accessv1.Permission_PERMISSION_MESSAGES_READ},
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Token.Id
+	}
+	kept, left := mint(fixture.space), mint(other)
+	if swept, err := fixture.svc.SweepOrphanBotTokens(context.Background()); err != nil || swept != 0 {
+		t.Fatalf("sweep on a clean table: %d, %v", swept, err)
+	}
+	// The bot leaves the other space: the database's cascade takes the
+	// token's bound, which the fake does by hand, and no clean-up ran.
+	if err := fixture.spaces.RemoveBotMember(context.Background(), other, bot); err != nil {
+		t.Fatal(err)
+	}
+	gone := fixture.bots.creds[left]
+	gone.SpaceIDs = nil
+	fixture.bots.creds[left] = gone
+	if swept, err := fixture.svc.SweepOrphanBotTokens(context.Background()); err != nil || swept != 1 {
+		t.Fatalf("sweep = %d, %v", swept, err)
+	}
+	if _, ok := fixture.bots.creds[left]; ok {
+		t.Error("the token for the space the bot left survived the sweep")
+	}
+	if _, ok := fixture.bots.creds[kept]; !ok {
+		t.Error("the sweep took a token in place")
+	}
+	// No bound left at all, as a deleted space leaves one.
+	cred := fixture.bots.creds[kept]
+	cred.SpaceIDs = nil
+	fixture.bots.creds[kept] = cred
+	if swept, err := fixture.svc.SweepOrphanBotTokens(context.Background()); err != nil || swept != 1 {
+		t.Fatalf("sweep of a token with no bound = %d, %v", swept, err)
+	}
+	if fixture.bots.bots[bot].DeactivatedAt != nil {
+		t.Error("the sweep deactivated the bot")
+	}
 }
 
 func TestCreateBotWithBio(t *testing.T) {

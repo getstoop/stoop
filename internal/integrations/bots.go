@@ -3,12 +3,15 @@ package integrations
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	integrationsv1 "github.com/getstoop/stoop/gen/stoop/integrations/v1"
 	"github.com/getstoop/stoop/internal/accesswire"
+	"github.com/getstoop/stoop/internal/apierr"
 	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/rowid"
 )
@@ -79,11 +82,20 @@ func (s *Service) botWithTokens(ctx context.Context, bot Bot) (*integrationsv1.B
 	return s.protoBot(ctx, bot, creds)
 }
 
-// AddBotToSpace makes the bot a member of a space. This is the one path
-// that widens where a bot's credentials work; bans hold.
+// AddBotToSpace makes the bot a member of a space; bans hold. A bot
+// enters a space with no live token for it by construction: each token
+// is bound to the membership it was minted under and ended with it. The
+// dead ones left by an earlier membership are deleted first as clean-up;
+// that never touches a token of a membership the bot holds.
 func (s *Service) AddBotToSpace(ctx context.Context, req *connect.Request[integrationsv1.AddBotToSpaceRequest]) (*connect.Response[integrationsv1.AddBotToSpaceResponse], error) {
 	bot, err := s.liveBot(ctx, req.Msg.BotUserId)
 	if err != nil {
+		return nil, err
+	}
+	if err := rowid.Require(req.Msg.SpaceId, "space"); err != nil {
+		return nil, err
+	}
+	if err := s.bots.DeleteDeadTokens(ctx, bot.ID); err != nil {
 		return nil, err
 	}
 	if err := s.spaces.AddBotMember(ctx, req.Msg.SpaceId, bot.ID); err != nil {
@@ -96,8 +108,11 @@ func (s *Service) AddBotToSpace(ctx context.Context, req *connect.Request[integr
 	return connect.NewResponse(&integrationsv1.AddBotToSpaceResponse{Bot: out}), nil
 }
 
-// RemoveBotFromSpace takes the bot out of a space as a kick would; its
-// hooks there keep their configuration and stop posting.
+// RemoveBotFromSpace takes the bot out of a space as a kick would. Its
+// tokens for the space are bound to the membership and stop with it, in
+// the same transaction; chat then deletes them, best-effort (adding the
+// bot back and the sweep delete any left). Its hooks there keep their
+// configuration and stop posting.
 func (s *Service) RemoveBotFromSpace(ctx context.Context, req *connect.Request[integrationsv1.RemoveBotFromSpaceRequest]) (*connect.Response[integrationsv1.RemoveBotFromSpaceResponse], error) {
 	bot, err := s.liveBot(ctx, req.Msg.BotUserId)
 	if err != nil {
@@ -160,20 +175,42 @@ func (s *Service) DeactivateBot(ctx context.Context, req *connect.Request[integr
 	return connect.NewResponse(&integrationsv1.DeactivateBotResponse{}), nil
 }
 
-// CreateBotToken mints a bearer token for an existing bot. The secret is
-// in the response and nowhere else.
+// CreateBotToken mints a bearer token for an existing bot, bound to one
+// space it is in. The secret is in the response and nowhere else.
 func (s *Service) CreateBotToken(ctx context.Context, req *connect.Request[integrationsv1.CreateBotTokenRequest]) (*connect.Response[integrationsv1.CreateBotTokenResponse], error) {
 	bot, err := s.liveBot(ctx, req.Msg.BotUserId)
 	if err != nil {
 		return nil, err
 	}
+	spaceID := req.Msg.SpaceId
+	if spaceID == "" {
+		return nil, apierr.Field(connect.CodeInvalidArgument, "space_id", errors.New("choose a space"))
+	}
+	if err := rowid.Require(spaceID, "space"); err != nil {
+		return nil, err
+	}
+	// The membership the token is minted under: auth binds the token to
+	// it, so a removal (even one followed by the bot being added back)
+	// between here and the insert fails the mint instead of leaving a
+	// token behind.
+	joined, member, err := s.spaces.MemberSince(ctx, bot.ID, spaceID)
+	if err != nil {
+		return nil, err
+	}
+	if !member {
+		return nil, connect.NewError(connect.CodeFailedPrecondition,
+			errors.New("the bot isn't a member of that space; add it to the space first"))
+	}
 	grants, ok := accesswire.FromProto(req.Msg.Permissions)
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unknown permission"))
 	}
+	if err := s.requireTokenGrants(ctx, spaceID, grants); err != nil {
+		return nil, err
+	}
 	cred, secret, err := s.bots.MintCredential(ctx, MintRequest{
 		HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: req.Msg.Name, Grants: grants,
-		CreatedBy: authctx.UserID(ctx),
+		SpaceID: spaceID, MemberSince: joined, CreatedBy: authctx.UserID(ctx),
 	})
 	if err != nil {
 		return nil, err
@@ -181,7 +218,31 @@ func (s *Service) CreateBotToken(ctx context.Context, req *connect.Request[integ
 	return connect.NewResponse(&integrationsv1.CreateBotTokenResponse{Token: toProtoBotToken(cred), Secret: secret}), nil
 }
 
-// RevokeBotToken revokes a bot token and retires a bot left with nothing.
+// requireTokenGrants refuses, by name, a permission a bot token may not
+// carry, and one the caller does not hold in the space: nobody gives a
+// bot more than they have themselves.
+func (s *Service) requireTokenGrants(ctx context.Context, spaceID string, grants []authctx.Action) error {
+	for _, action := range grants {
+		if !action.GrantableTo(authctx.CredentialBotToken) {
+			return connect.NewError(connect.CodeInvalidArgument,
+				fmt.Errorf("a bot token can't be allowed to %s", action.Describe()))
+		}
+	}
+	held, err := s.spaces.HeldSpaceActions(ctx, spaceID)
+	if err != nil {
+		return err
+	}
+	for _, action := range grants {
+		if !slices.Contains(held, action) {
+			return connect.NewError(connect.CodePermissionDenied,
+				fmt.Errorf("you can't give a bot permission to %s: you don't have it in this space", action.Describe()))
+		}
+	}
+	return nil
+}
+
+// RevokeBotToken revokes a bot token. A bot left with no credential stays
+// active; only DeactivateBot deactivates it.
 func (s *Service) RevokeBotToken(ctx context.Context, req *connect.Request[integrationsv1.RevokeBotTokenRequest]) (*connect.Response[integrationsv1.RevokeBotTokenResponse], error) {
 	if err := s.requireManageWired(ctx); err != nil {
 		return nil, err
@@ -198,9 +259,6 @@ func (s *Service) RevokeBotToken(ctx context.Context, req *connect.Request[integ
 		return nil, notFound
 	}
 	if err := s.bots.RevokeCredential(ctx, creds[0].ID); err != nil {
-		return nil, err
-	}
-	if err := s.retireIfIdle(ctx, creds[0].HolderID); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&integrationsv1.RevokeBotTokenResponse{}), nil

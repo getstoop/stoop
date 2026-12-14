@@ -33,8 +33,15 @@ func mintToken(t *testing.T, pool *pgxpool.Pool, holderID string, grants []strin
 		credID, holderID, hash[:], grants, bounded); err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range spaces {
-		if _, err := pool.Exec(ctx, `INSERT INTO credential_bounds (credential_id, space_id) VALUES ($1, $2)`, credID, s); err != nil {
+	// A space bound names its holder's membership of the space, which
+	// the database requires to exist.
+	for _, spaceID := range spaces {
+		if _, err := pool.Exec(ctx, `INSERT INTO space_members (space_id, user_id, role, user_kind)
+			VALUES ($1, $2, 'member', 'person') ON CONFLICT DO NOTHING`, spaceID, holderID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO credential_bounds (credential_id, space_id, member_id, member_since)
+			SELECT $1, space_id, user_id, joined_at FROM space_members WHERE space_id = $2 AND user_id = $3`, credID, spaceID, holderID); err != nil {
 			t.Fatal(err)
 		}
 	}

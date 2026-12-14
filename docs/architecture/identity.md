@@ -122,7 +122,10 @@ at the cost of the surface people actually use to find someone. Instead the
 card reads one person through `AuthService.GetUserProfile` — which is also
 why it works identically in a DM and in a space, and why nothing here is
 realtime: the card fetches fresh on open, as it already did to render a
-renamed author on an old message.
+renamed author on an old message. A bot reads only its own profile and
+those of the members of its token's space; anyone else answers exactly
+as an unknown account does, so a bot can't find out who else is on the
+server. The profile names no space, so there is nothing more to trim.
 
 Putting a 300-character mutable string on `MessageAuthor` would
 denormalise it onto every message of every history page. Anything that
@@ -537,8 +540,8 @@ in, and expires after 30, 90 or 365 days, or never.
 - **It can't join voice.** Who is in a call is reported over `/ws`, which
   a token can't open; a voice client belongs on a bot token.
 - **There is no space limit.** "This token can do what you can, wherever
-  you are" is the whole story. Only a hook is bounded, to its one
-  channel.
+  you are" is the whole story. Only a bot's credentials are bounded: a
+  hook to its one channel, a bot token to its one space.
 - **Some grants need company.** Reading activity is refused without
   reading messages and direct messages beside it, since every activity
   item is a preview of a message from one or the other.
@@ -570,15 +573,40 @@ admin mints for it ([integrations.md](integrations.md#bots)):
   URL, is granted `messages.post` and optionally
   `messages.notify_entire_channel`, and is bounded to one channel. It is
   refused as a bearer token everywhere.
-- **A bot token** (`stp_bot_`, kind `bot_token`) is a bearer token with
-  any grantable actions, like a personal token without an expiry. It has
-  no space limit of its own: it works wherever the bot is a member, so
-  adding the bot to a space extends it and removing the bot shrinks it.
-  It is refused in the hook path and on `/ws`.
+- **A bot token** (`stp_bot_`, kind `bot_token`) is a bearer token
+  bound to one space, with one row in `credential_bounds` naming it, and
+  works there and nowhere else, like a personal token without an expiry.
+  It is minted for a space the bot is a member of, and carries only
+  actions on a space (`authctx.Action.GrantableTo`): never one on the
+  server or on an account, never transferring or deleting the space, and
+  never invites (`invites.create`, `invites.manage`): a bot brings nobody
+  into a space. A hook's credential is held to the same rule.
+  Each one is checked against what the admin minting it holds in that
+  space, and one they lack is refused by name; changing a credential's
+  grant later follows the same rule for its kind. A bot may hold several
+  for one space. Adding the bot to another space extends none of them.
+  The token's bound names the membership it was minted under (the bot
+  and when it joined), as a foreign key onto that `space_members` row,
+  `MATCH FULL` so a space bound can't be stored without one, and the
+  verifier counts a space bound only when it names the holder's own
+  membership.
+  When the bot leaves a space (removed from Integrations, kicked or
+  banned), the row goes and takes the bound with it in the same
+  transaction, so the token authenticates nothing from that moment; a
+  mint checked against a membership that has since ended fails its
+  insert, even if the bot has been added back. The dead credentials are
+  then deleted: right after the removal commits, when the bot is added
+  to a space, and by the hook sweep. Each of those deletes only tokens
+  left with no bound, never one bound to a membership the bot holds,
+  however late it runs. A bot token not bound to
+  exactly one space (a removed bot's, a deleted space's, or one an older
+  binary made) authenticates nothing. Revoking a token puts the bot out
+  of voice in its space. It is refused in the hook path and on `/ws`.
 
 Both are stored as SHA-256 with a four-character hint, shown once, and
 verified by the same code as a session. Deactivating the bot revokes
-everything; revoking the last credential deactivates the bot. A bot is
+everything, and only `DeactivateBot` deactivates it: a bot left with no
+credential stays active and idle until it is given another. A bot is
 never an instance admin: `users_bot_never_admin` refuses the row, and the
 promote paths refuse before it. Break-glass sign-in and the last-admin
 guard therefore only ever see people.

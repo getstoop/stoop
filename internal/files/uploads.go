@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"time"
 
@@ -124,7 +125,46 @@ func (s *Service) callersUpload(writer http.ResponseWriter, request *http.Reques
 		writeError(writer, http.StatusNotFound, "upload not found")
 		return dbgen.File{}, false
 	}
+	if !s.mayContinueUpload(request.Context(), writer, identity, file) {
+		return dbgen.File{}, false
+	}
 	return file, true
+}
+
+// mayContinueUpload asks again, at every part, status and cancel, what
+// starting the upload asked: the caller is still in its place, and the
+// credential's grant and bounds reach it. A private channel's upload
+// names its channel and takes the whole check; a public one names only
+// its space, so the grant and bounds are for the space and membership
+// is the space's; a direct message's names neither, so only the grant.
+func (s *Service) mayContinueUpload(ctx context.Context, writer http.ResponseWriter, identity authctx.Identity, file dbgen.File) bool {
+	ctx = authctx.WithIdentity(ctx, identity)
+	if file.PrivateChannelID != nil {
+		_, _, ok := s.channelToPostIn(ctx, writer, identity, *file.PrivateChannelID)
+		return ok
+	}
+	if file.SpaceID == nil {
+		if !authctx.Covers(ctx, authctx.DMsPost) {
+			writeError(writer, http.StatusForbidden, authctx.Refusal(ctx, authctx.DMsPost).Error())
+			return false
+		}
+		return true
+	}
+	if !authctx.CoversSpace(ctx, authctx.MessagesPost, *file.SpaceID) {
+		writeError(writer, http.StatusForbidden, authctx.Refusal(ctx, authctx.MessagesPost).Error())
+		return false
+	}
+	spaces, err := s.spaces.ListSpaceIDs(ctx, identity.UserID)
+	if err != nil {
+		s.log.Error("check upload membership", "file_id", file.ID, "err", err)
+		writeError(writer, http.StatusInternalServerError, "internal error")
+		return false
+	}
+	if !slices.Contains(spaces, *file.SpaceID) {
+		writeError(writer, http.StatusForbidden, "not a member of this space")
+		return false
+	}
+	return true
 }
 
 // uploadReceived is how much of the upload the blob holds, and when it

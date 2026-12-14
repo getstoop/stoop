@@ -14,10 +14,12 @@ import type { IncomingWebhook } from "../../gen/stoop/integrations/v1/webhook_pb
 export function BotCredentials({
   tokens,
   hooks,
+  spaceName,
   onRevoke,
 }: {
   tokens: BotToken[];
   hooks: IncomingWebhook[];
+  spaceName: (id: string) => string | undefined;
   onRevoke: (token: BotToken) => void;
 }) {
   return (
@@ -46,6 +48,7 @@ export function BotCredentials({
             <td className="dt-primary">{t.name}</td>
             <td>Token</td>
             <td>
+              {spaceName(t.spaceId) ?? "a space"} ·{" "}
               {describePermissions(t.permissions, BOT_TOKEN_OPTIONS).join(", ")}
             </td>
             <td>…{t.hint}</td>

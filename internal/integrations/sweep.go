@@ -2,7 +2,6 @@ package integrations
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -13,9 +12,11 @@ import (
 )
 
 // A deleted channel or space cascades its hook rows but not their
-// credentials, which live in auth's table. The sweep revokes those and
-// retires bots left with nothing, and turns off the hooks of bots kicked
-// or banned out of their space.
+// credentials, which live in auth's table, and the end of a bot's
+// membership (a removal, or the space being deleted) cascades a bot
+// token's bound but not the token. The sweeps delete those, and turn off
+// the hooks of bots kicked or banned out of their space. A bot left with
+// no credential stays active.
 
 // SweepOrphanHooks revokes hook credentials no hook row points at and
 // reports how many it revoked.
@@ -37,26 +38,46 @@ func (s *Service) SweepOrphanHooks(ctx context.Context) (int, error) {
 			live[*hook.CredentialID] = true
 		}
 	}
-	orphans := map[string][]string{}
+	revoked := 0
 	for _, cred := range creds {
-		if cred.Kind == authctx.CredentialIncomingHook && !live[cred.ID] {
-			orphans[cred.HolderID] = append(orphans[cred.HolderID], cred.ID)
+		if cred.Kind != authctx.CredentialIncomingHook || live[cred.ID] {
+			continue
 		}
+		if err := s.bots.RevokeCredential(ctx, cred.ID); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
+			return revoked, err
+		}
+		revoked++
+	}
+	return revoked, nil
+}
+
+// SweepOrphanBotTokens deletes the bot tokens that name no membership
+// of their bot's, and reports how many. Each is bound to the membership
+// it was minted under, and that row's end (a removal, or the space being
+// deleted) takes the bound with it in the same transaction, so such a
+// token has already stopped; this deletes it, as the clean-up after a
+// removal does, for when that did not run. A token is listed with its
+// bound or without one, never half made, so one bound to a membership
+// the bot holds now is never deleted.
+func (s *Service) SweepOrphanBotTokens(ctx context.Context) (int, error) {
+	if s.bots == nil {
+		return 0, nil
+	}
+	creds, err := s.bots.Credentials(ctx, nil, nil)
+	if err != nil {
+		return 0, err
 	}
 	revoked := 0
-	var failed []error
-	for botID, credIDs := range orphans {
-		for _, credID := range credIDs {
-			if err := s.bots.RevokeCredential(ctx, credID); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
-				return revoked, errors.Join(append(failed, err)...)
-			}
-			revoked++
+	for _, cred := range creds {
+		if cred.Kind != authctx.CredentialBotToken || (cred.Bounded && len(cred.SpaceIDs) == 1) {
+			continue
 		}
-		if err := s.retireIfIdle(ctx, botID); err != nil {
-			failed = append(failed, err)
+		if err := s.bots.RevokeCredential(ctx, cred.ID); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
+			return revoked, err
 		}
+		revoked++
 	}
-	return revoked, errors.Join(failed...)
+	return revoked, nil
 }
 
 // SweepRemovedBotHooks turns off hooks whose bot has left the space by a

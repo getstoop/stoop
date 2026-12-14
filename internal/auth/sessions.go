@@ -153,6 +153,12 @@ func (s *Service) verify(ctx context.Context, token string, allowHook bool) (aut
 	if c.Kind == string(authctx.CredentialIncomingHook) && !allowHook {
 		return authctx.Identity{}, refuseSession("a hook token is not a bearer token")
 	}
+	// A bot token works in exactly one space. One without (an older
+	// binary's, or one whose space was deleted) authenticates nothing,
+	// rather than reaching everywhere until the sweep revokes it.
+	if c.Kind == string(authctx.CredentialBotToken) && (!c.Bounded || len(c.BoundSpaces) != 1 || len(c.BoundChannels) != 0) {
+		return authctx.Identity{}, refuseSession("this bot token names no space")
+	}
 	id := authctx.Identity{
 		UserID: c.HolderID, Role: authctx.Role(c.HolderRole), Kind: authctx.IdentityKind(c.HolderKind),
 		Credential: authctx.Credential{

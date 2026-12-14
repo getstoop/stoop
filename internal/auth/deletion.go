@@ -31,12 +31,15 @@ type AccountDeparture interface {
 	AnnounceDeparture(ctx context.Context, userID string, spaceIDs []string)
 }
 
-// VoiceEviction is auth's port onto chat for a deactivated account's
-// calls: it takes the person out of every voice room they are in. It is
-// best-effort and reports nothing, since the deactivation has already
-// committed.
+// VoiceEviction is auth's port onto chat for calls that must end: a
+// deactivated account's, in every voice room, and a bot's in the space
+// of a token just revoked. It is best-effort and reports nothing, since
+// the change has already committed.
 type VoiceEviction interface {
 	EvictFromVoice(ctx context.Context, userID string)
+	// EvictFromSpaceVoice takes the account out of one space's voice
+	// rooms: a bot whose token for that space was revoked.
+	EvictFromSpaceVoice(ctx context.Context, spaceID, userID string)
 }
 
 // UseVoiceEviction wires the port. Set once at startup; nil does nothing.

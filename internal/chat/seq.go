@@ -46,7 +46,11 @@ import (
 // for the same reason; an add against a space delete is among the
 // accepted cases below. After the locks the removal waits only on rows
 // its own statements and cascade take: the person's activity items, channel memberships and
-// group memberships. Whoever holds one of those must not then wait on a
+// group memberships, and, for a bot, credential_bounds (auth's): each of
+// its tokens' bound names the membership row and goes with it. A mint
+// writing a bound checks that row by foreign key, which a removal holding
+// it makes the mint wait for, and then fail; nothing in auth holds a
+// bound and then waits on a membership. Whoever holds one of those must not then wait on a
 // departing person's membership. Saving a group (UpdateGroup) is the
 // one writer of those rows that also checks memberships, so it writes
 // only the difference, never touching a member who stays, and adds its

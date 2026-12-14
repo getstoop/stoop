@@ -71,7 +71,7 @@ func (b botIdentities) DeactivateBot(ctx context.Context, id string) error {
 func (b botIdentities) MintCredential(ctx context.Context, req integrations.MintRequest) (integrations.Credential, string, error) {
 	cred, secret, err := b.auth.MintCredential(ctx, auth.MintBotCredential{
 		HolderID: req.HolderID, Kind: req.Kind, Name: req.Name, Grants: req.Grants,
-		ChannelID: req.ChannelID, CreatedBy: req.CreatedBy,
+		ChannelID: req.ChannelID, SpaceID: req.SpaceID, MemberSince: req.MemberSince, CreatedBy: req.CreatedBy,
 	})
 	return toIntegrationsCredential(cred), secret, err
 }
@@ -84,6 +84,10 @@ func (b botIdentities) RevokeCredential(ctx context.Context, id string) error {
 	return b.auth.RevokeCredential(ctx, id)
 }
 
+func (b botIdentities) DeleteDeadTokens(ctx context.Context, botID string) error {
+	return b.auth.DeleteDeadTokens(ctx, botID)
+}
+
 func (b botIdentities) Credentials(ctx context.Context, holderIDs, ids []string) ([]integrations.Credential, error) {
 	creds, err := b.auth.BotCredentials(ctx, holderIDs, ids)
 	if err != nil {
@@ -94,10 +98,6 @@ func (b botIdentities) Credentials(ctx context.Context, holderIDs, ids []string)
 		out[i] = toIntegrationsCredential(c)
 	}
 	return out, nil
-}
-
-func (b botIdentities) CountCredentials(ctx context.Context, holderID string) (int64, error) {
-	return b.auth.CountCredentials(ctx, holderID)
 }
 
 func (b botIdentities) VerifyHookToken(ctx context.Context, token string) (authctx.Identity, error) {

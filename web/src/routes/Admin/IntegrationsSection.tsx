@@ -160,8 +160,7 @@ export function IntegrationsSection() {
         </div>
         <p className="hint">
           A bot is a member that signs in with nothing: it acts through the
-          tokens and webhook URLs it's given. A bot with none left is
-          deactivated.
+          tokens and webhook URLs it's given.
         </p>
         <BotsTable
           bots={bots}
@@ -194,6 +193,7 @@ export function IntegrationsSection() {
       {tokenFor && (
         <NewBotTokenModal
           bot={tokenFor}
+          spaceName={nameOf}
           onClose={() => setTokenFor(null)}
           onCreated={(s) => {
             setTokenFor(null);

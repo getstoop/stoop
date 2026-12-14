@@ -43,15 +43,17 @@ They do **not** inherit `owner`. Ownership only moves by transfer.
 with anyone on the server (`dms.reach_anyone`), and anyone on the server
 can open one with an active instance admin, whether or not they share a
 space: a member with a problem always has somebody to write to. Who that
-is comes from `ListInstanceAdmins`, which any signed-in caller may ask:
+is comes from `ListInstanceAdmins`, which any signed-in person may ask
+(a bot is refused: "a bot can't list the server's admins"):
 the active person accounts holding the role, the owner first, each as a
 member row and no more (no email, no dates). A block still stands between
 the two, either way round ([Blocks](#blocks)).
 
 A bot never holds the role: the schema refuses it, and both promote
 paths (the admin page and `stoop admin promote`) say so. A bot's reach is
-the spaces an instance admin has put it in, and the server actions belong
-to a person's own token ([integrations.md](integrations.md#bots)).
+the spaces an instance admin has put it in, each of its tokens one of
+them, and the server actions belong to a person's own token
+([integrations.md](integrations.md#bots)).
 
 Inheritance is a *permission check, not a membership row*. An instance
 admin who hasn't joined a space is not listed as a member, does not appear
@@ -204,13 +206,16 @@ credential decides.
   creating, changing and deleting [groups](messaging.md#groups).
 - **A bot never handles invites.** An invite adds people by another
   route, so `CreateInvite`, `ListInvites`, `ListInviteUses` and
-  `RevokeInvite` refuse a bot caller whatever its credential carries.
+  `RevokeInvite` refuse a bot caller whatever its credential carries,
+  and no bot credential carries `invites.create` or `invites.manage`
+  in the first place ([identity.md](identity.md#bots-and-their-credentials)).
 - **A bot never changes who is in a private channel.**
   `AddChannelMembers` and `RemoveChannelMember` refuse a bot caller, so
   one with `channels.manage` can neither put itself in nor take anyone
   out, and reads nothing of a channel it was not put in. An admin puts a
-  bot in (by name, or by making a webhook into the channel), and a bot
-  may leave one. The rest of `channels.manage` is as for an admin, and
+  bot in (by name, or by making a webhook into the channel) and takes it
+  out. A bot does not leave a private channel on its own: `LeaveChannel`
+  needs `preferences.manage`, which no bot credential carries. The rest of `channels.manage` is as for an admin, and
   that includes creating a private channel, whose maker is its first
   person.
 - These four refusals are in the handlers (`refuseBot`), not the table:
@@ -227,6 +232,10 @@ credential decides.
   `ReportsChanged` go to admins, the owner and server admins who joined
   ([Reports](#reports)); a bot whose credential carries
   `messages.moderate` lists and closes cases by asking.
+
+Since the Bot role holds what an admin holds, what a bot may do in a
+space is what its credential carries there and nothing more: a token
+that reads and posts is refused every admin-level call in its own space.
 
 Reading, posting and joining voice need membership and nothing else.
 They are actions only so that a *credential* can withhold them — a

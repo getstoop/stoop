@@ -135,6 +135,9 @@ func toProtoBotToken(c Credential) *integrationsv1.BotToken {
 		CreatedAt: timestamppb.New(c.CreatedAt), Hint: c.Hint,
 	}
 	out.LastUsedAt = pbtime.OrNil(c.LastUsedAt)
+	if len(c.SpaceIDs) > 0 {
+		out.SpaceId = c.SpaceIDs[0]
+	}
 	return out
 }
 

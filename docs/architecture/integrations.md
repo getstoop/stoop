@@ -46,7 +46,7 @@ hook made with a new bot puts that bot in that one space. It acts only through t
 | Credential | Kind | Grant | Bound to | Presented as |
 | --- | --- | --- | --- | --- |
 | hook token | `incoming_hook` | `messages.post`, optionally `messages.notify_entire_channel` | one channel | the path of `/hooks/{token}` |
-| bot token | `bot_token` | any grantable actions | the bot's memberships | `Authorization: Bearer stp_bot_…` |
+| bot token | `bot_token` | actions on a space the minting admin holds there; never the server's, an account's, the owner's, or invites | one space the bot is in | `Authorization: Bearer stp_bot_…` |
 
 The grant gates the credential and the bot's role gates the identity;
 both must pass, checked by the same gates every request goes through.
@@ -69,11 +69,20 @@ Only instance admins create or change any of this
 (`FileService.UploadBotAvatar`) and its bio (`UpdateBot`), which shows on
 the bot's profile card so a reader can tell what it does; a bot token
 can't edit any of them. Deleting a hook or revoking a token
-removes a credential, never the member; a bot left holding no credential
-is deactivated, and its messages stay. Bots are refused as direct-message
-targets and left out of the candidates list. A deleted channel or space
-cascades its hook rows; the sweep revokes the credentials they pointed at
-and retires bots left with nothing. A bot posts in an
+removes a credential, never the member, and never deactivates the bot: a
+bot left holding no credential stays active and idle, and only
+`DeactivateBot` deactivates one. A bot token is minted for one space the
+bot is in (`CreateBotToken` takes `space_id`), and the bot leaving that
+space ends it: the token's bound is tied to the membership row and goes
+with it, in the removal's own transaction. `RemoveBotFromSpace`, a kick
+and a ban all go through chat's one removal path, which then asks auth
+through chat's `BotTokens` port to delete the dead tokens;
+`AddBotToSpace` does the same before a bot that is not in the space
+joins, and the sweep catches the rest ([identity.md](identity.md#bots-and-their-credentials)). Bots are refused as direct-message targets and left out of
+the candidates list. A deleted channel or space cascades its hook rows,
+and a deleted space a token's bound; the sweep revokes the credentials
+the hooks pointed at and the tokens that no longer name a space their
+bot is in. A bot posts in an
 [announcement channel](messaging.md#announcement-channels) whatever its
 space role, so a hook needn't be made an admin to feed one.
 

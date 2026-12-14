@@ -24,6 +24,15 @@ RETURNING *;
 INSERT INTO credential_bounds (credential_id, channel_id)
 VALUES (sqlc.arg(credential_id)::uuid, sqlc.arg(channel_id)::uuid);
 
+-- AddCredentialSpaceBound binds a bot token to its one space and to the
+-- membership it was minted under, which must still exist: the foreign
+-- key onto space_members refuses it otherwise, and removes the bound
+-- when that membership ends.
+-- name: AddCredentialSpaceBound :exec
+INSERT INTO credential_bounds (credential_id, space_id, member_id, member_since)
+VALUES (sqlc.arg(credential_id)::uuid, sqlc.arg(space_id)::uuid,
+        sqlc.arg(member_id)::uuid, sqlc.arg(member_since)::timestamptz);
+
 -- name: SetBotCredentialGrants :execrows
 UPDATE credentials SET grants = $2
 WHERE id = $1 AND kind IN ('bot_token', 'incoming_hook');
@@ -32,7 +41,7 @@ WHERE id = $1 AND kind IN ('bot_token', 'incoming_hook');
 -- holders or, with an empty list, for every bot.
 -- name: ListBotCredentials :many
 SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint,
-       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL), '{}')::uuid[] AS bound_spaces,
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
 LEFT JOIN credential_bounds b ON b.credential_id = c.id
@@ -43,17 +52,32 @@ ORDER BY c.created_at, c.id;
 
 -- name: GetBotCredentials :many
 SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint,
-       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL), '{}')::uuid[] AS bound_spaces,
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
 LEFT JOIN credential_bounds b ON b.credential_id = c.id
 WHERE c.kind IN ('bot_token', 'incoming_hook') AND c.id = ANY(sqlc.arg(ids)::uuid[])
 GROUP BY c.id;
 
+-- DeleteBotCredential also returns a bot token's space, read before its
+-- bound cascades away, so the bot can be put out of voice there.
 -- name: DeleteBotCredential :many
 DELETE FROM credentials
 WHERE id = $1 AND kind IN ('bot_token', 'incoming_hook')
-RETURNING id, holder_id;
+RETURNING id, holder_id, kind,
+  (SELECT b.space_id FROM credential_bounds b
+   WHERE b.credential_id = credentials.id AND b.space_id IS NOT NULL LIMIT 1) AS space_id;
 
--- name: CountBotCredentials :one
-SELECT count(*) FROM credentials WHERE holder_id = $1 AND kind IN ('bot_token', 'incoming_hook');
+-- DeleteDeadBotTokens deletes a bot's tokens that no longer name its
+-- membership of any space: the membership they were minted under ended
+-- and took the bound with it. A token bound to a membership the bot holds
+-- now is never touched, however late this runs, and a mint's credential
+-- and bound are written together, so it never sees one half made.
+-- name: DeleteDeadBotTokens :many
+DELETE FROM credentials c
+WHERE c.holder_id = sqlc.arg(holder_id)::uuid AND c.kind = 'bot_token'
+  AND NOT EXISTS (
+    SELECT 1 FROM credential_bounds b
+    WHERE b.credential_id = c.id AND b.space_id IS NOT NULL AND b.member_id = c.holder_id
+  )
+RETURNING c.id, c.holder_id;

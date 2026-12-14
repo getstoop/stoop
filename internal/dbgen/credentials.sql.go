@@ -356,7 +356,7 @@ const getCredentialByTokenHash = `-- name: GetCredentialByTokenHash :one
 SELECT c.id, c.holder_id, c.kind, c.grants, c.bounded, c.last_used_at,
        u.role AS holder_role, u.kind AS holder_kind,
        (u.email IS NOT NULL)::boolean AS holder_has_email,
-       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL), '{}')::uuid[] AS bound_spaces,
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
 JOIN users u ON u.id = c.holder_id
@@ -383,7 +383,9 @@ type GetCredentialByTokenHashRow struct {
 
 // GetCredentialByTokenHash is the whole of verification: the credential,
 // its holder's role and kind, whether they have a confirmed email
-// address, and its bounds.
+// address, and its bounds. A space bound counts only while it names the
+// holder's own membership of that space (member_id); the foreign key
+// holds it to a membership that still exists.
 func (q *Queries) GetCredentialByTokenHash(ctx context.Context, tokenHash []byte) (GetCredentialByTokenHashRow, error) {
 	row := q.db.QueryRow(ctx, getCredentialByTokenHash, tokenHash)
 	var i GetCredentialByTokenHashRow
@@ -458,7 +460,7 @@ func (q *Queries) ListLiveSessions(ctx context.Context, ids []string) ([]string,
 
 const listPersonalTokens = `-- name: ListPersonalTokens :many
 SELECT c.id, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.expires_at, c.hint,
-       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL), '{}')::uuid[] AS bound_spaces
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces
 FROM credentials c
 LEFT JOIN credential_bounds b ON b.credential_id = c.id
 WHERE c.holder_id = $1 AND c.kind = 'personal_token'

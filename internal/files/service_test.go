@@ -126,7 +126,10 @@ func (f *fakeSpaces) SetSpaceIcon(_ context.Context, _ string, fileID string) (s
 func (f *fakeSpaces) MayReadSpace(ctx context.Context, _ string) (bool, error) {
 	return f.members[authctx.UserID(ctx)] || authctx.IsAdmin(ctx), nil
 }
-func (f *fakeSpaces) ListSpaceIDs(context.Context, string) ([]string, error) {
+func (f *fakeSpaces) ListSpaceIDs(_ context.Context, userID string) ([]string, error) {
+	if !f.members[userID] || f.spaceID == "" {
+		return nil, nil
+	}
 	return []string{f.spaceID}, nil
 }
 func (f *fakeSpaces) IsAttachmentReadable(_ context.Context, userID, fileID string) (bool, error) {

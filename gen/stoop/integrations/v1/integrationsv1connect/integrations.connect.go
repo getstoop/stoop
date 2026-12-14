@@ -122,13 +122,15 @@ type IntegrationServiceClient interface {
 	// AddBotToSpace makes the bot a member of a space; bans are honoured.
 	// Membership is what every bot credential works inside of.
 	AddBotToSpace(context.Context, *connect.Request[v1.AddBotToSpaceRequest]) (*connect.Response[v1.AddBotToSpaceResponse], error)
-	// RemoveBotFromSpace removes it, as a kick does.
+	// RemoveBotFromSpace removes it, as a kick does, and revokes its tokens
+	// for that space.
 	RemoveBotFromSpace(context.Context, *connect.Request[v1.RemoveBotFromSpaceRequest]) (*connect.Response[v1.RemoveBotFromSpaceResponse], error)
 	// DeactivateBot revokes every credential the bot holds. Its messages
-	// stay.
+	// stay. It is the only way a bot is deactivated: revoking its last
+	// credential leaves it active.
 	DeactivateBot(context.Context, *connect.Request[v1.DeactivateBotRequest]) (*connect.Response[v1.DeactivateBotResponse], error)
-	// CreateBotToken mints a bearer token for an existing bot and returns
-	// it once.
+	// CreateBotToken mints a bearer token for an existing bot, bound to one
+	// space it is in, and returns it once.
 	CreateBotToken(context.Context, *connect.Request[v1.CreateBotTokenRequest]) (*connect.Response[v1.CreateBotTokenResponse], error)
 	RevokeBotToken(context.Context, *connect.Request[v1.RevokeBotTokenRequest]) (*connect.Response[v1.RevokeBotTokenResponse], error)
 }
@@ -401,13 +403,15 @@ type IntegrationServiceHandler interface {
 	// AddBotToSpace makes the bot a member of a space; bans are honoured.
 	// Membership is what every bot credential works inside of.
 	AddBotToSpace(context.Context, *connect.Request[v1.AddBotToSpaceRequest]) (*connect.Response[v1.AddBotToSpaceResponse], error)
-	// RemoveBotFromSpace removes it, as a kick does.
+	// RemoveBotFromSpace removes it, as a kick does, and revokes its tokens
+	// for that space.
 	RemoveBotFromSpace(context.Context, *connect.Request[v1.RemoveBotFromSpaceRequest]) (*connect.Response[v1.RemoveBotFromSpaceResponse], error)
 	// DeactivateBot revokes every credential the bot holds. Its messages
-	// stay.
+	// stay. It is the only way a bot is deactivated: revoking its last
+	// credential leaves it active.
 	DeactivateBot(context.Context, *connect.Request[v1.DeactivateBotRequest]) (*connect.Response[v1.DeactivateBotResponse], error)
-	// CreateBotToken mints a bearer token for an existing bot and returns
-	// it once.
+	// CreateBotToken mints a bearer token for an existing bot, bound to one
+	// space it is in, and returns it once.
 	CreateBotToken(context.Context, *connect.Request[v1.CreateBotTokenRequest]) (*connect.Response[v1.CreateBotTokenResponse], error)
 	RevokeBotToken(context.Context, *connect.Request[v1.RevokeBotTokenRequest]) (*connect.Response[v1.RevokeBotTokenResponse], error)
 }

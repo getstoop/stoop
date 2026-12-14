@@ -49,7 +49,7 @@ func TestE2EPollCredentialGates(t *testing.T) {
 	// A bot in the space votes, and closes the poll it asked.
 	bot := site.bot(casey, "uptime")
 	site.addBot(casey, bot, spaceID)
-	botToken := site.botToken(casey, bot, "messages.post")
+	botToken := site.botToken(casey, bot, spaceID, "messages.post")
 	vote(botToken, theirs).expect(t, "ok")
 	shut(botToken, theirs).expect(t, "permission_denied")
 	shut(botToken, ask(botToken)).expect(t, "ok")

@@ -128,6 +128,8 @@ type Service struct {
 	presence PresenceLister
 	files    FileDirectory
 	rooms    VoiceRooms
+	// botTokens ends a bot's tokens for a space it leaves.
+	botTokens BotTokens
 
 	searchThrottle Throttle
 	reportThrottle Throttle

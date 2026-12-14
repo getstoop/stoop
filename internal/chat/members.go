@@ -187,14 +187,15 @@ func (s *Service) LeaveSpace(ctx context.Context, req *connect.Request[chatv1.Le
 	return connect.NewResponse(&chatv1.LeaveSpaceResponse{}), nil
 }
 
-// removeFromSpace removes a member, tells the space, and drops them from
-// its voice channels. Leaving, a kick, a ban and a bot's removal all
-// come through here.
+// removeFromSpace removes a member, tells the space, drops them from its
+// voice channels and, for a bot, deletes the tokens that ended with it.
+// Leaving, a kick, a ban and a bot's removal all come through here.
 func (s *Service) removeFromSpace(ctx context.Context, spaceID, userID string, kicked bool) error {
 	left, err := s.removeMember(ctx, spaceID, userID)
 	if err != nil {
 		return err
 	}
+	s.deleteDeadTokens(ctx, spaceID, userID)
 	s.announceLeftChannels(ctx, userID, left)
 	s.publishMemberRemoved(spaceID, userID, kicked)
 	s.evictFromSpaceVoice(ctx, spaceID, userID)

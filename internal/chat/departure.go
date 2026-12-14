@@ -156,3 +156,9 @@ func (s *Service) EvictFromVoice(ctx context.Context, userID string) {
 		s.removeFromSpaceRooms(ctx, spaceID, userID)
 	}
 }
+
+// EvictFromSpaceVoice takes a user out of one space's voice rooms: auth's
+// answer to revoking a bot's token for that space. Best-effort.
+func (s *Service) EvictFromSpaceVoice(ctx context.Context, spaceID, userID string) {
+	s.evictFromSpaceVoice(ctx, spaceID, userID)
+}

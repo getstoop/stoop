@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -93,6 +94,34 @@ func (s *Service) RemoveBotMember(ctx context.Context, spaceID, userID string) e
 		return fmt.Errorf("remove member: %w", err)
 	}
 	return nil
+}
+
+// MemberSince is when the user joined the space, and false when they are
+// not a member: the membership a bot token is minted under.
+func (s *Service) MemberSince(ctx context.Context, userID, spaceID string) (time.Time, bool, error) {
+	row, err := s.q.GetSpaceMember(ctx, dbgen.GetSpaceMemberParams{SpaceID: spaceID, UserID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("look up member: %w", err)
+	}
+	return row.JoinedAt, true, nil
+}
+
+// HeldSpaceActions is every space action the caller's identity holds in
+// a space, whatever its credential carries: the cap on what it may give a
+// bot's token there. None outside a space it is not in.
+func (s *Service) HeldSpaceActions(ctx context.Context, spaceID string) ([]authctx.Action, error) {
+	space, err := s.q.GetSpace(ctx, spaceID)
+	if err != nil {
+		return nil, apierr.NotFoundOr(err, "space")
+	}
+	caller, err := s.actorFor(ctx, spaceID)
+	if err != nil {
+		return nil, err
+	}
+	return spacePermissions(caller, space, authctx.Credential{}), nil
 }
 
 // Member is one space member as the roster renders it.
