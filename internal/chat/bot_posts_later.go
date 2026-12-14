@@ -9,7 +9,6 @@ import (
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/authctx"
-	"github.com/getstoop/stoop/internal/dbgen"
 )
 
 // What the server posts later in someone's name, with no caller: a
@@ -90,14 +89,17 @@ func (s *Service) recordedToken(ctx context.Context, botID string, credentialID 
 // recorded, what a post by that bot into the channel needs now: the bot
 // runs, the token is its own and reaches the channel, and carries
 // messages.post and, in an announcement channel, messages.post_announcements.
-func (s *Service) botMayPostLater(ctx context.Context, botID string, credentialID *string, channelID string) error {
+// It reads through the pool, so it runs before the transaction that
+// posts; checkedPolicy is the channel's post policy it judged, "" when it
+// got no channel, for that transaction to hold the answer to.
+func (s *Service) botMayPostLater(ctx context.Context, botID string, credentialID *string, channelID string) (checkedPolicy string, refusal error) {
 	poster, _, err := s.scheduledPoster(ctx, botID, credentialID)
 	if err != nil {
-		return err
+		return "", err
 	}
-	var channel dbgen.Channel
-	if channel, _, err = s.writableChannel(poster, channelID); err != nil {
-		return err
+	channel, _, err := s.writableChannel(poster, channelID)
+	if err != nil {
+		return "", err
 	}
-	return s.requirePostPolicy(poster, channel)
+	return channel.PostPolicy, s.requirePostPolicy(poster, channel)
 }

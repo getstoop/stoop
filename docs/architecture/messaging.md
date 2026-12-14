@@ -1389,11 +1389,14 @@ guards `SendMessage` (replies included), `EditMessage`, `CreatePoll`,
 delivery ([Reminders](#reminders)), and the upload handler through
 `ChannelSpaceToPostIn`, so a file that could never be sent isn't stored.
 Every other path that puts a row in a channel holds a bot, and only a
-bot, to the same grant (`requireBotPostPolicy`): `ClosePoll` and
-`CancelEvent` (a person closes or cancels their own there as before),
-`SetMessagePinned` when it pins, and `UpdateChannel` when it renames,
-changes the topic or changes the policy of a channel that is, or is
-being made, an announcement channel. An event's start line, posted
+bot, to the same grant and to `messages.post` beside it
+(`requireBotPostPolicy`): `ClosePoll` and `CancelEvent` (a person closes
+or cancels their own there as before), `SetMessagePinned` when it pins,
+and `UpdateChannel` when it renames, changes the topic or changes the
+policy of a channel that is, or is being made, an announcement channel.
+`UpdateChannel` decides that under the channel's lock, on the values it
+is about to write, so an edit that lands first cannot turn a bot's
+change that recorded nothing into one that records a row. An event's start line, posted
 later with no caller, asks the bot's recorded token ([Events](#events)).
 Nothing else a caller does writes a row into a channel that can be an
 announcement channel: the people rows of a private channel are in
@@ -2385,6 +2388,12 @@ newer, the release that carries events.
   the card), and a bot's event with no token recorded posts no line:
   that includes every event a bot made before this was recorded. A
   failure to ask (the directory away) leaves the event for the next run.
+  Since the check reads through the pool before the lock, the run asks
+  again under the lock what may have moved: the token the event records
+  (an edit records the editor's, a revoke clears it), the channel's post
+  policy and, for a line the check allowed, the bot's place in the
+  channel. Anything different rolls the claim back and the next run
+  judges the event afresh.
   Unlike a reminder there is nothing to drop. A failure rolls
   the one event's transaction back, claim included, is logged, and the
   run goes on to the next and ends in an error naming how many failed,

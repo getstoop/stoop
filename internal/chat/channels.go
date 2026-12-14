@@ -209,10 +209,14 @@ func (s *Service) UpdateChannel(ctx context.Context, req *connect.Request[chatv1
 		}
 		policy = &stored
 	}
-	if err := s.requireBotChannelChange(ctx, channel, renamed, topic, policy); err != nil {
-		return nil, err
+	// A bot's rows in an announcement channel need its credential's
+	// grant; whether the change records any, and whether the channel is
+	// one, are read under the lock.
+	var botRefusal error
+	if callerIsBot(ctx) {
+		botRefusal = botAnnounceRefusal(ctx, channel)
 	}
-	row, recorded, err := s.updateChannel(ctx, channel.ID, authctx.UserID(ctx), name, topic, policy)
+	row, recorded, err := s.updateChannel(ctx, channel.ID, authctx.UserID(ctx), name, topic, policy, botRefusal)
 	if db.HasCode(err, db.UniqueViolation) {
 		return nil, errChannelNameTaken
 	}
@@ -237,27 +241,13 @@ func (s *Service) UpdateChannel(ctx context.Context, req *connect.Request[chatv1
 	return connect.NewResponse(&chatv1.UpdateChannelResponse{Channel: out}), nil
 }
 
-// requireBotChannelChange holds a bot to the announcement rule for the
-// rows a change records: one that changes something, in a channel that
-// is an announcement channel or is being made one, needs
-// messages.post_announcements. A change that records nothing needs
-// nothing more.
-func (s *Service) requireBotChannelChange(ctx context.Context, channel dbgen.Channel, renamed bool, topic, policy *string) error {
-	changes := renamed || (topic != nil && *topic != channel.Topic) || (policy != nil && *policy != channel.PostPolicy)
-	if !changes {
-		return nil
-	}
-	if policy != nil && *policy == postPolicyAdmins {
-		channel.PostPolicy = postPolicyAdmins
-	}
-	return s.requireBotPostPolicy(ctx, channel)
-}
-
 // updateChannel writes the values given (nil leaves one alone) and
 // records a system message for each that changed, in one transaction
 // under the channel lock. It returns the channel and the ids of the rows
-// recorded, in seq order.
-func (s *Service) updateChannel(ctx context.Context, channelID, actorID string, name, topic, policy *string) (dbgen.Channel, []string, error) {
+// recorded, in seq order. botRefusal, when set, is returned instead if
+// the change records a row in a channel that is, or is being made, an
+// announcement channel, as both stand under the lock.
+func (s *Service) updateChannel(ctx context.Context, channelID, actorID string, name, topic, policy *string, botRefusal error) (dbgen.Channel, []string, error) {
 	var (
 		row      dbgen.Channel
 		recorded []string
@@ -280,6 +270,10 @@ func (s *Service) updateChannel(ctx context.Context, channelID, actorID string, 
 		if policy != nil && *policy != before.PostPolicy {
 			changes = append(changes, postPolicyChanged{PostPolicy: *policy})
 		}
+		announcement := before.PostPolicy == postPolicyAdmins || (policy != nil && *policy == postPolicyAdmins)
+		if botRefusal != nil && len(changes) > 0 && announcement {
+			return botRefusal
+		}
 		row, err = qtx.UpdateChannel(ctx, dbgen.UpdateChannelParams{
 			ID: channelID, Name: name, Topic: topic, PostPolicy: policy,
 		})
@@ -295,7 +289,8 @@ func (s *Service) updateChannel(ctx context.Context, channelID, actorID string, 
 		}
 		return nil
 	})
-	if err != nil && !db.HasCode(err, db.UniqueViolation) {
+	var refusal *connect.Error
+	if err != nil && !db.HasCode(err, db.UniqueViolation) && !errors.As(err, &refusal) {
 		err = fmt.Errorf("update channel: %w", err)
 	}
 	return row, recorded, err

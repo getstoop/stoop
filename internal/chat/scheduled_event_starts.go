@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -93,11 +94,17 @@ const (
 // space. A bot's line is asked first, outside the transaction as a
 // request's checks are, of the token the event recorded
 // (botMayPostLater); refused, the event is claimed with no line and
-// nobody is told. An error leaves the event for the next run.
+// nobody is told. Under the lock the run asks again what may have moved
+// since: the token the event records, the channel's post policy and the
+// bot's place in the channel. Anything different rolls the claim back
+// and the next run judges the event afresh. An error leaves the event
+// for the next run.
 func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventStartsRow, now time.Time) (eventStartOutcome, error) {
+	bot := authctx.IdentityKind(due.AuthorKind) == authctx.KindBot
 	var refusal error
-	if authctx.IdentityKind(due.AuthorKind) == authctx.KindBot {
-		refusal = s.botMayPostLater(ctx, due.AuthorID, due.CredentialID, due.ChannelID)
+	checkedPolicy := ""
+	if bot {
+		checkedPolicy, refusal = s.botMayPostLater(ctx, due.AuthorID, due.CredentialID, due.ChannelID)
 		if refusal != nil && !dropsReminder(refusal) {
 			return eventStartGone, refusal
 		}
@@ -118,6 +125,11 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		}
 		if err != nil {
 			return fmt.Errorf("claim event start: %w", err)
+		}
+		if bot {
+			if moved, err := botEventMoved(ctx, qtx, due, stored, checkedPolicy, refusal); err != nil || moved {
+				return cmp.Or(err, errEventRecheck)
+			}
 		}
 		outcome = eventStartSkipped
 		if refusal != nil || !now.Before(eventEnd(stored)) {
@@ -167,6 +179,9 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		outcome = eventStartDelivered
 		return nil
 	})
+	if errors.Is(err, errEventRecheck) {
+		return eventStartGone, nil
+	}
 	if err != nil {
 		return eventStartGone, err
 	}
@@ -200,4 +215,46 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		slog.Default().Warn("event start: could not alert the people going", "message_id", row.ID, "err", err)
 	}
 	return eventStartDelivered, nil
+}
+
+// errEventRecheck rolls back a bot's claim whose check no longer holds,
+// so the next run judges the event again.
+var errEventRecheck = errors.New("the bot's event changed since it was checked")
+
+// botEventMoved reports whether what a bot's event was judged on has
+// changed by the time its channel is locked: the token it records (an
+// edit records the editor's, a revoke clears it), the channel's post
+// policy, or, for a line the check allowed, the bot's place in the
+// channel. A refusal that named no channel is not compared with one.
+func botEventMoved(ctx context.Context, qtx *dbgen.Queries, due dbgen.ListDueEventStartsRow, stored dbgen.ScheduledEvent,
+	checkedPolicy string, refusal error,
+) (bool, error) {
+	if !sameCredential(stored.CredentialID, due.CredentialID) {
+		return true, nil
+	}
+	if checkedPolicy == "" {
+		return false, nil
+	}
+	channel, err := qtx.GetChannel(ctx, due.ChannelID)
+	if err != nil {
+		return false, fmt.Errorf("read channel: %w", err)
+	}
+	if channel.PostPolicy != checkedPolicy {
+		return true, nil
+	}
+	if refusal != nil {
+		return false, nil
+	}
+	member, err := qtx.IsChannelMember(ctx, dbgen.IsChannelMemberParams{ChannelID: due.ChannelID, UserID: due.AuthorID})
+	if err != nil {
+		return false, fmt.Errorf("check membership: %w", err)
+	}
+	return !member, nil
+}
+
+func sameCredential(held, read *string) bool {
+	if held == nil || read == nil {
+		return held == read
+	}
+	return *held == *read
 }
