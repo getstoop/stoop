@@ -140,6 +140,18 @@ func TestE2EBotManagesMembersOnly(t *testing.T) {
 	}
 	code := site.invite(casey, stoop)
 	site.rpc(bea, chatService+"JoinSpace", map[string]any{"code": code}).expect(t, "permission_denied")
+	// Mention groups are members.manage's, for a bot as for an admin.
+	group := map[string]any{"spaceId": stoop, "handle": "gardeners", "name": "Gardeners", "userIds": []string{site.userID(dee)}}
+	site.rpc(posts, chatService+"CreateGroup", group).expect(t, "permission_denied")
+	groupID := site.rpc(manages, chatService+"CreateGroup", group).expect(t, "ok").str("group.id")
+	renamed := map[string]any{"groupId": groupID, "handle": "gardeners", "name": "Garden crew", "userIds": []string{site.userID(dee)}}
+	site.rpc(posts, chatService+"UpdateGroup", renamed).expect(t, "permission_denied")
+	if name := site.rpc(manages, chatService+"UpdateGroup", renamed).expect(t, "ok").str("group.name"); name != "Garden crew" {
+		t.Errorf("the group after the bot's update is named %q", name)
+	}
+	site.rpc(posts, chatService+"DeleteGroup", map[string]any{"groupId": groupID}).expect(t, "permission_denied")
+	site.rpc(manages, chatService+"DeleteGroup", map[string]any{"groupId": groupID}).expect(t, "ok")
+
 	// Unbanning is a person's: the bot is refused and the ban holds.
 	site.rpc(manages, chatService+"UnbanMember", target(site.userID(bea))).expect(t, "permission_denied", "a bot can't unban anyone")
 	site.rpc(bea, chatService+"JoinSpace", map[string]any{"code": code}).expect(t, "permission_denied")
@@ -221,8 +233,16 @@ func TestE2EBotAndPrivateChannelPeople(t *testing.T) {
 	}
 	site.send(casey, captains, "still mine").expect(t, "ok")
 	site.send(ada, captains, "and mine").expect(t, "ok")
-	// The rest of channels.manage is the bot's as before.
+	// The rest of channels.manage is the bot's as before. A private
+	// channel it makes holds the bot alone: it can add nobody.
 	site.rpc(token, chatService+"CreateChannel", map[string]any{"spaceId": stoop, "name": "alerts"}).expect(t, "ok")
+	own := site.rpc(token, chatService+"CreateChannel", map[string]any{"spaceId": stoop, "name": "bot-notes", "private": true}).
+		expect(t, "ok").str("channel.id")
+	site.rpc(token, chatService+"AddChannelMembers", map[string]any{"channelId": own, "userIds": []string{site.userID(ada)}}).
+		expect(t, "permission_denied", refusal)
+	if code := site.list(ada, own).code(); code == "ok" {
+		t.Error("someone read the bot's private channel without being in it")
+	}
 
 	// An admin outside the channel still manages its people, and puts
 	// the bot in; the bot then reads, and may leave.
