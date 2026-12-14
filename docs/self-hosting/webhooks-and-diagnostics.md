@@ -50,8 +50,10 @@ owner should be made by the admin who will stay.
 role gives a bot nothing by itself: what it may do is what its token
 carries. A space's admins and owner can still remove a bot or ban it.
 That ends its tokens for that space and turns off its webhooks there.
-Adding the bot back restores neither: make its tokens again, and turn
-the webhooks on by hand.
+Removal also takes the bot out of every private channel it was in.
+Adding the bot back restores none of this: make its tokens again, turn
+the webhooks on by hand, and add the bot to each private channel again.
+A webhook into a private channel cannot post until you do.
 
 A space's admins and owner (and server admins) can see on a bot's
 profile what it may do in their space. Other members cannot.
@@ -72,9 +74,9 @@ form shows them:
 | Mention @channel and @here | Have @channel and @here in its posts notify people. |
 | Join voice | Join the space's voice channels. Only a program that speaks the voice protocol can use it; `stoop-mcp` does not. |
 | Report messages | Report a message it can read, as a member can. Needs *Read messages*. |
-| Delete other people's messages | Moderate other people's messages. It is the most sensitive permission here; see below. |
+| Delete other people's messages | Moderate other people's messages. It is the most sensitive permission here; see below. Also tick *Post messages*. |
 | Remove and ban members | Remove and ban members, see who is banned, and manage mention groups. |
-| Manage channels | See every channel in the space, private ones included, and who is in each private channel; create, rename, reorder and delete channels; pin messages; turn announcement mode on and off; set topics. |
+| Manage channels | See every channel in the space, private ones included; create, rename, reorder and delete channels; pin messages; turn announcement mode on and off; set topics. Also tick *Read messages* to see who is in a private channel. |
 | Change space settings | Change the space's name, icon, description, whether members can create invites, whether voice is on, and its default channel. |
 
 **Delete other people's messages** gives a bot a moderator's reach. It
@@ -86,10 +88,15 @@ a private channel the bot cannot read, and who reported it and why.
 In a private channel it is not in, it cannot act on a message directly,
 but it can still resolve a report about one, and removing the reported
 message that way works.
-Tick it only for a bot you trust with that.
+Deleting a message, removing a link preview, closing a poll and
+cancelling an event also need *Post messages* on the token, and in an
+announcement channel *Post in announcement channels* too. Deleting a
+thread and the reports need only this permission. Tick it only for a bot
+you trust with that.
 
-**Manage channels**, in an announcement channel, also needs *Post in
-announcement channels* to rename it, change its topic or pin there.
+**Manage channels**: turning announcement mode on or off, and renaming
+an announcement channel, changing its topic or pinning there, also need
+*Post messages* and *Post in announcement channels* on the token.
 
 **What a bot can never be given**, whoever makes the token: invites,
 anything on the whole server, anything about an account's sign-in. **What
@@ -99,9 +106,10 @@ change who is in a private channel, or remove or ban an admin, the
 owner, another bot or a server admin. Nothing on a bot token reaches direct
 messages.
 
-A reminder or an event a bot made answers to the token that made it.
-Revoke the token and its reminders are gone, and its events post no
-start line.
+A reminder a bot set answers to the token that set it. Revoke that
+token and the reminder is gone. An event's start line answers to the
+token that last changed the event, or made it if it was never changed.
+Revoke that token and the event stays, but posts no start line.
 
 ## Webhooks
 
