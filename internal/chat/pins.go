@@ -54,6 +54,10 @@ func (s *Service) SetMessagePinned(ctx context.Context, req *connect.Request[cha
 		if err := refuseUnpinnable(msg); err != nil {
 			return nil, err
 		}
+		// A pin records a row; an unpin records none.
+		if err := s.requireBotPostPolicy(ctx, channel); err != nil {
+			return nil, err
+		}
 		return s.pin(ctx, msg, channel)
 	}
 	return s.unpin(ctx, msg, channel)

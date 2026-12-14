@@ -209,6 +209,9 @@ func (s *Service) UpdateChannel(ctx context.Context, req *connect.Request[chatv1
 		}
 		policy = &stored
 	}
+	if err := s.requireBotChannelChange(ctx, channel, renamed, topic, policy); err != nil {
+		return nil, err
+	}
 	row, recorded, err := s.updateChannel(ctx, channel.ID, authctx.UserID(ctx), name, topic, policy)
 	if db.HasCode(err, db.UniqueViolation) {
 		return nil, errChannelNameTaken
@@ -232,6 +235,22 @@ func (s *Service) UpdateChannel(ctx context.Context, req *connect.Request[chatv1
 		}))
 	}
 	return connect.NewResponse(&chatv1.UpdateChannelResponse{Channel: out}), nil
+}
+
+// requireBotChannelChange holds a bot to the announcement rule for the
+// rows a change records: one that changes something, in a channel that
+// is an announcement channel or is being made one, needs
+// messages.post_announcements. A change that records nothing needs
+// nothing more.
+func (s *Service) requireBotChannelChange(ctx context.Context, channel dbgen.Channel, renamed bool, topic, policy *string) error {
+	changes := renamed || (topic != nil && *topic != channel.Topic) || (policy != nil && *policy != channel.PostPolicy)
+	if !changes {
+		return nil
+	}
+	if policy != nil && *policy == postPolicyAdmins {
+		channel.PostPolicy = postPolicyAdmins
+	}
+	return s.requireBotPostPolicy(ctx, channel)
 }
 
 // updateChannel writes the values given (nil leaves one alone) and

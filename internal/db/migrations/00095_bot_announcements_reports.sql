@@ -10,8 +10,20 @@
 -- Reminders). Revoking the token deletes the credential row and, by the
 -- cascade, every reminder it set; a reminder has no rows of its own
 -- that point at it. Null for a reminder a person set, however.
-ALTER TABLE reminders ADD COLUMN credential_id uuid REFERENCES credentials (id) ON DELETE CASCADE;
+ALTER TABLE reminders ADD COLUMN credential_id uuid
+    CONSTRAINT reminders_credential_fkey REFERENCES credentials (id) ON DELETE CASCADE;
 CREATE INDEX reminders_by_credential ON reminders (credential_id) WHERE credential_id IS NOT NULL;
+
+-- An event a bot makes records the bot token that made it, or last
+-- changed it, and its start line is posted only while that token could
+-- post it (docs/architecture/messaging.md → Events). Revoking the token
+-- leaves the card, which people have answered, and clears the column,
+-- so the line is not posted. An event a bot made before this has none,
+-- so its start line will not be posted either; a person's is null and
+-- unchanged.
+ALTER TABLE scheduled_events ADD COLUMN credential_id uuid
+    CONSTRAINT scheduled_events_credential_fkey REFERENCES credentials (id) ON DELETE SET NULL;
+CREATE INDEX scheduled_events_by_credential ON scheduled_events (credential_id) WHERE credential_id IS NOT NULL;
 
 -- A bot's waiting reminders were set by bot tokens 00092 revoked, so
 -- they have no token to be checked against and go as its reminders do.
@@ -28,13 +40,16 @@ WHERE hook.credential_id = credentials.id
   AND channel.post_policy = 'admins'
   AND NOT ('messages.post_announcements' = ANY (credentials.grants));
 
--- Additive: an older binary names its columns, sets reminders without a
--- credential and reads the two grants as words it does not know. The
+-- Additive: an older binary names its columns, sets reminders and
+-- events without a credential and reads the two grants as words it does
+-- not know. The
 -- schema floor stays where 00093 put it.
 
 -- +goose Down
 UPDATE credentials
 SET grants = array_remove(array_remove(grants, 'messages.post_announcements'), 'messages.report')
 WHERE grants && ARRAY['messages.post_announcements', 'messages.report'];
+DROP INDEX scheduled_events_by_credential;
+ALTER TABLE scheduled_events DROP COLUMN credential_id;
 DROP INDEX reminders_by_credential;
 ALTER TABLE reminders DROP COLUMN credential_id;

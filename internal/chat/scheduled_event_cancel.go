@@ -35,6 +35,11 @@ func (s *Service) CancelEvent(ctx context.Context, req *connect.Request[chatv1.C
 	if err != nil {
 		return nil, err
 	}
+	// The cancel line is a row in the channel; a person may cancel their
+	// own in an announcement channel, a bot only with the grant.
+	if err := s.requireBotPostPolicy(ctx, channel); err != nil {
+		return nil, err
+	}
 	if err := eventCard(msg); err != nil {
 		return nil, err
 	}

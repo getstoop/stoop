@@ -61,6 +61,9 @@ func (s *Service) ClosePoll(ctx context.Context, req *connect.Request[chatv1.Clo
 	if err != nil {
 		return nil, err
 	}
+	if err := s.requireBotPostPolicy(ctx, channel); err != nil {
+		return nil, err
+	}
 	if _, err := openPoll(msg); err != nil {
 		return nil, err
 	}

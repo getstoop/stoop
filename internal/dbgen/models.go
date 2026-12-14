@@ -407,6 +407,7 @@ type ScheduledEvent struct {
 	CancelledBy    *string
 	StartedAt      *time.Time
 	Revision       int32
+	CredentialID   *string
 }
 
 type ScheduledEventResponse struct {

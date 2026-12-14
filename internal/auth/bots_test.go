@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -219,13 +220,24 @@ func TestBotsAndHookTokens(t *testing.T) {
 		Grants: []authctx.Action{authctx.MessagesPost, authctx.InvitesCreate}, ChannelID: channelID}); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("a hook with invites.create: %v", err)
 	}
-	if err := svc.SetCredentialGrants(bg, hook.ID, []authctx.Action{authctx.MessagesPost, authctx.SpaceDelete}); codeOf(err) != connect.CodeInvalidArgument {
+	if err := svc.ChangeCredentialGrants(bg, hook.ID, []authctx.Action{authctx.SpaceDelete}, nil); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("a hook's grant changed to space.delete: %v", err)
 	}
 
-	// Grants change in place; listing never carries the secret.
-	if err := svc.SetCredentialGrants(bg, hook.ID, []authctx.Action{authctx.MessagesPost, authctx.MessagesNotifyEntireChannel}); err != nil {
+	// Grants change in place, the rest kept; listing never carries the
+	// secret.
+	if err := svc.ChangeCredentialGrants(bg, hook.ID, []authctx.Action{authctx.MessagesNotifyEntireChannel}, nil); err != nil {
 		t.Fatal(err)
+	}
+	if err := svc.ChangeCredentialGrants(bg, hook.ID, []authctx.Action{authctx.MessagesPostAnnouncements}, []authctx.Action{authctx.MessagesNotifyEntireChannel}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ChangeCredentialGrants(bg, hook.ID, []authctx.Action{authctx.MessagesNotifyEntireChannel}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := svc.BotCredentials(bg, nil, []string{hook.ID}); err != nil || len(changed) != 1 ||
+		!slices.Equal(changed[0].Grants, []authctx.Action{authctx.MessagesPost, authctx.MessagesPostAnnouncements, authctx.MessagesNotifyEntireChannel}) {
+		t.Errorf("the hook's grant after three changes = %+v, %v", changed, err)
 	}
 	creds, err := svc.BotCredentials(bg, []string{bot.ID}, nil)
 	if err != nil || len(creds) != 2 {
@@ -235,7 +247,7 @@ func TestBotsAndHookTokens(t *testing.T) {
 		t.Errorf("every bot credential = %+v, %v", all, err)
 	}
 	byID, err := svc.BotCredentials(bg, nil, []string{hook.ID})
-	if err != nil || len(byID) != 1 || len(byID[0].Grants) != 2 || byID[0].ChannelIDs[0] != channelID {
+	if err != nil || len(byID) != 1 || len(byID[0].Grants) != 3 || byID[0].ChannelIDs[0] != channelID {
 		t.Errorf("by id = %+v, %v", byID, err)
 	}
 	if byID, _ := svc.BotCredentials(bg, nil, []string{token.ID}); len(byID) != 1 || len(byID[0].SpaceIDs) != 1 || byID[0].SpaceIDs[0] != spaceID {

@@ -5,10 +5,11 @@
 -- any other (messages.sql); this is the row beside it, and the answers.
 -- internal/chat/scheduled_events.go.
 
+-- credential_id is the bot token that made it, null for a person's.
 -- name: CreateScheduledEvent :exec
-INSERT INTO scheduled_events (message_id, channel_id, details, starts_at, ends_at, voice_channel_id, address, link)
+INSERT INTO scheduled_events (message_id, channel_id, details, starts_at, ends_at, voice_channel_id, address, link, credential_id)
 VALUES (sqlc.arg(message_id), sqlc.arg(channel_id), sqlc.arg(details), sqlc.arg(starts_at), sqlc.narg(ends_at),
-    sqlc.narg(voice_channel_id), sqlc.arg(address), sqlc.arg(link));
+    sqlc.narg(voice_channel_id), sqlc.arg(address), sqlc.arg(link), sqlc.narg(credential_id));
 
 -- name: GetScheduledEvent :one
 SELECT * FROM scheduled_events WHERE message_id = sqlc.arg(message_id)::uuid;
@@ -47,9 +48,12 @@ LIMIT sqlc.arg(lim);
 -- skipped yet, not cancelled, whose card is live. It locks nothing: the
 -- run takes the channel row before the event (internal/chat/seq.go) and
 -- claims each with ClaimEventStart.
+-- The author's kind says whether the line is a bot's, checked against
+-- the token recorded (credential_id) before it is posted.
 -- name: ListDueEventStarts :many
-SELECT e.message_id, e.channel_id FROM scheduled_events e
+SELECT e.message_id, e.channel_id, e.credential_id, m.author_id, u.kind AS author_kind FROM scheduled_events e
 JOIN messages m ON m.id = e.message_id
+JOIN users u ON u.id = m.author_id
 WHERE e.starts_at <= sqlc.arg(now)::timestamptz
   AND e.started_at IS NULL AND e.cancelled_at IS NULL
   AND m.deleted_at IS NULL
@@ -73,7 +77,7 @@ RETURNING *;
 UPDATE scheduled_events
 SET details = sqlc.arg(details), starts_at = sqlc.arg(starts_at), ends_at = sqlc.narg(ends_at),
     voice_channel_id = sqlc.narg(voice_channel_id), address = sqlc.arg(address), link = sqlc.arg(link),
-    revision = revision + 1
+    credential_id = sqlc.narg(credential_id), revision = revision + 1
 WHERE message_id = sqlc.arg(message_id)::uuid;
 
 -- CancelScheduledEvent marks an event cancelled and counts it; no row

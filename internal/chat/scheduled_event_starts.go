@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
+	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/dbgen"
 	"github.com/getstoop/stoop/internal/events"
 )
@@ -34,7 +35,8 @@ type EventStartReport struct {
 	// Delivered had their start line posted.
 	Delivered int64
 	// Skipped were marked done with nothing posted: the event was already
-	// over when the run reached it.
+	// over when the run reached it, or it is a bot's that may no longer
+	// post there.
 	Skipped int64
 	// Failed stay due for the next run.
 	Failed int64
@@ -86,10 +88,20 @@ const (
 // holds the channel and cascades into scheduled_events, so the other
 // order would deadlock with it. The claim is started_at, so an event is
 // handled once whatever follows. One whose live window has already
-// passed at now is claimed and gets no line. Nothing asks what the
-// creator may do: the line is theirs even if they have left the space.
-// An error leaves the event for the next run.
+// passed at now is claimed and gets no line. Nothing asks what a person
+// who created it may do: the line is theirs even if they have left the
+// space. A bot's line is asked first, outside the transaction as a
+// request's checks are, of the token the event recorded
+// (botMayPostLater); refused, the event is claimed with no line and
+// nobody is told. An error leaves the event for the next run.
 func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventStartsRow, now time.Time) (eventStartOutcome, error) {
+	var refusal error
+	if authctx.IdentityKind(due.AuthorKind) == authctx.KindBot {
+		refusal = s.botMayPostLater(ctx, due.AuthorID, due.CredentialID, due.ChannelID)
+		if refusal != nil && !dropsReminder(refusal) {
+			return eventStartGone, refusal
+		}
+	}
 	outcome := eventStartGone
 	var channel dbgen.Channel
 	var participants, goers []string
@@ -108,7 +120,7 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 			return fmt.Errorf("claim event start: %w", err)
 		}
 		outcome = eventStartSkipped
-		if !now.Before(eventEnd(stored)) {
+		if refusal != nil || !now.Before(eventEnd(stored)) {
 			return nil
 		}
 		// A deleted card has no event row; this is for one that slipped
@@ -157,6 +169,10 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 	})
 	if err != nil {
 		return eventStartGone, err
+	}
+	if outcome == eventStartSkipped && refusal != nil {
+		slog.Default().Info("event start: no line, the bot may no longer post there",
+			"message_id", due.MessageID, "channel_id", due.ChannelID, "user_id", due.AuthorID, "reason", refusal)
 	}
 	if outcome != eventStartDelivered {
 		return outcome, nil

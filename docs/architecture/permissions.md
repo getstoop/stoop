@@ -249,7 +249,13 @@ person already has an answer for each:
   (`mayPost`); a bot when its credential carries this beside
   `messages.post`. Every path that posts asks (`requirePostPolicy`): a
   message, an edit, a poll, an event made or changed, an upload, and a
-  reminder when it is set and again when it is due.
+  reminder when it is set and again when it is due. So does every other
+  path by which a bot puts a row in such a channel
+  (`requireBotPostPolicy`): closing a poll, cancelling an event,
+  pinning, and renaming the channel or changing its topic or policy;
+  and an event's start line when it is due, by the token the event
+  recorded ([messaging.md](messaging.md#events)). People close, cancel,
+  pin and change channels there as before.
 - **`messages.report`**: filing a [report](#reports). A person reports
   any message they can read; a bot needs this on its credential as well
   as `messages.read` (`ReportMessage`).

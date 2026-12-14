@@ -343,8 +343,10 @@ keyed by `message_id`, its card (00088): `channel_id`, `details`,
 `starts_at`, `ends_at` (null for an event with no end, which lasts an
 hour), the place as `voice_channel_id`, `address` and `link`,
 `cancelled_at`, `cancelled_by`, `started_at` (when the start line was
-posted or skipped) and `revision` (the edits and the cancel, counted
-from 0). There is no title or creator column: they are the card's
+posted or skipped), `revision` (the edits and the cancel, counted
+from 0) and `credential_id` (00095: the bot token that made the event
+or last changed it, null for a person's; `ON DELETE SET NULL`, so
+revoking the token keeps the card and its start line is not posted). There is no title or creator column: they are the card's
 `content` and `author_id`. Two checks: an end is after its start, and
 at most one of the three place columns is set. `message_id` and
 `channel_id` cascade, so the retention sweep's hard delete and a
@@ -354,9 +356,10 @@ DELETE SET NULL`: an event outlives its voice room with no place.
 `DeleteChannel` clears it itself first, so it can stamp each card; the
 rule is the backstop ([messaging.md](messaging.md#events)).
 `cancelled_by` has no rule, since an account is never hard-deleted once
-anything points at it. Two indexes: `starts_at` where the event has not
+anything points at it. Three indexes: `starts_at` where the event has not
 started and is not cancelled, for the start job's read of what is due,
-and `(channel_id, starts_at)` for a channel's cap and a space's list.
+`(channel_id, starts_at)` for a channel's cap and a space's list, and a
+partial one on `credential_id` for the key's rule.
 
 **`scheduled_event_responses`** — `(message_id, user_id)` with `going`
 and `created_at` (00088): one answer a person to an event, Going or

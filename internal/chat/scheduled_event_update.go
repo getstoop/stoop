@@ -11,6 +11,7 @@ import (
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/apierr"
 	"github.com/getstoop/stoop/internal/authctx"
+	"github.com/getstoop/stoop/internal/db"
 	"github.com/getstoop/stoop/internal/dbgen"
 )
 
@@ -196,7 +197,11 @@ func (s *Service) UpdateEvent(ctx context.Context, req *connect.Request[chatv1.U
 		if err := qtx.UpdateScheduledEvent(ctx, dbgen.UpdateScheduledEventParams{
 			MessageID: msg.ID, Details: draft.details, StartsAt: draft.startsAt, EndsAt: draft.endsAt,
 			VoiceChannelID: roomID, Address: draft.place.Address, Link: draft.place.Link,
-		}); err != nil {
+			// A bot's start line answers to the token that changed it last.
+			CredentialID: botCredentialID(ctx),
+		}); db.HasConstraint(err, "scheduled_events_credential_fkey") {
+			return errTokenRevoked()
+		} else if err != nil {
 			return fmt.Errorf("update scheduled event: %w", err)
 		}
 		if !edit.timeChanged && !edit.placeChanged {

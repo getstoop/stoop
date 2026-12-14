@@ -1388,6 +1388,17 @@ guards `SendMessage` (replies included), `EditMessage`, `CreatePoll`,
 `CreateEvent` and `UpdateEvent`, `CreateReminder` and a reminder's
 delivery ([Reminders](#reminders)), and the upload handler through
 `ChannelSpaceToPostIn`, so a file that could never be sent isn't stored.
+Every other path that puts a row in a channel holds a bot, and only a
+bot, to the same grant (`requireBotPostPolicy`): `ClosePoll` and
+`CancelEvent` (a person closes or cancels their own there as before),
+`SetMessagePinned` when it pins, and `UpdateChannel` when it renames,
+changes the topic or changes the policy of a channel that is, or is
+being made, an announcement channel. An event's start line, posted
+later with no caller, asks the bot's recorded token ([Events](#events)).
+Nothing else a caller does writes a row into a channel that can be an
+announcement channel: the people rows of a private channel are in
+private channels, which never are, and a delete or a dismissed preview
+writes no new row.
 It stays out of `writableChannel` because reactions go through that too.
 An incoming webhook posts as its bot with the webhook's credential, so
 one pointed at an announcement channel posts only with that option
@@ -2045,7 +2056,7 @@ are shared by the two apps.
      or name; `@channel` and `@here` count only if the person holds
      `messages.notify_entire_channel` now, and `@here` is whoever is
      online now. A bot's identity carries the token its reminder
-     recorded, as that token reads now (`reminderPoster`, through
+     recorded, as that token reads now (`scheduledPoster`, through
      `BotTokens.BotToken`): it must still exist and be the bot's, and its
      bound still reach the channel's space through the membership it was
      minted under, so every check above asks it as a request with it
@@ -2358,9 +2369,23 @@ newer, the release that carries events.
      people going get the `mention` activity item, live event and push
      a message's mention would give them (`recordMentions`).
 
-  Nothing asks what the creator may do: the line is posted in their
-  name even if they have left the space or may no longer post in the
-  channel. Unlike a reminder there is nothing to drop. A failure rolls
+  Nothing asks what a person who created it may do: the line is posted
+  in their name even if they have left the space or may no longer post
+  in the channel. **A bot's event answers to its token.** Creating or
+  changing an event with a bot token records that token on the event
+  (`scheduled_events.credential_id`; the last change's token replaces
+  the first's), and before step 1 the run asks, as a request with that
+  token would be asked now (`botMayPostLater`): the bot runs (not
+  deactivated, its creator not deactivated), the token still exists and
+  is the bot's, its bound still reaches the space, it carries
+  `messages.post`, and `messages.post_announcements` if the channel is
+  an announcement channel now. Refused, the event is claimed with no
+  line and nobody is told; the card stays as it is. Revoking the token
+  clears the column (`ON DELETE SET NULL`, since people have answered
+  the card), and a bot's event with no token recorded posts no line:
+  that includes every event a bot made before this was recorded. A
+  failure to ask (the directory away) leaves the event for the next run.
+  Unlike a reminder there is nothing to drop. A failure rolls
   the one event's transaction back, claim included, is logged, and the
   run goes on to the next and ends in an error naming how many failed,
   so it shows on the Diagnostics tab; the event is taken again at the

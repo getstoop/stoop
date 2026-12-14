@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -27,12 +28,13 @@ func eventAt(fields map[string]any) map[string]any {
 	return fields
 }
 
-// A bot posts in an announcement channel only when its token carries
-// messages.post_announcements, beside messages.post, on every path that
-// posts: a message, an edit of its own, a poll, an event made and
-// changed, an upload and a reminder. People post as before: admins and
-// the owner, with a session or a token that grants only posting; a
-// member with neither.
+// A bot puts a row in an announcement channel only when its token
+// carries messages.post_announcements, on every path that does: a
+// message, an edit of its own, a poll and its closing, an event made,
+// changed and cancelled, a reminder, a pin, a topic, and an upload.
+// People do all of these as before: admins and the owner, with a session
+// or a token that grants only posting; a member closes and cancels their
+// own and posts nothing.
 func TestE2EBotPostsInAnnouncementChannelsByItsToken(t *testing.T) {
 	site := newHarness(t)
 	casey := site.person("casey")
@@ -46,13 +48,22 @@ func TestE2EBotPostsInAnnouncementChannelsByItsToken(t *testing.T) {
 	}).expect(t, "ok")
 	herald := site.bot(casey, "herald")
 	site.addBot(casey, herald, stoop)
-	posts := site.botToken(casey, herald, stoop, "space.read", "messages.read", "messages.post")
-	announces := site.botToken(casey, herald, stoop, "space.read", "messages.read", "messages.post", "messages.post_announcements")
+	posts := site.botToken(casey, herald, stoop, "space.read", "messages.read", "messages.post", "channels.manage")
+	announces := site.botToken(casey, herald, stoop, "space.read", "messages.read", "messages.post", "messages.post_announcements", "channels.manage")
 	grantAlone := site.botToken(casey, herald, stoop, "space.read", "messages.read", "messages.post_announcements")
 
 	// Made while the channel was ordinary, to be changed once it is not.
 	mine := site.send(posts, news, "first draft").expect(t, "ok").str("message.id")
 	card := site.rpc(posts, chatService+"CreateEvent", eventAt(map[string]any{"channelId": news})).expect(t, "ok").str("message.id")
+	doomed := site.rpc(posts, chatService+"CreateEvent", eventAt(map[string]any{"channelId": news})).expect(t, "ok").str("message.id")
+	question := site.rpc(posts, chatService+"CreatePoll", map[string]any{"channelId": news, "question": "Saturday?", "options": []string{"Yes", "No"}}).
+		expect(t, "ok").str("message.id")
+	// A member's own, and an admin's, for the people below.
+	adaPoll := site.rpc(ada, chatService+"CreatePoll", map[string]any{"channelId": news, "question": "Sunday?", "options": []string{"Yes", "No"}}).
+		expect(t, "ok").str("message.id")
+	adaEvent := site.rpc(ada, chatService+"CreateEvent", eventAt(map[string]any{"channelId": news})).expect(t, "ok").str("message.id")
+	adaMessage := site.send(ada, news, "before the change").expect(t, "ok").str("message.id")
+	deeMessage := site.send(dee, news, "an admin's draft").expect(t, "ok").str("message.id")
 	site.announce(casey, news, true)
 
 	const refusal = "isn't allowed to post in announcement channels"
@@ -74,6 +85,18 @@ func TestE2EBotPostsInAnnouncementChannelsByItsToken(t *testing.T) {
 			return site.rpc(token, chatService+"UpdateEvent", eventAt(map[string]any{"messageId": card}))
 		}},
 		{"reminder", func(token string) reply { return remindIn(site, token, news, "the gate opens", time.Hour) }},
+		{"close poll", func(token string) reply {
+			return site.rpc(token, chatService+"ClosePoll", map[string]any{"messageId": question})
+		}},
+		{"cancel event", func(token string) reply {
+			return site.rpc(token, chatService+"CancelEvent", map[string]any{"messageId": doomed})
+		}},
+		{"pin", func(token string) reply {
+			return site.rpc(token, chatService+"SetMessagePinned", map[string]any{"messageId": mine, "pinned": true})
+		}},
+		{"topic", func(token string) reply {
+			return site.rpc(token, chatService+"UpdateChannel", map[string]any{"channelId": news, "topic": "the gate " + token[len(token)-4:]})
+		}},
 	}
 	for _, path := range paths {
 		path.try(posts).expect(t, "permission_denied", refusal)
@@ -96,6 +119,17 @@ func TestE2EBotPostsInAnnouncementChannelsByItsToken(t *testing.T) {
 	site.send(site.pat(ada, "messages.post"), news, "from a member's token").expect(t, "permission_denied", "only admins can post")
 	site.upload(ada, news, "note.txt", "hello").expectStatus(t, http.StatusForbidden)
 	remindIn(site, dee, news, "from an admin", time.Hour).expect(t, "ok")
+	site.rpc(dee, chatService+"EditMessage", map[string]any{"messageId": deeMessage, "content": "an admin's edit"}).expect(t, "ok")
+	site.rpc(dee, chatService+"CreatePoll", map[string]any{"channelId": news, "question": "Monday?", "options": []string{"Yes", "No"}}).expect(t, "ok")
+	site.rpc(dee, chatService+"CreateEvent", eventAt(map[string]any{"channelId": news})).expect(t, "ok")
+	site.rpc(dee, chatService+"SetMessagePinned", map[string]any{"messageId": deeMessage, "pinned": true}).expect(t, "ok")
+	site.rpc(dee, chatService+"UpdateChannel", map[string]any{"channelId": news, "topic": "from an admin"}).expect(t, "ok")
+	site.rpc(ada, chatService+"EditMessage", map[string]any{"messageId": adaMessage, "content": "after"}).expect(t, "permission_denied", "only admins can post")
+	site.rpc(ada, chatService+"CreatePoll", map[string]any{"channelId": news, "question": "Tuesday?", "options": []string{"Yes", "No"}}).
+		expect(t, "permission_denied", "only admins can post")
+	site.rpc(ada, chatService+"CreateEvent", eventAt(map[string]any{"channelId": news})).expect(t, "permission_denied", "only admins can post")
+	site.rpc(ada, chatService+"ClosePoll", map[string]any{"messageId": adaPoll}).expect(t, "ok")
+	site.rpc(ada, chatService+"CancelEvent", map[string]any{"messageId": adaEvent}).expect(t, "ok")
 	// A personal token is never given the bots' permissions.
 	for _, action := range []string{"messages.post_announcements", "messages.report"} {
 		site.rpc(casey, "stoop.auth.v1.AuthService/CreatePersonalToken", map[string]any{
@@ -286,6 +320,13 @@ func TestE2EBotRemindersAnswerToTheirToken(t *testing.T) {
 	remindIn(site, casey, general, "@channel from casey", time.Hour).expect(t, "ok")
 	remindIn(site, site.pat(casey, "messages.post"), general, "@channel from casey's token", time.Hour).expect(t, "ok")
 
+	// A bot's reminder with no token recorded, as one set before tokens
+	// were recorded would be.
+	if _, err := pool.Exec(context.Background(), `INSERT INTO reminders (id, channel_id, user_id, content, remind_at)
+		VALUES (gen_random_uuid(), $1, $2, 'no token recorded', now() + interval '1 hour')`, general, keeper); err != nil {
+		t.Fatal(err)
+	}
+
 	revoke(revokedID)
 	if waiting("from a revoked token") != 0 {
 		t.Error("revoking the token left its reminder waiting")
@@ -313,8 +354,8 @@ func TestE2EBotRemindersAnswerToTheirToken(t *testing.T) {
 
 	ran := deliverRemindersNow(t, site, pool, casey)
 	counters, _ := ran["counters"].(map[string]any)
-	if counters["reminders_delivered"] != "6" || counters["reminders_dropped"] != "2" {
-		t.Errorf("the run's counters = %v, want six delivered and two dropped", counters)
+	if counters["reminders_delivered"] != "6" || counters["reminders_dropped"] != "3" {
+		t.Errorf("the run's counters = %v, want six delivered and three dropped", counters)
 	}
 	posted := map[string]map[string]any{}
 	for _, channel := range []string{general, news} {
@@ -328,7 +369,7 @@ func TestE2EBotRemindersAnswerToTheirToken(t *testing.T) {
 			t.Errorf("%q was not delivered", text)
 		}
 	}
-	for _, text := range []string{"before news became announcements", "from a revoked token", "from a replaced token", "from a stopped bot"} {
+	for _, text := range []string{"before news became announcements", "from a revoked token", "from a replaced token", "from a stopped bot", "no token recorded"} {
 		if posted[text] != nil {
 			t.Errorf("%q was delivered", text)
 		}
@@ -347,5 +388,125 @@ func TestE2EBotRemindersAnswerToTheirToken(t *testing.T) {
 		if got := row["mentionsEntireChannel"] == true; got != want {
 			t.Errorf("%q addresses the channel %v, want %v", text, got, want)
 		}
+	}
+}
+
+// An event a bot made posts its start line only while the token that
+// made it, or last changed it, could post it then: the line is not
+// posted, and nobody is told, once that token is revoked or replaced,
+// the bot is deactivated or stopped, or the channel has become an
+// announcement channel the token may not post in. The card stays. A
+// person's event starts as before.
+func TestE2EBotEventStartLinesAnswerToTheirToken(t *testing.T) {
+	site, pool := remindersHarness(t)
+	ctx := context.Background()
+	casey := site.person("casey")
+	stoop, general := site.space(casey, "The Stoop")
+	news := site.rpc(casey, chatService+"CreateChannel", map[string]any{"spaceId": stoop, "name": "news"}).expect(t, "ok").str("channel.id")
+	ada, bea := site.person("ada"), site.person("bea")
+	for _, person := range []string{ada, bea} {
+		site.join(person, site.invite(casey, stoop))
+	}
+	site.rpc(casey, instanceService+"SetUserRole", map[string]any{"userId": site.userID(ada), "role": "INSTANCE_ROLE_ADMIN"}).expect(t, "ok")
+	bot := func(admin, name string) string {
+		made := site.bot(admin, name)
+		site.addBot(admin, made, stoop)
+		return made
+	}
+	keeper, orphan, doomed := bot(casey, "keeper"), bot(ada, "orphan"), bot(casey, "doomed")
+	mint := func(admin, holder string, permissions ...string) (id, secret string) {
+		made := site.mintBotToken(admin, holder, stoop, append([]string{"space.read", "messages.read"}, permissions...)...).expect(t, "ok")
+		return made.str("token.id"), made.str("secret")
+	}
+	revoke := func(tokenID string) {
+		site.rpc(casey, integrationService+"RevokeBotToken", map[string]any{"tokenId": tokenID}).expect(t, "ok")
+	}
+	plan := func(token, channelID, title string) string {
+		fields := eventAt(map[string]any{"channelId": channelID})
+		fields["title"] = title
+		card := site.rpc(token, chatService+"CreateEvent", fields).expect(t, "ok").str("message.id")
+		site.rpc(bea, chatService+"SetEventResponse", map[string]any{"messageId": card, "response": "EVENT_RESPONSE_GOING"}).expect(t, "ok")
+		return card
+	}
+
+	_, steady := mint(casey, keeper, "messages.post")
+	revokedID, revoked := mint(casey, keeper, "messages.post")
+	replacedID, replaced := mint(casey, keeper, "messages.post")
+	firstID, first := mint(casey, keeper, "messages.post")
+	_, second := mint(casey, keeper, "messages.post")
+	_, newsToken := mint(casey, keeper, "messages.post")
+	_, orphanToken := mint(ada, orphan, "messages.post")
+	_, doomedToken := mint(casey, doomed, "messages.post")
+
+	// Each title, and whether its start line should be posted.
+	starts := map[string]bool{
+		"Starts as made":               true,
+		"A person's":                   true,
+		"Its token revoked":            false,
+		"Its token replaced":           false,
+		"Into an announcement channel": false,
+		"Its creator deactivated":      false,
+		"Its bot deactivated":          false,
+		"Changed with another token":   true,
+	}
+	plan(steady, general, "Starts as made")
+	plan(bea, general, "A person's")
+	plan(revoked, general, "Its token revoked")
+	plan(replaced, general, "Its token replaced")
+	plan(newsToken, news, "Into an announcement channel")
+	plan(orphanToken, general, "Its creator deactivated")
+	plan(doomedToken, general, "Its bot deactivated")
+	// Changed with a second token: the line answers to that one.
+	changed := plan(first, general, "Changed with another token")
+	fields := eventAt(map[string]any{"messageId": changed})
+	fields["title"] = "Changed with another token"
+	fields["details"] = "bring a chair"
+	site.rpc(second, chatService+"UpdateEvent", fields).expect(t, "ok")
+
+	revoke(revokedID)
+	mint(casey, keeper, "messages.post")
+	revoke(replacedID)
+	revoke(firstID)
+	site.announce(casey, news, true)
+	site.rpc(casey, instanceService+"SetUserActive", map[string]any{"userId": site.userID(ada), "active": false}).expect(t, "ok")
+	site.rpc(casey, integrationService+"DeactivateBot", map[string]any{"id": doomed}).expect(t, "ok")
+
+	if _, err := pool.Exec(ctx, `UPDATE scheduled_events
+		SET starts_at = date_trunc('minute', now()) - interval '1 minute'
+		WHERE started_at IS NULL AND cancelled_at IS NULL`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE job_schedules SET next_due = now() WHERE kind = 'deliver_event_starts'`); err != nil {
+		t.Fatal(err)
+	}
+	ran := site.awaitJobOutcome(casey, "deliver_event_starts", "JOB_OUTCOME_SUCCEEDED", 15*time.Second)
+	if counters, _ := ran["counters"].(map[string]any); counters["event_starts_delivered"] != "3" || counters["event_starts_skipped"] != "5" {
+		t.Errorf("the run's counters = %v, want three delivered and five skipped", counters)
+	}
+
+	lines, cards := map[string]bool{}, map[string]bool{}
+	for _, channel := range []string{general, news} {
+		for _, row := range site.messages(casey, channel) {
+			event, _ := row["event"].(map[string]any)
+			if started, _ := event["eventStarted"].(map[string]any); started != nil {
+				lines[fmt.Sprint(started["title"])] = true
+			}
+			if event["scheduledEvent"] != nil {
+				cards[fmt.Sprint(row["content"])] = true
+			}
+		}
+	}
+	for title, want := range starts {
+		if lines[title] != want {
+			t.Errorf("%q has a start line %v, want %v", title, lines[title], want)
+		}
+		if !cards[title] {
+			t.Errorf("%q lost its card", title)
+		}
+	}
+	// bea is told of the three lines posted and nothing else.
+	items := site.rpc(bea, chatService+"ListActivity", map[string]any{}).expect(t, "ok").list("items")
+	if len(items) != 3 {
+		t.Errorf("bea's activity = %v, want the three start lines", items)
 	}
 }

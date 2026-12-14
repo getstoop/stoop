@@ -128,10 +128,7 @@ func (s *Service) CreateReminder(ctx context.Context, req *connect.Request[chatv
 	// message. The role is judged at delivery. A bot's records the token
 	// that set it instead, and delivery asks that token everything.
 	mayNotify := authctx.CoversChannel(ctx, authctx.MessagesNotifyEntireChannel, spaceOf(channel), channel.ID)
-	var credentialID *string
-	if id, _ := authctx.From(ctx); id.Kind == authctx.KindBot {
-		credentialID = &id.Credential.ID
-	}
+	credentialID := botCredentialID(ctx)
 	var reminder dbgen.Reminder
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// One count and insert per person at a time, or two requests
@@ -151,7 +148,11 @@ func (s *Service) CreateReminder(ctx context.Context, req *connect.Request[chatv
 			ID: rowid.New(), ChannelID: channel.ID, UserID: userID, Content: content, RemindAt: remindAt,
 			MayNotifyEntireChannel: mayNotify, CredentialID: credentialID,
 		})
-		// The channel was deleted since the access check.
+		// The token that made the request was revoked since it was
+		// checked, or else the channel was deleted.
+		if db.HasConstraint(err, "reminders_credential_fkey") {
+			return errTokenRevoked()
+		}
 		if db.HasCode(err, db.ForeignKeyViolation) {
 			return errChannelNotFound()
 		}
@@ -269,7 +270,7 @@ const (
 func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueRemindersRow, now time.Time) (reminderOutcome, error) {
 	var channel dbgen.Channel
 	var readers []string
-	poster, author, refusal := s.reminderPoster(ctx, due.UserID, due.CredentialID)
+	poster, author, refusal := s.scheduledPoster(ctx, due.UserID, due.CredentialID)
 	if refusal == nil {
 		channel, readers, refusal = s.writableChannel(poster, due.ChannelID)
 	}
@@ -396,62 +397,6 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 		}
 	}
 	return reminderDelivered, nil
-}
-
-// errReminderOwnerGone is the person who set a reminder no longer being
-// someone who posts: no such account, a deleted one, a deactivated one,
-// or a bot stopped because its creator is deactivated.
-var errReminderOwnerGone = errors.New("the account is gone, deactivated or stopped")
-
-// errReminderTokenGone is a bot's reminder whose token is no longer the
-// bot's: revoked (which normally takes its reminders with it), or none
-// recorded.
-var errReminderTokenGone = errors.New("the bot token that set it is gone")
-
-// reminderPoster is the context a reminder is checked and posted under:
-// the identity of the account that set it, so every access check reads
-// them as the caller. A job has no caller of its own. A person's carries
-// no credential, so it covers every grant: the one grant the mention
-// checks ask for is recorded on the reminder when it is set
-// (reminders.may_notify_entire_channel) and applied by deliverReminder.
-// A bot's carries the bot token that set it (credentialID), as it reads
-// now: its grant, and the space its bound reaches while the membership
-// it was minted under lasts.
-func (s *Service) reminderPoster(ctx context.Context, userID string, credentialID *string) (context.Context, *chatv1.MessageAuthor, error) {
-	user, found, err := s.lookupUser(ctx, userID)
-	if err != nil {
-		return nil, nil, fmt.Errorf("look up the reminder's person: %w", err)
-	}
-	if !found || user.Deleted || user.Deactivated || user.Stopped {
-		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errReminderOwnerGone)
-	}
-	role := authctx.RoleMember
-	if user.InstanceAdmin {
-		role = authctx.RoleAdmin
-	}
-	identity := authctx.Identity{UserID: user.ID, Role: role, Kind: user.Kind}
-	if user.Kind == authctx.KindBot {
-		if identity.Credential, err = s.reminderToken(ctx, user.ID, credentialID); err != nil {
-			return nil, nil, err
-		}
-	}
-	return authctx.WithIdentity(ctx, identity), authorOf(user), nil
-}
-
-// reminderToken is the bot token a bot's reminder was set with, while it
-// is still that bot's.
-func (s *Service) reminderToken(ctx context.Context, botID string, credentialID *string) (authctx.Credential, error) {
-	if credentialID == nil || s.botTokens == nil {
-		return authctx.Credential{}, connect.NewError(connect.CodeFailedPrecondition, errReminderTokenGone)
-	}
-	cred, holderID, found, err := s.botTokens.BotToken(ctx, *credentialID)
-	if err != nil {
-		return authctx.Credential{}, fmt.Errorf("look up the reminder's token: %w", err)
-	}
-	if !found || holderID != botID {
-		return authctx.Credential{}, connect.NewError(connect.CodeFailedPrecondition, errReminderTokenGone)
-	}
-	return cred, nil
 }
 
 // dropsReminder says a refusal is the person's standing and not a

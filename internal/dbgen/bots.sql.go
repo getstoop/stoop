@@ -52,6 +52,34 @@ func (q *Queries) AddCredentialSpaceBound(ctx context.Context, arg AddCredential
 	return err
 }
 
+const changeBotCredentialGrants = `-- name: ChangeBotCredentialGrants :execrows
+UPDATE credentials
+SET grants = array_cat(
+    ARRAY(SELECT kept.grant_name FROM unnest(grants) WITH ORDINALITY AS kept(grant_name, position)
+          WHERE NOT kept.grant_name = ANY($1::text[])
+            AND NOT kept.grant_name = ANY($2::text[])
+          ORDER BY kept.position),
+    $2::text[])
+WHERE id = $3 AND kind IN ('bot_token', 'incoming_hook')
+`
+
+type ChangeBotCredentialGrantsParams struct {
+	Removes []string
+	Adds    []string
+	ID      string
+}
+
+// ChangeBotCredentialGrants takes removes out of a credential's grant and
+// adds adds, keeping the order of what stays, in one statement so two
+// changes at once each keep the other's.
+func (q *Queries) ChangeBotCredentialGrants(ctx context.Context, arg ChangeBotCredentialGrantsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, changeBotCredentialGrants, arg.Removes, arg.Adds, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createBot = `-- name: CreateBot :one
 
 INSERT INTO users (id, username, display_name, password_hash, role, kind, created_by)
@@ -509,22 +537,4 @@ func (q *Queries) RetireBotsCreatedBy(ctx context.Context, createdBy *string) ([
 		return nil, err
 	}
 	return items, nil
-}
-
-const setBotCredentialGrants = `-- name: SetBotCredentialGrants :execrows
-UPDATE credentials SET grants = $2
-WHERE id = $1 AND kind IN ('bot_token', 'incoming_hook')
-`
-
-type SetBotCredentialGrantsParams struct {
-	ID     string
-	Grants []string
-}
-
-func (q *Queries) SetBotCredentialGrants(ctx context.Context, arg SetBotCredentialGrantsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setBotCredentialGrants, arg.ID, arg.Grants)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }

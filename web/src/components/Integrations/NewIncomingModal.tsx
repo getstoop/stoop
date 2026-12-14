@@ -129,7 +129,10 @@ export function NewIncomingModal({
           <Select
             name="hook-channel"
             value={chosenChannel}
-            onChange={(e) => setChannelId(e.target.value)}
+            onChange={(e) => {
+              setChannelId(e.target.value);
+              setAnnounce(false);
+            }}
           >
             {text.map((c) => (
               <option key={c.id} value={c.id}>

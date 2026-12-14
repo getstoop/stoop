@@ -128,7 +128,8 @@ func mayPost(poster actor, bot, botAnnounces bool, policy string) bool {
 // person below admin, and from a bot whose credential does not carry
 // messages.post_announcements there. A person's credential was already
 // checked for messages.post, so an admin's token that grants just that
-// still posts. Every path that posts in a channel asks this.
+// still posts. Every path that posts in a channel asks this, and every
+// other path that puts a row in one asks requireBotPostPolicy.
 func (s *Service) requirePostPolicy(ctx context.Context, channel dbgen.Channel) error {
 	if isDM(channel) || channel.PostPolicy != postPolicyAdmins {
 		return nil
@@ -148,6 +149,18 @@ func (s *Service) requirePostPolicy(ctx context.Context, channel dbgen.Channel) 
 	}
 	return connect.NewError(connect.CodePermissionDenied,
 		fmt.Errorf("#%s is an announcement channel; only admins can post", channel.Name))
+}
+
+// requireBotPostPolicy holds a bot, and only a bot, to the announcement
+// rule on a path that puts a row in a channel without being a post a
+// person is held to it for: closing a poll, cancelling an event, pinning,
+// renaming a channel or changing its topic or policy. A person does
+// these as before.
+func (s *Service) requireBotPostPolicy(ctx context.Context, channel dbgen.Channel) error {
+	if id, _ := authctx.From(ctx); id.Kind != authctx.KindBot {
+		return nil
+	}
+	return s.requirePostPolicy(ctx, channel)
 }
 
 // actorFor describes the caller's standing in a space.

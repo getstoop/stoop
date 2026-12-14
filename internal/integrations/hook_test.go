@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -153,9 +154,12 @@ func (f *fakeBots) MintCredential(ctx context.Context, req MintRequest) (Credent
 	return credential, secret, nil
 }
 
-func (f *fakeBots) SetCredentialGrants(_ context.Context, id string, grants []authctx.Action) error {
+func (f *fakeBots) ChangeCredentialGrants(_ context.Context, id string, add, remove []authctx.Action) error {
 	credential := f.creds[id]
-	credential.Grants = grants
+	kept := slices.DeleteFunc(slices.Clone(credential.Grants), func(action authctx.Action) bool {
+		return slices.Contains(remove, action) || slices.Contains(add, action)
+	})
+	credential.Grants = append(kept, add...)
 	f.creds[id] = credential
 	return nil
 }

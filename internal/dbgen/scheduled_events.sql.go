@@ -36,7 +36,7 @@ const claimEventStart = `-- name: ClaimEventStart :one
 UPDATE scheduled_events SET started_at = $1::timestamptz
 WHERE message_id = $2::uuid AND starts_at <= $1::timestamptz
   AND started_at IS NULL AND cancelled_at IS NULL
-RETURNING message_id, channel_id, details, starts_at, ends_at, voice_channel_id, address, link, cancelled_at, cancelled_by, started_at, revision
+RETURNING message_id, channel_id, details, starts_at, ends_at, voice_channel_id, address, link, cancelled_at, cancelled_by, started_at, revision, credential_id
 `
 
 type ClaimEventStartParams struct {
@@ -63,6 +63,7 @@ func (q *Queries) ClaimEventStart(ctx context.Context, arg ClaimEventStartParams
 		&i.CancelledBy,
 		&i.StartedAt,
 		&i.Revision,
+		&i.CredentialID,
 	)
 	return i, err
 }
@@ -128,9 +129,9 @@ func (q *Queries) CountUpcomingEventsInChannel(ctx context.Context, arg CountUpc
 
 const createScheduledEvent = `-- name: CreateScheduledEvent :exec
 
-INSERT INTO scheduled_events (message_id, channel_id, details, starts_at, ends_at, voice_channel_id, address, link)
+INSERT INTO scheduled_events (message_id, channel_id, details, starts_at, ends_at, voice_channel_id, address, link, credential_id)
 VALUES ($1, $2, $3, $4, $5,
-    $6, $7, $8)
+    $6, $7, $8, $9)
 `
 
 type CreateScheduledEventParams struct {
@@ -142,6 +143,7 @@ type CreateScheduledEventParams struct {
 	VoiceChannelID *string
 	Address        string
 	Link           string
+	CredentialID   *string
 }
 
 // Events. Owned by the chat module.
@@ -150,6 +152,7 @@ type CreateScheduledEventParams struct {
 // An event's card is a messages row (kind 10) and reaches a client like
 // any other (messages.sql); this is the row beside it, and the answers.
 // internal/chat/scheduled_events.go.
+// credential_id is the bot token that made it, null for a person's.
 func (q *Queries) CreateScheduledEvent(ctx context.Context, arg CreateScheduledEventParams) error {
 	_, err := q.db.Exec(ctx, createScheduledEvent,
 		arg.MessageID,
@@ -160,12 +163,13 @@ func (q *Queries) CreateScheduledEvent(ctx context.Context, arg CreateScheduledE
 		arg.VoiceChannelID,
 		arg.Address,
 		arg.Link,
+		arg.CredentialID,
 	)
 	return err
 }
 
 const getScheduledEvent = `-- name: GetScheduledEvent :one
-SELECT message_id, channel_id, details, starts_at, ends_at, voice_channel_id, address, link, cancelled_at, cancelled_by, started_at, revision FROM scheduled_events WHERE message_id = $1::uuid
+SELECT message_id, channel_id, details, starts_at, ends_at, voice_channel_id, address, link, cancelled_at, cancelled_by, started_at, revision, credential_id FROM scheduled_events WHERE message_id = $1::uuid
 `
 
 func (q *Queries) GetScheduledEvent(ctx context.Context, messageID string) (ScheduledEvent, error) {
@@ -184,13 +188,15 @@ func (q *Queries) GetScheduledEvent(ctx context.Context, messageID string) (Sche
 		&i.CancelledBy,
 		&i.StartedAt,
 		&i.Revision,
+		&i.CredentialID,
 	)
 	return i, err
 }
 
 const listDueEventStarts = `-- name: ListDueEventStarts :many
-SELECT e.message_id, e.channel_id FROM scheduled_events e
+SELECT e.message_id, e.channel_id, e.credential_id, m.author_id, u.kind AS author_kind FROM scheduled_events e
 JOIN messages m ON m.id = e.message_id
+JOIN users u ON u.id = m.author_id
 WHERE e.starts_at <= $1::timestamptz
   AND e.started_at IS NULL AND e.cancelled_at IS NULL
   AND m.deleted_at IS NULL
@@ -204,8 +210,11 @@ type ListDueEventStartsParams struct {
 }
 
 type ListDueEventStartsRow struct {
-	MessageID string
-	ChannelID string
+	MessageID    string
+	ChannelID    string
+	CredentialID *string
+	AuthorID     string
+	AuthorKind   string
 }
 
 // ListDueEventStarts is what a start run works through, earliest start
@@ -213,6 +222,8 @@ type ListDueEventStartsRow struct {
 // skipped yet, not cancelled, whose card is live. It locks nothing: the
 // run takes the channel row before the event (internal/chat/seq.go) and
 // claims each with ClaimEventStart.
+// The author's kind says whether the line is a bot's, checked against
+// the token recorded (credential_id) before it is posted.
 func (q *Queries) ListDueEventStarts(ctx context.Context, arg ListDueEventStartsParams) ([]ListDueEventStartsRow, error) {
 	rows, err := q.db.Query(ctx, listDueEventStarts, arg.Now, arg.Lim)
 	if err != nil {
@@ -222,7 +233,13 @@ func (q *Queries) ListDueEventStarts(ctx context.Context, arg ListDueEventStarts
 	var items []ListDueEventStartsRow
 	for rows.Next() {
 		var i ListDueEventStartsRow
-		if err := rows.Scan(&i.MessageID, &i.ChannelID); err != nil {
+		if err := rows.Scan(
+			&i.MessageID,
+			&i.ChannelID,
+			&i.CredentialID,
+			&i.AuthorID,
+			&i.AuthorKind,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -261,7 +278,7 @@ func (q *Queries) ListEventChannelsUsingRoom(ctx context.Context, voiceChannelID
 }
 
 const listScheduledEventsForMessages = `-- name: ListScheduledEventsForMessages :many
-SELECT message_id, channel_id, details, starts_at, ends_at, voice_channel_id, address, link, cancelled_at, cancelled_by, started_at, revision FROM scheduled_events WHERE message_id = ANY($1::uuid[])
+SELECT message_id, channel_id, details, starts_at, ends_at, voice_channel_id, address, link, cancelled_at, cancelled_by, started_at, revision, credential_id FROM scheduled_events WHERE message_id = ANY($1::uuid[])
 `
 
 // ListScheduledEventsForMessages feeds one pass per page, as
@@ -288,6 +305,7 @@ func (q *Queries) ListScheduledEventsForMessages(ctx context.Context, messageIds
 			&i.CancelledBy,
 			&i.StartedAt,
 			&i.Revision,
+			&i.CredentialID,
 		); err != nil {
 			return nil, err
 		}
@@ -380,8 +398,8 @@ const updateScheduledEvent = `-- name: UpdateScheduledEvent :exec
 UPDATE scheduled_events
 SET details = $1, starts_at = $2, ends_at = $3,
     voice_channel_id = $4, address = $5, link = $6,
-    revision = revision + 1
-WHERE message_id = $7::uuid
+    credential_id = $7, revision = revision + 1
+WHERE message_id = $8::uuid
 `
 
 type UpdateScheduledEventParams struct {
@@ -391,6 +409,7 @@ type UpdateScheduledEventParams struct {
 	VoiceChannelID *string
 	Address        string
 	Link           string
+	CredentialID   *string
 	MessageID      string
 }
 
@@ -406,6 +425,7 @@ func (q *Queries) UpdateScheduledEvent(ctx context.Context, arg UpdateScheduledE
 		arg.VoiceChannelID,
 		arg.Address,
 		arg.Link,
+		arg.CredentialID,
 		arg.MessageID,
 	)
 	return err

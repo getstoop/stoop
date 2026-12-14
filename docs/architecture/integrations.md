@@ -349,8 +349,11 @@ carries then (`messages.post`, `messages.post_announcements` in an
 announcement channel, and `messages.notify_entire_channel` for
 `@channel` and `@here` to count) and whether it still reaches the space
 decide, and revoking or replacing the token deletes the reminders it
-set ([messaging.md](messaging.md#reminders)). A personal token's
-reminder keeps what that token held when it set it.
+set ([messaging.md](messaging.md#reminders)). An event a bot token
+makes or changes records that token in the same way, and its start line
+is posted only if the token could post it then
+([messaging.md](messaging.md#events)). A personal token's reminder
+keeps what that token held when it set it.
 
 ## Deliveries as jobs
 

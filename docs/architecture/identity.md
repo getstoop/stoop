@@ -705,8 +705,9 @@ the one definition, and everything a bot acts through reads it.
   redelivered ([integrations.md](integrations.md#outgoing)), and reminder delivery
   drops a reminder whose bot is stopped
   ([messaging.md](messaging.md#reminders)): neither path is a request
-  the credential check sees. A bot's reminder is also checked against
-  the bot token that set it, as it reads when due.
+  the credential check sees. A bot's reminder, and a bot's event start
+  line, are also checked against the bot token recorded on them, as it
+  reads when due.
 - **Voice.** Deactivating a person puts the bots they created out of
   voice with them (`evictWithBots`). Reactivating puts nobody back.
 

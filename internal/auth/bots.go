@@ -309,9 +309,10 @@ func (s *Service) MintCredential(ctx context.Context, mint MintBotCredential) (c
 	}, secret, nil
 }
 
-// SetCredentialGrants replaces a bot credential's grant, under the same
-// rule for its kind as minting it.
-func (s *Service) SetCredentialGrants(ctx context.Context, id string, grants []authctx.Action) error {
+// ChangeCredentialGrants adds and removes actions on a bot credential's
+// grant in one statement, under the same rule for its kind as minting
+// it, and leaves the rest of the grant as it is.
+func (s *Service) ChangeCredentialGrants(ctx context.Context, id string, add, remove []authctx.Action) error {
 	if err := rowid.Require(id, "credential"); err != nil {
 		return err
 	}
@@ -322,18 +323,22 @@ func (s *Service) SetCredentialGrants(ctx context.Context, id string, grants []a
 	if len(found) == 0 {
 		return connect.NewError(connect.CodeNotFound, errors.New("credential not found"))
 	}
-	out := make([]string, 0, len(grants))
-	for _, action := range grants {
+	adds := make([]string, 0, len(add))
+	for _, action := range add {
 		if err := checkBotGrant(authctx.CredentialKind(found[0].Kind), action); err != nil {
 			return err
 		}
-		out = append(out, string(action))
+		adds = append(adds, string(action))
 	}
-	n, err := s.q.SetBotCredentialGrants(ctx, dbgen.SetBotCredentialGrantsParams{ID: id, Grants: out})
+	removes := make([]string, 0, len(remove))
+	for _, action := range remove {
+		removes = append(removes, string(action))
+	}
+	changed, err := s.q.ChangeBotCredentialGrants(ctx, dbgen.ChangeBotCredentialGrantsParams{ID: id, Adds: adds, Removes: removes})
 	if err != nil {
-		return fmt.Errorf("set grants: %w", err)
+		return fmt.Errorf("change grants: %w", err)
 	}
-	if n == 0 {
+	if changed == 0 {
 		return connect.NewError(connect.CodeNotFound, errors.New("credential not found"))
 	}
 	return nil

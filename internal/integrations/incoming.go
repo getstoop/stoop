@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -301,29 +300,29 @@ func hookGrants(options hookOptions) []authctx.Action {
 }
 
 // setHookOptions changes the options a request names and keeps the
-// other as the hook's credential has it.
+// other as the hook's credential has it, in one write.
 func (s *Service) setHookOptions(ctx context.Context, hook dbgen.IncomingWebhook, notify, announce *bool) error {
 	if hook.CredentialID == nil {
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("this hook's token was revoked; rotate it first"))
 	}
-	creds, err := s.bots.Credentials(ctx, nil, []string{*hook.CredentialID})
-	if err != nil {
-		return err
+	var add, remove []authctx.Action
+	for _, option := range []struct {
+		on     *bool
+		action authctx.Action
+	}{{notify, authctx.MessagesNotifyEntireChannel}, {announce, authctx.MessagesPostAnnouncements}} {
+		switch {
+		case option.on == nil:
+		case *option.on:
+			add = append(add, option.action)
+		default:
+			remove = append(remove, option.action)
+		}
 	}
-	if len(creds) != 1 {
+	err := s.bots.ChangeCredentialGrants(ctx, *hook.CredentialID, add, remove)
+	if connect.CodeOf(err) == connect.CodeNotFound {
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("this hook's token was revoked; rotate it first"))
 	}
-	options := hookOptions{
-		notify:   slices.Contains(creds[0].Grants, authctx.MessagesNotifyEntireChannel),
-		announce: slices.Contains(creds[0].Grants, authctx.MessagesPostAnnouncements),
-	}
-	if notify != nil {
-		options.notify = *notify
-	}
-	if announce != nil {
-		options.announce = *announce
-	}
-	return s.bots.SetCredentialGrants(ctx, *hook.CredentialID, hookGrants(options))
+	return err
 }
 
 // hookName is the rule for an incoming or outgoing hook's name; every
