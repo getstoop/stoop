@@ -156,7 +156,7 @@ func (s *Service) tryDelivery(ctx context.Context, args DeliveryArgs, attempt, m
 	if hook.DisabledAt != nil {
 		return deadVerdict("webhook is disabled", false), nil
 	}
-	runs, err := s.mentionDeliveryRuns(ctx, hook, args.Event, args.MentionUserID)
+	runs, err := s.mentionDeliveryRuns(ctx, args.Event, args.MentionUserID)
 	if err != nil {
 		return verdict{}, &notSentError{err}
 	}
@@ -184,20 +184,20 @@ func (s *Service) tryDelivery(ctx context.Context, args DeliveryArgs, attempt, m
 }
 
 // mentionDeliveryRuns is whether a delivery of this type may still be
-// sent for the hook: always, unless it is a message.mentioned whose bot
-// no longer runs. The fan-out asks the same when it queues one; this is
-// for a delivery queued, or sent again by hand, since. The bot is the
-// one the delivery recorded (botID), whatever the hook names now. A
-// delivery from before the bot was recorded falls back to the hook's.
-func (s *Service) mentionDeliveryRuns(ctx context.Context, hook dbgen.OutgoingWebhook, eventType, botID string) (bool, error) {
+// sent: always, unless it is a message.mentioned whose bot no longer
+// runs. The fan-out asks the same when it queues one; this is for a
+// delivery queued, or sent again by hand, since. The bot is the one the
+// delivery recorded (botID), whatever the hook names now; one that
+// recorded none is not sent, as for a bot that does not run. That is a
+// job queued before migration 00094, whose arguments name no bot: 00096
+// gave its log row the hook's bot, so a redelivery by hand is checked
+// against that bot, but the queued job is ended unsent.
+func (s *Service) mentionDeliveryRuns(ctx context.Context, eventType, botID string) (bool, error) {
 	if eventType != EventMessageMentioned {
 		return true, nil
 	}
-	if botID == "" && hook.MentionUserID != nil {
-		botID = *hook.MentionUserID
-	}
 	if botID == "" {
-		return true, nil
+		return false, nil
 	}
 	return s.mentionBotActive(ctx, botID)
 }

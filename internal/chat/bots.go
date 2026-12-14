@@ -16,8 +16,9 @@ import (
 )
 
 // What the integrations module asks chat for, through its SpaceAccess
-// port. Configuring integrations is instance.integrations.manage, checked
-// there; nothing here consults a space permission.
+// port, and the @channel gate. Who may configure a bot is integrations'
+// to decide; HeldSpaceActions tells it what the caller's role holds in a
+// space, the cap on what they may give a bot's token there.
 
 // mayNotifyEntireChannel is the @channel gate: the credential covers it in
 // this channel and the author's role holds it.
@@ -79,16 +80,12 @@ func (s *Service) AddBotMember(ctx context.Context, spaceID, userID string) erro
 // row and its mute go, each private channel it was in records that it
 // left, the space hears it, and voice drops it.
 func (s *Service) RemoveBotMember(ctx context.Context, spaceID, userID string) error {
-	role, err := s.q.GetSpaceMemberRole(ctx, dbgen.GetSpaceMemberRoleParams{SpaceID: spaceID, UserID: userID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return connect.NewError(connect.CodeNotFound, errors.New("the bot is not a member of that space"))
-	}
+	isMember, err := s.q.IsSpaceMember(ctx, dbgen.IsSpaceMemberParams{SpaceID: spaceID, UserID: userID})
 	if err != nil {
-		return fmt.Errorf("look up member role: %w", err)
+		return fmt.Errorf("check membership: %w", err)
 	}
-	// A bot never owns a space, so nothing but the Bot role is expected.
-	if Role(role) != RoleBot {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("that member is not a bot"))
+	if !isMember {
+		return connect.NewError(connect.CodeNotFound, errors.New("the bot is not a member of that space"))
 	}
 	if err := s.removeFromSpace(ctx, spaceID, userID, true); err != nil {
 		return fmt.Errorf("remove member: %w", err)

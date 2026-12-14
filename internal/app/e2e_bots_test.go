@@ -96,4 +96,31 @@ func TestE2EBotIsNeverAnAdmin(t *testing.T) {
 	tok := h.botToken(casey, bot, porch, "space.read")
 	h.rpc(tok, "stoop.instance.v1.InstanceService/ListUsers", map[string]any{}).expect(t, "permission_denied")
 	h.rpc(tok, "stoop.auth.v1.AuthService/UpdateProfile", map[string]any{"displayName": "Sneaky"}).expect(t, "permission_denied")
+	// Nor anything else that belongs to a person's own account: the gate
+	// refuses each before its handler runs.
+	for _, procedure := range []string{
+		"SetDoNotDisturb", "ReportTimeZone", "AcceptTerms", "RequestEmailChange",
+		"ResendEmailConfirmation", "DeleteAccount",
+	} {
+		if got := h.rpc(tok, "stoop.auth.v1.AuthService/"+procedure, map[string]any{}); got.code() != "permission_denied" {
+			t.Errorf("%s with a bot token: %s", procedure, got.raw)
+		}
+	}
+	// Nor what changes where a person is or whom they reach, which no bot
+	// credential carries: even a token with every action a bot may hold in
+	// its space is refused at the gate.
+	wide := h.botToken(casey, bot, porch, "space.read", "messages.read", "messages.post",
+		"messages.post_announcements", "messages.report", "messages.notify_entire_channel",
+		"messages.moderate", "channels.manage", "members.manage", "space.manage")
+	for _, procedure := range []string{
+		"stoop.chat.v1.ChatService/CreateSpace", "stoop.chat.v1.ChatService/LeaveSpace",
+		"stoop.chat.v1.ChatService/ReportUser", "stoop.chat.v1.ChatService/OpenDirectMessage",
+		"stoop.files.v1.FileService/UploadAvatar", "stoop.instance.v1.InstanceService/ListUsers",
+	} {
+		if got := h.rpc(wide, procedure, map[string]any{}); got.code() != "permission_denied" {
+			t.Errorf("%s with a bot token: %s", procedure, got.raw)
+		}
+	}
+	// JoinSpace admits any caller; a bot's token reaches only its own space.
+	h.rpc(wide, "stoop.chat.v1.ChatService/JoinSpace", map[string]any{"code": h.invite(casey, porch)}).expect(t, "permission_denied", "this token isn't allowed here")
 }

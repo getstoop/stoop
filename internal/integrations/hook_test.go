@@ -134,11 +134,11 @@ func (f *fakeBots) MintCredential(ctx context.Context, req MintRequest) (Credent
 		return Credential{}, "", connect.NewError(connect.CodeNotFound, errors.New("bot not found"))
 	}
 	id := uuid.NewString()
-	if _, err := f.pool.Exec(ctx, `INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, bounded) VALUES ($1, $2, $3, $4, $5, '{}', true)`,
+	if _, err := f.pool.Exec(ctx, `INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants) VALUES ($1, $2, $3, $4, $5, '{}')`,
 		id, req.HolderID, string(req.Kind), []byte(id), req.Name); err != nil {
 		return Credential{}, "", err
 	}
-	credential := Credential{ID: id, HolderID: req.HolderID, Kind: req.Kind, Name: req.Name, Grants: req.Grants, Bounded: true, Hint: id[len(id)-4:]}
+	credential := Credential{ID: id, HolderID: req.HolderID, Kind: req.Kind, Name: req.Name, Grants: req.Grants, Hint: id[len(id)-4:]}
 	if req.ChannelID != "" {
 		credential.ChannelIDs = []string{req.ChannelID}
 	}
@@ -149,7 +149,7 @@ func (f *fakeBots) MintCredential(ctx context.Context, req MintRequest) (Credent
 	secret := "stp_" + string(req.Kind) + "_" + id
 	f.tokens[secret] = authctx.Identity{
 		UserID: req.HolderID, Role: authctx.RoleMember, Kind: authctx.KindBot,
-		Credential: authctx.Credential{ID: id, Kind: req.Kind, Grants: req.Grants, Bounded: true, Spaces: credential.SpaceIDs, Channels: credential.ChannelIDs},
+		Credential: authctx.Credential{ID: id, Kind: req.Kind, Grants: req.Grants, Spaces: credential.SpaceIDs, Channels: credential.ChannelIDs},
 	}
 	return credential, secret, nil
 }
@@ -182,14 +182,26 @@ func (f *fakeBots) RevokeCredential(ctx context.Context, id string) error {
 // DeleteDeadTokens deletes the bot's tokens left with no space, as auth's
 // does once a membership's end has taken their bound.
 func (f *fakeBots) DeleteDeadTokens(ctx context.Context, botID string) error {
+	_, err := f.deleteDeadTokens(ctx, botID)
+	return err
+}
+
+func (f *fakeBots) SweepDeadTokens(ctx context.Context) (int, error) {
+	return f.deleteDeadTokens(ctx, "")
+}
+
+// deleteDeadTokens is both: the bot's, or with "" every bot's.
+func (f *fakeBots) deleteDeadTokens(ctx context.Context, botID string) (int, error) {
+	deleted := 0
 	for id, credential := range f.creds {
-		if credential.Kind == authctx.CredentialBotToken && credential.HolderID == botID && len(credential.SpaceIDs) == 0 {
+		if credential.Kind == authctx.CredentialBotToken && (botID == "" || credential.HolderID == botID) && len(credential.SpaceIDs) == 0 {
 			if err := f.RevokeCredential(ctx, id); err != nil {
-				return err
+				return deleted, err
 			}
+			deleted++
 		}
 	}
-	return nil
+	return deleted, nil
 }
 
 func (f *fakeBots) Credentials(_ context.Context, holderIDs, ids []string) ([]Credential, error) {

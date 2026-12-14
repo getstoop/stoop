@@ -88,6 +88,10 @@ func (b botIdentities) DeleteDeadTokens(ctx context.Context, botID string) error
 	return b.auth.DeleteDeadTokens(ctx, botID)
 }
 
+func (b botIdentities) SweepDeadTokens(ctx context.Context) (int, error) {
+	return b.auth.SweepDeadTokens(ctx)
+}
+
 func (b botIdentities) Credentials(ctx context.Context, holderIDs, ids []string) ([]integrations.Credential, error) {
 	creds, err := b.auth.BotCredentials(ctx, holderIDs, ids)
 	if err != nil {
@@ -131,7 +135,7 @@ func toIntegrationsBot(b auth.Bot) integrations.Bot {
 
 func toIntegrationsCredential(c auth.BotCredential) integrations.Credential {
 	return integrations.Credential{
-		ID: c.ID, HolderID: c.HolderID, Kind: c.Kind, Name: c.Name, Grants: c.Grants, Bounded: c.Bounded,
+		ID: c.ID, HolderID: c.HolderID, Kind: c.Kind, Name: c.Name, Grants: c.Grants,
 		SpaceIDs: c.SpaceIDs, ChannelIDs: c.ChannelIDs, Hint: c.Hint, CreatedAt: c.CreatedAt, LastUsedAt: c.LastUsedAt,
 		CreatedBy: c.CreatedBy,
 	}

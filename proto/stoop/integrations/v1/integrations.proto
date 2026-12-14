@@ -45,8 +45,9 @@ service IntegrationService {
   // RemoveBotFromSpace removes it, as a kick does, and revokes its tokens
   // for that space.
   rpc RemoveBotFromSpace(RemoveBotFromSpaceRequest) returns (RemoveBotFromSpaceResponse) {}
-  // DeactivateBot revokes every credential the bot holds. Its messages
-  // stay. It is the only way a bot is deactivated: revoking its last
+  // DeactivateBot revokes every credential the bot holds, for good. Its
+  // messages stay. Besides it, only its creator deleting their account or
+  // losing the server admin role deactivates a bot; revoking its last
   // credential leaves it active.
   rpc DeactivateBot(DeactivateBotRequest) returns (DeactivateBotResponse) {}
   // CreateBotToken mints a bearer token for an existing bot, bound to one

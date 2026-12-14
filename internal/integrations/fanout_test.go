@@ -468,6 +468,29 @@ func TestQueuedMentionDeliveryIsNotSentOnceItsBotStops(t *testing.T) {
 	}
 }
 
+// A message.mentioned delivery that names no bot is not sent: it is
+// ended as one whose bot does not run, though the bot runs.
+func TestMentionDeliveryWithNoBotIsNotSent(t *testing.T) {
+	fixture, endpoint := outgoingFixture(t)
+	bot := fixture.spaceBot(t, "helper")
+	fixture.mentionHook(t, endpoint.srv.URL+"/mention", []string{EventMessageMentioned}, "", bot.ID)
+	mention := message(fixture.channel, fixture.space, "hey "+personMention(bot.ID))
+	mention.GetMessageCreated().MentionUserIds = []string{bot.ID}
+	out, ok := fixture.svc.translate(context.Background(), mention)
+	if !ok {
+		t.Fatal("message not translated")
+	}
+	fixture.enqueue(t, out)
+	job := fixture.jobs.pop(t)
+	job.args.MentionUserID = ""
+	if res := fixture.deliver(t, job, 1); !res.Dead || res.Delivered || res.Error != reasonBotNotRunning {
+		t.Errorf("the delivery with no bot: %+v, want dead with the reason", res)
+	}
+	if got := endpoint.deliveries(); len(got) != 0 {
+		t.Errorf("the receiver heard %d deliveries, want none", len(got))
+	}
+}
+
 // Dead deliveries ended because the bot does not run never disable the
 // hook, however many there are.
 func TestBotNotRunningNeverDisablesTheHook(t *testing.T) {

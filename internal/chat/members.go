@@ -161,15 +161,10 @@ func (s *Service) KickMember(ctx context.Context, req *connect.Request[chatv1.Ki
 }
 
 func (s *Service) LeaveSpace(ctx context.Context, req *connect.Request[chatv1.LeaveSpaceRequest]) (*connect.Response[chatv1.LeaveSpaceResponse], error) {
-	if id, _ := authctx.From(ctx); !id.Credential.Reaches(req.Msg.SpaceId, "") {
-		return nil, connect.NewError(connect.CodePermissionDenied, authctx.ErrOutOfBounds)
-	}
-	if err := refuseBot(ctx, "a bot's spaces are set from Server admin → Integrations"); err != nil {
-		return nil, err
-	}
 	// Leaving is a decision, not a preference: a token never makes it.
-	switch id, _ := authctx.From(ctx); id.Credential.Kind {
-	case authctx.CredentialPersonalToken, authctx.CredentialBotToken, authctx.CredentialIncomingHook:
+	// The gate's preferences.manage keeps a bot's credentials out, so the
+	// one token that gets here is a personal token.
+	if id, _ := authctx.From(ctx); id.Credential.Kind == authctx.CredentialPersonalToken {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("leaving a space needs the app, not a token"))
 	}
 	userID := authctx.UserID(ctx)

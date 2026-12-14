@@ -20,7 +20,7 @@ export type TokenOption = {
   permissions: Permission[];
 };
 
-const ALL_OPTIONS: TokenOption[] = [
+export const TOKEN_OPTIONS: TokenOption[] = [
   {
     key: "read",
     label: "Read messages",
@@ -159,8 +159,6 @@ const ALL_OPTIONS: TokenOption[] = [
   },
 ];
 
-export const TOKEN_OPTIONS: TokenOption[] = ALL_OPTIONS;
-
 export const GROUP_LABELS: Record<TokenGroup, string> = {
   space: "In spaces",
   account: "Your account",
@@ -194,7 +192,7 @@ export function heldOptions(held: Iterable<Permission>): TokenOption[] {
 export function permissionsFor(keys: Iterable<string>): Permission[] {
   const chosen = new Set(keys);
   const out = new Set<Permission>();
-  for (const o of ALL_OPTIONS) {
+  for (const o of TOKEN_OPTIONS) {
     if (chosen.has(o.key)) {
       for (const p of o.permissions) out.add(p);
     }
@@ -211,10 +209,9 @@ export function canCreate(form: { name: string; keys: string[] }): boolean {
 // blank.
 export function describePermissions(
   permissions: Iterable<Permission>,
-  options: TokenOption[] = TOKEN_OPTIONS,
 ): string[] {
   const have = new Set(permissions);
-  const matched = options.filter((o) =>
+  const matched = TOKEN_OPTIONS.filter((o) =>
     o.permissions.every((p) => have.has(p)),
   );
   const covered = new Set(matched.flatMap((o) => o.permissions));

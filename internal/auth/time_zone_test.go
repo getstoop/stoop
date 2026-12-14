@@ -157,11 +157,6 @@ func TestNoLocalTimeForBotsOrDeletedAccounts(t *testing.T) {
 	if got := profileZone(t, beaCtx, svc, bot.ID); got != "" {
 		t.Errorf("bot profile carries zone %q", got)
 	}
-	// And a bot's own token may not report one.
-	asBot := authctx.WithIdentity(bg, authctx.Identity{UserID: bot.ID, Role: authctx.RoleMember, Kind: authctx.KindBot})
-	if err := reportZone(asBot, svc, "Europe/Lisbon"); codeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("bot caller: want failed_precondition, got %v", err)
-	}
 
 	// A deleted row that still holds a zone stays unsent.
 	if err := reportZone(adaCtx, svc, "Europe/Lisbon"); err != nil {

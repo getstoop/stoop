@@ -56,7 +56,7 @@ func TestPersonalTokens(t *testing.T) {
 	if id.Credential.Kind != authctx.CredentialPersonalToken || id.SessionID != "" {
 		t.Errorf("verified as %+v", id)
 	}
-	if id.Credential.Bounded || !id.Credential.Reaches(spaceID, "") || !id.Credential.Covers(authctx.MessagesRead) || id.Credential.Covers(authctx.MessagesPost) {
+	if id.Credential.Kind.Bounded() || !id.Credential.Reaches(spaceID, "") || !id.Credential.Covers(authctx.MessagesRead) || id.Credential.Covers(authctx.MessagesPost) {
 		t.Errorf("the token's grant or bounds are wrong: %+v", id.Credential)
 	}
 

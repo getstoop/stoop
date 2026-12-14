@@ -72,7 +72,6 @@ func TestOpenDirectMessageRefusesEmptyInput(t *testing.T) {
 // The server's refusals for bots read as one sentence each.
 func TestOpenDirectMessageBotRefusals(t *testing.T) {
 	cases := map[string]string{
-		"bots can't open direct messages":                    "Permission denied: bots can't open direct messages.",
 		"bots can't be messaged directly":                    "Permission denied: bots can't be messaged directly.",
 		"you can only message people you share a space with": "Permission denied: you can only message people you share a space with.",
 	}

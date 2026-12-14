@@ -635,9 +635,13 @@ outgoing webhook's receiver can tell a bot wrote the message. Readers treat
 `UNSPECIFIED` as a person. What only makes sense for a person is refused
 for a bot, with the reason in words: `Login` (a bot with a password hash
 takes the unknown-handle path, so the answer and its timing match one),
-`ResetUserPassword`, `SetUsernameFrozen`, and `UpdateProfile` or
-`UploadAvatar` under a bot token. A bot's name, face and bio are an
-instance admin's to set, from Integrations.
+`ResetUserPassword` and `SetUsernameFrozen`. A bot token never carries
+`profile.manage` or `account.security` (`GrantableTo`), so the request
+gate refuses it everything of a person's own account (`UpdateProfile`,
+`UploadAvatar`, do not disturb, the time zone, the terms, the email
+address, deleting the account) before the handler runs. A
+bot's name, face and bio are an instance admin's to set, from
+Integrations.
 
 ### A bot's creator
 
@@ -702,7 +706,8 @@ the one definition, and everything a bot acts through reads it.
   this one lookup, so none needs a check of its own.
 - **Other modules** read it through `GetUsersByIDs`, which returns
   whether each account runs; auth reports a bot that is not deactivated
-  and does not run as *stopped* (`Bot.Stopped`, `PublicUser.Stopped`).
+  and does not run as *stopped* (`Bot.Stopped`, and
+  `AccountSummary.Stopped`, which `stoop admin list` shows as `stopped`).
   The outgoing fan-out skips a mention trigger whose bot does not run,
   a delivery already queued for one is ended unsent, and it cannot be
   redelivered ([integrations.md](integrations.md#outgoing)), and reminder delivery

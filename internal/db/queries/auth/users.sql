@@ -164,9 +164,10 @@ UPDATE users SET deactivated_at = NULL
 WHERE id = $1 AND kind = 'person'
 RETURNING *;
 
--- name: SetUserDeactivated :one
-UPDATE users
-SET deactivated_at = CASE WHEN sqlc.arg(deactivated)::boolean THEN now() ELSE NULL END
+-- DeactivateUser deactivates an account as of now. Reactivation is
+-- ReactivatePerson.
+-- name: DeactivateUser :one
+UPDATE users SET deactivated_at = now()
 WHERE id = $1
 RETURNING *;
 

@@ -102,7 +102,6 @@ type Credential struct {
 	Kind       authctx.CredentialKind
 	Name       string
 	Grants     []authctx.Action
-	Bounded    bool
 	SpaceIDs   []string
 	ChannelIDs []string
 	Hint       string
@@ -148,6 +147,9 @@ type BotIdentities interface {
 	// DeleteDeadTokens deletes the bot's tokens whose membership ended;
 	// a token of a membership it holds now is never touched.
 	DeleteDeadTokens(ctx context.Context, botID string) error
+	// SweepDeadTokens is DeleteDeadTokens for every bot, and reports how
+	// many it deleted.
+	SweepDeadTokens(ctx context.Context) (int, error)
 	// Credentials lists by id, or with no ids every bot credential of the
 	// holders (of every bot when both are empty).
 	Credentials(ctx context.Context, holderIDs, ids []string) ([]Credential, error)

@@ -56,28 +56,13 @@ func (s *Service) SweepOrphanHooks(ctx context.Context) (int, error) {
 // it was minted under, and that row's end (a removal, or the space being
 // deleted) takes the bound with it in the same transaction, so such a
 // token has already stopped; this deletes it, as the clean-up after a
-// removal does, for when that did not run. A token is listed with its
-// bound or without one, never half made, so one bound to a membership
-// the bot holds now is never deleted.
+// removal does, for when that did not run, by the same rule
+// (BotIdentities.DeleteDeadTokens).
 func (s *Service) SweepOrphanBotTokens(ctx context.Context) (int, error) {
 	if s.bots == nil {
 		return 0, nil
 	}
-	creds, err := s.bots.Credentials(ctx, nil, nil)
-	if err != nil {
-		return 0, err
-	}
-	revoked := 0
-	for _, cred := range creds {
-		if cred.Kind != authctx.CredentialBotToken || (cred.Bounded && len(cred.SpaceIDs) == 1) {
-			continue
-		}
-		if err := s.bots.RevokeCredential(ctx, cred.ID); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
-			return revoked, err
-		}
-		revoked++
-	}
-	return revoked, nil
+	return s.bots.SweepDeadTokens(ctx)
 }
 
 // SweepRemovedBotHooks turns off hooks whose bot has left the space by a

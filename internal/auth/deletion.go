@@ -64,12 +64,6 @@ func (s *Service) DeleteAccount(ctx context.Context, req *connect.Request[authv1
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("not logged in"))
 	}
-	if id.Credential.Kind != authctx.CredentialSession {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("deleting an account needs the app, not a token"))
-	}
-	if err := refuseBotCaller(ctx, "a bot is removed from Server admin → Integrations"); err != nil {
-		return nil, err
-	}
 	if s.deletion != nil {
 		allowed, err := s.deletion.SelfDeletion(ctx)
 		if err != nil {

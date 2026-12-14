@@ -252,7 +252,7 @@ func (s *Service) RedeliverDelivery(ctx context.Context, req *connect.Request[in
 	if dead.MentionUserID != nil {
 		mentionBotID = *dead.MentionUserID
 	}
-	runs, err := s.mentionDeliveryRuns(ctx, hook, dead.EventType, mentionBotID)
+	runs, err := s.mentionDeliveryRuns(ctx, dead.EventType, mentionBotID)
 	if err != nil {
 		return nil, err
 	}

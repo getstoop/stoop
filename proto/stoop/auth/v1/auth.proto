@@ -37,8 +37,10 @@ service AuthService {
   // own. Refused for a bot, which never accepts terms.
   rpc AcceptTerms(AcceptTermsRequest) returns (AcceptTermsResponse) {}
   // GetUserProfile is one person's public face, for their profile card.
-  // Any signed-in caller may read any profile — the same line drawn for
+  // Any signed-in person may read any profile — the same line drawn for
   // avatars in docs/architecture/files.md; there is no shared-space test.
+  // A bot reads only its own and those of the members of its token's
+  // space; anyone else reads as unknown.
   rpc GetUserProfile(GetUserProfileRequest) returns (GetUserProfileResponse) {}
   // ChangePassword requires the current password and signs the caller out
   // of every other session. An account that has no password yet (created

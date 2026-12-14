@@ -39,7 +39,8 @@ type Member struct {
 	InstanceAdmin bool `protobuf:"varint,6,opt,name=instance_admin,json=instanceAdmin,proto3" json:"instance_admin,omitempty"`
 	// The member's avatar file id (GET /files/{id}); empty for initials.
 	AvatarFileId string `protobuf:"bytes,7,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
-	// Person or bot. A bot is a member like any other; clients mark it.
+	// Person or bot. A bot's role is always SPACE_ROLE_BOT; clients mark
+	// it.
 	Kind          v1.IdentityKind `protobuf:"varint,8,opt,name=kind,proto3,enum=stoop.access.v1.IdentityKind" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -19,10 +19,9 @@ import (
 // against the bot token that set it up, recorded on the row
 // (docs/architecture/messaging.md → Reminders, Events).
 
-// errPosterGone is the account that set it up no longer being one that
-// posts: no such account, a deleted one, a deactivated one, or a bot
-// stopped because its creator is deactivated.
-var errPosterGone = errors.New("the account is gone, deactivated or stopped")
+// errPosterGone is the person who set it up no longer being one who
+// posts: no such account, a deleted one or a deactivated one.
+var errPosterGone = errors.New("the account is gone or deactivated")
 
 // errTokenGone is a bot's row whose token is no longer the bot's:
 // revoked, or none recorded.
@@ -46,19 +45,18 @@ func botCredentialID(ctx context.Context) *string {
 // scheduledPoster is the context a person's row posted later is
 // checked and posted under: their identity, so every access check reads
 // them as the caller. It carries no credential, so it covers every grant
-// (a reminder applies the one grant it recorded itself). A bot's row is
-// not checked here but under its channel's lock (botMayPostNow); a bot
-// found here has no token recorded, and is refused.
+// (a reminder applies the one grant it recorded itself). A bot's row
+// records its token and is never checked here, but under its channel's
+// lock (botMayPostNow). A bot's reminder always records one: deleting the
+// token cascades to the reminder, and migrations 00095 and 00096 deleted
+// the bot reminders that had none, so only a person's reaches here.
 func (s *Service) scheduledPoster(ctx context.Context, userID string) (context.Context, *chatv1.MessageAuthor, error) {
 	user, found, err := s.lookupUser(ctx, userID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("look up the account: %w", err)
 	}
-	if !found || user.Deleted || user.Deactivated || user.Stopped {
+	if !found || user.Deleted || user.Deactivated {
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errPosterGone)
-	}
-	if user.Kind == authctx.KindBot {
-		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errTokenGone)
 	}
 	role := authctx.RoleMember
 	if user.InstanceAdmin {
@@ -77,7 +75,7 @@ func (s *Service) botPoster(ctx context.Context, botID, credentialID string) (co
 	if err != nil {
 		return nil, nil, fmt.Errorf("look up the bot: %w", err)
 	}
-	cred := authctx.Credential{ID: credentialID, Kind: authctx.CredentialBotToken, Grants: []authctx.Action{}, Bounded: true}
+	cred := authctx.Credential{ID: credentialID, Kind: authctx.CredentialBotToken, Grants: []authctx.Action{}}
 	if s.botTokens != nil {
 		held, holderID, ok, err := s.botTokens.BotToken(ctx, credentialID)
 		if err != nil {

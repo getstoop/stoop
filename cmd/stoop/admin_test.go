@@ -100,3 +100,45 @@ func TestRunAdminSetting(t *testing.T) {
 		t.Errorf("password-login with two values: exit %d, %q", code, errOut)
 	}
 }
+
+// A bot whose creator is deactivated lists as stopped, its deactivated
+// creator as deactivated, and an account that runs as active.
+func TestRunAdminListShowsAStoppedBot(t *testing.T) {
+	databaseURL := dbtest.NewURL(t)
+	pool, err := db.Connect(context.Background(), databaseURL, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Migrate(context.Background(), pool); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), `
+		WITH owner AS (
+			INSERT INTO users (id, username, role, is_owner) VALUES (gen_random_uuid(), 'casey', 'admin', true) RETURNING id
+		), ada AS (
+			INSERT INTO users (id, username, role, deactivated_at) VALUES (gen_random_uuid(), 'ada', 'admin', now()) RETURNING id
+		)
+		INSERT INTO users (id, username, role, kind, created_by)
+		SELECT gen_random_uuid(), 'uptime', 'member', 'bot', ada.id FROM ada
+		UNION ALL
+		SELECT gen_random_uuid(), 'deploy', 'member', 'bot', owner.id FROM owner`); err != nil {
+		t.Fatal(err)
+	}
+	pool.Close()
+	t.Setenv("STOOP_DATABASE_URL", databaseURL)
+	console, out, errOut := bufferedStreams()
+	if code := runAdmin(t.Context(), []string{"list"}, console); code != 0 {
+		t.Fatalf("list: exit %d, %s", code, errOut)
+	}
+	status := map[string]string{}
+	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n")[1:] {
+		fields := strings.Fields(line)
+		status[fields[0]] = fields[2]
+	}
+	want := map[string]string{"casey": "active", "ada": "deactivated", "uptime": "stopped", "deploy": "active"}
+	for username, state := range want {
+		if status[username] != state {
+			t.Errorf("%s: status %q, want %q\n%s", username, status[username], state, out)
+		}
+	}
+}

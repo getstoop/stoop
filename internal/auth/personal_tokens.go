@@ -126,7 +126,7 @@ func (s *Service) CreatePersonalToken(ctx context.Context, req *connect.Request[
 	// A token reaches everything its holder does: no bounds, ever.
 	row, err := s.q.CreatePersonalToken(ctx, dbgen.CreatePersonalTokenParams{
 		ID: credID, HolderID: id.UserID, TokenHash: hash, Name: name,
-		Grants: grants, Bounded: false, ExpiresAt: expires, Hint: secret[len(secret)-4:],
+		Grants: grants, ExpiresAt: expires, Hint: secret[len(secret)-4:],
 		SessionID: id.SessionID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -138,7 +138,7 @@ func (s *Service) CreatePersonalToken(ctx context.Context, req *connect.Request[
 	}
 
 	token := toProtoToken(dbgen.ListPersonalTokensRow{
-		ID: row.ID, Name: row.Name, Grants: row.Grants, Bounded: row.Bounded, CreatedAt: row.CreatedAt,
+		ID: row.ID, Name: row.Name, Grants: row.Grants, CreatedAt: row.CreatedAt,
 		LastUsedAt: row.LastUsedAt, ExpiresAt: row.ExpiresAt, Hint: row.Hint,
 	}, false)
 	return connect.NewResponse(&authv1.CreatePersonalTokenResponse{Token: token, Secret: secret}), nil

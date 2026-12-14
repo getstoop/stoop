@@ -126,9 +126,6 @@ func (s *Service) queueConfirmEmail(ctx context.Context, tx pgx.Tx, userID strin
 }
 
 func (s *Service) RequestEmailChange(ctx context.Context, req *connect.Request[authv1.RequestEmailChangeRequest]) (*connect.Response[authv1.RequestEmailChangeResponse], error) {
-	if err := refuseBotCaller(ctx, "A bot has no email address."); err != nil {
-		return nil, err
-	}
 	if err := s.requireEmailOn(ctx); err != nil {
 		return nil, err
 	}
@@ -179,9 +176,6 @@ func (s *Service) RequestEmailChange(ctx context.Context, req *connect.Request[a
 }
 
 func (s *Service) ResendEmailConfirmation(ctx context.Context, _ *connect.Request[authv1.ResendEmailConfirmationRequest]) (*connect.Response[authv1.ResendEmailConfirmationResponse], error) {
-	if err := refuseBotCaller(ctx, "A bot has no email address."); err != nil {
-		return nil, err
-	}
 	if err := s.requireEmailOn(ctx); err != nil {
 		return nil, err
 	}

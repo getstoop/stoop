@@ -39,7 +39,7 @@ func (s *Service) GetBotAccess(ctx context.Context, req *connect.Request[integra
 		return nil, err
 	}
 	id, _ := authctx.From(ctx)
-	if id.Kind == authctx.KindBot || id.Credential.Kind == authctx.CredentialIncomingHook || id.Credential.Kind == authctx.CredentialBotToken {
+	if id.Kind == authctx.KindBot {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("a bot can't read what bots may do"))
 	}
 	if err := rowid.Require(req.Msg.BotUserId, "user"); err != nil {

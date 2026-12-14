@@ -175,6 +175,48 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	return i, err
 }
 
+const deactivateUser = `-- name: DeactivateUser :one
+UPDATE users SET deactivated_at = now()
+WHERE id = $1
+RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending, created_by
+`
+
+// DeactivateUser deactivates an account as of now. Reactivation is
+// ReactivatePerson.
+func (q *Queries) DeactivateUser(ctx context.Context, id string) (User, error) {
+	row := q.db.QueryRow(ctx, deactivateUser, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.DisplayName,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.Role,
+		&i.DeactivatedAt,
+		&i.AvatarFileID,
+		&i.UsernamePending,
+		&i.UsernameFrozen,
+		&i.Pronouns,
+		&i.Bio,
+		&i.Kind,
+		&i.Dnd,
+		&i.DndUntil,
+		&i.DeletedAt,
+		&i.IsOwner,
+		&i.Email,
+		&i.EmailConfirmedAt,
+		&i.PendingEmail,
+		&i.PendingEmailAt,
+		&i.TimeZone,
+		&i.ShowLocalTime,
+		&i.AcceptedTermsVersion,
+		&i.FirstSessionPending,
+		&i.CreatedBy,
+	)
+	return i, err
+}
+
 const deleteAccount = `-- name: DeleteAccount :one
 UPDATE users
 SET deleted_at = now(),
@@ -806,52 +848,6 @@ type SetUserAvatarParams struct {
 func (q *Queries) SetUserAvatar(ctx context.Context, arg SetUserAvatarParams) error {
 	_, err := q.db.Exec(ctx, setUserAvatar, arg.ID, arg.AvatarFileID)
 	return err
-}
-
-const setUserDeactivated = `-- name: SetUserDeactivated :one
-UPDATE users
-SET deactivated_at = CASE WHEN $2::boolean THEN now() ELSE NULL END
-WHERE id = $1
-RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending, created_by
-`
-
-type SetUserDeactivatedParams struct {
-	ID          string
-	Deactivated bool
-}
-
-func (q *Queries) SetUserDeactivated(ctx context.Context, arg SetUserDeactivatedParams) (User, error) {
-	row := q.db.QueryRow(ctx, setUserDeactivated, arg.ID, arg.Deactivated)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.Username,
-		&i.DisplayName,
-		&i.PasswordHash,
-		&i.CreatedAt,
-		&i.Role,
-		&i.DeactivatedAt,
-		&i.AvatarFileID,
-		&i.UsernamePending,
-		&i.UsernameFrozen,
-		&i.Pronouns,
-		&i.Bio,
-		&i.Kind,
-		&i.Dnd,
-		&i.DndUntil,
-		&i.DeletedAt,
-		&i.IsOwner,
-		&i.Email,
-		&i.EmailConfirmedAt,
-		&i.PendingEmail,
-		&i.PendingEmailAt,
-		&i.TimeZone,
-		&i.ShowLocalTime,
-		&i.AcceptedTermsVersion,
-		&i.FirstSessionPending,
-		&i.CreatedBy,
-	)
-	return i, err
 }
 
 const setUserRole = `-- name: SetUserRole :one

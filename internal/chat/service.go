@@ -40,10 +40,6 @@ type UserRecord struct {
 	// Deactivated: an admin turned the account off, or it was deleted. It
 	// signs in nowhere, so nothing is posted in its name (reminders.go).
 	Deactivated bool
-	// Stopped: a bot that is not deactivated whose creator is. It does
-	// not run until they are reactivated, so nothing is posted in its
-	// name either.
-	Stopped bool
 	// Owner: the server owner, whom no admin can deactivate.
 	Owner bool
 	// CreatedAt: when the account was made.
@@ -132,7 +128,8 @@ type Service struct {
 	presence PresenceLister
 	files    FileDirectory
 	rooms    VoiceRooms
-	// botTokens ends a bot's tokens for a space it leaves.
+	// botTokens deletes a bot's tokens for a space it leaves, and reads
+	// the token a bot's reminder or event recorded when it is due.
 	botTokens BotTokens
 
 	searchThrottle Throttle
@@ -216,7 +213,7 @@ func (s *Service) IsChannelMember(ctx context.Context, userID, channelID string)
 		return ok, err
 	}
 	id, has := authctx.From(ctx)
-	if !has || id.UserID != userID || !id.Credential.Bounded {
+	if !has || id.UserID != userID || !id.Credential.Kind.Bounded() {
 		return true, nil
 	}
 	channel, err := s.q.GetChannel(ctx, channelID)
@@ -253,7 +250,7 @@ func (s *Service) requireChannelMember(ctx context.Context, channelID string) er
 	if !ok {
 		return s.notInChannel(ctx, channelID)
 	}
-	if id, _ := authctx.From(ctx); id.Credential.Bounded {
+	if id, _ := authctx.From(ctx); id.Credential.Kind.Bounded() {
 		channel, err := s.q.GetChannel(ctx, channelID)
 		if err != nil {
 			return apierr.NotFoundOr(err, "channel")

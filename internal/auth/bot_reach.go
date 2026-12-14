@@ -28,7 +28,7 @@ func (s *Service) botMaySee(ctx context.Context, userID string) (bool, error) {
 	if id.Kind != authctx.KindBot || id.UserID == userID {
 		return true, nil
 	}
-	if s.members == nil || !id.Credential.Bounded {
+	if s.members == nil {
 		return false, nil
 	}
 	for _, spaceID := range slices.Compact(slices.Clone(id.Credential.Spaces)) {

@@ -185,8 +185,8 @@ func TestCreateReminderNeedsToBeAbleToPost(t *testing.T) {
 	bounded := authctx.WithIdentity(context.Background(), authctx.Identity{
 		UserID: authctx.UserID(fixture.ada), Role: authctx.RoleMember,
 		Credential: authctx.Credential{
-			Kind: authctx.CredentialPersonalToken, Grants: []authctx.Action{authctx.MessagesPost},
-			Bounded: true, Channels: []string{hidden},
+			Kind: authctx.CredentialBotToken, Grants: []authctx.Action{authctx.MessagesPost},
+			Channels: []string{hidden},
 		},
 	})
 	if err := create(bounded, fixture.channel.ID, "Friday"); connect.CodeOf(err) != connect.CodePermissionDenied {
@@ -279,8 +279,8 @@ func TestDeleteReminder(t *testing.T) {
 	elsewhere := authctx.WithIdentity(context.Background(), authctx.Identity{
 		UserID: authctx.UserID(fixture.ada), Role: authctx.RoleMember,
 		Credential: authctx.Credential{
-			Kind: authctx.CredentialPersonalToken, Grants: []authctx.Action{authctx.MessagesPost},
-			Bounded: true, Channels: []string{"00000000-0000-7000-8000-000000000002"},
+			Kind: authctx.CredentialBotToken, Grants: []authctx.Action{authctx.MessagesPost},
+			Channels: []string{"00000000-0000-7000-8000-000000000002"},
 		},
 	})
 	if err := fixture.unremind(elsewhere, mine.Id); connect.CodeOf(err) != connect.CodeNotFound {

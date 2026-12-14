@@ -40,9 +40,6 @@ func profileText(v *string, field string, max int) (*string, error) {
 }
 
 func (s *Service) UpdateProfile(ctx context.Context, req *connect.Request[authv1.UpdateProfileRequest]) (*connect.Response[authv1.UpdateProfileResponse], error) {
-	if err := refuseBotCaller(ctx, "a bot's profile is set by a server admin"); err != nil {
-		return nil, err
-	}
 	// Every field is checked before anything is written, so a refusal of
 	// one leaves the profile as it was.
 	name, err := displayNameFrom(req.Msg.DisplayName)
@@ -157,15 +154,6 @@ func (s *Service) ChangePassword(ctx context.Context, req *connect.Request[authv
 		}
 	}
 	return connect.NewResponse(&authv1.ChangePasswordResponse{}), nil
-}
-
-// refuseBotCaller keeps an action that belongs to a person's own account
-// away from a bot token, with the reason in words.
-func refuseBotCaller(ctx context.Context, reason string) error {
-	if id, _ := authctx.From(ctx); id.Kind == authctx.KindBot {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New(reason))
-	}
-	return nil
 }
 
 // refuseBotTarget keeps an admin action that only makes sense for a

@@ -29,9 +29,6 @@ func dndState(dnd bool, until *time.Time, now time.Time) (bool, *time.Time) {
 }
 
 func (s *Service) SetDoNotDisturb(ctx context.Context, req *connect.Request[authv1.SetDoNotDisturbRequest]) (*connect.Response[authv1.SetDoNotDisturbResponse], error) {
-	if err := refuseBotCaller(ctx, "a bot is never on do not disturb"); err != nil {
-		return nil, err
-	}
 	params := dbgen.SetDoNotDisturbParams{ID: authctx.UserID(ctx), Dnd: req.Msg.On}
 	if req.Msg.On && req.Msg.Until != nil {
 		until := req.Msg.Until.AsTime()

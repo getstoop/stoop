@@ -6,8 +6,8 @@ import "google/protobuf/timestamp.proto";
 import "stoop/access/v1/access.proto";
 import "stoop/chat/v1/message.proto";
 
-// Bot is an account of kind bot: a member like any other, authenticated
-// only through the credentials it holds.
+// Bot is an account of kind bot: in each space it is in it holds the Bot
+// role, and it is authenticated only through the credentials it holds.
 message Bot {
   string id = 1;
   string username = 2;

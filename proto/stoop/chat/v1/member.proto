@@ -21,6 +21,7 @@ message Member {
   bool instance_admin = 6;
   // The member's avatar file id (GET /files/{id}); empty for initials.
   string avatar_file_id = 7;
-  // Person or bot. A bot is a member like any other; clients mark it.
+  // Person or bot. A bot's role is always SPACE_ROLE_BOT; clients mark
+  // it.
   stoop.access.v1.IdentityKind kind = 8;
 }

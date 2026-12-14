@@ -45,12 +45,12 @@ func newHarnessWithPool(t *testing.T, env ...string) (*harness, *pgxpool.Pool) {
 // insertCredential stores a credential for the holder with a secret of
 // our own, as auth would hash it, and returns the secret: a credential
 // no path would mint, to reach what stands behind minting.
-func insertCredential(t *testing.T, pool *pgxpool.Pool, holderID, kind string, bounded bool, grants string) string {
+func insertCredential(t *testing.T, pool *pgxpool.Pool, holderID, kind, grants string) string {
 	t.Helper()
 	secret := "stp_test_" + uuid.NewString()
 	sum := sha256.Sum256([]byte(secret))
-	if _, err := pool.Exec(context.Background(), `INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, bounded)
-		VALUES (gen_random_uuid(), $1, $2, $3, 'inserted', $4, $5)`, holderID, kind, sum[:], grants, bounded); err != nil {
+	if _, err := pool.Exec(context.Background(), `INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants)
+		VALUES (gen_random_uuid(), $1, $2, $3, 'inserted', $4)`, holderID, kind, sum[:], grants); err != nil {
 		t.Fatal(err)
 	}
 	return secret
@@ -90,9 +90,9 @@ func (site botSite) dropMembership(spaceID string) {
 }
 
 // insertCredential stores a credential for the site's bot.
-func (site botSite) insertCredential(kind string, bounded bool, grants string) string {
+func (site botSite) insertCredential(kind, grants string) string {
 	site.t.Helper()
-	return insertCredential(site.t, site.pool, site.bot, kind, bounded, grants)
+	return insertCredential(site.t, site.pool, site.bot, kind, grants)
 }
 
 func (site botSite) startUpload(token, channelID string) reply {
@@ -171,19 +171,10 @@ func TestE2EBotReaddedLeavesOldTokensRevoked(t *testing.T) {
 // gets to it.
 func TestE2EBotTokenWithoutOneSpaceIsRefused(t *testing.T) {
 	site := newBotSite(t)
-	unbounded := site.insertCredential("bot_token", false, "{space.read,messages.read}")
-	bare := site.insertCredential("bot_token", true, "{space.read,messages.read}")
-	for name, token := range map[string]string{"unbounded": unbounded, "bounded with no space": bare} {
-		if got := site.list(token, site.general); got.code() != "unauthenticated" {
-			t.Errorf("%s: ListMessages = %s", name, got.raw)
-		}
-		if got := site.rpc(token, "stoop.chat.v1.ChatService/ListSpaces", map[string]any{}); got.code() != "unauthenticated" {
-			t.Errorf("%s: ListSpaces = %s", name, got.raw)
-		}
-		if got := site.rpc(token, "stoop.auth.v1.AuthService/GetMe", map[string]any{}); got.code() != "unauthenticated" {
-			t.Errorf("%s: GetMe = %s", name, got.raw)
-		}
-	}
+	bare := site.insertCredential("bot_token", "{space.read,messages.read}")
+	site.list(bare, site.general).expect(t, "unauthenticated")
+	site.rpc(bare, "stoop.chat.v1.ChatService/ListSpaces", map[string]any{}).expect(t, "unauthenticated")
+	site.rpc(bare, "stoop.auth.v1.AuthService/GetMe", map[string]any{}).expect(t, "unauthenticated")
 }
 
 // A token whose bot is no longer in its space reaches nothing: it is
@@ -205,23 +196,4 @@ func TestE2EBotTokenOfANonMemberIsRefused(t *testing.T) {
 	site.upload(token, site.general, "up.txt", "up").expectStatus(t, http.StatusUnauthorized)
 	site.get(token, "/files/"+file).expectStatus(t, http.StatusUnauthorized)
 	site.rpc(token, "stoop.voice.v1.VoiceService/JoinVoiceChannel", map[string]any{"channelId": site.stoopVoice}).expect(t, "unauthenticated")
-}
-
-// The handlers' own refusals of a bot, reached without minting: a bot
-// token can no longer carry the account's and the server's actions, so a
-// credential that does is inserted directly (a personal token held by
-// the bot, which no path makes), and the handlers still say no.
-func TestE2EHandlersRefuseABot(t *testing.T) {
-	site := newBotSite(t)
-	wide := site.insertCredential("personal_token", false,
-		"{space.read,messages.read,messages.post,profile.manage,preferences.manage,instance.read,spaces.create,dms.post}")
-	site.rpc(wide, "stoop.auth.v1.AuthService/UpdateProfile", map[string]any{"displayName": "Sneaky"}).expect(t, "failed_precondition", "server admin")
-	site.rpc(wide, "stoop.auth.v1.AuthService/AcceptTerms", map[string]any{"version": 1}).expect(t, "failed_precondition")
-	site.rpc(wide, "stoop.instance.v1.InstanceService/ListUsers", map[string]any{}).expect(t, "permission_denied")
-	site.rpc(wide, "stoop.chat.v1.ChatService/CreateSpace", map[string]any{"name": "Bot's own"}).expect(t, "permission_denied", "can't create a space")
-	site.rpc(wide, "stoop.chat.v1.ChatService/OpenDirectMessage", map[string]any{"userIds": []string{site.userID(site.casey)}}).expect(t, "permission_denied", "direct messages")
-	site.reportUser(wide, site.userID(site.casey)).expect(t, "permission_denied")
-	// Where a bot is, is a server admin's to decide.
-	site.rpc(wide, "stoop.chat.v1.ChatService/JoinSpace", map[string]any{"code": site.invite(site.casey, site.stoop)}).expect(t, "permission_denied", "Server admin")
-	site.rpc(wide, "stoop.chat.v1.ChatService/LeaveSpace", map[string]any{"spaceId": site.stoop}).expect(t, "permission_denied", "Server admin")
 }

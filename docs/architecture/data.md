@@ -52,10 +52,13 @@ an author ([identity.md](identity.md#deleting-your-account)).
 `personal_token`, `bot_token` or `incoming_hook`. `token_hash bytea UNIQUE`
 is the SHA-256 of an opaque 32-byte token, never the token, so a database
 dump does not hand over live credentials. `grants` is NULL only for a
-session, which covers every action. `bounded`, with rows in
-**`credential_bounds`** (one space or one channel each, cascading with it),
-limits where a credential reaches; bounded with no rows left reaches
-nothing. A hook token has one channel row and a bot token one space row.
+session, which covers every action. Its kind says whether it is bounded
+(`authctx.CredentialKind.Bounded`): a bot token and a hook token are, and
+their rows in **`credential_bounds`** (one space or one channel each,
+cascading with it) limit where they reach, so one with no rows left
+reaches nothing; a session and a personal token never are. The
+`bounded` column that once said so went in 00096. A hook token has one
+channel row and a bot token one space row.
 A bot token's row also names the membership it was minted under
 (`member_id`, `member_since`), a foreign key onto `space_members
 (space_id, user_id, joined_at)`, `MATCH FULL` so every space bound
@@ -508,7 +511,10 @@ the `Stoop-Sequence` counter.
 written pending by the `fan_out_webhook_event` job and rewritten by the `deliver_webhook`
 job after each attempt; `body` is cleared on success. `mention_user_id`
 (00094) is the bot whose mention made a `message.mentioned` delivery,
-null for any other. The queue is the
+null for any other. 00096 gave a row queued before 00094 its hook's
+bot, so a redelivery by hand is checked against that bot; the job
+already queued for it names no bot in its arguments, and is ended
+unsent, as for a bot that does not run. The queue is the
 `jobs` table. One index, `(webhook_id, created_at DESC)`, for the
 settings page. See
 [integrations.md](integrations.md#deliveries-as-jobs).
@@ -682,7 +688,8 @@ runs against the result, while 0.13.0 (newest 67) never wrote it and is
 refused. 00065 set the floor to its own number because the release before
 it could not run against a renamed column at all, and 00070, which drops
 `channels.swept_seq`, does the same because 0.15.0's generated queries
-name the column in every read of a channel row; a contract migration the
+name the column in every read of a channel row, as does 00096, which
+drops `credentials.bounded`; a contract migration the
 previous release *can* live with points at that release, not at itself.
 
 A contract migration raises the constant `db.Floor` in the same PR.
