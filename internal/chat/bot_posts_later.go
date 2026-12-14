@@ -90,14 +90,72 @@ func (s *Service) recordedToken(ctx context.Context, botID string, credentialID 
 // recorded, what a post by that bot into the channel needs now: the bot
 // runs, the token is its own and reaches the channel, and carries
 // messages.post and, in an announcement channel, messages.post_announcements.
-func (s *Service) botMayPostLater(ctx context.Context, botID string, credentialID *string, channelID string) error {
+// It reads through the pool, so it runs before the transaction that
+// posts; checkedPolicy is the channel's post policy it judged, "" when it
+// got no channel, for that transaction to hold the answer to.
+func (s *Service) botMayPostLater(ctx context.Context, botID string, credentialID *string, channelID string) (checkedPolicy string, refusal error) {
 	poster, _, err := s.scheduledPoster(ctx, botID, credentialID)
 	if err != nil {
-		return err
+		return "", err
 	}
-	var channel dbgen.Channel
-	if channel, _, err = s.writableChannel(poster, channelID); err != nil {
-		return err
+	channel, _, err := s.writableChannel(poster, channelID)
+	if err != nil {
+		return "", err
 	}
-	return s.requirePostPolicy(poster, channel)
+	return channel.PostPolicy, s.requirePostPolicy(poster, channel)
+}
+
+// errBotRecheck rolls back the claim of a bot's row posted later whose
+// check no longer holds under the channel's lock, so the next run judges
+// it again.
+var errBotRecheck = errors.New("what the bot's row was checked on changed")
+
+// botLaterCheck is what a bot's row posted later was judged on before
+// the channel was locked: the token recorded, the channel's post policy
+// ("" when the check got no channel) and whether the check allowed the
+// line.
+type botLaterCheck struct {
+	botID, channelID string
+	credentialID     *string
+	policy           string
+	allowed          bool
+}
+
+// holds asks again under the channel's lock what may have moved since
+// the check: the token the row records now (held: an edit records the
+// editor's, a revoke clears or deletes it), the channel's post policy
+// and, for a line the check allowed, the bot's place in the channel. It
+// returns errBotRecheck when any differs.
+func (checked botLaterCheck) holds(ctx context.Context, qtx *dbgen.Queries, held *string) error {
+	if !sameCredential(held, checked.credentialID) {
+		return errBotRecheck
+	}
+	if checked.policy == "" {
+		return nil
+	}
+	channel, err := qtx.GetChannel(ctx, checked.channelID)
+	if err != nil {
+		return fmt.Errorf("read channel: %w", err)
+	}
+	if channel.PostPolicy != checked.policy {
+		return errBotRecheck
+	}
+	if !checked.allowed {
+		return nil
+	}
+	member, err := qtx.IsChannelMember(ctx, dbgen.IsChannelMemberParams{ChannelID: checked.channelID, UserID: checked.botID})
+	if err != nil {
+		return fmt.Errorf("check membership: %w", err)
+	}
+	if !member {
+		return errBotRecheck
+	}
+	return nil
+}
+
+func sameCredential(held, read *string) bool {
+	if held == nil || read == nil {
+		return held == read
+	}
+	return *held == *read
 }

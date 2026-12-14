@@ -153,14 +153,37 @@ func (s *Service) requirePostPolicy(ctx context.Context, channel dbgen.Channel) 
 
 // requireBotPostPolicy holds a bot, and only a bot, to the announcement
 // rule on a path that puts a row in a channel without being a post a
-// person is held to it for: closing a poll, cancelling an event, pinning,
-// renaming a channel or changing its topic or policy. A person does
-// these as before.
+// person is held to it for: closing a poll, cancelling an event and
+// pinning. Its credential must carry messages.post as well as
+// messages.post_announcements there, as for a post. A person does these
+// as before. A channel change asks botAnnounceRefusal under its lock
+// (updateChannel).
 func (s *Service) requireBotPostPolicy(ctx context.Context, channel dbgen.Channel) error {
-	if id, _ := authctx.From(ctx); id.Kind != authctx.KindBot {
+	if !callerIsBot(ctx) || isDM(channel) || channel.PostPolicy != postPolicyAdmins {
 		return nil
 	}
+	if refusal := botAnnounceRefusal(ctx, channel); refusal != nil {
+		return refusal
+	}
 	return s.requirePostPolicy(ctx, channel)
+}
+
+// botAnnounceRefusal is what a bot's credential lacks to put a row in an
+// announcement channel, read from the credential alone: messages.post,
+// then messages.post_announcements. Nil when it lacks neither. Its role,
+// Bot, holds both.
+func botAnnounceRefusal(ctx context.Context, channel dbgen.Channel) error {
+	for _, action := range []authctx.Action{authctx.MessagesPost, authctx.MessagesPostAnnouncements} {
+		if !authctx.CoversChannel(ctx, action, spaceOf(channel), channel.ID) {
+			return connect.NewError(connect.CodePermissionDenied, authctx.Refusal(ctx, action))
+		}
+	}
+	return nil
+}
+
+func callerIsBot(ctx context.Context) bool {
+	id, _ := authctx.From(ctx)
+	return id.Kind == authctx.KindBot
 }
 
 // actorFor describes the caller's standing in a space.

@@ -93,11 +93,17 @@ const (
 // space. A bot's line is asked first, outside the transaction as a
 // request's checks are, of the token the event recorded
 // (botMayPostLater); refused, the event is claimed with no line and
-// nobody is told. An error leaves the event for the next run.
+// nobody is told. Under the lock the run asks again what may have moved
+// since: the token the event records, the channel's post policy and the
+// bot's place in the channel. Anything different rolls the claim back
+// and the next run judges the event afresh. An error leaves the event
+// for the next run.
 func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventStartsRow, now time.Time) (eventStartOutcome, error) {
+	bot := authctx.IdentityKind(due.AuthorKind) == authctx.KindBot
 	var refusal error
-	if authctx.IdentityKind(due.AuthorKind) == authctx.KindBot {
-		refusal = s.botMayPostLater(ctx, due.AuthorID, due.CredentialID, due.ChannelID)
+	checkedPolicy := ""
+	if bot {
+		checkedPolicy, refusal = s.botMayPostLater(ctx, due.AuthorID, due.CredentialID, due.ChannelID)
 		if refusal != nil && !dropsReminder(refusal) {
 			return eventStartGone, refusal
 		}
@@ -118,6 +124,13 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		}
 		if err != nil {
 			return fmt.Errorf("claim event start: %w", err)
+		}
+		if bot {
+			checked := botLaterCheck{botID: due.AuthorID, channelID: due.ChannelID, credentialID: due.CredentialID,
+				policy: checkedPolicy, allowed: refusal == nil}
+			if err := checked.holds(ctx, qtx, stored.CredentialID); err != nil {
+				return err
+			}
 		}
 		outcome = eventStartSkipped
 		if refusal != nil || !now.Before(eventEnd(stored)) {
@@ -167,6 +180,9 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		outcome = eventStartDelivered
 		return nil
 	})
+	if errors.Is(err, errBotRecheck) {
+		return eventStartGone, nil
+	}
 	if err != nil {
 		return eventStartGone, err
 	}

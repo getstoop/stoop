@@ -51,6 +51,9 @@ func TestE2EBotPostsInAnnouncementChannelsByItsToken(t *testing.T) {
 	posts := site.botToken(casey, herald, stoop, "space.read", "messages.read", "messages.post", "channels.manage")
 	announces := site.botToken(casey, herald, stoop, "space.read", "messages.read", "messages.post", "messages.post_announcements", "channels.manage")
 	grantAlone := site.botToken(casey, herald, stoop, "space.read", "messages.read", "messages.post_announcements")
+	// With channels.manage, so that a pin or a topic is refused for the
+	// missing messages.post and not for the missing management.
+	managesNoPost := site.botToken(casey, herald, stoop, "space.read", "messages.read", "messages.post_announcements", "channels.manage")
 
 	// Made while the channel was ordinary, to be changed once it is not.
 	mine := site.send(posts, news, "first draft").expect(t, "ok").str("message.id")
@@ -101,6 +104,7 @@ func TestE2EBotPostsInAnnouncementChannelsByItsToken(t *testing.T) {
 	for _, path := range paths {
 		path.try(posts).expect(t, "permission_denied", refusal)
 		path.try(grantAlone).expect(t, "permission_denied")
+		path.try(managesNoPost).expect(t, "permission_denied", "isn't allowed to post messages")
 		if r := path.try(announces); r.code() != "ok" {
 			t.Errorf("%s with the grant: %s", path.name, r.raw)
 		}

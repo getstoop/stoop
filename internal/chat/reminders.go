@@ -265,8 +265,10 @@ const (
 // channel now, and whether the person may address all of it. The
 // transaction then takes the channel row before the reminder (seq.go):
 // a channel delete holds the channel and cascades into reminders, so
-// the other order would deadlock with it. An error that may pass leaves
-// the reminder for the next run.
+// the other order would deadlock with it. A bot's is asked again under
+// the lock (botLaterCheck), and anything moved since the checks rolls
+// the claim back for the next run. An error that may pass leaves the
+// reminder for the next run.
 func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueRemindersRow, now time.Time) (reminderOutcome, error) {
 	var channel dbgen.Channel
 	var readers []string
@@ -321,6 +323,15 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 		if err != nil {
 			return fmt.Errorf("claim reminder: %w", err)
 		}
+		// A bot's is asked again under the lock: the policy may have
+		// changed while the run waited for it.
+		if due.CredentialID != nil {
+			checked := botLaterCheck{botID: due.UserID, channelID: due.ChannelID, credentialID: due.CredentialID,
+				policy: channel.PostPolicy, allowed: refusal == nil}
+			if err := checked.holds(ctx, qtx, reminder.CredentialID); err != nil {
+				return err
+			}
+		}
 		outcome = reminderDropped
 		if refusal != nil {
 			return nil
@@ -350,6 +361,10 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 		outcome = reminderDelivered
 		return nil
 	})
+	// The claim rolled back: the next run judges the reminder again.
+	if errors.Is(err, errBotRecheck) {
+		return reminderGone, nil
+	}
 	if err != nil {
 		return reminderGone, err
 	}

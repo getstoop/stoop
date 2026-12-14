@@ -250,9 +250,10 @@ person already has an answer for each:
   `messages.post`. Every path that posts asks (`requirePostPolicy`): a
   message, an edit, a poll, an event made or changed, an upload, and a
   reminder when it is set and again when it is due. So does every other
-  path by which a bot puts a row in such a channel
-  (`requireBotPostPolicy`): closing a poll, cancelling an event,
-  pinning, and renaming the channel or changing its topic or policy;
+  path by which a bot puts a row in such a channel, which needs
+  `messages.post` there too (`requireBotPostPolicy`): closing a poll,
+  cancelling an event, pinning, and renaming the channel or changing its
+  topic or policy;
   and an event's start line when it is due, by the token the event
   recorded ([messaging.md](messaging.md#events)). People close, cancel,
   pin and change channels there as before.
