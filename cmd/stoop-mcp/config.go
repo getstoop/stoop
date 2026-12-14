@@ -57,7 +57,39 @@ func loadConfig(getenv func(string) string) (config, error) {
 			return config{}, errors.New("STOOP_MCP_UPLOAD_DIR must be a folder that exists")
 		}
 		uploadDir = filepath.Clean(uploadDir)
+		if tooBroad(uploadDir) {
+			return config{}, errors.New("STOOP_MCP_UPLOAD_DIR must not be the file system root or your home folder; use a folder made for this")
+		}
 	}
 
 	return config{url: strings.TrimRight(parsed.String(), "/"), token: token, write: write, uploadDir: uploadDir}, nil
+}
+
+// tooBroad is true when dir, symlinks resolved, is the file system root
+// or the account's home folder: everything in it could be posted.
+func tooBroad(dir string) bool {
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return true
+	}
+	if filepath.Dir(resolved) == resolved {
+		return true
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	if realHome, err := filepath.EvalSymlinks(home); err == nil {
+		home = realHome
+	}
+	return resolved == filepath.Clean(home)
+}
+
+// uploadDirNote is the line to print when an upload folder is set but
+// the write switch is off, or "".
+func uploadDirNote(cfg config) string {
+	if cfg.uploadDir == "" || cfg.write {
+		return ""
+	}
+	return "STOOP_MCP_UPLOAD_DIR is set, but send_file is off until STOOP_MCP_WRITE is on"
 }

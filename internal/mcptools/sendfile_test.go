@@ -283,6 +283,9 @@ func TestSendFileRefusesSizeCountAndRepeats(t *testing.T) {
 	rig := startSendFile(t, &fakeUploads{}, nil)
 	rig.write(t, "notes.txt", []byte("hello\n"))
 	rig.write(t, "empty.txt", nil)
+	if err := os.Link(filepath.Join(rig.folder, "notes.txt"), filepath.Join(rig.folder, "hardlink.txt")); err != nil {
+		t.Fatal(err)
+	}
 	big := rig.write(t, "big.bin", nil)
 	if err := os.Truncate(big, maxSendFileBytes+1); err != nil {
 		t.Fatal(err)
@@ -300,6 +303,7 @@ func TestSendFileRefusesSizeCountAndRepeats(t *testing.T) {
 		{[]string{}, "paths must list 1 to 10 files: one message carries at most 10."},
 		{eleven, "paths must list 1 to 10 files: one message carries at most 10."},
 		{[]string{"notes.txt", "./notes.txt"}, "Path 2 names the same file as an earlier one: list each file once. Nothing was sent."},
+		{[]string{"notes.txt", "hardlink.txt"}, "Path 2 names the same file as an earlier one: list each file once. Nothing was sent."},
 	}
 	for _, tc := range cases {
 		got := rig.tools.call(t, "send_file", map[string]any{"channel_id": "c1", "paths": tc.paths})
@@ -318,7 +322,7 @@ func TestSendFileUploadFailsMidway(t *testing.T) {
 
 	got := rig.tools.call(t, "send_file", map[string]any{"channel_id": "c1", "paths": []string{"a.txt", "b.txt"}})
 	want := "Uploading b.txt failed. The Stoop server is limiting calls: at most 3 uploads at a time; wait for one to finish. Try again later. " +
-		"Nothing was posted. The files already uploaded are attached to nothing; the server deletes such files after a while."
+		"Nothing was posted. Any files already uploaded are attached to nothing; the server deletes such files after a while."
 	if !got.IsError || got.Text != want {
 		t.Errorf("got %+v, want error %q", got, want)
 	}
@@ -345,13 +349,18 @@ func TestSendFileUploadRefusals(t *testing.T) {
 		{408, `{"error":"the upload stopped arriving; try again"}`, nil, "The upload timed out: the server stopped waiting for it."},
 		{500, `{"error":"could not store the file"}`, nil, "The call to the Stoop server failed (unknown): 500 could not store the file."},
 		{503, `{"error":"the server can't check your sign-in right now; try again in a moment"}`, nil, "The Stoop server is unavailable: the server can't check your sign-in right now; try again in a moment."},
+		{502, ``, nil, "The Stoop server is unavailable: it could not be reached."},
 	}
 	for _, tc := range cases {
 		uploads := &fakeUploads{failAt: 1, failStatus: tc.status, failBody: tc.body, failHeader: tc.header}
 		rig := startSendFile(t, uploads, nil)
 		rig.write(t, "a.txt", []byte("a"))
 		got := rig.tools.call(t, "send_file", map[string]any{"channel_id": "c1", "paths": []string{"a.txt"}})
-		if want := "Uploading a.txt failed. " + tc.want + " Nothing was posted."; !got.IsError || got.Text != want {
+		want := "Uploading a.txt failed. " + tc.want + " Nothing was posted."
+		if tc.status >= 500 { // the server's answer leaves open whether it stored the file
+			want += unattachedNote
+		}
+		if !got.IsError || got.Text != want {
 			t.Errorf("%d: got %+v, want error %q", tc.status, got, want)
 		}
 		if sent := rig.chat.sent.all(); len(sent) != 0 {
@@ -368,7 +377,7 @@ func TestSendFileSendMessageFails(t *testing.T) {
 		{
 			connect.NewError(connect.CodePermissionDenied, errors.New("only admins can post in this channel")),
 			"Permission denied: only admins can post in this channel. Nothing was posted. " +
-				"The files already uploaded are attached to nothing; the server deletes such files after a while.",
+				"Any files already uploaded are attached to nothing; the server deletes such files after a while.",
 		},
 		{
 			connect.NewError(connect.CodeUnavailable, errors.New("connection reset")),
@@ -415,9 +424,9 @@ func TestSendFileUploadTimesOut(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	_, failure := uploadFile(ctx, NewClients(api.URL, api.Client(), testToken).Files, "c1", file)
-	if want := "The call to the Stoop server was cancelled or timed out."; failure != want {
-		t.Errorf("got %q, want %q", failure, want)
+	_, failure, maybeStored := uploadFile(ctx, NewClients(api.URL, api.Client(), testToken).Files, "c1", file)
+	if want := "The call to the Stoop server was cancelled or timed out."; failure != want || !maybeStored {
+		t.Errorf("got %q, %v, want %q, may be stored", failure, maybeStored, want)
 	}
 }
 
@@ -460,4 +469,125 @@ func mapsEqual(got, want map[string][]string) bool {
 		}
 	}
 	return true
+}
+
+func TestSendFileRefusesCaseVariantOnCaseInsensitiveDisk(t *testing.T) {
+	rig := startSendFile(t, &fakeUploads{}, nil)
+	rig.write(t, "notes.txt", []byte("hello\n"))
+	if _, err := os.Stat(filepath.Join(rig.folder, "NOTES.TXT")); err != nil {
+		t.Skip("the file system is case-sensitive")
+	}
+	got := rig.tools.call(t, "send_file", map[string]any{"channel_id": "c1", "paths": []string{"notes.txt", "NOTES.TXT"}})
+	if want := "Path 2 names the same file as an earlier one: list each file once. Nothing was sent."; !got.IsError || got.Text != want {
+		t.Errorf("got %+v, want error %q", got, want)
+	}
+	rig.wantNothingSent(t)
+}
+
+func TestSendFileSymlinksToOutsideHiddenOrEmpty(t *testing.T) {
+	rig := startSendFile(t, &fakeUploads{}, nil)
+	outside := t.TempDir()
+	for name, data := range map[string][]byte{".secret": []byte("key"), "empty.txt": nil} {
+		if err := os.WriteFile(filepath.Join(outside, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(outside, name), filepath.Join(rig.folder, "to-"+strings.TrimPrefix(name, "."))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := "Path 1 is not a file in the upload folder: paths are relative to it, e.g. report.pdf or photos/cat.png. Nothing was sent."
+	for _, given := range []string{"to-secret", "to-empty.txt"} {
+		got := rig.tools.call(t, "send_file", map[string]any{"channel_id": "c1", "paths": []string{given}})
+		if !got.IsError || got.Text != want {
+			t.Errorf("%s: got %+v, want error %q", given, got, want)
+		}
+	}
+	rig.wantNothingSent(t)
+}
+
+// TestSendFileOpensThroughTheRoot swaps a checked file for a symlink to
+// an outside file and fools the stat check too: only the root stops it.
+func TestSendFileOpensThroughTheRoot(t *testing.T) {
+	folder := t.TempDir()
+	inside := filepath.Join(folder, "a.txt")
+	if err := os.WriteFile(inside, []byte("a"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	secret := filepath.Join(t.TempDir(), "secret.txt")
+	if err := os.WriteFile(secret, []byte("key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	opened, err := openUploadFolder(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer opened.root.Close() //nolint:errcheck // test
+	_, realRel, _, refusal := opened.check("a.txt", 1)
+	if refusal != "" {
+		t.Fatal(refusal)
+	}
+	if err := os.Remove(inside); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, inside); err != nil {
+		t.Fatal(err)
+	}
+	outsideInfo, err := os.Stat(secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file, _, ok := opened.openChecked(realRel, outsideInfo); ok {
+		_ = file.Close()
+		t.Fatal("opened a file outside the folder")
+	}
+}
+
+// fileUploads is a Files client against a fake upload server, and a
+// picked file a.txt in a fresh folder.
+func fileUploads(t *testing.T) (Files, *fakeUploads, *picked, string) {
+	t.Helper()
+	uploads := &fakeUploads{}
+	api := httptest.NewServer(uploads)
+	t.Cleanup(api.Close)
+	folder := t.TempDir()
+	if err := os.WriteFile(filepath.Join(folder, "a.txt"), []byte("hello world"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	opened, err := openUploadFolder(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = opened.root.Close() })
+	file, refusal := opened.open("a.txt", 1)
+	if refusal != "" {
+		t.Fatal(refusal)
+	}
+	t.Cleanup(func() { _ = file.file.Close() })
+	return NewClients(api.URL, api.Client(), testToken).Files, uploads, file, folder
+}
+
+func TestSendFileReadErrorShowsNoPath(t *testing.T) {
+	files, _, file, folder := fileUploads(t)
+	_ = file.file.Close()
+	_, failure, maybeStored := uploadFile(context.Background(), files, "c1", file)
+	if want := "a.txt could not be read."; failure != want || maybeStored {
+		t.Errorf("got %q, %v, want %q", failure, maybeStored, want)
+	}
+	if strings.Contains(failure, folder) || strings.Contains(failure, filepath.Base(folder)) {
+		t.Errorf("the answer shows the folder: %q", failure)
+	}
+}
+
+func TestSendFileRefusesAFileThatShrank(t *testing.T) {
+	files, uploads, file, folder := fileUploads(t)
+	if err := os.Truncate(filepath.Join(folder, "a.txt"), 3); err != nil {
+		t.Fatal(err)
+	}
+	_, failure, maybeStored := uploadFile(context.Background(), files, "c1", file)
+	if want := "a.txt changed size while it was being sent."; failure != want || maybeStored {
+		t.Errorf("got %q, %v, want %q", failure, maybeStored, want)
+	}
+	if got := uploads.all(); len(got) != 0 {
+		t.Errorf("the server took %d uploads, want none", len(got))
+	}
 }

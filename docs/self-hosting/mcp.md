@@ -89,7 +89,7 @@ messages.
 | `STOOP_URL` | Required. Your server's address, e.g. `https://chat.example.net`. |
 | `STOOP_TOKEN` | Required. The token you made (`stp_pat_…` or `stp_bot_…`). |
 | `STOOP_MCP_WRITE` | Optional, off by default. Set it to `true` to add the tools that post, react, open conversations, and edit and delete your own messages. |
-| `STOOP_MCP_UPLOAD_DIR` | Optional, off by default. The full path of a folder your assistant may send files from; it needs the write switch too. Make an empty folder for this and put in it only what you mean to share, never your home or documents folder: anything in it can be posted. |
+| `STOOP_MCP_UPLOAD_DIR` | Optional, off by default. The full path of a folder your assistant may send files from; it needs the write switch too. Make an empty folder for this and put in it only what you mean to share, never your home or documents folder: anything in it can be posted. The program refuses the file system root and your home folder. Not for Windows yet. |
 
 Most MCP clients are set up with a JSON file that names the program to
 start and the environment to give it. The outer key and the file's
@@ -112,7 +112,8 @@ the entry usually looks like this:
 
 Add `"STOOP_MCP_WRITE": "true"` to `env` to turn writing on, and
 `"STOOP_MCP_UPLOAD_DIR": "/Users/you/stoop-uploads"` (a folder you made
-for it) to let it send files from there. If a
+for it) to let it send files from there. An upload folder without the
+write switch does nothing; the program says so in one line on start. If a
 variable is missing or malformed (such as an address without `http://` or
 `https://`, a token that doesn't start `stp_pat_` or `stp_bot_`, a write
 switch that isn't true or false, an upload folder that isn't a full path
@@ -142,7 +143,7 @@ the first tool call instead: see [If something fails](#if-something-fails).
 | `create_poll` | Write switch only. Posts a poll as you. |
 | `create_reminder` | Write switch only. Sets a reminder that is posted as you at a time on your clock. |
 | `create_event` | Write switch only. Posts an event in a space's channel as you, marking you going. |
-| `send_file` | Write switch and upload folder only. Posts up to 10 files from the upload folder (25 MB each) as one message, as you, with optional text. Hidden files (names starting with a dot) and anything outside the folder can't be sent. |
+| `send_file` | Write switch and upload folder only. Posts up to 10 files from the upload folder (25 MB each) as one message, as you, with optional text. Hidden files (names starting with a dot), the same file twice and anything outside the folder can't be sent. |
 
 ## Cautions
 

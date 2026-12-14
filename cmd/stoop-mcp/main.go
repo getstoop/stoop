@@ -46,6 +46,9 @@ func run(args []string, getenv func(string) string, out, errOut io.Writer) int {
 		_, _ = fmt.Fprintln(errOut, "stoop-mcp:", err)
 		return 1
 	}
+	if note := uploadDirNote(cfg); note != "" {
+		_, _ = fmt.Fprintln(errOut, "stoop-mcp:", note)
+	}
 
 	// The timeout covers the whole exchange, which suits unary calls;
 	// uploads go without it, under a deadline of their own.

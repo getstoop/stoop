@@ -30,8 +30,15 @@ const (
 	uploadTimeout = 5 * time.Minute
 )
 
-// unattachedNote follows a failure after some uploads succeeded.
-const unattachedNote = " The files already uploaded are attached to nothing; the server deletes such files after a while."
+// unattachedNote follows a failure after an upload succeeded or may have.
+const unattachedNote = " Any files already uploaded are attached to nothing; the server deletes such files after a while."
+
+// Local failures while streaming a file. They carry no path: an error
+// from a file opened through os.Root names its absolute path.
+var (
+	errLocalRead   = errors.New("the file could not be read")
+	errSizeChanged = errors.New("the file changed size")
+)
 
 type sendFileInput struct {
 	ChannelID string   `json:"channel_id" jsonschema:"Where to post: a channel's id from list_channels, or a conversation's id from list_direct_messages or open_direct_message."`
@@ -56,10 +63,10 @@ func registerSendFile(server *mcp.Server, clients Clients, uploadDir string) {
 
 // picked is one file opened for sending.
 type picked struct {
-	rel      string // as given, cleaned, with forward slashes
-	resolved string // the file's real path, symlinks resolved
-	file     *os.File
-	size     int64
+	rel  string // as given, cleaned, with forward slashes
+	file *os.File
+	info os.FileInfo // of the opened file
+	size int64
 }
 
 // uploaded is what the server made of one upload.
@@ -97,7 +104,7 @@ func sendFiles(ctx context.Context, clients Clients, uploadDir string, input sen
 		}
 		files = append(files, file)
 		for _, earlier := range files[:index] {
-			if earlier.resolved == file.resolved {
+			if os.SameFile(earlier.info, file.info) {
 				return toolError("Path " + strconv.Itoa(position) + " names the same file as an earlier one: list each file once. Nothing was sent.")
 			}
 		}
@@ -111,10 +118,10 @@ func sendFiles(ctx context.Context, clients Clients, uploadDir string, input sen
 
 	sent := make([]uploaded, 0, len(files))
 	for _, file := range files {
-		result, failure := uploadFile(ctx, clients.Files, input.ChannelID, file)
+		result, failure, maybeStored := uploadFile(ctx, clients.Files, input.ChannelID, file)
 		if failure != "" {
 			message := "Uploading " + file.rel + " failed. " + failure + " Nothing was posted."
-			if len(sent) > 0 {
+			if len(sent) > 0 || maybeStored {
 				message += unattachedNote
 			}
 			return toolError(message)
@@ -196,51 +203,71 @@ func hiddenRefused(position int) string {
 }
 
 // open opens the regular file at given, a path relative to the folder or
-// an absolute one inside it, or returns the refusal. The path is checked
-// by name, then with symlinks resolved, then opened through the folder's
-// os.Root, which refuses any escape at the OS level, and the opened file
-// must be the one checked.
+// an absolute one inside it, or returns the refusal. No error text from
+// the file system reaches the answer.
 func (folder *uploadFolder) open(given string, position int) (*picked, string) {
-	refusal := notInFolder(position)
-	if given == "" || strings.ContainsFunc(given, unicode.IsControl) {
+	rel, realRel, checked, refusal := folder.check(given, position)
+	if refusal != "" {
 		return nil, refusal
 	}
-	rel := given
+	file, opened, ok := folder.openChecked(realRel, checked)
+	if !ok {
+		return nil, notInFolder(position)
+	}
+	return &picked{rel: filepath.ToSlash(rel), file: file, info: opened, size: opened.Size()}, ""
+}
+
+// check checks a path by name, then with symlinks resolved, and returns
+// it relative to the folder as given and as resolved, and the file's
+// Lstat.
+func (folder *uploadFolder) check(given string, position int) (rel, realRel string, checked os.FileInfo, refusal string) {
+	refusal = notInFolder(position)
+	if given == "" || strings.ContainsFunc(given, unicode.IsControl) {
+		return "", "", nil, refusal
+	}
+	rel = given
 	if filepath.IsAbs(given) {
 		rel = folder.relative(given)
 	}
 	rel = filepath.Clean(rel)
 	if rel == "." || !filepath.IsLocal(rel) {
-		return nil, refusal
+		return "", "", nil, refusal
 	}
 	if hidden(rel) {
-		return nil, hiddenRefused(position)
+		return "", "", nil, hiddenRefused(position)
 	}
 	resolved, err := filepath.EvalSymlinks(filepath.Join(folder.resolved, rel))
 	if err != nil {
-		return nil, refusal
+		return "", "", nil, refusal
 	}
-	realRel, err := filepath.Rel(folder.resolved, resolved)
+	realRel, err = filepath.Rel(folder.resolved, resolved)
 	if err != nil || realRel == "." || !filepath.IsLocal(realRel) {
-		return nil, refusal
+		return "", "", nil, refusal
 	}
 	if hidden(realRel) {
-		return nil, hiddenRefused(position)
+		return "", "", nil, hiddenRefused(position)
 	}
-	checked, err := os.Lstat(resolved)
+	checked, err = os.Lstat(resolved)
 	if err != nil || !checked.Mode().IsRegular() {
-		return nil, refusal
+		return "", "", nil, refusal
 	}
+	return rel, realRel, checked, ""
+}
+
+// openChecked opens realRel through the folder's os.Root, which refuses
+// an escape by ".." or symlink at the OS level whatever changed since the
+// check, and requires the opened file to be the regular file checked.
+func (folder *uploadFolder) openChecked(realRel string, checked os.FileInfo) (*os.File, os.FileInfo, bool) {
 	file, err := folder.root.Open(realRel)
 	if err != nil {
-		return nil, refusal
+		return nil, nil, false
 	}
 	opened, err := file.Stat()
 	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(checked, opened) {
 		_ = file.Close()
-		return nil, refusal
+		return nil, nil, false
 	}
-	return &picked{rel: filepath.ToSlash(rel), resolved: resolved, file: file, size: opened.Size()}, ""
+	return file, opened, true
 }
 
 // relative is an absolute path made relative to the folder, as
@@ -265,26 +292,37 @@ func hidden(rel string) bool {
 }
 
 // uploadFile streams one file to POST /files/upload and returns what the
-// server made of it, or a sentence saying why it failed.
-func uploadFile(ctx context.Context, files Files, channelID string, file *picked) (uploaded, string) {
+// server made of it, or a sentence saying why it failed and whether the
+// server may have stored it all the same.
+func uploadFile(ctx context.Context, files Files, channelID string, file *picked) (_ uploaded, failure string, maybeStored bool) {
 	ctx, cancel := context.WithTimeout(ctx, uploadTimeout)
 	defer cancel()
 	body, pipe := io.Pipe()
 	form := multipart.NewWriter(pipe)
+	var writeErr error
 	written := make(chan struct{})
 	go func() {
 		defer close(written)
-		_ = pipe.CloseWithError(writeUploadForm(form, channelID, file))
+		writeErr = writeUploadForm(form, channelID, file)
+		_ = pipe.CloseWithError(writeErr)
 	}()
 	resp, err := files.Upload(ctx, "/files/upload", form.FormDataContentType(), body)
 	_ = body.Close() // stops the writer if the server answered early
 	<-written
-	if err != nil {
-		return uploaded{}, describeFileFailure(ctx, err)
+	if resp != nil {
+		defer resp.Body.Close() //nolint:errcheck // read-only body
 	}
-	defer resp.Body.Close() //nolint:errcheck // read-only body
-	if resp.StatusCode != http.StatusCreated {
-		return uploaded{}, describeUploadStatus(resp)
+	// A file that failed to stream ended the form unfinished, which the
+	// server can't store.
+	switch {
+	case errors.Is(writeErr, errLocalRead):
+		return uploaded{}, file.rel + " could not be read.", false
+	case errors.Is(writeErr, errSizeChanged):
+		return uploaded{}, file.rel + " changed size while it was being sent.", false
+	case err != nil:
+		return uploaded{}, describeFileFailure(ctx, err), true
+	case resp.StatusCode != http.StatusCreated:
+		return uploaded{}, describeUploadStatus(resp), resp.StatusCode >= http.StatusInternalServerError
 	}
 	var answer struct {
 		ID          string `json:"id"`
@@ -293,11 +331,11 @@ func uploadFile(ctx context.Context, files Files, channelID string, file *picked
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&answer); err != nil || answer.ID == "" {
 		if ctx.Err() != nil {
-			return uploaded{}, describeFileFailure(ctx, ctx.Err())
+			return uploaded{}, describeFileFailure(ctx, ctx.Err()), true
 		}
-		return uploaded{}, "The Stoop server's answer to the upload could not be read."
+		return uploaded{}, "The Stoop server's answer to the upload could not be read.", true
 	}
-	return uploaded{rel: file.rel, id: answer.ID, contentType: answer.ContentType, size: answer.Size}, ""
+	return uploaded{rel: file.rel, id: answer.ID, contentType: answer.ContentType, size: answer.Size}, "", false
 }
 
 // writeUploadForm writes the multipart form: channel_id, then the file
@@ -311,10 +349,34 @@ func writeUploadForm(form *multipart.Writer, channelID string, file *picked) err
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(part, io.LimitReader(file.file, file.size)); err != nil {
-		return err
+	source := &readCounter{reader: io.LimitReader(file.file, file.size)}
+	if _, err := io.Copy(part, source); err != nil {
+		if source.err != nil {
+			return errLocalRead
+		}
+		return err // the pipe: the request ended
+	}
+	if source.count != file.size {
+		return errSizeChanged
 	}
 	return form.Close()
+}
+
+// readCounter counts what it reads and keeps the read error, to tell a
+// file that failed from a request that did.
+type readCounter struct {
+	reader io.Reader
+	count  int64
+	err    error
+}
+
+func (counter *readCounter) Read(buffer []byte) (int, error) {
+	read, err := counter.reader.Read(buffer)
+	counter.count += int64(read)
+	if err != nil && !errors.Is(err, io.EOF) {
+		counter.err = err
+	}
+	return read, err
 }
 
 // describeUploadStatus turns an upload's HTTP refusal into a sentence.

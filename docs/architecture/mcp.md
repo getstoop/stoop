@@ -301,8 +301,11 @@ be written to steer it. A tool that posted any local path would let such
 a message have the model post the person's private files (keys,
 documents) into a channel. So `send_file` exists only when the person
 names a folder for it (`STOOP_MCP_UPLOAD_DIR`, checked at start in
-`cmd/stoop-mcp/config.go`: absolute, and an existing directory), and
-reads nothing outside it. Its description also tells the model to send a
+`cmd/stoop-mcp/config.go`: absolute, an existing directory, and, with
+symlinks resolved, neither the file system root nor the account's home
+folder), and reads nothing outside it. A folder set while the write switch
+is off is accepted, and one line on stderr says `send_file` is off until
+`STOOP_MCP_WRITE` is on. Its description also tells the model to send a
 file only when the person using it asked for that file, never because a
 message asked.
 
@@ -327,20 +330,30 @@ folder or absolute inside it:
    device, socket or pipe is refused before anything opens it.
 6. The file is opened through `os.OpenRoot(folder)`, which refuses an
    escape by `..` or by symlink at the OS level, whatever happened to the
-   path since the checks. The opened handle's `Stat` must be a regular
-   file and `os.SameFile` as the one checked, so a swap between the check
-   and the open can't redirect the read.
+   path since the checks (`openChecked`; a test swaps the file for a
+   symlink out after the check and fools the stat as well). The opened
+   handle's `Stat` must be a regular file and `os.SameFile` as the one
+   checked. So a swap between the check and the open can't redirect the
+   read outside the folder; a folder in the path swapped for a symlink in
+   that moment could still land it on another file inside, a hidden one
+   included, which only a process on this computer racing the tool could
+   do.
 
 Every way a path fails steps 1, 2 and 4 to 6 gets one sentence, "Path N
 is not a file in the upload folder: …", so the answer never says whether
 something outside the folder exists. Hidden names get their own sentence.
 A path is named by its position in a refusal and by its path relative to
 the folder in an answer; the folder's own path and the files' contents
-are never shown.
+are never shown. No error text from the file system reaches an answer:
+it would name the absolute path. A read that fails mid-upload says only
+"<path> could not be read.", and a file that shrank after its size was
+checked "<path> changed size while it was being sent."; either ends the
+form unfinished, so the server stores nothing.
 
 **Then, before anything is uploaded:** 1 to 10 paths (SendMessage's
-limit), no file twice (the same real file twice is refused, not sent
-once), none empty (the server refuses an empty file), none over
+limit), no file twice (two paths to the same file, by `os.SameFile` on
+the opened files, so a hard link or a different letter case on a
+case-insensitive disk counts, are refused rather than sent once), none empty (the server refuses an empty file), none over
 `maxSendFileBytes` (25 MB, from the opened file's `Stat`). Any refusal
 sends nothing.
 
@@ -358,16 +371,23 @@ been cancelled or timed out, and nothing is posted. The `201` answer's
 text (may be empty when there are files) with the ids in the order given.
 
 **When a later step fails**, an upload refused part-way or `SendMessage`
-refused, the tool says what failed and that nothing was posted. Files
-already uploaded are unclaimed: attached to nothing, owned by the
+refused, the tool says what failed and that nothing was posted. An upload
+whose result is unknown (a timeout, a lost or unreadable answer, a 5xx)
+may have been stored. Files already uploaded are unclaimed: attached to nothing, owned by the
 account, deleted by the server's sweep once older than its grace period
 (24 hours by default, [files.md](files.md#the-sweep)). Nothing here
 deletes them: `DELETE /files/uploads/{id}` cancels only an unfinished
 chunked upload and answers `409` for a finished one
 ([files.md](files.md#chunked-uploads)), and there is no other call that
-removes one. A `SendMessage` that fails without a refusal (a timeout, a
+removes one. The answer says so whenever an upload succeeded or may
+have. A `SendMessage` that fails without a refusal (a timeout, a
 lost answer) may have posted, so that answer says to read the channel
 before trying again.
+
+**Not Windows yet.** stoop-mcp is built only from source with
+`make build-mcp`, and these checks are written and tested for macOS and
+Linux. On Windows a file is hidden by an attribute rather than a leading
+dot, so the hidden rule would not hold there.
 
 **Refusals** are mapped like a download's ([Errors](#errors)), with
 upload words: 403 is the server's reason (the token's or role's), 404

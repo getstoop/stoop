@@ -56,17 +56,33 @@ func TestLoadConfigUploadDir(t *testing.T) {
 	if err := os.WriteFile(aFile, []byte("hi"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
 	refusals := map[string]string{
-		"relative": "uploads",
-		"missing":  filepath.Join(folder, "missing"),
-		"a file":   aFile,
+		"relative":     "uploads",
+		"missing":      filepath.Join(folder, "missing"),
+		"a file":       aFile,
+		"root":         string(filepath.Separator),
+		"home":         home,
+		"home, dotted": filepath.Join(home, "sub", ".."),
 	}
 	for name, dir := range refusals {
 		_, err := loadConfig(envOf(with(dir)))
-		if err == nil || !strings.HasPrefix(err.Error(), "STOOP_MCP_UPLOAD_DIR must be") {
+		if err == nil || !strings.HasPrefix(err.Error(), "STOOP_MCP_UPLOAD_DIR must ") {
 			t.Errorf("%s: got %v", name, err)
 		} else if strings.Contains(err.Error(), folder) {
 			t.Errorf("%s: the error repeats the path: %v", name, err)
+		}
+	}
+}
+
+func TestUploadDirNote(t *testing.T) {
+	if note := uploadDirNote(config{uploadDir: "/srv/uploads"}); note != "STOOP_MCP_UPLOAD_DIR is set, but send_file is off until STOOP_MCP_WRITE is on" {
+		t.Errorf("folder without write: %q", note)
+	}
+	for _, cfg := range []config{{uploadDir: "/srv/uploads", write: true}, {write: true}, {}} {
+		if note := uploadDirNote(cfg); note != "" {
+			t.Errorf("%+v: %q", cfg, note)
 		}
 	}
 }
