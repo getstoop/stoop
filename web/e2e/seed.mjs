@@ -137,3 +137,72 @@ export async function joinSpace(token, code) {
 export async function sendMessage(token, channelId, content) {
   return rpc("chat.v1.ChatService/SendMessage", { channelId, content }, token);
 }
+
+// Bots, their tokens and webhooks, as a server admin makes them, for a
+// spec whose subject is how they show rather than how they are made.
+// Usernames take the seed's suffix so runs never collide.
+export async function createBot(token, username, displayName, bio = "") {
+  const { bot } = await rpc(
+    "integrations.v1.IntegrationService/CreateBot",
+    { username, displayName, bio },
+    token,
+  );
+  return bot.id;
+}
+
+export async function addBotToSpace(token, botUserId, spaceId) {
+  await rpc(
+    "integrations.v1.IntegrationService/AddBotToSpace",
+    { botUserId, spaceId },
+    token,
+  );
+}
+
+// permissions are the wire's names: "PERMISSION_MESSAGES_POST".
+export async function createBotToken(
+  token,
+  botUserId,
+  spaceId,
+  permissions,
+  name = "script",
+) {
+  const res = await rpc(
+    "integrations.v1.IntegrationService/CreateBotToken",
+    { botUserId, spaceId, permissions, name },
+    token,
+  );
+  return { id: res.token.id, secret: res.secret };
+}
+
+export async function createIncomingWebhook(
+  token,
+  channelId,
+  botUserId,
+  name,
+  options = {},
+) {
+  const res = await rpc(
+    "integrations.v1.IntegrationService/CreateIncoming",
+    { channelId, botUserId, name, ...options },
+    token,
+  );
+  return res.webhook.id;
+}
+
+// Makes someone a server admin or takes it away.
+export async function setServerAdmin(token, userId, admin) {
+  await rpc(
+    "instance.v1.InstanceService/SetUserRole",
+    { userId, role: admin ? "INSTANCE_ROLE_ADMIN" : "INSTANCE_ROLE_MEMBER" },
+    token,
+  );
+}
+
+// A member's role in a space: "SPACE_ROLE_ADMIN" or "SPACE_ROLE_MEMBER".
+export async function setSpaceRole(token, spaceId, userId, role) {
+  await rpc(
+    "chat.v1.ChatService/SetMemberRole",
+    { spaceId, userId, role },
+    token,
+  );
+}

@@ -1,4 +1,10 @@
 import { Permission } from "../gen/stoop/access/v1/access_pb";
+import {
+  type Channel,
+  ChannelPostPolicy,
+} from "../gen/stoop/chat/v1/channel_pb";
+import type { Member } from "../gen/stoop/chat/v1/member_pb";
+import type { Bot } from "../gen/stoop/integrations/v1/bot_pb";
 import type {
   Delivery,
   IncomingWebhook,
@@ -53,6 +59,60 @@ export function hookCanText(
   return hook.permissions.includes(Permission.MESSAGES_NOTIFY_ENTIRE_CHANNEL)
     ? "Post, and use @channel and @here"
     : "Post";
+}
+
+export function canPostAnnouncements(
+  hook: Pick<IncomingWebhook, "permissions">,
+): boolean {
+  return hook.permissions.includes(Permission.MESSAGES_POST_ANNOUNCEMENTS);
+}
+
+// A hook that is on but posts nothing: its channel is an announcement
+// channel and the hook lacks the option to post there.
+export function hookNotPosting(
+  hook: Pick<IncomingWebhook, "permissions" | "enabled">,
+  channel: Pick<Channel, "postPolicy"> | undefined,
+): boolean {
+  return (
+    hook.enabled &&
+    channel?.postPolicy === ChannelPostPolicy.ADMINS &&
+    !canPostAnnouncements(hook)
+  );
+}
+
+// The hooks that stop posting when this channel becomes an announcement
+// channel: on, into it, and without the option.
+export function hooksStoppedBy<
+  T extends Pick<IncomingWebhook, "channelId" | "enabled" | "permissions">,
+>(hooks: T[], channelId: string): T[] {
+  return hooks.filter(
+    (h) => h.channelId === channelId && h.enabled && !canPostAnnouncements(h),
+  );
+}
+
+export type BotState = "active" | "stopped" | "deactivated";
+
+export function botState(
+  bot: Pick<Bot, "deactivatedAt" | "stopped">,
+): BotState {
+  if (bot.deactivatedAt) return "deactivated";
+  return bot.stopped ? "stopped" : "active";
+}
+
+// The bots a new webhook in this space may post as: in the space and
+// running, neither stopped nor deactivated. Nothing until both lists are
+// in.
+export function webhookBotChoices(
+  members: Pick<Member, "userId" | "username" | "displayName">[] | undefined,
+  bots: Pick<Bot, "id" | "deactivatedAt" | "stopped">[] | undefined,
+): { id: string; label: string }[] {
+  if (!members || !bots) return [];
+  const running = new Set(
+    bots.filter((b) => botState(b) === "active").map((b) => b.id),
+  );
+  return members
+    .filter((m) => running.has(m.userId))
+    .map((m) => ({ id: m.userId, label: m.displayName || m.username }));
 }
 
 export function canNotifyEntireChannel(

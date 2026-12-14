@@ -9,22 +9,18 @@ import {
   useWebhooks,
 } from "../../api/queries";
 import { EditBotModal } from "../../components/Integrations/EditBotModal";
-import { NewBotModal } from "../../components/Integrations/NewBotModal";
-import { NewBotTokenModal } from "../../components/Integrations/NewBotTokenModal";
-import {
-  type Secret,
-  SecretModal,
-} from "../../components/Integrations/SecretModal";
+import { NewBot } from "../../components/Integrations/NewBot";
 import { SettingRow } from "../../components/SettingRow";
 import { Switch } from "../../components/Switch";
-import type { Bot, BotToken } from "../../gen/stoop/integrations/v1/bot_pb";
-import { confirm } from "../../stores/dialogs";
+import type { Bot } from "../../gen/stoop/integrations/v1/bot_pb";
 import { BotsTable } from "./BotsTable";
+import { confirmDeactivateBot } from "./botConfirms";
 import { SpaceWebhooksTable } from "./SpaceWebhooksTable";
 
-// Server admin → Integrations: the three switches, every bot with its
-// tokens, and every webhook on the server grouped by space — the one
-// place that answers "what is my server talking to?".
+// Server admin → Integrations: the three switches, every bot with who
+// made it and whether it runs, and every webhook on the server grouped by
+// space — the one place that answers "what is my server talking to?". A
+// bot's tokens and webhooks are on its own page (BotPage).
 export function IntegrationsSection() {
   const queryClient = useQueryClient();
   const { data: status } = useInstanceStatus();
@@ -33,8 +29,6 @@ export function IntegrationsSection() {
   const { data: spaces } = useAllSpaces(true);
   const [newBot, setNewBot] = useState(false);
   const [editing, setEditing] = useState<Bot | null>(null);
-  const [tokenFor, setTokenFor] = useState<Bot | null>(null);
-  const [secret, setSecret] = useState<Secret | null>(null);
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["bots"] });
@@ -74,23 +68,8 @@ export function IntegrationsSection() {
     }
   };
   const deactivate = async (b: Bot) => {
-    const ok = await confirm({
-      title: `Deactivate ${b.displayName || b.username}?`,
-      body: "Every token and webhook it has stops working. Its messages stay.",
-      action: "Deactivate",
-      danger: true,
-    });
-    if (ok) actOn(b, () => integrationsClient.deactivateBot({ id: b.id }));
-  };
-  const revoke = async (b: Bot, t: BotToken) => {
-    const ok = await confirm({
-      title: `Revoke “${t.name}”?`,
-      body: "Anything using it stops working straight away.",
-      action: "Revoke",
-      danger: true,
-    });
-    if (ok)
-      actOn(b, () => integrationsClient.revokeBotToken({ tokenId: t.id }));
+    if (await confirmDeactivateBot(b.displayName || b.username))
+      actOn(b, () => integrationsClient.deactivateBot({ id: b.id }));
   };
   const nameOf = (id: string) => spaces?.find((s) => s.id === id)?.name;
 
@@ -159,18 +138,15 @@ export function IntegrationsSection() {
           </button>
         </div>
         <p className="hint">
-          A bot is a member that signs in with nothing: it acts through the
-          tokens and webhook URLs it's given.
+          A bot acts only through the tokens and webhooks it's given, each for
+          one space.
         </p>
         <BotsTable
           bots={bots}
-          hooks={hooks?.incoming}
           spaceName={nameOf}
           failed={failed}
-          onNewToken={setTokenFor}
           onEdit={setEditing}
           onDeactivate={deactivate}
-          onRevoke={revoke}
         />
       </section>
 
@@ -186,23 +162,9 @@ export function IntegrationsSection() {
         />
       </section>
 
-      {newBot && <NewBotModal onClose={() => setNewBot(false)} />}
+      {newBot && <NewBot onClose={() => setNewBot(false)} />}
       {editing && (
         <EditBotModal bot={editing} onClose={() => setEditing(null)} />
-      )}
-      {tokenFor && (
-        <NewBotTokenModal
-          bot={tokenFor}
-          spaceName={nameOf}
-          onClose={() => setTokenFor(null)}
-          onCreated={(s) => {
-            setTokenFor(null);
-            setSecret(s);
-          }}
-        />
-      )}
-      {secret && (
-        <SecretModal secret={secret} onClose={() => setSecret(null)} />
       )}
     </>
   );

@@ -9,6 +9,9 @@ import { create } from "zustand";
 export interface ConfirmOptions {
   title: string;
   body?: string;
+  // What the action takes with it, listed under the body: a line that
+  // leads in, then one item per thing, each a name and a muted detail.
+  list?: { lead?: string; items: { label: string; detail?: string }[] };
   action?: string;
   cancel?: string;
   danger?: boolean;

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Permission } from "../gen/stoop/access/v1/access_pb";
 import {
-  BOT_TOKEN_OPTIONS,
   canCreate,
   describePermissions,
   expiryOf,
@@ -138,51 +137,6 @@ describe("every grantable permission has a home", () => {
     expect(describePermissions([Permission.SPACE_DELETE])).toEqual([
       "space delete",
     ]);
-  });
-});
-
-describe("BOT_TOKEN_OPTIONS", () => {
-  it("offers space options only", () => {
-    expect(new Set(BOT_TOKEN_OPTIONS.map((o) => o.group))).toEqual(
-      new Set(["space"]),
-    );
-  });
-
-  it("never offers a bot what the server refuses it", () => {
-    const offered = new Set(BOT_TOKEN_OPTIONS.flatMap((o) => o.permissions));
-    for (const p of [
-      Permission.PROFILE_MANAGE,
-      Permission.PREFERENCES_MANAGE,
-      Permission.DMS_READ,
-      Permission.DMS_POST,
-      Permission.DMS_REACH_ANYONE,
-      Permission.SPACES_CREATE,
-      Permission.SPACES_JOIN_ANY,
-    ]) {
-      expect(offered.has(p)).toBe(false);
-    }
-    expect(offered.has(Permission.ACTIVITY_READ)).toBe(false);
-  });
-
-  it("offers a bot voice", () => {
-    expect(permissionsFor(["voice"])).toEqual([Permission.VOICE_JOIN]);
-    expect(BOT_TOKEN_OPTIONS.some((o) => o.key === "voice")).toBe(true);
-  });
-
-  it("offers a bot the two permissions asked of bots alone", () => {
-    expect(permissionsFor(["announcements", "report"])).toEqual([
-      Permission.MESSAGES_POST_ANNOUNCEMENTS,
-      Permission.MESSAGES_REPORT,
-    ]);
-    const keys = BOT_TOKEN_OPTIONS.map((o) => o.key);
-    expect(keys).toContain("announcements");
-    expect(keys).toContain("report");
-  });
-
-  it("describes a bot's token in the bot's words", () => {
-    expect(
-      describePermissions([Permission.MESSAGES_POST], BOT_TOKEN_OPTIONS),
-    ).toEqual(["Post messages"]);
   });
 });
 

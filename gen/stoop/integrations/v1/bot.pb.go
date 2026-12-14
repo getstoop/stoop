@@ -281,6 +281,199 @@ func (x *BotToken) GetCreator() *v1.MessageAuthor {
 	return nil
 }
 
+// BotAccess is what a bot may do in the spaces the caller oversees, for
+// its profile: GetBotAccess. Token names, who minted each and when they
+// were last used are not here; they are in ListBots.
+type BotAccess struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The server admin who created the bot.
+	Creator *v1.MessageAuthor `protobuf:"bytes,1,opt,name=creator,proto3" json:"creator,omitempty"`
+	// As on Bot: the creator is deactivated, so the bot does not run.
+	Stopped bool `protobuf:"varint,2,opt,name=stopped,proto3" json:"stopped,omitempty"`
+	// As on Bot: set once deactivated, for good.
+	DeactivatedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=deactivated_at,json=deactivatedAt,proto3" json:"deactivated_at,omitempty"`
+	// One per space the bot is in where the caller is an admin or the
+	// owner, or every space it is in for a server admin.
+	Spaces        []*BotSpaceAccess `protobuf:"bytes,4,rep,name=spaces,proto3" json:"spaces,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BotAccess) Reset() {
+	*x = BotAccess{}
+	mi := &file_stoop_integrations_v1_bot_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotAccess) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotAccess) ProtoMessage() {}
+
+func (x *BotAccess) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_integrations_v1_bot_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotAccess.ProtoReflect.Descriptor instead.
+func (*BotAccess) Descriptor() ([]byte, []int) {
+	return file_stoop_integrations_v1_bot_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *BotAccess) GetCreator() *v1.MessageAuthor {
+	if x != nil {
+		return x.Creator
+	}
+	return nil
+}
+
+func (x *BotAccess) GetStopped() bool {
+	if x != nil {
+		return x.Stopped
+	}
+	return false
+}
+
+func (x *BotAccess) GetDeactivatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DeactivatedAt
+	}
+	return nil
+}
+
+func (x *BotAccess) GetSpaces() []*BotSpaceAccess {
+	if x != nil {
+		return x.Spaces
+	}
+	return nil
+}
+
+// BotSpaceAccess is what a bot may do in one space.
+type BotSpaceAccess struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	// Every permission its tokens bound to this space carry, combined.
+	// Empty when it has no token for the space.
+	Permissions []v11.Permission `protobuf:"varint,2,rep,packed,name=permissions,proto3,enum=stoop.access.v1.Permission" json:"permissions,omitempty"`
+	// Its incoming webhooks into this space that are on.
+	Webhooks      []*BotHookAccess `protobuf:"bytes,3,rep,name=webhooks,proto3" json:"webhooks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BotSpaceAccess) Reset() {
+	*x = BotSpaceAccess{}
+	mi := &file_stoop_integrations_v1_bot_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotSpaceAccess) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotSpaceAccess) ProtoMessage() {}
+
+func (x *BotSpaceAccess) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_integrations_v1_bot_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotSpaceAccess.ProtoReflect.Descriptor instead.
+func (*BotSpaceAccess) Descriptor() ([]byte, []int) {
+	return file_stoop_integrations_v1_bot_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *BotSpaceAccess) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *BotSpaceAccess) GetPermissions() []v11.Permission {
+	if x != nil {
+		return x.Permissions
+	}
+	return nil
+}
+
+func (x *BotSpaceAccess) GetWebhooks() []*BotHookAccess {
+	if x != nil {
+		return x.Webhooks
+	}
+	return nil
+}
+
+// BotHookAccess is one incoming webhook a bot posts through.
+type BotHookAccess struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId     string                 `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BotHookAccess) Reset() {
+	*x = BotHookAccess{}
+	mi := &file_stoop_integrations_v1_bot_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotHookAccess) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotHookAccess) ProtoMessage() {}
+
+func (x *BotHookAccess) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_integrations_v1_bot_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotHookAccess.ProtoReflect.Descriptor instead.
+func (*BotHookAccess) Descriptor() ([]byte, []int) {
+	return file_stoop_integrations_v1_bot_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *BotHookAccess) GetChannelId() string {
+	if x != nil {
+		return x.ChannelId
+	}
+	return ""
+}
+
+func (x *BotHookAccess) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 var File_stoop_integrations_v1_bot_proto protoreflect.FileDescriptor
 
 const file_stoop_integrations_v1_bot_proto_rawDesc = "" +
@@ -312,7 +505,20 @@ const file_stoop_integrations_v1_bot_proto_rawDesc = "" +
 	"\x04hint\x18\t \x01(\tR\x04hint\x12\x19\n" +
 	"\bspace_id\x18\n" +
 	" \x01(\tR\aspaceId\x126\n" +
-	"\acreator\x18\v \x01(\v2\x1c.stoop.chat.v1.MessageAuthorR\acreatorJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\alimitedR\tspace_idsB\xdf\x01\n" +
+	"\acreator\x18\v \x01(\v2\x1c.stoop.chat.v1.MessageAuthorR\acreatorJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\alimitedR\tspace_ids\"\xdf\x01\n" +
+	"\tBotAccess\x126\n" +
+	"\acreator\x18\x01 \x01(\v2\x1c.stoop.chat.v1.MessageAuthorR\acreator\x12\x18\n" +
+	"\astopped\x18\x02 \x01(\bR\astopped\x12A\n" +
+	"\x0edeactivated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\rdeactivatedAt\x12=\n" +
+	"\x06spaces\x18\x04 \x03(\v2%.stoop.integrations.v1.BotSpaceAccessR\x06spaces\"\xac\x01\n" +
+	"\x0eBotSpaceAccess\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12=\n" +
+	"\vpermissions\x18\x02 \x03(\x0e2\x1b.stoop.access.v1.PermissionR\vpermissions\x12@\n" +
+	"\bwebhooks\x18\x03 \x03(\v2$.stoop.integrations.v1.BotHookAccessR\bwebhooks\"B\n" +
+	"\rBotHookAccess\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\tR\tchannelId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04nameB\xdf\x01\n" +
 	"\x19com.stoop.integrations.v1B\bBotProtoP\x01ZBgithub.com/getstoop/stoop/gen/stoop/integrations/v1;integrationsv1\xa2\x02\x03SIX\xaa\x02\x15Stoop.Integrations.V1\xca\x02\x15Stoop\\Integrations\\V1\xe2\x02!Stoop\\Integrations\\V1\\GPBMetadata\xea\x02\x17Stoop::Integrations::V1b\x06proto3"
 
 var (
@@ -327,28 +533,36 @@ func file_stoop_integrations_v1_bot_proto_rawDescGZIP() []byte {
 	return file_stoop_integrations_v1_bot_proto_rawDescData
 }
 
-var file_stoop_integrations_v1_bot_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_stoop_integrations_v1_bot_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_stoop_integrations_v1_bot_proto_goTypes = []any{
 	(*Bot)(nil),                   // 0: stoop.integrations.v1.Bot
 	(*BotToken)(nil),              // 1: stoop.integrations.v1.BotToken
-	(*timestamppb.Timestamp)(nil), // 2: google.protobuf.Timestamp
-	(*v1.MessageAuthor)(nil),      // 3: stoop.chat.v1.MessageAuthor
-	(v11.Permission)(0),           // 4: stoop.access.v1.Permission
+	(*BotAccess)(nil),             // 2: stoop.integrations.v1.BotAccess
+	(*BotSpaceAccess)(nil),        // 3: stoop.integrations.v1.BotSpaceAccess
+	(*BotHookAccess)(nil),         // 4: stoop.integrations.v1.BotHookAccess
+	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
+	(*v1.MessageAuthor)(nil),      // 6: stoop.chat.v1.MessageAuthor
+	(v11.Permission)(0),           // 7: stoop.access.v1.Permission
 }
 var file_stoop_integrations_v1_bot_proto_depIdxs = []int32{
-	2, // 0: stoop.integrations.v1.Bot.created_at:type_name -> google.protobuf.Timestamp
-	2, // 1: stoop.integrations.v1.Bot.deactivated_at:type_name -> google.protobuf.Timestamp
-	1, // 2: stoop.integrations.v1.Bot.tokens:type_name -> stoop.integrations.v1.BotToken
-	3, // 3: stoop.integrations.v1.Bot.creator:type_name -> stoop.chat.v1.MessageAuthor
-	4, // 4: stoop.integrations.v1.BotToken.permissions:type_name -> stoop.access.v1.Permission
-	2, // 5: stoop.integrations.v1.BotToken.created_at:type_name -> google.protobuf.Timestamp
-	2, // 6: stoop.integrations.v1.BotToken.last_used_at:type_name -> google.protobuf.Timestamp
-	3, // 7: stoop.integrations.v1.BotToken.creator:type_name -> stoop.chat.v1.MessageAuthor
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	5,  // 0: stoop.integrations.v1.Bot.created_at:type_name -> google.protobuf.Timestamp
+	5,  // 1: stoop.integrations.v1.Bot.deactivated_at:type_name -> google.protobuf.Timestamp
+	1,  // 2: stoop.integrations.v1.Bot.tokens:type_name -> stoop.integrations.v1.BotToken
+	6,  // 3: stoop.integrations.v1.Bot.creator:type_name -> stoop.chat.v1.MessageAuthor
+	7,  // 4: stoop.integrations.v1.BotToken.permissions:type_name -> stoop.access.v1.Permission
+	5,  // 5: stoop.integrations.v1.BotToken.created_at:type_name -> google.protobuf.Timestamp
+	5,  // 6: stoop.integrations.v1.BotToken.last_used_at:type_name -> google.protobuf.Timestamp
+	6,  // 7: stoop.integrations.v1.BotToken.creator:type_name -> stoop.chat.v1.MessageAuthor
+	6,  // 8: stoop.integrations.v1.BotAccess.creator:type_name -> stoop.chat.v1.MessageAuthor
+	5,  // 9: stoop.integrations.v1.BotAccess.deactivated_at:type_name -> google.protobuf.Timestamp
+	3,  // 10: stoop.integrations.v1.BotAccess.spaces:type_name -> stoop.integrations.v1.BotSpaceAccess
+	7,  // 11: stoop.integrations.v1.BotSpaceAccess.permissions:type_name -> stoop.access.v1.Permission
+	4,  // 12: stoop.integrations.v1.BotSpaceAccess.webhooks:type_name -> stoop.integrations.v1.BotHookAccess
+	13, // [13:13] is the sub-list for method output_type
+	13, // [13:13] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_stoop_integrations_v1_bot_proto_init() }
@@ -362,7 +576,7 @@ func file_stoop_integrations_v1_bot_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_integrations_v1_bot_proto_rawDesc), len(file_stoop_integrations_v1_bot_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

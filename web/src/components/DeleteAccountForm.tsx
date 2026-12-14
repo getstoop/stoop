@@ -3,6 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../api/clients";
 import { deleteAllDrafts } from "../api/drafts";
+import { useBots, useMe, useMyPermissions } from "../api/queries";
+import { Permission } from "../gen/stoop/access/v1/access_pb";
 import { useFieldErrors } from "../hooks/useFieldErrors";
 
 // Deleting your own account: what stays and what goes, then a second
@@ -23,9 +25,24 @@ export function DeleteAccountForm({
   const [open, setOpen] = useState(!!onKeep);
   const [busy, setBusy] = useState(false);
   const form = useFieldErrors([]);
+  // A server admin's bots stop for good with the account: listed first.
+  const { data: me } = useMe();
+  const { data: permissions } = useMyPermissions();
+  const managesBots = !!permissions?.includes(
+    Permission.INSTANCE_INTEGRATIONS_MANAGE,
+  );
+  const { data: bots, isPending: botsPending } = useBots(open && managesBots);
+  // A server admin can't delete before the list is in (or has failed),
+  // so the warning can't be skipped by a fast click.
+  const waitingForBots =
+    permissions === undefined || (managesBots && botsPending);
+  const mine = (bots ?? []).filter(
+    (b) => me && b.creator?.id === me.id && !b.deactivatedAt,
+  );
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (waitingForBots) return;
     setBusy(true);
     form.begin();
     try {
@@ -69,6 +86,22 @@ export function DeleteAccountForm({
         </button>
       ) : (
         <form ref={form.formRef} onSubmit={submit}>
+          {mine.length > 0 && (
+            <div className="callout warn bots-going">
+              <p>
+                These bots will deactivate when your account is no longer
+                active:
+              </p>
+              <ul>
+                {mine.map((b) => (
+                  <li key={b.id}>
+                    {b.displayName || b.username}{" "}
+                    <span className="muted">@{b.username}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {form.formError && (
             <p className="error" role="alert">
               {form.formError}
@@ -86,7 +119,7 @@ export function DeleteAccountForm({
             <button
               type="submit"
               className="primary danger"
-              disabled={busy || blocked}
+              disabled={busy || blocked || waitingForBots}
             >
               {busy ? "Deleting…" : "Delete my account"}
             </button>

@@ -17,9 +17,9 @@ import { Switch } from "../Switch";
 import type { Secret } from "./SecretModal";
 
 // New incoming webhook: a name, the channel it posts into, the bot it
-// posts as (one already in the space; a webhook never makes a bot) and
-// whether it may use @channel and @here, and, into an announcement
-// channel, whether it may post there.
+// posts as (one already in the space that runs; a webhook never makes a
+// bot), whether, into an announcement channel, it may post there, and
+// whether it may use @channel and @here.
 export function NewIncomingModal({
   space,
   bots,
@@ -27,7 +27,7 @@ export function NewIncomingModal({
   onCreated,
 }: {
   space: Space;
-  // The bots in the space, which the webhook may post as: id and a label.
+  // The running bots in the space, which the webhook may post as.
   bots: { id: string; label: string }[];
   onClose: () => void;
   onCreated: (secret: Secret) => void;
@@ -39,7 +39,9 @@ export function NewIncomingModal({
   const [channelId, setChannelId] = useState("");
   const [botUserId, setBotUserId] = useState("");
   const [notify, setNotify] = useState(false);
-  const [announce, setAnnounce] = useState(false);
+  // Into an announcement channel the hook posts only with this, so it
+  // starts on there, and again whenever the channel changes.
+  const [announce, setAnnounce] = useState(true);
   const [busy, setBusy] = useState(false);
   const form = useFieldErrors(["name", "channelId", "botUserId"]);
   const formId = useId();
@@ -131,7 +133,7 @@ export function NewIncomingModal({
             value={chosenChannel}
             onChange={(e) => {
               setChannelId(e.target.value);
-              setAnnounce(false);
+              setAnnounce(true);
             }}
           >
             {text.map((c) => (
@@ -164,19 +166,6 @@ export function NewIncomingModal({
             ))}
           </Select>
         </Field>
-        <label className="toggle-row">
-          <Switch
-            name="hook-notify"
-            checked={notify}
-            onChange={(e) => setNotify(e.target.checked)}
-          />
-          <span>
-            May use @channel and @here
-            <span className="hint">
-              Lets @channel and @here in its posts ping the channel.
-            </span>
-          </span>
-        </label>
         {announcement && (
           <label className="toggle-row">
             <Switch
@@ -193,6 +182,19 @@ export function NewIncomingModal({
             </span>
           </label>
         )}
+        <label className="toggle-row">
+          <Switch
+            name="hook-notify"
+            checked={notify}
+            onChange={(e) => setNotify(e.target.checked)}
+          />
+          <span>
+            May use @channel and @here
+            <span className="hint">
+              Lets @channel and @here in its posts ping the channel.
+            </span>
+          </span>
+        </label>
         {form.formError && (
           <p className="error" role="alert">
             {form.formError}

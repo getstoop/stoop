@@ -13,8 +13,8 @@ import { useOutgoingActions } from "../../components/Integrations/useOutgoingAct
 import type { Member } from "../../gen/stoop/chat/v1/member_pb";
 import type { OutgoingWebhook } from "../../gen/stoop/integrations/v1/webhook_pb";
 
-// Where this space's events go. An instance admin gets the controls and,
-// under each row, its delivery log.
+// Where this space's events go, and who set each up. An instance admin
+// gets the controls and, under each row, its delivery log.
 export function OutgoingTable({
   hooks,
   members,
@@ -74,10 +74,18 @@ export function OutgoingTable({
         ),
       },
       {
+        id: "creator",
+        header: "Created by",
+        enableSorting: false,
+        meta: { width: "14%" },
+        cell: ({ row: { original: h } }) =>
+          h.creator ? h.creator.displayName || h.creator.username : "Unknown",
+      },
+      {
         id: "state",
         header: "State",
         accessorFn: (h) => (h.enabled ? 0 : 1),
-        meta: { width: "22%" },
+        meta: { width: "16%" },
         cell: ({ row: { original: h } }) => (
           <StateCell
             on={h.enabled}

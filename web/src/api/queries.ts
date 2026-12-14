@@ -371,11 +371,31 @@ export function useWebhooks(spaceId: string, enabled = true) {
 }
 
 // Every bot on the server with its tokens. Instance admins only.
+export const botsQuery = queryOptions({
+  queryKey: ["bots"],
+  queryFn: async () => (await integrationsClient.listBots({})).bots,
+});
+
 export function useBots(enabled: boolean) {
+  return useQuery({ ...botsQuery, enabled });
+}
+
+// What a bot may do in each space the reader oversees. Kept under
+// ["bots"], so whatever refreshes the bots after a change to them, their
+// tokens or their webhooks refreshes this too; the realtime client asks
+// again when roles, membership or channels change (api/ws.ts).
+export const BOT_ACCESS_KEY = ["bots", "access"] as const;
+
+// What a bot may do in each space the reader oversees, for its profile;
+// nothing (access unset) for anyone else.
+export function useBotAccess(botId: string, enabled: boolean) {
   return useQuery({
-    queryKey: ["bots"],
-    queryFn: async () => (await integrationsClient.listBots({})).bots,
-    enabled,
+    queryKey: [...BOT_ACCESS_KEY, botId],
+    queryFn: async () =>
+      (await integrationsClient.getBotAccess({ botUserId: botId })).access ??
+      null,
+    enabled: enabled && botId !== "",
+    staleTime: 30_000,
   });
 }
 

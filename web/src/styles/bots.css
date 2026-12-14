@@ -1,0 +1,113 @@
+/* ---- Bots and their credentials: the New bot steps, the bot token's
+   permission groups, the shown-once summary, a bot's page in Server
+   admin, the bots that go with an account, and what a bot may do on its
+   profile. Phone layout is in mobile.css. ---- */
+
+/* An option that needs the one above it sits under it. */
+.token-permissions .bot-permission-needs {
+  padding-left: 24px;
+}
+
+/* Moderation and management: apart from the rest, across the grid. */
+.bot-permissions-manage {
+  grid-column: 1 / -1;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.bot-permissions-manage .hint {
+  margin: 0 0 4px;
+}
+
+.bot-permissions-manage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+}
+
+/* A token's name, space and what it may do, as it is shown once. */
+.token-summary {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: var(--text-ui);
+}
+
+.token-summary dd {
+  margin: 0;
+}
+
+/* A bot's page: the header, then a card per space. */
+.bot-page-head {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.bot-page-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.bot-page-names {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.bot-page-identity .status-line {
+  margin: 0;
+}
+
+.bot-page-space {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bot-page-space-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bot-page-block h4.eyebrow {
+  margin: 16px 0 8px;
+}
+
+/* The bots that go with an account, before it is deleted. */
+.callout.bots-going {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bots-going p,
+.bots-going ul {
+  margin: 0;
+}
+
+.bots-going ul {
+  padding-left: 20px;
+}
+
+/* Under a space on a bot's profile: what it may do there. */
+.bot-access {
+  flex-basis: 100%;
+  display: grid;
+  /* off-scale: the label column, wide enough for "Posts into" */
+  grid-template-columns: 88px 1fr;
+  gap: 4px 16px;
+  /* off-scale: lines up under the space's name, past its 32px icon */
+  padding-left: 44px;
+  margin: 0;
+  font-size: var(--text-ui);
+}
+
+.bot-access dd {
+  margin: 0;
+}

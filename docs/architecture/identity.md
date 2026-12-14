@@ -389,7 +389,10 @@ role, handing on ownership, the login providers and the email (SMTP)
 set-up (a provider or relay the attacker runs would sign them in as
 anyone, or read everyone's reset links), and minting a bot token or a
 hook's URL or secret (creating an incoming or outgoing hook, pointing an
-outgoing one elsewhere, rotating a secret). These are marked `confirmed`
+outgoing one elsewhere, rotating a secret). Creating a bot is among them:
+it is the first step of minting its token, and an old session refused
+only at the token would be left with a tokenless bot whose handle is
+taken. These are marked `confirmed`
 in `internal/app/procedures.go` (`authctx.Rule.Recent`), and the
 interceptor refuses an old session before the handler runs. Every such
 refusal, from either place, carries a `Stoop-Confirm: required` header;

@@ -36,6 +36,10 @@ export function useIncomingActions(onSecret: (secret: Secret) => void) {
     act(hook, () =>
       integrationsClient.updateIncoming({ id: hook.id, notifyEntireChannel }),
     );
+  const setAnnounce = (hook: IncomingWebhook, postAnnouncements: boolean) =>
+    act(hook, () =>
+      integrationsClient.updateIncoming({ id: hook.id, postAnnouncements }),
+    );
   const toggle = (hook: IncomingWebhook) =>
     act(hook, () =>
       integrationsClient.updateIncoming({
@@ -75,12 +79,12 @@ export function useIncomingActions(onSecret: (secret: Secret) => void) {
   const remove = async (hook: IncomingWebhook) => {
     const ok = await confirm({
       title: `Delete “${hook.name}”?`,
-      body: "Its URL stops working. The bot stays unless this was the last thing it had.",
+      body: "Its URL stops working. The bot stays.",
       action: "Delete",
       danger: true,
     });
     if (ok) act(hook, () => integrationsClient.deleteWebhook({ id: hook.id }));
   };
 
-  return { failed, setNotify, toggle, rename, rotate, remove };
+  return { failed, setNotify, setAnnounce, toggle, rename, rotate, remove };
 }

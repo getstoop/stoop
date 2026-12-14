@@ -32,8 +32,7 @@
   gap: 16px;
 }
 
-.token-permissions fieldset,
-.token-scope {
+.token-permissions fieldset {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -47,63 +46,13 @@
   opacity: var(--disabled);
 }
 
-.token-permissions legend,
-.token-scope legend {
+.token-permissions legend {
   padding: 0;
   margin-bottom: 8px;
 }
 
 .token-form .toggle-row .hint {
   display: block;
-}
-
-/* The spaces combobox (components/SpacePicker.tsx), used by the bot
-   dialogs: a search field, its dropdown fixed to the viewport, and the
-   picked spaces as pills. */
-.space-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.space-picker-options {
-  position: fixed;
-  z-index: var(--z-modal-popover);
-  max-height: 240px;
-  overflow-y: auto;
-  padding: 4px;
-}
-
-.space-picker-options > div {
-  padding: 6px 12px;
-  border-radius: var(--radius);
-  font-size: var(--text-ui);
-  color: var(--text);
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.space-picker-options > div.active {
-  background: var(--raised);
-}
-
-.space-picker-options > .space-picker-empty {
-  color: var(--text-muted);
-  cursor: default;
-}
-
-.space-picker-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.space-picker-pills .chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .token-example {

@@ -1,11 +1,11 @@
-import { serverOrigin } from "../../api/origin";
 import { Modal } from "../Modal";
 import { OneTimeSecret } from "../OneTimeSecret";
+import { TokenReady, type TokenSummary } from "./TokenReady";
 
 export type Secret =
   | { kind: "hook"; name: string; url: string }
   | { kind: "signing"; name: string; secret: string }
-  | { kind: "token"; name: string; secret: string };
+  | ({ kind: "token"; botName: string } & TokenSummary);
 
 // The only time a hook URL, signing secret or bot token is shown: Stoop
 // keeps a hash or the raw signing secret, and a fingerprint for lists.
@@ -16,27 +16,10 @@ export function SecretModal({
   secret: Secret;
   onClose: () => void;
 }) {
-  const origin = serverOrigin() || window.location.origin;
-  const value = secret.kind === "hook" ? secret.url : secret.secret;
-
-  const example =
-    secret.kind === "hook"
-      ? `curl -d 'disk is full' ${value}`
-      : secret.kind === "token"
-        ? `curl -X POST ${origin}/stoop.chat.v1.ChatService/ListSpaces \\\n  -H "Authorization: Bearer $STOOP_TOKEN" \\\n  -H "Content-Type: application/json" -d '{}'`
-        : `import hmac, hashlib, time\nt, v1 = (p.split("=")[1] for p in headers["Stoop-Signature"].split(","))\nmine = hmac.new(secret, f"{t}.".encode() + body, hashlib.sha256).hexdigest()\nassert hmac.compare_digest(mine, v1) and time.time() - int(t) < 300`;
   const title =
-    secret.kind === "hook"
-      ? `“${secret.name}” is ready`
-      : secret.kind === "token"
-        ? `“${secret.name}” is ready`
-        : `Signing secret for “${secret.name}”`;
-  const what =
-    secret.kind === "hook"
-      ? "Paste this URL into the tool that should post here. Anyone with it can post into this channel, so treat it like a password."
-      : secret.kind === "token"
-        ? "This token acts as the bot with only the permissions you gave it."
-        : "Your receiver checks each delivery's Stoop-Signature with this.";
+    secret.kind === "signing"
+      ? `Signing secret for “${secret.name}”`
+      : `“${secret.name}” is ready`;
 
   return (
     <Modal
@@ -49,11 +32,36 @@ export function SecretModal({
       }
     >
       <div className="modal-body token-form">
-        <OneTimeSecret value={value} hint={what} />
-        <div className="readout">
-          {secret.kind === "signing" ? "Verifying it" : "Try it"}
-          <pre className="token-example">{example}</pre>
-        </div>
+        {secret.kind === "token" ? (
+          <TokenReady
+            token={secret}
+            hint={`Give this to the tool that acts as ${secret.botName} in ${secret.spaceName}.`}
+          />
+        ) : secret.kind === "hook" ? (
+          <>
+            <OneTimeSecret
+              value={secret.url}
+              hint="Paste this URL into the tool that should post here. Anyone with it can post into this channel, so treat it like a password."
+            />
+            <div className="readout">
+              Try it
+              <pre className="token-example">{`curl -d 'disk is full' ${secret.url}`}</pre>
+            </div>
+          </>
+        ) : (
+          <>
+            <OneTimeSecret
+              value={secret.secret}
+              hint="Your receiver checks each delivery's Stoop-Signature with this."
+            />
+            <div className="readout">
+              Verifying it
+              <pre className="token-example">
+                {`import hmac, hashlib, time\nt, v1 = (p.split("=")[1] for p in headers["Stoop-Signature"].split(","))\nmine = hmac.new(secret, f"{t}.".encode() + body, hashlib.sha256).hexdigest()\nassert hmac.compare_digest(mine, v1) and time.time() - int(t) < 300`}
+              </pre>
+            </div>
+          </>
+        )}
       </div>
     </Modal>
   );

@@ -17,6 +17,10 @@ The URL posts into that one channel as a bot and can do nothing else.
 Treat it like a password: anyone with it can post there. Rotate it from
 the same page if it leaks. For a private channel, be in the channel
 when you make the webhook; its bot is added to the channel.
+A webhook into an announcement channel posts only with *May post in
+#channel* turned on; the list has a switch for it beside *Notify all*
+and marks a webhook without it as not posting. Making a channel an
+announcement channel names the webhooks that would stop.
 
 **To have Stoop call your own endpoint** when something happens, choose
 *New outgoing webhook*, give it the URL and tick the events. Each event
@@ -51,9 +55,11 @@ machine) is refused until you tick *Allow private targets* on Server
 admin → Integrations. The cloud metadata address and link-local ranges
 are never reachable. Your own scripts should use a personal token
 against the API rather than a webhook; a program that can set a header
-should use a bot token, made from the same admin page. Never paste a bot
-token into someone else's appliance: a hook URL can only post, a bot
-token can do everything it was given in its space.
+should use a bot token, made for one space from the bot's own page
+(Server admin → Integrations, then *Open* on its row). A token can't be
+changed: to change what the bot may do, make a new one and revoke the
+old. Never paste a bot token into someone else's appliance: a hook URL
+can only post, a bot token can do everything it was given in its space.
 
 To let an AI assistant read or post with a token, see
 [Connecting an AI assistant](mcp.md).

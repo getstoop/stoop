@@ -27,6 +27,7 @@ func TestE2EAdminActionsNeedARecentSignIn(t *testing.T) {
 		instanceSvc + "TransferOwnership",
 		instanceSvc + "UpdateLoginProviders",
 		instanceSvc + "UpdateEmailSettings",
+		integrations + "CreateBot",
 		integrations + "CreateBotToken",
 		integrations + "CreateIncoming",
 		integrations + "CreateOutgoing",
@@ -39,7 +40,15 @@ func TestE2EAdminActionsNeedARecentSignIn(t *testing.T) {
 		}
 	}
 
+	// A bot is refused before it exists: making one is the first step of
+	// minting its token, so a stale session gets no bot without a token.
+	instance.rpc(casey, integrations+"CreateBot", map[string]any{"username": "stale", "displayName": "Stale"}).
+		expect(t, "failed_precondition", "sign in again first")
+
 	// Signed in just now: through the gate, to the handler.
 	fresh := instance.loginFrom(t, "casey", "Laptop browser")
+	if bots := instance.rpc(fresh, integrations+"ListBots", map[string]any{}).expect(t, "ok").list("bots"); len(bots) != 0 {
+		t.Errorf("a stale session made a bot: %v", bots)
+	}
 	instance.rpc(fresh, instanceSvc+"ResetUserPassword", map[string]any{"userId": adaID}).expect(t, "ok")
 }

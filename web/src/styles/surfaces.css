@@ -158,6 +158,22 @@
   margin: 0;
 }
 
+/* A confirm that lists what its action takes with it. */
+.confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.confirm-body p,
+.confirm-body ul {
+  margin: 0;
+}
+
+.confirm-body ul {
+  padding-left: 20px;
+}
+
 .modal-form {
   display: flex;
   flex-direction: column;

@@ -1,43 +1,47 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import { integrationsClient } from "../../api/clients";
-import {
-  BOT_GROUP_LABELS,
-  BOT_TOKEN_OPTIONS,
-  canCreate,
-  permissionsFor,
-} from "../../api/tokenOptions";
+import { botMayText, botPermissionsFor } from "../../core/botPermissions";
 import type { Bot } from "../../gen/stoop/integrations/v1/bot_pb";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
-import { Field } from "../Field";
 import { Modal } from "../Modal";
-import { PermissionPicker } from "../PermissionPicker";
-import { Select } from "../Select";
 import type { Secret } from "./SecretModal";
+import { TokenFields } from "./TokenFields";
 
-// A bearer token for a bot, bound to one space the bot is in and
-// carrying only that space's permissions. Unlike a personal token it
-// never expires; revoke it instead.
+// A bearer token for a bot: one space the bot is in, a name, and what it
+// may do there, nothing ticked to begin with. It can't be changed after;
+// a bot that should do something else gets a new token.
 export function NewBotTokenModal({
   bot,
   spaceName,
+  spaceId: initialSpaceId,
   onClose,
   onCreated,
 }: {
   bot: Bot;
   spaceName: (id: string) => string | undefined;
+  // The space it opens on; the bot's first one when not given.
+  spaceId?: string;
   onClose: () => void;
   onCreated: (secret: Secret) => void;
 }) {
   const queryClient = useQueryClient();
+  const botName = bot.displayName || bot.username;
+  const spaces = bot.spaceIds.map((id) => ({
+    id,
+    name: spaceName(id) ?? "a space",
+  }));
+  const [spaceId, setSpaceId] = useState(
+    initialSpaceId && bot.spaceIds.includes(initialSpaceId)
+      ? initialSpaceId
+      : (bot.spaceIds[0] ?? ""),
+  );
   const [name, setName] = useState("");
-  const [spaceId, setSpaceId] = useState("");
   const [keys, setKeys] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const form = useFieldErrors(["name", "spaceId"]);
+  const form = useFieldErrors(["name", "spaceId", "permissions"]);
   const formId = useId();
-  const chosen = spaceId || bot.spaceIds[0] || "";
-  const ready = canCreate({ name, keys }) && chosen !== "";
+  const ready = name.trim() !== "" && spaceId !== "" && keys.length > 0;
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -45,17 +49,21 @@ export function NewBotTokenModal({
     setBusy(true);
     form.begin();
     try {
+      const permissions = botPermissionsFor(keys);
       const res = await integrationsClient.createBotToken({
         botUserId: bot.id,
         name: name.trim(),
-        spaceId: chosen,
-        permissions: permissionsFor(keys),
+        spaceId,
+        permissions,
       });
       await queryClient.invalidateQueries({ queryKey: ["bots"] });
       onCreated({
         kind: "token",
         name: res.token?.name ?? name.trim(),
         secret: res.secret,
+        botName,
+        spaceName: spaceName(spaceId) ?? "its space",
+        may: botMayText(res.token?.permissions ?? permissions),
       });
     } catch (err) {
       form.fail(err);
@@ -65,7 +73,7 @@ export function NewBotTokenModal({
 
   return (
     <Modal
-      title={`New token for ${bot.displayName || bot.username}`}
+      title={`New token for ${botName}`}
       onClose={onClose}
       footer={
         <>
@@ -89,40 +97,23 @@ export function NewBotTokenModal({
         className="modal-body token-form"
         onSubmit={create}
       >
-        <p className="hint">It doesn't expire; revoke it when it's done.</p>
-        <Field label="Name" error={form.errors.name}>
-          <input
-            name="bot-token-name"
-            value={name}
-            maxLength={50}
-            placeholder="e.g. mirror to Matrix"
-            onChange={(e) => setName(e.target.value)}
-            // biome-ignore lint/a11y/noAutofocus: the first field of the dialog
-            autoFocus
-          />
-        </Field>
-        <Field label="Space" error={form.errors.spaceId}>
-          <Select
-            name="bot-token-space"
-            value={chosen}
-            onChange={(e) => setSpaceId(e.target.value)}
-            required
-          >
-            {bot.spaceIds.map((id) => (
-              <option key={id} value={id}>
-                {spaceName(id) ?? id}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {bot.spaceIds.length === 0 && (
-          <p className="error">Add the bot to a space first.</p>
-        )}
-        <PermissionPicker
-          options={BOT_TOKEN_OPTIONS}
-          groupLabels={BOT_GROUP_LABELS}
-          selected={keys}
-          onChange={setKeys}
+        <p className="hint">
+          A token works only in the space you pick, and does only what you tick.
+          It can't be changed afterwards.
+        </p>
+        <TokenFields
+          spaces={spaces}
+          spaceId={spaceId}
+          onSpace={setSpaceId}
+          spaceHint={`Only the spaces ${botName} is in.`}
+          nameLabel="Name"
+          namePlaceholder="e.g. CI runner"
+          name={name}
+          onName={setName}
+          keys={keys}
+          onKeys={setKeys}
+          errors={form.errors}
+          autoFocusName
         />
         {form.formError && (
           <p className="error" role="alert">

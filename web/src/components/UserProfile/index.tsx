@@ -1,16 +1,25 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { errorText } from "../../api/errors";
-import { useSharedSpaces, useUserProfile } from "../../api/queries";
+import { botState } from "../../api/integrations";
+import {
+  useBotAccess,
+  useMyPermissions,
+  useSharedSpaces,
+  useUserProfile,
+} from "../../api/queries";
 import { presenceClass, presenceLabel } from "../../core/presence";
+import { Permission } from "../../gen/stoop/access/v1/access_pb";
 import { useUserActions } from "../../hooks/useUserActions";
 import { useConnectionStore } from "../../stores/connection";
 import { Avatar } from "../Avatar";
+import { Banner } from "../Banner";
 import { BioText } from "../BioText";
 import { BotMark } from "../BotMark";
 import { DeletedMark } from "../DeletedMark";
 import { DotsMenu } from "../DotsMenu";
-import { ChatBubbleIcon, PencilIcon } from "../Icons";
+import { AlertIcon, ChatBubbleIcon, PencilIcon } from "../Icons";
 import { LocalTime } from "./LocalTime";
 import { SharedSpaces } from "./SharedSpaces";
 import { Tenure } from "./Tenure";
@@ -22,7 +31,10 @@ import { Tenure } from "./Tenure";
 // actions are the card's own (hooks/useUserActions.ts). An account its
 // owner deleted keeps its name and nothing else. `own` makes it the
 // reader's own page, as others see it: Edit profile and Your notes take
-// Message's place (routes/Profile/OwnProfile.tsx).
+// Message's place (routes/Profile/OwnProfile.tsx). A bot's page tells a
+// space's admins and owner who made it, whether it runs and what it may
+// do in each space they oversee (GetBotAccess); a server admin gets a way
+// to its page in Server admin.
 // presenceLabel is the lowercase accessible name of dots everywhere; this
 // page writes it as a label.
 function sentenceCase(text: string): string {
@@ -54,6 +66,12 @@ export function UserProfile({
     userId,
     profile,
   });
+  const { data: access } = useBotAccess(userId, bot);
+  const { data: permissions } = useMyPermissions();
+  const managesBots = !!permissions?.includes(
+    Permission.INSTANCE_INTEGRATIONS_MANAGE,
+  );
+  const navigate = useNavigate();
 
   const editButton = useRef<HTMLButtonElement>(null);
   const focusEdit = !!own?.focusEdit && !!profile;
@@ -76,8 +94,21 @@ export function UserProfile({
   const serverAdmin =
     own?.serverAdmin || shared.some((row) => row.member.instanceAdmin);
 
+  const state = access ? botState(access) : "active";
+  const creator = access?.creator;
+
   return (
     <article className="user-profile" aria-label={`${shownName}'s profile`}>
+      {state === "stopped" && (
+        <Banner tone="warn" icon={<AlertIcon />}>
+          {shownName} is deactivated.
+        </Banner>
+      )}
+      {state === "deactivated" && (
+        <Banner icon={<AlertIcon />}>
+          {shownName} is deactivated. It can't act again; its messages stay.
+        </Banner>
+      )}
       <header className="user-profile-header">
         <Avatar
           name={shownName}
@@ -154,6 +185,20 @@ export function UserProfile({
                   Message
                 </button>
               )}
+              {bot && managesBots && (
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() =>
+                    navigate({
+                      to: "/admin",
+                      search: { tab: "integrations", bot: userId },
+                    })
+                  }
+                >
+                  Open in Server admin
+                </button>
+              )}
               <DotsMenu label={`More actions for ${name}`} items={items} />
             </div>
           )}
@@ -167,11 +212,16 @@ export function UserProfile({
           </p>
         </section>
       )}
-      <Tenure createdAt={profile.createdAt} bot={bot} />
+      <Tenure
+        createdAt={profile.createdAt}
+        bot={bot}
+        by={creator ? creator.displayName || creator.username : undefined}
+      />
       {!profile.deleted && (
         <SharedSpaces
           heading={own ? "Your spaces" : "Spaces you share"}
           rows={shared}
+          access={state === "deactivated" ? undefined : access?.spaces}
         />
       )}
     </article>

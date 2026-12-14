@@ -1897,6 +1897,95 @@ func (*RevokeBotTokenResponse) Descriptor() ([]byte, []int) {
 	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{35}
 }
 
+type GetBotAccessRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BotUserId     string                 `protobuf:"bytes,1,opt,name=bot_user_id,json=botUserId,proto3" json:"bot_user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBotAccessRequest) Reset() {
+	*x = GetBotAccessRequest{}
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBotAccessRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBotAccessRequest) ProtoMessage() {}
+
+func (x *GetBotAccessRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBotAccessRequest.ProtoReflect.Descriptor instead.
+func (*GetBotAccessRequest) Descriptor() ([]byte, []int) {
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *GetBotAccessRequest) GetBotUserId() string {
+	if x != nil {
+		return x.BotUserId
+	}
+	return ""
+}
+
+type GetBotAccessResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset when there is nothing the caller may see.
+	Access        *BotAccess `protobuf:"bytes,1,opt,name=access,proto3" json:"access,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBotAccessResponse) Reset() {
+	*x = GetBotAccessResponse{}
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBotAccessResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBotAccessResponse) ProtoMessage() {}
+
+func (x *GetBotAccessResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBotAccessResponse.ProtoReflect.Descriptor instead.
+func (*GetBotAccessResponse) Descriptor() ([]byte, []int) {
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *GetBotAccessResponse) GetAccess() *BotAccess {
+	if x != nil {
+		return x.Access
+	}
+	return nil
+}
+
 var File_stoop_integrations_v1_integrations_proto protoreflect.FileDescriptor
 
 const file_stoop_integrations_v1_integrations_proto_rawDesc = "" +
@@ -2028,7 +2117,11 @@ const file_stoop_integrations_v1_integrations_proto_rawDesc = "" +
 	"\x06secret\x18\x02 \x01(\tR\x06secret\"2\n" +
 	"\x15RevokeBotTokenRequest\x12\x19\n" +
 	"\btoken_id\x18\x01 \x01(\tR\atokenId\"\x18\n" +
-	"\x16RevokeBotTokenResponse2\xcd\x0f\n" +
+	"\x16RevokeBotTokenResponse\"5\n" +
+	"\x13GetBotAccessRequest\x12\x1e\n" +
+	"\vbot_user_id\x18\x01 \x01(\tR\tbotUserId\"P\n" +
+	"\x14GetBotAccessResponse\x128\n" +
+	"\x06access\x18\x01 \x01(\v2 .stoop.integrations.v1.BotAccessR\x06access2\xb8\x10\n" +
 	"\x12IntegrationService\x12i\n" +
 	"\fListWebhooks\x12*.stoop.integrations.v1.ListWebhooksRequest\x1a+.stoop.integrations.v1.ListWebhooksResponse\"\x00\x12o\n" +
 	"\x0eCreateIncoming\x12,.stoop.integrations.v1.CreateIncomingRequest\x1a-.stoop.integrations.v1.CreateIncomingResponse\"\x00\x12o\n" +
@@ -2047,7 +2140,8 @@ const file_stoop_integrations_v1_integrations_proto_rawDesc = "" +
 	"\x12RemoveBotFromSpace\x120.stoop.integrations.v1.RemoveBotFromSpaceRequest\x1a1.stoop.integrations.v1.RemoveBotFromSpaceResponse\"\x00\x12l\n" +
 	"\rDeactivateBot\x12+.stoop.integrations.v1.DeactivateBotRequest\x1a,.stoop.integrations.v1.DeactivateBotResponse\"\x00\x12o\n" +
 	"\x0eCreateBotToken\x12,.stoop.integrations.v1.CreateBotTokenRequest\x1a-.stoop.integrations.v1.CreateBotTokenResponse\"\x00\x12o\n" +
-	"\x0eRevokeBotToken\x12,.stoop.integrations.v1.RevokeBotTokenRequest\x1a-.stoop.integrations.v1.RevokeBotTokenResponse\"\x00B\xe8\x01\n" +
+	"\x0eRevokeBotToken\x12,.stoop.integrations.v1.RevokeBotTokenRequest\x1a-.stoop.integrations.v1.RevokeBotTokenResponse\"\x00\x12i\n" +
+	"\fGetBotAccess\x12*.stoop.integrations.v1.GetBotAccessRequest\x1a+.stoop.integrations.v1.GetBotAccessResponse\"\x00B\xe8\x01\n" +
 	"\x19com.stoop.integrations.v1B\x11IntegrationsProtoP\x01ZBgithub.com/getstoop/stoop/gen/stoop/integrations/v1;integrationsv1\xa2\x02\x03SIX\xaa\x02\x15Stoop.Integrations.V1\xca\x02\x15Stoop\\Integrations\\V1\xe2\x02!Stoop\\Integrations\\V1\\GPBMetadata\xea\x02\x17Stoop::Integrations::V1b\x06proto3"
 
 var (
@@ -2062,7 +2156,7 @@ func file_stoop_integrations_v1_integrations_proto_rawDescGZIP() []byte {
 	return file_stoop_integrations_v1_integrations_proto_rawDescData
 }
 
-var file_stoop_integrations_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_stoop_integrations_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_stoop_integrations_v1_integrations_proto_goTypes = []any{
 	(*ListWebhooksRequest)(nil),        // 0: stoop.integrations.v1.ListWebhooksRequest
 	(*ListWebhooksResponse)(nil),       // 1: stoop.integrations.v1.ListWebhooksResponse
@@ -2100,71 +2194,77 @@ var file_stoop_integrations_v1_integrations_proto_goTypes = []any{
 	(*CreateBotTokenResponse)(nil),     // 33: stoop.integrations.v1.CreateBotTokenResponse
 	(*RevokeBotTokenRequest)(nil),      // 34: stoop.integrations.v1.RevokeBotTokenRequest
 	(*RevokeBotTokenResponse)(nil),     // 35: stoop.integrations.v1.RevokeBotTokenResponse
-	(*IncomingWebhook)(nil),            // 36: stoop.integrations.v1.IncomingWebhook
-	(*OutgoingWebhook)(nil),            // 37: stoop.integrations.v1.OutgoingWebhook
-	(*Delivery)(nil),                   // 38: stoop.integrations.v1.Delivery
-	(*Bot)(nil),                        // 39: stoop.integrations.v1.Bot
-	(v1.Permission)(0),                 // 40: stoop.access.v1.Permission
-	(*BotToken)(nil),                   // 41: stoop.integrations.v1.BotToken
+	(*GetBotAccessRequest)(nil),        // 36: stoop.integrations.v1.GetBotAccessRequest
+	(*GetBotAccessResponse)(nil),       // 37: stoop.integrations.v1.GetBotAccessResponse
+	(*IncomingWebhook)(nil),            // 38: stoop.integrations.v1.IncomingWebhook
+	(*OutgoingWebhook)(nil),            // 39: stoop.integrations.v1.OutgoingWebhook
+	(*Delivery)(nil),                   // 40: stoop.integrations.v1.Delivery
+	(*Bot)(nil),                        // 41: stoop.integrations.v1.Bot
+	(v1.Permission)(0),                 // 42: stoop.access.v1.Permission
+	(*BotToken)(nil),                   // 43: stoop.integrations.v1.BotToken
+	(*BotAccess)(nil),                  // 44: stoop.integrations.v1.BotAccess
 }
 var file_stoop_integrations_v1_integrations_proto_depIdxs = []int32{
-	36, // 0: stoop.integrations.v1.ListWebhooksResponse.incoming:type_name -> stoop.integrations.v1.IncomingWebhook
-	37, // 1: stoop.integrations.v1.ListWebhooksResponse.outgoing:type_name -> stoop.integrations.v1.OutgoingWebhook
-	36, // 2: stoop.integrations.v1.CreateIncomingResponse.webhook:type_name -> stoop.integrations.v1.IncomingWebhook
-	37, // 3: stoop.integrations.v1.CreateOutgoingResponse.webhook:type_name -> stoop.integrations.v1.OutgoingWebhook
-	36, // 4: stoop.integrations.v1.UpdateIncomingResponse.webhook:type_name -> stoop.integrations.v1.IncomingWebhook
-	37, // 5: stoop.integrations.v1.UpdateOutgoingResponse.webhook:type_name -> stoop.integrations.v1.OutgoingWebhook
-	38, // 6: stoop.integrations.v1.TestWebhookResponse.delivery:type_name -> stoop.integrations.v1.Delivery
-	38, // 7: stoop.integrations.v1.ListDeliveriesResponse.deliveries:type_name -> stoop.integrations.v1.Delivery
-	38, // 8: stoop.integrations.v1.RedeliverDeliveryResponse.delivery:type_name -> stoop.integrations.v1.Delivery
-	39, // 9: stoop.integrations.v1.ListBotsResponse.bots:type_name -> stoop.integrations.v1.Bot
-	39, // 10: stoop.integrations.v1.CreateBotResponse.bot:type_name -> stoop.integrations.v1.Bot
-	39, // 11: stoop.integrations.v1.UpdateBotResponse.bot:type_name -> stoop.integrations.v1.Bot
-	39, // 12: stoop.integrations.v1.AddBotToSpaceResponse.bot:type_name -> stoop.integrations.v1.Bot
-	39, // 13: stoop.integrations.v1.RemoveBotFromSpaceResponse.bot:type_name -> stoop.integrations.v1.Bot
-	40, // 14: stoop.integrations.v1.CreateBotTokenRequest.permissions:type_name -> stoop.access.v1.Permission
-	41, // 15: stoop.integrations.v1.CreateBotTokenResponse.token:type_name -> stoop.integrations.v1.BotToken
-	0,  // 16: stoop.integrations.v1.IntegrationService.ListWebhooks:input_type -> stoop.integrations.v1.ListWebhooksRequest
-	2,  // 17: stoop.integrations.v1.IntegrationService.CreateIncoming:input_type -> stoop.integrations.v1.CreateIncomingRequest
-	4,  // 18: stoop.integrations.v1.IntegrationService.CreateOutgoing:input_type -> stoop.integrations.v1.CreateOutgoingRequest
-	6,  // 19: stoop.integrations.v1.IntegrationService.UpdateIncoming:input_type -> stoop.integrations.v1.UpdateIncomingRequest
-	8,  // 20: stoop.integrations.v1.IntegrationService.UpdateOutgoing:input_type -> stoop.integrations.v1.UpdateOutgoingRequest
-	10, // 21: stoop.integrations.v1.IntegrationService.DeleteWebhook:input_type -> stoop.integrations.v1.DeleteWebhookRequest
-	12, // 22: stoop.integrations.v1.IntegrationService.RotateSecret:input_type -> stoop.integrations.v1.RotateSecretRequest
-	14, // 23: stoop.integrations.v1.IntegrationService.TestWebhook:input_type -> stoop.integrations.v1.TestWebhookRequest
-	16, // 24: stoop.integrations.v1.IntegrationService.ListDeliveries:input_type -> stoop.integrations.v1.ListDeliveriesRequest
-	18, // 25: stoop.integrations.v1.IntegrationService.RedeliverDelivery:input_type -> stoop.integrations.v1.RedeliverDeliveryRequest
-	20, // 26: stoop.integrations.v1.IntegrationService.ListBots:input_type -> stoop.integrations.v1.ListBotsRequest
-	22, // 27: stoop.integrations.v1.IntegrationService.CreateBot:input_type -> stoop.integrations.v1.CreateBotRequest
-	24, // 28: stoop.integrations.v1.IntegrationService.UpdateBot:input_type -> stoop.integrations.v1.UpdateBotRequest
-	26, // 29: stoop.integrations.v1.IntegrationService.AddBotToSpace:input_type -> stoop.integrations.v1.AddBotToSpaceRequest
-	28, // 30: stoop.integrations.v1.IntegrationService.RemoveBotFromSpace:input_type -> stoop.integrations.v1.RemoveBotFromSpaceRequest
-	30, // 31: stoop.integrations.v1.IntegrationService.DeactivateBot:input_type -> stoop.integrations.v1.DeactivateBotRequest
-	32, // 32: stoop.integrations.v1.IntegrationService.CreateBotToken:input_type -> stoop.integrations.v1.CreateBotTokenRequest
-	34, // 33: stoop.integrations.v1.IntegrationService.RevokeBotToken:input_type -> stoop.integrations.v1.RevokeBotTokenRequest
-	1,  // 34: stoop.integrations.v1.IntegrationService.ListWebhooks:output_type -> stoop.integrations.v1.ListWebhooksResponse
-	3,  // 35: stoop.integrations.v1.IntegrationService.CreateIncoming:output_type -> stoop.integrations.v1.CreateIncomingResponse
-	5,  // 36: stoop.integrations.v1.IntegrationService.CreateOutgoing:output_type -> stoop.integrations.v1.CreateOutgoingResponse
-	7,  // 37: stoop.integrations.v1.IntegrationService.UpdateIncoming:output_type -> stoop.integrations.v1.UpdateIncomingResponse
-	9,  // 38: stoop.integrations.v1.IntegrationService.UpdateOutgoing:output_type -> stoop.integrations.v1.UpdateOutgoingResponse
-	11, // 39: stoop.integrations.v1.IntegrationService.DeleteWebhook:output_type -> stoop.integrations.v1.DeleteWebhookResponse
-	13, // 40: stoop.integrations.v1.IntegrationService.RotateSecret:output_type -> stoop.integrations.v1.RotateSecretResponse
-	15, // 41: stoop.integrations.v1.IntegrationService.TestWebhook:output_type -> stoop.integrations.v1.TestWebhookResponse
-	17, // 42: stoop.integrations.v1.IntegrationService.ListDeliveries:output_type -> stoop.integrations.v1.ListDeliveriesResponse
-	19, // 43: stoop.integrations.v1.IntegrationService.RedeliverDelivery:output_type -> stoop.integrations.v1.RedeliverDeliveryResponse
-	21, // 44: stoop.integrations.v1.IntegrationService.ListBots:output_type -> stoop.integrations.v1.ListBotsResponse
-	23, // 45: stoop.integrations.v1.IntegrationService.CreateBot:output_type -> stoop.integrations.v1.CreateBotResponse
-	25, // 46: stoop.integrations.v1.IntegrationService.UpdateBot:output_type -> stoop.integrations.v1.UpdateBotResponse
-	27, // 47: stoop.integrations.v1.IntegrationService.AddBotToSpace:output_type -> stoop.integrations.v1.AddBotToSpaceResponse
-	29, // 48: stoop.integrations.v1.IntegrationService.RemoveBotFromSpace:output_type -> stoop.integrations.v1.RemoveBotFromSpaceResponse
-	31, // 49: stoop.integrations.v1.IntegrationService.DeactivateBot:output_type -> stoop.integrations.v1.DeactivateBotResponse
-	33, // 50: stoop.integrations.v1.IntegrationService.CreateBotToken:output_type -> stoop.integrations.v1.CreateBotTokenResponse
-	35, // 51: stoop.integrations.v1.IntegrationService.RevokeBotToken:output_type -> stoop.integrations.v1.RevokeBotTokenResponse
-	34, // [34:52] is the sub-list for method output_type
-	16, // [16:34] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	38, // 0: stoop.integrations.v1.ListWebhooksResponse.incoming:type_name -> stoop.integrations.v1.IncomingWebhook
+	39, // 1: stoop.integrations.v1.ListWebhooksResponse.outgoing:type_name -> stoop.integrations.v1.OutgoingWebhook
+	38, // 2: stoop.integrations.v1.CreateIncomingResponse.webhook:type_name -> stoop.integrations.v1.IncomingWebhook
+	39, // 3: stoop.integrations.v1.CreateOutgoingResponse.webhook:type_name -> stoop.integrations.v1.OutgoingWebhook
+	38, // 4: stoop.integrations.v1.UpdateIncomingResponse.webhook:type_name -> stoop.integrations.v1.IncomingWebhook
+	39, // 5: stoop.integrations.v1.UpdateOutgoingResponse.webhook:type_name -> stoop.integrations.v1.OutgoingWebhook
+	40, // 6: stoop.integrations.v1.TestWebhookResponse.delivery:type_name -> stoop.integrations.v1.Delivery
+	40, // 7: stoop.integrations.v1.ListDeliveriesResponse.deliveries:type_name -> stoop.integrations.v1.Delivery
+	40, // 8: stoop.integrations.v1.RedeliverDeliveryResponse.delivery:type_name -> stoop.integrations.v1.Delivery
+	41, // 9: stoop.integrations.v1.ListBotsResponse.bots:type_name -> stoop.integrations.v1.Bot
+	41, // 10: stoop.integrations.v1.CreateBotResponse.bot:type_name -> stoop.integrations.v1.Bot
+	41, // 11: stoop.integrations.v1.UpdateBotResponse.bot:type_name -> stoop.integrations.v1.Bot
+	41, // 12: stoop.integrations.v1.AddBotToSpaceResponse.bot:type_name -> stoop.integrations.v1.Bot
+	41, // 13: stoop.integrations.v1.RemoveBotFromSpaceResponse.bot:type_name -> stoop.integrations.v1.Bot
+	42, // 14: stoop.integrations.v1.CreateBotTokenRequest.permissions:type_name -> stoop.access.v1.Permission
+	43, // 15: stoop.integrations.v1.CreateBotTokenResponse.token:type_name -> stoop.integrations.v1.BotToken
+	44, // 16: stoop.integrations.v1.GetBotAccessResponse.access:type_name -> stoop.integrations.v1.BotAccess
+	0,  // 17: stoop.integrations.v1.IntegrationService.ListWebhooks:input_type -> stoop.integrations.v1.ListWebhooksRequest
+	2,  // 18: stoop.integrations.v1.IntegrationService.CreateIncoming:input_type -> stoop.integrations.v1.CreateIncomingRequest
+	4,  // 19: stoop.integrations.v1.IntegrationService.CreateOutgoing:input_type -> stoop.integrations.v1.CreateOutgoingRequest
+	6,  // 20: stoop.integrations.v1.IntegrationService.UpdateIncoming:input_type -> stoop.integrations.v1.UpdateIncomingRequest
+	8,  // 21: stoop.integrations.v1.IntegrationService.UpdateOutgoing:input_type -> stoop.integrations.v1.UpdateOutgoingRequest
+	10, // 22: stoop.integrations.v1.IntegrationService.DeleteWebhook:input_type -> stoop.integrations.v1.DeleteWebhookRequest
+	12, // 23: stoop.integrations.v1.IntegrationService.RotateSecret:input_type -> stoop.integrations.v1.RotateSecretRequest
+	14, // 24: stoop.integrations.v1.IntegrationService.TestWebhook:input_type -> stoop.integrations.v1.TestWebhookRequest
+	16, // 25: stoop.integrations.v1.IntegrationService.ListDeliveries:input_type -> stoop.integrations.v1.ListDeliveriesRequest
+	18, // 26: stoop.integrations.v1.IntegrationService.RedeliverDelivery:input_type -> stoop.integrations.v1.RedeliverDeliveryRequest
+	20, // 27: stoop.integrations.v1.IntegrationService.ListBots:input_type -> stoop.integrations.v1.ListBotsRequest
+	22, // 28: stoop.integrations.v1.IntegrationService.CreateBot:input_type -> stoop.integrations.v1.CreateBotRequest
+	24, // 29: stoop.integrations.v1.IntegrationService.UpdateBot:input_type -> stoop.integrations.v1.UpdateBotRequest
+	26, // 30: stoop.integrations.v1.IntegrationService.AddBotToSpace:input_type -> stoop.integrations.v1.AddBotToSpaceRequest
+	28, // 31: stoop.integrations.v1.IntegrationService.RemoveBotFromSpace:input_type -> stoop.integrations.v1.RemoveBotFromSpaceRequest
+	30, // 32: stoop.integrations.v1.IntegrationService.DeactivateBot:input_type -> stoop.integrations.v1.DeactivateBotRequest
+	32, // 33: stoop.integrations.v1.IntegrationService.CreateBotToken:input_type -> stoop.integrations.v1.CreateBotTokenRequest
+	34, // 34: stoop.integrations.v1.IntegrationService.RevokeBotToken:input_type -> stoop.integrations.v1.RevokeBotTokenRequest
+	36, // 35: stoop.integrations.v1.IntegrationService.GetBotAccess:input_type -> stoop.integrations.v1.GetBotAccessRequest
+	1,  // 36: stoop.integrations.v1.IntegrationService.ListWebhooks:output_type -> stoop.integrations.v1.ListWebhooksResponse
+	3,  // 37: stoop.integrations.v1.IntegrationService.CreateIncoming:output_type -> stoop.integrations.v1.CreateIncomingResponse
+	5,  // 38: stoop.integrations.v1.IntegrationService.CreateOutgoing:output_type -> stoop.integrations.v1.CreateOutgoingResponse
+	7,  // 39: stoop.integrations.v1.IntegrationService.UpdateIncoming:output_type -> stoop.integrations.v1.UpdateIncomingResponse
+	9,  // 40: stoop.integrations.v1.IntegrationService.UpdateOutgoing:output_type -> stoop.integrations.v1.UpdateOutgoingResponse
+	11, // 41: stoop.integrations.v1.IntegrationService.DeleteWebhook:output_type -> stoop.integrations.v1.DeleteWebhookResponse
+	13, // 42: stoop.integrations.v1.IntegrationService.RotateSecret:output_type -> stoop.integrations.v1.RotateSecretResponse
+	15, // 43: stoop.integrations.v1.IntegrationService.TestWebhook:output_type -> stoop.integrations.v1.TestWebhookResponse
+	17, // 44: stoop.integrations.v1.IntegrationService.ListDeliveries:output_type -> stoop.integrations.v1.ListDeliveriesResponse
+	19, // 45: stoop.integrations.v1.IntegrationService.RedeliverDelivery:output_type -> stoop.integrations.v1.RedeliverDeliveryResponse
+	21, // 46: stoop.integrations.v1.IntegrationService.ListBots:output_type -> stoop.integrations.v1.ListBotsResponse
+	23, // 47: stoop.integrations.v1.IntegrationService.CreateBot:output_type -> stoop.integrations.v1.CreateBotResponse
+	25, // 48: stoop.integrations.v1.IntegrationService.UpdateBot:output_type -> stoop.integrations.v1.UpdateBotResponse
+	27, // 49: stoop.integrations.v1.IntegrationService.AddBotToSpace:output_type -> stoop.integrations.v1.AddBotToSpaceResponse
+	29, // 50: stoop.integrations.v1.IntegrationService.RemoveBotFromSpace:output_type -> stoop.integrations.v1.RemoveBotFromSpaceResponse
+	31, // 51: stoop.integrations.v1.IntegrationService.DeactivateBot:output_type -> stoop.integrations.v1.DeactivateBotResponse
+	33, // 52: stoop.integrations.v1.IntegrationService.CreateBotToken:output_type -> stoop.integrations.v1.CreateBotTokenResponse
+	35, // 53: stoop.integrations.v1.IntegrationService.RevokeBotToken:output_type -> stoop.integrations.v1.RevokeBotTokenResponse
+	37, // 54: stoop.integrations.v1.IntegrationService.GetBotAccess:output_type -> stoop.integrations.v1.GetBotAccessResponse
+	36, // [36:55] is the sub-list for method output_type
+	17, // [17:36] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_stoop_integrations_v1_integrations_proto_init() }
@@ -2183,7 +2283,7 @@ func file_stoop_integrations_v1_integrations_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_integrations_v1_integrations_proto_rawDesc), len(file_stoop_integrations_v1_integrations_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   36,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

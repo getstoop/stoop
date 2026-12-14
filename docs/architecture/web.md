@@ -158,6 +158,7 @@ socket closing with 4002 ([realtime.md](realtime.md#the-client-side)).
 └── app (AppShell — auth guard)
     /                           home
     /admin           ?tab=accounts|reports|spaces|hosting|login|storage|integrations
+                     ?tab=integrations&bot=<id>  one bot's page
     /activity
     /profile         ?tab=appearance|notifications|voice|muted|security|terms  ?edit=true
     /join/$code      ?space=<name>
