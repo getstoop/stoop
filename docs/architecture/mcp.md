@@ -335,7 +335,14 @@ message asked.
 **Each path** (`uploadFolder.open` in `sendfile.go`), relative to the
 folder or absolute inside it:
 
-1. Refused if empty or holding a control character (a NUL, a line break).
+1. Refused if empty, holding a control character (a NUL, a line break),
+   or holding a `..` name anywhere, checked on the text as given, split
+   on the separator, before anything cleans or relativises it. `..` is
+   simply not accepted: with `shortcut` a symlink to `nested/child`,
+   `shortcut/../report.txt` is `nested/report.txt` to the system but
+   `report.txt` once tidied as text, so tidying could pick another file
+   inside the folder. Cleaning after this folds only `./` and doubled
+   separators, which name the same file.
 2. An absolute path is made relative to the folder's resolved path (so it
    must be written in that spelling); one outside it is refused. The relative path is cleaned
    and must be `filepath.IsLocal` (no `..` out, not absolute) and not the
@@ -397,8 +404,11 @@ text (may be empty when there are files) with the ids in the order given.
 refused, the tool says what failed and that nothing was posted. An upload
 whose result is unknown (a timeout, a lost or unreadable answer, a 5xx)
 may have been stored. Files already uploaded are unclaimed: attached to nothing, owned by the
-account, deleted by the server's sweep once older than its grace period
-(24 hours by default, [files.md](files.md#the-sweep)). Nothing here
+account, removed by the server's file sweep once past its grace period
+(24 hours by default) when the sweep runs, on its schedule or from the
+admin page; an operator can turn the schedule off
+([files.md](files.md#the-sweep)). The answer says "when the sweep runs"
+for that reason. Nothing here
 deletes them: `DELETE /files/uploads/{id}` cancels only an unfinished
 chunked upload and answers `409` for a finished one
 ([files.md](files.md#chunked-uploads)), and there is no other call that

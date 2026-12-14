@@ -31,7 +31,7 @@ const (
 )
 
 // unattachedNote follows a failure after an upload succeeded or may have.
-const unattachedNote = " Any files already uploaded are attached to nothing; the server deletes such files after a while."
+const unattachedNote = " Any files already uploaded are attached to nothing; the server's file sweep removes such files after its grace period, when the sweep runs."
 
 // Local failures while streaming a file. They carry no path: an error
 // from a file opened through os.Root names its absolute path.
@@ -227,7 +227,9 @@ func (folder *uploadFolder) open(given string, position int) (*picked, string) {
 // Lstat.
 func (folder *uploadFolder) check(given string, position int) (rel, realRel string, checked os.FileInfo, refusal string) {
 	refusal = notInFolder(position)
-	if given == "" || strings.ContainsFunc(given, unicode.IsControl) {
+	// ".." is never accepted: tidying it away as text could name another
+	// file than the system would, when a symlink comes before it.
+	if given == "" || strings.ContainsFunc(given, unicode.IsControl) || hasDotDot(given) {
 		return "", "", nil, refusal
 	}
 	rel = given
@@ -276,13 +278,23 @@ func (folder *uploadFolder) openChecked(realRel string, checked os.FileInfo) (*o
 }
 
 // relative is an absolute path made relative to the resolved folder, or
-// "" (refused) when it lies outside it. This is the model's path, judged
-// by its text: whatever it names is then opened inside the root.
+// "" (refused) when it lies outside it. The path holds no ".." (refused
+// before this), so Rel folds only "." and doubled separators.
 func (folder *uploadFolder) relative(absolute string) string {
 	if rel, err := filepath.Rel(folder.resolved, absolute); err == nil && filepath.IsLocal(rel) {
 		return rel
 	}
 	return ""
+}
+
+// hasDotDot is true when any name in path, split on either separator, is "..".
+func hasDotDot(path string) bool {
+	for _, name := range strings.FieldsFunc(path, func(char rune) bool { return char == '/' || char == filepath.Separator }) {
+		if name == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 // hidden is true when any name in rel starts with a dot.

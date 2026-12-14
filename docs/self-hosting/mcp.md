@@ -143,7 +143,7 @@ the first tool call instead: see [If something fails](#if-something-fails).
 | `create_poll` | Write switch only. Posts a poll as you. |
 | `create_reminder` | Write switch only. Sets a reminder that is posted as you at a time on your clock. |
 | `create_event` | Write switch only. Posts an event in a space's channel as you, marking you going. |
-| `send_file` | Write switch and upload folder only. Posts up to 10 files from the upload folder (25 MB each) as one message, as you, with optional text. Hidden files (names starting with a dot), the same file twice and anything outside the folder can't be sent. |
+| `send_file` | Write switch and upload folder only. Posts up to 10 files from the upload folder (25 MB each) as one message, as you, with optional text. Hidden files (names starting with a dot), the same file twice, paths with `..` and anything outside the folder can't be sent. |
 
 ## Cautions
 
@@ -157,7 +157,9 @@ the first tool call instead: see [If something fails](#if-something-fails).
 - **Anything in the upload folder can be posted** wherever the token can
   post, and the people there can download it. The tool tells your
   assistant to send a file only when you asked for it, but keep in the
-  folder only what you'd be fine sharing.
+  folder only what you'd be fine sharing. If a send fails part-way, files
+  already uploaded stay on the server, attached to nothing, until its
+  file sweep removes them.
 - **Nothing arrives live.** It only looks when your assistant asks; it
   doesn't watch for new messages.
 - **With writing on, your assistant can edit and delete your own

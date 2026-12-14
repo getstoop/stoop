@@ -327,7 +327,7 @@ func TestSendFileUploadFailsMidway(t *testing.T) {
 
 	got := rig.tools.call(t, "send_file", map[string]any{"channel_id": "c1", "paths": []string{"a.txt", "b.txt"}})
 	want := "Uploading b.txt failed. The Stoop server is limiting calls: at most 3 uploads at a time; wait for one to finish. Try again later. " +
-		"Nothing was posted. Any files already uploaded are attached to nothing; the server deletes such files after a while."
+		"Nothing was posted. Any files already uploaded are attached to nothing; the server's file sweep removes such files after its grace period, when the sweep runs."
 	if !got.IsError || got.Text != want {
 		t.Errorf("got %+v, want error %q", got, want)
 	}
@@ -384,7 +384,7 @@ func TestSendFileSendMessageFails(t *testing.T) {
 		{
 			connect.NewError(connect.CodePermissionDenied, errors.New("only admins can post in this channel")), "",
 			"Permission denied: only admins can post in this channel. Nothing was posted. " +
-				"Any files already uploaded are attached to nothing; the server deletes such files after a while.",
+				"Any files already uploaded are attached to nothing; the server's file sweep removes such files after its grace period, when the sweep runs.",
 		},
 		{
 			unavailable, "",
@@ -670,5 +670,48 @@ func TestSendFileFolderNameEndingInSpace(t *testing.T) {
 	}
 	if sent := uploads.all(); len(sent) != 1 || string(sent[0].data) != "spaced.txt" {
 		t.Errorf("sent %v, want only spaced.txt", sent)
+	}
+}
+
+// TestSendFileRefusesDotDot: with shortcut pointing at nested/child,
+// shortcut/../report.txt is nested/report.txt to the system but
+// report.txt as tidied text. ".." is refused outright, symlink or not.
+func TestSendFileRefusesDotDot(t *testing.T) {
+	rig := startSendFile(t, &fakeUploads{}, nil)
+	rig.write(t, "report.txt", []byte("top"))
+	rig.write(t, "nested/report.txt", []byte("nested"))
+	rig.write(t, "nested/child/inner.txt", []byte("inner"))
+	rig.write(t, "b.txt", []byte("b"))
+	if err := os.MkdirAll(filepath.Join(rig.folder, "a"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(rig.folder, "nested", "child"), filepath.Join(rig.folder, "shortcut")); err != nil {
+		t.Fatal(err)
+	}
+	realFolder, err := filepath.EvalSymlinks(rig.folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Path 1 is not a file in the upload folder: paths are relative to it, e.g. report.pdf or photos/cat.png. Nothing was sent."
+	for _, given := range []string{
+		"shortcut/../report.txt",
+		"a/../b.txt",
+		"./a/../b.txt",
+		realFolder + "/shortcut/../report.txt",
+		realFolder + "/a/../b.txt",
+	} {
+		got := rig.tools.call(t, "send_file", map[string]any{"channel_id": "c1", "paths": []string{given}})
+		if !got.IsError || got.Text != want {
+			t.Errorf("%q: got %+v, want error %q", given, got, want)
+		}
+	}
+	rig.wantNothingSent(t)
+
+	// Through the inside symlink without "..", as before.
+	if got := rig.tools.call(t, "send_file", map[string]any{"channel_id": "c1", "paths": []string{"shortcut/inner.txt"}}); got.IsError {
+		t.Fatalf("shortcut/inner.txt: %s", got.Text)
+	}
+	if sent := rig.uploads.all(); len(sent) != 1 || string(sent[0].data) != "inner" {
+		t.Errorf("sent %v, want inner.txt", sent)
 	}
 }
