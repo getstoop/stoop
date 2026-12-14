@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"io"
 	"net/http"
@@ -117,8 +118,8 @@ func TestViewAttachmentRefusesNonImages(t *testing.T) {
 		"pdf":  {contentType: "application/pdf", body: []byte("%PDF-1.4 plan")},
 		"txt":  {contentType: "text/plain; charset=utf-8", body: []byte("notes")},
 		"html": {contentType: "text/html; charset=utf-8", body: []byte("<html><script>x</script></html>")},
-		// The type a message's metadata gives is not trusted: the bytes
-		// are HTML, labelled as a PNG.
+		// The response's Content-Type is checked against the bytes: these
+		// are HTML, served as image/png.
 		"liar": {contentType: "image/png", body: []byte("<html><script>x</script></html>")},
 	}}
 	tools := startHarness(t, fakes{Files: files}, Options{})
@@ -217,7 +218,7 @@ func TestViewAttachmentChecksIDs(t *testing.T) {
 	wantRefusal(t, tools.call(t, "view_attachment", map[string]any{"attachment_id": ""}),
 		"attachment_id is required: take it from a message's attachments in read_channel, read_thread or search_messages.")
 	wantRefusal(t, tools.call(t, "view_attachment", map[string]any{"attachment_id": "../api"}),
-		"attachment_id is required: take it from a message's attachments in read_channel, read_thread or search_messages.")
+		"That is not an attachment id: take one from a message's attachments in read_channel, read_thread or search_messages.")
 	if paths := files.paths(); len(paths) != 0 {
 		t.Errorf("paths = %v", paths)
 	}
@@ -231,5 +232,69 @@ func TestViewAttachmentUnreachableServer(t *testing.T) {
 	text := got.Content[0].(*mcp.TextContent).Text
 	if !got.IsError || !strings.HasPrefix(text, "The Stoop server is unavailable: ") || strings.Contains(text, testToken) {
 		t.Errorf("got %q", text)
+	}
+}
+
+// A base URL with a trailing slash still downloads from /files/{id}.
+func TestFilesTrimsTheBaseURL(t *testing.T) {
+	var path string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(api.Close)
+	resp, err := NewClients(api.URL+"/", api.Client(), testToken).Files.Get(context.Background(), "/files/f1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if path != "/files/f1" || resp.StatusCode != http.StatusNoContent {
+		t.Errorf("path %q, status %d", path, resp.StatusCode)
+	}
+}
+
+func TestMediaType(t *testing.T) {
+	cases := map[string]string{
+		"image/png":                 "image/png",
+		"Text/Plain; charset=utf-8": "text/plain",
+		"image/png; x":              "image/png",
+		"not a type":                "not a type",
+		"":                          "",
+	}
+	for raw, want := range cases {
+		if got := mediaType(raw); got != want {
+			t.Errorf("mediaType(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
+
+func TestByteSize(t *testing.T) {
+	cases := map[int64]string{
+		812:          "812 bytes",
+		12 << 10:     "12 KB",
+		1<<20 - 1<<9: "1.0 MB",
+		1<<20 - 1:    "1.0 MB",
+		1<<20 - 513:  "1023 KB",
+		4404019:      "4.2 MB",
+	}
+	for size, want := range cases {
+		if got := byteSize(size); got != want {
+			t.Errorf("byteSize(%d) = %q, want %q", size, got, want)
+		}
+	}
+}
+
+// A JPEG's stored size may be its displayed size turned, so none is given.
+func TestViewAttachmentJPEGHasNoPixelSize(t *testing.T) {
+	var picture bytes.Buffer
+	if err := jpeg.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 3, 2)), nil); err != nil {
+		t.Fatal(err)
+	}
+	files := &filesFake{files: map[string]servedFile{"j1": {contentType: "image/jpeg", body: picture.Bytes()}}}
+	tools := startHarness(t, fakes{Files: files}, Options{})
+	got := tools.call(t, "view_attachment", map[string]any{"attachment_id": "j1"})
+	wantText(t, got, "Attachment j1 · image/jpeg · "+strconv.Itoa(picture.Len())+" bytes")
+	if len(got.Images) != 1 || got.Images[0].MIMEType != "image/jpeg" {
+		t.Errorf("images = %+v", got.Images)
 	}
 }

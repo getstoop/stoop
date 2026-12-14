@@ -1,6 +1,7 @@
 package mcptools
 
 import (
+	"errors"
 	"mime"
 	"strconv"
 	"strings"
@@ -146,13 +147,13 @@ func attachmentList(attachments []*chatv1.Attachment) string {
 
 // attachmentName swaps the characters that shape the attachment list, so
 // a file name can't pose as a type, an id or another attachment.
-var attachmentName = strings.NewReplacer(";", ",", "(", "[", ")", "]")
+var attachmentName = strings.NewReplacer(";", ",", "(", "[", ")", "]", "\uff1b", ",", "\uff08", "[", "\uff09", "]")
 
 // mediaType is a content type without its parameters ("text/plain"), in
 // lower case; the trimmed value as given when it won't parse.
 func mediaType(raw string) string {
 	parsed, _, err := mime.ParseMediaType(raw)
-	if err != nil {
+	if err != nil && !errors.Is(err, mime.ErrInvalidMediaParameter) {
 		return oneLine(raw)
 	}
 	return parsed

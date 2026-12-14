@@ -78,7 +78,7 @@ How to make a token and connect a client is in
 | `send_message` | `sendmessage.go` | `ChatService.SendMessage` | Write only. "Message sent." with the new message's id, channel, thread and time. |
 | `add_reaction` | `reactions.go` | `AuthService.GetMe`, `ChatService.ToggleReaction` (once or twice) | Write only. Whether the reaction was added or already there, and how many people have it ([below](#add_reaction-on-a-toggle)). |
 | `open_direct_message` | `opendirectmessage.go` | `ChatService.OpenDirectMessage` | Write only. The conversation's id and everyone in it, the caller included. |
-| `view_attachment` | `attachments.go` | `GET /files/{id}` | One image as MCP image content, after a line with its type, pixel size (PNG, JPEG, GIF) and file size ([below](#view_attachment)). |
+| `view_attachment` | `attachments.go` | `GET /files/{id}` | One image as MCP image content, after a line with its type, pixel size (PNG and GIF only) and file size ([below](#view_attachment)). |
 
 Inputs are ids exactly as the list tools print them; nothing is looked up
 by name. Every read tool carries the SDK's `readOnlyHint` (and
@@ -152,7 +152,10 @@ it ([Messages](#messages)). The download needs nothing else: the server authoris
 `messages.read` where it was posted or `dms.read` in a direct message
 ([files.md](files.md#serving)). There is no call that describes a file
 by its id, so the line the tool writes is the id, type, pixel size and
-file size, with no file name.
+file size, with no file name. The pixel size is given for PNG and GIF
+only: a JPEG's stored size can be its displayed size turned (EXIF
+orientation, [files.md](files.md#attachment-image-sizes)), which the
+tool doesn't read, and the standard library has no WebP decoder.
 
 **The smaller copy is the server's thumbnail**
 (`Attachment.thumbnail_file_id`, at most 1024 px on a side, only for a
@@ -231,7 +234,7 @@ time, then what applies of edited, pinned, reply to, replies (a thread's
 reply count), reactions (`👍 2, 🎉 1`), attachments (name, then type
 without its parameters, id and the smaller copy's id when there is one,
 in brackets: `map.png (image/png, id: …, smaller copy: …)`; a name's
-`;`, `(` and `)` become `,`, `[` and `]`, so it can't pose as a type,
+`;`, `(` and `)` (and their fullwidth forms) become `,`, `[` and `]`, so it can't pose as a type,
 an id or another attachment; a clip says voice, camera or screen clip
 and its length; an expired file says so and has no id, since there is
 nothing to view), and whatever the tool adds: `in thread` on a reply shown in a

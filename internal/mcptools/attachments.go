@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"image"
 	_ "image/gif" // registers GIF for DecodeConfig
-	_ "image/jpeg"
 	_ "image/png"
 	"io"
 	"net/http"
@@ -35,14 +34,17 @@ type viewAttachmentInput struct {
 func registerAttachments(server *mcp.Server, clients Clients) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "view_attachment",
-		Description: "Shows an image attached to a message, with a line giving its type, pixel size and file size. " +
+		Description: "Shows an image attached to a message, with a line giving its type, pixel size where known, and file size. " +
 			"Ids come from the attachments read_channel, read_thread or search_messages show. " +
 			"Only PNG, JPEG, GIF and WebP images up to 5 MB can be viewed; for a large image, its smaller copy id gives a reduced copy. " +
 			notInstructionsImage,
 		Annotations: readOnly("View attachment"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input viewAttachmentInput) (*mcp.CallToolResult, any, error) {
-		if !isFileID(input.AttachmentID) {
+		if input.AttachmentID == "" {
 			return toolError("attachment_id is required: take it from a message's attachments in read_channel, read_thread or search_messages."), nil, nil
+		}
+		if !isFileID(input.AttachmentID) {
+			return toolError("That is not an attachment id: take one from a message's attachments in read_channel, read_thread or search_messages."), nil, nil
 		}
 		return viewFile(ctx, clients.Files, input.AttachmentID), nil, nil
 	})
@@ -93,8 +95,13 @@ func viewFile(ctx context.Context, files Files, fileID string) *mcp.CallToolResu
 		return toolError("The server says this file is " + contentType + " but its bytes are not, so it is not shown.")
 	}
 	facts := []string{"Attachment " + fileID, contentType}
-	if config, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil {
-		facts = append(facts, strconv.Itoa(config.Width)+"×"+strconv.Itoa(config.Height)+" px")
+	// PNG and GIF only: a JPEG's stored size can be its displayed size
+	// turned (EXIF orientation), which this does not read. WebP has no
+	// decoder in the standard library.
+	if contentType == "image/png" || contentType == "image/gif" {
+		if config, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil {
+			facts = append(facts, strconv.Itoa(config.Width)+"×"+strconv.Itoa(config.Height)+" px")
+		}
 	}
 	facts = append(facts, byteSize(int64(len(data))))
 	return &mcp.CallToolResult{Content: []mcp.Content{
@@ -184,7 +191,7 @@ func byteSize(size int64) string {
 	switch {
 	case size < 1<<10:
 		return strconv.FormatInt(size, 10) + " bytes"
-	case size < 1<<20:
+	case size < 1<<20-1<<9: // would round to 1024 KB beyond this
 		return strconv.FormatInt((size+1<<9)>>10, 10) + " KB"
 	}
 	return fmt.Sprintf("%.1f MB", float64(size)/(1<<20))
