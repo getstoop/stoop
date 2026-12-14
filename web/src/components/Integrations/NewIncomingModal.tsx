@@ -40,7 +40,7 @@ export function NewIncomingModal({
   const [botUserId, setBotUserId] = useState("");
   const [notify, setNotify] = useState(false);
   // Into an announcement channel the hook posts only with this, so it
-  // starts on there.
+  // starts on there, and again whenever the channel changes.
   const [announce, setAnnounce] = useState(true);
   const [busy, setBusy] = useState(false);
   const form = useFieldErrors(["name", "channelId", "botUserId"]);
@@ -133,7 +133,7 @@ export function NewIncomingModal({
             value={chosenChannel}
             onChange={(e) => {
               setChannelId(e.target.value);
-              setAnnounce(false);
+              setAnnounce(true);
             }}
           >
             {text.map((c) => (
