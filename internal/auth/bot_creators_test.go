@@ -30,14 +30,16 @@ type creatorFixture struct {
 	caseyID, adaID     string
 	caseyBot, adaBot   auth.Bot
 	caseyToken, adaTok string
-	// space is where every bot token is bound.
-	space string
+	// space is where every bot token is bound, and joined when each bot
+	// became a member of it, which a token is minted under.
+	space  string
+	joined map[string]time.Time
 }
 
 func newCreatorFixture(t *testing.T) *creatorFixture {
 	t.Helper()
 	pool := dbtest.New(t)
-	fixture := &creatorFixture{pool: pool, svc: auth.New(pool, auth.Options{Argon2Params: testArgon2}), voice: &voiceSpy{}}
+	fixture := &creatorFixture{pool: pool, svc: auth.New(pool, auth.Options{Argon2Params: testArgon2}), voice: &voiceSpy{}, joined: map[string]time.Time{}}
 	fixture.svc.UseVoiceEviction(fixture.voice)
 	fixture.casey, _ = signIn(t, fixture.svc, "casey", "correct horse battery")
 	fixture.ada, _ = signIn(t, fixture.svc, "ada", "correct horse battery")
@@ -62,9 +64,17 @@ func (f *creatorFixture) bot(t *testing.T, username, creatorID string) (auth.Bot
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A token is bound to the bot's membership of the space.
+	var joined time.Time
+	if err := f.pool.QueryRow(ctx,
+		`INSERT INTO space_members (space_id, user_id, role, user_kind) VALUES ($1, $2, 'bot', 'bot') RETURNING joined_at`,
+		f.space, bot.ID).Scan(&joined); err != nil {
+		t.Fatal(err)
+	}
+	f.joined[bot.ID] = joined
 	_, secret, err := f.svc.MintCredential(ctx, auth.MintBotCredential{
 		HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "probe",
-		Grants: []authctx.Action{authctx.MessagesPost}, CreatedBy: creatorID, SpaceID: f.space,
+		Grants: []authctx.Action{authctx.MessagesPost}, CreatedBy: creatorID, SpaceID: f.space, MemberSince: joined,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -458,7 +468,7 @@ func TestDemotionRacesBotCreationAndMinting(t *testing.T) {
 				}
 				_, _, _ = fixture.svc.MintCredential(ctx, auth.MintBotCredential{
 					HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "probe",
-					Grants: []authctx.Action{authctx.MessagesPost}, CreatedBy: fixture.adaID, SpaceID: fixture.space,
+					Grants: []authctx.Action{authctx.MessagesPost}, CreatedBy: fixture.adaID, SpaceID: fixture.space, MemberSince: fixture.joined[bot.ID],
 				})
 			}
 		}()
