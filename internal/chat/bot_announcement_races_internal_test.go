@@ -36,7 +36,7 @@ func (f *systemRows) botInSpace(name string, grants ...authctx.Action) (string, 
 	return botID, authctx.WithIdentity(context.Background(), authctx.Identity{
 		UserID: botID, Role: authctx.RoleMember, Kind: authctx.KindBot,
 		Credential: authctx.Credential{
-			ID: uuid.NewString(), Kind: authctx.CredentialBotToken, Grants: grants,
+			ID: f.botTokenFor(botID, grants...), Kind: authctx.CredentialBotToken, Grants: grants,
 			Bounded: true, Spaces: []string{f.spaceID},
 		},
 	})
@@ -68,7 +68,7 @@ func (f *systemRows) lockChannelFor(channelID string) (*dbgen.Queries, func()) {
 // bot's change takes the lock: the bot's would now record a row, and is
 // refused.
 func TestBotChannelChangeIsJudgedUnderTheLock(t *testing.T) {
-	fixture := newSystemRows(t)
+	fixture := newBotRows(t)
 	admins := chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_ADMINS
 	if err := fixture.update(fixture.ada, &chatv1.UpdateChannelRequest{PostPolicy: &admins, Topic: new("Bins on Thursday")}); err != nil {
 		t.Fatal(err)
@@ -98,6 +98,36 @@ func TestBotChannelChangeIsJudgedUnderTheLock(t *testing.T) {
 	if topic := fixture.channelRow(fixture.channel.ID).Topic; topic != "Bins on Friday" {
 		t.Errorf("the topic is %q, want the other edit's", topic)
 	}
+}
+
+// kindedUsers is tableUsers that also says which accounts are bots and
+// which bots are stopped, as auth's directory does.
+type kindedUsers struct{ tableUsers }
+
+func (users kindedUsers) GetUsers(ctx context.Context, ids []string) ([]UserRecord, error) {
+	records, err := users.tableUsers.GetUsers(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for index := range records {
+		var kind string
+		if err := users.pool.QueryRow(ctx, `SELECT kind, deactivated_at IS NULL AND EXISTS (
+				SELECT 1 FROM users creator WHERE creator.id = users.created_by AND creator.deactivated_at IS NOT NULL)
+			FROM users WHERE id = $1`, records[index].ID).Scan(&kind, &records[index].Stopped); err != nil {
+			return nil, err
+		}
+		records[index].Kind = authctx.IdentityKind(kind)
+	}
+	return records, nil
+}
+
+// newBotRows is the fixture with auth's view of bots and their tokens.
+func newBotRows(t *testing.T) *systemRows {
+	t.Helper()
+	fixture := newSystemRows(t)
+	fixture.svc.users = kindedUsers{tableUsers{fixture.pool}}
+	fixture.svc.UseBotTokens(tableTokens{fixture.pool})
+	return fixture
 }
 
 // tableTokens reads bot tokens with auth's own queries, standing in for
@@ -132,15 +162,22 @@ func (tableTokens) RunningBotTokenIn(ctx context.Context, tx pgx.Tx, id string) 
 	}, row.HolderID, true, nil
 }
 
-// botTokenFor mints a bot token carrying messages.post, bound to the
-// bot's membership of the fixture's space.
-func (f *systemRows) botTokenFor(botID string) string {
+// botTokenFor mints a bot token carrying grants (messages.post when
+// none are named), bound to the bot's membership of the fixture's space.
+func (f *systemRows) botTokenFor(botID string, grants ...authctx.Action) string {
 	f.t.Helper()
 	ctx := context.Background()
+	names := []string{string(authctx.MessagesPost)}
+	if len(grants) > 0 {
+		names = names[:0]
+		for _, grant := range grants {
+			names = append(names, string(grant))
+		}
+	}
 	var tokenID string
 	if err := f.pool.QueryRow(ctx, `INSERT INTO credentials (id, holder_id, kind, token_hash, grants, bounded)
-		VALUES (gen_random_uuid(), $1, 'bot_token', $2, '{messages.post}', true) RETURNING id`,
-		botID, []byte(uuid.NewString())).Scan(&tokenID); err != nil {
+		VALUES (gen_random_uuid(), $1, 'bot_token', $2, $3, true) RETURNING id`,
+		botID, []byte(uuid.NewString()), names).Scan(&tokenID); err != nil {
 		f.t.Fatal(err)
 	}
 	if _, err := f.pool.Exec(ctx, `INSERT INTO credential_bounds (credential_id, space_id, member_id, member_since)
@@ -233,8 +270,7 @@ func (f *systemRows) alertCount() int {
 // line, nobody told), and a stale listing is judged by the token the
 // event records now.
 func TestBotEventStartIsDecidedUnderTheLock(t *testing.T) {
-	fixture := newSystemRows(t)
-	fixture.svc.UseBotTokens(tableTokens{fixture.pool})
+	fixture := newBotRows(t)
 	ctx := context.Background()
 	botID, _ := fixture.botInSpace("caretaker")
 	deliver := func(due dbgen.ListDueEventStartsRow, at time.Time, want eventStartOutcome) {
@@ -278,8 +314,7 @@ func TestBotEventStartIsDecidedUnderTheLock(t *testing.T) {
 // changed or a creator deactivated while the run waited drops it,
 // unposted, and nobody is told.
 func TestBotReminderIsDecidedUnderTheLock(t *testing.T) {
-	fixture := newSystemRows(t)
-	fixture.svc.UseBotTokens(tableTokens{fixture.pool})
+	fixture := newBotRows(t)
 	ctx := context.Background()
 	botID, _ := fixture.botInSpace("caretaker")
 	for _, change := range fixture.changesWhileWaiting(botID) {
@@ -313,6 +348,83 @@ func TestBotReminderIsDecidedUnderTheLock(t *testing.T) {
 		}
 		if fixture.alertCount() != before {
 			t.Errorf("%s while the run waited: someone was told", change.name)
+		}
+		fixture.undo(change)
+	}
+}
+
+// A bot's reminder in a voice channel's chat, with voice turned off for
+// the space since: the one decision refuses it, as a post there is
+// refused, so it is dropped and not kept to be tried again, and a
+// reminder after it in the same run is still delivered.
+func TestBotReminderInHiddenVoiceChatIsDropped(t *testing.T) {
+	fixture := newBotRows(t)
+	ctx := context.Background()
+	botID, _ := fixture.botInSpace("caretaker")
+	room := fixture.voiceRoom("hangout", false)
+	waiting := func(channelID, content, at string) {
+		t.Helper()
+		if _, err := fixture.pool.Exec(ctx, `INSERT INTO reminders (id, channel_id, user_id, content, remind_at, credential_id)
+			VALUES (gen_random_uuid(), $1, $2, $3, now() - $4::interval, $5)`,
+			channelID, botID, content, at, fixture.botTokenFor(botID)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waiting(room, "Unmute first", "2 minutes")
+	waiting(fixture.channel.ID, "Bins out", "1 minute")
+	if _, err := fixture.pool.Exec(ctx, `UPDATE spaces SET voice_enabled = false WHERE id = $1`, fixture.spaceID); err != nil {
+		t.Fatal(err)
+	}
+	report, err := fixture.svc.DeliverReminders(ctx, time.Now())
+	if err != nil || report.Delivered != 1 || report.Dropped != 1 || report.Failed != 0 {
+		t.Fatalf("the run: %+v, %v; want one delivered and one dropped", report, err)
+	}
+	if again, err := fixture.svc.DeliverReminders(ctx, time.Now()); err != nil || again != (ReminderReport{}) {
+		t.Errorf("the next run: %+v, %v; want nothing left", again, err)
+	}
+}
+
+// Closing a poll, cancelling an event and pinning are judged again under
+// the channel's lock for a bot: one without the announcement grant that
+// was let through while the channel was ordinary is refused when the
+// channel became an announcement channel while it waited, and writes no
+// row.
+func TestBotRowsAreJudgedUnderTheLock(t *testing.T) {
+	fixture := newBotRows(t)
+	botID, bot := fixture.botInSpace("caretaker", authctx.MessagesPost, authctx.ChannelsManage)
+	change := fixture.changesWhileWaiting(botID)[0]
+	paths := []struct {
+		name string
+		make func() string
+		act  func(id string) error
+	}{
+		{"close poll", func() string {
+			return fixture.poll(bot, &chatv1.CreatePollRequest{Question: "Friday?", Options: []string{"Yes", "No"}}).Id
+		}, func(id string) error {
+			_, err := fixture.svc.ClosePoll(bot, connect.NewRequest(&chatv1.ClosePollRequest{MessageId: id}))
+			return err
+		}},
+		{"cancel event", func() string { return fixture.event(bot, &chatv1.CreateEventRequest{}).Id }, func(id string) error {
+			_, err := fixture.svc.CancelEvent(bot, connect.NewRequest(&chatv1.CancelEventRequest{MessageId: id}))
+			return err
+		}},
+		{"pin", func() string {
+			return fixture.send(bot, &chatv1.SendMessageRequest{Content: "the gate is open"}).Id
+		}, func(id string) error {
+			_, err := fixture.svc.SetMessagePinned(bot, connect.NewRequest(&chatv1.SetMessagePinnedRequest{MessageId: id, Pinned: true}))
+			return err
+		}},
+	}
+	for _, path := range paths {
+		id := path.make()
+		rows := len(fixture.systemRowsIn(fixture.channel.ID))
+		err := fixture.whileHeld(func() error { return path.act(id) }, change)
+		if connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Errorf("%s while the channel became an announcement channel: %v, want permission_denied", path.name, err)
+		}
+		// The policy change itself writes no row: it went straight in.
+		if got := len(fixture.systemRowsIn(fixture.channel.ID)); got != rows {
+			t.Errorf("%s: %d system rows, want %d", path.name, got, rows)
 		}
 		fixture.undo(change)
 	}

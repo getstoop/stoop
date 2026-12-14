@@ -90,6 +90,9 @@ func (s *Service) ClosePoll(ctx context.Context, req *connect.Request[chatv1.Clo
 		if _, err := qtx.LockChannel(ctx, channel.ID); err != nil {
 			return fmt.Errorf("lock channel: %w", err)
 		}
+		if err := requireBotPostPolicyHeld(ctx, qtx, channel.ID); err != nil {
+			return err
+		}
 		// Under the lock no vote, close or delete can land: the row read
 		// here and the votes counted are what the outcome is of.
 		live, err := liveMessage(ctx, qtx, msg.ID)

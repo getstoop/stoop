@@ -43,14 +43,13 @@ func botCredentialID(ctx context.Context) *string {
 	return nil
 }
 
-// scheduledPoster is the context a row posted later is checked and
-// posted under: the identity of the account that set it up, so every
-// access check reads them as the caller. A person's carries no
-// credential, so it covers every grant (a reminder applies the one grant
-// it recorded itself). A bot's carries the bot token recorded
-// (credentialID) as it reads now: its grant, and the space its bound
-// reaches while the membership it was minted under lasts.
-func (s *Service) scheduledPoster(ctx context.Context, userID string, credentialID *string) (context.Context, *chatv1.MessageAuthor, error) {
+// scheduledPoster is the context a person's row posted later is
+// checked and posted under: their identity, so every access check reads
+// them as the caller. It carries no credential, so it covers every grant
+// (a reminder applies the one grant it recorded itself). A bot's row is
+// not checked here but under its channel's lock (botMayPostNow); a bot
+// found here has no token recorded, and is refused.
+func (s *Service) scheduledPoster(ctx context.Context, userID string) (context.Context, *chatv1.MessageAuthor, error) {
 	user, found, err := s.lookupUser(ctx, userID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("look up the account: %w", err)
@@ -58,89 +57,98 @@ func (s *Service) scheduledPoster(ctx context.Context, userID string, credential
 	if !found || user.Deleted || user.Deactivated || user.Stopped {
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errPosterGone)
 	}
+	if user.Kind == authctx.KindBot {
+		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errTokenGone)
+	}
 	role := authctx.RoleMember
 	if user.InstanceAdmin {
 		role = authctx.RoleAdmin
 	}
-	identity := authctx.Identity{UserID: user.ID, Role: role, Kind: user.Kind}
-	if user.Kind == authctx.KindBot {
-		if identity.Credential, err = s.recordedToken(ctx, user.ID, credentialID); err != nil {
-			return nil, nil, err
+	return authctx.WithIdentity(ctx, authctx.Identity{UserID: user.ID, Role: role, Kind: user.Kind}), authorOf(user), nil
+}
+
+// botPoster is the context a bot's reminder is prepared under before the
+// lock: the bot with the token it recorded as that token reads now, or
+// with no grant at all when it is gone, so its mentions are checked as
+// that token would have them. It decides nothing (botMayPostNow does);
+// only a failed read is an error. author is nil for an account not found.
+func (s *Service) botPoster(ctx context.Context, botID, credentialID string) (context.Context, *chatv1.MessageAuthor, error) {
+	user, found, err := s.lookupUser(ctx, botID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("look up the bot: %w", err)
+	}
+	cred := authctx.Credential{ID: credentialID, Kind: authctx.CredentialBotToken, Grants: []authctx.Action{}, Bounded: true}
+	if s.botTokens != nil {
+		held, holderID, ok, err := s.botTokens.BotToken(ctx, credentialID)
+		if err != nil {
+			return nil, nil, fmt.Errorf("look up the recorded token: %w", err)
+		}
+		if ok && holderID == botID {
+			cred = held
 		}
 	}
-	return authctx.WithIdentity(ctx, identity), authorOf(user), nil
+	var author *chatv1.MessageAuthor
+	if found {
+		author = authorOf(user)
+	}
+	identity := authctx.Identity{UserID: botID, Role: authctx.RoleMember, Kind: authctx.KindBot, Credential: cred}
+	return authctx.WithIdentity(ctx, identity), author, nil
 }
 
-// recordedToken is the bot token a row recorded, while it is still that
-// bot's.
-func (s *Service) recordedToken(ctx context.Context, botID string, credentialID *string) (authctx.Credential, error) {
-	if credentialID == nil || s.botTokens == nil {
-		return authctx.Credential{}, connect.NewError(connect.CodeFailedPrecondition, errTokenGone)
-	}
-	cred, holderID, found, err := s.botTokens.BotToken(ctx, *credentialID)
-	if err != nil {
-		return authctx.Credential{}, fmt.Errorf("look up the recorded token: %w", err)
-	}
-	if !found || holderID != botID {
-		return authctx.Credential{}, connect.NewError(connect.CodeFailedPrecondition, errTokenGone)
-	}
-	return cred, nil
-}
-
-// botMayPostLater asks of a bot's row posted later, by the token it
-// recorded, what a post by that bot into the channel needs now: the bot
-// runs, the token is its own and reaches the channel, and carries
-// messages.post and, in an announcement channel, messages.post_announcements.
-// It reads through the pool, so it runs before the transaction that
-// posts, which decides again under the lock (botMayPostNow).
-func (s *Service) botMayPostLater(ctx context.Context, botID string, credentialID *string, channelID string) error {
-	poster, _, err := s.scheduledPoster(ctx, botID, credentialID)
-	if err != nil {
-		return err
-	}
-	channel, _, err := s.writableChannel(poster, channelID)
-	if err != nil {
-		return err
-	}
-	return s.requirePostPolicy(poster, channel)
-}
-
-// errBotRecheck rolls back the claim of a bot's row posted later that
-// the check before the lock refused and the decision under it allows:
-// the run built nothing to post, so the next run judges it again.
-var errBotRecheck = errors.New("the bot's row is allowed now and was not when checked")
-
-// botMayPostNow decides again, in the transaction that posts a bot's row
-// and under its channel's lock, everything a post by that bot needs, as
-// it all reads now: the token the row records (credentialID) still
-// exists, is the bot's and the bot runs (its creator too), the bot is in
-// the channel, the token's bound reaches it, and it carries
-// messages.post and, if the channel is an announcement channel now,
-// messages.post_announcements. A refusal is a connect error the caller
-// treats as final; any other error may pass. The Bot role holds both
-// actions, so membership is all the role asks.
-func (s *Service) botMayPostNow(ctx context.Context, tx pgx.Tx, qtx *dbgen.Queries, botID, channelID string, credentialID *string) error {
+// botMayPostNow is the one decision on a bot's row posted later. It runs
+// in the transaction that posts the row, under its channel's lock, on
+// everything as it reads then: the token the row records (credentialID)
+// exists, is the bot's and the bot runs (its creator too); the channel
+// exists and is not a voice channel's chat hidden while voice is off;
+// the bot can read it and the token's bound reaches it; and the token
+// carries messages.post and, if the channel is an announcement channel
+// then, messages.post_announcements. These are the rules a post by the
+// bot meets (writableChannel, requirePostPolicy); the Bot role holds
+// both actions, so membership is all the role asks. It returns the
+// channel as read. A refusal is a connect error and final; any other
+// error may pass, and leaves the row for the next run.
+func (s *Service) botMayPostNow(ctx context.Context, tx pgx.Tx, qtx *dbgen.Queries, botID, channelID string, credentialID *string) (dbgen.Channel, error) {
 	gone := connect.NewError(connect.CodeFailedPrecondition, errTokenGone)
 	if credentialID == nil || s.botTokens == nil {
-		return gone
+		return dbgen.Channel{}, gone
 	}
 	cred, holderID, found, err := s.botTokens.RunningBotTokenIn(ctx, tx, *credentialID)
 	if err != nil {
-		return err
+		return dbgen.Channel{}, err
 	}
 	if !found || holderID != botID {
-		return gone
+		return dbgen.Channel{}, gone
 	}
 	channel, err := qtx.GetChannel(ctx, channelID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return dbgen.Channel{}, errChannelNotFound()
+	}
 	if err != nil {
-		return fmt.Errorf("read channel: %w", err)
+		return dbgen.Channel{}, fmt.Errorf("read channel: %w", err)
+	}
+	if isDM(channel) {
+		return dbgen.Channel{}, errChannelNotFound()
+	}
+	if isVoice(channel) {
+		on := s.voiceAvailable()
+		if on {
+			if on, err = qtx.SpaceVoiceEnabled(ctx, *channel.SpaceID); err != nil {
+				return dbgen.Channel{}, fmt.Errorf("read the space's voice switch: %w", err)
+			}
+		}
+		if !on {
+			return dbgen.Channel{}, errChannelNotFound()
+		}
 	}
 	member, err := qtx.IsChannelMember(ctx, dbgen.IsChannelMemberParams{ChannelID: channelID, UserID: botID})
 	if err != nil {
-		return fmt.Errorf("check membership: %w", err)
+		return dbgen.Channel{}, fmt.Errorf("check membership: %w", err)
 	}
-	if !member || isDM(channel) || !cred.Reaches(spaceOf(channel), channel.ID) {
-		return connect.NewError(connect.CodePermissionDenied, authctx.ErrOutOfBounds)
+	if !member {
+		return dbgen.Channel{}, errChannelNotFound()
+	}
+	if !cred.Reaches(spaceOf(channel), channel.ID) {
+		return dbgen.Channel{}, connect.NewError(connect.CodePermissionDenied, authctx.ErrOutOfBounds)
 	}
 	needs := []authctx.Action{authctx.MessagesPost}
 	if channel.PostPolicy == postPolicyAdmins {
@@ -148,25 +156,17 @@ func (s *Service) botMayPostNow(ctx context.Context, tx pgx.Tx, qtx *dbgen.Queri
 	}
 	for _, action := range needs {
 		if !cred.Covers(action) {
-			return connect.NewError(connect.CodePermissionDenied, authctx.Uncovered(action))
+			return dbgen.Channel{}, connect.NewError(connect.CodePermissionDenied, authctx.Uncovered(action))
 		}
 	}
-	return nil
+	return channel, nil
 }
 
-// botDecision folds the decision under the lock (now) into the one made
-// before it (before): a refusal now is final and replaces it; allowed
-// now after a refusal before is errBotRecheck; an error that may pass is
-// returned as it is.
-func botDecision(before, now error) (refusal, err error) {
-	switch {
-	case now == nil && before != nil:
-		return before, errBotRecheck
-	case now == nil:
-		return nil, nil
-	case dropsReminder(now):
-		return now, nil
-	default:
-		return before, now
+// refusedOrErr splits botMayPostNow's error: a refusal, which is final,
+// or an error that may pass.
+func refusedOrErr(err error) (refusal, failure error) {
+	if err == nil || dropsReminder(err) {
+		return err, nil
 	}
+	return nil, err
 }

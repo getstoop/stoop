@@ -59,6 +59,9 @@ func (s *Service) CancelEvent(ctx context.Context, req *connect.Request[chatv1.C
 		if _, err := qtx.LockChannel(ctx, channel.ID); err != nil {
 			return fmt.Errorf("lock channel: %w", err)
 		}
+		if err := requireBotPostPolicyHeld(ctx, qtx, channel.ID); err != nil {
+			return err
+		}
 		// Under the lock no edit, cancel or delete can land.
 		live, err := liveMessage(ctx, qtx, msg.ID)
 		if err != nil {

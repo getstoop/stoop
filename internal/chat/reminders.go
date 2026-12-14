@@ -265,23 +265,44 @@ const (
 // channel now, and whether the person may address all of it. The
 // transaction then takes the channel row before the reminder (seq.go):
 // a channel delete holds the channel and cascades into reminders, so
-// the other order would deadlock with it. A bot's is decided again in
-// that transaction, under the lock, on everything as it reads then
-// (botMayPostNow): refused then, it is dropped; allowed then after a
-// refusal before, the claim rolls back for the next run. An error that
-// may pass leaves the reminder for the next run.
+// the other order would deadlock with it. A bot's is only prepared
+// before the transaction, and decided in it, under the lock, once, on
+// everything as it reads then (botMayPostNow): refused, it is dropped;
+// allowed, it is posted. An error that may pass leaves the reminder for
+// the next run.
 func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueRemindersRow, now time.Time) (reminderOutcome, error) {
 	var channel dbgen.Channel
 	var readers []string
-	poster, author, refusal := s.scheduledPoster(ctx, due.UserID, due.CredentialID)
-	if refusal == nil {
-		channel, readers, refusal = s.writableChannel(poster, due.ChannelID)
-	}
-	if refusal == nil {
-		refusal = s.requirePostPolicy(poster, channel)
-	}
-	if refusal != nil && !dropsReminder(refusal) {
-		return reminderGone, refusal
+	var poster context.Context
+	var author *chatv1.MessageAuthor
+	var refusal error
+	// A bot's is prepared here and decided under the lock alone
+	// (botMayPostNow); a person's is decided here, as a send is.
+	bot := due.CredentialID != nil
+	if bot {
+		var err error
+		if poster, author, err = s.botPoster(ctx, due.UserID, *due.CredentialID); err != nil {
+			return reminderGone, err
+		}
+		if channel, err = s.q.GetChannel(ctx, due.ChannelID); errors.Is(err, pgx.ErrNoRows) {
+			return reminderGone, nil // its delete took the reminder with it
+		} else if err != nil {
+			return reminderGone, fmt.Errorf("read channel: %w", err)
+		}
+		if readers, err = s.people(ctx, channel); err != nil {
+			return reminderGone, fmt.Errorf("list participants: %w", err)
+		}
+	} else {
+		poster, author, refusal = s.scheduledPoster(ctx, due.UserID)
+		if refusal == nil {
+			channel, readers, refusal = s.writableChannel(poster, due.ChannelID)
+		}
+		if refusal == nil {
+			refusal = s.requirePostPolicy(poster, channel)
+		}
+		if refusal != nil && !dropsReminder(refusal) {
+			return reminderGone, refusal
+		}
 	}
 	var text string
 	var mentions mentionResult
@@ -324,12 +345,15 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 		if err != nil {
 			return fmt.Errorf("claim reminder: %w", err)
 		}
-		// A bot's is decided again under the lock, on everything as it
-		// reads now: the bot, its token, the policy and its place may all
-		// have changed while the run waited.
-		if due.CredentialID != nil {
-			if refusal, err = botDecision(refusal, s.botMayPostNow(ctx, tx, qtx, due.UserID, due.ChannelID, reminder.CredentialID)); err != nil {
+		// A bot's is decided here, once, on everything as it reads now.
+		if bot {
+			var decided dbgen.Channel
+			decided, err = s.botMayPostNow(ctx, tx, qtx, due.UserID, due.ChannelID, reminder.CredentialID)
+			if refusal, err = refusedOrErr(err); err != nil {
 				return err
+			}
+			if refusal == nil {
+				channel = decided
 			}
 		}
 		outcome = reminderDropped
@@ -361,10 +385,6 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 		outcome = reminderDelivered
 		return nil
 	})
-	// The claim rolled back: the next run judges the reminder again.
-	if errors.Is(err, errBotRecheck) {
-		return reminderGone, nil
-	}
 	if err != nil {
 		return reminderGone, err
 	}

@@ -168,6 +168,25 @@ func (s *Service) requireBotPostPolicy(ctx context.Context, channel dbgen.Channe
 	return s.requirePostPolicy(ctx, channel)
 }
 
+// requireBotPostPolicyHeld is requireBotPostPolicy's decision again,
+// for a caller that holds the channel's lock: the policy as it reads
+// under the lock, so a channel made an announcement channel while the
+// request waited for it is judged as one. The Bot role holds both
+// actions, so the credential is all it asks. A person is not asked.
+func requireBotPostPolicyHeld(ctx context.Context, qtx *dbgen.Queries, channelID string) error {
+	if !callerIsBot(ctx) {
+		return nil
+	}
+	channel, err := qtx.GetChannel(ctx, channelID)
+	if err != nil {
+		return apierr.NotFoundOr(err, "channel")
+	}
+	if channel.PostPolicy != postPolicyAdmins {
+		return nil
+	}
+	return botAnnounceRefusal(ctx, channel)
+}
+
 // botAnnounceRefusal is what a bot's credential lacks to put a row in an
 // announcement channel, read from the credential alone: messages.post,
 // then messages.post_announcements. Nil when it lacks neither. Its role,

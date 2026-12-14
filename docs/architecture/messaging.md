@@ -1396,7 +1396,14 @@ and `UpdateChannel` when it renames, changes the topic or changes the
 policy of a channel that is, or is being made, an announcement channel.
 `UpdateChannel` decides that under the channel's lock, on the values it
 is about to write, so an edit that lands first cannot turn a bot's
-change that recorded nothing into one that records a row. An event's start line, posted
+change that recorded nothing into one that records a row; `ClosePoll`,
+`CancelEvent` and a pin ask again under their lock, on the policy as it
+reads then (`requireBotPostPolicyHeld`), so a channel made an
+announcement channel while a bot's request waited is judged as one.
+The posting paths (`SendMessage`, `EditMessage`, `CreatePoll`,
+`CreateEvent`, `UpdateEvent`, `CreateReminder`, uploads) check before
+their transaction, for people and bots alike: a request in flight when
+the policy changes was allowed when it was made. An event's start line, posted
 later with no caller, asks the bot's recorded token ([Events](#events)).
 Nothing else a caller does writes a row into a channel that can be an
 announcement channel: the people rows of a private channel are in
@@ -2104,15 +2111,21 @@ are shared by the two apps.
   behind the senders waiting for that row. So a removal between step 1
   and the lock is caught only by step 3's one question; for a person a
   change of announcement mode or a block in that window still posts. A
-  bot's reminder is decided again in step 3's transaction, under the
-  lock, on everything as it reads then (`botMayPostNow`, shared with an
-  event's start line): the token it records is read through auth's port
-  in that same transaction (`BotTokens.RunningBotTokenIn`), found only
-  while the bot and its creator are active, and then the bot's place in
-  the channel, the token's bound, `messages.post` and, if the channel is
-  an announcement channel then, `messages.post_announcements`. Refused
-  then, the reminder is dropped; allowed then after a refusal in step 1,
-  the claim rolls back and the next run judges it again. Otherwise a
+  bot's reminder is not judged in step 1 at all: step 1 only prepares
+  it (its text and mentions, under the bot with the token it recorded
+  as that token reads then), and it is decided once, in step 3's
+  transaction under the lock, on everything as it reads then
+  (`botMayPostNow`, shared with an event's start line). The token it
+  records is read through auth's port in that same transaction
+  (`BotTokens.RunningBotTokenIn`), found only while the bot and its
+  creator are active; then the channel must exist and not be a voice
+  channel's chat while voice is off, the bot must be able to read it,
+  the token's bound must reach it, and the token must carry
+  `messages.post` and, if the channel is an announcement channel then,
+  `messages.post_announcements`: the rules a post by the bot meets.
+  Refused, the reminder is dropped; allowed, it is posted. Only a failed
+  read leaves it for the next run, so no disagreement between two checks
+  can keep one waiting. Otherwise a
   block in that window still posts, and someone
   who left in it keeps the token that names them, though `notify` asks
   again who can read the channel before it writes their alert.
@@ -2387,24 +2400,21 @@ newer, the release that carries events.
   in the channel. **A bot's event answers to its token.** Creating or
   changing an event with a bot token records that token on the event
   (`scheduled_events.credential_id`; the last change's token replaces
-  the first's), and before step 1 the run asks, as a request with that
-  token would be asked now (`botMayPostLater`): the bot runs (not
-  deactivated, its creator not deactivated), the token still exists and
-  is the bot's, its bound still reaches the space, it carries
+  the first's), and the line is decided once, in the claiming
+  transaction under the channel's lock, on everything as it reads then
+  and with the token the event records then (`botMayPostNow`, as for a
+  [reminder](#reminders)): the bot runs (not deactivated, its creator
+  not deactivated), the token still exists and is the bot's, the
+  channel is not a voice channel's chat while voice is off, the bot
+  can read it and the token's bound still reaches it, it carries
   `messages.post`, and `messages.post_announcements` if the channel is
-  an announcement channel now. Refused, the event is claimed with no
+  an announcement channel then. Refused, the event is claimed with no
   line and nobody is told; the card stays as it is. Revoking the token
   clears the column (`ON DELETE SET NULL`, since people have answered
   the card), and a bot's event with no token recorded posts no line:
-  that includes every event a bot made before this was recorded. A
-  failure to ask (the directory away) leaves the event for the next run.
-  Since the check reads through the pool before the lock, the run
-  decides again in the claiming transaction, under the lock, on
-  everything as it reads then and with the token the event records then
-  (an edit records the editor's, a revoke clears it): `botMayPostNow`,
-  as for a reminder. Refused then, the event is claimed with no line and
-  nobody is told; allowed then after a refusal before, the claim rolls
-  back and the next run judges it afresh.
+  that includes every event a bot made before this was recorded. Only a
+  failed read (auth's port, the database) leaves the event for the next
+  run.
   Unlike a reminder there is nothing to drop. A failure rolls
   the one event's transaction back, claim included, is logged, and the
   run goes on to the next and ends in an error naming how many failed,

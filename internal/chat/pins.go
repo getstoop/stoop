@@ -82,6 +82,9 @@ func (s *Service) pin(ctx context.Context, msg messageRow, channel dbgen.Channel
 		if seq, err = stampMessage(ctx, qtx, channel.ID, msg.ID); err != nil {
 			return err
 		}
+		if err := requireBotPostPolicyHeld(ctx, qtx, channel.ID); err != nil {
+			return err
+		}
 		// The check above ran before the transaction; a delete that
 		// committed since would leave a tombstone pinned.
 		if _, err := liveMessage(ctx, qtx, msg.ID); err != nil {
@@ -110,6 +113,8 @@ func (s *Service) pin(ctx context.Context, msg messageRow, channel dbgen.Channel
 		if err != nil {
 			return nil, fmt.Errorf("get pin: %w", err)
 		}
+	case connect.CodeOf(err) == connect.CodePermissionDenied:
+		return nil, err
 	case err != nil:
 		return nil, fmt.Errorf("pin message: %w", err)
 	default:

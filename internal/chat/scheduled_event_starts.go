@@ -90,23 +90,14 @@ const (
 // handled once whatever follows. One whose live window has already
 // passed at now is claimed and gets no line. Nothing asks what a person
 // who created it may do: the line is theirs even if they have left the
-// space. A bot's line is asked first, outside the transaction as a
-// request's checks are, of the token the event recorded
-// (botMayPostLater); refused, the event is claimed with no line and
-// nobody is told. Under the lock, in the transaction that posts, the
-// run decides again on everything as it reads now, with the token the
-// event records now (botMayPostNow): refused then, the event is claimed
-// with no line; allowed then after a refusal before, the claim rolls
-// back for the next run. An error leaves the event for the next run.
+// space. A bot's line is decided once, in the transaction that posts it
+// and under the lock, on everything as it reads then, with the token the
+// event records then (botMayPostNow): refused, the event is claimed with
+// no line and nobody is told; allowed, it is posted. An error leaves the
+// event for the next run.
 func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventStartsRow, now time.Time) (eventStartOutcome, error) {
 	bot := authctx.IdentityKind(due.AuthorKind) == authctx.KindBot
 	var refusal error
-	if bot {
-		refusal = s.botMayPostLater(ctx, due.AuthorID, due.CredentialID, due.ChannelID)
-		if refusal != nil && !dropsReminder(refusal) {
-			return eventStartGone, refusal
-		}
-	}
 	outcome := eventStartGone
 	var channel dbgen.Channel
 	var participants, goers []string
@@ -125,7 +116,8 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 			return fmt.Errorf("claim event start: %w", err)
 		}
 		if bot {
-			if refusal, err = botDecision(refusal, s.botMayPostNow(ctx, tx, qtx, due.AuthorID, due.ChannelID, stored.CredentialID)); err != nil {
+			_, err = s.botMayPostNow(ctx, tx, qtx, due.AuthorID, due.ChannelID, stored.CredentialID)
+			if refusal, err = refusedOrErr(err); err != nil {
 				return err
 			}
 		}
@@ -177,9 +169,6 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		outcome = eventStartDelivered
 		return nil
 	})
-	if errors.Is(err, errBotRecheck) {
-		return eventStartGone, nil
-	}
 	if err != nil {
 		return eventStartGone, err
 	}
