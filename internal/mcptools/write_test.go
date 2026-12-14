@@ -8,7 +8,10 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-var writeToolNames = []string{"send_message", "add_reaction", "open_direct_message", "edit_message", "delete_message"}
+var writeToolNames = []string{
+	"send_message", "add_reaction", "open_direct_message", "edit_message", "delete_message",
+	"create_poll", "create_reminder", "create_event",
+}
 
 // writeToolIdempotent is whether each write tool may be called twice to
 // no further effect.
@@ -18,11 +21,17 @@ var writeToolIdempotent = map[string]bool{
 	"open_direct_message": true,
 	"edit_message":        true,
 	"delete_message":      true,
+	"create_poll":         false,
+	"create_reminder":     false,
+	"create_event":        false,
 }
 
 // writeToolDestructive are the write tools that overwrite or remove; the
 // rest only add.
-var writeToolDestructive = map[string]bool{"edit_message": true, "delete_message": true}
+var writeToolDestructive = map[string]bool{
+	"edit_message": true, "delete_message": true,
+	"create_poll": false, "create_reminder": false, "create_event": false,
+}
 
 func TestWriteToolsWithWrite(t *testing.T) {
 	tools := startHarness(t, fakes{}, Options{Write: true})

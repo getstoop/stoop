@@ -11,6 +11,9 @@ func registerWrite(server *mcp.Server, clients Clients) {
 	registerOpenDirectMessage(server, clients)
 	registerEditMessage(server, clients)
 	registerDeleteMessage(server, clients)
+	registerCreatePoll(server, clients)
+	registerCreateReminder(server, clients)
+	registerCreateEvent(server, clients)
 }
 
 // writes is the annotation of a write tool that only adds, never

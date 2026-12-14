@@ -80,6 +80,9 @@ How to make a token and connect a client is in
 | `open_direct_message` | `opendirectmessage.go` | `ChatService.OpenDirectMessage` | Write only. The conversation's id and everyone in it, the caller included. |
 | `edit_message` | `editmessage.go` | `ChatService.EditMessage` | Write only. "Message edited." with the message's id, channel, thread and edited time. |
 | `delete_message` | `deletemessage.go` | `AuthService.GetMe`, `ChatService.ListMessages` (once; twice for a reply shown only in its thread), `ChatService.DeleteMessage` | Write only. "Message deleted." with its id, channel and thread, and whether it stays as a placeholder; deletes only the account's own ([below](#own-messages-only)). |
+| `create_poll` | `polls.go` | `ChatService.CreatePoll` | Write only. "Poll posted." with the poll's message id, channel, question, one or several choices, and each option. |
+| `create_reminder` | `reminders.go` | `ChatService.CreateReminder` | Write only. "Reminder set." with its id, channel, the instant the server worked out, and the local time and zone as given. |
+| `create_event` | `events.go` | `ChatService.CreateEvent` | Write only. "Event posted." with the card's message id, channel, title, start, end and place. |
 | `view_attachment` | `attachments.go` | `GET /files/{id}` | One image as MCP image content, after a line with its type, pixel size (PNG and GIF only) and file size ([below](#view_attachment)). |
 
 Inputs are ids exactly as the list tools print them; nothing is looked up
@@ -92,7 +95,8 @@ by name. Every read tool carries the SDK's `readOnlyHint` (and
 when `Write` is on. `write.go` holds `registerWrite`, which calls one
 register function per write tool, and each write tool has its own file
 (`sendmessage.go`, `reactions.go`, `opendirectmessage.go`,
-`editmessage.go`, `deletemessage.go`). A test checks
+`editmessage.go`, `deletemessage.go`, `polls.go`, `reminders.go`,
+`events.go`). A test checks
 that every tool registered with the switch off is marked read-only, so a
 write tool registered from a read file fails it; `write_test.go` checks
 the write tools appear only with the switch on and carry their annotations.
@@ -100,8 +104,9 @@ the write tools appear only with the switch on and carry their annotations.
 A write tool that only adds carries `writes(title, idempotent)`: not
 read-only, `destructiveHint: false`, `openWorldHint: false`, and
 `idempotentHint` true for `add_reaction` and `open_direct_message`, false
-for `send_message`. `edit_message` and `delete_message` overwrite or
-remove, so they carry `overwrites(title, idempotent)` (in
+for `send_message`, `create_poll`, `create_reminder` and `create_event`
+(a second call makes a second one). `edit_message` and `delete_message`
+overwrite or remove, so they carry `overwrites(title, idempotent)` (in
 `deletemessage.go`): the same but `destructiveHint: true`. Both are
 idempotent: the same text twice leaves the same message, and a second
 delete finds the message gone and sends nothing.
@@ -133,6 +138,38 @@ delete finds the message gone and sends nothing.
   check of its own, since the server refuses non-authors for everyone,
   moderators included. A refusal is passed on; a timeout or lost answer
   says the edit may or may not have been saved.
+- **`create_poll`**, **`create_reminder`** and **`create_event`** post
+  as the token's account, under the post permission a message needs
+  (events only in a space's text channel, so no direct-message grant
+  covers them). They hold the server's rules only in their descriptions
+  and refuse locally just the plainly empty input: no question or fewer
+  than two non-empty options, no reminder text, a missing or unparsable
+  time, and an event with no place or more than one of `address`,
+  `link` and `voice_channel_id`. Polls are text options only; time polls
+  are not offered. Each description says what it posts and, for the
+  last two, whom it alerts later: a reminder, when posted, alerts the people it
+  mentions in a channel and everyone in a direct message; an event
+  alerts everyone going when it starts. The event's place is sent
+  trimmed, as it is checked. A refusal (`refused`) created nothing and
+  is passed on; any other failure (a timeout, a lost answer) may have
+  come after the save, so the answer says so: for a poll or an event,
+  read the channel before trying again; for a reminder, which nothing
+  shows until it is posted, that it can't be checked, that trying again
+  may set a second one, and to tell the person.
+- **A reminder takes wall-clock time, an event an instant.** That is
+  the API's own split. `CreateReminderRequest` never takes an instant:
+  the server reads `local_time` (`2026-12-02T09:00`, seconds optional)
+  on its own clock in `time_zone`, so the tool checks only the shape and
+  answers with the instant the server worked out. The descriptions tell
+  the model to use the asker's zone, and to ask for it rather than
+  assume UTC. `CreateEventRequest` takes timestamps, so `starts_at` and
+  `ends_at` are RFC 3339 with an offset (`2026-12-19T14:00:00-05:00`;
+  a lower-case `t` or `z` is read too); one without an offset is
+  refused, since which zone it meant can't be known. The descriptions
+  ask for the offset the asker's zone has on the event's own date, which
+  differs from today's across a clock change, and to ask for the zone
+  when it is not known. Whether the times are ahead, an end after its start, and every
+  length are the server's to judge.
 - **`delete_message`** is below.
 - **`add_reaction`** is below.
 

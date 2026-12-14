@@ -43,8 +43,8 @@ Tick only what you need:
 | --- | --- |
 | Read channels, threads and members, search, and view images posted in channels | *Read messages* |
 | Read your direct messages and view images sent in them | *Read direct messages* |
-| Post and react in channels, and edit and delete its own messages there | *Post messages* |
-| Post and react in direct messages, edit and delete its own there, and start a conversation | *Send direct messages* |
+| Post and react in channels, make polls, reminders and events there, and edit and delete its own messages there | *Post messages* |
+| Post and react in direct messages, make polls and reminders there, edit and delete its own there, and start a conversation | *Send direct messages* |
 | Mention @channel and @here in what it posts | *Mention @channel and @here* |
 
 Posting goes with reading: the ids it posts to come from the read tools,
@@ -135,6 +135,9 @@ the first tool call instead: see [If something fails](#if-something-fails).
 | `open_direct_message` | Write switch only. Opens a conversation with one or more people, starting one if there is none. |
 | `edit_message` | Write switch only. Replaces the text of one of your own messages; it shows as edited. |
 | `delete_message` | Write switch only. Deletes one of your own messages, for good. |
+| `create_poll` | Write switch only. Posts a poll as you. |
+| `create_reminder` | Write switch only. Sets a reminder that is posted as you at a time on your clock. |
+| `create_event` | Write switch only. Posts an event in a space's channel as you, marking you going. |
 
 ## Cautions
 
