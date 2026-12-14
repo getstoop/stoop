@@ -8,7 +8,7 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-var writeToolNames = []string{"send_message", "add_reaction", "open_direct_message"}
+var writeToolNames = []string{"send_message", "add_reaction", "open_direct_message", "edit_message", "delete_message"}
 
 // writeToolIdempotent is whether each write tool may be called twice to
 // no further effect.
@@ -16,7 +16,13 @@ var writeToolIdempotent = map[string]bool{
 	"send_message":        false,
 	"add_reaction":        true,
 	"open_direct_message": true,
+	"edit_message":        true,
+	"delete_message":      true,
 }
+
+// writeToolDestructive are the write tools that overwrite or remove; the
+// rest only add.
+var writeToolDestructive = map[string]bool{"edit_message": true, "delete_message": true}
 
 func TestWriteToolsWithWrite(t *testing.T) {
 	tools := startHarness(t, fakes{}, Options{Write: true})
@@ -31,8 +37,8 @@ func TestWriteToolsWithWrite(t *testing.T) {
 			t.Errorf("%s is marked read-only", tool.Name)
 			continue
 		}
-		if notes.DestructiveHint == nil || *notes.DestructiveHint {
-			t.Errorf("%s is not marked additive", tool.Name)
+		if notes.DestructiveHint == nil || *notes.DestructiveHint != writeToolDestructive[tool.Name] {
+			t.Errorf("%s destructive hint is not %v", tool.Name, writeToolDestructive[tool.Name])
 		}
 		if notes.OpenWorldHint == nil || *notes.OpenWorldHint {
 			t.Errorf("%s is not marked closed-world", tool.Name)

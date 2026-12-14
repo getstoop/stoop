@@ -43,17 +43,21 @@ Tick only what you need:
 | --- | --- |
 | Read channels, threads and members, search, and view images posted in channels | *Read messages* |
 | Read your direct messages and view images sent in them | *Read direct messages* |
-| Post and react in channels | *Post messages* |
-| Post and react in direct messages, and start a conversation | *Send direct messages* |
+| Post and react in channels, and edit and delete its own messages there | *Post messages* |
+| Post and react in direct messages, edit and delete its own there, and start a conversation | *Send direct messages* |
 | Mention @channel and @here in what it posts | *Mention @channel and @here* |
 
 Posting goes with reading: the ids it posts to come from the read tools,
 so tick *Post messages* together with *Read messages*. Writing in direct
 messages always takes *Send direct messages*, with *Read direct messages*
-to read and list them. A conversation you already have is listed by the
-direct-message tools, so those two are enough to write in it again;
-starting one with someone new means finding them in a space first,
-which also takes *Read messages*.
+to read and list them. Editing and deleting go with posting; deleting
+also takes the read permission, since the tool reads the message first.
+*Delete other people's messages* is never needed: the assistant deletes
+only its own account's messages even when the token has it. A
+conversation you already have is listed by the direct-message tools, so
+those two are enough to write in it again; starting one with someone
+new means finding them in a space first, which also takes *Read
+messages*.
 
 *Mention @channel and @here* is only offered if your role allows it in
 some space. @channel notifies everyone who can read the channel, @here
@@ -84,7 +88,7 @@ messages.
 | --- | --- |
 | `STOOP_URL` | Required. Your server's address, e.g. `https://chat.example.net`. |
 | `STOOP_TOKEN` | Required. The token you made (`stp_pat_…` or `stp_bot_…`). |
-| `STOOP_MCP_WRITE` | Optional, off by default. Set it to `true` to add the tools that post, react and open conversations. |
+| `STOOP_MCP_WRITE` | Optional, off by default. Set it to `true` to add the tools that post, react, open conversations, and edit and delete your own messages. |
 
 Most MCP clients are set up with a JSON file that names the program to
 start and the environment to give it. The outer key and the file's
@@ -129,6 +133,8 @@ the first tool call instead: see [If something fails](#if-something-fails).
 | `send_message` | Write switch only. Posts a message, or a reply in a thread, as you. |
 | `add_reaction` | Write switch only. Adds an emoji reaction as you. |
 | `open_direct_message` | Write switch only. Opens a conversation with one or more people, starting one if there is none. |
+| `edit_message` | Write switch only. Replaces the text of one of your own messages; it shows as edited. |
+| `delete_message` | Write switch only. Deletes one of your own messages, for good. |
 
 ## Cautions
 
@@ -141,6 +147,9 @@ the first tool call instead: see [If something fails](#if-something-fails).
   which can carry text too.
 - **Nothing arrives live.** It only looks when your assistant asks; it
   doesn't watch for new messages.
+- **With writing on, your assistant can edit and delete your own
+  messages**, and a deletion can't be undone. It can't edit or delete
+  anyone else's, even if your token could.
 - **Reacting where you already had that reaction** takes it off and puts
   it straight back, so people watching see the count dip and return.
 
