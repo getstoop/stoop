@@ -126,6 +126,7 @@ func TestCreatePollServerRefusals(t *testing.T) {
 		if !got.IsError || got.Text != tc.want {
 			t.Errorf("got %+v, want error %q", got, tc.want)
 		}
+		fake.sent.only(t)
 	}
 }
 
@@ -142,4 +143,21 @@ func TestCreatePollWithoutMessageBack(t *testing.T) {
 	wantText(t, tools.call(t, "create_poll", map[string]any{"channel_id": "c1", "question": "Q?", "options": []string{"A", "B"}}),
 		`Poll posted.
 The server sent no details: read the channel to see it.`)
+}
+
+func TestCreatePollUncertain(t *testing.T) {
+	for _, err := range []error{
+		connect.NewError(connect.CodeDeadlineExceeded, errors.New("timed out")),
+		connect.NewError(connect.CodeUnavailable, errors.New("connection reset")),
+	} {
+		fake := pollChat{sent: &received[*chatv1.CreatePollRequest]{}, err: err}
+		tools := startHarness(t, fakes{Chat: fake}, Options{Write: true})
+		got := tools.call(t, "create_poll", map[string]any{"channel_id": "c1", "question": "Q?", "options": []string{"A", "B"}})
+		want := describeAPIError(err) + " The poll may or may not have been posted: read the channel " +
+			"(read_channel with this channel_id) to check before trying again."
+		if !got.IsError || got.Text != want {
+			t.Errorf("got %+v, want error %q", got, want)
+		}
+		fake.sent.only(t)
+	}
 }

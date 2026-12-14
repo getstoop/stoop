@@ -222,3 +222,22 @@ func TestCreateEventTrimsPlace(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateEventUncertain(t *testing.T) {
+	for _, err := range []error{
+		connect.NewError(connect.CodeDeadlineExceeded, errors.New("timed out")),
+		connect.NewError(connect.CodeUnavailable, errors.New("connection reset")),
+	} {
+		fake := eventChat{sent: &received[*chatv1.CreateEventRequest]{}, err: err}
+		tools := startHarness(t, fakes{Chat: fake}, Options{Write: true})
+		got := tools.call(t, "create_event", map[string]any{
+			"channel_id": "c1", "title": "Game night", "address": "The hall", "starts_at": "2026-12-19T20:00:00Z",
+		})
+		want := describeAPIError(err) + " The event may or may not have been posted: read the channel " +
+			"(read_channel with this channel_id) to check before trying again."
+		if !got.IsError || got.Text != want {
+			t.Errorf("got %+v, want error %q", got, want)
+		}
+		fake.sent.only(t)
+	}
+}

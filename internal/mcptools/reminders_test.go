@@ -112,5 +112,25 @@ func TestCreateReminderServerRefusals(t *testing.T) {
 		if !got.IsError || got.Text != tc.want {
 			t.Errorf("got %+v, want error %q", got, tc.want)
 		}
+		fake.sent.only(t)
+	}
+}
+
+func TestCreateReminderUncertain(t *testing.T) {
+	for _, err := range []error{
+		connect.NewError(connect.CodeDeadlineExceeded, errors.New("timed out")),
+		connect.NewError(connect.CodeUnavailable, errors.New("connection reset")),
+	} {
+		fake := reminderChat{sent: &received[*chatv1.CreateReminderRequest]{}, err: err}
+		tools := startHarness(t, fakes{Chat: fake}, Options{Write: true})
+		got := tools.call(t, "create_reminder", map[string]any{
+			"channel_id": "c1", "text": "Bins out", "local_time": "2026-12-02T09:00", "time_zone": "America/New_York",
+		})
+		want := describeAPIError(err) + " The reminder may or may not have been set, and it can't be checked: " +
+			"nothing shows a waiting reminder until it is posted. Trying again may set a second one, so tell the person instead."
+		if !got.IsError || got.Text != want {
+			t.Errorf("got %+v, want error %q", got, want)
+		}
+		fake.sent.only(t)
 	}
 }

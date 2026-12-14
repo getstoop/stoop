@@ -46,8 +46,12 @@ func registerCreatePoll(server *mcp.Server, clients Clients) {
 			Options:   input.Options,
 			Multiple:  input.Multiple,
 		}))
-		if err != nil {
+		if err != nil && refused(err) {
 			return apiError(err), nil, nil
+		}
+		if err != nil {
+			return toolError(describeAPIError(err) + " The poll may or may not have been posted: read the channel " +
+				"(read_channel with this channel_id) to check before trying again."), nil, nil
 		}
 		return textResult(formatPollPosted(resp.Msg.GetMessage())), nil, nil
 	})

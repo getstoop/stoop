@@ -61,8 +61,12 @@ func registerCreateEvent(server *mcp.Server, clients Clients) {
 		}
 		request.Place = place
 		resp, err := clients.Chat.CreateEvent(ctx, connect.NewRequest(request))
-		if err != nil {
+		if err != nil && refused(err) {
 			return apiError(err), nil, nil
+		}
+		if err != nil {
+			return toolError(describeAPIError(err) + " The event may or may not have been posted: read the channel " +
+				"(read_channel with this channel_id) to check before trying again."), nil, nil
 		}
 		return textResult(formatEventPosted(resp.Msg.GetMessage())), nil, nil
 	})

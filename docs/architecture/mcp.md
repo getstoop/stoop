@@ -150,7 +150,12 @@ delete finds the message gone and sends nothing.
   last two, whom it alerts later: a reminder, when posted, alerts the people it
   mentions in a channel and everyone in a direct message; an event
   alerts everyone going when it starts. The event's place is sent
-  trimmed, as it is checked.
+  trimmed, as it is checked. A refusal (`refused`) created nothing and
+  is passed on; any other failure (a timeout, a lost answer) may have
+  come after the save, so the answer says so: for a poll or an event,
+  read the channel before trying again; for a reminder, which nothing
+  shows until it is posted, that it can't be checked, that trying again
+  may set a second one, and to tell the person.
 - **A reminder takes wall-clock time, an event an instant.** That is
   the API's own split. `CreateReminderRequest` never takes an instant:
   the server reads `local_time` (`2026-12-02T09:00`, seconds optional)

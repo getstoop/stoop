@@ -49,8 +49,13 @@ func registerCreateReminder(server *mcp.Server, clients Clients) {
 			LocalTime: input.LocalTime,
 			TimeZone:  input.TimeZone,
 		}))
-		if err != nil {
+		if err != nil && refused(err) {
 			return apiError(err), nil, nil
+		}
+		if err != nil {
+			return toolError(describeAPIError(err) + " The reminder may or may not have been set, and it can't be " +
+				"checked: nothing shows a waiting reminder until it is posted. Trying again may set a second one, so " +
+				"tell the person instead."), nil, nil
 		}
 		return textResult(lines(
 			"Reminder set.",
