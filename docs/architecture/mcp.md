@@ -79,6 +79,8 @@ How to make a token and connect a client is in
 | `add_reaction` | `reactions.go` | `AuthService.GetMe`, `ChatService.ToggleReaction` (once or twice) | Write only. Whether the reaction was added or already there, and how many people have it ([below](#add_reaction-on-a-toggle)). |
 | `open_direct_message` | `opendirectmessage.go` | `ChatService.OpenDirectMessage` | Write only. The conversation's id and everyone in it, the caller included. |
 | `view_attachment` | `attachments.go` | `GET /files/{id}` | One image as MCP image content, after a line with its type, pixel size (PNG and GIF only) and file size ([below](#view_attachment)). |
+| `edit_message` | `editmessage.go` | `ChatService.EditMessage` | Write only. "Message edited." with the message's id, channel, thread and edited time. |
+| `delete_message` | `deletemessage.go` | `AuthService.GetMe`, `ChatService.ListMessages` (once, twice for a reply), `ChatService.DeleteMessage` | Write only. "Message deleted." with its id, channel and thread, and whether it stays as a placeholder; deletes only the account's own ([below](#own-messages-only)). |
 
 Inputs are ids exactly as the list tools print them; nothing is looked up
 by name. Every read tool carries the SDK's `readOnlyHint` (and
@@ -89,15 +91,20 @@ by name. Every read tool carries the SDK's `readOnlyHint` (and
 `Register(server, clients, Options{Write: …})` calls `registerWrite` only
 when `Write` is on. `write.go` holds `registerWrite`, which calls one
 register function per write tool, and each write tool has its own file
-(`sendmessage.go`, `reactions.go`, `opendirectmessage.go`). A test checks
+(`sendmessage.go`, `reactions.go`, `opendirectmessage.go`,
+`editmessage.go`, `deletemessage.go`). A test checks
 that every tool registered with the switch off is marked read-only, so a
 write tool registered from a read file fails it; `write_test.go` checks
-the three appear only with the switch on and carry their annotations.
+the write tools appear only with the switch on and carry their annotations.
 
-Every write tool carries `writes(title, idempotent)`: not read-only,
-`destructiveHint: false` (it adds; nothing here deletes or overwrites),
-`openWorldHint: false`, and `idempotentHint` true for `add_reaction` and
-`open_direct_message`, false for `send_message`.
+A write tool that only adds carries `writes(title, idempotent)`: not
+read-only, `destructiveHint: false`, `openWorldHint: false`, and
+`idempotentHint` true for `add_reaction` and `open_direct_message`, false
+for `send_message`. `edit_message` and `delete_message` overwrite or
+remove, so they carry `overwrites(title, idempotent)` (in
+`deletemessage.go`): the same but `destructiveHint: true`. Both are
+idempotent: the same text twice leaves the same message, and a second
+delete finds the message gone and sends nothing.
 
 - **`send_message`** posts `text` as the token's account to `channel_id`,
   in the thread `thread_id` when given. The text goes as written: the
@@ -113,7 +120,57 @@ Every write tool carries `writes(title, idempotent)`: not read-only,
   (the server's limit is ten people, the caller included) and returns
   the conversation. A new one shows up in everyone's list at once. A bot
   token is refused: bots can't open direct messages.
+- **`edit_message`** replaces the whole text of a message, by its id
+  alone. Empty or whitespace-only text is refused before any call. The
+  rest is the server's (`EditMessage` in `internal/chat/messages.go`):
+  only the author edits (anyone else gets "you can only edit your own
+  messages", which `apiError` passes on as permission denied), a deleted
+  message, a poll, an event or another system message is refused, the
+  account must still be able to post there, and the limit is 4000
+  characters. Attachments stay. Readers see "(edited)". An edit notifies
+  nobody: a mention token it adds is checked and shown but tells no one
+  ([messaging.md](messaging.md#mentions)). The tool needs no own-only
+  check of its own, since the server refuses non-authors for everyone,
+  moderators included.
+- **`delete_message`** is below.
 - **`add_reaction`** is below.
+
+#### Own messages only
+
+The server lets an account delete other people's messages where it
+holds `messages.moderate` in the space (not in a direct message), and a
+token covers that only when *Delete other people's messages* was ticked
+for it (`MessagesModerate` in `internal/authctx/actions.go`; the
+`DeleteMessage` handler in `internal/chat/messages.go`). The tool does
+not lean on that: a person may tick it for another use, and a model told
+"delete that" must not become a moderator by accident. So
+`delete_message`:
+
+1. calls `GetMe` for the caller's id, and deletes nothing without one;
+2. reads the message: a window of one around it in `channel_id`
+   (`around_id`, `limit: 1`). A reply shown only in its thread centres
+   that window on its root and the answer names the thread
+   (`thread_root_id`), so the tool reads again within that thread
+   (`thread_id`, `around_id`, `limit: 1`). No thread id is asked of the
+   model. A read that answers with no message of exactly that id, or
+   "not found", deletes nothing and says it may be gone already;
+3. answers that it was already deleted, sending nothing, for a
+   placeholder (`deleted` set);
+4. refuses unless the message's author is the caller;
+5. refuses a system row other than a poll, a reminder or an event card:
+   the server lets only moderators delete those, their author included;
+6. calls `DeleteMessage`. A refusal (an event still to come must be
+   cancelled first) is passed on; a timeout or lost answer says the
+   delete may or may not have been saved.
+
+The read and the delete are two calls, so the message could change in
+between. That is harmless: its author can't change, and a message
+deleted in between makes the server's delete a no-op or a "not found".
+A top-level message with replies stays as a placeholder and its replies
+remain; the answer says so when the read showed replies. Its
+attachments, reactions and pin go with it, and nothing brings it back
+([messaging.md](messaging.md#edits-deletions-reactions-replies)).
+`DeleteThread` has no tool.
 
 #### `add_reaction` on a toggle
 

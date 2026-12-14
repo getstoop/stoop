@@ -9,10 +9,13 @@ func registerWrite(server *mcp.Server, clients Clients) {
 	registerSendMessage(server, clients)
 	registerAddReaction(server, clients)
 	registerOpenDirectMessage(server, clients)
+	registerEditMessage(server, clients)
+	registerDeleteMessage(server, clients)
 }
 
-// writes is the annotation every write tool carries: it adds, never
-// deletes or overwrites, and reaches only the Stoop server.
+// writes is the annotation of a write tool that only adds, never
+// deletes or overwrites (those carry overwrites), and reaches only the
+// Stoop server.
 func writes(title string, idempotent bool) *mcp.ToolAnnotations {
 	additive := false
 	closedWorld := false
