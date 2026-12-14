@@ -59,7 +59,10 @@ type CreateSpaceMemberParams struct {
 // Only internal/chat may use these queries.
 // A membership row carries its account's kind (user_kind), which ties the
 // bot role to bots. An account that does not exist reads as a person, so
-// the insert still fails on the foreign key to users.
+// the insert still fails on the foreign key to users. joined_at is the
+// row's generation: a bot token's bound points at (space_id, user_id,
+// joined_at), so it is set here once and never updated or reused, and a
+// membership that ends takes its tokens with it.
 func (q *Queries) CreateSpaceMember(ctx context.Context, arg CreateSpaceMemberParams) error {
 	_, err := q.db.Exec(ctx, createSpaceMember, arg.SpaceID, arg.UserID, arg.Role)
 	return err
@@ -172,7 +175,7 @@ type JoinSpaceMemberParams struct {
 
 // JoinSpaceMember is CreateSpaceMember for a join through an invite,
 // which needs to know whether the row was its to make: 0 rows means the
-// person was already in, and the join backs out.
+// person was already in, and the join backs out. joined_at as above.
 func (q *Queries) JoinSpaceMember(ctx context.Context, arg JoinSpaceMemberParams) (int64, error) {
 	result, err := q.db.Exec(ctx, joinSpaceMember, arg.SpaceID, arg.UserID, arg.Role)
 	if err != nil {
