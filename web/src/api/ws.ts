@@ -48,7 +48,7 @@ import { hasAttention, maybeDesktopNotify } from "./notifications";
 import { socketUrl } from "./origin";
 import { invalidatePins } from "./pins";
 import { myDnd, patchMyDnd } from "./presence";
-import { linkedMessageKey } from "./queries";
+import { BOT_ACCESS_KEY, linkedMessageKey } from "./queries";
 import { invalidateEvents } from "./scheduledEvents";
 import { refetch, refetchMatching, refetchOlderThan } from "./stale";
 import {
@@ -501,6 +501,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     }
     case "channelUpdated": {
       const c = payload.value;
+      // What a bot may do, on a profile open on it, can change with this.
+      queryClient.invalidateQueries({ queryKey: BOT_ACCESS_KEY });
       queryClient.invalidateQueries({ queryKey: ["all-channels"] });
       queryClient.setQueryData<Channel[]>(["channels", c.spaceId], (old) =>
         old
@@ -523,6 +525,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     }
     case "channelDeleted":
       forget(payload.value.channelId);
+      // What a bot may do, on a profile open on it, can change with this.
+      queryClient.invalidateQueries({ queryKey: BOT_ACCESS_KEY });
       // Deleted, or a private channel the reader left: its events go.
       invalidateEvents(queryClient, payload.value.spaceId);
       queryClient.invalidateQueries({ queryKey: ["all-channels"] });
@@ -570,6 +574,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       break;
     case "channelMemberJoined":
     case "channelMemberLeft":
+      // What a bot may do, on a profile open on it, can change with this.
+      queryClient.invalidateQueries({ queryKey: BOT_ACCESS_KEY });
       queryClient.invalidateQueries({
         queryKey: channelPeopleKey(payload.value.channelId),
       });
@@ -607,6 +613,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       break;
     }
     case "memberJoined":
+      // What a bot may do, on a profile open on it, can change with this.
+      queryClient.invalidateQueries({ queryKey: BOT_ACCESS_KEY });
       queryClient.invalidateQueries({
         queryKey: ["members", payload.value.spaceId],
       });
@@ -617,6 +625,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       });
       break;
     case "memberRoleChanged":
+      // What a bot may do, on a profile open on it, can change with this.
+      queryClient.invalidateQueries({ queryKey: BOT_ACCESS_KEY });
       queryClient.invalidateQueries({
         queryKey: ["member", payload.value.spaceId, payload.value.userId],
       });
@@ -662,6 +672,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       }
       break;
     case "memberRemoved":
+      // What a bot may do, on a profile open on it, can change with this.
+      queryClient.invalidateQueries({ queryKey: BOT_ACCESS_KEY });
       queryClient.invalidateQueries({
         queryKey: ["members", payload.value.spaceId],
       });
@@ -731,6 +743,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         old?.filter((s) => s.id !== id),
       );
       queryClient.invalidateQueries({ queryKey: ["spaces"] });
+      // A bot's profile listed what it may do there.
+      queryClient.invalidateQueries({ queryKey: BOT_ACCESS_KEY });
       // Its activity went with it on the server.
       queryClient.invalidateQueries({ queryKey: ["activity"] });
       leaveVoiceIn(id);

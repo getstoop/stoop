@@ -2,6 +2,7 @@ import { create, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
+import { SpaceRole } from "../gen/stoop/chat/v1/space_pb";
 import { ServerEventSchema } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useConnectionStore } from "../stores/connection";
 import { openChannel } from "./channelLog";
@@ -13,7 +14,7 @@ import {
   resetServer,
   server,
 } from "./channelLogTestServer";
-import { linkedMessageKey } from "./queries";
+import { BOT_ACCESS_KEY, botsQuery, linkedMessageKey } from "./queries";
 import { startRealtime } from "./ws";
 
 // The RPC clients and the page's origin are not there in node; these
@@ -359,5 +360,67 @@ describe("a closed socket", () => {
         { open: false, code: 1006 },
       ]),
     ).toBe(2);
+  });
+});
+
+describe("what a bot may do, on its profile", () => {
+  // Whether the event asked again for the bot access on profiles.
+  const refreshes = (
+    payload: MessageInitShape<typeof ServerEventSchema>["payload"],
+  ) => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    receive(queryClient, payload);
+    return invalidate.mock.calls.some(
+      ([filters]) =>
+        filters?.queryKey?.[0] === BOT_ACCESS_KEY[0] &&
+        filters?.queryKey?.[1] === BOT_ACCESS_KEY[1],
+    );
+  };
+  const who = { spaceId: "space-1", userId: "user-1" };
+
+  it("is asked again when a role or a membership changes", () => {
+    expect(
+      refreshes({
+        case: "memberRoleChanged",
+        value: { ...who, role: SpaceRole.MEMBER },
+      }),
+    ).toBe(true);
+    expect(refreshes({ case: "memberJoined", value: who })).toBe(true);
+    expect(refreshes({ case: "memberRemoved", value: who })).toBe(true);
+    expect(
+      refreshes({
+        case: "channelMemberLeft",
+        value: { channelId: "channel-1", userId: "user-1" },
+      }),
+    ).toBe(true);
+  });
+
+  it("is asked again when a channel or a space changes", () => {
+    expect(
+      refreshes({
+        case: "channelUpdated",
+        value: { id: "channel-1", spaceId: "space-1", name: "renamed" },
+      }),
+    ).toBe(true);
+    expect(
+      refreshes({
+        case: "channelDeleted",
+        value: { spaceId: "space-1", channelId: "channel-1" },
+      }),
+    ).toBe(true);
+    expect(
+      refreshes({ case: "spaceDeleted", value: { spaceId: "space-1" } }),
+    ).toBe(true);
+  });
+
+  it("sits under the bots, so refreshing them refreshes it", () => {
+    expect(BOT_ACCESS_KEY[0]).toBe(botsQuery.queryKey[0]);
+  });
+
+  it("is not asked for on an unrelated event", () => {
+    expect(
+      refreshes({ case: "groupsChanged", value: { spaceId: "space-1" } }),
+    ).toBe(false);
   });
 });

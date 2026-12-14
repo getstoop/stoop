@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { instanceClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
-import { useBots } from "../../api/queries";
+import { botsQuery, useBots } from "../../api/queries";
 import type { MenuItem } from "../../components/DotsMenu";
 import { isBot } from "../../core/identity";
 import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
@@ -28,21 +28,33 @@ export function useAccountActions(
     try {
       await fn();
       await queryClient.invalidateQueries({ queryKey: ["instance-users"] });
+      // A demotion or deactivation changes the state of the bots they made.
+      await queryClient.invalidateQueries({ queryKey: ["bots"] });
     } catch (err) {
       setFailed({ userId: u.id, text: errorText(err) });
     }
   };
   const iOwn = users?.some((u) => u.id === meId && u.owner) ?? false;
   // The bots someone made, which go or stop with them; listed before an
-  // admin confirms.
-  const { data: bots } = useBots(true);
-  const botsOf = (u: InstanceUser) =>
-    (bots ?? [])
-      .filter((b) => b.creator?.id === u.id && !b.deactivatedAt)
-      .map((b) => ({
-        label: b.displayName || b.username,
-        detail: `@${b.username}`,
-      }));
+  // admin confirms. The confirm is built only from a read that worked: it
+  // waits for the list (fetched now if it isn't in), and a failed read
+  // goes on the row instead of a confirm that could leave the bots out.
+  useBots(true);
+  const botsOf = async (u: InstanceUser) => {
+    try {
+      // Fresh, whatever the cache holds: a bot made a moment ago counts.
+      const bots = await queryClient.fetchQuery({ ...botsQuery, staleTime: 0 });
+      return bots
+        .filter((b) => b.creator?.id === u.id && !b.deactivatedAt)
+        .map((b) => ({
+          label: b.displayName || b.username,
+          detail: `@${b.username}`,
+        }));
+    } catch (err) {
+      setFailed({ userId: u.id, text: errorText(err) });
+      return null;
+    }
+  };
   // Who may rename or clear whom: the owner over admins, admins over
   // members. The server holds the same rule.
   const rank = (u: InstanceUser) =>
@@ -61,7 +73,9 @@ export function useAccountActions(
   const toggleRole = async (u: InstanceUser) => {
     const demoting = u.role === InstanceRole.ADMIN;
     if (demoting) {
-      const theirs = botsOf(u);
+      setFailed(null);
+      const theirs = await botsOf(u);
+      if (!theirs) return;
       const ok = await confirm({
         title: `Remove @${u.username} as an admin?`,
         ...(theirs.length > 0 && {
@@ -165,7 +179,10 @@ export function useAccountActions(
   const toggleActive = async (u: InstanceUser) => {
     const deactivating = !u.deactivatedAt;
     if (deactivating) {
-      const theirs = botsOf(u);
+      setFailed(null);
+      // A bot made no bots: nothing to wait for.
+      const theirs = isBot(u.kind) ? [] : await botsOf(u);
+      if (!theirs) return;
       const ok = isBot(u.kind)
         ? await confirmDeactivateBot(u.displayName || u.username)
         : await confirm({

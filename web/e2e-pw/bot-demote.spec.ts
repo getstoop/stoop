@@ -13,6 +13,17 @@ test("removing a server admin lists their bots first", async ({ browser }) => {
   await addBotToSpace(tokens.bea, bot, space.id);
 
   const A = await (await browser.newContext()).newPage();
+  // The bots list is slow to come: the confirm waits for it rather than
+  // open without the bots.
+  let slowReads = 0;
+  await A.route(
+    "**/stoop.integrations.v1.IntegrationService/ListBots",
+    async (route) => {
+      slowReads += 1;
+      await new Promise((done) => setTimeout(done, 1500));
+      await route.continue();
+    },
+  );
   await signIn(A, tokens.ada, "/admin?tab=accounts");
   const row = A.locator(".dt-row", { hasText: `@bea${suffix}` });
   await row.locator(".dots-menu-button").click();
@@ -26,6 +37,7 @@ test("removing a server admin lists their bots first", async ({ browser }) => {
     "They keep their account, but these bots they created will be deactivated for good.",
   );
   await expect(dialog.locator("li")).toHaveText(`Deploy bot @deploy${suffix}`);
+  expect(slowReads, "the list came through the slow route").toBeGreaterThan(0);
   await expect(dialog.locator(".modal-actions .primary")).toHaveText(
     "Remove admin",
   );
@@ -33,6 +45,26 @@ test("removing a server admin lists their bots first", async ({ browser }) => {
   // Cancelling changes nothing.
   await dialog.locator(".modal-actions .chip").click();
   await expect(dialog).toHaveCount(0);
+  await A.unroute("**/stoop.integrations.v1.IntegrationService/ListBots");
+
+  // A list that can't be read opens no confirm: the row says why.
+  await A.route(
+    "**/stoop.integrations.v1.IntegrationService/ListBots",
+    (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: "unavailable",
+          message: "bots unreadable",
+        }),
+      }),
+  );
+  await row.locator(".dots-menu-button").click();
+  await A.locator(".dots-menu button", { hasText: "Remove admin" }).click();
+  await expect(A.getByText("bots unreadable")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await A.unroute("**/stoop.integrations.v1.IntegrationService/ListBots");
   await row.locator(".dots-menu-button").click();
   await A.locator(".dots-menu button", { hasText: "Remove admin" }).click();
   await acceptDialog(A);
