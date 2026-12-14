@@ -40,9 +40,20 @@ export function afterFailure(before: ProfileState, failure: ProfileFailure): Pro
 }
 
 // Whether an event may have changed what the screen shows. Presence is
-// read live.
-export function staleAfter(payload: ServerEvent["payload"], userId: string, myUserId: string | undefined): boolean {
+// read live. `hookChannels` are the channels a bot's webhooks post into,
+// when the profile shows them: only those channels' renames and
+// deletions change what it says.
+export function staleAfter(
+  payload: ServerEvent["payload"],
+  userId: string,
+  myUserId: string | undefined,
+  hookChannels?: ReadonlySet<string>,
+): boolean {
   switch (payload.case) {
+    case "channelUpdated":
+      return !!hookChannels?.has(payload.value.id);
+    case "channelDeleted":
+      return !!hookChannels?.has(payload.value.channelId);
     case "ready":
     // The reader's own spaces, any of which may be one they share.
     case "spaceJoined":
@@ -124,4 +135,9 @@ export function botView(
     by: creator ? creator.displayName || creator.username : undefined,
     spaces,
   };
+}
+
+// The channels the webhooks on a bot's profile post into.
+export function hookChannelIds(access: BotAccess | undefined): Set<string> {
+  return new Set((access?.spaces ?? []).flatMap((entry) => entry.webhooks.map((hook) => hook.channelId)));
 }

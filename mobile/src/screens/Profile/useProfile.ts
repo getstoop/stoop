@@ -8,7 +8,7 @@ import { sessionToken } from "../../api/servers";
 import { useBlockedIds, useBlockedPeople, useBlocks } from "../../blocks/BlocksProvider";
 import { useServerEvents } from "../../realtime/RealtimeProvider";
 import type { SavedServer } from "../../servers";
-import { afterFailure, NOTHING_YET, profileFailure, type ProfileState, staleAfter } from "./profileRules";
+import { afterFailure, hookChannelIds, NOTHING_YET, profileFailure, type ProfileState, staleAfter } from "./profileRules";
 
 const RELOAD_DELAY_MS = 300;
 
@@ -79,7 +79,7 @@ export function useProfile(server: SavedServer, userId: string, focused: boolean
   // One change to a person arrives once per space, so a moment's quiet
   // goes before one reload.
   useServerEvents(server.id, ({ payload }) => {
-    if (!focused || !staleAfter(payload, userId, state.person?.me.id)) return;
+    if (!focused || !staleAfter(payload, userId, state.person?.me.id, hookChannelIds(bot?.access))) return;
     clearTimeout(reload.current);
     reload.current = setTimeout(load, RELOAD_DELAY_MS);
   });

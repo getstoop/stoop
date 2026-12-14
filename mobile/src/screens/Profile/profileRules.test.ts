@@ -10,7 +10,7 @@ import { BotAccessSchema } from "@stoop/gen/stoop/integrations/v1/bot_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { describe, expect, it } from "vitest";
 import { OFFLINE } from "../../realtime/presence";
-import { afterFailure, botView, isServerAdmin, NOTHING_YET, presenceWords, profileFailure, staleAfter } from "./profileRules";
+import { afterFailure, botView, hookChannelIds, isServerAdmin, NOTHING_YET, presenceWords, profileFailure, staleAfter } from "./profileRules";
 
 const person = (id: string, me: MessageInitShape<typeof UserSchema>) => ({
   profile: create(PublicProfileSchema, { id }),
@@ -55,6 +55,19 @@ describe("staleAfter", () => {
   it("asks again when the reader's own role changes, promoted or demoted", () => {
     expect(stale({ case: "memberRoleChanged", value: { spaceId: "s", userId: "me" } })).toBe(true);
     expect(stale({ case: "memberRoleChanged", value: { spaceId: "s", userId: "someone" } })).toBe(false);
+  });
+
+  it("asks again when a channel a bot's webhook posts into is renamed or deleted, and only then", () => {
+    const hooks = new Set(["c1"]);
+    const asked = (payload: unknown, channels?: Set<string>) =>
+      staleAfter(payload as ServerEvent["payload"], "ada", "me", channels);
+    expect(asked({ case: "channelUpdated", value: { id: "c1" } }, hooks)).toBe(true);
+    expect(asked({ case: "channelDeleted", value: { spaceId: "s", channelId: "c1" } }, hooks)).toBe(true);
+    expect(asked({ case: "channelUpdated", value: { id: "c2" } }, hooks)).toBe(false);
+    expect(asked({ case: "channelDeleted", value: { spaceId: "s", channelId: "c2" } }, hooks)).toBe(false);
+    // A person's profile, or a bot with no webhook lines, has none.
+    expect(asked({ case: "channelUpdated", value: { id: "c1" } })).toBe(false);
+    expect(asked({ case: "channelDeleted", value: { channelId: "c1" } }, new Set())).toBe(false);
   });
 
   it("asks again for this person's membership or profile only", () => {
@@ -170,5 +183,19 @@ describe("botView", () => {
     expect(view.notice).toBe("Deploy bot is deactivated. It can't act again; its messages stay.");
     expect(view.by).toBe("Casey");
     expect(view.spaces).toEqual({});
+  });
+});
+
+describe("hookChannelIds", () => {
+  it("lists the channels its webhooks post into, across spaces", () => {
+    const access = create(BotAccessSchema, {
+      spaces: [
+        { spaceId: "s1", webhooks: [{ channelId: "c1", name: "A" }] },
+        { spaceId: "s2", webhooks: [{ channelId: "c2", name: "B" }, { channelId: "c3", name: "C" }] },
+        { spaceId: "s3", webhooks: [] },
+      ],
+    });
+    expect([...hookChannelIds(access)].sort()).toEqual(["c1", "c2", "c3"]);
+    expect(hookChannelIds(undefined).size).toBe(0);
   });
 });
