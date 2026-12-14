@@ -294,12 +294,14 @@ func requireChannelAction(ctx context.Context, channel dbgen.Channel, inSpace, i
 	return nil
 }
 
-// refuseBot keeps an action away from a bot, whatever its role and
-// credential hold: changing who is in a space or a channel, or a
-// member's role; making a space; and reaching a person outside a channel
-// (a direct message, a report). Where a bot is, is a server admin's to
-// set from Integrations. The reason names the way to do it instead,
-// where there is one.
+// refuseBot keeps from a bot what the Bot role holds and a bot token may
+// carry but a bot never does: changing a member's role (SetMemberRole),
+// adding someone to a space (AddMember), unbanning (UnbanMember), and
+// changing who is in a private channel (AddChannelMembers,
+// RemoveChannelMember). JoinSpace asks it too, behind its own refusal of
+// a bounded token. Where a bot is, is a server admin's to set from
+// Integrations. What no bot credential carries is the gate's to refuse
+// (internal/app/procedures.go, authctx.Action.GrantableTo).
 func refuseBot(ctx context.Context, reason string) error {
 	if id, _ := authctx.From(ctx); id.Kind == authctx.KindBot {
 		return connect.NewError(connect.CodePermissionDenied, errors.New(reason))

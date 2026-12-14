@@ -161,12 +161,10 @@ func TestE2EBotManagesMembersOnly(t *testing.T) {
 }
 
 // Invites add people by another route, so a bot never creates, lists or
-// revokes one: no bot credential carries an invite permission, and the
-// handlers refuse a bot whatever its credential carries, which a
-// credential inserted behind minting's back shows. A space admin still
-// does all four.
+// revokes one: no bot credential carries an invite permission, so the
+// gate refuses its token all four. A space admin still does all four.
 func TestE2EBotNeverHandlesInvites(t *testing.T) {
-	site, pool := newHarnessWithPool(t)
+	site := newHarness(t)
 	casey := site.person("casey")
 	stoop, _ := site.space(casey, "The Stoop")
 	dee := site.person("dee")
@@ -178,14 +176,13 @@ func TestE2EBotNeverHandlesInvites(t *testing.T) {
 	site.addBot(casey, warden, stoop)
 	site.mintBotToken(casey, warden, stoop, "space.read", "invites.create").expect(t, "invalid_argument", "create invites")
 	site.mintBotToken(casey, warden, stoop, "space.read", "invites.manage").expect(t, "invalid_argument", "revoke other people's invites")
-	token := insertCredential(t, pool, warden, "personal_token", "{space.read,invites.create,invites.manage}")
+	token := site.botToken(casey, warden, stoop, "space.read", "members.manage", "channels.manage", "space.manage")
 	inviteID := site.rpc(casey, chatService+"CreateInvite", map[string]any{"spaceId": stoop}).expect(t, "ok").str("invite.id")
 
-	const refusal = "a bot can't create or manage invites"
-	site.rpc(token, chatService+"CreateInvite", map[string]any{"spaceId": stoop}).expect(t, "permission_denied", refusal)
-	site.rpc(token, chatService+"ListInvites", map[string]any{"spaceId": stoop}).expect(t, "permission_denied", refusal)
-	site.rpc(token, chatService+"ListInviteUses", map[string]any{"inviteId": inviteID}).expect(t, "permission_denied", refusal)
-	site.rpc(token, chatService+"RevokeInvite", map[string]any{"inviteId": inviteID}).expect(t, "permission_denied", refusal)
+	site.rpc(token, chatService+"CreateInvite", map[string]any{"spaceId": stoop}).expect(t, "permission_denied")
+	site.rpc(token, chatService+"ListInvites", map[string]any{"spaceId": stoop}).expect(t, "permission_denied")
+	site.rpc(token, chatService+"ListInviteUses", map[string]any{"inviteId": inviteID}).expect(t, "permission_denied")
+	site.rpc(token, chatService+"RevokeInvite", map[string]any{"inviteId": inviteID}).expect(t, "permission_denied")
 
 	// The invite is untouched, and an admin does all four.
 	listed := site.rpc(dee, chatService+"ListInvites", map[string]any{"spaceId": stoop}).expect(t, "ok").list("invites")

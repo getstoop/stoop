@@ -82,8 +82,6 @@ func TestBoundsReachEveryPath(t *testing.T) {
 	refused("ListMembers", err)
 	_, err = svc.SetSpaceMuted(tok, connect.NewRequest(&chatv1.SetSpaceMutedRequest{SpaceId: awayID, Muted: true}))
 	refused("SetSpaceMuted", err)
-	_, err = svc.LeaveSpace(tok, connect.NewRequest(&chatv1.LeaveSpaceRequest{SpaceId: awayID}))
-	refused("LeaveSpace", err)
 	_, err = svc.JoinSpace(tok, connect.NewRequest(&chatv1.JoinSpaceRequest{Code: "anything"}))
 	refused("JoinSpace", err)
 

@@ -187,10 +187,14 @@ func (s *Service) tryDelivery(ctx context.Context, args DeliveryArgs, attempt, m
 // sent: always, unless it is a message.mentioned whose bot no longer
 // runs. The fan-out asks the same when it queues one; this is for a
 // delivery queued, or sent again by hand, since. The bot is the one the
-// delivery recorded (botID), whatever the hook names now.
+// delivery recorded (botID), whatever the hook names now; one that
+// recorded none is not sent, as for a bot that does not run.
 func (s *Service) mentionDeliveryRuns(ctx context.Context, eventType, botID string) (bool, error) {
-	if eventType != EventMessageMentioned || botID == "" {
+	if eventType != EventMessageMentioned {
 		return true, nil
+	}
+	if botID == "" {
+		return false, nil
 	}
 	return s.mentionBotActive(ctx, botID)
 }

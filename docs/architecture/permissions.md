@@ -207,10 +207,10 @@ credential decides.
   an admin: listing bans, so it can see who is banned already, and
   creating, changing and deleting [groups](messaging.md#groups).
 - **A bot never handles invites.** An invite adds people by another
-  route, so `CreateInvite`, `ListInvites`, `ListInviteUses` and
-  `RevokeInvite` refuse a bot caller whatever its credential carries,
-  and no bot credential carries `invites.create` or `invites.manage`
-  in the first place ([identity.md](identity.md#bots-and-their-credentials)).
+  route, so no bot credential carries `invites.create` or
+  `invites.manage` ([identity.md](identity.md#bots-and-their-credentials)),
+  and the request gate refuses its token `CreateInvite`, `ListInvites`,
+  `ListInviteUses` and `RevokeInvite`.
 - **A bot never changes who is in a private channel.**
   `AddChannelMembers` and `RemoveChannelMember` refuse a bot caller, so
   one with `channels.manage` can neither put itself in nor take anyone
@@ -220,8 +220,15 @@ credential decides.
   needs `preferences.manage`, which no bot credential carries. The rest of `channels.manage` is as for an admin, and
   that includes creating a private channel, whose maker is its first
   person.
-- These four refusals are in the handlers (`refuseBot`), not the table:
-  the role still holds the action, and `my_permissions` still lists it.
+- The refusals of `SetMemberRole`, `AddMember`, `UnbanMember`,
+  `AddChannelMembers` and `RemoveChannelMember` are in the handlers
+  (`refuseBot`), not the table: the role still holds the action, a bot
+  token may carry it, and `my_permissions` still lists it. `JoinSpace`
+  asks `refuseBot` too, behind its refusal of a bot's bounded token.
+  Everything else a bot never does (making a space, leaving one,
+  opening a direct message, reporting a person, its own profile and
+  avatar, invites) is refused at the request gate, because no bot
+  credential carries the action it needs (`GrantableTo`).
 - **It is fixed, not assigned.** Adding a bot to a space writes it
   (`AddBotMember`); `SetMemberRole` refuses it as a value and refuses a
   bot as its target; nothing else writes a bot's role. The database

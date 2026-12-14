@@ -254,13 +254,6 @@ func expectServedPNG(t *testing.T, res *http.Response, size int) {
 	}
 }
 
-func TestUploadAvatarRefusesBots(t *testing.T) {
-	f := setup(t)
-	ctx := authctx.WithIdentity(context.Background(), authctx.Identity{UserID: f.member, Role: authctx.RoleMember, Kind: authctx.KindBot})
-	_, err := f.svc.UploadAvatar(ctx, connect.NewRequest(&filesv1.UploadAvatarRequest{Data: pngBytes(t, 300, 200)}))
-	apierrtest.ExpectCode(t, err, connect.CodeFailedPrecondition, "a bot set its own avatar")
-}
-
 func TestUploadBotAvatar(t *testing.T) {
 	f := setup(t)
 	avatars := &fakeAvatars{current: map[string]string{}, bots: map[string]bool{f.member: true}}

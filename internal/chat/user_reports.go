@@ -83,11 +83,6 @@ func (s *Service) UseUserReportPorts(admins ServerAdmins, deactivator AccountDea
 // the caller has reported them already, and the same for an account
 // that is deactivated, about which nothing is written.
 func (s *Service) ReportUser(ctx context.Context, req *connect.Request[chatv1.ReportUserRequest]) (*connect.Response[chatv1.ReportUserResponse], error) {
-	// A bot's token may carry preferences.manage, the gate's action, but a
-	// report is a person's word.
-	if err := refuseBot(ctx, "a bot can't report anyone"); err != nil {
-		return nil, err
-	}
 	reason := req.Msg.Reason
 	if _, known := chatv1.ReportReason_name[int32(reason)]; !known || reason == chatv1.ReportReason_REPORT_REASON_UNSPECIFIED {
 		return nil, apierr.Field(connect.CodeInvalidArgument, "reason", errors.New("choose a reason for the report"))

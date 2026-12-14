@@ -197,20 +197,3 @@ func TestE2EBotTokenOfANonMemberIsRefused(t *testing.T) {
 	site.get(token, "/files/"+file).expectStatus(t, http.StatusUnauthorized)
 	site.rpc(token, "stoop.voice.v1.VoiceService/JoinVoiceChannel", map[string]any{"channelId": site.stoopVoice}).expect(t, "unauthenticated")
 }
-
-// The handlers' own refusals of a bot, reached without minting: a bot
-// token can no longer carry the account's and the server's actions, so a
-// credential that does is inserted directly (a personal token held by
-// the bot, which no path makes), and the handlers still say no.
-func TestE2EHandlersRefuseABot(t *testing.T) {
-	site := newBotSite(t)
-	wide := site.insertCredential("personal_token",
-		"{space.read,messages.read,messages.post,profile.manage,preferences.manage,instance.read,spaces.create,dms.post}")
-	site.rpc(wide, "stoop.instance.v1.InstanceService/ListUsers", map[string]any{}).expect(t, "permission_denied")
-	site.rpc(wide, "stoop.chat.v1.ChatService/CreateSpace", map[string]any{"name": "Bot's own"}).expect(t, "permission_denied", "can't create a space")
-	site.rpc(wide, "stoop.chat.v1.ChatService/OpenDirectMessage", map[string]any{"userIds": []string{site.userID(site.casey)}}).expect(t, "permission_denied", "direct messages")
-	site.reportUser(wide, site.userID(site.casey)).expect(t, "permission_denied")
-	// Where a bot is, is a server admin's to decide.
-	site.rpc(wide, "stoop.chat.v1.ChatService/JoinSpace", map[string]any{"code": site.invite(site.casey, site.stoop)}).expect(t, "permission_denied", "Server admin")
-	site.rpc(wide, "stoop.chat.v1.ChatService/LeaveSpace", map[string]any{"spaceId": site.stoop}).expect(t, "permission_denied", "Server admin")
-}

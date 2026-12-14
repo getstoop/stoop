@@ -243,17 +243,11 @@ func TestReportUserRefusals(t *testing.T) {
 		t.Errorf("a 501-character note: %v", err)
 	}
 
-	// A bot is not reported, and does not report.
+	// A bot is not reported. (Nor does it report: no bot credential
+	// carries the gate's preferences.manage.)
 	botID := newBot(t, fixture.pool, "uptime")
 	if err := fixture.report(fixture.ada, botID, spam, ""); code(err) != connect.CodeFailedPrecondition {
 		t.Errorf("reporting a bot: %v", err)
-	}
-	asBot := authctx.WithIdentity(context.Background(), authctx.Identity{
-		UserID: botID, Role: authctx.RoleMember, Kind: authctx.KindBot,
-		Credential: authctx.Credential{Kind: authctx.CredentialBotToken, Grants: []authctx.Action{authctx.PreferencesManage}},
-	})
-	if err := fixture.report(asBot, beaID, spam, ""); code(err) != connect.CodePermissionDenied {
-		t.Errorf("a bot reporting: %v", err)
 	}
 
 	// A deleted account is not found, whether or not it is deactivated

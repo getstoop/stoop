@@ -136,7 +136,7 @@ delete finds the message gone and sends nothing.
 - **`open_direct_message`** takes up to nine other people's user ids
   (the server's limit is ten people, the caller included) and returns
   the conversation. A new one shows up in everyone's list at once. A bot
-  token is refused: bots can't open direct messages.
+  token is refused: no bot credential carries `dms.post`.
 - **`edit_message`** replaces the whole text of a message, by its id
   alone. Empty or whitespace-only text is refused before any call. The
   rest is the server's (`EditMessage` in `internal/chat/messages.go`):
