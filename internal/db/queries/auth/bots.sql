@@ -95,6 +95,18 @@ LEFT JOIN credential_bounds b ON b.credential_id = c.id
 WHERE c.kind IN ('bot_token', 'incoming_hook') AND c.id = ANY(sqlc.arg(ids)::uuid[])
 GROUP BY c.id;
 
+-- GetRunningBotToken is a bot token, its grant and the space its bound
+-- still names, while its holder runs (running_accounts). Another
+-- module's due row runs it in its own transaction, under its lock.
+-- name: GetRunningBotToken :one
+SELECT c.id, c.holder_id, c.grants,
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces
+FROM credentials c
+JOIN running_accounts running ON running.id = c.holder_id
+LEFT JOIN credential_bounds b ON b.credential_id = c.id
+WHERE c.id = sqlc.arg(id) AND c.kind = 'bot_token'
+GROUP BY c.id;
+
 -- DeleteBotCredential also returns a bot token's space, read before its
 -- bound cascades away, so the bot can be put out of voice there.
 -- name: DeleteBotCredential :many

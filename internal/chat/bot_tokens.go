@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/getstoop/stoop/internal/authctx"
 )
 
@@ -19,6 +21,10 @@ type BotTokens interface {
 	// BotToken is a bot token by id, as a request with it would carry
 	// it, and the bot that holds it; found is false once it is revoked.
 	BotToken(ctx context.Context, id string) (cred authctx.Credential, holderID string, found bool, err error)
+	// RunningBotTokenIn is BotToken read in chat's transaction tx, and
+	// found only while the bot runs. A bot's row posted later is judged
+	// with it under the channel's lock.
+	RunningBotTokenIn(ctx context.Context, tx pgx.Tx, id string) (cred authctx.Credential, holderID string, found bool, err error)
 }
 
 // UseBotTokens wires the bot token port.

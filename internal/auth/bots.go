@@ -387,6 +387,24 @@ func (s *Service) BotToken(ctx context.Context, id string) (authctx.Credential, 
 	}, found.HolderID, true, nil
 }
 
+// RunningBotTokenIn is BotToken read in the caller's transaction tx, as
+// that transaction sees it, and only while the bot runs (it is not
+// deactivated and neither is its creator): found is false otherwise. A
+// bot's reminder or event start line is judged with it under the
+// channel's lock, in the transaction that posts it.
+func (s *Service) RunningBotTokenIn(ctx context.Context, tx pgx.Tx, id string) (authctx.Credential, string, bool, error) {
+	row, err := s.q.WithTx(tx).GetRunningBotToken(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return authctx.Credential{}, "", false, nil
+	}
+	if err != nil {
+		return authctx.Credential{}, "", false, fmt.Errorf("read bot token: %w", err)
+	}
+	return authctx.Credential{
+		ID: row.ID, Kind: authctx.CredentialBotToken, Grants: toActions(row.Grants), Bounded: true, Spaces: row.BoundSpaces,
+	}, row.HolderID, true, nil
+}
+
 // BotCredentials lists the given credentials, or with an empty ids every
 // bot credential of the given holders (every bot's when both are empty).
 func (s *Service) BotCredentials(ctx context.Context, holderIDs, ids []string) ([]BotCredential, error) {

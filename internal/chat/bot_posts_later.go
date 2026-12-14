@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/authctx"
@@ -91,71 +92,81 @@ func (s *Service) recordedToken(ctx context.Context, botID string, credentialID 
 // runs, the token is its own and reaches the channel, and carries
 // messages.post and, in an announcement channel, messages.post_announcements.
 // It reads through the pool, so it runs before the transaction that
-// posts; checkedPolicy is the channel's post policy it judged, "" when it
-// got no channel, for that transaction to hold the answer to.
-func (s *Service) botMayPostLater(ctx context.Context, botID string, credentialID *string, channelID string) (checkedPolicy string, refusal error) {
+// posts, which decides again under the lock (botMayPostNow).
+func (s *Service) botMayPostLater(ctx context.Context, botID string, credentialID *string, channelID string) error {
 	poster, _, err := s.scheduledPoster(ctx, botID, credentialID)
 	if err != nil {
-		return "", err
+		return err
 	}
 	channel, _, err := s.writableChannel(poster, channelID)
 	if err != nil {
-		return "", err
+		return err
 	}
-	return channel.PostPolicy, s.requirePostPolicy(poster, channel)
+	return s.requirePostPolicy(poster, channel)
 }
 
-// errBotRecheck rolls back the claim of a bot's row posted later whose
-// check no longer holds under the channel's lock, so the next run judges
-// it again.
-var errBotRecheck = errors.New("what the bot's row was checked on changed")
+// errBotRecheck rolls back the claim of a bot's row posted later that
+// the check before the lock refused and the decision under it allows:
+// the run built nothing to post, so the next run judges it again.
+var errBotRecheck = errors.New("the bot's row is allowed now and was not when checked")
 
-// botLaterCheck is what a bot's row posted later was judged on before
-// the channel was locked: the token recorded, the channel's post policy
-// ("" when the check got no channel) and whether the check allowed the
-// line.
-type botLaterCheck struct {
-	botID, channelID string
-	credentialID     *string
-	policy           string
-	allowed          bool
-}
-
-// holds asks again under the channel's lock what may have moved since
-// the check: the token the row records now (held: an edit records the
-// editor's, a revoke clears or deletes it), the channel's post policy
-// and, for a line the check allowed, the bot's place in the channel. It
-// returns errBotRecheck when any differs.
-func (checked botLaterCheck) holds(ctx context.Context, qtx *dbgen.Queries, held *string) error {
-	if !sameCredential(held, checked.credentialID) {
-		return errBotRecheck
+// botMayPostNow decides again, in the transaction that posts a bot's row
+// and under its channel's lock, everything a post by that bot needs, as
+// it all reads now: the token the row records (credentialID) still
+// exists, is the bot's and the bot runs (its creator too), the bot is in
+// the channel, the token's bound reaches it, and it carries
+// messages.post and, if the channel is an announcement channel now,
+// messages.post_announcements. A refusal is a connect error the caller
+// treats as final; any other error may pass. The Bot role holds both
+// actions, so membership is all the role asks.
+func (s *Service) botMayPostNow(ctx context.Context, tx pgx.Tx, qtx *dbgen.Queries, botID, channelID string, credentialID *string) error {
+	gone := connect.NewError(connect.CodeFailedPrecondition, errTokenGone)
+	if credentialID == nil || s.botTokens == nil {
+		return gone
 	}
-	if checked.policy == "" {
-		return nil
+	cred, holderID, found, err := s.botTokens.RunningBotTokenIn(ctx, tx, *credentialID)
+	if err != nil {
+		return err
 	}
-	channel, err := qtx.GetChannel(ctx, checked.channelID)
+	if !found || holderID != botID {
+		return gone
+	}
+	channel, err := qtx.GetChannel(ctx, channelID)
 	if err != nil {
 		return fmt.Errorf("read channel: %w", err)
 	}
-	if channel.PostPolicy != checked.policy {
-		return errBotRecheck
-	}
-	if !checked.allowed {
-		return nil
-	}
-	member, err := qtx.IsChannelMember(ctx, dbgen.IsChannelMemberParams{ChannelID: checked.channelID, UserID: checked.botID})
+	member, err := qtx.IsChannelMember(ctx, dbgen.IsChannelMemberParams{ChannelID: channelID, UserID: botID})
 	if err != nil {
 		return fmt.Errorf("check membership: %w", err)
 	}
-	if !member {
-		return errBotRecheck
+	if !member || isDM(channel) || !cred.Reaches(spaceOf(channel), channel.ID) {
+		return connect.NewError(connect.CodePermissionDenied, authctx.ErrOutOfBounds)
+	}
+	needs := []authctx.Action{authctx.MessagesPost}
+	if channel.PostPolicy == postPolicyAdmins {
+		needs = append(needs, authctx.MessagesPostAnnouncements)
+	}
+	for _, action := range needs {
+		if !cred.Covers(action) {
+			return connect.NewError(connect.CodePermissionDenied, authctx.Uncovered(action))
+		}
 	}
 	return nil
 }
 
-func sameCredential(held, read *string) bool {
-	if held == nil || read == nil {
-		return held == read
+// botDecision folds the decision under the lock (now) into the one made
+// before it (before): a refusal now is final and replaces it; allowed
+// now after a refusal before is errBotRecheck; an error that may pass is
+// returned as it is.
+func botDecision(before, now error) (refusal, err error) {
+	switch {
+	case now == nil && before != nil:
+		return before, errBotRecheck
+	case now == nil:
+		return nil, nil
+	case dropsReminder(now):
+		return now, nil
+	default:
+		return before, now
 	}
-	return *held == *read
 }

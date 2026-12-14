@@ -165,6 +165,12 @@ func (s *Service) inTx(ctx context.Context, fn func(qtx *dbgen.Queries) error) e
 	return db.InTx(ctx, s.pool, func(tx pgx.Tx) error { return fn(s.q.WithTx(tx)) })
 }
 
+// inTxWith is inTx that also hands fn the transaction, for a port that
+// reads in it.
+func (s *Service) inTxWith(ctx context.Context, fn func(tx pgx.Tx, qtx *dbgen.Queries) error) error {
+	return db.InTx(ctx, s.pool, func(tx pgx.Tx) error { return fn(tx, s.q.WithTx(tx)) })
+}
+
 // ListSpaceIDs reports the spaces a user belongs to. Exposed for the
 // realtime gateway's MembershipLister port.
 func (s *Service) ListSpaceIDs(ctx context.Context, userID string) ([]string, error) {

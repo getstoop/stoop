@@ -265,10 +265,11 @@ const (
 // channel now, and whether the person may address all of it. The
 // transaction then takes the channel row before the reminder (seq.go):
 // a channel delete holds the channel and cascades into reminders, so
-// the other order would deadlock with it. A bot's is asked again under
-// the lock (botLaterCheck), and anything moved since the checks rolls
-// the claim back for the next run. An error that may pass leaves the
-// reminder for the next run.
+// the other order would deadlock with it. A bot's is decided again in
+// that transaction, under the lock, on everything as it reads then
+// (botMayPostNow): refused then, it is dropped; allowed then after a
+// refusal before, the claim rolls back for the next run. An error that
+// may pass leaves the reminder for the next run.
 func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueRemindersRow, now time.Time) (reminderOutcome, error) {
 	var channel dbgen.Channel
 	var readers []string
@@ -310,7 +311,7 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 	outcome := reminderGone
 	var participants []string
 	var row messageRow
-	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
+	err := s.inTxWith(ctx, func(tx pgx.Tx, qtx *dbgen.Queries) error {
 		if _, err := qtx.LockChannel(ctx, due.ChannelID); errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		} else if err != nil {
@@ -323,12 +324,11 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 		if err != nil {
 			return fmt.Errorf("claim reminder: %w", err)
 		}
-		// A bot's is asked again under the lock: the policy may have
-		// changed while the run waited for it.
+		// A bot's is decided again under the lock, on everything as it
+		// reads now: the bot, its token, the policy and its place may all
+		// have changed while the run waited.
 		if due.CredentialID != nil {
-			checked := botLaterCheck{botID: due.UserID, channelID: due.ChannelID, credentialID: due.CredentialID,
-				policy: channel.PostPolicy, allowed: refusal == nil}
-			if err := checked.holds(ctx, qtx, reminder.CredentialID); err != nil {
+			if refusal, err = botDecision(refusal, s.botMayPostNow(ctx, tx, qtx, due.UserID, due.ChannelID, reminder.CredentialID)); err != nil {
 				return err
 			}
 		}

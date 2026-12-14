@@ -93,17 +93,16 @@ const (
 // space. A bot's line is asked first, outside the transaction as a
 // request's checks are, of the token the event recorded
 // (botMayPostLater); refused, the event is claimed with no line and
-// nobody is told. Under the lock the run asks again what may have moved
-// since: the token the event records, the channel's post policy and the
-// bot's place in the channel. Anything different rolls the claim back
-// and the next run judges the event afresh. An error leaves the event
-// for the next run.
+// nobody is told. Under the lock, in the transaction that posts, the
+// run decides again on everything as it reads now, with the token the
+// event records now (botMayPostNow): refused then, the event is claimed
+// with no line; allowed then after a refusal before, the claim rolls
+// back for the next run. An error leaves the event for the next run.
 func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventStartsRow, now time.Time) (eventStartOutcome, error) {
 	bot := authctx.IdentityKind(due.AuthorKind) == authctx.KindBot
 	var refusal error
-	checkedPolicy := ""
 	if bot {
-		checkedPolicy, refusal = s.botMayPostLater(ctx, due.AuthorID, due.CredentialID, due.ChannelID)
+		refusal = s.botMayPostLater(ctx, due.AuthorID, due.CredentialID, due.ChannelID)
 		if refusal != nil && !dropsReminder(refusal) {
 			return eventStartGone, refusal
 		}
@@ -112,7 +111,7 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 	var channel dbgen.Channel
 	var participants, goers []string
 	var row messageRow
-	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
+	err := s.inTxWith(ctx, func(tx pgx.Tx, qtx *dbgen.Queries) error {
 		if _, err := qtx.LockChannel(ctx, due.ChannelID); errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		} else if err != nil {
@@ -126,9 +125,7 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 			return fmt.Errorf("claim event start: %w", err)
 		}
 		if bot {
-			checked := botLaterCheck{botID: due.AuthorID, channelID: due.ChannelID, credentialID: due.CredentialID,
-				policy: checkedPolicy, allowed: refusal == nil}
-			if err := checked.holds(ctx, qtx, stored.CredentialID); err != nil {
+			if refusal, err = botDecision(refusal, s.botMayPostNow(ctx, tx, qtx, due.AuthorID, due.ChannelID, stored.CredentialID)); err != nil {
 				return err
 			}
 		}
