@@ -194,6 +194,13 @@ describe("canActOn", () => {
     expect(canActOn(warden, false, SpaceRole.OWNER)).toBe(false);
     expect(canActOn(space(SpaceRole.BOT), false, SpaceRole.MEMBER)).toBe(false);
   });
+
+  it("keeps a bot off a member who is an instance admin, and nobody else", () => {
+    const warden = space(SpaceRole.BOT, manage);
+    expect(canActOn(warden, false, SpaceRole.MEMBER, true)).toBe(false);
+    expect(canActOn(ada, false, SpaceRole.MEMBER, true)).toBe(true);
+    expect(canActOn(casey, false, SpaceRole.MEMBER, true)).toBe(true);
+  });
 });
 
 describe("roleListOrder", () => {

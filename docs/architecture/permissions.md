@@ -177,7 +177,7 @@ kept apart from what a role holds:
 | ------ | ---------- |
 | The owner, and a server admin | Anyone but the owner. |
 | An admin | Members and bots. |
-| A bot | Members only: never an admin, the owner or another bot. |
+| A bot | Members only: never an admin, the owner, another bot, or a server admin who joined as a member. |
 | A member | Nobody. |
 
 ### The Bot role
@@ -194,7 +194,9 @@ credential decides.
   member.
 - **A bot acts on members only** (`canActOn`). With `members.manage` on
   its credential it kicks and bans members, and unbans; it is refused on
-  an admin, the owner and another bot, and on someone who is not in the
+  an admin, the owner and another bot, on a member who is a server
+  admin, since they hold admin in the space (`mayActOn` asks the user
+  directory, for a bot caller alone), and on someone who is not in the
   space, since nothing shows what they were. It never changes a role
   (`SetMemberRole`) and never adds a person (`AddMember`). The rest of
   what `members.manage` gates is as for an admin: listing bans, and

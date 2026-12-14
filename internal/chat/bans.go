@@ -54,7 +54,9 @@ func (s *Service) BanMember(ctx context.Context, req *connect.Request[chatv1.Ban
 		if Role(target.Role) == RoleOwner {
 			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("the owner can't be banned"))
 		}
-		if !canActOn(a, Role(target.Role)) {
+		if ok, err := s.mayActOn(ctx, a, target); err != nil {
+			return nil, err
+		} else if !ok {
 			return nil, connect.NewError(connect.CodePermissionDenied, errCantActOn(a, Role(target.Role), "ban"))
 		}
 	} else {

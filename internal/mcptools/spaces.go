@@ -52,6 +52,8 @@ func spaceRoleName(role chatv1.SpaceRole) string {
 		return "admin"
 	case chatv1.SpaceRole_SPACE_ROLE_MEMBER:
 		return "member"
+	case chatv1.SpaceRole_SPACE_ROLE_BOT:
+		return "bot"
 	}
 	return ""
 }

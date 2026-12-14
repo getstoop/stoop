@@ -365,7 +365,9 @@ func (s *Service) actorAndTarget(ctx context.Context, spaceID, targetID string) 
 	if err != nil {
 		return a, target, apierr.NotFoundOr(err, "member")
 	}
-	if !canActOn(a, Role(target.Role)) {
+	if ok, err := s.mayActOn(ctx, a, target); err != nil {
+		return a, target, err
+	} else if !ok {
 		return a, target, connect.NewError(connect.CodePermissionDenied, errCantActOn(a, Role(target.Role), "change or remove"))
 	}
 	return a, target, nil

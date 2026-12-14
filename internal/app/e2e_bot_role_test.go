@@ -115,6 +115,22 @@ func TestE2EBotManagesMembersOnly(t *testing.T) {
 		t.Errorf("bans after the refusals = %v", bans)
 	}
 
+	// Nor a server admin who joined as a member: they hold admin here.
+	// A space admin still removes them, as before.
+	eve := site.person("eve")
+	site.rpc(casey, "stoop.instance.v1.InstanceService/SetUserRole", map[string]any{"userId": site.userID(eve), "role": "INSTANCE_ROLE_ADMIN"}).expect(t, "ok")
+	site.join(eve, site.invite(casey, stoop))
+	if roles, _ := site.memberRoles(casey, stoop); roles[site.userID(eve)] != "SPACE_ROLE_MEMBER" {
+		t.Fatalf("the server admin joined as %s, want a member", roles[site.userID(eve)])
+	}
+	site.rpc(manages, chatService+"KickMember", target(site.userID(eve))).expect(t, "permission_denied", "a bot can only")
+	site.rpc(manages, chatService+"BanMember", target(site.userID(eve))).expect(t, "permission_denied", "a bot can only")
+	site.send(eve, general, "still here").expect(t, "ok")
+	site.rpc(dee, chatService+"KickMember", target(site.userID(eve))).expect(t, "ok")
+	site.join(eve, site.invite(casey, stoop))
+	site.rpc(dee, chatService+"BanMember", target(site.userID(eve))).expect(t, "ok")
+	site.rpc(casey, chatService+"UnbanMember", target(site.userID(eve))).expect(t, "ok")
+
 	// Members: kicked, banned, listed and unbanned.
 	site.rpc(manages, chatService+"KickMember", target(site.userID(ada))).expect(t, "ok")
 	site.rpc(manages, chatService+"BanMember", target(site.userID(bea))).expect(t, "ok")

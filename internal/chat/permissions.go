@@ -332,19 +332,35 @@ func roleFromProto(r chatv1.SpaceRole) Role {
 }
 
 // canActOn reports whether an actor may change or remove a member holding
-// targetRole: never the owner; a bot only on members, never an admin or
-// another bot; the owner and instance admins on anyone else; everyone
-// else only on those who stand strictly below them, where a bot stands
-// as a member.
-func canActOn(a actor, targetRole Role) bool {
+// targetRole: never the owner; a bot only on members, never an admin,
+// another bot, or a member who is an instance admin and so holds admin
+// here (targetInstanceAdmin, read for a bot actor alone); the owner and
+// instance admins on anyone else; everyone else only on those who stand
+// strictly below them, where a bot stands as a member.
+func canActOn(acting actor, targetRole Role, targetInstanceAdmin bool) bool {
 	if targetRole == RoleOwner {
 		return false
 	}
-	if a.role == RoleBot {
-		return targetRole == RoleMember
+	if acting.role == RoleBot {
+		return targetRole == RoleMember && !targetInstanceAdmin
 	}
-	if a.role == RoleOwner || a.instanceAdmin {
+	if acting.role == RoleOwner || acting.instanceAdmin {
 		return true
 	}
-	return a.role.standing() > targetRole.standing()
+	return acting.role.standing() > targetRole.standing()
+}
+
+// mayActOn is canActOn for a member row. The directory is asked whether
+// the target is an instance admin only when the answer can matter: a bot
+// acting on a member row. A lookup that fails refuses.
+func (s *Service) mayActOn(ctx context.Context, acting actor, target dbgen.SpaceMember) (bool, error) {
+	targetInstanceAdmin := false
+	if acting.role == RoleBot && Role(target.Role) == RoleMember {
+		user, found, err := s.lookupUser(ctx, target.UserID)
+		if err != nil {
+			return false, fmt.Errorf("look up member: %w", err)
+		}
+		targetInstanceAdmin = !found || user.InstanceAdmin
+	}
+	return canActOn(acting, Role(target.Role), targetInstanceAdmin), nil
 }

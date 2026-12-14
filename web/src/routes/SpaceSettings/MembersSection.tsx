@@ -140,7 +140,7 @@ export function MembersSection({ space }: { space: Space }) {
         meta: { width: 64, actions: true },
         cell: ({ row: { original: m } }) =>
           m.userId !== myId &&
-          canActOn(space, viewerIsInstanceAdmin, m.role) && (
+          canActOn(space, viewerIsInstanceAdmin, m.role, m.instanceAdmin) && (
             <DotsMenu
               label={`Actions for @${m.username}`}
               items={actionsFor(m)}

@@ -53,7 +53,8 @@ both must pass, checked by the same gates every request goes through.
 The Bot role holds every action an admin's does and neither of the
 owner's, so for those the grant alone decides. Two limits sit outside
 the grant: with `members.manage` a bot kicks, bans and unbans members
-only, never an admin, the owner or another bot, and it never changes a
+only, never an admin, the owner, another bot or a server admin, and it
+never changes a
 role or adds a person; and a space's admins and owner kick or ban a bot
 as they would a member. A
 hook token is refused as a bearer token everywhere, and a bot token is

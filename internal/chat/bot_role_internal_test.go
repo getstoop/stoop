@@ -53,9 +53,27 @@ func TestCanActOn(t *testing.T) {
 	}
 	for _, tc := range cases {
 		for index, target := range targets {
-			if got := canActOn(tc.actor, target); got != tc.want[index] {
+			if got := canActOn(tc.actor, target, false); got != tc.want[index] {
 				t.Errorf("%s on %s: canActOn = %v, want %v", tc.name, target, got, tc.want[index])
 			}
+		}
+	}
+	// A server admin who joined as a member holds admin in the space: a
+	// bot leaves them alone, and nothing changes for anyone else.
+	for _, tc := range []struct {
+		name  string
+		actor actor
+		want  bool
+	}{
+		{"member", member, false},
+		{"bot", bot, false},
+		{"admin", admin, true},
+		{"owner", owner, true},
+		{"server admin who joined", serverAdmin, true},
+		{"server admin outside", outsideAdmin, true},
+	} {
+		if got := canActOn(tc.actor, RoleMember, true); got != tc.want {
+			t.Errorf("%s on a server admin with a member row: canActOn = %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }

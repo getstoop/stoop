@@ -127,16 +127,19 @@ export function roleLabel(role: SpaceRole): string {
 }
 
 // Mirror of the server's hierarchy rule: never the owner; a bot only on
-// members; the owner and instance admins on anyone else; others only on
-// those who stand lower, where a bot stands as a member.
+// members who are not instance admins; the owner and instance admins on
+// anyone else; others only on those who stand lower, where a bot stands
+// as a member.
 export function canActOn(
   space: Space,
   viewerIsInstanceAdmin: boolean,
   targetRole: SpaceRole,
+  targetIsInstanceAdmin = false,
 ): boolean {
   if (!canManageMembers(space)) return false;
   if (targetRole === SpaceRole.OWNER) return false;
-  if (space.myRole === SpaceRole.BOT) return targetRole === SpaceRole.MEMBER;
+  if (space.myRole === SpaceRole.BOT)
+    return targetRole === SpaceRole.MEMBER && !targetIsInstanceAdmin;
   if (space.myRole === SpaceRole.OWNER || viewerIsInstanceAdmin) return true;
   return standing[space.myRole] > standing[targetRole];
 }
