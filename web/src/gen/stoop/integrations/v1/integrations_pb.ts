@@ -76,7 +76,9 @@ export type CreateIncomingRequest = Message<"stoop.integrations.v1.CreateIncomin
   name: string;
 
   /**
-   * Empty creates a new bot named after the hook.
+   * Required: the bot the hook posts as. It must run (not deactivated,
+   * and its creator not deactivated) and already be in the channel's
+   * space. A hook never creates a bot.
    *
    * @generated from field: string bot_user_id = 3;
    */
@@ -856,8 +858,8 @@ export const IntegrationService: GenService<{
     output: typeof ListWebhooksResponseSchema;
   },
   /**
-   * CreateIncoming makes a hook and, unless bot_user_id names an existing
-   * bot, a new bot for it. The response carries the URL once.
+   * CreateIncoming makes a hook for an existing bot (bot_user_id). The
+   * response carries the URL once.
    *
    * @generated from rpc stoop.integrations.v1.IntegrationService.CreateIncoming
    */

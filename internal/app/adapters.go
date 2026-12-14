@@ -37,7 +37,7 @@ func (d userDirectory) GetUsers(ctx context.Context, ids []string) ([]chat.UserR
 		records[index] = chat.UserRecord{
 			ID: user.ID, Username: user.Username, DisplayName: user.DisplayName,
 			InstanceAdmin: user.Role == authctx.RoleAdmin, Kind: user.Kind, AvatarFileID: user.AvatarFileID,
-			Deleted: user.Deleted, Deactivated: user.Deactivated,
+			Deleted: user.Deleted, Deactivated: user.Deactivated, Stopped: user.Stopped,
 			Owner: user.IsOwner, CreatedAt: user.CreatedAt,
 		}
 	}

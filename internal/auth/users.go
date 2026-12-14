@@ -104,6 +104,9 @@ type PublicUser struct {
 	Deleted bool
 	// Deactivated: the account is turned off, by an admin or by its deletion.
 	Deactivated bool
+	// Stopped: a bot that is not deactivated whose creator is; it does
+	// not run until they are reactivated.
+	Stopped bool
 	// IsOwner: the server owner.
 	IsOwner bool
 	// CreatedAt: when the account was made.
@@ -123,6 +126,7 @@ func (s *Service) GetPublicUsers(ctx context.Context, ids []string) ([]PublicUse
 			ID: r.ID, Username: r.Username, DisplayName: r.DisplayName,
 			Role: authctx.Role(r.Role), Kind: authctx.IdentityKind(r.Kind), AvatarFileID: deref(r.AvatarFileID),
 			Deleted: r.DeletedAt != nil, Deactivated: r.DeactivatedAt != nil,
+			Stopped: isStopped(r.DeactivatedAt, r.Runs),
 			IsOwner: r.IsOwner, CreatedAt: r.CreatedAt,
 		}
 	}

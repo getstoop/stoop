@@ -37,6 +37,8 @@ type fakeBots struct {
 	failMint, failCredentials error
 	// failGet, when set, is what GetBot returns.
 	failGet error
+	// failPeople, when set, is what People returns.
+	failPeople error
 	// onGet, when set, runs at each GetBot.
 	onGet func()
 }
@@ -45,17 +47,17 @@ func newFakeBots(pool *pgxpool.Pool) *fakeBots {
 	return &fakeBots{pool: pool, tokens: map[string]authctx.Identity{}, creds: map[string]Credential{}, bots: map[string]Bot{}}
 }
 
-func (f *fakeBots) CreateBot(ctx context.Context, username, displayName string) (Bot, error) {
+func (f *fakeBots) CreateBot(ctx context.Context, username, displayName, createdBy string) (Bot, error) {
 	for _, bot := range f.bots {
 		if bot.Username == username {
 			return Bot{}, connect.NewError(connect.CodeAlreadyExists, errors.New("username is taken"))
 		}
 	}
 	id := uuid.NewString()
-	if _, err := f.pool.Exec(ctx, `INSERT INTO users (id, username, display_name, role, kind) VALUES ($1, $2, $3, 'member', 'bot')`, id, username, displayName); err != nil {
+	if _, err := f.pool.Exec(ctx, `INSERT INTO users (id, username, display_name, role, kind, created_by) VALUES ($1, $2, $3, 'member', 'bot', $4)`, id, username, displayName, createdBy); err != nil {
 		return Bot{}, err
 	}
-	bot := Bot{ID: id, Username: username, DisplayName: displayName}
+	bot := Bot{ID: id, Username: username, DisplayName: displayName, CreatedBy: createdBy}
 	f.bots[id] = bot
 	return bot, nil
 }
@@ -201,6 +203,27 @@ func (f *fakeBots) Credentials(_ context.Context, holderIDs, ids []string) ([]Cr
 		out = append(out, credential)
 	}
 	return out, nil
+}
+
+// People reads the accounts from the database, as auth would.
+func (f *fakeBots) People(ctx context.Context, ids []string) (map[string]Person, error) {
+	if f.failPeople != nil {
+		return nil, f.failPeople
+	}
+	rows, err := f.pool.Query(ctx, `SELECT id::text, username, display_name FROM users WHERE id = ANY($1::uuid[])`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]Person{}
+	for rows.Next() {
+		person := Person{Kind: authctx.KindPerson}
+		if err := rows.Scan(&person.ID, &person.Username, &person.DisplayName); err != nil {
+			return nil, err
+		}
+		out[person.ID] = person
+	}
+	return out, rows.Err()
 }
 
 func (f *fakeBots) VerifyHookToken(_ context.Context, token string) (authctx.Identity, error) {
@@ -354,10 +377,24 @@ func (f *fixture) post(t *testing.T, url, contentType, body string) (int, string
 	return rec.Code, strings.TrimSpace(string(responseBody))
 }
 
+// hookBot makes a bot in the fixture's space for a hook to post as.
+func (f *fixture) hookBot(t *testing.T) string {
+	t.Helper()
+	bot, err := f.bots.CreateBot(context.Background(), "bot_"+strings.ReplaceAll(uuid.NewString()[:13], "-", "_"), "Hook bot", authctx.UserID(f.admin))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.spaces.AddBotMember(context.Background(), f.space, bot.ID); err != nil {
+		t.Fatal(err)
+	}
+	return bot.ID
+}
+
+// create makes a hook into the fixture's channel for a bot of its own.
 func (f *fixture) create(t *testing.T, name string, notify bool) *integrationsv1.CreateIncomingResponse {
 	t.Helper()
 	res, err := f.svc.CreateIncoming(f.admin, connect.NewRequest(&integrationsv1.CreateIncomingRequest{
-		ChannelId: f.channel, Name: name, NotifyEntireChannel: notify,
+		ChannelId: f.channel, Name: name, BotUserId: f.hookBot(t), NotifyEntireChannel: notify,
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -373,9 +410,9 @@ func TestIncomingHookPosts(t *testing.T) {
 	if !strings.HasPrefix(made.Url, "https://stoop.example.com/hooks/stp_incoming_hook_") || made.Webhook.Hint == "" || !made.Webhook.Enabled {
 		t.Fatalf("created %+v url %q", made.Webhook, made.Url)
 	}
-	bot := f.bots.bots[made.Webhook.BotUserId]
-	if bot.Username != "uptime_kuma" || bot.DisplayName != "Uptime Kuma" {
-		t.Errorf("bot = %+v", bot)
+	// The hook posts as the bot it named, and made no bot of its own.
+	if len(f.bots.bots) != 1 || f.bots.bots[made.Webhook.BotUserId].ID == "" {
+		t.Errorf("bots after creating a hook = %+v, want the one it named", f.bots.bots)
 	}
 
 	status, body := f.post(t, path(made.Url), "text/plain", "disk is full")
@@ -531,7 +568,7 @@ func TestIncomingHookAuthorisationAndListing(t *testing.T) {
 	}
 
 	bots, err := f.svc.ListBots(f.admin, connect.NewRequest(&integrationsv1.ListBotsRequest{}))
-	if err != nil || len(bots.Msg.Bots) != 1 || bots.Msg.Bots[0].Username != "ups" {
+	if err != nil || len(bots.Msg.Bots) != 1 || bots.Msg.Bots[0].Id != made.Webhook.BotUserId {
 		t.Errorf("ListBots: %v %+v", err, bots)
 	}
 	_, err = f.svc.ListBots(f.member, connect.NewRequest(&integrationsv1.ListBotsRequest{}))

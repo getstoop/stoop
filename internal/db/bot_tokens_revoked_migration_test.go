@@ -54,7 +54,8 @@ func TestBotTokensRevokedMigration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := goose.UpContext(ctx, sqlDB, "migrations"); err != nil {
+	// To this migration itself: a later one asks more of a bot's row.
+	if err := goose.UpToContext(ctx, sqlDB, "migrations", version); err != nil {
 		t.Fatal(err)
 	}
 	kinds := map[string]int{}

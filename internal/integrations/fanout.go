@@ -28,9 +28,10 @@ const FanOutWebhookEventKind = "fan_out_webhook_event"
 // one transaction: a failure leaves nothing and the job's retry starts
 // over. A hook gets the event once, under the type hookEventType gives
 // it; one that would get it as message.mentioned is skipped when its bot
-// is deactivated. A hook that already has the event's delivery is skipped, so a
-// fan-out run again after it committed queues nothing twice. With
-// outgoing off nothing is written.
+// does not run (deactivated, or stopped with its creator). A hook that
+// already has the event's delivery is skipped, so a fan-out run again
+// after it committed queues nothing twice. With outgoing off nothing is
+// written.
 func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) error {
 	if s.jobs == nil {
 		return nil
@@ -53,8 +54,10 @@ func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) erro
 			if !wanted {
 				continue
 			}
+			mentionBotID := ""
 			if eventType == EventMessageMentioned {
-				active, known := activeBots[*hook.MentionUserID]
+				mentionBotID = *hook.MentionUserID
+				active, known := activeBots[mentionBotID]
 				if !known {
 					// The hook took this bot after the read above; the
 					// retry reads it.
@@ -74,7 +77,7 @@ func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) erro
 			}
 			sent := ev
 			sent.Type = eventType
-			if err := s.enqueueFor(ctx, tx, id, hook.ID, sent, spaceName, instance); err != nil {
+			if err := s.enqueueFor(ctx, tx, id, hook.ID, mentionBotID, sent, spaceName, instance); err != nil {
 				return fmt.Errorf("hook %s: %w", hook.ID, err)
 			}
 		}
@@ -83,7 +86,7 @@ func (s *Service) FanOutWebhookEvent(ctx context.Context, ev OutgoingEvent) erro
 }
 
 // mentionBotsActive is, for each bot a hook would get the event as
-// message.mentioned for, whether it is still active. It runs before the
+// message.mentioned for, whether it runs. It runs before the
 // fan-out's transaction, so the port's read never waits for a second
 // connection while the transaction holds one, and only for an event
 // with direct mentions: any other costs nothing here.
@@ -111,12 +114,13 @@ func (s *Service) mentionBotsActive(ctx context.Context, ev OutgoingEvent) (map[
 	return active, nil
 }
 
-// mentionBotActive is whether a mention trigger's bot is still active. A
-// deactivated bot keeps its memberships, so chat still records a mention
-// of it, and the trigger must not fire. Asked of auth through the port,
-// and only by the fan-out: the subscriber does not read it, so after a
-// deactivation it may queue a fan-out that delivers nothing. A failed
-// read fails the fan-out, which is retried.
+// mentionBotActive is whether a mention trigger's bot runs. A bot that
+// is deactivated, or stopped because its creator is, keeps its
+// memberships, so chat still records a mention of it, and the trigger
+// must not fire. Asked of auth through the port by the fan-out, by each
+// delivery attempt and by a redelivery; the subscriber does not read
+// it, so after a deactivation it may queue a fan-out that delivers
+// nothing. A failed read fails the fan-out, which is retried.
 func (s *Service) mentionBotActive(ctx context.Context, botID string) (bool, error) {
 	if s.bots == nil {
 		return false, errors.New("integrations are not wired")
@@ -128,7 +132,7 @@ func (s *Service) mentionBotActive(ctx context.Context, botID string) (bool, err
 	if err != nil {
 		return false, fmt.Errorf("read mention bot: %w", err)
 	}
-	return bot.DeactivatedAt == nil, nil
+	return bot.Runs(), nil
 }
 
 // eventDeliveryID is the event's delivery to the hook, derived from both
@@ -164,7 +168,7 @@ func (s *Service) envelopeNames(ctx context.Context, spaceID string) (spaceName,
 
 // enqueueFor takes the hook's next sequence number, renders the body and
 // queues the delivery id inside tx.
-func (s *Service) enqueueFor(ctx context.Context, tx pgx.Tx, id, hookID string, ev OutgoingEvent, spaceName, instance string) error {
+func (s *Service) enqueueFor(ctx context.Context, tx pgx.Tx, id, hookID, mentionBotID string, ev OutgoingEvent, spaceName, instance string) error {
 	sequence, err := s.q.WithTx(tx).NextOutgoingSequence(ctx, hookID)
 	if err != nil {
 		return fmt.Errorf("next sequence: %w", err)
@@ -176,15 +180,22 @@ func (s *Service) enqueueFor(ctx context.Context, tx pgx.Tx, id, hookID string, 
 	if err != nil {
 		return err
 	}
-	return s.queueDelivery(ctx, tx, DeliveryArgs{DeliveryID: id, HookID: hookID, Event: ev.Type, Sequence: sequence, Body: body})
+	return s.queueDelivery(ctx, tx, DeliveryArgs{
+		DeliveryID: id, HookID: hookID, Event: ev.Type, Sequence: sequence, Body: body, MentionUserID: mentionBotID,
+	})
 }
 
 // queueDelivery writes the log row, queues its job in the hook's lane and
 // puts the job's id on the row for the sweep, all inside tx.
 func (s *Service) queueDelivery(ctx context.Context, tx pgx.Tx, args DeliveryArgs) error {
 	queries := s.q.WithTx(tx)
+	var mentionBotID *string
+	if args.MentionUserID != "" {
+		mentionBotID = &args.MentionUserID
+	}
 	if err := queries.InsertDelivery(ctx, dbgen.InsertDeliveryParams{
 		ID: args.DeliveryID, WebhookID: args.HookID, EventType: args.Event, Sequence: args.Sequence, Body: args.Body, Now: s.now(),
+		MentionUserID: mentionBotID,
 	}); err != nil {
 		return fmt.Errorf("insert delivery: %w", err)
 	}

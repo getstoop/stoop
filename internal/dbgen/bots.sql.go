@@ -54,21 +54,33 @@ func (q *Queries) AddCredentialSpaceBound(ctx context.Context, arg AddCredential
 
 const createBot = `-- name: CreateBot :one
 
-INSERT INTO users (id, username, display_name, password_hash, role, kind)
-VALUES ($1, $2, $3, NULL, 'member', 'bot')
-RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending
+INSERT INTO users (id, username, display_name, password_hash, role, kind, created_by)
+SELECT $1::uuid, $2::text, $3::text, NULL, 'member', 'bot', creator.id
+FROM users creator
+WHERE creator.id = $4::uuid
+  AND creator.kind = 'person' AND creator.role = 'admin' AND creator.deactivated_at IS NULL
+RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending, created_by
 `
 
 type CreateBotParams struct {
 	ID          string
 	Username    string
 	DisplayName string
+	CreatedBy   string
 }
 
 // Bots and the credentials they hold. Owned by the auth module.
 // Only internal/auth may use these queries.
+// CreateBot inserts only while the creator is an active server admin;
+// otherwise no row. The caller holds the roster lock, so a demotion
+// cannot pass between this test and the insert.
 func (q *Queries) CreateBot(ctx context.Context, arg CreateBotParams) (User, error) {
-	row := q.db.QueryRow(ctx, createBot, arg.ID, arg.Username, arg.DisplayName)
+	row := q.db.QueryRow(ctx, createBot,
+		arg.ID,
+		arg.Username,
+		arg.DisplayName,
+		arg.CreatedBy,
+	)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -96,6 +108,7 @@ func (q *Queries) CreateBot(ctx context.Context, arg CreateBotParams) (User, err
 		&i.ShowLocalTime,
 		&i.AcceptedTermsVersion,
 		&i.FirstSessionPending,
+		&i.CreatedBy,
 	)
 	return i, err
 }
@@ -107,6 +120,7 @@ SELECT $1::uuid, u.id, $2::text, $3::bytea,
        $7::uuid, $8::text
 FROM users u
 WHERE u.id = $9::uuid AND u.kind = 'bot' AND u.deactivated_at IS NULL
+FOR SHARE OF u
 RETURNING id, holder_id, kind, token_hash, name, grants, bounded, created_by, created_at, expires_at, last_used_at, hint, user_agent, recent_until
 `
 
@@ -123,7 +137,10 @@ type CreateBotCredentialParams struct {
 }
 
 // CreateBotCredential mints a bot token or hook token; the holder must be
-// a bot, or no row is inserted.
+// a bot that is not deactivated, or no row is inserted. The share lock
+// on the bot's row orders it against a deactivation: one in flight is
+// waited for and then seen, and one that follows finds the credential
+// to revoke.
 func (q *Queries) CreateBotCredential(ctx context.Context, arg CreateBotCredentialParams) (Credential, error) {
 	row := q.db.QueryRow(ctx, createBotCredential,
 		arg.ID,
@@ -198,6 +215,37 @@ func (q *Queries) DeleteBotCredential(ctx context.Context, id string) ([]DeleteB
 	return items, nil
 }
 
+const deleteCredentialsOfHolders = `-- name: DeleteCredentialsOfHolders :many
+DELETE FROM credentials WHERE holder_id = ANY($1::uuid[])
+RETURNING id, holder_id
+`
+
+type DeleteCredentialsOfHoldersRow struct {
+	ID       string
+	HolderID string
+}
+
+// DeleteCredentialsOfHolders revokes everything the given accounts hold.
+func (q *Queries) DeleteCredentialsOfHolders(ctx context.Context, holderIds []string) ([]DeleteCredentialsOfHoldersRow, error) {
+	rows, err := q.db.Query(ctx, deleteCredentialsOfHolders, holderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeleteCredentialsOfHoldersRow
+	for rows.Next() {
+		var i DeleteCredentialsOfHoldersRow
+		if err := rows.Scan(&i.ID, &i.HolderID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteDeadBotTokens = `-- name: DeleteDeadBotTokens :many
 DELETE FROM credentials c
 WHERE c.holder_id = $1::uuid AND c.kind = 'bot_token'
@@ -239,7 +287,7 @@ func (q *Queries) DeleteDeadBotTokens(ctx context.Context, holderID string) ([]D
 }
 
 const getBotCredentials = `-- name: GetBotCredentials :many
-SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint,
+SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint, c.created_by,
        coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
@@ -258,6 +306,7 @@ type GetBotCredentialsRow struct {
 	CreatedAt     time.Time
 	LastUsedAt    *time.Time
 	Hint          string
+	CreatedBy     *string
 	BoundSpaces   []string
 	BoundChannels []string
 }
@@ -281,6 +330,7 @@ func (q *Queries) GetBotCredentials(ctx context.Context, ids []string) ([]GetBot
 			&i.CreatedAt,
 			&i.LastUsedAt,
 			&i.Hint,
+			&i.CreatedBy,
 			&i.BoundSpaces,
 			&i.BoundChannels,
 		); err != nil {
@@ -294,8 +344,34 @@ func (q *Queries) GetBotCredentials(ctx context.Context, ids []string) ([]GetBot
 	return items, nil
 }
 
+const listActiveBotIDsCreatedBy = `-- name: ListActiveBotIDsCreatedBy :many
+SELECT id FROM users WHERE created_by = $1 AND kind = 'bot' AND deactivated_at IS NULL
+`
+
+// ListActiveBotIDsCreatedBy is the person's bots that are not
+// deactivated, to put out of voice when the person is deactivated.
+func (q *Queries) ListActiveBotIDsCreatedBy(ctx context.Context, createdBy *string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listActiveBotIDsCreatedBy, createdBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBotCredentials = `-- name: ListBotCredentials :many
-SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint,
+SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.bounded, c.created_at, c.last_used_at, c.hint, c.created_by,
        coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
        coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
 FROM credentials c
@@ -316,6 +392,7 @@ type ListBotCredentialsRow struct {
 	CreatedAt     time.Time
 	LastUsedAt    *time.Time
 	Hint          string
+	CreatedBy     *string
 	BoundSpaces   []string
 	BoundChannels []string
 }
@@ -341,6 +418,7 @@ func (q *Queries) ListBotCredentials(ctx context.Context, holderIds []string) ([
 			&i.CreatedAt,
 			&i.LastUsedAt,
 			&i.Hint,
+			&i.CreatedBy,
 			&i.BoundSpaces,
 			&i.BoundChannels,
 		); err != nil {
@@ -355,7 +433,7 @@ func (q *Queries) ListBotCredentials(ctx context.Context, holderIds []string) ([
 }
 
 const listBots = `-- name: ListBots :many
-SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending FROM users WHERE kind = 'bot' ORDER BY created_at, id
+SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending, created_by FROM users WHERE kind = 'bot' ORDER BY created_at, id
 `
 
 func (q *Queries) ListBots(ctx context.Context) ([]User, error) {
@@ -393,10 +471,39 @@ func (q *Queries) ListBots(ctx context.Context) ([]User, error) {
 			&i.ShowLocalTime,
 			&i.AcceptedTermsVersion,
 			&i.FirstSessionPending,
+			&i.CreatedBy,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const retireBotsCreatedBy = `-- name: RetireBotsCreatedBy :many
+UPDATE users SET deactivated_at = now()
+WHERE created_by = $1 AND kind = 'bot' AND deactivated_at IS NULL
+RETURNING id
+`
+
+// RetireBotsCreatedBy deactivates every bot the person made that is not
+// deactivated yet: their deletion or demotion, in its transaction.
+func (q *Queries) RetireBotsCreatedBy(ctx context.Context, createdBy *string) ([]string, error) {
+	rows, err := q.db.Query(ctx, retireBotsCreatedBy, createdBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

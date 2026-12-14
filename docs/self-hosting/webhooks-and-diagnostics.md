@@ -3,8 +3,10 @@
 ## Webhooks
 
 **To post into a channel from another tool**, open the space's settings →
-Integrations, choose *New incoming webhook*, pick the channel, and paste
-the URL into the tool. Anything with a webhook URL field works as is,
+Integrations, choose *New incoming webhook*, pick the channel and the bot
+it posts as, and paste the URL into the tool. The bot has to exist and
+be in the space already: a server admin makes it and adds it to the
+space from Server admin → Integrations. Anything with a webhook URL field works as is,
 and so does curl:
 
 ```sh

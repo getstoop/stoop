@@ -113,7 +113,7 @@ rather than by what the provider happens to expose, and it stays small.
 
 | Consumer | Port | Backed by | What it buys |
 | -------- | ---- | --------- | ------------ |
-| `chat` | `UserDirectory` | auth | Author and member records for rendering messages and rosters; whether an account is an active instance admin, whom anyone may message directly; whether an account is deleted or deactivated, which reminder delivery asks before it posts in someone's name; whether an account owns the server and when it was made, for a report of the person. |
+| `chat` | `UserDirectory` | auth | Author and member records for rendering messages and rosters; whether an account is an active instance admin, whom anyone may message directly; whether an account is deleted or deactivated, or a bot stopped with its creator, which reminder delivery asks before it posts in someone's name; whether an account owns the server and when it was made, for a report of the person. |
 | `chat` | `PresenceLister` | realtime | Which of these users are connected — the whole of `@here`. |
 | `chat` | `InstancePolicy` | instance | Whether members may create spaces, and whether voice is available. |
 | `chat` | `FileDirectory` | files | Verify an attachment claim; delete a deleted message's files. |
@@ -133,7 +133,7 @@ rather than by what the provider happens to expose, and it stays small.
 | `auth` | `EmailRequirement` | instance | Whether the server requires an email address (`require_email`). |
 | `auth` | `AccountDeparture` | chat | Hand on the spaces a deleted account owns, and take it out of every space. |
 | `auth` | `SpaceMembership` | chat | Whether an account is a member of a space: a bot reads the profile only of a member of its token's space. |
-| `auth` | `VoiceEviction` | chat | Take a deactivated account out of the voice rooms of every space it is in, and a bot whose token was revoked out of that token's space's. Best-effort. |
+| `auth` | `VoiceEviction` | chat | Take a deactivated account, and the bots a deactivated, demoted or deleted person created, out of the voice rooms of every space they are in, and a bot whose token was revoked out of that token's space's. Best-effort. |
 | `instance` | `UserAdmin` | auth | List, promote, deactivate, rename, reset — the admin page's user tab. Also the active admins, for `ListInstanceAdmins`. |
 | `instance` | `TailscaleController` | `internal/tailnet` | Apply saved settings to the embedded node; report its status. |
 | `instance` | `CloudflareTunnelController` | `internal/cftunnel` | Apply saved settings to the cloudflared child process; report its status. |
@@ -156,7 +156,7 @@ rather than by what the provider happens to expose, and it stays small.
 | `files` | `JobQueue` | jobs | Queue the file sweep by hand, a `normalise_image` job per avatar or icon upload in a lane per target, and a `thumbnail_attachment` job per large image attachment; the kinds files performs. |
 | `integrations` | `Poster` | chat | Post a message with the hook's bot identity and credential already on the context. |
 | `integrations` | `SpaceAccess` | chat | A channel's space and the space's name; add a bot to a space, with the Bot role, and take it out; when a bot joined a space (`MemberSince`), the membership a bot token is bound to; which space actions the caller holds in a space, the cap on what they may give a bot token there. |
-| `integrations` | `BotIdentities` | auth | Create, rename and deactivate bots; mint, revoke and verify their credentials; revoke a bot's tokens for a space it is about to join. |
+| `integrations` | `BotIdentities` | auth | Create (recording the creator), rename and deactivate bots; whether a bot runs; mint, revoke and verify their credentials; revoke a bot's tokens for a space it is about to join; the people behind creator ids. |
 | `integrations` | `Policy` | instance | Whether each webhook direction is on, whether private targets are allowed, the public URL. |
 | `push` | `Accounts` | auth | Whether the recipient is on do not disturb; which of their sessions have not expired, when heard and before each attempt. |
 | `push` | `Sockets` | realtime | Whether a session has a live socket now, so the item is not pushed to that device too; whether the person used another of their sessions in the last 5 minutes, so it is not pushed to this one. |

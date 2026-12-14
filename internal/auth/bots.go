@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/getstoop/stoop/internal/apierr"
@@ -36,6 +37,11 @@ type Bot struct {
 	Bio           string
 	CreatedAt     time.Time
 	DeactivatedAt *time.Time
+	// CreatedBy is the server admin who made the bot.
+	CreatedBy string
+	// Stopped: not deactivated, and not running because its creator is
+	// deactivated.
+	Stopped bool
 }
 
 // BotCredential is a bot token or hook token, never its secret.
@@ -51,6 +57,8 @@ type BotCredential struct {
 	Hint       string
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
+	// CreatedBy is who minted it; "" when that account's row is gone.
+	CreatedBy string
 }
 
 // MintBotCredential describes a credential to mint. A hook is bounded to
@@ -68,7 +76,13 @@ type MintBotCredential struct {
 	CreatedBy   string
 }
 
-func (s *Service) CreateBot(ctx context.Context, username, displayName string) (Bot, error) {
+// CreateBot makes a bot whose creator is createdBy, who must be an
+// active server admin. The roster lock orders it against a demotion, so
+// no bot is made by someone who has just stopped being one.
+func (s *Service) CreateBot(ctx context.Context, username, displayName, createdBy string) (Bot, error) {
+	if _, err := uuid.Parse(createdBy); err != nil {
+		return Bot{}, errCreatorNotAdmin
+	}
 	username, err := usernameFrom(username)
 	if err != nil {
 		return Bot{}, err
@@ -78,14 +92,46 @@ func (s *Service) CreateBot(ctx context.Context, username, displayName string) (
 		return Bot{}, err
 	}
 	id := rowid.New()
-	u, err := s.q.CreateBot(ctx, dbgen.CreateBotParams{ID: id, Username: username, DisplayName: displayName})
-	if err != nil {
-		if db.HasCode(err, db.UniqueViolation) {
-			return Bot{}, apierr.Field(connect.CodeAlreadyExists, "username", errors.New("username is taken"))
+	var created dbgen.User
+	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
+		if err := qtx.LockAdminRoster(ctx); err != nil {
+			return fmt.Errorf("lock admin roster: %w", err)
 		}
+		var err error
+		created, err = qtx.CreateBot(ctx, dbgen.CreateBotParams{ID: id, Username: username, DisplayName: displayName, CreatedBy: createdBy})
+		return err
+	})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return Bot{}, errCreatorNotAdmin
+	case db.HasCode(err, db.UniqueViolation):
+		return Bot{}, apierr.Field(connect.CodeAlreadyExists, "username", errors.New("username is taken"))
+	case err != nil:
 		return Bot{}, fmt.Errorf("create bot: %w", err)
 	}
-	return toBot(u), nil
+	// Just made by an active admin: it runs.
+	return toBot(created, true), nil
+}
+
+// botsFrom turns bot rows into Bots, reading whether each runs.
+func (s *Service) botsFrom(ctx context.Context, rows []dbgen.User) ([]Bot, error) {
+	ids := make([]string, len(rows))
+	for i, u := range rows {
+		ids[i] = u.ID
+	}
+	standing, err := s.q.GetUsersByIDs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read whether bots run: %w", err)
+	}
+	runs := make(map[string]bool, len(standing))
+	for _, row := range standing {
+		runs[row.ID] = row.Runs
+	}
+	out := make([]Bot, len(rows))
+	for i, u := range rows {
+		out[i] = toBot(u, runs[u.ID])
+	}
+	return out, nil
 }
 
 func (s *Service) GetBot(ctx context.Context, id string) (Bot, error) {
@@ -101,7 +147,11 @@ func (s *Service) GetBot(ctx context.Context, id string) (Bot, error) {
 	if err != nil || u.Kind != string(authctx.KindBot) {
 		return Bot{}, connect.NewError(connect.CodeNotFound, errors.New("bot not found"))
 	}
-	return toBot(u), nil
+	bots, err := s.botsFrom(ctx, []dbgen.User{u})
+	if err != nil {
+		return Bot{}, err
+	}
+	return bots[0], nil
 }
 
 func (s *Service) ListBots(ctx context.Context) ([]Bot, error) {
@@ -109,11 +159,7 @@ func (s *Service) ListBots(ctx context.Context) ([]Bot, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list bots: %w", err)
 	}
-	out := make([]Bot, len(rows))
-	for i, u := range rows {
-		out[i] = toBot(u)
-	}
-	return out, nil
+	return s.botsFrom(ctx, rows)
 }
 
 // UpdateBot changes a bot's names and bio; a nil field is left alone.
@@ -164,6 +210,7 @@ func (s *Service) IsBot(ctx context.Context, id string) (bool, error) {
 }
 
 // DeactivateBot deactivates the account and revokes everything it holds.
+// It is permanent: SetAccountActive never reactivates a bot.
 func (s *Service) DeactivateBot(ctx context.Context, id string) error {
 	if _, err := s.GetBot(ctx, id); err != nil {
 		return err
@@ -258,7 +305,7 @@ func (s *Service) MintCredential(ctx context.Context, mint MintBotCredential) (c
 	return BotCredential{
 		ID: row.ID, HolderID: row.HolderID, Kind: mint.Kind, Name: row.Name, Grants: mint.Grants,
 		Bounded: row.Bounded, SpaceIDs: idList(mint.SpaceID), ChannelIDs: idList(mint.ChannelID),
-		Hint: row.Hint, CreatedAt: row.CreatedAt,
+		Hint: row.Hint, CreatedAt: row.CreatedAt, CreatedBy: deref(row.CreatedBy),
 	}, secret, nil
 }
 
@@ -342,7 +389,7 @@ func (s *Service) BotCredentials(ctx context.Context, holderIDs, ids []string) (
 		out[i] = BotCredential{
 			ID: r.ID, HolderID: r.HolderID, Kind: authctx.CredentialKind(r.Kind), Name: r.Name,
 			Grants: toActions(r.Grants), Bounded: r.Bounded, SpaceIDs: r.BoundSpaces, ChannelIDs: r.BoundChannels,
-			Hint: r.Hint, CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt,
+			Hint: r.Hint, CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt, CreatedBy: deref(r.CreatedBy),
 		}
 	}
 	return out, nil
@@ -404,9 +451,11 @@ func idList(id string) []string {
 	return []string{id}
 }
 
-func toBot(u dbgen.User) Bot {
+// toBot is a bot row with running_accounts' answer for it.
+func toBot(user dbgen.User, runs bool) Bot {
 	return Bot{
-		ID: u.ID, Username: u.Username, DisplayName: u.DisplayName, AvatarFileID: deref(u.AvatarFileID), Bio: u.Bio,
-		CreatedAt: u.CreatedAt, DeactivatedAt: u.DeactivatedAt,
+		ID: user.ID, Username: user.Username, DisplayName: user.DisplayName, AvatarFileID: deref(user.AvatarFileID), Bio: user.Bio,
+		CreatedAt: user.CreatedAt, DeactivatedAt: user.DeactivatedAt,
+		CreatedBy: deref(user.CreatedBy), Stopped: isStopped(user.DeactivatedAt, runs),
 	}
 }

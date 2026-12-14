@@ -124,7 +124,9 @@ type CreateIncomingRequest struct {
 	ChannelId string                 `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
 	// 1-50 characters after trimming.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// Empty creates a new bot named after the hook.
+	// Required: the bot the hook posts as. It must run (not deactivated,
+	// and its creator not deactivated) and already be in the channel's
+	// space. A hook never creates a bot.
 	BotUserId string `protobuf:"bytes,3,opt,name=bot_user_id,json=botUserId,proto3" json:"bot_user_id,omitempty"`
 	// Grants messages.notify_entire_channel to the hook's credential.
 	NotifyEntireChannel bool `protobuf:"varint,4,opt,name=notify_entire_channel,json=notifyEntireChannel,proto3" json:"notify_entire_channel,omitempty"`

@@ -37,8 +37,8 @@ func (p hookPoster) Post(ctx context.Context, req integrations.PostRequest) (str
 // botIdentities adapts auth's bot accounts onto the port.
 type botIdentities struct{ auth *auth.Service }
 
-func (b botIdentities) CreateBot(ctx context.Context, username, displayName string) (integrations.Bot, error) {
-	bot, err := b.auth.CreateBot(ctx, username, displayName)
+func (b botIdentities) CreateBot(ctx context.Context, username, displayName, createdBy string) (integrations.Bot, error) {
+	bot, err := b.auth.CreateBot(ctx, username, displayName, createdBy)
 	return toIntegrationsBot(bot), err
 }
 
@@ -100,6 +100,21 @@ func (b botIdentities) Credentials(ctx context.Context, holderIDs, ids []string)
 	return out, nil
 }
 
+func (b botIdentities) People(ctx context.Context, ids []string) (map[string]integrations.Person, error) {
+	users, err := b.auth.GetPublicUsers(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]integrations.Person, len(users))
+	for _, user := range users {
+		out[user.ID] = integrations.Person{
+			ID: user.ID, Username: user.Username, DisplayName: user.DisplayName,
+			AvatarFileID: user.AvatarFileID, Kind: user.Kind, Deleted: user.Deleted,
+		}
+	}
+	return out, nil
+}
+
 func (b botIdentities) VerifyHookToken(ctx context.Context, token string) (authctx.Identity, error) {
 	if token == "" {
 		return authctx.Identity{}, errors.New("missing token")
@@ -110,7 +125,7 @@ func (b botIdentities) VerifyHookToken(ctx context.Context, token string) (authc
 func toIntegrationsBot(b auth.Bot) integrations.Bot {
 	return integrations.Bot{
 		ID: b.ID, Username: b.Username, DisplayName: b.DisplayName, AvatarFileID: b.AvatarFileID, Bio: b.Bio,
-		CreatedAt: b.CreatedAt, DeactivatedAt: b.DeactivatedAt,
+		CreatedAt: b.CreatedAt, DeactivatedAt: b.DeactivatedAt, CreatedBy: b.CreatedBy, Stopped: b.Stopped,
 	}
 }
 
@@ -118,5 +133,6 @@ func toIntegrationsCredential(c auth.BotCredential) integrations.Credential {
 	return integrations.Credential{
 		ID: c.ID, HolderID: c.HolderID, Kind: c.Kind, Name: c.Name, Grants: c.Grants, Bounded: c.Bounded,
 		SpaceIDs: c.SpaceIDs, ChannelIDs: c.ChannelIDs, Hint: c.Hint, CreatedAt: c.CreatedAt, LastUsedAt: c.LastUsedAt,
+		CreatedBy: c.CreatedBy,
 	}
 }

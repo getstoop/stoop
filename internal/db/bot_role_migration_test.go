@@ -118,7 +118,9 @@ func TestBotRoleMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := goose.UpContext(ctx, sqlDB, "migrations"); err != nil {
+	// To 00091 itself: later migrations raise the floor again and ask more
+	// of a bot's row.
+	if err := goose.UpToContext(ctx, sqlDB, "migrations", 91); err != nil {
 		t.Fatal(err)
 	}
 	for space, want := range map[string][2]string{
@@ -244,7 +246,7 @@ func TestBotRoleMigrationWithoutAServerOwner(t *testing.T) {
 			{name: "mia", role: "member", kind: "person"},
 			{name: "uptime", role: "member", kind: "bot"},
 		}, map[string][]string{"porch": {"mia:owner", "uptime:admin"}})
-		if err := goose.UpContext(ctx, sqlDB, "migrations"); err != nil {
+		if err := goose.UpToContext(ctx, sqlDB, "migrations", 91); err != nil {
 			t.Fatalf("a server with no admin and no bot-owned space: %v", err)
 		}
 		if members, owner := spaceRoles(t, pool, "porch"); members != "mia:owner uptime:bot" || owner != "mia" {

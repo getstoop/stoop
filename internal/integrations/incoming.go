@@ -53,21 +53,21 @@ func (s *Service) CreateIncoming(ctx context.Context, req *connect.Request[integ
 			fmt.Errorf("a space holds at most %d incoming webhooks", maxHooksPerSpace))
 	}
 
-	// A hook never widens where a bot works: an existing bot must already
-	// be in the space; a new bot is made a member of it, and nothing else.
-	var bot Bot
-	newBot := req.Msg.BotUserId == ""
-	if !newBot {
-		bot, err = s.activeBot(ctx, req.Msg.BotUserId,
-			apierr.Field(connect.CodeFailedPrecondition, "bot_user_id", errors.New("that bot is deactivated")))
-		if err != nil {
-			return nil, err
-		}
-		if err := s.requireBotMember(ctx, bot.ID, spaceID, apierr.Field(connect.CodeFailedPrecondition, "bot_user_id",
-			errors.New("that bot isn't in this space; add it from Server admin → Integrations first"))); err != nil {
-			return nil, err
-		}
-	} else if bot, err = s.newBotNamed(ctx, name); err != nil {
+	// A hook never makes a bot and never widens where one works: it names
+	// a bot that runs and is already in the space.
+	if req.Msg.BotUserId == "" {
+		return nil, apierr.Field(connect.CodeInvalidArgument, "bot_user_id", errors.New("choose the bot this webhook posts as"))
+	}
+	bot, err := s.activeBot(ctx, req.Msg.BotUserId,
+		apierr.Field(connect.CodeFailedPrecondition, "bot_user_id", errors.New("that bot is deactivated")))
+	if err != nil {
+		return nil, apierr.WithField(err, "bot_user_id")
+	}
+	if bot.Stopped {
+		return nil, apierr.Field(connect.CodeFailedPrecondition, "bot_user_id", errors.New("that bot's owner is deactivated"))
+	}
+	if err := s.requireBotMember(ctx, bot.ID, spaceID, apierr.Field(connect.CodeFailedPrecondition, "bot_user_id",
+		errors.New("that bot isn't in this space; add it from Server admin → Integrations first"))); err != nil {
 		return nil, err
 	}
 
@@ -79,14 +79,9 @@ func (s *Service) CreateIncoming(ctx context.Context, req *connect.Request[integ
 			if joinedChannel {
 				s.undoBotInChannel(undo, req.Msg.ChannelId, bot.ID)
 			}
-			s.undoCreateIncoming(undo, bot.ID, credID, newBot)
+			s.undoCreateIncoming(undo, credID)
 		}
 	}()
-	if newBot {
-		if err := s.spaces.AddBotMember(ctx, spaceID, bot.ID); err != nil {
-			return nil, err
-		}
-	}
 	// A hook into a private channel puts its bot in that channel.
 	if joinedChannel, err = s.spaces.AddBotToChannel(ctx, req.Msg.ChannelId, bot.ID); err != nil {
 		return nil, err
@@ -117,8 +112,13 @@ func (s *Service) CreateIncoming(ctx context.Context, req *connect.Request[integ
 	if _, err := s.spaces.AddBotToChannel(ctx, req.Msg.ChannelId, bot.ID); err != nil {
 		s.log.Error("hook create: keep the bot in its channel", "bot", bot.ID, "err", err)
 	}
+	// The hook exists: a failed read of its creator's name leaves it out.
+	people, err := s.creatorsOf(ctx, row.CreatedBy)
+	if err != nil {
+		s.log.Error("hook create: read its creator", "hook", row.ID, "err", err)
+	}
 	return connect.NewResponse(&integrationsv1.CreateIncomingResponse{
-		Webhook: toProtoIncoming(row, &cred), Url: url,
+		Webhook: toProtoIncoming(row, &cred, people), Url: url,
 	}), nil
 }
 
@@ -197,20 +197,14 @@ func (s *Service) undoBotInChannel(ctx context.Context, channelID, botID string)
 	}
 }
 
-// undoCreateIncoming takes back what a failed CreateIncoming did: the
-// credential, and a bot it made, which it deactivates because this call
-// made it, not because it holds nothing. It logs what it can't.
-func (s *Service) undoCreateIncoming(ctx context.Context, botID, credID string, newBot bool) {
-	if credID != "" {
-		if err := s.bots.RevokeCredential(ctx, credID); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
-			s.log.Error("undo hook create: revoke credential", "credential", credID, "err", err)
-		}
-	}
-	if !newBot {
+// undoCreateIncoming takes back the credential a failed CreateIncoming
+// minted. It logs what it can't.
+func (s *Service) undoCreateIncoming(ctx context.Context, credID string) {
+	if credID == "" {
 		return
 	}
-	if err := s.bots.DeactivateBot(ctx, botID); err != nil {
-		s.log.Error("undo hook create: deactivate the bot it made", "bot", botID, "err", err)
+	if err := s.bots.RevokeCredential(ctx, credID); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
+		s.log.Error("undo hook create: revoke credential", "credential", credID, "err", err)
 	}
 }
 
@@ -289,47 +283,6 @@ func (s *Service) disableHooksOfBotInSpace(ctx context.Context, spaceID, botID s
 		}
 	}
 	return nil
-}
-
-// newBotNamed creates a bot for a hook, deriving a free username.
-func (s *Service) newBotNamed(ctx context.Context, name string) (Bot, error) {
-	base := botUsername(name)
-	for i := 0; i < 20; i++ {
-		username := base
-		if i > 0 {
-			username = fmt.Sprintf("%s_%d", base[:min(len(base), 29)], i+1)
-		}
-		bot, err := s.bots.CreateBot(ctx, username, name)
-		if connect.CodeOf(err) == connect.CodeAlreadyExists {
-			continue
-		}
-		return bot, err
-	}
-	return Bot{}, apierr.Field(connect.CodeAlreadyExists, "name", errors.New("pick a different name; every username like it is taken"))
-}
-
-// botUsername derives a handle from a hook's name.
-func botUsername(name string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(name) {
-		switch {
-		case (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_':
-			b.WriteRune(r)
-		case r == ' ' || r == '-' || r == '.':
-			b.WriteRune('_')
-		}
-	}
-	out := strings.Trim(b.String(), "_")
-	for strings.Contains(out, "__") {
-		out = strings.ReplaceAll(out, "__", "_")
-	}
-	if len(out) > 32 {
-		out = out[:32]
-	}
-	if len(out) < 3 {
-		out = strings.Trim(out+"_bot", "_")
-	}
-	return out
 }
 
 func hookGrants(notifyEntireChannel bool) []authctx.Action {

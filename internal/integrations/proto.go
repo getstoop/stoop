@@ -14,13 +14,13 @@ import (
 
 // Wire shapes. Nothing here ever carries a token or a secret.
 
-func toProtoIncoming(h dbgen.IncomingWebhook, cred *Credential) *integrationsv1.IncomingWebhook {
+func toProtoIncoming(hook dbgen.IncomingWebhook, cred *Credential, people creators) *integrationsv1.IncomingWebhook {
 	out := &integrationsv1.IncomingWebhook{
-		Id: h.ID, SpaceId: h.SpaceID, ChannelId: h.ChannelID, BotUserId: h.BotUserID, Name: h.Name,
-		Enabled: h.DisabledAt == nil && h.CredentialID != nil, DisabledReason: h.DisabledReason,
-		CreatedAt: timestamppb.New(h.CreatedAt),
+		Id: hook.ID, SpaceId: hook.SpaceID, ChannelId: hook.ChannelID, BotUserId: hook.BotUserID, Name: hook.Name,
+		Enabled: hook.DisabledAt == nil && hook.CredentialID != nil, DisabledReason: hook.DisabledReason,
+		CreatedAt: timestamppb.New(hook.CreatedAt), Creator: people.proto(hook.CreatedBy),
 	}
-	if h.CredentialID == nil && h.DisabledReason == "" {
+	if hook.CredentialID == nil && hook.DisabledReason == "" {
 		out.DisabledReason = "its token was revoked"
 	}
 	if cred != nil {
@@ -43,13 +43,19 @@ func (s *Service) protoIncoming(ctx context.Context, id string) (*integrationsv1
 	return list[0], nil
 }
 
-// protoIncomingList joins each hook with its credential's grant and hint.
+// protoIncomingList joins each hook with its credential's grant and hint
+// and with its creator.
 func (s *Service) protoIncomingList(ctx context.Context, hooks []dbgen.IncomingWebhook) ([]*integrationsv1.IncomingWebhook, error) {
-	var ids []string
+	var ids, creatorIDs []string
 	for _, h := range hooks {
 		if h.CredentialID != nil {
 			ids = append(ids, *h.CredentialID)
 		}
+		creatorIDs = append(creatorIDs, h.CreatedBy)
+	}
+	people, err := s.creatorsOf(ctx, creatorIDs...)
+	if err != nil {
+		return nil, err
 	}
 	byID := map[string]*Credential{}
 	if len(ids) > 0 {
@@ -71,7 +77,7 @@ func (s *Service) protoIncomingList(ctx context.Context, hooks []dbgen.IncomingW
 		if h.CredentialID != nil {
 			cred = byID[*h.CredentialID]
 		}
-		out[i] = toProtoIncoming(h, cred)
+		out[i] = toProtoIncoming(h, cred, people)
 		if !out[i].Enabled {
 			continue
 		}
@@ -92,19 +98,28 @@ func (s *Service) protoIncomingList(ctx context.Context, hooks []dbgen.IncomingW
 	return out, nil
 }
 
-func toProtoOutgoing(h dbgen.OutgoingWebhook) *integrationsv1.OutgoingWebhook {
+func toProtoOutgoing(hook dbgen.OutgoingWebhook, people creators) *integrationsv1.OutgoingWebhook {
 	out := &integrationsv1.OutgoingWebhook{
-		Id: h.ID, SpaceId: h.SpaceID, Name: h.Name, Url: h.Url, EventTypes: h.EventTypes,
-		Enabled: h.DisabledAt == nil, DisabledReason: h.DisabledReason,
-		CreatedAt: timestamppb.New(h.CreatedAt), Sequence: h.Sequence,
+		Id: hook.ID, SpaceId: hook.SpaceID, Name: hook.Name, Url: hook.Url, EventTypes: hook.EventTypes,
+		Enabled: hook.DisabledAt == nil, DisabledReason: hook.DisabledReason,
+		CreatedAt: timestamppb.New(hook.CreatedAt), Sequence: hook.Sequence, Creator: people.proto(hook.CreatedBy),
 	}
-	if h.ChannelID != nil {
-		out.ChannelId = *h.ChannelID
+	if hook.ChannelID != nil {
+		out.ChannelId = *hook.ChannelID
 	}
-	if h.MentionUserID != nil {
-		out.MentionUserId = *h.MentionUserID
+	if hook.MentionUserID != nil {
+		out.MentionUserId = *hook.MentionUserID
 	}
 	return out
+}
+
+// protoOutgoing is one outgoing hook with its creator.
+func (s *Service) protoOutgoing(ctx context.Context, hook dbgen.OutgoingWebhook) (*integrationsv1.OutgoingWebhook, error) {
+	people, err := s.creatorsOf(ctx, hook.CreatedBy)
+	if err != nil {
+		return nil, err
+	}
+	return toProtoOutgoing(hook, people), nil
 }
 
 func toProtoDelivery(row dbgen.WebhookDelivery) *integrationsv1.Delivery {
@@ -115,37 +130,39 @@ func toProtoDelivery(row dbgen.WebhookDelivery) *integrationsv1.Delivery {
 	}
 }
 
-func toProtoBot(b Bot, creds []Credential, spaceIDs []string) *integrationsv1.Bot {
+func toProtoBot(bot Bot, creds []Credential, spaceIDs []string, people creators) *integrationsv1.Bot {
 	out := &integrationsv1.Bot{
-		Id: b.ID, Username: b.Username, DisplayName: b.DisplayName, AvatarFileId: b.AvatarFileID, Bio: b.Bio,
-		CreatedAt: timestamppb.New(b.CreatedAt), SpaceIds: spaceIDs,
+		Id: bot.ID, Username: bot.Username, DisplayName: bot.DisplayName, AvatarFileId: bot.AvatarFileID, Bio: bot.Bio,
+		CreatedAt: timestamppb.New(bot.CreatedAt), SpaceIds: spaceIDs,
+		Creator: people.proto(bot.CreatedBy), Stopped: bot.Stopped,
 	}
-	out.DeactivatedAt = pbtime.OrNil(b.DeactivatedAt)
+	out.DeactivatedAt = pbtime.OrNil(bot.DeactivatedAt)
 	for _, c := range creds {
-		if c.HolderID == b.ID && c.Kind == "bot_token" {
-			out.Tokens = append(out.Tokens, toProtoBotToken(c))
+		if c.HolderID == bot.ID && c.Kind == "bot_token" {
+			out.Tokens = append(out.Tokens, toProtoBotToken(c, people))
 		}
 	}
 	return out
 }
 
-func toProtoBotToken(c Credential) *integrationsv1.BotToken {
+func toProtoBotToken(cred Credential, people creators) *integrationsv1.BotToken {
 	out := &integrationsv1.BotToken{
-		Id: c.ID, BotUserId: c.HolderID, Name: c.Name, Permissions: accesswire.ToProto(c.Grants),
-		CreatedAt: timestamppb.New(c.CreatedAt), Hint: c.Hint,
+		Id: cred.ID, BotUserId: cred.HolderID, Name: cred.Name, Permissions: accesswire.ToProto(cred.Grants),
+		CreatedAt: timestamppb.New(cred.CreatedAt), Hint: cred.Hint, Creator: people.proto(cred.CreatedBy),
 	}
-	out.LastUsedAt = pbtime.OrNil(c.LastUsedAt)
-	if len(c.SpaceIDs) > 0 {
-		out.SpaceId = c.SpaceIDs[0]
+	out.LastUsedAt = pbtime.OrNil(cred.LastUsedAt)
+	if len(cred.SpaceIDs) > 0 {
+		out.SpaceId = cred.SpaceIDs[0]
 	}
 	return out
 }
 
-// protoBot is a bot with its tokens and the spaces it is in.
-func (s *Service) protoBot(ctx context.Context, b Bot, creds []Credential) (*integrationsv1.Bot, error) {
-	spaceIDs, err := s.spaces.ListSpaceIDs(ctx, b.ID)
+// protoBot is a bot with its tokens and the spaces it is in; people
+// holds its creator and its tokens'.
+func (s *Service) protoBot(ctx context.Context, bot Bot, creds []Credential, people creators) (*integrationsv1.Bot, error) {
+	spaceIDs, err := s.spaces.ListSpaceIDs(ctx, bot.ID)
 	if err != nil {
 		return nil, fmt.Errorf("list bot spaces: %w", err)
 	}
-	return toProtoBot(b, creds, spaceIDs), nil
+	return toProtoBot(bot, creds, spaceIDs, people), nil
 }

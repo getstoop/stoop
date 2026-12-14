@@ -389,6 +389,10 @@ type Reminder struct {
 	MayNotifyEntireChannel bool
 }
 
+type RunningAccount struct {
+	ID string
+}
+
 type ScheduledEvent struct {
 	MessageID      string
 	ChannelID      string
@@ -497,6 +501,7 @@ type User struct {
 	ShowLocalTime        bool
 	AcceptedTermsVersion int32
 	FirstSessionPending  bool
+	CreatedBy            *string
 }
 
 type UserBlock struct {
@@ -531,15 +536,16 @@ type UserReportFiling struct {
 }
 
 type WebhookDelivery struct {
-	ID         string
-	WebhookID  string
-	EventType  string
-	Sequence   int64
-	Body       []byte
-	Attempts   int32
-	FinishedAt *time.Time
-	StatusCode *int32
-	Error      string
-	CreatedAt  time.Time
-	JobID      *string
+	ID            string
+	WebhookID     string
+	EventType     string
+	Sequence      int64
+	Body          []byte
+	Attempts      int32
+	FinishedAt    *time.Time
+	StatusCode    *int32
+	Error         string
+	CreatedAt     time.Time
+	JobID         *string
+	MentionUserID *string
 }

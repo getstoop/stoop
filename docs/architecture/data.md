@@ -38,6 +38,7 @@ an author ([identity.md](identity.md#deleting-your-account)).
 | `deactivated_at` | Set on deactivation; can't log in, every credential revoked. |
 | `deleted_at` | Set when a person deletes their own account; a deleted account is a deactivated one that never comes back. |
 | `is_owner` | The one server owner. See [identity.md](identity.md#the-server-owner). |
+| `created_by` | → `users(id) ON DELETE RESTRICT`. The server admin who created a bot; required of a bot (`users_bot_has_creator`), null for a person. The view `running_accounts` lists the accounts that may act: not deactivated and, for a bot, neither is its creator. See [identity.md](identity.md#a-bots-creator). |
 | `dnd`, `dnd_until` | Do not disturb, and its optional end. See [realtime.md](realtime.md#presence-and-do-not-disturb). |
 | `avatar_file_id` | → `files(id) ON DELETE SET NULL`. A pointer, not a copy. |
 | `username_pending` | The handle was derived from a provider claim and hasn't been confirmed; the client nudges about it. |
@@ -495,7 +496,9 @@ the `Stoop-Sequence` counter.
 
 **`webhook_deliveries`** — the delivery log: one row per delivery,
 written pending by the `fan_out_webhook_event` job and rewritten by the `deliver_webhook`
-job after each attempt; `body` is cleared on success. The queue is the
+job after each attempt; `body` is cleared on success. `mention_user_id`
+(00094) is the bot whose mention made a `message.mentioned` delivery,
+null for any other. The queue is the
 `jobs` table. One index, `(webhook_id, created_at DESC)`, for the
 settings page. See
 [integrations.md](integrations.md#deliveries-as-jobs).
@@ -645,11 +648,13 @@ query. Expand-only releases never touch the floor, so rolling back across
 several of them still works. The fix for a refused start is the newer
 binary, or the backup taken before it ran.
 
-Two migrations raise the floor to themselves without dropping anything.
+Three migrations raise the floor to themselves without dropping anything.
 00063 adds private channels: an older binary would start against it and
 treat every private channel as public, so it has to be refused. 00091
 adds the `bot` space role: an older binary ranks a role it does not know
-below member and inserts memberships with no `user_kind`. Until the
+below member and inserts memberships with no `user_kind`. 00093
+requires a creator of every bot: an older binary's bot insert names
+none and would fail. Until the
 release that ships such a migration is tagged, the floor names a
 migration no release has.
 

@@ -28,6 +28,10 @@ not fail the deactivation). Deleting the row would either orphan authorship or
 destroy other people's conversations; neither is a defensible answer to
 "someone left".
 
+A deactivated person can be reactivated; a deactivated bot never is
+([A bot's creator](#a-bots-creator)). While a person is deactivated the
+bots they created are stopped, and leave voice with them.
+
 An admin deactivates an account from the Accounts page
 (`InstanceService.SetUserActive`) or by closing a
 [report of the person](messaging.md#person-reports) with deactivate
@@ -82,7 +86,9 @@ author, shown with the name and a mark that the account is deleted
 held so nobody can be impersonated by registering it; the display name
 becomes the username and the avatar, bio, pronouns, do-not-disturb state,
 reported time zone and password go, as do every session, token and provider link. The
-account is deactivated for good: an admin cannot bring it back.
+account is deactivated for good: an admin cannot bring it back. The bots
+the person created are deactivated for good in the same transaction
+([A bot's creator](#a-bots-creator)).
 
 Before any of that, the spaces they own are handed on through auth's
 `AccountDeparture` port, which chat implements: to the space's longest-serving admin, or with none,
@@ -605,7 +611,9 @@ admin mints for it ([integrations.md](integrations.md#bots)):
 
 Both are stored as SHA-256 with a four-character hint, shown once, and
 verified by the same code as a session. Deactivating the bot revokes
-everything, and only `DeactivateBot` deactivates it: a bot left with no
+everything and is permanent. Besides `DeactivateBot`, only its creator
+being deleted or demoted deactivates a bot
+([A bot's creator](#a-bots-creator)): a bot left with no
 credential stays active and idle until it is given another. A bot is
 never an instance admin: `users_bot_never_admin` refuses the row, and the
 promote paths refuse before it. Break-glass sign-in and the last-admin
@@ -622,6 +630,98 @@ takes the unknown-handle path, so the answer and its timing match one),
 `ResetUserPassword`, `SetUsernameFrozen`, and `UpdateProfile` or
 `UploadAvatar` under a bot token. A bot's name, face and bio are an
 instance admin's to set, from Integrations.
+
+### A bot's creator
+
+Every bot records the server admin who created it, in
+`users.created_by`, which the schema requires of a bot
+(`users_bot_has_creator`). `auth.CreateBot` takes the creator from its
+caller (`IntegrationService.CreateBot` passes the caller; nothing else
+makes a bot, and an incoming webhook requires one that exists). The
+insert finds no row unless the creator is
+an active server admin, and runs under the admin roster lock, so a bot
+cannot be made by someone a demotion has just passed. A creator is never
+lost: deleting an account keeps its row, and the foreign key refuses to
+delete a row a bot names.
+
+A bot runs only while its creator is an active server admin:
+
+| What happens to the creator | What happens to their bots |
+| --- | --- |
+| Deletes their account | Deactivated, for good |
+| Loses the server admin role | Deactivated, for good. Making the person an admin again brings nothing back. |
+| Deactivated by an admin | Stopped: nothing is revoked, and the bots resume when the creator is reactivated |
+
+**Deactivated for good.** `DeleteAccount` and a demotion
+(`SetAccountRole`, behind `InstanceService.SetUserRole` and
+`stoop admin demote`) deactivate every bot the person created and delete
+those bots' credentials (`retireBotsOf`) inside the transaction that
+changes the person, under the roster lock, so there is no moment where
+the person is gone and a bot of theirs still works, and a failure of
+either write undoes both. After the commit the revoked credentials are
+announced and the bots are put out of voice (best-effort, as for a
+person). A demotion revokes nothing of the person's own. A deletion
+still revokes the person's own credentials after the transaction, as
+before: from the commit on their account is deactivated, which
+verification refuses whatever rows remain. The command line has no
+bus and no voice port, so a demotion there announces nothing and leaves
+a bot that is in a call to the call's own end; its credentials are gone
+all the same.
+
+**Deactivating a bot is permanent**, whoever does it: an admin from
+Integrations (`DeactivateBot`), or the two rows above.
+`SetAccountActive` refuses to reactivate a deactivated bot
+("a deactivated bot can't be reactivated"), whatever its creator's
+standing; people are reactivated as before, and reactivating a bot that
+is not deactivated (active, or stopped) succeeds and writes nothing, so
+it cannot undo a deactivation that lands while it runs: the write that
+reactivates (`ReactivatePerson`) matches people only. A bot that must come back
+is created again: the old handle stays taken and its messages stay
+under it. The reversible way to pause a bot is to turn its webhooks off
+or revoke its tokens.
+
+**Stopped.** Deactivating the creator writes nothing to their bots. An
+account *runs* when it is not deactivated (deletion deactivates too)
+and, for a bot, neither is its creator: the view `running_accounts` is
+the one definition, and everything a bot acts through reads it.
+
+- **Credentials.** `GetCredentialByTokenHash`, the lookup behind every
+  bearer token and every hook URL, joins the view, so a stopped bot's
+  tokens and incoming webhooks are refused exactly as a deactivated
+  account's are. Every place a credential is verified (the Connect
+  interceptor, the file handlers, `/metrics`, the hook path, the
+  WebSocket upgrade, which refuses a bot token anyway) goes through
+  this one lookup, so none needs a check of its own.
+- **Other modules** read it through `GetUsersByIDs`, which returns
+  whether each account runs; auth reports a bot that is not deactivated
+  and does not run as *stopped* (`Bot.Stopped`, `PublicUser.Stopped`).
+  The outgoing fan-out skips a mention trigger whose bot does not run,
+  a delivery already queued for one is ended unsent, and it cannot be
+  redelivered ([integrations.md](integrations.md#outgoing)), and reminder delivery
+  drops a reminder whose bot is stopped
+  ([messaging.md](messaging.md#reminders)): neither path carries a
+  credential.
+- **Voice.** Deactivating a person puts the bots they created out of
+  voice with them (`evictWithBots`). Reactivating puts nobody back.
+
+Reactivating the creator resumes their stopped bots, with every
+credential they held. Nothing resumes a deactivated bot.
+
+Handing the server on (`TransferOwnership`) leaves the previous owner an
+admin, so their bots are unaffected.
+
+`IntegrationService` returns the creator of a bot (`Bot.creator`), of a
+token (`BotToken.creator`, who minted it) and of each webhook
+(`IncomingWebhook.creator`, `OutgoingWebhook.creator`) as a
+`chat.v1.MessageAuthor`, and `Bot.stopped` beside `Bot.deactivated_at`
+tells active, stopped and deactivated apart.
+
+Migration 00093 gave every existing bot, deactivated ones included, a
+creator: the server's owner; with no owner, the longest-standing active
+admin; with no active admin, the longest-standing admin of any state,
+and those bots were deactivated and their credentials revoked. A server
+with bots and no admin at all is refused the upgrade until
+`stoop admin promote` names one with the previous version.
 
 ## Enforcement
 

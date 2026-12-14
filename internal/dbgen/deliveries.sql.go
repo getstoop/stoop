@@ -32,7 +32,7 @@ func (q *Queries) FinishLostDelivery(ctx context.Context, arg FinishLostDelivery
 }
 
 const getDelivery = `-- name: GetDelivery :one
-SELECT id, webhook_id, event_type, sequence, body, attempts, finished_at, status_code, error, created_at, job_id FROM webhook_deliveries WHERE id = $1
+SELECT id, webhook_id, event_type, sequence, body, attempts, finished_at, status_code, error, created_at, job_id, mention_user_id FROM webhook_deliveries WHERE id = $1
 `
 
 func (q *Queries) GetDelivery(ctx context.Context, id string) (WebhookDelivery, error) {
@@ -50,23 +50,25 @@ func (q *Queries) GetDelivery(ctx context.Context, id string) (WebhookDelivery, 
 		&i.Error,
 		&i.CreatedAt,
 		&i.JobID,
+		&i.MentionUserID,
 	)
 	return i, err
 }
 
 const insertDelivery = `-- name: InsertDelivery :exec
 
-INSERT INTO webhook_deliveries (id, webhook_id, event_type, sequence, body, created_at)
-VALUES ($1, $2, $3, $4, $5, $6::timestamptz)
+INSERT INTO webhook_deliveries (id, webhook_id, event_type, sequence, body, created_at, mention_user_id)
+VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7::uuid)
 `
 
 type InsertDeliveryParams struct {
-	ID        string
-	WebhookID string
-	EventType string
-	Sequence  int64
-	Body      []byte
-	Now       time.Time
+	ID            string
+	WebhookID     string
+	EventType     string
+	Sequence      int64
+	Body          []byte
+	Now           time.Time
+	MentionUserID *string
 }
 
 // The delivery log: one row per outgoing delivery, inserted before its job
@@ -81,12 +83,13 @@ func (q *Queries) InsertDelivery(ctx context.Context, arg InsertDeliveryParams) 
 		arg.Sequence,
 		arg.Body,
 		arg.Now,
+		arg.MentionUserID,
 	)
 	return err
 }
 
 const listDeliveriesByWebhook = `-- name: ListDeliveriesByWebhook :many
-SELECT id, webhook_id, event_type, sequence, body, attempts, finished_at, status_code, error, created_at, job_id FROM webhook_deliveries WHERE webhook_id = $1 ORDER BY created_at DESC, sequence DESC LIMIT $2
+SELECT id, webhook_id, event_type, sequence, body, attempts, finished_at, status_code, error, created_at, job_id, mention_user_id FROM webhook_deliveries WHERE webhook_id = $1 ORDER BY created_at DESC, sequence DESC LIMIT $2
 `
 
 type ListDeliveriesByWebhookParams struct {
@@ -115,6 +118,7 @@ func (q *Queries) ListDeliveriesByWebhook(ctx context.Context, arg ListDeliverie
 			&i.Error,
 			&i.CreatedAt,
 			&i.JobID,
+			&i.MentionUserID,
 		); err != nil {
 			return nil, err
 		}
@@ -127,7 +131,7 @@ func (q *Queries) ListDeliveriesByWebhook(ctx context.Context, arg ListDeliverie
 }
 
 const listFinishedDeliveriesByWebhook = `-- name: ListFinishedDeliveriesByWebhook :many
-SELECT id, webhook_id, event_type, sequence, body, attempts, finished_at, status_code, error, created_at, job_id FROM webhook_deliveries
+SELECT id, webhook_id, event_type, sequence, body, attempts, finished_at, status_code, error, created_at, job_id, mention_user_id FROM webhook_deliveries
 WHERE webhook_id = $1 AND finished_at IS NOT NULL
 ORDER BY created_at DESC, sequence DESC LIMIT $2
 `
@@ -160,6 +164,7 @@ func (q *Queries) ListFinishedDeliveriesByWebhook(ctx context.Context, arg ListF
 			&i.Error,
 			&i.CreatedAt,
 			&i.JobID,
+			&i.MentionUserID,
 		); err != nil {
 			return nil, err
 		}

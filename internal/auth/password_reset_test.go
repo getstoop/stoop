@@ -25,9 +25,15 @@ import (
 func resetAccount(t *testing.T, pool *pgxpool.Pool, username, role, kind, address string) string {
 	t.Helper()
 	id := uuid.NewString()
+	// A bot's row must name a creator; here it is its own, which the
+	// schema allows and these tests do not read.
+	var createdBy *string
+	if kind == "bot" {
+		createdBy = &id
+	}
 	if _, err := pool.Exec(context.Background(),
-		`INSERT INTO users (id, username, role, kind, email, email_confirmed_at) VALUES ($1, $2, $3, $4, $5, now())`,
-		id, username, role, kind, address); err != nil {
+		`INSERT INTO users (id, username, role, kind, email, email_confirmed_at, created_by) VALUES ($1, $2, $3, $4, $5, now(), $6)`,
+		id, username, role, kind, address, createdBy); err != nil {
 		t.Fatal(err)
 	}
 	return id

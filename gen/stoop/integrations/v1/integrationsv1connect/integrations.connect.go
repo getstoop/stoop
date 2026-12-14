@@ -95,8 +95,8 @@ type IntegrationServiceClient interface {
 	// of it. Without a space_id it lists the whole server, instance admins
 	// only. Never carries a token or secret.
 	ListWebhooks(context.Context, *connect.Request[v1.ListWebhooksRequest]) (*connect.Response[v1.ListWebhooksResponse], error)
-	// CreateIncoming makes a hook and, unless bot_user_id names an existing
-	// bot, a new bot for it. The response carries the URL once.
+	// CreateIncoming makes a hook for an existing bot (bot_user_id). The
+	// response carries the URL once.
 	CreateIncoming(context.Context, *connect.Request[v1.CreateIncomingRequest]) (*connect.Response[v1.CreateIncomingResponse], error)
 	// CreateOutgoing makes a hook. The response carries the signing secret
 	// once.
@@ -376,8 +376,8 @@ type IntegrationServiceHandler interface {
 	// of it. Without a space_id it lists the whole server, instance admins
 	// only. Never carries a token or secret.
 	ListWebhooks(context.Context, *connect.Request[v1.ListWebhooksRequest]) (*connect.Response[v1.ListWebhooksResponse], error)
-	// CreateIncoming makes a hook and, unless bot_user_id names an existing
-	// bot, a new bot for it. The response carries the URL once.
+	// CreateIncoming makes a hook for an existing bot (bot_user_id). The
+	// response carries the URL once.
 	CreateIncoming(context.Context, *connect.Request[v1.CreateIncomingRequest]) (*connect.Response[v1.CreateIncomingResponse], error)
 	// CreateOutgoing makes a hook. The response carries the signing secret
 	// once.

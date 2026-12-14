@@ -215,9 +215,12 @@ func TestE2EPrivateChannelOutsider(t *testing.T) {
 		t.Errorf("someone who left still has the channel's alerts: %s", got.raw)
 	}
 
-	// A webhook into the channel: its bot is added and posts.
+	// A webhook into the channel: its bot, already in the space, is added
+	// to the channel and posts.
+	monitor := site.bot(casey, "monitor")
+	site.addBot(casey, monitor, stoop)
 	created = site.rpc(casey, "stoop.integrations.v1.IntegrationService/CreateIncoming", map[string]any{
-		"channelId": captains, "name": "Uptime Kuma",
+		"channelId": captains, "name": "Uptime Kuma", "botUserId": monitor,
 	}).expect(t, "ok")
 	hook := created.str("url")
 	if strings.HasPrefix(hook, "/") {

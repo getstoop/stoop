@@ -75,6 +75,24 @@ type Bot struct {
 	Bio           string
 	CreatedAt     time.Time
 	DeactivatedAt *time.Time
+	// CreatedBy is the server admin who made the bot.
+	CreatedBy string
+	// Stopped: not deactivated, and not running because its creator is
+	// deactivated.
+	Stopped bool
+}
+
+// Runs is whether the bot may act: it is neither deactivated nor stopped.
+func (b Bot) Runs() bool { return b.DeactivatedAt == nil && !b.Stopped }
+
+// Person is an account as a "created by" line needs it.
+type Person struct {
+	ID           string
+	Username     string
+	DisplayName  string
+	AvatarFileID string
+	Kind         authctx.IdentityKind
+	Deleted      bool
 }
 
 // Credential is a bot token or hook token, never its secret.
@@ -90,6 +108,8 @@ type Credential struct {
 	Hint       string
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
+	// CreatedBy is who minted it; "" when unknown.
+	CreatedBy string
 }
 
 // MintRequest describes a credential to mint for a bot. A hook is bounded
@@ -109,13 +129,15 @@ type MintRequest struct {
 // BotIdentities is integrations' port onto auth, which keeps owning
 // users and credentials. Authorisation is integrations' job.
 type BotIdentities interface {
-	CreateBot(ctx context.Context, username, displayName string) (Bot, error)
+	// CreateBot records createdBy as the bot's creator, who must be an
+	// active server admin.
+	CreateBot(ctx context.Context, username, displayName, createdBy string) (Bot, error)
 	GetBot(ctx context.Context, id string) (Bot, error)
 	ListBots(ctx context.Context) ([]Bot, error)
 	// UpdateBot changes what is set; a nil field is left alone.
 	UpdateBot(ctx context.Context, id string, username, displayName, bio *string) (Bot, error)
-	// DeactivateBot revokes everything the bot holds. Nothing else
-	// deactivates a bot.
+	// DeactivateBot revokes everything the bot holds, for good. Besides
+	// it, only the bot's creator being deleted or demoted deactivates one.
 	DeactivateBot(ctx context.Context, id string) error
 	// MintCredential returns the credential and its secret, shown once.
 	MintCredential(ctx context.Context, req MintRequest) (Credential, string, error)
@@ -127,6 +149,9 @@ type BotIdentities interface {
 	// Credentials lists by id, or with no ids every bot credential of the
 	// holders (of every bot when both are empty).
 	Credentials(ctx context.Context, holderIDs, ids []string) ([]Credential, error)
+	// People looks accounts up by id, for creators; an unknown id is
+	// left out of the map.
+	People(ctx context.Context, ids []string) (map[string]Person, error)
 	// VerifyHookToken resolves an incoming_hook token to its bot's
 	// identity, or fails for any other kind.
 	VerifyHookToken(ctx context.Context, token string) (authctx.Identity, error)

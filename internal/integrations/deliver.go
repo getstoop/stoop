@@ -37,6 +37,9 @@ const (
 	userAgent       = userAgentPrefix + "0.1 (+https://github.com/getstoop/stoop)"
 	signatureScheme = "v1"
 	reasonOff       = "outgoing webhooks are turned off on this server"
+	// reasonBotNotRunning ends a message.mentioned delivery whose bot
+	// was deactivated or stopped after it was queued.
+	reasonBotNotRunning = "the webhook's bot is not running"
 )
 
 // DeliveryBackoff is the wait before attempts 2, 3 and 4. internal/app
@@ -52,6 +55,9 @@ type DeliveryArgs struct {
 	Event      string          `json:"event"`
 	Sequence   int64           `json:"sequence"`
 	Body       json.RawMessage `json:"body"`
+	// MentionUserID is the bot whose mention made a message.mentioned
+	// delivery; empty for every other type.
+	MentionUserID string `json:"mention_user_id,omitempty"`
 }
 
 // DeliveryResult is one attempt's verdict for the dispatcher. Delivered
@@ -96,7 +102,7 @@ type verdict struct {
 	result DeliveryResult
 	// settle is set when a dead delivery counts toward disabling the
 	// hook; not when the hook was already gone or disabled, and not when
-	// the server's switch stopped it.
+	// the server's switch or a bot that does not run stopped it.
 	settle bool
 }
 
@@ -150,6 +156,13 @@ func (s *Service) tryDelivery(ctx context.Context, args DeliveryArgs, attempt, m
 	if hook.DisabledAt != nil {
 		return deadVerdict("webhook is disabled", false), nil
 	}
+	runs, err := s.mentionDeliveryRuns(ctx, hook, args.Event, args.MentionUserID)
+	if err != nil {
+		return verdict{}, &notSentError{err}
+	}
+	if !runs {
+		return deadVerdict(reasonBotNotRunning, false), nil
+	}
 	tried, retryAfter := s.post(ctx, hook, args, attempt)
 	out := verdict{tried: tried, result: DeliveryResult{Error: tried.describe()}}
 	switch {
@@ -168,6 +181,25 @@ func (s *Service) tryDelivery(ctx context.Context, args DeliveryArgs, attempt, m
 		out.settle = true
 	}
 	return out, nil
+}
+
+// mentionDeliveryRuns is whether a delivery of this type may still be
+// sent for the hook: always, unless it is a message.mentioned whose bot
+// no longer runs. The fan-out asks the same when it queues one; this is
+// for a delivery queued, or sent again by hand, since. The bot is the
+// one the delivery recorded (botID), whatever the hook names now. A
+// delivery from before the bot was recorded falls back to the hook's.
+func (s *Service) mentionDeliveryRuns(ctx context.Context, hook dbgen.OutgoingWebhook, eventType, botID string) (bool, error) {
+	if eventType != EventMessageMentioned {
+		return true, nil
+	}
+	if botID == "" && hook.MentionUserID != nil {
+		botID = *hook.MentionUserID
+	}
+	if botID == "" {
+		return true, nil
+	}
+	return s.mentionBotActive(ctx, botID)
 }
 
 func deadVerdict(reason string, settle bool) verdict {
@@ -268,7 +300,7 @@ func (s *Service) settleDead(ctx context.Context, hookID string) error {
 		return nil
 	}
 	for _, row := range recent {
-		if delivered(row) || row.Error == reasonOff {
+		if delivered(row) || row.Error == reasonOff || row.Error == reasonBotNotRunning {
 			return nil
 		}
 	}

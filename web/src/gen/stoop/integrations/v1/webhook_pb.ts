@@ -8,13 +8,15 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Permission } from "../../access/v1/access_pb";
 import { file_stoop_access_v1_access } from "../../access/v1/access_pb";
+import type { MessageAuthor } from "../../chat/v1/message_pb";
+import { file_stoop_chat_v1_message } from "../../chat/v1/message_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file stoop/integrations/v1/webhook.proto.
  */
 export const file_stoop_integrations_v1_webhook: GenFile = /*@__PURE__*/
-  fileDesc("CiNzdG9vcC9pbnRlZ3JhdGlvbnMvdjEvd2ViaG9vay5wcm90bxIVc3Rvb3AuaW50ZWdyYXRpb25zLnYxIsYCCg9JbmNvbWluZ1dlYmhvb2sSCgoCaWQYASABKAkSEAoIc3BhY2VfaWQYAiABKAkSEgoKY2hhbm5lbF9pZBgDIAEoCRITCgtib3RfdXNlcl9pZBgEIAEoCRIMCgRuYW1lGAUgASgJEjAKC3Blcm1pc3Npb25zGAYgAygOMhsuc3Rvb3AuYWNjZXNzLnYxLlBlcm1pc3Npb24SDAoEaGludBgHIAEoCRIPCgdlbmFibGVkGAggASgIEhcKD2Rpc2FibGVkX3JlYXNvbhgJIAEoCRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3VzZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNwYWNlX25hbWUYDCABKAkimgIKD091dGdvaW5nV2ViaG9vaxIKCgJpZBgBIAEoCRIQCghzcGFjZV9pZBgCIAEoCRISCgpjaGFubmVsX2lkGAMgASgJEgwKBG5hbWUYBCABKAkSCwoDdXJsGAUgASgJEhMKC2V2ZW50X3R5cGVzGAYgAygJEgwKBGhpbnQYByABKAkSDwoHZW5hYmxlZBgIIAEoCBIXCg9kaXNhYmxlZF9yZWFzb24YCSABKAkSLgoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIc2VxdWVuY2UYCyABKAMSEgoKc3BhY2VfbmFtZRgMIAEoCRIXCg9tZW50aW9uX3VzZXJfaWQYDSABKAkikgIKCERlbGl2ZXJ5EgoKAmlkGAEgASgJEhIKCndlYmhvb2tfaWQYAiABKAkSEgoKZXZlbnRfdHlwZRgDIAEoCRIQCghzZXF1ZW5jZRgEIAEoAxIQCghhdHRlbXB0cxgFIAEoBRIYCgtzdGF0dXNfY29kZRgGIAEoBUgAiAEBEg0KBWVycm9yGAggASgJEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2ZpbmlzaGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIOCgxfc3RhdHVzX2NvZGVKBAgHEAhKBAgLEAxSCHJlc3BvbnNlQuMBChljb20uc3Rvb3AuaW50ZWdyYXRpb25zLnYxQgxXZWJob29rUHJvdG9QAVpCZ2l0aHViLmNvbS9nZXRzdG9vcC9zdG9vcC9nZW4vc3Rvb3AvaW50ZWdyYXRpb25zL3YxO2ludGVncmF0aW9uc3YxogIDU0lYqgIVU3Rvb3AuSW50ZWdyYXRpb25zLlYxygIVU3Rvb3BcSW50ZWdyYXRpb25zXFYx4gIhU3Rvb3BcSW50ZWdyYXRpb25zXFYxXEdQQk1ldGFkYXRh6gIXU3Rvb3A6OkludGVncmF0aW9uczo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_stoop_access_v1_access]);
+  fileDesc("CiNzdG9vcC9pbnRlZ3JhdGlvbnMvdjEvd2ViaG9vay5wcm90bxIVc3Rvb3AuaW50ZWdyYXRpb25zLnYxIvUCCg9JbmNvbWluZ1dlYmhvb2sSCgoCaWQYASABKAkSEAoIc3BhY2VfaWQYAiABKAkSEgoKY2hhbm5lbF9pZBgDIAEoCRITCgtib3RfdXNlcl9pZBgEIAEoCRIMCgRuYW1lGAUgASgJEjAKC3Blcm1pc3Npb25zGAYgAygOMhsuc3Rvb3AuYWNjZXNzLnYxLlBlcm1pc3Npb24SDAoEaGludBgHIAEoCRIPCgdlbmFibGVkGAggASgIEhcKD2Rpc2FibGVkX3JlYXNvbhgJIAEoCRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3VzZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNwYWNlX25hbWUYDCABKAkSLQoHY3JlYXRvchgNIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvciLJAgoPT3V0Z29pbmdXZWJob29rEgoKAmlkGAEgASgJEhAKCHNwYWNlX2lkGAIgASgJEhIKCmNoYW5uZWxfaWQYAyABKAkSDAoEbmFtZRgEIAEoCRILCgN1cmwYBSABKAkSEwoLZXZlbnRfdHlwZXMYBiADKAkSDAoEaGludBgHIAEoCRIPCgdlbmFibGVkGAggASgIEhcKD2Rpc2FibGVkX3JlYXNvbhgJIAEoCRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghzZXF1ZW5jZRgLIAEoAxISCgpzcGFjZV9uYW1lGAwgASgJEhcKD21lbnRpb25fdXNlcl9pZBgNIAEoCRItCgdjcmVhdG9yGA4gASgLMhwuc3Rvb3AuY2hhdC52MS5NZXNzYWdlQXV0aG9yIpICCghEZWxpdmVyeRIKCgJpZBgBIAEoCRISCgp3ZWJob29rX2lkGAIgASgJEhIKCmV2ZW50X3R5cGUYAyABKAkSEAoIc2VxdWVuY2UYBCABKAMSEAoIYXR0ZW1wdHMYBSABKAUSGAoLc3RhdHVzX2NvZGUYBiABKAVIAIgBARINCgVlcnJvchgIIAEoCRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDgoMX3N0YXR1c19jb2RlSgQIBxAISgQICxAMUghyZXNwb25zZULjAQoZY29tLnN0b29wLmludGVncmF0aW9ucy52MUIMV2ViaG9va1Byb3RvUAFaQmdpdGh1Yi5jb20vZ2V0c3Rvb3Avc3Rvb3AvZ2VuL3N0b29wL2ludGVncmF0aW9ucy92MTtpbnRlZ3JhdGlvbnN2MaICA1NJWKoCFVN0b29wLkludGVncmF0aW9ucy5WMcoCFVN0b29wXEludGVncmF0aW9uc1xWMeICIVN0b29wXEludGVncmF0aW9uc1xWMVxHUEJNZXRhZGF0YeoCF1N0b29wOjpJbnRlZ3JhdGlvbnM6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_stoop_access_v1_access, file_stoop_chat_v1_message]);
 
 /**
  * IncomingWebhook is a URL the server hosts that posts into one channel
@@ -94,6 +96,13 @@ export type IncomingWebhook = Message<"stoop.integrations.v1.IncomingWebhook"> &
    * @generated from field: string space_name = 12;
    */
   spaceName: string;
+
+  /**
+   * Who created the webhook.
+   *
+   * @generated from field: stoop.chat.v1.MessageAuthor creator = 13;
+   */
+  creator?: MessageAuthor | undefined;
 };
 
 /**
@@ -184,6 +193,13 @@ export type OutgoingWebhook = Message<"stoop.integrations.v1.OutgoingWebhook"> &
    * @generated from field: string mention_user_id = 13;
    */
   mentionUserId: string;
+
+  /**
+   * Who created the webhook.
+   *
+   * @generated from field: stoop.chat.v1.MessageAuthor creator = 14;
+   */
+  creator?: MessageAuthor | undefined;
 };
 
 /**
