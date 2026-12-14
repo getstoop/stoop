@@ -12,8 +12,6 @@ import (
 	integrationsv1 "github.com/getstoop/stoop/gen/stoop/integrations/v1"
 )
 
-func (f *fixture) isAdmin(botID string) bool { return f.spaces.admin[f.space+"/"+botID] }
-
 func (f *fixture) hookRow(t *testing.T, id string) (disabled bool, reason string) {
 	t.Helper()
 	row, err := f.svc.q.GetIncomingWebhook(context.Background(), id)
@@ -32,21 +30,8 @@ func (f *fixture) rotate(t *testing.T, id string) string {
 	return res.Msg.Url
 }
 
-func TestDeletingANotifyHookDemotesItsBot(t *testing.T) {
+func TestDeletingTheHookOfAKickedBot(t *testing.T) {
 	f := setup(t)
-	made := f.create(t, "UPS", true)
-	bot := made.Webhook.BotUserId
-	if !f.isAdmin(bot) {
-		t.Fatal("notify_entire_channel should make the bot a space admin")
-	}
-	if _, err := f.svc.DeleteWebhook(f.admin, connect.NewRequest(&integrationsv1.DeleteWebhookRequest{Id: made.Webhook.Id})); err != nil {
-		t.Fatal(err)
-	}
-	if f.isAdmin(bot) {
-		t.Error("the bot stayed a space admin after its only notify hook was deleted")
-	}
-
-	// A bot already out of the space has no role to settle.
 	kicked := f.create(t, "Grafana", true)
 	if _, err := f.pool.Exec(context.Background(), `DELETE FROM space_members WHERE space_id = $1 AND user_id = $2`, f.space, kicked.Webhook.BotUserId); err != nil {
 		t.Fatal(err)
@@ -56,7 +41,7 @@ func TestDeletingANotifyHookDemotesItsBot(t *testing.T) {
 	}
 }
 
-func TestSweepingAnOrphanedNotifyHookDemotesItsBot(t *testing.T) {
+func TestSweepingAnOrphanedHookKeepsABotWithALiveHook(t *testing.T) {
 	f := setup(t)
 	other := uuid.NewString()
 	if _, err := f.pool.Exec(context.Background(), `INSERT INTO channels (id, space_id, name, position) VALUES ($1, $2, 'alerts', 1)`, other, f.space); err != nil {
@@ -71,17 +56,11 @@ func TestSweepingAnOrphanedNotifyHookDemotesItsBot(t *testing.T) {
 		t.Fatal(err)
 	}
 	bot := loud.Msg.Webhook.BotUserId
-	if !f.isAdmin(bot) {
-		t.Fatal("notify_entire_channel should make the bot a space admin")
-	}
 	if _, err := f.pool.Exec(context.Background(), `DELETE FROM channels WHERE id = $1`, other); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := f.svc.SweepOrphanHooks(context.Background()); err != nil || n != 1 {
 		t.Fatalf("sweep = %d, %v", n, err)
-	}
-	if f.isAdmin(bot) {
-		t.Error("the bot stayed a space admin after the sweep revoked its only notify hook")
 	}
 	if f.bots.bots[bot].DeactivatedAt != nil {
 		t.Error("a bot with a live hook was retired")
@@ -127,9 +106,9 @@ func TestRotatingKeepsAHookOff(t *testing.T) {
 	if status, _ := f.post(t, path(url), "text/plain", "back"); status != http.StatusOK {
 		t.Errorf("the new token answered %d", status)
 	}
-	// Its grant went with the token: post-only, and the bot back to member.
-	if f.isAdmin(revoked.Webhook.BotUserId) {
-		t.Error("the bot kept its admin role with no notify grant left")
+	// Its grant went with the token: post-only.
+	if grants := f.bots.creds[f.credentialOf(t, revoked.Webhook.Id)].Grants; len(grants) != 1 {
+		t.Errorf("grants after rotating a revoked hook = %v", grants)
 	}
 }
 
@@ -153,17 +132,7 @@ func TestAFailedCreateLeavesNothingBehind(t *testing.T) {
 		}
 		return count
 	}
-	admins := func() int {
-		count := 0
-		for _, admin := range f.spaces.admin {
-			if admin {
-				count++
-			}
-		}
-		return count
-	}
-
-	// The token can't be minted, after the bot was made an admin.
+	// The token can't be minted.
 	f.bots.failMint = errors.New("credentials store down")
 	if _, err := f.svc.CreateIncoming(f.admin, connect.NewRequest(&integrationsv1.CreateIncomingRequest{
 		ChannelId: f.channel, Name: "Watchtower", NotifyEntireChannel: true,
@@ -171,8 +140,8 @@ func TestAFailedCreateLeavesNothingBehind(t *testing.T) {
 		t.Fatal("create succeeded with the mint failing")
 	}
 	f.bots.failMint = nil
-	if activeBots() != 0 || admins() != 0 || len(f.bots.creds) != 0 {
-		t.Errorf("after a failed mint: %d active bots, %d admins, %d credentials", activeBots(), admins(), len(f.bots.creds))
+	if activeBots() != 0 || len(f.bots.creds) != 0 {
+		t.Errorf("after a failed mint: %d active bots, %d credentials", activeBots(), len(f.bots.creds))
 	}
 
 	// The hook row can't be written: its channel is unknown to the table.
@@ -183,8 +152,8 @@ func TestAFailedCreateLeavesNothingBehind(t *testing.T) {
 	})); err == nil {
 		t.Fatal("create succeeded with no channel row")
 	}
-	if activeBots() != 0 || admins() != 0 || len(f.bots.creds) != 0 {
-		t.Errorf("after a failed insert: %d active bots, %d admins, %d credentials", activeBots(), admins(), len(f.bots.creds))
+	if activeBots() != 0 || len(f.bots.creds) != 0 {
+		t.Errorf("after a failed insert: %d active bots, %d credentials", activeBots(), len(f.bots.creds))
 	}
 
 	// An existing bot the admin chose is left as it was.
@@ -200,9 +169,8 @@ func TestAFailedCreateLeavesNothingBehind(t *testing.T) {
 	})); err == nil {
 		t.Fatal("create succeeded with no channel row")
 	}
-	if f.bots.bots[made.Msg.Bot.Id].DeactivatedAt != nil || f.isAdmin(made.Msg.Bot.Id) {
-		t.Errorf("an existing bot after a failed create: deactivated=%v admin=%v",
-			f.bots.bots[made.Msg.Bot.Id].DeactivatedAt != nil, f.isAdmin(made.Msg.Bot.Id))
+	if f.bots.bots[made.Msg.Bot.Id].DeactivatedAt != nil {
+		t.Error("an existing bot was deactivated by a failed create")
 	}
 }
 
@@ -235,74 +203,9 @@ func TestACreateWithNoURLLeavesNothingBehind(t *testing.T) {
 		if bot.DeactivatedAt == nil {
 			t.Errorf("bot %s left active", bot.Username)
 		}
-		if f.isAdmin(bot.ID) {
-			t.Errorf("bot %s left an admin", bot.Username)
-		}
 	}
 	if hooks := f.countRows(t, `SELECT count(*) FROM incoming_webhooks`); hooks != 0 || len(f.bots.creds) != 0 {
 		t.Errorf("left %d hooks and %d credentials", hooks, len(f.bots.creds))
-	}
-}
-
-func TestADeleteWhoseRoleChangeFailsStillRetiresTheBot(t *testing.T) {
-	f := setup(t)
-	made := f.create(t, "UPS", true)
-	f.spaces.failAdmin = errors.New("chat down")
-	if _, err := f.svc.DeleteWebhook(f.admin, connect.NewRequest(&integrationsv1.DeleteWebhookRequest{Id: made.Webhook.Id})); err == nil {
-		t.Error("the role failure was not reported")
-	}
-	if f.bots.bots[made.Webhook.BotUserId].DeactivatedAt == nil {
-		t.Error("a bot with nothing left stayed active after the role change failed")
-	}
-}
-
-func TestASweepWhoseRoleChangeFailsTriesAgain(t *testing.T) {
-	f := setup(t)
-	other := uuid.NewString()
-	if _, err := f.pool.Exec(context.Background(), `INSERT INTO channels (id, space_id, name, position) VALUES ($1, $2, 'alerts', 1)`, other, f.space); err != nil {
-		t.Fatal(err)
-	}
-	f.spaces.channel[other] = f.space
-	made, err := f.svc.CreateIncoming(f.admin, connect.NewRequest(&integrationsv1.CreateIncomingRequest{
-		ChannelId: other, Name: "Backups", NotifyEntireChannel: true,
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	bot := made.Msg.Webhook.BotUserId
-	if _, err := f.pool.Exec(context.Background(), `DELETE FROM channels WHERE id = $1`, other); err != nil {
-		t.Fatal(err)
-	}
-
-	f.spaces.failAdmin = errors.New("chat down")
-	if _, err := f.svc.SweepOrphanHooks(context.Background()); err == nil {
-		t.Error("the role failure was not reported")
-	}
-	f.spaces.failAdmin = nil
-	if n, err := f.svc.SweepOrphanHooks(context.Background()); err != nil || n != 1 {
-		t.Fatalf("the next sweep = %d, %v", n, err)
-	}
-	if f.isAdmin(bot) || f.bots.bots[bot].DeactivatedAt == nil {
-		t.Errorf("after the next sweep: admin=%v retired=%v", f.isAdmin(bot), f.bots.bots[bot].DeactivatedAt != nil)
-	}
-}
-
-func TestARotationWhoseRoleChangeFailsChangesNothing(t *testing.T) {
-	f := setup(t)
-	made := f.create(t, "Healthchecks", true)
-	if err := f.bots.RevokeCredential(context.Background(), f.credentialOf(t, made.Webhook.Id)); err != nil {
-		t.Fatal(err)
-	}
-	f.spaces.failAdmin = errors.New("chat down")
-	if _, err := f.svc.RotateSecret(f.admin, connect.NewRequest(&integrationsv1.RotateSecretRequest{Id: made.Webhook.Id})); err == nil {
-		t.Fatal("rotated with the role change failing")
-	}
-	row, err := f.svc.q.GetIncomingWebhook(context.Background(), made.Webhook.Id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if row.CredentialID != nil || len(f.bots.creds) != 0 {
-		t.Errorf("a failed rotation saved credential %v; %d credentials held", row.CredentialID, len(f.bots.creds))
 	}
 }
 

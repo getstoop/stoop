@@ -121,7 +121,7 @@ func TestOneOwnerPerSpace(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = pool.Exec(context.Background(),
-		`INSERT INTO space_members (space_id, user_id, role) VALUES ($1, $2, 'owner')`, sp.Msg.Space.Id, authctx.UserID(other))
+		`INSERT INTO space_members (space_id, user_id, role, user_kind) VALUES ($1, $2, 'owner', 'person')`, sp.Msg.Space.Id, authctx.UserID(other))
 	if err == nil {
 		t.Fatal("second owner row was accepted; the partial unique index is missing")
 	}

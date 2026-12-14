@@ -45,7 +45,7 @@ export function MemberRow({
         </Avatar>
         <span className="member-name">{memberName(member)}</span>
         <BotMark kind={member.kind} />
-        {member.role !== SpaceRole.MEMBER && (
+        {member.role !== SpaceRole.MEMBER && !bot && (
           <span className="badge">{roleLabel(member.role)}</span>
         )}
       </button>

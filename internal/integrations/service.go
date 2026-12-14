@@ -54,8 +54,6 @@ type SpaceAccess interface {
 	RemoveBotMember(ctx context.Context, spaceID, userID string) error
 	// ListSpaceIDs is the spaces the user is a member of.
 	ListSpaceIDs(ctx context.Context, userID string) ([]string, error)
-	// SetBotAdmin sets or clears the bot's admin role in the space.
-	SetBotAdmin(ctx context.Context, spaceID, userID string, admin bool) error
 	IsSpaceMember(ctx context.Context, userID, spaceID string) (bool, error)
 	// Member is a space member as chat renders it, for member.joined.
 	Member(ctx context.Context, spaceID, userID string) (*chatv1.Member, error)

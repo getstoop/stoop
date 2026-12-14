@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -49,8 +48,8 @@ func (s *Service) SpaceName(ctx context.Context, spaceID string) (string, error)
 	return space.Name, nil
 }
 
-// AddBotMember puts a bot into a space as a member; already in is fine.
-// A ban holds for a bot as for anyone.
+// AddBotMember puts a bot into a space with the Bot role, the only role
+// a bot holds; already in is fine. A ban holds for a bot as for anyone.
 func (s *Service) AddBotMember(ctx context.Context, spaceID, userID string) error {
 	space, err := s.q.GetSpace(ctx, spaceID)
 	if err != nil {
@@ -67,11 +66,11 @@ func (s *Service) AddBotMember(ctx context.Context, spaceID, userID string) erro
 		return err
 	}
 	if err := s.q.CreateSpaceMember(ctx, dbgen.CreateSpaceMemberParams{
-		SpaceID: spaceID, UserID: userID, Role: string(RoleMember),
+		SpaceID: spaceID, UserID: userID, Role: string(RoleBot),
 	}); err != nil {
 		return fmt.Errorf("add member: %w", err)
 	}
-	s.publishSpaceJoined(userID, space, memberActor(RoleMember, s.isInstanceAdmin(ctx, userID)))
+	s.publishSpaceJoined(userID, space, memberActor(RoleBot, false))
 	return nil
 }
 
@@ -86,8 +85,9 @@ func (s *Service) RemoveBotMember(ctx context.Context, spaceID, userID string) e
 	if err != nil {
 		return fmt.Errorf("look up member role: %w", err)
 	}
-	if Role(role) == RoleOwner {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the bot owns that space; transfer it first"))
+	// A bot never owns a space, so nothing but the Bot role is expected.
+	if Role(role) != RoleBot {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("that member is not a bot"))
 	}
 	if err := s.removeFromSpace(ctx, spaceID, userID, true); err != nil {
 		return fmt.Errorf("remove member: %w", err)
@@ -106,33 +106,4 @@ func (s *Service) Member(ctx context.Context, spaceID, userID string) (*chatv1.M
 		return nil, err
 	}
 	return members[0], nil
-}
-
-// SetBotAdmin sets or clears a bot's admin role in a space.
-func (s *Service) SetBotAdmin(ctx context.Context, spaceID, userID string, admin bool) error {
-	role := RoleMember
-	if admin {
-		role = RoleAdmin
-	}
-	current, err := s.q.GetSpaceMemberRole(ctx, dbgen.GetSpaceMemberRoleParams{SpaceID: spaceID, UserID: userID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return connect.NewError(connect.CodeNotFound, errors.New("the bot is not a member of that space"))
-	}
-	if err != nil {
-		return fmt.Errorf("look up member role: %w", err)
-	}
-	if Role(current) == role || Role(current) == RoleOwner {
-		return nil
-	}
-	if _, err := s.q.SetSpaceMemberRole(ctx, dbgen.SetSpaceMemberRoleParams{
-		SpaceID: spaceID, UserID: userID, Role: string(role),
-	}); err != nil {
-		return fmt.Errorf("set role: %w", err)
-	}
-	// As SetMemberRole: a bot no longer an admin keeps no report items.
-	if err := s.dropReportActivityUnlessModerator(ctx, spaceID, userID); err != nil {
-		slog.Default().Warn("could not drop a former moderator's report activity", "space_id", spaceID, "err", err)
-	}
-	s.publishRoleChanged(spaceID, userID, role)
-	return nil
 }

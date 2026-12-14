@@ -1,0 +1,184 @@
+package app_test
+
+import (
+	"testing"
+)
+
+// memberRoles is a space's member list as the wire gives it: each user
+// id's role, and the ids in the order listed.
+func (h *harness) memberRoles(token, spaceID string) (map[string]string, []string) {
+	h.t.Helper()
+	roles, order := map[string]string{}, []string{}
+	for _, member := range h.rpc(token, chatService+"ListMembers", map[string]any{"spaceId": spaceID}).expect(h.t, "ok").list("members") {
+		if object, ok := member.(map[string]any); ok {
+			id, _ := object["userId"].(string)
+			roles[id], _ = object["role"].(string)
+			order = append(order, id)
+		}
+	}
+	return roles, order
+}
+
+// The Bot role is every bot's and only a bot's: nothing assigns it, takes
+// it away or makes a bot an owner, and admins act on a bot as on a member.
+func TestE2EBotRoleIsFixed(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey") // the server admin, and the space's owner
+	stoop, _ := site.space(casey, "The Stoop")
+	ada, dee := site.person("ada"), site.person("dee")
+	for _, person := range []string{ada, dee} {
+		site.join(person, site.invite(casey, stoop))
+	}
+	site.rpc(casey, chatService+"SetMemberRole", map[string]any{
+		"spaceId": stoop, "userId": site.userID(dee), "role": "SPACE_ROLE_ADMIN",
+	}).expect(t, "ok")
+	warden, uptime := site.bot(casey, "warden"), site.bot(casey, "uptime")
+	site.addBot(casey, warden, stoop)
+	site.addBot(casey, uptime, stoop)
+
+	roles, order := site.memberRoles(ada, stoop)
+	if roles[warden] != "SPACE_ROLE_BOT" || roles[uptime] != "SPACE_ROLE_BOT" {
+		t.Errorf("bot roles = %s, %s", roles[warden], roles[uptime])
+	}
+	if len(order) != 5 || roles[order[3]] != "SPACE_ROLE_BOT" || roles[order[4]] != "SPACE_ROLE_BOT" {
+		t.Errorf("bots should be listed after people: %v", order)
+	}
+
+	// Nobody promotes or demotes a bot, and nobody is given its role.
+	for _, by := range []string{casey, dee} {
+		for _, role := range []string{"SPACE_ROLE_ADMIN", "SPACE_ROLE_MEMBER"} {
+			site.rpc(by, chatService+"SetMemberRole", map[string]any{"spaceId": stoop, "userId": warden, "role": role}).
+				expect(t, "failed_precondition", "a bot's role can't be changed")
+		}
+	}
+	site.rpc(casey, chatService+"SetMemberRole", map[string]any{"spaceId": stoop, "userId": site.userID(ada), "role": "SPACE_ROLE_BOT"}).
+		expect(t, "invalid_argument", "Bot role")
+	site.rpc(casey, chatService+"SetMemberRole", map[string]any{"spaceId": stoop, "userId": warden, "role": "SPACE_ROLE_BOT"}).
+		expect(t, "failed_precondition", "a bot's role can't be changed")
+	site.rpc(casey, chatService+"TransferOwnership", map[string]any{"spaceId": stoop, "userId": warden}).
+		expect(t, "failed_precondition", "a bot can't own a space")
+	if roles, _ := site.memberRoles(casey, stoop); roles[warden] != "SPACE_ROLE_BOT" || roles[site.userID(ada)] != "SPACE_ROLE_MEMBER" || roles[site.userID(casey)] != "SPACE_ROLE_OWNER" {
+		t.Errorf("roles after the refusals = %v", roles)
+	}
+
+	// A space admin removes a bot as it would a member.
+	site.rpc(dee, chatService+"KickMember", map[string]any{"spaceId": stoop, "userId": uptime}).expect(t, "ok")
+	site.rpc(dee, chatService+"BanMember", map[string]any{"spaceId": stoop, "userId": warden}).expect(t, "ok")
+	if roles, _ := site.memberRoles(casey, stoop); len(roles) != 3 {
+		t.Errorf("members after an admin removed both bots = %v", roles)
+	}
+	site.rpc(casey, "stoop.integrations.v1.IntegrationService/AddBotToSpace", map[string]any{"botUserId": warden, "spaceId": stoop}).
+		expect(t, "permission_denied")
+}
+
+// What a bot whose token carries members.manage may do: kick, ban and
+// unban members, and nothing to an admin, the owner or another bot; no
+// role change, no adding people, no ban of someone outside the space.
+func TestE2EBotManagesMembersOnly(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey")
+	stoop, general := site.space(casey, "The Stoop")
+	ada, bea, dee, cat := site.person("ada"), site.person("bea"), site.person("dee"), site.person("cat")
+	for _, person := range []string{ada, bea, dee} {
+		site.join(person, site.invite(casey, stoop))
+	}
+	site.rpc(casey, chatService+"SetMemberRole", map[string]any{
+		"spaceId": stoop, "userId": site.userID(dee), "role": "SPACE_ROLE_ADMIN",
+	}).expect(t, "ok")
+	warden, uptime := site.bot(casey, "warden"), site.bot(casey, "uptime")
+	site.addBot(casey, warden, stoop)
+	site.addBot(casey, uptime, stoop)
+	manages := site.botToken(casey, warden, "space.read", "members.manage")
+	posts := site.botToken(casey, warden, "space.read", "messages.post")
+	target := func(userID string) map[string]any { return map[string]any{"spaceId": stoop, "userId": userID} }
+
+	// The credential still decides: without the grant, nothing.
+	site.rpc(posts, chatService+"KickMember", target(site.userID(ada))).expect(t, "permission_denied")
+
+	// Never an admin, the owner or another bot.
+	for _, out := range []string{site.userID(dee), site.userID(casey), uptime} {
+		site.rpc(manages, chatService+"KickMember", target(out)).expect(t, "permission_denied")
+		site.rpc(manages, chatService+"BanMember", target(out)).expect(t, "permission_denied")
+	}
+	// Never a role, in either direction.
+	site.rpc(manages, chatService+"SetMemberRole", map[string]any{"spaceId": stoop, "userId": site.userID(ada), "role": "SPACE_ROLE_ADMIN"}).
+		expect(t, "permission_denied", "a bot can't change anyone's role")
+	site.rpc(manages, chatService+"SetMemberRole", map[string]any{"spaceId": stoop, "userId": site.userID(dee), "role": "SPACE_ROLE_MEMBER"}).
+		expect(t, "permission_denied", "a bot can't change anyone's role")
+	// Never adding a person, nor banning one who is not in the space.
+	site.rpc(manages, chatService+"AddMember", target(site.userID(cat))).expect(t, "permission_denied", "a bot can't add people")
+	site.rpc(manages, chatService+"BanMember", target(site.userID(cat))).expect(t, "permission_denied", "member of the space")
+	if roles, _ := site.memberRoles(casey, stoop); len(roles) != 6 || roles[site.userID(dee)] != "SPACE_ROLE_ADMIN" || roles[site.userID(ada)] != "SPACE_ROLE_MEMBER" {
+		t.Errorf("members after the refusals = %v", roles)
+	}
+	if bans := site.rpc(casey, chatService+"ListBans", map[string]any{"spaceId": stoop}).expect(t, "ok").list("bans"); len(bans) != 0 {
+		t.Errorf("bans after the refusals = %v", bans)
+	}
+
+	// Members: kicked, banned, listed and unbanned.
+	site.rpc(manages, chatService+"KickMember", target(site.userID(ada))).expect(t, "ok")
+	site.rpc(manages, chatService+"BanMember", target(site.userID(bea))).expect(t, "ok")
+	site.send(ada, general, "still here?").expect(t, "permission_denied")
+	if bans := site.rpc(manages, chatService+"ListBans", map[string]any{"spaceId": stoop}).expect(t, "ok").list("bans"); len(bans) != 1 {
+		t.Errorf("the bot lists %d bans, want 1", len(bans))
+	}
+	code := site.invite(casey, stoop)
+	site.rpc(bea, chatService+"JoinSpace", map[string]any{"code": code}).expect(t, "permission_denied")
+	site.rpc(manages, chatService+"UnbanMember", target(site.userID(bea))).expect(t, "ok")
+	site.join(bea, code)
+}
+
+// A bot is never a moderator: a report raises nothing for it, whatever
+// its token carries. It still files a report, and still posts in an
+// announcement channel, as before the Bot role.
+func TestE2EBotIsNotAModerator(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey")
+	stoop, general := site.space(casey, "The Stoop")
+	ada, bea, dee := site.person("ada"), site.person("bea"), site.person("dee")
+	for _, person := range []string{ada, bea, dee} {
+		site.join(person, site.invite(casey, stoop))
+	}
+	site.rpc(casey, chatService+"SetMemberRole", map[string]any{
+		"spaceId": stoop, "userId": site.userID(dee), "role": "SPACE_ROLE_ADMIN",
+	}).expect(t, "ok")
+	warden := site.bot(casey, "warden")
+	site.addBot(casey, warden, stoop)
+	token := site.botToken(casey, warden, "space.read", "messages.read", "messages.post", "messages.moderate", "activity.read", "dms.read")
+	reportItems := func(caller string) int {
+		t.Helper()
+		count := 0
+		for _, item := range site.rpc(caller, chatService+"ListActivity", map[string]any{}).expect(t, "ok").list("items") {
+			if object, ok := item.(map[string]any); ok && object["kind"] == "ACTIVITY_KIND_REPORT" {
+				count++
+			}
+		}
+		return count
+	}
+
+	byBea := site.send(bea, general, "buy my coins").expect(t, "ok").str("message.id")
+	site.reportMessage(ada, byBea).expect(t, "ok")
+	if reportItems(dee) != 1 {
+		t.Fatalf("the admin has %d report items, want 1", reportItems(dee))
+	}
+	if reportItems(token) != 0 {
+		t.Errorf("the bot has %d report items, want none", reportItems(token))
+	}
+	unread := site.rpc(token, chatService+"ListActivity", map[string]any{}).expect(t, "ok")
+	if count, _ := unread.body["unreadCount"].(float64); count != 0 {
+		t.Errorf("the bot's unread activity = %v", unread.body["unreadCount"])
+	}
+
+	// Filing takes messages.read alone, for a bot as for a person.
+	reads := site.botToken(casey, warden, "space.read", "messages.read")
+	byAda := site.send(ada, general, "a second advert").expect(t, "ok").str("message.id")
+	site.reportMessage(reads, byAda).expect(t, "ok")
+	if open := site.reports(casey, stoop, false); len(open) != 2 {
+		t.Errorf("open cases after the bot's report = %d, want 2", len(open))
+	}
+
+	// An announcement channel takes a bot's post through its token.
+	site.rpc(casey, chatService+"UpdateChannel", map[string]any{"channelId": general, "postPolicy": "CHANNEL_POST_POLICY_ADMINS"}).expect(t, "ok")
+	site.send(token, general, "the gate is open").expect(t, "ok")
+	site.send(ada, general, "thanks").expect(t, "permission_denied", "announcement channel")
+}

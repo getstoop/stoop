@@ -560,9 +560,11 @@ in, and expires after 30, 90 or 365 days, or never.
 
 ## Bots and their credentials
 
-A bot is an account of kind `bot`: a member like any other, with no
-password and never a session. It acts through two kinds of credential an
-instance admin mints for it ([integrations.md](integrations.md#bots)):
+A bot is an account of kind `bot`: a member of the spaces it is put in,
+always with the space role `bot`
+([permissions.md](permissions.md#the-bot-role)), with no password and
+never a session. It acts through two kinds of credential an instance
+admin mints for it ([integrations.md](integrations.md#bots)):
 
 - **A hook token** (`stp_hook_`, kind `incoming_hook`) lives in a hook
   URL, is granted `messages.post` and optionally

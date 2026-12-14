@@ -37,7 +37,7 @@ func setup(t *testing.T) *fixture {
 	spaceID, channelID := uuid.NewString(), uuid.NewString()
 	for _, statement := range []string{
 		`INSERT INTO spaces (id, name, owner_id) VALUES ('` + spaceID + `', 'Porch', '` + adminID + `')`,
-		`INSERT INTO space_members (space_id, user_id, role) VALUES ('` + spaceID + `', '` + memberID + `', 'member')`,
+		`INSERT INTO space_members (space_id, user_id, role, user_kind) VALUES ('` + spaceID + `', '` + memberID + `', 'member', 'person')`,
 		`INSERT INTO channels (id, space_id, name, position) VALUES ('` + channelID + `', '` + spaceID + `', 'general', 0)`,
 	} {
 		if _, err := pool.Exec(ctx, statement); err != nil {
@@ -47,7 +47,7 @@ func setup(t *testing.T) *fixture {
 	f := &fixture{
 		svc: New(pool, events.NewInProcBus(), slog.Default()), bots: newFakeBots(pool),
 		pool:   pool,
-		spaces: &fakeSpaces{pool: pool, channel: map[string]string{channelID: spaceID}, admin: map[string]bool{}},
+		spaces: &fakeSpaces{pool: pool, channel: map[string]string{channelID: spaceID}},
 		poster: &fakePoster{}, policy: &fakePolicy{incoming: true, outgoing: true},
 		space: spaceID, channel: channelID,
 	}

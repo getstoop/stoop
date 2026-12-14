@@ -20,7 +20,7 @@ WHERE a.user_id = $1 AND a.read_at IS NULL
            ELSE $3::bool
                 AND EXISTS (SELECT 1 FROM space_members sm
                             WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
-                              AND (sm.role <> 'member' OR $4::bool))
+                              AND (sm.role IN ('admin', 'owner') OR $4::bool))
       END
 `
 
@@ -306,7 +306,7 @@ WHERE a.id = $1::uuid AND a.user_id = $2::uuid AND a.read_at IS NULL
            ELSE $4::bool
                 AND EXISTS (SELECT 1 FROM space_members sm
                             WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
-                              AND (sm.role <> 'member' OR $5::bool))
+                              AND (sm.role IN ('admin', 'owner') OR $5::bool))
       END
 `
 
@@ -390,7 +390,7 @@ WHERE a.user_id = $1
            ELSE $4::bool
                 AND EXISTS (SELECT 1 FROM space_members sm
                             WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
-                              AND (sm.role <> 'member' OR $5::bool))
+                              AND (sm.role IN ('admin', 'owner') OR $5::bool))
       END
   AND ($6::uuid IS NULL OR a.id < $6::uuid)
 ORDER BY a.id DESC
@@ -425,7 +425,7 @@ type ListActivityRow struct {
 // a channel the recipient can no longer read is left out: its preview
 // shows the message as it now reads. A report item has no channel and no
 // message: it is listed while its holder moderates its space, which is
-// chat.ReportModerators' rule (a member whose role is not member, or a
+// chat.ReportModerators' rule (a member whose role is admin or owner, or a
 // member who is a server admin, which the caller says in server_admin
 // since the users table is auth's) and while the caller's credential
 // covers messages.moderate (reads_reports), as ListMessageReports asks.

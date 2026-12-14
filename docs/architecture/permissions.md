@@ -146,24 +146,71 @@ code path with its own bugs.
 
 ## Space role (`chat`: `space_members.role`)
 
-`owner` > `admin` > `member`. Exactly one owner per space, enforced by a
-partial unique index rather than by application code
+`owner` > `admin` > `member` for people, and `bot` for every bot
+([The Bot role](#the-bot-role)). Exactly one owner per space, enforced by
+a partial unique index rather than by application code
 ([data.md](data.md#chat)).
 
 Ownership is transferable, and the owner cannot leave without transferring
 — a space with no owner has no one who can delete it.
 
-| Action | owner | admin | member |
-| ------ | :---: | :---: | :----: |
-| `space.read`, `messages.read`, `messages.post`, `voice.join` | ✓ | ✓ | ✓ |
-| `invites.create` | ✓ | ✓ | if `spaces.members_can_invite` (default off) |
-| `invites.manage` (revoke anyone's) | ✓ | ✓ | |
-| `channels.manage` (create, rename, set topic, delete, reorder, pin) | ✓ | ✓ | |
-| `members.manage` (kick, ban, set role ≤ admin) | ✓ | ✓ | |
-| `space.manage` (name, icon, description, welcome, settings) | ✓ | ✓ | |
-| `messages.notify_entire_channel` (`@channel`, `@here`) | ✓ | ✓ | |
-| `messages.moderate` (delete others' messages, and any [system message](messaging.md#system-messages); own always, a [poll](messaging.md#polls) among them; close others' polls; review [reports](#reports)) | ✓ | ✓ | |
-| `space.transfer`, `space.delete` | ✓ | | |
+| Action | owner | admin | bot | member |
+| ------ | :---: | :---: | :---: | :----: |
+| `space.read`, `messages.read`, `messages.post`, `voice.join` | ✓ | ✓ | ✓ | ✓ |
+| `invites.create` | ✓ | ✓ | ✓ | if `spaces.members_can_invite` (default off) |
+| `invites.manage` (revoke anyone's) | ✓ | ✓ | ✓ | |
+| `channels.manage` (create, rename, set topic, delete, reorder, pin) | ✓ | ✓ | ✓ | |
+| `members.manage` (kick, ban, set role ≤ admin) | ✓ | ✓ | kick, ban and unban members only | |
+| `space.manage` (name, icon, description, welcome, settings) | ✓ | ✓ | ✓ | |
+| `messages.notify_entire_channel` (`@channel`, `@here`) | ✓ | ✓ | ✓ | |
+| `messages.moderate` (delete others' messages, and any [system message](messaging.md#system-messages); own always, a [poll](messaging.md#polls) among them; close others' polls; review [reports](#reports)) | ✓ | ✓ | ✓ | |
+| `space.transfer`, `space.delete` | ✓ | | | |
+
+The bot column is what the role holds. A bot does one of these only
+when its credential carries the action too, and the credential is what
+an admin chose for it ([integrations.md](integrations.md#bots)).
+
+Who may act on whom (kick, ban, change a role) is a second ordering,
+kept apart from what a role holds:
+
+| Acting | May act on |
+| ------ | ---------- |
+| The owner, and a server admin | Anyone but the owner. |
+| An admin | Members and bots. |
+| A bot | Members only: never an admin, the owner or another bot. |
+| A member | Nobody. |
+
+### The Bot role
+
+`bot` is a bot's role in every space it is in, and nobody else's. It
+exists so that a bot's role is never what limits it and never what
+empowers it: the role holds everything an admin's does, and the bot's
+credential decides.
+
+- **It holds what an admin holds**, and never the owner's
+  `space.transfer` and `space.delete` (`Role.holding`).
+- **It stands where a member stands** (`Role.standing`): a space's
+  admins, its owner and server admins kick and ban a bot as they would a
+  member.
+- **A bot acts on members only** (`canActOn`). With `members.manage` on
+  its credential it kicks and bans members, and unbans; it is refused on
+  an admin, the owner and another bot, and on someone who is not in the
+  space, since nothing shows what they were. It never changes a role
+  (`SetMemberRole`) and never adds a person (`AddMember`). The rest of
+  what `members.manage` gates is as for an admin: listing bans, and
+  creating, changing and deleting [groups](messaging.md#groups).
+- **It is fixed, not assigned.** Adding a bot to a space writes it
+  (`AddBotMember`); `SetMemberRole` refuses it as a value and refuses a
+  bot as its target; nothing else writes a bot's role. The database
+  holds the same rule: a membership row carries its account's kind, and
+  the role is `bot` exactly when the kind is ([data.md](data.md#chat)).
+- **A bot never owns a space.** `TransferOwnership` refuses one, and the
+  hand-over when an owner's account is deleted takes the longest-serving
+  admin, which a bot is not.
+- **A bot is never a moderator.** Report notices, report activity and
+  `ReportsChanged` go to admins, the owner and server admins who joined
+  ([Reports](#reports)); a bot whose credential carries
+  `messages.moderate` lists and closes cases by asking.
 
 Reading, posting and joining voice need membership and nothing else.
 They are actions only so that a *credential* can withhold them — a
@@ -241,7 +288,8 @@ admins, and a server admin acting on the space
   a credential that withholds the action gets zero as a member does.
 - **`ReportsChanged` goes to the moderators who are members.** It is
   published to the own topic of each admin, the owner, and a server
-  admin who joined the space as a member (`ReportModerators`). A server
+  admin who joined the space as a member (`ReportModerators`); never to
+  a bot, though its role holds `messages.moderate`. A server
   admin who has not joined hears nothing, as with every other event of a
   space, and reads the count from `ListSpaces` with `all`.
 - **And never to the author.** A moderator who wrote the reported
@@ -301,7 +349,8 @@ bare membership check. It:
 2. Resolves the caller's **effective role**: the greater of their
    `space_members.role` and the `admin` inherited from an instance-admin
    identity. The instance-admin flag is read from `authctx.Identity`, so
-   **chat never imports auth**.
+   **chat never imports auth**. A bot's is always `bot`: it is never an
+   instance admin.
 3. Refuses non-members who are not instance admins before the permission is
    even considered.
 4. Consults `spaces.members_can_invite` only when it could matter — a
@@ -312,7 +361,8 @@ bare membership check. It:
 
 The check itself, `allowed(actor, action, membersCanInvite)`, is a pure
 function over a table, which is what lets it be tested exhaustively rather
-than through the RPCs.
+than through the RPCs. `canActOn(actor, targetRole)`, the rule for who
+may act on whom, is pure too.
 
 Instance actions have the same two gates without a table lookup:
 `authctx.Allows` checks the instance role and the credential, and the
@@ -343,7 +393,8 @@ Invites made before admin invites were withdrawn may still store `admin`.
 They are honoured until spent, capped at the creator's **current**
 effective role when redeemed: a creator who has since been demoted or has
 left the space should not still be minting admins through a code they
-made earlier, so a stale admin invite quietly grants `member`.
+made earlier, so a stale admin invite quietly grants `member`. So does
+one a bot made: a bot gives nobody a role.
 
 Validity is evaluated at join time — not revoked, not past `expires_at`
 (NULL = never), `use_count < max_uses` (NULL = unlimited) — so expiry needs
@@ -367,8 +418,11 @@ and see who joined through it; for anyone else's that takes
 
 `BanMember` needs `members.manage`, follows the same hierarchy as a kick
 when the target is still a member (the owner cannot be banned), and may
-name someone who has already left. **Every join path consults it**: an
-invite redemption, and `JoinSpace` by id for an instance admin.
+name someone who has already left. A bot is the exception to the last:
+it bans members only, and someone who has left is not one. `UnbanMember`
+and `ListBans` need `members.manage` and nothing else, for a bot too.
+**Every join path consults it**: an invite redemption, and `JoinSpace`
+by id for an instance admin.
 
 A kick, a ban and a leave all disconnect the person from the space's
 LiveKit rooms as well as deleting the row; see

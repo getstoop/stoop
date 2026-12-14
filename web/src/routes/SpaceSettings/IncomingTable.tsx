@@ -15,7 +15,6 @@ import { useIncomingActions } from "../../components/Integrations/useIncomingAct
 import { Switch } from "../../components/Switch";
 import { IdentityKind } from "../../gen/stoop/access/v1/access_pb";
 import type { Member } from "../../gen/stoop/chat/v1/member_pb";
-import { SpaceRole } from "../../gen/stoop/chat/v1/space_pb";
 import type { IncomingWebhook } from "../../gen/stoop/integrations/v1/webhook_pb";
 
 // What posts into this space: a row per webhook, with the bot it posts
@@ -156,11 +155,7 @@ export function IncomingTable({
 }
 
 function HookCell({ hook, bot }: { hook: IncomingWebhook; bot?: Member }) {
-  const standing = !bot
-    ? "not in this space"
-    : bot.role === SpaceRole.ADMIN
-      ? "admin"
-      : null;
+  const standing = bot ? null : "not in this space";
   return (
     <div className="dt-person">
       <Avatar

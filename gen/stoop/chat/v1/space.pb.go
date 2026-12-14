@@ -33,6 +33,9 @@ const (
 	SpaceRole_SPACE_ROLE_MEMBER      SpaceRole = 1
 	SpaceRole_SPACE_ROLE_ADMIN       SpaceRole = 2
 	SpaceRole_SPACE_ROLE_OWNER       SpaceRole = 3
+	// Every bot's role, and only a bot's: it holds what an admin holds and
+	// is acted on as a member is. Never set through SetMemberRole.
+	SpaceRole_SPACE_ROLE_BOT SpaceRole = 4
 )
 
 // Enum value maps for SpaceRole.
@@ -42,12 +45,14 @@ var (
 		1: "SPACE_ROLE_MEMBER",
 		2: "SPACE_ROLE_ADMIN",
 		3: "SPACE_ROLE_OWNER",
+		4: "SPACE_ROLE_BOT",
 	}
 	SpaceRole_value = map[string]int32{
 		"SPACE_ROLE_UNSPECIFIED": 0,
 		"SPACE_ROLE_MEMBER":      1,
 		"SPACE_ROLE_ADMIN":       2,
 		"SPACE_ROLE_OWNER":       3,
+		"SPACE_ROLE_BOT":         4,
 	}
 )
 
@@ -452,12 +457,13 @@ const file_stoop_chat_v1_space_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12(\n" +
-	"\x10viewer_is_member\x18\v \x01(\bR\x0eviewerIsMember*j\n" +
+	"\x10viewer_is_member\x18\v \x01(\bR\x0eviewerIsMember*~\n" +
 	"\tSpaceRole\x12\x1a\n" +
 	"\x16SPACE_ROLE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11SPACE_ROLE_MEMBER\x10\x01\x12\x14\n" +
 	"\x10SPACE_ROLE_ADMIN\x10\x02\x12\x14\n" +
-	"\x10SPACE_ROLE_OWNER\x10\x03B\xa9\x01\n" +
+	"\x10SPACE_ROLE_OWNER\x10\x03\x12\x12\n" +
+	"\x0eSPACE_ROLE_BOT\x10\x04B\xa9\x01\n" +
 	"\x11com.stoop.chat.v1B\n" +
 	"SpaceProtoP\x01Z2github.com/getstoop/stoop/gen/stoop/chat/v1;chatv1\xa2\x02\x03SCX\xaa\x02\rStoop.Chat.V1\xca\x02\rStoop\\Chat\\V1\xe2\x02\x19Stoop\\Chat\\V1\\GPBMetadata\xea\x02\x0fStoop::Chat::V1b\x06proto3"
 

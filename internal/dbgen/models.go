@@ -439,6 +439,7 @@ type SpaceMember struct {
 	UserID   string
 	JoinedAt time.Time
 	Role     string
+	UserKind string
 }
 
 type SpaceMute struct {

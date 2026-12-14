@@ -104,8 +104,9 @@ func TestE2EIncomingHookAnswers(t *testing.T) {
 	h.message(casey, general, "tick")
 }
 
-// Pinging the entire channel takes the hook's grant and the bot's role; ticking the
-// box on a hook gives its bot the role, and unticking the last takes it.
+// Pinging the entire channel takes the hook's own grant and nothing
+// else: the Bot role holds it, and ticking or unticking the box never
+// changes the bot's role.
 func TestE2EIncomingHookNotifyEntireChannel(t *testing.T) {
 	h := newHarness(t)
 	casey := h.person("casey")
@@ -114,21 +115,14 @@ func TestE2EIncomingHookNotifyEntireChannel(t *testing.T) {
 	h.addBot(casey, bot, stoop)
 	role := func() string {
 		t.Helper()
-		for _, m := range h.rpc(casey, "stoop.chat.v1.ChatService/ListMembers", map[string]any{"spaceId": stoop}).expect(t, "ok").list("members") {
-			if mm := m.(map[string]any); mm["userId"] == bot {
-				return mm["role"].(string)
-			}
-		}
-		return "absent"
+		roles, _ := h.memberRoles(casey, stoop)
+		return roles[bot]
 	}
 
 	_, quiet := h.hook(casey, bot, general, "quiet")
 	h.post(quiet, "text/plain", "@channel quiet").expectStatus(t, http.StatusOK)
 	if h.message(casey, general, "quiet")["mentionsEntireChannel"] == true {
 		t.Error("a hook without the grant pinged the entire channel")
-	}
-	if role() != "SPACE_ROLE_MEMBER" {
-		t.Errorf("bot role = %s", role())
 	}
 
 	loud := h.rpc(casey, "stoop.integrations.v1.IntegrationService/CreateIncoming", map[string]any{
@@ -138,20 +132,24 @@ func TestE2EIncomingHookNotifyEntireChannel(t *testing.T) {
 	if strings.HasPrefix(loudURL, "/") {
 		loudURL = h.srv.URL + loudURL
 	}
-	if role() != "SPACE_ROLE_ADMIN" {
+	if role() != "SPACE_ROLE_BOT" {
 		t.Errorf("bot role after a notify hook = %s", role())
 	}
 	h.post(loudURL, "text/plain", "@channel loud").expectStatus(t, http.StatusOK)
 	if h.message(casey, general, "loud")["mentionsEntireChannel"] != true {
-		t.Error("grant plus role didn't ping everyone")
+		t.Error("the hook's grant didn't ping everyone")
 	}
-	// The quiet hook's bot is now admin, but its own grant still lacks it.
+	// The other hook of the same bot still lacks the grant.
 	h.post(quiet, "text/plain", "@channel still quiet").expectStatus(t, http.StatusOK)
 	if h.message(casey, general, "still quiet")["mentionsEntireChannel"] == true {
-		t.Error("the grant gate didn't hold once the bot was admin")
+		t.Error("one hook's grant pinged through another hook")
 	}
 	h.rpc(casey, "stoop.integrations.v1.IntegrationService/UpdateIncoming", map[string]any{"id": loud.str("webhook.id"), "notifyEntireChannel": false}).expect(t, "ok")
-	if role() != "SPACE_ROLE_MEMBER" {
+	h.post(loudURL, "text/plain", "@channel unticked").expectStatus(t, http.StatusOK)
+	if h.message(casey, general, "unticked")["mentionsEntireChannel"] == true {
+		t.Error("an unticked hook pinged the entire channel")
+	}
+	if role() != "SPACE_ROLE_BOT" {
 		t.Errorf("bot role after unticking = %s", role())
 	}
 }

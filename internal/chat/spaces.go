@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
@@ -406,6 +407,15 @@ func (s *Service) TransferOwnership(ctx context.Context, req *connect.Request[ch
 	userID := authctx.UserID(ctx)
 	if req.Msg.UserId == userID {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("you already own this space"))
+	}
+
+	// A bot never owns a space.
+	if target, err := s.q.GetSpaceMemberRole(ctx, dbgen.GetSpaceMemberRoleParams{
+		SpaceID: req.Msg.SpaceId, UserID: req.Msg.UserId,
+	}); err == nil && Role(target) == RoleBot {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("a bot can't own a space"))
+	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("look up member role: %w", err)
 	}
 
 	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {

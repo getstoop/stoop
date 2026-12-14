@@ -18,7 +18,7 @@ import {
 
 const member = (userId: string, more: MessageInitShape<typeof MemberSchema> = {}) =>
   create(MemberSchema, { userId, username: userId, role: SpaceRole.MEMBER, ...more });
-const bot = (userId: string) => member(userId, { kind: IdentityKind.BOT });
+const bot = (userId: string) => member(userId, { kind: IdentityKind.BOT, role: SpaceRole.BOT });
 
 describe("afterAnswer", () => {
   it("holds the members answered, in the order given", () => {
@@ -168,6 +168,10 @@ describe("roleBadge", () => {
     expect(roleBadge(member("ada", { role: SpaceRole.ADMIN }))).toBe("admin");
     expect(roleBadge(member("ada"))).toBe("");
   });
+
+  it("names a bot's role", () => {
+    expect(roleBadge(bot("kuma"))).toBe("Bot");
+  });
 });
 
 describe("memberRowLabel", () => {
@@ -199,7 +203,10 @@ describe("memberRowLabel", () => {
     expect(memberRowLabel(member("ada"), false, undefined)).toBe("ada, @ada");
   });
 
-  it("says a bot is one, and gives it no presence", () => {
+  it("says a bot is one, once, and gives it no presence", () => {
     expect(memberRowLabel(bot("kuma"), false, OFFLINE)).toBe("kuma, @kuma, Bot");
+    // A bot's member record from before the Bot role still reads as one.
+    const older = member("kuma", { kind: IdentityKind.BOT });
+    expect(memberRowLabel(older, false, OFFLINE)).toBe("kuma, @kuma, Bot");
   });
 });

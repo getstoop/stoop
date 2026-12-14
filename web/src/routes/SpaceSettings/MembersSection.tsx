@@ -9,7 +9,12 @@ import {
   type TableColumn,
 } from "../../components/DataTable";
 import { DotsMenu, type MenuItem } from "../../components/DotsMenu";
-import { canActOn, canManageMembers, roleLabel } from "../../core/permissions";
+import {
+  canActOn,
+  canManageMembers,
+  roleLabel,
+  roleListOrder,
+} from "../../core/permissions";
 import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
 import type { Member } from "../../gen/stoop/chat/v1/member_pb";
 import { type Space, SpaceRole } from "../../gen/stoop/chat/v1/space_pb";
@@ -70,13 +75,23 @@ export function MembersSection({ space }: { space: Space }) {
         await queryClient.invalidateQueries({ queryKey: ["bans", space.id] });
       });
     };
+    // A bot's role is fixed, so it gets no role control.
+    const roleActionFor = (m: Member): MenuItem[] => {
+      if (m.role === SpaceRole.BOT) return [];
+      return [
+        m.role === SpaceRole.MEMBER
+          ? {
+              label: "Make admin",
+              onSelect: () => setRole(m, SpaceRole.ADMIN),
+            }
+          : {
+              label: "Remove admin",
+              onSelect: () => setRole(m, SpaceRole.MEMBER),
+            },
+      ];
+    };
     const actionsFor = (m: Member): MenuItem[] => [
-      m.role === SpaceRole.MEMBER
-        ? { label: "Make admin", onSelect: () => setRole(m, SpaceRole.ADMIN) }
-        : {
-            label: "Remove admin",
-            onSelect: () => setRole(m, SpaceRole.MEMBER),
-          },
+      ...roleActionFor(m),
       {
         label: "Kick",
         title: "Remove now; they can come back with any invite link",
@@ -108,8 +123,8 @@ export function MembersSection({ space }: { space: Space }) {
       {
         id: "role",
         header: "Role",
-        // Owner first: sorted by rank, not by the word.
-        accessorFn: (m) => -m.role,
+        // Owner first and bots last: sorted by rank, not by the word.
+        accessorFn: (m) => roleListOrder(m.role),
         meta: { width: "30%" },
         cell: ({ row: { original: m } }) => (
           <>

@@ -31,6 +31,7 @@ import {
   canReportMessage,
   canStartThreads,
   roleLabel,
+  roleListOrder,
 } from "./permissions";
 
 const space = (myRole: SpaceRole, myPermissions: Permission[] = []): Space =>
@@ -50,6 +51,7 @@ const names: Record<SpaceRole, string> = {
   [SpaceRole.MEMBER]: "member",
   [SpaceRole.ADMIN]: "admin",
   [SpaceRole.OWNER]: "owner",
+  [SpaceRole.BOT]: "bot",
 };
 
 describe("can", () => {
@@ -103,6 +105,12 @@ describe("atLeast", () => {
     expect(ok.map((r) => names[r])).toEqual(["member", "admin", "owner"]);
   });
 
+  it("counts a bot as holding what an admin holds, never what the owner does", () => {
+    expect(atLeast(SpaceRole.BOT, SpaceRole.ADMIN)).toBe(true);
+    expect(atLeast(SpaceRole.BOT, SpaceRole.MEMBER)).toBe(true);
+    expect(atLeast(SpaceRole.BOT, SpaceRole.OWNER)).toBe(false);
+  });
+
   it("admits only the owner when the minimum is owner", () => {
     const ok = roles.filter((r) => atLeast(r, SpaceRole.OWNER));
     expect(ok.map((r) => names[r])).toEqual(["owner"]);
@@ -120,6 +128,10 @@ describe("roleLabel", () => {
     expect(roleLabel(SpaceRole.OWNER)).toBe("owner");
     expect(roleLabel(SpaceRole.ADMIN)).toBe("admin");
     expect(roleLabel(SpaceRole.MEMBER)).toBe("member");
+  });
+
+  it("names the Bot role", () => {
+    expect(roleLabel(SpaceRole.BOT)).toBe("Bot");
   });
 
   // Anything unrecognised reads as "member" rather than blank, which is
@@ -166,6 +178,38 @@ describe("canActOn", () => {
 
   it("lets an instance admin act on a fellow admin", () => {
     expect(canActOn(ada, true, SpaceRole.ADMIN)).toBe(true);
+  });
+
+  it("lets admins and the owner act on a bot as on a member", () => {
+    expect(canActOn(ada, false, SpaceRole.BOT)).toBe(true);
+    expect(canActOn(casey, false, SpaceRole.BOT)).toBe(true);
+    expect(canActOn(ada, true, SpaceRole.BOT)).toBe(true);
+  });
+
+  it("lets a bot act on members only", () => {
+    const warden = space(SpaceRole.BOT, manage);
+    expect(canActOn(warden, false, SpaceRole.MEMBER)).toBe(true);
+    expect(canActOn(warden, false, SpaceRole.BOT)).toBe(false);
+    expect(canActOn(warden, false, SpaceRole.ADMIN)).toBe(false);
+    expect(canActOn(warden, false, SpaceRole.OWNER)).toBe(false);
+    expect(canActOn(space(SpaceRole.BOT), false, SpaceRole.MEMBER)).toBe(false);
+  });
+});
+
+describe("roleListOrder", () => {
+  it("lists the owner, admins, members, then bots", () => {
+    const listed = [
+      SpaceRole.BOT,
+      SpaceRole.MEMBER,
+      SpaceRole.OWNER,
+      SpaceRole.ADMIN,
+    ].sort((one, other) => roleListOrder(one) - roleListOrder(other));
+    expect(listed).toEqual([
+      SpaceRole.OWNER,
+      SpaceRole.ADMIN,
+      SpaceRole.MEMBER,
+      SpaceRole.BOT,
+    ]);
   });
 });
 

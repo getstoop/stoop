@@ -56,7 +56,7 @@ func Newest() (int64, error) {
 // can say what an upgrade means for rollback without a database in front
 // of it. Expand-only releases leave both alone.
 // See docs/architecture/data.md → Upgrades and rollback.
-const Floor int64 = 70
+const Floor int64 = 91
 
 // MigrationsDigest is a hash of every embedded migration's name and
 // contents: two binaries with the same digest build the same schema.

@@ -44,7 +44,7 @@ func (s *Service) BanMember(ctx context.Context, req *connect.Request[chatv1.Ban
 		return nil, err
 	}
 	// A member is subject to the hierarchy (and the owner is untouchable);
-	// someone already gone can be banned by anyone who manages members.
+	// someone already gone can be banned by any person who manages members.
 	target, err := s.q.GetSpaceMember(ctx, dbgen.GetSpaceMemberParams{SpaceID: req.Msg.SpaceId, UserID: req.Msg.UserId})
 	isMember := err == nil
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -55,10 +55,15 @@ func (s *Service) BanMember(ctx context.Context, req *connect.Request[chatv1.Ban
 			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("the owner can't be banned"))
 		}
 		if !canActOn(a, Role(target.Role)) {
-			return nil, connect.NewError(connect.CodePermissionDenied,
-				fmt.Errorf("you can't ban the space's %s", target.Role))
+			return nil, connect.NewError(connect.CodePermissionDenied, errCantActOn(a, Role(target.Role), "ban"))
 		}
 	} else {
+		// A bot acts on members only, and nothing shows what someone
+		// who has gone was.
+		if a.role == RoleBot {
+			return nil, connect.NewError(connect.CodePermissionDenied,
+				errors.New("a bot can only ban someone who is a member of the space"))
+		}
 		_, found, err := s.lookupUser(ctx, req.Msg.UserId)
 		if err != nil {
 			return nil, fmt.Errorf("look up user: %w", err)

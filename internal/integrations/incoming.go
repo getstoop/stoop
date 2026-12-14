@@ -79,7 +79,7 @@ func (s *Service) CreateIncoming(ctx context.Context, req *connect.Request[integ
 			if joinedChannel {
 				s.undoBotInChannel(undo, req.Msg.ChannelId, bot.ID)
 			}
-			s.undoCreateIncoming(undo, spaceID, bot.ID, credID, newBot)
+			s.undoCreateIncoming(undo, bot.ID, credID, newBot)
 		}
 	}()
 	if newBot {
@@ -90,11 +90,6 @@ func (s *Service) CreateIncoming(ctx context.Context, req *connect.Request[integ
 	// A hook into a private channel puts its bot in that channel.
 	if joinedChannel, err = s.spaces.AddBotToChannel(ctx, req.Msg.ChannelId, bot.ID); err != nil {
 		return nil, err
-	}
-	if req.Msg.NotifyEntireChannel {
-		if err := s.spaces.SetBotAdmin(ctx, spaceID, bot.ID, true); err != nil {
-			return nil, err
-		}
 	}
 	cred, secret, err := s.bots.MintCredential(ctx, MintRequest{
 		HolderID: bot.ID, Kind: authctx.CredentialIncomingHook, Name: name,
@@ -151,9 +146,6 @@ func (s *Service) UpdateIncoming(ctx context.Context, req *connect.Request[integ
 		if err := s.bots.SetCredentialGrants(ctx, *hook.CredentialID, hookGrants(*req.Msg.NotifyEntireChannel)); err != nil {
 			return nil, err
 		}
-		if err := s.settleBotAdmin(ctx, hook.SpaceID, hook.BotUserID); err != nil {
-			return nil, err
-		}
 	}
 	if req.Msg.Enabled != nil {
 		if *req.Msg.Enabled {
@@ -185,8 +177,6 @@ func (s *Service) UpdateIncoming(ctx context.Context, req *connect.Request[integ
 	return connect.NewResponse(&integrationsv1.UpdateIncomingResponse{Webhook: out}), nil
 }
 
-// undoCreateIncoming takes back what a failed CreateIncoming did: the
-// credential, the admin grant, and a bot it made. It logs what it can't.
 // undoBotInChannel takes a bot back out of the private channel a failed
 // hook put it in, unless another hook posts there as the same bot: one
 // made at the same moment would have found the bot already in and needs
@@ -207,14 +197,13 @@ func (s *Service) undoBotInChannel(ctx context.Context, channelID, botID string)
 	}
 }
 
-func (s *Service) undoCreateIncoming(ctx context.Context, spaceID, botID, credID string, newBot bool) {
+// undoCreateIncoming takes back what a failed CreateIncoming did: the
+// credential, and a bot it made. It logs what it can't.
+func (s *Service) undoCreateIncoming(ctx context.Context, botID, credID string, newBot bool) {
 	if credID != "" {
 		if err := s.bots.RevokeCredential(ctx, credID); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
 			s.log.Error("undo hook create: revoke credential", "credential", credID, "err", err)
 		}
-	}
-	if err := s.settleBotAdmin(ctx, spaceID, botID); err != nil {
-		s.log.Error("undo hook create: settle bot admin", "bot", botID, "err", err)
 	}
 	if !newBot {
 		return
@@ -224,8 +213,8 @@ func (s *Service) undoCreateIncoming(ctx context.Context, spaceID, botID, credID
 	}
 }
 
-// deleteIncoming removes the hook and its credential, settles the bot's
-// space role, and deactivates a bot left with nothing.
+// deleteIncoming removes the hook and its credential, and deactivates a
+// bot left with nothing.
 func (s *Service) deleteIncoming(ctx context.Context, hook dbgen.IncomingWebhook) error {
 	if _, err := s.q.DeleteIncomingWebhook(ctx, hook.ID); err != nil {
 		return fmt.Errorf("delete hook: %w", err)
@@ -235,10 +224,7 @@ func (s *Service) deleteIncoming(ctx context.Context, hook dbgen.IncomingWebhook
 			return err
 		}
 	}
-	// The hook and its credential are gone, so nothing finds this bot again:
-	// both steps run whatever the other did.
-	roleErr := s.settleBotAdmin(ctx, hook.SpaceID, hook.BotUserID)
-	return errors.Join(roleErr, s.retireIfIdle(ctx, hook.BotUserID))
+	return s.retireIfIdle(ctx, hook.BotUserID)
 }
 
 // rotateIncoming mints a new token with the old one's grant and revokes
@@ -248,22 +234,14 @@ func (s *Service) rotateIncoming(ctx context.Context, hook dbgen.IncomingWebhook
 	if _, err := s.activeBot(ctx, hook.BotUserID, errHookBotDeactivated()); err != nil {
 		return "", err
 	}
-	grants, copied := hookGrants(false), false
+	grants := hookGrants(false)
 	if hook.CredentialID != nil {
 		creds, err := s.bots.Credentials(ctx, nil, []string{*hook.CredentialID})
 		if err != nil {
 			return "", err
 		}
 		if len(creds) == 1 {
-			grants, copied = creds[0].Grants, true
-		}
-	}
-	// With no grant to copy the hook comes back post-only. Its row holds no
-	// credential, so settling now gives the answer it will have after, and
-	// a failure leaves the hook as it was.
-	if !copied {
-		if err := s.settleBotAdmin(ctx, hook.SpaceID, hook.BotUserID); err != nil {
-			return "", err
+			grants = creds[0].Grants
 		}
 	}
 	cred, secret, err := s.bots.MintCredential(ctx, MintRequest{
@@ -322,39 +300,6 @@ func (s *Service) retireIfIdle(ctx context.Context, botID string) error {
 		return nil
 	}
 	return s.bots.DeactivateBot(ctx, botID)
-}
-
-// settleBotAdmin makes the bot a space admin while any of its hooks there
-// may use @channel and @here, and a member once none may. A bot no longer in the
-// space is already not an admin there.
-func (s *Service) settleBotAdmin(ctx context.Context, spaceID, botID string) error {
-	hooks, err := s.q.ListIncomingWebhooksBySpace(ctx, spaceID)
-	if err != nil {
-		return fmt.Errorf("list hooks: %w", err)
-	}
-	var ids []string
-	for _, hook := range hooks {
-		if hook.BotUserID == botID && hook.CredentialID != nil {
-			ids = append(ids, *hook.CredentialID)
-		}
-	}
-	admin := false
-	if len(ids) > 0 {
-		creds, err := s.bots.Credentials(ctx, nil, ids)
-		if err != nil {
-			return err
-		}
-		for _, cred := range creds {
-			for _, grant := range cred.Grants {
-				admin = admin || grant == authctx.MessagesNotifyEntireChannel
-			}
-		}
-	}
-	err = s.spaces.SetBotAdmin(ctx, spaceID, botID, admin)
-	if !admin && connect.CodeOf(err) == connect.CodeNotFound {
-		return nil
-	}
-	return err
 }
 
 // newBotNamed creates a bot for a hook, deriving a free username.

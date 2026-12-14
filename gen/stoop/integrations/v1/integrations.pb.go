@@ -126,7 +126,7 @@ type CreateIncomingRequest struct {
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// Empty creates a new bot named after the hook.
 	BotUserId string `protobuf:"bytes,3,opt,name=bot_user_id,json=botUserId,proto3" json:"bot_user_id,omitempty"`
-	// Grants messages.notify_entire_channel and makes the bot a space admin.
+	// Grants messages.notify_entire_channel to the hook's credential.
 	NotifyEntireChannel bool `protobuf:"varint,4,opt,name=notify_entire_channel,json=notifyEntireChannel,proto3" json:"notify_entire_channel,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache

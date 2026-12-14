@@ -287,10 +287,10 @@ func closeReportsOfDeleted(ctx context.Context, qtx *dbgen.Queries, messageIDs [
 }
 
 // ReportModerators is who reviews a space's reports and hears about
-// them: its members who hold messages.moderate, which is its admins, its
-// owner and any member who is a server admin, without the ids in except.
-// A server admin who has not joined is not among them, as with every
-// other event of a space.
+// them: its admins, its owner and any member who is a server admin,
+// without the ids in except. A bot is never one, whatever its
+// credential carries. A server admin who has not joined is not among
+// them, as with every other event of a space.
 func (s *Service) ReportModerators(ctx context.Context, spaceID string, except ...string) ([]string, error) {
 	members, err := s.q.ListSpaceMembers(ctx, spaceID)
 	if err != nil {
@@ -300,10 +300,10 @@ func (s *Service) ReportModerators(ctx context.Context, spaceID string, except .
 	for _, member := range members {
 		switch {
 		case slices.Contains(except, member.UserID):
+		case Role(member.Role) == RoleAdmin, Role(member.Role) == RoleOwner:
+			moderators = append(moderators, member.UserID)
 		case Role(member.Role) == RoleMember:
 			plain = append(plain, member.UserID)
-		default:
-			moderators = append(moderators, member.UserID)
 		}
 	}
 	// A server admin holds admin in a space they joined as a member.

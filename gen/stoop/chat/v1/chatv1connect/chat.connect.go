@@ -271,24 +271,28 @@ type ChatServiceClient interface {
 	LookupInvite(context.Context, *connect.Request[v1.LookupInviteRequest]) (*connect.Response[v1.LookupInviteResponse], error)
 	// GetMember describes one member of a space. Members only.
 	GetMember(context.Context, *connect.Request[v1.GetMemberRequest]) (*connect.Response[v1.GetMemberResponse], error)
-	// ListMembers lists a space's members, owner first. Members only.
+	// ListMembers lists a space's members, owner first and bots last.
+	// Members only.
 	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
 	// SetMemberRole promotes or demotes a member (MEMBER or ADMIN; never
 	// OWNER — see TransferOwnership). Requires members.manage, and the target
 	// must rank below the caller (the owner and instance admins may act on
-	// anyone but the owner).
+	// anyone but the owner). BOT is never set and a bot's role never
+	// changes; a bot caller is refused.
 	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
-	// KickMember removes another member. Same rules as SetMemberRole; use
-	// LeaveSpace for yourself.
+	// KickMember removes another member. Requires members.manage, and the
+	// target must rank below the caller, where a bot ranks as a member; a
+	// bot caller removes members only. Use LeaveSpace for yourself.
 	KickMember(context.Context, *connect.Request[v1.KickMemberRequest]) (*connect.Response[v1.KickMemberResponse], error)
 	// AddMember puts an existing account into the space directly, without
 	// an invite — the admin page's "Add to space". Requires members.manage;
-	// refused for banned users; a no-op error if they're already in.
+	// refused for banned users and for a bot caller; a no-op error if
+	// they're already in.
 	AddMember(context.Context, *connect.Request[v1.AddMemberRequest]) (*connect.Response[v1.AddMemberResponse], error)
 	// BanMember removes someone from the space (if they're in it) and keeps
 	// them out: invites and JoinSpace refuse them until UnbanMember. Needs
 	// members.manage and the same hierarchy rule as KickMember; the owner
-	// can't be banned.
+	// can't be banned. A bot caller bans only someone who is a member.
 	BanMember(context.Context, *connect.Request[v1.BanMemberRequest]) (*connect.Response[v1.BanMemberResponse], error)
 	UnbanMember(context.Context, *connect.Request[v1.UnbanMemberRequest]) (*connect.Response[v1.UnbanMemberResponse], error)
 	ListBans(context.Context, *connect.Request[v1.ListBansRequest]) (*connect.Response[v1.ListBansResponse], error)
@@ -312,7 +316,7 @@ type ChatServiceClient interface {
 	// LeaveSpace removes the caller. The owner must transfer ownership first.
 	LeaveSpace(context.Context, *connect.Request[v1.LeaveSpaceRequest]) (*connect.Response[v1.LeaveSpaceResponse], error)
 	// TransferOwnership makes another member the owner; the caller (owner)
-	// becomes an admin.
+	// becomes an admin. Never a bot.
 	TransferOwnership(context.Context, *connect.Request[v1.TransferOwnershipRequest]) (*connect.Response[v1.TransferOwnershipResponse], error)
 	// UpdateSpace changes the name and/or settings. Requires manage_space.
 	UpdateSpace(context.Context, *connect.Request[v1.UpdateSpaceRequest]) (*connect.Response[v1.UpdateSpaceResponse], error)
@@ -1522,24 +1526,28 @@ type ChatServiceHandler interface {
 	LookupInvite(context.Context, *connect.Request[v1.LookupInviteRequest]) (*connect.Response[v1.LookupInviteResponse], error)
 	// GetMember describes one member of a space. Members only.
 	GetMember(context.Context, *connect.Request[v1.GetMemberRequest]) (*connect.Response[v1.GetMemberResponse], error)
-	// ListMembers lists a space's members, owner first. Members only.
+	// ListMembers lists a space's members, owner first and bots last.
+	// Members only.
 	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
 	// SetMemberRole promotes or demotes a member (MEMBER or ADMIN; never
 	// OWNER — see TransferOwnership). Requires members.manage, and the target
 	// must rank below the caller (the owner and instance admins may act on
-	// anyone but the owner).
+	// anyone but the owner). BOT is never set and a bot's role never
+	// changes; a bot caller is refused.
 	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
-	// KickMember removes another member. Same rules as SetMemberRole; use
-	// LeaveSpace for yourself.
+	// KickMember removes another member. Requires members.manage, and the
+	// target must rank below the caller, where a bot ranks as a member; a
+	// bot caller removes members only. Use LeaveSpace for yourself.
 	KickMember(context.Context, *connect.Request[v1.KickMemberRequest]) (*connect.Response[v1.KickMemberResponse], error)
 	// AddMember puts an existing account into the space directly, without
 	// an invite — the admin page's "Add to space". Requires members.manage;
-	// refused for banned users; a no-op error if they're already in.
+	// refused for banned users and for a bot caller; a no-op error if
+	// they're already in.
 	AddMember(context.Context, *connect.Request[v1.AddMemberRequest]) (*connect.Response[v1.AddMemberResponse], error)
 	// BanMember removes someone from the space (if they're in it) and keeps
 	// them out: invites and JoinSpace refuse them until UnbanMember. Needs
 	// members.manage and the same hierarchy rule as KickMember; the owner
-	// can't be banned.
+	// can't be banned. A bot caller bans only someone who is a member.
 	BanMember(context.Context, *connect.Request[v1.BanMemberRequest]) (*connect.Response[v1.BanMemberResponse], error)
 	UnbanMember(context.Context, *connect.Request[v1.UnbanMemberRequest]) (*connect.Response[v1.UnbanMemberResponse], error)
 	ListBans(context.Context, *connect.Request[v1.ListBansRequest]) (*connect.Response[v1.ListBansResponse], error)
@@ -1563,7 +1571,7 @@ type ChatServiceHandler interface {
 	// LeaveSpace removes the caller. The owner must transfer ownership first.
 	LeaveSpace(context.Context, *connect.Request[v1.LeaveSpaceRequest]) (*connect.Response[v1.LeaveSpaceResponse], error)
 	// TransferOwnership makes another member the owner; the caller (owner)
-	// becomes an admin.
+	// becomes an admin. Never a bot.
 	TransferOwnership(context.Context, *connect.Request[v1.TransferOwnershipRequest]) (*connect.Response[v1.TransferOwnershipResponse], error)
 	// UpdateSpace changes the name and/or settings. Requires manage_space.
 	UpdateSpace(context.Context, *connect.Request[v1.UpdateSpaceRequest]) (*connect.Response[v1.UpdateSpaceResponse], error)

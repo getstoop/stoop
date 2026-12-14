@@ -160,9 +160,7 @@ export function NewIncomingModal({
           <span>
             May use @channel and @here
             <span className="hint">
-              Lets @channel and @here in its posts ping the channel. This makes
-              the bot a space admin, since only admins may; the webhook itself
-              can still only post.
+              Lets @channel and @here in its posts ping the channel.
             </span>
           </span>
         </label>
