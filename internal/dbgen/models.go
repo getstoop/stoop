@@ -88,8 +88,7 @@ type Credential struct {
 
 type CredentialBound struct {
 	CredentialID string
-	SpaceID      *string
-	ChannelID    *string
+	SpaceID      string
 	MemberID     *string
 	MemberSince  *time.Time
 }
@@ -145,19 +144,6 @@ type GroupMember struct {
 	GroupID string
 	SpaceID string
 	UserID  string
-}
-
-type IncomingWebhook struct {
-	ID             string
-	SpaceID        string
-	ChannelID      string
-	BotUserID      string
-	CredentialID   *string
-	Name           string
-	CreatedBy      string
-	CreatedAt      time.Time
-	DisabledAt     *time.Time
-	DisabledReason string
 }
 
 type InstanceSetting struct {

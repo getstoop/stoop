@@ -11,7 +11,6 @@ import (
 	integrationsv1 "github.com/getstoop/stoop/gen/stoop/integrations/v1"
 	"github.com/getstoop/stoop/internal/accesswire"
 	"github.com/getstoop/stoop/internal/authctx"
-	"github.com/getstoop/stoop/internal/dbgen"
 	"github.com/getstoop/stoop/internal/pbtime"
 	"github.com/getstoop/stoop/internal/rowid"
 )
@@ -25,9 +24,7 @@ import (
 //
 // "Server admin" here is what ListBots asks of a caller: the role and a
 // credential carrying instance.integrations.manage. A server admin whose
-// token lacks it is judged like anyone else, by their role in each space,
-// and sees only webhooks into channels they can read, as ListWebhooks
-// shows them.
+// token lacks it is judged like anyone else, by their role in each space.
 
 // overseesSpace is the action that marks a space's admins and owner: the
 // role table gives it to admin and above, and a server admin holds it in
@@ -61,7 +58,7 @@ func (s *Service) GetBotAccess(ctx context.Context, req *connect.Request[integra
 	if len(spaceIDs) == 0 && !serverAdmin {
 		return empty, nil
 	}
-	spaces, err := s.botSpaceAccess(ctx, bot.ID, spaceIDs, serverAdmin)
+	spaces, err := s.botSpaceAccess(ctx, bot.ID, spaceIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -105,9 +102,8 @@ func (s *Service) overseenSpaces(ctx context.Context, botID string, serverAdmin 
 }
 
 // botSpaceAccess is, for each space, the grants of the bot's tokens bound
-// to it combined, and its incoming webhooks there that are on: for anyone
-// but a server admin, only those into channels the caller can read.
-func (s *Service) botSpaceAccess(ctx context.Context, botID string, spaceIDs []string, serverAdmin bool) ([]*integrationsv1.BotSpaceAccess, error) {
+// to it combined.
+func (s *Service) botSpaceAccess(ctx context.Context, botID string, spaceIDs []string) ([]*integrationsv1.BotSpaceAccess, error) {
 	if len(spaceIDs) == 0 {
 		return nil, nil
 	}
@@ -119,7 +115,7 @@ func (s *Service) botSpaceAccess(ctx context.Context, botID string, spaceIDs []s
 	for _, spaceID := range spaceIDs {
 		var grants []authctx.Action
 		for _, cred := range creds {
-			if cred.Kind != authctx.CredentialBotToken || !slices.Contains(cred.SpaceIDs, spaceID) {
+			if !slices.Contains(cred.SpaceIDs, spaceID) {
 				continue
 			}
 			for _, action := range cred.Grants {
@@ -129,29 +125,7 @@ func (s *Service) botSpaceAccess(ctx context.Context, botID string, spaceIDs []s
 			}
 		}
 		slices.Sort(grants)
-		access := &integrationsv1.BotSpaceAccess{SpaceId: spaceID, Permissions: accesswire.ToProto(grants)}
-		hooks, err := s.readableHooks(ctx, spaceID, serverAdmin)
-		if err != nil {
-			return nil, fmt.Errorf("list hooks: %w", err)
-		}
-		for _, hook := range hooks {
-			if hook.BotUserID == botID && hook.DisabledAt == nil && hook.CredentialID != nil {
-				access.Webhooks = append(access.Webhooks, &integrationsv1.BotHookAccess{ChannelId: hook.ChannelID, Name: hook.Name})
-			}
-		}
-		out = append(out, access)
+		out = append(out, &integrationsv1.BotSpaceAccess{SpaceId: spaceID, Permissions: accesswire.ToProto(grants)})
 	}
 	return out, nil
-}
-
-// readableHooks is a space's incoming hooks as the caller may see them:
-// every one for a server admin, otherwise none into a private channel
-// they are not in (as spaceHooks lists them).
-func (s *Service) readableHooks(ctx context.Context, spaceID string, serverAdmin bool) ([]dbgen.IncomingWebhook, error) {
-	if serverAdmin {
-		return s.q.ListIncomingWebhooksBySpace(ctx, spaceID)
-	}
-	return s.q.ListIncomingWebhooksBySpaceForReader(ctx, dbgen.ListIncomingWebhooksBySpaceForReaderParams{
-		SpaceID: spaceID, UserID: authctx.UserID(ctx),
-	})
 }

@@ -1,7 +1,6 @@
 package app_test
 
 import (
-	"net/http"
 	"strings"
 	"testing"
 )
@@ -42,12 +41,11 @@ func TestE2EMentionTokensOverTheWire(t *testing.T) {
 		t.Errorf("ListActivity after the rename = %s", activity.raw)
 	}
 
-	// A hook that writes a plain handle mentions nobody.
+	// A bot that writes a plain handle mentions nobody.
 	bot := site.bot(casey, "sprinkler")
 	site.addBot(casey, bot, stoop)
-	_, hookURL := site.hook(casey, bot, general, "Sprinkler")
-	site.post(hookURL, "text/plain", "@ada_k the beds are dry").expectStatus(t, http.StatusOK)
-	if posted := site.message(casey, general, "the beds are dry"); posted == nil || posted["mentionUserIds"] != nil {
-		t.Errorf("a hook's plain handle reached %v", posted)
+	sprinkler := site.botToken(casey, bot, stoop, "messages.post")
+	if posted := site.send(sprinkler, general, "@ada_k the beds are dry").expect(t, "ok"); posted.list("message.mentionUserIds") != nil {
+		t.Errorf("a bot's plain handle reached %v", posted.raw)
 	}
 }

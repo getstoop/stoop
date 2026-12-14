@@ -1,7 +1,6 @@
 package app_test
 
 import (
-	"net/http"
 	"slices"
 	"testing"
 )
@@ -56,14 +55,9 @@ func TestE2EGroupMentions(t *testing.T) {
 
 	bot := site.bot(casey, "sprinkler")
 	site.addBot(casey, bot, stoop)
-	_, hookURL := site.hook(casey, bot, general, "Sprinkler")
-	site.post(hookURL, "text/plain", gardeners+" the beds are dry").expectStatus(t, http.StatusOK)
-	posted := site.message(casey, general, "the beds are dry")
-	if posted == nil {
-		t.Fatal("the hook's message is missing")
-	}
-	if ids, _ := posted["mentionUserIds"].([]any); len(ids) != 2 {
-		t.Errorf("the hook's group mention reached %v, want ada and bea", posted["mentionUserIds"])
+	sprinkler := site.botToken(casey, bot, stoop, "messages.post")
+	if got := reached(sprinkler, general, gardeners+" the beds are dry"); !slices.Equal(got, want) {
+		t.Errorf("the bot's group mention reached %v, want ada and bea", got)
 	}
 
 	captains := site.rpc(casey, chat+"CreateChannel", map[string]any{

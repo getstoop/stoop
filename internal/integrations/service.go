@@ -1,6 +1,6 @@
-// Package integrations owns what the server talks to: incoming and
-// outgoing webhooks, the delivery log, and the admin surface for bots
-// and the credentials that authenticate as them. Design and reasoning:
+// Package integrations owns what the server talks to: outgoing
+// webhooks, the delivery log, and the admin surface for bots and the
+// tokens that authenticate as them. Design and reasoning:
 // docs/architecture/integrations.md.
 package integrations
 
@@ -21,21 +21,7 @@ import (
 	"github.com/getstoop/stoop/internal/dbgen"
 	"github.com/getstoop/stoop/internal/events"
 	"github.com/getstoop/stoop/internal/netguard"
-	"github.com/getstoop/stoop/internal/ratelimit"
 )
-
-// PostRequest is one message an incoming hook posts.
-type PostRequest struct {
-	ChannelID string
-	Content   string
-}
-
-// Poster is integrations' port onto chat: post with the identity and
-// credential already on ctx, through the same path every client uses.
-type Poster interface {
-	// Post returns the new message's id.
-	Post(ctx context.Context, req PostRequest) (string, error)
-}
 
 // SpaceAccess is integrations' port onto chat for the facts a hook needs
 // about its space and for placing a bot in it.
@@ -44,12 +30,6 @@ type SpaceAccess interface {
 	ChannelSpace(ctx context.Context, channelID string) (string, error)
 	SpaceName(ctx context.Context, spaceID string) (string, error)
 	AddBotMember(ctx context.Context, spaceID, userID string) error
-	// AddBotToChannel puts a bot already in the space into a private
-	// channel the caller in ctx is in, and reports whether this call put
-	// it there; a public channel needs nothing.
-	AddBotToChannel(ctx context.Context, channelID, userID string) (added bool, err error)
-	// RemoveBotFromChannel undoes AddBotToChannel.
-	RemoveBotFromChannel(ctx context.Context, channelID, userID string) error
 	// RemoveBotMember takes the bot out of the space as a kick would.
 	RemoveBotMember(ctx context.Context, spaceID, userID string) error
 	// ListSpaceIDs is the spaces the user is a member of.
@@ -95,15 +75,13 @@ type Person struct {
 	Deleted      bool
 }
 
-// Credential is a bot token or hook token, never its secret.
+// Credential is a bot token, never its secret.
 type Credential struct {
 	ID         string
 	HolderID   string
-	Kind       authctx.CredentialKind
 	Name       string
 	Grants     []authctx.Action
 	SpaceIDs   []string
-	ChannelIDs []string
 	Hint       string
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
@@ -111,15 +89,12 @@ type Credential struct {
 	CreatedBy string
 }
 
-// MintRequest describes a credential to mint for a bot. A hook is bounded
-// to ChannelID, a token to SpaceID and the membership that began at
-// MemberSince.
+// MintRequest describes a bot token to mint, bounded to SpaceID and the
+// membership that began at MemberSince.
 type MintRequest struct {
 	HolderID    string
-	Kind        authctx.CredentialKind
 	Name        string
 	Grants      []authctx.Action
-	ChannelID   string
 	SpaceID     string
 	MemberSince time.Time
 	CreatedBy   string
@@ -140,9 +115,6 @@ type BotIdentities interface {
 	DeactivateBot(ctx context.Context, id string) error
 	// MintCredential returns the credential and its secret, shown once.
 	MintCredential(ctx context.Context, req MintRequest) (Credential, string, error)
-	// ChangeCredentialGrants adds and removes actions on a credential's
-	// grant in one write, leaving the rest as it is.
-	ChangeCredentialGrants(ctx context.Context, id string, add, remove []authctx.Action) error
 	RevokeCredential(ctx context.Context, id string) error
 	// DeleteDeadTokens deletes the bot's tokens whose membership ended;
 	// a token of a membership it holds now is never touched.
@@ -156,14 +128,10 @@ type BotIdentities interface {
 	// People looks accounts up by id, for creators; an unknown id is
 	// left out of the map.
 	People(ctx context.Context, ids []string) (map[string]Person, error)
-	// VerifyHookToken resolves an incoming_hook token to its bot's
-	// identity, or fails for any other kind.
-	VerifyHookToken(ctx context.Context, token string) (authctx.Identity, error)
 }
 
 // Policy is integrations' port onto instance settings.
 type Policy interface {
-	WebhooksIncoming(ctx context.Context) (bool, error)
 	WebhooksOutgoing(ctx context.Context) (bool, error)
 	WebhooksAllowPrivateTargets(ctx context.Context) (bool, error)
 	PublicURL(ctx context.Context) (string, error)
@@ -193,16 +161,14 @@ type Jobs interface {
 
 // Service is the integrations module.
 type Service struct {
-	pool      *pgxpool.Pool
-	q         *dbgen.Queries
-	bus       events.Bus
-	log       *slog.Logger
-	poster    Poster
-	spaces    SpaceAccess
-	bots      BotIdentities
-	policy    Policy
-	jobs      Jobs
-	hookLimit *ratelimit.Limiter
+	pool   *pgxpool.Pool
+	q      *dbgen.Queries
+	bus    events.Bus
+	log    *slog.Logger
+	spaces SpaceAccess
+	bots   BotIdentities
+	policy Policy
+	jobs   Jobs
 
 	subs   subscriber
 	egress egress
@@ -224,17 +190,14 @@ func New(pool *pgxpool.Pool, bus events.Bus, log *slog.Logger) *Service {
 	}
 }
 
-// UsePoster wires chat. Without it incoming hooks refuse every post.
-func (s *Service) UsePoster(p Poster) { s.poster = p }
-
 // UseSpaceAccess wires chat. Without it no hook or bot can be created.
 func (s *Service) UseSpaceAccess(a SpaceAccess) { s.spaces = a }
 
 // UseBotIdentities wires auth. Without it no bot or credential can be
-// created and every hook token is unknown.
+// created.
 func (s *Service) UseBotIdentities(b BotIdentities) { s.bots = b }
 
-// UsePolicy wires instance. Without it both directions are off.
+// UsePolicy wires instance. Without it outgoing hooks are off.
 func (s *Service) UsePolicy(policy Policy) {
 	if policy == nil {
 		policy = offPolicy{}
@@ -242,20 +205,16 @@ func (s *Service) UsePolicy(policy Policy) {
 	s.policy = policy
 }
 
-// offPolicy is the policy before UsePolicy: both directions off, no
+// offPolicy is the policy before UsePolicy: outgoing hooks off, no
 // private targets, no public URL.
 type offPolicy struct{}
 
-func (offPolicy) WebhooksIncoming(context.Context) (bool, error)            { return false, nil }
 func (offPolicy) WebhooksOutgoing(context.Context) (bool, error)            { return false, nil }
 func (offPolicy) WebhooksAllowPrivateTargets(context.Context) (bool, error) { return false, nil }
 func (offPolicy) PublicURL(context.Context) (string, error)                 { return "", nil }
 
 // UseJobs wires the job queue. Without it outgoing hooks deliver nothing.
 func (s *Service) UseJobs(jobs Jobs) { s.jobs = jobs }
-
-// UseHookThrottle limits posts per hook credential. Nil means no limit.
-func (s *Service) UseHookThrottle(l *ratelimit.Limiter) { s.hookLimit = l }
 
 // requireManage is the identity gate for configuring integrations.
 func requireManage(ctx context.Context) error {

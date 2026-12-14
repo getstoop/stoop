@@ -161,7 +161,7 @@ func TestLoadConfigRefusals(t *testing.T) {
 		"no host":      {"STOOP_URL": "https://", "STOOP_TOKEN": "stp_pat_secret"},
 		"port only":    {"STOOP_URL": "http://:8091", "STOOP_TOKEN": "stp_pat_secret"},
 		"no token":     {"STOOP_URL": "https://chat.example.net"},
-		"hook token":   {"STOOP_URL": "https://chat.example.net", "STOOP_TOKEN": "stp_hook_secret"},
+		"other token":  {"STOOP_URL": "https://chat.example.net", "STOOP_TOKEN": "stp_whsec_secret"},
 		"bad write":    {"STOOP_URL": "https://chat.example.net", "STOOP_TOKEN": "stp_pat_secret", "STOOP_MCP_WRITE": "yes please"},
 		"url with key": {"STOOP_URL": "https://chat.example.net/?key=1", "STOOP_TOKEN": "stp_pat_secret"},
 		"bare ?":       {"STOOP_URL": "https://chat.example.net/?", "STOOP_TOKEN": "stp_pat_secret"},

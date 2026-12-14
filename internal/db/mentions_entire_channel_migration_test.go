@@ -24,24 +24,24 @@ func TestMentionsEntireChannelMigrationRewritesGrants(t *testing.T) {
 	if err := goose.DownToContext(ctx, sqlDB, "migrations", 64); err != nil {
 		t.Fatal(err)
 	}
-	var botID, hookID string
+	var holderID, tokenID string
 	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (id, username, role) VALUES (gen_random_uuid(), 'uptime', 'member') RETURNING id`,
-	).Scan(&botID); err != nil {
+		`INSERT INTO users (id, username, role) VALUES (gen_random_uuid(), 'casey', 'member') RETURNING id`,
+	).Scan(&holderID); err != nil {
 		t.Fatal(err)
 	}
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO credentials (id, holder_id, kind, token_hash, grants)
-		 VALUES (gen_random_uuid(), $1, 'incoming_hook', 'hash', '{messages.post,messages.notify_everyone}') RETURNING id`,
-		botID,
-	).Scan(&hookID); err != nil {
+		 VALUES (gen_random_uuid(), $1, 'personal_token', 'hash', '{messages.post,messages.notify_everyone}') RETURNING id`,
+		holderID,
+	).Scan(&tokenID); err != nil {
 		t.Fatal(err)
 	}
 	if err := goose.UpContext(ctx, sqlDB, "migrations"); err != nil {
 		t.Fatal(err)
 	}
 	var grants []string
-	if err := pool.QueryRow(ctx, `SELECT grants FROM credentials WHERE id = $1`, hookID).Scan(&grants); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT grants FROM credentials WHERE id = $1`, tokenID).Scan(&grants); err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"messages.post", "messages.notify_entire_channel"}; !slices.Equal(grants, want) {

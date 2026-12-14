@@ -5,51 +5,12 @@ import (
 	"fmt"
 	"time"
 
-	"connectrpc.com/connect"
-
-	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/dbgen"
 )
 
-// A deleted channel or space cascades its hook rows but not their
-// credentials, which live in auth's table, and the end of a bot's
-// membership (a removal, or the space being deleted) cascades a bot
-// token's bound but not the token. The sweeps delete those, and turn off
-// the hooks of bots kicked or banned out of their space. A bot left with
-// no credential stays active.
-
-// SweepOrphanHooks revokes hook credentials no hook row points at and
-// reports how many it revoked.
-func (s *Service) SweepOrphanHooks(ctx context.Context) (int, error) {
-	if s.bots == nil {
-		return 0, nil
-	}
-	creds, err := s.bots.Credentials(ctx, nil, nil)
-	if err != nil {
-		return 0, err
-	}
-	hooks, err := s.q.ListIncomingWebhooks(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("list hooks: %w", err)
-	}
-	live := map[string]bool{}
-	for _, hook := range hooks {
-		if hook.CredentialID != nil {
-			live[*hook.CredentialID] = true
-		}
-	}
-	revoked := 0
-	for _, cred := range creds {
-		if cred.Kind != authctx.CredentialIncomingHook || live[cred.ID] {
-			continue
-		}
-		if err := s.bots.RevokeCredential(ctx, cred.ID); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
-			return revoked, err
-		}
-		revoked++
-	}
-	return revoked, nil
-}
+// The end of a bot's membership (a removal, or the space being deleted)
+// cascades a bot token's bound but not the token. The sweep deletes
+// those. A bot left with no credential stays active.
 
 // SweepOrphanBotTokens deletes the bot tokens that name no membership
 // of their bot's, and reports how many. Each is bound to the membership
@@ -63,41 +24,6 @@ func (s *Service) SweepOrphanBotTokens(ctx context.Context) (int, error) {
 		return 0, nil
 	}
 	return s.bots.SweepDeadTokens(ctx)
-}
-
-// SweepRemovedBotHooks turns off hooks whose bot has left the space by a
-// path this module doesn't see (a kick, a ban) and reports how many.
-func (s *Service) SweepRemovedBotHooks(ctx context.Context) (int, error) {
-	if s.spaces == nil {
-		return 0, nil
-	}
-	hooks, err := s.q.ListIncomingWebhooks(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("list hooks: %w", err)
-	}
-	n := 0
-	in := map[string]bool{}
-	for _, h := range hooks {
-		if h.DisabledAt != nil {
-			continue
-		}
-		key := h.SpaceID + "/" + h.BotUserID
-		member, seen := in[key]
-		if !seen {
-			if member, err = s.spaces.IsSpaceMember(ctx, h.BotUserID, h.SpaceID); err != nil {
-				return n, err
-			}
-			in[key] = member
-		}
-		if member {
-			continue
-		}
-		if err := s.q.DisableIncomingWebhook(ctx, dbgen.DisableIncomingWebhookParams{ID: h.ID, DisabledReason: reasonBotRemoved}); err != nil {
-			return n, fmt.Errorf("disable hook: %w", err)
-		}
-		n++
-	}
-	return n, nil
 }
 
 // SweepDeliveries removes finished deliveries older than retention.

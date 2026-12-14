@@ -1,0 +1,97 @@
+package db_test
+
+import (
+	"context"
+	"os"
+	"testing"
+
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+
+	"github.com/getstoop/stoop/internal/db/dbtest"
+)
+
+// The drop_incoming_webhooks migration drops the hooks' table, their
+// credentials with their channel bounds, and their setting; a bot token,
+// its space bound, the bot itself and the other settings stay.
+func TestDropIncomingWebhooksMigration(t *testing.T) {
+	version := migrationVersion(t, "drop_incoming_webhooks")
+	pool := dbtest.New(t)
+	ctx := context.Background()
+	sqlDB := stdlib.OpenDBFromPool(pool)
+	defer func() { _ = sqlDB.Close() }()
+	goose.SetBaseFS(os.DirFS("."))
+	defer goose.SetBaseFS(nil)
+	if err := goose.DownToContext(ctx, sqlDB, "migrations", version-1); err != nil {
+		t.Fatal(err)
+	}
+	row := func(query string, args ...any) string {
+		t.Helper()
+		var id string
+		if err := pool.QueryRow(ctx, query, args...).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	casey := row(`INSERT INTO users (id, username, role) VALUES (gen_random_uuid(), 'casey', 'admin') RETURNING id`)
+	bot := row(`INSERT INTO users (id, username, role, kind, created_by) VALUES (gen_random_uuid(), 'uptime', 'member', 'bot', $1) RETURNING id`, casey)
+	space := row(`INSERT INTO spaces (id, name, owner_id) VALUES (gen_random_uuid(), 'Porch', $1) RETURNING id`, casey)
+	channel := row(`INSERT INTO channels (id, space_id, name) VALUES (gen_random_uuid(), $1, 'general') RETURNING id`, space)
+	joined := row(`INSERT INTO space_members (space_id, user_id, role, user_kind) VALUES ($1, $2, 'bot', 'bot') RETURNING joined_at::text`, space, bot)
+
+	token := row(`INSERT INTO credentials (id, holder_id, kind, token_hash, grants)
+		VALUES (gen_random_uuid(), $1, 'bot_token', 'token', '{messages.post}') RETURNING id`, bot)
+	exec(`INSERT INTO credential_bounds (credential_id, space_id, member_id, member_since) VALUES ($1, $2, $3, $4::timestamptz)`, token, space, bot, joined)
+	hook := row(`INSERT INTO credentials (id, holder_id, kind, token_hash, grants)
+		VALUES (gen_random_uuid(), $1, 'incoming_hook', 'hook', '{messages.post}') RETURNING id`, bot)
+	exec(`INSERT INTO credential_bounds (credential_id, channel_id) VALUES ($1, $2)`, hook, channel)
+	exec(`INSERT INTO incoming_webhooks (id, space_id, channel_id, bot_user_id, credential_id, name, created_by)
+		VALUES (gen_random_uuid(), $1, $2, $3, $4, 'alerts', $5)`, space, channel, bot, hook, casey)
+	exec(`INSERT INTO instance_settings (key, value) VALUES ('webhooks_incoming', 'false'), ('webhooks_outgoing', 'false')`)
+
+	if err := goose.UpToContext(ctx, sqlDB, "migrations", version); err != nil {
+		t.Fatal(err)
+	}
+	count := func(query string, args ...any) int {
+		t.Helper()
+		var rows int
+		if err := pool.QueryRow(ctx, query, args...).Scan(&rows); err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	if got := count(`SELECT count(*) FROM credentials WHERE id = $1`, hook); got != 0 {
+		t.Error("the hook's credential is still there")
+	}
+	if got := count(`SELECT count(*) FROM credential_bounds WHERE credential_id = $1 AND space_id = $2`, token, space); got != 1 {
+		t.Error("the bot token lost its space bound")
+	}
+	if got := count(`SELECT count(*) FROM users WHERE id = $1 AND deactivated_at IS NULL`, bot); got != 1 {
+		t.Error("the bot was deactivated")
+	}
+	if got := count(`SELECT count(*) FROM information_schema.tables WHERE table_name = 'incoming_webhooks'`); got != 0 {
+		t.Error("incoming_webhooks is still there")
+	}
+	if got := count(`SELECT count(*) FROM information_schema.columns WHERE table_name = 'credential_bounds' AND column_name = 'channel_id'`); got != 0 {
+		t.Error("credential_bounds.channel_id is still there")
+	}
+	if got := count(`SELECT count(*) FROM instance_settings WHERE key = 'webhooks_incoming'`); got != 0 {
+		t.Error("the incoming switch is still saved")
+	}
+	if got := count(`SELECT count(*) FROM instance_settings WHERE key = 'webhooks_outgoing'`); got != 1 {
+		t.Error("the outgoing switch went with it")
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO credentials (id, holder_id, kind, token_hash, grants)
+		VALUES (gen_random_uuid(), $1, 'incoming_hook', 'again', '{messages.post}')`, bot); err == nil {
+		t.Error("a hook credential can still be written")
+	}
+	if err := goose.DownToContext(ctx, sqlDB, "migrations", version-1); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+}

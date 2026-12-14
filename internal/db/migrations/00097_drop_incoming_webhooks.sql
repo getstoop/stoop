@@ -1,0 +1,51 @@
+-- +goose Up
+-- Owned by the integrations module (incoming_webhooks), the auth module
+-- (credentials, credential_bounds) and the instance module
+-- (instance_settings).
+--
+-- Incoming webhooks are gone. Their table goes, and so does every hook
+-- credential: the bots that held them stay active, as a bot left with no
+-- credential always has. The channel bound was a hook's alone, so a
+-- bound now always names a space, and the unique index that read either
+-- column is rebuilt on that one.
+DROP TABLE incoming_webhooks;
+DELETE FROM instance_settings WHERE key = 'webhooks_incoming';
+DELETE FROM credentials WHERE kind = 'incoming_hook';
+ALTER TABLE credentials DROP CONSTRAINT credentials_kind_check;
+ALTER TABLE credentials ADD CONSTRAINT credentials_kind_check
+    CHECK (kind IN ('session', 'personal_token', 'bot_token'));
+
+-- Dropping channel_id drops the check and the unique index that name it.
+ALTER TABLE credential_bounds DROP COLUMN channel_id;
+ALTER TABLE credential_bounds ALTER COLUMN space_id SET NOT NULL;
+CREATE UNIQUE INDEX credential_bounds_uniq ON credential_bounds (credential_id, space_id);
+
+-- Contract: every older binary's queries name incoming_webhooks and
+-- credential_bounds.channel_id, so it must refuse to start.
+UPDATE schema_floor SET min_migration = 97;
+
+-- +goose Down
+-- The hooks and their credentials can't come back.
+UPDATE schema_floor SET min_migration = 96;
+DROP INDEX credential_bounds_uniq;
+ALTER TABLE credential_bounds ALTER COLUMN space_id DROP NOT NULL;
+ALTER TABLE credential_bounds ADD COLUMN channel_id uuid REFERENCES channels (id) ON DELETE CASCADE;
+ALTER TABLE credential_bounds ADD CONSTRAINT credential_bounds_check CHECK (num_nonnulls(space_id, channel_id) = 1);
+CREATE UNIQUE INDEX credential_bounds_uniq
+    ON credential_bounds (credential_id, coalesce(space_id, channel_id));
+ALTER TABLE credentials DROP CONSTRAINT credentials_kind_check;
+ALTER TABLE credentials ADD CONSTRAINT credentials_kind_check
+    CHECK (kind IN ('session', 'personal_token', 'bot_token', 'incoming_hook'));
+CREATE TABLE incoming_webhooks (
+    id              uuid PRIMARY KEY,
+    space_id        uuid NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
+    channel_id      uuid NOT NULL REFERENCES channels (id) ON DELETE CASCADE,
+    bot_user_id     uuid NOT NULL REFERENCES users (id),
+    credential_id   uuid UNIQUE REFERENCES credentials (id) ON DELETE SET NULL,
+    name            text NOT NULL,
+    created_by      uuid NOT NULL REFERENCES users (id),
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    disabled_at     timestamptz,
+    disabled_reason text NOT NULL DEFAULT ''
+);
+CREATE INDEX incoming_webhooks_space_idx ON incoming_webhooks (space_id);

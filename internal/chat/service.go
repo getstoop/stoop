@@ -220,11 +220,11 @@ func (s *Service) IsChannelMember(ctx context.Context, userID, channelID string)
 	if err != nil {
 		return false, fmt.Errorf("look up channel: %w", err)
 	}
-	return id.Credential.Reaches(spaceOf(channel), channel.ID), nil
+	return id.Credential.Reaches(spaceOf(channel)), nil
 }
 
 func (s *Service) requireSpaceMember(ctx context.Context, spaceID string) error {
-	if id, _ := authctx.From(ctx); !id.Credential.Reaches(spaceID, "") {
+	if id, _ := authctx.From(ctx); !id.Credential.Reaches(spaceID) {
 		return connect.NewError(connect.CodePermissionDenied, authctx.ErrOutOfBounds)
 	}
 	ok, err := s.q.IsSpaceMember(ctx, dbgen.IsSpaceMemberParams{
@@ -255,7 +255,7 @@ func (s *Service) requireChannelMember(ctx context.Context, channelID string) er
 		if err != nil {
 			return apierr.NotFoundOr(err, "channel")
 		}
-		if !id.Credential.Reaches(spaceOf(channel), channel.ID) {
+		if !id.Credential.Reaches(spaceOf(channel)) {
 			return connect.NewError(connect.CodePermissionDenied, authctx.ErrOutOfBounds)
 		}
 	}

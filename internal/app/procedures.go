@@ -20,7 +20,7 @@ func needs(a ...authctx.Action) authctx.Rule { return authctx.Rule{AnyOf: a} }
 
 // confirmed is needs plus a recent sign-in: for what hands out lasting
 // access (a password, a role, the server's sign-in or email set-up, a
-// token or hook secret), which a stolen admin session must not be able to
+// token or a signing secret), which a stolen admin session must not be able to
 // take (identity.md → Confirm it's you).
 func confirmed(a ...authctx.Action) authctx.Rule {
 	return authctx.Rule{AnyOf: a, Recent: true}
@@ -102,9 +102,7 @@ var procedures = map[string]authctx.Rule{
 	// Members read a space's hooks; the handler requires
 	// instance.integrations.manage for the server-wide list.
 	integrationsv1connect.IntegrationServiceListWebhooksProcedure:       needs(authctx.SpaceRead),
-	integrationsv1connect.IntegrationServiceCreateIncomingProcedure:     confirmed(authctx.InstanceIntegrationsManage),
 	integrationsv1connect.IntegrationServiceCreateOutgoingProcedure:     confirmed(authctx.InstanceIntegrationsManage),
-	integrationsv1connect.IntegrationServiceUpdateIncomingProcedure:     needs(authctx.InstanceIntegrationsManage),
 	integrationsv1connect.IntegrationServiceUpdateOutgoingProcedure:     confirmed(authctx.InstanceIntegrationsManage),
 	integrationsv1connect.IntegrationServiceDeleteWebhookProcedure:      needs(authctx.InstanceIntegrationsManage),
 	integrationsv1connect.IntegrationServiceRotateSecretProcedure:       confirmed(authctx.InstanceIntegrationsManage),
@@ -121,7 +119,7 @@ var procedures = map[string]authctx.Rule{
 	integrationsv1connect.IntegrationServiceRevokeBotTokenProcedure:     needs(authctx.InstanceIntegrationsManage),
 	// A read of what a bot may do in a space, for its profile: reading the
 	// space, as the member list behind the profile is. The handler gives
-	// each space only to its admins and owner and refuses bots and hooks.
+	// each space only to its admins and owner and refuses bots.
 	integrationsv1connect.IntegrationServiceGetBotAccessProcedure: needs(authctx.SpaceRead),
 
 	filesv1connect.FileServiceUploadAvatarProcedure:       needs(authctx.ProfileManage),

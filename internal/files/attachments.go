@@ -187,7 +187,7 @@ func (s *Service) channelToPostIn(ctx context.Context, writer http.ResponseWrite
 	if spaceID == "" {
 		action = authctx.DMsPost
 	}
-	if !authctx.CoversChannel(ctx, action, spaceID, channelID) {
+	if !authctx.CoversSpace(ctx, action, spaceID) {
 		writeError(writer, http.StatusForbidden, authctx.Refusal(ctx, action).Error())
 		return "", false, false
 	}

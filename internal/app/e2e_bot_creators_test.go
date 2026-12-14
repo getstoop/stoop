@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"context"
-	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -19,8 +18,8 @@ const (
 )
 
 // creatorSite is a server where casey owns it and ada is a second admin
-// who made a bot with everything a bot acts through: a token, an
-// incoming webhook, and a mention trigger delivering to a receiver.
+// who made a bot with everything a bot acts through: a token and a
+// mention trigger delivering to a receiver.
 // casey has a bot of their own with a token.
 type creatorSite struct {
 	*harness
@@ -28,7 +27,7 @@ type creatorSite struct {
 	casey, ada           string
 	adaID                string
 	space, general       string
-	bot, token, hookURL  string
+	bot, token           string
 	caseyBot, caseyToken string
 	receiver             *receiver
 }
@@ -47,7 +46,6 @@ func newCreatorSite(t *testing.T) *creatorSite {
 	made.bot = site.bot(made.ada, "helper")
 	site.addBot(made.ada, made.bot, made.space)
 	made.token = site.botToken(made.ada, made.bot, made.space, "space.read", "messages.read", "messages.post")
-	_, made.hookURL = site.hook(made.ada, made.bot, made.general, "alerts")
 	site.rpc(made.ada, integrationService+"CreateOutgoing", map[string]any{
 		"spaceId": made.space, "name": "receiver", "url": made.receiver.srv.URL,
 		"eventTypes": []string{"message.mentioned"}, "mentionUserId": made.bot,
@@ -100,12 +98,10 @@ func (s *creatorSite) reminderPosted(text string) bool {
 }
 
 // wantRuns checks everything ada's bot acts through works: a call with
-// its token, a post to its webhook, a mention delivered, and a reminder
-// it set posted when due.
+// its token, a mention delivered, and a reminder it set posted when due.
 func (s *creatorSite) wantRuns(when string) {
 	s.t.Helper()
 	s.send(s.token, s.general, "token "+when).expect(s.t, "ok")
-	s.post(s.hookURL, "text/plain", "hook "+when).expectStatus(s.t, http.StatusOK)
 	s.send(s.casey, s.general, "<@u:"+s.bot+":helper> "+when).expect(s.t, "ok")
 	if got := s.receiver.next(s.t); got.headers.Get("Stoop-Event") != "message.mentioned" {
 		s.t.Errorf("%s: the mention arrived as %s", when, got.headers.Get("Stoop-Event"))
@@ -117,13 +113,11 @@ func (s *creatorSite) wantRuns(when string) {
 }
 
 // wantDoesNotRun checks none of it works: the token is refused as a
-// deactivated account's is, the webhook answers as an unknown one, no
-// mention is delivered, and the reminder waiting (set while the bot
+// deactivated account's is, no mention is delivered, and the reminder waiting (set while the bot
 // ran) is dropped unposted.
 func (s *creatorSite) wantDoesNotRun(when, waitingReminder string) {
 	s.t.Helper()
 	s.send(s.token, s.general, "token "+when).expect(s.t, "unauthenticated")
-	s.post(s.hookURL, "text/plain", "hook "+when).expectStatus(s.t, http.StatusNotFound)
 	s.send(s.casey, s.general, "<@u:"+s.bot+":helper> "+when).expect(s.t, "ok")
 	s.receiver.none(s.t)
 	if s.reminderPosted(waitingReminder) {
@@ -224,13 +218,7 @@ func TestE2EBotCreatorsAreReturned(t *testing.T) {
 		}
 	}
 
-	// A hook is its creator's, whoever made the bot it posts as.
-	deploys := site.rpc(site.casey, integrationService+"CreateIncoming", map[string]any{
-		"channelId": site.general, "name": "Deploys", "botUserId": site.bot,
-	}).expect(t, "ok")
-	if id, username := creatorOf(deploys.body["webhook"].(map[string]any)["creator"]); id != caseyID || username != "casey" {
-		t.Errorf("CreateIncoming's creator = %s @%s, want casey", id, username)
-	}
+	// A hook is its creator's.
 	outgoing := site.rpc(site.casey, integrationService+"CreateOutgoing", map[string]any{
 		"spaceId": site.space, "name": "audit", "url": site.receiver.srv.URL, "eventTypes": []string{"member.joined"},
 	}).expect(t, "ok")
@@ -243,13 +231,6 @@ func TestE2EBotCreatorsAreReturned(t *testing.T) {
 	}
 
 	listed := site.rpc(site.ada, integrationService+"ListWebhooks", map[string]any{"spaceId": site.space}).expect(t, "ok")
-	wantIncoming := map[string]string{"alerts": site.adaID, "Deploys": caseyID}
-	for _, row := range listed.list("incoming") {
-		hook, _ := row.(map[string]any)
-		if id, _ := creatorOf(hook["creator"]); id != wantIncoming[hook["name"].(string)] {
-			t.Errorf("incoming hook %v: creator %s", hook["name"], id)
-		}
-	}
 	wantOutgoing := map[string]string{"receiver": site.adaID, "audit log": caseyID}
 	for _, row := range listed.list("outgoing") {
 		hook, _ := row.(map[string]any)
@@ -361,48 +342,4 @@ func TestE2EDeactivatedBotStaysDeactivated(t *testing.T) {
 	site.rpc(site.casey, instanceService+"SetUserActive", map[string]any{"userId": site.adaID, "active": false}).expect(t, "ok")
 	site.rpc(site.casey, instanceService+"SetUserActive", map[string]any{"userId": site.adaID, "active": true}).expect(t, "ok")
 	site.rpc("", "stoop.auth.v1.AuthService/Login", map[string]any{"username": "ada", "password": password}).expect(t, "ok")
-}
-
-// An incoming webhook never makes a bot: it names one that runs and is
-// in the hook's space, and each other case is refused on the bot field.
-func TestE2EIncomingWebhookRequiresAnExistingBot(t *testing.T) {
-	site := newCreatorSite(t)
-	create := func(botID string) reply {
-		request := map[string]any{"channelId": site.general, "name": "Deploys"}
-		if botID != "" {
-			request["botUserId"] = botID
-		}
-		return site.rpc(site.casey, integrationService+"CreateIncoming", request)
-	}
-	bots := func() int {
-		return len(site.rpc(site.casey, integrationService+"ListBots", map[string]any{}).expect(t, "ok").list("bots"))
-	}
-	before := bots()
-	outside := site.harness.bot(site.casey, "outside")
-	retired := site.harness.bot(site.casey, "retired")
-	site.addBot(site.casey, retired, site.space)
-	site.rpc(site.casey, integrationService+"DeactivateBot", map[string]any{"id": retired}).expect(t, "ok")
-
-	refusals := map[string]reply{
-		"no bot":                  create("").expect(t, "invalid_argument", "choose the bot this webhook posts as"),
-		"a deactivated bot":       create(retired).expect(t, "failed_precondition", "that bot is deactivated"),
-		"a bot outside the space": create(outside).expect(t, "failed_precondition", "that bot isn't in this space"),
-	}
-	// Ada's bot is stopped while she is deactivated, and takes a hook
-	// again once she is back.
-	site.rpc(site.casey, instanceService+"SetUserActive", map[string]any{"userId": site.adaID, "active": false}).expect(t, "ok")
-	refusals["a stopped bot"] = create(site.bot).expect(t, "failed_precondition", "that bot's owner is deactivated")
-	for what, refusal := range refusals {
-		if refusal.field() != "bot_user_id" {
-			t.Errorf("%s: refused on %q, want bot_user_id", what, refusal.field())
-		}
-	}
-	if got := bots(); got != before+2 {
-		t.Errorf("%d bots after the refusals, want the %d there were and the two this test made", got, before)
-	}
-	site.rpc(site.casey, instanceService+"SetUserActive", map[string]any{"userId": site.adaID, "active": true}).expect(t, "ok")
-	create(site.bot).expect(t, "ok")
-	if got := bots(); got != before+2 {
-		t.Errorf("creating a hook made a bot: %d bots", got)
-	}
 }

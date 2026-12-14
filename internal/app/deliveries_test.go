@@ -16,7 +16,6 @@ import (
 
 type outgoingOn struct{}
 
-func (outgoingOn) WebhooksIncoming(context.Context) (bool, error)            { return false, nil }
 func (outgoingOn) WebhooksOutgoing(context.Context) (bool, error)            { return true, nil }
 func (outgoingOn) WebhooksAllowPrivateTargets(context.Context) (bool, error) { return false, nil }
 func (outgoingOn) PublicURL(context.Context) (string, error)                 { return "", nil }

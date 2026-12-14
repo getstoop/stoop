@@ -236,30 +236,6 @@ func TestE2EOutgoingDeliveries(t *testing.T) {
 	}
 	// A delivered item's body is not kept, so it can't be sent twice.
 	h.rpc(casey, "stoop.integrations.v1.IntegrationService/RedeliverDelivery", map[string]any{"deliveryId": again.str("delivery.id")}).expect(t, "failed_precondition", "not kept")
-
-	// A hook pointed at one of this server's own incoming URLs can't loop:
-	// the delivery is refused by the hook handler and logged as a 403.
-	bot := h.bot(casey, "echo")
-	h.addBot(casey, bot, stoop)
-	_, ownURL := h.hook(casey, bot, general, "echo")
-	loopID, _ := h.outgoing(casey, stoop, ownURL, "message.created")
-	h.send(casey, general, "loop?").expect(t, "ok")
-	rcv.next(t) // the receiver still gets it
-	var looped map[string]any
-	for i := 0; i < 50 && looped == nil; i++ {
-		for _, dl := range h.rpc(casey, "stoop.integrations.v1.IntegrationService/ListDeliveries", map[string]any{"webhookId": loopID}).expect(t, "ok").list("deliveries") {
-			if dm := dl.(map[string]any); dm["statusCode"] == float64(403) {
-				looped = dm
-			}
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	if looped == nil {
-		t.Error("a delivery into our own hook wasn't refused")
-	}
-	if len(h.messages(casey, general)) > 8 {
-		t.Errorf("the loop posted: %d messages", len(h.messages(casey, general)))
-	}
 }
 
 // A receiver that keeps failing leaves the delivery retrying on the

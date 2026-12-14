@@ -124,17 +124,13 @@ func (s *Service) AddBotToSpace(ctx context.Context, req *connect.Request[integr
 // RemoveBotFromSpace takes the bot out of a space as a kick would. Its
 // tokens for the space are bound to the membership and stop with it, in
 // the same transaction; chat then deletes them, best-effort (adding the
-// bot back and the sweep delete any left). Its hooks there keep their
-// configuration and stop posting.
+// bot back and the sweep delete any left).
 func (s *Service) RemoveBotFromSpace(ctx context.Context, req *connect.Request[integrationsv1.RemoveBotFromSpaceRequest]) (*connect.Response[integrationsv1.RemoveBotFromSpaceResponse], error) {
 	bot, err := s.liveBot(ctx, req.Msg.BotUserId)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.spaces.RemoveBotMember(ctx, req.Msg.SpaceId, bot.ID); err != nil {
-		return nil, err
-	}
-	if err := s.disableHooksOfBotInSpace(ctx, req.Msg.SpaceId, bot.ID); err != nil {
 		return nil, err
 	}
 	out, err := s.botWithTokens(ctx, bot)
@@ -177,7 +173,7 @@ func (s *Service) requireBotMember(ctx context.Context, botID, spaceID string, r
 	return nil
 }
 
-// DeactivateBot revokes the bot's credentials and disables its hooks.
+// DeactivateBot revokes the bot's credentials.
 func (s *Service) DeactivateBot(ctx context.Context, req *connect.Request[integrationsv1.DeactivateBotRequest]) (*connect.Response[integrationsv1.DeactivateBotResponse], error) {
 	if err := s.requireManageWired(ctx); err != nil {
 		return nil, err
@@ -222,7 +218,7 @@ func (s *Service) CreateBotToken(ctx context.Context, req *connect.Request[integ
 		return nil, err
 	}
 	cred, secret, err := s.bots.MintCredential(ctx, MintRequest{
-		HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: req.Msg.Name, Grants: grants,
+		HolderID: bot.ID, Name: req.Msg.Name, Grants: grants,
 		SpaceID: spaceID, MemberSince: joined, CreatedBy: authctx.UserID(ctx),
 	})
 	if err != nil {
@@ -274,7 +270,7 @@ func (s *Service) RevokeBotToken(ctx context.Context, req *connect.Request[integ
 	if err != nil {
 		return nil, err
 	}
-	if len(creds) != 1 || creds[0].Kind != authctx.CredentialBotToken {
+	if len(creds) != 1 {
 		return nil, notFound
 	}
 	if err := s.bots.RevokeCredential(ctx, creds[0].ID); err != nil {

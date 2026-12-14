@@ -97,10 +97,6 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 	if err != nil {
 		return nil, err
 	}
-	incoming, err := s.readBool(ctx, keyWebhooksIncoming, true)
-	if err != nil {
-		return nil, err
-	}
 	outgoing, err := s.readBool(ctx, keyWebhooksOutgoing, true)
 	if err != nil {
 		return nil, err
@@ -159,7 +155,7 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 		InstanceIconFileId: icon,
 		UploadPartBytes:    s.uploadPartBytes,
 		PersonalTokens:     personalTokenSettings.toProto(TokenSetting(tokens)),
-		WebhooksAvailable:  s.webhooksEnv, WebhooksIncoming: incoming, WebhooksOutgoing: outgoing,
+		WebhooksAvailable:  s.webhooksEnv, WebhooksOutgoing: outgoing,
 		WebhooksAllowPrivateTargets: private, SelfDeletion: selfDeletion,
 		SessionLifetimeDays:  int32(sessionDays),
 		LinkPreviews:         previews,

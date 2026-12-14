@@ -15,7 +15,7 @@ import (
 	"github.com/getstoop/stoop/internal/rowid"
 )
 
-// The hook RPCs shared by both kinds.
+// The RPCs on hooks as a list: reading it, deleting and rotating one.
 
 // ListWebhooks lists a space's hooks for its members, or every hook on the
 // server for an instance admin.
@@ -24,16 +24,12 @@ func (s *Service) ListWebhooks(ctx context.Context, req *connect.Request[integra
 		return nil, err
 	}
 	var (
-		in  []dbgen.IncomingWebhook
 		out []dbgen.OutgoingWebhook
 		err error
 	)
 	if req.Msg.SpaceId == "" {
 		if err := requireManage(ctx); err != nil {
 			return nil, err
-		}
-		if in, err = s.q.ListIncomingWebhooks(ctx); err != nil {
-			return nil, fmt.Errorf("list hooks: %w", err)
 		}
 		if out, err = s.q.ListOutgoingWebhooks(ctx); err != nil {
 			return nil, fmt.Errorf("list hooks: %w", err)
@@ -42,15 +38,11 @@ func (s *Service) ListWebhooks(ctx context.Context, req *connect.Request[integra
 		if err := s.requireSpaceRead(ctx, req.Msg.SpaceId); err != nil {
 			return nil, err
 		}
-		if in, out, err = s.spaceHooks(ctx, req.Msg.SpaceId); err != nil {
+		if out, err = s.spaceHooks(ctx, req.Msg.SpaceId); err != nil {
 			return nil, fmt.Errorf("list hooks: %w", err)
 		}
 	}
-	incoming, err := s.protoIncomingList(ctx, in)
-	if err != nil {
-		return nil, err
-	}
-	res := &integrationsv1.ListWebhooksResponse{Incoming: incoming}
+	res := &integrationsv1.ListWebhooksResponse{}
 	manages := requireManage(ctx) == nil
 	names := map[string]string{}
 	nameOf := func(spaceID string) string {
@@ -60,9 +52,6 @@ func (s *Service) ListWebhooks(ctx context.Context, req *connect.Request[integra
 		n, _ := s.spaces.SpaceName(ctx, spaceID)
 		names[spaceID] = n
 		return n
-	}
-	for _, h := range incoming {
-		h.SpaceName = nameOf(h.SpaceId)
 	}
 	creatorIDs := make([]string, len(out))
 	for i, o := range out {
@@ -93,33 +82,20 @@ func targetHost(raw string) string {
 	return u.Scheme + "://" + u.Host
 }
 
-// requireSpaceRead is the members' view: the credential covers space.read
-// there and the identity is a member, or an instance admin.
 // spaceHooks is a space's hooks as the caller may see them: all of them
 // for an instance admin, who manages them; for anyone else, not one that
 // names a private channel they are not in.
-func (s *Service) spaceHooks(ctx context.Context, spaceID string) ([]dbgen.IncomingWebhook, []dbgen.OutgoingWebhook, error) {
+func (s *Service) spaceHooks(ctx context.Context, spaceID string) ([]dbgen.OutgoingWebhook, error) {
 	if authctx.IsAdmin(ctx) {
-		in, err := s.q.ListIncomingWebhooksBySpace(ctx, spaceID)
-		if err != nil {
-			return nil, nil, err
-		}
-		out, err := s.q.ListOutgoingWebhooksBySpace(ctx, spaceID)
-		return in, out, err
+		return s.q.ListOutgoingWebhooksBySpace(ctx, spaceID)
 	}
-	reader := authctx.UserID(ctx)
-	in, err := s.q.ListIncomingWebhooksBySpaceForReader(ctx, dbgen.ListIncomingWebhooksBySpaceForReaderParams{
-		SpaceID: spaceID, UserID: reader,
+	return s.q.ListOutgoingWebhooksBySpaceForReader(ctx, dbgen.ListOutgoingWebhooksBySpaceForReaderParams{
+		SpaceID: spaceID, UserID: authctx.UserID(ctx),
 	})
-	if err != nil {
-		return nil, nil, err
-	}
-	out, err := s.q.ListOutgoingWebhooksBySpaceForReader(ctx, dbgen.ListOutgoingWebhooksBySpaceForReaderParams{
-		SpaceID: spaceID, UserID: reader,
-	})
-	return in, out, err
 }
 
+// requireSpaceRead is the members' view: the credential covers space.read
+// there and the identity is a member, or an instance admin.
 func (s *Service) requireSpaceRead(ctx context.Context, spaceID string) error {
 	if !authctx.CoversSpace(ctx, authctx.SpaceRead, spaceID) {
 		return connect.NewError(connect.CodePermissionDenied, authctx.Refusal(ctx, authctx.SpaceRead))
@@ -147,16 +123,6 @@ func (s *Service) DeleteWebhook(ctx context.Context, req *connect.Request[integr
 	if err := rowid.Require(req.Msg.Id, "webhook"); err != nil {
 		return nil, err
 	}
-	hook, err := s.incomingHook(ctx, req.Msg.Id)
-	if err == nil {
-		if err := s.deleteIncoming(ctx, hook); err != nil {
-			return nil, err
-		}
-		return connect.NewResponse(&integrationsv1.DeleteWebhookResponse{}), nil
-	}
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		return nil, err
-	}
 	// The queued deliveries are the lane's jobs; the log rows cascade.
 	if s.jobs != nil {
 		if _, err := s.jobs.DiscardLane(ctx, req.Msg.Id, "the webhook was deleted"); err != nil {
@@ -171,17 +137,6 @@ func (s *Service) DeleteWebhook(ctx context.Context, req *connect.Request[integr
 
 func (s *Service) RotateSecret(ctx context.Context, req *connect.Request[integrationsv1.RotateSecretRequest]) (*connect.Response[integrationsv1.RotateSecretResponse], error) {
 	if err := s.requireManageWired(ctx); err != nil {
-		return nil, err
-	}
-	hook, err := s.incomingHook(ctx, req.Msg.Id)
-	if err == nil {
-		url, err := s.rotateIncoming(ctx, hook)
-		if err != nil {
-			return nil, err
-		}
-		return connect.NewResponse(&integrationsv1.RotateSecretResponse{Url: url}), nil
-	}
-	if connect.CodeOf(err) != connect.CodeNotFound {
 		return nil, err
 	}
 	out, err := s.outgoingHook(ctx, req.Msg.Id)

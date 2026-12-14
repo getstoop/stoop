@@ -8,7 +8,7 @@ import type { Permission } from "../../access/v1/access_pb";
 import { file_stoop_access_v1_access } from "../../access/v1/access_pb";
 import type { Bot, BotAccess, BotToken } from "./bot_pb";
 import { file_stoop_integrations_v1_bot } from "./bot_pb";
-import type { Delivery, IncomingWebhook, OutgoingWebhook } from "./webhook_pb";
+import type { Delivery, OutgoingWebhook } from "./webhook_pb";
 import { file_stoop_integrations_v1_webhook } from "./webhook_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stoop/integrations/v1/integrations.proto.
  */
 export const file_stoop_integrations_v1_integrations: GenFile = /*@__PURE__*/
-  fileDesc("CihzdG9vcC9pbnRlZ3JhdGlvbnMvdjEvaW50ZWdyYXRpb25zLnByb3RvEhVzdG9vcC5pbnRlZ3JhdGlvbnMudjEiJwoTTGlzdFdlYmhvb2tzUmVxdWVzdBIQCghzcGFjZV9pZBgBIAEoCSKKAQoUTGlzdFdlYmhvb2tzUmVzcG9uc2USOAoIaW5jb21pbmcYASADKAsyJi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuSW5jb21pbmdXZWJob29rEjgKCG91dGdvaW5nGAIgAygLMiYuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLk91dGdvaW5nV2ViaG9vayKJAQoVQ3JlYXRlSW5jb21pbmdSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAkSDAoEbmFtZRgCIAEoCRITCgtib3RfdXNlcl9pZBgDIAEoCRIdChVub3RpZnlfZW50aXJlX2NoYW5uZWwYBCABKAgSGgoScG9zdF9hbm5vdW5jZW1lbnRzGAUgASgIIl4KFkNyZWF0ZUluY29taW5nUmVzcG9uc2USNwoHd2ViaG9vaxgBIAEoCzImLnN0b29wLmludGVncmF0aW9ucy52MS5JbmNvbWluZ1dlYmhvb2sSCwoDdXJsGAIgASgJIoYBChVDcmVhdGVPdXRnb2luZ1JlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEgsKA3VybBgEIAEoCRITCgtldmVudF90eXBlcxgFIAMoCRIXCg9tZW50aW9uX3VzZXJfaWQYBiABKAkiYQoWQ3JlYXRlT3V0Z29pbmdSZXNwb25zZRI3Cgd3ZWJob29rGAEgASgLMiYuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLk91dGdvaW5nV2ViaG9vaxIOCgZzZWNyZXQYAiABKAki1wEKFVVwZGF0ZUluY29taW5nUmVxdWVzdBIKCgJpZBgBIAEoCRIRCgRuYW1lGAIgASgJSACIAQESIgoVbm90aWZ5X2VudGlyZV9jaGFubmVsGAMgASgISAGIAQESFAoHZW5hYmxlZBgEIAEoCEgCiAEBEh8KEnBvc3RfYW5ub3VuY2VtZW50cxgFIAEoCEgDiAEBQgcKBV9uYW1lQhgKFl9ub3RpZnlfZW50aXJlX2NoYW5uZWxCCgoIX2VuYWJsZWRCFQoTX3Bvc3RfYW5ub3VuY2VtZW50cyJRChZVcGRhdGVJbmNvbWluZ1Jlc3BvbnNlEjcKB3dlYmhvb2sYASABKAsyJi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuSW5jb21pbmdXZWJob29rIoMCChVVcGRhdGVPdXRnb2luZ1JlcXVlc3QSCgoCaWQYASABKAkSEQoEbmFtZRgCIAEoCUgAiAEBEhAKA3VybBgDIAEoCUgBiAEBEhcKCmNoYW5uZWxfaWQYBCABKAlIAogBARITCgtldmVudF90eXBlcxgFIAMoCRIXCg9zZXRfZXZlbnRfdHlwZXMYBiABKAgSFAoHZW5hYmxlZBgHIAEoCEgDiAEBEhwKD21lbnRpb25fdXNlcl9pZBgIIAEoCUgEiAEBQgcKBV9uYW1lQgYKBF91cmxCDQoLX2NoYW5uZWxfaWRCCgoIX2VuYWJsZWRCEgoQX21lbnRpb25fdXNlcl9pZCJRChZVcGRhdGVPdXRnb2luZ1Jlc3BvbnNlEjcKB3dlYmhvb2sYASABKAsyJi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuT3V0Z29pbmdXZWJob29rIiIKFERlbGV0ZVdlYmhvb2tSZXF1ZXN0EgoKAmlkGAEgASgJIhcKFURlbGV0ZVdlYmhvb2tSZXNwb25zZSIhChNSb3RhdGVTZWNyZXRSZXF1ZXN0EgoKAmlkGAEgASgJIjMKFFJvdGF0ZVNlY3JldFJlc3BvbnNlEgsKA3VybBgBIAEoCRIOCgZzZWNyZXQYAiABKAkiIAoSVGVzdFdlYmhvb2tSZXF1ZXN0EgoKAmlkGAEgASgJIkgKE1Rlc3RXZWJob29rUmVzcG9uc2USMQoIZGVsaXZlcnkYASABKAsyHy5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuRGVsaXZlcnkiOgoVTGlzdERlbGl2ZXJpZXNSZXF1ZXN0EhIKCndlYmhvb2tfaWQYASABKAkSDQoFbGltaXQYAiABKAUiTQoWTGlzdERlbGl2ZXJpZXNSZXNwb25zZRIzCgpkZWxpdmVyaWVzGAEgAygLMh8uc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkRlbGl2ZXJ5Ii8KGFJlZGVsaXZlckRlbGl2ZXJ5UmVxdWVzdBITCgtkZWxpdmVyeV9pZBgBIAEoCSJOChlSZWRlbGl2ZXJEZWxpdmVyeVJlc3BvbnNlEjEKCGRlbGl2ZXJ5GAEgASgLMh8uc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkRlbGl2ZXJ5IhEKD0xpc3RCb3RzUmVxdWVzdCI8ChBMaXN0Qm90c1Jlc3BvbnNlEigKBGJvdHMYASADKAsyGi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQm90IkcKEENyZWF0ZUJvdFJlcXVlc3QSEAoIdXNlcm5hbWUYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEgsKA2JpbxgDIAEoCSI8ChFDcmVhdGVCb3RSZXNwb25zZRInCgNib3QYASABKAsyGi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQm90IogBChBVcGRhdGVCb3RSZXF1ZXN0EgoKAmlkGAEgASgJEhUKCHVzZXJuYW1lGAIgASgJSACIAQESGQoMZGlzcGxheV9uYW1lGAMgASgJSAGIAQESEAoDYmlvGAQgASgJSAKIAQFCCwoJX3VzZXJuYW1lQg8KDV9kaXNwbGF5X25hbWVCBgoEX2JpbyI8ChFVcGRhdGVCb3RSZXNwb25zZRInCgNib3QYASABKAsyGi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQm90Ij0KFEFkZEJvdFRvU3BhY2VSZXF1ZXN0EhMKC2JvdF91c2VyX2lkGAEgASgJEhAKCHNwYWNlX2lkGAIgASgJIkAKFUFkZEJvdFRvU3BhY2VSZXNwb25zZRInCgNib3QYASABKAsyGi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQm90IkIKGVJlbW92ZUJvdEZyb21TcGFjZVJlcXVlc3QSEwoLYm90X3VzZXJfaWQYASABKAkSEAoIc3BhY2VfaWQYAiABKAkiRQoaUmVtb3ZlQm90RnJvbVNwYWNlUmVzcG9uc2USJwoDYm90GAEgASgLMhouc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkJvdCIiChREZWFjdGl2YXRlQm90UmVxdWVzdBIKCgJpZBgBIAEoCSIXChVEZWFjdGl2YXRlQm90UmVzcG9uc2UingEKFUNyZWF0ZUJvdFRva2VuUmVxdWVzdBITCgtib3RfdXNlcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEjAKC3Blcm1pc3Npb25zGAMgAygOMhsuc3Rvb3AuYWNjZXNzLnYxLlBlcm1pc3Npb24SEAoIc3BhY2VfaWQYBiABKAlKBAgEEAVKBAgFEAZSB2xpbWl0ZWRSCXNwYWNlX2lkcyJYChZDcmVhdGVCb3RUb2tlblJlc3BvbnNlEi4KBXRva2VuGAEgASgLMh8uc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkJvdFRva2VuEg4KBnNlY3JldBgCIAEoCSIpChVSZXZva2VCb3RUb2tlblJlcXVlc3QSEAoIdG9rZW5faWQYASABKAkiGAoWUmV2b2tlQm90VG9rZW5SZXNwb25zZSIqChNHZXRCb3RBY2Nlc3NSZXF1ZXN0EhMKC2JvdF91c2VyX2lkGAEgASgJIkgKFEdldEJvdEFjY2Vzc1Jlc3BvbnNlEjAKBmFjY2VzcxgBIAEoCzIgLnN0b29wLmludGVncmF0aW9ucy52MS5Cb3RBY2Nlc3MyuBAKEkludGVncmF0aW9uU2VydmljZRJpCgxMaXN0V2ViaG9va3MSKi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuTGlzdFdlYmhvb2tzUmVxdWVzdBorLnN0b29wLmludGVncmF0aW9ucy52MS5MaXN0V2ViaG9va3NSZXNwb25zZSIAEm8KDkNyZWF0ZUluY29taW5nEiwuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkNyZWF0ZUluY29taW5nUmVxdWVzdBotLnN0b29wLmludGVncmF0aW9ucy52MS5DcmVhdGVJbmNvbWluZ1Jlc3BvbnNlIgASbwoOQ3JlYXRlT3V0Z29pbmcSLC5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQ3JlYXRlT3V0Z29pbmdSZXF1ZXN0Gi0uc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkNyZWF0ZU91dGdvaW5nUmVzcG9uc2UiABJvCg5VcGRhdGVJbmNvbWluZxIsLnN0b29wLmludGVncmF0aW9ucy52MS5VcGRhdGVJbmNvbWluZ1JlcXVlc3QaLS5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuVXBkYXRlSW5jb21pbmdSZXNwb25zZSIAEm8KDlVwZGF0ZU91dGdvaW5nEiwuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLlVwZGF0ZU91dGdvaW5nUmVxdWVzdBotLnN0b29wLmludGVncmF0aW9ucy52MS5VcGRhdGVPdXRnb2luZ1Jlc3BvbnNlIgASbAoNRGVsZXRlV2ViaG9vaxIrLnN0b29wLmludGVncmF0aW9ucy52MS5EZWxldGVXZWJob29rUmVxdWVzdBosLnN0b29wLmludGVncmF0aW9ucy52MS5EZWxldGVXZWJob29rUmVzcG9uc2UiABJpCgxSb3RhdGVTZWNyZXQSKi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuUm90YXRlU2VjcmV0UmVxdWVzdBorLnN0b29wLmludGVncmF0aW9ucy52MS5Sb3RhdGVTZWNyZXRSZXNwb25zZSIAEmYKC1Rlc3RXZWJob29rEikuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLlRlc3RXZWJob29rUmVxdWVzdBoqLnN0b29wLmludGVncmF0aW9ucy52MS5UZXN0V2ViaG9va1Jlc3BvbnNlIgASbwoOTGlzdERlbGl2ZXJpZXMSLC5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuTGlzdERlbGl2ZXJpZXNSZXF1ZXN0Gi0uc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkxpc3REZWxpdmVyaWVzUmVzcG9uc2UiABJ4ChFSZWRlbGl2ZXJEZWxpdmVyeRIvLnN0b29wLmludGVncmF0aW9ucy52MS5SZWRlbGl2ZXJEZWxpdmVyeVJlcXVlc3QaMC5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuUmVkZWxpdmVyRGVsaXZlcnlSZXNwb25zZSIAEl0KCExpc3RCb3RzEiYuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkxpc3RCb3RzUmVxdWVzdBonLnN0b29wLmludGVncmF0aW9ucy52MS5MaXN0Qm90c1Jlc3BvbnNlIgASYAoJQ3JlYXRlQm90Eicuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkNyZWF0ZUJvdFJlcXVlc3QaKC5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQ3JlYXRlQm90UmVzcG9uc2UiABJgCglVcGRhdGVCb3QSJy5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuVXBkYXRlQm90UmVxdWVzdBooLnN0b29wLmludGVncmF0aW9ucy52MS5VcGRhdGVCb3RSZXNwb25zZSIAEmwKDUFkZEJvdFRvU3BhY2USKy5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQWRkQm90VG9TcGFjZVJlcXVlc3QaLC5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQWRkQm90VG9TcGFjZVJlc3BvbnNlIgASewoSUmVtb3ZlQm90RnJvbVNwYWNlEjAuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLlJlbW92ZUJvdEZyb21TcGFjZVJlcXVlc3QaMS5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuUmVtb3ZlQm90RnJvbVNwYWNlUmVzcG9uc2UiABJsCg1EZWFjdGl2YXRlQm90Eisuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkRlYWN0aXZhdGVCb3RSZXF1ZXN0Giwuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkRlYWN0aXZhdGVCb3RSZXNwb25zZSIAEm8KDkNyZWF0ZUJvdFRva2VuEiwuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkNyZWF0ZUJvdFRva2VuUmVxdWVzdBotLnN0b29wLmludGVncmF0aW9ucy52MS5DcmVhdGVCb3RUb2tlblJlc3BvbnNlIgASbwoOUmV2b2tlQm90VG9rZW4SLC5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuUmV2b2tlQm90VG9rZW5SZXF1ZXN0Gi0uc3Rvb3AuaW50ZWdyYXRpb25zLnYxLlJldm9rZUJvdFRva2VuUmVzcG9uc2UiABJpCgxHZXRCb3RBY2Nlc3MSKi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuR2V0Qm90QWNjZXNzUmVxdWVzdBorLnN0b29wLmludGVncmF0aW9ucy52MS5HZXRCb3RBY2Nlc3NSZXNwb25zZSIAQugBChljb20uc3Rvb3AuaW50ZWdyYXRpb25zLnYxQhFJbnRlZ3JhdGlvbnNQcm90b1ABWkJnaXRodWIuY29tL2dldHN0b29wL3N0b29wL2dlbi9zdG9vcC9pbnRlZ3JhdGlvbnMvdjE7aW50ZWdyYXRpb25zdjGiAgNTSViqAhVTdG9vcC5JbnRlZ3JhdGlvbnMuVjHKAhVTdG9vcFxJbnRlZ3JhdGlvbnNcVjHiAiFTdG9vcFxJbnRlZ3JhdGlvbnNcVjFcR1BCTWV0YWRhdGHqAhdTdG9vcDo6SW50ZWdyYXRpb25zOjpWMWIGcHJvdG8z", [file_stoop_access_v1_access, file_stoop_integrations_v1_bot, file_stoop_integrations_v1_webhook]);
+  fileDesc("CihzdG9vcC9pbnRlZ3JhdGlvbnMvdjEvaW50ZWdyYXRpb25zLnByb3RvEhVzdG9vcC5pbnRlZ3JhdGlvbnMudjEiJwoTTGlzdFdlYmhvb2tzUmVxdWVzdBIQCghzcGFjZV9pZBgBIAEoCSJgChRMaXN0V2ViaG9va3NSZXNwb25zZRI4CghvdXRnb2luZxgCIAMoCzImLnN0b29wLmludGVncmF0aW9ucy52MS5PdXRnb2luZ1dlYmhvb2tKBAgBEAJSCGluY29taW5nIoYBChVDcmVhdGVPdXRnb2luZ1JlcXVlc3QSEAoIc3BhY2VfaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEgsKA3VybBgEIAEoCRITCgtldmVudF90eXBlcxgFIAMoCRIXCg9tZW50aW9uX3VzZXJfaWQYBiABKAkiYQoWQ3JlYXRlT3V0Z29pbmdSZXNwb25zZRI3Cgd3ZWJob29rGAEgASgLMiYuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLk91dGdvaW5nV2ViaG9vaxIOCgZzZWNyZXQYAiABKAkigwIKFVVwZGF0ZU91dGdvaW5nUmVxdWVzdBIKCgJpZBgBIAEoCRIRCgRuYW1lGAIgASgJSACIAQESEAoDdXJsGAMgASgJSAGIAQESFwoKY2hhbm5lbF9pZBgEIAEoCUgCiAEBEhMKC2V2ZW50X3R5cGVzGAUgAygJEhcKD3NldF9ldmVudF90eXBlcxgGIAEoCBIUCgdlbmFibGVkGAcgASgISAOIAQESHAoPbWVudGlvbl91c2VyX2lkGAggASgJSASIAQFCBwoFX25hbWVCBgoEX3VybEINCgtfY2hhbm5lbF9pZEIKCghfZW5hYmxlZEISChBfbWVudGlvbl91c2VyX2lkIlEKFlVwZGF0ZU91dGdvaW5nUmVzcG9uc2USNwoHd2ViaG9vaxgBIAEoCzImLnN0b29wLmludGVncmF0aW9ucy52MS5PdXRnb2luZ1dlYmhvb2siIgoURGVsZXRlV2ViaG9va1JlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlV2ViaG9va1Jlc3BvbnNlIiEKE1JvdGF0ZVNlY3JldFJlcXVlc3QSCgoCaWQYASABKAkiMQoUUm90YXRlU2VjcmV0UmVzcG9uc2USDgoGc2VjcmV0GAIgASgJSgQIARACUgN1cmwiIAoSVGVzdFdlYmhvb2tSZXF1ZXN0EgoKAmlkGAEgASgJIkgKE1Rlc3RXZWJob29rUmVzcG9uc2USMQoIZGVsaXZlcnkYASABKAsyHy5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuRGVsaXZlcnkiOgoVTGlzdERlbGl2ZXJpZXNSZXF1ZXN0EhIKCndlYmhvb2tfaWQYASABKAkSDQoFbGltaXQYAiABKAUiTQoWTGlzdERlbGl2ZXJpZXNSZXNwb25zZRIzCgpkZWxpdmVyaWVzGAEgAygLMh8uc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkRlbGl2ZXJ5Ii8KGFJlZGVsaXZlckRlbGl2ZXJ5UmVxdWVzdBITCgtkZWxpdmVyeV9pZBgBIAEoCSJOChlSZWRlbGl2ZXJEZWxpdmVyeVJlc3BvbnNlEjEKCGRlbGl2ZXJ5GAEgASgLMh8uc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkRlbGl2ZXJ5IhEKD0xpc3RCb3RzUmVxdWVzdCI8ChBMaXN0Qm90c1Jlc3BvbnNlEigKBGJvdHMYASADKAsyGi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQm90IkcKEENyZWF0ZUJvdFJlcXVlc3QSEAoIdXNlcm5hbWUYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEgsKA2JpbxgDIAEoCSI8ChFDcmVhdGVCb3RSZXNwb25zZRInCgNib3QYASABKAsyGi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQm90IogBChBVcGRhdGVCb3RSZXF1ZXN0EgoKAmlkGAEgASgJEhUKCHVzZXJuYW1lGAIgASgJSACIAQESGQoMZGlzcGxheV9uYW1lGAMgASgJSAGIAQESEAoDYmlvGAQgASgJSAKIAQFCCwoJX3VzZXJuYW1lQg8KDV9kaXNwbGF5X25hbWVCBgoEX2JpbyI8ChFVcGRhdGVCb3RSZXNwb25zZRInCgNib3QYASABKAsyGi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQm90Ij0KFEFkZEJvdFRvU3BhY2VSZXF1ZXN0EhMKC2JvdF91c2VyX2lkGAEgASgJEhAKCHNwYWNlX2lkGAIgASgJIkAKFUFkZEJvdFRvU3BhY2VSZXNwb25zZRInCgNib3QYASABKAsyGi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQm90IkIKGVJlbW92ZUJvdEZyb21TcGFjZVJlcXVlc3QSEwoLYm90X3VzZXJfaWQYASABKAkSEAoIc3BhY2VfaWQYAiABKAkiRQoaUmVtb3ZlQm90RnJvbVNwYWNlUmVzcG9uc2USJwoDYm90GAEgASgLMhouc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkJvdCIiChREZWFjdGl2YXRlQm90UmVxdWVzdBIKCgJpZBgBIAEoCSIXChVEZWFjdGl2YXRlQm90UmVzcG9uc2UingEKFUNyZWF0ZUJvdFRva2VuUmVxdWVzdBITCgtib3RfdXNlcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEjAKC3Blcm1pc3Npb25zGAMgAygOMhsuc3Rvb3AuYWNjZXNzLnYxLlBlcm1pc3Npb24SEAoIc3BhY2VfaWQYBiABKAlKBAgEEAVKBAgFEAZSB2xpbWl0ZWRSCXNwYWNlX2lkcyJYChZDcmVhdGVCb3RUb2tlblJlc3BvbnNlEi4KBXRva2VuGAEgASgLMh8uc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkJvdFRva2VuEg4KBnNlY3JldBgCIAEoCSIpChVSZXZva2VCb3RUb2tlblJlcXVlc3QSEAoIdG9rZW5faWQYASABKAkiGAoWUmV2b2tlQm90VG9rZW5SZXNwb25zZSIqChNHZXRCb3RBY2Nlc3NSZXF1ZXN0EhMKC2JvdF91c2VyX2lkGAEgASgJIkgKFEdldEJvdEFjY2Vzc1Jlc3BvbnNlEjAKBmFjY2VzcxgBIAEoCzIgLnN0b29wLmludGVncmF0aW9ucy52MS5Cb3RBY2Nlc3My1g4KEkludGVncmF0aW9uU2VydmljZRJpCgxMaXN0V2ViaG9va3MSKi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuTGlzdFdlYmhvb2tzUmVxdWVzdBorLnN0b29wLmludGVncmF0aW9ucy52MS5MaXN0V2ViaG9va3NSZXNwb25zZSIAEm8KDkNyZWF0ZU91dGdvaW5nEiwuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkNyZWF0ZU91dGdvaW5nUmVxdWVzdBotLnN0b29wLmludGVncmF0aW9ucy52MS5DcmVhdGVPdXRnb2luZ1Jlc3BvbnNlIgASbwoOVXBkYXRlT3V0Z29pbmcSLC5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuVXBkYXRlT3V0Z29pbmdSZXF1ZXN0Gi0uc3Rvb3AuaW50ZWdyYXRpb25zLnYxLlVwZGF0ZU91dGdvaW5nUmVzcG9uc2UiABJsCg1EZWxldGVXZWJob29rEisuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkRlbGV0ZVdlYmhvb2tSZXF1ZXN0Giwuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkRlbGV0ZVdlYmhvb2tSZXNwb25zZSIAEmkKDFJvdGF0ZVNlY3JldBIqLnN0b29wLmludGVncmF0aW9ucy52MS5Sb3RhdGVTZWNyZXRSZXF1ZXN0Gisuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLlJvdGF0ZVNlY3JldFJlc3BvbnNlIgASZgoLVGVzdFdlYmhvb2sSKS5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuVGVzdFdlYmhvb2tSZXF1ZXN0Giouc3Rvb3AuaW50ZWdyYXRpb25zLnYxLlRlc3RXZWJob29rUmVzcG9uc2UiABJvCg5MaXN0RGVsaXZlcmllcxIsLnN0b29wLmludGVncmF0aW9ucy52MS5MaXN0RGVsaXZlcmllc1JlcXVlc3QaLS5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuTGlzdERlbGl2ZXJpZXNSZXNwb25zZSIAEngKEVJlZGVsaXZlckRlbGl2ZXJ5Ei8uc3Rvb3AuaW50ZWdyYXRpb25zLnYxLlJlZGVsaXZlckRlbGl2ZXJ5UmVxdWVzdBowLnN0b29wLmludGVncmF0aW9ucy52MS5SZWRlbGl2ZXJEZWxpdmVyeVJlc3BvbnNlIgASXQoITGlzdEJvdHMSJi5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuTGlzdEJvdHNSZXF1ZXN0Gicuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkxpc3RCb3RzUmVzcG9uc2UiABJgCglDcmVhdGVCb3QSJy5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQ3JlYXRlQm90UmVxdWVzdBooLnN0b29wLmludGVncmF0aW9ucy52MS5DcmVhdGVCb3RSZXNwb25zZSIAEmAKCVVwZGF0ZUJvdBInLnN0b29wLmludGVncmF0aW9ucy52MS5VcGRhdGVCb3RSZXF1ZXN0Giguc3Rvb3AuaW50ZWdyYXRpb25zLnYxLlVwZGF0ZUJvdFJlc3BvbnNlIgASbAoNQWRkQm90VG9TcGFjZRIrLnN0b29wLmludGVncmF0aW9ucy52MS5BZGRCb3RUb1NwYWNlUmVxdWVzdBosLnN0b29wLmludGVncmF0aW9ucy52MS5BZGRCb3RUb1NwYWNlUmVzcG9uc2UiABJ7ChJSZW1vdmVCb3RGcm9tU3BhY2USMC5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuUmVtb3ZlQm90RnJvbVNwYWNlUmVxdWVzdBoxLnN0b29wLmludGVncmF0aW9ucy52MS5SZW1vdmVCb3RGcm9tU3BhY2VSZXNwb25zZSIAEmwKDURlYWN0aXZhdGVCb3QSKy5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuRGVhY3RpdmF0ZUJvdFJlcXVlc3QaLC5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuRGVhY3RpdmF0ZUJvdFJlc3BvbnNlIgASbwoOQ3JlYXRlQm90VG9rZW4SLC5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuQ3JlYXRlQm90VG9rZW5SZXF1ZXN0Gi0uc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkNyZWF0ZUJvdFRva2VuUmVzcG9uc2UiABJvCg5SZXZva2VCb3RUb2tlbhIsLnN0b29wLmludGVncmF0aW9ucy52MS5SZXZva2VCb3RUb2tlblJlcXVlc3QaLS5zdG9vcC5pbnRlZ3JhdGlvbnMudjEuUmV2b2tlQm90VG9rZW5SZXNwb25zZSIAEmkKDEdldEJvdEFjY2VzcxIqLnN0b29wLmludGVncmF0aW9ucy52MS5HZXRCb3RBY2Nlc3NSZXF1ZXN0Gisuc3Rvb3AuaW50ZWdyYXRpb25zLnYxLkdldEJvdEFjY2Vzc1Jlc3BvbnNlIgBC6AEKGWNvbS5zdG9vcC5pbnRlZ3JhdGlvbnMudjFCEUludGVncmF0aW9uc1Byb3RvUAFaQmdpdGh1Yi5jb20vZ2V0c3Rvb3Avc3Rvb3AvZ2VuL3N0b29wL2ludGVncmF0aW9ucy92MTtpbnRlZ3JhdGlvbnN2MaICA1NJWKoCFVN0b29wLkludGVncmF0aW9ucy5WMcoCFVN0b29wXEludGVncmF0aW9uc1xWMeICIVN0b29wXEludGVncmF0aW9uc1xWMVxHUEJNZXRhZGF0YeoCF1N0b29wOjpJbnRlZ3JhdGlvbnM6OlYxYgZwcm90bzM", [file_stoop_access_v1_access, file_stoop_integrations_v1_bot, file_stoop_integrations_v1_webhook]);
 
 /**
  * @generated from message stoop.integrations.v1.ListWebhooksRequest
@@ -42,11 +42,6 @@ export const ListWebhooksRequestSchema: GenMessage<ListWebhooksRequest> = /*@__P
  */
 export type ListWebhooksResponse = Message<"stoop.integrations.v1.ListWebhooksResponse"> & {
   /**
-   * @generated from field: repeated stoop.integrations.v1.IncomingWebhook incoming = 1;
-   */
-  incoming: IncomingWebhook[];
-
-  /**
    * @generated from field: repeated stoop.integrations.v1.OutgoingWebhook outgoing = 2;
    */
   outgoing: OutgoingWebhook[];
@@ -58,79 +53,6 @@ export type ListWebhooksResponse = Message<"stoop.integrations.v1.ListWebhooksRe
  */
 export const ListWebhooksResponseSchema: GenMessage<ListWebhooksResponse> = /*@__PURE__*/
   messageDesc(file_stoop_integrations_v1_integrations, 1);
-
-/**
- * @generated from message stoop.integrations.v1.CreateIncomingRequest
- */
-export type CreateIncomingRequest = Message<"stoop.integrations.v1.CreateIncomingRequest"> & {
-  /**
-   * @generated from field: string channel_id = 1;
-   */
-  channelId: string;
-
-  /**
-   * 1-50 characters after trimming.
-   *
-   * @generated from field: string name = 2;
-   */
-  name: string;
-
-  /**
-   * Required: the bot the hook posts as. It must run (not deactivated,
-   * and its creator not deactivated) and already be in the channel's
-   * space. A hook never creates a bot.
-   *
-   * @generated from field: string bot_user_id = 3;
-   */
-  botUserId: string;
-
-  /**
-   * Grants messages.notify_entire_channel to the hook's credential.
-   *
-   * @generated from field: bool notify_entire_channel = 4;
-   */
-  notifyEntireChannel: boolean;
-
-  /**
-   * Grants messages.post_announcements to the hook's credential: without
-   * it the hook cannot post while its channel is an announcement channel.
-   *
-   * @generated from field: bool post_announcements = 5;
-   */
-  postAnnouncements: boolean;
-};
-
-/**
- * Describes the message stoop.integrations.v1.CreateIncomingRequest.
- * Use `create(CreateIncomingRequestSchema)` to create a new message.
- */
-export const CreateIncomingRequestSchema: GenMessage<CreateIncomingRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 2);
-
-/**
- * @generated from message stoop.integrations.v1.CreateIncomingResponse
- */
-export type CreateIncomingResponse = Message<"stoop.integrations.v1.CreateIncomingResponse"> & {
-  /**
-   * @generated from field: stoop.integrations.v1.IncomingWebhook webhook = 1;
-   */
-  webhook?: IncomingWebhook | undefined;
-
-  /**
-   * The URL to paste into a sender, shown once. A path alone when the
-   * server has no public URL; the client prepends its own origin.
-   *
-   * @generated from field: string url = 2;
-   */
-  url: string;
-};
-
-/**
- * Describes the message stoop.integrations.v1.CreateIncomingResponse.
- * Use `create(CreateIncomingResponseSchema)` to create a new message.
- */
-export const CreateIncomingResponseSchema: GenMessage<CreateIncomingResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 3);
 
 /**
  * @generated from message stoop.integrations.v1.CreateOutgoingRequest
@@ -179,7 +101,7 @@ export type CreateOutgoingRequest = Message<"stoop.integrations.v1.CreateOutgoin
  * Use `create(CreateOutgoingRequestSchema)` to create a new message.
  */
 export const CreateOutgoingRequestSchema: GenMessage<CreateOutgoingRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 4);
+  messageDesc(file_stoop_integrations_v1_integrations, 2);
 
 /**
  * @generated from message stoop.integrations.v1.CreateOutgoingResponse
@@ -203,66 +125,7 @@ export type CreateOutgoingResponse = Message<"stoop.integrations.v1.CreateOutgoi
  * Use `create(CreateOutgoingResponseSchema)` to create a new message.
  */
 export const CreateOutgoingResponseSchema: GenMessage<CreateOutgoingResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 5);
-
-/**
- * @generated from message stoop.integrations.v1.UpdateIncomingRequest
- */
-export type UpdateIncomingRequest = Message<"stoop.integrations.v1.UpdateIncomingRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: optional string name = 2;
-   */
-  name?: string | undefined;
-
-  /**
-   * Each grant option, when present, adds its permission to the hook's
-   * credential or takes it away, leaving the other as it is.
-   *
-   * @generated from field: optional bool notify_entire_channel = 3;
-   */
-  notifyEntireChannel?: boolean | undefined;
-
-  /**
-   * True re-enables a hook disabled by the server; false disables it.
-   *
-   * @generated from field: optional bool enabled = 4;
-   */
-  enabled?: boolean | undefined;
-
-  /**
-   * @generated from field: optional bool post_announcements = 5;
-   */
-  postAnnouncements?: boolean | undefined;
-};
-
-/**
- * Describes the message stoop.integrations.v1.UpdateIncomingRequest.
- * Use `create(UpdateIncomingRequestSchema)` to create a new message.
- */
-export const UpdateIncomingRequestSchema: GenMessage<UpdateIncomingRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 6);
-
-/**
- * @generated from message stoop.integrations.v1.UpdateIncomingResponse
- */
-export type UpdateIncomingResponse = Message<"stoop.integrations.v1.UpdateIncomingResponse"> & {
-  /**
-   * @generated from field: stoop.integrations.v1.IncomingWebhook webhook = 1;
-   */
-  webhook?: IncomingWebhook | undefined;
-};
-
-/**
- * Describes the message stoop.integrations.v1.UpdateIncomingResponse.
- * Use `create(UpdateIncomingResponseSchema)` to create a new message.
- */
-export const UpdateIncomingResponseSchema: GenMessage<UpdateIncomingResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 7);
+  messageDesc(file_stoop_integrations_v1_integrations, 3);
 
 /**
  * @generated from message stoop.integrations.v1.UpdateOutgoingRequest
@@ -322,7 +185,7 @@ export type UpdateOutgoingRequest = Message<"stoop.integrations.v1.UpdateOutgoin
  * Use `create(UpdateOutgoingRequestSchema)` to create a new message.
  */
 export const UpdateOutgoingRequestSchema: GenMessage<UpdateOutgoingRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 8);
+  messageDesc(file_stoop_integrations_v1_integrations, 4);
 
 /**
  * @generated from message stoop.integrations.v1.UpdateOutgoingResponse
@@ -339,7 +202,7 @@ export type UpdateOutgoingResponse = Message<"stoop.integrations.v1.UpdateOutgoi
  * Use `create(UpdateOutgoingResponseSchema)` to create a new message.
  */
 export const UpdateOutgoingResponseSchema: GenMessage<UpdateOutgoingResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 9);
+  messageDesc(file_stoop_integrations_v1_integrations, 5);
 
 /**
  * @generated from message stoop.integrations.v1.DeleteWebhookRequest
@@ -356,7 +219,7 @@ export type DeleteWebhookRequest = Message<"stoop.integrations.v1.DeleteWebhookR
  * Use `create(DeleteWebhookRequestSchema)` to create a new message.
  */
 export const DeleteWebhookRequestSchema: GenMessage<DeleteWebhookRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 10);
+  messageDesc(file_stoop_integrations_v1_integrations, 6);
 
 /**
  * @generated from message stoop.integrations.v1.DeleteWebhookResponse
@@ -369,7 +232,7 @@ export type DeleteWebhookResponse = Message<"stoop.integrations.v1.DeleteWebhook
  * Use `create(DeleteWebhookResponseSchema)` to create a new message.
  */
 export const DeleteWebhookResponseSchema: GenMessage<DeleteWebhookResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 11);
+  messageDesc(file_stoop_integrations_v1_integrations, 7);
 
 /**
  * @generated from message stoop.integrations.v1.RotateSecretRequest
@@ -386,21 +249,14 @@ export type RotateSecretRequest = Message<"stoop.integrations.v1.RotateSecretReq
  * Use `create(RotateSecretRequestSchema)` to create a new message.
  */
 export const RotateSecretRequestSchema: GenMessage<RotateSecretRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 12);
+  messageDesc(file_stoop_integrations_v1_integrations, 8);
 
 /**
  * @generated from message stoop.integrations.v1.RotateSecretResponse
  */
 export type RotateSecretResponse = Message<"stoop.integrations.v1.RotateSecretResponse"> & {
   /**
-   * Set for an incoming hook: the new URL.
-   *
-   * @generated from field: string url = 1;
-   */
-  url: string;
-
-  /**
-   * Set for an outgoing hook: the new signing secret.
+   * The new signing secret.
    *
    * @generated from field: string secret = 2;
    */
@@ -412,7 +268,7 @@ export type RotateSecretResponse = Message<"stoop.integrations.v1.RotateSecretRe
  * Use `create(RotateSecretResponseSchema)` to create a new message.
  */
 export const RotateSecretResponseSchema: GenMessage<RotateSecretResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 13);
+  messageDesc(file_stoop_integrations_v1_integrations, 9);
 
 /**
  * @generated from message stoop.integrations.v1.TestWebhookRequest
@@ -429,7 +285,7 @@ export type TestWebhookRequest = Message<"stoop.integrations.v1.TestWebhookReque
  * Use `create(TestWebhookRequestSchema)` to create a new message.
  */
 export const TestWebhookRequestSchema: GenMessage<TestWebhookRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 14);
+  messageDesc(file_stoop_integrations_v1_integrations, 10);
 
 /**
  * @generated from message stoop.integrations.v1.TestWebhookResponse
@@ -446,7 +302,7 @@ export type TestWebhookResponse = Message<"stoop.integrations.v1.TestWebhookResp
  * Use `create(TestWebhookResponseSchema)` to create a new message.
  */
 export const TestWebhookResponseSchema: GenMessage<TestWebhookResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 15);
+  messageDesc(file_stoop_integrations_v1_integrations, 11);
 
 /**
  * @generated from message stoop.integrations.v1.ListDeliveriesRequest
@@ -470,7 +326,7 @@ export type ListDeliveriesRequest = Message<"stoop.integrations.v1.ListDeliverie
  * Use `create(ListDeliveriesRequestSchema)` to create a new message.
  */
 export const ListDeliveriesRequestSchema: GenMessage<ListDeliveriesRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 16);
+  messageDesc(file_stoop_integrations_v1_integrations, 12);
 
 /**
  * @generated from message stoop.integrations.v1.ListDeliveriesResponse
@@ -487,7 +343,7 @@ export type ListDeliveriesResponse = Message<"stoop.integrations.v1.ListDeliveri
  * Use `create(ListDeliveriesResponseSchema)` to create a new message.
  */
 export const ListDeliveriesResponseSchema: GenMessage<ListDeliveriesResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 17);
+  messageDesc(file_stoop_integrations_v1_integrations, 13);
 
 /**
  * @generated from message stoop.integrations.v1.RedeliverDeliveryRequest
@@ -504,7 +360,7 @@ export type RedeliverDeliveryRequest = Message<"stoop.integrations.v1.RedeliverD
  * Use `create(RedeliverDeliveryRequestSchema)` to create a new message.
  */
 export const RedeliverDeliveryRequestSchema: GenMessage<RedeliverDeliveryRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 18);
+  messageDesc(file_stoop_integrations_v1_integrations, 14);
 
 /**
  * @generated from message stoop.integrations.v1.RedeliverDeliveryResponse
@@ -521,7 +377,7 @@ export type RedeliverDeliveryResponse = Message<"stoop.integrations.v1.Redeliver
  * Use `create(RedeliverDeliveryResponseSchema)` to create a new message.
  */
 export const RedeliverDeliveryResponseSchema: GenMessage<RedeliverDeliveryResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 19);
+  messageDesc(file_stoop_integrations_v1_integrations, 15);
 
 /**
  * @generated from message stoop.integrations.v1.ListBotsRequest
@@ -534,7 +390,7 @@ export type ListBotsRequest = Message<"stoop.integrations.v1.ListBotsRequest"> &
  * Use `create(ListBotsRequestSchema)` to create a new message.
  */
 export const ListBotsRequestSchema: GenMessage<ListBotsRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 20);
+  messageDesc(file_stoop_integrations_v1_integrations, 16);
 
 /**
  * @generated from message stoop.integrations.v1.ListBotsResponse
@@ -551,7 +407,7 @@ export type ListBotsResponse = Message<"stoop.integrations.v1.ListBotsResponse">
  * Use `create(ListBotsResponseSchema)` to create a new message.
  */
 export const ListBotsResponseSchema: GenMessage<ListBotsResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 21);
+  messageDesc(file_stoop_integrations_v1_integrations, 17);
 
 /**
  * @generated from message stoop.integrations.v1.CreateBotRequest
@@ -580,7 +436,7 @@ export type CreateBotRequest = Message<"stoop.integrations.v1.CreateBotRequest">
  * Use `create(CreateBotRequestSchema)` to create a new message.
  */
 export const CreateBotRequestSchema: GenMessage<CreateBotRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 22);
+  messageDesc(file_stoop_integrations_v1_integrations, 18);
 
 /**
  * @generated from message stoop.integrations.v1.CreateBotResponse
@@ -597,7 +453,7 @@ export type CreateBotResponse = Message<"stoop.integrations.v1.CreateBotResponse
  * Use `create(CreateBotResponseSchema)` to create a new message.
  */
 export const CreateBotResponseSchema: GenMessage<CreateBotResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 23);
+  messageDesc(file_stoop_integrations_v1_integrations, 19);
 
 /**
  * @generated from message stoop.integrations.v1.UpdateBotRequest
@@ -631,7 +487,7 @@ export type UpdateBotRequest = Message<"stoop.integrations.v1.UpdateBotRequest">
  * Use `create(UpdateBotRequestSchema)` to create a new message.
  */
 export const UpdateBotRequestSchema: GenMessage<UpdateBotRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 24);
+  messageDesc(file_stoop_integrations_v1_integrations, 20);
 
 /**
  * @generated from message stoop.integrations.v1.UpdateBotResponse
@@ -648,7 +504,7 @@ export type UpdateBotResponse = Message<"stoop.integrations.v1.UpdateBotResponse
  * Use `create(UpdateBotResponseSchema)` to create a new message.
  */
 export const UpdateBotResponseSchema: GenMessage<UpdateBotResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 25);
+  messageDesc(file_stoop_integrations_v1_integrations, 21);
 
 /**
  * @generated from message stoop.integrations.v1.AddBotToSpaceRequest
@@ -670,7 +526,7 @@ export type AddBotToSpaceRequest = Message<"stoop.integrations.v1.AddBotToSpaceR
  * Use `create(AddBotToSpaceRequestSchema)` to create a new message.
  */
 export const AddBotToSpaceRequestSchema: GenMessage<AddBotToSpaceRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 26);
+  messageDesc(file_stoop_integrations_v1_integrations, 22);
 
 /**
  * @generated from message stoop.integrations.v1.AddBotToSpaceResponse
@@ -687,7 +543,7 @@ export type AddBotToSpaceResponse = Message<"stoop.integrations.v1.AddBotToSpace
  * Use `create(AddBotToSpaceResponseSchema)` to create a new message.
  */
 export const AddBotToSpaceResponseSchema: GenMessage<AddBotToSpaceResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 27);
+  messageDesc(file_stoop_integrations_v1_integrations, 23);
 
 /**
  * @generated from message stoop.integrations.v1.RemoveBotFromSpaceRequest
@@ -709,7 +565,7 @@ export type RemoveBotFromSpaceRequest = Message<"stoop.integrations.v1.RemoveBot
  * Use `create(RemoveBotFromSpaceRequestSchema)` to create a new message.
  */
 export const RemoveBotFromSpaceRequestSchema: GenMessage<RemoveBotFromSpaceRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 28);
+  messageDesc(file_stoop_integrations_v1_integrations, 24);
 
 /**
  * @generated from message stoop.integrations.v1.RemoveBotFromSpaceResponse
@@ -726,7 +582,7 @@ export type RemoveBotFromSpaceResponse = Message<"stoop.integrations.v1.RemoveBo
  * Use `create(RemoveBotFromSpaceResponseSchema)` to create a new message.
  */
 export const RemoveBotFromSpaceResponseSchema: GenMessage<RemoveBotFromSpaceResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 29);
+  messageDesc(file_stoop_integrations_v1_integrations, 25);
 
 /**
  * @generated from message stoop.integrations.v1.DeactivateBotRequest
@@ -743,7 +599,7 @@ export type DeactivateBotRequest = Message<"stoop.integrations.v1.DeactivateBotR
  * Use `create(DeactivateBotRequestSchema)` to create a new message.
  */
 export const DeactivateBotRequestSchema: GenMessage<DeactivateBotRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 30);
+  messageDesc(file_stoop_integrations_v1_integrations, 26);
 
 /**
  * @generated from message stoop.integrations.v1.DeactivateBotResponse
@@ -756,7 +612,7 @@ export type DeactivateBotResponse = Message<"stoop.integrations.v1.DeactivateBot
  * Use `create(DeactivateBotResponseSchema)` to create a new message.
  */
 export const DeactivateBotResponseSchema: GenMessage<DeactivateBotResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 31);
+  messageDesc(file_stoop_integrations_v1_integrations, 27);
 
 /**
  * @generated from message stoop.integrations.v1.CreateBotTokenRequest
@@ -797,7 +653,7 @@ export type CreateBotTokenRequest = Message<"stoop.integrations.v1.CreateBotToke
  * Use `create(CreateBotTokenRequestSchema)` to create a new message.
  */
 export const CreateBotTokenRequestSchema: GenMessage<CreateBotTokenRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 32);
+  messageDesc(file_stoop_integrations_v1_integrations, 28);
 
 /**
  * @generated from message stoop.integrations.v1.CreateBotTokenResponse
@@ -821,7 +677,7 @@ export type CreateBotTokenResponse = Message<"stoop.integrations.v1.CreateBotTok
  * Use `create(CreateBotTokenResponseSchema)` to create a new message.
  */
 export const CreateBotTokenResponseSchema: GenMessage<CreateBotTokenResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 33);
+  messageDesc(file_stoop_integrations_v1_integrations, 29);
 
 /**
  * @generated from message stoop.integrations.v1.RevokeBotTokenRequest
@@ -838,7 +694,7 @@ export type RevokeBotTokenRequest = Message<"stoop.integrations.v1.RevokeBotToke
  * Use `create(RevokeBotTokenRequestSchema)` to create a new message.
  */
 export const RevokeBotTokenRequestSchema: GenMessage<RevokeBotTokenRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 34);
+  messageDesc(file_stoop_integrations_v1_integrations, 30);
 
 /**
  * @generated from message stoop.integrations.v1.RevokeBotTokenResponse
@@ -851,7 +707,7 @@ export type RevokeBotTokenResponse = Message<"stoop.integrations.v1.RevokeBotTok
  * Use `create(RevokeBotTokenResponseSchema)` to create a new message.
  */
 export const RevokeBotTokenResponseSchema: GenMessage<RevokeBotTokenResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 35);
+  messageDesc(file_stoop_integrations_v1_integrations, 31);
 
 /**
  * @generated from message stoop.integrations.v1.GetBotAccessRequest
@@ -868,7 +724,7 @@ export type GetBotAccessRequest = Message<"stoop.integrations.v1.GetBotAccessReq
  * Use `create(GetBotAccessRequestSchema)` to create a new message.
  */
 export const GetBotAccessRequestSchema: GenMessage<GetBotAccessRequest> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 36);
+  messageDesc(file_stoop_integrations_v1_integrations, 32);
 
 /**
  * @generated from message stoop.integrations.v1.GetBotAccessResponse
@@ -887,19 +743,19 @@ export type GetBotAccessResponse = Message<"stoop.integrations.v1.GetBotAccessRe
  * Use `create(GetBotAccessResponseSchema)` to create a new message.
  */
 export const GetBotAccessResponseSchema: GenMessage<GetBotAccessResponse> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_integrations, 37);
+  messageDesc(file_stoop_integrations_v1_integrations, 33);
 
 /**
- * IntegrationService configures what the server talks to: incoming and
- * outgoing webhooks, and the bots they authenticate as. Every mutation
- * needs instance.integrations.manage. See docs/architecture/integrations.md.
+ * IntegrationService configures what the server talks to: outgoing
+ * webhooks, and bots and their tokens. Every mutation needs
+ * instance.integrations.manage. See docs/architecture/integrations.md.
  *
  * @generated from service stoop.integrations.v1.IntegrationService
  */
 export const IntegrationService: GenService<{
   /**
-   * ListWebhooks lists both kinds for one space, readable by any member
-   * of it. Without a space_id it lists the whole server, instance admins
+   * ListWebhooks lists the outgoing webhooks of one space, readable by
+   * any member of it. Without a space_id it lists the whole server, instance admins
    * only. Never carries a token or secret.
    *
    * @generated from rpc stoop.integrations.v1.IntegrationService.ListWebhooks
@@ -908,17 +764,6 @@ export const IntegrationService: GenService<{
     methodKind: "unary";
     input: typeof ListWebhooksRequestSchema;
     output: typeof ListWebhooksResponseSchema;
-  },
-  /**
-   * CreateIncoming makes a hook for an existing bot (bot_user_id). The
-   * response carries the URL once.
-   *
-   * @generated from rpc stoop.integrations.v1.IntegrationService.CreateIncoming
-   */
-  createIncoming: {
-    methodKind: "unary";
-    input: typeof CreateIncomingRequestSchema;
-    output: typeof CreateIncomingResponseSchema;
   },
   /**
    * CreateOutgoing makes a hook. The response carries the signing secret
@@ -932,14 +777,6 @@ export const IntegrationService: GenService<{
     output: typeof CreateOutgoingResponseSchema;
   },
   /**
-   * @generated from rpc stoop.integrations.v1.IntegrationService.UpdateIncoming
-   */
-  updateIncoming: {
-    methodKind: "unary";
-    input: typeof UpdateIncomingRequestSchema;
-    output: typeof UpdateIncomingResponseSchema;
-  },
-  /**
    * @generated from rpc stoop.integrations.v1.IntegrationService.UpdateOutgoing
    */
   updateOutgoing: {
@@ -948,8 +785,7 @@ export const IntegrationService: GenService<{
     output: typeof UpdateOutgoingResponseSchema;
   },
   /**
-   * DeleteWebhook removes a hook of either kind. Deleting an incoming hook
-   * revokes its credential and never the bot.
+   * DeleteWebhook removes an outgoing hook.
    *
    * @generated from rpc stoop.integrations.v1.IntegrationService.DeleteWebhook
    */
@@ -959,8 +795,8 @@ export const IntegrationService: GenService<{
     output: typeof DeleteWebhookResponseSchema;
   },
   /**
-   * RotateSecret mints a new token (incoming) or signing secret (outgoing)
-   * and returns it once.
+   * RotateSecret mints a new signing secret for an outgoing hook and
+   * returns it once.
    *
    * @generated from rpc stoop.integrations.v1.IntegrationService.RotateSecret
    */
@@ -1083,7 +919,7 @@ export const IntegrationService: GenService<{
    * an admin or the owner (a server admin: every space), for its profile.
    * Read-only; a caller who oversees none of its spaces gets an empty
    * answer, the same as for an account that is not a bot or does not
-   * exist. A bot or a webhook may not ask.
+   * exist. A bot may not ask.
    *
    * @generated from rpc stoop.integrations.v1.IntegrationService.GetBotAccess
    */

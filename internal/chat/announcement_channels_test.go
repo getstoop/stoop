@@ -112,13 +112,13 @@ func TestAnnouncementChannels(t *testing.T) {
 			t.Errorf("%s posts: %v", name, err)
 		}
 	}
-	if _, err := send(hookIdentity(bot, channelID, authctx.MessagesPost), "up again", ""); code(err) != connect.CodePermissionDenied {
-		t.Errorf("bot posts through a hook without the grant: want permission_denied, got %v", err)
+	if _, err := send(tokenIdentity(bot, spaceID, authctx.MessagesPost), "up again", ""); code(err) != connect.CodePermissionDenied {
+		t.Errorf("bot posts with a token without the grant: want permission_denied, got %v", err)
 	}
-	if _, err := send(hookIdentity(bot, channelID, authctx.MessagesPost, authctx.MessagesPostAnnouncements), "up again", ""); err != nil {
-		t.Errorf("bot posts through a hook with the grant: %v", err)
+	if _, err := send(tokenIdentity(bot, spaceID, authctx.MessagesPost, authctx.MessagesPostAnnouncements), "up again", ""); err != nil {
+		t.Errorf("bot posts with a token with the grant: %v", err)
 	}
-	if _, err := send(hookIdentity(bot, channelID, authctx.MessagesPostAnnouncements), "no post", ""); code(err) != connect.CodePermissionDenied {
+	if _, err := send(tokenIdentity(bot, spaceID, authctx.MessagesPostAnnouncements), "no post", ""); code(err) != connect.CodePermissionDenied {
 		t.Errorf("bot posts with the grant and without messages.post: want permission_denied, got %v", err)
 	}
 	if _, _, err := svc.ChannelSpaceToPostIn(bea, beaID, channelID); err != nil {

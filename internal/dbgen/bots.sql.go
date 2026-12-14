@@ -10,21 +10,6 @@ import (
 	"time"
 )
 
-const addCredentialChannelBound = `-- name: AddCredentialChannelBound :exec
-INSERT INTO credential_bounds (credential_id, channel_id)
-VALUES ($1::uuid, $2::uuid)
-`
-
-type AddCredentialChannelBoundParams struct {
-	CredentialID string
-	ChannelID    string
-}
-
-func (q *Queries) AddCredentialChannelBound(ctx context.Context, arg AddCredentialChannelBoundParams) error {
-	_, err := q.db.Exec(ctx, addCredentialChannelBound, arg.CredentialID, arg.ChannelID)
-	return err
-}
-
 const addCredentialSpaceBound = `-- name: AddCredentialSpaceBound :exec
 INSERT INTO credential_bounds (credential_id, space_id, member_id, member_since)
 VALUES ($1::uuid, $2::uuid,
@@ -50,34 +35,6 @@ func (q *Queries) AddCredentialSpaceBound(ctx context.Context, arg AddCredential
 		arg.MemberSince,
 	)
 	return err
-}
-
-const changeBotCredentialGrants = `-- name: ChangeBotCredentialGrants :execrows
-UPDATE credentials
-SET grants = array_cat(
-    ARRAY(SELECT kept.grant_name FROM unnest(grants) WITH ORDINALITY AS kept(grant_name, position)
-          WHERE NOT kept.grant_name = ANY($1::text[])
-            AND NOT kept.grant_name = ANY($2::text[])
-          ORDER BY kept.position),
-    $2::text[])
-WHERE id = $3 AND kind IN ('bot_token', 'incoming_hook')
-`
-
-type ChangeBotCredentialGrantsParams struct {
-	Removes []string
-	Adds    []string
-	ID      string
-}
-
-// ChangeBotCredentialGrants takes removes out of a credential's grant and
-// adds adds, keeping the order of what stays, in one statement so two
-// changes at once each keep the other's.
-func (q *Queries) ChangeBotCredentialGrants(ctx context.Context, arg ChangeBotCredentialGrantsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, changeBotCredentialGrants, arg.Removes, arg.Adds, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const createBot = `-- name: CreateBot :one
@@ -143,18 +100,17 @@ func (q *Queries) CreateBot(ctx context.Context, arg CreateBotParams) (User, err
 
 const createBotCredential = `-- name: CreateBotCredential :one
 INSERT INTO credentials (id, holder_id, kind, token_hash, name, grants, created_by, hint)
-SELECT $1::uuid, u.id, $2::text, $3::bytea,
-       $4::text, $5::text[],
-       $6::uuid, $7::text
+SELECT $1::uuid, u.id, 'bot_token', $2::bytea,
+       $3::text, $4::text[],
+       $5::uuid, $6::text
 FROM users u
-WHERE u.id = $8::uuid AND u.kind = 'bot' AND u.deactivated_at IS NULL
+WHERE u.id = $7::uuid AND u.kind = 'bot' AND u.deactivated_at IS NULL
 FOR SHARE OF u
 RETURNING id, holder_id, kind, token_hash, name, grants, created_by, created_at, expires_at, last_used_at, hint, user_agent, recent_until
 `
 
 type CreateBotCredentialParams struct {
 	ID        string
-	Kind      string
 	TokenHash []byte
 	Name      string
 	Grants    []string
@@ -163,7 +119,7 @@ type CreateBotCredentialParams struct {
 	HolderID  string
 }
 
-// CreateBotCredential mints a bot token or hook token; the holder must be
+// CreateBotCredential mints a bot token; the holder must be
 // a bot that is not deactivated, or no row is inserted. The share lock
 // on the bot's row orders it against a deactivation: one in flight is
 // waited for and then seen, and one that follows finds the credential
@@ -171,7 +127,6 @@ type CreateBotCredentialParams struct {
 func (q *Queries) CreateBotCredential(ctx context.Context, arg CreateBotCredentialParams) (Credential, error) {
 	row := q.db.QueryRow(ctx, createBotCredential,
 		arg.ID,
-		arg.Kind,
 		arg.TokenHash,
 		arg.Name,
 		arg.Grants,
@@ -200,21 +155,21 @@ func (q *Queries) CreateBotCredential(ctx context.Context, arg CreateBotCredenti
 
 const deleteBotCredential = `-- name: DeleteBotCredential :many
 DELETE FROM credentials
-WHERE id = $1 AND kind IN ('bot_token', 'incoming_hook')
-RETURNING id, holder_id, kind,
-  (SELECT b.space_id FROM credential_bounds b
-   WHERE b.credential_id = credentials.id AND b.space_id IS NOT NULL LIMIT 1) AS space_id
+WHERE id = $1 AND kind = 'bot_token'
+RETURNING id, holder_id,
+  coalesce((SELECT b.space_id::text FROM credential_bounds b
+            WHERE b.credential_id = credentials.id LIMIT 1), '')::text AS space_id
 `
 
 type DeleteBotCredentialRow struct {
 	ID       string
 	HolderID string
-	Kind     string
-	SpaceID  *string
+	SpaceID  string
 }
 
-// DeleteBotCredential also returns a bot token's space, read before its
-// bound cascades away, so the bot can be put out of voice there.
+// DeleteBotCredential also returns the token's space, read before its
+// bound cascades away, so the bot can be put out of voice there; ” when
+// the bound is already gone.
 func (q *Queries) DeleteBotCredential(ctx context.Context, id string) ([]DeleteBotCredentialRow, error) {
 	rows, err := q.db.Query(ctx, deleteBotCredential, id)
 	if err != nil {
@@ -224,12 +179,7 @@ func (q *Queries) DeleteBotCredential(ctx context.Context, id string) ([]DeleteB
 	var items []DeleteBotCredentialRow
 	for rows.Next() {
 		var i DeleteBotCredentialRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.HolderID,
-			&i.Kind,
-			&i.SpaceID,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.HolderID, &i.SpaceID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -277,7 +227,7 @@ WHERE ($1::uuid IS NULL OR c.holder_id = $1::uuid)
   AND c.kind = 'bot_token'
   AND NOT EXISTS (
     SELECT 1 FROM credential_bounds b
-    WHERE b.credential_id = c.id AND b.space_id IS NOT NULL AND b.member_id = c.holder_id
+    WHERE b.credential_id = c.id AND b.member_id = c.holder_id
   )
 RETURNING c.id, c.holder_id
 `
@@ -314,27 +264,24 @@ func (q *Queries) DeleteDeadBotTokens(ctx context.Context, holderID *string) ([]
 }
 
 const getBotCredentials = `-- name: GetBotCredentials :many
-SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.created_at, c.last_used_at, c.hint, c.created_by,
-       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
-       coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
+SELECT c.id, c.holder_id, c.name, c.grants, c.created_at, c.last_used_at, c.hint, c.created_by,
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces
 FROM credentials c
 LEFT JOIN credential_bounds b ON b.credential_id = c.id
-WHERE c.kind IN ('bot_token', 'incoming_hook') AND c.id = ANY($1::uuid[])
+WHERE c.kind = 'bot_token' AND c.id = ANY($1::uuid[])
 GROUP BY c.id
 `
 
 type GetBotCredentialsRow struct {
-	ID            string
-	HolderID      string
-	Kind          string
-	Name          string
-	Grants        []string
-	CreatedAt     time.Time
-	LastUsedAt    *time.Time
-	Hint          string
-	CreatedBy     *string
-	BoundSpaces   []string
-	BoundChannels []string
+	ID          string
+	HolderID    string
+	Name        string
+	Grants      []string
+	CreatedAt   time.Time
+	LastUsedAt  *time.Time
+	Hint        string
+	CreatedBy   *string
+	BoundSpaces []string
 }
 
 func (q *Queries) GetBotCredentials(ctx context.Context, ids []string) ([]GetBotCredentialsRow, error) {
@@ -349,7 +296,6 @@ func (q *Queries) GetBotCredentials(ctx context.Context, ids []string) ([]GetBot
 		if err := rows.Scan(
 			&i.ID,
 			&i.HolderID,
-			&i.Kind,
 			&i.Name,
 			&i.Grants,
 			&i.CreatedAt,
@@ -357,7 +303,6 @@ func (q *Queries) GetBotCredentials(ctx context.Context, ids []string) ([]GetBot
 			&i.Hint,
 			&i.CreatedBy,
 			&i.BoundSpaces,
-			&i.BoundChannels,
 		); err != nil {
 			return nil, err
 		}
@@ -428,33 +373,30 @@ func (q *Queries) ListActiveBotIDsCreatedBy(ctx context.Context, createdBy *stri
 }
 
 const listBotCredentials = `-- name: ListBotCredentials :many
-SELECT c.id, c.holder_id, c.kind, c.name, c.grants, c.created_at, c.last_used_at, c.hint, c.created_by,
-       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
-       coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
+SELECT c.id, c.holder_id, c.name, c.grants, c.created_at, c.last_used_at, c.hint, c.created_by,
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces
 FROM credentials c
 LEFT JOIN credential_bounds b ON b.credential_id = c.id
-WHERE c.kind IN ('bot_token', 'incoming_hook')
+WHERE c.kind = 'bot_token'
   AND (cardinality($1::uuid[]) = 0 OR c.holder_id = ANY($1::uuid[]))
 GROUP BY c.id
 ORDER BY c.created_at, c.id
 `
 
 type ListBotCredentialsRow struct {
-	ID            string
-	HolderID      string
-	Kind          string
-	Name          string
-	Grants        []string
-	CreatedAt     time.Time
-	LastUsedAt    *time.Time
-	Hint          string
-	CreatedBy     *string
-	BoundSpaces   []string
-	BoundChannels []string
+	ID          string
+	HolderID    string
+	Name        string
+	Grants      []string
+	CreatedAt   time.Time
+	LastUsedAt  *time.Time
+	Hint        string
+	CreatedBy   *string
+	BoundSpaces []string
 }
 
-// ListBotCredentials is every token and hook credential, for the given
-// holders or, with an empty list, for every bot.
+// ListBotCredentials is every bot token, for the given holders or, with
+// an empty list, for every bot.
 func (q *Queries) ListBotCredentials(ctx context.Context, holderIds []string) ([]ListBotCredentialsRow, error) {
 	rows, err := q.db.Query(ctx, listBotCredentials, holderIds)
 	if err != nil {
@@ -467,7 +409,6 @@ func (q *Queries) ListBotCredentials(ctx context.Context, holderIds []string) ([
 		if err := rows.Scan(
 			&i.ID,
 			&i.HolderID,
-			&i.Kind,
 			&i.Name,
 			&i.Grants,
 			&i.CreatedAt,
@@ -475,7 +416,6 @@ func (q *Queries) ListBotCredentials(ctx context.Context, holderIds []string) ([
 			&i.Hint,
 			&i.CreatedBy,
 			&i.BoundSpaces,
-			&i.BoundChannels,
 		); err != nil {
 			return nil, err
 		}

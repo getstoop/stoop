@@ -7,8 +7,7 @@
 package integrationsv1
 
 import (
-	v1 "github.com/getstoop/stoop/gen/stoop/access/v1"
-	v11 "github.com/getstoop/stoop/gen/stoop/chat/v1"
+	v1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -23,158 +22,6 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
-
-// IncomingWebhook is a URL the server hosts that posts into one channel
-// as its bot. The token is a credential; it appears only in the create
-// and rotate responses.
-type IncomingWebhook struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	SpaceId   string                 `protobuf:"bytes,2,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	ChannelId string                 `protobuf:"bytes,3,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
-	BotUserId string                 `protobuf:"bytes,4,opt,name=bot_user_id,json=botUserId,proto3" json:"bot_user_id,omitempty"`
-	Name      string                 `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
-	// The hook credential's grants: messages.post, optionally
-	// messages.notify_entire_channel and messages.post_announcements. A
-	// hook without the last does not post while its channel is an
-	// announcement channel.
-	Permissions []v1.Permission `protobuf:"varint,6,rep,packed,name=permissions,proto3,enum=stoop.access.v1.Permission" json:"permissions,omitempty"`
-	// The token's last four characters, to tell hooks apart.
-	Hint    string `protobuf:"bytes,7,opt,name=hint,proto3" json:"hint,omitempty"`
-	Enabled bool   `protobuf:"varint,8,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	// Why it is disabled, when it is.
-	DisabledReason string                 `protobuf:"bytes,9,opt,name=disabled_reason,json=disabledReason,proto3" json:"disabled_reason,omitempty"`
-	CreatedAt      *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// Unset when never used. Recorded at most once a minute.
-	LastUsedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
-	// The space's name, for the server-wide list.
-	SpaceName string `protobuf:"bytes,12,opt,name=space_name,json=spaceName,proto3" json:"space_name,omitempty"`
-	// Who created the webhook.
-	Creator       *v11.MessageAuthor `protobuf:"bytes,13,opt,name=creator,proto3" json:"creator,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *IncomingWebhook) Reset() {
-	*x = IncomingWebhook{}
-	mi := &file_stoop_integrations_v1_webhook_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *IncomingWebhook) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*IncomingWebhook) ProtoMessage() {}
-
-func (x *IncomingWebhook) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_webhook_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use IncomingWebhook.ProtoReflect.Descriptor instead.
-func (*IncomingWebhook) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_webhook_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *IncomingWebhook) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *IncomingWebhook) GetSpaceId() string {
-	if x != nil {
-		return x.SpaceId
-	}
-	return ""
-}
-
-func (x *IncomingWebhook) GetChannelId() string {
-	if x != nil {
-		return x.ChannelId
-	}
-	return ""
-}
-
-func (x *IncomingWebhook) GetBotUserId() string {
-	if x != nil {
-		return x.BotUserId
-	}
-	return ""
-}
-
-func (x *IncomingWebhook) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *IncomingWebhook) GetPermissions() []v1.Permission {
-	if x != nil {
-		return x.Permissions
-	}
-	return nil
-}
-
-func (x *IncomingWebhook) GetHint() string {
-	if x != nil {
-		return x.Hint
-	}
-	return ""
-}
-
-func (x *IncomingWebhook) GetEnabled() bool {
-	if x != nil {
-		return x.Enabled
-	}
-	return false
-}
-
-func (x *IncomingWebhook) GetDisabledReason() string {
-	if x != nil {
-		return x.DisabledReason
-	}
-	return ""
-}
-
-func (x *IncomingWebhook) GetCreatedAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.CreatedAt
-	}
-	return nil
-}
-
-func (x *IncomingWebhook) GetLastUsedAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.LastUsedAt
-	}
-	return nil
-}
-
-func (x *IncomingWebhook) GetSpaceName() string {
-	if x != nil {
-		return x.SpaceName
-	}
-	return ""
-}
-
-func (x *IncomingWebhook) GetCreator() *v11.MessageAuthor {
-	if x != nil {
-		return x.Creator
-	}
-	return nil
-}
 
 // OutgoingWebhook is a URL somebody else hosts that the server POSTs
 // signed events to. The signing secret appears only in the create and
@@ -200,14 +47,14 @@ type OutgoingWebhook struct {
 	// event_types holds it.
 	MentionUserId string `protobuf:"bytes,13,opt,name=mention_user_id,json=mentionUserId,proto3" json:"mention_user_id,omitempty"`
 	// Who created the webhook.
-	Creator       *v11.MessageAuthor `protobuf:"bytes,14,opt,name=creator,proto3" json:"creator,omitempty"`
+	Creator       *v1.MessageAuthor `protobuf:"bytes,14,opt,name=creator,proto3" json:"creator,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OutgoingWebhook) Reset() {
 	*x = OutgoingWebhook{}
-	mi := &file_stoop_integrations_v1_webhook_proto_msgTypes[1]
+	mi := &file_stoop_integrations_v1_webhook_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -219,7 +66,7 @@ func (x *OutgoingWebhook) String() string {
 func (*OutgoingWebhook) ProtoMessage() {}
 
 func (x *OutgoingWebhook) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_webhook_proto_msgTypes[1]
+	mi := &file_stoop_integrations_v1_webhook_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -232,7 +79,7 @@ func (x *OutgoingWebhook) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OutgoingWebhook.ProtoReflect.Descriptor instead.
 func (*OutgoingWebhook) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_webhook_proto_rawDescGZIP(), []int{1}
+	return file_stoop_integrations_v1_webhook_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *OutgoingWebhook) GetId() string {
@@ -326,7 +173,7 @@ func (x *OutgoingWebhook) GetMentionUserId() string {
 	return ""
 }
 
-func (x *OutgoingWebhook) GetCreator() *v11.MessageAuthor {
+func (x *OutgoingWebhook) GetCreator() *v1.MessageAuthor {
 	if x != nil {
 		return x.Creator
 	}
@@ -353,7 +200,7 @@ type Delivery struct {
 
 func (x *Delivery) Reset() {
 	*x = Delivery{}
-	mi := &file_stoop_integrations_v1_webhook_proto_msgTypes[2]
+	mi := &file_stoop_integrations_v1_webhook_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -365,7 +212,7 @@ func (x *Delivery) String() string {
 func (*Delivery) ProtoMessage() {}
 
 func (x *Delivery) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_webhook_proto_msgTypes[2]
+	mi := &file_stoop_integrations_v1_webhook_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -378,7 +225,7 @@ func (x *Delivery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Delivery.ProtoReflect.Descriptor instead.
 func (*Delivery) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_webhook_proto_rawDescGZIP(), []int{2}
+	return file_stoop_integrations_v1_webhook_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Delivery) GetId() string {
@@ -448,26 +295,7 @@ var File_stoop_integrations_v1_webhook_proto protoreflect.FileDescriptor
 
 const file_stoop_integrations_v1_webhook_proto_rawDesc = "" +
 	"\n" +
-	"#stoop/integrations/v1/webhook.proto\x12\x15stoop.integrations.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cstoop/access/v1/access.proto\x1a\x1bstoop/chat/v1/message.proto\"\xf5\x03\n" +
-	"\x0fIncomingWebhook\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
-	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x1d\n" +
-	"\n" +
-	"channel_id\x18\x03 \x01(\tR\tchannelId\x12\x1e\n" +
-	"\vbot_user_id\x18\x04 \x01(\tR\tbotUserId\x12\x12\n" +
-	"\x04name\x18\x05 \x01(\tR\x04name\x12=\n" +
-	"\vpermissions\x18\x06 \x03(\x0e2\x1b.stoop.access.v1.PermissionR\vpermissions\x12\x12\n" +
-	"\x04hint\x18\a \x01(\tR\x04hint\x12\x18\n" +
-	"\aenabled\x18\b \x01(\bR\aenabled\x12'\n" +
-	"\x0fdisabled_reason\x18\t \x01(\tR\x0edisabledReason\x129\n" +
-	"\n" +
-	"created_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12<\n" +
-	"\flast_used_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"lastUsedAt\x12\x1d\n" +
-	"\n" +
-	"space_name\x18\f \x01(\tR\tspaceName\x126\n" +
-	"\acreator\x18\r \x01(\v2\x1c.stoop.chat.v1.MessageAuthorR\acreator\"\xcf\x03\n" +
+	"#stoop/integrations/v1/webhook.proto\x12\x15stoop.integrations.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bstoop/chat/v1/message.proto\"\xcf\x03\n" +
 	"\x0fOutgoingWebhook\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x1d\n" +
@@ -519,29 +347,23 @@ func file_stoop_integrations_v1_webhook_proto_rawDescGZIP() []byte {
 	return file_stoop_integrations_v1_webhook_proto_rawDescData
 }
 
-var file_stoop_integrations_v1_webhook_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_stoop_integrations_v1_webhook_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_stoop_integrations_v1_webhook_proto_goTypes = []any{
-	(*IncomingWebhook)(nil),       // 0: stoop.integrations.v1.IncomingWebhook
-	(*OutgoingWebhook)(nil),       // 1: stoop.integrations.v1.OutgoingWebhook
-	(*Delivery)(nil),              // 2: stoop.integrations.v1.Delivery
-	(v1.Permission)(0),            // 3: stoop.access.v1.Permission
-	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
-	(*v11.MessageAuthor)(nil),     // 5: stoop.chat.v1.MessageAuthor
+	(*OutgoingWebhook)(nil),       // 0: stoop.integrations.v1.OutgoingWebhook
+	(*Delivery)(nil),              // 1: stoop.integrations.v1.Delivery
+	(*timestamppb.Timestamp)(nil), // 2: google.protobuf.Timestamp
+	(*v1.MessageAuthor)(nil),      // 3: stoop.chat.v1.MessageAuthor
 }
 var file_stoop_integrations_v1_webhook_proto_depIdxs = []int32{
-	3, // 0: stoop.integrations.v1.IncomingWebhook.permissions:type_name -> stoop.access.v1.Permission
-	4, // 1: stoop.integrations.v1.IncomingWebhook.created_at:type_name -> google.protobuf.Timestamp
-	4, // 2: stoop.integrations.v1.IncomingWebhook.last_used_at:type_name -> google.protobuf.Timestamp
-	5, // 3: stoop.integrations.v1.IncomingWebhook.creator:type_name -> stoop.chat.v1.MessageAuthor
-	4, // 4: stoop.integrations.v1.OutgoingWebhook.created_at:type_name -> google.protobuf.Timestamp
-	5, // 5: stoop.integrations.v1.OutgoingWebhook.creator:type_name -> stoop.chat.v1.MessageAuthor
-	4, // 6: stoop.integrations.v1.Delivery.created_at:type_name -> google.protobuf.Timestamp
-	4, // 7: stoop.integrations.v1.Delivery.finished_at:type_name -> google.protobuf.Timestamp
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	2, // 0: stoop.integrations.v1.OutgoingWebhook.created_at:type_name -> google.protobuf.Timestamp
+	3, // 1: stoop.integrations.v1.OutgoingWebhook.creator:type_name -> stoop.chat.v1.MessageAuthor
+	2, // 2: stoop.integrations.v1.Delivery.created_at:type_name -> google.protobuf.Timestamp
+	2, // 3: stoop.integrations.v1.Delivery.finished_at:type_name -> google.protobuf.Timestamp
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_stoop_integrations_v1_webhook_proto_init() }
@@ -549,14 +371,14 @@ func file_stoop_integrations_v1_webhook_proto_init() {
 	if File_stoop_integrations_v1_webhook_proto != nil {
 		return
 	}
-	file_stoop_integrations_v1_webhook_proto_msgTypes[2].OneofWrappers = []any{}
+	file_stoop_integrations_v1_webhook_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_integrations_v1_webhook_proto_rawDesc), len(file_stoop_integrations_v1_webhook_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

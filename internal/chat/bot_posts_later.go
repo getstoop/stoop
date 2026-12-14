@@ -145,7 +145,7 @@ func (s *Service) botMayPostNow(ctx context.Context, tx pgx.Tx, qtx *dbgen.Queri
 	if !member {
 		return dbgen.Channel{}, errChannelNotFound()
 	}
-	if !cred.Reaches(spaceOf(channel), channel.ID) {
+	if !cred.Reaches(spaceOf(channel)) {
 		return dbgen.Channel{}, connect.NewError(connect.CodePermissionDenied, authctx.ErrOutOfBounds)
 	}
 	needs := []authctx.Action{authctx.MessagesPost}

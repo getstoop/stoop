@@ -209,7 +209,7 @@ func (s *Service) mayDownload(ctx context.Context, id authctx.Identity, f dbgen.
 		if f.PrivateChannelID != nil {
 			// No inherited read here: a server admin outside the channel
 			// is refused like anyone else.
-			if !authctx.CoversChannel(ctx, authctx.MessagesRead, *f.SpaceID, *f.PrivateChannelID) {
+			if !authctx.CoversSpace(ctx, authctx.MessagesRead, *f.SpaceID) {
 				return false, nil
 			}
 			if f.OwnerID == id.UserID {

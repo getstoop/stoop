@@ -321,20 +321,6 @@ func (h *harness) mintBotToken(admin, botID, spaceID string, permissions ...stri
 	})
 }
 
-// hook makes an incoming webhook for a bot in a channel and returns its
-// id and the URL an appliance would post to.
-func (h *harness) hook(admin, botID, channelID, name string) (id, url string) {
-	h.t.Helper()
-	created := h.rpc(admin, "stoop.integrations.v1.IntegrationService/CreateIncoming", map[string]any{
-		"channelId": channelID, "name": name, "botUserId": botID,
-	}).expect(h.t, "ok")
-	url = created.str("url")
-	if strings.HasPrefix(url, "/") {
-		url = h.srv.URL + url
-	}
-	return created.str("webhook.id"), url
-}
-
 // perms turns "messages.read" into the wire's PERMISSION_MESSAGES_READ.
 func perms(actions []string) []string {
 	out := make([]string, len(actions))

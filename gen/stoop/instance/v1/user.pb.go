@@ -128,7 +128,7 @@ type InstanceUser struct {
 	// How many personal tokens the account holds, expired ones included.
 	PersonalTokenCount int32 `protobuf:"varint,11,opt,name=personal_token_count,json=personalTokenCount,proto3" json:"personal_token_count,omitempty"`
 	// Person or bot. A bot has no password to reset and no username to
-	// freeze; its tokens and hooks are managed under Integrations.
+	// freeze; its tokens are managed under Integrations.
 	Kind v11.IdentityKind `protobuf:"varint,12,opt,name=kind,proto3,enum=stoop.access.v1.IdentityKind" json:"kind,omitempty"`
 	// Set when the person deleted their own account. It stays deactivated
 	// and cannot be brought back.

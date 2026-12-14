@@ -184,9 +184,11 @@ message GetInstanceStatusResponse {
   PersonalTokens personal_tokens = 10;
   // The webhook switches (docs/architecture/integrations.md). webhooks_available
   // is false when the operator turned the feature off in the environment,
-  // which overrides the three settings.
+  // which overrides the two settings.
   bool webhooks_available = 11;
-  bool webhooks_incoming = 12;
+  // Incoming webhooks are gone (2026-12-14).
+  reserved 12;
+  reserved "webhooks_incoming";
   bool webhooks_outgoing = 13;
   bool webhooks_allow_private_targets = 14;
   // Whether a person may delete their own account; on unless the operator
@@ -247,7 +249,9 @@ message UpdateSettingsRequest {
   // for good — there's no way to ask for a new random name.
   optional string instance_name = 6;
   optional PersonalTokens personal_tokens = 7;
-  optional bool webhooks_incoming = 8;
+  // Incoming webhooks are gone (2026-12-14).
+  reserved 8;
+  reserved "webhooks_incoming";
   optional bool webhooks_outgoing = 9;
   // Let outgoing webhooks reach private, loopback and CGNAT addresses.
   // Link-local is never reachable.

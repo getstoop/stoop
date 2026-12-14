@@ -134,12 +134,6 @@ func (s *Service) Logout(ctx context.Context, _ *connect.Request[authv1.LogoutRe
 // verification path shared by the Connect interceptor and the WebSocket
 // upgrade handler.
 func (s *Service) VerifyToken(ctx context.Context, token string) (authctx.Identity, error) {
-	return s.verify(ctx, token, false)
-}
-
-// verify resolves any credential. A hook token is refused unless allowHook:
-// it belongs in a hook URL and nowhere else.
-func (s *Service) verify(ctx context.Context, token string, allowHook bool) (authctx.Identity, error) {
 	if token == "" {
 		return authctx.Identity{}, refuseSession("missing token")
 	}
@@ -150,20 +144,17 @@ func (s *Service) verify(ctx context.Context, token string, allowHook bool) (aut
 	if err != nil {
 		return authctx.Identity{}, fmt.Errorf("look up credential: %w", err)
 	}
-	if c.Kind == string(authctx.CredentialIncomingHook) && !allowHook {
-		return authctx.Identity{}, refuseSession("a hook token is not a bearer token")
-	}
 	// A bot token works in exactly one space. One without (its
 	// membership ended, or its space was deleted) authenticates nothing
 	// until the sweep revokes it.
-	if c.Kind == string(authctx.CredentialBotToken) && (len(c.BoundSpaces) != 1 || len(c.BoundChannels) != 0) {
+	if c.Kind == string(authctx.CredentialBotToken) && len(c.BoundSpaces) != 1 {
 		return authctx.Identity{}, refuseSession("this bot token names no space")
 	}
 	id := authctx.Identity{
 		UserID: c.HolderID, Role: authctx.Role(c.HolderRole), Kind: authctx.IdentityKind(c.HolderKind),
 		Credential: authctx.Credential{
 			ID: c.ID, Kind: authctx.CredentialKind(c.Kind), Grants: toActions(c.Grants),
-			Spaces: c.BoundSpaces, Channels: c.BoundChannels,
+			Spaces: c.BoundSpaces,
 		},
 	}
 	if id.Credential.Kind == authctx.CredentialSession {

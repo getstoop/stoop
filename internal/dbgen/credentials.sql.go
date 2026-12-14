@@ -353,8 +353,7 @@ const getCredentialByTokenHash = `-- name: GetCredentialByTokenHash :one
 SELECT c.id, c.holder_id, c.kind, c.grants, c.last_used_at,
        u.role AS holder_role, u.kind AS holder_kind,
        (u.email IS NOT NULL)::boolean AS holder_has_email,
-       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces,
-       coalesce(array_agg(b.channel_id) FILTER (WHERE b.channel_id IS NOT NULL), '{}')::uuid[] AS bound_channels
+       coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces
 FROM credentials c
 JOIN users u ON u.id = c.holder_id
 JOIN running_accounts running ON running.id = c.holder_id
@@ -374,7 +373,6 @@ type GetCredentialByTokenHashRow struct {
 	HolderKind     string
 	HolderHasEmail bool
 	BoundSpaces    []string
-	BoundChannels  []string
 }
 
 // GetCredentialByTokenHash is the whole of verification: the credential,
@@ -397,7 +395,6 @@ func (q *Queries) GetCredentialByTokenHash(ctx context.Context, tokenHash []byte
 		&i.HolderKind,
 		&i.HolderHasEmail,
 		&i.BoundSpaces,
-		&i.BoundChannels,
 	)
 	return i, err
 }

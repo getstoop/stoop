@@ -140,7 +140,7 @@ func (s *Service) requirePostPolicy(ctx context.Context, channel dbgen.Channel) 
 	}
 	id, _ := authctx.From(ctx)
 	bot := id.Kind == authctx.KindBot
-	announces := bot && authctx.CoversChannel(ctx, authctx.MessagesPostAnnouncements, *channel.SpaceID, channel.ID)
+	announces := bot && authctx.CoversSpace(ctx, authctx.MessagesPostAnnouncements, *channel.SpaceID)
 	if mayPost(a, bot, announces, channel.PostPolicy) {
 		return nil
 	}
@@ -194,7 +194,7 @@ func requireBotPostPolicyHeld(ctx context.Context, qtx *dbgen.Queries, channelID
 // Bot, holds both.
 func botAnnounceRefusal(ctx context.Context, channel dbgen.Channel) error {
 	for _, action := range []authctx.Action{authctx.MessagesPost, authctx.MessagesPostAnnouncements} {
-		if !authctx.CoversChannel(ctx, action, spaceOf(channel), channel.ID) {
+		if !authctx.CoversSpace(ctx, action, spaceOf(channel)) {
 			return connect.NewError(connect.CodePermissionDenied, authctx.Refusal(ctx, action))
 		}
 	}
@@ -288,7 +288,7 @@ func requireChannelAction(ctx context.Context, channel dbgen.Channel, inSpace, i
 	if isDM(channel) {
 		a = inDM
 	}
-	if !authctx.CoversChannel(ctx, a, spaceOf(channel), channel.ID) {
+	if !authctx.CoversSpace(ctx, a, spaceOf(channel)) {
 		return connect.NewError(connect.CodePermissionDenied, authctx.Refusal(ctx, a))
 	}
 	return nil
@@ -328,7 +328,7 @@ func spacePermissions(viewer actor, space dbgen.Space, cred authctx.Credential) 
 	var out []authctx.Action
 	for _, a := range authctx.AllActions() {
 		if _, isSpaceAction := minRole[a]; isSpaceAction &&
-			allowed(viewer, a, space.MembersCanInvite) && cred.Covers(a) && cred.Reaches(space.ID, "") {
+			allowed(viewer, a, space.MembersCanInvite) && cred.Covers(a) && cred.Reaches(space.ID) {
 			out = append(out, a)
 		}
 	}

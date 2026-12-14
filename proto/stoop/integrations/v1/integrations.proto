@@ -6,27 +6,22 @@ import "stoop/access/v1/access.proto";
 import "stoop/integrations/v1/bot.proto";
 import "stoop/integrations/v1/webhook.proto";
 
-// IntegrationService configures what the server talks to: incoming and
-// outgoing webhooks, and the bots they authenticate as. Every mutation
-// needs instance.integrations.manage. See docs/architecture/integrations.md.
+// IntegrationService configures what the server talks to: outgoing
+// webhooks, and bots and their tokens. Every mutation needs
+// instance.integrations.manage. See docs/architecture/integrations.md.
 service IntegrationService {
-  // ListWebhooks lists both kinds for one space, readable by any member
-  // of it. Without a space_id it lists the whole server, instance admins
+  // ListWebhooks lists the outgoing webhooks of one space, readable by
+  // any member of it. Without a space_id it lists the whole server, instance admins
   // only. Never carries a token or secret.
   rpc ListWebhooks(ListWebhooksRequest) returns (ListWebhooksResponse) {}
-  // CreateIncoming makes a hook for an existing bot (bot_user_id). The
-  // response carries the URL once.
-  rpc CreateIncoming(CreateIncomingRequest) returns (CreateIncomingResponse) {}
   // CreateOutgoing makes a hook. The response carries the signing secret
   // once.
   rpc CreateOutgoing(CreateOutgoingRequest) returns (CreateOutgoingResponse) {}
-  rpc UpdateIncoming(UpdateIncomingRequest) returns (UpdateIncomingResponse) {}
   rpc UpdateOutgoing(UpdateOutgoingRequest) returns (UpdateOutgoingResponse) {}
-  // DeleteWebhook removes a hook of either kind. Deleting an incoming hook
-  // revokes its credential and never the bot.
+  // DeleteWebhook removes an outgoing hook.
   rpc DeleteWebhook(DeleteWebhookRequest) returns (DeleteWebhookResponse) {}
-  // RotateSecret mints a new token (incoming) or signing secret (outgoing)
-  // and returns it once.
+  // RotateSecret mints a new signing secret for an outgoing hook and
+  // returns it once.
   rpc RotateSecret(RotateSecretRequest) returns (RotateSecretResponse) {}
   // TestWebhook enqueues a webhook.test delivery for an outgoing hook.
   rpc TestWebhook(TestWebhookRequest) returns (TestWebhookResponse) {}
@@ -58,7 +53,7 @@ service IntegrationService {
   // an admin or the owner (a server admin: every space), for its profile.
   // Read-only; a caller who oversees none of its spaces gets an empty
   // answer, the same as for an account that is not a bot or does not
-  // exist. A bot or a webhook may not ask.
+  // exist. A bot may not ask.
   rpc GetBotAccess(GetBotAccessRequest) returns (GetBotAccessResponse) {}
 }
 
@@ -68,30 +63,10 @@ message ListWebhooksRequest {
 }
 
 message ListWebhooksResponse {
-  repeated IncomingWebhook incoming = 1;
+  // Incoming webhooks are gone (2026-12-14).
+  reserved 1;
+  reserved "incoming";
   repeated OutgoingWebhook outgoing = 2;
-}
-
-message CreateIncomingRequest {
-  string channel_id = 1;
-  // 1-50 characters after trimming.
-  string name = 2;
-  // Required: the bot the hook posts as. It must run (not deactivated,
-  // and its creator not deactivated) and already be in the channel's
-  // space. A hook never creates a bot.
-  string bot_user_id = 3;
-  // Grants messages.notify_entire_channel to the hook's credential.
-  bool notify_entire_channel = 4;
-  // Grants messages.post_announcements to the hook's credential: without
-  // it the hook cannot post while its channel is an announcement channel.
-  bool post_announcements = 5;
-}
-
-message CreateIncomingResponse {
-  IncomingWebhook webhook = 1;
-  // The URL to paste into a sender, shown once. A path alone when the
-  // server has no public URL; the client prepends its own origin.
-  string url = 2;
 }
 
 message CreateOutgoingRequest {
@@ -111,21 +86,6 @@ message CreateOutgoingResponse {
   OutgoingWebhook webhook = 1;
   // The signing secret. Shown once.
   string secret = 2;
-}
-
-message UpdateIncomingRequest {
-  string id = 1;
-  optional string name = 2;
-  // Each grant option, when present, adds its permission to the hook's
-  // credential or takes it away, leaving the other as it is.
-  optional bool notify_entire_channel = 3;
-  // True re-enables a hook disabled by the server; false disables it.
-  optional bool enabled = 4;
-  optional bool post_announcements = 5;
-}
-
-message UpdateIncomingResponse {
-  IncomingWebhook webhook = 1;
 }
 
 message UpdateOutgoingRequest {
@@ -159,9 +119,10 @@ message RotateSecretRequest {
 }
 
 message RotateSecretResponse {
-  // Set for an incoming hook: the new URL.
-  string url = 1;
-  // Set for an outgoing hook: the new signing secret.
+  // Incoming webhooks are gone (2026-12-14).
+  reserved 1;
+  reserved "url";
+  // The new signing secret.
   string secret = 2;
 }
 

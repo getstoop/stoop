@@ -139,7 +139,7 @@ export type InstanceUser = Message<"stoop.instance.v1.InstanceUser"> & {
 
   /**
    * Person or bot. A bot has no password to reset and no username to
-   * freeze; its tokens and hooks are managed under Integrations.
+   * freeze; its tokens are managed under Integrations.
    *
    * @generated from field: stoop.access.v1.IdentityKind kind = 12;
    */
