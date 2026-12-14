@@ -646,3 +646,29 @@ func TestSendFileFolderResolvedAsTheSystemReadsIt(t *testing.T) {
 		t.Errorf("sent %v, want only-b.txt", sent)
 	}
 }
+
+// TestSendFileFolderNameEndingInSpace: "share " is served, not "share".
+func TestSendFileFolderNameEndingInSpace(t *testing.T) {
+	base := t.TempDir()
+	for dir, file := range map[string]string{"share ": "spaced.txt", "share": "plain.txt"} {
+		if err := os.Mkdir(filepath.Join(base, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(base, dir, file), []byte(file), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	uploads := &fakeUploads{}
+	chat := sendChat{sent: &received[*chatv1.SendMessageRequest]{}}
+	tools := startHarness(t, fakes{Chat: chat, Files: uploads}, Options{Write: true, UploadDir: filepath.Join(base, "share ")})
+
+	if got := tools.call(t, "send_file", map[string]any{"channel_id": "c1", "paths": []string{"plain.txt"}}); !got.IsError {
+		t.Errorf("plain.txt from the other folder was sent: %s", got.Text)
+	}
+	if got := tools.call(t, "send_file", map[string]any{"channel_id": "c1", "paths": []string{"spaced.txt"}}); got.IsError {
+		t.Errorf("spaced.txt: %s", got.Text)
+	}
+	if sent := uploads.all(); len(sent) != 1 || string(sent[0].data) != "spaced.txt" {
+		t.Errorf("sent %v, want only spaced.txt", sent)
+	}
+}

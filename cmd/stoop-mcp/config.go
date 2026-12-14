@@ -49,7 +49,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		}
 	}
 
-	uploadDir := strings.TrimSpace(getenv("STOOP_MCP_UPLOAD_DIR"))
+	uploadDir := getenv("STOOP_MCP_UPLOAD_DIR") // a path: used byte for byte
 	if uploadDir != "" {
 		if !filepath.IsAbs(uploadDir) {
 			return config{}, errors.New("STOOP_MCP_UPLOAD_DIR must be an absolute path to a folder")
@@ -86,7 +86,7 @@ var currentUser = user.Current
 // a relative one (a literal ~) says nothing about where home is.
 func homeFolders(getenv func(string) string) []string {
 	var homes []string
-	if home := strings.TrimSpace(getenv("HOME")); filepath.IsAbs(home) {
+	if home := getenv("HOME"); filepath.IsAbs(home) { // byte for byte
 		homes = append(homes, home)
 	}
 	if account, err := currentUser(); err == nil && filepath.IsAbs(account.HomeDir) {

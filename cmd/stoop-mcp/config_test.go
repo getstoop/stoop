@@ -268,3 +268,42 @@ func TestLoadConfigUploadDirResolvedAsTheSystemReadsIt(t *testing.T) {
 		t.Errorf("uploadDir %q, want %q", cfg.uploadDir, want)
 	}
 }
+
+// TestLoadConfigPathsUsedVerbatim: "share " and "share" are two folders,
+// and so are "home " and "home"; neither value is trimmed.
+func TestLoadConfigPathsUsedVerbatim(t *testing.T) {
+	withUser(t, "")
+	base := t.TempDir()
+	for _, dir := range []string{"share ", "share", "home ", "home"} {
+		if err := os.Mkdir(filepath.Join(base, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	spaced := filepath.Join(base, "share ")
+	cfg, err := loadConfig(uploadEnv(spaced, filepath.Join(base, "home ")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := filepath.EvalSymlinks(spaced)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.uploadDir != want {
+		t.Errorf("uploadDir %q, want %q", cfg.uploadDir, want)
+	}
+
+	// The real home is "home "; a symlink to it is refused.
+	link := filepath.Join(t.TempDir(), "home-link")
+	if err := os.Symlink(filepath.Join(base, "home "), link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadConfig(uploadEnv(link, filepath.Join(base, "home "))); err == nil || !strings.HasPrefix(err.Error(), "STOOP_MCP_UPLOAD_DIR must not be") {
+		t.Errorf("home ending in a space: got %v", err)
+	}
+
+	// Only whitespace is a path like any other, and not an absolute one.
+	if _, err := loadConfig(uploadEnv("  ", filepath.Join(base, "home "))); err == nil || err.Error() != "STOOP_MCP_UPLOAD_DIR must be an absolute path to a folder" {
+		t.Errorf("whitespace: got %v", err)
+	}
+}

@@ -318,7 +318,10 @@ set `HOME`: the check can't be made, and a folder that is the home folder
 would offer every document in it.
 
 **The folder is resolved as the operating system reads it, never by
-tidying the text.** `filepath.EvalSymlinks` on the value as given follows
+tidying the text.** `STOOP_MCP_UPLOAD_DIR`, `HOME` and the account
+record's home are used byte for byte as given, untrimmed: `/tmp/share `
+and `/tmp/share` are two folders. Unset means empty; a value of only
+spaces is refused as not absolute. `filepath.EvalSymlinks` on the value as given follows
 a symlink before the `..` after it, so with `/a/link` pointing at
 `/b/child`, `/a/link/../uploads` is `/b/uploads`; cleaning the text first
 would make it `/a/uploads`, another folder. The resolved path must be the
