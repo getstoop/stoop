@@ -189,8 +189,7 @@ func creatorOf(value any) (id, username string) {
 }
 
 // A bot, its tokens and its webhooks each say who created them, with
-// the name a screen shows; a bot made with a webhook takes the
-// webhook's creator.
+// the name a screen shows.
 func TestE2EBotCreatorsAreReturned(t *testing.T) {
 	site := newCreatorSite(t)
 	caseyID := site.userID(site.casey)
@@ -225,13 +224,12 @@ func TestE2EBotCreatorsAreReturned(t *testing.T) {
 		}
 	}
 
-	// A hook with a new bot: both are the caller's.
-	withBot := site.rpc(site.casey, integrationService+"CreateIncoming", map[string]any{"channelId": site.general, "name": "Deploys"}).expect(t, "ok")
-	if id, username := creatorOf(withBot.body["webhook"].(map[string]any)["creator"]); id != caseyID || username != "casey" {
+	// A hook is its creator's, whoever made the bot it posts as.
+	deploys := site.rpc(site.casey, integrationService+"CreateIncoming", map[string]any{
+		"channelId": site.general, "name": "Deploys", "botUserId": site.bot,
+	}).expect(t, "ok")
+	if id, username := creatorOf(deploys.body["webhook"].(map[string]any)["creator"]); id != caseyID || username != "casey" {
 		t.Errorf("CreateIncoming's creator = %s @%s, want casey", id, username)
-	}
-	if id, _ := creatorOf(site.listedBot(withBot.str("webhook.botUserId"))["creator"]); id != caseyID {
-		t.Errorf("the bot made with the hook: creator %s, want casey", id)
 	}
 	outgoing := site.rpc(site.casey, integrationService+"CreateOutgoing", map[string]any{
 		"spaceId": site.space, "name": "audit", "url": site.receiver.srv.URL, "eventTypes": []string{"member.joined"},
@@ -363,4 +361,48 @@ func TestE2EDeactivatedBotStaysDeactivated(t *testing.T) {
 	site.rpc(site.casey, instanceService+"SetUserActive", map[string]any{"userId": site.adaID, "active": false}).expect(t, "ok")
 	site.rpc(site.casey, instanceService+"SetUserActive", map[string]any{"userId": site.adaID, "active": true}).expect(t, "ok")
 	site.rpc("", "stoop.auth.v1.AuthService/Login", map[string]any{"username": "ada", "password": password}).expect(t, "ok")
+}
+
+// An incoming webhook never makes a bot: it names one that runs and is
+// in the hook's space, and each other case is refused on the bot field.
+func TestE2EIncomingWebhookRequiresAnExistingBot(t *testing.T) {
+	site := newCreatorSite(t)
+	create := func(botID string) reply {
+		request := map[string]any{"channelId": site.general, "name": "Deploys"}
+		if botID != "" {
+			request["botUserId"] = botID
+		}
+		return site.rpc(site.casey, integrationService+"CreateIncoming", request)
+	}
+	bots := func() int {
+		return len(site.rpc(site.casey, integrationService+"ListBots", map[string]any{}).expect(t, "ok").list("bots"))
+	}
+	before := bots()
+	outside := site.harness.bot(site.casey, "outside")
+	retired := site.harness.bot(site.casey, "retired")
+	site.addBot(site.casey, retired, site.space)
+	site.rpc(site.casey, integrationService+"DeactivateBot", map[string]any{"id": retired}).expect(t, "ok")
+
+	refusals := map[string]reply{
+		"no bot":                  create("").expect(t, "invalid_argument", "choose the bot this webhook posts as"),
+		"a deactivated bot":       create(retired).expect(t, "failed_precondition", "that bot is deactivated"),
+		"a bot outside the space": create(outside).expect(t, "failed_precondition", "that bot isn't in this space"),
+	}
+	// Ada's bot is stopped while she is deactivated, and takes a hook
+	// again once she is back.
+	site.rpc(site.casey, instanceService+"SetUserActive", map[string]any{"userId": site.adaID, "active": false}).expect(t, "ok")
+	refusals["a stopped bot"] = create(site.bot).expect(t, "failed_precondition", "that bot's owner is deactivated")
+	for what, refusal := range refusals {
+		if refusal.field() != "bot_user_id" {
+			t.Errorf("%s: refused on %q, want bot_user_id", what, refusal.field())
+		}
+	}
+	if got := bots(); got != before+2 {
+		t.Errorf("%d bots after the refusals, want the %d there were and the two this test made", got, before)
+	}
+	site.rpc(site.casey, instanceService+"SetUserActive", map[string]any{"userId": site.adaID, "active": true}).expect(t, "ok")
+	create(site.bot).expect(t, "ok")
+	if got := bots(); got != before+2 {
+		t.Errorf("creating a hook made a bot: %d bots", got)
+	}
 }

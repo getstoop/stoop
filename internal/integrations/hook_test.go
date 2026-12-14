@@ -377,10 +377,24 @@ func (f *fixture) post(t *testing.T, url, contentType, body string) (int, string
 	return rec.Code, strings.TrimSpace(string(responseBody))
 }
 
+// hookBot makes a bot in the fixture's space for a hook to post as.
+func (f *fixture) hookBot(t *testing.T) string {
+	t.Helper()
+	bot, err := f.bots.CreateBot(context.Background(), "bot_"+strings.ReplaceAll(uuid.NewString()[:13], "-", "_"), "Hook bot", authctx.UserID(f.admin))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.spaces.AddBotMember(context.Background(), f.space, bot.ID); err != nil {
+		t.Fatal(err)
+	}
+	return bot.ID
+}
+
+// create makes a hook into the fixture's channel for a bot of its own.
 func (f *fixture) create(t *testing.T, name string, notify bool) *integrationsv1.CreateIncomingResponse {
 	t.Helper()
 	res, err := f.svc.CreateIncoming(f.admin, connect.NewRequest(&integrationsv1.CreateIncomingRequest{
-		ChannelId: f.channel, Name: name, NotifyEntireChannel: notify,
+		ChannelId: f.channel, Name: name, BotUserId: f.hookBot(t), NotifyEntireChannel: notify,
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -396,9 +410,9 @@ func TestIncomingHookPosts(t *testing.T) {
 	if !strings.HasPrefix(made.Url, "https://stoop.example.com/hooks/stp_incoming_hook_") || made.Webhook.Hint == "" || !made.Webhook.Enabled {
 		t.Fatalf("created %+v url %q", made.Webhook, made.Url)
 	}
-	bot := f.bots.bots[made.Webhook.BotUserId]
-	if bot.Username != "uptime_kuma" || bot.DisplayName != "Uptime Kuma" {
-		t.Errorf("bot = %+v", bot)
+	// The hook posts as the bot it named, and made no bot of its own.
+	if len(f.bots.bots) != 1 || f.bots.bots[made.Webhook.BotUserId].ID == "" {
+		t.Errorf("bots after creating a hook = %+v, want the one it named", f.bots.bots)
 	}
 
 	status, body := f.post(t, path(made.Url), "text/plain", "disk is full")
@@ -554,7 +568,7 @@ func TestIncomingHookAuthorisationAndListing(t *testing.T) {
 	}
 
 	bots, err := f.svc.ListBots(f.admin, connect.NewRequest(&integrationsv1.ListBotsRequest{}))
-	if err != nil || len(bots.Msg.Bots) != 1 || bots.Msg.Bots[0].Username != "ups" {
+	if err != nil || len(bots.Msg.Bots) != 1 || bots.Msg.Bots[0].Id != made.Webhook.BotUserId {
 		t.Errorf("ListBots: %v %+v", err, bots)
 	}
 	_, err = f.svc.ListBots(f.member, connect.NewRequest(&integrationsv1.ListBotsRequest{}))

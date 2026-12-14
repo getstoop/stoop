@@ -125,54 +125,33 @@ func (f *fixture) credentialOf(t *testing.T, hookID string) string {
 
 func TestAFailedCreateLeavesNothingBehind(t *testing.T) {
 	f := setup(t)
-	activeBots := func() int {
-		count := 0
-		for _, bot := range f.bots.bots {
-			if bot.DeactivatedAt == nil {
-				count++
-			}
-		}
-		return count
-	}
+	botID := f.hookBot(t)
 	// The token can't be minted.
 	f.bots.failMint = errors.New("credentials store down")
 	if _, err := f.svc.CreateIncoming(f.admin, connect.NewRequest(&integrationsv1.CreateIncomingRequest{
-		ChannelId: f.channel, Name: "Watchtower", NotifyEntireChannel: true,
+		ChannelId: f.channel, Name: "Watchtower", BotUserId: botID, NotifyEntireChannel: true,
 	})); err == nil {
 		t.Fatal("create succeeded with the mint failing")
 	}
 	f.bots.failMint = nil
-	if activeBots() != 0 || len(f.bots.creds) != 0 {
-		t.Errorf("after a failed mint: %d active bots, %d credentials", activeBots(), len(f.bots.creds))
+	if len(f.bots.creds) != 0 {
+		t.Errorf("after a failed mint: %d credentials", len(f.bots.creds))
 	}
 
 	// The hook row can't be written: its channel is unknown to the table.
 	ghost := uuid.NewString()
 	f.spaces.channel[ghost] = f.space
 	if _, err := f.svc.CreateIncoming(f.admin, connect.NewRequest(&integrationsv1.CreateIncomingRequest{
-		ChannelId: ghost, Name: "Watchtower", NotifyEntireChannel: true,
+		ChannelId: ghost, Name: "Watchtower", BotUserId: botID, NotifyEntireChannel: true,
 	})); err == nil {
 		t.Fatal("create succeeded with no channel row")
 	}
-	if activeBots() != 0 || len(f.bots.creds) != 0 {
-		t.Errorf("after a failed insert: %d active bots, %d credentials", activeBots(), len(f.bots.creds))
+	if len(f.bots.creds) != 0 || len(f.bots.revoked) != 1 {
+		t.Errorf("after a failed insert: %d credentials, %d revoked; want the minted one revoked", len(f.bots.creds), len(f.bots.revoked))
 	}
-
-	// An existing bot the admin chose is left as it was.
-	made, err := f.svc.CreateBot(f.admin, connect.NewRequest(&integrationsv1.CreateBotRequest{Username: "ntfy", DisplayName: "ntfy"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.svc.AddBotToSpace(f.admin, connect.NewRequest(&integrationsv1.AddBotToSpaceRequest{BotUserId: made.Msg.Bot.Id, SpaceId: f.space})); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.svc.CreateIncoming(f.admin, connect.NewRequest(&integrationsv1.CreateIncomingRequest{
-		ChannelId: ghost, Name: "ntfy", BotUserId: made.Msg.Bot.Id, NotifyEntireChannel: true,
-	})); err == nil {
-		t.Fatal("create succeeded with no channel row")
-	}
-	if f.bots.bots[made.Msg.Bot.Id].DeactivatedAt != nil {
-		t.Error("an existing bot was deactivated by a failed create")
+	// The bot the admin chose is left as it was, and no other was made.
+	if f.bots.bots[botID].DeactivatedAt != nil || len(f.bots.bots) != 1 {
+		t.Errorf("after the failed creates the bots are %+v", f.bots.bots)
 	}
 }
 
@@ -195,16 +174,15 @@ func TestRotatingWithAnUnreadableCredentialFails(t *testing.T) {
 
 func TestACreateWithNoURLLeavesNothingBehind(t *testing.T) {
 	f := setup(t)
+	botID := f.hookBot(t)
 	f.policy.failPublicURL = errors.New("settings unreadable")
 	if _, err := f.svc.CreateIncoming(f.admin, connect.NewRequest(&integrationsv1.CreateIncomingRequest{
-		ChannelId: f.channel, Name: "Watchtower", NotifyEntireChannel: true,
+		ChannelId: f.channel, Name: "Watchtower", BotUserId: botID, NotifyEntireChannel: true,
 	})); err == nil {
 		t.Fatal("create succeeded without a URL")
 	}
-	for _, bot := range f.bots.bots {
-		if bot.DeactivatedAt == nil {
-			t.Errorf("bot %s left active", bot.Username)
-		}
+	if f.bots.bots[botID].DeactivatedAt != nil {
+		t.Error("the bot the hook named was deactivated by the failed create")
 	}
 	if hooks := f.countRows(t, `SELECT count(*) FROM incoming_webhooks`); hooks != 0 || len(f.bots.creds) != 0 {
 		t.Errorf("left %d hooks and %d credentials", hooks, len(f.bots.creds))
@@ -216,7 +194,7 @@ func TestACreateWithNoURLLeavesNothingBehind(t *testing.T) {
 func TestFailedHookLeavesAChannelOnlyWhenNothingElseNeedsTheBot(t *testing.T) {
 	fixture := setup(t)
 	first, err := fixture.svc.CreateIncoming(fixture.admin, connect.NewRequest(&integrationsv1.CreateIncomingRequest{
-		ChannelId: fixture.channel, Name: "Backups",
+		ChannelId: fixture.channel, Name: "Backups", BotUserId: fixture.hookBot(t),
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -273,8 +251,11 @@ func TestCreatorLookupFailureDoesNotFailACreate(t *testing.T) {
 	if made.Msg.Bot.Id == "" || made.Msg.Bot.Creator != nil {
 		t.Errorf("the bot = %+v, want it made, without a creator", made.Msg.Bot)
 	}
+	if err := fixture.spaces.AddBotMember(context.Background(), fixture.space, made.Msg.Bot.Id); err != nil {
+		t.Fatal(err)
+	}
 	minted, err := fixture.svc.CreateBotToken(fixture.admin, connect.NewRequest(&integrationsv1.CreateBotTokenRequest{
-		BotUserId: made.Msg.Bot.Id, Name: "probe", Permissions: accesswire.ToProto([]authctx.Action{authctx.MessagesPost}),
+		BotUserId: made.Msg.Bot.Id, SpaceId: fixture.space, Name: "probe", Permissions: accesswire.ToProto([]authctx.Action{authctx.MessagesPost}),
 	}))
 	if err != nil {
 		t.Fatalf("CreateBotToken with the creator unreadable: %v", err)
@@ -290,5 +271,47 @@ func TestCreatorLookupFailureDoesNotFailACreate(t *testing.T) {
 	}
 	if again.Msg.Bot.Creator.GetId() != authctx.UserID(fixture.admin) {
 		t.Errorf("CreateBot with the creator readable: creator %+v", again.Msg.Bot.Creator)
+	}
+}
+
+// A hook names an existing bot that runs and is in the hook's space: it
+// never makes one, and each other case is refused on the bot field with
+// nothing left behind.
+func TestIncomingHookRequiresAnExistingRunningBotOfTheSpace(t *testing.T) {
+	fixture := setup(t)
+	ctx := context.Background()
+	creator := authctx.UserID(fixture.admin)
+	outside, err := fixture.bots.CreateBot(ctx, "outside", "Outside", creator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped := fixture.bots.bots[fixture.hookBot(t)]
+	stopped.Stopped = true
+	fixture.bots.bots[stopped.ID] = stopped
+	deactivated := fixture.hookBot(t)
+	if err := fixture.bots.DeactivateBot(ctx, deactivated); err != nil {
+		t.Fatal(err)
+	}
+	for _, refused := range []struct {
+		what, botID string
+		code        connect.Code
+		sentence    string
+	}{
+		{"no bot", "", connect.CodeInvalidArgument, "choose the bot this webhook posts as"},
+		{"a person", creator, connect.CodeNotFound, "bot not found"},
+		{"a deactivated bot", deactivated, connect.CodeFailedPrecondition, "that bot is deactivated"},
+		{"a stopped bot", stopped.ID, connect.CodeFailedPrecondition, "that bot's owner is deactivated"},
+		{"a bot outside the space", outside.ID, connect.CodeFailedPrecondition, "that bot isn't in this space; add it from Server admin → Integrations first"},
+	} {
+		_, err := fixture.svc.CreateIncoming(fixture.admin, connect.NewRequest(&integrationsv1.CreateIncomingRequest{
+			ChannelId: fixture.channel, Name: "Alerts", BotUserId: refused.botID,
+		}))
+		var refusal *connect.Error
+		if !errors.As(err, &refusal) || refusal.Code() != refused.code || refusal.Message() != refused.sentence {
+			t.Errorf("%s: %v, want %s %q", refused.what, err, refused.code, refused.sentence)
+		}
+	}
+	if hooks := fixture.countRows(t, `SELECT count(*) FROM incoming_webhooks`); hooks != 0 || len(fixture.bots.creds) != 0 || len(fixture.bots.bots) != 3 {
+		t.Errorf("the refusals left %d hooks, %d credentials and %d bots", hooks, len(fixture.bots.creds), len(fixture.bots.bots))
 	}
 }

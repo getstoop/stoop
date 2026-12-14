@@ -37,10 +37,13 @@ and profile on the wire says which kind it is. Its role in every space
 is `bot`, which nobody else holds and nothing changes
 ([permissions.md](permissions.md#the-bot-role)). Membership is set
 on the bot and nowhere else: chat's `AddMember` refuses a bot, an
-incoming hook for an existing bot is refused unless the bot is already in
+incoming hook is refused unless its bot is already in
 the channel's space, and a bot's own token can't redeem an invite, leave
 a space, create one, or open a direct message, whatever it was granted. A
-hook made with a new bot puts that bot in that one space. It acts only through the credentials it holds
+hook never makes a bot: `CreateIncoming` requires `bot_user_id`, naming
+a bot that is not deactivated, runs (its creator is not deactivated)
+and is in the space, and refuses anything else on that field, so every
+bot is made deliberately by the server admin it is tied to. It acts only through the credentials it holds
 ([identity.md](identity.md#bots-and-their-credentials)):
 
 | Credential | Kind | Grant | Bound to | Presented as |
@@ -169,7 +172,7 @@ Rotating a hook mints a new credential with the old one's grant and
 revokes the old one; a hook that was off stays off, unless it was off only
 because its token was revoked, which rotating is the remedy for (the grant
 went with the token, so it comes back post-only). A create that fails
-part-way takes back the credential and a bot it made.
+part-way takes back the credential it minted.
 
 ## Outgoing
 

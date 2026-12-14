@@ -636,9 +636,9 @@ instance admin's to set, from Integrations.
 Every bot records the server admin who created it, in
 `users.created_by`, which the schema requires of a bot
 (`users_bot_has_creator`). `auth.CreateBot` takes the creator from its
-caller (`IntegrationService.CreateBot` passes the caller, and so does
-`CreateIncoming` when it makes a new bot for its hook, so that bot's
-creator is the webhook's). The insert finds no row unless the creator is
+caller (`IntegrationService.CreateBot` passes the caller; nothing else
+makes a bot, and an incoming webhook requires one that exists). The
+insert finds no row unless the creator is
 an active server admin, and runs under the admin roster lock, so a bot
 cannot be made by someone a demotion has just passed. A creator is never
 lost: deleting an account keeps its row, and the foreign key refuses to

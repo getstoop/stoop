@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -243,8 +245,9 @@ func TestDemotedCreatorsBotsAreDeactivatedForGood(t *testing.T) {
 			}
 			fixture.wantRetired(t, fixture.adaBot, fixture.adaTok)
 			fixture.wantUntouched(t, fixture.caseyBot, fixture.caseyToken)
-			if want := []string{fixture.adaBot.ID}; !slices.Equal(fixture.voice.evicted, want) {
-				t.Errorf("evicted %v, want ada's bot alone", fixture.voice.evicted)
+			// Out of voice everywhere, once: no eviction per revoked token.
+			if want := []string{fixture.adaBot.ID}; !slices.Equal(fixture.voice.evicted, want) || len(fixture.voice.evictedFromSpace) != 0 {
+				t.Errorf("evicted %v and per space %v, want ada's bot alone, once", fixture.voice.evicted, fixture.voice.evictedFromSpace)
 			}
 			select {
 			case event := <-sub.Events():
@@ -427,4 +430,69 @@ func TestBotsLeaveVoiceAfterTheCallerHungUp(t *testing.T) {
 	if want := []string{fixture.adaID, fixture.adaBot.ID}; !slices.Equal(fixture.voice.evicted, want) {
 		t.Errorf("evicted %v, want ada and her bot %v", fixture.voice.evicted, want)
 	}
+}
+
+// A demotion racing bot creation and token minting leaves nothing that
+// works: every bot the demoted person created is deactivated and none of
+// them holds a credential, whichever side went first. Run under -race.
+func TestDemotionRacesBotCreationAndMinting(t *testing.T) {
+	fixture := newCreatorFixture(t)
+	ctx := context.Background()
+	for round := range 8 {
+		if _, err := fixture.svc.SetAccountRole(ctx, fixture.adaID, authctx.RoleAdmin); err != nil {
+			t.Fatal(err)
+		}
+		bot, _ := fixture.bot(t, "racer"+strconv.Itoa(round), fixture.adaID)
+		stop := make(chan struct{})
+		var workers sync.WaitGroup
+		// One worker mints tokens for ada's bot, one makes her more bots,
+		// each until told to stop; refusals are expected once she is demoted.
+		workers.Add(2)
+		go func() {
+			defer workers.Done()
+			for attempt := 0; ; attempt++ {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				_, _, _ = fixture.svc.MintCredential(ctx, auth.MintBotCredential{
+					HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "probe",
+					Grants: []authctx.Action{authctx.MessagesPost}, CreatedBy: fixture.adaID, SpaceID: fixture.space,
+				})
+			}
+		}()
+		go func() {
+			defer workers.Done()
+			for attempt := 0; ; attempt++ {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				name := "spawn" + strconv.Itoa(round) + "x" + strconv.Itoa(attempt)
+				_, _ = fixture.svc.CreateBot(ctx, name, name, fixture.adaID)
+			}
+		}()
+		time.Sleep(time.Duration(round) * 3 * time.Millisecond)
+		if _, err := fixture.svc.SetAccountRole(ctx, fixture.adaID, authctx.RoleMember); err != nil {
+			t.Fatal(err)
+		}
+		// Let both workers try against the demoted creator before stopping.
+		time.Sleep(10 * time.Millisecond)
+		close(stop)
+		workers.Wait()
+
+		var active, credentials int
+		if err := fixture.pool.QueryRow(ctx,
+			`SELECT count(*) FILTER (WHERE bot.deactivated_at IS NULL),
+			        (SELECT count(*) FROM credentials c JOIN users holder ON holder.id = c.holder_id WHERE holder.created_by = $1)
+			 FROM users bot WHERE bot.created_by = $1`, fixture.adaID).Scan(&active, &credentials); err != nil {
+			t.Fatal(err)
+		}
+		if active != 0 || credentials != 0 {
+			t.Fatalf("round %d: after the demotion %d of ada's bots are active and they hold %d credentials; want none", round, active, credentials)
+		}
+	}
+	fixture.wantUntouched(t, fixture.caseyBot, fixture.caseyToken)
 }

@@ -14,7 +14,8 @@ import { Switch } from "../Switch";
 import type { Secret } from "./SecretModal";
 
 // New incoming webhook: a name, the channel it posts into, the bot it
-// posts as (a new one by default) and whether it may use @channel and @here.
+// posts as (one already in the space; a webhook never makes a bot) and
+// whether it may use @channel and @here.
 export function NewIncomingModal({
   space,
   bots,
@@ -22,7 +23,7 @@ export function NewIncomingModal({
   onCreated,
 }: {
   space: Space;
-  // Bots the admin may attach to: id and a label.
+  // The bots in the space, which the webhook may post as: id and a label.
   bots: { id: string; label: string }[];
   onClose: () => void;
   onCreated: (secret: Secret) => void;
@@ -38,7 +39,8 @@ export function NewIncomingModal({
   const form = useFieldErrors(["name", "channelId", "botUserId"]);
   const formId = useId();
   const chosenChannel = channelId || text[0]?.id || "";
-  const ready = name.trim() !== "" && chosenChannel !== "";
+  const chosenBot = botUserId || bots[0]?.id || "";
+  const ready = name.trim() !== "" && chosenChannel !== "" && chosenBot !== "";
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -49,7 +51,7 @@ export function NewIncomingModal({
       const res = await integrationsClient.createIncoming({
         channelId: chosenChannel,
         name: name.trim(),
-        botUserId,
+        botUserId: chosenBot,
         notifyEntireChannel: notify,
       });
       await queryClient.invalidateQueries({ queryKey: ["webhooks"] });
@@ -140,10 +142,10 @@ export function NewIncomingModal({
         >
           <Select
             name="hook-bot"
-            value={botUserId}
+            value={chosenBot}
+            disabled={bots.length === 0}
             onChange={(e) => setBotUserId(e.target.value)}
           >
-            <option value="">A new bot named after this webhook</option>
             {bots.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.label}

@@ -1,7 +1,6 @@
 package integrations
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -23,18 +22,6 @@ func TestAdapt(t *testing.T) {
 	for _, c := range cases {
 		if got := adapt(c.contentType, []byte(c.body)); got != c.want {
 			t.Errorf("%s: adapt = %q, want %q", c.name, got, c.want)
-		}
-	}
-}
-
-func TestBotUsername(t *testing.T) {
-	cases := map[string]string{
-		"Uptime Kuma": "uptime_kuma", "UPS!": "ups", "a": "a_bot", "--Grafana.alerts--": "grafana_alerts",
-		strings.Repeat("x", 40): strings.Repeat("x", 32), "日本語": "bot",
-	}
-	for in, want := range cases {
-		if got := botUsername(in); got != want {
-			t.Errorf("botUsername(%q) = %q, want %q", in, got, want)
 		}
 	}
 }
