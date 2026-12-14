@@ -43,7 +43,8 @@ They do **not** inherit `owner`. Ownership only moves by transfer.
 with anyone on the server (`dms.reach_anyone`), and anyone on the server
 can open one with an active instance admin, whether or not they share a
 space: a member with a problem always has somebody to write to. Who that
-is comes from `ListInstanceAdmins`, which any signed-in caller may ask:
+is comes from `ListInstanceAdmins`, which any signed-in person may ask
+(a bot is refused: "a bot can't list the server's admins"):
 the active person accounts holding the role, the owner first, each as a
 member row and no more (no email, no dates). A block still stands between
 the two, either way round ([Blocks](#blocks)).

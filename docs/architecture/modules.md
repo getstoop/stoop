@@ -132,6 +132,7 @@ rather than by what the provider happens to expose, and it stays small.
 | `auth` | `DeletionPolicy` | instance | Whether people may delete their own accounts. |
 | `auth` | `EmailRequirement` | instance | Whether the server requires an email address (`require_email`). |
 | `auth` | `AccountDeparture` | chat | Hand on the spaces a deleted account owns, and take it out of every space. |
+| `auth` | `SpaceMembership` | chat | Whether an account is a member of a space: a bot reads the profile only of a member of its token's space. |
 | `auth` | `VoiceEviction` | chat | Take a deactivated account out of the voice rooms of every space it is in, and a bot whose token was revoked out of that token's space's. Best-effort. |
 | `instance` | `UserAdmin` | auth | List, promote, deactivate, rename, reset — the admin page's user tab. Also the active admins, for `ListInstanceAdmins`. |
 | `instance` | `TailscaleController` | `internal/tailnet` | Apply saved settings to the embedded node; report its status. |

@@ -122,7 +122,10 @@ at the cost of the surface people actually use to find someone. Instead the
 card reads one person through `AuthService.GetUserProfile` — which is also
 why it works identically in a DM and in a space, and why nothing here is
 realtime: the card fetches fresh on open, as it already did to render a
-renamed author on an old message.
+renamed author on an old message. A bot reads only its own profile and
+those of the members of its token's space; anyone else answers exactly
+as an unknown account does, so a bot can't find out who else is on the
+server. The profile names no space, so there is nothing more to trim.
 
 Putting a 300-character mutable string on `MessageAuthor` would
 denormalise it onto every message of every history page. Anything that
@@ -575,7 +578,9 @@ admin mints for it ([integrations.md](integrations.md#bots)):
   works there and nowhere else, like a personal token without an expiry.
   It is minted for a space the bot is a member of, and carries only
   actions on a space (`authctx.Action.GrantableTo`): never one on the
-  server or on an account, and never transferring or deleting the space.
+  server or on an account, never transferring or deleting the space, and
+  never invites (`invites.create`, `invites.manage`): a bot brings nobody
+  into a space. A hook's credential is held to the same rule.
   Each one is checked against what the admin minting it holds in that
   space, and one they lack is refused by name; changing a credential's
   grant later follows the same rule for its kind. A bot may hold several

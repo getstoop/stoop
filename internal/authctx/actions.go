@@ -102,21 +102,24 @@ func (a Action) Grantable() bool { return a.Known() && a != AccountSecurity }
 // personal token may not join voice: only a session reports who is in a
 // call, and a bot is where a voice client belongs. A bot's credentials
 // (a bot token, bound to one space, and a hook, to one channel) carry
-// only actions on a space, and never the owner's own (transferring or
-// deleting it).
+// only actions on a space, never the owner's own (transferring or
+// deleting it), and never invites: a bot brings nobody into a space.
 func (a Action) GrantableTo(kind CredentialKind) bool {
 	switch kind {
 	case CredentialPersonalToken:
 		return a.Grantable() && a != VoiceJoin
 	case CredentialBotToken, CredentialIncomingHook:
-		return a.OnSpace() && !ownerOnlyActions[a]
+		return a.OnSpace() && !withheldFromBots[a]
 	default:
 		return a.Grantable()
 	}
 }
 
-// ownerOnlyActions are the space actions only a space's owner holds.
-var ownerOnlyActions = map[Action]bool{SpaceTransfer: true, SpaceDelete: true}
+// withheldFromBots are the space actions no bot credential carries: the
+// owner's, and inviting people in.
+var withheldFromBots = map[Action]bool{
+	SpaceTransfer: true, SpaceDelete: true, InvitesCreate: true, InvitesManage: true,
+}
 
 var instanceAdminActions = map[Action]bool{
 	InstanceRead: true, InstanceSettingsManage: true, InstanceUsersManage: true,

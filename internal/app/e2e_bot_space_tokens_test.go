@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/getstoop/stoop/internal/db/dbtest"
 )
 
@@ -96,6 +98,8 @@ func TestE2EBotTokenMintingRules(t *testing.T) {
 		"spaces.create":         "create spaces",
 		"space.transfer":        "transfer ownership of this space",
 		"space.delete":          "delete this space",
+		"invites.create":        "create invites for this space",
+		"invites.manage":        "revoke other people's invites",
 		"instance.users.manage": "manage accounts on this server",
 	} {
 		site.mintBotToken(casey, bot, stoop, "messages.read", action).expect(t, "invalid_argument", "a bot token can't be allowed to "+words)
@@ -229,4 +233,47 @@ func (h *harness) channelOf(token, spaceID string) string {
 	h.t.Helper()
 	channels := h.rpc(token, "stoop.chat.v1.ChatService/ListChannels", map[string]any{"spaceId": spaceID}).expect(h.t, "ok").list("channels")
 	return channels[0].(map[string]any)["id"].(string)
+}
+
+// A space token sees nothing of the server outside its space among the
+// calls open to any caller: a profile only of a member of its space (or
+// its own), anyone else answered as an unknown account, and no list of
+// the server's admins. A person's calls, and a personal token's, are as
+// before.
+func TestE2EBotTokenSeesOnlyItsSpacesPeople(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey")
+	stoop, _ := site.space(casey, "The Stoop")
+	yard, _ := site.space(casey, "Yard")
+	ada, bea, dee := site.person("ada"), site.person("bea"), site.person("dee")
+	site.join(ada, site.invite(casey, stoop))
+	site.join(bea, site.invite(casey, yard))
+	bot := site.bot(casey, "uptime")
+	site.addBot(casey, bot, stoop)
+	site.addBot(casey, bot, yard)
+	token := site.botToken(casey, bot, stoop, "space.read")
+	profile := func(caller, userID string) reply {
+		return site.rpc(caller, "stoop.auth.v1.AuthService/GetUserProfile", map[string]any{"userId": userID})
+	}
+
+	for name, userID := range map[string]string{"a member of its space": site.userID(ada), "the owner": site.userID(casey), "itself": bot} {
+		if got := profile(token, userID); got.code() != "ok" {
+			t.Errorf("%s: %s", name, got.raw)
+		}
+	}
+	unknown := profile(token, uuid.NewString()).expect(t, "not_found")
+	for name, userID := range map[string]string{"a member of the bot's other space": site.userID(bea), "someone in no space of the bot's": site.userID(dee)} {
+		if got := profile(token, userID).expect(t, "not_found"); got.message() != unknown.message() {
+			t.Errorf("%s answers %q, an unknown account %q", name, got.message(), unknown.message())
+		}
+	}
+	const admins = "stoop.instance.v1.InstanceService/ListInstanceAdmins"
+	site.rpc(token, admins, map[string]any{}).expect(t, "permission_denied", "a bot can't list the server's admins")
+
+	// People are unchanged, with a session or a personal token.
+	script := site.pat(ada, "messages.read")
+	for _, caller := range []string{ada, script} {
+		profile(caller, site.userID(dee)).expect(t, "ok")
+		site.rpc(caller, admins, map[string]any{}).expect(t, "ok")
+	}
 }

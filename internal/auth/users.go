@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	authv1 "github.com/getstoop/stoop/gen/stoop/auth/v1"
@@ -46,12 +47,23 @@ func myActions(ctx context.Context) []authctx.Action {
 }
 
 // GetUserProfile is one person's public face, for their profile card.
-// Any signed-in caller may read any profile: this is the same tier of
-// information as an avatar (docs/architecture/files.md), so there is
-// no membership test and an unknown id can say so plainly.
+// Any signed-in person may read any profile: this is the same tier of
+// information as an avatar (docs/architecture/files.md), so there is no
+// membership test and an unknown id can say so plainly. A bot sees only
+// itself and the members of its credential's space; anyone else reads as
+// unknown. The profile names no space, so there is nothing else to trim.
 func (s *Service) GetUserProfile(ctx context.Context, req *connect.Request[authv1.GetUserProfileRequest]) (*connect.Response[authv1.GetUserProfileResponse], error) {
 	if err := rowid.Require(req.Msg.UserId, "user"); err != nil {
 		return nil, err
+	}
+	// A bot is answered about anyone outside its space as about an
+	// account that does not exist, so it can't probe who is here.
+	visible, err := s.botMaySee(ctx, req.Msg.UserId)
+	if err != nil {
+		return nil, err
+	}
+	if !visible {
+		return nil, apierr.NotFoundOr(pgx.ErrNoRows, "user")
 	}
 	row, err := s.q.GetUserProfile(ctx, req.Msg.UserId)
 	if err != nil {

@@ -46,7 +46,7 @@ hook made with a new bot puts that bot in that one space. It acts only through t
 | Credential | Kind | Grant | Bound to | Presented as |
 | --- | --- | --- | --- | --- |
 | hook token | `incoming_hook` | `messages.post`, optionally `messages.notify_entire_channel` | one channel | the path of `/hooks/{token}` |
-| bot token | `bot_token` | actions on a space the minting admin holds there; never the server's, an account's, or the owner's | one space the bot is in | `Authorization: Bearer stp_bot_…` |
+| bot token | `bot_token` | actions on a space the minting admin holds there; never the server's, an account's, the owner's, or invites | one space the bot is in | `Authorization: Bearer stp_bot_…` |
 
 The grant gates the credential and the bot's role gates the identity;
 both must pass, checked by the same gates every request goes through.

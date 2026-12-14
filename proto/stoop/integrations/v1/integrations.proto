@@ -234,8 +234,8 @@ message CreateBotTokenRequest {
   // 1-50 characters after trimming.
   string name = 2;
   // At least one, each an action on a space that the caller holds in
-  // space_id. Never one on the server or an account, and never
-  // transferring or deleting the space.
+  // space_id. Never one on the server or an account, never transferring
+  // or deleting the space, and never invites.
   repeated stoop.access.v1.Permission permissions = 3;
   // Numbers and names from an earlier design, when a token could span
   // several spaces.

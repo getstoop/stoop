@@ -191,8 +191,8 @@ func TestBotsAndHookTokens(t *testing.T) {
 		t.Errorf("bot token verified as %+v, %v", tid, err)
 	}
 	// A bot token carries actions on a space and nothing else: not the
-	// account's, not the server's, not the owner's.
-	for _, action := range []authctx.Action{authctx.ActivityRead, authctx.InstanceRead, authctx.SpaceDelete} {
+	// account's, not the server's, not the owner's, not invites.
+	for _, action := range []authctx.Action{authctx.ActivityRead, authctx.InstanceRead, authctx.SpaceDelete, authctx.InvitesCreate, authctx.InvitesManage} {
 		_, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "x",
 			Grants: []authctx.Action{authctx.MessagesRead, action}, SpaceID: spaceID})
 		if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), action.Describe()) {
@@ -201,6 +201,16 @@ func TestBotsAndHookTokens(t *testing.T) {
 	}
 	if _, err := svc.VerifyHookToken(bg, tokenSecret); err == nil {
 		t.Error("a bot token worked as a hook token")
+	}
+
+	// A hook is held to the same rule, at minting and when its grant
+	// changes.
+	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialIncomingHook, Name: "x",
+		Grants: []authctx.Action{authctx.MessagesPost, authctx.InvitesCreate}, ChannelID: channelID}); codeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a hook with invites.create: %v", err)
+	}
+	if err := svc.SetCredentialGrants(bg, hook.ID, []authctx.Action{authctx.MessagesPost, authctx.SpaceDelete}); codeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a hook's grant changed to space.delete: %v", err)
 	}
 
 	// Grants change in place; listing never carries the secret.

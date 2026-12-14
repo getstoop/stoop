@@ -15,7 +15,7 @@ func TestE2EBotReachIsItsMembership(t *testing.T) {
 	foobar, foobarGeneral := h.space(casey, "Foobar")
 	bot := h.bot(casey, "uptime")
 	h.addBot(casey, bot, stoop)
-	tok := h.botToken(casey, bot, stoop, "space.read", "messages.read", "messages.post", "voice.join", "invites.create")
+	tok := h.botToken(casey, bot, stoop, "space.read", "messages.read", "messages.post", "voice.join")
 
 	// Inside its space: yes. Outside: no, on every path.
 	h.send(tok, general, "inside").expect(t, "ok")

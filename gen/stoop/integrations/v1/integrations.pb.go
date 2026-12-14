@@ -1674,8 +1674,8 @@ type CreateBotTokenRequest struct {
 	// 1-50 characters after trimming.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// At least one, each an action on a space that the caller holds in
-	// space_id. Never one on the server or an account, and never
-	// transferring or deleting the space.
+	// space_id. Never one on the server or an account, never transferring
+	// or deleting the space, and never invites.
 	Permissions []v1.Permission `protobuf:"varint,3,rep,packed,name=permissions,proto3,enum=stoop.access.v1.Permission" json:"permissions,omitempty"`
 	// Required: the one space the token works in. The bot must be a
 	// member of it.

@@ -44,7 +44,8 @@ func TestGrantCoversOnlyItsList(t *testing.T) {
 
 func TestBotTokenCarriesOnlyTheSpacesActions(t *testing.T) {
 	for _, action := range AllActions() {
-		want := action.OnSpace() && action != SpaceTransfer && action != SpaceDelete
+		want := action.OnSpace() && action != SpaceTransfer && action != SpaceDelete &&
+			action != InvitesCreate && action != InvitesManage
 		if got := action.GrantableTo(CredentialBotToken); got != want {
 			t.Errorf("a bot token may carry %s: %v, want %v", action, got, want)
 		}

@@ -758,8 +758,8 @@ export type CreateBotTokenRequest = Message<"stoop.integrations.v1.CreateBotToke
 
   /**
    * At least one, each an action on a space that the caller holds in
-   * space_id. Never one on the server or an account, and never
-   * transferring or deleting the space.
+   * space_id. Never one on the server or an account, never transferring
+   * or deleting the space, and never invites.
    *
    * @generated from field: repeated stoop.access.v1.Permission permissions = 3;
    */

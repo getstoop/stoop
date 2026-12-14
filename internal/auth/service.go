@@ -67,6 +67,8 @@ type Service struct {
 	departure   AccountDeparture
 	voice       VoiceEviction
 	renames     RenameAnnouncer
+	// members is what a bot may see of other accounts (bot_reach.go).
+	members SpaceMembership
 	// bus carries CredentialRevoked to the gateway (revocation.go).
 	bus events.Bus
 	// stateKey signs the short-lived login-state cookie (loginflow.go).
