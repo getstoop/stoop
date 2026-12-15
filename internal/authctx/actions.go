@@ -6,9 +6,9 @@ import "slices"
 // credentials are granted. See docs/architecture/permissions.md.
 type Action string
 
-// Actions on the instance, held by instance admins. A space's owner or
-// admin may also create spaces when the instance allows it; chat applies
-// that policy.
+// Actions on the instance, held by instance admins. When the instance
+// allows it, a space's owner or admin may also create spaces, and add and
+// remove custom emoji; chat applies those policies.
 const (
 	InstanceRead               Action = "instance.read"
 	InstanceSettingsManage     Action = "instance.settings.manage"
@@ -18,6 +18,7 @@ const (
 	SpacesCreate               Action = "spaces.create"
 	SpacesJoinAny              Action = "spaces.join_any"
 	DMsReachAnyone             Action = "dms.reach_anyone"
+	EmojiManage                Action = "emoji.manage"
 )
 
 // Actions on a space, held through a space role (internal/chat).
@@ -59,6 +60,7 @@ var descriptions = map[Action]string{
 	SpacesCreate:               "create spaces",
 	SpacesJoinAny:              "join a space without an invite",
 	DMsReachAnyone:             "message people you don't share a space with",
+	EmojiManage:                "add and remove custom emoji",
 
 	SpaceRead:                   "see this space",
 	MessagesRead:                "read messages",
@@ -138,7 +140,7 @@ var withheldFromBots = map[Action]bool{
 var instanceAdminActions = map[Action]bool{
 	InstanceRead: true, InstanceSettingsManage: true, InstanceUsersManage: true,
 	InstanceFilesManage: true, InstanceIntegrationsManage: true,
-	SpacesCreate: true, SpacesJoinAny: true, DMsReachAnyone: true,
+	SpacesCreate: true, SpacesJoinAny: true, DMsReachAnyone: true, EmojiManage: true,
 }
 
 var ownActions = map[Action]bool{

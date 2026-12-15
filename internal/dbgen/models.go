@@ -93,6 +93,15 @@ type CredentialBound struct {
 	MemberSince  *time.Time
 }
 
+type CustomEmoji struct {
+	ID          string
+	Name        string
+	FileID      string
+	StillFileID *string
+	CreatedBy   string
+	CreatedAt   time.Time
+}
+
 type DmMember struct {
 	ChannelID string
 	UserID    string

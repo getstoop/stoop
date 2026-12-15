@@ -145,29 +145,29 @@ func encodeGIFFrames(t *testing.T, w, h, frames int) []byte {
 }
 
 func TestProcessImageFitKeepsAnimation(t *testing.T) {
-	out, ctype, w, h, err := processImageFit(encodeGIFFrames(t, 10, 8, 3), 480)
+	fitted, err := processImageFit(encodeGIFFrames(t, 10, 8, 3), 480, keepAnimations)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ctype != "image/gif" || w != 10 || h != 8 {
-		t.Fatalf("got %s %dx%d", ctype, w, h)
+	if fitted.contentType != "image/gif" || fitted.width != 10 || fitted.height != 8 {
+		t.Fatalf("got %s %dx%d", fitted.contentType, fitted.width, fitted.height)
 	}
-	g, err := gif.DecodeAll(bytes.NewReader(out))
+	animation, err := gif.DecodeAll(bytes.NewReader(fitted.data))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(g.Image) != 3 || g.LoopCount != 0 {
-		t.Errorf("frames %d loop %d", len(g.Image), g.LoopCount)
+	if len(animation.Image) != 3 || animation.LoopCount != 0 {
+		t.Errorf("frames %d loop %d", len(animation.Image), animation.LoopCount)
 	}
 }
 
 func TestProcessImageFitStillGIFIsPNG(t *testing.T) {
-	_, ctype, _, _, err := processImageFit(encodeGIFFrames(t, 10, 8, 1), 480)
+	fitted, err := processImageFit(encodeGIFFrames(t, 10, 8, 1), 480, keepAnimations)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ctype != "image/png" {
-		t.Errorf("a single frame should be re-encoded as PNG, got %s", ctype)
+	if fitted.contentType != "image/png" || fitted.first != nil {
+		t.Errorf("a single frame should be re-encoded as PNG with no first frame, got %s", fitted.contentType)
 	}
 }
 
@@ -182,17 +182,18 @@ func TestProcessImageFitSizesFromTheFrame(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	out, _, width, height, err := processImageFit(buf.Bytes(), LinkPreviewMaxDim)
+	fitted, err := processImageFit(buf.Bytes(), LinkPreviewMaxDim, keepAnimations)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, gotWidth, gotHeight := decodeSize(t, out); width != 100 || height != 100 || gotWidth != 100 || gotHeight != 100 {
+	width, height := fitted.width, fitted.height
+	if _, gotWidth, gotHeight := decodeSize(t, fitted.data); width != 100 || height != 100 || gotWidth != 100 || gotHeight != 100 {
 		t.Errorf("said %d×%d, wrote %d×%d, want 100×100", width, height, gotWidth, gotHeight)
 	}
 }
 
 func TestProcessImageFitCapsAnimation(t *testing.T) {
-	if _, _, _, _, err := processImageFit(encodeGIFFrames(t, 1, 1, maxGIFFrames+1), 480); !errors.Is(err, errHugeImage) {
+	if _, err := processImageFit(encodeGIFFrames(t, 1, 1, maxGIFFrames+1), 480, keepAnimations); !errors.Is(err, errHugeImage) {
 		t.Errorf("too many frames should be refused, got %v", err)
 	}
 }
@@ -248,14 +249,14 @@ func TestImageDecodeBound(t *testing.T) {
 	if _, err := validateImage(progressive, SpaceIconSize); !errors.Is(err, errHugeImage) {
 		t.Errorf("4096² progressive icon: %v, want errHugeImage", err)
 	}
-	if _, _, _, _, err := processImageFit(progressive, LinkPreviewMaxDim); !errors.Is(err, errHugeImage) {
+	if _, err := processImageFit(progressive, LinkPreviewMaxDim, keepAnimations); !errors.Is(err, errHugeImage) {
 		t.Errorf("4096² progressive preview: %v, want errHugeImage", err)
 	}
 	baseline := jpegHeader(0xC0, 4096, 4096)
 	if _, err := validateImage(baseline, SpaceIconSize); err != nil {
 		t.Errorf("4096² baseline icon: %v, want it accepted", err)
 	}
-	if _, _, _, _, err := processImageFit(baseline, LinkPreviewMaxDim); !errors.Is(err, errNotAnImage) {
+	if _, err := processImageFit(baseline, LinkPreviewMaxDim, keepAnimations); !errors.Is(err, errNotAnImage) {
 		t.Errorf("4096² baseline preview: %v, want it decoded (and fail)", err)
 	}
 
@@ -326,7 +327,7 @@ func TestFitCostCoversTheScaling(t *testing.T) {
 		}{
 			{"normalise", min(cfg.Width, cfg.Height), SpaceIconSize, SpaceIconSize, func() error { _, err := normaliseImage(data, header.orientation, SpaceIconSize); return err }},
 			{"fit", cfg.Height, fitWidth, fitHeight, func() error {
-				_, _, _, _, err := processImageFit(data, LinkPreviewMaxDim)
+				_, err := processImageFit(data, LinkPreviewMaxDim, keepAnimations)
 				return err
 			}},
 		} {
@@ -386,10 +387,11 @@ func TestImageOrientation(t *testing.T) {
 			t.Errorf("avatar, orientation %d: corners %v, want %v", orientation, got, want)
 		}
 
-		preview, _, width, height, err := processImageFit(data, LinkPreviewMaxDim)
+		fitted, err := processImageFit(data, LinkPreviewMaxDim, keepAnimations)
 		if err != nil {
 			t.Fatalf("preview, orientation %d: %v", orientation, err)
 		}
+		preview, width, height := fitted.data, fitted.width, fitted.height
 		wantWidth, wantHeight := LinkPreviewMaxDim, LinkPreviewMaxDim/2
 		if swapsAxes(int(orientation)) {
 			wantWidth, wantHeight = wantHeight, wantWidth

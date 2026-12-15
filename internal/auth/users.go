@@ -173,3 +173,14 @@ func toProtoRole(r authctx.Role) authv1.InstanceRole {
 		return authv1.InstanceRole_INSTANCE_ROLE_UNSPECIFIED
 	}
 }
+
+// ActivePersonIDs lists every person account that may sign in. Exposed
+// for chat's port, which tells them all when the server's custom emoji
+// change.
+func (s *Service) ActivePersonIDs(ctx context.Context) ([]string, error) {
+	ids, err := s.q.ListActivePersonIDs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list people: %w", err)
+	}
+	return ids, nil
+}

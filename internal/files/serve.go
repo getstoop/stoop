@@ -190,7 +190,7 @@ func (s *Service) serveBlob(w http.ResponseWriter, r *http.Request, f dbgen.File
 func (s *Service) mayDownload(ctx context.Context, id authctx.Identity, f dbgen.File) (bool, error) {
 	ctx = authctx.WithIdentity(ctx, id)
 	switch Kind(f.Kind) {
-	case KindAvatar, KindLinkPreview:
+	case KindAvatar, KindLinkPreview, KindEmoji:
 		return true, nil
 	case KindInstanceIcon:
 		// Only the icon in force, the rule for someone not signed in.

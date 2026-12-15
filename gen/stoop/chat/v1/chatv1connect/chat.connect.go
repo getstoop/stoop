@@ -83,6 +83,15 @@ const (
 	ChatServiceUpdateGroupProcedure = "/stoop.chat.v1.ChatService/UpdateGroup"
 	// ChatServiceDeleteGroupProcedure is the fully-qualified name of the ChatService's DeleteGroup RPC.
 	ChatServiceDeleteGroupProcedure = "/stoop.chat.v1.ChatService/DeleteGroup"
+	// ChatServiceListCustomEmojiProcedure is the fully-qualified name of the ChatService's
+	// ListCustomEmoji RPC.
+	ChatServiceListCustomEmojiProcedure = "/stoop.chat.v1.ChatService/ListCustomEmoji"
+	// ChatServiceAddCustomEmojiProcedure is the fully-qualified name of the ChatService's
+	// AddCustomEmoji RPC.
+	ChatServiceAddCustomEmojiProcedure = "/stoop.chat.v1.ChatService/AddCustomEmoji"
+	// ChatServiceRemoveCustomEmojiProcedure is the fully-qualified name of the ChatService's
+	// RemoveCustomEmoji RPC.
+	ChatServiceRemoveCustomEmojiProcedure = "/stoop.chat.v1.ChatService/RemoveCustomEmoji"
 	// ChatServiceBlockUserProcedure is the fully-qualified name of the ChatService's BlockUser RPC.
 	ChatServiceBlockUserProcedure = "/stoop.chat.v1.ChatService/BlockUser"
 	// ChatServiceUnblockUserProcedure is the fully-qualified name of the ChatService's UnblockUser RPC.
@@ -306,6 +315,16 @@ type ChatServiceClient interface {
 	// UpdateGroup replaces the handle, name and people.
 	UpdateGroup(context.Context, *connect.Request[v1.UpdateGroupRequest]) (*connect.Response[v1.UpdateGroupResponse], error)
 	DeleteGroup(context.Context, *connect.Request[v1.DeleteGroupRequest]) (*connect.Response[v1.DeleteGroupResponse], error)
+	// ListCustomEmoji is the server's custom emoji, by name, for any
+	// signed-in caller, and whether the caller may add one.
+	ListCustomEmoji(context.Context, *connect.Request[v1.ListCustomEmojiRequest]) (*connect.Response[v1.ListCustomEmojiResponse], error)
+	// AddCustomEmoji uploads an image under a new name. Needs emoji.manage:
+	// a server admin, or under the emoji_creation setting an owner or admin
+	// of any space. Refusals name the field they are about (name, image).
+	AddCustomEmoji(context.Context, *connect.Request[v1.AddCustomEmojiRequest]) (*connect.Response[v1.AddCustomEmojiResponse], error)
+	// RemoveCustomEmoji deletes one with its files. A server admin removes
+	// any; anyone else only one they added, while they may still add.
+	RemoveCustomEmoji(context.Context, *connect.Request[v1.RemoveCustomEmojiRequest]) (*connect.Response[v1.RemoveCustomEmojiResponse], error)
 	// BlockUser stops direct messages between the caller and another user
 	// in both directions, hides their existing conversation from the
 	// caller, and drops mention/reply alerts from them. Anyone may block
@@ -681,6 +700,24 @@ func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(chatServiceMethods.ByName("DeleteGroup")),
 			connect.WithClientOptions(opts...),
 		),
+		listCustomEmoji: connect.NewClient[v1.ListCustomEmojiRequest, v1.ListCustomEmojiResponse](
+			httpClient,
+			baseURL+ChatServiceListCustomEmojiProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("ListCustomEmoji")),
+			connect.WithClientOptions(opts...),
+		),
+		addCustomEmoji: connect.NewClient[v1.AddCustomEmojiRequest, v1.AddCustomEmojiResponse](
+			httpClient,
+			baseURL+ChatServiceAddCustomEmojiProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("AddCustomEmoji")),
+			connect.WithClientOptions(opts...),
+		),
+		removeCustomEmoji: connect.NewClient[v1.RemoveCustomEmojiRequest, v1.RemoveCustomEmojiResponse](
+			httpClient,
+			baseURL+ChatServiceRemoveCustomEmojiProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("RemoveCustomEmoji")),
+			connect.WithClientOptions(opts...),
+		),
 		blockUser: connect.NewClient[v1.BlockUserRequest, v1.BlockUserResponse](
 			httpClient,
 			baseURL+ChatServiceBlockUserProcedure,
@@ -1044,6 +1081,9 @@ type chatServiceClient struct {
 	createGroup                 *connect.Client[v1.CreateGroupRequest, v1.CreateGroupResponse]
 	updateGroup                 *connect.Client[v1.UpdateGroupRequest, v1.UpdateGroupResponse]
 	deleteGroup                 *connect.Client[v1.DeleteGroupRequest, v1.DeleteGroupResponse]
+	listCustomEmoji             *connect.Client[v1.ListCustomEmojiRequest, v1.ListCustomEmojiResponse]
+	addCustomEmoji              *connect.Client[v1.AddCustomEmojiRequest, v1.AddCustomEmojiResponse]
+	removeCustomEmoji           *connect.Client[v1.RemoveCustomEmojiRequest, v1.RemoveCustomEmojiResponse]
 	blockUser                   *connect.Client[v1.BlockUserRequest, v1.BlockUserResponse]
 	unblockUser                 *connect.Client[v1.UnblockUserRequest, v1.UnblockUserResponse]
 	listBlockedUsers            *connect.Client[v1.ListBlockedUsersRequest, v1.ListBlockedUsersResponse]
@@ -1210,6 +1250,21 @@ func (c *chatServiceClient) UpdateGroup(ctx context.Context, req *connect.Reques
 // DeleteGroup calls stoop.chat.v1.ChatService.DeleteGroup.
 func (c *chatServiceClient) DeleteGroup(ctx context.Context, req *connect.Request[v1.DeleteGroupRequest]) (*connect.Response[v1.DeleteGroupResponse], error) {
 	return c.deleteGroup.CallUnary(ctx, req)
+}
+
+// ListCustomEmoji calls stoop.chat.v1.ChatService.ListCustomEmoji.
+func (c *chatServiceClient) ListCustomEmoji(ctx context.Context, req *connect.Request[v1.ListCustomEmojiRequest]) (*connect.Response[v1.ListCustomEmojiResponse], error) {
+	return c.listCustomEmoji.CallUnary(ctx, req)
+}
+
+// AddCustomEmoji calls stoop.chat.v1.ChatService.AddCustomEmoji.
+func (c *chatServiceClient) AddCustomEmoji(ctx context.Context, req *connect.Request[v1.AddCustomEmojiRequest]) (*connect.Response[v1.AddCustomEmojiResponse], error) {
+	return c.addCustomEmoji.CallUnary(ctx, req)
+}
+
+// RemoveCustomEmoji calls stoop.chat.v1.ChatService.RemoveCustomEmoji.
+func (c *chatServiceClient) RemoveCustomEmoji(ctx context.Context, req *connect.Request[v1.RemoveCustomEmojiRequest]) (*connect.Response[v1.RemoveCustomEmojiResponse], error) {
+	return c.removeCustomEmoji.CallUnary(ctx, req)
 }
 
 // BlockUser calls stoop.chat.v1.ChatService.BlockUser.
@@ -1561,6 +1616,16 @@ type ChatServiceHandler interface {
 	// UpdateGroup replaces the handle, name and people.
 	UpdateGroup(context.Context, *connect.Request[v1.UpdateGroupRequest]) (*connect.Response[v1.UpdateGroupResponse], error)
 	DeleteGroup(context.Context, *connect.Request[v1.DeleteGroupRequest]) (*connect.Response[v1.DeleteGroupResponse], error)
+	// ListCustomEmoji is the server's custom emoji, by name, for any
+	// signed-in caller, and whether the caller may add one.
+	ListCustomEmoji(context.Context, *connect.Request[v1.ListCustomEmojiRequest]) (*connect.Response[v1.ListCustomEmojiResponse], error)
+	// AddCustomEmoji uploads an image under a new name. Needs emoji.manage:
+	// a server admin, or under the emoji_creation setting an owner or admin
+	// of any space. Refusals name the field they are about (name, image).
+	AddCustomEmoji(context.Context, *connect.Request[v1.AddCustomEmojiRequest]) (*connect.Response[v1.AddCustomEmojiResponse], error)
+	// RemoveCustomEmoji deletes one with its files. A server admin removes
+	// any; anyone else only one they added, while they may still add.
+	RemoveCustomEmoji(context.Context, *connect.Request[v1.RemoveCustomEmojiRequest]) (*connect.Response[v1.RemoveCustomEmojiResponse], error)
 	// BlockUser stops direct messages between the caller and another user
 	// in both directions, hides their existing conversation from the
 	// caller, and drops mention/reply alerts from them. Anyone may block
@@ -1930,6 +1995,24 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 		ChatServiceDeleteGroupProcedure,
 		svc.DeleteGroup,
 		connect.WithSchema(chatServiceMethods.ByName("DeleteGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chatServiceListCustomEmojiHandler := connect.NewUnaryHandler(
+		ChatServiceListCustomEmojiProcedure,
+		svc.ListCustomEmoji,
+		connect.WithSchema(chatServiceMethods.ByName("ListCustomEmoji")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chatServiceAddCustomEmojiHandler := connect.NewUnaryHandler(
+		ChatServiceAddCustomEmojiProcedure,
+		svc.AddCustomEmoji,
+		connect.WithSchema(chatServiceMethods.ByName("AddCustomEmoji")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chatServiceRemoveCustomEmojiHandler := connect.NewUnaryHandler(
+		ChatServiceRemoveCustomEmojiProcedure,
+		svc.RemoveCustomEmoji,
+		connect.WithSchema(chatServiceMethods.ByName("RemoveCustomEmoji")),
 		connect.WithHandlerOptions(opts...),
 	)
 	chatServiceBlockUserHandler := connect.NewUnaryHandler(
@@ -2314,6 +2397,12 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 			chatServiceUpdateGroupHandler.ServeHTTP(w, r)
 		case ChatServiceDeleteGroupProcedure:
 			chatServiceDeleteGroupHandler.ServeHTTP(w, r)
+		case ChatServiceListCustomEmojiProcedure:
+			chatServiceListCustomEmojiHandler.ServeHTTP(w, r)
+		case ChatServiceAddCustomEmojiProcedure:
+			chatServiceAddCustomEmojiHandler.ServeHTTP(w, r)
+		case ChatServiceRemoveCustomEmojiProcedure:
+			chatServiceRemoveCustomEmojiHandler.ServeHTTP(w, r)
 		case ChatServiceBlockUserProcedure:
 			chatServiceBlockUserHandler.ServeHTTP(w, r)
 		case ChatServiceUnblockUserProcedure:
@@ -2521,6 +2610,18 @@ func (UnimplementedChatServiceHandler) UpdateGroup(context.Context, *connect.Req
 
 func (UnimplementedChatServiceHandler) DeleteGroup(context.Context, *connect.Request[v1.DeleteGroupRequest]) (*connect.Response[v1.DeleteGroupResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.DeleteGroup is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) ListCustomEmoji(context.Context, *connect.Request[v1.ListCustomEmojiRequest]) (*connect.Response[v1.ListCustomEmojiResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.ListCustomEmoji is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) AddCustomEmoji(context.Context, *connect.Request[v1.AddCustomEmojiRequest]) (*connect.Response[v1.AddCustomEmojiResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.AddCustomEmoji is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) RemoveCustomEmoji(context.Context, *connect.Request[v1.RemoveCustomEmojiRequest]) (*connect.Response[v1.RemoveCustomEmojiResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.RemoveCustomEmoji is not implemented"))
 }
 
 func (UnimplementedChatServiceHandler) BlockUser(context.Context, *connect.Request[v1.BlockUserRequest]) (*connect.Response[v1.BlockUserResponse], error) {

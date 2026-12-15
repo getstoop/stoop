@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package stoop.chat.v1;
+
+import "google/protobuf/timestamp.proto";
+import "stoop/chat/v1/message.proto";
+
+// CustomEmoji is an image uploaded to the server under a :name:. The list
+// is the whole server's, not a space's, so it works in direct messages
+// too. See docs/architecture/messaging.md → Custom emoji.
+message CustomEmoji {
+  string id = 1;
+  // 2-32 of a-z, 0-9 and _, unique on the server and never a standard
+  // emoji's shortcode.
+  string name = 2;
+  // The image at GET /files/{id}, for any signed-in person: a PNG, or a
+  // GIF when it is animated. It fits within 128x128.
+  string file_id = 3;
+  // What a picker or anywhere else that should not move loads: an
+  // animated emoji's first frame as a PNG, or for a still emoji the same
+  // id as file_id. Always set.
+  string still_file_id = 4;
+  MessageAuthor added_by = 5;
+  google.protobuf.Timestamp created_at = 6;
+  // Whether the caller may remove it: a server admin any, someone else
+  // only one they added, and only while they may still add.
+  bool may_remove = 7;
+}

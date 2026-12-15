@@ -41,11 +41,16 @@ SELECT EXISTS (
 ) AS readable;
 
 -- ReferencedFileIDs: which of these files chat still points at — an
--- attachment on a message, a link preview's image, a space's icon. The
--- files module's sweep asks through its port; anything else is an orphan.
+-- attachment on a message, a link preview's image, a space's icon, a
+-- custom emoji's image or its still. The files module's sweep asks
+-- through its port; anything else is an orphan.
 -- name: ReferencedFileIDs :many
 SELECT a.file_id::uuid AS id FROM message_attachments a WHERE a.file_id = ANY(sqlc.arg(ids)::uuid[])
 UNION
 SELECT p.image_file_id::uuid FROM link_previews p WHERE p.image_file_id = ANY(sqlc.arg(ids)::uuid[])
 UNION
-SELECT s.icon_file_id::uuid FROM spaces s WHERE s.icon_file_id = ANY(sqlc.arg(ids)::uuid[]);
+SELECT s.icon_file_id::uuid FROM spaces s WHERE s.icon_file_id = ANY(sqlc.arg(ids)::uuid[])
+UNION
+SELECT e.file_id::uuid FROM custom_emoji e WHERE e.file_id = ANY(sqlc.arg(ids)::uuid[])
+UNION
+SELECT e.still_file_id::uuid FROM custom_emoji e WHERE e.still_file_id = ANY(sqlc.arg(ids)::uuid[]);

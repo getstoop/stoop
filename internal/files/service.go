@@ -43,6 +43,10 @@ const (
 	// by the thumbnail_attachment job. Visible to whoever sees the
 	// original.
 	KindAttachmentThumbnail Kind = "attachment_thumbnail"
+	// KindEmoji is a custom emoji's image or its still, re-encoded in
+	// the request that uploaded it (emoji.go). Visible to any signed-in
+	// user.
+	KindEmoji Kind = "emoji"
 )
 
 // DefaultMaxAttachmentBytes is the cap on one message attachment when the

@@ -155,6 +155,16 @@ enum SpaceCreationPolicy {
   reserved "SPACE_CREATION_POLICY_EVERYONE";
 }
 
+// EmojiCreationPolicy controls who may add custom emoji. Removing follows
+// it: someone who may not add may not remove their own either.
+enum EmojiCreationPolicy {
+  EMOJI_CREATION_POLICY_UNSPECIFIED = 0;
+  // Only server admins (the default).
+  EMOJI_CREATION_POLICY_ADMINS = 1;
+  // Server admins, and the owner or an admin of any space.
+  EMOJI_CREATION_POLICY_SPACE_ADMINS = 2;
+}
+
 message GetInstanceStatusRequest {}
 
 message GetInstanceStatusResponse {
@@ -235,6 +245,8 @@ message GetInstanceStatusResponse {
   // links (email on and a public URL, as password_reset_available says);
   // server admins and bots are never held to it.
   bool require_email = 27;
+  // Who may add custom emoji.
+  EmojiCreationPolicy emoji_creation = 28;
 }
 
 message UpdateSettingsRequest {
@@ -285,6 +297,7 @@ message UpdateSettingsRequest {
   // Requires a confirmed email address on every person's account. Turning
   // it on is refused while email is off or the server has no public URL.
   optional bool require_email = 20;
+  optional EmojiCreationPolicy emoji_creation = 21;
 }
 
 message PreviewRetentionRequest {

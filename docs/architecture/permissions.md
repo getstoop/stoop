@@ -111,6 +111,7 @@ setting once or acts as its fallback, depending on the setting — see
 | `instance_icon` | The file id of the server's icon; empty or unset means none. Not part of `UpdateSettings`: the files module sets it once an upload is normalised (`UploadInstanceIcon`) and clears it (`RemoveInstanceIcon`), both needing `instance.settings.manage`. Published by `GetInstanceStatus`, and the file itself is served without a session ([files.md](files.md#serving)). |
 | `registration_policy` | `invite` (default), `open`, or `closed`. |
 | `space_creation` | Who may create spaces: `admins` (default), server admins only, or `space_admins`, server admins and anyone who owns or administers at least one space right now (a bot never does: its role is `bot`). Migration 00099 moved a stored `everyone`, a choice no longer offered, to `space_admins`. |
+| `emoji_creation` | Who may add [custom emoji](messaging.md#custom-emoji): `admins` (server admins, the default) or `space_admins` (as well, the owner or an admin of any space). Removing follows it: anyone but a server admin removes only what they added, and only while they may still add. The credential must carry `emoji.manage`, which a bot token never does. |
 | `max_upload_bytes` | Per-file cap. Unset, 500 MB; the operator's number may be lower or higher, with no built-in maximum. |
 | `storage_quota_bytes` | Total upload storage; 0 is unlimited. |
 | `password_sign_in` | `everyone` / `admins` / `off`. See [identity.md](identity.md). |

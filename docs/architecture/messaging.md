@@ -664,9 +664,58 @@ preview.
 
 Stored as Unicode. `:shortcode:` forms are converted in the composer on
 send, so nothing downstream — not the database, not the search, not the
-activity preview — knows shortcodes exist. Custom per-space emoji, when
-they arrive, will keep the `:name:` form and be resolved at render time,
-which is a different mechanism for a genuinely different thing.
+activity preview — knows shortcodes exist. Custom emoji are one list for
+the whole server, below; using them in messages and reactions is not built
+yet, and will keep the `:name:` form and resolve it at render time, which
+is a different mechanism for a genuinely different thing.
+
+### Custom emoji
+
+Images uploaded under a `:name:`, one list for the whole server rather
+than one per space, so the same emoji work in a direct message and in
+every space (`internal/chat/custom_emoji.go`, the table `custom_emoji`).
+They are not yet used in messages or reactions.
+
+- **The calls** are `ListCustomEmoji`, `AddCustomEmoji` and
+  `RemoveCustomEmoji` on `ChatService`. Anyone signed in lists them, by
+  name, a bot included; the answer says whether the caller may add
+  (`may_add`) and, for each, whether they may remove it (`may_remove`),
+  so a client keeps no copy of the rule. Each carries its `file_id` (a
+  PNG, or a GIF when animated) and its `still_file_id`, always set: an
+  animation's first frame as a PNG, or the image itself when still, which
+  is what a picker loads.
+- **A name** is 2 to 32 of a-z, 0-9 and `_`, lower-cased before it is
+  checked, unique on the server (a unique index), and never a standard
+  emoji's shortcode. A standard name is refused in the same words as a
+  taken one: "There’s already an emoji called :name:." The standard names
+  are `internal/chat/standard_emoji_names.txt`, every shortcode
+  `web/src/core/shortcodes.ts` makes that a custom name could be; the web
+  test `src/api/standardEmojiNames.test.ts` fails when the two differ and
+  writes the file again with `STOOP_WRITE_EMOJI_NAMES=1`.
+- **At most 500** (`chat.MaxCustomEmoji`). The insert takes an advisory
+  lock and counts under it, so two adds at once with one place left land
+  one; the name's index decides two adds of one name. The early checks of
+  the name and the count before the image is processed are only the cheap
+  answer.
+- **The image** is the files module's
+  ([files.md](files.md#custom-emoji)): re-encoded in the request, so a
+  refusal reaches the person beside the form. A refused add, at any step,
+  leaves no file behind.
+- **Who adds** is the `emoji_creation` setting
+  ([permissions.md](permissions.md#instance-settings-instance-instance_settings)):
+  server admins (the default), or server admins and the owner or an
+  admin of any space (`AdminOfAnySpace`, the check space creation uses).
+  Either way the credential must carry `emoji.manage`, which no bot token
+  can, so a bot never adds or removes. A server admin removes any emoji;
+  anyone else only one they added, and only while they may still add, so
+  a space admin who is demoted, or a server that goes back to server
+  admins only, stops their removing too.
+- **Who added it** stays on the row (`created_by`), and a deleted account
+  keeps its row, so the list still names them as a deleted account.
+- **`custom_emoji_changed`** goes to every active person's own topic
+  after an add or a removal; clients refetch the list. A change of role
+  or of the setting sends nothing, so `may_add` can be stale until the
+  next fetch; the server still decides.
 
 ### Slash commands
 

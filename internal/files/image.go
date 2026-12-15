@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/gif"
 	_ "image/jpeg" // registers the JPEG decoder
 	"image/png"
 	"net/http"
@@ -26,11 +25,13 @@ const (
 )
 
 var (
-	errTooLarge     = fmt.Errorf("image must be %d MB or smaller", MaxImageBytes>>20)
-	errNotAnImage   = errors.New("not a supported image (PNG, JPEG, GIF, or WebP)")
-	errHugeImage    = errors.New("image dimensions are too large")
-	errEmptyUpload  = errors.New("no image data")
-	errAnimatedWebP = errors.New("animated WebP is not supported; a still image or a GIF works")
+	// errLongAnimation: the animation's GIF passed animationPolicy.maxBytes.
+	errLongAnimation = errors.New("animation is too long once re-encoded")
+	errTooLarge      = fmt.Errorf("image must be %d MB or smaller", MaxImageBytes>>20)
+	errNotAnImage    = errors.New("not a supported image (PNG, JPEG, GIF, or WebP)")
+	errHugeImage     = errors.New("image dimensions are too large")
+	errEmptyUpload   = errors.New("no image data")
+	errAnimatedWebP  = errors.New("animated WebP is not supported; a still image or a GIF works")
 )
 
 // rasterTypes are the image types accepted as uploads (by sniffing) and
@@ -140,11 +141,7 @@ func normaliseImage(data []byte, orientation, size int) ([]byte, error) {
 	dst := image.NewNRGBA(image.Rect(0, 0, size, size))
 	draw.CatmullRom.Scale(dst, dst.Bounds(), src, crop, draw.Src, nil)
 
-	var out bytes.Buffer
-	if err := (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&out, orientNRGBA(dst, orientation)); err != nil {
-		return nil, fmt.Errorf("encode png: %w", err)
-	}
-	return out.Bytes(), nil
+	return writePNG(orientNRGBA(dst, orientation))
 }
 
 // processImage validates and normalises in one step: what the
@@ -167,42 +164,55 @@ const LinkPreviewMaxDim = 480
 
 // An animated GIF is decoded and written again frame by frame, so the
 // animation survives and only frames, delays and the loop count come
-// through. Frames are not resized: one that paints part of the canvas
-// means nothing without the frames before it. The caps bound what a
-// decode may hold, one byte a pixel a frame.
+// through (animation.go). The caps bound what a decode may hold, one byte
+// a pixel a frame.
 const (
 	maxGIFFrames = 500
 	maxGIFPixels = 100 << 20
 )
 
+// fittedImage is what processImageFit wrote.
+type fittedImage struct {
+	data []byte
+	// contentType is image/png, or image/gif for an animation.
+	contentType   string
+	width, height int
+	// first is an animation's first frame as a viewer shows it, at the
+	// written size; nil for a still image.
+	first image.Image
+}
+
+// animationPolicy is what processImageFit does with an animated GIF.
+type animationPolicy struct {
+	// scale fits an animation within maxDim as well and keeps its first
+	// frame as shown (fittedImage.first); otherwise it keeps its own size.
+	scale bool
+	// maxBytes refuses an animation whose GIF would be larger, as soon
+	// as that is known (errLongAnimation); 0 is no cap.
+	maxBytes int
+}
+
+// keepAnimations writes an animation again at its own size, uncapped:
+// what a link preview gets.
+var keepAnimations = animationPolicy{}
+
 // processImageFit re-encodes an image to fit within maxDim on its longer
-// side, keeping the aspect ratio (never upscaling), and returns the type
-// it wrote: PNG, or GIF for an animation, and its size. Same validation,
-// metadata stripping, turning by the EXIF orientation and memory bound
-// as processImage.
-func processImageFit(data []byte, maxDim int) ([]byte, string, int, int, error) {
+// side, keeping the aspect ratio and transparency and never upscaling: a
+// PNG, or a GIF for an animation, which animations says how to treat.
+// Same validation, metadata stripping, turning by the EXIF orientation
+// and memory bound as processImage.
+func processImageFit(data []byte, maxDim int, animations animationPolicy) (fittedImage, error) {
 	sniffed, cfg, err := sniffImage(data)
 	if err != nil {
-		return nil, "", 0, 0, err
+		return fittedImage{}, err
 	}
 	if sniffed == "image/gif" {
 		frames, err := gifFrames(data)
 		if err != nil {
-			return nil, "", 0, 0, errNotAnImage
+			return fittedImage{}, errNotAnImage
 		}
 		if frames > 1 {
-			if frames > maxGIFFrames || frames*cfg.Width*cfg.Height > maxGIFPixels {
-				return nil, "", 0, 0, errHugeImage
-			}
-			g, err := gif.DecodeAll(bytes.NewReader(data))
-			if err != nil {
-				return nil, "", 0, 0, errNotAnImage
-			}
-			var out bytes.Buffer
-			if err := gif.EncodeAll(&out, g); err != nil {
-				return nil, "", 0, 0, fmt.Errorf("encode gif: %w", err)
-			}
-			return out.Bytes(), "image/gif", cfg.Width, cfg.Height, nil
+			return fitAnimation(data, cfg, frames, maxDim, animations)
 		}
 	}
 	// Reckoned on the header's size, which a GIF's first frame never
@@ -210,21 +220,30 @@ func processImageFit(data []byte, maxDim int) ([]byte, string, int, int, error) 
 	fitWidth, fitHeight := fitWithin(cfg.Width, cfg.Height, maxDim)
 	header, ok := boundedHeader(data, sniffed, cfg, cfg.Height, fitWidth, fitHeight)
 	if !ok {
-		return nil, "", 0, 0, errHugeImage
+		return fittedImage{}, errHugeImage
 	}
 	src, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, "", 0, 0, errNotAnImage
+		return fittedImage{}, errNotAnImage
 	}
 	width, height := fitWithin(src.Bounds().Dx(), src.Bounds().Dy(), maxDim)
 	dst := image.NewNRGBA(image.Rect(0, 0, width, height))
 	draw.CatmullRom.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Src, nil)
 	turned := orientNRGBA(dst, header.orientation)
-	var out bytes.Buffer
-	if err := (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&out, turned); err != nil {
-		return nil, "", 0, 0, fmt.Errorf("encode png: %w", err)
+	encoded, err := writePNG(turned)
+	if err != nil {
+		return fittedImage{}, err
 	}
-	return out.Bytes(), "image/png", turned.Rect.Dx(), turned.Rect.Dy(), nil
+	return fittedImage{data: encoded, contentType: "image/png", width: turned.Rect.Dx(), height: turned.Rect.Dy()}, nil
+}
+
+// writePNG writes img as a PNG, compressed as far as it goes.
+func writePNG(img image.Image) ([]byte, error) {
+	var out bytes.Buffer
+	if err := (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&out, img); err != nil {
+		return nil, fmt.Errorf("encode png: %w", err)
+	}
+	return out.Bytes(), nil
 }
 
 // fitWithin scales width×height down so the longer side is at most

@@ -146,6 +146,12 @@ export const TOKEN_OPTIONS: TokenOption[] = [
     permissions: [Permission.SPACES_CREATE],
   },
   {
+    key: "emoji-manage",
+    label: "Add and remove custom emoji",
+    group: "server",
+    permissions: [Permission.EMOJI_MANAGE],
+  },
+  {
     key: "spaces-join-any",
     label: "Join any space without an invite",
     group: "server",

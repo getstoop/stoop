@@ -65,6 +65,7 @@ type ServerEvent struct {
 	//	*ServerEvent_GroupsChanged
 	//	*ServerEvent_ReportsChanged
 	//	*ServerEvent_UserReportsChanged
+	//	*ServerEvent_CustomEmojiChanged
 	Payload       isServerEvent_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -436,6 +437,15 @@ func (x *ServerEvent) GetUserReportsChanged() *UserReportsChanged {
 	return nil
 }
 
+func (x *ServerEvent) GetCustomEmojiChanged() *CustomEmojiChanged {
+	if x != nil {
+		if x, ok := x.Payload.(*ServerEvent_CustomEmojiChanged); ok {
+			return x.CustomEmojiChanged
+		}
+	}
+	return nil
+}
+
 type isServerEvent_Payload interface {
 	isServerEvent_Payload()
 }
@@ -582,6 +592,10 @@ type ServerEvent_UserReportsChanged struct {
 	UserReportsChanged *UserReportsChanged `protobuf:"bytes,41,opt,name=user_reports_changed,json=userReportsChanged,proto3,oneof"`
 }
 
+type ServerEvent_CustomEmojiChanged struct {
+	CustomEmojiChanged *CustomEmojiChanged `protobuf:"bytes,42,opt,name=custom_emoji_changed,json=customEmojiChanged,proto3,oneof"`
+}
+
 func (*ServerEvent_Ready) isServerEvent_Payload() {}
 
 func (*ServerEvent_Ping) isServerEvent_Payload() {}
@@ -651,6 +665,8 @@ func (*ServerEvent_GroupsChanged) isServerEvent_Payload() {}
 func (*ServerEvent_ReportsChanged) isServerEvent_Payload() {}
 
 func (*ServerEvent_UserReportsChanged) isServerEvent_Payload() {}
+
+func (*ServerEvent_CustomEmojiChanged) isServerEvent_Payload() {}
 
 // ClientEvent is sent from the client to the server.
 type ClientEvent struct {
@@ -2896,6 +2912,45 @@ func (*UserReportsChanged) Descriptor() ([]byte, []int) {
 	return file_stoop_realtime_v1_realtime_proto_rawDescGZIP(), []int{36}
 }
 
+// CustomEmojiChanged is delivered on the personal topic of every active
+// person when the server's custom emoji are added to or removed. It
+// carries nothing: clients refetch ListCustomEmoji.
+type CustomEmojiChanged struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CustomEmojiChanged) Reset() {
+	*x = CustomEmojiChanged{}
+	mi := &file_stoop_realtime_v1_realtime_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CustomEmojiChanged) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CustomEmojiChanged) ProtoMessage() {}
+
+func (x *CustomEmojiChanged) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_realtime_v1_realtime_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CustomEmojiChanged.ProtoReflect.Descriptor instead.
+func (*CustomEmojiChanged) Descriptor() ([]byte, []int) {
+	return file_stoop_realtime_v1_realtime_proto_rawDescGZIP(), []int{37}
+}
+
 // SpaceDeleted is broadcast to the space; the gateway drops every
 // connection's subscription to it.
 type SpaceDeleted struct {
@@ -2907,7 +2962,7 @@ type SpaceDeleted struct {
 
 func (x *SpaceDeleted) Reset() {
 	*x = SpaceDeleted{}
-	mi := &file_stoop_realtime_v1_realtime_proto_msgTypes[37]
+	mi := &file_stoop_realtime_v1_realtime_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2919,7 +2974,7 @@ func (x *SpaceDeleted) String() string {
 func (*SpaceDeleted) ProtoMessage() {}
 
 func (x *SpaceDeleted) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_realtime_v1_realtime_proto_msgTypes[37]
+	mi := &file_stoop_realtime_v1_realtime_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2932,7 +2987,7 @@ func (x *SpaceDeleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpaceDeleted.ProtoReflect.Descriptor instead.
 func (*SpaceDeleted) Descriptor() ([]byte, []int) {
-	return file_stoop_realtime_v1_realtime_proto_rawDescGZIP(), []int{37}
+	return file_stoop_realtime_v1_realtime_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SpaceDeleted) GetSpaceId() string {
@@ -2946,7 +3001,7 @@ var File_stoop_realtime_v1_realtime_proto protoreflect.FileDescriptor
 
 const file_stoop_realtime_v1_realtime_proto_rawDesc = "" +
 	"\n" +
-	" stoop/realtime/v1/realtime.proto\x12\x11stoop.realtime.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bstoop/chat/v1/channel.proto\x1a\x1bstoop/chat/v1/message.proto\x1a\x1cstoop/chat/v1/reaction.proto\x1a\x1cstoop/chat/v1/activity.proto\x1a\x19stoop/chat/v1/space.proto\"\xb7\x15\n" +
+	" stoop/realtime/v1/realtime.proto\x12\x11stoop.realtime.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bstoop/chat/v1/channel.proto\x1a\x1bstoop/chat/v1/message.proto\x1a\x1cstoop/chat/v1/reaction.proto\x1a\x1cstoop/chat/v1/activity.proto\x1a\x19stoop/chat/v1/space.proto\"\x92\x16\n" +
 	"\vServerEvent\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12*\n" +
 	"\x02ts\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x120\n" +
@@ -2988,7 +3043,8 @@ const file_stoop_realtime_v1_realtime_proto_rawDesc = "" +
 	"\x13channel_member_left\x18& \x01(\v2'.stoop.realtime.v1.ChannelMemberChangedH\x00R\x11channelMemberLeft\x12I\n" +
 	"\x0egroups_changed\x18' \x01(\v2 .stoop.realtime.v1.GroupsChangedH\x00R\rgroupsChanged\x12L\n" +
 	"\x0freports_changed\x18( \x01(\v2!.stoop.realtime.v1.ReportsChangedH\x00R\x0ereportsChanged\x12Y\n" +
-	"\x14user_reports_changed\x18) \x01(\v2%.stoop.realtime.v1.UserReportsChangedH\x00R\x12userReportsChangedB\t\n" +
+	"\x14user_reports_changed\x18) \x01(\v2%.stoop.realtime.v1.UserReportsChangedH\x00R\x12userReportsChanged\x12Y\n" +
+	"\x14custom_emoji_changed\x18* \x01(\v2%.stoop.realtime.v1.CustomEmojiChangedH\x00R\x12customEmojiChangedB\t\n" +
 	"\apayload\"\x85\x02\n" +
 	"\vClientEvent\x12-\n" +
 	"\x04pong\x18\x03 \x01(\v2\x17.stoop.realtime.v1.PongH\x00R\x04pong\x123\n" +
@@ -3149,7 +3205,8 @@ const file_stoop_realtime_v1_realtime_proto_rawDesc = "" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"+\n" +
 	"\x0eReportsChanged\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"\x14\n" +
-	"\x12UserReportsChanged\")\n" +
+	"\x12UserReportsChanged\"\x14\n" +
+	"\x12CustomEmojiChanged\")\n" +
 	"\fSpaceDeleted\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceIdB\xc8\x01\n" +
 	"\x15com.stoop.realtime.v1B\rRealtimeProtoP\x01Z:github.com/getstoop/stoop/gen/stoop/realtime/v1;realtimev1\xa2\x02\x03SRX\xaa\x02\x11Stoop.Realtime.V1\xca\x02\x11Stoop\\Realtime\\V1\xe2\x02\x1dStoop\\Realtime\\V1\\GPBMetadata\xea\x02\x13Stoop::Realtime::V1b\x06proto3"
@@ -3166,7 +3223,7 @@ func file_stoop_realtime_v1_realtime_proto_rawDescGZIP() []byte {
 	return file_stoop_realtime_v1_realtime_proto_rawDescData
 }
 
-var file_stoop_realtime_v1_realtime_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_stoop_realtime_v1_realtime_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_stoop_realtime_v1_realtime_proto_goTypes = []any{
 	(*ServerEvent)(nil),           // 0: stoop.realtime.v1.ServerEvent
 	(*ClientEvent)(nil),           // 1: stoop.realtime.v1.ClientEvent
@@ -3205,37 +3262,38 @@ var file_stoop_realtime_v1_realtime_proto_goTypes = []any{
 	(*GroupsChanged)(nil),         // 34: stoop.realtime.v1.GroupsChanged
 	(*ReportsChanged)(nil),        // 35: stoop.realtime.v1.ReportsChanged
 	(*UserReportsChanged)(nil),    // 36: stoop.realtime.v1.UserReportsChanged
-	(*SpaceDeleted)(nil),          // 37: stoop.realtime.v1.SpaceDeleted
-	(*timestamppb.Timestamp)(nil), // 38: google.protobuf.Timestamp
-	(*v1.Message)(nil),            // 39: stoop.chat.v1.Message
-	(*v1.Channel)(nil),            // 40: stoop.chat.v1.Channel
-	(*v1.Reaction)(nil),           // 41: stoop.chat.v1.Reaction
-	(*v1.ThreadSummary)(nil),      // 42: stoop.chat.v1.ThreadSummary
-	(*v1.MessageAuthor)(nil),      // 43: stoop.chat.v1.MessageAuthor
-	(*v1.Space)(nil),              // 44: stoop.chat.v1.Space
-	(*v1.ActivityItem)(nil),       // 45: stoop.chat.v1.ActivityItem
-	(v1.SpaceRole)(0),             // 46: stoop.chat.v1.SpaceRole
+	(*CustomEmojiChanged)(nil),    // 37: stoop.realtime.v1.CustomEmojiChanged
+	(*SpaceDeleted)(nil),          // 38: stoop.realtime.v1.SpaceDeleted
+	(*timestamppb.Timestamp)(nil), // 39: google.protobuf.Timestamp
+	(*v1.Message)(nil),            // 40: stoop.chat.v1.Message
+	(*v1.Channel)(nil),            // 41: stoop.chat.v1.Channel
+	(*v1.Reaction)(nil),           // 42: stoop.chat.v1.Reaction
+	(*v1.ThreadSummary)(nil),      // 43: stoop.chat.v1.ThreadSummary
+	(*v1.MessageAuthor)(nil),      // 44: stoop.chat.v1.MessageAuthor
+	(*v1.Space)(nil),              // 45: stoop.chat.v1.Space
+	(*v1.ActivityItem)(nil),       // 46: stoop.chat.v1.ActivityItem
+	(v1.SpaceRole)(0),             // 47: stoop.chat.v1.SpaceRole
 }
 var file_stoop_realtime_v1_realtime_proto_depIdxs = []int32{
-	38, // 0: stoop.realtime.v1.ServerEvent.ts:type_name -> google.protobuf.Timestamp
+	39, // 0: stoop.realtime.v1.ServerEvent.ts:type_name -> google.protobuf.Timestamp
 	9,  // 1: stoop.realtime.v1.ServerEvent.ready:type_name -> stoop.realtime.v1.Ready
 	12, // 2: stoop.realtime.v1.ServerEvent.ping:type_name -> stoop.realtime.v1.Ping
 	8,  // 3: stoop.realtime.v1.ServerEvent.credential_revoked:type_name -> stoop.realtime.v1.CredentialRevoked
-	39, // 4: stoop.realtime.v1.ServerEvent.message_created:type_name -> stoop.chat.v1.Message
+	40, // 4: stoop.realtime.v1.ServerEvent.message_created:type_name -> stoop.chat.v1.Message
 	18, // 5: stoop.realtime.v1.ServerEvent.message_deleted:type_name -> stoop.realtime.v1.MessageDeleted
-	40, // 6: stoop.realtime.v1.ServerEvent.channel_created:type_name -> stoop.chat.v1.Channel
+	41, // 6: stoop.realtime.v1.ServerEvent.channel_created:type_name -> stoop.chat.v1.Channel
 	21, // 7: stoop.realtime.v1.ServerEvent.space_joined:type_name -> stoop.realtime.v1.SpaceJoined
 	30, // 8: stoop.realtime.v1.ServerEvent.member_role_changed:type_name -> stoop.realtime.v1.MemberRoleChanged
 	32, // 9: stoop.realtime.v1.ServerEvent.member_removed:type_name -> stoop.realtime.v1.MemberRemoved
 	33, // 10: stoop.realtime.v1.ServerEvent.space_updated:type_name -> stoop.realtime.v1.SpaceUpdated
-	37, // 11: stoop.realtime.v1.ServerEvent.space_deleted:type_name -> stoop.realtime.v1.SpaceDeleted
+	38, // 11: stoop.realtime.v1.ServerEvent.space_deleted:type_name -> stoop.realtime.v1.SpaceDeleted
 	29, // 12: stoop.realtime.v1.ServerEvent.member_joined:type_name -> stoop.realtime.v1.MemberJoined
 	28, // 13: stoop.realtime.v1.ServerEvent.activity_item_created:type_name -> stoop.realtime.v1.ActivityItemCreated
 	26, // 14: stoop.realtime.v1.ServerEvent.channel_read:type_name -> stoop.realtime.v1.ChannelRead
 	10, // 15: stoop.realtime.v1.ServerEvent.presence_changed:type_name -> stoop.realtime.v1.PresenceChanged
 	11, // 16: stoop.realtime.v1.ServerEvent.user_typing:type_name -> stoop.realtime.v1.UserTyping
-	39, // 17: stoop.realtime.v1.ServerEvent.message_updated:type_name -> stoop.chat.v1.Message
-	40, // 18: stoop.realtime.v1.ServerEvent.channel_updated:type_name -> stoop.chat.v1.Channel
+	40, // 17: stoop.realtime.v1.ServerEvent.message_updated:type_name -> stoop.chat.v1.Message
+	41, // 18: stoop.realtime.v1.ServerEvent.channel_updated:type_name -> stoop.chat.v1.Channel
 	15, // 19: stoop.realtime.v1.ServerEvent.channel_deleted:type_name -> stoop.realtime.v1.ChannelDeleted
 	16, // 20: stoop.realtime.v1.ServerEvent.channels_reordered:type_name -> stoop.realtime.v1.ChannelsReordered
 	17, // 21: stoop.realtime.v1.ServerEvent.reactions_changed:type_name -> stoop.realtime.v1.ReactionsChanged
@@ -3253,28 +3311,29 @@ var file_stoop_realtime_v1_realtime_proto_depIdxs = []int32{
 	34, // 33: stoop.realtime.v1.ServerEvent.groups_changed:type_name -> stoop.realtime.v1.GroupsChanged
 	35, // 34: stoop.realtime.v1.ServerEvent.reports_changed:type_name -> stoop.realtime.v1.ReportsChanged
 	36, // 35: stoop.realtime.v1.ServerEvent.user_reports_changed:type_name -> stoop.realtime.v1.UserReportsChanged
-	13, // 36: stoop.realtime.v1.ClientEvent.pong:type_name -> stoop.realtime.v1.Pong
-	7,  // 37: stoop.realtime.v1.ClientEvent.typing:type_name -> stoop.realtime.v1.Typing
-	4,  // 38: stoop.realtime.v1.ClientEvent.voice_state:type_name -> stoop.realtime.v1.VoiceState
-	2,  // 39: stoop.realtime.v1.ClientEvent.active:type_name -> stoop.realtime.v1.Active
-	5,  // 40: stoop.realtime.v1.VoiceStateChanged.participant:type_name -> stoop.realtime.v1.VoiceParticipant
-	5,  // 41: stoop.realtime.v1.Ready.voice_participants:type_name -> stoop.realtime.v1.VoiceParticipant
-	3,  // 42: stoop.realtime.v1.Ready.presences:type_name -> stoop.realtime.v1.UserPresence
-	40, // 43: stoop.realtime.v1.ChannelsReordered.channels:type_name -> stoop.chat.v1.Channel
-	41, // 44: stoop.realtime.v1.ReactionsChanged.reactions:type_name -> stoop.chat.v1.Reaction
-	42, // 45: stoop.realtime.v1.ThreadChanged.thread:type_name -> stoop.chat.v1.ThreadSummary
-	43, // 46: stoop.realtime.v1.MessagePinned.pinned_by:type_name -> stoop.chat.v1.MessageAuthor
-	38, // 47: stoop.realtime.v1.MessagePinned.pinned_at:type_name -> google.protobuf.Timestamp
-	44, // 48: stoop.realtime.v1.SpaceJoined.space:type_name -> stoop.chat.v1.Space
-	38, // 49: stoop.realtime.v1.DoNotDisturbChanged.until:type_name -> google.protobuf.Timestamp
-	45, // 50: stoop.realtime.v1.ActivityItemCreated.item:type_name -> stoop.chat.v1.ActivityItem
-	46, // 51: stoop.realtime.v1.MemberRoleChanged.role:type_name -> stoop.chat.v1.SpaceRole
-	44, // 52: stoop.realtime.v1.SpaceUpdated.space:type_name -> stoop.chat.v1.Space
-	53, // [53:53] is the sub-list for method output_type
-	53, // [53:53] is the sub-list for method input_type
-	53, // [53:53] is the sub-list for extension type_name
-	53, // [53:53] is the sub-list for extension extendee
-	0,  // [0:53] is the sub-list for field type_name
+	37, // 36: stoop.realtime.v1.ServerEvent.custom_emoji_changed:type_name -> stoop.realtime.v1.CustomEmojiChanged
+	13, // 37: stoop.realtime.v1.ClientEvent.pong:type_name -> stoop.realtime.v1.Pong
+	7,  // 38: stoop.realtime.v1.ClientEvent.typing:type_name -> stoop.realtime.v1.Typing
+	4,  // 39: stoop.realtime.v1.ClientEvent.voice_state:type_name -> stoop.realtime.v1.VoiceState
+	2,  // 40: stoop.realtime.v1.ClientEvent.active:type_name -> stoop.realtime.v1.Active
+	5,  // 41: stoop.realtime.v1.VoiceStateChanged.participant:type_name -> stoop.realtime.v1.VoiceParticipant
+	5,  // 42: stoop.realtime.v1.Ready.voice_participants:type_name -> stoop.realtime.v1.VoiceParticipant
+	3,  // 43: stoop.realtime.v1.Ready.presences:type_name -> stoop.realtime.v1.UserPresence
+	41, // 44: stoop.realtime.v1.ChannelsReordered.channels:type_name -> stoop.chat.v1.Channel
+	42, // 45: stoop.realtime.v1.ReactionsChanged.reactions:type_name -> stoop.chat.v1.Reaction
+	43, // 46: stoop.realtime.v1.ThreadChanged.thread:type_name -> stoop.chat.v1.ThreadSummary
+	44, // 47: stoop.realtime.v1.MessagePinned.pinned_by:type_name -> stoop.chat.v1.MessageAuthor
+	39, // 48: stoop.realtime.v1.MessagePinned.pinned_at:type_name -> google.protobuf.Timestamp
+	45, // 49: stoop.realtime.v1.SpaceJoined.space:type_name -> stoop.chat.v1.Space
+	39, // 50: stoop.realtime.v1.DoNotDisturbChanged.until:type_name -> google.protobuf.Timestamp
+	46, // 51: stoop.realtime.v1.ActivityItemCreated.item:type_name -> stoop.chat.v1.ActivityItem
+	47, // 52: stoop.realtime.v1.MemberRoleChanged.role:type_name -> stoop.chat.v1.SpaceRole
+	45, // 53: stoop.realtime.v1.SpaceUpdated.space:type_name -> stoop.chat.v1.Space
+	54, // [54:54] is the sub-list for method output_type
+	54, // [54:54] is the sub-list for method input_type
+	54, // [54:54] is the sub-list for extension type_name
+	54, // [54:54] is the sub-list for extension extendee
+	0,  // [0:54] is the sub-list for field type_name
 }
 
 func init() { file_stoop_realtime_v1_realtime_proto_init() }
@@ -3318,6 +3377,7 @@ func file_stoop_realtime_v1_realtime_proto_init() {
 		(*ServerEvent_GroupsChanged)(nil),
 		(*ServerEvent_ReportsChanged)(nil),
 		(*ServerEvent_UserReportsChanged)(nil),
+		(*ServerEvent_CustomEmojiChanged)(nil),
 	}
 	file_stoop_realtime_v1_realtime_proto_msgTypes[1].OneofWrappers = []any{
 		(*ClientEvent_Pong)(nil),
@@ -3331,7 +3391,7 @@ func file_stoop_realtime_v1_realtime_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_realtime_v1_realtime_proto_rawDesc), len(file_stoop_realtime_v1_realtime_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   38,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

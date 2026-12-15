@@ -140,6 +140,10 @@ type Service struct {
 	serverAdmins ServerAdmins
 	deactivator  AccountDeactivator
 
+	emojiImages EmojiImages
+	emojiPolicy EmojiPolicy
+	everyone    People
+
 	unfurler      Unfurler
 	previewImages PreviewImages
 	unfurlOpts    UnfurlOptions
