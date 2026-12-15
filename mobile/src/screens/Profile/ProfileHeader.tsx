@@ -1,3 +1,4 @@
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { isBot } from "@stoop/core/identity";
 import type { PublicProfile } from "@stoop/gen/stoop/auth/v1/auth_pb";
 import { StyleSheet, Text, View } from "react-native";
@@ -8,10 +9,11 @@ import PresenceDot from "../../components/PresenceDot";
 import { usePresence } from "../../realtime/RealtimeProvider";
 import { type Theme, tokens, useTheme } from "../../theme";
 import LocalTime from "./LocalTime";
-import { presenceWords } from "./profileRules";
+import { lastActiveWords, presenceWords } from "./profileRules";
 
 // Who they are: their face, name, handle and pronouns, and for a person
-// whether they are around and what time it is for them.
+// whether they are around (or, offline, when they last used the app) and
+// what time it is for them.
 export default function ProfileHeader({
   profile,
   serverAdmin,
@@ -31,6 +33,7 @@ export default function ProfileHeader({
   const present = !bot && !profile.deleted;
   const presence = usePresence(serverId, present ? profile.id : undefined);
   const name = profile.displayName || profile.username;
+  const lastActive = presence && !presence.online && profile.lastActiveAt;
   return (
     <View style={styles.header}>
       <Avatar
@@ -58,7 +61,9 @@ export default function ProfileHeader({
             <View style={styles.dot}>
               <PresenceDot presence={presence} cutout={theme.surface} />
             </View>
-            <Text style={styles.line}>{presenceWords(presence)}</Text>
+            <Text style={styles.line}>
+              {lastActive ? lastActiveWords(timestampDate(lastActive), new Date()) : presenceWords(presence)}
+            </Text>
           </View>
         )}
         {present && <LocalTime timeZone={profile.timeZone} />}
