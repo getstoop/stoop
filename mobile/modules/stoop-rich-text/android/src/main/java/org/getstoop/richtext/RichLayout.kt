@@ -121,8 +121,12 @@ internal class RichLayout(val doc: RichDoc, val width: Int, private val density:
         continue
       }
       val start = text.length
-      text.append(run.text)
+      // An emoji is one character, so a line can break on either side.
+      text.append(if (run.emoji != null) "\uFFFC" else run.text)
       val end = text.length
+      run.emoji?.let {
+        text.setSpan(EmojiSpan(it.side.toFloat() * density, it.image), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      }
       val style = RunStyle(
         run.size.toFloat() * density,
         face((run.weight ?: 400.0).toInt(), run.italic == true, run.mono == true),

@@ -180,6 +180,21 @@ tapped, an emoji-only message at twice the size.
   to tell them apart by). A covered spoiler is drawn clear on its fill
   and never reaches a screen reader. Anything without the module draws
   nested `Text` with the pills flat and no glyph.
+- **A custom emoji is a run of its own** (`emoji` in `native.ts`): a
+  square web's size (`--md-emoji-scale`, or the text's size among large
+  emoji), centred on the body font's line, its image fitted inside. The
+  square is known without the image, so a row is measured once and
+  nothing moves when the image comes: the view only draws again. It is
+  held empty while the emoji list or the image loads, and under a
+  spoiler's cover, which is given no image at all. An emoji the loaded
+  list does not have, or whose image or whose list would not load, is its
+  `:name:` as words; so is every one without the module. Images load once
+  for the whole app (`api/emojiImages.ts`: `expo-image` with the session,
+  so sign-out's clearing of its disk cache covers them) and are handed to
+  the module, which keeps them decoded by address (`EmojiImages`) for any
+  view to draw. One that failed is asked for again when the emoji list
+  next loads, which every reconnect does, and by the next paragraph that
+  shows it.
 - **Measured before it is laid out.** The view lays out at a width it is
   given and reports a height, so a row is the right height the first
   time: a synchronous call measures the runs at the window's width less
@@ -768,8 +783,9 @@ emoji's name. With `<%` the name is indexed as words (`party_time` as
   pill, it becomes its `:name:` words, so an edit keeps the link.
 - **Drawn large.** `emojiOnly` (`core/emojiText.ts`) counts a token as
   one emoji, so a message of only standard and custom emoji, up to 23,
-  is drawn large. Mobile shows a custom emoji as its `:name:` words
-  until STOOPMOBIL-139, and does not draw those large.
+  is drawn large.
+- **On mobile** the native view draws the still image in the line
+  ([the phone's rows](#the-phones-rows)).
 
 **Reactions.** `ToggleReaction`'s `emoji` is one Unicode emoji or a
 custom emoji's token, and `Reaction.emoji` carries the same, so a

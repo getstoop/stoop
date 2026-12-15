@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { markdown, themes } from "../../theme/generated";
 import { parse } from "./blocks";
 import type { ChannelLinks } from "./channelLinks";
-import { firstCovered, type Line, mentionWords, spoken, tokenLine } from "./lines";
+import { emojiIn, firstCovered, type Line, mentionWords, spoken, tokenLine } from "./lines";
 import { type BuildInput, buildDoc } from "./native";
 
 const theme = themes.daylight;
@@ -11,6 +11,10 @@ const ME = "11111111-1111-1111-1111-111111111111";
 const DEE = "22222222-2222-2222-2222-222222222222";
 const RANDOM = "33333333-3333-3333-3333-333333333333";
 const COVER = "spoiler, double tap to reveal";
+const PARTY = "00000000-0000-4000-8000-000000000004";
+const WAVE = "00000000-0000-4000-8000-000000000005";
+const party = `<%${PARTY}:party_time>`;
+const wave = `<%${WAVE}:porch_wave>`;
 
 const links: ChannelLinks = {
   channels: new Map([[RANDOM, { id: RANDOM, name: "random" } as Channel]]),
@@ -37,6 +41,7 @@ const build = (content: string, extra: Partial<BuildInput> & { revealed?: string
     mentionsEntireChannel: false,
     mentionsHere: false,
     links,
+    emoji: (id) => (id === PARTY ? { image: "party-image" } : null),
     compact: false,
     edited: false,
     fontScale: 1,
@@ -151,12 +156,6 @@ describe("buildDoc: spoilers", () => {
 });
 
 describe("buildDoc: pills", () => {
-  it("draws a custom emoji as its :name: words, not a pill", () => {
-    const { doc } = build(`nice <%00000000-0000-4000-8000-000000000004:party_time>`);
-    expect(doc.runs.map((run) => run.text).join("")).toBe("nice :party_time:");
-    expect(doc.runs.every((run) => run.fill === undefined)).toBe(true);
-  });
-
   it("draws a person mention as a pill, the reader's own filled", () => {
     const { doc } = build(`<@u:${DEE}:dee> and <@u:${ME}:ada>`);
     const dee = runWith(doc, "@dee");
@@ -206,6 +205,61 @@ describe("buildDoc: pills", () => {
     expect(first.mono).toBe(true);
     expect(first.fill).toBe(theme[markdown.codeBg]);
     expect(first.fillId).not.toBe(second.fillId);
+  });
+});
+
+describe("buildDoc: custom emoji", () => {
+  it("draws one at the size of a standard emoji, named in the label", () => {
+    const { doc } = build(`nice ${party}`);
+    const run = runWith(doc, ":party_time:");
+    expect(run.emoji).toEqual({ side: run.size * markdown.emojiScale, image: "party-image" });
+    expect(run.fill).toBeUndefined();
+    expect(doc.label).toBe("nice :party_time:");
+  });
+
+  it("draws one large in a message of only emoji, beside standard ones", () => {
+    const { doc } = build(`${party} 🌳`);
+    expect(runWith(doc, ":party_time:").emoji?.side).toBe(runWith(doc, "🌳").size);
+    expect(doc.bodySize).toBe(build("words").doc.bodySize * markdown.emojiOnlyScale);
+  });
+
+  it("reads one the list doesn't have as its words", () => {
+    const { doc } = build(`nice ${wave}`);
+    expect(runWith(doc, ":porch_wave:").emoji).toBeUndefined();
+    expect(doc.label).toBe("nice :porch_wave:");
+  });
+
+  it("holds its place, the same size, while its image isn't known", () => {
+    const waiting = build(`nice ${party}`, { emoji: () => ({}) }).doc;
+    const drawn = build(`nice ${party}`).doc;
+    expect(runWith(waiting, ":party_time:").emoji?.image).toBeUndefined();
+    expect(runWith(waiting, ":party_time:").emoji?.side).toBe(runWith(drawn, ":party_time:").emoji?.side);
+  });
+
+  it("gives a covered one its place and no image until it is revealed", () => {
+    const covered = build(`||${party}||`).doc;
+    expect(covered.runs[0].covered).toBe(true);
+    expect(covered.runs[0].emoji?.image).toBeUndefined();
+    expect(covered.label).toBe(COVER);
+    const revealed = build(`||${party}||`, { revealed: ["0.0.0"] }).doc;
+    expect(revealed.runs[0].emoji).toEqual({ side: covered.runs[0].emoji?.side, image: "party-image" });
+  });
+
+  it("is part of a link, with no line under it", () => {
+    const { doc } = build(`[docs ${party}](https://example.com)`);
+    const run = runWith(doc, ":party_time:");
+    expect(run.linkId).toBe(runWith(doc, "docs").linkId);
+    expect(run.underline).toBeUndefined();
+  });
+
+  it("draws in the compact card too", () => {
+    expect(runWith(build(party, { compact: true }).doc, ":party_time:").emoji?.image).toBe("party-image");
+  });
+
+  it("finds each emoji in a paragraph once, in styles, links and covers", () => {
+    const { lines } = paragraph(`**${party}** [a ${wave}](https://example.com) ||${party}|| \`${wave}\``);
+    expect(emojiIn(lines)).toEqual([PARTY, WAVE]);
+    expect(emojiIn(paragraph("no emoji 🌳").lines)).toEqual([]);
   });
 });
 
@@ -366,6 +420,7 @@ describe("buildDoc: a reminder's text", () => {
       mentionsEntireChannel: false,
       mentionsHere: false,
       links,
+      emoji: () => ({ image: "party-image" }),
       compact: false,
       edited: false,
       fontScale: 1,

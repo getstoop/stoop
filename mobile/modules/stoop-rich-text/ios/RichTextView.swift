@@ -81,6 +81,14 @@ final class RichTextView: ExpoView, UIGestureRecognizerDelegate {
     tap.delegate = self
     addGestureRecognizer(hold)
     addGestureRecognizer(tap)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(emojiArrived(_:)), name: EmojiImages.arrived, object: nil)
+  }
+
+  // Drawn again, at the same size, when an emoji it shows has its image.
+  @objc private func emojiArrived(_ notification: Notification) {
+    guard let doc = doc, let key = notification.object as? String else { return }
+    if doc.runs.contains(where: { $0.emoji?.image == key }) { setNeedsDisplay() }
   }
 
   // Laid out again at any other width, however small the difference, so
@@ -196,7 +204,7 @@ final class RichTextView: ExpoView, UIGestureRecognizerDelegate {
       let element = LinkElement(accessibilityContainer: self)
       element.view = self
       element.rects = rects
-      element.accessibilityLabel = storage.attributedSubstring(from: range).string
+      element.accessibilityLabel = layout.words(range)
       element.accessibilityTraits = .link
       element.accessibilityFrameInContainerSpace = frame
       let url = link.url

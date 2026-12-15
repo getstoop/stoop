@@ -109,6 +109,33 @@ internal class GlyphSpan(
   }
 }
 
+// A custom emoji among words: its square, centred on the line of the font
+// beside it, and its image once it is kept (EmojiImages), so a line laid
+// out before the image came needs only drawing again.
+internal class EmojiSpan(private val side: Float, private val key: String?) : ReplacementSpan() {
+  override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int =
+    side.roundToInt()
+
+  override fun draw(
+    canvas: Canvas,
+    text: CharSequence?,
+    start: Int,
+    end: Int,
+    x: Float,
+    top: Int,
+    y: Int,
+    bottom: Int,
+    paint: Paint,
+  ) {
+    val image = key?.let { EmojiImages[it] } ?: return
+    val box = EmojiBox.fit(image.intrinsicWidth, image.intrinsicHeight, side)
+    box.offset(x, y + EmojiBox.top(side, paint.ascent(), paint.descent()))
+    // Every place that shows this emoji draws this one drawable.
+    image.setBounds(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
+    image.draw(canvas)
+  }
+}
+
 // A box's padding: a no-break space sized so its advance is the pad. A
 // no-break space glues to what follows and what precedes it (Unicode line
 // breaking, class GL), so the pad never wraps away from its box, while a

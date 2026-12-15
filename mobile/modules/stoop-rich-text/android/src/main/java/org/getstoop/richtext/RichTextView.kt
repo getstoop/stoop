@@ -54,6 +54,16 @@ class RichTextView(context: Context, appContext: AppContext) : ExpoView(context,
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
   }
 
+  override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    EmojiImages.watch(this) { key -> doc?.runs.orEmpty().any { it.emoji?.image == key } }
+  }
+
+  override fun onDetachedFromWindow() {
+    EmojiImages.unwatch(this)
+    super.onDetachedFromWindow()
+  }
+
   // Laid out again at any other width, so a line is never cut off.
   internal fun currentLayout(): RichLayout? {
     val doc = doc ?: return null

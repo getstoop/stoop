@@ -2,6 +2,7 @@ import type { Attachment } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { Directory, File, Paths } from "expo-file-system";
 import { Image } from "expo-image";
 import { shareAsync } from "expo-sharing";
+import { clearEmojiImages } from "./emojiImages";
 import { fileHeaders, fileUrl } from "./files";
 import { isFileId, localName } from "./fileNames";
 import { clearPosters } from "./posters";
@@ -114,6 +115,7 @@ export function shareDownloaded(uri: string, attachment: Attachment): Promise<vo
 // channel shouldn't outlive the session on a shared phone. The image cache can't be cleared one server at a time.
 export async function clearFileCaches(): Promise<void> {
   clearPosters();
+  clearEmojiImages();
   await Promise.all([Image.clearDiskCache(), Image.clearMemoryCache()]).catch(() => {});
   try {
     const folder = downloads();
