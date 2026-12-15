@@ -14,7 +14,9 @@
 -- hook's creator. That membership goes with the hook, and with it the
 -- bot's activity items there, as a removal from the channel takes them;
 -- no system message records it. Matching the adder keeps a bot a person
--- added by hand, or one that made the channel, where it is.
+-- added by hand, or one that made the channel, where it is. Accepted:
+-- when the hook's creator also added that bot to that channel by name,
+-- both paths wrote the same row, and that membership goes too.
 DELETE FROM activity_items item
 USING incoming_webhooks hook, channels channel, channel_members member
 WHERE channel.id = hook.channel_id AND channel.private

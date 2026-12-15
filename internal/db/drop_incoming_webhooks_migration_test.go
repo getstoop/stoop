@@ -65,7 +65,7 @@ func TestDropIncomingWebhooksMigration(t *testing.T) {
 	private := func(name string) string {
 		return row(`INSERT INTO channels (id, space_id, name, private) VALUES (gen_random_uuid(), $1, $2, true) RETURNING id`, space, name)
 	}
-	secret, ops, notes := private("secret"), private("ops"), private("notes")
+	secret, ops, notes, both := private("secret"), private("ops"), private("notes"), private("both")
 	member := func(channelID, userID, addedBy string) {
 		exec(`INSERT INTO channel_members (channel_id, space_id, user_id, added_by) VALUES ($1, $2, $3, $4)`, channelID, space, userID, addedBy)
 	}
@@ -73,7 +73,11 @@ func TestDropIncomingWebhooksMigration(t *testing.T) {
 	member(secret, bot, casey)
 	member(ops, bot, casey)
 	member(notes, bot, bot)
-	for _, channelID := range []string{secret, notes} {
+	// both: casey added the bot by name and also pointed a hook in. The two
+	// paths wrote the same row, so the migration takes it for the hook's
+	// and the bot goes. That is the accepted cost, not the ideal.
+	member(both, bot, casey)
+	for _, channelID := range []string{secret, notes, both} {
 		exec(`INSERT INTO incoming_webhooks (id, space_id, channel_id, bot_user_id, name, created_by)
 			VALUES (gen_random_uuid(), $1, $2, $3, 'alerts', $4)`, space, channelID, bot, casey)
 	}
@@ -81,7 +85,7 @@ func TestDropIncomingWebhooksMigration(t *testing.T) {
 		return row(`INSERT INTO activity_items (id, user_id, kind, space_id, channel_id, actor_id)
 			VALUES (gen_random_uuid(), $1, 'mention', $2, $3, $4) RETURNING id`, bot, space, channelID, casey)
 	}
-	secretActivity, opsActivity := activity(secret), activity(ops)
+	secretActivity, opsActivity, notesActivity := activity(secret), activity(ops), activity(notes)
 
 	exec(`INSERT INTO job_schedules (kind, interval_ms, enabled, next_due) VALUES ('sweep_hooks', 60000, true, now())`)
 	exec(`INSERT INTO jobs (id, kind, state, max_attempts, not_before, created_at)
@@ -140,6 +144,12 @@ func TestDropIncomingWebhooksMigration(t *testing.T) {
 	}
 	if got := count(`SELECT count(*) FROM activity_items WHERE id = $1`, opsActivity); got != 1 {
 		t.Error("the bot's activity in a channel it stays in went")
+	}
+	if got := count(`SELECT count(*) FROM activity_items WHERE id = $1`, notesActivity); got != 1 {
+		t.Error("the bot's activity in a channel it made, which has a hook, went")
+	}
+	if inChannel(both, bot) {
+		t.Error("a bot added by name by the hook's creator stayed (accepted: the rows can't be told apart)")
 	}
 	if got := count(`SELECT count(*) FROM job_schedules WHERE kind = 'sweep_hooks'`) + count(`SELECT count(*) FROM jobs WHERE kind = 'sweep_hooks'`); got != 0 {
 		t.Errorf("%d schedule or job rows still name sweep_hooks", got)
