@@ -282,3 +282,46 @@ test("closing drops the animated files still loading", async ({ browser }) => {
   await page.keyboard.press("Escape");
   await expect.poll(() => dropped.length).toBe(AT_ONCE);
 });
+
+test("an animation that fails gives way to the still", async ({ browser }) => {
+  const { emoji, page, files } = await heldOpen(browser, 4);
+  const [, pointed, queued] = emoji;
+  files.fail(pointed.fileId);
+  files.fail(queued.fileId);
+  const drawn = (each: Emoji) =>
+    option(page, each)
+      .locator("img")
+      .evaluate((img: HTMLImageElement) => ({
+        src: img.getAttribute("src"),
+        loaded: img.complete && img.naturalWidth > 0,
+      }));
+
+  // Pointed at while the queue waits: it tries, fails, and shows its
+  // still again, without asking twice.
+  await option(page, pointed).hover();
+  await expect
+    .poll(() => drawn(pointed))
+    .toEqual({ src: `/files/${pointed.stillFileId}`, loaded: true });
+  await option(page, emoji[3]).hover();
+  await option(page, pointed).hover();
+
+  // Failed in the queue: it keeps its still, and pointing at it asks no
+  // more.
+  await files.release(emoji[0].stillFileId);
+  await expect
+    .poll(() => files.asked.filter((fileId) => fileId === queued.fileId))
+    .toHaveLength(1);
+  await option(page, queued).hover();
+  // A not-happened check: it keeps its sleep.
+  await page.waitForTimeout(1000);
+  expect(await drawn(queued)).toEqual({
+    src: `/files/${queued.stillFileId}`,
+    loaded: true,
+  });
+  expect(files.asked.filter((fileId) => fileId === queued.fileId)).toHaveLength(
+    1,
+  );
+  expect(
+    files.asked.filter((fileId) => fileId === pointed.fileId),
+  ).toHaveLength(1);
+});

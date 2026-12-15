@@ -149,7 +149,10 @@ export class EmojiLoader {
     this.loading.add(image);
     image
       .decode()
-      .then(option.play, () => undefined)
+      .then(option.play, () => {
+        // Pointing at it later shows the still rather than ask again.
+        option.animated = null;
+      })
       .finally(() => {
         this.loading.delete(image);
         option.image = null;

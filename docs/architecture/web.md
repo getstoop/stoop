@@ -1550,7 +1550,8 @@ rules over it are `core/customEmoji.ts`, shared with mobile.
   those on screen load, `ANIMATIONS_AT_ONCE` (3) at a time so the rest of
   the app keeps its connections. Ones scrolled past do not hold up the
   screen. Each is swapped in only after it has loaded and decoded, so
-  the swap shows no gap, and a failed one keeps its still. Scrolling does
+  the swap shows no gap, and a failed one keeps its still (one pointed
+  at goes back to it) and is not asked for again. Scrolling does
   the same for what comes into view; one that has left the screen when
   its turn comes is skipped until it is back. Pointing at or focusing one
   plays it at once, ahead of the queue. One that plays keeps playing, on

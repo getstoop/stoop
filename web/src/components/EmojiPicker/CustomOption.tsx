@@ -8,7 +8,8 @@ import type { EmojiLoader } from "./emojiLoader";
 // for its still, then the still, then the animation once the loader has
 // it, or at once when pointed at or focused. With motion reduced (still)
 // it never plays. Once playing it keeps playing, on screen or off: the
-// browser draws nothing it does not show.
+// browser draws nothing it does not show. An animation that fails to
+// load gives way to the still for good.
 export function CustomOption({
   emoji,
   loader,
@@ -23,6 +24,8 @@ export function CustomOption({
   const ref = useRef<HTMLButtonElement>(null);
   const [shown, setShown] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [broken, setBroken] = useState(false);
+  const moving = playing && !broken;
   const animated = !still && isAnimated(emoji);
   useEffect(() => {
     const element = ref.current;
@@ -40,6 +43,10 @@ export function CustomOption({
   const answered = () => {
     if (ref.current) loader.answered(ref.current);
   };
+  const failed = () => {
+    if (moving) setBroken(true);
+    else answered();
+  };
   const name = `:${emoji.name}:`;
   return (
     <button
@@ -55,10 +62,10 @@ export function CustomOption({
       {shown || playing ? (
         <img
           className="custom-emoji"
-          src={fileUrl(playing ? emoji.fileId : emoji.stillFileId)}
+          src={fileUrl(moving ? emoji.fileId : emoji.stillFileId)}
           alt=""
           onLoad={answered}
-          onError={answered}
+          onError={failed}
         />
       ) : (
         <span className="custom-emoji" />
