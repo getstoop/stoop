@@ -74,3 +74,9 @@
   font-size: var(--text-lg);
   text-align: center;
 }
+
+/* Add emoji, under the grid, for someone who may add custom emoji. */
+.emoji-picker-foot {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}

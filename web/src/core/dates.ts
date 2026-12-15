@@ -74,6 +74,16 @@ export function shortDateTime(d: Date, now: Date = new Date()): string {
   return `${day}, ${time}`;
 }
 
+// A day in a list where the time does not matter: "2 Dec" (in the
+// reader's locale), with the year only when it differs from now's.
+export function shortDate(d: Date, now: Date = new Date()): string {
+  return d.toLocaleDateString([], {
+    day: "numeric",
+    month: "short",
+    ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
+  });
+}
+
 // Calendar days from now's day to d's, by the local dates alone, so a day
 // of 23 or 25 hours (a daylight-saving change) still counts as one.
 function daysAhead(d: Date, now: Date): number {

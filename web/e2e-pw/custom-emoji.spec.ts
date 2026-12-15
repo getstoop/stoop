@@ -1,0 +1,151 @@
+import type { Page } from "@playwright/test";
+import { setSpaceRole } from "../e2e/seed.mjs";
+import { acceptDialog, expect, say, seed, signIn, test } from "./lib";
+import { png } from "./png";
+
+// The Emoji window (STOOP-699): opened from the emoji picker and from
+// server settings, adding with the name typed as a name, the server's
+// refusals beside the form, removing after a question, and a space admin
+// adding once the server lets them.
+
+const WINDOW = '.modal[aria-labelledby]:has(h2:text-is("Emoji"))';
+const image = (name: string, size = 8) => ({
+  name,
+  mimeType: "image/png",
+  buffer: png(size, size, () => [240, 140, 60]),
+});
+
+const openPicker = async (page: Page) => {
+  const message = page.locator(".message").first();
+  await message.hover();
+  await message.locator('.message-action[aria-label="Add reaction"]').click();
+  await expect(page.locator(".emoji-picker")).toBeVisible();
+};
+
+const pickImage = (page: Page, file: ReturnType<typeof image>) =>
+  page.locator(`${WINDOW} .emoji-add input[type="file"]`).setInputFiles(file);
+
+test("adding and removing custom emoji", async ({ browser }) => {
+  const { tokens } = await seed({ channels: ["general"] });
+  const A = await (await browser.newContext()).newPage();
+  const B = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada);
+  await signIn(B, tokens.bea);
+  await say(A, "fresh emoji soon");
+
+  // Only someone who may add is offered it in the picker.
+  await openPicker(B);
+  await expect(B.locator(".emoji-picker .emoji-body")).toBeVisible();
+  await expect(
+    B.getByRole("button", { name: "Add emoji" }),
+    "a member may not add",
+  ).toHaveCount(0);
+
+  await openPicker(A);
+  await A.locator(".emoji-picker")
+    .getByRole("button", { name: "Add emoji" })
+    .click();
+  await expect(A.locator(".emoji-picker")).toHaveCount(0);
+  const win = A.locator(WINDOW);
+  await expect(win.getByText("No custom emoji yet.")).toBeVisible();
+
+  // An empty name is filled from the file's.
+  const name = win.getByLabel("Name");
+  await pickImage(A, image("Bodega Cat.png"));
+  await expect(name).toHaveValue("bodega_cat");
+  await win.getByRole("button", { name: "Add emoji" }).click();
+  const row = win.locator(".emoji-row", { hasText: ":bodega_cat:" });
+  await expect(row).toContainText("Added by you");
+  await expect(name, "the form clears for the next").toHaveValue("");
+  await expect(win.locator(".emoji-search .muted")).toHaveText("1 of 500");
+
+  // Typed as a name; a taken one and a standard one are refused alike.
+  await pickImage(A, image("x.png"));
+  await name.fill("Bodega-Cat");
+  await expect(name).toHaveValue("bodega_cat");
+  await win.getByRole("button", { name: "Add emoji" }).click();
+  await expect(win.locator('.emoji-add [role="alert"]')).toHaveText(
+    "There’s already an emoji called :bodega_cat:.",
+  );
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await name.fill("taco");
+  await win.getByRole("button", { name: "Add emoji" }).click();
+  await expect(win.locator('.emoji-add [role="alert"]')).toHaveText(
+    "There’s already an emoji called :taco:.",
+  );
+
+  // Too big is refused before it is sent.
+  await pickImage(A, {
+    name: "huge.png",
+    mimeType: "image/png",
+    buffer: Buffer.alloc((1 << 20) + 1),
+  });
+  await expect(win.locator('.emoji-add [role="alert"]')).toHaveText(
+    "That image is over 1 MB.",
+  );
+
+  // Removing asks first.
+  await row.getByRole("button", { name: "Remove :bodega_cat:" }).click();
+  await expect(A.locator(".modal[data-dialog] h2")).toHaveText(
+    "Remove :bodega_cat:?",
+  );
+  await acceptDialog(A);
+  await expect(win.getByText("No custom emoji yet.")).toBeVisible();
+  await A.keyboard.press("Escape");
+  await expect(win).toHaveCount(0);
+});
+
+test("space admins add emoji when the server lets them", async ({
+  browser,
+}) => {
+  const { tokens, ids, space } = await seed({ channels: ["general"] });
+  const A = await (await browser.newContext()).newPage();
+  const B = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada, "/admin");
+  await A.locator('.settings-tab[data-tab="server"]').click();
+  const select = A.locator('select[name="emoji-creation"]');
+  await select.selectOption("Server and space admins");
+  const form = A.locator("form", { has: select });
+  await form.locator(".setting-actions button.primary").click();
+  await expect(form.locator(".setting-actions .hint")).toHaveText("Saved.");
+
+  try {
+    // Ada adds one from settings.
+    await form.getByRole("button", { name: "Manage emoji" }).click();
+    const winA = A.locator(WINDOW);
+    await pickImage(A, image("lgtm.png"));
+    await winA.getByRole("button", { name: "Add emoji" }).click();
+    await expect(winA.locator(".emoji-row")).toHaveCount(1);
+
+    // Bea, made an admin of the space, is offered it, adds one, and may
+    // remove only her own.
+    await signIn(B, tokens.bea);
+    await say(B, "porch party");
+    await setSpaceRole(tokens.ada, space.id, ids.bea, "SPACE_ROLE_ADMIN");
+    await openPicker(B);
+    await B.locator(".emoji-picker")
+      .getByRole("button", { name: "Add emoji" })
+      .click();
+    const winB = B.locator(WINDOW);
+    await pickImage(B, image("porch.png"));
+    await winB.getByRole("button", { name: "Add emoji" }).click();
+    await expect(winB.locator(".emoji-row")).toHaveCount(2);
+    await expect(
+      winB.locator(".emoji-row", { hasText: ":porch:" }).getByRole("button"),
+    ).toHaveText("Remove");
+    await expect(
+      winB.locator(".emoji-row", { hasText: ":lgtm:" }).getByRole("button"),
+      "not someone else's",
+    ).toHaveCount(0);
+
+    // Ada's open window hears of it.
+    await expect(
+      winA.locator(".emoji-row", { hasText: ":porch:" }),
+    ).toBeVisible();
+  } finally {
+    await A.keyboard.press("Escape");
+    await select.selectOption("Server admins only");
+    await form.locator(".setting-actions button.primary").click();
+    await expect(form.locator(".setting-actions .hint")).toHaveText("Saved.");
+  }
+});
