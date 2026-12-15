@@ -115,6 +115,14 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     changed()
   }
 
+  func setEmojiFailed(_ failed: Bool) {
+    guard styler.listFailed != failed else { return }
+    styler.listFailed = failed
+    storage.beginEditing()
+    restyleAll()
+    storage.endEditing()
+  }
+
   // The document prop: loaded once per revision, so a re-render with the
   // same one leaves what has been typed since alone.
   func setDocument(_ document: EditorDocumentRecord) {
@@ -192,8 +200,13 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     changed()
   }
 
+  // Emoji the server no longer has are made words once no word is being
+  // composed: their colons going in would end the composition.
+  private var removedWaiting = false
+
   private func restyleAll() {
-    if let emoji = styler.emoji { Mentions.dropRemovedEmoji(storage, known: Set(emoji.keys)) }
+    removedWaiting = textView.markedTextRange != nil
+    if let emoji = styler.emoji, !removedWaiting { Mentions.dropRemovedEmoji(storage, known: Set(emoji.keys)) }
     let whole = NSRange(location: 0, length: storage.length)
     Document.settle(storage, edited: whole)
     styler.restyle(storage, lines: whole)
@@ -268,6 +281,11 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
       if let pill = Mentions.pill(storage, around: range.location), range.location > pill.location { return false }
       if Mentions.isWholePill(storage, range) { return false }
     }
+    // Only the field's own emoji hold a U+FFFC.
+    if text.contains(Mentions.emojiEdge) {
+      replace(range, with: Mentions.withoutEdges(text))
+      return false
+    }
     let whole = Mentions.whole(storage, range)
     if whole != range {
       replace(whole, with: text)
@@ -318,6 +336,10 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
 
   func textViewDidChange(_ textView: UITextView) {
     reported = true
+    if removedWaiting, textView.markedTextRange == nil {
+      edit { nil }
+      return
+    }
     // A holder left beside typed or dictated words comes out; not while a
     // word is still being composed, whose marked range the edit would
     // move from under the keyboard.

@@ -1,3 +1,4 @@
+import CoreText
 import UIKit
 
 // What a line's block draws under the words: a code block's box, a
@@ -33,19 +34,38 @@ final class EditorLayoutManager: RichLayoutManager, NSLayoutManagerDelegate {
     properties: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes: UnsafePointer<Int>,
     font: UIFont, forGlyphRange glyphRange: NSRange
   ) -> Int {
+    guard let storage = textStorage else { return 0 }
+    let string = storage.string as NSString
+    var shapes = Array(UnsafeBufferPointer(start: glyphs, count: glyphRange.length))
     var changed = Array(UnsafeBufferPointer(start: properties, count: glyphRange.length))
     var any = false
     for index in 0..<glyphRange.length {
       let character = characterIndexes[index]
-      guard let mark = emojiMark(at: character) else { continue }
-      changed[index] = emojiMark(at: character - 1) === mark ? .null : .controlCharacter
-      any = true
+      if let mark = emojiMark(at: character) {
+        changed[index] = emojiMark(at: character - 1) === mark ? .null : .controlCharacter
+        any = true
+      } else if string.character(at: character) == Mentions.edgeCharacter {
+        // An emoji drawn as its words (its image would not load, or the
+        // server no longer has it): its edges are colons.
+        shapes[index] = colonGlyph(font)
+        changed[index] = []
+        any = true
+      }
     }
     guard any else { return 0 }
-    changed.withUnsafeBufferPointer { buffer in
-      setGlyphs(glyphs, properties: buffer.baseAddress!, characterIndexes: characterIndexes, font: font, forGlyphRange: glyphRange)
+    changed.withUnsafeBufferPointer { flags in
+      shapes.withUnsafeBufferPointer { drawn in
+        setGlyphs(drawn.baseAddress!, properties: flags.baseAddress!, characterIndexes: characterIndexes, font: font, forGlyphRange: glyphRange)
+      }
     }
     return glyphRange.length
+  }
+
+  private func colonGlyph(_ font: UIFont) -> CGGlyph {
+    var colon: UniChar = 0x3A
+    var glyph: CGGlyph = 0
+    CTFontGetGlyphsForCharacters(font as CTFont, &colon, &glyph, 1)
+    return glyph
   }
 
   func layoutManager(

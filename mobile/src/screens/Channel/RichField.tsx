@@ -128,7 +128,7 @@ export default forwardRef<
   const document = loaded.current;
   // The custom emoji the field holds, for their images to be asked for.
   const [heldEmoji, setHeldEmoji] = useState("");
-  const emoji = useFieldEmoji(heldEmoji);
+  const { emoji, emojiFailed } = useFieldEmoji(heldEmoji);
   // The text's length at the last change or load, to tell typing from
   // deleting.
   const typedLength = useRef(0);
@@ -176,6 +176,7 @@ export default forwardRef<
       autoFocus={autoFocus}
       document={document}
       emoji={emoji}
+      emojiFailed={emojiFailed}
       onEditorChange={({ nativeEvent }) => {
         if (nativeEvent.revision !== document.revision) return;
         onChange(toMd(nativeEvent.lines));

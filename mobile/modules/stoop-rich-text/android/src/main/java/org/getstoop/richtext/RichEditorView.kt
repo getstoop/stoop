@@ -45,6 +45,8 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   internal var look = EditorLook(null, density)
   // The server's custom emoji, by ID (EditorStyler.restyle).
   private var emoji: Map<String, String>? = null
+  // The list could not be loaded: until it is, each is drawn as its words.
+  private var emojiFailed = false
   internal val input = EditorText(context, this)
   // The field's own edits, which the watcher leaves alone.
   private var applying = false
@@ -149,6 +151,16 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     changed()
   }
 
+  fun setEmojiFailed(failed: Boolean) {
+    if (emojiFailed == failed) return
+    emojiFailed = failed
+    val text = text ?: return
+    applying = true
+    restyleAll(text)
+    applying = false
+    input.invalidate()
+  }
+
   fun setPlaceholder(text: String) {
     input.hint = text
   }
@@ -245,7 +257,7 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   private fun restyleAll(text: Editable) {
     emoji?.let { Mentions.dropRemovedEmoji(text, it.keys) }
     val touched = Document.settle(text, 0, text.length)
-    EditorStyler.restyle(text, touched.first, touched.last, look, input.paint, emoji)
+    EditorStyler.restyle(text, touched.first, touched.last, look, input.paint, emoji, emojiFailed)
   }
 
   private fun restartInput() {
@@ -288,7 +300,7 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
       if (text.subSequence(from, to).contains('\n')) caretMarks = null
     }
     val touched = Document.settle(text, from, to)
-    EditorStyler.restyle(text, touched.first, touched.last, look, input.paint, emoji)
+    EditorStyler.restyle(text, touched.first, touched.last, look, input.paint, emoji, emojiFailed)
     // The last line of a block emptied (a backspace, or a keyboard taking
     // a word out to put it back changed) keeps its block through a
     // holder; a holder left beside words comes out. The keyboard is not

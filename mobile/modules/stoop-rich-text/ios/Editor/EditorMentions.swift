@@ -40,7 +40,13 @@ final class MentionBox: NSObject {
 
 enum Mentions {
   static let emojiEdge = "\u{FFFC}"
-  private static let edgeCharacter: unichar = 0xFFFC
+  static let edgeCharacter: unichar = 0xFFFC
+
+  // Text from outside the field (a load, a paste, typing, dictation) with
+  // any U+FFFC taken out: only the field's own emoji hold one.
+  static func withoutEdges(_ words: String) -> String {
+    words.replacingOccurrences(of: emojiEdge, with: "")
+  }
 
   static func at(_ text: NSAttributedString, _ index: Int) -> MentionBox? {
     guard index >= 0, index < text.length else { return nil }

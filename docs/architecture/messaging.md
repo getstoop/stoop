@@ -650,7 +650,9 @@ edit loads.
   On iOS its two colons are held as U+FFFC, the same length, since
   TextKit never breaks a line before a colon: a line then breaks on
   either side of the emoji and never inside it, and wherever it becomes
-  words the colons come back. The field is handed the server's list as image
+  words the colons come back. An emoji drawn as its words draws its
+  edges as colons, and a U+FFFC in text from outside (a load, a paste,
+  typing) is taken out, so the field's own emoji are the only ones. The field is handed the server's list as image
   keys by ID (`useFieldEmoji`) and draws again when an image is kept
   (`EmojiImages`).
 - **The row shows what is on at the caret**, the link form is a dialog
@@ -793,7 +795,8 @@ emoji's name. With `<%` the name is indexed as words (`party_time` as
 - **The phone's editor** holds an emoji as a pill whose words are its
   `:name:` and draws its still image in their place, at a message's
   emoji size, the place held empty while the list or the image loads
-  and the words shown when the image would not load; it is one unit to
+  and its `:name:` shown, still the emoji, when the image or the list
+  would not load; it is one unit to
   the caret, a selection and a backspace, as any pill is, and writes its
   token back ([the phone's field](#the-phones-field)). One the loaded
   list no longer has becomes its `:name:` words, as on web. In code and

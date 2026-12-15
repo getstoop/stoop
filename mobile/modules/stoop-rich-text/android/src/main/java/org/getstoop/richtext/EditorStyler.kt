@@ -97,8 +97,9 @@ internal object EditorStyler {
   // Each line meeting [from, to) styled whole. `emoji` is the server's
   // custom emoji, by ID: the key of each one's image, or "" when its
   // image would not load (it is then drawn as its words); null until the
-  // list has loaded, while each is held as an empty square.
-  fun restyle(text: Editable, from: Int, to: Int, look: EditorLook, paint: TextPaint, emoji: Map<String, String>?) {
+  // list has loaded, while each is held as an empty square, or drawn as
+  // its words when the list could not be loaded (`listFailed`).
+  fun restyle(text: Editable, from: Int, to: Int, look: EditorLook, paint: TextPaint, emoji: Map<String, String>?, listFailed: Boolean) {
     if (text.isEmpty()) return
     var first = Document.lineStart(text, from)
     var last = Document.lineEnd(text, to.coerceIn(0, text.length))
@@ -130,7 +131,7 @@ internal object EditorStyler {
         styleRun(text, pieceStart, pieceEnd, look(info, marks, href, mention), look)
       }
       for ((range, span) in Mentions.emoji(text, start, end)) {
-        val key = if (emoji == null) null else emoji[span.mention.id] ?: ""
+        val key = if (emoji == null) (if (listFailed) "" else null) else emoji[span.mention.id] ?: ""
         if (key == "") continue
         text.setSpan(LookEmoji(look.emojiSidePx, key), range.first, range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       }

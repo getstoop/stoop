@@ -211,6 +211,12 @@ final class EmojiPillTests: XCTestCase {
     XCTAssertEqual(built.string, "a :party_time: @ada")
   }
 
+  func testOnlyTheFieldsOwnEmojiHoldEdges() {
+    let loaded = text([paragraph(EditorRun(text: "photo \u{FFFC} end"), EditorRun(mention: party))])
+    XCTAssertEqual(Document.lines(loaded), [paragraph(EditorRun(text: "photo  end"), EditorRun(mention: party))])
+    XCTAssertEqual(Mentions.withoutEdges("x \u{FFFC} y"), "x  y")
+  }
+
   func testRemovedOnesBecomeTheirWords() {
     let built = built()
     Mentions.dropRemovedEmoji(built, known: ["e1"])

@@ -138,6 +138,9 @@ export type RichEditorProps = ViewProps & {
   // its :name:. Null while the list is unknown: each is an empty square.
   // An emoji in the text the list no longer has becomes its :name: words.
   emoji: Record<string, string> | null;
+  // The list could not be loaded: while `emoji` is null each emoji is
+  // drawn as its :name:, still an emoji (its token kept).
+  emojiFailed: boolean;
   onEditorChange?: (event: NativeSyntheticEvent<EditorChange>) => void;
   onEditorSelection?: (event: NativeSyntheticEvent<EditorSelection>) => void;
   onEditorHeight?: (event: NativeSyntheticEvent<{ height: number }>) => void;

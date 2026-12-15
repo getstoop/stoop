@@ -56,6 +56,8 @@ final class EditorStyler {
   // when its image would not load (it is then drawn as its words). Nil
   // until the list has loaded, while each is held as an empty square.
   var emoji: [String: String]?
+  // The list could not be loaded: until it is, each is drawn as its words.
+  var listFailed = false
   private var hatchCache: (UIColor, UIColor, UIColor)?
 
   var bodyFont: UIFont { UIFont.systemFont(ofSize: CGFloat(style.fontSize)) }
@@ -113,7 +115,7 @@ final class EditorStyler {
         text.addAttributes(attributes(for: look, mentionId: mention.map { ObjectIdentifier($0).hashValue }), range: part)
       }
       for emoji in Mentions.emoji(text, meeting: content) {
-        let key = self.emoji.map { $0[emoji.box.mention.id] ?? "" }
+        let key = self.emoji.map { $0[emoji.box.mention.id] ?? "" } ?? (listFailed ? "" : nil)
         if key == "" { continue }
         text.addAttribute(.stoopEmoji, value: EmojiMark(side: emojiSide, key: key), range: emoji.range)
       }
