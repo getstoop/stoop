@@ -1,3 +1,4 @@
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
@@ -10,6 +11,7 @@ import {
   useUserProfile,
 } from "../../api/queries";
 import { botStateNotice } from "../../core/botAccess";
+import { lastActivePhrase } from "../../core/lastActive";
 import { presenceClass, presenceLabel } from "../../core/presence";
 import { Permission } from "../../gen/stoop/access/v1/access_pb";
 import { useUserActions } from "../../hooks/useUserActions";
@@ -139,7 +141,9 @@ export function UserProfile({
                       className={`online-dot ${presenceClass(isOnline, dnd)}`}
                       aria-hidden="true"
                     />
-                    {sentenceCase(presenceLabel(isOnline, dnd))}
+                    {!isOnline && profile.lastActiveAt
+                      ? `Active ${lastActivePhrase(timestampDate(profile.lastActiveAt))}`
+                      : sentenceCase(presenceLabel(isOnline, dnd))}
                   </span>
                 )}
                 {!bot && <LocalTime timeZone={profile.timeZone} />}
