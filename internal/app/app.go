@@ -168,6 +168,7 @@ func newModules(ctx context.Context, cfg config.Config, log *slog.Logger, newBus
 	instanceSvc.UseUploadPartBytes(files.UploadPartBytes)
 	filesSvc.UseSweepGrace(cfg.FileSweepGrace)
 	chatSvc.UseFiles(fileDirectory{filesSvc})
+	chatSvc.UseCustomEmoji(filesSvc, instanceSvc, authSvc)
 	instanceSvc.UseRetentionCounter(retentionCounter{chatSvc, filesSvc})
 	integrationsSvc := integrations.New(pool, bus, log)
 	integrationsSvc.UsePolicy(instanceSvc)

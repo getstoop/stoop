@@ -123,6 +123,9 @@ rather than by what the provider happens to expose, and it stays small.
 | `chat` | `ServerAdmins` | auth | The active server admins, who review reports of a person and hear `user_reports_changed`. |
 | `chat` | `BotTokens` | auth | Delete a departing member's dead bot tokens (those left with no bound; never one bound to a membership it holds), from the one removal path that leaving, a kick, a ban and `RemoveBotFromSpace` share. They already reach nothing (each is bound to the membership row the removal deleted); this is clean-up after the commit, and the integrations sweep deletes any it missed. And read one bot token by id as a request with it would carry it (`BotToken`: its grant, and the space its bound still reaches), which a bot's reminder is prepared under before the lock (its mentions); and the same read inside chat's own transaction, found only while the bot runs (`RunningBotTokenIn`, given the `pgx.Tx`, as `EnqueueInLaneTx` is), on which the one decision whether a bot's reminder or event start line posts is made, under the channel's lock, with auth's own query. |
 | `chat` | `AccountDeactivator` | auth | Deactivate an account through a report of the person: `auth.EnsureDeactivated`, the Accounts page's refusals (the owner, the last active admin), safe to retry (keeps an earlier deactivation's time, revokes every credential again). |
+| `chat` | `EmojiImages` | files | Re-encode and store a custom emoji's image and its still, refusing in words a person reads. |
+| `chat` | `EmojiPolicy` | instance | Whether the owners and admins of spaces may add custom emoji (`emoji_creation`). |
+| `chat` | `People` | auth | Every active person, who each hear `custom_emoji_changed` on their own topic. |
 | `auth` | `RegistrationPolicy` | instance | May this registration proceed? |
 | `auth` | `InviteRedeemer` | chat | Validate a code before creating an account; redeem it after. |
 | `auth` | `ProviderSource` | instance | The effective OIDC provider config and its exact callback URL. |
@@ -218,7 +221,7 @@ module's tests construct it alone.
 | Module | Tables |
 | ------ | ------ |
 | `auth` | `users`, `credentials`, `credential_bounds`, `user_identities` |
-| `chat` | `spaces`, `space_members`, `space_bans`, `user_blocks`, `channels`, `channel_reads`, `channel_mutes`, `space_mutes`, `channel_pins`, `dm_members`, `messages`, `message_mentions`, `message_reactions`, `message_attachments`, `message_links`, `link_previews`, `activity_items`, `invites`, `invite_uses`, `reminders`, `message_reports`, `message_report_filings`, `user_reports`, `user_report_filings` |
+| `chat` | `spaces`, `space_members`, `space_bans`, `user_blocks`, `channels`, `channel_reads`, `channel_mutes`, `space_mutes`, `channel_pins`, `dm_members`, `messages`, `message_mentions`, `message_reactions`, `message_attachments`, `message_links`, `link_previews`, `activity_items`, `invites`, `invite_uses`, `reminders`, `message_reports`, `message_report_filings`, `user_reports`, `user_report_filings`, `custom_emoji` |
 | `instance` | `instance_settings` |
 | `files` | `files` |
 | `integrations` | `outgoing_webhooks`, `webhook_deliveries` |

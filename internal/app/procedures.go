@@ -178,6 +178,13 @@ var procedures = map[string]authctx.Rule{
 	chatv1connect.ChatServiceUpdateGroupProcedure: needs(authctx.MembersManage),
 	chatv1connect.ChatServiceDeleteGroupProcedure: needs(authctx.MembersManage),
 
+	// The server's custom emoji: anyone signed in lists them; adding and
+	// removing need emoji.manage, which no bot token carries, and the
+	// handler applies the emoji_creation setting.
+	chatv1connect.ChatServiceListCustomEmojiProcedure:   anyCaller,
+	chatv1connect.ChatServiceAddCustomEmojiProcedure:    needs(authctx.EmojiManage),
+	chatv1connect.ChatServiceRemoveCustomEmojiProcedure: needs(authctx.EmojiManage),
+
 	chatv1connect.ChatServiceBlockUserProcedure:        needs(authctx.PreferencesManage),
 	chatv1connect.ChatServiceUnblockUserProcedure:      needs(authctx.PreferencesManage),
 	chatv1connect.ChatServiceListBlockedUsersProcedure: needs(authctx.PreferencesManage),

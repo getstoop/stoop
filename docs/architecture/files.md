@@ -17,8 +17,9 @@ knows how bytes are stored.
 | `space_icon` | 2 MB in | Stored as sent, then re-encoded to a 512 px PNG by the same job. |
 | `instance_icon` | 2 MB in | The server's own icon, treated exactly as a space icon: stored as sent, then re-encoded to a 512 px PNG by the same job. |
 | `attachment` | The operator's `max_upload_bytes`, or 500 MB when they set none; 100 MB at most in one multipart request | Stored exactly as uploaded; an image's size is read from its header ([Attachment image sizes](#attachment-image-sizes)). |
-| `link_preview` | fetched, bounded at 5 MB | Re-encoded like an icon; an animated GIF frame by frame, kept as a GIF. |
+| `link_preview` | fetched, bounded at 5 MB | Re-encoded to fit 480 px; an animated GIF frame by frame, kept as a GIF ([Animations](#animations)). |
 | `attachment_thumbnail` | made by the server | An image attachment scaled to fit 1024 px, by the `thumbnail_attachment` job ([Thumbnails](#thumbnails)). |
+| `emoji` | 1 MB in | A custom emoji's image, re-encoded in the request to fit 128 px, a still PNG or an animated GIF of at most 256 KB, and an animation's first frame as a PNG ([Custom emoji](#custom-emoji)). |
 
 Kind decides the size cap, the image treatment, and who may download it.
 
@@ -381,6 +382,66 @@ Link preview images are re-encoded in the request that fetched them
 to four fetches at once decode one at a time and never beside a job's
 decode. The wait comes out of the fetch's own time budget; one that runs
 out saves nothing, and the next message with that link fetches again.
+Custom emoji take the same path ([Custom emoji](#custom-emoji)).
+
+### Animations
+
+An animated GIF, for a link preview or an emoji, is decoded and written
+again frame by frame (`animation.go`), so frames, delays and the loop
+count come through and nothing else does. The caps come first, from a
+walk of its blocks before anything is decoded: at most 500 frames and
+100 Mi pixels across them (a byte a pixel when decoded). One that fits
+the size asked for is written again as it is, since a frame may paint
+only part of the canvas. A larger one is played onto a canvas as a
+viewer shows it (each frame's disposal honoured: kept, cleared, or put
+back as it was before), and each frame is scaled whole with Catmull-Rom,
+with one scaler for all of them, and mapped back onto its own palette's
+colours, the nearest of them, with a transparent entry for whatever is
+less than half opaque. Every frame written covers the canvas and clears
+before the next. The first frame as shown is kept for an emoji's still.
+
+Scaling holds the decoded frames, the canvas and its copy for a "put
+back" frame, the scaler's buffer and what is written; at the most the
+caps admit, for 128 or 480 px, that stays within the same 288 MiB
+(`TestAnimationCostWithinTheBound`), so the caps are the bound. It
+costs time rather than memory: the largest an emoji's 1 MB admits, 500
+frames of 457×457, took 1.9 s on a laptop, all of it in the decode slot.
+A link preview's animation over 480 px used to keep its size; it is
+scaled like an emoji's now.
+
+### Custom emoji
+
+`StoreEmojiImage` (`emoji.go`) is chat's `EmojiImages` port. Chat owns
+the list ([messaging.md](messaging.md#custom-emoji)); the bytes are
+here, as kind `emoji`. Unlike an avatar, the image is processed in the
+request rather than by a job, because a person adding an emoji is
+looking at a form and needs a refusal there, and an emoji is small
+enough to make that cheap: at most 1 MB in, fitted within 128 px. It
+waits for the process's one decode slot and passes the same bounds as a
+link preview, by the same code (`processImageFit`), so there is one
+path with one set of limits.
+
+- **Refused before decoding:** nothing sent ("Choose an image."), over
+  1 MB ("That image is over 1 MB."), an animated WebP ("Animated WebP
+  isn’t supported. Use a GIF instead.").
+- **Refused by the decode:** not a PNG, JPEG, GIF or WebP by its bytes
+  ("That isn’t a PNG, JPEG, GIF or WebP image."), over the pixel or
+  memory bound ("That image is too large to resize. Try a smaller
+  one.").
+- **A still image** becomes one PNG, scaled to fit 128×128 with its
+  shape and transparency kept, never cropped or scaled up, its EXIF
+  orientation applied and its metadata gone.
+- **An animated GIF** stays a GIF ([Animations](#animations)), refused
+  when it is over 256 KB once written ("That animation is over 256 KB
+  once resized. Try a shorter one."), and its first frame is stored
+  beside it as a PNG, the still.
+- Each file is inserted under the quota, like any upload. If the still
+  can't be stored, the image goes again. Every refusal is
+  `InvalidArgument` about the `image` field.
+
+The limits are constants together at the top of `emoji.go`
+(`MaxEmojiUploadBytes`, `EmojiSize`, `MaxAnimatedEmojiBytes`); the count,
+500, is chat's.
 
 Three things fall out of the re-encode:
 
@@ -556,6 +617,7 @@ authorisation: nothing serves bytes the job has not finished.
 | ---- | ---------- |
 | `avatar` | Any signed-in user, with any credential. The same line drawn for profiles. |
 | `link_preview` | Any signed-in user. The bytes are a public page's own preview image, fetched by the server; gating them per message would mean a membership check per card. |
+| `emoji` | Any signed-in user, with any credential, as for an avatar: the list is the whole server's. |
 | `space_icon` | The space's members, and instance admins. Also anyone not signed in who sends a usable invite to that space as `?invite=`, so the invite page can show it. |
 | `instance_icon` | The icon in force (the id the `instance_icon` setting holds): anyone, signed in or not. Any other file of this kind: nobody. |
 | `attachment` (space) | The space's members, and instance admins — as chat's `MayReadSpace` decides, which includes the credential's grant and bounds (`messages.read` in that space). |
@@ -694,6 +756,7 @@ A self-hosted disk fills quietly. Things that stop being referenced:
 - an avatar or icon upload whose job never ran,
 - a chunked upload that outlived the [reap job](#chunked-uploads),
 - preview images no preview points at,
+- a custom emoji's files whose delete was interrupted,
 - a blob whose row insert failed.
 
 `internal/files/sweep.go` is the `sweep_files` job kind
@@ -707,7 +770,7 @@ job id; the Diagnostics tab shows the pass. It:
    at one, and its original takes it when it goes.
 2. Asks the owning modules, through ports, **which of these ids do you
    still point at?** — `Spaces.ReferencedFiles` (chat: attachments, preview
-   images, icons), `Avatars.ReferencedFiles` (auth) and
+   images, icons, custom emoji and their stills), `Avatars.ReferencedFiles` (auth) and
    `InstanceIcon.InstanceIcon` (instance: the one id in force).
 3. Deletes the rest, with their blobs and their thumbnails'.
 4. Walks the store (`blob.Store.Walk`) for blobs old enough that no row
@@ -755,7 +818,7 @@ only a photo empty. An expired file:
 - can't be claimed by a new message;
 - doesn't count towards `StorageUsage`.
 
-Avatars, icons and link preview images are never expired; the sweep
+Avatars, icons, link preview images and emoji are never expired; the sweep
 above removes those once nothing points at them.
 
 ## The quota

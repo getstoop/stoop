@@ -60,6 +60,7 @@ message ServerEvent {
     GroupsChanged groups_changed = 39;
     ReportsChanged reports_changed = 40;
     UserReportsChanged user_reports_changed = 41;
+    CustomEmojiChanged custom_emoji_changed = 42;
   }
 }
 
@@ -387,6 +388,11 @@ message ReportsChanged {
 // not sent it, admin or not. It carries nothing: clients refetch
 // ListUserReports if they are showing it.
 message UserReportsChanged {}
+
+// CustomEmojiChanged is delivered on the personal topic of every active
+// person when the server's custom emoji are added to or removed. It
+// carries nothing: clients refetch ListCustomEmoji.
+message CustomEmojiChanged {}
 
 // SpaceDeleted is broadcast to the space; the gateway drops every
 // connection's subscription to it.

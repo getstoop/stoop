@@ -65,6 +65,10 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 	if err != nil {
 		return nil, err
 	}
+	emoji, err := s.EmojiCreationPolicy(ctx)
+	if err != nil {
+		return nil, err
+	}
 	quota, err := s.StorageQuotaBytes(ctx)
 	if err != nil {
 		return nil, err
@@ -166,6 +170,7 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 		// Reset links are built on the public URL.
 		PasswordResetAvailable: smtp.on() && publicURL != "",
 		RequireEmail:           requireEmail,
+		EmojiCreation:          emojiCreations.toProto(emoji),
 	}, nil
 }
 
@@ -207,7 +212,7 @@ func (s *Service) SaveSettings(ctx context.Context, msg *instancev1.UpdateSettin
 	for _, stage := range []func(context.Context, *instancev1.UpdateSettingsRequest, *settingSave) error{
 		stageSessionLifetime, stageRetention, stageInstanceName, stageInstanceDescription,
 		stageRegistrationPolicy,
-		stageSpaceCreation, s.stageStorageLimits, s.stagePasswordSignIn, stagePersonalTokens,
+		stageSpaceCreation, stageEmojiCreation, s.stageStorageLimits, s.stagePasswordSignIn, stagePersonalTokens,
 		stageWebhooks, stageSelfDeletion, s.stageRequireEmail, stageLinkPreviews,
 	} {
 		if err := stage(ctx, msg, save); err != nil {

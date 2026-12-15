@@ -160,6 +160,14 @@ group's people to members of its own space: one to `groups (id,
 space_id)`, one to `space_members`, which takes someone who leaves the
 space out of its groups.
 
+**`custom_emoji`** — the server's custom emoji
+([messaging.md](messaging.md#custom-emoji)): `name` (unique, checked
+against `^[a-z0-9_]{2,32}$`), `file_id`, `still_file_id` (an animation's
+first frame, null for a still one), `created_by`, `created_at`. None of
+its foreign keys has a rule: removing an emoji deletes the row and then
+its files, the sweep leaves files a row names, and an account is never
+hard-deleted once anything points at it.
+
 **`channel_reads`** — `(user_id, channel_id) → last_read_message_id`, only
 ever moving forward. Because message ids are time-ordered, "unread" is an
 id comparison against `channels.last_message_id`, not a count.
@@ -481,7 +489,7 @@ See [runtime.md](runtime.md).
 ### files
 
 **`files`** — `kind` (`avatar` | `space_icon` | `instance_icon` |
-`attachment` | `link_preview` | `attachment_thumbnail`), `owner_id`, optional `space_id`,
+`attachment` | `link_preview` | `attachment_thumbnail` | `emoji`), `owner_id`, optional `space_id`,
 `name`, `content_type`, `size`, `sha256`, `storage_key UNIQUE`,
 `expired_at` (set by attachment retention), optional `width` and
 `height` (an image attachment's size, read at upload), optional

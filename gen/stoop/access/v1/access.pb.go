@@ -91,6 +91,9 @@ const (
 	Permission_PERMISSION_SPACES_CREATE                Permission = 6
 	Permission_PERMISSION_SPACES_JOIN_ANY              Permission = 7
 	Permission_PERMISSION_DMS_REACH_ANYONE             Permission = 8
+	// Add and remove custom emoji: a server admin's, and under the
+	// emoji_creation setting a space owner's or admin's too.
+	Permission_PERMISSION_EMOJI_MANAGE Permission = 9
 	// In a space.
 	Permission_PERMISSION_SPACE_READ                     Permission = 20
 	Permission_PERMISSION_MESSAGES_READ                  Permission = 21
@@ -132,6 +135,7 @@ var (
 		6:  "PERMISSION_SPACES_CREATE",
 		7:  "PERMISSION_SPACES_JOIN_ANY",
 		8:  "PERMISSION_DMS_REACH_ANYONE",
+		9:  "PERMISSION_EMOJI_MANAGE",
 		20: "PERMISSION_SPACE_READ",
 		21: "PERMISSION_MESSAGES_READ",
 		22: "PERMISSION_MESSAGES_POST",
@@ -164,6 +168,7 @@ var (
 		"PERMISSION_SPACES_CREATE":                  6,
 		"PERMISSION_SPACES_JOIN_ANY":                7,
 		"PERMISSION_DMS_REACH_ANYONE":               8,
+		"PERMISSION_EMOJI_MANAGE":                   9,
 		"PERMISSION_SPACE_READ":                     20,
 		"PERMISSION_MESSAGES_READ":                  21,
 		"PERMISSION_MESSAGES_POST":                  22,
@@ -223,7 +228,7 @@ const file_stoop_access_v1_access_proto_rawDesc = "" +
 	"\fIdentityKind\x12\x1d\n" +
 	"\x19IDENTITY_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14IDENTITY_KIND_PERSON\x10\x01\x12\x15\n" +
-	"\x11IDENTITY_KIND_BOT\x10\x02*\xdf\a\n" +
+	"\x11IDENTITY_KIND_BOT\x10\x02*\xfc\a\n" +
 	"\n" +
 	"Permission\x12\x1a\n" +
 	"\x16PERMISSION_UNSPECIFIED\x10\x00\x12\x1c\n" +
@@ -234,7 +239,8 @@ const file_stoop_access_v1_access_proto_rawDesc = "" +
 	"'PERMISSION_INSTANCE_INTEGRATIONS_MANAGE\x10\x05\x12\x1c\n" +
 	"\x18PERMISSION_SPACES_CREATE\x10\x06\x12\x1e\n" +
 	"\x1aPERMISSION_SPACES_JOIN_ANY\x10\a\x12\x1f\n" +
-	"\x1bPERMISSION_DMS_REACH_ANYONE\x10\b\x12\x19\n" +
+	"\x1bPERMISSION_DMS_REACH_ANYONE\x10\b\x12\x1b\n" +
+	"\x17PERMISSION_EMOJI_MANAGE\x10\t\x12\x19\n" +
 	"\x15PERMISSION_SPACE_READ\x10\x14\x12\x1c\n" +
 	"\x18PERMISSION_MESSAGES_READ\x10\x15\x12\x1c\n" +
 	"\x18PERMISSION_MESSAGES_POST\x10\x16\x12-\n" +

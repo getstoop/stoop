@@ -246,6 +246,59 @@ func (SpaceCreationPolicy) EnumDescriptor() ([]byte, []int) {
 	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{3}
 }
 
+// EmojiCreationPolicy controls who may add custom emoji. Removing follows
+// it: someone who may not add may not remove their own either.
+type EmojiCreationPolicy int32
+
+const (
+	EmojiCreationPolicy_EMOJI_CREATION_POLICY_UNSPECIFIED EmojiCreationPolicy = 0
+	// Only server admins (the default).
+	EmojiCreationPolicy_EMOJI_CREATION_POLICY_ADMINS EmojiCreationPolicy = 1
+	// Server admins, and the owner or an admin of any space.
+	EmojiCreationPolicy_EMOJI_CREATION_POLICY_SPACE_ADMINS EmojiCreationPolicy = 2
+)
+
+// Enum value maps for EmojiCreationPolicy.
+var (
+	EmojiCreationPolicy_name = map[int32]string{
+		0: "EMOJI_CREATION_POLICY_UNSPECIFIED",
+		1: "EMOJI_CREATION_POLICY_ADMINS",
+		2: "EMOJI_CREATION_POLICY_SPACE_ADMINS",
+	}
+	EmojiCreationPolicy_value = map[string]int32{
+		"EMOJI_CREATION_POLICY_UNSPECIFIED":  0,
+		"EMOJI_CREATION_POLICY_ADMINS":       1,
+		"EMOJI_CREATION_POLICY_SPACE_ADMINS": 2,
+	}
+)
+
+func (x EmojiCreationPolicy) Enum() *EmojiCreationPolicy {
+	p := new(EmojiCreationPolicy)
+	*p = x
+	return p
+}
+
+func (x EmojiCreationPolicy) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (EmojiCreationPolicy) Descriptor() protoreflect.EnumDescriptor {
+	return file_stoop_instance_v1_instance_proto_enumTypes[4].Descriptor()
+}
+
+func (EmojiCreationPolicy) Type() protoreflect.EnumType {
+	return &file_stoop_instance_v1_instance_proto_enumTypes[4]
+}
+
+func (x EmojiCreationPolicy) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use EmojiCreationPolicy.Descriptor instead.
+func (EmojiCreationPolicy) EnumDescriptor() ([]byte, []int) {
+	return file_stoop_instance_v1_instance_proto_rawDescGZIP(), []int{4}
+}
+
 type GetInstanceStatusRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -357,7 +410,9 @@ type GetInstanceStatusResponse struct {
 	// account. It is in force only while the server can send confirmation
 	// links (email on and a public URL, as password_reset_available says);
 	// server admins and bots are never held to it.
-	RequireEmail  bool `protobuf:"varint,27,opt,name=require_email,json=requireEmail,proto3" json:"require_email,omitempty"`
+	RequireEmail bool `protobuf:"varint,27,opt,name=require_email,json=requireEmail,proto3" json:"require_email,omitempty"`
+	// Who may add custom emoji.
+	EmojiCreation EmojiCreationPolicy `protobuf:"varint,28,opt,name=emoji_creation,json=emojiCreation,proto3,enum=stoop.instance.v1.EmojiCreationPolicy" json:"emoji_creation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -574,6 +629,13 @@ func (x *GetInstanceStatusResponse) GetRequireEmail() bool {
 	return false
 }
 
+func (x *GetInstanceStatusResponse) GetEmojiCreation() EmojiCreationPolicy {
+	if x != nil {
+		return x.EmojiCreation
+	}
+	return EmojiCreationPolicy_EMOJI_CREATION_POLICY_UNSPECIFIED
+}
+
 type UpdateSettingsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unset fields are left unchanged.
@@ -615,7 +677,8 @@ type UpdateSettingsRequest struct {
 	InstanceDescription *string `protobuf:"bytes,18,opt,name=instance_description,json=instanceDescription,proto3,oneof" json:"instance_description,omitempty"`
 	// Requires a confirmed email address on every person's account. Turning
 	// it on is refused while email is off or the server has no public URL.
-	RequireEmail  *bool `protobuf:"varint,20,opt,name=require_email,json=requireEmail,proto3,oneof" json:"require_email,omitempty"`
+	RequireEmail  *bool                `protobuf:"varint,20,opt,name=require_email,json=requireEmail,proto3,oneof" json:"require_email,omitempty"`
+	EmojiCreation *EmojiCreationPolicy `protobuf:"varint,21,opt,name=emoji_creation,json=emojiCreation,proto3,enum=stoop.instance.v1.EmojiCreationPolicy,oneof" json:"emoji_creation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -774,6 +837,13 @@ func (x *UpdateSettingsRequest) GetRequireEmail() bool {
 		return *x.RequireEmail
 	}
 	return false
+}
+
+func (x *UpdateSettingsRequest) GetEmojiCreation() EmojiCreationPolicy {
+	if x != nil && x.EmojiCreation != nil {
+		return *x.EmojiCreation
+	}
+	return EmojiCreationPolicy_EMOJI_CREATION_POLICY_UNSPECIFIED
 }
 
 type PreviewRetentionRequest struct {
@@ -2451,7 +2521,7 @@ var File_stoop_instance_v1_instance_proto protoreflect.FileDescriptor
 const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\n" +
 	" stoop/instance/v1/instance.proto\x12\x11stoop.instance.v1\x1a\x18stoop/auth/v1/auth.proto\x1a#stoop/instance/v1/diagnostics.proto\x1a\x1dstoop/instance/v1/email.proto\x1a!stoop/instance/v1/providers.proto\x1a$stoop/instance/v1/reachability.proto\x1a\x1cstoop/instance/v1/user.proto\"\x1a\n" +
-	"\x18GetInstanceStatusRequest\"\x86\v\n" +
+	"\x18GetInstanceStatusRequest\"\xd5\v\n" +
 	"\x19GetInstanceStatusResponse\x12\x1f\n" +
 	"\vneeds_setup\x18\x01 \x01(\bR\n" +
 	"needsSetup\x12V\n" +
@@ -2481,7 +2551,8 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x11upload_part_bytes\x18\x18 \x01(\x03R\x0fuploadPartBytes\x121\n" +
 	"\x14instance_description\x18\x19 \x01(\tR\x13instanceDescription\x121\n" +
 	"\x15instance_icon_file_id\x18\x1a \x01(\tR\x12instanceIconFileId\x12#\n" +
-	"\rrequire_email\x18\x1b \x01(\bR\frequireEmailJ\x04\b\f\x10\rR\x11webhooks_incoming\"\x98\f\n" +
+	"\rrequire_email\x18\x1b \x01(\bR\frequireEmail\x12M\n" +
+	"\x0eemoji_creation\x18\x1c \x01(\x0e2&.stoop.instance.v1.EmojiCreationPolicyR\remojiCreationJ\x04\b\f\x10\rR\x11webhooks_incoming\"\xff\f\n" +
 	"\x15UpdateSettingsRequest\x12[\n" +
 	"\x13registration_policy\x18\x01 \x01(\x0e2%.stoop.instance.v1.RegistrationPolicyH\x00R\x12registrationPolicy\x88\x01\x01\x12R\n" +
 	"\x0espace_creation\x18\x02 \x01(\x0e2&.stoop.instance.v1.SpaceCreationPolicyH\x01R\rspaceCreation\x88\x01\x01\x123\n" +
@@ -2502,7 +2573,8 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\rlink_previews\x18\x10 \x01(\bH\x0eR\flinkPreviews\x88\x01\x01\x121\n" +
 	"\x12link_preview_proxy\x18\x11 \x01(\tH\x0fR\x10linkPreviewProxy\x88\x01\x01\x126\n" +
 	"\x14instance_description\x18\x12 \x01(\tH\x10R\x13instanceDescription\x88\x01\x01\x12(\n" +
-	"\rrequire_email\x18\x14 \x01(\bH\x11R\frequireEmail\x88\x01\x01B\x16\n" +
+	"\rrequire_email\x18\x14 \x01(\bH\x11R\frequireEmail\x88\x01\x01\x12R\n" +
+	"\x0eemoji_creation\x18\x15 \x01(\x0e2&.stoop.instance.v1.EmojiCreationPolicyH\x12R\remojiCreation\x88\x01\x01B\x16\n" +
 	"\x14_registration_policyB\x11\n" +
 	"\x0f_space_creationB\x16\n" +
 	"\x14_storage_quota_bytesB\x13\n" +
@@ -2520,7 +2592,8 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x0e_link_previewsB\x15\n" +
 	"\x13_link_preview_proxyB\x17\n" +
 	"\x15_instance_descriptionB\x10\n" +
-	"\x0e_require_emailJ\x04\b\b\x10\tJ\x04\b\x13\x10\x14R\x11webhooks_incomingR\x10instance_contact\"\x8b\x01\n" +
+	"\x0e_require_emailB\x11\n" +
+	"\x0f_emoji_creationJ\x04\b\b\x10\tJ\x04\b\x13\x10\x14R\x11webhooks_incomingR\x10instance_contact\"\x8b\x01\n" +
 	"\x17PreviewRetentionRequest\x124\n" +
 	"\x16message_retention_days\x18\x01 \x01(\x05R\x14messageRetentionDays\x12:\n" +
 	"\x19attachment_retention_days\x18\x02 \x01(\x05R\x17attachmentRetentionDays\"\x83\x01\n" +
@@ -2641,7 +2714,11 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x13SpaceCreationPolicy\x12%\n" +
 	"!SPACE_CREATION_POLICY_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cSPACE_CREATION_POLICY_ADMINS\x10\x01\x12&\n" +
-	"\"SPACE_CREATION_POLICY_SPACE_ADMINS\x10\x03\"\x04\b\x02\x10\x02*\x1eSPACE_CREATION_POLICY_EVERYONE2\xae\x17\n" +
+	"\"SPACE_CREATION_POLICY_SPACE_ADMINS\x10\x03\"\x04\b\x02\x10\x02*\x1eSPACE_CREATION_POLICY_EVERYONE*\x86\x01\n" +
+	"\x13EmojiCreationPolicy\x12%\n" +
+	"!EMOJI_CREATION_POLICY_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cEMOJI_CREATION_POLICY_ADMINS\x10\x01\x12&\n" +
+	"\"EMOJI_CREATION_POLICY_SPACE_ADMINS\x10\x022\xae\x17\n" +
 	"\x0fInstanceService\x12p\n" +
 	"\x11GetInstanceStatus\x12+.stoop.instance.v1.GetInstanceStatusRequest\x1a,.stoop.instance.v1.GetInstanceStatusResponse\"\x00\x12s\n" +
 	"\x12ListInstanceAdmins\x12,.stoop.instance.v1.ListInstanceAdminsRequest\x1a-.stoop.instance.v1.ListInstanceAdminsResponse\"\x00\x12g\n" +
@@ -2686,177 +2763,180 @@ func file_stoop_instance_v1_instance_proto_rawDescGZIP() []byte {
 	return file_stoop_instance_v1_instance_proto_rawDescData
 }
 
-var file_stoop_instance_v1_instance_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_stoop_instance_v1_instance_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
 var file_stoop_instance_v1_instance_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_stoop_instance_v1_instance_proto_goTypes = []any{
 	(RegistrationPolicy)(0),              // 0: stoop.instance.v1.RegistrationPolicy
 	(PasswordSignIn)(0),                  // 1: stoop.instance.v1.PasswordSignIn
 	(PersonalTokens)(0),                  // 2: stoop.instance.v1.PersonalTokens
 	(SpaceCreationPolicy)(0),             // 3: stoop.instance.v1.SpaceCreationPolicy
-	(*GetInstanceStatusRequest)(nil),     // 4: stoop.instance.v1.GetInstanceStatusRequest
-	(*GetInstanceStatusResponse)(nil),    // 5: stoop.instance.v1.GetInstanceStatusResponse
-	(*UpdateSettingsRequest)(nil),        // 6: stoop.instance.v1.UpdateSettingsRequest
-	(*PreviewRetentionRequest)(nil),      // 7: stoop.instance.v1.PreviewRetentionRequest
-	(*PreviewRetentionResponse)(nil),     // 8: stoop.instance.v1.PreviewRetentionResponse
-	(*UpdateSettingsResponse)(nil),       // 9: stoop.instance.v1.UpdateSettingsResponse
-	(*ListInstanceAdminsRequest)(nil),    // 10: stoop.instance.v1.ListInstanceAdminsRequest
-	(*ListInstanceAdminsResponse)(nil),   // 11: stoop.instance.v1.ListInstanceAdminsResponse
-	(*ListUsersRequest)(nil),             // 12: stoop.instance.v1.ListUsersRequest
-	(*ListUsersResponse)(nil),            // 13: stoop.instance.v1.ListUsersResponse
-	(*SetUserRoleRequest)(nil),           // 14: stoop.instance.v1.SetUserRoleRequest
-	(*SetUserRoleResponse)(nil),          // 15: stoop.instance.v1.SetUserRoleResponse
-	(*SetUserActiveRequest)(nil),         // 16: stoop.instance.v1.SetUserActiveRequest
-	(*SetUserActiveResponse)(nil),        // 17: stoop.instance.v1.SetUserActiveResponse
-	(*ResetUserPasswordRequest)(nil),     // 18: stoop.instance.v1.ResetUserPasswordRequest
-	(*ResetUserPasswordResponse)(nil),    // 19: stoop.instance.v1.ResetUserPasswordResponse
-	(*RenameUserRequest)(nil),            // 20: stoop.instance.v1.RenameUserRequest
-	(*RenameUserResponse)(nil),           // 21: stoop.instance.v1.RenameUserResponse
-	(*SetUsernameFrozenRequest)(nil),     // 22: stoop.instance.v1.SetUsernameFrozenRequest
-	(*SetUsernameFrozenResponse)(nil),    // 23: stoop.instance.v1.SetUsernameFrozenResponse
-	(*ClearUserProfileRequest)(nil),      // 24: stoop.instance.v1.ClearUserProfileRequest
-	(*ClearUserProfileResponse)(nil),     // 25: stoop.instance.v1.ClearUserProfileResponse
-	(*TransferOwnershipRequest)(nil),     // 26: stoop.instance.v1.TransferOwnershipRequest
-	(*TransferOwnershipResponse)(nil),    // 27: stoop.instance.v1.TransferOwnershipResponse
-	(*GetReachabilityRequest)(nil),       // 28: stoop.instance.v1.GetReachabilityRequest
-	(*GetReachabilityResponse)(nil),      // 29: stoop.instance.v1.GetReachabilityResponse
-	(*UpdateReachabilityRequest)(nil),    // 30: stoop.instance.v1.UpdateReachabilityRequest
-	(*UpdateReachabilityResponse)(nil),   // 31: stoop.instance.v1.UpdateReachabilityResponse
-	(*GetBuildInfoRequest)(nil),          // 32: stoop.instance.v1.GetBuildInfoRequest
-	(*GetBuildInfoResponse)(nil),         // 33: stoop.instance.v1.GetBuildInfoResponse
-	(*GetUpdateRequest)(nil),             // 34: stoop.instance.v1.GetUpdateRequest
-	(*GetUpdateResponse)(nil),            // 35: stoop.instance.v1.GetUpdateResponse
-	(*ListUserTokensRequest)(nil),        // 36: stoop.instance.v1.ListUserTokensRequest
-	(*ListUserTokensResponse)(nil),       // 37: stoop.instance.v1.ListUserTokensResponse
-	(*RevokeUserTokenRequest)(nil),       // 38: stoop.instance.v1.RevokeUserTokenRequest
-	(*RevokeUserTokenResponse)(nil),      // 39: stoop.instance.v1.RevokeUserTokenResponse
-	(*LoginProviderSummary)(nil),         // 40: stoop.instance.v1.LoginProviderSummary
-	(*InstanceAdmin)(nil),                // 41: stoop.instance.v1.InstanceAdmin
-	(*InstanceUser)(nil),                 // 42: stoop.instance.v1.InstanceUser
-	(v1.InstanceRole)(0),                 // 43: stoop.auth.v1.InstanceRole
-	(*Reachability)(nil),                 // 44: stoop.instance.v1.Reachability
-	(*TailscaleStatus)(nil),              // 45: stoop.instance.v1.TailscaleStatus
-	(*LiveKitStatus)(nil),                // 46: stoop.instance.v1.LiveKitStatus
-	(*CloudflareTunnelStatus)(nil),       // 47: stoop.instance.v1.CloudflareTunnelStatus
-	(*TurnRelay)(nil),                    // 48: stoop.instance.v1.TurnRelay
-	(*CloudflareTurn)(nil),               // 49: stoop.instance.v1.CloudflareTurn
-	(*TailscaleSettings)(nil),            // 50: stoop.instance.v1.TailscaleSettings
-	(*TrustedProxies)(nil),               // 51: stoop.instance.v1.TrustedProxies
-	(*CloudflareTunnelSettings)(nil),     // 52: stoop.instance.v1.CloudflareTunnelSettings
-	(*v1.PersonalToken)(nil),             // 53: stoop.auth.v1.PersonalToken
-	(*GetLoginProvidersRequest)(nil),     // 54: stoop.instance.v1.GetLoginProvidersRequest
-	(*UpdateLoginProvidersRequest)(nil),  // 55: stoop.instance.v1.UpdateLoginProvidersRequest
-	(*GetEmailSettingsRequest)(nil),      // 56: stoop.instance.v1.GetEmailSettingsRequest
-	(*UpdateEmailSettingsRequest)(nil),   // 57: stoop.instance.v1.UpdateEmailSettingsRequest
-	(*SendTestEmailRequest)(nil),         // 58: stoop.instance.v1.SendTestEmailRequest
-	(*GetHealthRequest)(nil),             // 59: stoop.instance.v1.GetHealthRequest
-	(*GetLiveStatsRequest)(nil),          // 60: stoop.instance.v1.GetLiveStatsRequest
-	(*GetDatabaseStatsRequest)(nil),      // 61: stoop.instance.v1.GetDatabaseStatsRequest
-	(*GetRequestStatsRequest)(nil),       // 62: stoop.instance.v1.GetRequestStatsRequest
-	(*ListJobsRequest)(nil),              // 63: stoop.instance.v1.ListJobsRequest
-	(*GetLoginProvidersResponse)(nil),    // 64: stoop.instance.v1.GetLoginProvidersResponse
-	(*UpdateLoginProvidersResponse)(nil), // 65: stoop.instance.v1.UpdateLoginProvidersResponse
-	(*GetEmailSettingsResponse)(nil),     // 66: stoop.instance.v1.GetEmailSettingsResponse
-	(*UpdateEmailSettingsResponse)(nil),  // 67: stoop.instance.v1.UpdateEmailSettingsResponse
-	(*SendTestEmailResponse)(nil),        // 68: stoop.instance.v1.SendTestEmailResponse
-	(*GetHealthResponse)(nil),            // 69: stoop.instance.v1.GetHealthResponse
-	(*GetLiveStatsResponse)(nil),         // 70: stoop.instance.v1.GetLiveStatsResponse
-	(*GetDatabaseStatsResponse)(nil),     // 71: stoop.instance.v1.GetDatabaseStatsResponse
-	(*GetRequestStatsResponse)(nil),      // 72: stoop.instance.v1.GetRequestStatsResponse
-	(*ListJobsResponse)(nil),             // 73: stoop.instance.v1.ListJobsResponse
+	(EmojiCreationPolicy)(0),             // 4: stoop.instance.v1.EmojiCreationPolicy
+	(*GetInstanceStatusRequest)(nil),     // 5: stoop.instance.v1.GetInstanceStatusRequest
+	(*GetInstanceStatusResponse)(nil),    // 6: stoop.instance.v1.GetInstanceStatusResponse
+	(*UpdateSettingsRequest)(nil),        // 7: stoop.instance.v1.UpdateSettingsRequest
+	(*PreviewRetentionRequest)(nil),      // 8: stoop.instance.v1.PreviewRetentionRequest
+	(*PreviewRetentionResponse)(nil),     // 9: stoop.instance.v1.PreviewRetentionResponse
+	(*UpdateSettingsResponse)(nil),       // 10: stoop.instance.v1.UpdateSettingsResponse
+	(*ListInstanceAdminsRequest)(nil),    // 11: stoop.instance.v1.ListInstanceAdminsRequest
+	(*ListInstanceAdminsResponse)(nil),   // 12: stoop.instance.v1.ListInstanceAdminsResponse
+	(*ListUsersRequest)(nil),             // 13: stoop.instance.v1.ListUsersRequest
+	(*ListUsersResponse)(nil),            // 14: stoop.instance.v1.ListUsersResponse
+	(*SetUserRoleRequest)(nil),           // 15: stoop.instance.v1.SetUserRoleRequest
+	(*SetUserRoleResponse)(nil),          // 16: stoop.instance.v1.SetUserRoleResponse
+	(*SetUserActiveRequest)(nil),         // 17: stoop.instance.v1.SetUserActiveRequest
+	(*SetUserActiveResponse)(nil),        // 18: stoop.instance.v1.SetUserActiveResponse
+	(*ResetUserPasswordRequest)(nil),     // 19: stoop.instance.v1.ResetUserPasswordRequest
+	(*ResetUserPasswordResponse)(nil),    // 20: stoop.instance.v1.ResetUserPasswordResponse
+	(*RenameUserRequest)(nil),            // 21: stoop.instance.v1.RenameUserRequest
+	(*RenameUserResponse)(nil),           // 22: stoop.instance.v1.RenameUserResponse
+	(*SetUsernameFrozenRequest)(nil),     // 23: stoop.instance.v1.SetUsernameFrozenRequest
+	(*SetUsernameFrozenResponse)(nil),    // 24: stoop.instance.v1.SetUsernameFrozenResponse
+	(*ClearUserProfileRequest)(nil),      // 25: stoop.instance.v1.ClearUserProfileRequest
+	(*ClearUserProfileResponse)(nil),     // 26: stoop.instance.v1.ClearUserProfileResponse
+	(*TransferOwnershipRequest)(nil),     // 27: stoop.instance.v1.TransferOwnershipRequest
+	(*TransferOwnershipResponse)(nil),    // 28: stoop.instance.v1.TransferOwnershipResponse
+	(*GetReachabilityRequest)(nil),       // 29: stoop.instance.v1.GetReachabilityRequest
+	(*GetReachabilityResponse)(nil),      // 30: stoop.instance.v1.GetReachabilityResponse
+	(*UpdateReachabilityRequest)(nil),    // 31: stoop.instance.v1.UpdateReachabilityRequest
+	(*UpdateReachabilityResponse)(nil),   // 32: stoop.instance.v1.UpdateReachabilityResponse
+	(*GetBuildInfoRequest)(nil),          // 33: stoop.instance.v1.GetBuildInfoRequest
+	(*GetBuildInfoResponse)(nil),         // 34: stoop.instance.v1.GetBuildInfoResponse
+	(*GetUpdateRequest)(nil),             // 35: stoop.instance.v1.GetUpdateRequest
+	(*GetUpdateResponse)(nil),            // 36: stoop.instance.v1.GetUpdateResponse
+	(*ListUserTokensRequest)(nil),        // 37: stoop.instance.v1.ListUserTokensRequest
+	(*ListUserTokensResponse)(nil),       // 38: stoop.instance.v1.ListUserTokensResponse
+	(*RevokeUserTokenRequest)(nil),       // 39: stoop.instance.v1.RevokeUserTokenRequest
+	(*RevokeUserTokenResponse)(nil),      // 40: stoop.instance.v1.RevokeUserTokenResponse
+	(*LoginProviderSummary)(nil),         // 41: stoop.instance.v1.LoginProviderSummary
+	(*InstanceAdmin)(nil),                // 42: stoop.instance.v1.InstanceAdmin
+	(*InstanceUser)(nil),                 // 43: stoop.instance.v1.InstanceUser
+	(v1.InstanceRole)(0),                 // 44: stoop.auth.v1.InstanceRole
+	(*Reachability)(nil),                 // 45: stoop.instance.v1.Reachability
+	(*TailscaleStatus)(nil),              // 46: stoop.instance.v1.TailscaleStatus
+	(*LiveKitStatus)(nil),                // 47: stoop.instance.v1.LiveKitStatus
+	(*CloudflareTunnelStatus)(nil),       // 48: stoop.instance.v1.CloudflareTunnelStatus
+	(*TurnRelay)(nil),                    // 49: stoop.instance.v1.TurnRelay
+	(*CloudflareTurn)(nil),               // 50: stoop.instance.v1.CloudflareTurn
+	(*TailscaleSettings)(nil),            // 51: stoop.instance.v1.TailscaleSettings
+	(*TrustedProxies)(nil),               // 52: stoop.instance.v1.TrustedProxies
+	(*CloudflareTunnelSettings)(nil),     // 53: stoop.instance.v1.CloudflareTunnelSettings
+	(*v1.PersonalToken)(nil),             // 54: stoop.auth.v1.PersonalToken
+	(*GetLoginProvidersRequest)(nil),     // 55: stoop.instance.v1.GetLoginProvidersRequest
+	(*UpdateLoginProvidersRequest)(nil),  // 56: stoop.instance.v1.UpdateLoginProvidersRequest
+	(*GetEmailSettingsRequest)(nil),      // 57: stoop.instance.v1.GetEmailSettingsRequest
+	(*UpdateEmailSettingsRequest)(nil),   // 58: stoop.instance.v1.UpdateEmailSettingsRequest
+	(*SendTestEmailRequest)(nil),         // 59: stoop.instance.v1.SendTestEmailRequest
+	(*GetHealthRequest)(nil),             // 60: stoop.instance.v1.GetHealthRequest
+	(*GetLiveStatsRequest)(nil),          // 61: stoop.instance.v1.GetLiveStatsRequest
+	(*GetDatabaseStatsRequest)(nil),      // 62: stoop.instance.v1.GetDatabaseStatsRequest
+	(*GetRequestStatsRequest)(nil),       // 63: stoop.instance.v1.GetRequestStatsRequest
+	(*ListJobsRequest)(nil),              // 64: stoop.instance.v1.ListJobsRequest
+	(*GetLoginProvidersResponse)(nil),    // 65: stoop.instance.v1.GetLoginProvidersResponse
+	(*UpdateLoginProvidersResponse)(nil), // 66: stoop.instance.v1.UpdateLoginProvidersResponse
+	(*GetEmailSettingsResponse)(nil),     // 67: stoop.instance.v1.GetEmailSettingsResponse
+	(*UpdateEmailSettingsResponse)(nil),  // 68: stoop.instance.v1.UpdateEmailSettingsResponse
+	(*SendTestEmailResponse)(nil),        // 69: stoop.instance.v1.SendTestEmailResponse
+	(*GetHealthResponse)(nil),            // 70: stoop.instance.v1.GetHealthResponse
+	(*GetLiveStatsResponse)(nil),         // 71: stoop.instance.v1.GetLiveStatsResponse
+	(*GetDatabaseStatsResponse)(nil),     // 72: stoop.instance.v1.GetDatabaseStatsResponse
+	(*GetRequestStatsResponse)(nil),      // 73: stoop.instance.v1.GetRequestStatsResponse
+	(*ListJobsResponse)(nil),             // 74: stoop.instance.v1.ListJobsResponse
 }
 var file_stoop_instance_v1_instance_proto_depIdxs = []int32{
 	0,  // 0: stoop.instance.v1.GetInstanceStatusResponse.registration_policy:type_name -> stoop.instance.v1.RegistrationPolicy
 	3,  // 1: stoop.instance.v1.GetInstanceStatusResponse.space_creation:type_name -> stoop.instance.v1.SpaceCreationPolicy
-	40, // 2: stoop.instance.v1.GetInstanceStatusResponse.login_providers:type_name -> stoop.instance.v1.LoginProviderSummary
+	41, // 2: stoop.instance.v1.GetInstanceStatusResponse.login_providers:type_name -> stoop.instance.v1.LoginProviderSummary
 	1,  // 3: stoop.instance.v1.GetInstanceStatusResponse.password_sign_in:type_name -> stoop.instance.v1.PasswordSignIn
 	2,  // 4: stoop.instance.v1.GetInstanceStatusResponse.personal_tokens:type_name -> stoop.instance.v1.PersonalTokens
-	0,  // 5: stoop.instance.v1.UpdateSettingsRequest.registration_policy:type_name -> stoop.instance.v1.RegistrationPolicy
-	3,  // 6: stoop.instance.v1.UpdateSettingsRequest.space_creation:type_name -> stoop.instance.v1.SpaceCreationPolicy
-	1,  // 7: stoop.instance.v1.UpdateSettingsRequest.password_sign_in:type_name -> stoop.instance.v1.PasswordSignIn
-	2,  // 8: stoop.instance.v1.UpdateSettingsRequest.personal_tokens:type_name -> stoop.instance.v1.PersonalTokens
-	5,  // 9: stoop.instance.v1.UpdateSettingsResponse.status:type_name -> stoop.instance.v1.GetInstanceStatusResponse
-	41, // 10: stoop.instance.v1.ListInstanceAdminsResponse.admins:type_name -> stoop.instance.v1.InstanceAdmin
-	42, // 11: stoop.instance.v1.ListUsersResponse.users:type_name -> stoop.instance.v1.InstanceUser
-	43, // 12: stoop.instance.v1.SetUserRoleRequest.role:type_name -> stoop.auth.v1.InstanceRole
-	42, // 13: stoop.instance.v1.SetUserRoleResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	42, // 14: stoop.instance.v1.SetUserActiveResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	42, // 15: stoop.instance.v1.ResetUserPasswordResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	42, // 16: stoop.instance.v1.RenameUserResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	42, // 17: stoop.instance.v1.SetUsernameFrozenResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	42, // 18: stoop.instance.v1.ClearUserProfileResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	42, // 19: stoop.instance.v1.TransferOwnershipResponse.user:type_name -> stoop.instance.v1.InstanceUser
-	44, // 20: stoop.instance.v1.GetReachabilityResponse.reachability:type_name -> stoop.instance.v1.Reachability
-	45, // 21: stoop.instance.v1.GetReachabilityResponse.tailscale:type_name -> stoop.instance.v1.TailscaleStatus
-	46, // 22: stoop.instance.v1.GetReachabilityResponse.livekit:type_name -> stoop.instance.v1.LiveKitStatus
-	47, // 23: stoop.instance.v1.GetReachabilityResponse.cloudflare_tunnel:type_name -> stoop.instance.v1.CloudflareTunnelStatus
-	48, // 24: stoop.instance.v1.UpdateReachabilityRequest.turn:type_name -> stoop.instance.v1.TurnRelay
-	49, // 25: stoop.instance.v1.UpdateReachabilityRequest.cloudflare:type_name -> stoop.instance.v1.CloudflareTurn
-	50, // 26: stoop.instance.v1.UpdateReachabilityRequest.tailscale:type_name -> stoop.instance.v1.TailscaleSettings
-	51, // 27: stoop.instance.v1.UpdateReachabilityRequest.trusted_proxies:type_name -> stoop.instance.v1.TrustedProxies
-	52, // 28: stoop.instance.v1.UpdateReachabilityRequest.cloudflare_tunnel:type_name -> stoop.instance.v1.CloudflareTunnelSettings
-	29, // 29: stoop.instance.v1.UpdateReachabilityResponse.reachability:type_name -> stoop.instance.v1.GetReachabilityResponse
-	53, // 30: stoop.instance.v1.ListUserTokensResponse.tokens:type_name -> stoop.auth.v1.PersonalToken
-	4,  // 31: stoop.instance.v1.InstanceService.GetInstanceStatus:input_type -> stoop.instance.v1.GetInstanceStatusRequest
-	10, // 32: stoop.instance.v1.InstanceService.ListInstanceAdmins:input_type -> stoop.instance.v1.ListInstanceAdminsRequest
-	6,  // 33: stoop.instance.v1.InstanceService.UpdateSettings:input_type -> stoop.instance.v1.UpdateSettingsRequest
-	7,  // 34: stoop.instance.v1.InstanceService.PreviewRetention:input_type -> stoop.instance.v1.PreviewRetentionRequest
-	12, // 35: stoop.instance.v1.InstanceService.ListUsers:input_type -> stoop.instance.v1.ListUsersRequest
-	14, // 36: stoop.instance.v1.InstanceService.SetUserRole:input_type -> stoop.instance.v1.SetUserRoleRequest
-	16, // 37: stoop.instance.v1.InstanceService.SetUserActive:input_type -> stoop.instance.v1.SetUserActiveRequest
-	18, // 38: stoop.instance.v1.InstanceService.ResetUserPassword:input_type -> stoop.instance.v1.ResetUserPasswordRequest
-	20, // 39: stoop.instance.v1.InstanceService.RenameUser:input_type -> stoop.instance.v1.RenameUserRequest
-	22, // 40: stoop.instance.v1.InstanceService.SetUsernameFrozen:input_type -> stoop.instance.v1.SetUsernameFrozenRequest
-	24, // 41: stoop.instance.v1.InstanceService.ClearUserProfile:input_type -> stoop.instance.v1.ClearUserProfileRequest
-	26, // 42: stoop.instance.v1.InstanceService.TransferOwnership:input_type -> stoop.instance.v1.TransferOwnershipRequest
-	28, // 43: stoop.instance.v1.InstanceService.GetReachability:input_type -> stoop.instance.v1.GetReachabilityRequest
-	30, // 44: stoop.instance.v1.InstanceService.UpdateReachability:input_type -> stoop.instance.v1.UpdateReachabilityRequest
-	54, // 45: stoop.instance.v1.InstanceService.GetLoginProviders:input_type -> stoop.instance.v1.GetLoginProvidersRequest
-	55, // 46: stoop.instance.v1.InstanceService.UpdateLoginProviders:input_type -> stoop.instance.v1.UpdateLoginProvidersRequest
-	56, // 47: stoop.instance.v1.InstanceService.GetEmailSettings:input_type -> stoop.instance.v1.GetEmailSettingsRequest
-	57, // 48: stoop.instance.v1.InstanceService.UpdateEmailSettings:input_type -> stoop.instance.v1.UpdateEmailSettingsRequest
-	58, // 49: stoop.instance.v1.InstanceService.SendTestEmail:input_type -> stoop.instance.v1.SendTestEmailRequest
-	32, // 50: stoop.instance.v1.InstanceService.GetBuildInfo:input_type -> stoop.instance.v1.GetBuildInfoRequest
-	34, // 51: stoop.instance.v1.InstanceService.GetUpdate:input_type -> stoop.instance.v1.GetUpdateRequest
-	36, // 52: stoop.instance.v1.InstanceService.ListUserTokens:input_type -> stoop.instance.v1.ListUserTokensRequest
-	38, // 53: stoop.instance.v1.InstanceService.RevokeUserToken:input_type -> stoop.instance.v1.RevokeUserTokenRequest
-	59, // 54: stoop.instance.v1.InstanceService.GetHealth:input_type -> stoop.instance.v1.GetHealthRequest
-	60, // 55: stoop.instance.v1.InstanceService.GetLiveStats:input_type -> stoop.instance.v1.GetLiveStatsRequest
-	61, // 56: stoop.instance.v1.InstanceService.GetDatabaseStats:input_type -> stoop.instance.v1.GetDatabaseStatsRequest
-	62, // 57: stoop.instance.v1.InstanceService.GetRequestStats:input_type -> stoop.instance.v1.GetRequestStatsRequest
-	63, // 58: stoop.instance.v1.InstanceService.ListJobs:input_type -> stoop.instance.v1.ListJobsRequest
-	5,  // 59: stoop.instance.v1.InstanceService.GetInstanceStatus:output_type -> stoop.instance.v1.GetInstanceStatusResponse
-	11, // 60: stoop.instance.v1.InstanceService.ListInstanceAdmins:output_type -> stoop.instance.v1.ListInstanceAdminsResponse
-	9,  // 61: stoop.instance.v1.InstanceService.UpdateSettings:output_type -> stoop.instance.v1.UpdateSettingsResponse
-	8,  // 62: stoop.instance.v1.InstanceService.PreviewRetention:output_type -> stoop.instance.v1.PreviewRetentionResponse
-	13, // 63: stoop.instance.v1.InstanceService.ListUsers:output_type -> stoop.instance.v1.ListUsersResponse
-	15, // 64: stoop.instance.v1.InstanceService.SetUserRole:output_type -> stoop.instance.v1.SetUserRoleResponse
-	17, // 65: stoop.instance.v1.InstanceService.SetUserActive:output_type -> stoop.instance.v1.SetUserActiveResponse
-	19, // 66: stoop.instance.v1.InstanceService.ResetUserPassword:output_type -> stoop.instance.v1.ResetUserPasswordResponse
-	21, // 67: stoop.instance.v1.InstanceService.RenameUser:output_type -> stoop.instance.v1.RenameUserResponse
-	23, // 68: stoop.instance.v1.InstanceService.SetUsernameFrozen:output_type -> stoop.instance.v1.SetUsernameFrozenResponse
-	25, // 69: stoop.instance.v1.InstanceService.ClearUserProfile:output_type -> stoop.instance.v1.ClearUserProfileResponse
-	27, // 70: stoop.instance.v1.InstanceService.TransferOwnership:output_type -> stoop.instance.v1.TransferOwnershipResponse
-	29, // 71: stoop.instance.v1.InstanceService.GetReachability:output_type -> stoop.instance.v1.GetReachabilityResponse
-	31, // 72: stoop.instance.v1.InstanceService.UpdateReachability:output_type -> stoop.instance.v1.UpdateReachabilityResponse
-	64, // 73: stoop.instance.v1.InstanceService.GetLoginProviders:output_type -> stoop.instance.v1.GetLoginProvidersResponse
-	65, // 74: stoop.instance.v1.InstanceService.UpdateLoginProviders:output_type -> stoop.instance.v1.UpdateLoginProvidersResponse
-	66, // 75: stoop.instance.v1.InstanceService.GetEmailSettings:output_type -> stoop.instance.v1.GetEmailSettingsResponse
-	67, // 76: stoop.instance.v1.InstanceService.UpdateEmailSettings:output_type -> stoop.instance.v1.UpdateEmailSettingsResponse
-	68, // 77: stoop.instance.v1.InstanceService.SendTestEmail:output_type -> stoop.instance.v1.SendTestEmailResponse
-	33, // 78: stoop.instance.v1.InstanceService.GetBuildInfo:output_type -> stoop.instance.v1.GetBuildInfoResponse
-	35, // 79: stoop.instance.v1.InstanceService.GetUpdate:output_type -> stoop.instance.v1.GetUpdateResponse
-	37, // 80: stoop.instance.v1.InstanceService.ListUserTokens:output_type -> stoop.instance.v1.ListUserTokensResponse
-	39, // 81: stoop.instance.v1.InstanceService.RevokeUserToken:output_type -> stoop.instance.v1.RevokeUserTokenResponse
-	69, // 82: stoop.instance.v1.InstanceService.GetHealth:output_type -> stoop.instance.v1.GetHealthResponse
-	70, // 83: stoop.instance.v1.InstanceService.GetLiveStats:output_type -> stoop.instance.v1.GetLiveStatsResponse
-	71, // 84: stoop.instance.v1.InstanceService.GetDatabaseStats:output_type -> stoop.instance.v1.GetDatabaseStatsResponse
-	72, // 85: stoop.instance.v1.InstanceService.GetRequestStats:output_type -> stoop.instance.v1.GetRequestStatsResponse
-	73, // 86: stoop.instance.v1.InstanceService.ListJobs:output_type -> stoop.instance.v1.ListJobsResponse
-	59, // [59:87] is the sub-list for method output_type
-	31, // [31:59] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	4,  // 5: stoop.instance.v1.GetInstanceStatusResponse.emoji_creation:type_name -> stoop.instance.v1.EmojiCreationPolicy
+	0,  // 6: stoop.instance.v1.UpdateSettingsRequest.registration_policy:type_name -> stoop.instance.v1.RegistrationPolicy
+	3,  // 7: stoop.instance.v1.UpdateSettingsRequest.space_creation:type_name -> stoop.instance.v1.SpaceCreationPolicy
+	1,  // 8: stoop.instance.v1.UpdateSettingsRequest.password_sign_in:type_name -> stoop.instance.v1.PasswordSignIn
+	2,  // 9: stoop.instance.v1.UpdateSettingsRequest.personal_tokens:type_name -> stoop.instance.v1.PersonalTokens
+	4,  // 10: stoop.instance.v1.UpdateSettingsRequest.emoji_creation:type_name -> stoop.instance.v1.EmojiCreationPolicy
+	6,  // 11: stoop.instance.v1.UpdateSettingsResponse.status:type_name -> stoop.instance.v1.GetInstanceStatusResponse
+	42, // 12: stoop.instance.v1.ListInstanceAdminsResponse.admins:type_name -> stoop.instance.v1.InstanceAdmin
+	43, // 13: stoop.instance.v1.ListUsersResponse.users:type_name -> stoop.instance.v1.InstanceUser
+	44, // 14: stoop.instance.v1.SetUserRoleRequest.role:type_name -> stoop.auth.v1.InstanceRole
+	43, // 15: stoop.instance.v1.SetUserRoleResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	43, // 16: stoop.instance.v1.SetUserActiveResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	43, // 17: stoop.instance.v1.ResetUserPasswordResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	43, // 18: stoop.instance.v1.RenameUserResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	43, // 19: stoop.instance.v1.SetUsernameFrozenResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	43, // 20: stoop.instance.v1.ClearUserProfileResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	43, // 21: stoop.instance.v1.TransferOwnershipResponse.user:type_name -> stoop.instance.v1.InstanceUser
+	45, // 22: stoop.instance.v1.GetReachabilityResponse.reachability:type_name -> stoop.instance.v1.Reachability
+	46, // 23: stoop.instance.v1.GetReachabilityResponse.tailscale:type_name -> stoop.instance.v1.TailscaleStatus
+	47, // 24: stoop.instance.v1.GetReachabilityResponse.livekit:type_name -> stoop.instance.v1.LiveKitStatus
+	48, // 25: stoop.instance.v1.GetReachabilityResponse.cloudflare_tunnel:type_name -> stoop.instance.v1.CloudflareTunnelStatus
+	49, // 26: stoop.instance.v1.UpdateReachabilityRequest.turn:type_name -> stoop.instance.v1.TurnRelay
+	50, // 27: stoop.instance.v1.UpdateReachabilityRequest.cloudflare:type_name -> stoop.instance.v1.CloudflareTurn
+	51, // 28: stoop.instance.v1.UpdateReachabilityRequest.tailscale:type_name -> stoop.instance.v1.TailscaleSettings
+	52, // 29: stoop.instance.v1.UpdateReachabilityRequest.trusted_proxies:type_name -> stoop.instance.v1.TrustedProxies
+	53, // 30: stoop.instance.v1.UpdateReachabilityRequest.cloudflare_tunnel:type_name -> stoop.instance.v1.CloudflareTunnelSettings
+	30, // 31: stoop.instance.v1.UpdateReachabilityResponse.reachability:type_name -> stoop.instance.v1.GetReachabilityResponse
+	54, // 32: stoop.instance.v1.ListUserTokensResponse.tokens:type_name -> stoop.auth.v1.PersonalToken
+	5,  // 33: stoop.instance.v1.InstanceService.GetInstanceStatus:input_type -> stoop.instance.v1.GetInstanceStatusRequest
+	11, // 34: stoop.instance.v1.InstanceService.ListInstanceAdmins:input_type -> stoop.instance.v1.ListInstanceAdminsRequest
+	7,  // 35: stoop.instance.v1.InstanceService.UpdateSettings:input_type -> stoop.instance.v1.UpdateSettingsRequest
+	8,  // 36: stoop.instance.v1.InstanceService.PreviewRetention:input_type -> stoop.instance.v1.PreviewRetentionRequest
+	13, // 37: stoop.instance.v1.InstanceService.ListUsers:input_type -> stoop.instance.v1.ListUsersRequest
+	15, // 38: stoop.instance.v1.InstanceService.SetUserRole:input_type -> stoop.instance.v1.SetUserRoleRequest
+	17, // 39: stoop.instance.v1.InstanceService.SetUserActive:input_type -> stoop.instance.v1.SetUserActiveRequest
+	19, // 40: stoop.instance.v1.InstanceService.ResetUserPassword:input_type -> stoop.instance.v1.ResetUserPasswordRequest
+	21, // 41: stoop.instance.v1.InstanceService.RenameUser:input_type -> stoop.instance.v1.RenameUserRequest
+	23, // 42: stoop.instance.v1.InstanceService.SetUsernameFrozen:input_type -> stoop.instance.v1.SetUsernameFrozenRequest
+	25, // 43: stoop.instance.v1.InstanceService.ClearUserProfile:input_type -> stoop.instance.v1.ClearUserProfileRequest
+	27, // 44: stoop.instance.v1.InstanceService.TransferOwnership:input_type -> stoop.instance.v1.TransferOwnershipRequest
+	29, // 45: stoop.instance.v1.InstanceService.GetReachability:input_type -> stoop.instance.v1.GetReachabilityRequest
+	31, // 46: stoop.instance.v1.InstanceService.UpdateReachability:input_type -> stoop.instance.v1.UpdateReachabilityRequest
+	55, // 47: stoop.instance.v1.InstanceService.GetLoginProviders:input_type -> stoop.instance.v1.GetLoginProvidersRequest
+	56, // 48: stoop.instance.v1.InstanceService.UpdateLoginProviders:input_type -> stoop.instance.v1.UpdateLoginProvidersRequest
+	57, // 49: stoop.instance.v1.InstanceService.GetEmailSettings:input_type -> stoop.instance.v1.GetEmailSettingsRequest
+	58, // 50: stoop.instance.v1.InstanceService.UpdateEmailSettings:input_type -> stoop.instance.v1.UpdateEmailSettingsRequest
+	59, // 51: stoop.instance.v1.InstanceService.SendTestEmail:input_type -> stoop.instance.v1.SendTestEmailRequest
+	33, // 52: stoop.instance.v1.InstanceService.GetBuildInfo:input_type -> stoop.instance.v1.GetBuildInfoRequest
+	35, // 53: stoop.instance.v1.InstanceService.GetUpdate:input_type -> stoop.instance.v1.GetUpdateRequest
+	37, // 54: stoop.instance.v1.InstanceService.ListUserTokens:input_type -> stoop.instance.v1.ListUserTokensRequest
+	39, // 55: stoop.instance.v1.InstanceService.RevokeUserToken:input_type -> stoop.instance.v1.RevokeUserTokenRequest
+	60, // 56: stoop.instance.v1.InstanceService.GetHealth:input_type -> stoop.instance.v1.GetHealthRequest
+	61, // 57: stoop.instance.v1.InstanceService.GetLiveStats:input_type -> stoop.instance.v1.GetLiveStatsRequest
+	62, // 58: stoop.instance.v1.InstanceService.GetDatabaseStats:input_type -> stoop.instance.v1.GetDatabaseStatsRequest
+	63, // 59: stoop.instance.v1.InstanceService.GetRequestStats:input_type -> stoop.instance.v1.GetRequestStatsRequest
+	64, // 60: stoop.instance.v1.InstanceService.ListJobs:input_type -> stoop.instance.v1.ListJobsRequest
+	6,  // 61: stoop.instance.v1.InstanceService.GetInstanceStatus:output_type -> stoop.instance.v1.GetInstanceStatusResponse
+	12, // 62: stoop.instance.v1.InstanceService.ListInstanceAdmins:output_type -> stoop.instance.v1.ListInstanceAdminsResponse
+	10, // 63: stoop.instance.v1.InstanceService.UpdateSettings:output_type -> stoop.instance.v1.UpdateSettingsResponse
+	9,  // 64: stoop.instance.v1.InstanceService.PreviewRetention:output_type -> stoop.instance.v1.PreviewRetentionResponse
+	14, // 65: stoop.instance.v1.InstanceService.ListUsers:output_type -> stoop.instance.v1.ListUsersResponse
+	16, // 66: stoop.instance.v1.InstanceService.SetUserRole:output_type -> stoop.instance.v1.SetUserRoleResponse
+	18, // 67: stoop.instance.v1.InstanceService.SetUserActive:output_type -> stoop.instance.v1.SetUserActiveResponse
+	20, // 68: stoop.instance.v1.InstanceService.ResetUserPassword:output_type -> stoop.instance.v1.ResetUserPasswordResponse
+	22, // 69: stoop.instance.v1.InstanceService.RenameUser:output_type -> stoop.instance.v1.RenameUserResponse
+	24, // 70: stoop.instance.v1.InstanceService.SetUsernameFrozen:output_type -> stoop.instance.v1.SetUsernameFrozenResponse
+	26, // 71: stoop.instance.v1.InstanceService.ClearUserProfile:output_type -> stoop.instance.v1.ClearUserProfileResponse
+	28, // 72: stoop.instance.v1.InstanceService.TransferOwnership:output_type -> stoop.instance.v1.TransferOwnershipResponse
+	30, // 73: stoop.instance.v1.InstanceService.GetReachability:output_type -> stoop.instance.v1.GetReachabilityResponse
+	32, // 74: stoop.instance.v1.InstanceService.UpdateReachability:output_type -> stoop.instance.v1.UpdateReachabilityResponse
+	65, // 75: stoop.instance.v1.InstanceService.GetLoginProviders:output_type -> stoop.instance.v1.GetLoginProvidersResponse
+	66, // 76: stoop.instance.v1.InstanceService.UpdateLoginProviders:output_type -> stoop.instance.v1.UpdateLoginProvidersResponse
+	67, // 77: stoop.instance.v1.InstanceService.GetEmailSettings:output_type -> stoop.instance.v1.GetEmailSettingsResponse
+	68, // 78: stoop.instance.v1.InstanceService.UpdateEmailSettings:output_type -> stoop.instance.v1.UpdateEmailSettingsResponse
+	69, // 79: stoop.instance.v1.InstanceService.SendTestEmail:output_type -> stoop.instance.v1.SendTestEmailResponse
+	34, // 80: stoop.instance.v1.InstanceService.GetBuildInfo:output_type -> stoop.instance.v1.GetBuildInfoResponse
+	36, // 81: stoop.instance.v1.InstanceService.GetUpdate:output_type -> stoop.instance.v1.GetUpdateResponse
+	38, // 82: stoop.instance.v1.InstanceService.ListUserTokens:output_type -> stoop.instance.v1.ListUserTokensResponse
+	40, // 83: stoop.instance.v1.InstanceService.RevokeUserToken:output_type -> stoop.instance.v1.RevokeUserTokenResponse
+	70, // 84: stoop.instance.v1.InstanceService.GetHealth:output_type -> stoop.instance.v1.GetHealthResponse
+	71, // 85: stoop.instance.v1.InstanceService.GetLiveStats:output_type -> stoop.instance.v1.GetLiveStatsResponse
+	72, // 86: stoop.instance.v1.InstanceService.GetDatabaseStats:output_type -> stoop.instance.v1.GetDatabaseStatsResponse
+	73, // 87: stoop.instance.v1.InstanceService.GetRequestStats:output_type -> stoop.instance.v1.GetRequestStatsResponse
+	74, // 88: stoop.instance.v1.InstanceService.ListJobs:output_type -> stoop.instance.v1.ListJobsResponse
+	61, // [61:89] is the sub-list for method output_type
+	33, // [33:61] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_stoop_instance_v1_instance_proto_init() }
@@ -2877,7 +2957,7 @@ func file_stoop_instance_v1_instance_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_instance_v1_instance_proto_rawDesc), len(file_stoop_instance_v1_instance_proto_rawDesc)),
-			NumEnums:      4,
+			NumEnums:      5,
 			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,

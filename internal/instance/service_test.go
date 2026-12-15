@@ -175,6 +175,19 @@ func TestStatusAndSettings(t *testing.T) {
 	if _, err := svc.UpdateSettings(admin, connect.NewRequest(&instancev1.UpdateSettingsRequest{SpaceCreation: &retired})); code(err) != connect.CodeInvalidArgument {
 		t.Errorf("the withdrawn everyone choice: %v", err)
 	}
+	// Adding emoji defaults to server admins; an admin can let space
+	// admins add them too.
+	if ok, _ := svc.SpaceAdminsMayAddEmoji(ctx); ok {
+		t.Error("adding emoji should default to server admins only")
+	}
+	emojiSpaceAdmins := instancev1.EmojiCreationPolicy_EMOJI_CREATION_POLICY_SPACE_ADMINS
+	res3, err := svc.UpdateSettings(admin, connect.NewRequest(&instancev1.UpdateSettingsRequest{EmojiCreation: &emojiSpaceAdmins}))
+	if err != nil || res3.Msg.Status.EmojiCreation != emojiSpaceAdmins {
+		t.Errorf("emoji creation update: %v %v", res3, err)
+	}
+	if ok, _ := svc.SpaceAdminsMayAddEmoji(ctx); !ok {
+		t.Error("space admins should be allowed after the update")
+	}
 	bad := instancev1.RegistrationPolicy_REGISTRATION_POLICY_UNSPECIFIED
 	if _, err := svc.UpdateSettings(admin, connect.NewRequest(&instancev1.UpdateSettingsRequest{RegistrationPolicy: &bad})); code(err) != connect.CodeInvalidArgument {
 		t.Errorf("unspecified policy: %v", err)

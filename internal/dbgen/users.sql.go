@@ -583,6 +583,32 @@ func (q *Queries) ListActiveAdmins(ctx context.Context) ([]ListActiveAdminsRow, 
 	return items, nil
 }
 
+const listActivePersonIDs = `-- name: ListActivePersonIDs :many
+SELECT id FROM users WHERE kind = 'person' AND deactivated_at IS NULL
+`
+
+// ListActivePersonIDs is everyone who may sign in: the people an event
+// about the whole server goes to, each on their own topic.
+func (q *Queries) ListActivePersonIDs(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listActivePersonIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUsers = `-- name: ListUsers :many
 SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending, created_by, last_active_at FROM users ORDER BY created_at
 `

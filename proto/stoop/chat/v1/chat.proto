@@ -5,6 +5,7 @@ package stoop.chat.v1;
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "stoop/chat/v1/channel.proto";
+import "stoop/chat/v1/emoji.proto";
 import "stoop/chat/v1/group.proto";
 import "stoop/chat/v1/invite.proto";
 import "stoop/chat/v1/member.proto";
@@ -86,6 +87,16 @@ service ChatService {
   // UpdateGroup replaces the handle, name and people.
   rpc UpdateGroup(UpdateGroupRequest) returns (UpdateGroupResponse) {}
   rpc DeleteGroup(DeleteGroupRequest) returns (DeleteGroupResponse) {}
+  // ListCustomEmoji is the server's custom emoji, by name, for any
+  // signed-in caller, and whether the caller may add one.
+  rpc ListCustomEmoji(ListCustomEmojiRequest) returns (ListCustomEmojiResponse) {}
+  // AddCustomEmoji uploads an image under a new name. Needs emoji.manage:
+  // a server admin, or under the emoji_creation setting an owner or admin
+  // of any space. Refusals name the field they are about (name, image).
+  rpc AddCustomEmoji(AddCustomEmojiRequest) returns (AddCustomEmojiResponse) {}
+  // RemoveCustomEmoji deletes one with its files. A server admin removes
+  // any; anyone else only one they added, while they may still add.
+  rpc RemoveCustomEmoji(RemoveCustomEmojiRequest) returns (RemoveCustomEmojiResponse) {}
   // BlockUser stops direct messages between the caller and another user
   // in both directions, hides their existing conversation from the
   // caller, and drops mention/reply alerts from them. Anyone may block
@@ -520,6 +531,32 @@ message DeleteGroupRequest {
 }
 
 message DeleteGroupResponse {}
+
+message ListCustomEmojiRequest {}
+
+message ListCustomEmojiResponse {
+  repeated CustomEmoji emoji = 1;
+  bool may_add = 2;
+}
+
+message AddCustomEmojiRequest {
+  // Lower-cased before it is checked.
+  string name = 1;
+  // PNG, JPEG, GIF or still WebP, at most 1 MB. Re-encoded: a PNG fitted
+  // within 128x128, or an animated GIF fitted the same way with a PNG of
+  // its first frame.
+  bytes image = 2;
+}
+
+message AddCustomEmojiResponse {
+  CustomEmoji emoji = 1;
+}
+
+message RemoveCustomEmojiRequest {
+  string id = 1;
+}
+
+message RemoveCustomEmojiResponse {}
 
 message BlockUserRequest {
   string user_id = 1;
