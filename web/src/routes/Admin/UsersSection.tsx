@@ -22,7 +22,8 @@ const rank = (u: InstanceUser) =>
 const isDeleted = (u: InstanceUser) => !!u.deletedAt;
 
 // Bots and deleted accounts have no last use to show.
-const noLastActive = (u: InstanceUser) => isBot(u.kind) || isDeleted(u);
+const noLastActive = (user: InstanceUser) =>
+  isBot(user.kind) || isDeleted(user);
 
 export function UsersSection({ meId }: { meId: string }) {
   const { data: users } = useInstanceUsers(true);
@@ -85,12 +86,12 @@ export function UsersSection({ meId }: { meId: string }) {
         // Negated, as Role is, so the first click puts the most recent at
         // the top and never-active at the bottom. By the stamp alone:
         // someone online now was stamped within the minute.
-        accessorFn: (u) =>
-          !noLastActive(u) && u.lastActiveAt
-            ? -timestampDate(u.lastActiveAt).getTime()
+        accessorFn: (user) =>
+          !noLastActive(user) && user.lastActiveAt
+            ? -timestampDate(user.lastActiveAt).getTime()
             : 0,
         meta: { width: "14%" },
-        cell: ({ row: { original: u } }) => <LastActiveCell user={u} />,
+        cell: ({ row: { original: user } }) => <LastActiveCell user={user} />,
       },
       {
         id: "joined",
@@ -196,11 +197,11 @@ function AccountCell({ user: u, self }: { user: InstanceUser; self: boolean }) {
 
 // "Online" as far as the admin's own socket knows (the people they share
 // a space with); otherwise the stamp.
-function LastActiveCell({ user: u }: { user: InstanceUser }) {
-  const online = useConnectionStore((s) => s.online.has(u.id));
-  if (noLastActive(u)) return "—";
+function LastActiveCell({ user }: { user: InstanceUser }) {
+  const online = useConnectionStore((state) => state.online.has(user.id));
+  if (noLastActive(user)) return "—";
   if (online) return "Online";
-  if (!u.lastActiveAt) return <span className="muted">Never</span>;
-  const phrase = lastActivePhrase(timestampDate(u.lastActiveAt));
+  if (!user.lastActiveAt) return <span className="muted">Never</span>;
+  const phrase = lastActivePhrase(timestampDate(user.lastActiveAt));
   return phrase.charAt(0).toUpperCase() + phrase.slice(1);
 }
