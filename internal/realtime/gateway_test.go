@@ -137,7 +137,9 @@ func tryDialPath(srv *httptest.Server, user, path string) (*client, *http.Respon
 				return
 			}
 			ev := &realtimev1.ServerEvent{}
-			if err := proto.Unmarshal(data, ev); err == nil {
+			// A Ping event says only that the socket is alive, as it
+			// does to a real client; ping_internal_test.go reads them.
+			if err := proto.Unmarshal(data, ev); err == nil && ev.GetPing() == nil {
 				c.events <- ev
 			}
 		}
@@ -462,6 +464,47 @@ func TestVoiceState(t *testing.T) {
 	_ = carol2.conn.Close(websocket.StatusNormalClosure, "")
 	_ = carol.conn.Close(websocket.StatusNormalClosure, "")
 	_ = alice.conn.Close(websocket.StatusNormalClosure, "")
+}
+
+// A socket given up for dead (a computer that slept) may close on the
+// server only after its replacement reported the call again. That late
+// close must not take the person out of voice: the new socket owns it.
+func TestALateCloseLeavesVoiceTheNewSocketReported(t *testing.T) {
+	_, _, srv := newTestGateway(t, fakeMembers{"alice": {"s1"}, "bob": {"s1"}}, fakeVoiceChannels{"v1": "s1"})
+	bobInVoice := func(e *realtimev1.ServerEvent) bool {
+		v := e.GetVoiceStateChanged()
+		return v != nil && v.Participant.UserId == "bob" && v.Joined
+	}
+
+	alice := dial(t, srv, "alice")
+	alice.next(time.Second)
+	old := dial(t, srv, "bob")
+	old.next(time.Second)
+	old.send(voiceEvent("v1", false))
+	if alice.waitFor(bobInVoice) == nil {
+		t.Fatal("alice never saw bob join voice")
+	}
+
+	replacement := dial(t, srv, "bob")
+	replacement.next(time.Second)
+	replacement.send(voiceEvent("v1", false))
+	if alice.waitFor(bobInVoice) == nil {
+		t.Fatal("alice never heard the replacement's report")
+	}
+	_ = old.conn.Close(websocket.StatusNormalClosure, "")
+	if !old.closed(time.Second) {
+		t.Fatal("the old socket never closed")
+	}
+	if ev := alice.waitFor(func(e *realtimev1.ServerEvent) bool {
+		v := e.GetVoiceStateChanged()
+		return v != nil && v.Participant.UserId == "bob" && !v.Joined
+	}); ev != nil {
+		t.Fatalf("the old socket's close took bob out of voice: %v", ev)
+	}
+	alice2 := dial(t, srv, "alice")
+	if ready := alice2.next(time.Second).GetReady(); ready == nil || len(ready.VoiceParticipants) != 1 || ready.VoiceParticipants[0].UserId != "bob" {
+		t.Fatalf("ready voice snapshot after the late close = %+v", ready)
+	}
 }
 
 // The do-not-disturb lookup as the auth module would answer it on connect.

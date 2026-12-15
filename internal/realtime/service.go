@@ -56,6 +56,10 @@ type Gateway struct {
 	connSeq        atomic.Uint64
 	pingInterval   time.Duration
 	lookupTimeout  time.Duration
+	// How often a Ping event goes to an ordinary socket and to a mobile
+	// app's.
+	eventPingInterval       time.Duration
+	mobileEventPingInterval time.Duration
 }
 
 // presenceGrace is how long someone stays online after their last
@@ -75,6 +79,9 @@ func NewGateway(bus events.Bus, verifier SessionVerifier, members MembershipList
 		voice:          newVoiceState(),
 		pingInterval:   pingInterval,
 		lookupTimeout:  lookupTimeout,
+
+		eventPingInterval:       eventPingInterval,
+		mobileEventPingInterval: mobileEventPingInterval,
 	}
 	gateway.presence.grace = presenceGrace
 	gateway.presence.settled = gateway.publishPresence

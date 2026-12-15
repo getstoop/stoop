@@ -36,6 +36,14 @@ const (
 	// these; frames over them are dropped before they are decoded.
 	clientFrameRate  = 5 // per second, sustained
 	clientFrameBurst = 20
+	// eventPingInterval is how often a socket is sent a Ping event, which
+	// the client counts as hearing from the server. Page code cannot see
+	// the control ping, so a browser whose socket died while the computer
+	// slept learns it from these going quiet. Nothing answers them.
+	eventPingInterval = 10 * time.Second
+	// mobileEventPingInterval is the same for a mobile app, less often to
+	// spare its radio and battery.
+	mobileEventPingInterval = 30 * time.Second
 )
 
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -124,6 +132,12 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	pings := time.NewTicker(g.pingInterval)
 	defer pings.Stop()
+	eventPingEvery := g.eventPingInterval
+	if mobile {
+		eventPingEvery = g.mobileEventPingInterval
+	}
+	eventPings := time.NewTicker(eventPingEvery)
+	defer eventPings.Stop()
 
 	for {
 		select {
@@ -161,6 +175,12 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return
 			}
+		case <-eventPings.C:
+			// No database and no reply: only something for the client to
+			// hear.
+			if err := g.send(ctx, conn, pingEvent); err != nil {
+				return
+			}
 		case ev, ok := <-sub.Events():
 			if !ok {
 				// Dropped by the bus for falling behind; the client
@@ -176,6 +196,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 }
+
+// pingEvent is the Ping event every socket is sent; it carries nothing.
+var pingEvent = &realtimev1.ServerEvent{Payload: &realtimev1.ServerEvent_Ping{Ping: &realtimev1.Ping{}}}
 
 // subscribe opens the bus subscription for a connection: the person's own
 // topic and each space they belong to.
