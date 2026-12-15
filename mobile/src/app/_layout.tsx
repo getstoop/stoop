@@ -7,6 +7,7 @@ import AlertPrefsProvider from "../alertPrefs/AlertPrefsProvider";
 import AlertsProvider from "../alerts/AlertsProvider";
 import BlocksProvider from "../blocks/BlocksProvider";
 import CallProvider from "../call/CallProvider";
+import CustomEmojiProvider from "../customEmoji/CustomEmojiProvider";
 import DndProvider from "../dnd/DndProvider";
 import LastSpaceProvider from "../lastSpace/LastSpaceProvider";
 import OpenInviteLink from "../links/OpenInviteLink";
@@ -34,7 +35,8 @@ if (__DEV__) void logPushKeysCheck();
 // alerts about (src/alertPrefs), each server's push subscription
 // (src/push), the space each server's Spaces tab
 // last showed (src/lastSpace), and who the account has blocked on each
-// server (src/blocks). Each server's name, icon and description
+// server (src/blocks), and each server's custom emoji
+// (src/customEmoji). Each server's name, icon and description
 // are asked for again as its socket connects
 // (src/servers/RefreshIdentities.tsx). The voice call is held here too (src/call),
 // so it outlives the room's screen. The keyboard's place is followed frame by
@@ -56,11 +58,13 @@ export default function RootLayout() {
                     <PushProvider>
                       <LastSpaceProvider>
                         <BlocksProvider>
-                          <AlertsProvider>
-                            <NotificationsProvider>
-                              <RootStack />
-                            </NotificationsProvider>
-                          </AlertsProvider>
+                          <CustomEmojiProvider>
+                            <AlertsProvider>
+                              <NotificationsProvider>
+                                <RootStack />
+                              </NotificationsProvider>
+                            </AlertsProvider>
+                          </CustomEmojiProvider>
                         </BlocksProvider>
                       </LastSpaceProvider>
                     </PushProvider>

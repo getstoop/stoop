@@ -984,13 +984,21 @@ import a screen; the screens themselves live in `src/screens`, so
   name and a link as its words or address (`core/markdown`
   `plainLines`). More reactions puts web's emoji picker in the sheet's
   place (`src/screens/Channel/EmojiPicker.tsx`, under the same scrim and
-  card): a search field over every emoji's name and keywords
-  (`core/emoji` `searchEmoji`, the list and the groups shared with web),
-  and with nothing typed, what this phone used recently (`src/api/emoji.ts`,
-  newest first, sixteen at most, kept in the keychain as the theme is),
-  the common row and every group, in a grid of 48pt cells with the
-  reader's own filled in (the recent list is read before the picker
-  opens, so its grid is drawn final); a tap toggles that reaction as a
+  card): a search field over every emoji's name and keywords and the
+  server's custom emoji, ranked as web ranks them (`core/customEmoji`
+  `pickerResults`: the name typed in full first, then the server's own,
+  then the standard ones), and with nothing typed, what this phone used
+  recently on this server (`src/api/emoji.ts`, newest first, sixteen at
+  most, kept in the keychain per server as the theme is, since a custom
+  emoji belongs to one; one the server has since removed drops out,
+  `shownRecent`), the server's own custom emoji under "This server", the
+  common row and every group, in a grid of 48pt cells with the reader's
+  own filled in (the recent list is read before the picker opens, so its
+  grid is drawn final). A custom emoji shows its still image, never
+  playing there, read as `:name:`; the grid is a list of rows drawn only
+  a couple of screens around the one shown, so only those images load,
+  and the server's 500 scroll as smoothly as ten. Adding and removing
+  custom emoji is web's. A tap toggles that reaction as a
   quick one does, remembers it and closes the sheet, and a second tap
   while it is closing does nothing, on the quick row too. The sheet
   rises with the keyboard while the field has it; on Android that
@@ -1047,9 +1055,15 @@ import a screen; the screens themselves live in `src/screens`, so
   then marked "(edited)". A refusal keeps the edited words with the
   server's reason under them. The same message edited elsewhere
   meanwhile leaves the field's words alone; saving then replaces it,
-  last write wins, as on web. The list draws no reaction chips yet
-  (that is the rich row's ticket), so a reaction shows only in the
-  sheet's highlight. Reply in thread opens the message's thread once
+  last write wins, as on web. Under a message its reactions are chips
+  (`src/screens/Channel/Reactions.tsx`), each the emoji and how many,
+  and a tap toggles the reader's own. A custom emoji's chip draws its
+  image at the size of the emoji in the chip beside it, playing when it
+  is animated and still under Reduce Motion, and is read as `:name:`.
+  Removing an emoji restamps no message, so a reaction whose emoji the
+  server's list no longer has is left out once the list has loaded;
+  while it loads, the chip's image place is held empty, and a list that
+  could not load leaves the name. Reply in thread opens the message's thread once
   the sheet has gone (below), an empty one on a message that has none
   yet. As on web it is only where the reader may start a thread
   (`core/permissions` `canStartThreads`: not in an announcement
@@ -1321,6 +1335,19 @@ cases are web's alone.
   undefined before the first load), `useBlockedIds(serverId)` (a set
   that stays the same object while who is blocked does) and
   `useBlockedLoadFailure(serverId)` (what the latest load failed with).
+- The server's custom emoji are held per server the same way
+  (`src/customEmoji`, `CustomEmojiProvider.tsx` over `store.ts`, as
+  web's one query, `docs/architecture/web.md` → Custom emoji): the list
+  `ListCustomEmoji` returns, loaded as the session mounts and kept,
+  asked for again on every Ready of its socket (which follows a
+  reconnect) and on `custom_emoji_changed`; the phone keeps nothing a
+  role changes, so a role change asks for nothing. A server from before
+  custom emoji answers `Unimplemented` and has none. A load that fails
+  keeps what was held; only the latest load asked counts. Screens read
+  it with `useCustomEmoji(serverId)`: the list, `index` (by ID, null
+  until the first load answers, so nothing is judged removed before
+  then) and `failed` (the list never loaded and the latest try failed).
+  `CustomEmojiImage.tsx` draws one with the session's bearer token.
 - What a blocked person wrote is hidden by the app, from that list
   (`docs/architecture/permissions.md` → Blocks; the rule is
   `core/blocks.ts`, shared with web): nothing the server is asked or

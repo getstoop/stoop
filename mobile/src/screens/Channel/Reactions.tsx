@@ -1,6 +1,14 @@
+import { reactionCustomEmoji, shownReactions } from "@stoop/core/customEmoji";
+import { mentionText } from "@stoop/core/mentions";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import CustomEmojiImage from "../../customEmoji/CustomEmojiImage";
+import { useCustomEmoji } from "../../customEmoji/CustomEmojiProvider";
+import { useCurrentServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
+
+// A custom emoji's image in a chip, as tall as the emoji in the next one.
+const CUSTOM_SIZE = 16;
 
 // The chips under a message's words, one per emoji it has, as the mockup
 // and web's ReactionBar draw them: the emoji and how many, filled and
@@ -9,28 +17,40 @@ import { type Theme, tokens, useTheme } from "../../theme";
 // with that emoji (onReact, the same path as the menu's); a long press
 // is the row's (onLongPress), since a touch on a chip never reaches the
 // row. No chips, no row. Who reacted isn't said: the app has no member
-// list to name them from yet. A custom emoji's reaction (its emoji a
-// token, <%ID:name>) is left out until the app draws custom emoji.
+// list to name them from yet. A custom emoji's chip (its emoji a token,
+// <%ID:name>) draws the server's image (CustomEmojiImage) and is read
+// as :name:. While the server's list loads its place is held empty; a
+// list that could not load leaves the name; once loaded, a reaction
+// whose emoji the server no longer has is left out (core/customEmoji
+// shownReactions), as removing one restamps no message.
 export default function Reactions({
   message,
   myUserId,
+  origin,
+  token,
   onReact,
   onLongPress,
 }: {
   message: Message;
   myUserId: string;
+  origin: string;
+  token: string;
   onReact: (message: Message, emoji: string) => void;
   onLongPress?: () => void;
 }) {
   const styles = makeStyles(useTheme());
-  const shown = message.reactions.filter((group) => !group.emoji.startsWith("<%"));
+  const customEmoji = useCustomEmoji(useCurrentServer().id);
+  const shown = shownReactions(message.reactions, customEmoji.index);
   if (shown.length === 0) return null;
   return (
     <View style={styles.row}>
       {shown.map((group) => {
         const mine = group.userIds.includes(myUserId);
         const count = group.userIds.length;
-        const label = `${group.emoji} ${count} ${count === 1 ? "reaction" : "reactions"}`;
+        const custom = reactionCustomEmoji(group.emoji);
+        const image = custom && customEmoji.index?.get(custom.id);
+        const name = custom ? mentionText(custom) : group.emoji;
+        const label = `${name} ${count} ${count === 1 ? "reaction" : "reactions"}`;
         return (
           <Pressable
             key={group.emoji}
@@ -41,7 +61,15 @@ export default function Reactions({
             onLongPress={onLongPress}
             style={({ pressed }) => [styles.chip, mine && styles.mine, pressed && styles.down]}
           >
-            <Text style={styles.emoji}>{group.emoji}</Text>
+            {!custom ? (
+              <Text style={styles.emoji}>{group.emoji}</Text>
+            ) : image ? (
+              <CustomEmojiImage emoji={image} origin={origin} token={token} size={CUSTOM_SIZE} />
+            ) : customEmoji.failed ? (
+              <Text style={styles.name}>{name}</Text>
+            ) : (
+              <View style={styles.held} />
+            )}
             <Text style={styles.count}>{count}</Text>
           </Pressable>
         );
@@ -81,6 +109,14 @@ function makeStyles(theme: Theme) {
     },
     emoji: {
       fontSize: tokens.textUi,
+    },
+    name: {
+      color: theme.text,
+      fontSize: tokens.textUi,
+    },
+    held: {
+      width: CUSTOM_SIZE,
+      height: CUSTOM_SIZE,
     },
     count: {
       color: theme.text,

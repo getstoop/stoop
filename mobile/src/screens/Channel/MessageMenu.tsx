@@ -23,6 +23,7 @@ import {
 } from "../../components/Icons";
 import SheetFrame from "../../components/SheetFrame";
 import { useSheet } from "../../hooks/useSheet";
+import { useCurrentServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import EmojiPicker, { type EmojiPickerHandle } from "./EmojiPicker";
 import MessageRow from "./MessageRow";
@@ -37,7 +38,7 @@ import type { ReportSheetHandle } from "./ReportSheet";
 // reaction the reader already has is filled. A quick reaction toggles
 // itself on the message and closes the sheet; More reactions puts the
 // emoji picker (EmojiPicker) in the sheet's place, under the same scrim
-// and card, once the phone's recent emoji are read so it is drawn
+// and card, once the phone's recent emoji on this server are read so it is drawn
 // final, and a pick there does the same; Copy text puts the message's
 // words on the clipboard, as the row draws them, and closes it; Copy
 // link does the same with the message's link, as the screen built it,
@@ -145,11 +146,12 @@ export default function MessageMenu({
   const [askedToReport, setReporting] = useState(false);
   const reporting = askedToReport && !!report;
   const reportSheet = useRef<ReportSheetHandle>(null);
+  const serverId = useCurrentServer().id;
   const close = () =>
     reporting ? reportSheet.current?.dismiss() : picking ? picker.current?.dismiss() : dismiss();
   const openPicker = () => {
     if (closing()) return;
-    recentEmoji().then((recent) => {
+    recentEmoji(serverId).then((recent) => {
       if (!closing()) setPicking(recent);
     });
   };
@@ -331,7 +333,16 @@ export default function MessageMenu({
             onClose={onClose}
           />
         ) : picking ? (
-          <EmojiPicker ref={picker} shown={shown} recent={picking} reacted={reacted} onPick={onReact} onClose={onClose} />
+          <EmojiPicker
+            ref={picker}
+            shown={shown}
+            recent={picking}
+            origin={origin}
+            token={token}
+            reacted={reacted}
+            onPick={onReact}
+            onClose={onClose}
+          />
         ) : (
           <SheetFrame
             sheet={sheet}
