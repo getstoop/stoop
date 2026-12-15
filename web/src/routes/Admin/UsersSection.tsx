@@ -6,8 +6,10 @@ import { BotMark } from "../../components/BotMark";
 import { DataTable, type TableColumn } from "../../components/DataTable";
 import { DotsMenu } from "../../components/DotsMenu";
 import { isBot } from "../../core/identity";
+import { lastActivePhrase } from "../../core/lastActive";
 import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
 import type { InstanceUser } from "../../gen/stoop/instance/v1/user_pb";
+import { useConnectionStore } from "../../stores/connection";
 import { notice } from "../../stores/dialogs";
 import { TempPasswordModal } from "./TempPasswordModal";
 import { UserTokens } from "./UserTokens";
@@ -18,6 +20,10 @@ const rank = (u: InstanceUser) =>
   u.owner ? 2 : u.role === InstanceRole.ADMIN ? 1 : 0;
 
 const isDeleted = (u: InstanceUser) => !!u.deletedAt;
+
+// Bots and deleted accounts have no last use to show.
+const noLastActive = (user: InstanceUser) =>
+  isBot(user.kind) || isDeleted(user);
 
 export function UsersSection({ meId }: { meId: string }) {
   const { data: users } = useInstanceUsers(true);
@@ -41,14 +47,14 @@ export function UsersSection({ meId }: { meId: string }) {
         id: "email",
         header: "Email",
         accessorFn: (u) => u.email,
-        meta: { width: "22%" },
+        meta: { width: "20%" },
         cell: ({ row: { original: u } }) => u.email,
       },
       {
         id: "role",
         header: "Role",
         accessorFn: (u) => -rank(u),
-        meta: { width: "16%" },
+        meta: { width: "12%" },
         cell: ({ row: { original: u } }) =>
           u.owner ? (
             <span className="badge" title="Owns this server">
@@ -64,7 +70,7 @@ export function UsersSection({ meId }: { meId: string }) {
         id: "tokens",
         header: "Tokens",
         accessorFn: (u) => u.personalTokenCount,
-        meta: { width: "14%" },
+        meta: { width: "12%" },
         cell: ({ row: { original: u } }) =>
           isBot(u.kind) ? (
             <span title="Under Integrations">—</span>
@@ -75,11 +81,24 @@ export function UsersSection({ meId }: { meId: string }) {
           ),
       },
       {
+        id: "lastActive",
+        header: "Last active",
+        // Negated, as Role is, so the first click puts the most recent at
+        // the top and never-active at the bottom. By the stamp alone:
+        // someone online now was stamped within the minute.
+        accessorFn: (user) =>
+          !noLastActive(user) && user.lastActiveAt
+            ? -timestampDate(user.lastActiveAt).getTime()
+            : 0,
+        meta: { width: "14%" },
+        cell: ({ row: { original: user } }) => <LastActiveCell user={user} />,
+      },
+      {
         id: "joined",
         header: "Joined",
         accessorFn: (u) =>
           u.createdAt ? timestampDate(u.createdAt).getTime() : 0,
-        meta: { width: "16%" },
+        meta: { width: "14%" },
         cell: ({ row: { original: u } }) =>
           u.createdAt && timestampDate(u.createdAt).toLocaleDateString(),
       },
@@ -174,4 +193,15 @@ function AccountCell({ user: u, self }: { user: InstanceUser; self: boolean }) {
       </span>
     </>
   );
+}
+
+// "Online" as far as the admin's own socket knows (the people they share
+// a space with); otherwise the stamp.
+function LastActiveCell({ user }: { user: InstanceUser }) {
+  const online = useConnectionStore((state) => state.online.has(user.id));
+  if (noLastActive(user)) return "—";
+  if (online) return "Online";
+  if (!user.lastActiveAt) return <span className="muted">Never</span>;
+  const phrase = lastActivePhrase(timestampDate(user.lastActiveAt));
+  return phrase.charAt(0).toUpperCase() + phrase.slice(1);
 }
