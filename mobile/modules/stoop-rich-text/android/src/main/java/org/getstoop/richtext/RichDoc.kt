@@ -35,12 +35,23 @@ class RichRun : Record {
   // the run's colour and at its size: what ends a mention's pill.
   @Field val glyph: String? = null
 
+  // A custom emoji in place of the run's words, which are its name.
+  @Field val emoji: RichEmoji? = null
+
   // Under a spoiler: its id (while covered, the outermost covered one's,
   // so a tap anywhere on the cover reveals it), whether it is covered,
   // and its fill.
   @Field val spoiler: Int? = null
   @Field val covered: Boolean? = null
   @Field val spoilerFill: Color? = null
+}
+
+class RichEmoji : Record {
+  @Field val side: Double = 0.0
+
+  // Its image's key (EmojiImages); none under a spoiler's cover or while
+  // the emoji list is loading.
+  @Field val image: String? = null
 }
 
 class RichDoc : Record {

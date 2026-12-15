@@ -1347,7 +1347,10 @@ cases are web's alone.
   it with `useCustomEmoji(serverId)`: the list, `index` (by ID, null
   until the first load answers, so nothing is judged removed before
   then) and `failed` (the list never loaded and the latest try failed).
-  `CustomEmojiImage.tsx` draws one with the session's bearer token.
+  `CustomEmojiImage.tsx` draws one with the session's bearer token. In a
+  message's words the native view draws it instead, from images
+  `src/api/emojiImages.ts` loads for the whole app
+  (`docs/architecture/messaging.md` → The phone's rows).
 - What a blocked person wrote is hidden by the app, from that list
   (`docs/architecture/permissions.md` → Blocks; the rule is
   `core/blocks.ts`, shared with web): nothing the server is asked or
@@ -3633,7 +3636,9 @@ native rebuild.
 
 The composer field's rules (marks, links, pills, blocks, typing
 shortcuts: `modules/stoop-rich-text/ios/Editor` and the Kotlin files of
-the same names) have unit tests of their own, a few cases per feature:
+the same names) have unit tests of their own, a few cases per feature,
+and so does where a custom emoji goes in its line (`EmojiBox`; on Android
+how a line lays it out too):
 
 ```sh
 cd mobile/modules/stoop-rich-text && swift test     # iOS, on a Mac, no simulator
@@ -3691,7 +3696,8 @@ The app's pure logic that needs no React Native (`MessageBody/native.ts`,
 `Attachments/layout.ts`, `Attachments/words.ts` (a file's and a clip's
 words), `Attachments/bars.ts` (the bars a phone draws of a clip's 64),
 `Attachments/clipSpeed.ts` (the speed voice clips play at),
-`Viewer/items.ts`, `api/fileNames.ts`,
+`Viewer/items.ts`, `api/fileNames.ts`, `api/emojiImages.ts` (one load
+however many ask, a failed one tried again, nothing kept past sign-out),
 `api/files.ts` (the upload's form, a clip's fields among it; which
 path a file takes by its size and the server's part size; a part's
 read and its request against a file and a server faked in memory, the

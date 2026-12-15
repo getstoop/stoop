@@ -53,6 +53,22 @@ export function spoken(
   return lines.map((line) => walk(line.nodes, line.path)).join("\n");
 }
 
+// The IDs of the custom emoji in a paragraph, each once, those under a
+// cover too.
+export function emojiIn(lines: Line[]): string[] {
+  const found = new Set<string>();
+  const walk = (nodes: Inline[]) => {
+    for (const node of nodes) {
+      if (node.type === "mention") {
+        if (node.mention.kind === "emoji") found.add(node.mention.id);
+      } else if (node.type === "link") walk(node.label ?? []);
+      else if ("children" in node) walk(node.children);
+    }
+  };
+  for (const line of lines) walk(line.nodes);
+  return [...found];
+}
+
 // Whether any spoiler among these nodes, at parent, is still covered.
 export function coveredIn(nodes: Inline[], parent: string, isCovered: (path: string) => boolean): boolean {
   return nodes.some((node, index) => {

@@ -1,9 +1,11 @@
 package org.getstoop.richtext
 
 import android.content.res.Resources
+import android.graphics.drawable.Drawable
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.sharedobjects.SharedRef
 import kotlin.math.roundToInt
 
 class StoopRichTextModule : Module() {
@@ -17,6 +19,14 @@ class StoopRichTextModule : Module() {
       val density = (appContext.reactContext?.resources ?: Resources.getSystem()).displayMetrics.density
       RichLayout(doc, (width * density).roundToInt(), density).heightDp
     }
+
+    // The custom emoji the views draw (EmojiImages).
+    AsyncFunction("keepEmojiImage") { key: String, image: SharedRef<Drawable> ->
+      EmojiImages.keep(key, image.ref)
+    }.runOnQueue(Queues.MAIN)
+    AsyncFunction<Unit>("forgetEmojiImages") {
+      EmojiImages.forget()
+    }.runOnQueue(Queues.MAIN)
 
     // The first view is the module's default: the timeline's paragraph.
     View(RichTextView::class) {

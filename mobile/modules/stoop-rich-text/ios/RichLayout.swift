@@ -26,12 +26,21 @@ struct RichRun: Record {
   // A drawn mark in place of the run's words ("person" or "group"), in
   // the run's colour and at its size: what ends a mention's pill.
   @Field var glyph: String?
+  // A custom emoji in place of the run's words, which are its name.
+  @Field var emoji: RichEmoji?
   // Under a spoiler: its id (while covered, the outermost covered one's,
   // so a tap anywhere on the cover reveals it), whether it is covered,
   // and its fill.
   @Field var spoiler: Int?
   @Field var covered: Bool = false
   @Field var spoilerFill: UIColor?
+}
+
+struct RichEmoji: Record {
+  @Field var side: Double = 0
+  // Its image's key (EmojiImages); none under a spoiler's cover or while
+  // the emoji list is loading.
+  @Field var image: String?
 }
 
 struct RichDoc: Record {
@@ -196,7 +205,11 @@ class RichLayoutManager: NSLayoutManager {
       let charIndex = self.characterIndexForGlyph(at: part.location)
       let font = storage.attribute(.font, at: charIndex, effectiveRange: nil) as? UIFont ?? UIFont.systemFont(ofSize: 15)
       // location(forGlyphAt:) already carries the baseline offset.
-      let baseline = fragment.minY + self.location(forGlyphAt: part.location).y
+      var baseline = fragment.minY + self.location(forGlyphAt: part.location).y
+      // An emoji's location is its bottom edge instead.
+      if let emoji = storage.attribute(.attachment, at: charIndex, effectiveRange: nil) as? EmojiAttachment {
+        baseline += emoji.bottom
+      }
       // The box starts pad before its first glyph when it starts on this
       // line; its last character's kerning is already inside the bounds.
       if part.location == glyphs.location { bounds.origin.x -= pad; bounds.size.width += pad }
@@ -245,6 +258,28 @@ final class RichTextContainer: NSTextContainer {
   }
 }
 
+// Puts every line's baseline where a line of the body font has it. A line
+// with nothing but custom emoji would otherwise take it from them.
+final class BodyBaseline: NSObject, NSLayoutManagerDelegate {
+  private let fromTop: CGFloat
+
+  init(_ doc: RichDoc) {
+    fromTop = CGFloat(doc.lineHeight) + UIFont.systemFont(ofSize: CGFloat(doc.bodySize)).descender
+  }
+
+  func layoutManager(
+    _ layoutManager: NSLayoutManager,
+    shouldSetLineFragmentRect lineFragmentRect: UnsafeMutablePointer<CGRect>,
+    lineFragmentUsedRect: UnsafeMutablePointer<CGRect>,
+    baselineOffset: UnsafeMutablePointer<CGFloat>,
+    in textContainer: NSTextContainer,
+    forGlyphRange glyphRange: NSRange
+  ) -> Bool {
+    baselineOffset.pointee = fromTop
+    return true
+  }
+}
+
 // The paragraph laid out at a width: the same code measures (the module's
 // measure function, on the JS thread) and draws (RichTextView).
 final class RichLayout {
@@ -252,6 +287,8 @@ final class RichLayout {
   let manager: RichLayoutManager
   let container: RichTextContainer
   let width: CGFloat
+  // Held here, as the manager holds its delegate weakly.
+  private let baseline: BodyBaseline?
   // How far outside a glyph a tap still counts: past the widest box's pad.
   private let slop: CGFloat
 
@@ -262,6 +299,8 @@ final class RichLayout {
     manager = RichLayoutManager()
     manager.radius = CGFloat(doc.radius)
     manager.usesFontLeading = false
+    baseline = doc.runs.contains { $0.emoji != nil } ? BodyBaseline(doc) : nil
+    manager.delegate = baseline
     container = RichTextContainer(size: CGSize(width: max(1, width), height: .greatestFiniteMagnitude))
     container.lineFragmentPadding = 0
     manager.addTextContainer(container)
@@ -293,6 +332,17 @@ final class RichLayout {
   // Rects, in view space, for a character range: one per line.
   func rects(forCharacterRange range: NSRange) -> [CGRect] {
     manager.boxRects(forCharacterRange: range, pad: 0, in: container)
+  }
+
+  // A range's words as a screen reader says them: an emoji by its name.
+  func words(_ range: NSRange) -> String {
+    let words = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: range))
+    let whole = NSRange(location: 0, length: words.length)
+    words.enumerateAttribute(.attachment, in: whole, options: .reverse) { value, at, _ in
+      guard let emoji = value as? EmojiAttachment else { return }
+      words.replaceCharacters(in: at, with: emoji.name)
+    }
+    return words.string
   }
 
   static func font(_ run: RichRun) -> UIFont {
@@ -352,6 +402,14 @@ final class RichLayout {
         out.append(NSAttributedString(string: "\u{2060}", attributes: attrs))
         let color = (attrs[.foregroundColor] as? UIColor) ?? .label
         let mark = NSMutableAttributedString(attachment: MentionGlyph.attachment(kind, size: CGFloat(run.size), color: color))
+        mark.addAttributes(attrs, range: NSRange(location: 0, length: mark.length))
+        out.append(mark)
+        continue
+      }
+      if let emoji = run.emoji {
+        let mark = NSMutableAttributedString(attachment: EmojiAttachment(
+          name: run.text, side: CGFloat(emoji.side), key: emoji.image, font: font(run), raised: baselineOffset))
+        attrs[.baselineOffset] = nil
         mark.addAttributes(attrs, range: NSRange(location: 0, length: mark.length))
         out.append(mark)
         continue

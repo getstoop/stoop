@@ -6,6 +6,7 @@ import { ChannelLinksContext } from "./channelLinks";
 import { COVER, type ParagraphProps } from "./context";
 import { paragraphWidth } from "./insets";
 import { buildDoc } from "./native";
+import { useParagraphEmoji } from "./useParagraphEmoji";
 
 // A paragraph drawn by our native view (modules/stoop-rich-text: TextKit
 // on iOS, a StaticLayout on Android), which gives pills, code and
@@ -26,6 +27,7 @@ export default function NativeParagraph({
 }: ParagraphProps & { native: NonNullable<typeof richText> }) {
   const theme = useTheme();
   const links = useContext(ChannelLinksContext);
+  const emoji = useParagraphEmoji(lines);
   const window = useWindowDimensions();
   const { compact, shown, reveal } = body;
   const [laidOut, setLaidOut] = useState<number | null>(null);
@@ -43,6 +45,7 @@ export default function NativeParagraph({
         mentionsEntireChannel: body.mentionsEntireChannel,
         mentionsHere: body.mentionsHere,
         links,
+        emoji,
         compact,
         edited,
         fontScale: window.fontScale,
@@ -59,6 +62,7 @@ export default function NativeParagraph({
       body.mentionsEntireChannel,
       body.mentionsHere,
       links,
+      emoji,
       compact,
       edited,
       shown,

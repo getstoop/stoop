@@ -11,6 +11,14 @@ public class StoopRichTextModule: Module {
       Double(RichLayout(doc: doc, width: CGFloat(width)).height)
     }
 
+    // The custom emoji the views draw (EmojiImages).
+    AsyncFunction("keepEmojiImage") { (key: String, image: SharedRef<UIImage>) in
+      EmojiImages.shared.keep(image.ref, for: key)
+    }.runOnQueue(.main)
+    AsyncFunction("forgetEmojiImages") {
+      EmojiImages.shared.forget()
+    }.runOnQueue(.main)
+
     // The first view is the module's default: the timeline's paragraph.
     View(RichTextView.self) {
       Events("onPressLink", "onReveal")

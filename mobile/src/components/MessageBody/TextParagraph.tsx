@@ -63,7 +63,7 @@ export default function TextParagraph({
   };
 
   const mention = (ref: MentionRef, at: string, context: Context): ReactNode => {
-    // A custom emoji reads as its :name: for now.
+    // A custom emoji is an image only in our native view.
     if (ref.kind === "emoji") return <Fragment key={at}>{mentionText(ref)}</Fragment>;
     if (ref.kind === "channel") {
       const channel = links?.channels.get(ref.id);

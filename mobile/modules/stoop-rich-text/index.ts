@@ -1,6 +1,7 @@
 import { requireNativeView, requireOptionalNativeModule } from "expo";
 import type { EditorLine } from "@stoop/core/editor/lines";
 import type { MentionRef } from "@stoop/core/mentions";
+import type { ImageRef } from "expo-image";
 import type { Ref } from "react";
 import type { NativeSyntheticEvent, ViewProps } from "react-native";
 
@@ -25,6 +26,11 @@ export type RichRun = {
   // its size: the person or group after a mention's handle, as web's
   // pill has (messages.css). Its text is a placeholder the views replace.
   glyph?: "person" | "group";
+  // A custom emoji in place of the run's words, its name: a square this
+  // many points wide, centred on the run's line, its size known before
+  // the image is. `image` is the key of the image drawn in it
+  // (keepEmojiImage); without one, or until it is kept, it is empty.
+  emoji?: { side: number; image?: string };
   spoiler?: number;
   covered?: boolean;
   spoilerFill?: string;
@@ -49,7 +55,11 @@ export type RichTextProps = ViewProps & {
   onReveal?: (event: NativeSyntheticEvent<{ id: number }>) => void;
 };
 
-type Native = { measure(doc: RichDoc, width: number): number };
+type Native = {
+  measure(doc: RichDoc, width: number): number;
+  keepEmojiImage(key: string, image: ImageRef): Promise<void>;
+  forgetEmojiImages(): Promise<void>;
+};
 
 // The module is built for iOS and Android (expo-module.config.json);
 // anywhere else without it, this is null and messages are drawn with
@@ -61,6 +71,16 @@ export const richText = native
       // The paragraph's height at a width, synchronously.
       measure: (doc: RichDoc, width: number) => native.measure(doc, width),
       View: requireNativeView<RichTextProps>("StoopRichText"),
+    }
+  : null;
+
+// The decoded custom emoji the native views draw from, by key, for as
+// long as the app runs: every view showing a key draws it once it is
+// kept (EmojiImages.swift, EmojiImages.kt). api/emojiImages loads them.
+export const emojiImages = native
+  ? {
+      keep: (key: string, image: ImageRef) => native.keepEmojiImage(key, image),
+      forget: () => native.forgetEmojiImages(),
     }
   : null;
 

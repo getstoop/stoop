@@ -52,6 +52,10 @@ type Context = {
   spoiler?: { id: number; covered: boolean };
 };
 
+// How a custom emoji is drawn, by its ID: its image's key, nothing yet
+// (its place held empty), or null for its :name: as words.
+export type EmojiLookup = (id: string) => { image?: string } | null;
+
 export type BuildInput = {
   lines: Line[];
   emojiOnly: boolean;
@@ -64,6 +68,7 @@ export type BuildInput = {
   mentionsEntireChannel: boolean;
   mentionsHere: boolean;
   links: ChannelLinks | null;
+  emoji: EmojiLookup;
   compact: boolean;
   edited: boolean;
   fontScale: number;
@@ -122,9 +127,23 @@ export function buildDoc(input: BuildInput): { doc: RichDoc; spoilers: string[] 
     if (glyph) push(GLYPH, context, { ...look, glyph });
   };
 
+  // A square the size of the standard emoji beside it (web's emoji.css).
+  // Covered, it keeps its place and has no image to show through. Lines
+  // under and through words leave it out.
+  const customEmoji = (ref: MentionRef, context: Context) => {
+    const drawn = input.emoji(ref.id);
+    if (!drawn) return push(context.covered ? coverText(mentionText(ref)) : mentionText(ref), context);
+    push(mentionText(ref), context, {
+      underline: undefined,
+      strike: undefined,
+      emoji: {
+        side: input.emojiOnly ? size : size * markdown.emojiScale,
+        image: context.covered ? undefined : drawn.image,
+      },
+    });
+  };
+
   const mention = (ref: MentionRef, at: string, context: Context) => {
-    // A custom emoji reads as its :name: for now.
-    if (ref.kind === "emoji") return push(mentionText(ref), context);
     if (ref.kind === "channel") {
       const channel = links?.channels.get(ref.id);
       if (!channel) return push(mentionText(ref), context);
@@ -163,6 +182,7 @@ export function buildDoc(input: BuildInput): { doc: RichDoc; spoilers: string[] 
             fillPad: markdown.codePadX,
           });
         case "mention":
+          if (node.mention.kind === "emoji") return customEmoji(node.mention, context);
           if (context.covered) return push(coverText(mentionText(node.mention)), context);
           return mention(node.mention, at, context);
         case "link": {
