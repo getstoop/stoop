@@ -87,8 +87,8 @@ final class RichTextView: ExpoView, UIGestureRecognizerDelegate {
 
   // Drawn again, at the same size, when an emoji it shows has its image.
   @objc private func emojiArrived(_ notification: Notification) {
-    let key = notification.object as? String
-    if doc?.runs.contains(where: { $0.emoji != nil && $0.emoji?.image == key }) ?? false { setNeedsDisplay() }
+    guard let doc = doc, let key = notification.object as? String else { return }
+    if doc.runs.contains(where: { $0.emoji?.image == key }) { setNeedsDisplay() }
   }
 
   // Laid out again at any other width, however small the difference, so

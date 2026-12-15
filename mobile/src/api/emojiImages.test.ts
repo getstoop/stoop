@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-type Load = { source: { uri: string; headers: object }; resolve: (image: string) => void; reject: () => void };
+type Load = { source: { uri: string; cacheKey: string; headers: object }; resolve: (image: string) => void; reject: () => void };
 const loads: Load[] = [];
 const kept: string[] = [];
 
@@ -44,7 +44,9 @@ describe("custom emoji images", () => {
     void load();
     void load();
     await settle();
-    expect(loads.map(({ source }) => source)).toEqual([{ uri: URI, headers: { Authorization: "Bearer elm-token" } }]);
+    expect(loads).toHaveLength(1);
+    expect(loads[0].source.cacheKey).toBe(URI);
+    expect(loads[0].source.headers).toEqual({ Authorization: "Bearer elm-token" });
     loads[0].resolve("image");
     await settle();
     expect(kept).toEqual([URI]);
@@ -65,6 +67,10 @@ describe("custom emoji images", () => {
     void load();
     await settle();
     expect(emojiImageFailed(URI)).toBe(true);
+    // Another address for the same file, which iOS would refuse by the first.
+    expect(loads[1].source.uri).not.toBe(loads[0].source.uri);
+    expect(loads[1].source.uri.split("#")[0]).toBe(URI);
+    expect(loads[1].source.cacheKey).toBe(URI);
     loads[1].resolve("image");
     await settle();
     expect(emojiImageFailed(URI)).toBe(false);

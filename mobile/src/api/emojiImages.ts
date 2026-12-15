@@ -17,6 +17,8 @@ const listeners = new Set<() => void>();
 // Bumped by sign-out: what was kept is gone, and a load that lands after
 // it isn't kept.
 let generation = 0;
+// Counts loads, so each has an address of its own.
+let loads = 0;
 
 const tell = () => {
   for (const listener of [...listeners]) listener();
@@ -44,7 +46,12 @@ export async function loadEmojiImage(serverId: string, origin: string, fileId: s
   try {
     const token = await sessionToken(serverId);
     if (!token) throw new Error("Signed out.");
-    const image = await Image.loadAsync({ uri, headers: fileHeaders(token) });
+    // On iOS an address that once answered with no image (a sign-in
+    // wifi's page) is never asked for again while the app runs. The
+    // fragment makes each load another address to it and is not sent; the
+    // disk cache goes by the file's own.
+    const source = { uri: `${uri}#${++loads}`, cacheKey: uri, headers: fileHeaders(token) };
+    const image = await Image.loadAsync(source);
     if (mine !== generation) return;
     await emojiImages?.keep(uri, image);
     if (mine === generation && failed.delete(uri)) tell();
