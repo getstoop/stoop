@@ -40,6 +40,8 @@ type AccountSummary struct {
 	IsOwner bool
 	// Email is the confirmed address; empty when none.
 	Email string
+	// LastActiveAt: the last signed-in use of the app; nil when none.
+	LastActiveAt *time.Time
 	// Stopped: a bot that is not deactivated whose creator is. Set by
 	// ListAccounts only.
 	Stopped bool
@@ -327,6 +329,7 @@ func toSummary(u dbgen.User) AccountSummary {
 		Bio:            u.Bio,
 		IsOwner:        u.IsOwner,
 		Email:          deref(u.Email),
+		LastActiveAt:   u.LastActiveAt,
 	}
 }
 

@@ -36,6 +36,7 @@ type UserSummary struct {
 	Bio            string
 	PersonalTokens int
 	Email          string
+	LastActiveAt   *time.Time
 }
 
 // AdminSummary is one of the people who run the server, as any member may

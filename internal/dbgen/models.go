@@ -489,6 +489,7 @@ type User struct {
 	AcceptedTermsVersion int32
 	FirstSessionPending  bool
 	CreatedBy            *string
+	LastActiveAt         *time.Time
 }
 
 type UserBlock struct {

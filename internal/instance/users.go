@@ -237,5 +237,6 @@ func toProtoUser(u UserSummary) *instancev1.InstanceUser {
 	out.PersonalTokenCount = int32(u.PersonalTokens)
 	out.Kind = accesswire.KindToProto(u.Kind)
 	out.Email = u.Email
+	out.LastActiveAt = pbtime.OrNil(u.LastActiveAt)
 	return out
 }

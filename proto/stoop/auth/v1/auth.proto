@@ -286,6 +286,11 @@ message PublicProfile {
   // time it is for them. Empty when they turned that off, have not
   // reported one, are a bot, or deleted the account.
   string time_zone = 11;
+  // When they last used the app while signed in, to the minute at best;
+  // personal tokens don't count. Unset when never recorded, for a bot and
+  // for a deleted account. A client words it roughly ("Active 3 days
+  // ago") and shows presence instead while they are online.
+  google.protobuf.Timestamp last_active_at = 12;
 }
 
 message GetUserProfileRequest {

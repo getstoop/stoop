@@ -77,9 +77,17 @@ ORDER BY coalesce(last_used_at, created_at) DESC;
 DELETE FROM credentials WHERE holder_id = $1
 RETURNING id, holder_id;
 
--- TouchCredential records a token's use. The caller throttles it.
+-- TouchCredential records a token's use. The caller throttles it. A
+-- session's use is the person's too, so it stamps their last_active_at;
+-- a personal or bot token's is not.
 -- name: TouchCredential :exec
-UPDATE credentials SET last_used_at = now() WHERE id = $1;
+WITH touched AS (
+    UPDATE credentials SET last_used_at = now() WHERE credentials.id = $1
+    RETURNING holder_id, kind
+)
+UPDATE users SET last_active_at = now()
+FROM touched
+WHERE users.id = touched.holder_id AND touched.kind = 'session';
 
 -- CreatePersonalToken inserts only while the session making it still
 -- exists, holding it against deletion meanwhile: a token can't be slipped

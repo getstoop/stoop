@@ -78,6 +78,9 @@ func (s *Service) GetUserProfile(ctx context.Context, req *connect.Request[authv
 		Dnd:      dnd,
 		Deleted:  row.DeletedAt != nil,
 		TimeZone: shownTimeZone(row),
+		// Only a session stamps it, so a bot never has one, and deleting
+		// the account clears it.
+		LastActiveAt: pbtime.OrNil(row.LastActiveAt),
 	}
 	// A deleted account keeps its name and nothing else.
 	if row.DeletedAt == nil {
