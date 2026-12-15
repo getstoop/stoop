@@ -1,11 +1,19 @@
 import { Node } from "prosemirror-model";
 import { EditorState, Selection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import {
+  type RefObject,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useCustomEmojiSet } from "../../api/customEmoji";
 import type { Format } from "../../api/formatting";
 import { fromMarkdown, toMarkdown } from "../../core/editor/markdown";
 import { atReplace } from "../../core/mentionPicks";
 import type { MentionRef } from "../../core/mentions";
+import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { activeFormats, formatCommands } from "./commands";
 import { LinkDialog } from "./LinkDialog";
 import {
@@ -17,6 +25,7 @@ import {
   saveLink,
 } from "./links";
 import {
+  type EditorContext,
   type MentionContext,
   mentionsKey,
   mentionsOffAtCaret,
@@ -108,8 +117,18 @@ export function RichEditor({
   } | null>(null);
   const placeholderRef = useRef(placeholder);
   placeholderRef.current = placeholder;
-  const mentionsRef = useRef(mentions);
-  mentionsRef.current = mentions;
+  // The custom emoji the editor draws, beside who mentions may name.
+  const { index: emojiIndex } = useCustomEmojiSet();
+  const still = useReducedMotion();
+  const context = useMemo(
+    (): EditorContext => ({
+      ...(mentions ?? NO_MENTIONS),
+      emoji: { index: emojiIndex, still },
+    }),
+    [mentions, emojiIndex, still],
+  );
+  const mentionsRef = useRef(context);
+  mentionsRef.current = context;
   const emitted = useRef(value);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the view is made once; props reach it through refs and the effect below
@@ -126,7 +145,7 @@ export function RichEditor({
         doc: docFrom(value),
         plugins: editorPlugins(
           () => placeholderRef.current,
-          () => mentionsRef.current ?? NO_MENTIONS,
+          () => mentionsRef.current,
         ),
       }),
       attributes: () => ({
@@ -244,7 +263,7 @@ export function RichEditor({
       sendable: () => {
         const settled = settleMentions(
           view.state.tr,
-          mentionsRef.current ?? NO_MENTIONS,
+          mentionsRef.current,
           null,
         );
         if (settled) view.dispatch(settled);
@@ -280,12 +299,13 @@ export function RichEditor({
     if (view) view.dispatch(view.state.tr);
   }, [placeholder]);
 
-  // Members arriving or changing redraw the mentions already typed.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: mentions is read through its ref; a change is what triggers the update
+  // Members or the custom emoji arriving or changing redraw the mentions
+  // and emoji already typed.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: context is read through its ref; a change is what triggers the update
   useLayoutEffect(() => {
     const view = viewRef.current;
     if (view) view.dispatch(view.state.tr.setMeta(mentionsKey, true));
-  }, [mentions]);
+  }, [context]);
 
   const closeLinkForm = () => {
     setLinkForm(null);

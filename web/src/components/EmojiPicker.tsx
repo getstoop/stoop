@@ -1,21 +1,33 @@
 import { useEffect, useRef, useState } from "react";
-import { useCustomEmoji } from "../api/customEmoji";
+import { useCustomEmojiOnOpen, useCustomEmojiSet } from "../api/customEmoji";
 import {
   COMMON_EMOJI,
   emojiName,
   recentEmoji,
   rememberEmoji,
-  searchEmoji,
 } from "../api/emoji";
+import { fileUrl } from "../api/files";
+import {
+  type CustomEmojiIndex,
+  customEmojiToken,
+  pickerResults,
+  reactionCustomEmoji,
+  shownRecent,
+} from "../core/customEmoji";
 import { EMOJI_GROUPS } from "../core/emojiData";
+import type { CustomEmoji } from "../gen/stoop/chat/v1/emoji_pb";
+import { useNearScreen } from "../hooks/useNearScreen";
+import { useReducedMotion } from "../hooks/useReducedMotion";
 import { useEmojiWindowStore } from "../stores/emojiWindow";
 import { PlusIcon } from "./Icons";
 
 // The reaction picker, anchored below the button that opened it (same
 // placement rules as UserCard): a text filter over every emoji's name,
-// recently used from localStorage, a curated row of common emoji, then the
-// whole set by group. Someone who may add custom emoji gets Add emoji at
-// its foot, which opens the Emoji window in its place.
+// recently used from localStorage, the server's own custom emoji, a
+// curated row of common emoji, then the whole set by group. A custom
+// emoji shows its still, loaded once it is near the screen, and plays
+// while pointed at or focused. Someone who may add custom emoji gets Add
+// emoji at its foot, which opens the Emoji window in its place.
 export function EmojiPicker({
   anchor,
   onPick,
@@ -31,15 +43,22 @@ export function EmojiPicker({
   const inputRef = useRef<HTMLInputElement>(null);
   // What opened the picker, for the Emoji window to give the focus back to.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
-  const mayAdd = useCustomEmoji().data?.mayAdd;
+  // Asked again as it opens: nothing says when may_add changes.
+  const mayAdd = useCustomEmojiOnOpen().data?.mayAdd;
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const observe = useNearScreen(bodyRef);
+  const reduced = useReducedMotion();
+  const { list, index } = useCustomEmojiSet();
 
   useEffect(() => {
     inputRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
     };
-    const onClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    const onClick = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) {
+        onClose();
+      }
     };
     window.addEventListener("keydown", onKey);
     // Deferred so the click that opened the picker doesn't close it.
@@ -71,24 +90,37 @@ export function EmojiPicker({
   // Its height, with the foot when there is one.
   const height = mayAdd ? 410 : 360;
   const top = Math.min(anchor.bottom + 6, window.innerHeight - height);
-  const results = query.trim() ? searchEmoji(query) : null;
+  const results = query.trim() ? pickerResults(list, query) : null;
 
   const grid = (className: string, emojis: string[]) => (
     <div className={`emoji-grid ${className}`}>
-      {emojis.map((e) => (
-        <button
-          key={e}
-          type="button"
-          className="emoji-option"
-          title={emojiName(e)}
-          aria-label={emojiName(e)}
-          onClick={() => pick(e)}
-        >
-          {e}
-        </button>
-      ))}
+      {emojis.map((emoji) => {
+        const custom = customOf(emoji, index);
+        return custom ? (
+          <CustomOption
+            key={emoji}
+            emoji={custom}
+            observe={observe}
+            still={reduced}
+            onPick={() => pick(emoji)}
+          />
+        ) : (
+          <button
+            key={emoji}
+            type="button"
+            className="emoji-option"
+            title={emojiName(emoji)}
+            aria-label={emojiName(emoji)}
+            onClick={() => pick(emoji)}
+          >
+            {emoji}
+          </button>
+        );
+      })}
     </div>
   );
+
+  const recentShown = shownRecent(recent, index);
 
   return (
     <div
@@ -101,33 +133,36 @@ export function EmojiPicker({
       <input
         ref={inputRef}
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && results && results.length > 0) {
-            e.preventDefault();
-            pick(results[0].emoji);
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && results && results.length > 0) {
+            event.preventDefault();
+            pick(results[0]);
           }
         }}
         placeholder="Search emoji"
         aria-label="Search emoji"
         autoComplete="off"
       />
-      <div className="emoji-body">
+      <div ref={bodyRef} className="emoji-body">
         {results ? (
           results.length > 0 ? (
-            grid(
-              "emoji-results",
-              results.map((r) => r.emoji),
-            )
+            grid("emoji-results", results)
           ) : (
             <p className="muted small">No emoji match “{query}”</p>
           )
         ) : (
           <>
-            {recent.length > 0 && (
+            {recentShown.length > 0 && (
               <>
                 <div className="emoji-section eyebrow">Recent</div>
-                {grid("emoji-recent", recent)}
+                {grid("emoji-recent", recentShown)}
+              </>
+            )}
+            {list.length > 0 && (
+              <>
+                <div className="emoji-section eyebrow">This server</div>
+                {grid("emoji-custom", list.map(customEmojiToken))}
               </>
             )}
             <div className="emoji-section eyebrow">Common</div>
@@ -137,7 +172,7 @@ export function EmojiPicker({
                 <div className="emoji-section eyebrow">{name}</div>
                 {grid(
                   "emoji-all",
-                  entries.map(([e]) => e),
+                  entries.map(([emoji]) => emoji),
                 )}
               </div>
             ))}
@@ -153,5 +188,59 @@ export function EmojiPicker({
         </div>
       )}
     </div>
+  );
+}
+
+// The custom emoji an entry's token names, when the list has it.
+function customOf(
+  emoji: string,
+  index: CustomEmojiIndex | null,
+): CustomEmoji | undefined {
+  const ref = reactionCustomEmoji(emoji);
+  return ref ? index?.get(ref.id) : undefined;
+}
+
+// A custom emoji in the grid: its place held empty until it is near the
+// screen, then its still, and the animation while pointed at or focused
+// unless motion is reduced.
+function CustomOption({
+  emoji,
+  observe,
+  still,
+  onPick,
+}: {
+  emoji: CustomEmoji;
+  observe: (element: Element, onNear: () => void) => () => void;
+  still: boolean;
+  onPick: () => void;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [near, setNear] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    return element ? observe(element, () => setNear(true)) : undefined;
+  }, [observe]);
+  const name = `:${emoji.name}:`;
+  const file = playing && !still ? emoji.fileId : emoji.stillFileId;
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className="emoji-option"
+      title={name}
+      aria-label={name}
+      onClick={onPick}
+      onPointerEnter={() => setPlaying(true)}
+      onPointerLeave={() => setPlaying(false)}
+      onFocus={() => setPlaying(true)}
+      onBlur={() => setPlaying(false)}
+    >
+      {near ? (
+        <img className="custom-emoji" src={fileUrl(file)} alt="" />
+      ) : (
+        <span className="custom-emoji" />
+      )}
+    </button>
   );
 }

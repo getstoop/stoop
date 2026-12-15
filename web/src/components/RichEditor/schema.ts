@@ -53,7 +53,9 @@ export const schema = new Schema({
     text: { group: "inline" },
     // A mention is one unit: it carries who it names, and reads as the
     // handle. The mentions plugin keeps the handle current. A channel link
-    // is a mention of kind "channel" that reads as #name.
+    // is a mention of kind "channel" that reads as #name, and a custom
+    // emoji one of kind "emoji" that reads as :name:, drawn as an image
+    // whose file the mentions plugin gives it.
     mention: {
       group: "inline",
       inline: true,
@@ -62,7 +64,7 @@ export const schema = new Schema({
       leafText: (node) => mentionText(node.attrs as MentionRef),
       parseDOM: [
         {
-          tag: "span[data-mention-id]",
+          tag: "span[data-mention-id], img[data-mention-id]",
           getAttrs: (dom) => {
             const el = dom as HTMLElement;
             return {
@@ -73,16 +75,30 @@ export const schema = new Schema({
           },
         },
       ],
-      toDOM: (node) => [
-        "span",
-        {
-          class: "mention",
-          "data-mention-kind": node.attrs.kind,
-          "data-mention-id": node.attrs.id,
-          "data-mention-handle": node.attrs.handle,
-        },
-        mentionText(node.attrs as MentionRef),
-      ],
+      toDOM: (node) =>
+        node.attrs.kind === "emoji"
+          ? [
+              "img",
+              {
+                class: "custom-emoji",
+                // Named before the mentions plugin gives it its image,
+                // and in what the editor copies, which has no image.
+                alt: mentionText(node.attrs as MentionRef),
+                "data-mention-kind": node.attrs.kind,
+                "data-mention-id": node.attrs.id,
+                "data-mention-handle": node.attrs.handle,
+              },
+            ]
+          : [
+              "span",
+              {
+                class: "mention",
+                "data-mention-kind": node.attrs.kind,
+                "data-mention-id": node.attrs.id,
+                "data-mention-handle": node.attrs.handle,
+              },
+              mentionText(node.attrs as MentionRef),
+            ],
     },
   },
   marks: {

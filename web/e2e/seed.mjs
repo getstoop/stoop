@@ -191,3 +191,17 @@ export async function setSpaceRole(token, spaceId, userId, role) {
     token,
   );
 }
+
+// Adds a custom emoji from image bytes (a PNG or GIF Buffer); returns it.
+export async function addCustomEmoji(token, name, image) {
+  const { emoji } = await rpc(
+    "chat.v1.ChatService/AddCustomEmoji",
+    { name, image: Buffer.from(image).toString("base64") },
+    token,
+  );
+  return emoji;
+}
+
+export async function removeCustomEmoji(token, id) {
+  await rpc("chat.v1.ChatService/RemoveCustomEmoji", { id }, token);
+}

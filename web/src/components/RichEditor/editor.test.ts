@@ -1,4 +1,4 @@
-import { Node, type TagParseRule } from "prosemirror-model";
+import { type Mark, Node, type TagParseRule } from "prosemirror-model";
 import {
   AllSelection,
   type Command,
@@ -6,11 +6,13 @@ import {
   Selection,
   TextSelection,
 } from "prosemirror-state";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fromMarkdown, toMarkdown } from "../../core/editor/markdown";
 import { writtenLength } from "../../core/mentions";
+import { replaceShortcodes } from "../../core/shortcodes";
 import { IdentityKind } from "../../gen/stoop/access/v1/access_pb";
 import type { Channel } from "../../gen/stoop/chat/v1/channel_pb";
+import type { CustomEmoji } from "../../gen/stoop/chat/v1/emoji_pb";
 import type { Group } from "../../gen/stoop/chat/v1/group_pb";
 import type { Member } from "../../gen/stoop/chat/v1/member_pb";
 import { activeFormats, formatCommands, newLine } from "./commands";
@@ -22,6 +24,13 @@ import {
 } from "./mentions";
 import { indentItem, linkSelection, markdownSlice } from "./plugins";
 import { schema } from "./schema";
+
+// The mentions plugin draws a custom emoji from api/files' URLs, whose
+// module builds a transport from location.origin as it loads; the unit
+// suite runs in node.
+vi.hoisted(() => {
+  Object.assign(globalThis, { location: new URL("http://localhost:8091") });
+});
 
 const stateOf = (md: string) =>
   EditorState.create({ doc: Node.fromJSON(schema, fromMarkdown(md)) });
@@ -501,6 +510,98 @@ describe("mentions", () => {
     );
     const tr = settleMentions(hidden.tr, context)!;
     expect(md(hidden.apply(tr))).toBe("||hi @casey||");
+  });
+
+  describe("custom emoji", () => {
+    const partyID = "0192f3a4-7b1c-7d2e-9f00-3c4d5e6f7a90";
+    const goneID = "0192f3a4-7b1c-7d2e-9f00-3c4d5e6f7a91";
+    const party = `<%${partyID}:party_time>`;
+    const gone = `<%${goneID}:old_logo>`;
+    const emoji = {
+      index: new Map([
+        [
+          partyID,
+          {
+            id: partyID,
+            name: "party_time",
+            fileId: "party.gif",
+            stillFileId: "party.png",
+          } as CustomEmoji,
+        ],
+      ]),
+      still: false,
+    };
+    const withEmoji = { ...context, emoji };
+    const marked = (markdown: string, mark: Mark) => {
+      const state = stateOf(markdown);
+      return state.apply(state.tr.addMark(1, state.doc.content.size - 1, mark));
+    };
+
+    it("keeps an emoji in a spoiler or a link's words", () => {
+      const hidden = marked(`hi ${party}`, schema.marks.spoiler.create());
+      expect(settleMentions(hidden.tr, withEmoji)).toBeNull();
+      expect(md(hidden)).toBe(`||hi ${party}||`);
+      const linked = marked(
+        `hi ${party}`,
+        schema.marks.link.create({ href: "https://a.example" }),
+      );
+      expect(settleMentions(linked.tr, withEmoji)).toBeNull();
+      expect(md(linked)).toBe(`[hi ${party}](https://a.example)`);
+      expect(settled(`||${party}|| ok`, withEmoji)).toBe(`||${party}|| ok`);
+    });
+
+    it("turns an emoji given the code style into its words", () => {
+      const coded = marked(`hi ${party}`, schema.marks.code.create());
+      const tr = settleMentions(coded.tr, withEmoji)!;
+      expect(md(coded.apply(tr))).toBe("`hi :party_time:`");
+    });
+
+    it("turns an emoji the server no longer has into its words, once the list is known", () => {
+      expect(settled(`${party} ${gone}`, withEmoji)).toBe(
+        `${party} :old_logo:`,
+      );
+      expect(settled(`${party} ${gone}`)).toBe(`${party} ${gone}`);
+    });
+
+    it("sends a name typed in full with paired underscores as its emoji", () => {
+      const tight = `<%${goneID}:party__time>`;
+      const tokens = new Map([["party__time", tight]]);
+      const state = EditorState.create({
+        doc: schema.node("doc", null, [
+          schema.node("paragraph", null, [
+            schema.text("__so__ :party__time: and __on"),
+          ]),
+        ]),
+      });
+      const written = md(state);
+      expect(written).toBe("\\_\\_so\\_\\_ :party\\_\\_time: and \\_\\_on");
+      const sent = replaceShortcodes(written, tokens);
+      expect(sent).toBe(`\\_\\_so\\_\\_ ${tight} and \\_\\_on`);
+      expect(md(stateOf(sent))).toBe(sent);
+    });
+
+    it("draws an emoji's image once the list has it", () => {
+      const state = stateOf(`${party} ${gone}`);
+      const attrs = mentionDecorations(state.doc, withEmoji)
+        .find()
+        .map(
+          (decoration) =>
+            (decoration as unknown as { type: { attrs: object } }).type.attrs,
+        );
+      expect(attrs).toEqual([
+        {
+          class: "custom-emoji",
+          src: "/files/party.gif",
+          title: ":party_time:",
+        },
+        { class: "custom-emoji" },
+      ]);
+      const still = mentionDecorations(state.doc, {
+        ...withEmoji,
+        emoji: { ...emoji, still: true },
+      }).find()[0] as unknown as { type: { attrs: { src: string } } };
+      expect(still.type.attrs.src).toBe("/files/party.png");
+    });
   });
 
   it("leaves a handle typed in a spoiler as text", () => {

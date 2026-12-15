@@ -1,13 +1,18 @@
+import { useCustomEmojiSet } from "../api/customEmoji";
 import { usePeople } from "../api/dms";
 import { emojiName } from "../api/emoji";
 import { useMe } from "../api/queries";
 import { toggleReaction } from "../api/reactions";
+import { reactionCustomEmoji, shownReactions } from "../core/customEmoji";
+import { mentionText } from "../core/mentions";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
+import { CustomEmojiImage } from "./CustomEmojiImage";
 
 // The row of reaction chips under a message: "👍 3", highlighted when the
 // viewer is among the reactors, tooltip naming them. Clicking toggles the
-// viewer's own reaction (optimistically). A custom emoji's reaction (its
-// emoji a token, <%ID:name>) is left out until the app draws custom emoji.
+// viewer's own reaction (optimistically). A custom emoji's chip shows its
+// image and reads as :name:; one the server no longer has is left out
+// (core/customEmoji shownReactions).
 export function ReactionBar({
   message,
   spaceId,
@@ -17,31 +22,47 @@ export function ReactionBar({
 }) {
   const { data: me } = useMe();
   const members = usePeople(spaceId, message.channelId);
-  const shown = message.reactions.filter((r) => !r.emoji.startsWith("<%"));
-  if (shown.length === 0) return null;
+  const customEmoji = useCustomEmojiSet();
+  const reactions = shownReactions(message.reactions, customEmoji.index);
+  if (reactions.length === 0) return null;
 
   const nameOf = (id: string) => {
-    const m = members?.find((x) => x.userId === id);
-    return m ? m.displayName || m.username : "someone";
+    const member = members?.find((candidate) => candidate.userId === id);
+    return member ? member.displayName || member.username : "someone";
   };
 
   return (
     <div className="reaction-bar">
-      {shown.map((r) => {
-        const mine = !!me && r.userIds.includes(me.id);
-        const names = r.userIds.map(nameOf);
+      {reactions.map((reaction) => {
+        const mine = !!me && reaction.userIds.includes(me.id);
+        const names = reaction.userIds.map(nameOf);
+        const custom = reactionCustomEmoji(reaction.emoji);
+        const image = custom && customEmoji.index?.get(custom.id);
+        const label = custom ? mentionText(custom) : reaction.emoji;
         return (
           <button
-            key={r.emoji}
+            key={reaction.emoji}
             type="button"
             className={`reaction-chip${mine ? " mine" : ""}`}
-            title={`${listNames(names)} reacted with ${emojiName(r.emoji)}`}
-            aria-label={`${r.emoji} ${r.userIds.length}, ${listNames(names)}`}
+            title={`${listNames(names)} reacted with ${custom ? label : emojiName(reaction.emoji)}`}
+            aria-label={`${label} ${reaction.userIds.length}, ${listNames(names)}`}
             aria-pressed={mine}
-            onClick={() => me && toggleReaction(message, r.emoji, me.id)}
+            onClick={() => me && toggleReaction(message, reaction.emoji, me.id)}
           >
-            <span className="reaction-emoji">{r.emoji}</span>
-            <span className="reaction-count">{r.userIds.length}</span>
+            {/* While the list loads the image's place is held empty; a
+                list that failed to load leaves the name. */}
+            <span className="reaction-emoji" aria-hidden="true">
+              {!custom ? (
+                reaction.emoji
+              ) : image ? (
+                <CustomEmojiImage emoji={image} named={false} />
+              ) : customEmoji.failed ? (
+                label
+              ) : (
+                <span className="custom-emoji" />
+              )}
+            </span>
+            <span className="reaction-count">{reaction.userIds.length}</span>
           </button>
         );
       })}

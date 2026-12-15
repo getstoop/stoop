@@ -757,7 +757,8 @@ emoji's name. With `<%` the name is indexed as words (`party_time` as
   MCP, like a mention token.
 - **A removed emoji** leaves its tokens in messages; the apps show
   `:name:` for a token whose ID is not in the list they hold, so no
-  message is rewritten.
+  message is rewritten. The web draws the rest as images
+  ([web.md](web.md#using-custom-emoji)).
 - **`/remind`** opens its form with an emoji as its `:name:` words and
   keeps it as picked; Set writes those words back as the token
   (`withTypedMentions`). A picked emoji only ever stands for `:name:`,
@@ -794,9 +795,10 @@ still allows one of each emoji per person, and chips still sort by
   client wrong for good: an ID is never reused, so a hidden reaction never
   comes back, and the next stamp of the message carries its reactions
   from the database, without it.
-- **Both apps** leave a custom emoji's reaction out of their chips until
-  they draw custom emoji (STOOP-700, STOOPMOBIL-139), so no chip is a raw
-  token or toggles something the server refuses.
+- **Mobile** leaves a custom emoji's reaction out of its chips until
+  STOOPMOBIL-139, so no chip is a raw token or toggles something the
+  server refuses. The web draws them
+  ([web.md](web.md#using-custom-emoji)).
 
 ### Slash commands
 

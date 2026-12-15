@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { holdRow } from "../../api/channelLog";
 import { chatClient } from "../../api/clients";
+import { useCustomEmojiSet } from "../../api/customEmoji";
 import { errorText } from "../../api/errors";
 import { type Format, shortcutFormat } from "../../api/formatting";
 import { replaceShortcodes } from "../../api/shortcodes";
@@ -29,9 +30,13 @@ export function MessageEditor({
   const [formats, setFormats] = useState<Format[]>([]);
   const ref = useRef<RichField>(null);
   const touchKeyboard = useTouchKeyboard();
+  const { tokens: emojiTokens } = useCustomEmojiSet();
 
   const save = async () => {
-    const written = replaceShortcodes(ref.current?.sendable() ?? value);
+    const written = replaceShortcodes(
+      ref.current?.sendable() ?? value,
+      emojiTokens,
+    );
     const content = written.trim();
     if (content === message.content) {
       onDone();

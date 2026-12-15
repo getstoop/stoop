@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { useCustomEmojiSet } from "../api/customEmoji";
 import {
   CHANNEL_LINK_CLASS,
   EVERYONE_CLASS,
@@ -28,11 +29,12 @@ import {
   splitEveryone,
 } from "../core/mentions";
 import type { Group } from "../gen/stoop/chat/v1/group_pb";
+import { CustomEmojiImage } from "./CustomEmojiImage";
 import { MessageLink } from "./MessageLink";
 
 // Renders a message's Markdown as React nodes. A mention token is a pill
-// for the person or group it names, read by ID, and a channel token a
-// link to the channel; text runs still go
+// for the person or group it names, read by ID, a channel token a link
+// to the channel, and a custom emoji's token its image; text runs still go
 // through splitEveryone for @channel and @here. `highlight` (a search's
 // terms) marks matching words in those runs. `plain` content is not
 // Markdown (a delivered reminder): only its tokens are drawn, as mentions,
@@ -82,6 +84,7 @@ export function MessageBody({
     [content, plain],
   );
   const origins = useServerOrigins();
+  const customEmoji = useCustomEmojiSet();
   const text = (s: string): ReactNode =>
     splitEveryone(s, mentionsEntireChannel, mentionsHere).map((part, i) =>
       part.everyone ? (
@@ -114,6 +117,7 @@ export function MessageBody({
     key: number,
     inControl: boolean,
   ): ReactNode => {
+    if (ref.kind === "emoji") return emoji(ref, key);
     const handle = currentHandle(ref, members, groups, channels);
     if (handle === null) {
       return <Fragment key={key}>{text(mentionText(ref))}</Fragment>;
@@ -160,6 +164,24 @@ export function MessageBody({
     ) : (
       <span key={key} className={className}>
         @{handle}
+      </span>
+    );
+  };
+
+  // A custom emoji the server has is its image; one removed reads as
+  // :name:. While the list loads its place is held, empty, so the line
+  // does not change when the image comes; a list that failed to load
+  // leaves the words.
+  const emoji = (ref: MentionRef, key: number): ReactNode => {
+    const found = customEmoji.index?.get(ref.id);
+    if (found) return <CustomEmojiImage key={key} emoji={found} />;
+    const name = mentionText(ref);
+    if (customEmoji.index || customEmoji.failed) {
+      return <Fragment key={key}>{text(name)}</Fragment>;
+    }
+    return (
+      <span key={key} className="custom-emoji" title={name}>
+        <span className="visually-hidden">{name}</span>
       </span>
     );
   };

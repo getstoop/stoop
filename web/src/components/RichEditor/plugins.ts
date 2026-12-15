@@ -24,7 +24,7 @@ import {
 } from "../../core/editor/markdown";
 import { MAX_MESSAGE_LENGTH, writtenLength } from "../../core/mentions";
 import { newLine } from "./commands";
-import { type MentionContext, mentions, NO_MENTIONS } from "./mentions";
+import { type EditorContext, mentions, NO_MENTIONS } from "./mentions";
 import { schema } from "./schema";
 
 // Typing a marker pair styles its content, the way the message format
@@ -236,7 +236,7 @@ function maxLength(limit: number) {
 
 export function editorPlugins(
   placeholderText: () => string,
-  mentionContext: () => MentionContext = () => NO_MENTIONS,
+  mentionContext: () => EditorContext = () => NO_MENTIONS,
 ): Plugin[] {
   return [
     rules,

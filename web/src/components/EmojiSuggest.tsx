@@ -1,16 +1,18 @@
 import { useRef } from "react";
-import type { Shortcode } from "../api/shortcodes";
+import type { EmojiSuggestion } from "../core/customEmoji";
 import { useScrollToSelected } from "../hooks/useScrollToSelected";
+import { CustomEmojiImage } from "./CustomEmojiImage";
 
-// Autocomplete list shown above the composer while typing :shortcode.
+// Autocomplete list shown above the composer while typing :shortcode:
+// the server's custom emoji first, then the standard ones.
 export function EmojiSuggest({
   candidates,
   selected,
   onPick,
 }: {
-  candidates: Shortcode[];
+  candidates: EmojiSuggestion[];
   selected: number;
-  onPick: (s: Shortcode) => void;
+  onPick: (suggestion: EmojiSuggestion) => void;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
   useScrollToSelected(listRef, selected);
@@ -21,22 +23,34 @@ export function EmojiSuggest({
       className="mention-picker emoji-suggest popover"
       aria-label="Insert an emoji"
     >
-      {candidates.map((s, i) => (
-        <li key={s.code}>
-          <button
-            type="button"
-            className={`option mention-option ${i === selected ? "selected" : ""}`}
-            aria-pressed={i === selected}
-            onMouseDown={(e) => {
-              e.preventDefault(); // keep the input focused
-              onPick(s);
-            }}
-          >
-            <span className="emoji-suggest-emoji">{s.emoji}</span>
-            <span className="muted small">:{s.code}:</span>
-          </button>
-        </li>
-      ))}
+      {candidates.map((suggestion, index) => {
+        const name =
+          suggestion.kind === "custom"
+            ? suggestion.emoji.name
+            : suggestion.shortcode.code;
+        return (
+          <li key={`${suggestion.kind}:${name}`}>
+            <button
+              type="button"
+              className={`option mention-option ${index === selected ? "selected" : ""}`}
+              aria-pressed={index === selected}
+              onMouseDown={(event) => {
+                event.preventDefault(); // keep the input focused
+                onPick(suggestion);
+              }}
+            >
+              <span className="emoji-suggest-emoji">
+                {suggestion.kind === "custom" ? (
+                  <CustomEmojiImage emoji={suggestion.emoji} named={false} />
+                ) : (
+                  suggestion.shortcode.emoji
+                )}
+              </span>
+              <span className="muted small">:{name}:</span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }

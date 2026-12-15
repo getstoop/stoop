@@ -13,6 +13,7 @@ import { useLinkableChannels } from "../../api/channelLinks";
 import { holdRow, isLive, jumpToLatest } from "../../api/channelLog";
 import { chatClient } from "../../api/clients";
 import { useComposerFormattingStore } from "../../api/composerFormatting";
+import { useCustomEmojiSet } from "../../api/customEmoji";
 import { usePeople } from "../../api/dms";
 import { errorText } from "../../api/errors";
 import {
@@ -33,12 +34,7 @@ import {
 } from "../../api/queries";
 import type { RecordableKind } from "../../api/recording";
 import type { SetReminder } from "../../api/reminders";
-import {
-  replaceShortcodes,
-  type Shortcode,
-  searchShortcodes,
-  shortcodeQueryAt,
-} from "../../api/shortcodes";
+import { replaceShortcodes, shortcodeQueryAt } from "../../api/shortcodes";
 import { sendClientEvent } from "../../api/ws";
 import {
   AttachmentStrip,
@@ -68,6 +64,7 @@ import {
   parseCommand,
   pickedText,
 } from "../../core/commands";
+import { type EmojiSuggestion, emojiSuggestions } from "../../core/customEmoji";
 import { draftKey, SEND_STALL_MS } from "../../core/drafts";
 import { isBlankMessage } from "../../core/markdown";
 import {
@@ -516,7 +513,10 @@ export function Composer({
         })
       : [];
 
-  const suggestions = shortcode ? searchShortcodes(shortcode.query) : [];
+  const customEmoji = useCustomEmojiSet();
+  const suggestions = shortcode
+    ? emojiSuggestions(customEmoji.list, shortcode.query)
+    : [];
 
   // Where this composer is, for the commands it offers.
   const place: CommandPlace = {
@@ -576,12 +576,23 @@ export function Composer({
     setMention(null);
   };
 
-  const pickEmoji = (sc: Shortcode) => {
+  // A custom emoji goes in as its image, as a mention does.
+  const pickEmoji = (suggestion: EmojiSuggestion) => {
     if (!shortcode) return;
-    inputRef.current?.replaceBeforeCaret(
-      1 + shortcode.query.length,
-      `${sc.emoji} `,
-    );
+    const typed = 1 + shortcode.query.length;
+    if (suggestion.kind === "custom") {
+      const { id, name } = suggestion.emoji;
+      inputRef.current?.mentionBeforeCaret(typed, {
+        kind: "emoji",
+        id,
+        handle: name,
+      });
+    } else {
+      inputRef.current?.replaceBeforeCaret(
+        typed,
+        `${suggestion.shortcode.emoji} `,
+      );
+    }
     setShortcode(null);
   };
 
@@ -601,14 +612,14 @@ export function Composer({
   // from the command list: mentions settled, shortcodes turned to emoji.
   const outgoing = () => {
     const typed = inputRef.current?.sendable() ?? draft;
-    const written = replaceShortcodes(typed);
+    const written = replaceShortcodes(typed, customEmoji.tokens);
     return { typed, content: isBlankMessage(written) ? "" : written.trim() };
   };
 
   // Whether a send would do anything: open a command's form, or post
   // words or a finished file once no upload is still on its way and no
   // clip is still being recorded (send waits for those).
-  const words = replaceShortcodes(draft);
+  const words = replaceShortcodes(draft, customEmoji.tokens);
   const blank = isBlankMessage(words);
   const canSend =
     (!blank && parseCommand(words.trim(), place) !== null) ||

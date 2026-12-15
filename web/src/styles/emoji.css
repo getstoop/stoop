@@ -1,4 +1,28 @@
-/* ---- Emoji picker and :shortcode: suggestions. ---- */
+/* ---- Custom emoji, the emoji picker and :shortcode: suggestions. ---- */
+
+/* A custom emoji's image, in a box the size of an emoji around it
+   (messages.css .emoji) held before the image loads, so the line neither
+   grows nor moves when it arrives. */
+.custom-emoji {
+  display: inline-block;
+  width: calc(var(--md-emoji-scale) * 1em);
+  height: calc(var(--md-emoji-scale) * 1em);
+  object-fit: contain;
+  vertical-align: -0.3em;
+}
+
+/* Large emoji keep their own size (messages.css), so the image is too. */
+.emoji-only .custom-emoji {
+  width: 1em;
+  height: 1em;
+}
+
+/* The height of the chip's line box (reactions.css). */
+.reaction-emoji .custom-emoji {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
 
 .emoji-picker {
   position: fixed;
@@ -79,4 +103,12 @@
 .emoji-picker-foot {
   padding-top: 8px;
   border-top: 1px solid var(--border);
+}
+
+/* As large as the glyphs beside it, in a picker or a suggestion. */
+.emoji-option .custom-emoji,
+.emoji-suggest-emoji .custom-emoji {
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: middle;
 }
