@@ -179,7 +179,7 @@ final class MentionsTests: XCTestCase {
 }
 
 final class EmojiPillTests: XCTestCase {
-  // "a :party_time: b" with the emoji bold in its second half.
+  // "a :party_time: @ada", the emoji bold in its second half.
   func built() -> NSMutableAttributedString {
     let built = text([paragraph(EditorRun(text: "a "), EditorRun(mention: party), EditorRun(text: " "), EditorRun(mention: ada))])
     Marks.set(built, in: range(9, 5)) { $0.union(.bold) }
@@ -200,10 +200,22 @@ final class EmojiPillTests: XCTestCase {
     XCTAssertEqual(found.first?.box.mention, party)
   }
 
+  func testColonsHeldAsEdges() {
+    let built = built()
+    XCTAssertEqual((built.string as NSString).substring(with: range(2, 12)), "\u{FFFC}party_time\u{FFFC}", "a line can break on either side")
+    XCTAssertEqual(Mentions.words(built, in: range(0, 8)), "a :party")
+    // Its characters put back without it, as iOS's undo does: words.
+    built.replaceCharacters(in: range(2, 12), with: "")
+    built.insert(NSAttributedString(string: "\u{FFFC}party_time\u{FFFC}"), at: 2)
+    Document.settle(built, edited: range(0, built.length))
+    XCTAssertEqual(built.string, "a :party_time: @ada")
+  }
+
   func testRemovedOnesBecomeTheirWords() {
     let built = built()
-    XCTAssertFalse(Mentions.dropRemovedEmoji(built, known: ["e1"]))
-    XCTAssertTrue(Mentions.dropRemovedEmoji(built, known: ["e2"]))
+    Mentions.dropRemovedEmoji(built, known: ["e1"])
+    XCTAssertEqual(Mentions.emoji(built, meeting: range(0, built.length)).count, 1)
+    Mentions.dropRemovedEmoji(built, known: ["e2"])
     XCTAssertEqual(Document.lines(built), [paragraph(
       EditorRun(text: "a :party_"), EditorRun(text: "time:", marks: ["bold"]), EditorRun(text: " "), EditorRun(mention: ada),
     )])
@@ -213,6 +225,8 @@ final class EmojiPillTests: XCTestCase {
     let code = text([EditorLine(block: "code", runs: [EditorRun(mention: party)])])
     XCTAssertEqual(Document.lines(code), [EditorLine(block: "code", runs: [EditorRun(text: ":party_time:")])])
     let linked = text([paragraph(EditorRun(text: "go "), EditorRun(mention: party))])
+    let draft = Links.draft(linked, selection: range(0, linked.length))
+    XCTAssertEqual(draft?.text, "go :party_time:", "the link dialog shows its words")
     _ = Links.set(linked, in: range(0, linked.length), words: "go :party_time:", href: "https://x.org")
     XCTAssertEqual(Document.lines(linked), [paragraph(EditorRun(text: "go :party_time:", href: "https://x.org"))])
   }

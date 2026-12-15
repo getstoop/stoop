@@ -532,9 +532,9 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     let box = MentionBox(mention.mention)
     edit {
       let attrs = styler.typing(block: Blocks.at(storage, line: line), marks: Marks.typing(storage, at: from), href: nil)
-      storage.replaceCharacters(in: range, with: NSAttributedString(string: box.words + after, attributes: attrs))
-      Mentions.make(storage, in: NSRange(location: from, length: (box.words as NSString).length), mention.mention)
-      return from + (box.words as NSString).length + (after as NSString).length
+      storage.replaceCharacters(in: range, with: NSAttributedString(string: box.shown + after, attributes: attrs))
+      Mentions.make(storage, in: NSRange(location: from, length: (box.shown as NSString).length), mention.mention)
+      return from + (box.shown as NSString).length + (after as NSString).length
     }
   }
 
@@ -547,7 +547,7 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     guard string.substring(with: range) == typed, Blocks.at(storage, lineAt: location).block != .code,
       !Mentions.any(storage, in: range)
     else { return }
-    let words = MentionBox(mention.mention).words
+    let words = MentionBox(mention.mention).shown
     let caret = selection
     edit {
       if words != typed {
@@ -572,7 +572,7 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
   private func takeLinkDraft() -> Links.Draft? {
     defer { openLink = nil }
     guard let (draft, length) = openLink, length == storage.length,
-      string.substring(with: draft.range) == draft.text
+      Mentions.words(storage, in: draft.range) == draft.text
     else { return nil }
     return draft
   }

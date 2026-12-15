@@ -11,7 +11,8 @@ import UIKit
 // emoji's square, the rest take no room, and the image is drawn in the
 // square, centred on the line of the font beside it, as in a message.
 // The words stay the text, so the caret, the selection, the keyboard and
-// a screen reader meet them as they meet any pill's.
+// a screen reader meet them as they meet any pill's. A line breaks on
+// either side of one, at its edges (Mentions.emojiEdge), never inside.
 final class EditorLayoutManager: RichLayoutManager, NSLayoutManagerDelegate {
   var styler: EditorStyler?
 
@@ -60,6 +61,11 @@ final class EditorLayoutManager: RichLayoutManager, NSLayoutManagerDelegate {
   ) -> CGRect {
     let side = emojiMark(at: charIndex)?.side ?? 0
     return CGRect(x: position.x, y: position.y - side, width: side, height: side)
+  }
+
+  func layoutManager(_ layoutManager: NSLayoutManager, shouldBreakLineByWordBeforeCharacterAt charIndex: Int) -> Bool {
+    guard let mark = emojiMark(at: charIndex) else { return true }
+    return emojiMark(at: charIndex - 1) !== mark
   }
 
   override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {

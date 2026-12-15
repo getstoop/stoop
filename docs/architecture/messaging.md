@@ -643,11 +643,14 @@ edit loads.
   over the format row.
 - **A custom emoji is a pill drawn as its image.** Its characters stay
   its `:name:`, so every rule a pill has holds for it; the styler marks
-  them, and the platform layer draws the image in their
-  place: on iOS the first character's glyph is laid out as a space the
-  square's width and the rest take no room (`EditorLayoutManager`, a
-  glyph-generation delegate), on Android a replacement span over the
-  words (`LookEmoji`). The field is handed the server's list as image
+  them, and the platform layer draws the image in their place: on iOS
+  the first character's glyph is laid out as a space the square's width
+  and the rest take no room (`EditorLayoutManager`, a glyph-generation
+  delegate), on Android a replacement span over the words (`LookEmoji`).
+  On iOS its two colons are held as U+FFFC, the same length, since
+  TextKit never breaks a line before a colon: a line then breaks on
+  either side of the emoji and never inside it, and wherever it becomes
+  words the colons come back. The field is handed the server's list as image
   keys by ID (`useFieldEmoji`) and draws again when an image is kept
   (`EmojiImages`).
 - **The row shows what is on at the caret**, the link form is a dialog

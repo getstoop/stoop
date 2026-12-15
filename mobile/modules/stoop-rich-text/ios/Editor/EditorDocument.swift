@@ -123,7 +123,7 @@ enum Document {
         if let mention = run.mention, block.block != .code {
           let box = MentionBox(mention)
           attrs[.editorMention] = box
-          out.append(NSAttributedString(string: box.words, attributes: attrs))
+          out.append(NSAttributedString(string: box.shown, attributes: attrs))
         } else if let text = run.mention.map({ MentionBox($0).words }) ?? run.text, !text.isEmpty {
           if let href = run.href, block.block != .code { attrs[.editorHref] = href }
           out.append(NSAttributedString(string: text, attributes: attrs))

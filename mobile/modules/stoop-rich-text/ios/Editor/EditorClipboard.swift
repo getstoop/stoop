@@ -19,7 +19,7 @@ enum Clipboard {
     let plain = clipboard.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
     let address = plain.trimmingCharacters(in: .whitespacesAndNewlines)
     if selection.length > 0, Links.readable(address) {
-      let words = (text.string as NSString).substring(with: selection)
+      let words = Mentions.words(text, in: selection)
       if !words.contains("\n"), words.range(of: "https?://", options: [.regularExpression, .caseInsensitive]) == nil {
         return .link(words: words, href: address, range: selection)
       }
