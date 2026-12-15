@@ -32,7 +32,6 @@ describe("ownPagePath", () => {
     for (const path of [
       "/files/0190f3a2",
       "/auth/oidc/acme/start",
-      "/hooks/abc",
       "/livekit/rtc",
       "/version",
     ])

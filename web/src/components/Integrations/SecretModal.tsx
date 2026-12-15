@@ -3,11 +3,10 @@ import { OneTimeSecret } from "../OneTimeSecret";
 import { TokenReady, type TokenSummary } from "./TokenReady";
 
 export type Secret =
-  | { kind: "hook"; name: string; url: string }
   | { kind: "signing"; name: string; secret: string }
   | ({ kind: "token"; botName: string } & TokenSummary);
 
-// The only time a hook URL, signing secret or bot token is shown: Stoop
+// The only time a signing secret or bot token is shown: Stoop
 // keeps a hash or the raw signing secret, and a fingerprint for lists.
 export function SecretModal({
   secret,
@@ -37,17 +36,6 @@ export function SecretModal({
             token={secret}
             hint={`Give this to the tool that acts as ${secret.botName} in ${secret.spaceName}.`}
           />
-        ) : secret.kind === "hook" ? (
-          <>
-            <OneTimeSecret
-              value={secret.url}
-              hint="Paste this URL into the tool that should post here. Anyone with it can post into this channel, so treat it like a password."
-            />
-            <div className="readout">
-              Try it
-              <pre className="token-example">{`curl -d 'disk is full' ${secret.url}`}</pre>
-            </div>
-          </>
         ) : (
           <>
             <OneTimeSecret

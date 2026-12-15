@@ -1,14 +1,15 @@
 import { isBot } from "@stoop/core/identity";
 import type { SharedSpace } from "@stoop/core/profile";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type BotAccessLoaded, loadBotAccess } from "../../api/botAccess";
+import type { BotAccess } from "@stoop/gen/stoop/integrations/v1/bot_pb";
+import { loadBotAccess } from "../../api/botAccess";
 import { loadMe } from "../../api/me";
 import { loadProfile, loadSharedSpaces } from "../../api/profiles";
 import { sessionToken } from "../../api/servers";
 import { useBlockedIds, useBlockedPeople, useBlocks } from "../../blocks/BlocksProvider";
 import { useServerEvents } from "../../realtime/RealtimeProvider";
 import type { SavedServer } from "../../servers";
-import { afterFailure, hookChannelIds, NOTHING_YET, profileFailure, type ProfileState, staleAfter } from "./profileRules";
+import { afterFailure, NOTHING_YET, profileFailure, type ProfileState, staleAfter } from "./profileRules";
 
 const RELOAD_DELAY_MS = 300;
 
@@ -22,7 +23,7 @@ const RELOAD_DELAY_MS = 300;
 export function useProfile(server: SavedServer, userId: string, focused: boolean) {
   const [state, setState] = useState<ProfileState>(NOTHING_YET);
   const [spaces, setSpaces] = useState<SharedSpace[]>([]);
-  const [bot, setBot] = useState<BotAccessLoaded | undefined>(undefined);
+  const [bot, setBot] = useState<BotAccess | undefined>(undefined);
   const blocks = useBlocks();
   const blockedPeople = useBlockedPeople(server.id);
   const blockedIds = useBlockedIds(server.id);
@@ -79,7 +80,7 @@ export function useProfile(server: SavedServer, userId: string, focused: boolean
   // One change to a person arrives once per space, so a moment's quiet
   // goes before one reload.
   useServerEvents(server.id, ({ payload }) => {
-    if (!focused || !staleAfter(payload, userId, state.person?.me.id, hookChannelIds(bot?.access))) return;
+    if (!focused || !staleAfter(payload, userId, state.person?.me.id)) return;
     clearTimeout(reload.current);
     reload.current = setTimeout(load, RELOAD_DELAY_MS);
   });

@@ -1,11 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { useAllChannels } from "../../../api/channelPeople";
-import { channelNameText } from "../../../api/channels";
-import {
-  hookCanText,
-  MENTION_EVENT,
-  sendsText,
-} from "../../../api/integrations";
+import { MENTION_EVENT, sendsText } from "../../../api/integrations";
 import { lastUsedText } from "../../../api/tokenOptions";
 import { StateCell } from "../../../components/DataTable";
 import { DotsMenu } from "../../../components/DotsMenu";
@@ -14,23 +8,18 @@ import { botMayText } from "../../../core/botPermissions";
 import type { MessageAuthor } from "../../../gen/stoop/chat/v1/message_pb";
 import type { Space } from "../../../gen/stoop/chat/v1/space_pb";
 import type { Bot, BotToken } from "../../../gen/stoop/integrations/v1/bot_pb";
-import type {
-  IncomingWebhook,
-  OutgoingWebhook,
-} from "../../../gen/stoop/integrations/v1/webhook_pb";
+import type { OutgoingWebhook } from "../../../gen/stoop/integrations/v1/webhook_pb";
 
 const madeBy = (person: MessageAuthor | undefined) =>
   person ? person.displayName || person.username : "Unknown";
 
-// One space a bot is in, on its page: the tokens that work there, the
-// webhooks that post there as it, and the outgoing webhooks its mention
-// sets off there. Tokens are revoked here; webhooks change from the
-// space's own settings.
+// One space a bot is in, on its page: the tokens that work there and the
+// outgoing webhooks its mention sets off there. Tokens are revoked here;
+// webhooks change from the space's own settings.
 export function SpaceBlock({
   bot,
   space,
   tokens,
-  incoming,
   outgoing,
   live,
   onNewToken,
@@ -40,7 +29,6 @@ export function SpaceBlock({
   bot: Bot;
   space: Pick<Space, "id" | "name" | "iconFileId">;
   tokens: BotToken[];
-  incoming: IncomingWebhook[];
   outgoing: OutgoingWebhook[];
   // False for a deactivated bot: nothing here can change.
   live: boolean;
@@ -48,17 +36,11 @@ export function SpaceBlock({
   onRevoke: (token: BotToken) => void;
   onRemove: () => void;
 }) {
-  const { data: channels } = useAllChannels(space.id, incoming.length > 0);
-  const channelName = (id: string) => {
-    const channel = channels?.find((c) => c.channel?.id === id)?.channel;
-    return channel ? channelNameText(channel) : "a channel";
-  };
   const mentions = outgoing.filter(
     (h) => h.eventTypes.includes(MENTION_EVENT) && h.mentionUserId === bot.id,
   );
   const botName = bot.displayName || bot.username;
-  const empty =
-    tokens.length === 0 && incoming.length === 0 && mentions.length === 0;
+  const empty = tokens.length === 0 && mentions.length === 0;
 
   return (
     <section className="card bot-page-block" data-section={`space-${space.id}`}>
@@ -140,62 +122,6 @@ export function SpaceBlock({
                           >
                             Revoke
                           </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </>
-      )}
-      {incoming.length > 0 && (
-        <>
-          <h4 className="eyebrow">Incoming webhooks</h4>
-          <div className="dt-wrap">
-            <div className="dt-box">
-              <table className="dt">
-                <colgroup>
-                  <col style={{ width: "24%" }} />
-                  <col style={{ width: "16%" }} />
-                  <col />
-                  <col style={{ width: "14%" }} />
-                  <col style={{ width: "14%" }} />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Posts into</th>
-                    <th scope="col">It may</th>
-                    <th scope="col">Made by</th>
-                    <th scope="col">Last used</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {incoming.map((h) => (
-                    <tr key={h.id} className="dt-row" data-hook={h.name}>
-                      <td className="dt-primary">
-                        <strong>{h.name}</strong>
-                        <span className="dt-subline small">…{h.hint}</span>
-                      </td>
-                      <td data-label="Posts into">
-                        <span className="channel-name-text">
-                          {channelName(h.channelId)}
-                        </span>
-                      </td>
-                      <td data-label="It may">
-                        {hookCanText(h)}
-                        {!h.enabled && (
-                          <span className="dt-subline">
-                            <StateCell on={false} reason={h.disabledReason} />
-                          </span>
-                        )}
-                      </td>
-                      <td data-label="Made by">{madeBy(h.creator)}</td>
-                      <td data-label="Last used">
-                        {lastUsedText(
-                          h.lastUsedAt && timestampDate(h.lastUsedAt),
                         )}
                       </td>
                     </tr>

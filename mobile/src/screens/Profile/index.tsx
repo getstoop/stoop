@@ -88,7 +88,7 @@ export default function Profile({
     );
   } else {
     const bot = isBot(profile.kind);
-    const view = botView(botAccess?.access, botAccess?.channels ?? {}, profile.displayName || profile.username, spaces);
+    const view = botView(botAccess, profile.displayName || profile.username, spaces);
     body = (
       <ScrollView
         contentContainerStyle={[styles.content, { paddingTop: headerHeight + 12, paddingBottom: insets.bottom + 24 }]}

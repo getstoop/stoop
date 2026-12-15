@@ -1,5 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { BOT_MAY_LABEL, BOT_POSTS_INTO_LABEL } from "@stoop/core/botAccess";
+import { BOT_MAY_LABEL } from "@stoop/core/botAccess";
 import { roleLabel } from "@stoop/core/permissions";
 import type { SharedSpace } from "@stoop/core/profile";
 import { StyleSheet, Text, View } from "react-native";
@@ -39,7 +39,6 @@ export default function SharedSpaces({
             role,
             joined,
             here && `${BOT_MAY_LABEL} ${here.may}`,
-            here?.postsInto && `${BOT_POSTS_INTO_LABEL} ${here.postsInto}`,
           ]
             .filter(Boolean)
             .join(". ");
@@ -58,7 +57,6 @@ export default function SharedSpaces({
               {here && (
                 <View style={styles.access}>
                   <AccessLine label={BOT_MAY_LABEL} value={here.may} />
-                  {here.postsInto !== "" && <AccessLine label={BOT_POSTS_INTO_LABEL} value={here.postsInto} />}
                 </View>
               )}
             </View>

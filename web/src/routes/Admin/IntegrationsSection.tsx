@@ -17,10 +17,10 @@ import { BotsTable } from "./BotsTable";
 import { confirmDeactivateBot } from "./botConfirms";
 import { SpaceWebhooksTable } from "./SpaceWebhooksTable";
 
-// Server admin → Integrations: the three switches, every bot with who
+// Server admin → Integrations: the two switches, every bot with who
 // made it and whether it runs, and every webhook on the server grouped by
 // space — the one place that answers "what is my server talking to?". A
-// bot's tokens and webhooks are on its own page (BotPage).
+// bot's tokens are on its own page (BotPage).
 export function IntegrationsSection() {
   const queryClient = useQueryClient();
   const { data: status } = useInstanceStatus();
@@ -35,10 +35,7 @@ export function IntegrationsSection() {
     await queryClient.invalidateQueries({ queryKey: ["webhooks"] });
     await queryClient.invalidateQueries({ queryKey: ["instance-status"] });
   };
-  type Switch =
-    | "webhooksIncoming"
-    | "webhooksOutgoing"
-    | "webhooksAllowPrivateTargets";
+  type Switch = "webhooksOutgoing" | "webhooksAllowPrivateTargets";
   // A refused switch says so on its own row.
   const [refused, setRefused] = useState<{ key: Switch; text: string } | null>(
     null,
@@ -84,19 +81,6 @@ export function IntegrationsSection() {
           </p>
         )}
         <SettingRow
-          id="webhooks-incoming"
-          error={refusal("webhooksIncoming")}
-          title="Incoming webhooks"
-          description="URLs that post into a channel. Off stops every one of them without deleting anything."
-        >
-          <Switch
-            id="webhooks-incoming"
-            checked={status?.webhooksIncoming ?? true}
-            disabled={!status}
-            onChange={(e) => flip("webhooksIncoming", e.target.checked)}
-          />
-        </SettingRow>
-        <SettingRow
           id="webhooks-outgoing"
           error={refusal("webhooksOutgoing")}
           title="Outgoing webhooks"
@@ -138,8 +122,7 @@ export function IntegrationsSection() {
           </button>
         </div>
         <p className="hint">
-          A bot acts only through the tokens and webhooks it's given, each for
-          one space.
+          A bot acts only through the tokens it's given, each for one space.
         </p>
         <BotsTable
           bots={bots}
@@ -155,11 +138,7 @@ export function IntegrationsSection() {
         <p className="hint">
           Every webhook, by space. Change them from the space's own settings.
         </p>
-        <SpaceWebhooksTable
-          incoming={hooks?.incoming}
-          outgoing={hooks?.outgoing}
-          bots={bots}
-        />
+        <SpaceWebhooksTable outgoing={hooks?.outgoing} bots={bots} />
       </section>
 
       {newBot && <NewBot onClose={() => setNewBot(false)} />}
