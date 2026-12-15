@@ -733,6 +733,8 @@ emoji's name. With `<%` the name is indexed as words (`party_time` as
   a spoiler and in a link's words it stays an emoji (`Inline` of type
   `mention`, kind `emoji`), where a mention reads as its words. In code
   it is `:name:`, and an address ends at `<`, so it is never part of one.
+  A style's closing marker is never looked for inside a token, so a
+  name's `__` (`cool___cat`) closes no underline; mentions gain the same.
   `shared-cases.json` holds both parsers to this (its `tokens` section).
 - **On send and edit** `checkMentions` keeps a token whose ID is an
   emoji the server has, rewritten to carry the emoji's own name, and

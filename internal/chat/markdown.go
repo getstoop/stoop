@@ -174,7 +174,7 @@ func parseInlineAt(source string, base int, mentions bool) []inlineNode {
 		}
 		// ***both*** is bold around italic.
 		if strings.HasPrefix(source[i:], "***") {
-			if j := findCloser(source, "***", i+3); j != -1 {
+			if j := findCloser(source, "***", i+3, i+3); j != -1 {
 				flush()
 				out = append(out, inlineNode{kind: inlineStyled, children: []inlineNode{
 					{kind: inlineStyled, children: parseInlineAt(source[i+3:j], base+i+3, mentions)},
@@ -268,7 +268,7 @@ func matchDelimited(source string, i, base int, mentions bool) (children []inlin
 		if d == "*" && source[start] == '*' {
 			continue
 		}
-		j := findCloser(source, d, start+1)
+		j := findCloser(source, d, start, start+1)
 		if d == "**" {
 			if children, end, ok = closeOnStarRun(source, start, j, base, mentions); ok {
 				return children, end, true
@@ -304,24 +304,25 @@ func closeOnStarRun(source string, start, closeAt, base int, mentions bool) (chi
 	return children, runEnd, true
 }
 
-// findCloser is the first occurrence of d at or after from that follows a
-// non-space. A lone "*" never closes on half of a "**" pair.
-func findCloser(s, d string, from int) int {
-	if from > len(s) {
-		return -1
-	}
-	j := strings.Index(s[from:], d)
-	for j != -1 {
-		j += from
-		halfPair := d == "*" && (s[j-1] == '*' || (j+1 < len(s) && s[j+1] == '*'))
-		if !spaceBefore(s, j) && !halfPair {
+// findCloser is the first occurrence of marker at or after from that follows a
+// non-space, reading from start, the content's first character: a token
+// is whole, so a name's "__" closes nothing. A lone "*" never closes on
+// half of a "**" pair.
+func findCloser(source, marker string, start, from int) int {
+	for j := start; j+len(marker) <= len(source); j++ {
+		if source[j] == '<' {
+			if length := tokenLength(source[j:]); length > 0 {
+				j += length - 1
+				continue
+			}
+		}
+		if j < from || !strings.HasPrefix(source[j:], marker) {
+			continue
+		}
+		halfPair := marker == "*" && (source[j-1] == '*' || (j+1 < len(source) && source[j+1] == '*'))
+		if !spaceBefore(source, j) && !halfPair {
 			return j
 		}
-		from = j + 1
-		if from > len(s) {
-			return -1
-		}
-		j = strings.Index(s[from:], d)
 	}
 	return -1
 }
