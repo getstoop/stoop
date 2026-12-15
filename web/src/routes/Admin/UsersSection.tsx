@@ -26,9 +26,6 @@ const noLastActive = (u: InstanceUser) => isBot(u.kind) || isDeleted(u);
 
 export function UsersSection({ meId }: { meId: string }) {
   const { data: users } = useInstanceUsers(true);
-  // Who is online now, as far as the admin's own socket knows: the
-  // people they share a space with.
-  const online = useConnectionStore((s) => s.online);
   const actions = useAccountActions(users, meId);
   // The hook rebuilds actionsFor every render; the columns reach it
   // through a ref so they can stay stable.
@@ -85,20 +82,15 @@ export function UsersSection({ meId }: { meId: string }) {
       {
         id: "lastActive",
         header: "Last active",
-        // Negated, as Role is, so the first click puts the most recent
-        // (online now) at the top and never-active at the bottom.
+        // Negated, as Role is, so the first click puts the most recent at
+        // the top and never-active at the bottom. By the stamp alone:
+        // someone online now was stamped within the minute.
         accessorFn: (u) =>
-          noLastActive(u)
-            ? 0
-            : online.has(u.id)
-              ? Number.NEGATIVE_INFINITY
-              : u.lastActiveAt
-                ? -timestampDate(u.lastActiveAt).getTime()
-                : 0,
+          !noLastActive(u) && u.lastActiveAt
+            ? -timestampDate(u.lastActiveAt).getTime()
+            : 0,
         meta: { width: "14%" },
-        cell: ({ row: { original: u } }) => (
-          <LastActiveCell user={u} online={online.has(u.id)} />
-        ),
+        cell: ({ row: { original: u } }) => <LastActiveCell user={u} />,
       },
       {
         id: "joined",
@@ -125,7 +117,7 @@ export function UsersSection({ meId }: { meId: string }) {
         },
       },
     ],
-    [meId, online],
+    [meId],
   );
 
   return (
@@ -202,13 +194,10 @@ function AccountCell({ user: u, self }: { user: InstanceUser; self: boolean }) {
   );
 }
 
-function LastActiveCell({
-  user: u,
-  online,
-}: {
-  user: InstanceUser;
-  online: boolean;
-}) {
+// "Online" as far as the admin's own socket knows (the people they share
+// a space with); otherwise the stamp.
+function LastActiveCell({ user: u }: { user: InstanceUser }) {
+  const online = useConnectionStore((s) => s.online.has(u.id));
   if (noLastActive(u)) return "—";
   if (online) return "Online";
   if (!u.lastActiveAt) return <span className="muted">Never</span>;
