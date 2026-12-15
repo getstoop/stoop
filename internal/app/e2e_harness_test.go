@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -29,6 +30,28 @@ import (
 type harness struct {
 	t   *testing.T
 	srv *httptest.Server
+	// logs is what the server logged, for a test that checks a warning
+	// was or was not written.
+	logs *lockedBuffer
+}
+
+// lockedBuffer is a log destination the server writes from many
+// goroutines and a test reads.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(data []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(data)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 // newHarness boots the binary on a fresh database; env is extra STOOP_*
@@ -50,7 +73,8 @@ func newHarnessOn(t *testing.T, databaseURL string, env ...string) *harness {
 		"STOOP_JOBS_POLL", "100ms",
 	}
 	cfg := app.LoadTestConfig(t, databaseURL, append(defaults, env...)...)
-	application, err := app.New(context.Background(), cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	logs := &lockedBuffer{}
+	application, err := app.New(context.Background(), cfg, slog.New(slog.NewTextHandler(logs, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +88,7 @@ func newHarnessOn(t *testing.T, databaseURL string, env ...string) *harness {
 		srv.Close()
 		application.Close()
 	})
-	return &harness{t: t, srv: srv}
+	return &harness{t: t, srv: srv, logs: logs}
 }
 
 // reply is what a request came back with.

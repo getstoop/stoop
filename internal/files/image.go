@@ -25,11 +25,13 @@ const (
 )
 
 var (
-	errTooLarge     = fmt.Errorf("image must be %d MB or smaller", MaxImageBytes>>20)
-	errNotAnImage   = errors.New("not a supported image (PNG, JPEG, GIF, or WebP)")
-	errHugeImage    = errors.New("image dimensions are too large")
-	errEmptyUpload  = errors.New("no image data")
-	errAnimatedWebP = errors.New("animated WebP is not supported; a still image or a GIF works")
+	// errLongAnimation: the animation's GIF passed animationPolicy.maxBytes.
+	errLongAnimation = errors.New("animation is too long once re-encoded")
+	errTooLarge      = fmt.Errorf("image must be %d MB or smaller", MaxImageBytes>>20)
+	errNotAnImage    = errors.New("not a supported image (PNG, JPEG, GIF, or WebP)")
+	errHugeImage     = errors.New("image dimensions are too large")
+	errEmptyUpload   = errors.New("no image data")
+	errAnimatedWebP  = errors.New("animated WebP is not supported; a still image or a GIF works")
 )
 
 // rasterTypes are the image types accepted as uploads (by sniffing) and
@@ -180,11 +182,26 @@ type fittedImage struct {
 	first image.Image
 }
 
+// animationPolicy is what processImageFit does with an animated GIF.
+type animationPolicy struct {
+	// scale fits an animation within maxDim as well and keeps its first
+	// frame as shown (fittedImage.first); otherwise it keeps its own size.
+	scale bool
+	// maxBytes refuses an animation whose GIF would be larger, as soon
+	// as that is known (errLongAnimation); 0 is no cap.
+	maxBytes int
+}
+
+// keepAnimations writes an animation again at its own size, uncapped:
+// what a link preview gets.
+var keepAnimations = animationPolicy{}
+
 // processImageFit re-encodes an image to fit within maxDim on its longer
 // side, keeping the aspect ratio and transparency and never upscaling: a
-// PNG, or a GIF for an animation. Same validation, metadata stripping,
-// turning by the EXIF orientation and memory bound as processImage.
-func processImageFit(data []byte, maxDim int) (fittedImage, error) {
+// PNG, or a GIF for an animation, which animations says how to treat.
+// Same validation, metadata stripping, turning by the EXIF orientation
+// and memory bound as processImage.
+func processImageFit(data []byte, maxDim int, animations animationPolicy) (fittedImage, error) {
 	sniffed, cfg, err := sniffImage(data)
 	if err != nil {
 		return fittedImage{}, err
@@ -195,7 +212,7 @@ func processImageFit(data []byte, maxDim int) (fittedImage, error) {
 			return fittedImage{}, errNotAnImage
 		}
 		if frames > 1 {
-			return fitAnimation(data, cfg, frames, maxDim)
+			return fitAnimation(data, cfg, frames, maxDim, animations)
 		}
 	}
 	// Reckoned on the header's size, which a GIF's first frame never
