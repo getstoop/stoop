@@ -117,8 +117,27 @@ async function stillSignedIn(): Promise<boolean | undefined> {
   return false;
 }
 
+// How long a socket may go without a frame before it is taken for dead,
+// and how often that is checked. The gateway sends a Ping event every
+// 10 s, which page code can see where it cannot see the control ping, so
+// a live socket is never this quiet. A computer that slept can leave a
+// socket the server closed long ago that the browser still calls open,
+// and never fires close; Date.now() counts the time asleep, so the first
+// check after waking finds it. A dial that never opens is given up after
+// the same silence.
+const SILENCE_LIMIT_MS = 25_000;
+const SILENCE_CHECK_MS = 5_000;
+
+// What a socket given up for dead counts as: the code a browser reports
+// for a connection that ended without a close frame.
+const ABNORMAL_CLOSURE = 1006;
+
 export function startRealtime(queryClient: QueryClient): () => void {
   let ws: WebSocket | null = null;
+  // Whether ws opened, and when anything last arrived on it (its dial
+  // counts).
+  let wsOpened = false;
+  let lastHeard = 0;
   let stopped = false;
   let attempts = 0;
   // Dials in a row that failed before opening.
@@ -132,14 +151,17 @@ export function startRealtime(queryClient: QueryClient): () => void {
 
   const connect = () => {
     if (stopped) return;
-    ws = new WebSocket(socketUrl("/ws"));
-    ws.binaryType = "arraybuffer";
-    let opened = false;
+    const socket = new WebSocket(socketUrl("/ws"));
+    ws = socket;
+    wsOpened = false;
+    lastHeard = Date.now();
+    socket.binaryType = "arraybuffer";
 
-    ws.onopen = () => {
-      opened = true;
+    socket.onopen = () => {
+      wsOpened = true;
+      lastHeard = Date.now();
       failedDials = 0;
-      liveSocket = ws;
+      liveSocket = socket;
       const wasReconnect = attempts > 0;
       attempts = 0;
       useConnectionStore.getState().setStatus("connected");
@@ -155,53 +177,76 @@ export function startRealtime(queryClient: QueryClient): () => void {
       zoneReport.opened();
     };
 
-    ws.onmessage = (e: MessageEvent<ArrayBuffer>) => {
+    socket.onmessage = (e: MessageEvent<ArrayBuffer>) => {
+      lastHeard = Date.now();
       const event = fromBinary(ServerEventSchema, new Uint8Array(e.data));
       applyEvent(queryClient, event);
     };
 
-    ws.onclose = (e: CloseEvent) => {
-      liveSocket = null;
-      useConnectionStore.getState().setOnline([]);
-      if (e.code === CLOSE_CREDENTIAL_REVOKED) {
-        useConnectionStore.getState().setStatus("reconnecting");
-        void stillSignedIn().then((signedIn) => {
-          if (stopped) return;
-          if (signedIn === false) {
-            // Gone for good: the me query fails, and the shell goes to
-            // the login page.
-            stopped = true;
-            useConnectionStore.getState().setStatus("disconnected");
-            void queryClient.invalidateQueries({ queryKey: ["me"] });
-            return;
-          }
-          // On the new session: reconnect now. Server unreachable: the
-          // usual backoff; a real sign-out reaches the shell through its
-          // own me query, which stops this. Either way it counts as a
-          // reconnect, so voice state is reported again.
-          retry(signedIn ? 0 : undefined);
-        });
-        return;
-      }
-      if (stopped) return;
-      // Held at the email step: ask who we are again, and GetMe's
-      // emailRequired brings the step up, which stops this. A held
-      // handshake is refused before it opens (403), which a browser
-      // reports as an ordinary failure, so the first dial of a streak
-      // that never opened asks too: a tab whose socket was down when the
-      // rule came on would otherwise redial with no step. Later dials of
-      // the streak don't, and neither does a drop of an open socket.
-      const firstFailedDial = !opened && failedDials++ === 0;
-      if (e.code === CLOSE_EMAIL_REQUIRED || firstFailedDial) {
-        void queryClient.invalidateQueries(
-          { queryKey: ["me"] },
-          // Restarted, not joined: a GetMe already on its way may predate
-          // the hold, and nothing else may ask again on an idle tab.
-          { cancelRefetch: true },
-        );
-      }
-      retry();
-    };
+    socket.onclose = (e: CloseEvent) => ended(e.code);
+  };
+
+  // The current socket is done: closed, or given up for dead. Only ever
+  // the current one, since a socket given up loses its handlers first.
+  const ended = (code: number, delay?: number) => {
+    const opened = wsOpened;
+    ws = null;
+    liveSocket = null;
+    useConnectionStore.getState().setOnline([]);
+    if (code === CLOSE_CREDENTIAL_REVOKED) {
+      useConnectionStore.getState().setStatus("reconnecting");
+      void stillSignedIn().then((signedIn) => {
+        if (stopped) return;
+        if (signedIn === false) {
+          // Gone for good: the me query fails, and the shell goes to
+          // the login page.
+          stopped = true;
+          useConnectionStore.getState().setStatus("disconnected");
+          void queryClient.invalidateQueries({ queryKey: ["me"] });
+          return;
+        }
+        // On the new session: reconnect now. Server unreachable: the
+        // usual backoff; a real sign-out reaches the shell through its
+        // own me query, which stops this. Either way it counts as a
+        // reconnect, so voice state is reported again.
+        retry(signedIn ? 0 : undefined);
+      });
+      return;
+    }
+    if (stopped) return;
+    // Held at the email step: ask who we are again, and GetMe's
+    // emailRequired brings the step up, which stops this. A held
+    // handshake is refused before it opens (403), which a browser
+    // reports as an ordinary failure, so the first dial of a streak
+    // that never opened asks too: a tab whose socket was down when the
+    // rule came on would otherwise redial with no step. Later dials of
+    // the streak don't, and neither does a drop of an open socket.
+    const firstFailedDial = !opened && failedDials++ === 0;
+    if (code === CLOSE_EMAIL_REQUIRED || firstFailedDial) {
+      void queryClient.invalidateQueries(
+        { queryKey: ["me"] },
+        // Restarted, not joined: a GetMe already on its way may predate
+        // the hold, and nothing else may ask again on an idle tab.
+        { cancelRefetch: true },
+      );
+    }
+    retry(delay);
+  };
+
+  // Gives up a socket that has been silent too long. Its handlers go
+  // first: its close event may come much later or never, and must not
+  // touch the socket that replaces it. One that was open is redialled at
+  // once; a dial that never opened waits out the backoff like any failed
+  // dial, so an unreachable server is not hammered.
+  const checkSilence = () => {
+    const socket = ws;
+    if (stopped || !socket) return;
+    if (Date.now() - lastHeard < SILENCE_LIMIT_MS) return;
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onclose = null;
+    socket.close();
+    ended(ABNORMAL_CLOSURE, wsOpened ? 0 : undefined);
   };
 
   // Reconnects after the backoff (or after delay), and marks the next open
@@ -219,11 +264,13 @@ export function startRealtime(queryClient: QueryClient): () => void {
     () => useConnectionStore.getState().expireTyping(),
     1000,
   );
+  const silence = setInterval(checkSilence, SILENCE_CHECK_MS);
 
   return () => {
     stopped = true;
     clearTimeout(reconnectTimer);
     clearInterval(sweep);
+    clearInterval(silence);
     active.stop();
     zoneReport.stop();
     ws?.close();

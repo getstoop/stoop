@@ -166,11 +166,16 @@ everything it knows comes from four ports: `SessionVerifier` and
    seeds all the ephemeral state the client needs, so there is no
    "connected but don't know anything yet" gap.
 6. **Run two loops.** A read loop decodes client events and hands them
-   to the main loop, which selects over them, the subscription, a
-   30-second ping ticker, and context cancellation. Only the main loop
+   to the main loop, which selects over them, the subscription, two
+   tickers, and context cancellation. Only the main loop
    changes the connection's state, so a voice report can't land after a
-   kick or after the cleanup in step 7. A failed ping (10s timeout) or a
-   read error ends the connection.
+   kick or after the cleanup in step 7. The first ticker, every 30 s,
+   checks the session again and sends a WebSocket control ping. A failed
+   ping (10s timeout) or a read error ends the connection. The second
+   sends a `Ping` event, every 10 s, or every 30 s to a socket opened
+   with `?client=mobile`. It needs no database and no reply. It is only
+   there for the client to hear, because page code cannot see control
+   pings ([The client side](#the-client-side)).
 7. **On close**, announce the leave from any voice channel, drop presence
    if this was the last connection, and close the subscription.
 
@@ -234,7 +239,7 @@ the server side.
 | # | Event | Topic | Meaning |
 | - | ----- | ----- | ------- |
 | 3 | `ready` | — | Connection established; carries the initial snapshot. |
-| 4 | `ping` | — | Reserved. Liveness today is a WebSocket control ping every 30 s with a 10 s timeout; the envelope pair exists for clients that cannot see control frames. |
+| 4 | `ping` | — | Empty. Sent every 10 s, or every 30 s to a mobile app, so a client can tell a live socket from a dead one. Clients do nothing with it but note that something arrived. The server's own liveness check is still the WebSocket control ping every 30 s, with a 10 s timeout. |
 | 5 | `credential_revoked` | user | The credential this socket was opened with is gone; the socket closes with code 4001 right after. Never forwarded to a socket opened with another credential. |
 | 10 | `message_created` | space / user | A `stoop.chat.v1.Message`, the same type `ListMessages` returns, with its `seq`. A system message (`event` set) is one too; a quiet one is placed in the channel log and changes nothing else on the client: no unread count, last message, read marker or space dot. A [poll](messaging.md#polls) is a system message that is not quiet, and counts as a message someone wrote does. |
 | 11 | `message_deleted` | space / user | Ids and the tombstone's `seq`. A deleted message's pin rows and a deleted poll's closing row each get their own, after the message's, in seq order. |
@@ -271,7 +276,7 @@ the server side.
 
 | # | Event | Notes |
 | - | ----- | ----- |
-| 3 | `pong` | Reserved, alongside `ping` above. |
+| 3 | `pong` | Reserved and unused: nothing answers a `ping`. |
 | 10 | `typing` | Sent at most every couple of seconds while keys are pressed; the gateway rate-limits regardless. |
 | 11 | `voice_state` | Sent after the LiveKit connection is up, and again on every reconnect — the gateway forgot it when the socket closed. |
 | 12 | *(reserved)* | Do not disturb is set with `AuthService.SetDoNotDisturb`, not over the socket. |
@@ -430,6 +435,25 @@ puts the email step in the shell's place ([web.md](web.md#the-email-step)),
 which stops the socket. A held account's upgrade is refused with `403`,
 which a browser reports as an ordinary failure, so the first dial of a
 streak that never opened refetches it too.
+
+**A silent socket is taken for dead.** A browser can keep calling a
+socket open after the server closed it, and never fire `close`. A
+computer that slept is the usual case. So the client notes when
+anything last arrived on the socket, its open included, and checks
+every 5 s. The gateway's `ping` event comes every 10 s, so 25 s of
+silence means the socket is dead. The check reads `Date.now()`, so time
+spent asleep counts, and the first check after waking finds it. The
+client then takes the socket's handlers off, closes it and dials again
+at once. It does not wait for the close event, which can come much
+later. With the handlers gone, a late close cannot touch the new
+socket. The new open counts as a reconnect, so voice state is reported
+again. The old socket's server side may close after the new one has
+reported the call. That close does not take the person out of voice,
+because the newer socket owns the voice state now
+([Voice state](#voice-state)). A dial that never opens is given up the
+same way after 25 s, but it waits out the usual backoff, so an
+unreachable server is not hammered. The wait after a 4001 close holds
+no socket, so the check leaves it alone.
 
 **Events are applied directly to the one place that holds what they are
 about** ([web.md](web.md#state-one-source-of-truth)): an event about a

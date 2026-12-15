@@ -104,3 +104,58 @@ test("a reconnection brings what was missed, without a reload", async ({
     "once, not twice",
   ).toHaveCount(1);
 });
+
+// A socket can go quiet without closing: the server closed it while the
+// computer slept, and the browser never heard. B's first socket is cut
+// off from the server's frames and never told it closed; B's clock then
+// jumps a minute, as on waking. With the gateway's Ping events gone
+// quiet, B gives that socket up, dials again, and catches up on what it
+// missed (docs/architecture/realtime.md → The client side).
+test("a socket that goes silent without closing is replaced", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general"] });
+  const A = await (await browser.newContext()).newPage();
+  const B = await (await browser.newContext()).newPage();
+
+  await B.clock.install();
+  let sockets = 0;
+  let silent = false;
+  await B.routeWebSocket(/\/ws(\?|$)/, (page) => {
+    sockets += 1;
+    const first = sockets === 1;
+    const server = page.connectToServer();
+    server.onMessage((message) => {
+      if (!(first && silent)) page.send(message);
+    });
+    // The first socket's close never reaches the page.
+    if (first) server.onClose(() => {});
+  });
+
+  await signIn(A, tokens.ada);
+  await expect(A.locator(".composer .rich-editor-content")).toBeVisible();
+  await signIn(B, tokens.bea);
+  await expect(B.locator(".composer .rich-editor-content")).toBeVisible();
+  await say(A, "before the silence");
+  await expect(B.locator(".message-list")).toContainText("before the silence");
+
+  silent = true;
+  await say(A, "while B heard nothing");
+  await expect(A.locator(".message-list")).toContainText(
+    "while B heard nothing",
+  );
+  expect(sockets, "the silent socket is still B's").toBe(1);
+
+  await B.clock.fastForward(60_000);
+  await expect.poll(() => sockets, "B dials again").toBe(2);
+  await expect(B.locator(".status-icon.connected")).toBeAttached();
+  await expect(
+    B.locator(".message-list"),
+    "B catches up on what it missed",
+  ).toContainText("while B heard nothing");
+  await say(A, "after the new socket");
+  await expect(B.locator(".message-list")).toContainText(
+    "after the new socket",
+  );
+  expect(sockets, "replaced once").toBe(2);
+});

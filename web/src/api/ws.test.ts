@@ -1,10 +1,19 @@
-import { create, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
+import {
+  create,
+  fromBinary,
+  type MessageInitShape,
+  toBinary,
+} from "@bufbuild/protobuf";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import { SpaceRole } from "../gen/stoop/chat/v1/space_pb";
-import { ServerEventSchema } from "../gen/stoop/realtime/v1/realtime_pb";
+import {
+  ClientEventSchema,
+  ServerEventSchema,
+} from "../gen/stoop/realtime/v1/realtime_pb";
 import { useConnectionStore } from "../stores/connection";
+import { useVoiceStore } from "../stores/voice";
 import { openChannel } from "./channelLog";
 import {
   CHANNEL,
@@ -15,17 +24,18 @@ import {
   server,
 } from "./channelLogTestServer";
 import { BOT_ACCESS_KEY, botsQuery, linkedMessageKey } from "./queries";
-import { startRealtime } from "./ws";
+import { sendClientEvent, startRealtime } from "./ws";
 
 // The RPC clients and the page's origin are not there in node; these
 // tests never reach them beyond the channel log's pages.
-const { listMessages, listChanges } = vi.hoisted(() => ({
+const { listMessages, listChanges, getMe } = vi.hoisted(() => ({
   listMessages: vi.fn(),
   listChanges: vi.fn(),
+  getMe: vi.fn(),
 }));
 vi.mock("./clients", () => ({
   chatClient: { listMessages, listChanges },
-  authClient: {},
+  authClient: { getMe },
   voiceClient: {},
 }));
 vi.mock("./origin", () => ({
@@ -42,17 +52,27 @@ vi.mock("./timeZoneReport", () => ({
 }));
 
 class FakeSocket {
+  static OPEN = 1;
   static last: FakeSocket | undefined;
+  // Every socket made since the list was last emptied.
+  static all: FakeSocket[] = [];
   binaryType = "";
   readyState = 0;
+  closed = false;
+  sent: Uint8Array[] = [];
   onopen: (() => void) | null = null;
   onmessage: ((event: { data: ArrayBuffer }) => void) | null = null;
   onclose: ((event: { code: number }) => void) | null = null;
   constructor() {
     FakeSocket.last = this;
+    FakeSocket.all.push(this);
   }
-  close() {}
-  send() {}
+  close() {
+    this.closed = true;
+  }
+  send(data: Uint8Array) {
+    this.sent.push(data);
+  }
 }
 
 // A frame off the socket, as the gateway sends it.
@@ -422,5 +442,187 @@ describe("what a bot may do, on its profile", () => {
     expect(
       refreshes({ case: "groupsChanged", value: { spaceId: "space-1" } }),
     ).toBe(false);
+  });
+});
+
+describe("a silent socket", () => {
+  // The client started on fake timers, whose Date.now() they move too.
+  const start = () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeSocket);
+    FakeSocket.all = [];
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const stop = startRealtime(queryClient);
+    return { stop, invalidate };
+  };
+  const open = (socket = FakeSocket.all.at(-1)) => {
+    if (!socket) throw new Error("no socket");
+    socket.readyState = FakeSocket.OPEN;
+    socket.onopen?.();
+    return socket;
+  };
+  const ping = (socket: FakeSocket) => {
+    const frame = toBinary(
+      ServerEventSchema,
+      create(ServerEventSchema, { payload: { case: "ping", value: {} } }),
+    );
+    socket.onmessage?.({ data: frame.slice().buffer });
+  };
+  // The voice reports a socket was sent.
+  const voiceReports = (socket: FakeSocket) =>
+    socket.sent
+      .map((data) => fromBinary(ClientEventSchema, data).payload)
+      .filter((payload) => payload.case === "voiceState");
+  const status = () => useConnectionStore.getState().status;
+
+  afterEach(() => {
+    vi.useRealTimers();
+    useVoiceStore.setState({ connection: null });
+    useConnectionStore.setState({ online: new Set() });
+  });
+
+  it("is given up after 25 s and replaced once, at once", () => {
+    const { stop } = start();
+    const first = open();
+    useConnectionStore.getState().setOnline(["ada"]);
+    vi.advanceTimersByTime(24_000);
+    expect(FakeSocket.all).toHaveLength(1);
+    vi.advanceTimersByTime(1_000);
+    // Detached first, so its close, whenever it comes, reaches nothing.
+    expect(first.closed).toBe(true);
+    expect(first.onclose).toBeNull();
+    expect(first.onmessage).toBeNull();
+    expect(status()).toBe("reconnecting");
+    expect(useConnectionStore.getState().online.size).toBe(0);
+    // No backoff for a socket that was open. (A timer set for 0 ms
+    // inside another runs a fake millisecond later.)
+    vi.advanceTimersByTime(1);
+    expect(FakeSocket.all).toHaveLength(2);
+    open(FakeSocket.all[1]);
+    expect(status()).toBe("connected");
+    vi.advanceTimersByTime(20_000);
+    expect(FakeSocket.all).toHaveLength(2);
+    stop();
+  });
+
+  it("stays while frames arrive", () => {
+    const { stop } = start();
+    const socket = open();
+    for (let i = 0; i < 12; i++) {
+      vi.advanceTimersByTime(10_000);
+      ping(socket);
+    }
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(socket.closed).toBe(false);
+    expect(status()).toBe("connected");
+    stop();
+  });
+
+  it("is replaced at the first check after the clock jumps, as after sleep", () => {
+    const { stop } = start();
+    open();
+    vi.advanceTimersByTime(3_000);
+    // Asleep for a minute: the clock moved, no timer ran.
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(FakeSocket.all).toHaveLength(1);
+    vi.advanceTimersByTime(2_001);
+    expect(FakeSocket.all).toHaveLength(2);
+    stop();
+  });
+
+  it("does not let its late close open another or break the new one", () => {
+    const { stop } = start();
+    const first = open();
+    vi.advanceTimersByTime(25_001);
+    const second = open(FakeSocket.all[1]);
+    // The browser fires close at last, to whatever still listens.
+    first.onclose?.({ code: 1006 });
+    for (let i = 0; i < 6; i++) {
+      vi.advanceTimersByTime(10_000);
+      ping(second);
+    }
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(status()).toBe("connected");
+    // The new socket is still the one events go out on.
+    second.sent = [];
+    expect(sendClientEvent({ payload: { case: "active", value: {} } })).toBe(
+      true,
+    );
+    expect(second.sent).toHaveLength(1);
+    stop();
+  });
+
+  it("is followed by a fresh voice report on the new socket", () => {
+    const { stop } = start();
+    useVoiceStore.setState({
+      connection: { spaceId: "s1", channelId: "v1", status: "connected" },
+    });
+    open();
+    vi.advanceTimersByTime(25_001);
+    const second = open(FakeSocket.all[1]);
+    const reports = voiceReports(second);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]?.value).toMatchObject({ channelId: "v1" });
+    stop();
+  });
+
+  it("counts its replacement as a reconnect, which reports voice", () => {
+    const { stop } = start();
+    const first = open();
+    expect(voiceReports(first)).toHaveLength(0);
+    vi.advanceTimersByTime(25_001);
+    expect(voiceReports(open(FakeSocket.all[1]))).toHaveLength(1);
+    stop();
+  });
+
+  it("is a dial that never opens, retried after the backoff", () => {
+    const { stop, invalidate } = start();
+    vi.advanceTimersByTime(25_000);
+    expect(FakeSocket.all[0]?.closed).toBe(true);
+    expect(FakeSocket.all).toHaveLength(1);
+    vi.advanceTimersByTime(1_000);
+    expect(FakeSocket.all).toHaveLength(2);
+    // The second hangs too, and waits longer.
+    vi.advanceTimersByTime(30_000);
+    expect(FakeSocket.all).toHaveLength(2);
+    vi.advanceTimersByTime(2_000);
+    expect(FakeSocket.all).toHaveLength(3);
+    // As for any dial refused before it opens: who we are is asked once
+    // per streak.
+    const meAsks = invalidate.mock.calls.filter(
+      ([filters]) => filters?.queryKey?.[0] === "me",
+    );
+    expect(meAsks).toHaveLength(1);
+    stop();
+  });
+
+  it("leaves the wait after a revoked close alone", async () => {
+    const { stop } = start();
+    let answer: () => void = () => {};
+    getMe.mockReturnValue(
+      new Promise<void>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    open().onclose?.({ code: 4001 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeSocket.all).toHaveLength(1);
+    // Still signed in, on a newer session: reconnect now.
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeSocket.all).toHaveLength(2);
+    getMe.mockReset();
+    stop();
+  });
+
+  it("leaves nothing running once stopped", () => {
+    const { stop } = start();
+    vi.advanceTimersByTime(25_000);
+    // A redial is waiting out its backoff.
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSocket.all).toHaveLength(1);
   });
 });
