@@ -93,6 +93,8 @@ internal class EditorDecorations {
       drawBox(canvas, layout, start, text.getSpanEnd(span), fillPaint, look, metrics)
     }
     for (span in text.getSpans(0, text.length, MentionSpan::class.java)) {
+      // A custom emoji's image is drawn in its place, with no pill.
+      if (span.isEmoji) continue
       fillPaint.shader = null
       fillPaint.color = look.mentionFill
       drawBox(canvas, layout, text.getSpanStart(span), text.getSpanEnd(span), fillPaint, look, metrics)

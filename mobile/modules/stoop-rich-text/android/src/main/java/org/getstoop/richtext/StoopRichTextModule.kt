@@ -60,6 +60,12 @@ class StoopRichTextModule : Module() {
       Prop("document") { view: RichEditorView, document: EditorDocumentRecord ->
         view.setDocument(document)
       }
+      Prop("emoji") { view: RichEditorView, emoji: Map<String, String>? ->
+        view.setEmoji(emoji)
+      }
+      Prop("emojiFailed") { view: RichEditorView, failed: Boolean ->
+        view.setEmojiFailed(failed)
+      }
 
       AsyncFunction("focus") { view: RichEditorView ->
         view.focus()

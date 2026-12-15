@@ -71,6 +71,12 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     placeholderLabel.numberOfLines = 1
     placeholderLabel.isAccessibilityElement = false
     addSubview(placeholderLabel)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(emojiArrived(_:)), name: EmojiImages.arrived, object: nil)
+  }
+
+  @objc private func emojiArrived(_ notification: Notification) {
+    if let key = notification.object as? String { layout.emojiArrived(key) }
   }
 
   // MARK: Props
@@ -97,6 +103,25 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
 
   var fieldId: String = "" {
     didSet { textView.accessibilityIdentifier = fieldId }
+  }
+
+  // The server's custom emoji (EditorStyler.emoji): those in the text
+  // drawn again, and any it no longer has made their words.
+  func setEmoji(_ emoji: [String: String]?) {
+    styler.emoji = emoji
+    storage.beginEditing()
+    restyleAll()
+    storage.endEditing()
+    changed()
+  }
+
+  func setEmojiFailed(_ failed: Bool) {
+    guard styler.listFailed != failed else { return }
+    styler.listFailed = failed
+    storage.beginEditing()
+    restyleAll()
+    storage.endEditing()
+    reportHeight()
   }
 
   // The document prop: loaded once per revision, so a re-render with the
@@ -176,7 +201,13 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     changed()
   }
 
+  // Emoji the server no longer has are made words once no word is being
+  // composed: their colons going in would end the composition.
+  private var removedWaiting = false
+
   private func restyleAll() {
+    removedWaiting = textView.markedTextRange != nil
+    if let emoji = styler.emoji, !removedWaiting { Mentions.dropRemovedEmoji(storage, known: Set(emoji.keys)) }
     let whole = NSRange(location: 0, length: storage.length)
     Document.settle(storage, edited: whole)
     styler.restyle(storage, lines: whole)
@@ -256,9 +287,13 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
       replace(whole, with: text)
       return false
     }
-    if text.contains(where: { $0 == "\r" || $0 == "\r\n" || $0 == "\u{2028}" || $0 == "\u{2029}" }) {
-      let plain = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-        .replacingOccurrences(of: "\u{2028}", with: "\n").replacingOccurrences(of: "\u{2029}", with: "\n")
+    // Lines end in "\n" only. Only the field's own emoji hold a U+FFFC,
+    // so one in text from outside goes; an undo or a redo putting an
+    // emoji's own characters back keeps them.
+    var plain = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+      .replacingOccurrences(of: "\u{2028}", with: "\n").replacingOccurrences(of: "\u{2029}", with: "\n")
+    if let undo = textView.undoManager, !undo.isUndoing, !undo.isRedoing { plain = Mentions.withoutEdges(plain) }
+    if plain != text {
       replace(range, with: plain)
       return false
     }
@@ -301,6 +336,10 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
 
   func textViewDidChange(_ textView: UITextView) {
     reported = true
+    if removedWaiting, textView.markedTextRange == nil {
+      edit { nil }
+      return
+    }
     // A holder left beside typed or dictated words comes out; not while a
     // word is still being composed, whose marked range the edit would
     // move from under the keyboard.
@@ -515,9 +554,9 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     let box = MentionBox(mention.mention)
     edit {
       let attrs = styler.typing(block: Blocks.at(storage, line: line), marks: Marks.typing(storage, at: from), href: nil)
-      storage.replaceCharacters(in: range, with: NSAttributedString(string: box.words + after, attributes: attrs))
-      Mentions.make(storage, in: NSRange(location: from, length: (box.words as NSString).length), mention.mention)
-      return from + (box.words as NSString).length + (after as NSString).length
+      storage.replaceCharacters(in: range, with: NSAttributedString(string: box.shown + after, attributes: attrs))
+      Mentions.make(storage, in: NSRange(location: from, length: (box.shown as NSString).length), mention.mention)
+      return from + (box.shown as NSString).length + (after as NSString).length
     }
   }
 
@@ -530,7 +569,7 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     guard string.substring(with: range) == typed, Blocks.at(storage, lineAt: location).block != .code,
       !Mentions.any(storage, in: range)
     else { return }
-    let words = MentionBox(mention.mention).words
+    let words = MentionBox(mention.mention).shown
     let caret = selection
     edit {
       if words != typed {
@@ -555,7 +594,7 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
   private func takeLinkDraft() -> Links.Draft? {
     defer { openLink = nil }
     guard let (draft, length) = openLink, length == storage.length,
-      string.substring(with: draft.range) == draft.text
+      Mentions.words(storage, in: draft.range) == draft.text
     else { return nil }
     return draft
   }

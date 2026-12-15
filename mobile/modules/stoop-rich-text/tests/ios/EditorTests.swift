@@ -8,6 +8,7 @@ import XCTest
 
 private let ada = EditorMention(kind: "person", id: "u1", handle: "ada")
 private let garden = EditorMention(kind: "channel", id: "c1", handle: "garden")
+private let party = EditorMention(kind: "emoji", id: "e1", handle: "party_time")
 
 private func text(_ lines: [EditorLine]) -> NSMutableAttributedString { Document.attributed(lines) }
 private func paragraph(_ runs: EditorRun...) -> EditorLine { EditorLine(runs: runs) }
@@ -174,6 +175,70 @@ final class MentionsTests: XCTestCase {
     let words = text([paragraph(EditorRun(text: "@ada", href: "https://x.org"))])
     Mentions.make(words, in: range(0, 4), ada)
     XCTAssertEqual(Document.lines(words), [paragraph(EditorRun(mention: ada))])
+  }
+}
+
+final class EmojiPillTests: XCTestCase {
+  // "a :party_time: @ada", the emoji bold in its second half.
+  func built() -> NSMutableAttributedString {
+    let built = text([paragraph(EditorRun(text: "a "), EditorRun(mention: party), EditorRun(text: " "), EditorRun(mention: ada))])
+    Marks.set(built, in: range(9, 5)) { $0.union(.bold) }
+    return built
+  }
+
+  func testOneUnitAsAPillIs() {
+    let built = built()
+    XCTAssertEqual(Mentions.whole(built, range(5, 1)), range(2, 12), "a deletion inside takes it whole")
+    XCTAssertEqual(Mentions.edge(built, at: 8, was: 2), 14)
+    XCTAssertEqual(Document.textBefore(built, at: 15), "a " + String(repeating: "\u{FFFC}", count: 12) + " ")
+  }
+
+  func testFoundWholeOnceEach() {
+    let built = built()
+    let found = Mentions.emoji(built, meeting: range(0, built.length))
+    XCTAssertEqual(found.map(\.range), [range(2, 12)], "one emoji, whatever its marks, and no person")
+    XCTAssertEqual(found.first?.box.mention, party)
+  }
+
+  func testColonsHeldAsEdges() {
+    let built = built()
+    XCTAssertEqual((built.string as NSString).substring(with: range(2, 12)), "\u{FFFC}party_time\u{FFFC}", "a line can break on either side")
+    XCTAssertEqual(Mentions.words(built, in: range(0, 8)), "a :party")
+    // Its characters put back without it, as iOS's undo does: words.
+    built.replaceCharacters(in: range(2, 12), with: "")
+    built.insert(NSAttributedString(string: "\u{FFFC}party_time\u{FFFC}"), at: 2)
+    Document.settle(built, edited: range(0, built.length))
+    XCTAssertEqual(built.string, "a :party_time: @ada")
+  }
+
+  func testOnlyTheFieldsOwnEmojiHoldEdges() {
+    let loaded = text([paragraph(EditorRun(text: "photo \u{FFFC} end"), EditorRun(mention: party))])
+    XCTAssertEqual(Document.lines(loaded), [paragraph(EditorRun(text: "photo  end"), EditorRun(mention: party))])
+    XCTAssertEqual(Mentions.withoutEdges("x \u{FFFC} y"), "x  y")
+  }
+
+  func testRemovedOnesBecomeTheirWords() {
+    let built = built()
+    Mentions.dropRemovedEmoji(built, known: ["e1"])
+    XCTAssertEqual(Mentions.emoji(built, meeting: range(0, built.length)).count, 1)
+    Mentions.dropRemovedEmoji(built, known: ["e2"])
+    XCTAssertEqual(Document.lines(built), [paragraph(
+      EditorRun(text: "a :party_"), EditorRun(text: "time:", marks: ["bold"]), EditorRun(text: " "), EditorRun(mention: ada),
+    )])
+  }
+
+  func testWordsInCodeAndInALinksWords() {
+    let code = text([EditorLine(block: "code", runs: [EditorRun(mention: party)])])
+    XCTAssertEqual(Document.lines(code), [EditorLine(block: "code", runs: [EditorRun(text: ":party_time:")])])
+    let linked = text([paragraph(EditorRun(text: "go "), EditorRun(mention: party))])
+    let draft = Links.draft(linked, selection: range(0, linked.length))
+    XCTAssertEqual(draft?.text, "go :party_time:", "the link dialog shows its words")
+    _ = Links.set(linked, in: range(0, linked.length), words: "go :party_time:", href: "https://x.org")
+    XCTAssertEqual(Document.lines(linked), [paragraph(EditorRun(text: "go :party_time:", href: "https://x.org"))])
+  }
+
+  func testCopiedAsItself() {
+    XCTAssertEqual(Clipboard.copy(built(), range(2, 12)), [paragraph(EditorRun(mention: party))])
   }
 }
 

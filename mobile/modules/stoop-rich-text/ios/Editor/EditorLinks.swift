@@ -49,11 +49,11 @@ enum Links {
     let endLine = Document.line(string, at: NSMaxRange(selection))
     if Blocks.at(text, line: line).block == .code || Blocks.at(text, line: endLine).block == .code { return nil }
     if let link = around(text, selection: selection) {
-      return Draft(range: link.range, text: string.substring(with: link.range), href: link.href, editing: true)
+      return Draft(range: link.range, text: Mentions.words(text, in: link.range), href: link.href, editing: true)
     }
     let onOneLine = NSMaxRange(selection) <= NSMaxRange(Document.content(string, of: line))
     let range = onOneLine ? selection : NSRange(location: NSMaxRange(selection), length: 0)
-    return Draft(range: range, text: string.substring(with: range), href: "", editing: false)
+    return Draft(range: range, text: Mentions.words(text, in: range), href: "", editing: false)
   }
 
   // The dialog's Save: the words linked to the address, over `range`.
@@ -67,7 +67,7 @@ enum Links {
     if linked.isEmpty { linked = address }
     var target = range
     let string = text.string as NSString
-    if string.substring(with: range) != linked {
+    if Mentions.words(text, in: range) != linked {
       let block = Blocks.at(text, line: Document.line(string, at: range.location))
       var attrs: [NSAttributedString.Key: Any] = [.editorBlock: block]
       let marks = Marks.typing(text, at: range.location)

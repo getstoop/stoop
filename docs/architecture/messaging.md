@@ -641,6 +641,20 @@ edit loads.
   between the two halves. While words are selected the field pads below
   its last line, since the selection handles sit in windows of their own
   over the format row.
+- **A custom emoji is a pill drawn as its image.** Its characters stay
+  its `:name:`, so every rule a pill has holds for it; the styler marks
+  them, and the platform layer draws the image in their place: on iOS
+  the first character's glyph is laid out as a space the square's width
+  and the rest take no room (`EditorLayoutManager`, a glyph-generation
+  delegate), on Android a replacement span over the words (`LookEmoji`).
+  On iOS its two colons are held as U+FFFC, the same length, since
+  TextKit never breaks a line before a colon: a line then breaks on
+  either side of the emoji and never inside it, and wherever it becomes
+  words the colons come back. An emoji drawn as its words draws its
+  edges as colons, and a U+FFFC in text from outside (a load, a paste,
+  typing) is taken out, so the field's own emoji are the only ones. The field is handed the server's list as image
+  keys by ID (`useFieldEmoji`) and draws again when an image is kept
+  (`EmojiImages`).
 - **The row shows what is on at the caret**, the link form is a dialog
   on both platforms (drawn in the screen's own window on Android, so the
   keyboard stays), a spoiler in the field is hatched, Copy and Cut give
@@ -654,8 +668,8 @@ edit loads.
 - **Not yet**: undo of a pill on iOS gives its words back as words;
   styled paste from other apps; images pasted as attachments; a
   character counter; choosing a code block's language; a line of only
-  ```` ``` ```` inside a code block; emoji suggestions; reading the
-  formats at the caret to a screen reader.
+  ```` ``` ```` inside a code block; reading the formats at the caret to
+  a screen reader.
 
 ### The server's one involvement
 
@@ -778,9 +792,16 @@ emoji's name. With `<%` the name is indexed as words (`party_time` as
   keeps it as picked; Set writes those words back as the token
   (`withTypedMentions`). A picked emoji only ever stands for `:name:`,
   never for a person's or group's `@handle`.
-- **The phone's editor** holds an emoji as a pill reading `:name:` and
-  writes its token back. In a link's words, where the editor has no
-  pill, it becomes its `:name:` words, so an edit keeps the link.
+- **The phone's editor** holds an emoji as a pill whose words are its
+  `:name:` and draws its still image in their place, at a message's
+  emoji size, the place held empty while the list or the image loads
+  and its `:name:` shown, still the emoji, when the image or the list
+  would not load; it is one unit to
+  the caret, a selection and a backspace, as any pill is, and writes its
+  token back ([the phone's field](#the-phones-field)). One the loaded
+  list no longer has becomes its `:name:` words, as on web. In code and
+  in a link's words, where the editor has no pill, it becomes its
+  `:name:` words, so an edit keeps the link.
 - **Drawn large.** `emojiOnly` (`core/emojiText.ts`) counts a token as
   one emoji, so a message of only standard and custom emoji, up to 23,
   is drawn large.

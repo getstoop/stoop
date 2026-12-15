@@ -4,7 +4,13 @@ import Foundation
 // words it shows as (.editorMention), the same box on all of them. A pill
 // is one unit: the caret never rests inside it, a change that would cut
 // into it takes it whole, and words no longer the handle are no longer a
-// pill.
+// pill. A custom emoji is a pill too, its words its :name:, which the
+// field draws as the emoji's image in their place (EditorStyler,
+// EditorDecorations), so it is one unit as any pill is, and words again
+// wherever a pill becomes its words. Its two colons are held as U+FFFC
+// (`emojiEdge`, the same length): TextKit never breaks a line before a
+// colon, even after a space, and lets one break on either side of this.
+// A U+FFFC anywhere else is a colon again (`spellEdges`).
 final class MentionBox: NSObject {
   let mention: EditorMention
 
@@ -22,11 +28,26 @@ final class MentionBox: NSObject {
     }
   }
 
+  var isEmoji: Bool { mention.kind == "emoji" }
+
+  // The characters the field holds for it: its words, a custom emoji's
+  // colons as U+FFFC.
+  var shown: String { isEmoji ? Mentions.emojiEdge + mention.handle + Mentions.emojiEdge : words }
+
   // Equal only to itself: two pills of the same person side by side stay
   // two runs, not one the storage joined.
 }
 
 enum Mentions {
+  static let emojiEdge = "\u{FFFC}"
+  static let edgeCharacter: unichar = 0xFFFC
+
+  // Text from outside the field (a load, a paste, typing, dictation) with
+  // any U+FFFC taken out: only the field's own emoji hold one.
+  static func withoutEdges(_ words: String) -> String {
+    words.replacingOccurrences(of: emojiEdge, with: "")
+  }
+
   static func at(_ text: NSAttributedString, _ index: Int) -> MentionBox? {
     guard index >= 0, index < text.length else { return nil }
     return text.attribute(.editorMention, at: index, effectiveRange: nil) as? MentionBox
@@ -92,9 +113,26 @@ enum Mentions {
       text.enumerateAttribute(.editorMention, in: NSRange(location: 0, length: text.length)) { value, part, _ in
         if let other = value as? MentionBox, other === box { ranges.append(part) }
       }
-      if ranges.count == 1, string.substring(with: ranges[0]) == box.words { continue }
+      if ranges.count == 1, string.substring(with: ranges[0]) == box.shown { continue }
       for part in ranges { text.removeAttribute(.editorMention, range: part) }
     }
+    spellEdges(text, in: range)
+  }
+
+  // Each emoji edge no longer in a custom emoji made a colon again: a
+  // pill made its words, or its characters put back without it (iOS's
+  // undo, a paste from another app).
+  static func spellEdges(_ text: NSMutableAttributedString, in range: NSRange) {
+    let string = text.string as NSString
+    for index in range.location..<min(NSMaxRange(range), text.length) where string.character(at: index) == edgeCharacter {
+      if (at(text, index)?.isEmoji ?? false) { continue }
+      text.replaceCharacters(in: NSRange(location: index, length: 1), with: ":")
+    }
+  }
+
+  // A range's characters as words: each emoji edge a colon.
+  static func words(_ text: NSAttributedString, in range: NSRange) -> String {
+    (text.string as NSString).substring(with: range).replacingOccurrences(of: emojiEdge, with: ":")
   }
 
   // The words at `range` made the pill: unlinked, one box.
@@ -107,6 +145,7 @@ enum Mentions {
   // and a link typed in full hold none).
   static func drop(_ text: NSMutableAttributedString, in range: NSRange) {
     text.removeAttribute(.editorMention, range: range)
+    spellEdges(text, in: range)
   }
 
   // Whether any pill lies in the range.
@@ -136,9 +175,31 @@ enum Mentions {
     return out
   }
 
+  // Each custom emoji meeting a range, whole, with its box.
+  static func emoji(_ text: NSAttributedString, meeting range: NSRange) -> [(range: NSRange, box: MentionBox)] {
+    var found: [(range: NSRange, box: MentionBox)] = []
+    text.enumerateAttribute(.editorMention, in: range) { value, part, _ in
+      guard let box = value as? MentionBox, box.isEmoji, found.last?.box !== box,
+        let whole = self.range(text, ofPillAt: part.location)
+      else { return }
+      found.append((whole, box))
+    }
+    return found
+  }
+
+  // Custom emoji the server no longer has become their :name: words, as
+  // on web. `known` holds the IDs it has.
+  static func dropRemovedEmoji(_ text: NSMutableAttributedString, known: Set<String>) {
+    for pill in emoji(text, meeting: NSRange(location: 0, length: text.length)) where !known.contains(pill.box.mention.id) {
+      drop(text, in: pill.range)
+    }
+  }
+
   // MARK: Look
 
-  static func look(into look: inout CharLook) {
+  // A custom emoji takes no pill's look: its image is drawn instead.
+  static func look(_ box: MentionBox, into look: inout CharLook) {
+    guard !box.isEmoji else { return }
     look.semibold = true
     look.color = .accent
     look.fill = .mention

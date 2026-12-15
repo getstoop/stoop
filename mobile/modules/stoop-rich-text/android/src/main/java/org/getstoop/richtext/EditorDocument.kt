@@ -55,6 +55,8 @@ internal class MentionSpan(val mention: EditorMention) {
     "emoji" -> ":" + mention.handle + ":"
     else -> "@" + mention.handle
   }
+
+  val isEmoji get() = mention.kind == "emoji"
 }
 
 internal class BlockSpan(val info: BlockInfo)

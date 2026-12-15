@@ -17,6 +17,7 @@ import org.robolectric.annotation.Config
 // `./gradlew :stoop-rich-text:testDebugUnitTest` in mobile/android.
 
 private val ada = EditorMention("person", "u1", "ada")
+private val party = EditorMention("emoji", "e1", "party_time")
 
 private fun text(lines: List<EditorLine>) = Document.attributed(lines)
 private fun paragraph(vararg runs: EditorRun) = EditorLine(runs = runs.toList())
@@ -217,6 +218,59 @@ class MentionsTests {
     val linked = text(listOf(paragraph(words("@ada", href = "https://x.org"))))
     Mentions.make(linked, 0, 4, ada)
     assertEquals(listOf(paragraph(mention(ada))), Document.lines(linked))
+  }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class EmojiPillTests {
+  // "a :party_time: @ada", the emoji bold in its second half.
+  private fun built(): SpannableStringBuilder {
+    val built = text(listOf(paragraph(words("a "), mention(party), words(" "), mention(ada))))
+    Marks.set(built, 9, 14) { it or Marks.BOLD }
+    return built
+  }
+
+  @Test
+  fun oneUnitAsAPillIs() {
+    val built = built()
+    assertEquals("a deletion inside takes it whole", 2 to 14, Mentions.whole(built, 5, 6))
+    assertEquals(14, Mentions.edge(built, 8, 2))
+    assertEquals("a " + "\uFFFC".repeat(12) + " ", Document.textBefore(built, 15))
+  }
+
+  @Test
+  fun foundWholeOnceEach() {
+    val built = built()
+    val found = Mentions.emoji(built, 0, built.length)
+    assertEquals("one emoji, whatever its marks, and no person", listOf(2..13), found.map { it.first })
+    assertEquals(party, found.first().second.mention)
+  }
+
+  @Test
+  fun removedOnesBecomeTheirWords() {
+    val built = built()
+    Mentions.dropRemovedEmoji(built, setOf("e1"))
+    assertEquals(1, Mentions.emoji(built, 0, built.length).size)
+    Mentions.dropRemovedEmoji(built, setOf("e2"))
+    assertEquals(
+      listOf(paragraph(words("a :party_"), words("time:", listOf("bold")), words(" "), mention(ada))),
+      Document.lines(built),
+    )
+  }
+
+  @Test
+  fun wordsInCodeAndInALinksWords() {
+    val code = text(listOf(EditorLine("code", runs = listOf(mention(party)))))
+    assertEquals(listOf(EditorLine("code", runs = listOf(words(":party_time:")))), Document.lines(code))
+    val linked = text(listOf(paragraph(words("go "), mention(party))))
+    Links.set(linked, 0 until linked.length, "go :party_time:", "https://x.org")
+    assertEquals(listOf(paragraph(words("go :party_time:", href = "https://x.org"))), Document.lines(linked))
+  }
+
+  @Test
+  fun copiedAsItself() {
+    assertEquals(listOf(paragraph(mention(party))), Clipboard.copy(built(), 2, 14))
   }
 }
 

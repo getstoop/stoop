@@ -1,3 +1,4 @@
+import type { EmojiSuggestion } from "./customEmoji";
 import {
   candidateMention,
   type MentionCandidate,
@@ -30,6 +31,21 @@ export function pickReplace(
   const mention = candidateMention(candidate);
   if (mention) return { count, text: " ", mention };
   return { count, text: `${pickedWords(candidate)} ` };
+}
+
+// The :query typed from `start` (its ":") to the caret replaced by the
+// pick and a space: a custom emoji's pill, or a standard emoji itself.
+export function emojiPickReplace(
+  before: string,
+  start: number,
+  suggestion: EmojiSuggestion,
+): Replace {
+  const count = before.length - start;
+  if (suggestion.kind === "standard") {
+    return { count, text: `${suggestion.shortcode.emoji} ` };
+  }
+  const { id, name } = suggestion.emoji;
+  return { count, text: " ", mention: { kind: "emoji", id, handle: name } };
 }
 
 // The character before an "@" that would make it part of a word, as

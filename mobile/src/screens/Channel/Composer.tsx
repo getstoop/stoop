@@ -9,14 +9,17 @@ import {
 } from "@stoop/core/commands";
 import type { Format } from "@stoop/core/editor/formats";
 import { clipLength, clock } from "@stoop/core/clips";
+import { customEmojiTokens } from "@stoop/core/customEmoji";
 import { fromMarkdown, toMarkdown } from "@stoop/core/editor/markdown";
 import { isBlankMessage, plainText } from "@stoop/core/markdown";
+import type { Replace } from "@stoop/core/mentionPicks";
 import { MAX_MESSAGE_LENGTH, typedMentionEnding, withTypedMentions, writtenLength } from "@stoop/core/mentions";
 import { messagePreview } from "@stoop/core/messagePreview";
+import { replaceShortcodes } from "@stoop/core/shortcodes";
 import { restoreDraft } from "@stoop/core/unsent";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
-import { forwardRef, type ReactNode, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, type ReactNode, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -47,6 +50,8 @@ import {
   SendIcon,
 } from "../../components/Icons";
 import type { LinkDraft } from "../../../modules/stoop-rich-text";
+import { useCustomEmoji } from "../../customEmoji/CustomEmojiProvider";
+import { useCurrentServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import { afterKeyboard } from "./afterKeyboard";
 import AlsoSendRow from "./AlsoSendRow";
@@ -64,6 +69,7 @@ import RecordingStrip from "./RecordingStrip";
 import RichField, { type RichFieldHandle } from "./RichField";
 import { useAttachments } from "./useAttachments";
 import { useCommandQuery } from "./useCommandQuery";
+import { useEmojiQuery } from "./useEmojiQuery";
 import type { ComposerMentions } from "./useMentionNames";
 import { useMentionQuery } from "./useMentionQuery";
 import { restoredDraft, useSavedDraft } from "./useSavedDraft";
@@ -160,6 +166,14 @@ import { type RecorderProblem, useVoiceRecorder } from "./useVoiceRecorder";
 // ends (core/mentions typedMentionEnding), as web's editor makes one, and
 // any left as words go as their tokens on send (withTypedMentions).
 //
+// Typing a colon and two letters or more lists the emoji they may name,
+// the server's own and standard ones, over the card (useEmojiQuery,
+// EmojiList), but not in code or a link's words; a pick puts a custom
+// emoji in as a pill the field draws as its image, or a standard one as
+// itself. A :name: typed in full goes as its emoji on send and save, a
+// standard one's as the emoji and a custom one's as its token (core
+// replaceShortcodes, as web's composer and editor send them).
+//
 // Where the screen opens command forms (`onCommand`), a draft of "/" and
 // letters lists the commands offered here over the card instead
 // (core/commands, useCommandQuery, CommandList), shut while a @handle or
@@ -203,6 +217,9 @@ export const PILL = 48;
 export const GAP = 8;
 
 const MAX_LINES = 6;
+
+// Where the emoji list stays shut: an emoji there would be its words.
+const EMOJI_OFF: Format[] = ["code", "codeblock", "link"];
 
 export type ComposerHandle = { open: () => void };
 
@@ -359,26 +376,42 @@ export default forwardRef<
   const replyToRef = useRef(replyTo);
   replyToRef.current = replyTo;
   const glass = Platform.OS === "ios" && isLiquidGlassAvailable();
+  // A pick from the mention or emoji list in place of its query.
+  const replaceQuery = ({ count, text, mention }: Replace) =>
+    mention ? input.current?.insertMention(count, mention, text) : input.current?.replaceBeforeCaret(count, text);
   const mentions = useMentionQuery({
     before,
     writing,
     names: mentionNames,
     origin,
     token,
-    replace: ({ count, text, mention }) =>
-      mention ? input.current?.insertMention(count, mention, text) : input.current?.replaceBeforeCaret(count, text),
+    replace: replaceQuery,
   });
+  const server = useCurrentServer();
+  const { list: customEmoji } = useCustomEmoji(server.id);
+  const emojiTokens = useMemo(() => customEmojiTokens(customEmoji), [customEmoji]);
+  const emoji = useEmojiQuery({
+    before,
+    open: writing && !mentions.active && !formats.some((format) => EMOJI_OFF.includes(format)),
+    list: customEmoji,
+    origin,
+    token,
+    replace: replaceQuery,
+  });
+  // What is sent for words as typed: a handle typed in full as its
+  // token, and a :name: as its emoji.
+  const written = (text: string) => replaceShortcodes(withTypedMentions(text, mentionNames), emojiTokens);
   // Where this composer is, for the commands it offers; none where the
   // screen opens no forms, and none in an edit.
   const commandPlace = { thread: inThread, canPost: true, spaceTextChannel: textChannel, opens: MOBILE_FORMS };
   const commandsOn = !!onCommand && !editing;
   const commandList = useCommandQuery({
     draft,
-    open: commandsOn && writing && !mentions.active,
+    open: commandsOn && writing && !mentions.active && !emoji.active,
     place: commandPlace,
     onPick: (command) => void pickCommand(command),
   });
-  useComposerAbove(mentions.list ?? commandList);
+  useComposerAbove(mentions.list ?? emoji.list ?? commandList);
 
   // The card, with the field focused: mounted so (autoFocus), and focused
   // once more on the frame after it is up, since Android does not always
@@ -575,9 +608,9 @@ export default forwardRef<
       sendingRef.current = false;
     }
     if (session.current !== mine) return;
-    // A handle typed in full and not yet a pill goes as its token, as on
-    // send and as web's editor saves it.
-    content = withTypedMentions(content, mentionNames);
+    // A handle typed in full and not yet a pill goes as its token, and a
+    // :name: as its emoji, as on send and as web's editor saves them.
+    content = written(content);
     if (content === message.content || content === toMarkdown(fromMarkdown(message.content))) {
       onEditDone();
       return;
@@ -603,7 +636,8 @@ export default forwardRef<
   // What Send would send, read the same way for a send and for a pick
   // from the command list: the field's text as it stands, a word still
   // being composed taken (the draft as last reported if the field can't
-  // answer), and the content with any handle typed in full as its token.
+  // answer), and the content with any handle typed in full as its token
+  // and any :name: as its emoji.
   const outgoing = async () => {
     let typed: string;
     try {
@@ -611,7 +645,7 @@ export default forwardRef<
     } catch {
       typed = draft;
     }
-    return { typed, content: isBlankMessage(typed) ? "" : withTypedMentions(typed.trim(), mentionNames) };
+    return { typed, content: isBlankMessage(typed) ? "" : written(typed.trim()) };
   };
 
   // A command opens its form and sends nothing. Only its own words go:

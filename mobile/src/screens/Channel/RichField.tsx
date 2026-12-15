@@ -13,6 +13,8 @@ import {
 } from "../../../modules/stoop-rich-text";
 import { markdown, type Theme, useTheme } from "../../theme";
 import { fieldBlurred, fieldFocused, registerField } from "./fieldFocus";
+import { emojiInLines } from "./fieldEmoji";
+import { useFieldEmoji } from "./useFieldEmoji";
 
 // The composer's field: the native rich text editor (RichEditorView in
 // modules/stoop-rich-text), holding the draft as formatted text, its
@@ -27,6 +29,10 @@ import { fieldBlurred, fieldFocused, registerField } from "./fieldFocus";
 // Paste reads the clipboard's text as Markdown, so a message's source
 // pastes back formatted (in a code block it stays literal, natively);
 // Copy and Cut put Markdown on the clipboard, mentions as their words.
+//
+// A custom emoji is a pill the field draws as its image, from the
+// server's list (useFieldEmoji); one the list no longer has becomes its
+// :name: words.
 //
 // The field grows with its text up to `maxHeight`, then scrolls.
 
@@ -90,7 +96,8 @@ export default forwardRef<
     onBlur: () => void;
     onFocus?: () => void;
     // Pasted text as the Markdown to read (the composer writes handles
-    // typed in full as their tokens, so they paste as pills).
+    // typed in full as their tokens, so they paste as pills; a :name:
+    // stays words until a send or a save).
     preparePaste?: (text: string) => string;
     // A hardware key left to the composer (⌘K: "link").
     onKey?: (key: string) => void;
@@ -119,6 +126,9 @@ export default forwardRef<
     loaded.current = { key: loadKey, revision: loadKey + 1, lines: docToLines(fromMarkdown(value)) };
   }
   const document = loaded.current;
+  // The custom emoji the field holds, for their images to be asked for.
+  const [heldEmoji, setHeldEmoji] = useState("");
+  const { emoji, emojiFailed } = useFieldEmoji(heldEmoji);
   // The text's length at the last change or load, to tell typing from
   // deleting.
   const typedLength = useRef(0);
@@ -165,9 +175,12 @@ export default forwardRef<
       fieldId={testID}
       autoFocus={autoFocus}
       document={document}
+      emoji={emoji}
+      emojiFailed={emojiFailed}
       onEditorChange={({ nativeEvent }) => {
         if (nativeEvent.revision !== document.revision) return;
         onChange(toMd(nativeEvent.lines));
+        setHeldEmoji(emojiInLines(nativeEvent.lines));
         caret(nativeEvent);
         // Only when the text grew (something was typed): a backspace that
         // leaves "@dee " before the caret didn't just finish a handle. The
@@ -225,5 +238,6 @@ function styleOf(theme: Theme): EditorStyle {
     prePadX: markdown.prePadX,
     radius: 4,
     fillPad: 2,
+    emojiScale: markdown.emojiScale,
   };
 }
