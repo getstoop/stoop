@@ -41,13 +41,16 @@ const CLOSE_EMAIL_REQUIRED = 4002;
 const CHECK_AFTER_DROP_MS = 30_000;
 const CHECK_EVERY_MS = 5 * 60_000;
 
-// A socket can die without a close: a computer or phone that slept mid-call,
-// or a network that dropped silently, leaves it "open" with nothing coming.
-// The gateway sends a ServerEvent ping every 30 s, so a socket that has heard
-// nothing at all for this long is given up and dialled again. Only a socket
-// that has had a ping is watched: a server from before pings were sent says
-// nothing for minutes on a quiet socket that is fine. Clock time, read every
-// WATCH_EVERY_MS, so time the app spent suspended counts at the next look.
+// A socket can die without a close: while the app is open (in front, or on
+// the app switcher), in a call or not, the network can go silently (a move
+// between Wi-Fi and cellular, a dead spot) and leave it "open" with nothing
+// coming. Going to the background closes every socket anyway
+// (RealtimeProvider), call or not, so this is about a socket the app holds. The gateway sends a
+// ServerEvent ping every 30 s, so a socket that has heard nothing at all for
+// this long is given up and dialled again. Only a socket that has had a ping
+// is watched: a server from before pings were sent says nothing for minutes
+// on a quiet socket that is fine. Clock time, read every WATCH_EVERY_MS, so a
+// stretch in which no timer ran still counts at the next look.
 export const SILENT_FOR_MS = 70_000;
 export const WATCH_EVERY_MS = 5_000;
 

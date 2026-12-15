@@ -1704,7 +1704,9 @@ online on mobile while that is all they have open, and web draws a
 phone in place of their dot. Going to the background closes every
 socket at once; the server's grace period (`STOOP_PRESENCE_GRACE`)
 keeps a quick trip to another app from showing them offline. A socket
-reopens after a backoff when it drops. While the app is in front, each
+reopens after a backoff when it drops. One that has had the server's
+ping is redialled at once after 70 s of silence, which is how a network
+that died without a close is noticed. While the app is in front, each
 socket tells its server the person is here (`active`): as it opens, on
 coming back from the app switcher or a system sheet, and once a minute,
 so that server sends no push to their other devices meanwhile. A voice
