@@ -9,6 +9,21 @@ import (
 	"context"
 )
 
+const adminOfAnySpace = `-- name: AdminOfAnySpace :one
+SELECT EXISTS (
+    SELECT 1 FROM space_members WHERE user_id = $1 AND role IN ('owner', 'admin')
+) AS is_admin
+`
+
+// AdminOfAnySpace: whether the person owns or administers at least one
+// space. Never a bot: its role is bot.
+func (q *Queries) AdminOfAnySpace(ctx context.Context, userID string) (bool, error) {
+	row := q.db.QueryRow(ctx, adminOfAnySpace, userID)
+	var is_admin bool
+	err := row.Scan(&is_admin)
+	return is_admin, err
+}
+
 const channelMembersAmong = `-- name: ChannelMembersAmong :many
 SELECT u.id::uuid FROM unnest($1::uuid[]) AS u(id)
 WHERE EXISTS (SELECT 1 FROM channel_readers cr

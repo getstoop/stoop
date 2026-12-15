@@ -27,13 +27,8 @@ import (
 func (s *Service) CreateSpace(ctx context.Context, req *connect.Request[chatv1.CreateSpaceRequest]) (*connect.Response[chatv1.CreateSpaceResponse], error) {
 	userID := authctx.UserID(ctx)
 	if !authctx.Allows(ctx, authctx.SpacesCreate) && s.policy != nil {
-		ok, err := s.policy.MembersMayCreateSpaces(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("check space creation policy: %w", err)
-		}
-		if !ok {
-			return nil, connect.NewError(connect.CodePermissionDenied,
-				errors.New("only server admins can create spaces on this instance"))
+		if err := s.requireSpaceAdminCreator(ctx, userID); err != nil {
+			return nil, err
 		}
 	}
 	name, ok := cleanSpaceName(req.Msg.Name)
@@ -74,6 +69,26 @@ func (s *Service) CreateSpace(ctx context.Context, req *connect.Request[chatv1.C
 		Space:          toProtoSpace(space, memberActor(RoleOwner, authctx.IsAdmin(ctx)), callerCredential(ctx)),
 		DefaultChannel: toProtoChannel(channel),
 	}), nil
+}
+
+// requireSpaceAdminCreator lets someone who is not an instance admin
+// create a space only when the instance opens creation to space admins
+// and they own or administer one.
+func (s *Service) requireSpaceAdminCreator(ctx context.Context, userID string) error {
+	open, err := s.policy.SpaceAdminsMayCreateSpaces(ctx)
+	if err != nil {
+		return fmt.Errorf("check space creation policy: %w", err)
+	}
+	if open {
+		admin, err := s.AdminOfAnySpace(ctx, userID)
+		if err != nil {
+			return fmt.Errorf("check space roles: %w", err)
+		}
+		if admin {
+			return nil
+		}
+	}
+	return connect.NewError(connect.CodePermissionDenied, errSpaceCreation)
 }
 
 func (s *Service) ListSpaces(ctx context.Context, req *connect.Request[chatv1.ListSpacesRequest]) (*connect.Response[chatv1.ListSpacesResponse], error) {
@@ -229,6 +244,10 @@ const (
 	maxSpaceDescription = 200
 	maxSpaceWelcome     = 4000
 )
+
+// errSpaceCreation is the refusal under either choice of who may create
+// spaces.
+var errSpaceCreation = errors.New("you don't have permission to create spaces on this server")
 
 var errSpaceName = fmt.Errorf(
 	"a space name needs a letter, number or symbol, and is at most %d characters",

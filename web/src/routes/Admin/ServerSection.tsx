@@ -39,9 +39,9 @@ const SPACE_CREATION: {
     hint: "Members join spaces by invite; admins create them.",
   },
   {
-    value: SpaceCreationPolicy.EVERYONE,
-    label: "Everyone",
-    hint: "Any account can create its own spaces.",
+    value: SpaceCreationPolicy.SPACE_ADMINS,
+    label: "Server and space admins",
+    hint: "Admins of any space can create new ones.",
   },
 ];
 

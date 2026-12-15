@@ -43,8 +43,8 @@ func TestEnumSettings(t *testing.T) {
 	})
 	t.Run("space creation", func(t *testing.T) {
 		checkEnumSetting(t, spaceCreations, map[string]instancev1.SpaceCreationPolicy{
-			"admins":   instancev1.SpaceCreationPolicy_SPACE_CREATION_POLICY_ADMINS,
-			"everyone": instancev1.SpaceCreationPolicy_SPACE_CREATION_POLICY_EVERYONE,
+			"admins":       instancev1.SpaceCreationPolicy_SPACE_CREATION_POLICY_ADMINS,
+			"space_admins": instancev1.SpaceCreationPolicy_SPACE_CREATION_POLICY_SPACE_ADMINS,
 		}, instancev1.SpaceCreationPolicy_SPACE_CREATION_POLICY_ADMINS)
 	})
 	t.Run("password sign-in", func(t *testing.T) {

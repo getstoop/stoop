@@ -171,13 +171,13 @@ func TestThreadMutesAndReads(t *testing.T) {
 // off, as the channel does, and comes back with it.
 func TestThreadMutesHideWithVoiceOff(t *testing.T) {
 	pool, _, svc := newTestService(t)
-	policy := &voicePolicy{on: true}
-	svc.UseInstancePolicy(policy)
 	ada := newUser(t, pool, "ada", authctx.RoleMember)
 	sp, err := svc.CreateSpace(ada, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
 	if err != nil {
 		t.Fatal(err)
 	}
+	policy := &voicePolicy{on: true}
+	svc.UseInstancePolicy(policy)
 	voice, err := svc.CreateChannel(ada, connect.NewRequest(&chatv1.CreateChannelRequest{
 		SpaceId: sp.Msg.Space.Id, Name: "hangout", Kind: chatv1.ChannelKind_CHANNEL_KIND_VOICE,
 	}))

@@ -17,11 +17,14 @@ import {
   TopicChangedSchema,
 } from "../gen/stoop/chat/v1/message_pb";
 import { type Space, SpaceRole } from "../gen/stoop/chat/v1/space_pb";
+import { SpaceCreationPolicy } from "../gen/stoop/instance/v1/instance_pb";
 import {
+  adminOfAnySpace,
   atLeast,
   can,
   canActOn,
   canCreateInvites,
+  canCreateSpace,
   canDeleteAnyMessage,
   canDeleteSpace,
   canManageChannels,
@@ -363,5 +366,34 @@ describe("canReportMessage", () => {
   it("nothing until the reader and the channel are known", () => {
     expect(canReportMessage(from("dev"), undefined, inSpace)).toBe(false);
     expect(canReportMessage(from("dev"), me, undefined)).toBe(false);
+  });
+});
+
+describe("canCreateSpace", () => {
+  const member = space(SpaceRole.MEMBER);
+  const { ADMINS, SPACE_ADMINS } = SpaceCreationPolicy;
+
+  it("an instance admin, whatever the setting", () => {
+    expect(canCreateSpace([Permission.SPACES_CREATE], ADMINS, [])).toBe(true);
+  });
+
+  it("a space owner or admin only when the server lets space admins", () => {
+    for (const role of [SpaceRole.OWNER, SpaceRole.ADMIN]) {
+      const spaces = [member, space(role)];
+      expect(adminOfAnySpace(spaces)).toBe(true);
+      expect(canCreateSpace([], SPACE_ADMINS, spaces)).toBe(true);
+      expect(canCreateSpace([], ADMINS, spaces)).toBe(false);
+    }
+  });
+
+  it("never a member or a bot", () => {
+    const spaces = [member, space(SpaceRole.BOT)];
+    expect(adminOfAnySpace(spaces)).toBe(false);
+    expect(canCreateSpace([], SPACE_ADMINS, spaces)).toBe(false);
+  });
+
+  it("nothing until the answers are in", () => {
+    expect(canCreateSpace(undefined, undefined, undefined)).toBe(false);
+    expect(canCreateSpace([], SPACE_ADMINS, undefined)).toBe(false);
   });
 });

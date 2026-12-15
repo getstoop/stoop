@@ -15,13 +15,14 @@ const keySpaceCreation = "space_creation"
 type SpaceCreation string
 
 const (
-	SpaceCreationAdmins   SpaceCreation = "admins"
-	SpaceCreationEveryone SpaceCreation = "everyone"
+	SpaceCreationAdmins SpaceCreation = "admins"
+	// SpaceCreationSpaceAdmins adds the owners and admins of any space.
+	SpaceCreationSpaceAdmins SpaceCreation = "space_admins"
 )
 
 var spaceCreations = newEnumSetting(map[SpaceCreation]instancev1.SpaceCreationPolicy{
-	SpaceCreationAdmins:   instancev1.SpaceCreationPolicy_SPACE_CREATION_POLICY_ADMINS,
-	SpaceCreationEveryone: instancev1.SpaceCreationPolicy_SPACE_CREATION_POLICY_EVERYONE,
+	SpaceCreationAdmins:      instancev1.SpaceCreationPolicy_SPACE_CREATION_POLICY_ADMINS,
+	SpaceCreationSpaceAdmins: instancev1.SpaceCreationPolicy_SPACE_CREATION_POLICY_SPACE_ADMINS,
 }, instancev1.SpaceCreationPolicy_SPACE_CREATION_POLICY_ADMINS)
 
 // SpaceCreationPolicy is the current setting.
@@ -30,10 +31,10 @@ func (s *Service) SpaceCreationPolicy(ctx context.Context) (SpaceCreation, error
 	return SpaceCreation(v), err
 }
 
-// MembersMayCreateSpaces satisfies the chat module's port.
-func (s *Service) MembersMayCreateSpaces(ctx context.Context) (bool, error) {
+// SpaceAdminsMayCreateSpaces satisfies the chat module's port.
+func (s *Service) SpaceAdminsMayCreateSpaces(ctx context.Context) (bool, error) {
 	p, err := s.SpaceCreationPolicy(ctx)
-	return p == SpaceCreationEveryone, err
+	return p == SpaceCreationSpaceAdmins, err
 }
 
 func stageSpaceCreation(_ context.Context, msg *instancev1.UpdateSettingsRequest, save *settingSave) error {
@@ -42,7 +43,7 @@ func stageSpaceCreation(_ context.Context, msg *instancev1.UpdateSettingsRequest
 	}
 	policy, ok := spaceCreations.fromProto(*msg.SpaceCreation)
 	if !ok {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("space_creation must be admins or everyone"))
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("space_creation must be admins or space_admins"))
 	}
 	save.write(keySpaceCreation, policy)
 	return nil

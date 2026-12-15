@@ -53,10 +53,12 @@ type UserDirectory interface {
 }
 
 // InstancePolicy is chat's port for instance-wide settings it must honour;
-// backed by the instance module, wired in internal/app. A nil port means
-// "everyone may create spaces".
+// backed by the instance module, wired in internal/app. A nil port puts
+// no limit on who creates spaces, which only tests rely on.
 type InstancePolicy interface {
-	MembersMayCreateSpaces(ctx context.Context) (bool, error)
+	// SpaceAdminsMayCreateSpaces is whether the owners and admins of any
+	// space may create spaces, beside instance admins.
+	SpaceAdminsMayCreateSpaces(ctx context.Context) (bool, error)
 	// MessageRetentionDays is how long messages are kept; 0 is forever.
 	MessageRetentionDays(ctx context.Context) (int, error)
 	// VoiceAvailable is whether voice channels work on this server.

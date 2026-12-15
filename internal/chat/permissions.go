@@ -280,6 +280,13 @@ func (s *Service) MayReadSpace(ctx context.Context, spaceID string) (bool, error
 	}
 }
 
+// AdminOfAnySpace reports whether the user owns or administers at least
+// one space; a bot never does. An instance admin's inherited admin is
+// not a membership row, so it does not count here.
+func (s *Service) AdminOfAnySpace(ctx context.Context, userID string) (bool, error) {
+	return s.q.AdminOfAnySpace(ctx, userID)
+}
+
 // requireChannelAction is the credential gate for acting in a channel: a
 // space action in a space channel, a DM action in a direct message.
 // Membership is checked separately.

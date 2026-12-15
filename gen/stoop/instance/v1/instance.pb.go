@@ -201,8 +201,8 @@ const (
 	SpaceCreationPolicy_SPACE_CREATION_POLICY_UNSPECIFIED SpaceCreationPolicy = 0
 	// Only instance admins (the default).
 	SpaceCreationPolicy_SPACE_CREATION_POLICY_ADMINS SpaceCreationPolicy = 1
-	// Any account.
-	SpaceCreationPolicy_SPACE_CREATION_POLICY_EVERYONE SpaceCreationPolicy = 2
+	// Instance admins, and the owners and admins of any space.
+	SpaceCreationPolicy_SPACE_CREATION_POLICY_SPACE_ADMINS SpaceCreationPolicy = 3
 )
 
 // Enum value maps for SpaceCreationPolicy.
@@ -210,12 +210,12 @@ var (
 	SpaceCreationPolicy_name = map[int32]string{
 		0: "SPACE_CREATION_POLICY_UNSPECIFIED",
 		1: "SPACE_CREATION_POLICY_ADMINS",
-		2: "SPACE_CREATION_POLICY_EVERYONE",
+		3: "SPACE_CREATION_POLICY_SPACE_ADMINS",
 	}
 	SpaceCreationPolicy_value = map[string]int32{
-		"SPACE_CREATION_POLICY_UNSPECIFIED": 0,
-		"SPACE_CREATION_POLICY_ADMINS":      1,
-		"SPACE_CREATION_POLICY_EVERYONE":    2,
+		"SPACE_CREATION_POLICY_UNSPECIFIED":  0,
+		"SPACE_CREATION_POLICY_ADMINS":       1,
+		"SPACE_CREATION_POLICY_SPACE_ADMINS": 3,
 	}
 )
 
@@ -2637,11 +2637,11 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x1bPERSONAL_TOKENS_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18PERSONAL_TOKENS_EVERYONE\x10\x01\x12\x1a\n" +
 	"\x16PERSONAL_TOKENS_ADMINS\x10\x02\x12\x17\n" +
-	"\x13PERSONAL_TOKENS_OFF\x10\x03*\x82\x01\n" +
+	"\x13PERSONAL_TOKENS_OFF\x10\x03*\xac\x01\n" +
 	"\x13SpaceCreationPolicy\x12%\n" +
 	"!SPACE_CREATION_POLICY_UNSPECIFIED\x10\x00\x12 \n" +
-	"\x1cSPACE_CREATION_POLICY_ADMINS\x10\x01\x12\"\n" +
-	"\x1eSPACE_CREATION_POLICY_EVERYONE\x10\x022\xae\x17\n" +
+	"\x1cSPACE_CREATION_POLICY_ADMINS\x10\x01\x12&\n" +
+	"\"SPACE_CREATION_POLICY_SPACE_ADMINS\x10\x03\"\x04\b\x02\x10\x02*\x1eSPACE_CREATION_POLICY_EVERYONE2\xae\x17\n" +
 	"\x0fInstanceService\x12p\n" +
 	"\x11GetInstanceStatus\x12+.stoop.instance.v1.GetInstanceStatusRequest\x1a,.stoop.instance.v1.GetInstanceStatusResponse\"\x00\x12s\n" +
 	"\x12ListInstanceAdmins\x12,.stoop.instance.v1.ListInstanceAdminsRequest\x1a-.stoop.instance.v1.ListInstanceAdminsResponse\"\x00\x12g\n" +

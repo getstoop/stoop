@@ -1,17 +1,13 @@
 import { Navigate } from "@tanstack/react-router";
-import { useInstanceStatus, useMyPermissions, useSpaces } from "../api/queries";
+import { useInstanceStatus, useSpaces } from "../api/queries";
+import { useCanCreateSpace } from "../api/spaces";
 import { ServerIcon } from "../components/ServerIcon";
-import { Permission } from "../gen/stoop/access/v1/access_pb";
-import { SpaceCreationPolicy } from "../gen/stoop/instance/v1/instance_pb";
 
 // Landing view: bounce to the first space, or invite the user to make one.
 export function HomePage() {
   const { data: spaces, isLoading } = useSpaces();
-  const { data: permissions } = useMyPermissions();
   const { data: status } = useInstanceStatus();
-  const canCreateSpace =
-    !!permissions?.includes(Permission.SPACES_CREATE) ||
-    status?.spaceCreation === SpaceCreationPolicy.EVERYONE;
+  const canCreateSpace = useCanCreateSpace();
 
   if (isLoading) {
     return <div className="centered muted">Loading…</div>;

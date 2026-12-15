@@ -88,3 +88,10 @@ ORDER BY joined_at LIMIT 1;
 
 -- name: ListOwnedSpaceIDs :many
 SELECT id FROM spaces WHERE owner_id = $1;
+
+-- AdminOfAnySpace: whether the person owns or administers at least one
+-- space. Never a bot: its role is bot.
+-- name: AdminOfAnySpace :one
+SELECT EXISTS (
+    SELECT 1 FROM space_members WHERE user_id = $1 AND role IN ('owner', 'admin')
+) AS is_admin;

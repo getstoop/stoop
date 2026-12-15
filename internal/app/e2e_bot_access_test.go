@@ -26,19 +26,18 @@ func newAccessSite(t *testing.T) *accessSite {
 	site := &accessSite{harness: newHarness(t)}
 	base := site.harness
 	site.casey = base.person("casey")
-	base.rpc(site.casey, instanceService+"UpdateSettings", map[string]any{"spaceCreation": "SPACE_CREATION_POLICY_EVERYONE"}).expect(t, "ok")
 	site.sam, site.olive, site.adam = base.person("sam"), base.person("olive"), base.person("adam")
 	site.mia, site.otto, site.nora = base.person("mia"), base.person("otto"), base.person("nora")
 	base.rpc(site.casey, instanceService+"SetUserRole", map[string]any{"userId": base.userID(site.sam), "role": "INSTANCE_ROLE_ADMIN"}).expect(t, "ok")
 
-	site.yard, _ = base.space(site.olive, "Yard")
+	site.yard, _ = base.ownedSpace(site.casey, site.olive, "Yard")
 	for _, person := range []string{site.adam, site.mia, site.otto, site.casey} {
 		base.join(person, base.invite(site.olive, site.yard))
 	}
 	base.rpc(site.olive, "stoop.chat.v1.ChatService/SetMemberRole", map[string]any{
 		"spaceId": site.yard, "userId": base.userID(site.adam), "role": "SPACE_ROLE_ADMIN",
 	}).expect(t, "ok")
-	site.shed, _ = base.space(site.otto, "Shed")
+	site.shed, _ = base.ownedSpace(site.casey, site.otto, "Shed")
 	return site
 }
 

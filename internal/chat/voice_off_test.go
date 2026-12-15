@@ -13,23 +13,22 @@ import (
 // voicePolicy is an instance whose voice can be switched.
 type voicePolicy struct{ on bool }
 
-func (*voicePolicy) MembersMayCreateSpaces(context.Context) (bool, error) { return true, nil }
-func (*voicePolicy) MessageRetentionDays(context.Context) (int, error)    { return 0, nil }
-func (policy *voicePolicy) VoiceAvailable() bool                          { return policy.on }
+func (*voicePolicy) SpaceAdminsMayCreateSpaces(context.Context) (bool, error) { return true, nil }
+func (*voicePolicy) MessageRetentionDays(context.Context) (int, error)        { return 0, nil }
+func (policy *voicePolicy) VoiceAvailable() bool                              { return policy.on }
 
 // With voice off a voice channel is not listed, counted, searched or
 // created, and it is all back when voice is.
 func TestVoiceOffHidesVoiceChannels(t *testing.T) {
 	pool, _, svc := newTestService(t)
-	policy := &voicePolicy{on: true}
-	svc.UseInstancePolicy(policy)
-
 	owner := newUser(t, pool, "owner", authctx.RoleMember)
 	bea := newUser(t, pool, "bea", authctx.RoleMember)
 	created, err := svc.CreateSpace(owner, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
 	if err != nil {
 		t.Fatal(err)
 	}
+	policy := &voicePolicy{on: true}
+	svc.UseInstancePolicy(policy)
 	spaceID, general := created.Msg.Space.Id, created.Msg.DefaultChannel.Id
 	invited, err := svc.CreateInvite(owner, connect.NewRequest(&chatv1.CreateInviteRequest{SpaceId: spaceID}))
 	if err != nil {
