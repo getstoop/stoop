@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strings"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -24,7 +26,22 @@ import (
 // Outgoing hooks: a URL they host, a signing secret, a set of event types
 // and an optional channel filter. See docs/architecture/integrations.md → Outgoing.
 
-const secretPrefix = "stp_whsec_"
+const (
+	secretPrefix     = "stp_whsec_"
+	maxHooksPerSpace = 20
+	maxHookNameRunes = 50
+)
+
+// hookName is the rule for a hook's name; every request that carries one
+// calls the field "name".
+func hookName(raw string) (string, error) {
+	name := strings.TrimSpace(raw)
+	if name == "" || utf8.RuneCountInString(name) > maxHookNameRunes {
+		return "", apierr.Field(connect.CodeInvalidArgument, "name",
+			fmt.Errorf("a webhook's name must be 1-%d characters", maxHookNameRunes))
+	}
+	return name, nil
+}
 
 func (s *Service) CreateOutgoing(ctx context.Context, req *connect.Request[integrationsv1.CreateOutgoingRequest]) (*connect.Response[integrationsv1.CreateOutgoingResponse], error) {
 	if err := s.requireManageWired(ctx); err != nil {

@@ -24,11 +24,11 @@ import (
 // scheduledKinds is every periodic kind a default instance schedules.
 var scheduledKinds = []string{
 	"deliver_event_starts", "deliver_reminders", "reap_uploads", "sweep_activity", "sweep_attachments", "sweep_credentials", "sweep_files",
-	"sweep_hooks", "sweep_jobs", "sweep_messages", "sweep_reports",
+	"sweep_integrations", "sweep_jobs", "sweep_messages", "sweep_reports",
 }
 
 // Interval-driven kinds: the ones STOOP_FILE_SWEEP_INTERVAL governs.
-var fileSweepKinds = []string{"sweep_files", "sweep_activity", "sweep_credentials", "sweep_hooks"}
+var fileSweepKinds = []string{"sweep_files", "sweep_activity", "sweep_credentials", "sweep_integrations"}
 
 func TestE2EJobsFreshScheduleIsDueSoon(t *testing.T) {
 	h := newHarness(t)

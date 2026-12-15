@@ -14,13 +14,6 @@
   margin: 0;
 }
 
-/* A hook's channel when it is an announcement channel: its glyph. */
-.hook-channel {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
 /* The delivery log in an outgoing row's detail row. */
 .delivery-log {
   display: flex;

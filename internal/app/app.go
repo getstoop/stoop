@@ -171,10 +171,8 @@ func newModules(ctx context.Context, cfg config.Config, log *slog.Logger, newBus
 	instanceSvc.UseRetentionCounter(retentionCounter{chatSvc, filesSvc})
 	integrationsSvc := integrations.New(pool, bus, log)
 	integrationsSvc.UsePolicy(instanceSvc)
-	integrationsSvc.UsePoster(hookPoster{chatSvc})
 	integrationsSvc.UseSpaceAccess(chatSvc)
 	integrationsSvc.UseBotIdentities(botIdentities{authSvc})
-	integrationsSvc.UseHookThrottle(ratelimit.New(stores, "ratelimit_hooks", cfg.WebhookRateLimit, cfg.WebhookRateLimit))
 	pushSvc := push.New(pool)
 	// The sweeps as scheduled jobs; the Background work panel, the jobs
 	// health row and /metrics read their rows through one reader.
@@ -398,7 +396,6 @@ func newHandler(cfg config.Config, log *slog.Logger, shared *modules, voiceSvc *
 	mux.Handle("PUT /files/uploads/{id}", filesSvc.UploadPartHandler())
 	mux.Handle("GET /files/uploads/{id}", filesSvc.UploadStatusHandler())
 	mux.Handle("DELETE /files/uploads/{id}", filesSvc.CancelUploadHandler())
-	mux.Handle("POST /hooks/{token}", integrationsSvc.HookHandler())
 	mux.Handle("GET /files/{id}", filesSvc.Handler())
 	mux.Handle("HEAD /files/{id}", filesSvc.Handler())
 	mux.Handle("/ws", gateway)

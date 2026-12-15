@@ -23,10 +23,7 @@ import (
 // integrations module through its BotIdentities port; authorisation is the
 // caller's job. See docs/architecture/integrations.md.
 
-const (
-	botTokenPrefix  = "stp_bot_"
-	hookTokenPrefix = "stp_hook_"
-)
+const botTokenPrefix = "stp_bot_"
 
 // Bot is a bot account as other modules see it.
 type Bot struct {
@@ -44,15 +41,13 @@ type Bot struct {
 	Stopped bool
 }
 
-// BotCredential is a bot token or hook token, never its secret.
+// BotCredential is a bot token, never its secret.
 type BotCredential struct {
 	ID         string
 	HolderID   string
-	Kind       authctx.CredentialKind
 	Name       string
 	Grants     []authctx.Action
 	SpaceIDs   []string
-	ChannelIDs []string
 	Hint       string
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
@@ -60,16 +55,13 @@ type BotCredential struct {
 	CreatedBy string
 }
 
-// MintBotCredential describes a credential to mint. A hook is bounded to
-// ChannelID, a bot token to SpaceID; each names exactly one. A bot token
-// also names the membership it was checked against, by when the bot
+// MintBotCredential describes a bot token to mint, bounded to SpaceID.
+// It also names the membership it was checked against, by when the bot
 // joined (MemberSince): the mint fails if that membership has ended.
 type MintBotCredential struct {
 	HolderID    string
-	Kind        authctx.CredentialKind
 	Name        string
 	Grants      []authctx.Action
-	ChannelID   string
 	SpaceID     string
 	MemberSince time.Time
 	CreatedBy   string
@@ -218,23 +210,11 @@ func (s *Service) DeactivateBot(ctx context.Context, id string) error {
 	return err
 }
 
-// MintCredential mints a bot token or hook token and returns the secret,
-// which is never stored.
+// MintCredential mints a bot token and returns the secret, which is
+// never stored.
 func (s *Service) MintCredential(ctx context.Context, mint MintBotCredential) (cred BotCredential, secret string, err error) {
-	var prefix string
-	switch mint.Kind {
-	case authctx.CredentialBotToken:
-		prefix = botTokenPrefix
-		if mint.SpaceID == "" || mint.ChannelID != "" || mint.MemberSince.IsZero() {
-			return BotCredential{}, "", connect.NewError(connect.CodeInvalidArgument, errors.New("a bot token is bounded to exactly one space"))
-		}
-	case authctx.CredentialIncomingHook:
-		prefix = hookTokenPrefix
-		if mint.ChannelID == "" || mint.SpaceID != "" {
-			return BotCredential{}, "", connect.NewError(connect.CodeInvalidArgument, errors.New("a hook is bounded to exactly one channel"))
-		}
-	default:
-		return BotCredential{}, "", connect.NewError(connect.CodeInvalidArgument, errors.New("not a bot credential kind"))
+	if mint.SpaceID == "" || mint.MemberSince.IsZero() {
+		return BotCredential{}, "", connect.NewError(connect.CodeInvalidArgument, errors.New("a bot token is bounded to exactly one space"))
 	}
 	name := strings.TrimSpace(mint.Name)
 	if name == "" || utf8.RuneCountInString(name) > maxTokenNameRunes {
@@ -247,7 +227,7 @@ func (s *Service) MintCredential(ctx context.Context, mint MintBotCredential) (c
 	grants := make([]string, 0, len(mint.Grants))
 	has := map[authctx.Action]bool{}
 	for _, action := range mint.Grants {
-		if err := checkBotGrant(mint.Kind, action); err != nil {
+		if err := checkBotGrant(action); err != nil {
 			return BotCredential{}, "", err
 		}
 		has[action] = true
@@ -257,7 +237,7 @@ func (s *Service) MintCredential(ctx context.Context, mint MintBotCredential) (c
 		return BotCredential{}, "", err
 	}
 
-	secret, hash := newToken(prefix)
+	secret, hash := newToken(botTokenPrefix)
 	credID := rowid.New()
 	var row dbgen.Credential
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
@@ -267,7 +247,7 @@ func (s *Service) MintCredential(ctx context.Context, mint MintBotCredential) (c
 		}
 		var err error
 		row, err = qtx.CreateBotCredential(ctx, dbgen.CreateBotCredentialParams{
-			ID: credID, HolderID: mint.HolderID, Kind: string(mint.Kind), TokenHash: hash, Name: name,
+			ID: credID, HolderID: mint.HolderID, TokenHash: hash, Name: name,
 			Grants: grants, CreatedBy: createdBy, Hint: secret[len(secret)-4:],
 		})
 		if err != nil {
@@ -276,25 +256,15 @@ func (s *Service) MintCredential(ctx context.Context, mint MintBotCredential) (c
 			}
 			return apierr.NotFoundOr(err, "bot")
 		}
-		if mint.ChannelID != "" {
-			if err := qtx.AddCredentialChannelBound(ctx, dbgen.AddCredentialChannelBoundParams{CredentialID: row.ID, ChannelID: mint.ChannelID}); err != nil {
-				if isBadReference(err) {
-					return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown channel %q", mint.ChannelID))
-				}
-				return fmt.Errorf("bound credential: %w", err)
+		if err := qtx.AddCredentialSpaceBound(ctx, dbgen.AddCredentialSpaceBoundParams{
+			CredentialID: row.ID, SpaceID: mint.SpaceID, MemberID: mint.HolderID, MemberSince: mint.MemberSince,
+		}); err != nil {
+			// The membership it was checked against is gone, whether or
+			// not the bot has been added back since.
+			if isBadReference(err) {
+				return errNotSpaceMember()
 			}
-		}
-		if mint.SpaceID != "" {
-			if err := qtx.AddCredentialSpaceBound(ctx, dbgen.AddCredentialSpaceBoundParams{
-				CredentialID: row.ID, SpaceID: mint.SpaceID, MemberID: mint.HolderID, MemberSince: mint.MemberSince,
-			}); err != nil {
-				// The membership it was checked against is gone, whether or
-				// not the bot has been added back since.
-				if isBadReference(err) {
-					return errNotSpaceMember()
-				}
-				return fmt.Errorf("bound credential: %w", err)
-			}
+			return fmt.Errorf("bound credential: %w", err)
 		}
 		return nil
 	})
@@ -302,45 +272,10 @@ func (s *Service) MintCredential(ctx context.Context, mint MintBotCredential) (c
 		return BotCredential{}, "", err
 	}
 	return BotCredential{
-		ID: row.ID, HolderID: row.HolderID, Kind: mint.Kind, Name: row.Name, Grants: mint.Grants,
-		SpaceIDs: idList(mint.SpaceID), ChannelIDs: idList(mint.ChannelID),
-		Hint: row.Hint, CreatedAt: row.CreatedAt, CreatedBy: deref(row.CreatedBy),
+		ID: row.ID, HolderID: row.HolderID, Name: row.Name, Grants: mint.Grants,
+		SpaceIDs: []string{mint.SpaceID},
+		Hint:     row.Hint, CreatedAt: row.CreatedAt, CreatedBy: deref(row.CreatedBy),
 	}, secret, nil
-}
-
-// ChangeCredentialGrants adds and removes actions on a bot credential's
-// grant in one statement, under the same rule for its kind as minting
-// it, and leaves the rest of the grant as it is.
-func (s *Service) ChangeCredentialGrants(ctx context.Context, id string, add, remove []authctx.Action) error {
-	if err := rowid.Require(id, "credential"); err != nil {
-		return err
-	}
-	found, err := s.q.GetBotCredentials(ctx, []string{id})
-	if err != nil {
-		return fmt.Errorf("look up credential: %w", err)
-	}
-	if len(found) == 0 {
-		return connect.NewError(connect.CodeNotFound, errors.New("credential not found"))
-	}
-	adds := make([]string, 0, len(add))
-	for _, action := range add {
-		if err := checkBotGrant(authctx.CredentialKind(found[0].Kind), action); err != nil {
-			return err
-		}
-		adds = append(adds, string(action))
-	}
-	removes := make([]string, 0, len(remove))
-	for _, action := range remove {
-		removes = append(removes, string(action))
-	}
-	changed, err := s.q.ChangeBotCredentialGrants(ctx, dbgen.ChangeBotCredentialGrantsParams{ID: id, Adds: adds, Removes: removes})
-	if err != nil {
-		return fmt.Errorf("change grants: %w", err)
-	}
-	if changed == 0 {
-		return connect.NewError(connect.CodeNotFound, errors.New("credential not found"))
-	}
-	return nil
 }
 
 // RevokeCredential deletes a bot credential and announces it.
@@ -360,8 +295,8 @@ func (s *Service) RevokeCredential(ctx context.Context, id string) error {
 		// A token with no space left lost it with the space or the
 		// membership, and each of those already ended its calls there;
 		// another space's token is the bot's to keep using.
-		if r.Kind == string(authctx.CredentialBotToken) && r.SpaceID != nil && s.voice != nil {
-			s.voice.EvictFromSpaceVoice(ctx, *r.SpaceID, r.HolderID)
+		if r.SpaceID != "" && s.voice != nil {
+			s.voice.EvictFromSpaceVoice(ctx, r.SpaceID, r.HolderID)
 		}
 	}
 	return nil
@@ -379,12 +314,12 @@ func (s *Service) BotToken(ctx context.Context, id string) (authctx.Credential, 
 	if err != nil {
 		return authctx.Credential{}, "", false, err
 	}
-	if len(creds) != 1 || creds[0].Kind != authctx.CredentialBotToken {
+	if len(creds) != 1 {
 		return authctx.Credential{}, "", false, nil
 	}
 	found := creds[0]
 	return authctx.Credential{
-		ID: found.ID, Kind: found.Kind, Grants: found.Grants, Spaces: found.SpaceIDs,
+		ID: found.ID, Kind: authctx.CredentialBotToken, Grants: found.Grants, Spaces: found.SpaceIDs,
 	}, found.HolderID, true, nil
 }
 
@@ -430,8 +365,8 @@ func (s *Service) BotCredentials(ctx context.Context, holderIDs, ids []string) (
 	out := make([]BotCredential, len(rows))
 	for i, r := range rows {
 		out[i] = BotCredential{
-			ID: r.ID, HolderID: r.HolderID, Kind: authctx.CredentialKind(r.Kind), Name: r.Name,
-			Grants: toActions(r.Grants), SpaceIDs: r.BoundSpaces, ChannelIDs: r.BoundChannels,
+			ID: r.ID, HolderID: r.HolderID, Name: r.Name,
+			Grants: toActions(r.Grants), SpaceIDs: r.BoundSpaces,
 			Hint: r.Hint, CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt, CreatedBy: deref(r.CreatedBy),
 		}
 	}
@@ -474,37 +409,13 @@ func (s *Service) deleteDeadTokens(ctx context.Context, holderID *string) (int, 
 	return len(rows), nil
 }
 
-// checkBotGrant refuses an action a bot credential of this kind may not
-// carry: only actions on a space, never the owner's (GrantableTo).
-func checkBotGrant(kind authctx.CredentialKind, action authctx.Action) error {
-	if action.GrantableTo(kind) {
+// checkBotGrant refuses an action a bot token may not carry: only
+// actions on a space, never the owner's (GrantableTo).
+func checkBotGrant(action authctx.Action) error {
+	if action.GrantableTo(authctx.CredentialBotToken) {
 		return nil
 	}
-	what := "a hook"
-	if kind == authctx.CredentialBotToken {
-		what = "a bot token"
-	}
-	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s can't be allowed to %s", what, action.Describe()))
-}
-
-// VerifyHookToken resolves the token in a hook URL. Any other kind of
-// credential is refused, as a hook token is everywhere else.
-func (s *Service) VerifyHookToken(ctx context.Context, token string) (authctx.Identity, error) {
-	id, err := s.verify(ctx, token, true)
-	if err != nil {
-		return authctx.Identity{}, err
-	}
-	if id.Credential.Kind != authctx.CredentialIncomingHook {
-		return authctx.Identity{}, errors.New("not a hook token")
-	}
-	return id, nil
-}
-
-func idList(id string) []string {
-	if id == "" {
-		return nil
-	}
-	return []string{id}
+	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("a bot token can't be allowed to %s", action.Describe()))
 }
 
 // toBot is a bot row with running_accounts' answer for it.

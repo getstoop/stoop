@@ -12,7 +12,7 @@ func TestSessionCoversEverything(t *testing.T) {
 			t.Errorf("session should cover %s", a)
 		}
 	}
-	if !session.Reaches("", "") || !session.Reaches("s", "c") {
+	if !session.Reaches("") || !session.Reaches("s") {
 		t.Error("an unbounded credential reaches everything")
 	}
 }
@@ -50,27 +50,21 @@ func TestBotTokenCarriesOnlyTheSpacesActions(t *testing.T) {
 			t.Errorf("a bot token may carry %s: %v, want %v", action, got, want)
 		}
 	}
-	for _, action := range AllActions() {
-		want := action.GrantableTo(CredentialBotToken) && action != MessagesReport
-		if got := action.GrantableTo(CredentialIncomingHook); got != want {
-			t.Errorf("a hook may carry %s: %v, want %v", action, got, want)
-		}
-	}
 	if !ActivityRead.GrantableTo(CredentialPersonalToken) || !SpaceDelete.GrantableTo(CredentialPersonalToken) {
 		t.Error("the bot credentials' rule reached a personal token")
 	}
 }
 
-// The two actions asked of bots alone: both on a bot token, the
-// announcement one on a hook, neither on a personal token, which acts
-// as its person and is never asked for them.
+// The two actions asked of bots alone: both on a bot token, neither on
+// a personal token, which acts as its person and is never asked for
+// them.
 func TestBotOnlyActions(t *testing.T) {
 	cases := []struct {
-		action                   Action
-		botToken, hook, personal bool
+		action             Action
+		botToken, personal bool
 	}{
-		{MessagesPostAnnouncements, true, true, false},
-		{MessagesReport, true, false, false},
+		{MessagesPostAnnouncements, true, false},
+		{MessagesReport, true, false},
 	}
 	for _, tc := range cases {
 		if !tc.action.OnSpace() {
@@ -78,9 +72,6 @@ func TestBotOnlyActions(t *testing.T) {
 		}
 		if got := tc.action.GrantableTo(CredentialBotToken); got != tc.botToken {
 			t.Errorf("a bot token may carry %s: %v, want %v", tc.action, got, tc.botToken)
-		}
-		if got := tc.action.GrantableTo(CredentialIncomingHook); got != tc.hook {
-			t.Errorf("a hook may carry %s: %v, want %v", tc.action, got, tc.hook)
 		}
 		if got := tc.action.GrantableTo(CredentialPersonalToken); got != tc.personal {
 			t.Errorf("a personal token may carry %s: %v, want %v", tc.action, got, tc.personal)
@@ -92,26 +83,23 @@ func TestBotOnlyActions(t *testing.T) {
 }
 
 func TestBounds(t *testing.T) {
-	token := Credential{Kind: CredentialBotToken, Grants: []Action{MessagesRead}, Spaces: []string{"homelab"}, Channels: []string{"alerts"}}
+	token := Credential{Kind: CredentialBotToken, Grants: []Action{MessagesRead}, Spaces: []string{"homelab"}}
 	cases := []struct {
-		space, channel string
-		want           bool
+		space string
+		want  bool
 	}{
-		{"homelab", "", true},
-		{"homelab", "general", true},
-		{"bookclub", "alerts", true},
-		{"bookclub", "", false},
-		{"", "dm", false},
-		{"", "", false},
+		{"homelab", true},
+		{"bookclub", false},
+		{"", false},
 	}
 	for _, tc := range cases {
-		if got := token.Reaches(tc.space, tc.channel); got != tc.want {
-			t.Errorf("Reaches(%q, %q) = %v, want %v", tc.space, tc.channel, got, tc.want)
+		if got := token.Reaches(tc.space); got != tc.want {
+			t.Errorf("Reaches(%q) = %v, want %v", tc.space, got, tc.want)
 		}
 	}
 	// Every bound row gone: bounded still, so it reaches nothing.
 	orphan := Credential{Kind: CredentialBotToken, Grants: []Action{MessagesRead}}
-	if orphan.Reaches("homelab", "general") {
+	if orphan.Reaches("homelab") {
 		t.Error("a bounded credential with no bounds left must reach nothing")
 	}
 }

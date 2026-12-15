@@ -18,7 +18,6 @@ type fixture struct {
 	svc     *Service
 	bots    *fakeBots
 	spaces  *fakeSpaces
-	poster  *fakePoster
 	policy  *fakePolicy
 	jobs    *fakeJobs
 	admin   context.Context
@@ -48,12 +47,11 @@ func setup(t *testing.T) *fixture {
 		svc: New(pool, events.NewInProcBus(), slog.Default()), bots: newFakeBots(pool),
 		pool:   pool,
 		spaces: &fakeSpaces{pool: pool, channel: map[string]string{channelID: spaceID}},
-		poster: &fakePoster{}, policy: &fakePolicy{incoming: true, outgoing: true},
-		space: spaceID, channel: channelID,
+		policy: &fakePolicy{outgoing: true},
+		space:  spaceID, channel: channelID,
 	}
 	f.svc.UseBotIdentities(f.bots)
 	f.svc.UseSpaceAccess(f.spaces)
-	f.svc.UsePoster(f.poster)
 	f.svc.UsePolicy(f.policy)
 	f.admin = authctx.WithIdentity(ctx, authctx.Identity{UserID: adminID, Role: authctx.RoleAdmin, Kind: authctx.KindPerson,
 		Credential: authctx.Credential{ID: uuid.NewString(), Kind: authctx.CredentialSession}})

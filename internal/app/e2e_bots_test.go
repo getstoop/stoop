@@ -1,7 +1,6 @@
 package app_test
 
 import (
-	"net/http"
 	"testing"
 )
 
@@ -37,41 +36,20 @@ func TestE2EBotReachIsItsMembership(t *testing.T) {
 	h.rpc(tok, "stoop.chat.v1.ChatService/CreateInvite", map[string]any{"spaceId": stoop}).expect(t, "permission_denied")
 	h.rpc(casey, "stoop.chat.v1.ChatService/AddMember", map[string]any{"spaceId": foobar, "userId": bot}).expect(t, "failed_precondition", "Server admin")
 
-	// A hook never widens it either; inside its space a hook posts.
-	h.rpc(casey, "stoop.integrations.v1.IntegrationService/CreateIncoming", map[string]any{
-		"channelId": foobarGeneral, "name": "out", "botUserId": bot,
-	}).expect(t, "failed_precondition", "isn't in this space")
-	hookID, url := h.hook(casey, bot, general, "alerts")
-	h.post(url, "text/plain", "via hook").expectStatus(t, http.StatusOK)
-
-	// Removing it from the space revokes the token and cuts the hook off
-	// at once; the hook reads as off, and can't be turned on until the
-	// bot is back.
+	// Removing it from the space revokes the token at once.
 	h.removeBot(casey, bot, stoop)
 	h.send(tok, general, "after removal").expect(t, "unauthenticated")
 	h.list(tok, general).expect(t, "unauthenticated")
-	h.post(url, "text/plain", "hook after removal").expectStatus(t, http.StatusNotFound)
-	hooks := h.rpc(casey, "stoop.integrations.v1.IntegrationService/ListWebhooks", map[string]any{"spaceId": stoop}).expect(t, "ok")
-	if in := hooks.list("incoming"); len(in) != 1 || in[0].(map[string]any)["enabled"] == true || in[0].(map[string]any)["disabledReason"] != "the bot was removed from this space" {
-		t.Errorf("hook after removal = %v", in)
-	}
-	h.rpc(casey, "stoop.integrations.v1.IntegrationService/UpdateIncoming", map[string]any{"id": hookID, "enabled": true}).expect(t, "failed_precondition", "isn't in this space")
-	h.rpc(casey, "stoop.auth.v1.AuthService/GetMe", map[string]any{}).expect(t, "ok")
 
-	// Back in: the old token stays revoked and a new one is minted; the
-	// hook waits for an admin.
+	// Back in: the old token stays revoked and a new one is minted.
 	h.addBot(casey, bot, stoop)
 	h.send(tok, general, "back").expect(t, "unauthenticated")
 	tok = h.botToken(casey, bot, stoop, "messages.post")
 	h.send(tok, general, "back").expect(t, "ok")
-	h.post(url, "text/plain", "still off").expectStatus(t, http.StatusNotFound)
-	h.rpc(casey, "stoop.integrations.v1.IntegrationService/UpdateIncoming", map[string]any{"id": hookID, "enabled": true}).expect(t, "ok")
-	h.post(url, "text/plain", "on again").expectStatus(t, http.StatusOK)
 
 	// Deactivation kills everything it holds.
 	h.rpc(casey, "stoop.integrations.v1.IntegrationService/DeactivateBot", map[string]any{"id": bot}).expect(t, "ok")
 	h.send(tok, general, "x").expect(t, "unauthenticated")
-	h.post(url, "text/plain", "x").expectStatus(t, http.StatusNotFound)
 }
 
 // The instance role is a person's, and what a bot's credentials may be

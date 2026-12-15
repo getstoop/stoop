@@ -36,15 +36,9 @@ const (
 	// IntegrationServiceListWebhooksProcedure is the fully-qualified name of the IntegrationService's
 	// ListWebhooks RPC.
 	IntegrationServiceListWebhooksProcedure = "/stoop.integrations.v1.IntegrationService/ListWebhooks"
-	// IntegrationServiceCreateIncomingProcedure is the fully-qualified name of the IntegrationService's
-	// CreateIncoming RPC.
-	IntegrationServiceCreateIncomingProcedure = "/stoop.integrations.v1.IntegrationService/CreateIncoming"
 	// IntegrationServiceCreateOutgoingProcedure is the fully-qualified name of the IntegrationService's
 	// CreateOutgoing RPC.
 	IntegrationServiceCreateOutgoingProcedure = "/stoop.integrations.v1.IntegrationService/CreateOutgoing"
-	// IntegrationServiceUpdateIncomingProcedure is the fully-qualified name of the IntegrationService's
-	// UpdateIncoming RPC.
-	IntegrationServiceUpdateIncomingProcedure = "/stoop.integrations.v1.IntegrationService/UpdateIncoming"
 	// IntegrationServiceUpdateOutgoingProcedure is the fully-qualified name of the IntegrationService's
 	// UpdateOutgoing RPC.
 	IntegrationServiceUpdateOutgoingProcedure = "/stoop.integrations.v1.IntegrationService/UpdateOutgoing"
@@ -94,23 +88,18 @@ const (
 
 // IntegrationServiceClient is a client for the stoop.integrations.v1.IntegrationService service.
 type IntegrationServiceClient interface {
-	// ListWebhooks lists both kinds for one space, readable by any member
-	// of it. Without a space_id it lists the whole server, instance admins
+	// ListWebhooks lists the outgoing webhooks of one space, readable by
+	// any member of it. Without a space_id it lists the whole server, instance admins
 	// only. Never carries a token or secret.
 	ListWebhooks(context.Context, *connect.Request[v1.ListWebhooksRequest]) (*connect.Response[v1.ListWebhooksResponse], error)
-	// CreateIncoming makes a hook for an existing bot (bot_user_id). The
-	// response carries the URL once.
-	CreateIncoming(context.Context, *connect.Request[v1.CreateIncomingRequest]) (*connect.Response[v1.CreateIncomingResponse], error)
 	// CreateOutgoing makes a hook. The response carries the signing secret
 	// once.
 	CreateOutgoing(context.Context, *connect.Request[v1.CreateOutgoingRequest]) (*connect.Response[v1.CreateOutgoingResponse], error)
-	UpdateIncoming(context.Context, *connect.Request[v1.UpdateIncomingRequest]) (*connect.Response[v1.UpdateIncomingResponse], error)
 	UpdateOutgoing(context.Context, *connect.Request[v1.UpdateOutgoingRequest]) (*connect.Response[v1.UpdateOutgoingResponse], error)
-	// DeleteWebhook removes a hook of either kind. Deleting an incoming hook
-	// revokes its credential and never the bot.
+	// DeleteWebhook removes an outgoing hook.
 	DeleteWebhook(context.Context, *connect.Request[v1.DeleteWebhookRequest]) (*connect.Response[v1.DeleteWebhookResponse], error)
-	// RotateSecret mints a new token (incoming) or signing secret (outgoing)
-	// and returns it once.
+	// RotateSecret mints a new signing secret for an outgoing hook and
+	// returns it once.
 	RotateSecret(context.Context, *connect.Request[v1.RotateSecretRequest]) (*connect.Response[v1.RotateSecretResponse], error)
 	// TestWebhook enqueues a webhook.test delivery for an outgoing hook.
 	TestWebhook(context.Context, *connect.Request[v1.TestWebhookRequest]) (*connect.Response[v1.TestWebhookResponse], error)
@@ -141,7 +130,7 @@ type IntegrationServiceClient interface {
 	// an admin or the owner (a server admin: every space), for its profile.
 	// Read-only; a caller who oversees none of its spaces gets an empty
 	// answer, the same as for an account that is not a bot or does not
-	// exist. A bot or a webhook may not ask.
+	// exist. A bot may not ask.
 	GetBotAccess(context.Context, *connect.Request[v1.GetBotAccessRequest]) (*connect.Response[v1.GetBotAccessResponse], error)
 }
 
@@ -162,22 +151,10 @@ func NewIntegrationServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(integrationServiceMethods.ByName("ListWebhooks")),
 			connect.WithClientOptions(opts...),
 		),
-		createIncoming: connect.NewClient[v1.CreateIncomingRequest, v1.CreateIncomingResponse](
-			httpClient,
-			baseURL+IntegrationServiceCreateIncomingProcedure,
-			connect.WithSchema(integrationServiceMethods.ByName("CreateIncoming")),
-			connect.WithClientOptions(opts...),
-		),
 		createOutgoing: connect.NewClient[v1.CreateOutgoingRequest, v1.CreateOutgoingResponse](
 			httpClient,
 			baseURL+IntegrationServiceCreateOutgoingProcedure,
 			connect.WithSchema(integrationServiceMethods.ByName("CreateOutgoing")),
-			connect.WithClientOptions(opts...),
-		),
-		updateIncoming: connect.NewClient[v1.UpdateIncomingRequest, v1.UpdateIncomingResponse](
-			httpClient,
-			baseURL+IntegrationServiceUpdateIncomingProcedure,
-			connect.WithSchema(integrationServiceMethods.ByName("UpdateIncoming")),
 			connect.WithClientOptions(opts...),
 		),
 		updateOutgoing: connect.NewClient[v1.UpdateOutgoingRequest, v1.UpdateOutgoingResponse](
@@ -276,9 +253,7 @@ func NewIntegrationServiceClient(httpClient connect.HTTPClient, baseURL string, 
 // integrationServiceClient implements IntegrationServiceClient.
 type integrationServiceClient struct {
 	listWebhooks       *connect.Client[v1.ListWebhooksRequest, v1.ListWebhooksResponse]
-	createIncoming     *connect.Client[v1.CreateIncomingRequest, v1.CreateIncomingResponse]
 	createOutgoing     *connect.Client[v1.CreateOutgoingRequest, v1.CreateOutgoingResponse]
-	updateIncoming     *connect.Client[v1.UpdateIncomingRequest, v1.UpdateIncomingResponse]
 	updateOutgoing     *connect.Client[v1.UpdateOutgoingRequest, v1.UpdateOutgoingResponse]
 	deleteWebhook      *connect.Client[v1.DeleteWebhookRequest, v1.DeleteWebhookResponse]
 	rotateSecret       *connect.Client[v1.RotateSecretRequest, v1.RotateSecretResponse]
@@ -301,19 +276,9 @@ func (c *integrationServiceClient) ListWebhooks(ctx context.Context, req *connec
 	return c.listWebhooks.CallUnary(ctx, req)
 }
 
-// CreateIncoming calls stoop.integrations.v1.IntegrationService.CreateIncoming.
-func (c *integrationServiceClient) CreateIncoming(ctx context.Context, req *connect.Request[v1.CreateIncomingRequest]) (*connect.Response[v1.CreateIncomingResponse], error) {
-	return c.createIncoming.CallUnary(ctx, req)
-}
-
 // CreateOutgoing calls stoop.integrations.v1.IntegrationService.CreateOutgoing.
 func (c *integrationServiceClient) CreateOutgoing(ctx context.Context, req *connect.Request[v1.CreateOutgoingRequest]) (*connect.Response[v1.CreateOutgoingResponse], error) {
 	return c.createOutgoing.CallUnary(ctx, req)
-}
-
-// UpdateIncoming calls stoop.integrations.v1.IntegrationService.UpdateIncoming.
-func (c *integrationServiceClient) UpdateIncoming(ctx context.Context, req *connect.Request[v1.UpdateIncomingRequest]) (*connect.Response[v1.UpdateIncomingResponse], error) {
-	return c.updateIncoming.CallUnary(ctx, req)
 }
 
 // UpdateOutgoing calls stoop.integrations.v1.IntegrationService.UpdateOutgoing.
@@ -394,23 +359,18 @@ func (c *integrationServiceClient) GetBotAccess(ctx context.Context, req *connec
 // IntegrationServiceHandler is an implementation of the stoop.integrations.v1.IntegrationService
 // service.
 type IntegrationServiceHandler interface {
-	// ListWebhooks lists both kinds for one space, readable by any member
-	// of it. Without a space_id it lists the whole server, instance admins
+	// ListWebhooks lists the outgoing webhooks of one space, readable by
+	// any member of it. Without a space_id it lists the whole server, instance admins
 	// only. Never carries a token or secret.
 	ListWebhooks(context.Context, *connect.Request[v1.ListWebhooksRequest]) (*connect.Response[v1.ListWebhooksResponse], error)
-	// CreateIncoming makes a hook for an existing bot (bot_user_id). The
-	// response carries the URL once.
-	CreateIncoming(context.Context, *connect.Request[v1.CreateIncomingRequest]) (*connect.Response[v1.CreateIncomingResponse], error)
 	// CreateOutgoing makes a hook. The response carries the signing secret
 	// once.
 	CreateOutgoing(context.Context, *connect.Request[v1.CreateOutgoingRequest]) (*connect.Response[v1.CreateOutgoingResponse], error)
-	UpdateIncoming(context.Context, *connect.Request[v1.UpdateIncomingRequest]) (*connect.Response[v1.UpdateIncomingResponse], error)
 	UpdateOutgoing(context.Context, *connect.Request[v1.UpdateOutgoingRequest]) (*connect.Response[v1.UpdateOutgoingResponse], error)
-	// DeleteWebhook removes a hook of either kind. Deleting an incoming hook
-	// revokes its credential and never the bot.
+	// DeleteWebhook removes an outgoing hook.
 	DeleteWebhook(context.Context, *connect.Request[v1.DeleteWebhookRequest]) (*connect.Response[v1.DeleteWebhookResponse], error)
-	// RotateSecret mints a new token (incoming) or signing secret (outgoing)
-	// and returns it once.
+	// RotateSecret mints a new signing secret for an outgoing hook and
+	// returns it once.
 	RotateSecret(context.Context, *connect.Request[v1.RotateSecretRequest]) (*connect.Response[v1.RotateSecretResponse], error)
 	// TestWebhook enqueues a webhook.test delivery for an outgoing hook.
 	TestWebhook(context.Context, *connect.Request[v1.TestWebhookRequest]) (*connect.Response[v1.TestWebhookResponse], error)
@@ -441,7 +401,7 @@ type IntegrationServiceHandler interface {
 	// an admin or the owner (a server admin: every space), for its profile.
 	// Read-only; a caller who oversees none of its spaces gets an empty
 	// answer, the same as for an account that is not a bot or does not
-	// exist. A bot or a webhook may not ask.
+	// exist. A bot may not ask.
 	GetBotAccess(context.Context, *connect.Request[v1.GetBotAccessRequest]) (*connect.Response[v1.GetBotAccessResponse], error)
 }
 
@@ -458,22 +418,10 @@ func NewIntegrationServiceHandler(svc IntegrationServiceHandler, opts ...connect
 		connect.WithSchema(integrationServiceMethods.ByName("ListWebhooks")),
 		connect.WithHandlerOptions(opts...),
 	)
-	integrationServiceCreateIncomingHandler := connect.NewUnaryHandler(
-		IntegrationServiceCreateIncomingProcedure,
-		svc.CreateIncoming,
-		connect.WithSchema(integrationServiceMethods.ByName("CreateIncoming")),
-		connect.WithHandlerOptions(opts...),
-	)
 	integrationServiceCreateOutgoingHandler := connect.NewUnaryHandler(
 		IntegrationServiceCreateOutgoingProcedure,
 		svc.CreateOutgoing,
 		connect.WithSchema(integrationServiceMethods.ByName("CreateOutgoing")),
-		connect.WithHandlerOptions(opts...),
-	)
-	integrationServiceUpdateIncomingHandler := connect.NewUnaryHandler(
-		IntegrationServiceUpdateIncomingProcedure,
-		svc.UpdateIncoming,
-		connect.WithSchema(integrationServiceMethods.ByName("UpdateIncoming")),
 		connect.WithHandlerOptions(opts...),
 	)
 	integrationServiceUpdateOutgoingHandler := connect.NewUnaryHandler(
@@ -570,12 +518,8 @@ func NewIntegrationServiceHandler(svc IntegrationServiceHandler, opts ...connect
 		switch r.URL.Path {
 		case IntegrationServiceListWebhooksProcedure:
 			integrationServiceListWebhooksHandler.ServeHTTP(w, r)
-		case IntegrationServiceCreateIncomingProcedure:
-			integrationServiceCreateIncomingHandler.ServeHTTP(w, r)
 		case IntegrationServiceCreateOutgoingProcedure:
 			integrationServiceCreateOutgoingHandler.ServeHTTP(w, r)
-		case IntegrationServiceUpdateIncomingProcedure:
-			integrationServiceUpdateIncomingHandler.ServeHTTP(w, r)
 		case IntegrationServiceUpdateOutgoingProcedure:
 			integrationServiceUpdateOutgoingHandler.ServeHTTP(w, r)
 		case IntegrationServiceDeleteWebhookProcedure:
@@ -619,16 +563,8 @@ func (UnimplementedIntegrationServiceHandler) ListWebhooks(context.Context, *con
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.integrations.v1.IntegrationService.ListWebhooks is not implemented"))
 }
 
-func (UnimplementedIntegrationServiceHandler) CreateIncoming(context.Context, *connect.Request[v1.CreateIncomingRequest]) (*connect.Response[v1.CreateIncomingResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.integrations.v1.IntegrationService.CreateIncoming is not implemented"))
-}
-
 func (UnimplementedIntegrationServiceHandler) CreateOutgoing(context.Context, *connect.Request[v1.CreateOutgoingRequest]) (*connect.Response[v1.CreateOutgoingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.integrations.v1.IntegrationService.CreateOutgoing is not implemented"))
-}
-
-func (UnimplementedIntegrationServiceHandler) UpdateIncoming(context.Context, *connect.Request[v1.UpdateIncomingRequest]) (*connect.Response[v1.UpdateIncomingResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.integrations.v1.IntegrationService.UpdateIncoming is not implemented"))
 }
 
 func (UnimplementedIntegrationServiceHandler) UpdateOutgoing(context.Context, *connect.Request[v1.UpdateOutgoingRequest]) (*connect.Response[v1.UpdateOutgoingResponse], error) {

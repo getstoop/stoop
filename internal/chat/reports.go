@@ -92,7 +92,7 @@ func (s *Service) ReportMessage(ctx context.Context, req *connect.Request[chatv1
 	}
 	// A person reports what they can read; a bot only with the grant.
 	if id, _ := authctx.From(ctx); id.Kind == authctx.KindBot &&
-		!authctx.CoversChannel(ctx, authctx.MessagesReport, *channel.SpaceID, channel.ID) {
+		!authctx.CoversSpace(ctx, authctx.MessagesReport, *channel.SpaceID) {
 		return nil, connect.NewError(connect.CodePermissionDenied, authctx.Refusal(ctx, authctx.MessagesReport))
 	}
 	if err := refuseUnreportable(msg, userID); err != nil {
@@ -463,7 +463,7 @@ func (s *Service) renderReports(ctx context.Context, rows []dbgen.ListMessageRep
 		// The message as it is now is for someone who can read its
 		// channel, with a credential that reads there; current_text is
 		// null once it is deleted or swept.
-		reads := row.ViewerReads && authctx.CoversChannel(ctx, authctx.MessagesRead, report.SpaceID, report.ChannelID)
+		reads := row.ViewerReads && authctx.CoversSpace(ctx, authctx.MessagesRead, report.SpaceID)
 		if reads && row.CurrentText != nil && report.MessageID != nil {
 			item.MessageId = *report.MessageID
 			current := *row.CurrentText

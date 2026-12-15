@@ -58,7 +58,7 @@ func (s *Service) ResetPassword(ctx context.Context, userID string) (temporary s
 }
 
 func (s *Service) resetPassword(ctx context.Context, u dbgen.User) (temporary string, summary AccountSummary, err error) {
-	if err := refuseBotTarget(u, "a bot has no password; it acts through its tokens and webhooks"); err != nil {
+	if err := refuseBotTarget(u, "a bot has no password; it acts through its tokens"); err != nil {
 		return "", AccountSummary{}, err
 	}
 	temporary, err = generateTempPassword()

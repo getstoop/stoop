@@ -6,8 +6,6 @@ import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Permission } from "../../access/v1/access_pb";
-import { file_stoop_access_v1_access } from "../../access/v1/access_pb";
 import type { MessageAuthor } from "../../chat/v1/message_pb";
 import { file_stoop_chat_v1_message } from "../../chat/v1/message_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -16,103 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stoop/integrations/v1/webhook.proto.
  */
 export const file_stoop_integrations_v1_webhook: GenFile = /*@__PURE__*/
-  fileDesc("CiNzdG9vcC9pbnRlZ3JhdGlvbnMvdjEvd2ViaG9vay5wcm90bxIVc3Rvb3AuaW50ZWdyYXRpb25zLnYxIvUCCg9JbmNvbWluZ1dlYmhvb2sSCgoCaWQYASABKAkSEAoIc3BhY2VfaWQYAiABKAkSEgoKY2hhbm5lbF9pZBgDIAEoCRITCgtib3RfdXNlcl9pZBgEIAEoCRIMCgRuYW1lGAUgASgJEjAKC3Blcm1pc3Npb25zGAYgAygOMhsuc3Rvb3AuYWNjZXNzLnYxLlBlcm1pc3Npb24SDAoEaGludBgHIAEoCRIPCgdlbmFibGVkGAggASgIEhcKD2Rpc2FibGVkX3JlYXNvbhgJIAEoCRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3VzZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNwYWNlX25hbWUYDCABKAkSLQoHY3JlYXRvchgNIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvciLJAgoPT3V0Z29pbmdXZWJob29rEgoKAmlkGAEgASgJEhAKCHNwYWNlX2lkGAIgASgJEhIKCmNoYW5uZWxfaWQYAyABKAkSDAoEbmFtZRgEIAEoCRILCgN1cmwYBSABKAkSEwoLZXZlbnRfdHlwZXMYBiADKAkSDAoEaGludBgHIAEoCRIPCgdlbmFibGVkGAggASgIEhcKD2Rpc2FibGVkX3JlYXNvbhgJIAEoCRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghzZXF1ZW5jZRgLIAEoAxISCgpzcGFjZV9uYW1lGAwgASgJEhcKD21lbnRpb25fdXNlcl9pZBgNIAEoCRItCgdjcmVhdG9yGA4gASgLMhwuc3Rvb3AuY2hhdC52MS5NZXNzYWdlQXV0aG9yIpICCghEZWxpdmVyeRIKCgJpZBgBIAEoCRISCgp3ZWJob29rX2lkGAIgASgJEhIKCmV2ZW50X3R5cGUYAyABKAkSEAoIc2VxdWVuY2UYBCABKAMSEAoIYXR0ZW1wdHMYBSABKAUSGAoLc3RhdHVzX2NvZGUYBiABKAVIAIgBARINCgVlcnJvchgIIAEoCRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDgoMX3N0YXR1c19jb2RlSgQIBxAISgQICxAMUghyZXNwb25zZULjAQoZY29tLnN0b29wLmludGVncmF0aW9ucy52MUIMV2ViaG9va1Byb3RvUAFaQmdpdGh1Yi5jb20vZ2V0c3Rvb3Avc3Rvb3AvZ2VuL3N0b29wL2ludGVncmF0aW9ucy92MTtpbnRlZ3JhdGlvbnN2MaICA1NJWKoCFVN0b29wLkludGVncmF0aW9ucy5WMcoCFVN0b29wXEludGVncmF0aW9uc1xWMeICIVN0b29wXEludGVncmF0aW9uc1xWMVxHUEJNZXRhZGF0YeoCF1N0b29wOjpJbnRlZ3JhdGlvbnM6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_stoop_access_v1_access, file_stoop_chat_v1_message]);
-
-/**
- * IncomingWebhook is a URL the server hosts that posts into one channel
- * as its bot. The token is a credential; it appears only in the create
- * and rotate responses.
- *
- * @generated from message stoop.integrations.v1.IncomingWebhook
- */
-export type IncomingWebhook = Message<"stoop.integrations.v1.IncomingWebhook"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: string space_id = 2;
-   */
-  spaceId: string;
-
-  /**
-   * @generated from field: string channel_id = 3;
-   */
-  channelId: string;
-
-  /**
-   * @generated from field: string bot_user_id = 4;
-   */
-  botUserId: string;
-
-  /**
-   * @generated from field: string name = 5;
-   */
-  name: string;
-
-  /**
-   * The hook credential's grants: messages.post, optionally
-   * messages.notify_entire_channel and messages.post_announcements. A
-   * hook without the last does not post while its channel is an
-   * announcement channel.
-   *
-   * @generated from field: repeated stoop.access.v1.Permission permissions = 6;
-   */
-  permissions: Permission[];
-
-  /**
-   * The token's last four characters, to tell hooks apart.
-   *
-   * @generated from field: string hint = 7;
-   */
-  hint: string;
-
-  /**
-   * @generated from field: bool enabled = 8;
-   */
-  enabled: boolean;
-
-  /**
-   * Why it is disabled, when it is.
-   *
-   * @generated from field: string disabled_reason = 9;
-   */
-  disabledReason: string;
-
-  /**
-   * @generated from field: google.protobuf.Timestamp created_at = 10;
-   */
-  createdAt?: Timestamp | undefined;
-
-  /**
-   * Unset when never used. Recorded at most once a minute.
-   *
-   * @generated from field: google.protobuf.Timestamp last_used_at = 11;
-   */
-  lastUsedAt?: Timestamp | undefined;
-
-  /**
-   * The space's name, for the server-wide list.
-   *
-   * @generated from field: string space_name = 12;
-   */
-  spaceName: string;
-
-  /**
-   * Who created the webhook.
-   *
-   * @generated from field: stoop.chat.v1.MessageAuthor creator = 13;
-   */
-  creator?: MessageAuthor | undefined;
-};
-
-/**
- * Describes the message stoop.integrations.v1.IncomingWebhook.
- * Use `create(IncomingWebhookSchema)` to create a new message.
- */
-export const IncomingWebhookSchema: GenMessage<IncomingWebhook> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_webhook, 0);
+  fileDesc("CiNzdG9vcC9pbnRlZ3JhdGlvbnMvdjEvd2ViaG9vay5wcm90bxIVc3Rvb3AuaW50ZWdyYXRpb25zLnYxIskCCg9PdXRnb2luZ1dlYmhvb2sSCgoCaWQYASABKAkSEAoIc3BhY2VfaWQYAiABKAkSEgoKY2hhbm5lbF9pZBgDIAEoCRIMCgRuYW1lGAQgASgJEgsKA3VybBgFIAEoCRITCgtldmVudF90eXBlcxgGIAMoCRIMCgRoaW50GAcgASgJEg8KB2VuYWJsZWQYCCABKAgSFwoPZGlzYWJsZWRfcmVhc29uGAkgASgJEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCHNlcXVlbmNlGAsgASgDEhIKCnNwYWNlX25hbWUYDCABKAkSFwoPbWVudGlvbl91c2VyX2lkGA0gASgJEi0KB2NyZWF0b3IYDiABKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3IikgIKCERlbGl2ZXJ5EgoKAmlkGAEgASgJEhIKCndlYmhvb2tfaWQYAiABKAkSEgoKZXZlbnRfdHlwZRgDIAEoCRIQCghzZXF1ZW5jZRgEIAEoAxIQCghhdHRlbXB0cxgFIAEoBRIYCgtzdGF0dXNfY29kZRgGIAEoBUgAiAEBEg0KBWVycm9yGAggASgJEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2ZpbmlzaGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIOCgxfc3RhdHVzX2NvZGVKBAgHEAhKBAgLEAxSCHJlc3BvbnNlQuMBChljb20uc3Rvb3AuaW50ZWdyYXRpb25zLnYxQgxXZWJob29rUHJvdG9QAVpCZ2l0aHViLmNvbS9nZXRzdG9vcC9zdG9vcC9nZW4vc3Rvb3AvaW50ZWdyYXRpb25zL3YxO2ludGVncmF0aW9uc3YxogIDU0lYqgIVU3Rvb3AuSW50ZWdyYXRpb25zLlYxygIVU3Rvb3BcSW50ZWdyYXRpb25zXFYx4gIhU3Rvb3BcSW50ZWdyYXRpb25zXFYxXEdQQk1ldGFkYXRh6gIXU3Rvb3A6OkludGVncmF0aW9uczo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_stoop_chat_v1_message]);
 
 /**
  * OutgoingWebhook is a URL somebody else hosts that the server POSTs
@@ -209,7 +111,7 @@ export type OutgoingWebhook = Message<"stoop.integrations.v1.OutgoingWebhook"> &
  * Use `create(OutgoingWebhookSchema)` to create a new message.
  */
 export const OutgoingWebhookSchema: GenMessage<OutgoingWebhook> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_webhook, 1);
+  messageDesc(file_stoop_integrations_v1_webhook, 0);
 
 /**
  * Delivery is one queued or finished attempt series for an outgoing hook.
@@ -272,5 +174,5 @@ export type Delivery = Message<"stoop.integrations.v1.Delivery"> & {
  * Use `create(DeliverySchema)` to create a new message.
  */
 export const DeliverySchema: GenMessage<Delivery> = /*@__PURE__*/
-  messageDesc(file_stoop_integrations_v1_webhook, 2);
+  messageDesc(file_stoop_integrations_v1_webhook, 1);
 

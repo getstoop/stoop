@@ -23,7 +23,7 @@ import (
 // mayNotifyEntireChannel is the @channel gate: the credential covers it in
 // this channel and the author's role holds it.
 func (s *Service) mayNotifyEntireChannel(ctx context.Context, channel dbgen.Channel) bool {
-	if !authctx.CoversChannel(ctx, authctx.MessagesNotifyEntireChannel, spaceOf(channel), channel.ID) {
+	if !authctx.CoversSpace(ctx, authctx.MessagesNotifyEntireChannel, spaceOf(channel)) {
 		return false
 	}
 	a, err := s.actorFor(ctx, *channel.SpaceID)

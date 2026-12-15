@@ -2,7 +2,6 @@ import {
   addBotToSpace,
   createBot,
   createBotToken,
-  createIncomingWebhook,
   setSpaceRole,
 } from "../e2e/seed.mjs";
 import { expect, seed, signIn, test } from "./lib";
@@ -13,7 +12,7 @@ import { expect, seed, signIn, test } from "./lib";
 test("a bot's profile, to a space admin and to a member", async ({
   browser,
 }) => {
-  const { suffix, tokens, ids, space, channels } = await seed({
+  const { suffix, tokens, ids, space } = await seed({
     users: ["ada", "bea", "cal"],
     channels: ["general"],
   });
@@ -30,16 +29,10 @@ test("a bot's profile, to a space admin and to a member", async ({
     "PERMISSION_MESSAGES_READ",
   ]);
   await createBotToken(tokens.ada, bot, space.id, ["PERMISSION_MESSAGES_POST"]);
-  await createIncomingWebhook(
-    tokens.ada,
-    channels.general,
-    bot,
-    "Build status",
-  );
   const profile = `/s/${space.id}/u/${bot}`;
 
-  // bea is an admin of the space: the two tokens combined, the webhook,
-  // and who added the bot. She runs nothing on the server, so no way to
+  // bea is an admin of the space: the two tokens combined, and who added
+  // the bot. She runs nothing on the server, so no way to
   // Server admin.
   const B = await (await browser.newContext()).newPage();
   await signIn(B, tokens.bea, profile);
@@ -48,9 +41,6 @@ test("a bot's profile, to a space admin and to a member", async ({
   await expect(page).toContainText("Posts when a deploy starts and finishes.");
   const access = page.locator(".bot-access");
   await expect(access).toContainText("Read messages, Post messages");
-  await expect(access).toContainText(
-    "#general, through the webhook “Build status”",
-  );
   await expect(page).toContainText(`by ada${suffix}`);
   await expect(page.locator(".user-profile-space .badge")).toHaveText("bot");
   await expect(page.locator("button.link")).toHaveCount(0);

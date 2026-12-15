@@ -87,14 +87,6 @@ export function createBotToken(
   name?: string,
 ): Promise<{ id: string; secret: string }>;
 
-export function createIncomingWebhook(
-  token: string,
-  channelId: string,
-  botUserId: string,
-  name: string,
-  options?: { notifyEntireChannel?: boolean; postAnnouncements?: boolean },
-): Promise<string>;
-
 export function setServerAdmin(
   token: string,
   userId: string,

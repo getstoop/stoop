@@ -192,14 +192,6 @@ func (s *Service) addMembers(ctx context.Context, channel dbgen.Channel, userIDs
 	return added, nil
 }
 
-// addToChannel puts one space member into a private channel for addedBy,
-// as addMembers does, and reports whether this call is what put them in.
-// Already in is fine: it tells nobody and records nothing.
-func (s *Service) addToChannel(ctx context.Context, channel dbgen.Channel, userID, addedBy string) (bool, error) {
-	added, err := s.addMembers(ctx, channel, []string{userID}, addedBy)
-	return len(added) > 0, err
-}
-
 // systemMessageEvent is MessageCreated for the system message id just
 // recorded in channel, as every reader is sent it. nil when there is
 // none, or when it cannot be read back: the action stands, and clients
@@ -344,37 +336,6 @@ func (s *Service) removeFromChannel(ctx context.Context, channel dbgen.Channel, 
 	}
 	if isVoice(channel) {
 		s.evictFromChannelVoice(ctx, channel.ID, userID)
-	}
-	return nil
-}
-
-// AddBotToChannel puts an incoming webhook's bot into the private channel
-// the hook posts into, for a caller who is in that channel, and reports
-// whether this call is what put it there. A public channel needs
-// nothing. Exposed for the integrations module.
-func (s *Service) AddBotToChannel(ctx context.Context, channelID, botUserID string) (bool, error) {
-	channel, err := s.q.GetChannel(ctx, channelID)
-	if err != nil {
-		return false, apierr.NotFoundOr(err, "channel")
-	}
-	if !channel.Private {
-		return false, nil
-	}
-	if err := s.requireInPrivate(ctx, channel); err != nil {
-		return false, err
-	}
-	return s.addToChannel(ctx, channel, botUserID, authctx.UserID(ctx))
-}
-
-// RemoveBotFromChannel takes a bot back out of a private channel, for a
-// webhook that could not be finished. Not in it is fine.
-func (s *Service) RemoveBotFromChannel(ctx context.Context, channelID, botUserID string) error {
-	channel, err := s.q.GetChannel(ctx, channelID)
-	if err != nil {
-		return apierr.NotFoundOr(err, "channel")
-	}
-	if err := s.removeFromChannel(ctx, channel, botUserID); connect.CodeOf(err) != connect.CodeNotFound {
-		return err
 	}
 	return nil
 }

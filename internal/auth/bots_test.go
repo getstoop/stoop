@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,7 +21,7 @@ import (
 	"github.com/getstoop/stoop/internal/db/dbtest"
 )
 
-func TestBotsAndHookTokens(t *testing.T) {
+func TestBotsAndTheirTokens(t *testing.T) {
 	pool := dbtest.New(t)
 	svc := auth.New(pool, auth.Options{Argon2Params: testArgon2})
 	casey, _ := signIn(t, svc, "casey", "correct horse battery")
@@ -135,11 +134,8 @@ func TestBotsAndHookTokens(t *testing.T) {
 		t.Errorf("person GetMe kind = %v", me.Msg.User.Kind)
 	}
 
-	spaceID, channelID := uuid.NewString(), uuid.NewString()
+	spaceID := uuid.NewString()
 	if _, err := pool.Exec(bg, `INSERT INTO spaces (id, name, owner_id) VALUES ($1, 'Porch', $2)`, spaceID, authctx.UserID(casey)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pool.Exec(bg, `INSERT INTO channels (id, space_id, name, position) VALUES ($1, $2, 'general', 0)`, channelID, spaceID); err != nil {
 		t.Fatal(err)
 	}
 	var joined time.Time
@@ -148,153 +144,95 @@ func TestBotsAndHookTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A hook token: bounded to one channel, refused everywhere but the hook URL.
-	hook, secret, err := svc.MintCredential(bg, auth.MintBotCredential{
-		HolderID: bot.ID, Kind: authctx.CredentialIncomingHook, Name: "alerts",
-		Grants: []authctx.Action{authctx.MessagesPost}, ChannelID: channelID, CreatedBy: authctx.UserID(casey),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.HasPrefix(secret, "stp_hook_") || hook.Hint != secret[len(secret)-4:] {
-		t.Errorf("hook = %+v secret %q", hook, secret)
-	}
-	if _, err := svc.VerifyToken(bg, secret); err == nil {
-		t.Error("a hook token worked as a bearer token")
-	}
-	id, err := svc.VerifyHookToken(bg, secret)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if id.UserID != bot.ID || id.Kind != authctx.KindBot || id.Credential.Kind != authctx.CredentialIncomingHook ||
-		!id.Credential.Reaches("", channelID) || id.Credential.Reaches(spaceID, "") || !id.Credential.Covers(authctx.MessagesPost) || id.Credential.Covers(authctx.MessagesRead) {
-		t.Errorf("hook identity = %+v", id)
-	}
-
 	// Minting rules.
-	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialIncomingHook, Name: "x", Grants: []authctx.Action{authctx.MessagesPost}}); codeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("hook without a channel: %v", err)
-	}
-	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialIncomingHook, Name: "x", Grants: []authctx.Action{authctx.InstanceRead}, ChannelID: channelID}); codeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("bounded hook with an instance action: %v", err)
-	}
-	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: authctx.UserID(casey), Kind: authctx.CredentialBotToken, Name: "x", Grants: []authctx.Action{authctx.MessagesRead}, SpaceID: spaceID, MemberSince: joined}); codeOf(err) != connect.CodeNotFound {
+	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: authctx.UserID(casey), Name: "x", Grants: []authctx.Action{authctx.MessagesRead}, SpaceID: spaceID, MemberSince: joined}); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("a person got a bot credential: %v", err)
 	}
-	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "x", Grants: []authctx.Action{authctx.MessagesRead}}); codeOf(err) != connect.CodeInvalidArgument {
+	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Name: "x", Grants: []authctx.Action{authctx.MessagesRead}}); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("a bot token without a space: %v", err)
 	}
 	token, tokenSecret, err := svc.MintCredential(bg, auth.MintBotCredential{
-		HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "reader",
+		HolderID: bot.ID, Name: "reader",
 		Grants: []authctx.Action{authctx.SpaceRead, authctx.MessagesRead}, SpaceID: spaceID, MemberSince: joined,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(tokenSecret, "stp_bot_") {
-		t.Errorf("bot token secret %q", tokenSecret)
+	if !strings.HasPrefix(tokenSecret, "stp_bot_") || token.Hint != tokenSecret[len(tokenSecret)-4:] {
+		t.Errorf("bot token = %+v secret %q", token, tokenSecret)
 	}
-	if tid, err := svc.VerifyToken(bg, tokenSecret); err != nil || tid.Credential.Kind != authctx.CredentialBotToken ||
-		!tid.Credential.Reaches(spaceID, "") || tid.Credential.Reaches(uuid.NewString(), "") || tid.Credential.Reaches("", "") {
+	if tid, err := svc.VerifyToken(bg, tokenSecret); err != nil || tid.UserID != bot.ID || tid.Kind != authctx.KindBot ||
+		tid.Credential.Kind != authctx.CredentialBotToken ||
+		!tid.Credential.Reaches(spaceID) || tid.Credential.Reaches(uuid.NewString()) || tid.Credential.Reaches("") {
 		t.Errorf("bot token verified as %+v, %v", tid, err)
 	}
 	// A bot token carries actions on a space and nothing else: not the
 	// account's, not the server's, not the owner's, not invites.
 	for _, action := range []authctx.Action{authctx.ActivityRead, authctx.InstanceRead, authctx.SpaceDelete, authctx.InvitesCreate, authctx.InvitesManage} {
-		_, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "x",
+		_, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Name: "x",
 			Grants: []authctx.Action{authctx.MessagesRead, action}, SpaceID: spaceID, MemberSince: joined})
 		if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), action.Describe()) {
 			t.Errorf("a bot token with %s: %v", action, err)
 		}
 	}
-	if _, err := svc.VerifyHookToken(bg, tokenSecret); err == nil {
-		t.Error("a bot token worked as a hook token")
-	}
 
-	// A hook is held to the same rule, at minting and when its grant
-	// changes.
-	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialIncomingHook, Name: "x",
-		Grants: []authctx.Action{authctx.MessagesPost, authctx.InvitesCreate}, ChannelID: channelID}); codeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("a hook with invites.create: %v", err)
-	}
-	if err := svc.ChangeCredentialGrants(bg, hook.ID, []authctx.Action{authctx.SpaceDelete}, nil); codeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("a hook's grant changed to space.delete: %v", err)
-	}
-
-	// Grants change in place, the rest kept; listing never carries the
-	// secret.
-	if err := svc.ChangeCredentialGrants(bg, hook.ID, []authctx.Action{authctx.MessagesNotifyEntireChannel}, nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := svc.ChangeCredentialGrants(bg, hook.ID, []authctx.Action{authctx.MessagesPostAnnouncements}, []authctx.Action{authctx.MessagesNotifyEntireChannel}); err != nil {
-		t.Fatal(err)
-	}
-	if err := svc.ChangeCredentialGrants(bg, hook.ID, []authctx.Action{authctx.MessagesNotifyEntireChannel}, nil); err != nil {
-		t.Fatal(err)
-	}
-	if changed, err := svc.BotCredentials(bg, nil, []string{hook.ID}); err != nil || len(changed) != 1 ||
-		!slices.Equal(changed[0].Grants, []authctx.Action{authctx.MessagesPost, authctx.MessagesPostAnnouncements, authctx.MessagesNotifyEntireChannel}) {
-		t.Errorf("the hook's grant after three changes = %+v, %v", changed, err)
-	}
-	creds, err := svc.BotCredentials(bg, []string{bot.ID}, nil)
-	if err != nil || len(creds) != 2 {
+	// Listing never carries the secret.
+	if creds, err := svc.BotCredentials(bg, []string{bot.ID}, nil); err != nil || len(creds) != 1 {
 		t.Fatalf("credentials = %+v, %v", creds, err)
 	}
-	if all, err := svc.BotCredentials(bg, nil, nil); err != nil || len(all) != 2 {
+	if all, err := svc.BotCredentials(bg, nil, nil); err != nil || len(all) != 1 {
 		t.Errorf("every bot credential = %+v, %v", all, err)
 	}
-	byID, err := svc.BotCredentials(bg, nil, []string{hook.ID})
-	if err != nil || len(byID) != 1 || len(byID[0].Grants) != 3 || byID[0].ChannelIDs[0] != channelID {
-		t.Errorf("by id = %+v, %v", byID, err)
-	}
-	if byID, _ := svc.BotCredentials(bg, nil, []string{token.ID}); len(byID) != 1 || len(byID[0].SpaceIDs) != 1 || byID[0].SpaceIDs[0] != spaceID {
+	if byID, _ := svc.BotCredentials(bg, nil, []string{token.ID}); len(byID) != 1 || len(byID[0].Grants) != 2 || len(byID[0].SpaceIDs) != 1 || byID[0].SpaceIDs[0] != spaceID {
 		t.Errorf("token by id = %+v", byID)
 	}
 
-	// Leaving a space takes the tokens for it; a person holds none.
-	second, _, err := svc.MintCredential(bg, auth.MintBotCredential{
-		HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "second", Grants: []authctx.Action{authctx.MessagesRead}, SpaceID: spaceID, MemberSince: joined,
+	// Revoking.
+	second, secondSecret, err := svc.MintCredential(bg, auth.MintBotCredential{
+		HolderID: bot.ID, Name: "second", Grants: []authctx.Action{authctx.MessagesRead}, SpaceID: spaceID, MemberSince: joined,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := svc.RevokeCredential(bg, second.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.VerifyToken(bg, secondSecret); err == nil {
+		t.Error("a revoked bot token still verifies")
+	}
+	if err := svc.RevokeCredential(bg, second.ID); codeOf(err) != connect.CodeNotFound {
+		t.Errorf("revoking twice: %v", err)
+	}
+
+	// Leaving a space takes the tokens for it; a person holds none.
 	if err := svc.DeleteDeadTokens(bg, authctx.UserID(casey)); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.DeleteDeadTokens(bg, bot.ID); err != nil {
 		t.Fatal(err)
 	}
-	if live, _ := svc.BotCredentials(bg, []string{bot.ID}, nil); len(live) != 3 {
+	if live, _ := svc.BotCredentials(bg, []string{bot.ID}, nil); len(live) != 1 {
 		t.Errorf("the clean-up took live tokens: %+v", live)
 	}
 	if _, err := pool.Exec(bg, `DELETE FROM space_members WHERE space_id = $1 AND user_id = $2`, spaceID, bot.ID); err != nil {
 		t.Fatal(err)
 	}
 	// The sweep deletes by the same rule, for every bot at once.
-	if swept, err := svc.SweepDeadTokens(bg); err != nil || swept != 2 {
+	if swept, err := svc.SweepDeadTokens(bg); err != nil || swept != 1 {
 		t.Fatalf("sweep = %d, %v", swept, err)
 	}
-	if left, _ := svc.BotCredentials(bg, []string{bot.ID}, nil); len(left) != 1 || left[0].ID != hook.ID {
-		t.Errorf("after leaving the space = %+v (second token %s)", left, second.ID)
+	if left, _ := svc.BotCredentials(bg, []string{bot.ID}, nil); len(left) != 0 {
+		t.Errorf("after leaving the space = %+v", left)
 	}
 
-	// Revoking and deactivating.
-	if err := svc.RevokeCredential(bg, hook.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.VerifyHookToken(bg, secret); err == nil {
-		t.Error("a revoked hook token still verifies")
-	}
-	if err := svc.RevokeCredential(bg, hook.ID); codeOf(err) != connect.CodeNotFound {
-		t.Errorf("revoking twice: %v", err)
-	}
+	// Deactivating.
 	if err := svc.DeactivateBot(bg, bot.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := svc.GetBot(bg, bot.ID); got.DeactivatedAt == nil {
 		t.Error("bot not deactivated")
 	}
-	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "x", Grants: []authctx.Action{authctx.MessagesRead}, SpaceID: spaceID, MemberSince: joined}); codeOf(err) != connect.CodeNotFound {
+	if _, _, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Name: "x", Grants: []authctx.Action{authctx.MessagesRead}, SpaceID: spaceID, MemberSince: joined}); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("a deactivated bot got a credential: %v", err)
 	}
 	if err := svc.DeactivateBot(bg, authctx.UserID(casey)); codeOf(err) != connect.CodeNotFound {
@@ -334,7 +272,7 @@ func TestBotTokenIsBoundToItsMembership(t *testing.T) {
 		}
 	}
 	mint := func(since time.Time) (string, error) {
-		_, secret, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "reader",
+		_, secret, err := svc.MintCredential(bg, auth.MintBotCredential{HolderID: bot.ID, Name: "reader",
 			Grants: []authctx.Action{authctx.MessagesRead}, SpaceID: spaceID, MemberSince: since})
 		return secret, err
 	}

@@ -181,15 +181,17 @@ func TestCreateReminderNeedsToBeAbleToPost(t *testing.T) {
 	if err := create(fixture.cat, hidden, ""); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("no text, in a channel the caller cannot see: err = %v, want InvalidArgument first", err)
 	}
-	// A token whose bounds do not reach the channel.
-	bounded := authctx.WithIdentity(context.Background(), authctx.Identity{
-		UserID: authctx.UserID(fixture.ada), Role: authctx.RoleMember,
-		Credential: authctx.Credential{
-			Kind: authctx.CredentialBotToken, Grants: []authctx.Action{authctx.MessagesPost},
-			Channels: []string{hidden},
-		},
-	})
-	if err := create(bounded, fixture.channel.ID, "Friday"); connect.CodeOf(err) != connect.CodePermissionDenied {
+	// A token whose bounds do not reach the channel's space.
+	boundedTo := func(spaceID string) context.Context {
+		return authctx.WithIdentity(context.Background(), authctx.Identity{
+			UserID: authctx.UserID(fixture.ada), Role: authctx.RoleMember,
+			Credential: authctx.Credential{
+				Kind: authctx.CredentialBotToken, Grants: []authctx.Action{authctx.MessagesPost},
+				Spaces: []string{spaceID},
+			},
+		})
+	}
+	if err := create(boundedTo("00000000-0000-7000-8000-000000000003"), fixture.channel.ID, "Friday"); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("a token bounded elsewhere: err = %v, want PermissionDenied", err)
 	}
 	if got := fixture.waiting(); got != 0 {
@@ -201,8 +203,8 @@ func TestCreateReminderNeedsToBeAbleToPost(t *testing.T) {
 	if err := create(fixture.bea, hidden, "Friday"); err != nil {
 		t.Errorf("a member of the private channel: %v", err)
 	}
-	if err := create(bounded, hidden, "Friday"); err != nil {
-		t.Errorf("a token bounded to the channel: %v", err)
+	if err := create(boundedTo(fixture.spaceID), hidden, "Friday"); err != nil {
+		t.Errorf("a token bounded to the channel's space: %v", err)
 	}
 }
 
@@ -280,7 +282,7 @@ func TestDeleteReminder(t *testing.T) {
 		UserID: authctx.UserID(fixture.ada), Role: authctx.RoleMember,
 		Credential: authctx.Credential{
 			Kind: authctx.CredentialBotToken, Grants: []authctx.Action{authctx.MessagesPost},
-			Channels: []string{"00000000-0000-7000-8000-000000000002"},
+			Spaces: []string{"00000000-0000-7000-8000-000000000002"},
 		},
 	})
 	if err := fixture.unremind(elsewhere, mine.Id); connect.CodeOf(err) != connect.CodeNotFound {

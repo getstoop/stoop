@@ -236,30 +236,6 @@ func TestE2EOutgoingDeliveries(t *testing.T) {
 	}
 	// A delivered item's body is not kept, so it can't be sent twice.
 	h.rpc(casey, "stoop.integrations.v1.IntegrationService/RedeliverDelivery", map[string]any{"deliveryId": again.str("delivery.id")}).expect(t, "failed_precondition", "not kept")
-
-	// A hook pointed at one of this server's own incoming URLs can't loop:
-	// the delivery is refused by the hook handler and logged as a 403.
-	bot := h.bot(casey, "echo")
-	h.addBot(casey, bot, stoop)
-	_, ownURL := h.hook(casey, bot, general, "echo")
-	loopID, _ := h.outgoing(casey, stoop, ownURL, "message.created")
-	h.send(casey, general, "loop?").expect(t, "ok")
-	rcv.next(t) // the receiver still gets it
-	var looped map[string]any
-	for i := 0; i < 50 && looped == nil; i++ {
-		for _, dl := range h.rpc(casey, "stoop.integrations.v1.IntegrationService/ListDeliveries", map[string]any{"webhookId": loopID}).expect(t, "ok").list("deliveries") {
-			if dm := dl.(map[string]any); dm["statusCode"] == float64(403) {
-				looped = dm
-			}
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	if looped == nil {
-		t.Error("a delivery into our own hook wasn't refused")
-	}
-	if len(h.messages(casey, general)) > 8 {
-		t.Errorf("the loop posted: %d messages", len(h.messages(casey, general)))
-	}
 }
 
 // A receiver that keeps failing leaves the delivery retrying on the
@@ -532,4 +508,32 @@ func TestE2EOutgoingMentionTrigger(t *testing.T) {
 		t.Errorf("with both ticked the mention arrived as %s", got.headers.Get("Stoop-Event"))
 	}
 	rcv.none(t)
+}
+
+// Integrations are the instance admins': a space owner, a member and an
+// admin's token without instance.integrations.manage are refused, the
+// server-wide webhook list included; a space's list is its members'.
+func TestE2EIntegrationsAreTheInstanceAdmins(t *testing.T) {
+	site := newHarness(t)
+	casey := site.person("casey")
+	ada := site.person("ada")
+	stoop, _ := site.space(casey, "The Stoop")
+	site.join(ada, site.invite(casey, stoop))
+	// ada owns a space of her own: made by the admin, then handed over.
+	adas, _ := site.space(casey, "Ada's")
+	site.join(ada, site.invite(casey, adas))
+	site.rpc(casey, "stoop.chat.v1.ChatService/TransferOwnership", map[string]any{"spaceId": adas, "userId": site.userID(ada)}).expect(t, "ok")
+
+	// A space owner is not enough.
+	site.rpc(ada, integrationService+"CreateBot", map[string]any{"username": "mine", "displayName": "Mine"}).expect(t, "permission_denied")
+	site.rpc(ada, integrationService+"ListBots", map[string]any{}).expect(t, "permission_denied")
+	site.rpc(ada, integrationService+"ListWebhooks", map[string]any{}).expect(t, "permission_denied")
+	// Nor is an admin on a token that wasn't granted it.
+	site.rpc(site.pat(casey, "space.read", "messages.read"), integrationService+"ListBots", map[string]any{}).expect(t, "permission_denied", "isn't allowed")
+
+	// A space's list is for its members.
+	site.rpc(ada, integrationService+"ListWebhooks", map[string]any{"spaceId": stoop}).expect(t, "ok")
+	site.rpc(ada, integrationService+"ListWebhooks", map[string]any{"spaceId": adas}).expect(t, "ok")
+	stranger := site.person("bea")
+	site.rpc(stranger, integrationService+"ListWebhooks", map[string]any{"spaceId": stoop}).expect(t, "permission_denied", "not a member")
 }

@@ -85,12 +85,7 @@ message BotSpaceAccess {
   // Every permission its tokens bound to this space carry, combined.
   // Empty when it has no token for the space.
   repeated stoop.access.v1.Permission permissions = 2;
-  // Its incoming webhooks into this space that are on.
-  repeated BotHookAccess webhooks = 3;
-}
-
-// BotHookAccess is one incoming webhook a bot posts through.
-message BotHookAccess {
-  string channel_id = 1;
-  string name = 2;
+  // Incoming webhooks are gone (2026-12-14).
+  reserved 3;
+  reserved "webhooks";
 }

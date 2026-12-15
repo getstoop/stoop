@@ -95,7 +95,7 @@ func (s *Service) ListSpaces(ctx context.Context, req *connect.Request[chatv1.Li
 	spaces := make([]*chatv1.Space, 0, len(rows))
 	for _, r := range rows {
 		// A bounded credential lists only the spaces it reaches.
-		if !cred.Reaches(r.Space.ID, "") {
+		if !cred.Reaches(r.Space.ID) {
 			continue
 		}
 		space := toProtoSpace(r.Space, memberActor(Role(r.MyRole), authctx.IsAdmin(ctx)), cred)

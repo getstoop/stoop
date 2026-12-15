@@ -8,10 +8,10 @@
 // docs/architecture/desktop.md → External links.
 
 // What the server answers that is not a page of this app: files, sign-in
-// legs, webhooks and its own endpoints. The shell keeps a list like it
+// legs and its own endpoints. The shell keeps a list like it
 // for links between servers.
 const NOT_PAGES =
-  /^\/(auth|files|hooks|livekit|healthz|ready|ws|metrics|version)(\/|$)/;
+  /^\/(auth|files|livekit|healthz|ready|ws|metrics|version)(\/|$)/;
 
 // The path a link leads to when it is a page on this server, reached by
 // any of the given origins (serverOrigins); null for anything else.

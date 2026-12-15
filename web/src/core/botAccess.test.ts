@@ -1,18 +1,7 @@
-import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
 import { Permission } from "../gen/stoop/access/v1/access_pb";
-import { BotHookAccessSchema } from "../gen/stoop/integrations/v1/bot_pb";
-import {
-  botMayValue,
-  botPostsIntoValue,
-  botState,
-  botStateNotice,
-  sinceLine,
-} from "./botAccess";
-
-const hook = (channelId: string, name: string) =>
-  create(BotHookAccessSchema, { channelId, name });
+import { botMayValue, botState, botStateNotice, sinceLine } from "./botAccess";
 
 describe("botState", () => {
   it("is deactivated once deactivated, stopped while its creator is, else active", () => {
@@ -35,30 +24,6 @@ describe("botMayValue", () => {
     expect(botMayValue([], "Home lab")).toBe(
       "Nothing yet. It has no token for Home lab.",
     );
-  });
-});
-
-describe("botPostsIntoValue", () => {
-  const known = (id: string) =>
-    id === "g" ? { name: "general", private: false } : undefined;
-
-  it("names each channel and hook, a channel not yet known as a channel", () => {
-    expect(botPostsIntoValue([hook("g", "Build status")], known)).toBe(
-      "#general, through the webhook “Build status”",
-    );
-    expect(botPostsIntoValue([hook("g", "A"), hook("x", "B")], known)).toBe(
-      "#general, through the webhook “A”; a channel, through the webhook “B”",
-    );
-    expect(botPostsIntoValue([], known)).toBe("");
-  });
-
-  it("writes a private channel without its hash", () => {
-    expect(
-      botPostsIntoValue([hook("p", "H")], () => ({
-        name: "ops",
-        private: true,
-      })),
-    ).toBe("ops, through the webhook “H”");
   });
 });
 

@@ -147,11 +147,8 @@ type Config struct {
 	// as a proxy into your LAN. Dev and tests only.
 	UnfurlAllowPrivate bool
 	// Webhooks is the floor under the instance's webhook settings: false
-	// stops every incoming post and outgoing delivery without deleting
-	// anything.
+	// stops every outgoing delivery without deleting anything.
 	Webhooks bool
-	// WebhookRateLimit is posts per minute per incoming hook; 0 disables.
-	WebhookRateLimit int
 	// WebhookDeliveryRetention is how long finished outgoing deliveries
 	// are kept for the log; 0 keeps them forever.
 	WebhookDeliveryRetention time.Duration
@@ -259,7 +256,6 @@ func Load() (Config, error) {
 		DevWebURL:          os.Getenv("STOOP_DEV_WEB_URL"),
 
 		Webhooks:                 env.bool("STOOP_WEBHOOKS", true),
-		WebhookRateLimit:         env.nonNegativeInt("STOOP_WEBHOOK_RATE_LIMIT", 60),
 		WebhookDeliveryRetention: env.duration("STOOP_WEBHOOK_DELIVERY_RETENTION", 168*time.Hour),
 	}
 

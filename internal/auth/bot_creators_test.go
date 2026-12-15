@@ -73,7 +73,7 @@ func (f *creatorFixture) bot(t *testing.T, username, creatorID string) (auth.Bot
 	}
 	f.joined[bot.ID] = joined
 	_, secret, err := f.svc.MintCredential(ctx, auth.MintBotCredential{
-		HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "probe",
+		HolderID: bot.ID, Name: "probe",
 		Grants: []authctx.Action{authctx.MessagesPost}, CreatedBy: creatorID, SpaceID: f.space, MemberSince: joined,
 	})
 	if err != nil {
@@ -470,7 +470,7 @@ func TestDemotionRacesBotCreationAndMinting(t *testing.T) {
 				default:
 				}
 				_, _, _ = fixture.svc.MintCredential(ctx, auth.MintBotCredential{
-					HolderID: bot.ID, Kind: authctx.CredentialBotToken, Name: "probe",
+					HolderID: bot.ID, Name: "probe",
 					Grants: []authctx.Action{authctx.MessagesPost}, CreatedBy: fixture.adaID, SpaceID: fixture.space, MemberSince: fixture.joined[bot.ID],
 				})
 			}

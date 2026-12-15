@@ -157,7 +157,7 @@ func (h *harness) rpc(token, procedure string, req any) reply {
 	return h.do(request)
 }
 
-// post sends a raw body to a path, as an appliance would.
+// post sends a raw body to a path, as an upload does.
 func (h *harness) post(path, contentType, body string, headers ...string) reply {
 	h.t.Helper()
 	url := path
@@ -319,20 +319,6 @@ func (h *harness) mintBotToken(admin, botID, spaceID string, permissions ...stri
 	return h.rpc(admin, "stoop.integrations.v1.IntegrationService/CreateBotToken", map[string]any{
 		"botUserId": botID, "name": "probe", "spaceId": spaceID, "permissions": perms(permissions),
 	})
-}
-
-// hook makes an incoming webhook for a bot in a channel and returns its
-// id and the URL an appliance would post to.
-func (h *harness) hook(admin, botID, channelID, name string) (id, url string) {
-	h.t.Helper()
-	created := h.rpc(admin, "stoop.integrations.v1.IntegrationService/CreateIncoming", map[string]any{
-		"channelId": channelID, "name": name, "botUserId": botID,
-	}).expect(h.t, "ok")
-	url = created.str("url")
-	if strings.HasPrefix(url, "/") {
-		url = h.srv.URL + url
-	}
-	return created.str("webhook.id"), url
 }
 
 // perms turns "messages.read" into the wire's PERMISSION_MESSAGES_READ.

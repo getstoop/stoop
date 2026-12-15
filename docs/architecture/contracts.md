@@ -147,22 +147,20 @@ signaling URL, and any ICE servers the browser should use.
 
 Webhooks and bots ([integrations.md](integrations.md)):
 `ListWebhooks` (members, per space; the server-wide list is admins only),
-`CreateIncoming`, `CreateOutgoing`, `UpdateIncoming`, `UpdateOutgoing`,
-`DeleteWebhook`, `RotateSecret`, `TestWebhook`, `ListDeliveries`,
+`CreateOutgoing`, `UpdateOutgoing`, `DeleteWebhook`, `RotateSecret`, `TestWebhook`, `ListDeliveries`,
 `RedeliverDelivery`, `ListBots`, `CreateBot`, `UpdateBot`, `AddBotToSpace`,
 `RemoveBotFromSpace`, `DeactivateBot`,
 `CreateBotToken`, `RevokeBotToken` — all behind
 `instance.integrations.manage` (`CreateBot`, `CreateBotToken` and the
-calls that hand out a hook's URL or secret also need a recent sign-in,
+calls that hand out a signing secret also need a recent sign-in,
 [identity.md](identity.md#confirm-its-you)), except `ListWebhooks` per space, which
 any member may call and which never carries a token, a secret or more of
 a receiver's URL than its host, and `GetBotAccess`, which needs
-`space.read` and answers a bot's combined token permissions and webhook
-channels only for the spaces where the caller is an admin or the owner
-(every space for a server admin whose credential carries
-`instance.integrations.manage`), and only webhooks into channels the
-caller can read; anyone else gets the empty answer an
-account that is not a bot gets, and bots and webhooks are refused
+`space.read` and answers a bot's combined token permissions only for
+the spaces where the caller is an admin or the owner (every space for a
+server admin whose credential carries `instance.integrations.manage`);
+anyone else gets the empty answer an account that is not a bot gets,
+and bots are refused
 ([integrations.md](integrations.md#what-a-bot-may-do-on-its-profile)).
 
 ### `stoop.push.v1.PushService`
@@ -190,7 +188,6 @@ Some things are not RPCs, each for a specific reason.
 | `PUT /files/uploads/{id}?offset=N` | One part, as the raw body, at most `GetInstanceStatus.upload_part_bytes` long, for the reason the multipart upload is not an RPC. `200 {received}`; `201` with the multipart upload's answer when the part completes the file; `409 {error, received}` when `offset` is not the count the server holds. |
 | `GET /files/uploads/{id}` | `200 {received, size, file?}`: how far the upload is, and the file once it is finished. |
 | `DELETE /files/uploads/{id}` | Cancels an unfinished upload, `204`. |
-| `POST /hooks/{token}` | Its callers are appliances with a URL field, not generated clients: the token rides in the path and the body is whatever the vendor sends (see [integrations.md](integrations.md#incoming)). |
 | `GET|HEAD /files/{id}` | Plain HTTP so the browser's `<img>`, `<video>` and download machinery work, including `Range` requests — which is what lets a video seek, and what iOS Safari requires before it will play at all. |
 | `GET /auth/oidc/{id}/start`, `GET /auth/callback/{id}` | Browser redirects to and from an identity provider. |
 | `POST /auth/desktop/start`, `POST /auth/desktop/complete` | The desktop app's sign-in hand-off. See [identity.md](identity.md#sign-in-from-the-desktop-app). |

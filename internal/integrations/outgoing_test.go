@@ -262,7 +262,7 @@ func (jobs *fakeJobs) pop(t *testing.T) queuedJob {
 	return job
 }
 
-// outgoingFixture is the incoming fixture plus the fake port and a
+// outgoingFixture is the setup fixture plus the fake port and a
 // receiver, with private targets allowed so the receiver is reachable.
 func outgoingFixture(t *testing.T) (*fixture, *receiver) {
 	t.Helper()
@@ -673,7 +673,7 @@ func TestOutgoingTargetsAndAuthorisation(t *testing.T) {
 
 	// Rotate replaces the secret; the old one no longer verifies.
 	rot, err := f.svc.RotateSecret(f.admin, connect.NewRequest(&integrationsv1.RotateSecretRequest{Id: hook.Id}))
-	if err != nil || rot.Msg.Secret == "" || rot.Msg.Secret == secret || rot.Msg.Url != "" {
+	if err != nil || rot.Msg.Secret == "" || rot.Msg.Secret == secret {
 		t.Fatalf("rotate: %v %+v", err, rot)
 	}
 	if _, err := f.svc.TestWebhook(f.admin, connect.NewRequest(&integrationsv1.TestWebhookRequest{Id: hook.Id})); err != nil {

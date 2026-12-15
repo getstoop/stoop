@@ -50,14 +50,14 @@ func newBot(t *testing.T, pool *pgxpool.Pool, name string) string {
 	return id
 }
 
-// hookIdentity is a bot posting through an incoming hook: a credential
-// bounded to one channel, with the given grant.
-func hookIdentity(botID, channelID string, grants ...authctx.Action) context.Context {
+// tokenIdentity is a bot posting with a bot token bounded to one space,
+// with the given grant.
+func tokenIdentity(botID, spaceID string, grants ...authctx.Action) context.Context {
 	return authctx.WithIdentity(context.Background(), authctx.Identity{
 		UserID: botID, Role: authctx.RoleMember, Kind: authctx.KindBot,
 		Credential: authctx.Credential{
-			ID: uuid.NewString(), Kind: authctx.CredentialIncomingHook, Grants: grants,
-			Channels: []string{channelID},
+			ID: uuid.NewString(), Kind: authctx.CredentialBotToken, Grants: grants,
+			Spaces: []string{spaceID},
 		},
 	})
 }
@@ -113,7 +113,7 @@ func TestBotsInSpaces(t *testing.T) {
 		t.Errorf("SpaceName = %q, %v", name, err)
 	}
 
-	// The Bot role holds @channel, so the hook's grant alone decides, and
+	// The Bot role holds @channel, so the token's grant alone decides, and
 	// neither answer touches the role.
 	post := func(ctx context.Context) *chatv1.Message {
 		t.Helper()
@@ -123,30 +123,19 @@ func TestBotsInSpaces(t *testing.T) {
 		}
 		return res.Msg.Message
 	}
-	if quiet := post(hookIdentity(bot, channelID, authctx.MessagesPost)); quiet.MentionsEntireChannel {
-		t.Error("a hook without the grant pinged the entire channel")
+	if quiet := post(tokenIdentity(bot, spaceID, authctx.MessagesPost)); quiet.MentionsEntireChannel {
+		t.Error("a token without the grant pinged the entire channel")
 	} else if quiet.Author.Kind != accessv1.IdentityKind_IDENTITY_KIND_BOT {
 		t.Errorf("author kind = %v", quiet.Author.Kind)
 	}
-	if m := post(hookIdentity(bot, channelID, authctx.MessagesPost, authctx.MessagesNotifyEntireChannel)); !m.MentionsEntireChannel || len(m.MentionUserIds) != 1 {
+	if m := post(tokenIdentity(bot, spaceID, authctx.MessagesPost, authctx.MessagesNotifyEntireChannel)); !m.MentionsEntireChannel || len(m.MentionUserIds) != 1 {
 		t.Errorf("the grant should ping: %+v", m)
 	}
-	if role := memberRole(t, pool, spaceID, hookIdentity(bot, channelID)); role != "bot" {
+	if role := memberRole(t, pool, spaceID, tokenIdentity(bot, spaceID)); role != "bot" {
 		t.Errorf("bot's role = %q, want bot", role)
 	}
 	if member.Role != chatv1.SpaceRole_SPACE_ROLE_BOT {
 		t.Errorf("bot member role = %v", member.Role)
-	}
-
-	// The bound channel is the only one the hook reaches.
-	other, err := svc.CreateChannel(owner, connect.NewRequest(&chatv1.CreateChannelRequest{SpaceId: spaceID, Name: "other"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.SendMessage(hookIdentity(bot, channelID, authctx.MessagesPost), connect.NewRequest(&chatv1.SendMessageRequest{
-		ChannelId: other.Msg.Channel.Id, Content: "wrong room",
-	})); code(err) != connect.CodePermissionDenied {
-		t.Errorf("posted outside the bound channel: %v", err)
 	}
 }
 

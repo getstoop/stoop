@@ -138,7 +138,7 @@ export async function sendMessage(token, channelId, content) {
   return rpc("chat.v1.ChatService/SendMessage", { channelId, content }, token);
 }
 
-// Bots, their tokens and webhooks, as a server admin makes them, for a
+// Bots and their tokens, as a server admin makes them, for a
 // spec whose subject is how they show rather than how they are made.
 // Usernames take the seed's suffix so runs never collide.
 export async function createBot(token, username, displayName, bio = "") {
@@ -172,21 +172,6 @@ export async function createBotToken(
     token,
   );
   return { id: res.token.id, secret: res.secret };
-}
-
-export async function createIncomingWebhook(
-  token,
-  channelId,
-  botUserId,
-  name,
-  options = {},
-) {
-  const res = await rpc(
-    "integrations.v1.IntegrationService/CreateIncoming",
-    { channelId, botUserId, name, ...options },
-    token,
-  );
-  return res.webhook.id;
 }
 
 // Makes someone a server admin or takes it away.

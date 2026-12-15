@@ -127,7 +127,7 @@ func (s *Service) CreateReminder(ctx context.Context, req *connect.Request[chatv
 	// reminder whose @channel and @here stay words, as in its own
 	// message. The role is judged at delivery. A bot's records the token
 	// that set it instead, and delivery asks that token everything.
-	mayNotify := authctx.CoversChannel(ctx, authctx.MessagesNotifyEntireChannel, spaceOf(channel), channel.ID)
+	mayNotify := authctx.CoversSpace(ctx, authctx.MessagesNotifyEntireChannel, spaceOf(channel))
 	credentialID := botCredentialID(ctx)
 	var reminder dbgen.Reminder
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {

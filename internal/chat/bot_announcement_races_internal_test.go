@@ -142,7 +142,7 @@ func (tokens tableTokens) BotToken(ctx context.Context, id string) (authctx.Cred
 	if err != nil {
 		return authctx.Credential{}, "", false, err
 	}
-	if len(rows) != 1 || rows[0].Kind != string(authctx.CredentialBotToken) {
+	if len(rows) != 1 {
 		return authctx.Credential{}, "", false, nil
 	}
 	return authctx.Credential{

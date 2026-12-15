@@ -69,7 +69,6 @@ func (x *ListWebhooksRequest) GetSpaceId() string {
 
 type ListWebhooksResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Incoming      []*IncomingWebhook     `protobuf:"bytes,1,rep,name=incoming,proto3" json:"incoming,omitempty"`
 	Outgoing      []*OutgoingWebhook     `protobuf:"bytes,2,rep,name=outgoing,proto3" json:"outgoing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -105,155 +104,11 @@ func (*ListWebhooksResponse) Descriptor() ([]byte, []int) {
 	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *ListWebhooksResponse) GetIncoming() []*IncomingWebhook {
-	if x != nil {
-		return x.Incoming
-	}
-	return nil
-}
-
 func (x *ListWebhooksResponse) GetOutgoing() []*OutgoingWebhook {
 	if x != nil {
 		return x.Outgoing
 	}
 	return nil
-}
-
-type CreateIncomingRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	ChannelId string                 `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
-	// 1-50 characters after trimming.
-	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// Required: the bot the hook posts as. It must run (not deactivated,
-	// and its creator not deactivated) and already be in the channel's
-	// space. A hook never creates a bot.
-	BotUserId string `protobuf:"bytes,3,opt,name=bot_user_id,json=botUserId,proto3" json:"bot_user_id,omitempty"`
-	// Grants messages.notify_entire_channel to the hook's credential.
-	NotifyEntireChannel bool `protobuf:"varint,4,opt,name=notify_entire_channel,json=notifyEntireChannel,proto3" json:"notify_entire_channel,omitempty"`
-	// Grants messages.post_announcements to the hook's credential: without
-	// it the hook cannot post while its channel is an announcement channel.
-	PostAnnouncements bool `protobuf:"varint,5,opt,name=post_announcements,json=postAnnouncements,proto3" json:"post_announcements,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
-}
-
-func (x *CreateIncomingRequest) Reset() {
-	*x = CreateIncomingRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateIncomingRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateIncomingRequest) ProtoMessage() {}
-
-func (x *CreateIncomingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateIncomingRequest.ProtoReflect.Descriptor instead.
-func (*CreateIncomingRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *CreateIncomingRequest) GetChannelId() string {
-	if x != nil {
-		return x.ChannelId
-	}
-	return ""
-}
-
-func (x *CreateIncomingRequest) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *CreateIncomingRequest) GetBotUserId() string {
-	if x != nil {
-		return x.BotUserId
-	}
-	return ""
-}
-
-func (x *CreateIncomingRequest) GetNotifyEntireChannel() bool {
-	if x != nil {
-		return x.NotifyEntireChannel
-	}
-	return false
-}
-
-func (x *CreateIncomingRequest) GetPostAnnouncements() bool {
-	if x != nil {
-		return x.PostAnnouncements
-	}
-	return false
-}
-
-type CreateIncomingResponse struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Webhook *IncomingWebhook       `protobuf:"bytes,1,opt,name=webhook,proto3" json:"webhook,omitempty"`
-	// The URL to paste into a sender, shown once. A path alone when the
-	// server has no public URL; the client prepends its own origin.
-	Url           string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateIncomingResponse) Reset() {
-	*x = CreateIncomingResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateIncomingResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateIncomingResponse) ProtoMessage() {}
-
-func (x *CreateIncomingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateIncomingResponse.ProtoReflect.Descriptor instead.
-func (*CreateIncomingResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *CreateIncomingResponse) GetWebhook() *IncomingWebhook {
-	if x != nil {
-		return x.Webhook
-	}
-	return nil
-}
-
-func (x *CreateIncomingResponse) GetUrl() string {
-	if x != nil {
-		return x.Url
-	}
-	return ""
 }
 
 type CreateOutgoingRequest struct {
@@ -274,7 +129,7 @@ type CreateOutgoingRequest struct {
 
 func (x *CreateOutgoingRequest) Reset() {
 	*x = CreateOutgoingRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[4]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -286,7 +141,7 @@ func (x *CreateOutgoingRequest) String() string {
 func (*CreateOutgoingRequest) ProtoMessage() {}
 
 func (x *CreateOutgoingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[4]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -299,7 +154,7 @@ func (x *CreateOutgoingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOutgoingRequest.ProtoReflect.Descriptor instead.
 func (*CreateOutgoingRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{4}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *CreateOutgoingRequest) GetSpaceId() string {
@@ -355,7 +210,7 @@ type CreateOutgoingResponse struct {
 
 func (x *CreateOutgoingResponse) Reset() {
 	*x = CreateOutgoingResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[5]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -367,7 +222,7 @@ func (x *CreateOutgoingResponse) String() string {
 func (*CreateOutgoingResponse) ProtoMessage() {}
 
 func (x *CreateOutgoingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[5]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -380,7 +235,7 @@ func (x *CreateOutgoingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOutgoingResponse.ProtoReflect.Descriptor instead.
 func (*CreateOutgoingResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{5}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CreateOutgoingResponse) GetWebhook() *OutgoingWebhook {
@@ -395,129 +250,6 @@ func (x *CreateOutgoingResponse) GetSecret() string {
 		return x.Secret
 	}
 	return ""
-}
-
-type UpdateIncomingRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name  *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	// Each grant option, when present, adds its permission to the hook's
-	// credential or takes it away, leaving the other as it is.
-	NotifyEntireChannel *bool `protobuf:"varint,3,opt,name=notify_entire_channel,json=notifyEntireChannel,proto3,oneof" json:"notify_entire_channel,omitempty"`
-	// True re-enables a hook disabled by the server; false disables it.
-	Enabled           *bool `protobuf:"varint,4,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
-	PostAnnouncements *bool `protobuf:"varint,5,opt,name=post_announcements,json=postAnnouncements,proto3,oneof" json:"post_announcements,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
-}
-
-func (x *UpdateIncomingRequest) Reset() {
-	*x = UpdateIncomingRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateIncomingRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateIncomingRequest) ProtoMessage() {}
-
-func (x *UpdateIncomingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateIncomingRequest.ProtoReflect.Descriptor instead.
-func (*UpdateIncomingRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *UpdateIncomingRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *UpdateIncomingRequest) GetName() string {
-	if x != nil && x.Name != nil {
-		return *x.Name
-	}
-	return ""
-}
-
-func (x *UpdateIncomingRequest) GetNotifyEntireChannel() bool {
-	if x != nil && x.NotifyEntireChannel != nil {
-		return *x.NotifyEntireChannel
-	}
-	return false
-}
-
-func (x *UpdateIncomingRequest) GetEnabled() bool {
-	if x != nil && x.Enabled != nil {
-		return *x.Enabled
-	}
-	return false
-}
-
-func (x *UpdateIncomingRequest) GetPostAnnouncements() bool {
-	if x != nil && x.PostAnnouncements != nil {
-		return *x.PostAnnouncements
-	}
-	return false
-}
-
-type UpdateIncomingResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Webhook       *IncomingWebhook       `protobuf:"bytes,1,opt,name=webhook,proto3" json:"webhook,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateIncomingResponse) Reset() {
-	*x = UpdateIncomingResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateIncomingResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateIncomingResponse) ProtoMessage() {}
-
-func (x *UpdateIncomingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateIncomingResponse.ProtoReflect.Descriptor instead.
-func (*UpdateIncomingResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *UpdateIncomingResponse) GetWebhook() *IncomingWebhook {
-	if x != nil {
-		return x.Webhook
-	}
-	return nil
 }
 
 type UpdateOutgoingRequest struct {
@@ -541,7 +273,7 @@ type UpdateOutgoingRequest struct {
 
 func (x *UpdateOutgoingRequest) Reset() {
 	*x = UpdateOutgoingRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[8]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -553,7 +285,7 @@ func (x *UpdateOutgoingRequest) String() string {
 func (*UpdateOutgoingRequest) ProtoMessage() {}
 
 func (x *UpdateOutgoingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[8]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -566,7 +298,7 @@ func (x *UpdateOutgoingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateOutgoingRequest.ProtoReflect.Descriptor instead.
 func (*UpdateOutgoingRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{8}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *UpdateOutgoingRequest) GetId() string {
@@ -634,7 +366,7 @@ type UpdateOutgoingResponse struct {
 
 func (x *UpdateOutgoingResponse) Reset() {
 	*x = UpdateOutgoingResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[9]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -646,7 +378,7 @@ func (x *UpdateOutgoingResponse) String() string {
 func (*UpdateOutgoingResponse) ProtoMessage() {}
 
 func (x *UpdateOutgoingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[9]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -659,7 +391,7 @@ func (x *UpdateOutgoingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateOutgoingResponse.ProtoReflect.Descriptor instead.
 func (*UpdateOutgoingResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{9}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *UpdateOutgoingResponse) GetWebhook() *OutgoingWebhook {
@@ -678,7 +410,7 @@ type DeleteWebhookRequest struct {
 
 func (x *DeleteWebhookRequest) Reset() {
 	*x = DeleteWebhookRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[10]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -690,7 +422,7 @@ func (x *DeleteWebhookRequest) String() string {
 func (*DeleteWebhookRequest) ProtoMessage() {}
 
 func (x *DeleteWebhookRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[10]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -703,7 +435,7 @@ func (x *DeleteWebhookRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWebhookRequest.ProtoReflect.Descriptor instead.
 func (*DeleteWebhookRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{10}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *DeleteWebhookRequest) GetId() string {
@@ -721,7 +453,7 @@ type DeleteWebhookResponse struct {
 
 func (x *DeleteWebhookResponse) Reset() {
 	*x = DeleteWebhookResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[11]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -733,7 +465,7 @@ func (x *DeleteWebhookResponse) String() string {
 func (*DeleteWebhookResponse) ProtoMessage() {}
 
 func (x *DeleteWebhookResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[11]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -746,7 +478,7 @@ func (x *DeleteWebhookResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWebhookResponse.ProtoReflect.Descriptor instead.
 func (*DeleteWebhookResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{11}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{7}
 }
 
 type RotateSecretRequest struct {
@@ -758,7 +490,7 @@ type RotateSecretRequest struct {
 
 func (x *RotateSecretRequest) Reset() {
 	*x = RotateSecretRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[12]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -770,7 +502,7 @@ func (x *RotateSecretRequest) String() string {
 func (*RotateSecretRequest) ProtoMessage() {}
 
 func (x *RotateSecretRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[12]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -783,7 +515,7 @@ func (x *RotateSecretRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateSecretRequest.ProtoReflect.Descriptor instead.
 func (*RotateSecretRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{12}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RotateSecretRequest) GetId() string {
@@ -795,9 +527,7 @@ func (x *RotateSecretRequest) GetId() string {
 
 type RotateSecretResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Set for an incoming hook: the new URL.
-	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
-	// Set for an outgoing hook: the new signing secret.
+	// The new signing secret.
 	Secret        string `protobuf:"bytes,2,opt,name=secret,proto3" json:"secret,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -805,7 +535,7 @@ type RotateSecretResponse struct {
 
 func (x *RotateSecretResponse) Reset() {
 	*x = RotateSecretResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[13]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -817,7 +547,7 @@ func (x *RotateSecretResponse) String() string {
 func (*RotateSecretResponse) ProtoMessage() {}
 
 func (x *RotateSecretResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[13]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -830,14 +560,7 @@ func (x *RotateSecretResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateSecretResponse.ProtoReflect.Descriptor instead.
 func (*RotateSecretResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *RotateSecretResponse) GetUrl() string {
-	if x != nil {
-		return x.Url
-	}
-	return ""
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RotateSecretResponse) GetSecret() string {
@@ -856,7 +579,7 @@ type TestWebhookRequest struct {
 
 func (x *TestWebhookRequest) Reset() {
 	*x = TestWebhookRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[14]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -868,7 +591,7 @@ func (x *TestWebhookRequest) String() string {
 func (*TestWebhookRequest) ProtoMessage() {}
 
 func (x *TestWebhookRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[14]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -881,7 +604,7 @@ func (x *TestWebhookRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestWebhookRequest.ProtoReflect.Descriptor instead.
 func (*TestWebhookRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{14}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TestWebhookRequest) GetId() string {
@@ -900,7 +623,7 @@ type TestWebhookResponse struct {
 
 func (x *TestWebhookResponse) Reset() {
 	*x = TestWebhookResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[15]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -912,7 +635,7 @@ func (x *TestWebhookResponse) String() string {
 func (*TestWebhookResponse) ProtoMessage() {}
 
 func (x *TestWebhookResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[15]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -925,7 +648,7 @@ func (x *TestWebhookResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestWebhookResponse.ProtoReflect.Descriptor instead.
 func (*TestWebhookResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{15}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TestWebhookResponse) GetDelivery() *Delivery {
@@ -946,7 +669,7 @@ type ListDeliveriesRequest struct {
 
 func (x *ListDeliveriesRequest) Reset() {
 	*x = ListDeliveriesRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[16]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -958,7 +681,7 @@ func (x *ListDeliveriesRequest) String() string {
 func (*ListDeliveriesRequest) ProtoMessage() {}
 
 func (x *ListDeliveriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[16]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -971,7 +694,7 @@ func (x *ListDeliveriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDeliveriesRequest.ProtoReflect.Descriptor instead.
 func (*ListDeliveriesRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{16}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListDeliveriesRequest) GetWebhookId() string {
@@ -997,7 +720,7 @@ type ListDeliveriesResponse struct {
 
 func (x *ListDeliveriesResponse) Reset() {
 	*x = ListDeliveriesResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[17]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1009,7 +732,7 @@ func (x *ListDeliveriesResponse) String() string {
 func (*ListDeliveriesResponse) ProtoMessage() {}
 
 func (x *ListDeliveriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[17]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1022,7 +745,7 @@ func (x *ListDeliveriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDeliveriesResponse.ProtoReflect.Descriptor instead.
 func (*ListDeliveriesResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{17}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListDeliveriesResponse) GetDeliveries() []*Delivery {
@@ -1041,7 +764,7 @@ type RedeliverDeliveryRequest struct {
 
 func (x *RedeliverDeliveryRequest) Reset() {
 	*x = RedeliverDeliveryRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[18]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1053,7 +776,7 @@ func (x *RedeliverDeliveryRequest) String() string {
 func (*RedeliverDeliveryRequest) ProtoMessage() {}
 
 func (x *RedeliverDeliveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[18]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1066,7 +789,7 @@ func (x *RedeliverDeliveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedeliverDeliveryRequest.ProtoReflect.Descriptor instead.
 func (*RedeliverDeliveryRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{18}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RedeliverDeliveryRequest) GetDeliveryId() string {
@@ -1085,7 +808,7 @@ type RedeliverDeliveryResponse struct {
 
 func (x *RedeliverDeliveryResponse) Reset() {
 	*x = RedeliverDeliveryResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[19]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1097,7 +820,7 @@ func (x *RedeliverDeliveryResponse) String() string {
 func (*RedeliverDeliveryResponse) ProtoMessage() {}
 
 func (x *RedeliverDeliveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[19]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1110,7 +833,7 @@ func (x *RedeliverDeliveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedeliverDeliveryResponse.ProtoReflect.Descriptor instead.
 func (*RedeliverDeliveryResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{19}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RedeliverDeliveryResponse) GetDelivery() *Delivery {
@@ -1128,7 +851,7 @@ type ListBotsRequest struct {
 
 func (x *ListBotsRequest) Reset() {
 	*x = ListBotsRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[20]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1140,7 +863,7 @@ func (x *ListBotsRequest) String() string {
 func (*ListBotsRequest) ProtoMessage() {}
 
 func (x *ListBotsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[20]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1153,7 +876,7 @@ func (x *ListBotsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBotsRequest.ProtoReflect.Descriptor instead.
 func (*ListBotsRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{20}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{16}
 }
 
 type ListBotsResponse struct {
@@ -1165,7 +888,7 @@ type ListBotsResponse struct {
 
 func (x *ListBotsResponse) Reset() {
 	*x = ListBotsResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[21]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1177,7 +900,7 @@ func (x *ListBotsResponse) String() string {
 func (*ListBotsResponse) ProtoMessage() {}
 
 func (x *ListBotsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[21]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1190,7 +913,7 @@ func (x *ListBotsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBotsResponse.ProtoReflect.Descriptor instead.
 func (*ListBotsResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{21}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListBotsResponse) GetBots() []*Bot {
@@ -1212,7 +935,7 @@ type CreateBotRequest struct {
 
 func (x *CreateBotRequest) Reset() {
 	*x = CreateBotRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[22]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1224,7 +947,7 @@ func (x *CreateBotRequest) String() string {
 func (*CreateBotRequest) ProtoMessage() {}
 
 func (x *CreateBotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[22]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1237,7 +960,7 @@ func (x *CreateBotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBotRequest.ProtoReflect.Descriptor instead.
 func (*CreateBotRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{22}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CreateBotRequest) GetUsername() string {
@@ -1270,7 +993,7 @@ type CreateBotResponse struct {
 
 func (x *CreateBotResponse) Reset() {
 	*x = CreateBotResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[23]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1282,7 +1005,7 @@ func (x *CreateBotResponse) String() string {
 func (*CreateBotResponse) ProtoMessage() {}
 
 func (x *CreateBotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[23]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1295,7 +1018,7 @@ func (x *CreateBotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBotResponse.ProtoReflect.Descriptor instead.
 func (*CreateBotResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{23}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CreateBotResponse) GetBot() *Bot {
@@ -1318,7 +1041,7 @@ type UpdateBotRequest struct {
 
 func (x *UpdateBotRequest) Reset() {
 	*x = UpdateBotRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[24]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1330,7 +1053,7 @@ func (x *UpdateBotRequest) String() string {
 func (*UpdateBotRequest) ProtoMessage() {}
 
 func (x *UpdateBotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[24]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1343,7 +1066,7 @@ func (x *UpdateBotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBotRequest.ProtoReflect.Descriptor instead.
 func (*UpdateBotRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{24}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UpdateBotRequest) GetId() string {
@@ -1383,7 +1106,7 @@ type UpdateBotResponse struct {
 
 func (x *UpdateBotResponse) Reset() {
 	*x = UpdateBotResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[25]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1395,7 +1118,7 @@ func (x *UpdateBotResponse) String() string {
 func (*UpdateBotResponse) ProtoMessage() {}
 
 func (x *UpdateBotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[25]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1408,7 +1131,7 @@ func (x *UpdateBotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBotResponse.ProtoReflect.Descriptor instead.
 func (*UpdateBotResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{25}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *UpdateBotResponse) GetBot() *Bot {
@@ -1428,7 +1151,7 @@ type AddBotToSpaceRequest struct {
 
 func (x *AddBotToSpaceRequest) Reset() {
 	*x = AddBotToSpaceRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[26]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1440,7 +1163,7 @@ func (x *AddBotToSpaceRequest) String() string {
 func (*AddBotToSpaceRequest) ProtoMessage() {}
 
 func (x *AddBotToSpaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[26]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1453,7 +1176,7 @@ func (x *AddBotToSpaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddBotToSpaceRequest.ProtoReflect.Descriptor instead.
 func (*AddBotToSpaceRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{26}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *AddBotToSpaceRequest) GetBotUserId() string {
@@ -1479,7 +1202,7 @@ type AddBotToSpaceResponse struct {
 
 func (x *AddBotToSpaceResponse) Reset() {
 	*x = AddBotToSpaceResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[27]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1491,7 +1214,7 @@ func (x *AddBotToSpaceResponse) String() string {
 func (*AddBotToSpaceResponse) ProtoMessage() {}
 
 func (x *AddBotToSpaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[27]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1504,7 +1227,7 @@ func (x *AddBotToSpaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddBotToSpaceResponse.ProtoReflect.Descriptor instead.
 func (*AddBotToSpaceResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{27}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *AddBotToSpaceResponse) GetBot() *Bot {
@@ -1524,7 +1247,7 @@ type RemoveBotFromSpaceRequest struct {
 
 func (x *RemoveBotFromSpaceRequest) Reset() {
 	*x = RemoveBotFromSpaceRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[28]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1536,7 +1259,7 @@ func (x *RemoveBotFromSpaceRequest) String() string {
 func (*RemoveBotFromSpaceRequest) ProtoMessage() {}
 
 func (x *RemoveBotFromSpaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[28]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1549,7 +1272,7 @@ func (x *RemoveBotFromSpaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveBotFromSpaceRequest.ProtoReflect.Descriptor instead.
 func (*RemoveBotFromSpaceRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{28}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RemoveBotFromSpaceRequest) GetBotUserId() string {
@@ -1575,7 +1298,7 @@ type RemoveBotFromSpaceResponse struct {
 
 func (x *RemoveBotFromSpaceResponse) Reset() {
 	*x = RemoveBotFromSpaceResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[29]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1587,7 +1310,7 @@ func (x *RemoveBotFromSpaceResponse) String() string {
 func (*RemoveBotFromSpaceResponse) ProtoMessage() {}
 
 func (x *RemoveBotFromSpaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[29]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1600,7 +1323,7 @@ func (x *RemoveBotFromSpaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveBotFromSpaceResponse.ProtoReflect.Descriptor instead.
 func (*RemoveBotFromSpaceResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{29}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RemoveBotFromSpaceResponse) GetBot() *Bot {
@@ -1619,7 +1342,7 @@ type DeactivateBotRequest struct {
 
 func (x *DeactivateBotRequest) Reset() {
 	*x = DeactivateBotRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[30]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1631,7 +1354,7 @@ func (x *DeactivateBotRequest) String() string {
 func (*DeactivateBotRequest) ProtoMessage() {}
 
 func (x *DeactivateBotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[30]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1644,7 +1367,7 @@ func (x *DeactivateBotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeactivateBotRequest.ProtoReflect.Descriptor instead.
 func (*DeactivateBotRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{30}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DeactivateBotRequest) GetId() string {
@@ -1662,7 +1385,7 @@ type DeactivateBotResponse struct {
 
 func (x *DeactivateBotResponse) Reset() {
 	*x = DeactivateBotResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[31]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1674,7 +1397,7 @@ func (x *DeactivateBotResponse) String() string {
 func (*DeactivateBotResponse) ProtoMessage() {}
 
 func (x *DeactivateBotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[31]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1687,7 +1410,7 @@ func (x *DeactivateBotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeactivateBotResponse.ProtoReflect.Descriptor instead.
 func (*DeactivateBotResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{31}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{27}
 }
 
 type CreateBotTokenRequest struct {
@@ -1708,7 +1431,7 @@ type CreateBotTokenRequest struct {
 
 func (x *CreateBotTokenRequest) Reset() {
 	*x = CreateBotTokenRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[32]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1720,7 +1443,7 @@ func (x *CreateBotTokenRequest) String() string {
 func (*CreateBotTokenRequest) ProtoMessage() {}
 
 func (x *CreateBotTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[32]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1733,7 +1456,7 @@ func (x *CreateBotTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBotTokenRequest.ProtoReflect.Descriptor instead.
 func (*CreateBotTokenRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{32}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CreateBotTokenRequest) GetBotUserId() string {
@@ -1775,7 +1498,7 @@ type CreateBotTokenResponse struct {
 
 func (x *CreateBotTokenResponse) Reset() {
 	*x = CreateBotTokenResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[33]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1787,7 +1510,7 @@ func (x *CreateBotTokenResponse) String() string {
 func (*CreateBotTokenResponse) ProtoMessage() {}
 
 func (x *CreateBotTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[33]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1800,7 +1523,7 @@ func (x *CreateBotTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBotTokenResponse.ProtoReflect.Descriptor instead.
 func (*CreateBotTokenResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{33}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CreateBotTokenResponse) GetToken() *BotToken {
@@ -1826,7 +1549,7 @@ type RevokeBotTokenRequest struct {
 
 func (x *RevokeBotTokenRequest) Reset() {
 	*x = RevokeBotTokenRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[34]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1838,7 +1561,7 @@ func (x *RevokeBotTokenRequest) String() string {
 func (*RevokeBotTokenRequest) ProtoMessage() {}
 
 func (x *RevokeBotTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[34]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1851,7 +1574,7 @@ func (x *RevokeBotTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeBotTokenRequest.ProtoReflect.Descriptor instead.
 func (*RevokeBotTokenRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{34}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RevokeBotTokenRequest) GetTokenId() string {
@@ -1869,7 +1592,7 @@ type RevokeBotTokenResponse struct {
 
 func (x *RevokeBotTokenResponse) Reset() {
 	*x = RevokeBotTokenResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[35]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1881,7 +1604,7 @@ func (x *RevokeBotTokenResponse) String() string {
 func (*RevokeBotTokenResponse) ProtoMessage() {}
 
 func (x *RevokeBotTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[35]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1894,7 +1617,7 @@ func (x *RevokeBotTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeBotTokenResponse.ProtoReflect.Descriptor instead.
 func (*RevokeBotTokenResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{35}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{31}
 }
 
 type GetBotAccessRequest struct {
@@ -1906,7 +1629,7 @@ type GetBotAccessRequest struct {
 
 func (x *GetBotAccessRequest) Reset() {
 	*x = GetBotAccessRequest{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[36]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1918,7 +1641,7 @@ func (x *GetBotAccessRequest) String() string {
 func (*GetBotAccessRequest) ProtoMessage() {}
 
 func (x *GetBotAccessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[36]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1931,7 +1654,7 @@ func (x *GetBotAccessRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBotAccessRequest.ProtoReflect.Descriptor instead.
 func (*GetBotAccessRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{36}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetBotAccessRequest) GetBotUserId() string {
@@ -1951,7 +1674,7 @@ type GetBotAccessResponse struct {
 
 func (x *GetBotAccessResponse) Reset() {
 	*x = GetBotAccessResponse{}
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[37]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1963,7 +1686,7 @@ func (x *GetBotAccessResponse) String() string {
 func (*GetBotAccessResponse) ProtoMessage() {}
 
 func (x *GetBotAccessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[37]
+	mi := &file_stoop_integrations_v1_integrations_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1976,7 +1699,7 @@ func (x *GetBotAccessResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBotAccessResponse.ProtoReflect.Descriptor instead.
 func (*GetBotAccessResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{37}
+	return file_stoop_integrations_v1_integrations_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetBotAccessResponse) GetAccess() *BotAccess {
@@ -1992,20 +1715,9 @@ const file_stoop_integrations_v1_integrations_proto_rawDesc = "" +
 	"\n" +
 	"(stoop/integrations/v1/integrations.proto\x12\x15stoop.integrations.v1\x1a\x1cstoop/access/v1/access.proto\x1a\x1fstoop/integrations/v1/bot.proto\x1a#stoop/integrations/v1/webhook.proto\"0\n" +
 	"\x13ListWebhooksRequest\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"\x9e\x01\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"j\n" +
 	"\x14ListWebhooksResponse\x12B\n" +
-	"\bincoming\x18\x01 \x03(\v2&.stoop.integrations.v1.IncomingWebhookR\bincoming\x12B\n" +
-	"\boutgoing\x18\x02 \x03(\v2&.stoop.integrations.v1.OutgoingWebhookR\boutgoing\"\xcd\x01\n" +
-	"\x15CreateIncomingRequest\x12\x1d\n" +
-	"\n" +
-	"channel_id\x18\x01 \x01(\tR\tchannelId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1e\n" +
-	"\vbot_user_id\x18\x03 \x01(\tR\tbotUserId\x122\n" +
-	"\x15notify_entire_channel\x18\x04 \x01(\bR\x13notifyEntireChannel\x12-\n" +
-	"\x12post_announcements\x18\x05 \x01(\bR\x11postAnnouncements\"l\n" +
-	"\x16CreateIncomingResponse\x12@\n" +
-	"\awebhook\x18\x01 \x01(\v2&.stoop.integrations.v1.IncomingWebhookR\awebhook\x12\x10\n" +
-	"\x03url\x18\x02 \x01(\tR\x03url\"\xc0\x01\n" +
+	"\boutgoing\x18\x02 \x03(\v2&.stoop.integrations.v1.OutgoingWebhookR\boutgoingJ\x04\b\x01\x10\x02R\bincoming\"\xc0\x01\n" +
 	"\x15CreateOutgoingRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1d\n" +
 	"\n" +
@@ -2017,20 +1729,7 @@ const file_stoop_integrations_v1_integrations_proto_rawDesc = "" +
 	"\x0fmention_user_id\x18\x06 \x01(\tR\rmentionUserId\"r\n" +
 	"\x16CreateOutgoingResponse\x12@\n" +
 	"\awebhook\x18\x01 \x01(\v2&.stoop.integrations.v1.OutgoingWebhookR\awebhook\x12\x16\n" +
-	"\x06secret\x18\x02 \x01(\tR\x06secret\"\x92\x02\n" +
-	"\x15UpdateIncomingRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
-	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x127\n" +
-	"\x15notify_entire_channel\x18\x03 \x01(\bH\x01R\x13notifyEntireChannel\x88\x01\x01\x12\x1d\n" +
-	"\aenabled\x18\x04 \x01(\bH\x02R\aenabled\x88\x01\x01\x122\n" +
-	"\x12post_announcements\x18\x05 \x01(\bH\x03R\x11postAnnouncements\x88\x01\x01B\a\n" +
-	"\x05_nameB\x18\n" +
-	"\x16_notify_entire_channelB\n" +
-	"\n" +
-	"\b_enabledB\x15\n" +
-	"\x13_post_announcements\"Z\n" +
-	"\x16UpdateIncomingResponse\x12@\n" +
-	"\awebhook\x18\x01 \x01(\v2&.stoop.integrations.v1.IncomingWebhookR\awebhook\"\xd0\x02\n" +
+	"\x06secret\x18\x02 \x01(\tR\x06secret\"\xd0\x02\n" +
 	"\x15UpdateOutgoingRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x15\n" +
@@ -2054,10 +1753,9 @@ const file_stoop_integrations_v1_integrations_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
 	"\x15DeleteWebhookResponse\"%\n" +
 	"\x13RotateSecretRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"@\n" +
-	"\x14RotateSecretResponse\x12\x10\n" +
-	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
-	"\x06secret\x18\x02 \x01(\tR\x06secret\"$\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"9\n" +
+	"\x14RotateSecretResponse\x12\x16\n" +
+	"\x06secret\x18\x02 \x01(\tR\x06secretJ\x04\b\x01\x10\x02R\x03url\"$\n" +
 	"\x12TestWebhookRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"R\n" +
 	"\x13TestWebhookResponse\x12;\n" +
@@ -2121,12 +1819,10 @@ const file_stoop_integrations_v1_integrations_proto_rawDesc = "" +
 	"\x13GetBotAccessRequest\x12\x1e\n" +
 	"\vbot_user_id\x18\x01 \x01(\tR\tbotUserId\"P\n" +
 	"\x14GetBotAccessResponse\x128\n" +
-	"\x06access\x18\x01 \x01(\v2 .stoop.integrations.v1.BotAccessR\x06access2\xb8\x10\n" +
+	"\x06access\x18\x01 \x01(\v2 .stoop.integrations.v1.BotAccessR\x06access2\xd6\x0e\n" +
 	"\x12IntegrationService\x12i\n" +
 	"\fListWebhooks\x12*.stoop.integrations.v1.ListWebhooksRequest\x1a+.stoop.integrations.v1.ListWebhooksResponse\"\x00\x12o\n" +
-	"\x0eCreateIncoming\x12,.stoop.integrations.v1.CreateIncomingRequest\x1a-.stoop.integrations.v1.CreateIncomingResponse\"\x00\x12o\n" +
 	"\x0eCreateOutgoing\x12,.stoop.integrations.v1.CreateOutgoingRequest\x1a-.stoop.integrations.v1.CreateOutgoingResponse\"\x00\x12o\n" +
-	"\x0eUpdateIncoming\x12,.stoop.integrations.v1.UpdateIncomingRequest\x1a-.stoop.integrations.v1.UpdateIncomingResponse\"\x00\x12o\n" +
 	"\x0eUpdateOutgoing\x12,.stoop.integrations.v1.UpdateOutgoingRequest\x1a-.stoop.integrations.v1.UpdateOutgoingResponse\"\x00\x12l\n" +
 	"\rDeleteWebhook\x12+.stoop.integrations.v1.DeleteWebhookRequest\x1a,.stoop.integrations.v1.DeleteWebhookResponse\"\x00\x12i\n" +
 	"\fRotateSecret\x12*.stoop.integrations.v1.RotateSecretRequest\x1a+.stoop.integrations.v1.RotateSecretResponse\"\x00\x12f\n" +
@@ -2156,115 +1852,103 @@ func file_stoop_integrations_v1_integrations_proto_rawDescGZIP() []byte {
 	return file_stoop_integrations_v1_integrations_proto_rawDescData
 }
 
-var file_stoop_integrations_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_stoop_integrations_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_stoop_integrations_v1_integrations_proto_goTypes = []any{
 	(*ListWebhooksRequest)(nil),        // 0: stoop.integrations.v1.ListWebhooksRequest
 	(*ListWebhooksResponse)(nil),       // 1: stoop.integrations.v1.ListWebhooksResponse
-	(*CreateIncomingRequest)(nil),      // 2: stoop.integrations.v1.CreateIncomingRequest
-	(*CreateIncomingResponse)(nil),     // 3: stoop.integrations.v1.CreateIncomingResponse
-	(*CreateOutgoingRequest)(nil),      // 4: stoop.integrations.v1.CreateOutgoingRequest
-	(*CreateOutgoingResponse)(nil),     // 5: stoop.integrations.v1.CreateOutgoingResponse
-	(*UpdateIncomingRequest)(nil),      // 6: stoop.integrations.v1.UpdateIncomingRequest
-	(*UpdateIncomingResponse)(nil),     // 7: stoop.integrations.v1.UpdateIncomingResponse
-	(*UpdateOutgoingRequest)(nil),      // 8: stoop.integrations.v1.UpdateOutgoingRequest
-	(*UpdateOutgoingResponse)(nil),     // 9: stoop.integrations.v1.UpdateOutgoingResponse
-	(*DeleteWebhookRequest)(nil),       // 10: stoop.integrations.v1.DeleteWebhookRequest
-	(*DeleteWebhookResponse)(nil),      // 11: stoop.integrations.v1.DeleteWebhookResponse
-	(*RotateSecretRequest)(nil),        // 12: stoop.integrations.v1.RotateSecretRequest
-	(*RotateSecretResponse)(nil),       // 13: stoop.integrations.v1.RotateSecretResponse
-	(*TestWebhookRequest)(nil),         // 14: stoop.integrations.v1.TestWebhookRequest
-	(*TestWebhookResponse)(nil),        // 15: stoop.integrations.v1.TestWebhookResponse
-	(*ListDeliveriesRequest)(nil),      // 16: stoop.integrations.v1.ListDeliveriesRequest
-	(*ListDeliveriesResponse)(nil),     // 17: stoop.integrations.v1.ListDeliveriesResponse
-	(*RedeliverDeliveryRequest)(nil),   // 18: stoop.integrations.v1.RedeliverDeliveryRequest
-	(*RedeliverDeliveryResponse)(nil),  // 19: stoop.integrations.v1.RedeliverDeliveryResponse
-	(*ListBotsRequest)(nil),            // 20: stoop.integrations.v1.ListBotsRequest
-	(*ListBotsResponse)(nil),           // 21: stoop.integrations.v1.ListBotsResponse
-	(*CreateBotRequest)(nil),           // 22: stoop.integrations.v1.CreateBotRequest
-	(*CreateBotResponse)(nil),          // 23: stoop.integrations.v1.CreateBotResponse
-	(*UpdateBotRequest)(nil),           // 24: stoop.integrations.v1.UpdateBotRequest
-	(*UpdateBotResponse)(nil),          // 25: stoop.integrations.v1.UpdateBotResponse
-	(*AddBotToSpaceRequest)(nil),       // 26: stoop.integrations.v1.AddBotToSpaceRequest
-	(*AddBotToSpaceResponse)(nil),      // 27: stoop.integrations.v1.AddBotToSpaceResponse
-	(*RemoveBotFromSpaceRequest)(nil),  // 28: stoop.integrations.v1.RemoveBotFromSpaceRequest
-	(*RemoveBotFromSpaceResponse)(nil), // 29: stoop.integrations.v1.RemoveBotFromSpaceResponse
-	(*DeactivateBotRequest)(nil),       // 30: stoop.integrations.v1.DeactivateBotRequest
-	(*DeactivateBotResponse)(nil),      // 31: stoop.integrations.v1.DeactivateBotResponse
-	(*CreateBotTokenRequest)(nil),      // 32: stoop.integrations.v1.CreateBotTokenRequest
-	(*CreateBotTokenResponse)(nil),     // 33: stoop.integrations.v1.CreateBotTokenResponse
-	(*RevokeBotTokenRequest)(nil),      // 34: stoop.integrations.v1.RevokeBotTokenRequest
-	(*RevokeBotTokenResponse)(nil),     // 35: stoop.integrations.v1.RevokeBotTokenResponse
-	(*GetBotAccessRequest)(nil),        // 36: stoop.integrations.v1.GetBotAccessRequest
-	(*GetBotAccessResponse)(nil),       // 37: stoop.integrations.v1.GetBotAccessResponse
-	(*IncomingWebhook)(nil),            // 38: stoop.integrations.v1.IncomingWebhook
-	(*OutgoingWebhook)(nil),            // 39: stoop.integrations.v1.OutgoingWebhook
-	(*Delivery)(nil),                   // 40: stoop.integrations.v1.Delivery
-	(*Bot)(nil),                        // 41: stoop.integrations.v1.Bot
-	(v1.Permission)(0),                 // 42: stoop.access.v1.Permission
-	(*BotToken)(nil),                   // 43: stoop.integrations.v1.BotToken
-	(*BotAccess)(nil),                  // 44: stoop.integrations.v1.BotAccess
+	(*CreateOutgoingRequest)(nil),      // 2: stoop.integrations.v1.CreateOutgoingRequest
+	(*CreateOutgoingResponse)(nil),     // 3: stoop.integrations.v1.CreateOutgoingResponse
+	(*UpdateOutgoingRequest)(nil),      // 4: stoop.integrations.v1.UpdateOutgoingRequest
+	(*UpdateOutgoingResponse)(nil),     // 5: stoop.integrations.v1.UpdateOutgoingResponse
+	(*DeleteWebhookRequest)(nil),       // 6: stoop.integrations.v1.DeleteWebhookRequest
+	(*DeleteWebhookResponse)(nil),      // 7: stoop.integrations.v1.DeleteWebhookResponse
+	(*RotateSecretRequest)(nil),        // 8: stoop.integrations.v1.RotateSecretRequest
+	(*RotateSecretResponse)(nil),       // 9: stoop.integrations.v1.RotateSecretResponse
+	(*TestWebhookRequest)(nil),         // 10: stoop.integrations.v1.TestWebhookRequest
+	(*TestWebhookResponse)(nil),        // 11: stoop.integrations.v1.TestWebhookResponse
+	(*ListDeliveriesRequest)(nil),      // 12: stoop.integrations.v1.ListDeliveriesRequest
+	(*ListDeliveriesResponse)(nil),     // 13: stoop.integrations.v1.ListDeliveriesResponse
+	(*RedeliverDeliveryRequest)(nil),   // 14: stoop.integrations.v1.RedeliverDeliveryRequest
+	(*RedeliverDeliveryResponse)(nil),  // 15: stoop.integrations.v1.RedeliverDeliveryResponse
+	(*ListBotsRequest)(nil),            // 16: stoop.integrations.v1.ListBotsRequest
+	(*ListBotsResponse)(nil),           // 17: stoop.integrations.v1.ListBotsResponse
+	(*CreateBotRequest)(nil),           // 18: stoop.integrations.v1.CreateBotRequest
+	(*CreateBotResponse)(nil),          // 19: stoop.integrations.v1.CreateBotResponse
+	(*UpdateBotRequest)(nil),           // 20: stoop.integrations.v1.UpdateBotRequest
+	(*UpdateBotResponse)(nil),          // 21: stoop.integrations.v1.UpdateBotResponse
+	(*AddBotToSpaceRequest)(nil),       // 22: stoop.integrations.v1.AddBotToSpaceRequest
+	(*AddBotToSpaceResponse)(nil),      // 23: stoop.integrations.v1.AddBotToSpaceResponse
+	(*RemoveBotFromSpaceRequest)(nil),  // 24: stoop.integrations.v1.RemoveBotFromSpaceRequest
+	(*RemoveBotFromSpaceResponse)(nil), // 25: stoop.integrations.v1.RemoveBotFromSpaceResponse
+	(*DeactivateBotRequest)(nil),       // 26: stoop.integrations.v1.DeactivateBotRequest
+	(*DeactivateBotResponse)(nil),      // 27: stoop.integrations.v1.DeactivateBotResponse
+	(*CreateBotTokenRequest)(nil),      // 28: stoop.integrations.v1.CreateBotTokenRequest
+	(*CreateBotTokenResponse)(nil),     // 29: stoop.integrations.v1.CreateBotTokenResponse
+	(*RevokeBotTokenRequest)(nil),      // 30: stoop.integrations.v1.RevokeBotTokenRequest
+	(*RevokeBotTokenResponse)(nil),     // 31: stoop.integrations.v1.RevokeBotTokenResponse
+	(*GetBotAccessRequest)(nil),        // 32: stoop.integrations.v1.GetBotAccessRequest
+	(*GetBotAccessResponse)(nil),       // 33: stoop.integrations.v1.GetBotAccessResponse
+	(*OutgoingWebhook)(nil),            // 34: stoop.integrations.v1.OutgoingWebhook
+	(*Delivery)(nil),                   // 35: stoop.integrations.v1.Delivery
+	(*Bot)(nil),                        // 36: stoop.integrations.v1.Bot
+	(v1.Permission)(0),                 // 37: stoop.access.v1.Permission
+	(*BotToken)(nil),                   // 38: stoop.integrations.v1.BotToken
+	(*BotAccess)(nil),                  // 39: stoop.integrations.v1.BotAccess
 }
 var file_stoop_integrations_v1_integrations_proto_depIdxs = []int32{
-	38, // 0: stoop.integrations.v1.ListWebhooksResponse.incoming:type_name -> stoop.integrations.v1.IncomingWebhook
-	39, // 1: stoop.integrations.v1.ListWebhooksResponse.outgoing:type_name -> stoop.integrations.v1.OutgoingWebhook
-	38, // 2: stoop.integrations.v1.CreateIncomingResponse.webhook:type_name -> stoop.integrations.v1.IncomingWebhook
-	39, // 3: stoop.integrations.v1.CreateOutgoingResponse.webhook:type_name -> stoop.integrations.v1.OutgoingWebhook
-	38, // 4: stoop.integrations.v1.UpdateIncomingResponse.webhook:type_name -> stoop.integrations.v1.IncomingWebhook
-	39, // 5: stoop.integrations.v1.UpdateOutgoingResponse.webhook:type_name -> stoop.integrations.v1.OutgoingWebhook
-	40, // 6: stoop.integrations.v1.TestWebhookResponse.delivery:type_name -> stoop.integrations.v1.Delivery
-	40, // 7: stoop.integrations.v1.ListDeliveriesResponse.deliveries:type_name -> stoop.integrations.v1.Delivery
-	40, // 8: stoop.integrations.v1.RedeliverDeliveryResponse.delivery:type_name -> stoop.integrations.v1.Delivery
-	41, // 9: stoop.integrations.v1.ListBotsResponse.bots:type_name -> stoop.integrations.v1.Bot
-	41, // 10: stoop.integrations.v1.CreateBotResponse.bot:type_name -> stoop.integrations.v1.Bot
-	41, // 11: stoop.integrations.v1.UpdateBotResponse.bot:type_name -> stoop.integrations.v1.Bot
-	41, // 12: stoop.integrations.v1.AddBotToSpaceResponse.bot:type_name -> stoop.integrations.v1.Bot
-	41, // 13: stoop.integrations.v1.RemoveBotFromSpaceResponse.bot:type_name -> stoop.integrations.v1.Bot
-	42, // 14: stoop.integrations.v1.CreateBotTokenRequest.permissions:type_name -> stoop.access.v1.Permission
-	43, // 15: stoop.integrations.v1.CreateBotTokenResponse.token:type_name -> stoop.integrations.v1.BotToken
-	44, // 16: stoop.integrations.v1.GetBotAccessResponse.access:type_name -> stoop.integrations.v1.BotAccess
-	0,  // 17: stoop.integrations.v1.IntegrationService.ListWebhooks:input_type -> stoop.integrations.v1.ListWebhooksRequest
-	2,  // 18: stoop.integrations.v1.IntegrationService.CreateIncoming:input_type -> stoop.integrations.v1.CreateIncomingRequest
-	4,  // 19: stoop.integrations.v1.IntegrationService.CreateOutgoing:input_type -> stoop.integrations.v1.CreateOutgoingRequest
-	6,  // 20: stoop.integrations.v1.IntegrationService.UpdateIncoming:input_type -> stoop.integrations.v1.UpdateIncomingRequest
-	8,  // 21: stoop.integrations.v1.IntegrationService.UpdateOutgoing:input_type -> stoop.integrations.v1.UpdateOutgoingRequest
-	10, // 22: stoop.integrations.v1.IntegrationService.DeleteWebhook:input_type -> stoop.integrations.v1.DeleteWebhookRequest
-	12, // 23: stoop.integrations.v1.IntegrationService.RotateSecret:input_type -> stoop.integrations.v1.RotateSecretRequest
-	14, // 24: stoop.integrations.v1.IntegrationService.TestWebhook:input_type -> stoop.integrations.v1.TestWebhookRequest
-	16, // 25: stoop.integrations.v1.IntegrationService.ListDeliveries:input_type -> stoop.integrations.v1.ListDeliveriesRequest
-	18, // 26: stoop.integrations.v1.IntegrationService.RedeliverDelivery:input_type -> stoop.integrations.v1.RedeliverDeliveryRequest
-	20, // 27: stoop.integrations.v1.IntegrationService.ListBots:input_type -> stoop.integrations.v1.ListBotsRequest
-	22, // 28: stoop.integrations.v1.IntegrationService.CreateBot:input_type -> stoop.integrations.v1.CreateBotRequest
-	24, // 29: stoop.integrations.v1.IntegrationService.UpdateBot:input_type -> stoop.integrations.v1.UpdateBotRequest
-	26, // 30: stoop.integrations.v1.IntegrationService.AddBotToSpace:input_type -> stoop.integrations.v1.AddBotToSpaceRequest
-	28, // 31: stoop.integrations.v1.IntegrationService.RemoveBotFromSpace:input_type -> stoop.integrations.v1.RemoveBotFromSpaceRequest
-	30, // 32: stoop.integrations.v1.IntegrationService.DeactivateBot:input_type -> stoop.integrations.v1.DeactivateBotRequest
-	32, // 33: stoop.integrations.v1.IntegrationService.CreateBotToken:input_type -> stoop.integrations.v1.CreateBotTokenRequest
-	34, // 34: stoop.integrations.v1.IntegrationService.RevokeBotToken:input_type -> stoop.integrations.v1.RevokeBotTokenRequest
-	36, // 35: stoop.integrations.v1.IntegrationService.GetBotAccess:input_type -> stoop.integrations.v1.GetBotAccessRequest
-	1,  // 36: stoop.integrations.v1.IntegrationService.ListWebhooks:output_type -> stoop.integrations.v1.ListWebhooksResponse
-	3,  // 37: stoop.integrations.v1.IntegrationService.CreateIncoming:output_type -> stoop.integrations.v1.CreateIncomingResponse
-	5,  // 38: stoop.integrations.v1.IntegrationService.CreateOutgoing:output_type -> stoop.integrations.v1.CreateOutgoingResponse
-	7,  // 39: stoop.integrations.v1.IntegrationService.UpdateIncoming:output_type -> stoop.integrations.v1.UpdateIncomingResponse
-	9,  // 40: stoop.integrations.v1.IntegrationService.UpdateOutgoing:output_type -> stoop.integrations.v1.UpdateOutgoingResponse
-	11, // 41: stoop.integrations.v1.IntegrationService.DeleteWebhook:output_type -> stoop.integrations.v1.DeleteWebhookResponse
-	13, // 42: stoop.integrations.v1.IntegrationService.RotateSecret:output_type -> stoop.integrations.v1.RotateSecretResponse
-	15, // 43: stoop.integrations.v1.IntegrationService.TestWebhook:output_type -> stoop.integrations.v1.TestWebhookResponse
-	17, // 44: stoop.integrations.v1.IntegrationService.ListDeliveries:output_type -> stoop.integrations.v1.ListDeliveriesResponse
-	19, // 45: stoop.integrations.v1.IntegrationService.RedeliverDelivery:output_type -> stoop.integrations.v1.RedeliverDeliveryResponse
-	21, // 46: stoop.integrations.v1.IntegrationService.ListBots:output_type -> stoop.integrations.v1.ListBotsResponse
-	23, // 47: stoop.integrations.v1.IntegrationService.CreateBot:output_type -> stoop.integrations.v1.CreateBotResponse
-	25, // 48: stoop.integrations.v1.IntegrationService.UpdateBot:output_type -> stoop.integrations.v1.UpdateBotResponse
-	27, // 49: stoop.integrations.v1.IntegrationService.AddBotToSpace:output_type -> stoop.integrations.v1.AddBotToSpaceResponse
-	29, // 50: stoop.integrations.v1.IntegrationService.RemoveBotFromSpace:output_type -> stoop.integrations.v1.RemoveBotFromSpaceResponse
-	31, // 51: stoop.integrations.v1.IntegrationService.DeactivateBot:output_type -> stoop.integrations.v1.DeactivateBotResponse
-	33, // 52: stoop.integrations.v1.IntegrationService.CreateBotToken:output_type -> stoop.integrations.v1.CreateBotTokenResponse
-	35, // 53: stoop.integrations.v1.IntegrationService.RevokeBotToken:output_type -> stoop.integrations.v1.RevokeBotTokenResponse
-	37, // 54: stoop.integrations.v1.IntegrationService.GetBotAccess:output_type -> stoop.integrations.v1.GetBotAccessResponse
-	36, // [36:55] is the sub-list for method output_type
-	17, // [17:36] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	34, // 0: stoop.integrations.v1.ListWebhooksResponse.outgoing:type_name -> stoop.integrations.v1.OutgoingWebhook
+	34, // 1: stoop.integrations.v1.CreateOutgoingResponse.webhook:type_name -> stoop.integrations.v1.OutgoingWebhook
+	34, // 2: stoop.integrations.v1.UpdateOutgoingResponse.webhook:type_name -> stoop.integrations.v1.OutgoingWebhook
+	35, // 3: stoop.integrations.v1.TestWebhookResponse.delivery:type_name -> stoop.integrations.v1.Delivery
+	35, // 4: stoop.integrations.v1.ListDeliveriesResponse.deliveries:type_name -> stoop.integrations.v1.Delivery
+	35, // 5: stoop.integrations.v1.RedeliverDeliveryResponse.delivery:type_name -> stoop.integrations.v1.Delivery
+	36, // 6: stoop.integrations.v1.ListBotsResponse.bots:type_name -> stoop.integrations.v1.Bot
+	36, // 7: stoop.integrations.v1.CreateBotResponse.bot:type_name -> stoop.integrations.v1.Bot
+	36, // 8: stoop.integrations.v1.UpdateBotResponse.bot:type_name -> stoop.integrations.v1.Bot
+	36, // 9: stoop.integrations.v1.AddBotToSpaceResponse.bot:type_name -> stoop.integrations.v1.Bot
+	36, // 10: stoop.integrations.v1.RemoveBotFromSpaceResponse.bot:type_name -> stoop.integrations.v1.Bot
+	37, // 11: stoop.integrations.v1.CreateBotTokenRequest.permissions:type_name -> stoop.access.v1.Permission
+	38, // 12: stoop.integrations.v1.CreateBotTokenResponse.token:type_name -> stoop.integrations.v1.BotToken
+	39, // 13: stoop.integrations.v1.GetBotAccessResponse.access:type_name -> stoop.integrations.v1.BotAccess
+	0,  // 14: stoop.integrations.v1.IntegrationService.ListWebhooks:input_type -> stoop.integrations.v1.ListWebhooksRequest
+	2,  // 15: stoop.integrations.v1.IntegrationService.CreateOutgoing:input_type -> stoop.integrations.v1.CreateOutgoingRequest
+	4,  // 16: stoop.integrations.v1.IntegrationService.UpdateOutgoing:input_type -> stoop.integrations.v1.UpdateOutgoingRequest
+	6,  // 17: stoop.integrations.v1.IntegrationService.DeleteWebhook:input_type -> stoop.integrations.v1.DeleteWebhookRequest
+	8,  // 18: stoop.integrations.v1.IntegrationService.RotateSecret:input_type -> stoop.integrations.v1.RotateSecretRequest
+	10, // 19: stoop.integrations.v1.IntegrationService.TestWebhook:input_type -> stoop.integrations.v1.TestWebhookRequest
+	12, // 20: stoop.integrations.v1.IntegrationService.ListDeliveries:input_type -> stoop.integrations.v1.ListDeliveriesRequest
+	14, // 21: stoop.integrations.v1.IntegrationService.RedeliverDelivery:input_type -> stoop.integrations.v1.RedeliverDeliveryRequest
+	16, // 22: stoop.integrations.v1.IntegrationService.ListBots:input_type -> stoop.integrations.v1.ListBotsRequest
+	18, // 23: stoop.integrations.v1.IntegrationService.CreateBot:input_type -> stoop.integrations.v1.CreateBotRequest
+	20, // 24: stoop.integrations.v1.IntegrationService.UpdateBot:input_type -> stoop.integrations.v1.UpdateBotRequest
+	22, // 25: stoop.integrations.v1.IntegrationService.AddBotToSpace:input_type -> stoop.integrations.v1.AddBotToSpaceRequest
+	24, // 26: stoop.integrations.v1.IntegrationService.RemoveBotFromSpace:input_type -> stoop.integrations.v1.RemoveBotFromSpaceRequest
+	26, // 27: stoop.integrations.v1.IntegrationService.DeactivateBot:input_type -> stoop.integrations.v1.DeactivateBotRequest
+	28, // 28: stoop.integrations.v1.IntegrationService.CreateBotToken:input_type -> stoop.integrations.v1.CreateBotTokenRequest
+	30, // 29: stoop.integrations.v1.IntegrationService.RevokeBotToken:input_type -> stoop.integrations.v1.RevokeBotTokenRequest
+	32, // 30: stoop.integrations.v1.IntegrationService.GetBotAccess:input_type -> stoop.integrations.v1.GetBotAccessRequest
+	1,  // 31: stoop.integrations.v1.IntegrationService.ListWebhooks:output_type -> stoop.integrations.v1.ListWebhooksResponse
+	3,  // 32: stoop.integrations.v1.IntegrationService.CreateOutgoing:output_type -> stoop.integrations.v1.CreateOutgoingResponse
+	5,  // 33: stoop.integrations.v1.IntegrationService.UpdateOutgoing:output_type -> stoop.integrations.v1.UpdateOutgoingResponse
+	7,  // 34: stoop.integrations.v1.IntegrationService.DeleteWebhook:output_type -> stoop.integrations.v1.DeleteWebhookResponse
+	9,  // 35: stoop.integrations.v1.IntegrationService.RotateSecret:output_type -> stoop.integrations.v1.RotateSecretResponse
+	11, // 36: stoop.integrations.v1.IntegrationService.TestWebhook:output_type -> stoop.integrations.v1.TestWebhookResponse
+	13, // 37: stoop.integrations.v1.IntegrationService.ListDeliveries:output_type -> stoop.integrations.v1.ListDeliveriesResponse
+	15, // 38: stoop.integrations.v1.IntegrationService.RedeliverDelivery:output_type -> stoop.integrations.v1.RedeliverDeliveryResponse
+	17, // 39: stoop.integrations.v1.IntegrationService.ListBots:output_type -> stoop.integrations.v1.ListBotsResponse
+	19, // 40: stoop.integrations.v1.IntegrationService.CreateBot:output_type -> stoop.integrations.v1.CreateBotResponse
+	21, // 41: stoop.integrations.v1.IntegrationService.UpdateBot:output_type -> stoop.integrations.v1.UpdateBotResponse
+	23, // 42: stoop.integrations.v1.IntegrationService.AddBotToSpace:output_type -> stoop.integrations.v1.AddBotToSpaceResponse
+	25, // 43: stoop.integrations.v1.IntegrationService.RemoveBotFromSpace:output_type -> stoop.integrations.v1.RemoveBotFromSpaceResponse
+	27, // 44: stoop.integrations.v1.IntegrationService.DeactivateBot:output_type -> stoop.integrations.v1.DeactivateBotResponse
+	29, // 45: stoop.integrations.v1.IntegrationService.CreateBotToken:output_type -> stoop.integrations.v1.CreateBotTokenResponse
+	31, // 46: stoop.integrations.v1.IntegrationService.RevokeBotToken:output_type -> stoop.integrations.v1.RevokeBotTokenResponse
+	33, // 47: stoop.integrations.v1.IntegrationService.GetBotAccess:output_type -> stoop.integrations.v1.GetBotAccessResponse
+	31, // [31:48] is the sub-list for method output_type
+	14, // [14:31] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_stoop_integrations_v1_integrations_proto_init() }
@@ -2274,16 +1958,15 @@ func file_stoop_integrations_v1_integrations_proto_init() {
 	}
 	file_stoop_integrations_v1_bot_proto_init()
 	file_stoop_integrations_v1_webhook_proto_init()
-	file_stoop_integrations_v1_integrations_proto_msgTypes[6].OneofWrappers = []any{}
-	file_stoop_integrations_v1_integrations_proto_msgTypes[8].OneofWrappers = []any{}
-	file_stoop_integrations_v1_integrations_proto_msgTypes[24].OneofWrappers = []any{}
+	file_stoop_integrations_v1_integrations_proto_msgTypes[4].OneofWrappers = []any{}
+	file_stoop_integrations_v1_integrations_proto_msgTypes[20].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_integrations_v1_integrations_proto_rawDesc), len(file_stoop_integrations_v1_integrations_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   38,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

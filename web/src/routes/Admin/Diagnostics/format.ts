@@ -41,7 +41,7 @@ const JOB_LABELS: Record<string, string> = {
   sweep_messages: "Message retention",
   sweep_activity: "Activity retention",
   sweep_credentials: "Credential sweep",
-  sweep_hooks: "Hook sweep",
+  sweep_integrations: "Integrations sweep",
   sweep_jobs: "Job history sweep",
   sweep_reports: "Report retention",
   deliver_reminders: "Reminder delivery",

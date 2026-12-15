@@ -14,27 +14,23 @@ const (
 	CredentialSession       CredentialKind = "session"
 	CredentialPersonalToken CredentialKind = "personal_token"
 	CredentialBotToken      CredentialKind = "bot_token"
-	CredentialIncomingHook  CredentialKind = "incoming_hook"
 )
 
 // Bounded reports whether a credential of this kind reaches only the
-// spaces and channels it is bound to: a bot's credentials (a bot token,
-// bound to one space, and a hook, to one channel) are; a session and a
-// personal token reach whatever their holder does.
+// spaces it is bound to: a bot token, bound to one space, is; a session
+// and a personal token reach whatever their holder does.
 func (k CredentialKind) Bounded() bool {
-	return k == CredentialBotToken || k == CredentialIncomingHook
+	return k == CredentialBotToken
 }
 
 // Credential is what a request was made with. A nil Grants covers every
 // action; only a session has that. A credential of a bounded kind reaches
-// only the Spaces and Channels listed, and with neither it reaches
-// nothing.
+// only the Spaces listed, and with none it reaches nothing.
 type Credential struct {
-	ID       string
-	Kind     CredentialKind
-	Grants   []Action
-	Spaces   []string
-	Channels []string
+	ID     string
+	Kind   CredentialKind
+	Grants []Action
+	Spaces []string
 }
 
 // Covers reports whether the grant includes a, wherever it is used.
@@ -45,35 +41,28 @@ func (c Credential) Covers(a Action) bool {
 	return a.GrantableTo(c.Kind) && slices.Contains(c.Grants, a)
 }
 
-// Reaches reports whether the bounds admit a resource: a space, a channel
-// (with its space, "" for a direct message), or neither for the instance
-// and the caller's own account, which no bound contains.
-func (c Credential) Reaches(spaceID, channelID string) bool {
+// Reaches reports whether the bounds admit a resource in a space: "" for
+// a direct message, the instance and the caller's own account, which no
+// bound contains.
+func (c Credential) Reaches(spaceID string) bool {
 	if !c.Kind.Bounded() {
 		return true
 	}
-	return (spaceID != "" && slices.Contains(c.Spaces, spaceID)) ||
-		(channelID != "" && slices.Contains(c.Channels, channelID))
+	return spaceID != "" && slices.Contains(c.Spaces, spaceID)
 }
 
 // Covers reports whether the credential in ctx covers a on the instance or
 // the caller's own account.
 func Covers(ctx context.Context, a Action) bool {
 	id, ok := From(ctx)
-	return ok && id.Credential.Covers(a) && id.Credential.Reaches("", "")
+	return ok && id.Credential.Covers(a) && id.Credential.Reaches("")
 }
 
-// CoversSpace reports whether the credential in ctx covers a in a space.
+// CoversSpace reports whether the credential in ctx covers a in a space,
+// or in a direct message with spaceID "".
 func CoversSpace(ctx context.Context, a Action, spaceID string) bool {
 	id, ok := From(ctx)
-	return ok && id.Credential.Covers(a) && id.Credential.Reaches(spaceID, "")
-}
-
-// CoversChannel reports whether the credential in ctx covers a in a
-// channel; spaceID is "" for a direct message.
-func CoversChannel(ctx context.Context, a Action, spaceID, channelID string) bool {
-	id, ok := From(ctx)
-	return ok && id.Credential.Covers(a) && id.Credential.Reaches(spaceID, channelID)
+	return ok && id.Credential.Covers(a) && id.Credential.Reaches(spaceID)
 }
 
 // Holds reports whether the identity in ctx holds an instance or

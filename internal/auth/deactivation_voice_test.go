@@ -30,7 +30,7 @@ func (v *voiceSpy) EvictFromSpaceVoice(_ context.Context, spaceID, userID string
 }
 
 // Revoking a bot token puts the bot out of voice in the token's space, and
-// nowhere else; revoking a hook asks nothing of the SFU.
+// nowhere else.
 func TestRevokingABotTokenEvictsFromItsSpacesVoice(t *testing.T) {
 	pool := dbtest.New(t)
 	svc := auth.New(pool, auth.Options{Argon2Params: testArgon2})
@@ -42,31 +42,18 @@ func TestRevokingABotTokenEvictsFromItsSpacesVoice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spaceID, channelID := uuid.NewString(), uuid.NewString()
-	for _, statement := range []string{
-		`INSERT INTO spaces (id, name, owner_id) VALUES ('` + spaceID + `', 'Porch', '` + authctx.UserID(casey) + `')`,
-		`INSERT INTO channels (id, space_id, name, position) VALUES ('` + channelID + `', '` + spaceID + `', 'general', 0)`,
-	} {
-		if _, err := pool.Exec(ctx, statement); err != nil {
-			t.Fatal(err)
-		}
+	spaceID := uuid.NewString()
+	if _, err := pool.Exec(ctx, `INSERT INTO spaces (id, name, owner_id) VALUES ($1, 'Porch', $2)`, spaceID, authctx.UserID(casey)); err != nil {
+		t.Fatal(err)
 	}
 	var joined time.Time
 	if err := pool.QueryRow(ctx, `INSERT INTO space_members (space_id, user_id, role, user_kind) VALUES ($1, $2, 'bot', 'bot') RETURNING joined_at`,
 		spaceID, bot.ID).Scan(&joined); err != nil {
 		t.Fatal(err)
 	}
-	token, _, err := svc.MintCredential(ctx, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialBotToken,
+	token, _, err := svc.MintCredential(ctx, auth.MintBotCredential{HolderID: bot.ID,
 		Name: "voice", Grants: []authctx.Action{authctx.VoiceJoin}, SpaceID: spaceID, MemberSince: joined})
 	if err != nil {
-		t.Fatal(err)
-	}
-	hook, _, err := svc.MintCredential(ctx, auth.MintBotCredential{HolderID: bot.ID, Kind: authctx.CredentialIncomingHook,
-		Name: "alerts", Grants: []authctx.Action{authctx.MessagesPost}, ChannelID: channelID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := svc.RevokeCredential(ctx, hook.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.RevokeCredential(ctx, token.ID); err != nil {

@@ -122,7 +122,7 @@ setting once or acts as its fallback, depending on the setting — see
 | `link_previews` | Whether links in messages get previews; unset falls back to `STOOP_LINK_PREVIEWS` (off). See [messaging.md](messaging.md#link-previews). |
 | `link_preview_proxy` | The SOCKS5 proxy preview fetches go through; unset falls back to `STOOP_LINK_PREVIEW_PROXY`, saved empty is none. Read with the reachability keys, so only an admin sees it. See [messaging.md](messaging.md#link-previews). |
 | `link_preview_html_mb` | How much of a linked page is read for its preview, 1-16 MB; unset falls back to `STOOP_LINK_PREVIEW_HTML_MB` (2). See [messaging.md](messaging.md#link-previews). |
-| `webhooks_incoming`, `webhooks_outgoing` | Each direction on (default) or off; `STOOP_WEBHOOKS=false` overrides both. See [integrations.md](integrations.md#switches). |
+| `webhooks_outgoing` | On (default) or off; `STOOP_WEBHOOKS=false` overrides it. See [integrations.md](integrations.md#switches). |
 | `webhooks_allow_private_targets` | Whether outgoing webhooks may reach LAN, loopback and CGNAT addresses (default off). |
 | `login_providers` | The OIDC provider list, replaced whole. |
 | reachability keys | Public URL, TURN, Cloudflare TURN, Tailscale, Cloudflare Tunnel, trusted proxies. See [runtime.md](runtime.md). |
@@ -215,8 +215,7 @@ credential decides.
   `AddChannelMembers` and `RemoveChannelMember` refuse a bot caller, so
   one with `channels.manage` can neither put itself in nor take anyone
   out, and reads nothing of a channel it was not put in. An admin puts a
-  bot in (by name, or by making a webhook into the channel) and takes it
-  out. A bot does not leave a private channel on its own: `LeaveChannel`
+  bot in by name and takes it out. A bot does not leave a private channel on its own: `LeaveChannel`
   needs `preferences.manage`, which no bot credential carries. The rest of `channels.manage` is as for an admin, and
   that includes creating a private channel, whose maker is its first
   person.
@@ -274,8 +273,7 @@ post in announcement channels, and anyone who reads reports), so
 nothing about a person changes. A refused bot gets the credential's
 sentence: "this token isn't allowed to post in announcement channels",
 "this token isn't allowed to report messages". A bot token may carry
-both, an incoming webhook's credential only the first, and a personal
-token neither: it acts as its person, who is never asked for them
+both and a personal token neither: it acts as its person, who is never asked for them
 (`GrantableTo`). `my_permissions` names them only to a bot.
 
 Reading, posting and joining voice need membership and nothing else.

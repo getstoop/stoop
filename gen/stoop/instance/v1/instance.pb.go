@@ -313,9 +313,8 @@ type GetInstanceStatusResponse struct {
 	PersonalTokens PersonalTokens `protobuf:"varint,10,opt,name=personal_tokens,json=personalTokens,proto3,enum=stoop.instance.v1.PersonalTokens" json:"personal_tokens,omitempty"`
 	// The webhook switches (docs/architecture/integrations.md). webhooks_available
 	// is false when the operator turned the feature off in the environment,
-	// which overrides the three settings.
+	// which overrides the two settings.
 	WebhooksAvailable           bool `protobuf:"varint,11,opt,name=webhooks_available,json=webhooksAvailable,proto3" json:"webhooks_available,omitempty"`
-	WebhooksIncoming            bool `protobuf:"varint,12,opt,name=webhooks_incoming,json=webhooksIncoming,proto3" json:"webhooks_incoming,omitempty"`
 	WebhooksOutgoing            bool `protobuf:"varint,13,opt,name=webhooks_outgoing,json=webhooksOutgoing,proto3" json:"webhooks_outgoing,omitempty"`
 	WebhooksAllowPrivateTargets bool `protobuf:"varint,14,opt,name=webhooks_allow_private_targets,json=webhooksAllowPrivateTargets,proto3" json:"webhooks_allow_private_targets,omitempty"`
 	// Whether a person may delete their own account; on unless the operator
@@ -470,13 +469,6 @@ func (x *GetInstanceStatusResponse) GetWebhooksAvailable() bool {
 	return false
 }
 
-func (x *GetInstanceStatusResponse) GetWebhooksIncoming() bool {
-	if x != nil {
-		return x.WebhooksIncoming
-	}
-	return false
-}
-
 func (x *GetInstanceStatusResponse) GetWebhooksOutgoing() bool {
 	if x != nil {
 		return x.WebhooksOutgoing
@@ -598,7 +590,6 @@ type UpdateSettingsRequest struct {
 	// for good — there's no way to ask for a new random name.
 	InstanceName     *string         `protobuf:"bytes,6,opt,name=instance_name,json=instanceName,proto3,oneof" json:"instance_name,omitempty"`
 	PersonalTokens   *PersonalTokens `protobuf:"varint,7,opt,name=personal_tokens,json=personalTokens,proto3,enum=stoop.instance.v1.PersonalTokens,oneof" json:"personal_tokens,omitempty"`
-	WebhooksIncoming *bool           `protobuf:"varint,8,opt,name=webhooks_incoming,json=webhooksIncoming,proto3,oneof" json:"webhooks_incoming,omitempty"`
 	WebhooksOutgoing *bool           `protobuf:"varint,9,opt,name=webhooks_outgoing,json=webhooksOutgoing,proto3,oneof" json:"webhooks_outgoing,omitempty"`
 	// Let outgoing webhooks reach private, loopback and CGNAT addresses.
 	// Link-local is never reachable.
@@ -706,13 +697,6 @@ func (x *UpdateSettingsRequest) GetPersonalTokens() PersonalTokens {
 		return *x.PersonalTokens
 	}
 	return PersonalTokens_PERSONAL_TOKENS_UNSPECIFIED
-}
-
-func (x *UpdateSettingsRequest) GetWebhooksIncoming() bool {
-	if x != nil && x.WebhooksIncoming != nil {
-		return *x.WebhooksIncoming
-	}
-	return false
 }
 
 func (x *UpdateSettingsRequest) GetWebhooksOutgoing() bool {
@@ -2467,7 +2451,7 @@ var File_stoop_instance_v1_instance_proto protoreflect.FileDescriptor
 const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\n" +
 	" stoop/instance/v1/instance.proto\x12\x11stoop.instance.v1\x1a\x18stoop/auth/v1/auth.proto\x1a#stoop/instance/v1/diagnostics.proto\x1a\x1dstoop/instance/v1/email.proto\x1a!stoop/instance/v1/providers.proto\x1a$stoop/instance/v1/reachability.proto\x1a\x1cstoop/instance/v1/user.proto\"\x1a\n" +
-	"\x18GetInstanceStatusRequest\"\x9a\v\n" +
+	"\x18GetInstanceStatusRequest\"\x86\v\n" +
 	"\x19GetInstanceStatusResponse\x12\x1f\n" +
 	"\vneeds_setup\x18\x01 \x01(\bR\n" +
 	"needsSetup\x12V\n" +
@@ -2483,7 +2467,6 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x0fpersonal_tokens\x18\n" +
 	" \x01(\x0e2!.stoop.instance.v1.PersonalTokensR\x0epersonalTokens\x12-\n" +
 	"\x12webhooks_available\x18\v \x01(\bR\x11webhooksAvailable\x12+\n" +
-	"\x11webhooks_incoming\x18\f \x01(\bR\x10webhooksIncoming\x12+\n" +
 	"\x11webhooks_outgoing\x18\r \x01(\bR\x10webhooksOutgoing\x12C\n" +
 	"\x1ewebhooks_allow_private_targets\x18\x0e \x01(\bR\x1bwebhooksAllowPrivateTargets\x12#\n" +
 	"\rself_deletion\x18\x0f \x01(\bR\fselfDeletion\x122\n" +
@@ -2498,7 +2481,7 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x11upload_part_bytes\x18\x18 \x01(\x03R\x0fuploadPartBytes\x121\n" +
 	"\x14instance_description\x18\x19 \x01(\tR\x13instanceDescription\x121\n" +
 	"\x15instance_icon_file_id\x18\x1a \x01(\tR\x12instanceIconFileId\x12#\n" +
-	"\rrequire_email\x18\x1b \x01(\bR\frequireEmail\"\xc7\f\n" +
+	"\rrequire_email\x18\x1b \x01(\bR\frequireEmailJ\x04\b\f\x10\rR\x11webhooks_incoming\"\x98\f\n" +
 	"\x15UpdateSettingsRequest\x12[\n" +
 	"\x13registration_policy\x18\x01 \x01(\x0e2%.stoop.instance.v1.RegistrationPolicyH\x00R\x12registrationPolicy\x88\x01\x01\x12R\n" +
 	"\x0espace_creation\x18\x02 \x01(\x0e2&.stoop.instance.v1.SpaceCreationPolicyH\x01R\rspaceCreation\x88\x01\x01\x123\n" +
@@ -2507,20 +2490,19 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x10max_upload_bytes\x18\x05 \x01(\x03H\x04R\x0emaxUploadBytes\x88\x01\x01\x12(\n" +
 	"\rinstance_name\x18\x06 \x01(\tH\x05R\finstanceName\x88\x01\x01\x12O\n" +
 	"\x0fpersonal_tokens\x18\a \x01(\x0e2!.stoop.instance.v1.PersonalTokensH\x06R\x0epersonalTokens\x88\x01\x01\x120\n" +
-	"\x11webhooks_incoming\x18\b \x01(\bH\aR\x10webhooksIncoming\x88\x01\x01\x120\n" +
-	"\x11webhooks_outgoing\x18\t \x01(\bH\bR\x10webhooksOutgoing\x88\x01\x01\x12H\n" +
+	"\x11webhooks_outgoing\x18\t \x01(\bH\aR\x10webhooksOutgoing\x88\x01\x01\x12H\n" +
 	"\x1ewebhooks_allow_private_targets\x18\n" +
-	" \x01(\bH\tR\x1bwebhooksAllowPrivateTargets\x88\x01\x01\x12(\n" +
-	"\rself_deletion\x18\v \x01(\bH\n" +
-	"R\fselfDeletion\x88\x01\x01\x127\n" +
-	"\x15session_lifetime_days\x18\f \x01(\x05H\vR\x13sessionLifetimeDays\x88\x01\x01\x129\n" +
-	"\x16message_retention_days\x18\r \x01(\x05H\fR\x14messageRetentionDays\x88\x01\x01\x12?\n" +
-	"\x19attachment_retention_days\x18\x0e \x01(\x05H\rR\x17attachmentRetentionDays\x88\x01\x01\x124\n" +
-	"\x14link_preview_html_mb\x18\x0f \x01(\x05H\x0eR\x11linkPreviewHtmlMb\x88\x01\x01\x12(\n" +
-	"\rlink_previews\x18\x10 \x01(\bH\x0fR\flinkPreviews\x88\x01\x01\x121\n" +
-	"\x12link_preview_proxy\x18\x11 \x01(\tH\x10R\x10linkPreviewProxy\x88\x01\x01\x126\n" +
-	"\x14instance_description\x18\x12 \x01(\tH\x11R\x13instanceDescription\x88\x01\x01\x12(\n" +
-	"\rrequire_email\x18\x14 \x01(\bH\x12R\frequireEmail\x88\x01\x01B\x16\n" +
+	" \x01(\bH\bR\x1bwebhooksAllowPrivateTargets\x88\x01\x01\x12(\n" +
+	"\rself_deletion\x18\v \x01(\bH\tR\fselfDeletion\x88\x01\x01\x127\n" +
+	"\x15session_lifetime_days\x18\f \x01(\x05H\n" +
+	"R\x13sessionLifetimeDays\x88\x01\x01\x129\n" +
+	"\x16message_retention_days\x18\r \x01(\x05H\vR\x14messageRetentionDays\x88\x01\x01\x12?\n" +
+	"\x19attachment_retention_days\x18\x0e \x01(\x05H\fR\x17attachmentRetentionDays\x88\x01\x01\x124\n" +
+	"\x14link_preview_html_mb\x18\x0f \x01(\x05H\rR\x11linkPreviewHtmlMb\x88\x01\x01\x12(\n" +
+	"\rlink_previews\x18\x10 \x01(\bH\x0eR\flinkPreviews\x88\x01\x01\x121\n" +
+	"\x12link_preview_proxy\x18\x11 \x01(\tH\x0fR\x10linkPreviewProxy\x88\x01\x01\x126\n" +
+	"\x14instance_description\x18\x12 \x01(\tH\x10R\x13instanceDescription\x88\x01\x01\x12(\n" +
+	"\rrequire_email\x18\x14 \x01(\bH\x11R\frequireEmail\x88\x01\x01B\x16\n" +
 	"\x14_registration_policyB\x11\n" +
 	"\x0f_space_creationB\x16\n" +
 	"\x14_storage_quota_bytesB\x13\n" +
@@ -2528,7 +2510,6 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x11_max_upload_bytesB\x10\n" +
 	"\x0e_instance_nameB\x12\n" +
 	"\x10_personal_tokensB\x14\n" +
-	"\x12_webhooks_incomingB\x14\n" +
 	"\x12_webhooks_outgoingB!\n" +
 	"\x1f_webhooks_allow_private_targetsB\x10\n" +
 	"\x0e_self_deletionB\x18\n" +
@@ -2539,7 +2520,7 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x0e_link_previewsB\x15\n" +
 	"\x13_link_preview_proxyB\x17\n" +
 	"\x15_instance_descriptionB\x10\n" +
-	"\x0e_require_emailJ\x04\b\x13\x10\x14R\x10instance_contact\"\x8b\x01\n" +
+	"\x0e_require_emailJ\x04\b\b\x10\tJ\x04\b\x13\x10\x14R\x11webhooks_incomingR\x10instance_contact\"\x8b\x01\n" +
 	"\x17PreviewRetentionRequest\x124\n" +
 	"\x16message_retention_days\x18\x01 \x01(\x05R\x14messageRetentionDays\x12:\n" +
 	"\x19attachment_retention_days\x18\x02 \x01(\x05R\x17attachmentRetentionDays\"\x83\x01\n" +

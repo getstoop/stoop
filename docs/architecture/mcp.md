@@ -52,7 +52,7 @@ rule.
 | Variable | |
 | --- | --- |
 | `STOOP_URL` | Required. The server's address, `http` or `https`, e.g. `https://chat.example.net`. A trailing slash is dropped. |
-| `STOOP_TOKEN` | Required. A personal token (`stp_pat_…`) or a bot token (`stp_bot_…`). Any other prefix is refused before the first call; a hook token is never a bearer token. Never logged or repeated in an error. |
+| `STOOP_TOKEN` | Required. A personal token (`stp_pat_…`) or a bot token (`stp_bot_…`). Any other prefix is refused before the first call. Never logged or repeated in an error. |
 | `STOOP_MCP_WRITE` | Optional, off by default. `true` or `1` registers the tools that change something. |
 | `STOOP_MCP_UPLOAD_DIR` | Optional, unset by default. An absolute path to an existing folder; with the write switch on, it registers `send_file`, which posts files from that folder and nowhere else ([below](#the-upload-folder)). Carried as `Options.UploadDir`. |
 

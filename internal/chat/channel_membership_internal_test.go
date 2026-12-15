@@ -187,28 +187,6 @@ func TestLeavingAndRemovalRecordLeft(t *testing.T) {
 	}
 }
 
-// A webhook's bot is added by the person making the hook and leaves as
-// itself; adding it twice or taking it out twice records once.
-func TestBotInPrivateChannelIsRecorded(t *testing.T) {
-	fixture := newSystemRows(t)
-	fixture.privateRoom(fixture.ada, fixture.bea)
-	bot := fixture.joiner("uptime")
-	for range 2 {
-		if _, err := fixture.svc.AddBotToChannel(fixture.bea, fixture.channel.ID, authctx.UserID(bot)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for range 2 {
-		if err := fixture.svc.RemoveBotFromChannel(fixture.bea, fixture.channel.ID, authctx.UserID(bot)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	want := []storedRow{added(fixture.bea, bot), left(bot)}
-	if got := fixture.systemRowsIn(fixture.channel.ID); !reflect.DeepEqual(got, want) {
-		t.Errorf("rows = %+v, want %+v", got, want)
-	}
-}
-
 // refuseSystemRows makes writing any system message fail.
 func (f *systemRows) refuseSystemRows() {
 	f.t.Helper()
@@ -247,9 +225,6 @@ func TestFailedMembershipChangeRecordsNothing(t *testing.T) {
 
 	if err := fixture.addPeople(fixture.ada, fixture.cat); err == nil {
 		t.Error("adding with the row refused succeeded")
-	}
-	if _, err := fixture.svc.AddBotToChannel(fixture.ada, fixture.channel.ID, authctx.UserID(fixture.cat)); err == nil {
-		t.Error("adding a bot with the row refused succeeded")
 	}
 	if err := fixture.removePerson(fixture.ada, fixture.bea); err == nil {
 		t.Error("removing with the row refused succeeded")

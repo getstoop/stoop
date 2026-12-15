@@ -98,9 +98,6 @@ export function BotPage({ botId }: { botId: string }) {
             spaceOf(spaceId) ?? { id: spaceId, name: "A space", iconFileId: "" }
           }
           tokens={bot.tokens.filter((t) => t.spaceId === spaceId)}
-          incoming={(hooks?.incoming ?? []).filter(
-            (h) => h.botUserId === bot.id && h.spaceId === spaceId,
-          )}
           outgoing={(hooks?.outgoing ?? []).filter(
             (h) => h.spaceId === spaceId,
           )}

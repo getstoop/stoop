@@ -144,10 +144,6 @@ func TestE2EBotWithNoCredentialStaysActive(t *testing.T) {
 	site.rpc(casey, "stoop.integrations.v1.IntegrationService/RevokeBotToken", map[string]any{"tokenId": token}).expect(t, "ok")
 	active("after revoking its last token")
 
-	hookID, _ := site.hook(casey, bot, general, "alerts")
-	site.rpc(casey, "stoop.integrations.v1.IntegrationService/DeleteWebhook", map[string]any{"id": hookID}).expect(t, "ok")
-	active("after deleting its last webhook")
-
 	site.send(site.botToken(casey, bot, stoop, "messages.post"), general, "still here").expect(t, "ok")
 }
 
@@ -191,7 +187,7 @@ func TestE2EBotTokensEndWithItsMembership(t *testing.T) {
 }
 
 // Deleting a space cascades a token's bound away: the token is refused at
-// once, and the hook sweep revokes it.
+// once, and the integrations sweep revokes it.
 func TestE2EBotTokenOfADeletedSpace(t *testing.T) {
 	databaseURL := dbtest.NewURL(t)
 	site := newHarnessOn(t, databaseURL)

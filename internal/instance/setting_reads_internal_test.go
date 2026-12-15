@@ -62,7 +62,7 @@ func TestStatusAndReachabilityReadSettingsOnce(t *testing.T) {
 	ctx := context.Background()
 	if err := svc.writeSettings(ctx, []settingWrite{
 		{keyInstanceName, "Casey's stoop"}, {keyStorageQuota, int64(1 << 30)},
-		{keyWebhooksIncoming, false}, {keyPublicURL, "https://chat.example.com"},
+		{keyWebhooksOutgoing, false}, {keyPublicURL, "https://chat.example.com"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestStatusAndReachabilityReadSettingsOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if status.InstanceName != "Casey's stoop" || status.StorageQuotaBytes != 1<<30 || status.WebhooksIncoming {
+	if status.InstanceName != "Casey's stoop" || status.StorageQuotaBytes != 1<<30 || status.WebhooksOutgoing {
 		t.Errorf("status read the wrong values: %+v", status)
 	}
 	if got := counter.settings.Swap(0); got != 1 {

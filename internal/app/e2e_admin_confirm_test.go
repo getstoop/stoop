@@ -29,7 +29,6 @@ func TestE2EAdminActionsNeedARecentSignIn(t *testing.T) {
 		instanceSvc + "UpdateEmailSettings",
 		integrations + "CreateBot",
 		integrations + "CreateBotToken",
-		integrations + "CreateIncoming",
 		integrations + "CreateOutgoing",
 		integrations + "UpdateOutgoing",
 		integrations + "RotateSecret",

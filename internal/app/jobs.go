@@ -85,33 +85,23 @@ func registerSweeps(registry *jobs.Registry, cfg config.Config, log *slog.Logger
 		job.Record(jobs.Counters{"credentials_expired": expired, "email_links_removed": links})
 		return err
 	}, jobs.Options{})
-	jobs.Register(registry, integrations.SweepHooksKind, func(ctx context.Context, job *jobs.Job, _ jobs.NoArgs) error {
-		return sweepHooks(ctx, job, hooksSvc, cfg.WebhookDeliveryRetention, log)
+	jobs.Register(registry, integrations.SweepIntegrationsKind, func(ctx context.Context, job *jobs.Job, _ jobs.NoArgs) error {
+		return sweepIntegrations(ctx, job, hooksSvc, cfg.WebhookDeliveryRetention, log)
 	}, jobs.Options{})
 }
 
-// sweepHooks runs the hook sweeps and returns the first error.
-func sweepHooks(ctx context.Context, job *jobs.Job, hooksSvc *integrations.Service, retention time.Duration, log *slog.Logger) error {
+// sweepIntegrations runs the integrations sweeps and returns the first error.
+func sweepIntegrations(ctx context.Context, job *jobs.Job, hooksSvc *integrations.Service, retention time.Duration, log *slog.Logger) error {
 	var failed error
 	keep := func(err error) {
 		if failed == nil {
 			failed = err
 		}
 	}
-	if revoked, err := hooksSvc.SweepOrphanHooks(ctx); err != nil {
-		keep(err)
-	} else if revoked > 0 {
-		log.Info("revoked orphaned hook credentials", "count", revoked)
-	}
 	if revoked, err := hooksSvc.SweepOrphanBotTokens(ctx); err != nil {
 		keep(err)
 	} else if revoked > 0 {
 		log.Info("revoked bot tokens whose space is gone or no longer has the bot", "count", revoked)
-	}
-	if disabled, err := hooksSvc.SweepRemovedBotHooks(ctx); err != nil {
-		keep(err)
-	} else if disabled > 0 {
-		log.Info("turned off hooks of bots removed from their space", "count", disabled)
 	}
 	lost, err := hooksSvc.SweepLostDeliveries(ctx)
 	keep(err)
@@ -136,7 +126,7 @@ func scheduleSweeps(ctx context.Context, jobsSvc *jobs.Service, cfg config.Confi
 		{files.SweepFilesKind, cfg.FileSweepInterval},
 		{chat.SweepActivityKind, activitySweep},
 		{auth.SweepCredentialsKind, cfg.FileSweepInterval},
-		{integrations.SweepHooksKind, cfg.FileSweepInterval},
+		{integrations.SweepIntegrationsKind, cfg.FileSweepInterval},
 		{chat.SweepMessagesKind, chat.RetentionInterval},
 		{files.SweepAttachmentsKind, chat.RetentionInterval},
 		{chat.SweepReportsKind, chat.RetentionInterval},
