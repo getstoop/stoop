@@ -5,8 +5,92 @@ import UIKit
 // say which; this finds where each line was laid out). The boxes behind
 // words (inline code, pills, spoilers) are RichLayoutManager's, drawn on
 // top. Nothing here is text, so the caret and selection never meet it.
-final class EditorLayoutManager: RichLayoutManager {
+//
+// And a custom emoji's image in place of its words (.stoopEmoji): the
+// first character's glyph is laid out as a space the width of the
+// emoji's square, the rest take no room, and the image is drawn in the
+// square, centred on the line of the font beside it, as in a message.
+// The words stay the text, so the caret, the selection, the keyboard and
+// a screen reader meet them as they meet any pill's.
+final class EditorLayoutManager: RichLayoutManager, NSLayoutManagerDelegate {
   var styler: EditorStyler?
+
+  override init() {
+    super.init()
+    delegate = self
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  private func emojiMark(at index: Int) -> EmojiMark? {
+    guard let storage = textStorage, index >= 0, index < storage.length else { return nil }
+    return storage.attribute(.stoopEmoji, at: index, effectiveRange: nil) as? EmojiMark
+  }
+
+  func layoutManager(
+    _ layoutManager: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>,
+    properties: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes: UnsafePointer<Int>,
+    font: UIFont, forGlyphRange glyphRange: NSRange
+  ) -> Int {
+    var changed = Array(UnsafeBufferPointer(start: properties, count: glyphRange.length))
+    var any = false
+    for index in 0..<glyphRange.length {
+      let character = characterIndexes[index]
+      guard let mark = emojiMark(at: character) else { continue }
+      changed[index] = emojiMark(at: character - 1) === mark ? .null : .controlCharacter
+      any = true
+    }
+    guard any else { return 0 }
+    changed.withUnsafeBufferPointer { buffer in
+      setGlyphs(glyphs, properties: buffer.baseAddress!, characterIndexes: characterIndexes, font: font, forGlyphRange: glyphRange)
+    }
+    return glyphRange.length
+  }
+
+  func layoutManager(
+    _ layoutManager: NSLayoutManager, shouldUse action: NSLayoutManager.ControlCharacterAction,
+    forControlCharacterAt charIndex: Int
+  ) -> NSLayoutManager.ControlCharacterAction {
+    emojiMark(at: charIndex) != nil ? .whitespace : action
+  }
+
+  func layoutManager(
+    _ layoutManager: NSLayoutManager, boundingBoxForControlGlyphAt glyphIndex: Int, for textContainer: NSTextContainer,
+    proposedLineFragment proposedRect: CGRect, glyphPosition position: CGPoint, characterIndex charIndex: Int
+  ) -> CGRect {
+    let side = emojiMark(at: charIndex)?.side ?? 0
+    return CGRect(x: position.x, y: position.y - side, width: side, height: side)
+  }
+
+  override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
+    super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
+    guard let storage = textStorage else { return }
+    let characters = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
+    storage.enumerateAttribute(.stoopEmoji, in: characters) { value, range, _ in
+      guard let mark = value as? EmojiMark, let key = mark.key, let image = EmojiImages.shared.image(key) else { return }
+      // From its first character, which holds its square.
+      var first = range.location
+      while emojiMark(at: first - 1) === mark { first -= 1 }
+      let glyph = glyphIndexForCharacter(at: first)
+      let fragment = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+      let font = storage.attribute(.font, at: first, effectiveRange: nil) as? UIFont ?? UIFont.systemFont(ofSize: 17)
+      // location(forGlyphAt:) carries the baseline offset.
+      let place = location(forGlyphAt: glyph)
+      let baseline = fragment.minY + place.y + origin.y
+      let bottom = EmojiBox.bottom(side: mark.side, ascender: font.ascender, descender: font.descender)
+      image.draw(in: CGRect(x: fragment.minX + place.x + origin.x, y: baseline - bottom - mark.side, width: mark.side, height: mark.side))
+    }
+  }
+
+  // Drawn again when an emoji it holds has its image.
+  func emojiArrived(_ key: String) {
+    guard let storage = textStorage else { return }
+    var shown: [NSRange] = []
+    storage.enumerateAttribute(.stoopEmoji, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+      if (value as? EmojiMark)?.key == key { shown.append(range) }
+    }
+    for range in shown { invalidateDisplay(forCharacterRange: range) }
+  }
 
   override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
     if let storage = textStorage, let container = textContainers.first, let styler = styler {

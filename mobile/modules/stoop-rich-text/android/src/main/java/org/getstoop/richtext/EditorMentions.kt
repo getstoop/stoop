@@ -6,7 +6,10 @@ import android.text.Spanned
 // Mentions as pills: who a mention names, held over the words it shows
 // as (MentionSpan). A pill is one unit: the caret never rests inside it,
 // a change that would cut into it takes it whole, and words no longer
-// the handle are no longer a pill. As on iOS
+// the handle are no longer a pill. A custom emoji is a pill too, its
+// words its :name:, which the field draws as the emoji's image in their
+// place (EditorStyler), so it is one unit as any pill is, and words again
+// wherever a pill becomes its words. As on iOS
 // (ios/Editor/EditorMentions.swift).
 internal object Mentions {
   // The pill every character of [start, end) is in.
@@ -110,7 +113,24 @@ internal object Mentions {
     return out.toString()
   }
 
+  // Each custom emoji meeting [start, end), whole, with its span.
+  fun emoji(text: Spanned, start: Int, end: Int): List<Pair<IntRange, MentionSpan>> =
+    text.getSpans(start, end, MentionSpan::class.java)
+      .filter { it.isEmoji && text.getSpanStart(it) < text.getSpanEnd(it) }
+      .sortedBy { text.getSpanStart(it) }
+      .map { (text.getSpanStart(it) until text.getSpanEnd(it)) to it }
+
+  // Custom emoji the server no longer has become their :name: words, as
+  // on web. `known` holds the IDs it has. Whether any did.
+  fun dropRemovedEmoji(text: Spannable, known: Set<String>): Boolean {
+    val removed = emoji(text, 0, text.length).filter { it.second.mention.id !in known }
+    for ((_, span) in removed) text.removeSpan(span)
+    return removed.isNotEmpty()
+  }
+
   // MARK: Look
 
-  fun look(look: CharLook): CharLook = look.copy(semibold = true, color = CharLook.Color.ACCENT, fill = CharLook.Fill.MENTION)
+  // A custom emoji takes no pill's look: its image is drawn instead.
+  fun look(span: MentionSpan, look: CharLook): CharLook =
+    if (span.isEmoji) look else look.copy(semibold = true, color = CharLook.Color.ACCENT, fill = CharLook.Fill.MENTION)
 }

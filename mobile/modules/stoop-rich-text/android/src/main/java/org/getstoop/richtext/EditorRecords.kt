@@ -62,6 +62,9 @@ class EditorStyleRecord : Record {
   @Field val prePadX: Double = 12.0
   @Field val radius: Double = 4.0
   @Field val fillPad: Double = 2.0
+  // A custom emoji's square, as a multiple of the font's size (web's
+  // --md-emoji-scale), as a message draws it.
+  @Field val emojiScale: Double = 1.4
 }
 
 internal object EditorJSON {

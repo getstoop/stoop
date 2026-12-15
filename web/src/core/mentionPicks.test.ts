@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Group } from "../gen/stoop/chat/v1/group_pb";
 import type { Member } from "../gen/stoop/chat/v1/member_pb";
-import { atReplace, pickedWords, pickReplace } from "./mentionPicks";
+import type { CustomEmoji } from "../gen/stoop/chat/v1/emoji_pb";
+import { emojiSuggestions } from "./customEmoji";
+import {
+  atReplace,
+  emojiPickReplace,
+  pickedWords,
+  pickReplace,
+} from "./mentionPicks";
 import { type MentionCandidate, mentionQueryAt } from "./mentions";
 
 const ada = "0192f3a4-7b1c-7d2e-9f00-3c4d5e6f7a01";
@@ -68,5 +75,29 @@ describe("atReplace", () => {
     expect(text).toBe(" @");
     expect(mentionQueryAt(`cc${text}`, 4)).toEqual({ start: 3, query: "" });
     expect(atReplace("@").text).toBe(" @");
+  });
+});
+
+describe("emojiPickReplace", () => {
+  const party = {
+    id: "0192f3a4-7b1c-7d2e-9f00-3c4d5e6f7a07",
+    name: "party_time",
+  } as CustomEmoji;
+
+  it("replaces the :query with a custom emoji's pill and a space", () => {
+    const [first] = emojiSuggestions([party], "party_t");
+    expect(emojiPickReplace("so :party_t", 3, first)).toEqual({
+      count: 8,
+      text: " ",
+      mention: { kind: "emoji", id: party.id, handle: "party_time" },
+    });
+  });
+
+  it("replaces it with a standard emoji itself and a space", () => {
+    const [first] = emojiSuggestions([], "tada");
+    expect(emojiPickReplace(":tada", 0, first)).toEqual({
+      count: 5,
+      text: "🎉 ",
+    });
   });
 });

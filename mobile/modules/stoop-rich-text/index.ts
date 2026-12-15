@@ -105,6 +105,8 @@ export type EditorStyle = {
   prePadX: number;
   radius: number;
   fillPad: number;
+  // A custom emoji's square, as a multiple of fontSize.
+  emojiScale: number;
 };
 
 // The caret, and the caret's line up to it, each mention's words as
@@ -131,6 +133,11 @@ export type RichEditorProps = ViewProps & {
   autoFocus?: boolean;
   // Text put in from outside, loaded each time its revision changes.
   document: { revision: number; lines: EditorLine[] };
+  // The server's custom emoji, by ID: the key of each one's image
+  // (emojiImages), or "" when it would not load, which draws the emoji as
+  // its :name:. Null while the list is unknown: each is an empty square.
+  // An emoji in the text the list no longer has becomes its :name: words.
+  emoji: Record<string, string> | null;
   onEditorChange?: (event: NativeSyntheticEvent<EditorChange>) => void;
   onEditorSelection?: (event: NativeSyntheticEvent<EditorSelection>) => void;
   onEditorHeight?: (event: NativeSyntheticEvent<{ height: number }>) => void;

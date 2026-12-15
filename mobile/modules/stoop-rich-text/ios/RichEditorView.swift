@@ -71,6 +71,12 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     placeholderLabel.numberOfLines = 1
     placeholderLabel.isAccessibilityElement = false
     addSubview(placeholderLabel)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(emojiArrived(_:)), name: EmojiImages.arrived, object: nil)
+  }
+
+  @objc private func emojiArrived(_ notification: Notification) {
+    if let key = notification.object as? String { layout.emojiArrived(key) }
   }
 
   // MARK: Props
@@ -97,6 +103,16 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
 
   var fieldId: String = "" {
     didSet { textView.accessibilityIdentifier = fieldId }
+  }
+
+  // The server's custom emoji (EditorStyler.emoji): those in the text
+  // drawn again, and any it no longer has made their words.
+  func setEmoji(_ emoji: [String: String]?) {
+    styler.emoji = emoji
+    storage.beginEditing()
+    restyleAll()
+    storage.endEditing()
+    changed()
   }
 
   // The document prop: loaded once per revision, so a re-render with the
@@ -177,6 +193,7 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
   }
 
   private func restyleAll() {
+    if let emoji = styler.emoji { Mentions.dropRemovedEmoji(storage, known: Set(emoji.keys)) }
     let whole = NSRange(location: 0, length: storage.length)
     Document.settle(storage, edited: whole)
     styler.restyle(storage, lines: whole)

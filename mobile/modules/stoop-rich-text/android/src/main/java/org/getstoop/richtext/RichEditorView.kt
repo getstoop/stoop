@@ -4,6 +4,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.text.Editable
 import android.text.InputType
+import android.text.Spanned
 import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
@@ -42,6 +43,8 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
 
   private val density = resources.displayMetrics.density
   internal var look = EditorLook(null, density)
+  // The server's custom emoji, by ID (EditorStyler.restyle).
+  private var emoji: Map<String, String>? = null
   internal val input = EditorText(context, this)
   // The field's own edits, which the watcher leaves alone.
   private var applying = false
@@ -135,6 +138,17 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     input.invalidate()
   }
 
+  // The server's custom emoji: those in the text drawn again, and any it
+  // no longer has made their words.
+  fun setEmoji(emoji: Map<String, String>?) {
+    this.emoji = emoji
+    val text = text ?: return
+    applying = true
+    restyleAll(text)
+    applying = false
+    changed()
+  }
+
   fun setPlaceholder(text: String) {
     input.hint = text
   }
@@ -151,10 +165,28 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    // An emoji's image coming: its span set again, which has the field
+    // draw that part of its text again.
+    EmojiImages.watch(input, redraw = {
+      text?.let { text ->
+        for (span in emojiSpans(null)) text.setSpan(span, text.getSpanStart(span), text.getSpanEnd(span), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      }
+    }) { key -> emojiSpans(key).isNotEmpty() }
     if (autoFocus && !focusedOnce) {
       focusedOnce = true
       post { focus() }
     }
+  }
+
+  override fun onDetachedFromWindow() {
+    EmojiImages.unwatch(input)
+    super.onDetachedFromWindow()
+  }
+
+  // The emoji drawn in the text, those showing `key` or all of them.
+  private fun emojiSpans(key: String?): List<LookEmoji> {
+    val text = text ?: return emptyList()
+    return text.getSpans(0, text.length, LookEmoji::class.java).filter { key == null || it.key == key }
   }
 
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -211,8 +243,9 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   }
 
   private fun restyleAll(text: Editable) {
+    emoji?.let { Mentions.dropRemovedEmoji(text, it.keys) }
     val touched = Document.settle(text, 0, text.length)
-    EditorStyler.restyle(text, touched.first, touched.last, look, input.paint)
+    EditorStyler.restyle(text, touched.first, touched.last, look, input.paint, emoji)
   }
 
   private fun restartInput() {
@@ -255,7 +288,7 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
       if (text.subSequence(from, to).contains('\n')) caretMarks = null
     }
     val touched = Document.settle(text, from, to)
-    EditorStyler.restyle(text, touched.first, touched.last, look, input.paint)
+    EditorStyler.restyle(text, touched.first, touched.last, look, input.paint, emoji)
     // The last line of a block emptied (a backspace, or a keyboard taking
     // a word out to put it back changed) keeps its block through a
     // holder; a holder left beside words comes out. The keyboard is not

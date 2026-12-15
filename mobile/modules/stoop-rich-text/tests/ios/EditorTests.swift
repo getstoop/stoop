@@ -8,6 +8,7 @@ import XCTest
 
 private let ada = EditorMention(kind: "person", id: "u1", handle: "ada")
 private let garden = EditorMention(kind: "channel", id: "c1", handle: "garden")
+private let party = EditorMention(kind: "emoji", id: "e1", handle: "party_time")
 
 private func text(_ lines: [EditorLine]) -> NSMutableAttributedString { Document.attributed(lines) }
 private func paragraph(_ runs: EditorRun...) -> EditorLine { EditorLine(runs: runs) }
@@ -174,6 +175,50 @@ final class MentionsTests: XCTestCase {
     let words = text([paragraph(EditorRun(text: "@ada", href: "https://x.org"))])
     Mentions.make(words, in: range(0, 4), ada)
     XCTAssertEqual(Document.lines(words), [paragraph(EditorRun(mention: ada))])
+  }
+}
+
+final class EmojiPillTests: XCTestCase {
+  // "a :party_time: b" with the emoji bold in its second half.
+  func built() -> NSMutableAttributedString {
+    let built = text([paragraph(EditorRun(text: "a "), EditorRun(mention: party), EditorRun(text: " "), EditorRun(mention: ada))])
+    Marks.set(built, in: range(9, 5)) { $0.union(.bold) }
+    return built
+  }
+
+  func testOneUnitAsAPillIs() {
+    let built = built()
+    XCTAssertEqual(Mentions.whole(built, range(5, 1)), range(2, 12), "a deletion inside takes it whole")
+    XCTAssertEqual(Mentions.edge(built, at: 8, was: 2), 14)
+    XCTAssertEqual(Document.textBefore(built, at: 15), "a " + String(repeating: "\u{FFFC}", count: 12) + " ")
+  }
+
+  func testFoundWholeOnceEach() {
+    let built = built()
+    let found = Mentions.emoji(built, meeting: range(0, built.length))
+    XCTAssertEqual(found.map(\.range), [range(2, 12)], "one emoji, whatever its marks, and no person")
+    XCTAssertEqual(found.first?.box.mention, party)
+  }
+
+  func testRemovedOnesBecomeTheirWords() {
+    let built = built()
+    XCTAssertFalse(Mentions.dropRemovedEmoji(built, known: ["e1"]))
+    XCTAssertTrue(Mentions.dropRemovedEmoji(built, known: ["e2"]))
+    XCTAssertEqual(Document.lines(built), [paragraph(
+      EditorRun(text: "a :party_"), EditorRun(text: "time:", marks: ["bold"]), EditorRun(text: " "), EditorRun(mention: ada),
+    )])
+  }
+
+  func testWordsInCodeAndInALinksWords() {
+    let code = text([EditorLine(block: "code", runs: [EditorRun(mention: party)])])
+    XCTAssertEqual(Document.lines(code), [EditorLine(block: "code", runs: [EditorRun(text: ":party_time:")])])
+    let linked = text([paragraph(EditorRun(text: "go "), EditorRun(mention: party))])
+    _ = Links.set(linked, in: range(0, linked.length), words: "go :party_time:", href: "https://x.org")
+    XCTAssertEqual(Document.lines(linked), [paragraph(EditorRun(text: "go :party_time:", href: "https://x.org"))])
+  }
+
+  func testCopiedAsItself() {
+    XCTAssertEqual(Clipboard.copy(built(), range(2, 12)), [paragraph(EditorRun(mention: party))])
   }
 }
 

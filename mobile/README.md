@@ -775,11 +775,27 @@ import a screen; the screens themselves live in `src/screens`, so
   to a screen reader, and the held clip reads "Camera clip, 0:18"
   (`pendingName`). The simulator's camera takes nothing, so this is
   checked on a phone.
+- A colon and two letters or more after a space or at a line's start
+  list the emoji they may name over the card, as the mention list is
+  (`useEmojiQuery`, `EmojiList.tsx`): web's order (`core/customEmoji`
+  `emojiSuggestions`: the name typed in full first, then the server's
+  own, then standard ones, which keep a few places), each row the emoji
+  (a custom one's still image) and its `:name:`, touch only, no row
+  chosen ahead. It stays shut while a @handle or #name is typed, in code
+  and in a link's words, and for a time like 10:30. A pick puts a custom
+  emoji in as a pill the field draws as its image, the size a message
+  draws it, or a standard one as itself, then a space. A `:name:` typed
+  in full goes as its emoji on send and save, a custom one's as its
+  token and a standard one's as the emoji (`core/shortcodes`
+  `replaceShortcodes`, as web's composer and editor; a name's `__`
+  included), and so does one pasted. Copy gives a pill's `:name:`. An
+  emoji the server no longer has is its `:name:` words in the field, as
+  on web; a draft keeps the rest.
 - A draft of `/` and letters lists the commands offered over the card,
   as the mention list is (`useCommandQuery`, `CommandList.tsx`;
   [messaging.md](../docs/architecture/messaging.md#slash-commands)):
-  touch only, no row chosen ahead, and shut while a @handle or #name is
-  typed. A tap on `/poll`, `/when`, `/event` (in a space's text channel
+  touch only, no row chosen ahead, and shut while a @handle, #name or
+  :name is typed. A tap on `/poll`, `/when`, `/event` (in a space's text channel
   only) or `/remind`, or Send on one and its words, sends nothing: the
   card goes down at once and, once the keyboard has gone
   (`afterKeyboard.ts`), its form opens as from Poll, Find a time, Event
@@ -1348,9 +1364,10 @@ cases are web's alone.
   until the first load answers, so nothing is judged removed before
   then) and `failed` (the list never loaded and the latest try failed).
   `CustomEmojiImage.tsx` draws one with the session's bearer token. In a
-  message's words the native view draws it instead, from images
-  `src/api/emojiImages.ts` loads for the whole app
-  (`docs/architecture/messaging.md` → The phone's rows).
+  message's words, and in the composer's field, the native views draw it
+  instead, from images `src/api/emojiImages.ts` loads for the whole app
+  (`customEmoji/useEmojiImages.ts`; `docs/architecture/messaging.md` →
+  The phone's rows, The phone's field).
 - What a blocked person wrote is hidden by the app, from that list
   (`docs/architecture/permissions.md` → Blocks; the rule is
   `core/blocks.ts`, shared with web): nothing the server is asked or

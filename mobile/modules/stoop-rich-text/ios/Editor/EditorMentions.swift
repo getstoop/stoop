@@ -4,7 +4,10 @@ import Foundation
 // words it shows as (.editorMention), the same box on all of them. A pill
 // is one unit: the caret never rests inside it, a change that would cut
 // into it takes it whole, and words no longer the handle are no longer a
-// pill.
+// pill. A custom emoji is a pill too, its words its :name:, which the
+// field draws as the emoji's image in their place (EditorStyler,
+// EditorDecorations), so it is one unit as any pill is, and words again
+// wherever a pill becomes its words.
 final class MentionBox: NSObject {
   let mention: EditorMention
 
@@ -21,6 +24,8 @@ final class MentionBox: NSObject {
     default: return "@" + mention.handle
     }
   }
+
+  var isEmoji: Bool { mention.kind == "emoji" }
 
   // Equal only to itself: two pills of the same person side by side stay
   // two runs, not one the storage joined.
@@ -136,9 +141,32 @@ enum Mentions {
     return out
   }
 
+  // Each custom emoji meeting a range, whole, with its box.
+  static func emoji(_ text: NSAttributedString, meeting range: NSRange) -> [(range: NSRange, box: MentionBox)] {
+    var found: [(range: NSRange, box: MentionBox)] = []
+    text.enumerateAttribute(.editorMention, in: range) { value, part, _ in
+      guard let box = value as? MentionBox, box.isEmoji, found.last?.box !== box,
+        let whole = self.range(text, ofPillAt: part.location)
+      else { return }
+      found.append((whole, box))
+    }
+    return found
+  }
+
+  // Custom emoji the server no longer has become their :name: words, as
+  // on web. `known` holds the IDs it has. Whether any did.
+  @discardableResult
+  static func dropRemovedEmoji(_ text: NSMutableAttributedString, known: Set<String>) -> Bool {
+    let removed = emoji(text, meeting: NSRange(location: 0, length: text.length)).filter { !known.contains($0.box.mention.id) }
+    for pill in removed { text.removeAttribute(.editorMention, range: pill.range) }
+    return !removed.isEmpty
+  }
+
   // MARK: Look
 
-  static func look(into look: inout CharLook) {
+  // A custom emoji takes no pill's look: its image is drawn instead.
+  static func look(_ box: MentionBox, into look: inout CharLook) {
+    guard !box.isEmoji else { return }
     look.semibold = true
     look.color = .accent
     look.fill = .mention

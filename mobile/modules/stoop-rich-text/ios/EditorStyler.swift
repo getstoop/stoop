@@ -21,6 +21,28 @@ struct EditorStyleRecord: Record {
   @Field var prePadX: Double = 12
   @Field var radius: Double = 4
   @Field var fillPad: Double = 2
+  // A custom emoji's square, as a multiple of the font's size (web's
+  // --md-emoji-scale), as a message draws it.
+  @Field var emojiScale: Double = 1.4
+}
+
+extension NSAttributedString.Key {
+  // On every character of a custom emoji's words: the field draws its
+  // image in their place (EditorLayoutManager).
+  static let stoopEmoji = NSAttributedString.Key("StoopEditorEmoji")
+}
+
+// A custom emoji as the field draws it: a square of `side`, its image the
+// one kept under `key` (EmojiImages), or empty while there is none. One
+// object per emoji, so two side by side stay two.
+final class EmojiMark: NSObject {
+  let side: CGFloat
+  let key: String?
+
+  init(side: CGFloat, key: String?) {
+    self.side = side
+    self.key = key
+  }
 }
 
 // Draws the look each feature describes (CharLook, Blocks.indent) onto
@@ -30,9 +52,15 @@ struct EditorStyleRecord: Record {
 // changed.
 final class EditorStyler {
   var style = EditorStyleRecord()
+  // The server's custom emoji, by ID: the key of each one's image, or ""
+  // when its image would not load (it is then drawn as its words). Nil
+  // until the list has loaded, while each is held as an empty square.
+  var emoji: [String: String]?
   private var hatchCache: (UIColor, UIColor, UIColor)?
 
   var bodyFont: UIFont { UIFont.systemFont(ofSize: CGFloat(style.fontSize)) }
+
+  private var emojiSide: CGFloat { CGFloat(style.fontSize * style.emojiScale) }
 
   var metrics: Blocks.Metrics {
     Blocks.Metrics(quoteBarWidth: style.quoteBarWidth, quotePadX: style.quotePadX, listIndent: style.listIndent, prePadX: style.prePadX)
@@ -70,7 +98,7 @@ final class EditorStyler {
       guard line.length > 0 else { return }
       let block = Blocks.at(text, line: line)
       text.addAttributes([.paragraphStyle: paragraphStyle(block), .baselineOffset: baselineOffset], range: line)
-      for key in [NSAttributedString.Key.underlineStyle, .strikethroughStyle, .stoopFill, .stoopSpoiler] {
+      for key in [NSAttributedString.Key.underlineStyle, .strikethroughStyle, .stoopFill, .stoopSpoiler, .stoopEmoji] {
         text.removeAttribute(key, range: line)
       }
       text.enumerateAttributes(in: line) { attrs, part, _ in
@@ -80,9 +108,14 @@ final class EditorStyler {
         if block.block != .code {
           Marks(rawValue: (attrs[.editorMarks] as? Int) ?? 0).look(into: &look)
           if attrs[.editorHref] != nil { Links.look(into: &look) }
-          if mention != nil { Mentions.look(into: &look) }
+          if let mention = mention { Mentions.look(mention, into: &look) }
         }
         text.addAttributes(attributes(for: look, mentionId: mention.map { ObjectIdentifier($0).hashValue }), range: part)
+      }
+      for emoji in Mentions.emoji(text, meeting: content) {
+        let key = self.emoji.map { $0[emoji.box.mention.id] ?? "" }
+        if key == "" { continue }
+        text.addAttribute(.stoopEmoji, value: EmojiMark(side: emojiSide, key: key), range: emoji.range)
       }
       if block.block != .code {
         for address in Links.bareAddresses(text, in: content) {

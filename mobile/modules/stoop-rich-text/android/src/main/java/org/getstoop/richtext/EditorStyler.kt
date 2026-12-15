@@ -33,6 +33,7 @@ internal class EditorLook(record: EditorStyleRecord?, val density: Float) {
   val listIndentPx = (record?.listIndent ?: 24.0).toFloat() * density
   val radiusPx = (record?.radius ?: 4.0).toFloat() * density
   val fillPadPx = (record?.fillPad ?: 2.0).toFloat() * density
+  val emojiSidePx = fontSizePx * (record?.emojiScale ?: 1.4).toFloat()
   val metrics = Blocks.Metrics(
     record?.quoteBarWidth ?: 3.0, record?.quotePadX ?: 12.0, record?.listIndent ?: 24.0, record?.prePadX ?: 12.0,
   )
@@ -66,6 +67,11 @@ private class LookFace(private val bold: Boolean, private val italic: Boolean, p
   override fun updateDrawState(paint: TextPaint) = apply(paint)
 }
 
+// A custom emoji's image in place of its words (EmojiSpan: a square
+// centred on the line of the font beside it, empty until the image is
+// kept, or while the list loads and there is no key).
+internal class LookEmoji(side: Float, key: String?) : EmojiSpan(side, key), Look
+
 private class LookLineHeight(height: Int, ascent: Float, descent: Float) : Look, UpdateLayout,
   android.text.style.LineHeightSpan by FixedLineHeight(height, ascent, descent)
 
@@ -79,17 +85,20 @@ internal object EditorStyler {
   // The look of a meaning, for text not yet typed, as iOS's typing
   // attributes carry it (the Android view puts spans on after the fact,
   // so only the composition is shared).
-  fun look(block: BlockInfo, marks: Int, href: String?, mention: Boolean): CharLook {
+  fun look(block: BlockInfo, marks: Int, href: String?, mention: MentionSpan?): CharLook {
     var look = Blocks.look(block, CharLook())
     if (block.block == Block.CODE) return look
     look = Marks.look(marks, look)
     if (href != null) look = Links.look(look)
-    if (mention) look = Mentions.look(look)
+    if (mention != null) look = Mentions.look(mention, look)
     return look
   }
 
-  // Each line meeting [from, to) styled whole.
-  fun restyle(text: Editable, from: Int, to: Int, look: EditorLook, paint: TextPaint) {
+  // Each line meeting [from, to) styled whole. `emoji` is the server's
+  // custom emoji, by ID: the key of each one's image, or "" when its
+  // image would not load (it is then drawn as its words); null until the
+  // list has loaded, while each is held as an empty square.
+  fun restyle(text: Editable, from: Int, to: Int, look: EditorLook, paint: TextPaint, emoji: Map<String, String>?) {
     if (text.isEmpty()) return
     var first = Document.lineStart(text, from)
     var last = Document.lineEnd(text, to.coerceIn(0, text.length))
@@ -117,8 +126,13 @@ internal object EditorStyler {
         if (pieceStart >= pieceEnd) continue
         val marks = Marks.at(text, pieceStart, pieceEnd)
         val href = Links.at(text, pieceStart, pieceEnd)
-        val mention = Mentions.at(text, pieceStart, pieceEnd) != null
+        val mention = Mentions.at(text, pieceStart, pieceEnd)
         styleRun(text, pieceStart, pieceEnd, look(info, marks, href, mention), look)
+      }
+      for ((range, span) in Mentions.emoji(text, start, end)) {
+        val key = if (emoji == null) null else emoji[span.mention.id] ?: ""
+        if (key == "") continue
+        text.setSpan(LookEmoji(look.emojiSidePx, key), range.first, range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       }
       if (info.block != Block.CODE) {
         for (address in Links.bareAddresses(text, start, end)) {

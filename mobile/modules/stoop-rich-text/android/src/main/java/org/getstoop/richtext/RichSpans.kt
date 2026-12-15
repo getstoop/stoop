@@ -112,7 +112,7 @@ internal class GlyphSpan(
 // A custom emoji among words: its square, centred on the line of the font
 // beside it, and its image once it is kept (EmojiImages), so a line laid
 // out before the image came needs only drawing again.
-internal class EmojiSpan(private val side: Float, private val key: String?) : ReplacementSpan() {
+internal open class EmojiSpan(private val side: Float, val key: String?) : ReplacementSpan() {
   override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int =
     side.roundToInt()
 
