@@ -324,13 +324,17 @@ of modules and neither imports the other.
   padded against clock skew, and the repeat is what actually ends the
   right to be there — the immediate call just makes it quick.
   `Service.Close` abandons repeats still waiting, so a shutdown doesn't
-  block on one; the cost is at most one stale participant, whom the
-  voice check removes ([Presence in a voice
-  channel](#presence-in-a-voice-channel)).
-- **The voice check catches whatever these miss.** A removal that failed
+  block on one; a stale participant that leaves is removed by the
+  voice check ([Presence in a voice
+  channel](#presence-in-a-voice-channel)), unless the channel is gone.
+- **The voice check catches what these miss in a channel that still
+  exists.** A removal that failed
   while the sidecar was down, a repeat a restart lost, someone whose
   client never reported the call: every 15 s the gateway asks LiveKit
-  who is in its rooms and removes whoever may not be there.
+  who is in its rooms and removes whoever may not be there. A deleted
+  channel's room is not covered: with its row gone it looks like someone
+  else's room, which the check leaves alone. If both closes fail, the
+  people in it stay until they hang up.
 
 `internal/voice/rooms.go` and `occupants.go` make those calls directly:
 LiveKit's RoomService is Twirp over HTTP, and four endpoints are not
@@ -1174,7 +1178,8 @@ LiveKit webhooks:
   while LiveKit also has them in another is left as they are, and
   someone unlisted in two is added to one, the same one every pass.
 - **A room whose name is not one of this server's channels is left
-  alone**: the LiveKit may be shared. A channel that is not voice, or
+  alone**: the LiveKit may be shared. That includes a deleted channel's
+  room. A channel that is not voice, or
   whose space has voice off, is one of ours, and nobody may be in it.
 - **Nothing is changed for what could not be answered.** LiveKit or the
   database failing for one room leaves that room's people where they

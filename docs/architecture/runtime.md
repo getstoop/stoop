@@ -40,8 +40,8 @@ to start.
 wait group ten seconds together: the server drains, and the dispatcher
 (which stops leasing, gives in-flight jobs five seconds and clears the
 lease on any still running, so they are retried on the next start), the
-webhook subscriber, the push listener, the sampler, cloudflared and the Tailscale node
-return. What
+webhook subscriber, the push listener, the sampler, the voice check,
+cloudflared and the Tailscale node return. What
 is still running when the ten seconds end is logged, and the pool closes
 either way. A listener that fails to start takes the same path and
 returns its error. `deploy/docker-compose.yml` sets
@@ -460,8 +460,11 @@ One more goroutine runs for outgoing webhooks
 bus events into `fan_out_webhook_event` jobs. It stops with the process; the
 jobs are in Postgres, so nothing in flight is lost across a restart.
 
+With voice configured, another compares the voice roster with LiveKit
+every 15 s ([voice.md](voice.md#presence-in-a-voice-channel)).
+
 Only the dispatcher moves out under `STOOP_JOBS`. The subscriber, the
-sampler and the front-door managers stay in the server in every mode;
+sampler, the voice check and the front-door managers stay in the server in every mode;
 `stoop jobs` builds the modules and runs the dispatcher and nothing else.
 It builds no voice module, so it is told whether voice is configured
 from the same settings the server reads (`voiceConfigured`): reminder
