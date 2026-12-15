@@ -1179,7 +1179,13 @@ LiveKit webhooks:
   deafened can't be known and stays off.
 - **An account has one room.** Someone LiveKit has in a room they may
   be in, but who is listed in another, is removed from it once they have
-  been so for the same 30 s, and their listing is left alone. A listing
+  been so for 60 s, and their listing is left alone. The wait is longer
+  than the one for adding because it must outlast the gateway noticing
+  a dead socket (its 30 s ping and 10 s timeout): a switch of rooms
+  reported into a socket that died leaves the old room listed until
+  then, and the new room is then added rather than removed from. So
+  someone unlisted in two rooms is added to one at 30 s and removed from
+  the other at 60 s. A listing
   from a report counts wherever LiveKit has them, since a modified
   client could report a room it is not in. One the check added counts
   only while LiveKit still has them in that room: someone who moved
@@ -1190,7 +1196,7 @@ LiveKit webhooks:
   whose report lands meanwhile is not cut off, and the wait starts over
   if they become listed in that room or leave it.
 - **Two devices in two rooms**: the newest report is the listing, so the
-  other device is dropped from its room after the wait. Its client then
+  other device is dropped from its room after 60 s. Its client then
   reports leaving, which clears only an entry that connection owns; the
   web app does not rejoin a call it was dropped from, and the mobile app
   ends its call as soon as the server says its account left that room.

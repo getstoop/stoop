@@ -8,9 +8,10 @@ import (
 )
 
 // The voice check holds the voice roster to who LiveKit has in its rooms:
-// whoever may not be in a room is removed from it, and whoever may but
-// has not said so is listed. See docs/architecture/realtime.md → Voice
-// state.
+// whoever may not be in a room is removed from it, whoever may but has
+// not said so is listed, and whoever is in a room other than the one they
+// are listed in is removed from it. See docs/architecture/realtime.md →
+// Voice state.
 
 const (
 	voiceCheckInterval = 15 * time.Second
@@ -20,6 +21,12 @@ const (
 	// before the check adds one: time for a join's report to land, or for
 	// a leave the client reported to reach LiveKit.
 	unlistedWait = 30 * time.Second
+	// strayWait is how long someone may be in a room other than the one
+	// they are listed in before the check removes them. It must outlast
+	// the gateway noticing a dead socket (pingInterval + pingTimeout): a
+	// switch reported into one leaves the old room listed until then, and
+	// the new room is then added, not removed from.
+	strayWait = 60 * time.Second
 	// passJitter allows for passes landing not quite an interval apart,
 	// so a wait of two intervals is not taken for less and run to three.
 	passJitter = time.Second
@@ -164,7 +171,7 @@ func (c *VoiceCheck) dropGone(unanswered, stuck map[string]bool, present map[str
 // settlePerson holds someone LiveKit has in rooms they may be in to one
 // room: the one they are listed in, or, once they have been unlisted in
 // a room for unlistedWait, that room, added for them. Every other room
-// they have been in that long removes them.
+// they have been in for strayWait removes them.
 func (c *VoiceCheck) settlePerson(ctx context.Context, now time.Time, userID string, rooms []found, unanswered map[string]bool) {
 	listed, known := c.listedRoom(userID, rooms, unanswered)
 	if !known {
@@ -179,7 +186,7 @@ func (c *VoiceCheck) settlePerson(ctx context.Context, now time.Time, userID str
 	}
 	for room, since := range waits {
 		// Only a room that answered this pass with them in it.
-		if room == listed || inRoom(rooms, room) == nil || now.Sub(since) < unlistedWait-passJitter {
+		if room == listed || inRoom(rooms, room) == nil || now.Sub(since) < strayWait-passJitter {
 			continue
 		}
 		// A report that landed meanwhile, of a move or a leave, wins.
@@ -217,7 +224,9 @@ func (c *VoiceCheck) listedRoom(userID string, rooms []found, unanswered map[str
 	}
 	at := inRoom(rooms, entry.channel)
 	if at == nil {
-		// Its room could not be answered (dropGone took it if it was).
+		// Not seen there this pass: the room could not be answered, or they
+		// may not be in it and their removal failed. Otherwise dropGone
+		// would have taken the entry.
 		return "", false
 	}
 	if fresh := c.gateway.voice.refreshUnowned(userID, at.entry()); fresh != nil {

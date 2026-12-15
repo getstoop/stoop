@@ -414,13 +414,16 @@ LiveKit is the actual source of truth for media, and the voice check
 room whoever may not be there, and adds an entry, owned by no
 connection, for whoever may be but has been unlisted for 30 s. An added
 entry gives way to the person's own report and goes when LiveKit no
-longer has them in that room. An account has one room: after the same
-wait, the check removes someone from any room they are in other than
-the one they are listed in, reading the entry again just before. The LiveKit answer is older than the
-roster the pass acts on, so the pass only ever adds for someone with no
-entry, and only ever drops or refreshes an entry no connection owns in
-that channel, each under the state's lock: a report that lands
-meanwhile wins.
+longer has them in that room. An account has one room: after 60 s,
+longer than the gateway takes to notice a dead socket, the check
+removes someone from any room they are in other than the one they are
+listed in, reading the entry again just before. The LiveKit answer is
+older than the roster the pass acts on, so the pass only ever adds for
+someone with no entry, and only ever refreshes or drops an entry no
+connection owns in that channel, each under the state's lock, so a
+report that lands meanwhile wins. The one exception is someone who may
+not be in the room: once LiveKit has removed them, their entry in that
+channel goes whoever owns it.
 
 ## The client side
 

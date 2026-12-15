@@ -504,7 +504,9 @@ func TestVoiceCheckRemovesFromARoomNotListedIn(t *testing.T) {
 		}
 		rig.rooms.put("den", RoomParticipant{UserID: "ada"})
 		rig.pass(0)
-		rig.pass(15 * time.Second)
+		for range 3 {
+			rig.pass(15 * time.Second)
+		}
 		rig.pass(13 * time.Second)
 		if got := rig.rooms.removals(); len(got) != 0 {
 			t.Errorf("also in porch %v: removed %v before the wait", alsoInPorch, got)
@@ -537,8 +539,9 @@ func TestVoiceCheckAddedEntryInTwoRooms(t *testing.T) {
 
 	// Into the den as well: out of it after the wait.
 	rig.rooms.put("den", RoomParticipant{UserID: "ada"})
-	rig.pass(15 * time.Second)
-	rig.pass(15 * time.Second)
+	for range 4 {
+		rig.pass(15 * time.Second)
+	}
 	if got := rig.rooms.removals(); len(got) != 0 {
 		t.Errorf("removed %v before the wait", got)
 	}
@@ -651,7 +654,7 @@ func TestVoiceCheckRereadsBeforeRemoving(t *testing.T) {
 		other := map[string]string{"den": "hall", "hall": "den"}[room]
 		rig.report("ada", 1, other)
 	}
-	rig.pass(30 * time.Second)
+	rig.pass(strayWait)
 	if got := rig.rooms.removals(); len(got) != 1 {
 		t.Errorf("removed %v, want only the first", got)
 	}
@@ -669,8 +672,12 @@ func TestVoiceCheckTwoDevices(t *testing.T) {
 	rig.pass(0)
 	rig.report("ada", 2, "den")
 	rig.rooms.put("den", RoomParticipant{UserID: "ada"})
-	rig.pass(15 * time.Second)
-	rig.pass(15 * time.Second)
+	for range 4 {
+		rig.pass(15 * time.Second)
+	}
+	if got := rig.rooms.removals(); len(got) != 0 {
+		t.Errorf("removed %v before the wait", got)
+	}
 	rig.pass(15 * time.Second)
 	if got, want := rig.rooms.removals(), []string{"porch/ada"}; !slices.Equal(got, want) {
 		t.Errorf("removed %v, want %v", got, want)
@@ -823,6 +830,10 @@ func TestVoiceCheckWaitSurvivesAFailingRoom(t *testing.T) {
 	delete(rig.rooms.roomErr, "den")
 	rig.pass(15 * time.Second)
 	rig.wantEntry("bob", "den", noConnection)
+	if got := rig.rooms.removals(); len(got) != 0 {
+		t.Errorf("removed %v at the add, want the removal at %v", got, strayWait)
+	}
+	rig.pass(15 * time.Second)
 	if got, want := rig.rooms.removals(), []string{"porch/bob"}; !slices.Equal(got, want) {
 		t.Errorf("removed %v, want %v", got, want)
 	}
@@ -869,4 +880,70 @@ func TestVoiceCheckUnlistsOnlyOnceRemoved(t *testing.T) {
 	}
 	rig.pass(15 * time.Second)
 	rig.wantHeard(rig.space, "after")
+}
+
+// Removing someone from a room they are not listed in waits out the
+// gateway noticing a dead socket, or an honest switch reported into one
+// would be kicked before the old room's entry goes.
+func TestStrayWaitOutlastsADeadSocket(t *testing.T) {
+	if strayWait-passJitter <= pingInterval+pingTimeout {
+		t.Errorf("strayWait %v is not past a dead socket's %v", strayWait, pingInterval+pingTimeout)
+	}
+}
+
+// A switch from porch to the hall over a socket that died at 0: the
+// reports go nowhere, porch's entry lasts until the gateway notices at
+// 40 s, and the hall is then added, never removed from, whichever
+// moment the passes land at.
+func TestVoiceCheckSwitchOverADeadSocket(t *testing.T) {
+	for _, offset := range []time.Duration{100 * time.Millisecond, 5 * time.Second, 10 * time.Second, 14900 * time.Millisecond} {
+		rig := newCheckRig(t)
+		rig.access.allow("porch", "ada")
+		rig.access.allow("hall", "ada")
+		rig.report("ada", 1, "porch")
+		rig.rooms.put("hall", RoomParticipant{UserID: "ada"}) // switched at 3 s
+		at := 3*time.Second + offset
+		rig.pass(at)
+		cleared := false
+		for at < 100*time.Second {
+			at += 15 * time.Second
+			if !cleared && at >= pingInterval+pingTimeout {
+				cleared = true
+				rig.voice.clearOwnedBy("ada", 1)
+				heard(rig.space)
+			}
+			rig.pass(15 * time.Second)
+		}
+		if got := rig.rooms.removals(); len(got) != 0 {
+			t.Errorf("first pass at %v: removed %v, want nobody", 3*time.Second+offset, got)
+		}
+		rig.wantEntry("ada", "hall", noConnection)
+		rig.wantHeard(rig.space, "the space", "ada in hall")
+	}
+}
+
+// After an unreported move, LiveKit can keep the old room's ghost a while.
+// Gone within strayWait, it leaves them listed in the new room, never
+// removed from it.
+func TestVoiceCheckGhostAfterAMove(t *testing.T) {
+	for _, ghost := range []time.Duration{30 * time.Second, 45 * time.Second} {
+		rig := newCheckRig(t)
+		rig.access.allow("porch", "ada")
+		rig.access.allow("hall", "ada")
+		rig.rooms.put("porch", RoomParticipant{UserID: "ada"})
+		rig.pass(0)
+		rig.pass(30 * time.Second)
+		rig.wantEntry("ada", "porch", noConnection)
+		rig.rooms.put("hall", RoomParticipant{UserID: "ada"}) // moved; porch lingers
+		for gone := time.Duration(0); gone <= 75*time.Second; gone += 15 * time.Second {
+			if gone >= ghost {
+				rig.rooms.put("porch")
+			}
+			rig.pass(15 * time.Second)
+		}
+		if got := rig.rooms.removals(); len(got) != 0 {
+			t.Errorf("ghost of %v: removed %v, want nobody", ghost, got)
+		}
+		rig.wantEntry("ada", "hall", noConnection)
+	}
 }

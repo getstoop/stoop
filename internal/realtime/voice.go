@@ -92,7 +92,7 @@ func (v *voiceState) clearInChannel(userID, channelID string) *voiceEntry {
 }
 
 // entryOf is userID's entry, nil if none. Entries are replaced, never
-// changed, so it can be read without the lock.
+// changed, so the entry returned can be read without the lock.
 func (v *voiceState) entryOf(userID string) *voiceEntry {
 	v.mu.Lock()
 	defer v.mu.Unlock()
