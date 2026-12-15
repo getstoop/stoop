@@ -1,6 +1,7 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import {
   ClientEventSchema,
+  PingSchema,
   PresenceChangedSchema,
   ReadySchema,
   type ServerEvent,
@@ -95,6 +96,7 @@ const { default: RealtimeProvider, useInCallOn, usePresence, useServerEvents, us
   "./RealtimeProvider"
 );
 const { REPORT_EVERY_MS } = await import("./activeReport");
+const { SILENT_FOR_MS } = await import("./socket");
 const { sessionKey } = await import("../servers/sessionKey");
 
 const ignore = () => {};
@@ -348,6 +350,27 @@ describe("RealtimeProvider", () => {
     expect(voices[ALPHA.id]).toBeUndefined();
     expect(dots[BETA.id]).toMatchObject({ online: true });
     expect(voices[BETA.id]).toBeDefined();
+  });
+
+  // As after a drop: the next Ready is what has a call say where it is.
+  it("clears one server's rosters when its socket goes silent, and hears the next socket's Ready", async () => {
+    vi.useFakeTimers();
+    try {
+      await draw(ALPHA, BETA);
+      await speak("one", ready("sam"));
+      await speak("one", create(ServerEventSchema, { payload: { case: "ping", value: create(PingSchema) } }));
+      await speak("two", ready("sam"));
+      heard.length = 0;
+      await act(async () => vi.advanceTimersByTimeAsync(SILENT_FOR_MS));
+      expect(FakeSocket.opened.filter((socket) => socket.bearer === "Bearer one")).toHaveLength(2);
+      expect(dots[ALPHA.id]).toBeUndefined();
+      expect(dots[BETA.id]).toMatchObject({ online: true });
+      await speak("one", ready("sam"));
+      expect(dots[ALPHA.id]).toMatchObject({ online: true });
+      expect(heard).toEqual([`${sessionKey(ALPHA)} ready`]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("answers for the server asked about, and draws only for a change to that answer", async () => {
