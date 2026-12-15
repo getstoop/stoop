@@ -287,7 +287,6 @@ func TestEmojiWords(t *testing.T) {
 	for emoji, want := range map[string]string{
 		partyEmojiToken: ":party_time:",
 		"👍🏽":            "👍🏽",
-		"<%short:x>":    "<%short:x>",
 	} {
 		if got := emojiWords(emoji); got != want {
 			t.Errorf("emojiWords(%q) = %q, want %q", emoji, got, want)

@@ -219,6 +219,8 @@ export const TYPED_HANDLE =
 export const TYPED_CHANNEL =
   /(^|[^a-z0-9_#&/])#([a-z0-9][a-z0-9_-]{0,31})(?=[^a-z0-9_-]|$)/gi;
 export const ADDRESS = /https?:\/\/[^\s<>]+/gi;
+// ":name:", a custom emoji's words, not right after a letter or digit.
+const TYPED_EMOJI = /(^|[^a-z0-9_]):([a-z0-9_]{2,32}):/g;
 
 // Who and what a typed handle may name.
 export interface MentionNames {
@@ -237,19 +239,18 @@ export interface MentionNames {
 // picked are mentions chosen from a picker into a plain field (web's
 // reminder form), oldest first: a handle one of them has is the latest
 // one picked with it, whoever else shares it or whether or not the names
-// have loaded.
+// have loaded. A custom emoji among them goes back to its token where
+// its :name: is typed; an emoji never stands for a person or a group.
 export function withTypedMentions(
   text: string,
   { members, groups, channels }: MentionNames,
   picked: readonly MentionRef[] = [],
 ): string {
-  const pick = (handle: string, channel: boolean) => {
+  const pick = (handle: string, kinds: readonly MentionKind[]) => {
     const lower = handle.toLowerCase();
     for (let i = picked.length - 1; i >= 0; i--) {
       const ref = picked[i];
-      if (ref.handle === lower && (ref.kind === "channel") === channel) {
-        return ref;
-      }
+      if (ref.handle === lower && kinds.includes(ref.kind)) return ref;
     }
     return undefined;
   };
@@ -260,11 +261,17 @@ export function withTypedMentions(
   const typed = [
     ...[...text.matchAll(TYPED_HANDLE)].map((match) => ({
       match,
-      ref: pick(match[2], false) ?? soleMention(match[2], members, groups),
+      ref:
+        pick(match[2], ["person", "group"]) ??
+        soleMention(match[2], members, groups),
     })),
     ...[...text.matchAll(TYPED_CHANNEL)].map((match) => ({
       match,
-      ref: pick(match[2], true) ?? soleChannel(match[2], channels),
+      ref: pick(match[2], ["channel"]) ?? soleChannel(match[2], channels),
+    })),
+    ...[...text.matchAll(TYPED_EMOJI)].map((match) => ({
+      match,
+      ref: pick(match[2], ["emoji"]) ?? null,
     })),
   ];
   const replacements: { start: number; end: number; ref: MentionRef }[] = [];
@@ -272,7 +279,8 @@ export function withTypedMentions(
     if (!ref) continue;
     const start = match.index + match[1].length;
     if (addresses.some(([from, to]) => start >= from && start < to)) continue;
-    replacements.push({ start, end: start + match[2].length + 1, ref });
+    const end = start + match[0].length - match[1].length;
+    replacements.push({ start, end, ref });
   }
   replacements.sort((a, b) => a.start - b.start);
   let out = "";

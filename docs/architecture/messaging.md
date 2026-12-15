@@ -754,6 +754,13 @@ emoji's name. With `<%` the name is indexed as words (`party_time` as
 - **A removed emoji** leaves its tokens in messages; the apps show
   `:name:` for a token whose ID is not in the list they hold, so no
   message is rewritten.
+- **`/remind`** opens its form with an emoji as its `:name:` words and
+  keeps it as picked; Set writes those words back as the token
+  (`withTypedMentions`). A picked emoji only ever stands for `:name:`,
+  never for a person's or group's `@handle`.
+- **The phone's editor** holds an emoji as a pill reading `:name:` and
+  writes its token back. In a link's words, where the editor has no
+  pill, it becomes its `:name:` words, so an edit keeps the link.
 - **Drawn large.** `emojiOnly` (`core/emojiText.ts`) counts a token as
   one emoji, so a message of only standard and custom emoji, up to 23,
   is drawn large. Mobile shows a custom emoji as its `:name:` words
@@ -783,9 +790,9 @@ still allows one of each emoji per person, and chips still sort by
   client wrong for good: an ID is never reused, so a hidden reaction never
   comes back, and the next stamp of the message carries its reactions
   from the database, without it.
-- **Mobile** leaves a custom emoji's reaction out of its chips until
-  STOOPMOBIL-139, so no chip is a raw token or toggles something the
-  server refuses.
+- **Both apps** leave a custom emoji's reaction out of their chips until
+  they draw custom emoji (STOOP-700, STOOPMOBIL-139), so no chip is a raw
+  token or toggles something the server refuses.
 
 ### Slash commands
 

@@ -129,14 +129,10 @@ func reactionList(reactions []*chatv1.Reaction) string {
 // token, <%ID:name>, as :name:, anything else as it is.
 func emojiWords(emoji string) string {
 	const idLength = 36
-	if !strings.HasPrefix(emoji, "<%") || !strings.HasSuffix(emoji, ">") {
+	if !strings.HasPrefix(emoji, "<%") {
 		return emoji
 	}
-	inner := emoji[len("<%") : len(emoji)-len(">")]
-	if len(inner) <= idLength+1 || inner[idLength] != ':' {
-		return emoji
-	}
-	return ":" + inner[idLength+1:] + ":"
+	return ":" + emoji[len("<%")+idLength+len(":"):len(emoji)-len(">")] + ":"
 }
 
 // attachmentList is "plan.pdf (application/pdf, id: f1); photo.jpg

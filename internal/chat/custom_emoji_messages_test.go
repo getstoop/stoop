@@ -3,6 +3,7 @@ package chat_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -162,5 +163,73 @@ func TestCustomEmojiReactions(t *testing.T) {
 	}
 	if _, err := fixture.toggle(fixture.admin, message.Id, kept); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("reacting with a removed emoji: %v, want NotFound", err)
+	}
+}
+
+// A toggle that meets the emoji's removal mid-way waits for it and then
+// finds the emoji gone, whether the reaction was there or not, and leaves
+// no reaction with it.
+func TestCustomEmojiToggleRacingRemoval(t *testing.T) {
+	for _, present := range []bool{false, true} {
+		fixture := newEmojiFixture(t)
+		party, err := fixture.add(fixture.admin, "party_time", "png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		message := fixture.send(t, fixture.emojiChannel(t), "hello")
+		kept := emojiToken(party.Id, "party_time")
+		if present {
+			if _, err := fixture.toggle(fixture.admin, message.Id, kept); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ctx := context.Background()
+		removal, err := fixture.pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := removal.Exec(ctx, "DELETE FROM custom_emoji WHERE id = $1", party.Id); err != nil {
+			t.Fatal(err)
+		}
+		toggled := make(chan error, 1)
+		go func() {
+			_, err := fixture.toggle(fixture.admin, message.Id, kept)
+			toggled <- err
+		}()
+		fixture.waitForLockWaiter(t)
+		if err := removal.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-toggled; connect.CodeOf(err) != connect.CodeNotFound {
+			t.Errorf("present %v: the toggle answered %v, want NotFound", present, err)
+		}
+		var left int
+		if err := fixture.pool.QueryRow(ctx, "SELECT count(*) FROM message_reactions WHERE message_id = $1", message.Id).Scan(&left); err != nil {
+			t.Fatal(err)
+		}
+		if left != 0 {
+			t.Errorf("present %v: %d reactions are left", present, left)
+		}
+	}
+}
+
+// waitForLockWaiter waits until a backend of the test's database waits
+// on a lock: the toggle has reached the row the removal holds.
+func (fixture emojiFixture) waitForLockWaiter(t *testing.T) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var waiting int
+		if err := fixture.pool.QueryRow(context.Background(),
+			`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting > 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the toggle never waited on the removal")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
