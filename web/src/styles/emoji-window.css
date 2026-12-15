@@ -41,6 +41,11 @@
   border-color: var(--accent);
 }
 
+.emoji-add-image[aria-disabled="true"] {
+  opacity: var(--disabled);
+  cursor: default;
+}
+
 .emoji-add-image:has(img) {
   border-style: solid;
 }
@@ -103,4 +108,12 @@
 
 .emoji-empty p {
   margin: 0;
+}
+
+.emoji-failed {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }

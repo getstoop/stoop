@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   type ChangeEvent,
   type FormEvent,
+  type RefObject,
   useEffect,
   useId,
   useRef,
@@ -25,8 +26,13 @@ const HINT = "PNG, JPEG, WebP or GIF, up to 1 MB. A GIF keeps moving.";
 
 // The row that adds an emoji: the image, its name, and Add. One line
 // under it says what an image may be, or why the server refused one.
-// After an add it empties and is ready for the next.
-export function AddEmojiForm() {
+// After an add it empties and is ready for the next. imageButton is
+// the image picker, for the window to put the focus on.
+export function AddEmojiForm({
+  imageButton,
+}: {
+  imageButton: RefObject<HTMLButtonElement | null>;
+}) {
   const queryClient = useQueryClient();
   const [image, setImage] = useState<Uint8Array | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -34,7 +40,6 @@ export function AddEmojiForm() {
   const [busy, setBusy] = useState(false);
   const form = useFieldErrors(["name", "image"]);
   const fileInput = useRef<HTMLInputElement>(null);
-  const imageButton = useRef<HTMLButtonElement>(null);
   const lineId = useId();
 
   useEffect(() => {
@@ -43,6 +48,28 @@ export function AddEmojiForm() {
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [image]);
+
+  // A list that answers after the window opened left the focus on the
+  // window itself; the first step is here.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active === document.body || active?.getAttribute("role") === "dialog")
+      imageButton.current?.focus();
+  }, [imageButton]);
+
+  // As typed, a name: the value is written back with the caret where it
+  // was, which every rewrite keeps by changing one character for one. An
+  // input method's composition is left alone until it ends.
+  const type = (input: HTMLInputElement, composing: boolean) => {
+    form.begin();
+    const typed = composing ? input.value : typedEmojiName(input.value);
+    if (typed !== input.value) {
+      const { selectionStart, selectionEnd } = input;
+      input.value = typed;
+      input.setSelectionRange(selectionStart, selectionEnd);
+    }
+    setName(typed);
+  };
 
   const pick = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -100,16 +127,22 @@ export function AddEmojiForm() {
           data-first-focus
           aria-label={image ? "Change image" : "Choose image"}
           aria-describedby={lineId}
-          onClick={() => fileInput.current?.click()}
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (!busy) fileInput.current?.click();
+          }}
         >
           {preview ? <img src={preview} alt="" /> : <PlusIcon />}
         </button>
         <input
           value={name}
-          onChange={(e) => {
-            form.begin();
-            setName(typedEmojiName(e.target.value));
-          }}
+          onChange={(e) =>
+            type(e.target, (e.nativeEvent as InputEvent).isComposing)
+          }
+          onCompositionEnd={(e) => type(e.currentTarget, false)}
+          // Not disabled, which would drop the focus: what an add sends
+          // can't change while it is on its way.
+          readOnly={busy}
           placeholder="Name, like bodega_cat"
           aria-label="Name"
           aria-describedby={lineId}

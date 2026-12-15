@@ -22,6 +22,22 @@ const openPicker = async (page: Page) => {
   await expect(page.locator(".emoji-picker")).toBeVisible();
 };
 
+const LIST = "**/stoop.chat.v1.ChatService/ListCustomEmoji";
+const ADD = "**/stoop.chat.v1.ChatService/AddCustomEmoji";
+
+// Holds the page's calls to a procedure until release() is called.
+const hold = async (page: Page, url: string) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route(url, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return () => release();
+};
+
 const pickImage = (page: Page, file: ReturnType<typeof image>) =>
   page.locator(`${WINDOW} .emoji-add input[type="file"]`).setInputFiles(file);
 
@@ -33,9 +49,14 @@ test("adding and removing custom emoji", async ({ browser }) => {
   await signIn(B, tokens.bea);
   await say(A, "fresh emoji soon");
 
-  // Only someone who may add is offered it in the picker.
+  // Only someone who may add is offered it in the picker, once the list
+  // has said so.
+  const listed = B.waitForResponse((r) => r.url().includes("ListCustomEmoji"));
   await openPicker(B);
-  await expect(B.locator(".emoji-picker .emoji-body")).toBeVisible();
+  expect(
+    (await (await listed).json()).mayAdd,
+    "the server says she may not",
+  ).toBeFalsy();
   await expect(
     B.getByRole("button", { name: "Add emoji" }),
     "a member may not add",
@@ -48,16 +69,47 @@ test("adding and removing custom emoji", async ({ browser }) => {
   await expect(A.locator(".emoji-picker")).toHaveCount(0);
   const win = A.locator(WINDOW);
   await expect(win.getByText("No custom emoji yet.")).toBeVisible();
+  const imageButton = win.getByRole("button", {
+    name: /^(Choose|Change) image$/,
+  });
+  await expect(imageButton, "the first step has the focus").toBeFocused();
 
-  // An empty name is filled from the file's.
+  // An empty name is filled from the file's. While the add is out,
+  // neither the name nor the image can change.
   const name = win.getByLabel("Name");
   await pickImage(A, image("Bodega Cat.png"));
   await expect(name).toHaveValue("bodega_cat");
+  const releaseAdd = await hold(A, ADD);
   await win.getByRole("button", { name: "Add emoji" }).click();
+  await expect(name).toHaveAttribute("readonly", "");
+  await expect(imageButton).toHaveAttribute("aria-disabled", "true");
+  await name.press("x");
+  await expect(name, "typing changes nothing").toHaveValue("bodega_cat");
+  releaseAdd();
   const row = win.locator(".emoji-row", { hasText: ":bodega_cat:" });
   await expect(row).toContainText("Added by you");
   await expect(name, "the form clears for the next").toHaveValue("");
+  await expect(name).not.toHaveAttribute("readonly");
   await expect(win.locator(".emoji-search .muted")).toHaveText("1 of 500");
+  await A.unroute(ADD);
+
+  // Escape empties the search before it closes anything.
+  const search = win.getByLabel("Search emoji");
+  await search.fill("zz");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(win).toBeVisible();
+
+  // A rewrite mid-name keeps the caret where it was.
+  await name.fill("bodegacat");
+  await name.evaluate((input: HTMLInputElement) =>
+    input.setSelectionRange(6, 6),
+  );
+  await name.pressSequentially("-X");
+  await expect(name).toHaveValue("bodega_xcat");
+  expect(
+    await name.evaluate((input: HTMLInputElement) => input.selectionStart),
+  ).toBe(8);
 
   // Typed as a name; a taken one and a standard one are refused alike.
   await pickImage(A, image("x.png"));
@@ -91,6 +143,7 @@ test("adding and removing custom emoji", async ({ browser }) => {
   );
   await acceptDialog(A);
   await expect(win.getByText("No custom emoji yet.")).toBeVisible();
+  await expect(imageButton, "the last one gone, adding is next").toBeFocused();
   await A.keyboard.press("Escape");
   await expect(win).toHaveCount(0);
 });
@@ -110,9 +163,18 @@ test("space admins add emoji when the server lets them", async ({
   await expect(form.locator(".setting-actions .hint")).toHaveText("Saved.");
 
   try {
-    // Ada adds one from settings.
+    // Ada adds one from settings. The list answers after the window
+    // opened, and the focus goes to the image button then.
+    const releaseList = await hold(A, LIST);
     await form.getByRole("button", { name: "Manage emoji" }).click();
     const winA = A.locator(WINDOW);
+    await expect(winA.getByText("Loading…")).toBeVisible();
+    releaseList();
+    await expect(
+      winA.getByRole("button", { name: "Choose image" }),
+      "focus waits for the form",
+    ).toBeFocused();
+    await A.unroute(LIST);
     await pickImage(A, image("lgtm.png"));
     await winA.getByRole("button", { name: "Add emoji" }).click();
     await expect(winA.locator(".emoji-row")).toHaveCount(1);
