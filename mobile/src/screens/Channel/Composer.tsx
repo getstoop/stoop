@@ -998,7 +998,7 @@ export default forwardRef<
           onBlur={() => {
             if (!linking.current) setWriting(false);
           }}
-          preparePaste={written}
+          preparePaste={(text) => withTypedMentions(text, mentionNames)}
           onKey={(key) => {
             if (key === "link") applyFormat("link");
           }}

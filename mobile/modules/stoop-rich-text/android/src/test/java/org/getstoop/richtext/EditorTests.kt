@@ -224,7 +224,7 @@ class MentionsTests {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class EmojiPillTests {
-  // "a :party_time: b" with the emoji bold in its second half.
+  // "a :party_time: @ada", the emoji bold in its second half.
   private fun built(): SpannableStringBuilder {
     val built = text(listOf(paragraph(words("a "), mention(party), words(" "), mention(ada))))
     Marks.set(built, 9, 14) { it or Marks.BOLD }
@@ -250,8 +250,9 @@ class EmojiPillTests {
   @Test
   fun removedOnesBecomeTheirWords() {
     val built = built()
-    assertFalse(Mentions.dropRemovedEmoji(built, setOf("e1")))
-    assertTrue(Mentions.dropRemovedEmoji(built, setOf("e2")))
+    Mentions.dropRemovedEmoji(built, setOf("e1"))
+    assertEquals(1, Mentions.emoji(built, 0, built.length).size)
+    Mentions.dropRemovedEmoji(built, setOf("e2"))
     assertEquals(
       listOf(paragraph(words("a :party_"), words("time:", listOf("bold")), words(" "), mention(ada))),
       Document.lines(built),

@@ -788,7 +788,8 @@ import a screen; the screens themselves live in `src/screens`, so
   in full goes as its emoji on send and save, a custom one's as its
   token and a standard one's as the emoji (`core/shortcodes`
   `replaceShortcodes`, as web's composer and editor; a name's `__`
-  included), and so does one pasted. Copy gives a pill's `:name:`. An
+  included), and so does one pasted, which stays words in the field
+  until then. Copy gives a pill's `:name:`. An
   emoji the server no longer has is its `:name:` words in the field, as
   on web; a draft keeps the rest.
 - A draft of `/` and letters lists the commands offered over the card,

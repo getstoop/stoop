@@ -96,8 +96,8 @@ export default forwardRef<
     onBlur: () => void;
     onFocus?: () => void;
     // Pasted text as the Markdown to read (the composer writes handles
-    // and custom emoji's :name: typed in full as their tokens, so they
-    // paste as pills).
+    // typed in full as their tokens, so they paste as pills; a :name:
+    // stays words until a send or a save).
     preparePaste?: (text: string) => string;
     // A hardware key left to the composer (⌘K: "link").
     onKey?: (key: string) => void;

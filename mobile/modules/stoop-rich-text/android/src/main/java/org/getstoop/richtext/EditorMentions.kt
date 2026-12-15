@@ -121,11 +121,9 @@ internal object Mentions {
       .map { (text.getSpanStart(it) until text.getSpanEnd(it)) to it }
 
   // Custom emoji the server no longer has become their :name: words, as
-  // on web. `known` holds the IDs it has. Whether any did.
-  fun dropRemovedEmoji(text: Spannable, known: Set<String>): Boolean {
-    val removed = emoji(text, 0, text.length).filter { it.second.mention.id !in known }
-    for ((_, span) in removed) text.removeSpan(span)
-    return removed.isNotEmpty()
+  // on web. `known` holds the IDs it has.
+  fun dropRemovedEmoji(text: Spannable, known: Set<String>) {
+    for ((_, span) in emoji(text, 0, text.length)) if (span.mention.id !in known) text.removeSpan(span)
   }
 
   // MARK: Look
