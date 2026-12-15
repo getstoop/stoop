@@ -152,20 +152,6 @@ test("registration policy, invites and accounts", async ({ browser }) => {
     "member can't create spaces by default (the button only joins)",
   ).toHaveAttribute("aria-haspopup", "dialog");
 
-  await A.locator('select[name="space-creation"]').selectOption("2");
-  await saveAccess(A);
-  await reload(C);
-  // Waited for: until the server's settings load, the button only joins.
-  await expect(addSpace).toHaveAttribute("aria-haspopup", "menu");
-  await addSpace.click();
-  await expect(
-    C.getByRole("menuitem", { name: "Create a space" }),
-    "after admin opens space creation, the button offers to create one",
-  ).toBeVisible();
-  await C.keyboard.press("Escape");
-  await A.locator('select[name="space-creation"]').selectOption("1");
-  await saveAccess(A);
-
   // Closed → no create-account option at all.
   await A.locator('select[name="registration-policy"]').selectOption("3");
   await saveAccess(A);

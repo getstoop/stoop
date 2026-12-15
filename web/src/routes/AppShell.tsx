@@ -19,13 +19,12 @@ import { useDndActive } from "../api/presence";
 import {
   useActivity,
   useEmailRequired,
-  useInstanceStatus,
   useMe,
   useMyPermissions,
   useSpaces,
   useUpdate,
 } from "../api/queries";
-import { MAX_SPACE_NAME } from "../api/spaces";
+import { MAX_SPACE_NAME, useCanCreateSpace } from "../api/spaces";
 import { useOpenUserReports } from "../api/userReports";
 import { startVoiceBridge } from "../api/voiceBridge";
 import { startRealtime } from "../api/ws";
@@ -52,7 +51,6 @@ import { presenceClass, presenceLabel } from "../core/presence";
 import { termsGate } from "../core/terms";
 import { badgeCount } from "../core/unreads";
 import { Permission } from "../gen/stoop/access/v1/access_pb";
-import { SpaceCreationPolicy } from "../gen/stoop/instance/v1/instance_pb";
 import { useConnectionStore } from "../stores/connection";
 import { prompt } from "../stores/dialogs";
 import { useLayoutStore } from "../stores/layout";
@@ -190,10 +188,7 @@ function SpaceRail() {
   // counts, so the badge is always there when the tab would be.
   const { data: dms } = useDirectMessages();
   const dmAlerts = dmUnreadTotal(dms);
-  const { data: instanceStatus } = useInstanceStatus();
-  const canCreateSpace =
-    !!permissions?.includes(Permission.SPACES_CREATE) ||
-    instanceStatus?.spaceCreation === SpaceCreationPolicy.EVERYONE;
+  const canCreateSpace = useCanCreateSpace();
   const { spaceId } = useParams({ strict: false }) as { spaceId?: string };
   const status = useConnectionStore((s) => s.status);
   const onDnd = useDndActive(me);

@@ -5,6 +5,7 @@ import {
 } from "../gen/stoop/chat/v1/channel_pb";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import { type Space, SpaceRole } from "../gen/stoop/chat/v1/space_pb";
+import { SpaceCreationPolicy } from "../gen/stoop/instance/v1/instance_pb";
 
 // What the caller may do is the server's answer, not a table kept here:
 // Space.my_permissions, and GetMe's permissions for the instance, both
@@ -32,6 +33,26 @@ export const canManageMembers = (space: Space) =>
 
 export const canMentionEntireChannel = (space: Space) =>
   can(space, Permission.MESSAGES_NOTIFY_ENTIRE_CHANNEL);
+
+// Whether the caller owns or administers any of these spaces: the
+// server's AdminOfAnySpace, read from the caller's own spaces. An
+// instance admin reads as at least admin in every space they are in,
+// which is fine wherever they are allowed anyway.
+export const adminOfAnySpace = (spaces: Space[] | undefined) =>
+  !!spaces?.some(
+    (space) =>
+      space.myRole === SpaceRole.OWNER || space.myRole === SpaceRole.ADMIN,
+  );
+
+// Whether to offer creating a space: an instance admin's spaces.create, or
+// owning or administering a space while the server lets space admins.
+export const canCreateSpace = (
+  instancePermissions: Permission[] | undefined,
+  policy: SpaceCreationPolicy | undefined,
+  spaces: Space[] | undefined,
+) =>
+  !!instancePermissions?.includes(Permission.SPACES_CREATE) ||
+  (policy === SpaceCreationPolicy.SPACE_ADMINS && adminOfAnySpace(spaces));
 
 // Deleting someone else's message; your own is always yours to delete.
 export const canDeleteAnyMessage = (space: Space) =>
