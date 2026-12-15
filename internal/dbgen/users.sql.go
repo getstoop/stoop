@@ -766,6 +766,31 @@ func (q *Queries) ReferencedAvatarFileIDs(ctx context.Context, ids []string) ([]
 	return items, nil
 }
 
+const runningAmong = `-- name: RunningAmong :many
+SELECT id FROM running_accounts WHERE id = ANY($1::uuid[])
+`
+
+// RunningAmong is which of these accounts may act now (running_accounts).
+func (q *Queries) RunningAmong(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, runningAmong, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setDoNotDisturb = `-- name: SetDoNotDisturb :one
 UPDATE users SET dnd = $2, dnd_until = $3
 WHERE id = $1

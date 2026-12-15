@@ -14,6 +14,7 @@ import (
 	"github.com/getstoop/stoop/internal/config"
 	"github.com/getstoop/stoop/internal/files"
 	"github.com/getstoop/stoop/internal/instance"
+	"github.com/getstoop/stoop/internal/realtime"
 	"github.com/getstoop/stoop/internal/tailnet"
 	"github.com/getstoop/stoop/internal/unfurl"
 	"github.com/getstoop/stoop/internal/voice"
@@ -299,4 +300,53 @@ func (p relayProvider) RelaySettings(ctx context.Context) (voice.RelaySettings, 
 		},
 		Cloudflare: voice.CloudflareTURN{KeyID: r.Cloudflare.KeyID, APIToken: r.Cloudflare.APIToken},
 	}, nil
+}
+
+// voiceRooms adapts voice's room listing onto realtime's VoiceRooms.
+type voiceRooms struct{ voice *voice.Service }
+
+func (r voiceRooms) OccupiedRooms(ctx context.Context) ([]string, error) {
+	return r.voice.OccupiedRooms(ctx)
+}
+
+func (r voiceRooms) RemoveParticipantOnce(ctx context.Context, room, userID string) error {
+	return r.voice.RemoveParticipantOnce(ctx, room, userID)
+}
+
+func (r voiceRooms) RoomParticipants(ctx context.Context, room string) ([]realtime.RoomParticipant, error) {
+	listed, err := r.voice.RoomParticipants(ctx, room)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]realtime.RoomParticipant, len(listed))
+	for i, participant := range listed {
+		out[i] = realtime.RoomParticipant{
+			UserID: participant.Identity, Muted: participant.Muted,
+			Camera: participant.Camera, ScreenSharing: participant.ScreenSharing,
+		}
+	}
+	return out, nil
+}
+
+// voiceAccess answers realtime's VoiceAccess: the rule for joining (chat:
+// a voice channel with voice on that the person can read), and an account
+// that may act (auth), since a deactivated one keeps its memberships.
+type voiceAccess struct {
+	chat *chat.Service
+	auth *auth.Service
+}
+
+func (a voiceAccess) VoiceRoomAccess(ctx context.Context, room string, userIDs []string) (realtime.RoomAccess, error) {
+	channel, err := a.chat.VoiceRoomReaders(ctx, room, userIDs)
+	if err != nil || !channel.Known {
+		return realtime.RoomAccess{}, err
+	}
+	access := realtime.RoomAccess{Ours: true, SpaceID: channel.SpaceID, Private: channel.Private}
+	if len(channel.Readers) == 0 {
+		return access, nil
+	}
+	if access.Allowed, err = a.auth.RunningAmong(ctx, channel.Readers); err != nil {
+		return realtime.RoomAccess{}, err
+	}
+	return access, nil
 }

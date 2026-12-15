@@ -3,14 +3,17 @@ package chat
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/apierr"
 	"github.com/getstoop/stoop/internal/dbgen"
+	"github.com/getstoop/stoop/internal/rowid"
 )
 
 // Losing a place in a space has to reach the SFU as well as the database;
@@ -159,4 +162,53 @@ func (s *Service) voiceChannelIDs(ctx context.Context, spaceID string) []string 
 		return nil
 	}
 	return ids
+}
+
+// VoiceRoom is what chat knows of a LiveKit room by its name, for
+// realtime's check of who is in it.
+type VoiceRoom struct {
+	// Known: the name is one of this server's channels. Any other room
+	// is not Stoop's, and is left alone.
+	Known   bool
+	SpaceID string
+	Private bool
+	// Open: a voice channel, with voice on for its space. Nobody may be
+	// in a known room that is not open.
+	Open bool
+	// Readers: those asked about who can read the channel, when it is open.
+	Readers []string
+}
+
+// VoiceRoomReaders resolves a LiveKit room name to its channel and says
+// which of userIDs can read it.
+func (s *Service) VoiceRoomReaders(ctx context.Context, room string, userIDs []string) (VoiceRoom, error) {
+	if !rowid.Is(room) {
+		return VoiceRoom{}, nil
+	}
+	channel, err := s.q.GetChannel(ctx, room)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return VoiceRoom{}, nil
+	}
+	if err != nil {
+		return VoiceRoom{}, fmt.Errorf("get channel: %w", err)
+	}
+	found := VoiceRoom{Known: true, SpaceID: spaceOf(channel), Private: channel.Private}
+	if !isVoice(channel) {
+		return found, nil
+	}
+	if found.Open, err = s.voiceOn(ctx, found.SpaceID); err != nil || !found.Open {
+		return found, err
+	}
+	// Identities are whatever a token named; only ids can be readers.
+	ids := make([]string, 0, len(userIDs))
+	for _, id := range userIDs {
+		if rowid.Is(id) {
+			ids = append(ids, id)
+		}
+	}
+	found.Readers, err = s.q.ChannelMembersAmong(ctx, dbgen.ChannelMembersAmongParams{ChannelID: room, UserIds: ids})
+	if err != nil {
+		return VoiceRoom{}, fmt.Errorf("check readers: %w", err)
+	}
+	return found, nil
 }

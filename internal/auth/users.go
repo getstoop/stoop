@@ -184,3 +184,14 @@ func (s *Service) ActivePersonIDs(ctx context.Context) ([]string, error) {
 	}
 	return ids, nil
 }
+
+// RunningAmong is which of these accounts may act now: not deactivated,
+// and for a bot neither is its creator. Exposed for realtime's check of
+// who is in a voice room, through a port wired in internal/app.
+func (s *Service) RunningAmong(ctx context.Context, ids []string) ([]string, error) {
+	running, err := s.q.RunningAmong(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("look up running accounts: %w", err)
+	}
+	return running, nil
+}

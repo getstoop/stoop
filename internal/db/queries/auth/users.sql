@@ -57,6 +57,10 @@ SELECT id, username, display_name, role, kind, avatar_file_id, deleted_at, deact
        EXISTS (SELECT 1 FROM running_accounts running WHERE running.id = users.id)::boolean AS runs
 FROM users WHERE id = ANY($1::uuid[]);
 
+-- RunningAmong is which of these accounts may act now (running_accounts).
+-- name: RunningAmong :many
+SELECT id FROM running_accounts WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
 -- GetUserProfile is one person's public face, for their profile card. Its
 -- own query rather than GetUserByID because that one is SELECT * and would
 -- put the password hash one line away from a response.

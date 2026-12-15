@@ -776,7 +776,7 @@ with a bounded working set is both simpler and fast enough.
 | ----- | ---------------------- | --- |
 | Presence and status | Gateway memory | It is a fact about a live TCP connection. Persisting it means reconciling it after a crash, and the reconciliation is always wrong for a while. A restart drops it and clients reconnect. |
 | Typing hints | Gateway memory, rate-limited | Worthless two seconds later. |
-| Voice participation | Gateway memory, client-reported | LiveKit is the source of truth for media; this is a hint for the sidebar. |
+| Voice participation | Gateway memory, client-reported and checked against LiveKit every 15 s | LiveKit is the source of truth for media ([voice.md](voice.md#presence-in-a-voice-channel)). |
 | The chosen theme | `localStorage` | A per-browser preference. Nothing a space or an admin sets should be able to recolour someone's client. |
 | The voice cue switch | `localStorage` | A per-browser preference about this device's speakers; the desktop app keeps one for every server it holds. |
 | Draft messages | `localStorage`, per account and conversation | Signing out deletes them; one untouched for seven days expires. |

@@ -23,3 +23,11 @@ func Require(id, what string) error {
 	}
 	return nil
 }
+
+// Is reports whether id is a row id as this server writes one: a UUID in
+// its canonical form. An id from outside, such as a LiveKit room name, is
+// checked with it before it reaches a ::uuid cast.
+func Is(id string) bool {
+	parsed, err := uuid.Parse(id)
+	return err == nil && parsed.String() == id
+}

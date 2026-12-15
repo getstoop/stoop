@@ -3,6 +3,7 @@ package rowid
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -40,6 +41,18 @@ func TestRequire(t *testing.T) {
 		var connectErr *connect.Error
 		if !errors.As(err, &connectErr) || connectErr.Message() != "user not found" {
 			t.Errorf("Require(%q) = %v, want message %q", id, err, "user not found")
+		}
+	}
+}
+
+func TestIs(t *testing.T) {
+	id := New()
+	if !Is(id) {
+		t.Errorf("Is(%q) = false for a new id", id)
+	}
+	for _, other := range []string{"", "nope", strings.ToUpper(id), "{" + id + "}", strings.ReplaceAll(id, "-", ""), "urn:uuid:" + id} {
+		if Is(other) {
+			t.Errorf("Is(%q) = true, want false", other)
 		}
 	}
 }

@@ -67,6 +67,8 @@ type App struct {
 	log   *slog.Logger
 	// jobsMode is where the dispatcher runs (STOOP_JOBS).
 	jobsMode string
+	// voiceCheck holds the voice roster to LiveKit; nil without voice.
+	voiceCheck *realtime.VoiceCheck
 	// wg counts the goroutines spawn started, so shutdown can wait for
 	// them before the pool closes.
 	wg sync.WaitGroup
@@ -279,6 +281,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		log:      log,
 		jobsMode: cfg.Jobs,
 	}
+	if voiceSvc.Enabled() {
+		a.voiceCheck = realtime.NewVoiceCheck(gateway, voiceRooms{voiceSvc}, voiceAccess{chatSvc, authSvc})
+	}
 	a.tailnet = tailnet.NewManager(filepath.Join(cfg.StorageDir, "tailscale"), handler, log)
 	// The built-in node carries LiveKit's media ports as well as HTTPS, so
 	// voice rides the tailnet with nothing installed on the host. Only
@@ -474,8 +479,8 @@ func (a *App) spawn(fn func()) {
 // StartBackground launches everything that runs beside the plain
 // listener: the job dispatcher (or the child that runs it), the relay
 // listener, the outgoing-webhook subscriber, the push listener, the two
-// front-door managers and the sampler. Run calls it; a test that serves the handler itself
-// calls it too, so deliveries happen.
+// front-door managers, the sampler and the voice check. Run calls it; a
+// test that serves the handler itself calls it too, so deliveries happen.
 func (a *App) StartBackground(ctx context.Context) {
 	a.startDispatcher(ctx)
 	// Events a `stoop jobs` process publishes, in every mode: one may run
@@ -494,6 +499,10 @@ func (a *App) StartBackground(ctx context.Context) {
 	a.spawn(func() { a.tunnel.Run(ctx) })
 	// The Diagnostics tab's gauge ring and per-minute request windows.
 	a.spawn(func() { diag.RunSampler(ctx, diag.Default, diag.RPC) })
+	// Who is in a voice room, held to who LiveKit has there.
+	if a.voiceCheck != nil {
+		a.spawn(func() { a.voiceCheck.Run(ctx) })
+	}
 }
 
 // startDispatcher runs the sweeps, the deliveries and anything else
