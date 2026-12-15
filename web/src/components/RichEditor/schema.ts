@@ -81,8 +81,9 @@ export const schema = new Schema({
               "img",
               {
                 class: "custom-emoji",
-                // Named before the mentions plugin gives it its image.
-                "aria-label": mentionText(node.attrs as MentionRef),
+                // Named before the mentions plugin gives it its image,
+                // and in what the editor copies, which has no image.
+                alt: mentionText(node.attrs as MentionRef),
                 "data-mention-kind": node.attrs.kind,
                 "data-mention-id": node.attrs.id,
                 "data-mention-handle": node.attrs.handle,

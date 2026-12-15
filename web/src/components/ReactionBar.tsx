@@ -27,33 +27,33 @@ export function ReactionBar({
   if (reactions.length === 0) return null;
 
   const nameOf = (id: string) => {
-    const m = members?.find((x) => x.userId === id);
-    return m ? m.displayName || m.username : "someone";
+    const member = members?.find((candidate) => candidate.userId === id);
+    return member ? member.displayName || member.username : "someone";
   };
 
   return (
     <div className="reaction-bar">
-      {reactions.map((r) => {
-        const mine = !!me && r.userIds.includes(me.id);
-        const names = r.userIds.map(nameOf);
-        const custom = reactionCustomEmoji(r.emoji);
+      {reactions.map((reaction) => {
+        const mine = !!me && reaction.userIds.includes(me.id);
+        const names = reaction.userIds.map(nameOf);
+        const custom = reactionCustomEmoji(reaction.emoji);
         const image = custom && customEmoji.index?.get(custom.id);
-        const label = custom ? mentionText(custom) : r.emoji;
+        const label = custom ? mentionText(custom) : reaction.emoji;
         return (
           <button
-            key={r.emoji}
+            key={reaction.emoji}
             type="button"
             className={`reaction-chip${mine ? " mine" : ""}`}
-            title={`${listNames(names)} reacted with ${custom ? label : emojiName(r.emoji)}`}
-            aria-label={`${label} ${r.userIds.length}, ${listNames(names)}`}
+            title={`${listNames(names)} reacted with ${custom ? label : emojiName(reaction.emoji)}`}
+            aria-label={`${label} ${reaction.userIds.length}, ${listNames(names)}`}
             aria-pressed={mine}
-            onClick={() => me && toggleReaction(message, r.emoji, me.id)}
+            onClick={() => me && toggleReaction(message, reaction.emoji, me.id)}
           >
             {/* While the list loads the image's place is held empty; a
                 list that failed to load leaves the name. */}
             <span className="reaction-emoji" aria-hidden="true">
               {!custom ? (
-                r.emoji
+                reaction.emoji
               ) : image ? (
                 <CustomEmojiImage emoji={image} named={false} />
               ) : customEmoji.failed ? (
@@ -62,7 +62,7 @@ export function ReactionBar({
                 <span className="custom-emoji" />
               )}
             </span>
-            <span className="reaction-count">{r.userIds.length}</span>
+            <span className="reaction-count">{reaction.userIds.length}</span>
           </button>
         );
       })}

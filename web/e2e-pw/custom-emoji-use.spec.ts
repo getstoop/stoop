@@ -268,8 +268,8 @@ test("the list is fetched once, not per row", async ({ browser }) => {
   const { suffix, tokens, channels } = await seed({ channels: ["general"] });
   const cat = `cat_${suffix}`;
   await addCustomEmoji(tokens.ada, cat, still());
-  for (let i = 0; i < 80; i++) {
-    await sendMessage(tokens.ada, channels.general, `row ${i} :${cat}:`);
+  for (let row = 0; row < 80; row++) {
+    await sendMessage(tokens.ada, channels.general, `row ${row} :${cat}:`);
   }
   const A = await (await browser.newContext()).newPage();
   let asked = 0;
@@ -280,14 +280,14 @@ test("the list is fetched once, not per row", async ({ browser }) => {
   await expect(rowByText(A, "row 79")).toBeVisible();
   // Up to the top and back, drawing new rows each way.
   const list = A.locator(".message-list");
-  for (let i = 0; i < 6; i++) {
-    await list.evaluate((e) => {
-      e.scrollTop = 0;
+  for (let trip = 0; trip < 6; trip++) {
+    await list.evaluate((element) => {
+      element.scrollTop = 0;
     });
     await A.waitForTimeout(300);
   }
-  await list.evaluate((e) => {
-    e.scrollTop = e.scrollHeight;
+  await list.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
   });
   const settled = asked;
   expect(settled, "the first load, and Ready's").toBeLessThanOrEqual(2);
@@ -302,4 +302,80 @@ test("the list is fetched once, not per row", async ({ browser }) => {
     .click();
   await expect(picker(A)).toBeVisible();
   await expect.poll(() => asked).toBe(settled + 1);
+});
+
+test("a name with paired underscores, and copying from the editor", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general"] });
+  const tight = "party__time";
+  await addCustomEmoji(tokens.ada, tight, still());
+  const A = await (
+    await browser.newContext({
+      permissions: ["clipboard-read", "clipboard-write"],
+    })
+  ).newPage();
+  await signIn(A, tokens.ada);
+  const drawn = (text: string) =>
+    rowByText(A, text).locator(`img.custom-emoji[alt=":${tight}:"]`);
+
+  // Typed in full in the composer, beside underscores that would pair
+  // with its own as underline.
+  const composer = A.locator(COMPOSER);
+  await composer.click();
+  await composer.pressSequentially(`__so__ :${tight}: and __on`);
+  await A.keyboard.press("Enter");
+  await expect(drawn("and __on")).toBeVisible();
+
+  // In the message editor.
+  await say(A, "edit me");
+  const row = rowByText(A, "edit me");
+  await row.hover();
+  await row.locator('.message-action[aria-label="Edit"]').click();
+  const editor = row.locator(".message-editor .rich-editor-content");
+  await editor.press("End");
+  await editor.pressSequentially(` :${tight}:`);
+  await editor.press("Enter");
+  await expect(drawn("edit me")).toBeVisible();
+
+  // Copied out of the editor, an emoji reads as its name, and pastes back
+  // as itself.
+  await composer.click();
+  await composer.pressSequentially(`hi :${tight.slice(0, 7)}`);
+  await A.keyboard.press("Enter");
+  await expect(composer.locator("img.custom-emoji")).toHaveCount(1);
+  await composer.press("ControlOrMeta+a");
+  await composer.press("ControlOrMeta+c");
+  const copied = await A.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    return {
+      text: await (await item.getType("text/plain")).text(),
+      html: await (await item.getType("text/html")).text(),
+    };
+  });
+  expect(copied.text.trim()).toBe(`hi :${tight}:`);
+  expect(copied.html).toContain(`alt=":${tight}:"`);
+  await composer.press("Backspace");
+  await expect(composer.locator("img.custom-emoji")).toHaveCount(0);
+  await A.keyboard.press("ControlOrMeta+v");
+  await expect(composer.locator("img.custom-emoji")).toHaveAttribute(
+    "alt",
+    `:${tight}:`,
+  );
+
+  // In a thread's composer.
+  const root = rowByText(A, "and __on");
+  await root.hover();
+  await root.locator('.message-action[aria-label="Reply in thread"]').click();
+  const threadComposer = A.locator(
+    ".side-panel .composer .rich-editor-content",
+  );
+  await threadComposer.click();
+  await threadComposer.pressSequentially(`in the thread :${tight}:`);
+  await A.keyboard.press("Enter");
+  await expect(
+    A.locator(".side-panel")
+      .locator(".message", { hasText: "in the thread" })
+      .locator(`img.custom-emoji[alt=":${tight}:"]`),
+  ).toBeVisible();
 });

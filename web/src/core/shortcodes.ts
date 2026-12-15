@@ -225,7 +225,9 @@ export function aliasesFor(emoji: string): string[] {
 }
 
 const CODE_CHARS = "a-z0-9_+\\-";
-const SHORTCODE_TOKEN = new RegExp(`:([${CODE_CHARS}]+):`, "gi");
+// A ":code:" in Markdown, an underscore in it perhaps escaped: the web
+// editor writes "__" as "\_\_" so it is not read as underline.
+const SHORTCODE_TOKEN = new RegExp(`:((?:[${CODE_CHARS}]|\\\\_)+):`, "gi");
 const CODE_SPANS = /(```[\s\S]*?```|`[^`\n]+`)/;
 const WORD_CHAR = /[a-z0-9]/i;
 
@@ -239,17 +241,21 @@ export function replaceShortcodes(
 ): string {
   return text
     .split(CODE_SPANS)
-    .map((seg, i) =>
-      i % 2 === 1
-        ? seg
-        : seg.replace(SHORTCODE_TOKEN, (m, code: string, at: number) => {
-            const before = seg[at - 1] ?? "";
-            const after = seg[at + m.length] ?? "";
-            if (WORD_CHAR.test(before) || WORD_CHAR.test(after)) return m;
-            return (
-              emojiForShortcode(code) ?? custom?.get(code.toLowerCase()) ?? m
-            );
-          }),
+    .map((segment, index) =>
+      index % 2 === 1
+        ? segment
+        : segment.replace(
+            SHORTCODE_TOKEN,
+            (written, typed: string, at: number) => {
+              const before = segment[at - 1] ?? "";
+              const after = segment[at + written.length] ?? "";
+              if (WORD_CHAR.test(before) || WORD_CHAR.test(after)) {
+                return written;
+              }
+              const code = typed.replace(/\\_/g, "_").toLowerCase();
+              return emojiForShortcode(code) ?? custom?.get(code) ?? written;
+            },
+          ),
     )
     .join("");
 }

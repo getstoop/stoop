@@ -12,7 +12,7 @@ export function EmojiSuggest({
 }: {
   candidates: EmojiSuggestion[];
   selected: number;
-  onPick: (s: EmojiSuggestion) => void;
+  onPick: (suggestion: EmojiSuggestion) => void;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
   useScrollToSelected(listRef, selected);
@@ -23,24 +23,27 @@ export function EmojiSuggest({
       className="mention-picker emoji-suggest popover"
       aria-label="Insert an emoji"
     >
-      {candidates.map((s, i) => {
-        const name = s.kind === "custom" ? s.emoji.name : s.shortcode.code;
+      {candidates.map((suggestion, index) => {
+        const name =
+          suggestion.kind === "custom"
+            ? suggestion.emoji.name
+            : suggestion.shortcode.code;
         return (
-          <li key={`${s.kind}:${name}`}>
+          <li key={`${suggestion.kind}:${name}`}>
             <button
               type="button"
-              className={`option mention-option ${i === selected ? "selected" : ""}`}
-              aria-pressed={i === selected}
-              onMouseDown={(e) => {
-                e.preventDefault(); // keep the input focused
-                onPick(s);
+              className={`option mention-option ${index === selected ? "selected" : ""}`}
+              aria-pressed={index === selected}
+              onMouseDown={(event) => {
+                event.preventDefault(); // keep the input focused
+                onPick(suggestion);
               }}
             >
               <span className="emoji-suggest-emoji">
-                {s.kind === "custom" ? (
-                  <CustomEmojiImage emoji={s.emoji} named={false} />
+                {suggestion.kind === "custom" ? (
+                  <CustomEmojiImage emoji={suggestion.emoji} named={false} />
                 ) : (
-                  s.shortcode.emoji
+                  suggestion.shortcode.emoji
                 )}
               </span>
               <span className="muted small">:{name}:</span>

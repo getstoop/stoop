@@ -52,11 +52,13 @@ export function EmojiPicker({
 
   useEffect(() => {
     inputRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
     };
-    const onClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    const onClick = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) {
+        onClose();
+      }
     };
     window.addEventListener("keydown", onKey);
     // Deferred so the click that opened the picker doesn't close it.
@@ -92,26 +94,26 @@ export function EmojiPicker({
 
   const grid = (className: string, emojis: string[]) => (
     <div className={`emoji-grid ${className}`}>
-      {emojis.map((e) => {
-        const custom = customOf(e, index);
+      {emojis.map((emoji) => {
+        const custom = customOf(emoji, index);
         return custom ? (
           <CustomOption
-            key={e}
+            key={emoji}
             emoji={custom}
             observe={observe}
             still={reduced}
-            onPick={() => pick(e)}
+            onPick={() => pick(emoji)}
           />
         ) : (
           <button
-            key={e}
+            key={emoji}
             type="button"
             className="emoji-option"
-            title={emojiName(e)}
-            aria-label={emojiName(e)}
-            onClick={() => pick(e)}
+            title={emojiName(emoji)}
+            aria-label={emojiName(emoji)}
+            onClick={() => pick(emoji)}
           >
-            {e}
+            {emoji}
           </button>
         );
       })}
@@ -131,10 +133,10 @@ export function EmojiPicker({
       <input
         ref={inputRef}
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && results && results.length > 0) {
-            e.preventDefault();
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && results && results.length > 0) {
+            event.preventDefault();
             pick(results[0]);
           }
         }}
@@ -170,7 +172,7 @@ export function EmojiPicker({
                 <div className="emoji-section eyebrow">{name}</div>
                 {grid(
                   "emoji-all",
-                  entries.map(([e]) => e),
+                  entries.map(([emoji]) => emoji),
                 )}
               </div>
             ))}

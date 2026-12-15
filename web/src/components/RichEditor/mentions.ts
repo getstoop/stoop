@@ -92,18 +92,16 @@ const asWords = (node: Node) =>
   (node.attrs as MentionRef).kind === "emoji" ? inCode(node) : onlyWords(node);
 
 // The attributes that draw a custom emoji's image: none until the list
-// has it.
+// has it. Its alt text is the node's own (schema.ts).
 function emojiAttrs(
   ref: MentionRef,
   emoji: EditorEmoji | undefined,
 ): Record<string, string> {
   const found = emoji?.index?.get(ref.id);
   if (!found) return {};
-  const name = mentionText(ref);
   return {
     src: fileUrl(emoji?.still ? found.stillFileId : found.fileId),
-    alt: name,
-    title: name,
+    title: mentionText(ref),
   };
 }
 

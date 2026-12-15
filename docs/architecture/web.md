@@ -1551,8 +1551,10 @@ rules over it are `core/customEmoji.ts`, shared with mobile.
   the editor, which `RichEditor/mentions.ts` draws as its image (the
   node's DOM is an `<img>`, given its address by a decoration). A
   `:name:` typed in full is sent as the token (`replaceShortcodes` with
-  the list's tokens), in the composer, a thread's composer and the
-  message editor. In the editor an emoji becomes its words only in code,
+  the list's tokens, which reads a name's `__` as the editor escapes it,
+  `\_\_`), in the composer, a thread's composer and the message editor.
+  The editor's image carries `:name:` as its alt text, so what it copies
+  names the emoji in another app and pastes back as the emoji here. In the editor an emoji becomes its words only in code,
   or once the loaded list no longer has it.
 - **Reduced motion** (`hooks/useReducedMotion.ts`) shows the still
   everywhere, the picker's pointer included.

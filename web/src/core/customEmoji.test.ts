@@ -101,10 +101,9 @@ describe("shownReactions", () => {
   );
 
   it("hides a removed emoji's reaction once the list is known", () => {
-    expect(shownReactions(reactions, index).map((r) => r.emoji)).toEqual([
-      PARTY,
-      "👍",
-    ]);
+    expect(
+      shownReactions(reactions, index).map((reaction) => reaction.emoji),
+    ).toEqual([PARTY, "👍"]);
   });
 
   it("hides nothing while the list is unknown", () => {
@@ -124,7 +123,7 @@ describe("emojiSuggestions", () => {
     emojiSuggestions(list, query).map((row) =>
       row.kind === "custom" ? `custom ${row.emoji.name}` : row.shortcode.code,
     );
-  const cats = Array.from({ length: 9 }, (_, i) => emoji(`cat_${i}`));
+  const cats = Array.from({ length: 9 }, (_, at) => emoji(`cat_${at}`));
 
   it("puts the name typed in full first, of either kind", () => {
     expect(rows([emoji("bodega_cat")], "cat")[0]).toBe("cat");
@@ -149,7 +148,7 @@ describe("emojiSuggestions", () => {
   });
 
   it("gives the custom ones every place no standard one needs", () => {
-    const ours = Array.from({ length: 9 }, (_, i) => emoji(`qq_${i}`));
+    const ours = Array.from({ length: 9 }, (_, at) => emoji(`qq_${at}`));
     expect(rows(ours, "qq")).toHaveLength(8);
     expect(rows(ours, "qq").every((row) => row.startsWith("custom"))).toBe(
       true,
@@ -162,14 +161,16 @@ describe("emojiSuggestions", () => {
 });
 
 describe("pickerResults", () => {
-  const cats = Array.from({ length: 60 }, (_, i) => emoji(`cat_${i}`));
+  const cats = Array.from({ length: 60 }, (_, at) => emoji(`cat_${at}`));
 
   it("puts the name typed in full first, then the server's own", () => {
     const found = pickerResults(cats, "cat");
     expect(found[0]).toBe("🐱");
     expect(found[1]).toBe(customEmojiToken(cats[0]));
     expect(found).toHaveLength(48);
-    expect(found.slice(-3).every((e) => !e.startsWith("<%"))).toBe(true);
+    expect(found.slice(-3).every((result) => !result.startsWith("<%"))).toBe(
+      true,
+    );
     expect(pickerResults(cats, ":cat_7:")[0]).toBe(customEmojiToken(cats[7]));
   });
 });
@@ -185,5 +186,19 @@ describe("replaceShortcodes with custom emoji", () => {
       `\`:party_time:\` ${PARTY}`,
     );
     expect(replaceShortcodes(":party_tim:", tokens)).toBe(":party_tim:");
+  });
+
+  it('reads a name\'s underscores escaped, as the editor writes "__"', () => {
+    const tight = create(CustomEmojiSchema, {
+      id: GONE_ID,
+      name: "party__time",
+    });
+    const both = customEmojiTokens([party, tight]);
+    const TIGHT = customEmojiToken(tight);
+    expect(replaceShortcodes(":party\\_\\_time:", both)).toBe(TIGHT);
+    expect(
+      replaceShortcodes("\\_\\_so\\_\\_ :party\\_\\_time: and \\_\\_on", both),
+    ).toBe(`\\_\\_so\\_\\_ ${TIGHT} and \\_\\_on`);
+    expect(replaceShortcodes(":party__time:", both)).toBe(TIGHT);
   });
 });

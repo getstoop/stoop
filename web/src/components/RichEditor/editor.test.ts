@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { fromMarkdown, toMarkdown } from "../../core/editor/markdown";
 import { writtenLength } from "../../core/mentions";
+import { replaceShortcodes } from "../../core/shortcodes";
 import { IdentityKind } from "../../gen/stoop/access/v1/access_pb";
 import type { Channel } from "../../gen/stoop/chat/v1/channel_pb";
 import type { CustomEmoji } from "../../gen/stoop/chat/v1/emoji_pb";
@@ -562,16 +563,35 @@ describe("mentions", () => {
       expect(settled(`${party} ${gone}`)).toBe(`${party} ${gone}`);
     });
 
+    it("sends a name typed in full with paired underscores as its emoji", () => {
+      const tight = `<%${goneID}:party__time>`;
+      const tokens = new Map([["party__time", tight]]);
+      const state = EditorState.create({
+        doc: schema.node("doc", null, [
+          schema.node("paragraph", null, [
+            schema.text("__so__ :party__time: and __on"),
+          ]),
+        ]),
+      });
+      const written = md(state);
+      expect(written).toBe("\\_\\_so\\_\\_ :party\\_\\_time: and \\_\\_on");
+      const sent = replaceShortcodes(written, tokens);
+      expect(sent).toBe(`\\_\\_so\\_\\_ ${tight} and \\_\\_on`);
+      expect(md(stateOf(sent))).toBe(sent);
+    });
+
     it("draws an emoji's image once the list has it", () => {
       const state = stateOf(`${party} ${gone}`);
       const attrs = mentionDecorations(state.doc, withEmoji)
         .find()
-        .map((d) => (d as unknown as { type: { attrs: object } }).type.attrs);
+        .map(
+          (decoration) =>
+            (decoration as unknown as { type: { attrs: object } }).type.attrs,
+        );
       expect(attrs).toEqual([
         {
           class: "custom-emoji",
           src: "/files/party.gif",
-          alt: ":party_time:",
           title: ":party_time:",
         },
         { class: "custom-emoji" },

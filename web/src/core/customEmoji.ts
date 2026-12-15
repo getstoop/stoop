@@ -113,18 +113,27 @@ export type EmojiSuggestion =
 const STANDARD_ROOM = 3;
 
 // The server's own matching a name, those starting with it first.
-function customMatches(list: readonly CustomEmoji[], q: string): CustomEmoji[] {
+function customMatches(
+  list: readonly CustomEmoji[],
+  typed: string,
+): CustomEmoji[] {
   return [
-    ...list.filter((emoji) => emoji.name !== q && emoji.name.startsWith(q)),
     ...list.filter(
-      (emoji) => !emoji.name.startsWith(q) && emoji.name.includes(q),
+      (emoji) => emoji.name !== typed && emoji.name.startsWith(typed),
+    ),
+    ...list.filter(
+      (emoji) => !emoji.name.startsWith(typed) && emoji.name.includes(typed),
     ),
   ];
 }
 
 // Custom matches, then standard ones, in at most limit places, keeping
 // STANDARD_ROOM of them for standard matches where there are any.
-function shared<C, S>(custom: C[], standard: S[], limit: number): (C | S)[] {
+function shared<Custom, Standard>(
+  custom: Custom[],
+  standard: Standard[],
+  limit: number,
+): (Custom | Standard)[] {
   const standardKept = Math.min(standard.length, STANDARD_ROOM);
   const customKept = custom.slice(0, Math.max(0, limit - standardKept));
   return [...customKept, ...standard.slice(0, limit - customKept.length)];
@@ -138,18 +147,18 @@ export function emojiSuggestions(
   query: string,
   limit = 8,
 ): EmojiSuggestion[] {
-  const q = query.toLowerCase();
-  if (!q) return [];
-  const exactCustom = list.find((emoji) => emoji.name === q);
-  const standard = searchShortcodes(q, limit);
-  const exactStandard = standard[0]?.code === q ? standard[0] : undefined;
+  const typed = query.toLowerCase();
+  if (!typed) return [];
+  const exactCustom = list.find((emoji) => emoji.name === typed);
+  const standard = searchShortcodes(typed, limit);
+  const exactStandard = standard[0]?.code === typed ? standard[0] : undefined;
   const exact: EmojiSuggestion[] = exactCustom
     ? [{ kind: "custom", emoji: exactCustom }]
     : exactStandard
       ? [{ kind: "standard", shortcode: exactStandard }]
       : [];
   const rest = shared<EmojiSuggestion, EmojiSuggestion>(
-    customMatches(list, q).map((emoji) => ({ kind: "custom", emoji })),
+    customMatches(list, typed).map((emoji) => ({ kind: "custom", emoji })),
     standard
       .filter((shortcode) => shortcode !== exactStandard)
       .map((shortcode) => ({ kind: "standard", shortcode })),
@@ -167,11 +176,11 @@ export function pickerResults(
   query: string,
   limit = 48,
 ): string[] {
-  const q = typedEmojiName(query.trim()).replace(/:/g, "");
-  const exactCustom = list.find((emoji) => emoji.name === q);
+  const typed = typedEmojiName(query.trim()).replace(/:/g, "");
+  const exactCustom = list.find((emoji) => emoji.name === typed);
   const exact = exactCustom
     ? customEmojiToken(exactCustom)
-    : emojiForShortcode(q);
+    : emojiForShortcode(typed);
   const custom = searchCustomEmoji(list, query)
     .filter((emoji) => emoji !== exactCustom)
     .map(customEmojiToken);

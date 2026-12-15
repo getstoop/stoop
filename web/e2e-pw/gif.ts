@@ -7,8 +7,8 @@ export function animatedGif(
   colours: [number, number, number][],
 ): Buffer {
   const palette = Buffer.alloc(12);
-  for (const [i, rgb] of colours.slice(0, 4).entries()) {
-    palette.set(rgb, i * 3);
+  for (const [index, rgb] of colours.slice(0, 4).entries()) {
+    palette.set(rgb, index * 3);
   }
   const header = Buffer.alloc(13);
   header.write("GIF89a", 0, "ascii");
@@ -39,9 +39,9 @@ export function animatedGif(
 
 function lzw(pixels: number, colour: number): Buffer {
   const codes: number[] = [];
-  for (let i = 0; i < pixels; i += 2) {
+  for (let pixel = 0; pixel < pixels; pixel += 2) {
     codes.push(4, colour);
-    if (i + 1 < pixels) codes.push(colour);
+    if (pixel + 1 < pixels) codes.push(colour);
   }
   codes.push(5);
   const bytes: number[] = [];
@@ -58,8 +58,8 @@ function lzw(pixels: number, colour: number): Buffer {
   }
   if (count > 0) bytes.push(bits & 0xff);
   const blocks: number[] = [2];
-  for (let i = 0; i < bytes.length; i += 255) {
-    const block = bytes.slice(i, i + 255);
+  for (let at = 0; at < bytes.length; at += 255) {
+    const block = bytes.slice(at, at + 255);
     blocks.push(block.length, ...block);
   }
   blocks.push(0);
