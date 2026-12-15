@@ -25,7 +25,10 @@ const (
 // derive the count and whether the viewer reacted from user_ids.
 type Reaction struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The emoji as its Unicode string (a single grapheme cluster).
+	// The emoji as its Unicode string (a single grapheme cluster), or a
+	// custom emoji's token, <%ID:name>. Removing a custom emoji removes its
+	// reactions without restamping the messages, so a client hides a
+	// token whose emoji is not in its list (messaging.md → Custom emoji).
 	Emoji string `protobuf:"bytes,1,opt,name=emoji,proto3" json:"emoji,omitempty"`
 	// In the order the reactions were added.
 	UserIds       []string `protobuf:"bytes,2,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`

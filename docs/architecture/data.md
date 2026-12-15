@@ -323,7 +323,10 @@ retroactively change who was mentioned.
 
 **`message_reactions`** — `(message_id, user_id, emoji)`. The emoji is its
 Unicode string, validated as a single grapheme cluster of at most 16 bytes;
-skin-tone and other modifiers make variants genuinely distinct.
+skin-tone and other modifiers make variants genuinely distinct. Or it is
+a custom emoji's token, `<%ID:name>`, and `custom_emoji_id` (00101) is
+that ID, a foreign key that cascades, so removing the emoji removes its
+reactions.
 
 **`reminders`** — `id`, `channel_id`, `user_id`, `content`, `remind_at`,
 `created_at` (00079), `may_notify_entire_channel` (00081),

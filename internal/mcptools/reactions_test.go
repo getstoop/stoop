@@ -248,3 +248,48 @@ func TestAddReactionRefusesEmptyInput(t *testing.T) {
 	}
 	fake.wantToggles(t, 0)
 }
+
+// emojiChat is reactionChat with the server's custom emoji listed.
+type emojiChat struct{ reactionChat }
+
+const partyEmojiToken = "<%0192f3a4-7b1c-7d2e-9f00-3c4d5e6f7a8c:party_time>"
+
+func (emojiChat) ListCustomEmoji(context.Context, *connect.Request[chatv1.ListCustomEmojiRequest]) (*connect.Response[chatv1.ListCustomEmojiResponse], error) {
+	return connect.NewResponse(&chatv1.ListCustomEmojiResponse{Emoji: []*chatv1.CustomEmoji{
+		{Id: "0192f3a4-7b1c-7d2e-9f00-3c4d5e6f7a8c", Name: "party_time"},
+	}}), nil
+}
+
+// A custom emoji goes by its :name: and is sent as its token.
+func TestAddReactionCustomEmoji(t *testing.T) {
+	fake := emojiChat{newReactionChat()}
+	tools := startHarness(t, fakes{Auth: reactionAuth, Chat: fake}, Options{Write: true})
+
+	wantText(t, tools.call(t, "add_reaction", map[string]any{"message_id": "m1", "emoji": ":party_time:"}), `Reaction added.
+Message: m1
+Emoji: :party_time:
+People with this reaction: 1`)
+	if got := fake.toggled.all(); len(got) != 1 || got[0].GetEmoji() != partyEmojiToken {
+		t.Errorf("toggled %v, want the emoji's token", got)
+	}
+
+	got := tools.call(t, "add_reaction", map[string]any{"message_id": "m1", "emoji": ":thumbsup:"})
+	want := "This server has no custom emoji called :thumbsup:, so no reaction was sent. For a standard emoji, send its character, such as 👍."
+	if !got.IsError || got.Text != want {
+		t.Errorf("got %+v, want error %q", got, want)
+	}
+	if got := fake.toggled.all(); len(got) != 1 {
+		t.Errorf("toggled %d times, want the one before", len(got))
+	}
+}
+
+func TestEmojiWords(t *testing.T) {
+	for emoji, want := range map[string]string{
+		partyEmojiToken: ":party_time:",
+		"👍🏽":            "👍🏽",
+	} {
+		if got := emojiWords(emoji); got != want {
+			t.Errorf("emojiWords(%q) = %q, want %q", emoji, got, want)
+		}
+	}
+}

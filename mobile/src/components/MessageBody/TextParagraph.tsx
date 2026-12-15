@@ -63,6 +63,8 @@ export default function TextParagraph({
   };
 
   const mention = (ref: MentionRef, at: string, context: Context): ReactNode => {
+    // A custom emoji reads as its :name: for now.
+    if (ref.kind === "emoji") return <Fragment key={at}>{mentionText(ref)}</Fragment>;
     if (ref.kind === "channel") {
       const channel = links?.channels.get(ref.id);
       if (!channel) return <Fragment key={at}>{mentionText(ref)}</Fragment>;
@@ -103,7 +105,7 @@ export default function TextParagraph({
             </Text>
           );
         case "mention":
-          // The parser has a spoiler's tokens as words already.
+          // The parser has a spoiler's mentions as words already.
           return context.covered ? (
             <Fragment key={at}>{coverText(mentionText(node.mention))}</Fragment>
           ) : (

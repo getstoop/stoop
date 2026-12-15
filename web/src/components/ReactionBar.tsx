@@ -6,7 +6,8 @@ import type { Message } from "../gen/stoop/chat/v1/message_pb";
 
 // The row of reaction chips under a message: "👍 3", highlighted when the
 // viewer is among the reactors, tooltip naming them. Clicking toggles the
-// viewer's own reaction (optimistically).
+// viewer's own reaction (optimistically). A custom emoji's reaction (its
+// emoji a token, <%ID:name>) is left out until the app draws custom emoji.
 export function ReactionBar({
   message,
   spaceId,
@@ -16,7 +17,8 @@ export function ReactionBar({
 }) {
   const { data: me } = useMe();
   const members = usePeople(spaceId, message.channelId);
-  if (message.reactions.length === 0) return null;
+  const shown = message.reactions.filter((r) => !r.emoji.startsWith("<%"));
+  if (shown.length === 0) return null;
 
   const nameOf = (id: string) => {
     const m = members?.find((x) => x.userId === id);
@@ -25,7 +27,7 @@ export function ReactionBar({
 
   return (
     <div className="reaction-bar">
-      {message.reactions.map((r) => {
+      {shown.map((r) => {
         const mine = !!me && r.userIds.includes(me.id);
         const names = r.userIds.map(nameOf);
         return (

@@ -111,17 +111,28 @@ func messageAuthorName(author *chatv1.MessageAuthor) string {
 	return name
 }
 
-// reactionList is "👍 2, 🎉 1". An emoji that is only space is left out.
+// reactionList is "👍 2, 🎉 1, :party_time: 1". An emoji that is only
+// space is left out.
 func reactionList(reactions []*chatv1.Reaction) string {
 	parts := make([]string, 0, len(reactions))
 	for _, reaction := range reactions {
-		emoji := oneLine(reaction.GetEmoji())
+		emoji := oneLine(emojiWords(reaction.GetEmoji()))
 		if emoji == "" {
 			continue
 		}
 		parts = append(parts, emoji+" "+strconv.Itoa(len(reaction.GetUserIds())))
 	}
 	return strings.Join(parts, ", ")
+}
+
+// emojiWords is a reaction's emoji as people read it: a custom emoji's
+// token, <%ID:name>, as :name:, anything else as it is.
+func emojiWords(emoji string) string {
+	const idLength = 36
+	if !strings.HasPrefix(emoji, "<%") {
+		return emoji
+	}
+	return ":" + emoji[len("<%")+idLength+len(":"):len(emoji)-len(">")] + ":"
 }
 
 // attachmentList is "plan.pdf (application/pdf, id: f1); photo.jpg

@@ -9,15 +9,15 @@ import (
 )
 
 // StoreLinkPreviewImage re-encodes a fetched preview image (fit within
-// LinkPreviewMaxDim, metadata stripped; an animation stays a GIF) and
-// stores it as a link_preview file. ownerID is the user whose message triggered the fetch — previews
+// LinkPreviewMaxDim, metadata stripped; an animation stays a GIF at its
+// own size) and stores it as a link_preview file. ownerID is the user whose message triggered the fetch — previews
 // are shared by URL, but every file has an owner. The re-encode waits
 // for the decode slot, so it never runs beside a job's decode or another
 // fetch's. Implements chat's PreviewImages port.
 func (s *Service) StoreLinkPreviewImage(ctx context.Context, ownerID string, data []byte) (id string, width, height int, err error) {
 	var fitted fittedImage
 	if waitErr := s.decodeOne(ctx, func() {
-		fitted, err = processImageFit(data, LinkPreviewMaxDim)
+		fitted, err = processImageFit(data, LinkPreviewMaxDim, keepAnimations)
 	}); waitErr != nil {
 		return "", 0, 0, waitErr
 	}

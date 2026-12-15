@@ -20,7 +20,10 @@ export const file_stoop_chat_v1_reaction: GenFile = /*@__PURE__*/
  */
 export type Reaction = Message<"stoop.chat.v1.Reaction"> & {
   /**
-   * The emoji as its Unicode string (a single grapheme cluster).
+   * The emoji as its Unicode string (a single grapheme cluster), or a
+   * custom emoji's token, <%ID:name>. Removing a custom emoji removes its
+   * reactions without restamping the messages, so a client hides a
+   * token whose emoji is not in its list (messaging.md → Custom emoji).
    *
    * @generated from field: string emoji = 1;
    */

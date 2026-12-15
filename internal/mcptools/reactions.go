@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -14,7 +15,7 @@ import (
 
 type addReactionInput struct {
 	MessageID string `json:"message_id" jsonschema:"The message's id, as the tools that read messages give it."`
-	Emoji     string `json:"emoji" jsonschema:"One emoji as its Unicode character, fully qualified as the app shows it, such as 👍, 👍🏽 or ❤️ with its variation selector: a different byte sequence or skin tone makes a separate reaction. Names like :thumbsup: and custom emoji are refused."`
+	Emoji     string `json:"emoji" jsonschema:"One emoji as its Unicode character, fully qualified as the app shows it, such as 👍, 👍🏽 or ❤️ with its variation selector: a different byte sequence or skin tone makes a separate reaction; or a custom emoji of the server by its name, such as :party_time:. A standard emoji's name like :thumbsup: is refused."`
 }
 
 func registerAddReaction(server *mcp.Server, clients Clients) {
@@ -31,6 +32,13 @@ func registerAddReaction(server *mcp.Server, clients Clients) {
 		if input.Emoji == "" {
 			return toolError("emoji is required: one emoji character, such as 👍."), nil, nil
 		}
+		emoji, problem, err := reactionEmoji(ctx, clients, input.Emoji)
+		if err != nil {
+			return apiError(err), nil, nil
+		}
+		if problem != "" {
+			return toolError(problem), nil, nil
+		}
 		me, err := clients.Auth.GetMe(ctx, connect.NewRequest(&authv1.GetMeRequest{}))
 		if err != nil {
 			return apiError(err), nil, nil
@@ -41,7 +49,7 @@ func registerAddReaction(server *mcp.Server, clients Clients) {
 		}
 		toggle := func() (*chatv1.Message, error) {
 			resp, err := clients.Chat.ToggleReaction(ctx, connect.NewRequest(&chatv1.ToggleReactionRequest{
-				MessageId: input.MessageID, Emoji: input.Emoji,
+				MessageId: input.MessageID, Emoji: emoji,
 			}))
 			if err != nil {
 				return nil, err
@@ -58,8 +66,8 @@ func registerAddReaction(server *mcp.Server, clients Clients) {
 		if message == nil {
 			return toolError(unknownReactionState), nil, nil
 		}
-		if reactors := reactorsOf(message, input.Emoji); slices.Contains(reactors, myID) {
-			return textResult(formatReaction("Reaction added.", message.GetId(), input.Emoji, len(reactors))), nil, nil
+		if reactors := reactorsOf(message, emoji); slices.Contains(reactors, myID) {
+			return textResult(formatReaction("Reaction added.", message.GetId(), emoji, len(reactors))), nil, nil
 		}
 		message, err = toggle()
 		if err != nil && refused(err) {
@@ -73,13 +81,34 @@ func registerAddReaction(server *mcp.Server, clients Clients) {
 		if message == nil {
 			return toolError(unknownReactionState), nil, nil
 		}
-		reactors := reactorsOf(message, input.Emoji)
+		reactors := reactorsOf(message, emoji)
 		if !slices.Contains(reactors, myID) {
 			return toolError("The reaction is now off: the call took it off and toggling it back left it off, " +
 				"perhaps because the account changed it at the same moment. Call add_reaction again."), nil, nil
 		}
-		return textResult(formatReaction("The reaction was already there; it is left in place.", message.GetId(), input.Emoji, len(reactors))), nil, nil
+		return textResult(formatReaction("The reaction was already there; it is left in place.", message.GetId(), emoji, len(reactors))), nil, nil
 	})
+}
+
+// reactionEmoji is what to toggle for emoji: a :name: as its custom
+// emoji's token, <%ID:name>, from the server's list, or problem when the
+// server has no emoji by that name; anything else as given.
+func reactionEmoji(ctx context.Context, clients Clients, emoji string) (toggle, problem string, err error) {
+	if len(emoji) < len("::")+1 || !strings.HasPrefix(emoji, ":") || !strings.HasSuffix(emoji, ":") {
+		return emoji, "", nil
+	}
+	name := emoji[1 : len(emoji)-1]
+	list, err := clients.Chat.ListCustomEmoji(ctx, connect.NewRequest(&chatv1.ListCustomEmojiRequest{}))
+	if err != nil {
+		return "", "", err
+	}
+	for _, custom := range list.Msg.GetEmoji() {
+		if custom.GetName() == name {
+			return "<%" + custom.GetId() + ":" + name + ">", "", nil
+		}
+	}
+	return "", "This server has no custom emoji called " + emoji + ", so no reaction was sent. " +
+		"For a standard emoji, send its character, such as 👍.", nil
 }
 
 // unknownReactionState is the answer when the server saved a toggle but
@@ -112,7 +141,7 @@ func formatReaction(headline, messageID, emoji string, count int) string {
 	return lines(
 		headline,
 		field("Message", messageID),
-		field("Emoji", emoji),
+		field("Emoji", emojiWords(emoji)),
 		field("People with this reaction", strconv.Itoa(count)),
 	)
 }

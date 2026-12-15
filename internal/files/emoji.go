@@ -27,6 +27,10 @@ const (
 	MaxAnimatedEmojiBytes = 256 << 10
 )
 
+// emojiAnimations fits an animated emoji within EmojiSize and stops at
+// MaxAnimatedEmojiBytes.
+var emojiAnimations = animationPolicy{scale: true, maxBytes: MaxAnimatedEmojiBytes}
+
 // What a person reads beside the form when their image is refused.
 var (
 	errEmojiNoImage       = errors.New("Choose an image.")
@@ -55,8 +59,8 @@ func (s *Service) StoreEmojiImage(ctx context.Context, ownerID string, data []by
 	var fitted fittedImage
 	var still []byte
 	if waitErr := s.decodeOne(ctx, func() {
-		fitted, err = processImageFit(data, EmojiSize)
-		if err == nil && fitted.first != nil && len(fitted.data) <= MaxAnimatedEmojiBytes {
+		fitted, err = processImageFit(data, EmojiSize, emojiAnimations)
+		if err == nil && fitted.first != nil {
 			still, err = writePNG(fitted.first)
 		}
 	}); waitErr != nil {
@@ -67,10 +71,10 @@ func (s *Service) StoreEmojiImage(ctx context.Context, ownerID string, data []by
 		return "", "", imageRefusal(errEmojiNotAnImage)
 	case errors.Is(err, errHugeImage):
 		return "", "", imageRefusal(errEmojiHuge)
+	case errors.Is(err, errLongAnimation):
+		return "", "", imageRefusal(errEmojiLongAnimation)
 	case err != nil:
 		return "", "", err
-	case fitted.first != nil && len(fitted.data) > MaxAnimatedEmojiBytes:
-		return "", "", imageRefusal(errEmojiLongAnimation)
 	}
 	stored, err := s.storeEmojiFile(ctx, ownerID, fitted.data, fitted.contentType)
 	if err != nil {

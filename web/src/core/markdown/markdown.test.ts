@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { mentionText } from "../mentions";
 import {
   type Inline,
   isBlankMessage,
@@ -594,4 +595,26 @@ describe("shared with the server", () => {
       expect(linksIn(input)).toEqual(want);
     });
   }
+  for (const { in: input, want } of shared.tokens) {
+    it(`parseMarkdown reads the tokens of ${JSON.stringify(input)}`, () => {
+      expect(tokensIn(input)).toEqual(want);
+    });
+  }
 });
+
+// The tokens the parse reads as tokens, as their words.
+function tokensIn(content: string): string[] {
+  const found: string[] = [];
+  const walk = (nodes: Inline[]) => {
+    for (const n of nodes) {
+      if (n.type === "mention") found.push(mentionText(n.mention));
+      else if (n.type === "link") walk(n.label ?? []);
+      else if ("children" in n) walk(n.children);
+    }
+  };
+  for (const b of parseMarkdown(content)) {
+    if (b.type === "list") for (const item of b.items) walk(item.content);
+    else if (b.type !== "codeblock") for (const line of b.lines) walk(line);
+  }
+  return found;
+}

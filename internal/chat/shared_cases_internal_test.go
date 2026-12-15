@@ -24,6 +24,10 @@ type sharedCases struct {
 		In   string   `json:"in"`
 		Want []string `json:"want"`
 	} `json:"links"`
+	Tokens []struct {
+		In   string   `json:"in"`
+		Want []string `json:"want"`
+	} `json:"tokens"`
 	WrittenLength []struct {
 		In   string `json:"in"`
 		Want int    `json:"want"`
@@ -41,7 +45,7 @@ func loadSharedCases(t *testing.T) sharedCases {
 		t.Fatalf("parse shared cases: %v", err)
 	}
 	// A section renamed on one side would read as no cases, and pass.
-	if len(cases.PlainText) == 0 || len(cases.Blocks) == 0 || len(cases.Links) == 0 || len(cases.WrittenLength) == 0 {
+	if len(cases.PlainText) == 0 || len(cases.Blocks) == 0 || len(cases.Links) == 0 || len(cases.Tokens) == 0 || len(cases.WrittenLength) == 0 {
 		t.Fatal("a section of the shared cases is empty or misnamed")
 	}
 	return cases
@@ -97,6 +101,21 @@ func TestSharedWrittenLength(t *testing.T) {
 	for _, tc := range loadSharedCases(t).WrittenLength {
 		if got := writtenLength(tc.In); got != tc.Want {
 			t.Errorf("writtenLength(%q) = %d, want %d", tc.In, got, tc.Want)
+		}
+	}
+}
+
+// The tokens the parse reads as tokens, as their words. In code every
+// token is words; in a spoiler or a link's words only an emoji is not.
+func TestSharedTokens(t *testing.T) {
+	for _, tc := range loadSharedCases(t).Tokens {
+		got := []string{}
+		for _, token := range readMentions(tc.In).tokens {
+			kind, _, handle := tokenParts(token.text)
+			got = append(got, tokenAsText(kind, handle))
+		}
+		if !reflect.DeepEqual(got, tc.Want) {
+			t.Errorf("tokens of %q = %v, want %v", tc.In, got, tc.Want)
 		}
 	}
 }

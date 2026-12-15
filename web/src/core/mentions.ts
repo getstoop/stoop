@@ -4,14 +4,15 @@ import type { Member } from "../gen/stoop/chat/v1/member_pb";
 
 // Only a token mentions anyone: <@u:ID:handle> a person, <@g:ID:handle> a
 // group, the handle being the one current when it was saved. @channel and
-// @here stay typed words. <#ID:name> links a channel: it rides the same
-// machinery but tells nobody. See docs/architecture/messaging.md →
-// Mentions and Channel links.
+// @here stay typed words. <#ID:name> links a channel and <%ID:name> is a
+// custom emoji: they ride the same machinery but tell nobody. See
+// docs/architecture/messaging.md → Mentions, Channel links and Custom
+// emoji.
 
-type MentionKind = "person" | "group" | "channel";
+type MentionKind = "person" | "group" | "channel" | "emoji";
 
-// What a mention or a channel link is in the editor and in a parsed
-// message. A channel's handle is its name.
+// What a mention, a channel link or a custom emoji is in the editor and in
+// a parsed message. A channel's or an emoji's handle is its name.
 export interface MentionRef {
   kind: MentionKind;
   id: string;
@@ -19,22 +20,30 @@ export interface MentionRef {
 }
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const CUSTOM_EMOJI_TOKEN = `<%(${UUID}):([a-z0-9_]{2,32})>`;
+// Every custom emoji token in a string, wherever it is.
+export const CUSTOM_EMOJI_TOKENS = new RegExp(CUSTOM_EMOJI_TOKEN, "g");
 const MENTION_TOKEN = new RegExp(
-  `<@([ug]):(${UUID}):([a-z0-9_]{3,32})>|<#(${UUID}):([a-z0-9_-]{1,32})>`,
+  `<@([ug]):(${UUID}):([a-z0-9_]{3,32})>|<#(${UUID}):([a-z0-9_-]{1,32})>|${CUSTOM_EMOJI_TOKEN}`,
 );
 
 export function mentionToken({ kind, id, handle }: MentionRef): string {
   if (kind === "channel") return `<#${id}:${handle}>`;
+  if (kind === "emoji") return `<%${id}:${handle}>`;
   return `<@${kind === "group" ? "g" : "u"}:${id}:${handle}>`;
 }
 
-// How a mention reads as words: @handle, or #name for a channel.
-export const mentionText = ({ kind, handle }: MentionRef) =>
-  `${kind === "channel" ? "#" : "@"}${handle}`;
+// How a mention reads as words: @handle, #name for a channel, or :name:
+// for an emoji.
+export function mentionText({ kind, handle }: MentionRef): string {
+  if (kind === "emoji") return `:${handle}:`;
+  return `${kind === "channel" ? "#" : "@"}${handle}`;
+}
 
 function refOf(match: RegExpExecArray): MentionRef {
-  const [, letter, id, handle, channelId, name] = match;
+  const [, letter, id, handle, channelId, name, emojiId, emojiName] = match;
   if (channelId) return { kind: "channel", id: channelId, handle: name };
+  if (emojiId) return { kind: "emoji", id: emojiId, handle: emojiName };
   return { kind: letter === "g" ? "group" : "person", id, handle };
 }
 
@@ -47,16 +56,16 @@ export function mentionTokenAt(
   return { mention: refOf(match), length: match[0].length };
 }
 
-// Each token as the @handle or #name it was written with. Mentions don't
-// work in code, so code shows them this way.
+// Each token as the @handle, #name or :name: it was written with. Tokens
+// don't work in code, so code shows them this way.
 export function tokensAsText(content: string): string {
   return content.replace(new RegExp(MENTION_TOKEN.source, "g"), (...match) =>
     mentionText(refOf(match as unknown as RegExpExecArray)),
   );
 }
 
-// Content's length as people read it, each token counted as its handle
-// and each character (code point, not UTF-16 unit) once: the message
+// Content's length as people read it, each token counted as its words
+// (@handle, #name, :name:) and each character (code point, not UTF-16 unit) once: the message
 // limit, as the server counts it.
 export function writtenLength(content: string): number {
   let count = 0;
@@ -210,6 +219,8 @@ export const TYPED_HANDLE =
 export const TYPED_CHANNEL =
   /(^|[^a-z0-9_#&/])#([a-z0-9][a-z0-9_-]{0,31})(?=[^a-z0-9_-]|$)/gi;
 export const ADDRESS = /https?:\/\/[^\s<>]+/gi;
+// ":name:", a custom emoji's words, not right after a letter or digit.
+const TYPED_EMOJI = /(^|[^a-z0-9_]):([a-z0-9_]{2,32}):/g;
 
 // Who and what a typed handle may name.
 export interface MentionNames {
@@ -228,19 +239,18 @@ export interface MentionNames {
 // picked are mentions chosen from a picker into a plain field (web's
 // reminder form), oldest first: a handle one of them has is the latest
 // one picked with it, whoever else shares it or whether or not the names
-// have loaded.
+// have loaded. A custom emoji among them goes back to its token where
+// its :name: is typed; an emoji never stands for a person or a group.
 export function withTypedMentions(
   text: string,
   { members, groups, channels }: MentionNames,
   picked: readonly MentionRef[] = [],
 ): string {
-  const pick = (handle: string, channel: boolean) => {
+  const pick = (handle: string, kinds: readonly MentionKind[]) => {
     const lower = handle.toLowerCase();
     for (let i = picked.length - 1; i >= 0; i--) {
       const ref = picked[i];
-      if (ref.handle === lower && (ref.kind === "channel") === channel) {
-        return ref;
-      }
+      if (ref.handle === lower && kinds.includes(ref.kind)) return ref;
     }
     return undefined;
   };
@@ -251,11 +261,17 @@ export function withTypedMentions(
   const typed = [
     ...[...text.matchAll(TYPED_HANDLE)].map((match) => ({
       match,
-      ref: pick(match[2], false) ?? soleMention(match[2], members, groups),
+      ref:
+        pick(match[2], ["person", "group"]) ??
+        soleMention(match[2], members, groups),
     })),
     ...[...text.matchAll(TYPED_CHANNEL)].map((match) => ({
       match,
-      ref: pick(match[2], true) ?? soleChannel(match[2], channels),
+      ref: pick(match[2], ["channel"]) ?? soleChannel(match[2], channels),
+    })),
+    ...[...text.matchAll(TYPED_EMOJI)].map((match) => ({
+      match,
+      ref: pick(match[2], ["emoji"]) ?? null,
     })),
   ];
   const replacements: { start: number; end: number; ref: MentionRef }[] = [];
@@ -263,7 +279,8 @@ export function withTypedMentions(
     if (!ref) continue;
     const start = match.index + match[1].length;
     if (addresses.some(([from, to]) => start >= from && start < to)) continue;
-    replacements.push({ start, end: start + match[2].length + 1, ref });
+    const end = start + match[0].length - match[1].length;
+    replacements.push({ start, end, ref });
   }
   replacements.sort((a, b) => a.start - b.start);
   let out = "";
