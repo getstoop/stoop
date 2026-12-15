@@ -12,24 +12,27 @@ type Option = {
   animated: string | null;
   showStill: () => void;
   play: () => void;
-  still: "unasked" | "asked" | "answered";
+  // Its first image has loaded or failed, or it was played first.
+  answered: boolean;
   animation: "waiting" | "loading" | "done";
+  // Its animated file while it loads.
+  image: HTMLImageElement | null;
   onScreen: boolean;
 };
 
 // Loads the picker's custom emoji in order: a still once it is near the
-// screen; then, once every still asked for has answered (loaded or
+// screen; then, once every one on screen has answered (loaded or
 // failed), the animated files of those on screen, a few at a time, each
 // played once it has loaded and decoded so the swap shows no gap. One
 // that has left the screen when its turn comes waits until it is back.
-// A failed animation keeps its still and is not asked for again. Close
-// stops it: the observers go and the files still loading are dropped.
+// A failed animation keeps its still and is not asked for again. An
+// option forgotten (the picker closing, a search replacing the grid)
+// drops its file if it is still loading, which the browser cancels.
 export class EmojiLoader {
   private readonly root: RefObject<HTMLElement | null>;
   private readonly options = new Map<Element, Option>();
   private readonly loading = new Set<HTMLImageElement>();
-  // Stills asked for and not yet answered.
-  private asking = 0;
+  private nextQueued = false;
   private near: IntersectionObserver | null = null;
   private visible: IntersectionObserver | null = null;
 
@@ -48,50 +51,42 @@ export class EmojiLoader {
       animated,
       showStill,
       play,
-      still: "unasked",
+      answered: false,
       animation: "waiting",
+      image: null,
       onScreen: false,
     });
-    this.observers().near.observe(element);
-    if (animated) this.observers().visible.observe(element);
+    const { near, visible } = this.observers();
+    near.observe(element);
+    visible.observe(element);
     return () => {
-      const option = this.options.get(element);
-      if (!option) return;
+      const image = this.options.get(element)?.image;
+      if (image) image.src = "";
       this.options.delete(element);
       this.near?.unobserve(element);
       this.visible?.unobserve(element);
-      if (option.still === "asked") {
-        this.asking--;
-        this.next();
-      }
+      this.queueNext();
     };
   }
 
-  // Its image has loaded or failed: the still, unless pointing at it
-  // asked for the animation first.
-  stillAnswered(element: Element) {
+  // Its image has loaded or failed.
+  answered(element: Element) {
     const option = this.options.get(element);
-    if (option?.still !== "asked") return;
-    option.still = "answered";
-    this.asking--;
-    this.next();
+    if (!option || option.answered) return;
+    option.answered = true;
+    this.queueNext();
   }
 
-  // Pointed at or focused: it plays now, ahead of the queue.
+  // Pointed at or focused: it plays now, ahead of the queue, and its
+  // still is no longer wanted.
   playNow(element: Element) {
     const option = this.options.get(element);
     if (!option?.animated) return;
+    this.near?.unobserve(element);
+    option.answered = true;
     option.animation = "done";
     option.play();
-  }
-
-  close() {
-    this.near?.disconnect();
-    this.visible?.disconnect();
-    this.near = null;
-    this.visible = null;
-    for (const image of this.loading) image.src = "";
-    this.loading.clear();
+    this.queueNext();
   }
 
   // Made on first use: an option's effect runs before the picker's own.
@@ -101,9 +96,7 @@ export class EmojiLoader {
       (entries) => {
         for (const entry of entries) {
           const option = this.options.get(entry.target);
-          if (!entry.isIntersecting || option?.still !== "unasked") continue;
-          option.still = "asked";
-          this.asking++;
+          if (!entry.isIntersecting || !option) continue;
           this.near?.unobserve(entry.target);
           option.showStill();
         }
@@ -116,23 +109,33 @@ export class EmojiLoader {
           const option = this.options.get(entry.target);
           if (option) option.onScreen = entry.isIntersecting;
         }
-        this.next();
+        this.queueNext();
       },
       { root },
     );
     return { near: this.near, visible: this.visible };
   }
 
+  // After the current commit: a picker closing or a search replacing the
+  // grid forgets its options one by one, and none of those still listed
+  // must start loading on the way out.
+  private queueNext() {
+    if (this.nextQueued) return;
+    this.nextQueued = true;
+    queueMicrotask(() => {
+      this.nextQueued = false;
+      this.next();
+    });
+  }
+
   private next() {
-    if (this.asking > 0) return;
-    for (const option of this.options.values()) {
+    const shown = [...this.options.values()].filter(
+      (option) => option.onScreen,
+    );
+    if (shown.some((option) => !option.answered)) return;
+    for (const option of shown) {
       if (this.loading.size >= ANIMATIONS_AT_ONCE) return;
-      if (
-        option.animated &&
-        option.animation === "waiting" &&
-        option.onScreen &&
-        option.still === "answered"
-      ) {
+      if (option.animated && option.animation === "waiting") {
         this.load(option, option.animated);
       }
     }
@@ -142,14 +145,16 @@ export class EmojiLoader {
     option.animation = "loading";
     const image = new Image();
     image.src = address;
+    option.image = image;
     this.loading.add(image);
     image
       .decode()
       .then(option.play, () => undefined)
       .finally(() => {
         this.loading.delete(image);
+        option.image = null;
         option.animation = "done";
-        this.next();
+        this.queueNext();
       });
   }
 }

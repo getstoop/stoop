@@ -1,4 +1,4 @@
-import type { Page, Route } from "@playwright/test";
+import type { Browser, Page, Route } from "@playwright/test";
 import { addCustomEmoji } from "../e2e/seed.mjs";
 import { animatedGif } from "./gif";
 import { expect, rowByText, say, seed, signIn, test } from "./lib";
@@ -211,24 +211,74 @@ test("reduced motion asks for nothing animated", async ({ browser }) => {
   expect(files.asked.filter((fileId) => animated.has(fileId))).toEqual([]);
 });
 
-test("closing the picker stops it asking", async ({ browser }) => {
+// A picker of animated emoji whose first still is held back, so nothing
+// animated has started yet.
+async function heldOpen(browser: Browser, count: number) {
+  const { tokens } = await seed({ channels: ["general"] });
+  const emoji = await addAnimated(tokens.ada, count);
+  const page = await (await browser.newContext()).newPage();
+  const files = watchFiles(page);
+  await signIn(page, tokens.ada);
+  await say(page, "pick one");
+  files.hold(emoji[0].stillFileId);
+  await openPicker(page, "pick one");
+  await expect.poll(() => files.held.size).toBe(1);
+  const animated = new Set(emoji.map((each) => each.fileId));
+  const askedAnimated = () =>
+    files.asked.filter((fileId) => animated.has(fileId));
+  return { emoji, page, files, askedAnimated };
+}
+
+test("closing the picker starts nothing", async ({ browser }) => {
+  const { emoji, page, files, askedAnimated } = await heldOpen(browser, 12);
+  await page.keyboard.press("Escape");
+  await expect(picker(page)).toHaveCount(0);
+  await files.release(emoji[0].stillFileId);
+  // A not-happened check: it keeps its sleep.
+  await page.waitForTimeout(1000);
+  expect(askedAnimated()).toEqual([]);
+});
+
+test("a search starts nothing for what it hides", async ({ browser }) => {
+  const { emoji, page, askedAnimated } = await heldOpen(browser, 12);
+  const wanted = emoji[5];
+  await picker(page).getByLabel("Search emoji").fill(wanted.name);
+  await expect(
+    picker(page).locator(".emoji-results .emoji-option img"),
+  ).toHaveAttribute("src", `/files/${wanted.fileId}`);
+  // A not-happened check: it keeps its sleep.
+  await page.waitForTimeout(1000);
+  expect(askedAnimated()).toEqual([wanted.fileId]);
+});
+
+test("a still scrolled past does not hold up those on screen", async ({
+  browser,
+}) => {
+  const { emoji, page } = await heldOpen(browser, COUNT);
+  const last = emoji[COUNT - 1];
+  await option(page, last).scrollIntoViewIfNeeded();
+  await expect(option(page, last).locator("img")).toHaveAttribute(
+    "src",
+    `/files/${last.fileId}`,
+  );
+});
+
+test("closing drops the animated files still loading", async ({ browser }) => {
   const { tokens } = await seed({ channels: ["general"] });
   const emoji = await addAnimated(tokens.ada, 12);
-  const animated = new Set(emoji.map((each) => each.fileId));
+  const animated = new Set(emoji.map((each) => `/files/${each.fileId}`));
   const page = await (await browser.newContext()).newPage();
+  const dropped: string[] = [];
+  page.on("requestfailed", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (animated.has(path)) dropped.push(path);
+  });
   const files = watchFiles(page);
   await signIn(page, tokens.ada);
   await say(page, "pick one");
   for (const each of emoji) files.hold(each.fileId);
   await openPicker(page, "pick one");
   await expect.poll(() => files.held.size).toBe(AT_ONCE);
-
   await page.keyboard.press("Escape");
-  await expect(picker(page)).toHaveCount(0);
-  for (const fileId of [...files.held.keys()]) await files.release(fileId);
-  // A not-happened check: it keeps its sleep.
-  await page.waitForTimeout(1000);
-  expect(files.asked.filter((fileId) => animated.has(fileId))).toHaveLength(
-    AT_ONCE,
-  );
+  await expect.poll(() => dropped.length).toBe(AT_ONCE);
 });

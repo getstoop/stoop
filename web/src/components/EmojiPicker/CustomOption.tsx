@@ -38,7 +38,7 @@ export function CustomOption({
     if (ref.current) loader.playNow(ref.current);
   };
   const answered = () => {
-    if (ref.current) loader.stillAnswered(ref.current);
+    if (ref.current) loader.answered(ref.current);
   };
   const name = `:${emoji.name}:`;
   return (

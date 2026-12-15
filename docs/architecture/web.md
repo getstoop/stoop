@@ -1546,17 +1546,20 @@ rules over it are `core/customEmoji.ts`, shared with mobile.
   order (`components/EmojiPicker/emojiLoader.ts`, two
   `IntersectionObserver`s for the whole picker): a still is given its
   address once it is within a few rows of the scroll view; once every
-  still asked for has answered, loaded or failed, the animated files of
+  emoji on screen has answered, loaded or failed, the animated files of
   those on screen load, `ANIMATIONS_AT_ONCE` (3) at a time so the rest of
-  the app keeps its connections. Each is swapped in only after it has
-  loaded and decoded, so the swap shows no gap, and a failed one keeps
-  its still. Scrolling does the same for what comes into view; one that
-  has left the screen when its turn comes is skipped until it is back.
-  Pointing at or focusing one plays it at once, ahead of the queue. One
-  that plays keeps playing, on screen or off: the browser draws nothing
-  it does not show, so the only cost is its file, already loaded.
-  Closing the picker disconnects the observers and drops the files
-  still loading. Search results and Recent work the same way.
+  the app keeps its connections. Ones scrolled past do not hold up the
+  screen. Each is swapped in only after it has loaded and decoded, so
+  the swap shows no gap, and a failed one keeps its still. Scrolling does
+  the same for what comes into view; one that has left the screen when
+  its turn comes is skipped until it is back. Pointing at or focusing one
+  plays it at once, ahead of the queue. One that plays keeps playing, on
+  screen or off: the browser draws nothing it does not show, so the only
+  cost is its file, already loaded. The queue moves on after React's
+  commit, so a picker closing or a search replacing the grid starts
+  nothing for the emoji it takes away, and each of those drops its
+  animated file if it is still loading (the browser cancels the
+  request). Search results and Recent work the same way.
 - **The composer's `:name:` list** (`emojiSuggestions`) puts the
   server's own first. Picking one puts a mention node of kind `emoji` in
   the editor, which `RichEditor/mentions.ts` draws as its image (the

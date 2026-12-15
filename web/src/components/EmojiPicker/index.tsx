@@ -26,7 +26,7 @@ import { EmojiLoader } from "./emojiLoader";
 // recently used from localStorage, the server's own custom emoji, a
 // curated row of common emoji, then the whole set by group. A custom
 // emoji shows its still once it is near the screen, and plays once every
-// still asked for has loaded, or at once when pointed at or focused
+// one on screen has loaded, or at once when pointed at or focused
 // (emojiLoader.ts). Someone who may add custom emoji gets Add
 // emoji at its foot, which opens the Emoji window in its place.
 export function EmojiPicker({
@@ -48,7 +48,6 @@ export function EmojiPicker({
   const mayAdd = useCustomEmojiOnOpen().data?.mayAdd;
   const bodyRef = useRef<HTMLDivElement>(null);
   const [loader] = useState(() => new EmojiLoader(bodyRef));
-  useEffect(() => () => loader.close(), [loader]);
   const reduced = useReducedMotion();
   const { list, index } = useCustomEmojiSet();
 
