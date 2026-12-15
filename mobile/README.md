@@ -1338,10 +1338,10 @@ cases are web's alone.
 - The server's custom emoji are held per server the same way
   (`src/customEmoji`, `CustomEmojiProvider.tsx` over `store.ts`, as
   web's one query, `docs/architecture/web.md` → Custom emoji): the list
-  `ListCustomEmoji` returns, loaded once as the session mounts and kept,
-  asked for again on `custom_emoji_changed`, on the reader's own
-  `member_role_changed` (who they are comes from Ready) and on every
-  Ready after the first, which follows a reconnect. A server from before
+  `ListCustomEmoji` returns, loaded as the session mounts and kept,
+  asked for again on every Ready of its socket (which follows a
+  reconnect) and on `custom_emoji_changed`; the phone keeps nothing a
+  role changes, so a role change asks for nothing. A server from before
   custom emoji answers `Unimplemented` and has none. A load that fails
   keeps what was held; only the latest load asked counts. Screens read
   it with `useCustomEmoji(serverId)`: the list, `index` (by ID, null

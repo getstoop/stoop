@@ -8,11 +8,11 @@ import { type CustomEmojiSet, type CustomEmojiStore, customEmojiStore } from "./
 
 // Each signed-in server's custom emoji, at the root of the app inside
 // the realtime provider (store.ts), as web's one query is
-// (web/src/api/customEmoji.ts): fetched once per session and kept, and
-// asked for again on custom_emoji_changed, on the reader's own
-// member_role_changed, and on every Ready after the first, which
-// follows a reconnect. A screen reads a server's list with
-// useCustomEmoji.
+// (web/src/api/customEmoji.ts): fetched as the session mounts and kept,
+// and asked for again on every Ready of its socket (which follows a
+// reconnect) and on custom_emoji_changed. The phone keeps nothing a
+// role changes, so a role change asks for nothing. A screen reads a
+// server's list with useCustomEmoji.
 
 const CustomEmojiContext = createContext<CustomEmojiStore | null>(null);
 
@@ -40,32 +40,17 @@ export default function CustomEmojiProvider({ children }: { children: ReactNode 
   );
 }
 
-// One session's list: asked for as it mounts. It unmounts when the
-// server is forgotten or signed in to again, perhaps as someone else,
-// and what was held goes with it. The socket's first Ready comes just
-// after the load on mounting, so it asks again only if that failed.
+// One session's list: asked for as it mounts, on every Ready and on
+// custom_emoji_changed. It unmounts when the server is forgotten or
+// signed in to again, perhaps as someone else, and what was held goes
+// with it.
 function ServerCustomEmoji({ server, store }: { server: SavedServer; store: CustomEmojiStore }) {
-  // Who is signed in, from the latest Ready, for their own role changes.
-  const reader = useRef("");
   useEffect(() => {
     void store.load(server.id);
     return () => store.forget(server.id);
   }, [server.id, store]);
   useServerEvents(server.id, ({ payload }) => {
-    switch (payload.case) {
-      case "ready": {
-        const reconnect = reader.current !== "";
-        reader.current = payload.value.userId;
-        if (reconnect || store.get(server.id).failed) void store.load(server.id);
-        break;
-      }
-      case "customEmojiChanged":
-        void store.load(server.id);
-        break;
-      case "memberRoleChanged":
-        if (payload.value.userId === reader.current) void store.load(server.id);
-        break;
-    }
+    if (payload.case === "ready" || payload.case === "customEmojiChanged") void store.load(server.id);
   });
   return null;
 }
