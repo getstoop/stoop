@@ -795,10 +795,11 @@ still allows one of each emoji per person, and chips still sort by
   client wrong for good: an ID is never reused, so a hidden reaction never
   comes back, and the next stamp of the message carries its reactions
   from the database, without it.
-- **Mobile** leaves a custom emoji's reaction out of its chips until
-  STOOPMOBIL-139, so no chip is a raw token or toggles something the
-  server refuses. The web draws them
-  ([web.md](web.md#using-custom-emoji)).
+- **Both apps** draw a custom emoji's chip as its image, read as
+  `:name:`, and hide it by the same rule (`core/customEmoji`
+  `shownReactions`); web as in
+  [web.md](web.md#using-custom-emoji), mobile in
+  `mobile/README.md` (the channel screen's reactions).
 
 ### Slash commands
 

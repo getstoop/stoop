@@ -1,22 +1,40 @@
-import { COMMON_EMOJI, emojiName, searchEmoji } from "@stoop/core/emoji";
+import {
+  type CustomEmojiIndex,
+  customEmojiToken,
+  pickerResults,
+  reactionCustomEmoji,
+  shownRecent,
+} from "@stoop/core/customEmoji";
+import { COMMON_EMOJI, emojiName } from "@stoop/core/emoji";
 import { EMOJI_GROUPS } from "@stoop/core/emojiData";
+import type { CustomEmoji } from "@stoop/gen/stoop/chat/v1/emoji_pb";
 import { forwardRef, useImperativeHandle, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import Animated, { type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { rememberEmoji } from "../../api/emoji";
+import CustomEmojiImage from "../../customEmoji/CustomEmojiImage";
+import { useCustomEmoji } from "../../customEmoji/CustomEmojiProvider";
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSheet } from "../../hooks/useSheet";
+import { useCurrentServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 
 // The reaction picker, in the message menu's place when More reactions
 // is pressed: web's EmojiPicker as a sheet. A search field over every
-// emoji's name and keywords (core/emoji searchEmoji); with nothing
-// typed, what this phone used recently (`recent`, read by the menu
-// before it opens this, so the grid is drawn final), the curated common
-// row and then every group in CLDR order, in a grid of 48pt cells, one
-// the reader has already given filled in. A pick toggles that reaction,
+// emoji's name and keywords and the server's custom emoji, ranked as on
+// web (core/customEmoji pickerResults: the name typed in full, then the
+// server's own, then the standard ones); with nothing typed, what this
+// phone used recently on this server (`recent`, read by the menu before
+// it opens this, so the grid is drawn final; a custom emoji the server
+// no longer has drops out, core/customEmoji shownRecent), the server's
+// own under "This server", the curated common row and then every group
+// in CLDR order, in a grid of 48pt cells, one the reader has already
+// given filled in. A custom emoji shows its still image (no playing
+// here), read as :name:; the grid is a list of rows drawn only near the
+// screen (WINDOW), so only those images load, and 500 of them scroll as
+// ten. A pick toggles that reaction,
 // is remembered as recent (api/emoji) and closes the sheet; a second
 // tap while it is closing does nothing. The sheet sits on the keyboard
 // while the field has it, and above the home indicator otherwise. The
@@ -26,6 +44,12 @@ import { type Theme, tokens, useTheme } from "../../theme";
 export type EmojiPickerHandle = { dismiss: () => void };
 
 const CELL = 48;
+// A custom emoji's image in a cell, as large as the glyphs beside it.
+const CUSTOM_SIZE = 32;
+// How many screens of rows the list draws, the one shown included:
+// enough to scroll into without blanks, few enough that the server's
+// images load as they come near.
+const WINDOW = 5;
 // How much of the screen the sheet takes, and what it leaves above
 // itself over the keyboard for the card.
 const SHARE = 0.6;
@@ -41,11 +65,13 @@ export default forwardRef<
   {
     shown: SharedValue<number>;
     recent: string[];
+    origin: string;
+    token: string;
     reacted: (emoji: string) => boolean;
     onPick: (emoji: string) => void;
     onClose: () => void;
   }
->(function EmojiPicker({ shown, recent, reacted, onPick, onClose }, ref) {
+>(function EmojiPicker({ shown, recent, origin, token, reacted, onPick, onClose }, ref) {
   const theme = useTheme();
   const styles = makeStyles(theme);
   const insets = useSafeAreaInsets();
@@ -54,11 +80,13 @@ export default forwardRef<
   const { dismiss, closing, onLayout, slide, gesture } = useSheet(shown, onClose);
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
+  const serverId = useCurrentServer().id;
+  const { list, index } = useCustomEmoji(serverId);
   useImperativeHandle(ref, () => ({ dismiss }), [dismiss]);
 
   const pick = (emoji: string) => {
     if (closing()) return;
-    rememberEmoji(emoji).catch(() => {});
+    rememberEmoji(serverId, emoji).catch(() => {});
     onPick(emoji);
     dismiss();
   };
@@ -74,14 +102,19 @@ export default forwardRef<
     };
     const trimmed = query.trim();
     if (trimmed) {
-      const hits = searchEmoji(trimmed).map((entry) => entry.emoji);
+      const hits = pickerResults(list, trimmed);
       if (hits.length === 0) out.push({ key: "empty", kind: "empty", label: `No emoji match “${trimmed}”` });
       else grid("search", hits);
       return out;
     }
-    if (recent.length > 0) {
+    const recentShown = shownRecent(recent, index);
+    if (recentShown.length > 0) {
       out.push({ key: "recent", kind: "header", label: "Recently used" });
-      grid("recent", recent);
+      grid("recent", recentShown);
+    }
+    if (list.length > 0) {
+      out.push({ key: "custom", kind: "header", label: "This server" });
+      grid("custom", list.map(customEmojiToken));
     }
     out.push({ key: "common", kind: "header", label: "Common" });
     grid("common", COMMON_EMOJI);
@@ -90,7 +123,7 @@ export default forwardRef<
       grid(name, entries.map(([emoji]) => emoji));
     }
     return out;
-  }, [query, recent, columns]);
+  }, [query, recent, list, index, columns]);
 
   const height = Math.min(Math.round(window.height * SHARE), window.height - keyboard - insets.top - ABOVE);
   const bottom = keyboard > 0 ? 8 : Math.max(insets.bottom, 8) + 8;
@@ -127,6 +160,7 @@ export default forwardRef<
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         initialNumToRender={12}
+        windowSize={WINDOW}
         renderItem={({ item }) => {
           if (item.kind === "header") return <Text style={styles.section}>{item.label}</Text>;
           if (item.kind === "empty") return <Text style={styles.empty}>{item.label}</Text>;
@@ -134,17 +168,22 @@ export default forwardRef<
             <View style={styles.row}>
               {item.emojis.map((emoji) => {
                 const on = reacted(emoji);
+                const custom = customOf(emoji, index);
                 return (
                   <Pressable
                     key={emoji}
                     accessibilityRole="button"
-                    accessibilityLabel={emojiName(emoji)}
+                    accessibilityLabel={custom ? `:${custom.name}:` : emojiName(emoji)}
                     accessibilityState={{ selected: on }}
                     testID={`${item.section}:${emoji}`}
                     onPress={() => pick(emoji)}
                     style={({ pressed }) => [styles.cell, { width: cell }, on && styles.reacted, pressed && styles.down]}
                   >
-                    <Text style={styles.emoji}>{emoji}</Text>
+                    {custom ? (
+                      <CustomEmojiImage emoji={custom} origin={origin} token={token} size={CUSTOM_SIZE} still />
+                    ) : (
+                      <Text style={styles.emoji}>{emoji}</Text>
+                    )}
                   </Pressable>
                 );
               })}
@@ -155,6 +194,12 @@ export default forwardRef<
     </Animated.View>
   );
 });
+
+// The custom emoji an entry's token names, when the list has it.
+function customOf(emoji: string, index: CustomEmojiIndex | null): CustomEmoji | undefined {
+  const ref = reactionCustomEmoji(emoji);
+  return ref ? index?.get(ref.id) : undefined;
+}
 
 function makeStyles(theme: Theme) {
   return StyleSheet.create({

@@ -168,7 +168,16 @@ export default memo(function MessageRow({
       )}
       {message.editedAt && editedLast && <Text style={styles.edited}>(edited)</Text>}
       {alsoSentTo && <Text style={styles.time}>Also sent to {alsoSentTo}</Text>}
-      {!card && onReact && <Reactions message={message} myUserId={myUserId} onReact={onReact} onLongPress={hold} />}
+      {!card && onReact && (
+        <Reactions
+          message={message}
+          myUserId={myUserId}
+          origin={origin}
+          token={token}
+          onReact={onReact}
+          onLongPress={hold}
+        />
+      )}
       {thread}
     </>
   );

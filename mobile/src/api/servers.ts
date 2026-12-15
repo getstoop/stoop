@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store";
+import { forgetRecentEmoji } from "./emoji";
 import type { ServerIdentity } from "./identity";
 
 // The servers this phone is signed in to, and each one's session token.
@@ -122,11 +123,13 @@ export async function moveToFront(servers: SavedServer[], id: string): Promise<S
   return list;
 }
 
-// Forgets a server and its session. Returns the new list.
+// Forgets a server, its session and the emoji it used recently. Returns
+// the new list.
 export async function forgetServer(servers: SavedServer[], id: string): Promise<SavedServer[]> {
   await SecureStore.deleteItemAsync(tokenKey(id), OPTIONS);
   const list = servers.filter((s) => s.id !== id);
   await SecureStore.setItemAsync(LIST_KEY, JSON.stringify(list), OPTIONS);
+  await forgetRecentEmoji(id);
   return list;
 }
 
