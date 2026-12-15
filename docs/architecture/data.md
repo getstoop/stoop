@@ -62,7 +62,7 @@ A bot token's row also names the membership it was minted under
 (`member_id`, `member_since`), a foreign key onto `space_members
 (space_id, user_id, joined_at)`, `MATCH FULL` so every bound has one,
 that cascades: the bot leaving the space, or the space going, takes the
-row, and the hook sweep revokes the token. A space bound counts, when a credential is verified, only while
+row, and the integrations sweep revokes the token. A space bound counts, when a credential is verified, only while
 `member_id` is the credential's holder. `joined_at` is a membership's
 generation: set once, never updated. An index on the bound's membership
 columns (`credential_bounds_membership_idx`) is what

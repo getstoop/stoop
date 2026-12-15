@@ -187,7 +187,7 @@ func TestE2EBotTokensEndWithItsMembership(t *testing.T) {
 }
 
 // Deleting a space cascades a token's bound away: the token is refused at
-// once, and the hook sweep revokes it.
+// once, and the integrations sweep revokes it.
 func TestE2EBotTokenOfADeletedSpace(t *testing.T) {
 	databaseURL := dbtest.NewURL(t)
 	site := newHarnessOn(t, databaseURL)

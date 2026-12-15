@@ -1,7 +1,8 @@
 -- +goose Up
 -- Owned by the integrations module (incoming_webhooks), the auth module
 -- (credentials, credential_bounds), the chat module (channel_members,
--- activity_items) and the instance module (instance_settings).
+-- activity_items), the instance module (instance_settings) and the jobs
+-- module (job_schedules, jobs).
 --
 -- Incoming webhooks are gone. Their table goes, and so does every hook
 -- credential: the bots that held them stay active, as a bot left with no
@@ -38,6 +39,13 @@ ALTER TABLE credential_bounds DROP COLUMN channel_id;
 ALTER TABLE credential_bounds ALTER COLUMN space_id SET NOT NULL;
 CREATE UNIQUE INDEX credential_bounds_uniq ON credential_bounds (credential_id, space_id);
 
+-- The integrations sweep no longer has hooks to sweep, and its kind says
+-- so. Its schedule and every row of it, queued or finished, carry the
+-- new name, so no schedule is left without a performer and its history
+-- reads on.
+UPDATE job_schedules SET kind = 'sweep_integrations' WHERE kind = 'sweep_hooks';
+UPDATE jobs SET kind = 'sweep_integrations' WHERE kind = 'sweep_hooks';
+
 -- Contract: every older binary's queries name incoming_webhooks and
 -- credential_bounds.channel_id, so it must refuse to start.
 UPDATE schema_floor SET min_migration = 97;
@@ -46,6 +54,8 @@ UPDATE schema_floor SET min_migration = 97;
 -- The hooks, their credentials and their bots' private channel
 -- memberships can't come back.
 UPDATE schema_floor SET min_migration = 96;
+UPDATE jobs SET kind = 'sweep_hooks' WHERE kind = 'sweep_integrations';
+UPDATE job_schedules SET kind = 'sweep_hooks' WHERE kind = 'sweep_integrations';
 DROP INDEX credential_bounds_uniq;
 ALTER TABLE credential_bounds ALTER COLUMN space_id DROP NOT NULL;
 ALTER TABLE credential_bounds ADD COLUMN channel_id uuid REFERENCES channels (id) ON DELETE CASCADE;

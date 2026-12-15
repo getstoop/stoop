@@ -97,5 +97,6 @@ func lostReason(jobID *string, statuses map[string]JobStatus) (string, bool) {
 	}
 }
 
-// SweepHooksKind is the job kind internal/app registers for the hook sweeps.
-const SweepHooksKind = "sweep_hooks"
+// SweepIntegrationsKind is the job kind internal/app registers for the
+// integrations sweeps: dead bot tokens and old or lost deliveries.
+const SweepIntegrationsKind = "sweep_integrations"

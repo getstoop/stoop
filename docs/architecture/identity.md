@@ -603,7 +603,7 @@ it ([integrations.md](integrations.md#bots)):
   mint checked against a membership that has since ended fails its
   insert, even if the bot has been added back. The dead credentials are
   then deleted: right after the removal commits, when the bot is added
-  to a space, and by the hook sweep. Each of those deletes only tokens
+  to a space, and by the integrations sweep. Each of those deletes only tokens
   left with no bound, never one bound to a membership the bot holds,
   however late it runs. A bot token not bound to
   exactly one space (a removed bot's, a deleted space's, or one an older

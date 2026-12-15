@@ -16,6 +16,7 @@ import (
 // its space bound, the bot itself and the other settings stay. A bot a
 // hook put in a private channel leaves it, with its activity there; a
 // bot added by hand or one that made the channel stays, as do people.
+// The hook sweep's schedule and runs take the integrations sweep's kind.
 func TestDropIncomingWebhooksMigration(t *testing.T) {
 	version := migrationVersion(t, "drop_incoming_webhooks")
 	pool := dbtest.New(t)
@@ -82,6 +83,10 @@ func TestDropIncomingWebhooksMigration(t *testing.T) {
 	}
 	secretActivity, opsActivity := activity(secret), activity(ops)
 
+	exec(`INSERT INTO job_schedules (kind, interval_ms, enabled, next_due) VALUES ('sweep_hooks', 60000, true, now())`)
+	exec(`INSERT INTO jobs (id, kind, state, max_attempts, not_before, created_at)
+		VALUES (gen_random_uuid(), 'sweep_hooks', 'succeeded', 1, now(), now()), (gen_random_uuid(), 'sweep_hooks', 'queued', 1, now(), now())`)
+
 	if err := goose.UpToContext(ctx, sqlDB, "migrations", version); err != nil {
 		t.Fatal(err)
 	}
@@ -135,6 +140,15 @@ func TestDropIncomingWebhooksMigration(t *testing.T) {
 	}
 	if got := count(`SELECT count(*) FROM activity_items WHERE id = $1`, opsActivity); got != 1 {
 		t.Error("the bot's activity in a channel it stays in went")
+	}
+	if got := count(`SELECT count(*) FROM job_schedules WHERE kind = 'sweep_hooks'`) + count(`SELECT count(*) FROM jobs WHERE kind = 'sweep_hooks'`); got != 0 {
+		t.Errorf("%d schedule or job rows still name sweep_hooks", got)
+	}
+	if got := count(`SELECT count(*) FROM job_schedules WHERE kind = 'sweep_integrations'`); got != 1 {
+		t.Errorf("%d sweep_integrations schedules, want 1", got)
+	}
+	if got := count(`SELECT count(*) FROM jobs WHERE kind = 'sweep_integrations'`); got != 2 {
+		t.Errorf("%d sweep_integrations jobs, want the 2 there were", got)
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO credentials (id, holder_id, kind, token_hash, grants)
 		VALUES (gen_random_uuid(), $1, 'incoming_hook', 'again', '{messages.post}')`, bot); err == nil {

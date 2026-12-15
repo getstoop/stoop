@@ -330,7 +330,7 @@ found queued while outgoing is off is dead with that reason, and Send
 again works once the switch is back on.
 
 The log row keeps its job's id. A job can end without the performer
-finishing the row (a lease lapsed on the last attempt), so `sweep_hooks` finishes an unfinished row older than
+finishing the row (a lease lapsed on the last attempt), so `sweep_integrations` finishes an unfinished row older than
 five minutes whose job is discarded or gone as dead with the reason: Send
 again works on it and it counts toward the twenty.
 
