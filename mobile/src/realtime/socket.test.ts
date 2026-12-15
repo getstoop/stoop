@@ -1,6 +1,12 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { GetMeResponseSchema } from "@stoop/gen/stoop/auth/v1/auth_pb";
-import { ClientEventSchema } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
+import {
+  ClientEventSchema,
+  PingSchema,
+  ReadySchema,
+  type ServerEvent,
+  ServerEventSchema,
+} from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api/servers", () => ({ sessionToken: vi.fn() }));
@@ -30,7 +36,7 @@ class FakeSocket {
   }
 }
 vi.stubGlobal("WebSocket", FakeSocket);
-const { openRealtime } = await import("./socket");
+const { openRealtime, SILENT_FOR_MS, WATCH_EVERY_MS } = await import("./socket");
 const { noteEmailReleased, onEmailHeld } = await import("../api/emailHeld");
 
 // Lets the token's read finish and any backoff run out.
@@ -72,6 +78,9 @@ const heldForEmail = () =>
   );
 const CHECK_PATH = "/stoop.auth.v1.AuthService/GetMe";
 const heard = (onEvent: ReturnType<typeof vi.fn>) => onEvent.mock.calls.map(([event]) => event.payload.case);
+const frame = (event: ServerEvent) => ({ data: toBinary(ServerEventSchema, event).slice().buffer });
+const ping = () => frame(create(ServerEventSchema, { payload: { case: "ping", value: create(PingSchema) } }));
+const ready = () => frame(create(ServerEventSchema, { payload: { case: "ready", value: create(ReadySchema) } }));
 
 describe("openRealtime", () => {
   beforeEach(() => {
@@ -317,6 +326,136 @@ describe("openRealtime", () => {
       await wait(60_000);
       expect(onEvent).not.toHaveBeenCalled();
       expect(FakeSocket.opened).toHaveLength(1);
+    });
+  });
+
+  describe("a socket gone silent", () => {
+    // Dialled and opened.
+    const opened = async (onEvent = vi.fn(), onClose = vi.fn(), onOpen = vi.fn()) => {
+      const socket = openRealtime("https://a.example", () => Promise.resolve("first"), onEvent, onClose, onOpen);
+      await wait(0);
+      FakeSocket.opened[0].onopen?.();
+      return socket;
+    };
+
+    it("is given up once, and dialled again at once, when nothing comes after it opens", async () => {
+      const onEvent = vi.fn();
+      const onClose = vi.fn();
+      const socket = await opened(onEvent, onClose);
+      await wait(SILENT_FOR_MS - WATCH_EVERY_MS);
+      expect(FakeSocket.opened).toHaveLength(1);
+      expect(onClose).not.toHaveBeenCalled();
+      await wait(WATCH_EVERY_MS);
+      expect(FakeSocket.opened).toHaveLength(2);
+      const [old, fresh] = FakeSocket.opened;
+      expect(old.closes).toBe(1);
+      expect(old.onclose).toBeNull();
+      expect(onClose).toHaveBeenCalledTimes(1);
+      // The new socket is watched from its own open, not before.
+      await wait(10 * SILENT_FOR_MS);
+      expect(FakeSocket.opened).toHaveLength(2);
+      expect(fresh.closes).toBe(0);
+      fresh.onopen?.();
+      await wait(SILENT_FOR_MS);
+      expect(FakeSocket.opened).toHaveLength(3);
+      expect(fresh.closes).toBe(1);
+      expect(onClose).toHaveBeenCalledTimes(2);
+      expect(onEvent).not.toHaveBeenCalled();
+      socket.close();
+    });
+
+    it("hears the new socket's Ready, which is what has a call say where it is again", async () => {
+      const onEvent = vi.fn();
+      const onOpen = vi.fn();
+      const socket = await opened(onEvent, vi.fn(), onOpen);
+      await wait(SILENT_FOR_MS);
+      const fresh = FakeSocket.opened[1];
+      fresh.readyState = FakeSocket.OPEN;
+      fresh.onopen?.();
+      fresh.onmessage?.(ready());
+      expect(onOpen).toHaveBeenCalledTimes(2);
+      expect(heard(onEvent)).toEqual(["ready"]);
+      socket.send({ payload: { case: "voiceState", value: { channelId: "porch" } } });
+      expect(fresh.sent).toHaveLength(1);
+      socket.close();
+    });
+
+    it("is kept while any frame comes", async () => {
+      const onEvent = vi.fn();
+      const socket = await opened(onEvent);
+      for (let i = 0; i < 20; i++) {
+        await wait(SILENT_FOR_MS - WATCH_EVERY_MS);
+        FakeSocket.opened[0].onmessage?.(i % 2 ? ping() : ready());
+      }
+      expect(FakeSocket.opened).toHaveLength(1);
+      expect(heard(onEvent)).toHaveLength(10);
+      socket.close();
+    });
+
+    it("is not watched while it has not opened", async () => {
+      const socket = openRealtime("https://a.example", () => Promise.resolve("first"), () => {}, () => {});
+      await wait(10 * SILENT_FOR_MS);
+      expect(FakeSocket.opened).toHaveLength(1);
+      expect(vi.getTimerCount()).toBe(0);
+      socket.close();
+    });
+
+    it("is given up at the next look after the clock jumps, as on waking from sleep", async () => {
+      const socket = await opened();
+      // Suspended: the clock moves on and no timer runs meanwhile.
+      vi.setSystemTime(Date.now() + 10 * 60_000);
+      expect(FakeSocket.opened).toHaveLength(1);
+      await wait(WATCH_EVERY_MS);
+      expect(FakeSocket.opened).toHaveLength(2);
+      socket.close();
+    });
+
+    it("can't be heard from once given up, nor disturb the new socket", async () => {
+      const onEvent = vi.fn();
+      const onClose = vi.fn();
+      const socket = await opened(onEvent, onClose);
+      await wait(SILENT_FOR_MS);
+      const [old, fresh] = FakeSocket.opened;
+      old.onclose?.({ code: 1006 });
+      old.onmessage?.(ready());
+      old.onopen?.();
+      await wait(60_000);
+      expect(FakeSocket.opened).toHaveLength(2);
+      expect(fresh.closes).toBe(0);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onEvent).not.toHaveBeenCalled();
+      socket.close();
+      expect(fresh.closes).toBe(1);
+    });
+
+    it("stops being watched on close(), on a drop and while held for an email address", async () => {
+      const closing = await opened();
+      closing.close();
+      expect(vi.getTimerCount()).toBe(0);
+      // A dial that opens late, once closed, starts nothing either.
+      FakeSocket.opened[0].onopen?.();
+      expect(vi.getTimerCount()).toBe(0);
+
+      FakeSocket.opened = [];
+      const dropping = await opened();
+      FakeSocket.opened[0].onclose?.({ code: 1006 });
+      // Only the backoff before the next dial.
+      expect(vi.getTimerCount()).toBe(1);
+      dropping.close();
+
+      FakeSocket.opened = [];
+      const holding = await opened();
+      FakeSocket.opened[0].onclose?.({ code: 4002 });
+      expect(vi.getTimerCount()).toBe(0);
+      holding.close();
+    });
+
+    it("keeps the ping to itself", async () => {
+      const onEvent = vi.fn();
+      const socket = await opened(onEvent);
+      FakeSocket.opened[0].onmessage?.(ping());
+      expect(onEvent).not.toHaveBeenCalled();
+      socket.close();
     });
   });
 

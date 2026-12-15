@@ -1,6 +1,7 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import {
   ClientEventSchema,
+  PingSchema,
   PresenceChangedSchema,
   ReadySchema,
   type ServerEvent,
@@ -95,6 +96,7 @@ const { default: RealtimeProvider, useInCallOn, usePresence, useServerEvents, us
   "./RealtimeProvider"
 );
 const { REPORT_EVERY_MS } = await import("./activeReport");
+const { SILENT_FOR_MS } = await import("./socket");
 const { sessionKey } = await import("../servers/sessionKey");
 
 const ignore = () => {};
@@ -124,6 +126,8 @@ const ready = (...userIds: string[]): ServerEvent =>
       }),
     },
   });
+const ping = create(ServerEventSchema, { payload: { case: "ping", value: create(PingSchema) } });
+const PING_EVERY_MS = 30_000;
 const offline = (userId: string): ServerEvent =>
   create(ServerEventSchema, {
     payload: { case: "presenceChanged", value: create(PresenceChangedSchema, { userId, online: false }) },
@@ -350,6 +354,28 @@ describe("RealtimeProvider", () => {
     expect(voices[BETA.id]).toBeDefined();
   });
 
+  // As after a drop: the next Ready is what has a call say where it is.
+  it("clears one server's rosters when its socket goes silent, and hears the next socket's Ready", async () => {
+    vi.useFakeTimers();
+    try {
+      await draw(ALPHA, BETA);
+      // Only the first opens, so only it is watched for silence.
+      await act(async () => on("one")?.open());
+      await speak("one", ready("sam"));
+      await speak("two", ready("sam"));
+      heard.length = 0;
+      await act(async () => vi.advanceTimersByTimeAsync(SILENT_FOR_MS));
+      expect(FakeSocket.opened.filter((socket) => socket.bearer === "Bearer one")).toHaveLength(2);
+      expect(dots[ALPHA.id]).toBeUndefined();
+      expect(dots[BETA.id]).toMatchObject({ online: true });
+      await speak("one", ready("sam"));
+      expect(dots[ALPHA.id]).toMatchObject({ online: true });
+      expect(heard).toEqual([`${sessionKey(ALPHA)} ready`]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("answers for the server asked about, and draws only for a change to that answer", async () => {
     await draw(ALPHA, BETA);
     await speak("one", ready("sam"));
@@ -384,7 +410,14 @@ describe("RealtimeProvider", () => {
   describe("the active report", () => {
     const opens = (bearer: string) => act(async () => on(bearer)?.open());
     const sent = (bearer: string) => on(bearer)?.sent.filter((kind) => kind === "active").length ?? 0;
-    const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+    // Time passing as the server pings every open socket, so none goes silent.
+    const wait = (ms: number) =>
+      act(async () => {
+        for (let left = ms; left > 0; left -= PING_EVERY_MS) {
+          for (const socket of FakeSocket.opened) if (socket.readyState === FakeSocket.OPEN) socket.say(ping);
+          await vi.advanceTimersByTimeAsync(Math.min(left, PING_EVERY_MS));
+        }
+      });
     beforeEach(() => {
       vi.useFakeTimers();
     });
@@ -453,7 +486,8 @@ describe("RealtimeProvider", () => {
       await draw(ALPHA, BETA);
       await opens("one");
       await opens("two");
-      expect(vi.getTimerCount()).toBe(2);
+      // Each open socket's active report and its watch for silence.
+      expect(vi.getTimerCount()).toBe(4);
       await act(async () => root.unmount());
       expect(vi.getTimerCount()).toBe(0);
       root = createRoot(container);

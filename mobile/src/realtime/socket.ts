@@ -41,6 +41,18 @@ const CLOSE_EMAIL_REQUIRED = 4002;
 const CHECK_AFTER_DROP_MS = 30_000;
 const CHECK_EVERY_MS = 5 * 60_000;
 
+// A socket can die without a close: while the app is open (in front, or on
+// the app switcher), in a call or not, the network can go silently (a move
+// between Wi-Fi and cellular, a dead spot) and leave it "open" with nothing
+// coming. Going to the background closes every socket anyway
+// (RealtimeProvider), call or not, so this is about a socket the app holds.
+// The gateway pings a mobile socket every 30 s, so one that has heard nothing
+// at all for this long since it opened is given up and dialled again. Clock
+// time, read every WATCH_EVERY_MS, so a stretch in which no timer ran still
+// counts at the next look.
+export const SILENT_FOR_MS = 70_000;
+export const WATCH_EVERY_MS = 5_000;
+
 // React Native's WebSocket takes headers as a third argument, which the
 // DOM typings this app compiles against don't know.
 const NativeWebSocket = WebSocket as unknown as new (
@@ -62,14 +74,14 @@ export function openRealtime(
   origin: string,
   // Read on every attempt rather than held in memory.
   token: () => Promise<string | null>,
-  // Every event from the server, and a CredentialRevoked of this socket's
-  // own once it has learned, however it learned, that its session has
-  // ended, after which it stops.
+  // Every event from the server but a ping, and a CredentialRevoked of
+  // this socket's own once it has learned, however it learned, that its
+  // session has ended, after which it stops.
   onEvent: (event: ServerEvent) => void,
-  // Each time the socket closes while still wanted: what it said may be
-  // out of date until the next Ready. Neither this nor onEvent is called
-  // once close() has been, so a socket being replaced can't speak over
-  // its replacement.
+  // Each time the socket closes while still wanted, or is given up as
+  // silent and dialled again at once: what it said may be out of date
+  // until the next Ready. Neither this nor onEvent is called once close()
+  // has been, so a socket being replaced can't speak over its replacement.
   onClose: () => void,
   // Each time a socket opens, from then on able to send.
   onOpen: () => void = () => {},
@@ -85,10 +97,20 @@ export function openRealtime(
   let waiting: (() => void) | null = null;
   // Bumped when the dial under way is given up, so that one can't open later.
   let dial = 0;
+  // When the open socket opened or last had a frame, and the look for
+  // silence on it.
+  let heardAt = 0;
+  let watch: ReturnType<typeof setInterval> | undefined;
+
+  const unwatch = () => {
+    clearInterval(watch);
+    watch = undefined;
+  };
 
   const stop = () => {
     closed = true;
     clearTimeout(timer);
+    unwatch();
     waiting?.();
     waiting = null;
     socket?.close();
@@ -98,6 +120,7 @@ export function openRealtime(
   const dropDial = () => {
     dial += 1;
     clearTimeout(timer);
+    unwatch();
     const dialing = socket;
     socket = null;
     if (dialing) {
@@ -126,6 +149,15 @@ export function openRealtime(
     onEvent(create(ServerEventSchema, { payload: { case: "credentialRevoked", value: create(CredentialRevokedSchema) } }));
   };
 
+  // A socket gone silent is given up as one that closed would be, but at
+  // once: its handlers go first, so a late close from it is nobody's.
+  const silent = () => {
+    dropDial();
+    onClose();
+    checkAt = Date.now() + CHECK_AFTER_DROP_MS;
+    connect();
+  };
+
   // A socket that opened while this was out has been let in since, and is
   // told itself should that stop being so (a 4001 or a 4002).
   const check = async (session: string) => {
@@ -148,13 +180,22 @@ export function openRealtime(
       opened = true;
       opens += 1;
       attempts = 0;
-      if (!closed) onOpen();
+      if (closed) return;
+      heardAt = Date.now();
+      watch = setInterval(() => {
+        if (Date.now() - heardAt >= SILENT_FOR_MS) silent();
+      }, WATCH_EVERY_MS);
+      onOpen();
     };
     socket.onmessage = (e: MessageEvent<ArrayBuffer>) => {
-      if (!closed) onEvent(fromBinary(ServerEventSchema, new Uint8Array(e.data)));
+      if (closed) return;
+      heardAt = Date.now();
+      const event = fromBinary(ServerEventSchema, new Uint8Array(e.data));
+      if (event.payload.case !== "ping") onEvent(event);
     };
     socket.onclose = (e: CloseEvent) => {
       socket = null;
+      unwatch();
       if (closed) return;
       onClose();
       if (e.code === CLOSE_SESSION_ENDED) {
