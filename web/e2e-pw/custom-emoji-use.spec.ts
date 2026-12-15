@@ -140,7 +140,7 @@ test("custom emoji in messages, reactions and the picker", async ({
   const big = await large.first().boundingBox();
   expect(big && inline && big.height > inline.height * 1.3).toBe(true);
 
-  // The picker: This server between Recent and Common, stills, searchable.
+  // The picker: This server between Recent and Common, searchable.
   await openPicker(B, first);
   const sections = picker(B).locator(".emoji-section");
   await expect(sections.nth(0)).toHaveText("This server");
@@ -148,12 +148,7 @@ test("custom emoji in messages, reactions and the picker", async ({
   const partyOption = picker(B).locator(
     `.emoji-custom .emoji-option[title=":${party}:"]`,
   );
-  await expect(partyOption.locator("img")).toHaveAttribute(
-    "src",
-    `/files/${partyEmoji.stillFileId}`,
-  );
-  // It plays while pointed at.
-  await partyOption.hover();
+  // It plays once the stills have loaded (custom-emoji-picker.spec.ts).
   await expect(partyOption.locator("img")).toHaveAttribute(
     "src",
     `/files/${partyEmoji.fileId}`,
