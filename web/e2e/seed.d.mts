@@ -99,3 +99,16 @@ export function setSpaceRole(
   userId: string,
   role: "SPACE_ROLE_ADMIN" | "SPACE_ROLE_MEMBER",
 ): Promise<void>;
+
+export interface SeededCustomEmoji {
+  id: string;
+  name: string;
+  fileId: string;
+  stillFileId: string;
+}
+export function addCustomEmoji(
+  token: string,
+  name: string,
+  image: Uint8Array,
+): Promise<SeededCustomEmoji>;
+export function removeCustomEmoji(token: string, id: string): Promise<void>;

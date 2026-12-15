@@ -1,8 +1,12 @@
 import type { CustomEmoji } from "../gen/stoop/chat/v1/emoji_pb";
+import type { Reaction } from "../gen/stoop/chat/v1/reaction_pb";
+import { type MentionRef, mentionToken, mentionTokenAt } from "./mentions";
+import { type Shortcode, searchShortcodes } from "./shortcodes";
 
 // The server's custom emoji, as the apps read them. The server decides
 // every rule (docs/architecture/messaging.md → Custom emoji); these are
-// what a form shows before it asks.
+// what a form shows before it asks, and how messages, reactions and
+// pickers read the list.
 
 // How many emoji a server holds (chat.MaxCustomEmoji).
 export const MAX_CUSTOM_EMOJI = 500;
@@ -42,4 +46,92 @@ export function searchCustomEmoji(
   const wanted = typedEmojiName(query.trim()).replace(/:/g, "");
   if (!wanted) return list;
   return list.filter((emoji) => emoji.name.includes(wanted));
+}
+// The list by ID, or null while it has not loaded: nothing is judged
+// removed until it has.
+export type CustomEmojiIndex = ReadonlyMap<string, CustomEmoji>;
+
+export function indexCustomEmoji(
+  list: readonly CustomEmoji[],
+): CustomEmojiIndex {
+  return new Map(list.map((emoji) => [emoji.id, emoji]));
+}
+
+// The token a message or a reaction holds for an emoji.
+export function customEmojiToken(emoji: CustomEmoji): string {
+  return mentionToken({ kind: "emoji", id: emoji.id, handle: emoji.name });
+}
+
+// The custom emoji a reaction's emoji names, when it is a whole token.
+export function reactionCustomEmoji(emoji: string): MentionRef | null {
+  const token = mentionTokenAt(emoji);
+  if (!token || token.length !== emoji.length) return null;
+  return token.mention.kind === "emoji" ? token.mention : null;
+}
+
+// Whether an emoji (Unicode, or a custom one's token) can be shown: a
+// custom one only once the list has it. While the list is unknown, a
+// reaction stays (its chip waits for the image) and a recent one waits.
+function known(emoji: string, index: CustomEmojiIndex | null): boolean {
+  const custom = reactionCustomEmoji(emoji);
+  return !custom || !!index?.has(custom.id);
+}
+
+// A message's reactions without those of a removed custom emoji. The
+// server deleted them, but the message was not restamped, so a copy held
+// before the removal still has them.
+export function shownReactions(
+  reactions: Reaction[],
+  index: CustomEmojiIndex | null,
+): Reaction[] {
+  if (!index) return reactions;
+  const shown = reactions.filter((reaction) => known(reaction.emoji, index));
+  return shown.length === reactions.length ? reactions : shown;
+}
+
+// The recently used list as a picker shows it: a custom emoji only while
+// the server has it.
+export function shownRecent(
+  recent: readonly string[],
+  index: CustomEmojiIndex | null,
+): string[] {
+  return recent.filter((emoji) => known(emoji, index));
+}
+
+// A row of a composer's :query list: a custom emoji or a standard one.
+export type EmojiSuggestion =
+  | { kind: "custom"; emoji: CustomEmoji }
+  | { kind: "standard"; shortcode: Shortcode };
+
+// The rows for a :query: the server's own emoji first, each kind with the
+// name typed in full first, then those starting with it, then those
+// holding it.
+export function emojiSuggestions(
+  list: readonly CustomEmoji[],
+  query: string,
+  limit = 8,
+): EmojiSuggestion[] {
+  const q = query.toLowerCase();
+  if (!q) return [];
+  const custom = [
+    ...list.filter((emoji) => emoji.name === q),
+    ...list.filter((emoji) => emoji.name !== q && emoji.name.startsWith(q)),
+    ...list.filter(
+      (emoji) => !emoji.name.startsWith(q) && emoji.name.includes(q),
+    ),
+  ]
+    .slice(0, limit)
+    .map((emoji): EmojiSuggestion => ({ kind: "custom", emoji }));
+  const standard = searchShortcodes(q, limit - custom.length).map(
+    (shortcode): EmojiSuggestion => ({ kind: "standard", shortcode }),
+  );
+  return [...custom, ...standard];
+}
+
+// Each custom emoji's token by name, for a :name: typed in full to be
+// sent as its emoji (replaceShortcodes).
+export function customEmojiTokens(
+  list: readonly CustomEmoji[],
+): ReadonlyMap<string, string> {
+  return new Map(list.map((emoji) => [emoji.name, customEmojiToken(emoji)]));
 }

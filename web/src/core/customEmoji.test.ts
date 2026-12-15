@@ -1,12 +1,21 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { CustomEmojiSchema } from "../gen/stoop/chat/v1/emoji_pb";
+import { ReactionSchema } from "../gen/stoop/chat/v1/reaction_pb";
 import {
+  customEmojiToken,
+  customEmojiTokens,
   emojiNameFromFile,
+  emojiSuggestions,
+  indexCustomEmoji,
   isAnimated,
+  reactionCustomEmoji,
   searchCustomEmoji,
+  shownReactions,
+  shownRecent,
   typedEmojiName,
 } from "./customEmoji";
+import { replaceShortcodes } from "./shortcodes";
 
 const emoji = (name: string, fileId = "f", stillFileId = fileId) =>
   create(CustomEmojiSchema, { id: name, name, fileId, stillFileId });
@@ -56,5 +65,86 @@ describe("searchCustomEmoji", () => {
       "bodega_cat",
       "hydrant",
     ]);
+  });
+});
+
+const PARTY_ID = "00000000-0000-4000-8000-000000000004";
+const GONE_ID = "00000000-0000-4000-8000-000000000005";
+const party = create(CustomEmojiSchema, {
+  id: PARTY_ID,
+  name: "party_time",
+  fileId: "a",
+  stillFileId: "b",
+});
+const PARTY = `<%${PARTY_ID}:party_time>`;
+const GONE = `<%${GONE_ID}:old_logo>`;
+const index = indexCustomEmoji([party]);
+
+describe("reactionCustomEmoji", () => {
+  it("reads a whole token, and nothing else", () => {
+    expect(reactionCustomEmoji(PARTY)).toEqual({
+      kind: "emoji",
+      id: PARTY_ID,
+      handle: "party_time",
+    });
+    expect(customEmojiToken(party)).toBe(PARTY);
+    expect(reactionCustomEmoji("👍")).toBeNull();
+    expect(reactionCustomEmoji(`${PARTY} `)).toBeNull();
+    expect(reactionCustomEmoji(`<@u:${PARTY_ID}:casey>`)).toBeNull();
+  });
+});
+
+describe("shownReactions", () => {
+  const reactions = [PARTY, "👍", GONE].map((emoji) =>
+    create(ReactionSchema, { emoji, userIds: ["u"] }),
+  );
+
+  it("hides a removed emoji's reaction once the list is known", () => {
+    expect(shownReactions(reactions, index).map((r) => r.emoji)).toEqual([
+      PARTY,
+      "👍",
+    ]);
+  });
+
+  it("hides nothing while the list is unknown", () => {
+    expect(shownReactions(reactions, null)).toBe(reactions);
+  });
+});
+
+describe("shownRecent", () => {
+  it("keeps a custom emoji only while the list has it", () => {
+    expect(shownRecent([GONE, "👍", PARTY], index)).toEqual(["👍", PARTY]);
+    expect(shownRecent([GONE, "👍", PARTY], null)).toEqual(["👍"]);
+  });
+});
+
+describe("emojiSuggestions", () => {
+  const list = ["bodega_cat", "cats", "dog"].map((name) => emoji(name));
+
+  it("puts the server's own first, then the standard ones", () => {
+    const rows = emojiSuggestions(list, "cat", 4).map((row) =>
+      row.kind === "custom" ? row.emoji.name : row.shortcode.code,
+    );
+    expect(rows.slice(0, 2)).toEqual(["cats", "bodega_cat"]);
+    expect(rows[2]).toBe("cat");
+    expect(rows).toHaveLength(4);
+  });
+
+  it("offers nothing for nothing typed", () => {
+    expect(emojiSuggestions(list, "")).toEqual([]);
+  });
+});
+
+describe("replaceShortcodes with custom emoji", () => {
+  const tokens = customEmojiTokens([party]);
+
+  it("sends a custom emoji's :name: typed in full as its token", () => {
+    expect(replaceShortcodes("go :party_time: :sob:", tokens)).toBe(
+      `go ${PARTY} 😭`,
+    );
+    expect(replaceShortcodes("`:party_time:` :Party_Time:", tokens)).toBe(
+      `\`:party_time:\` ${PARTY}`,
+    );
+    expect(replaceShortcodes(":party_tim:", tokens)).toBe(":party_tim:");
   });
 });

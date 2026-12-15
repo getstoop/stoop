@@ -6,11 +6,13 @@ import {
   type Transaction,
 } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
+import { fileUrl } from "../../api/files";
 import {
   CHANNEL_LINK_CLASS,
   groupMentionClass,
   mentionClass,
 } from "../../api/mentionClasses";
+import type { CustomEmojiIndex } from "../../core/customEmoji";
 import {
   ADDRESS,
   currentHandle,
@@ -34,7 +36,9 @@ import { schema } from "./schema";
 // its pill, keeps its handle current, and turns a handle typed in full
 // into one when exactly one person or group has it, and a #name typed in
 // full into a channel link. A mention given the code style, a link or a
-// spoiler becomes its words, as mentions don't work there.
+// spoiler becomes its words, as mentions don't work there; a custom emoji
+// becomes its words only in code, as the message format has it, or once
+// the server's list no longer has it.
 
 export interface MentionContext {
   // The people who can read the channel, by user ID.
@@ -47,6 +51,16 @@ export interface MentionContext {
   channels: MentionChannels;
 }
 
+// The server's custom emoji as the editor draws them: by ID, or null
+// while the list has not loaded; still when motion is reduced. Left out,
+// the list is taken as not loaded.
+export interface EditorEmoji {
+  index: CustomEmojiIndex | null;
+  still: boolean;
+}
+
+export type EditorContext = MentionContext & { emoji?: EditorEmoji };
+
 export const NO_MENTIONS: MentionContext = {
   members: NO_MEMBERS,
   channelAndHere: false,
@@ -58,6 +72,7 @@ function pillClass(
   ref: MentionRef,
   { members, groups }: MentionContext,
 ): string {
+  if (ref.kind === "emoji") return "custom-emoji";
   if (ref.kind === "channel") return CHANNEL_LINK_CLASS;
   if (ref.kind === "group") return groupMentionClass(groups.get(ref.id));
   return mentionClass(members.get(ref.id));
@@ -68,10 +83,29 @@ export const mentionsKey = new PluginKey<DecorationSet>("mentions");
 const inCode = (node: Node) =>
   node.marks.some((mark) => mark.type === schema.marks.code);
 
-// A mention in code, a link's words or a spoiler reads as its handle.
+// A mention in code, a link's words or a spoiler reads as its handle; a
+// custom emoji only in code.
 const WORDS_ONLY = [schema.marks.code, schema.marks.link, schema.marks.spoiler];
 const onlyWords = (node: Node) =>
   node.marks.some((mark) => WORDS_ONLY.includes(mark.type));
+const asWords = (node: Node) =>
+  (node.attrs as MentionRef).kind === "emoji" ? inCode(node) : onlyWords(node);
+
+// The attributes that draw a custom emoji's image: none until the list
+// has it.
+function emojiAttrs(
+  ref: MentionRef,
+  emoji: EditorEmoji | undefined,
+): Record<string, string> {
+  const found = emoji?.index?.get(ref.id);
+  if (!found) return {};
+  const name = mentionText(ref);
+  return {
+    src: fileUrl(emoji?.still ? found.stillFileId : found.fileId),
+    alt: name,
+    title: name,
+  };
+}
 
 // Whether what is typed at the caret can't be a mention: in a code block,
 // in code or a spoiler, or at the end of a link's or a spoiler's words.
@@ -86,7 +120,7 @@ export function mentionsOffAtCaret(state: EditorState): boolean {
 
 export function mentionDecorations(
   doc: Node,
-  context: MentionContext,
+  context: EditorContext,
 ): DecorationSet {
   const { channelAndHere } = context;
   const decos: Decoration[] = [];
@@ -97,6 +131,7 @@ export function mentionDecorations(
       decos.push(
         Decoration.node(pos, pos + node.nodeSize, {
           class: pillClass(ref, context),
+          ...(ref.kind === "emoji" && emojiAttrs(ref, context.emoji)),
         }),
       );
       return false;
@@ -126,20 +161,22 @@ export function mentionDecorations(
 // typingAt, the caret; null (on send) settles that one too.
 export function settleMentions(
   tr: Transaction,
-  { members, groups, channels }: MentionContext,
+  { members, groups, channels, emoji }: EditorContext,
   typingAt: number | null = tr.selection.empty ? tr.selection.head : null,
 ): Transaction | null {
   const replacements: Replacement[] = [];
   const renames: { pos: number; ref: MentionRef }[] = [];
-  const asWords: { pos: number; node: Node }[] = [];
+  const words: { pos: number; node: Node }[] = [];
   tr.doc.descendants((node, pos, parent, index) => {
     if (node.type.spec.code) return false;
     if (node.type === schema.nodes.mention) {
-      if (onlyWords(node)) {
-        asWords.push({ pos, node });
+      const ref = node.attrs as MentionRef;
+      const removed =
+        ref.kind === "emoji" && !!emoji?.index && !emoji.index.has(ref.id);
+      if (asWords(node) || removed) {
+        words.push({ pos, node });
         return false;
       }
-      const ref = node.attrs as MentionRef;
       const handle = currentHandle(ref, members, groups, channels);
       if (handle && handle !== ref.handle) {
         renames.push({ pos, ref: { ...ref, handle } });
@@ -180,16 +217,12 @@ export function settleMentions(
     }
     return true;
   });
-  if (
-    replacements.length === 0 &&
-    renames.length === 0 &&
-    asWords.length === 0
-  ) {
+  if (replacements.length === 0 && renames.length === 0 && words.length === 0) {
     return null;
   }
   applyMentions(tr, replacements, renames);
   // Last first, as above; these come after every replacement.
-  for (const { pos, node } of asWords.reverse()) {
+  for (const { pos, node } of words.reverse()) {
     const from = tr.mapping.map(pos);
     tr.replaceWith(
       from,
@@ -228,7 +261,7 @@ function applyMentions(
 }
 
 // A transaction carrying mentionsKey redraws for new members or groups.
-export function mentions(context: () => MentionContext) {
+export function mentions(context: () => EditorContext) {
   return new Plugin<DecorationSet>({
     key: mentionsKey,
     state: {
