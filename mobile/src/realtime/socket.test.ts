@@ -330,19 +330,18 @@ describe("openRealtime", () => {
   });
 
   describe("a socket gone silent", () => {
-    // Opened, and a ping heard on it.
-    const pinged = async (onEvent = vi.fn(), onClose = vi.fn(), onOpen = vi.fn()) => {
+    // Dialled and opened.
+    const opened = async (onEvent = vi.fn(), onClose = vi.fn(), onOpen = vi.fn()) => {
       const socket = openRealtime("https://a.example", () => Promise.resolve("first"), onEvent, onClose, onOpen);
       await wait(0);
       FakeSocket.opened[0].onopen?.();
-      FakeSocket.opened[0].onmessage?.(ping());
       return socket;
     };
 
-    it("is given up once, and dialled again at once, when nothing comes after a ping", async () => {
+    it("is given up once, and dialled again at once, when nothing comes after it opens", async () => {
       const onEvent = vi.fn();
       const onClose = vi.fn();
-      const socket = await pinged(onEvent, onClose);
+      const socket = await opened(onEvent, onClose);
       await wait(SILENT_FOR_MS - WATCH_EVERY_MS);
       expect(FakeSocket.opened).toHaveLength(1);
       expect(onClose).not.toHaveBeenCalled();
@@ -352,11 +351,15 @@ describe("openRealtime", () => {
       expect(old.closes).toBe(1);
       expect(old.onclose).toBeNull();
       expect(onClose).toHaveBeenCalledTimes(1);
-      // The new socket has had no ping, so it is not watched yet.
+      // The new socket is watched from its own open, not before.
       await wait(10 * SILENT_FOR_MS);
       expect(FakeSocket.opened).toHaveLength(2);
       expect(fresh.closes).toBe(0);
-      expect(onClose).toHaveBeenCalledTimes(1);
+      fresh.onopen?.();
+      await wait(SILENT_FOR_MS);
+      expect(FakeSocket.opened).toHaveLength(3);
+      expect(fresh.closes).toBe(1);
+      expect(onClose).toHaveBeenCalledTimes(2);
       expect(onEvent).not.toHaveBeenCalled();
       socket.close();
     });
@@ -364,7 +367,7 @@ describe("openRealtime", () => {
     it("hears the new socket's Ready, which is what has a call say where it is again", async () => {
       const onEvent = vi.fn();
       const onOpen = vi.fn();
-      const socket = await pinged(onEvent, vi.fn(), onOpen);
+      const socket = await opened(onEvent, vi.fn(), onOpen);
       await wait(SILENT_FOR_MS);
       const fresh = FakeSocket.opened[1];
       fresh.readyState = FakeSocket.OPEN;
@@ -379,7 +382,7 @@ describe("openRealtime", () => {
 
     it("is kept while any frame comes", async () => {
       const onEvent = vi.fn();
-      const socket = await pinged(onEvent);
+      const socket = await opened(onEvent);
       for (let i = 0; i < 20; i++) {
         await wait(SILENT_FOR_MS - WATCH_EVERY_MS);
         FakeSocket.opened[0].onmessage?.(i % 2 ? ping() : ready());
@@ -389,11 +392,8 @@ describe("openRealtime", () => {
       socket.close();
     });
 
-    it("is never given up when no ping has come, as from an older server", async () => {
+    it("is not watched while it has not opened", async () => {
       const socket = openRealtime("https://a.example", () => Promise.resolve("first"), () => {}, () => {});
-      await wait(0);
-      FakeSocket.opened[0].onopen?.();
-      FakeSocket.opened[0].onmessage?.(ready());
       await wait(10 * SILENT_FOR_MS);
       expect(FakeSocket.opened).toHaveLength(1);
       expect(vi.getTimerCount()).toBe(0);
@@ -401,7 +401,7 @@ describe("openRealtime", () => {
     });
 
     it("is given up at the next look after the clock jumps, as on waking from sleep", async () => {
-      const socket = await pinged();
+      const socket = await opened();
       // Suspended: the clock moves on and no timer runs meanwhile.
       vi.setSystemTime(Date.now() + 10 * 60_000);
       expect(FakeSocket.opened).toHaveLength(1);
@@ -413,7 +413,7 @@ describe("openRealtime", () => {
     it("can't be heard from once given up, nor disturb the new socket", async () => {
       const onEvent = vi.fn();
       const onClose = vi.fn();
-      const socket = await pinged(onEvent, onClose);
+      const socket = await opened(onEvent, onClose);
       await wait(SILENT_FOR_MS);
       const [old, fresh] = FakeSocket.opened;
       old.onclose?.({ code: 1006 });
@@ -429,19 +429,22 @@ describe("openRealtime", () => {
     });
 
     it("stops being watched on close(), on a drop and while held for an email address", async () => {
-      const closing = await pinged();
+      const closing = await opened();
       closing.close();
+      expect(vi.getTimerCount()).toBe(0);
+      // A dial that opens late, once closed, starts nothing either.
+      FakeSocket.opened[0].onopen?.();
       expect(vi.getTimerCount()).toBe(0);
 
       FakeSocket.opened = [];
-      const dropping = await pinged();
+      const dropping = await opened();
       FakeSocket.opened[0].onclose?.({ code: 1006 });
       // Only the backoff before the next dial.
       expect(vi.getTimerCount()).toBe(1);
       dropping.close();
 
       FakeSocket.opened = [];
-      const holding = await pinged();
+      const holding = await opened();
       FakeSocket.opened[0].onclose?.({ code: 4002 });
       expect(vi.getTimerCount()).toBe(0);
       holding.close();
@@ -449,7 +452,7 @@ describe("openRealtime", () => {
 
     it("keeps the ping to itself", async () => {
       const onEvent = vi.fn();
-      const socket = await pinged(onEvent);
+      const socket = await opened(onEvent);
       FakeSocket.opened[0].onmessage?.(ping());
       expect(onEvent).not.toHaveBeenCalled();
       socket.close();

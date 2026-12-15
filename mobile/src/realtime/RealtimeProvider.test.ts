@@ -126,6 +126,8 @@ const ready = (...userIds: string[]): ServerEvent =>
       }),
     },
   });
+const ping = create(ServerEventSchema, { payload: { case: "ping", value: create(PingSchema) } });
+const PING_EVERY_MS = 30_000;
 const offline = (userId: string): ServerEvent =>
   create(ServerEventSchema, {
     payload: { case: "presenceChanged", value: create(PresenceChangedSchema, { userId, online: false }) },
@@ -357,8 +359,9 @@ describe("RealtimeProvider", () => {
     vi.useFakeTimers();
     try {
       await draw(ALPHA, BETA);
+      // Only the first opens, so only it is watched for silence.
+      await act(async () => on("one")?.open());
       await speak("one", ready("sam"));
-      await speak("one", create(ServerEventSchema, { payload: { case: "ping", value: create(PingSchema) } }));
       await speak("two", ready("sam"));
       heard.length = 0;
       await act(async () => vi.advanceTimersByTimeAsync(SILENT_FOR_MS));
@@ -407,7 +410,14 @@ describe("RealtimeProvider", () => {
   describe("the active report", () => {
     const opens = (bearer: string) => act(async () => on(bearer)?.open());
     const sent = (bearer: string) => on(bearer)?.sent.filter((kind) => kind === "active").length ?? 0;
-    const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+    // Time passing as the server pings every open socket, so none goes silent.
+    const wait = (ms: number) =>
+      act(async () => {
+        for (let left = ms; left > 0; left -= PING_EVERY_MS) {
+          for (const socket of FakeSocket.opened) if (socket.readyState === FakeSocket.OPEN) socket.say(ping);
+          await vi.advanceTimersByTimeAsync(Math.min(left, PING_EVERY_MS));
+        }
+      });
     beforeEach(() => {
       vi.useFakeTimers();
     });
@@ -476,7 +486,8 @@ describe("RealtimeProvider", () => {
       await draw(ALPHA, BETA);
       await opens("one");
       await opens("two");
-      expect(vi.getTimerCount()).toBe(2);
+      // Each open socket's active report and its watch for silence.
+      expect(vi.getTimerCount()).toBe(4);
       await act(async () => root.unmount());
       expect(vi.getTimerCount()).toBe(0);
       root = createRoot(container);

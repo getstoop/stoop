@@ -45,12 +45,11 @@ const CHECK_EVERY_MS = 5 * 60_000;
 // the app switcher), in a call or not, the network can go silently (a move
 // between Wi-Fi and cellular, a dead spot) and leave it "open" with nothing
 // coming. Going to the background closes every socket anyway
-// (RealtimeProvider), call or not, so this is about a socket the app holds. The gateway sends a
-// ServerEvent ping every 30 s, so a socket that has heard nothing at all for
-// this long is given up and dialled again. Only a socket that has had a ping
-// is watched: a server from before pings were sent says nothing for minutes
-// on a quiet socket that is fine. Clock time, read every WATCH_EVERY_MS, so a
-// stretch in which no timer ran still counts at the next look.
+// (RealtimeProvider), call or not, so this is about a socket the app holds.
+// The gateway pings a mobile socket every 30 s, so one that has heard nothing
+// at all for this long since it opened is given up and dialled again. Clock
+// time, read every WATCH_EVERY_MS, so a stretch in which no timer ran still
+// counts at the next look.
 export const SILENT_FOR_MS = 70_000;
 export const WATCH_EVERY_MS = 5_000;
 
@@ -98,8 +97,8 @@ export function openRealtime(
   let waiting: (() => void) | null = null;
   // Bumped when the dial under way is given up, so that one can't open later.
   let dial = 0;
-  // When a frame last came on the socket, and the look for silence, which
-  // runs only once a ping has come on it.
+  // When the open socket opened or last had a frame, and the look for
+  // silence on it.
   let heardAt = 0;
   let watch: ReturnType<typeof setInterval> | undefined;
 
@@ -181,19 +180,18 @@ export function openRealtime(
       opened = true;
       opens += 1;
       attempts = 0;
-      if (!closed) onOpen();
+      if (closed) return;
+      heardAt = Date.now();
+      watch = setInterval(() => {
+        if (Date.now() - heardAt >= SILENT_FOR_MS) silent();
+      }, WATCH_EVERY_MS);
+      onOpen();
     };
     socket.onmessage = (e: MessageEvent<ArrayBuffer>) => {
       if (closed) return;
       heardAt = Date.now();
       const event = fromBinary(ServerEventSchema, new Uint8Array(e.data));
-      if (event.payload.case !== "ping") {
-        onEvent(event);
-        return;
-      }
-      watch ??= setInterval(() => {
-        if (Date.now() - heardAt >= SILENT_FOR_MS) silent();
-      }, WATCH_EVERY_MS);
+      if (event.payload.case !== "ping") onEvent(event);
     };
     socket.onclose = (e: CloseEvent) => {
       socket = null;
