@@ -113,12 +113,11 @@ func TestE2ESweepKeepsCustomEmoji(t *testing.T) {
 	fileID := server.rpc(casey, addEmoji, emojiRequest("porch_light", encodedPNG(t, 64, 64))).expect(t, "ok").str("emoji.fileId")
 	time.Sleep(10 * time.Millisecond)
 	server.rpc(casey, "stoop.files.v1.FileService/SweepFiles", map[string]any{}).expect(t, "ok")
-	row := server.awaitJobOutcome(casey, "sweep_files", "JOB_OUTCOME_SUCCEEDED", 10*time.Second)
+	server.awaitJobOutcome(casey, "sweep_files", "JOB_OUTCOME_SUCCEEDED", 10*time.Second)
 	// A file the sweep wrongly took to be an orphan would fail to delete
-	// (the emoji's row holds it) and count as an error, not vanish.
-	counters, _ := row["counters"].(map[string]any)
-	if counters["errors"] != "0" && counters["errors"] != float64(0) {
-		t.Errorf("sweep counters %v, want no errors", counters)
+	// (the emoji's row holds it) and be logged, not vanish.
+	if logs := server.logs.String(); strings.Contains(logs, "sweep: could not") {
+		t.Errorf("the sweep tried to delete a live emoji's file:\n%s", logs)
 	}
 	server.get(casey, "/files/"+fileID).expectStatus(t, http.StatusOK)
 }

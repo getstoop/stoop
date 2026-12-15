@@ -114,9 +114,12 @@ func play(animation *gif.GIF, show func(index int, canvas *image.NRGBA) bool) {
 // width×height. Each frame written covers the canvas and is cleared
 // before the next, so none depends on another. When every frame draws
 // from the animation's global palette, so does every frame written,
-// which the encoder then writes once; otherwise each frame gets the
-// commonest colours of its own scaled picture, so what earlier frames
-// left on the canvas keeps its colours. It returns the first frame's
+// which the encoder then writes once. Otherwise a frame that covers the
+// canvas with no transparency keeps its own palette, and any other gets
+// the colours of every palette that may still show on the canvas
+// (canvasColours), so what earlier frames left keeps its colours. Each
+// frame is mapped to the nearest colour, with the answers kept while the
+// palette stays the same. It returns the first frame's
 // scaled copy too, and stops with errLongAnimation as soon as the frames
 // so far would make a GIF over maxBytes (0 is no cap).
 func scaleAnimation(animation *gif.GIF, width, height, maxBytes int) (*gif.GIF, image.Image, error) {
@@ -130,6 +133,8 @@ func scaleAnimation(animation *gif.GIF, width, height, maxBytes int) (*gif.GIF, 
 	scaled := image.NewNRGBA(image.Rect(0, 0, width, height))
 	var first *image.NRGBA
 	nearest := map[color.NRGBA]uint8{}
+	var previous color.Palette
+	onCanvas := newCanvasColours()
 	size := 0
 	var err error
 	play(animation, func(index int, canvas *image.NRGBA) bool {
@@ -140,8 +145,18 @@ func scaleAnimation(animation *gif.GIF, width, height, maxBytes int) (*gif.GIF, 
 		}
 		palette := shared
 		if palette == nil {
-			palette = commonColours(scaled)
-			clear(nearest)
+			source := animation.Image[index]
+			whole := source.Bounds() == canvas.Rect && !hasTransparent(source.Palette)
+			onCanvas.add(source.Palette, whole)
+			if whole {
+				palette = withTransparent(opaque(source.Palette))
+			} else {
+				palette = onCanvas.palette()
+			}
+			if !slices.Equal(palette, previous) {
+				clear(nearest)
+				previous = palette
+			}
 		}
 		frame := toPaletted(scaled, palette, nearest)
 		if maxBytes > 0 {
@@ -196,35 +211,122 @@ func withTransparent(colours color.Palette) color.Palette {
 	return append(color.Palette{color.NRGBA{}}, colours[:min(len(colours), 255)]...)
 }
 
-// commonColours is a palette of up to 255 of the picture's colours, the
-// commonest, with a transparent entry first. Only what toPaletted keeps
-// opaque counts, and as it keeps it.
-func commonColours(img *image.NRGBA) color.Palette {
-	counts := map[color.NRGBA]int{}
-	for i := 0; i < len(img.Pix); i += 4 {
-		if img.Pix[i+3] >= 0x80 {
-			counts[color.NRGBA{R: img.Pix[i], G: img.Pix[i+1], B: img.Pix[i+2], A: 0xff}]++
-		}
-	}
-	colours := make([]color.NRGBA, 0, len(counts))
-	for colour := range counts {
-		colours = append(colours, colour)
-	}
-	slices.SortFunc(colours, func(left, right color.NRGBA) int {
-		if byCount := cmp.Compare(counts[right], counts[left]); byCount != 0 {
-			return byCount
-		}
-		return cmp.Compare(rgb(left), rgb(right))
-	})
-	palette := make(color.Palette, len(colours))
-	for i, colour := range colours {
-		palette[i] = colour
-	}
-	return withTransparent(palette)
+// maxCanvasColours bounds what canvasColours remembers, and so the time
+// its palette takes.
+const maxCanvasColours = 4096
+
+// canvasColours is the opaque colours of the palettes of the frames
+// played so far, newest first: every colour that may still show on the
+// canvas. A frame that covers the whole canvas with no transparency
+// starts it again.
+type canvasColours struct {
+	colours []color.NRGBA
+	seen    map[color.NRGBA]bool
 }
 
-func rgb(colour color.NRGBA) uint32 {
-	return uint32(colour.R)<<16 | uint32(colour.G)<<8 | uint32(colour.B)
+func newCanvasColours() *canvasColours {
+	return &canvasColours{seen: map[color.NRGBA]bool{}}
+}
+
+func (c *canvasColours) add(palette color.Palette, whole bool) {
+	var fresh []color.NRGBA
+	if whole {
+		clear(c.seen)
+		c.colours = nil
+	}
+	for _, entry := range opaque(palette) {
+		colour := color.NRGBAModel.Convert(entry).(color.NRGBA)
+		if !c.seen[colour] {
+			c.seen[colour] = true
+			fresh = append(fresh, colour)
+		}
+	}
+	c.colours = append(fresh, c.colours...)
+	for _, dropped := range c.colours[min(len(c.colours), maxCanvasColours):] {
+		delete(c.seen, dropped)
+	}
+	c.colours = c.colours[:min(len(c.colours), maxCanvasColours)]
+}
+
+// palette is the colours, a transparent entry first, cut down to 255 by
+// medianCut when there are more.
+func (c *canvasColours) palette() color.Palette {
+	colours := c.colours
+	if len(colours) > 255 {
+		colours = medianCut(colours, 255)
+	}
+	palette := color.Palette{color.NRGBA{}}
+	for _, colour := range colours {
+		palette = append(palette, colour)
+	}
+	return palette
+}
+
+// medianCut cuts colours into at most count boxes, each time halving
+// the box widest in one channel at its median, and gives each box's
+// mean.
+func medianCut(colours []color.NRGBA, count int) []color.NRGBA {
+	boxes := []colourBox{newColourBox(slices.Clone(colours))}
+	for len(boxes) < count {
+		widest := -1
+		for index, box := range boxes {
+			if box.span > 0 && (widest < 0 || box.span > boxes[widest].span) {
+				widest = index
+			}
+		}
+		if widest < 0 {
+			break
+		}
+		box := boxes[widest]
+		slices.SortFunc(box.colours, func(left, right color.NRGBA) int {
+			return cmp.Compare(channelOf(left, box.channel), channelOf(right, box.channel))
+		})
+		half := len(box.colours) / 2
+		boxes[widest] = newColourBox(box.colours[:half])
+		boxes = append(boxes, newColourBox(box.colours[half:]))
+	}
+	out := make([]color.NRGBA, len(boxes))
+	for index, box := range boxes {
+		var red, green, blue int
+		for _, colour := range box.colours {
+			red, green, blue = red+int(colour.R), green+int(colour.G), blue+int(colour.B)
+		}
+		size := len(box.colours)
+		out[index] = color.NRGBA{R: uint8(red / size), G: uint8(green / size), B: uint8(blue / size), A: 0xff}
+	}
+	return out
+}
+
+// colourBox is some colours and the channel they are widest in, with its
+// span.
+type colourBox struct {
+	colours       []color.NRGBA
+	channel, span int
+}
+
+func newColourBox(colours []color.NRGBA) colourBox {
+	box := colourBox{colours: colours}
+	for channel := range 3 {
+		low, high := 255, 0
+		for _, colour := range colours {
+			value := channelOf(colour, channel)
+			low, high = min(low, value), max(high, value)
+		}
+		if high-low > box.span {
+			box.channel, box.span = channel, high-low
+		}
+	}
+	return box
+}
+
+func channelOf(colour color.NRGBA, channel int) int {
+	return int([3]uint8{colour.R, colour.G, colour.B}[channel])
+}
+
+// hasTransparent reports whether a palette has an entry that is not
+// fully opaque.
+func hasTransparent(palette color.Palette) bool {
+	return len(opaque(palette)) < len(palette)
 }
 
 // toPaletted maps img onto a palette whose first entry is transparent:

@@ -27,7 +27,7 @@ func registerSweeps(registry *jobs.Registry, cfg config.Config, log *slog.Logger
 		report, err := filesSvc.Sweep(ctx)
 		job.Record(jobs.Counters{
 			"files_removed": int64(report.Files), "bytes_freed": report.Bytes,
-			"stray_blobs_removed": int64(report.StrayBlobs), "errors": int64(report.Errors),
+			"stray_blobs_removed": int64(report.StrayBlobs),
 		})
 		return err
 	}, jobs.Options{})
