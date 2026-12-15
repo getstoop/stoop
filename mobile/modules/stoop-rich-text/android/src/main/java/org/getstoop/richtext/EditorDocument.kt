@@ -48,9 +48,13 @@ internal class HrefSpan(val href: String)
 // Equal only to itself: two pills of the same person side by side stay
 // two runs.
 internal class MentionSpan(val mention: EditorMention) {
-  // How it reads: #name for a channel, @handle for the rest (core
-  // mentionText).
-  val words get() = (if (mention.kind == "channel") "#" else "@") + mention.handle
+  // How it reads: #name for a channel, :name: for a custom emoji, @handle
+  // for the rest (core mentionText).
+  val words get() = when (mention.kind) {
+    "channel" -> "#" + mention.handle
+    "emoji" -> ":" + mention.handle + ":"
+    else -> "@" + mention.handle
+  }
 }
 
 internal class BlockSpan(val info: BlockInfo)

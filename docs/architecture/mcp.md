@@ -84,7 +84,7 @@ How to make a token and connect a client is in
 | `read_thread` | `messages.go` | `ChatService.ListMessages` (twice on the first page) | The thread's first message, then one page of its replies, oldest first. |
 | `search_messages` | `search.go` | `ChatService.SearchMessages` | One page of matches in one space, newest first, each naming its channel and thread. |
 | `send_message` | `sendmessage.go` | `ChatService.SendMessage` | Write only. "Message sent." with the new message's id, channel, thread and time. |
-| `add_reaction` | `reactions.go` | `AuthService.GetMe`, `ChatService.ToggleReaction` (once or twice) | Write only. Whether the reaction was added or already there, and how many people have it ([below](#add_reaction-on-a-toggle)). |
+| `add_reaction` | `reactions.go` | `AuthService.GetMe`, `ChatService.ListCustomEmoji` (for a `:name:`), `ChatService.ToggleReaction` (once or twice) | Write only. Whether the reaction was added or already there, and how many people have it ([below](#add_reaction-on-a-toggle)). |
 | `open_direct_message` | `opendirectmessage.go` | `ChatService.OpenDirectMessage` | Write only. The conversation's id and everyone in it, the caller included. |
 | `edit_message` | `editmessage.go` | `ChatService.EditMessage` | Write only. "Message edited." with the message's id, channel, thread and edited time. |
 | `delete_message` | `deletemessage.go` | `AuthService.GetMe`, `ChatService.ListMessages` (once; twice for a reply shown only in its thread), `ChatService.DeleteMessage` | Write only. "Message deleted." with its id, channel and thread, and whether it stays as a placeholder; deletes only the account's own ([below](#own-messages-only)). |
@@ -246,6 +246,12 @@ sends no message back gets "whether the reaction is on is not known".
 
 The input's description warns that the emoji is matched as given: a
 different byte sequence or skin tone (`👍🏽`, `👍`) is a separate reaction.
+A custom emoji goes by its name, `:party_time:`: the tool finds it in
+`ListCustomEmoji` and toggles its token, `<%ID:name>`
+([messaging.md](messaging.md#custom-emoji-in-messages-and-reactions)).
+A `:name:` the server has no custom emoji for, a standard emoji's
+`:thumbsup:` among them, sends nothing and says to send the character.
+The answer names a custom emoji as `:name:`.
 
 **Watchers see a dip.** When the reaction was already there, everyone
 watching the message sees its count drop by one and come back. The
@@ -478,7 +484,8 @@ dump of a protobuf message. The helpers in `text.go` hold the style:
 (`messageBlock`). The first line is an `item`: the author
 (`Display Name (@handle)`, `[bot]` after a bot), the message id, the
 time, then what applies of edited, pinned, reply to, replies (a thread's
-reply count), reactions (`👍 2, 🎉 1`), attachments (name, then type
+reply count), reactions (`👍 2, 🎉 1`, a custom emoji as its
+`:party_time:`), attachments (name, then type
 without its parameters, id and the smaller copy's id when there is one,
 in brackets: `map.png (image/png, id: …, smaller copy: …)`; a name's
 `;`, `(` and `)` (and their fullwidth forms) become `,`, `[` and `]`, so it can't pose as a type,
@@ -489,8 +496,9 @@ channel, `channel` and `in thread` on a search match.
 
 The text follows on its own lines, each indented two spaces, so a
 message ends where the next line starting `- ` begins. It is kept as
-stored: Markdown as written and mention tokens (`<@u:ID:handle>`) as
-they are, not turned into names. Line breaks other readers might break
+stored: Markdown as written and mention tokens (`<@u:ID:handle>`) and
+custom emoji tokens (`<%ID:name>`, the emoji called `name`) as they
+are, not turned into names, so an edit can keep them. Line breaks other readers might break
 at (`\r`, U+2028, U+2029 and the like) become plain line breaks first, so
 every line gets its indent. A deleted message is a header saying
 `deleted` and no text. Link previews are left out.

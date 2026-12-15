@@ -25,6 +25,16 @@ describe("openingForm", () => {
     );
   });
 
+  it("keeps a custom emoji, and never lets one stand for a person", () => {
+    const party = "<%33333333-3333-4333-8333-333333333333:sam>";
+    const { form, picked } = openingForm(`${party} done, ping @sam`);
+    expect(form.text).toBe(":sam: done, ping @sam");
+    const sam = mentionMembers([{ userId: SAM, username: "sam" } as Member]);
+    expect(
+      withTypedMentions(form.text, { ...none, members: sam }, picked),
+    ).toBe(`${party} done, ping <@u:${SAM}:sam>`);
+  });
+
   it("keeps a mention apart from a word right after it", () => {
     const { form, picked } = openingForm(`ping <@u:${SAM}:sam>_ops now`);
     expect(form.text).toBe("ping @sam _ops now");

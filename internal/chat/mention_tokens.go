@@ -12,17 +12,19 @@ import (
 
 // Only a token mentions anyone: <@u:ID:handle> for a person,
 // <@g:ID:handle> for a group. <#ID:name> links a channel and tells
-// nobody. Content carries them as stored; previews read them back as
-// @handle and #name text. See messaging.md → Mentions and Channel links.
-// The handle or name is the one current when the message was saved, for
-// readers that can't find the person, group or channel.
+// nobody, and <%ID:name> is a custom emoji. Content carries them as
+// stored; previews read them back as @handle, #name and :name: text. See
+// messaging.md → Mentions, Channel links and Custom emoji. The handle or
+// name is the one current when the message was saved, for readers that
+// can't find the person, group, channel or emoji.
 
-// The kind of a token, as tokenParts gives it: the letter after "<@", or
-// channelToken for "<#".
+// The kind of a token, as tokenParts gives it: the letter after "<@",
+// channelToken for "<#", or emojiToken for "<%".
 const (
 	personToken  = "u"
 	groupToken   = "g"
 	channelToken = "c"
+	emojiToken   = "e"
 )
 
 // mentionTargets is who a message's kept tokens name, in the order they
@@ -35,16 +37,20 @@ type mentionTargets struct {
 	entireChannel, here bool
 }
 
-// checkMentions keeps each live token that names a reader of the channel
-// or, in a public channel, a group or a public text channel of its space,
-// with its current handle or name. Any other token, and any token the
-// message shows as text (in code, a spoiler or a link's words), is saved
-// as its handle or name, as text. It returns the content to store and who
-// the kept tokens name; a channel link names nobody.
+// checkMentions keeps each live token that names a reader of the channel,
+// a custom emoji of the server or, in a public channel, a group or a
+// public text channel of its space, with its current handle or name. Any
+// other token, and any token the message shows as text (in code, or a
+// mention in a spoiler or a link's words), is saved as its handle or
+// name, as text. It returns the content to store and who the kept tokens
+// name; a channel link and an emoji name nobody.
 func (s *Service) checkMentions(ctx context.Context, channel dbgen.Channel, participants []string, content string) (string, mentionTargets, error) {
 	var targets mentionTargets
-	hasTokens := false
-	eachToken(content, func(_, _ int) { hasTokens = true })
+	hasTokens, mentionsAnyone := false, false
+	eachToken(content, func(start, end int) {
+		kind, _, _ := tokenParts(content[start:end])
+		hasTokens, mentionsAnyone = true, mentionsAnyone || kind != emojiToken
+	})
 	if !hasTokens && !mayNameEveryone(content) {
 		return content, targets, nil
 	}
@@ -52,25 +58,31 @@ func (s *Service) checkMentions(ctx context.Context, channel dbgen.Channel, part
 	if !hasTokens && !shown.entireChannel && !shown.here {
 		return content, targets, nil
 	}
-	readers, err := s.channelReaders(ctx, channel, participants)
-	if err != nil {
-		return "", mentionTargets{}, err
+	// Emoji alone need no readers: written as text, one reads as :name:,
+	// never as @channel or @here.
+	if shown.entireChannel || shown.here || mentionsAnyone {
+		readers, err := s.channelReaders(ctx, channel, participants)
+		if err != nil {
+			return "", mentionTargets{}, err
+		}
+		targets.readers = readers
 	}
-	targets.readers = readers
 	targets.entireChannel, targets.here = shown.entireChannel, shown.here
 	if !hasTokens {
 		return content, targets, nil
 	}
-	var personIDs, groupIDs, channelIDs []string
+	var personIDs, groupIDs, channelIDs, emojiIDs []string
 	for _, token := range shown.tokens {
 		kind, id, _ := tokenParts(token.text)
 		switch {
-		case kind == personToken && slices.Contains(readers, id) && !slices.Contains(personIDs, id):
+		case kind == personToken && slices.Contains(targets.readers, id) && !slices.Contains(personIDs, id):
 			personIDs = append(personIDs, id)
 		case kind == groupToken && !slices.Contains(groupIDs, id):
 			groupIDs = append(groupIDs, id)
 		case kind == channelToken && !slices.Contains(channelIDs, id):
 			channelIDs = append(channelIDs, id)
+		case kind == emojiToken && !slices.Contains(emojiIDs, id):
+			emojiIDs = append(emojiIDs, id)
 		}
 	}
 	current := map[string]string{}
@@ -104,6 +116,15 @@ func (s *Service) checkMentions(ctx context.Context, channel dbgen.Channel, part
 			if validChannelName(row.Name) {
 				current[channelToken+row.ID] = row.Name
 			}
+		}
+	}
+	if len(emojiIDs) > 0 {
+		rows, err := s.q.ListCustomEmojiNamesByIDs(ctx, emojiIDs)
+		if err != nil {
+			return "", mentionTargets{}, fmt.Errorf("read custom emoji: %w", err)
+		}
+		for _, row := range rows {
+			current[emojiToken+row.ID] = row.Name
 		}
 	}
 	stored := storedForm(content, shown.tokens, current)
@@ -206,13 +227,16 @@ func eachToken(content string, visit func(start, end int)) {
 // tokenLength is the length of the token text starts with, or 0. By
 // hand, since the parse asks at every "<": "<@u:" or "<@g:" then a
 // 36-character ID, ":", a handle of 3 to 32 of a-z, 0-9 and _, and ">";
-// or "<#" then the ID, ":", a channel name of 1 to 32 of a-z, 0-9, - and
-// _, and ">".
+// "<#" then the ID, ":", a channel name of 1 to 32 of a-z, 0-9, - and
+// _, and ">"; or "<%" then the ID, ":", an emoji's name of 2 to 32 of
+// a-z, 0-9 and _, and ">".
 func tokenLength(text string) int {
 	prefix, minName, nameChar := len("<@u:"), 3, isHandleChar
 	switch {
 	case len(text) >= 2 && text[0] == '<' && text[1] == '#':
 		prefix, minName, nameChar = len("<#"), 1, isChannelNameChar
+	case len(text) >= 2 && text[0] == '<' && text[1] == '%':
+		prefix, minName = len("<%"), 2
 	case len(text) < 4 || text[0] != '<' || text[1] != '@' || (text[2] != personToken[0] && text[2] != groupToken[0]) || text[3] != ':':
 		return 0
 	}
@@ -255,34 +279,44 @@ func isChannelNameChar(char byte) bool {
 }
 
 // tokenParts splits a whole token: "<@", the kind, ":", the
-// 36-character ID, ":", the handle, ">"; or "<#", the ID, ":", the
-// channel's name, ">", whose kind is channelToken.
+// 36-character ID, ":", the handle, ">"; or "<#" or "<%", the ID, ":",
+// the channel's or emoji's name, ">", whose kind is channelToken or
+// emojiToken.
 func tokenParts(token string) (kind, id, handle string) {
-	if token[1] == '#' {
+	switch token[1] {
+	case '#':
 		return channelToken, token[2:38], token[39 : len(token)-1]
+	case '%':
+		return emojiToken, token[2:38], token[39 : len(token)-1]
 	}
 	return token[2:3], token[4:40], token[41 : len(token)-1]
 }
 
 // tokenText writes a token of kind for id, carrying handle.
 func tokenText(kind, id, handle string) string {
-	if kind == channelToken {
+	switch kind {
+	case channelToken:
 		return "<#" + id + ":" + handle + ">"
+	case emojiToken:
+		return "<%" + id + ":" + handle + ">"
 	}
 	return "<@" + kind + ":" + id + ":" + handle + ">"
 }
 
-// tokenAsText is how a token of kind reads as text: @handle, or #name for
-// a channel.
+// tokenAsText is how a token of kind reads as text: @handle, #name for a
+// channel, or :name: for an emoji.
 func tokenAsText(kind, handle string) string {
-	if kind == channelToken {
+	switch kind {
+	case channelToken:
 		return "#" + handle
+	case emojiToken:
+		return ":" + handle + ":"
 	}
 	return "@" + handle
 }
 
-// tokensAsText is text with each token as the @handle or #name it was
-// saved with.
+// tokensAsText is text with each token as the @handle, #name or :name: it
+// was saved with.
 func tokensAsText(text string) string {
 	if !strings.Contains(text, "<") {
 		return text
@@ -316,7 +350,7 @@ func (s *Service) channelReaders(ctx context.Context, channel dbgen.Channel, par
 }
 
 // writtenLength is content's length as people read it, each token
-// counted as its @handle or #name, for the message length limit.
+// counted as its @handle, #name or :name:, for the message length limit.
 func writtenLength(content string) int {
 	return utf8.RuneCountInString(tokensAsText(content))
 }
@@ -338,7 +372,8 @@ func (s *Service) mentionNames(ctx context.Context, contents ...string) (mention
 	for _, content := range contents {
 		eachToken(content, func(start, end int) {
 			kind, id, _ := tokenParts(content[start:end])
-			if seen[id] {
+			// An emoji keeps the name it was saved with: names never change.
+			if kind == emojiToken || seen[id] {
 				return
 			}
 			seen[id] = true
@@ -402,6 +437,8 @@ func (n mentionNames) current(content string) string {
 			names = n.groups
 		case channelToken:
 			names = n.channels
+		case emojiToken:
+			names = nil
 		}
 		if name, ok := names[id]; ok {
 			handle = name

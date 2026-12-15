@@ -1,5 +1,6 @@
 import { emojiOnly } from "@stoop/core/emojiText";
 import { type Inline, type ListItem, parseMarkdown } from "@stoop/core/markdown";
+import { CUSTOM_EMOJI_TOKENS } from "@stoop/core/mentions";
 // Straight from the generated values, not the theme's index, so this
 // file needs no React Native and its tests run in Node.
 import { markdown } from "../../theme/generated";
@@ -73,7 +74,9 @@ export function parse(content: string): Parsed {
         return;
     }
   });
-  return { blocks, emojiOnly: emojiOnly(content) };
+  // A custom emoji is drawn as its :name: words for now, which are not
+  // drawn large.
+  return { blocks, emojiOnly: emojiOnly(content) && !content.match(CUSTOM_EMOJI_TOKENS) };
 }
 
 // The parser's flat rows as web's List nests them: a row never more than

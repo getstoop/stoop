@@ -268,10 +268,11 @@ type MessageMention struct {
 }
 
 type MessageReaction struct {
-	MessageID string
-	UserID    string
-	Emoji     string
-	CreatedAt time.Time
+	MessageID     string
+	UserID        string
+	Emoji         string
+	CreatedAt     time.Time
+	CustomEmojiID *string
 }
 
 type MessageReport struct {

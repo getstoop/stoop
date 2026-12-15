@@ -25,6 +25,7 @@ const maxEmojiBytes = 16
 // validateEmoji accepts exactly one grapheme cluster of at most
 // maxEmojiBytes, so "👍🏽" and "🇨🇦" pass while "ab" and "👍👍" don't. Skin
 // tones and other modifiers make distinct reactions, which is the intent.
+// A custom emoji's token is read before this (reactionEmoji).
 func validateEmoji(emoji string) error {
 	if emoji == "" || len(emoji) > maxEmojiBytes {
 		return connect.NewError(connect.CodeInvalidArgument,
@@ -37,11 +38,31 @@ func validateEmoji(emoji string) error {
 	return nil
 }
 
+// reactionEmoji is what a reaction stores and how it groups: a standard
+// emoji as given, or a custom emoji's token, <%ID:name>, with the name
+// the server has for it and its ID. A token for no emoji the server has
+// is NotFound.
+func (s *Service) reactionEmoji(ctx context.Context, emoji string) (stored string, customID *string, err error) {
+	if length := tokenLength(emoji); length == 0 || length != len(emoji) {
+		return emoji, nil, validateEmoji(emoji)
+	}
+	kind, id, _ := tokenParts(emoji)
+	if kind != emojiToken {
+		return "", nil, validateEmoji(emoji)
+	}
+	row, err := s.q.GetCustomEmoji(ctx, id)
+	if err != nil {
+		return "", nil, apierr.NotFoundOr(err, "emoji")
+	}
+	return tokenText(emojiToken, row.ID, row.Name), &row.ID, nil
+}
+
 // ToggleReaction adds the caller's reaction if it's absent and removes it
 // if it's present, then broadcasts the message's full reaction list.
 // Reactions never create activity and never touch unread state.
 func (s *Service) ToggleReaction(ctx context.Context, req *connect.Request[chatv1.ToggleReactionRequest]) (*connect.Response[chatv1.ToggleReactionResponse], error) {
-	if err := validateEmoji(req.Msg.Emoji); err != nil {
+	emoji, customID, err := s.reactionEmoji(ctx, req.Msg.Emoji)
+	if err != nil {
 		return nil, err
 	}
 	userID := authctx.UserID(ctx)
@@ -62,7 +83,7 @@ func (s *Service) ToggleReaction(ctx context.Context, req *connect.Request[chatv
 		return nil, err
 	}
 
-	params := dbgen.AddReactionParams{MessageID: msg.ID, UserID: userID, Emoji: req.Msg.Emoji}
+	params := dbgen.AddReactionParams{MessageID: msg.ID, UserID: userID, Emoji: emoji, CustomEmojiID: customID}
 	var seq int64
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		var err error
@@ -76,16 +97,21 @@ func (s *Service) ToggleReaction(ctx context.Context, req *connect.Request[chatv
 		if added > 0 {
 			return nil
 		}
-		removed, err := qtx.RemoveReaction(ctx, dbgen.RemoveReactionParams(params))
+		removed, err := qtx.RemoveReaction(ctx, dbgen.RemoveReactionParams{MessageID: msg.ID, UserID: userID, Emoji: emoji})
 		if err != nil {
 			return fmt.Errorf("remove reaction: %w", err)
 		}
-		// Neither added nor there to remove: the message became a
-		// placeholder after the check above.
-		if removed == 0 {
-			return placeholderError()
+		if removed > 0 {
+			return nil
 		}
-		return nil
+		// Neither added nor there to remove: the emoji was removed or the
+		// message became a placeholder after the checks above.
+		if customID != nil {
+			if _, err := qtx.GetCustomEmoji(ctx, *customID); err != nil {
+				return apierr.NotFoundOr(err, "emoji")
+			}
+		}
+		return placeholderError()
 	})
 	if err != nil {
 		return nil, err

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { clusters, emojiOnly, splitEmoji } from "./emojiText";
 
+const PARTY = "<%00000000-0000-4000-8000-000000000004:party_time>";
+
 describe("emojiOnly", () => {
   it("takes emoji with spaces between them", () => {
     expect(emojiOnly("🎉")).toBe(true);
@@ -16,6 +18,14 @@ describe("emojiOnly", () => {
     expect(emojiOnly("**🎉**")).toBe(false);
     expect(emojiOnly("1")).toBe(false);
     expect(emojiOnly("   ")).toBe(false);
+  });
+
+  it("counts a custom emoji's token as one", () => {
+    expect(emojiOnly(`${PARTY} 🎉 ${PARTY}`)).toBe(true);
+    expect(emojiOnly(`nice ${PARTY}`)).toBe(false);
+    expect(emojiOnly(`\`${PARTY}\``)).toBe(false);
+    expect(emojiOnly(PARTY.repeat(23))).toBe(true);
+    expect(emojiOnly(PARTY.repeat(12) + "🎉".repeat(12))).toBe(false);
   });
 
   it("stops at 23", () => {

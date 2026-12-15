@@ -74,6 +74,8 @@ describe("parse", () => {
   it("marks a message of only emoji", () => {
     expect(parse("🌳🍂").emojiOnly).toBe(true);
     expect(parse("> 🌳").emojiOnly).toBe(false);
+    // Drawn as its :name: words for now, so not large.
+    expect(parse("🌳<%00000000-0000-4000-8000-000000000004:party_time>").emojiOnly).toBe(false);
   });
 });
 

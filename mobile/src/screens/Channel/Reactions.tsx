@@ -9,7 +9,8 @@ import { type Theme, tokens, useTheme } from "../../theme";
 // with that emoji (onReact, the same path as the menu's); a long press
 // is the row's (onLongPress), since a touch on a chip never reaches the
 // row. No chips, no row. Who reacted isn't said: the app has no member
-// list to name them from yet.
+// list to name them from yet. A custom emoji's reaction (its emoji a
+// token, <%ID:name>) is left out until the app draws custom emoji.
 export default function Reactions({
   message,
   myUserId,
@@ -22,10 +23,11 @@ export default function Reactions({
   onLongPress?: () => void;
 }) {
   const styles = makeStyles(useTheme());
-  if (message.reactions.length === 0) return null;
+  const shown = message.reactions.filter((group) => !group.emoji.startsWith("<%"));
+  if (shown.length === 0) return null;
   return (
     <View style={styles.row}>
-      {message.reactions.map((group) => {
+      {shown.map((group) => {
         const mine = group.userIds.includes(myUserId);
         const count = group.userIds.length;
         const label = `${group.emoji} ${count} ${count === 1 ? "reaction" : "reactions"}`;

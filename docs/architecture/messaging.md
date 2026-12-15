@@ -4,6 +4,7 @@ Everything in this document belongs to `internal/chat` — the largest
 module, and the only one whose surface is big enough that its files are
 organised by entity rather than by layer (`spaces.go`, `channels.go`,
 `messages.go`, `mentions.go`, `mention_tokens.go`, `activity.go`,
+`custom_emoji.go`,
 `reactions.go`, `invites.go`, `bans.go`, `blocks.go`, `dms.go`,
 `links.go`, `permissions.go`, `markdown.go`).
 
@@ -665,16 +666,14 @@ preview.
 Stored as Unicode. `:shortcode:` forms are converted in the composer on
 send, so nothing downstream — not the database, not the search, not the
 activity preview — knows shortcodes exist. Custom emoji are one list for
-the whole server, below; using them in messages and reactions is not built
-yet, and will keep the `:name:` form and resolve it at render time, which
-is a different mechanism for a genuinely different thing.
+the whole server, below, and a message or a reaction holds one as a
+token.
 
 ### Custom emoji
 
 Images uploaded under a `:name:`, one list for the whole server rather
 than one per space, so the same emoji work in a direct message and in
 every space (`internal/chat/custom_emoji.go`, the table `custom_emoji`).
-They are not yet used in messages or reactions.
 
 - **The calls** are `ListCustomEmoji`, `AddCustomEmoji` and
   `RemoveCustomEmoji` on `ChatService`. Anyone signed in lists them, by
@@ -716,6 +715,86 @@ They are not yet used in messages or reactions.
   after an add or a removal; clients refetch the list. A change of role
   or of the setting sends nothing, so `may_add` can be stale until the
   next fetch; the server still decides.
+
+#### Custom emoji in messages and reactions
+
+**The token** is `<%ID:name>`: the emoji's 36-character ID and its name
+(2 to 32 of a-z, 0-9 and `_`), in the family of the
+[mention tokens](#mentions) and read by the same code
+(`mention_tokens.go`; `core/mentions.ts`, where an emoji is a
+`MentionRef` of kind `emoji`). It is not `<:ID:name>`: Postgres's text
+search reads `<:` as the start of a markup tag and leaves the whole
+token out of `messages.search`, so the message could not be found by the
+emoji's name. With `<%` the name is indexed as words (`party_time` as
+`party` and `time`), so search finds the message by `party_time`,
+`:party_time:` or `party`.
+
+- **Where it is an emoji.** The parse reads it everywhere but code: in
+  a spoiler and in a link's words it stays an emoji (`Inline` of type
+  `mention`, kind `emoji`), where a mention reads as its words. In code
+  it is `:name:`, and an address ends at `<`, so it is never part of one.
+  A style's closing marker is never looked for inside a token, so a
+  name's `__` (`cool___cat`) closes no underline; mentions gain the same.
+  `shared-cases.json` holds both parsers to this (its `tokens` section).
+- **On send and edit** `checkMentions` keeps a token whose ID is an
+  emoji the server has, rewritten to carry the emoji's own name, and
+  saves any other, or one in code, as `:name:` text. The rule is the
+  mentions' one, for the same reason: what a message stores can never
+  show a name the emoji does not have, and a stale ID does not fail a
+  message. An emoji needs no reader of the channel and works in direct
+  messages and private channels alike. A delivered
+  [reminder](#reminders)'s tokens are checked at delivery like its
+  mentions.
+- **Length** counts a token as its `:name:`, as a mention counts as its
+  handle (`writtenLength`).
+- **Plain text** reads a token as `:name:`, from the name saved in it,
+  never the raw token: reply quotes, thread-root lines, activity and
+  report previews, push notifications (built from those previews) and
+  the reminder line all go through `plainText` or `tokensAsText`.
+  Content goes out as stored to clients, bots, outgoing webhooks and
+  MCP, like a mention token.
+- **A removed emoji** leaves its tokens in messages; the apps show
+  `:name:` for a token whose ID is not in the list they hold, so no
+  message is rewritten.
+- **`/remind`** opens its form with an emoji as its `:name:` words and
+  keeps it as picked; Set writes those words back as the token
+  (`withTypedMentions`). A picked emoji only ever stands for `:name:`,
+  never for a person's or group's `@handle`.
+- **The phone's editor** holds an emoji as a pill reading `:name:` and
+  writes its token back. In a link's words, where the editor has no
+  pill, it becomes its `:name:` words, so an edit keeps the link.
+- **Drawn large.** `emojiOnly` (`core/emojiText.ts`) counts a token as
+  one emoji, so a message of only standard and custom emoji, up to 23,
+  is drawn large. Mobile shows a custom emoji as its `:name:` words
+  until STOOPMOBIL-139, and does not draw those large.
+
+**Reactions.** `ToggleReaction`'s `emoji` is one Unicode emoji or a
+custom emoji's token, and `Reaction.emoji` carries the same, so a
+reaction is one string on every client: grouping, the optimistic toggle
+and recent lists work unchanged. The server reads a whole token as a
+custom emoji (`reactionEmoji` in `reactions.go`): an ID the server has
+no emoji for is `NotFound`, and the stored token carries the emoji's own
+name whatever was sent. `message_reactions.custom_emoji_id` (migration
+00101) is the ID, a foreign key with `ON DELETE CASCADE`, checked to
+match the token, so the primary key, `(message_id, user_id, emoji)`,
+still allows one of each emoji per person, and chips still sort by
+`emoji` then arrival. Removing an emoji deletes its reactions with it.
+
+- **A toggle racing the removal** ends cleanly: `AddReaction` inserts
+  only while the emoji row exists and holds a share lock on it, so the
+  delete waits for the toggle and then takes its reaction too, or the
+  toggle finds the emoji gone, adds nothing, and answers `NotFound`.
+- **Clients holding the message** are not told. The removal does not
+  stamp the messages it touched (see
+  [channel-log.md](channel-log.md#the-contract-as-built)); the apps hide
+  a reaction whose token is not in the emoji list, which they fetch
+  again on `custom_emoji_changed` and on reconnect. That cannot leave a
+  client wrong for good: an ID is never reused, so a hidden reaction never
+  comes back, and the next stamp of the message carries its reactions
+  from the database, without it.
+- **Both apps** leave a custom emoji's reaction out of their chips until
+  they draw custom emoji (STOOP-700, STOOPMOBIL-139), so no chip is a raw
+  token or toggles something the server refuses.
 
 ### Slash commands
 
@@ -821,7 +900,8 @@ mention picked with a handle winning over anyone else's
 - Any other token is saved as `@handle` text and reaches nobody. **A
   mention is an address, not a permission**: one for someone outside the
   channel doesn't error, because a stale ID shouldn't fail a message.
-- The 4000-character limit counts each token as its handle, and each
+- The 4000-character limit counts each token as its handle (an emoji's
+  as its `:name:`), and each
   character (code point) once. Clients read it as `MAX_MESSAGE_LENGTH`
   in `core/mentions.ts`; the shared cases hold the two to one number.
 - An edit checks its tokens but tells nobody new.
@@ -2969,7 +3049,9 @@ anyone from.
   other people's; your own are always yours, except a
   [system message](#system-messages), which only `messages.moderate`
   deletes, whoever caused it, unless it is a [poll](#polls).
-- **Reactions** are `(message_id, user_id, emoji)`. `ToggleReaction` is
+- **Reactions** are `(message_id, user_id, emoji)`, the emoji a
+  Unicode one or a custom emoji's token ([Custom emoji in messages and
+  reactions](#custom-emoji-in-messages-and-reactions)). `ToggleReaction` is
   idempotent by construction — the primary key decides whether it is an
   insert or a delete — and publishes `ReactionsChanged` with the message's
   full reaction set rather than a delta, because a delta that arrived out

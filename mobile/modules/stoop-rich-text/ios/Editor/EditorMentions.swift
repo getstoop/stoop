@@ -12,9 +12,15 @@ final class MentionBox: NSObject {
     self.mention = mention
   }
 
-  // How it reads: #name for a channel, @handle for the rest (core
-  // mentionText).
-  var words: String { (mention.kind == "channel" ? "#" : "@") + mention.handle }
+  // How it reads: #name for a channel, :name: for a custom emoji, @handle
+  // for the rest (core mentionText).
+  var words: String {
+    switch mention.kind {
+    case "channel": return "#" + mention.handle
+    case "emoji": return ":" + mention.handle + ":"
+    default: return "@" + mention.handle
+    }
+  }
 
   // Equal only to itself: two pills of the same person side by side stay
   // two runs, not one the storage joined.

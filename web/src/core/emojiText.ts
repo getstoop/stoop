@@ -1,3 +1,5 @@
+import { CUSTOM_EMOJI_TOKENS } from "./mentions";
+
 // Emoji in message text: told apart so they can be drawn a little larger
 // than the words around them.
 
@@ -34,10 +36,12 @@ const isEmoji = (g: string) =>
   /^\p{Regional_Indicator}{2}$/u.test(g) ||
   /^[0-9#*]️?⃣$/u.test(g);
 
-// A message of nothing but emoji, up to 23 of them, shows them large.
+// A message of nothing but emoji, up to 23 of them, shows them large. A
+// custom emoji's token counts as one.
 export function emojiOnly(content: string): boolean {
-  let count = 0;
-  for (const segment of graphemes(content)) {
+  let count = content.match(CUSTOM_EMOJI_TOKENS)?.length ?? 0;
+  if (count > MAX_LARGE_EMOJI) return false;
+  for (const segment of graphemes(content.replace(CUSTOM_EMOJI_TOKENS, " "))) {
     if (/^\s+$/u.test(segment)) continue;
     if (!isEmoji(segment) || ++count > MAX_LARGE_EMOJI) return false;
   }

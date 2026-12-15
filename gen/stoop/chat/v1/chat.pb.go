@@ -6312,7 +6312,10 @@ func (*DeleteThreadResponse) Descriptor() ([]byte, []int) {
 type ToggleReactionRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	MessageId string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	// A single emoji (one grapheme cluster, at most 16 bytes).
+	// A single emoji (one grapheme cluster, at most 16 bytes), or a custom
+	// emoji's token, <%ID:name>, as a message holds it. A token for no
+	// emoji on the server is NotFound; its name need not be current, the
+	// server writes the one it has.
 	Emoji         string `protobuf:"bytes,2,opt,name=emoji,proto3" json:"emoji,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

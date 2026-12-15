@@ -18,7 +18,8 @@ export type EditorMark =
   | "spoiler";
 
 // A mention is never linked: in a link's words the format reads a token
-// as its @handle, as text.
+// as its @handle, as text. A custom emoji there, which the format does
+// read, comes back as its :name: words, so the link is kept.
 export type EditorRun =
   | { text: string; marks: EditorMark[]; href?: string }
   | { mention: MentionRef; marks: EditorMark[] };
@@ -115,7 +116,10 @@ function runsOf(nodes: JSONContent[] = []): EditorRun[] {
       | string
       | undefined;
     const link = href ? { href } : {};
-    if (node.type === "mention") {
+    if (node.type === "mention" && href) {
+      const words = mentionText(node.attrs as unknown as MentionRef);
+      runs.push({ text: words, marks, href });
+    } else if (node.type === "mention") {
       runs.push({
         mention: { ...(node.attrs as unknown as MentionRef) },
         marks,

@@ -9,6 +9,7 @@ import (
 const (
 	sharedToken     = "<@u:00000000-0000-4000-8000-000000000001:casey>"
 	underlineHandle = "<@u:00000000-0000-4000-8000-000000000001:a__b__c>"
+	emojiTokenText  = "<%00000000-0000-4000-8000-000000000004:party_time>"
 )
 
 // plainText, block kinds and links are held to the client's answers in
@@ -58,6 +59,14 @@ func TestParseInlineShape(t *testing.T) {
 		{"[see " + sharedToken + "](https://x.example)", []inlineNode{
 			{kind: inlineLink, text: "https://x.example", children: []inlineNode{text("see @casey")}},
 		}},
+		{"hi " + emojiTokenText, []inlineNode{text("hi "), mention(emojiTokenText, 3)}},
+		{"`" + emojiTokenText + "`", []inlineNode{{kind: inlineCode, text: ":party_time:"}}},
+		// A spoiler and a link's words keep an emoji, at its place in the content.
+		{"||" + sharedToken + " " + emojiTokenText + "||", []inlineNode{styled(text("@casey "), mention(emojiTokenText, 50))}},
+		{"[go " + emojiTokenText + "](https://x.example)", []inlineNode{
+			{kind: inlineLink, text: "https://x.example", children: []inlineNode{text("go "), mention(emojiTokenText, 4)}},
+		}},
+		{"||" + underlineHandle + "||", []inlineNode{styled(text("@a__b__c"))}},
 		// A backtick pair never spans a style's edge.
 		{"*x `" + sharedToken + "* y`", []inlineNode{styled(text("x `"), mention(sharedToken, 4)), text(" y`")}},
 		{"**a `b** c` d " + sharedToken + " `e`", []inlineNode{
@@ -65,7 +74,7 @@ func TestParseInlineShape(t *testing.T) {
 		}},
 	}
 	for _, c := range cases {
-		if got := parseInline(c.in); !reflect.DeepEqual(got, c.want) {
+		if got := parseInlineAt(c.in, 0, true); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("parseInline(%q) = %+v, want %+v", c.in, got, c.want)
 		}
 	}

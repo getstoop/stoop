@@ -1,4 +1,4 @@
-import { mentionTokenAt, tokensAsText } from "../mentions";
+import { mentionText, mentionTokenAt, tokensAsText } from "../mentions";
 import type { Inline } from "./types";
 
 // Inline syntax, left to right: mention tokens, escapes, `code`, bare http(s) links,
@@ -27,7 +27,7 @@ const DELIMS: [string, Style][] = [
 ];
 
 export function parseInline(s: string): Inline[] {
-  return new InlineParser(s).parse();
+  return new InlineParser(s, true).parse();
 }
 
 // Text that is not Markdown, with its mention tokens and nothing else
@@ -54,13 +54,18 @@ export function parseTokens(s: string): Inline[] {
 
 // A cursor over one line. Each match method either consumes a construct
 // at the cursor and returns true, or leaves the cursor where it was;
-// whatever none of them take is plain text.
+// whatever none of them take is plain text. Where mentions is false (a
+// spoiler, a link's words) a mention or channel link reads as its words;
+// a custom emoji is an emoji everywhere but code.
 class InlineParser {
   private readonly out: Inline[] = [];
   private text = "";
   private i = 0;
 
-  constructor(private readonly s: string) {}
+  constructor(
+    private readonly s: string,
+    private readonly mentions: boolean,
+  ) {}
 
   parse(): Inline[] {
     while (this.i < this.s.length) {
@@ -99,6 +104,11 @@ class InlineParser {
     if (s[i] !== "<") return false;
     const token = mentionTokenAt(s.slice(i));
     if (!token) return false;
+    if (!this.mentions && token.mention.kind !== "emoji") {
+      this.text += mentionText(token.mention);
+      this.i += token.length;
+      return true;
+    }
     return this.emit(
       { type: "mention", mention: token.mention },
       i + token.length,
@@ -164,8 +174,8 @@ class InlineParser {
     if (hrefEnd >= s.length) return false;
     const href = s.slice(hrefStart, hrefEnd);
     if (!URL_WHOLE.test(href)) return false;
-    // A link's words can't mention anyone: a token there reads as its handle.
-    const label = parseInline(tokensAsText(words));
+    // A link's words can't mention anyone: a mention there reads as its handle.
+    const label = new InlineParser(words, false).parse();
     if (holdsLink(label)) return false;
     return this.emit({ type: "link", href, label }, hrefEnd + 1);
   }
@@ -174,9 +184,12 @@ class InlineParser {
   private boldItalic(): boolean {
     const { s, i } = this;
     if (!s.startsWith("***", i)) return false;
-    const close = findCloser(s, "***", i + 3);
+    const close = findCloser(s, "***", i + 3, i + 3);
     if (close === -1) return false;
-    const children = parseInline(s.slice(i + 3, close));
+    const children = new InlineParser(
+      s.slice(i + 3, close),
+      this.mentions,
+    ).parse();
     return this.emit(
       { type: "bold", children: [{ type: "italic", children }] },
       close + 3,
@@ -192,15 +205,16 @@ class InlineParser {
       // (or, for "*", another "*" — that's an unclosed "**").
       if (start >= s.length || /\s/.test(s[start])) continue;
       if (d === "*" && s[start] === "*") continue;
-      const close = findCloser(s, d, start + 1);
-      const run = d === "**" ? closeOnStarRun(s, start, close) : null;
+      const close = findCloser(s, d, start, start + 1);
+      const run =
+        d === "**" ? closeOnStarRun(s, start, close, this.mentions) : null;
       if (run) return this.emit({ type, children: run.children }, run.end);
       if (close === -1) continue;
-      // A spoiler can't mention anyone: a token there reads as its handle.
-      const inner = s.slice(start, close);
-      const children = parseInline(
-        type === "spoiler" ? tokensAsText(inner) : inner,
-      );
+      // A spoiler can't mention anyone: a mention there reads as its handle.
+      const children = new InlineParser(
+        s.slice(start, close),
+        this.mentions && type !== "spoiler",
+      ).parse();
       return this.emit({ type, children }, close + d.length);
     }
     return false;
@@ -213,18 +227,22 @@ function holdsLink(nodes: Inline[]): boolean {
   );
 }
 
-// The first occurrence of d at or after `from` that follows a non-space.
-// A lone "*" never closes on half of a "**" pair.
-function findCloser(s: string, d: string, from: number): number {
-  let j = s.indexOf(d, from);
-  while (
-    j !== -1 &&
-    (/\s/.test(s[j - 1]) ||
-      (d === "*" && (s[j - 1] === "*" || s[j + 1] === "*")))
-  ) {
-    j = s.indexOf(d, j + 1);
+// The first occurrence of d at or after `from` that follows a non-space,
+// reading from `start`, the content's first character: a token is whole,
+// so a name's "__" closes nothing. A lone "*" never closes on half of a
+// "**" pair.
+function findCloser(s: string, d: string, start: number, from: number): number {
+  for (let j = start; j + d.length <= s.length; j++) {
+    const token = s[j] === "<" ? mentionTokenAt(s.slice(j)) : null;
+    if (token) {
+      j += token.length - 1;
+      continue;
+    }
+    if (j < from || !s.startsWith(d, j)) continue;
+    const halfPair = d === "*" && (s[j - 1] === "*" || s[j + 1] === "*");
+    if (!/\s/.test(s[j - 1]) && !halfPair) return j;
   }
-  return j;
+  return -1;
 }
 
 // "**a *b***": when bold closes on a run of three or more stars, the run's
@@ -233,13 +251,17 @@ function closeOnStarRun(
   s: string,
   start: number,
   close: number,
+  mentions: boolean,
 ): { children: Inline[]; end: number } | null {
   if (close === -1 || !s.startsWith("***", close)) return null;
   // A closer inside a run (its first star after a space) takes no part.
   if (s[close - 1] === "*") return null;
   let runEnd = close;
   while (s[runEnd] === "*") runEnd++;
-  const children = parseInline(s.slice(start, runEnd - 2));
+  const children = new InlineParser(
+    s.slice(start, runEnd - 2),
+    mentions,
+  ).parse();
   const last = children[children.length - 1];
   if (last?.type !== "italic" && last?.type !== "bold") return null;
   return { children, end: runEnd };

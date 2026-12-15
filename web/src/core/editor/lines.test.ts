@@ -11,6 +11,7 @@ import { fromMarkdown, toMarkdown } from "./markdown";
 const ID = "00000000-0000-4000-8000-000000000001";
 const casey = { kind: "person" as const, id: ID, handle: "casey" };
 const linesOf = (md: string) => docToLines(fromMarkdown(md));
+const PARTY = "<%00000000-0000-4000-8000-000000000004:party_time>";
 
 describe("lines and Markdown, both ways", () => {
   it.each([
@@ -22,6 +23,7 @@ describe("lines and Markdown, both ways", () => {
     "[**styled** words](https://example.com)",
     "a bare https://example.com/path link",
     `hi <@u:${ID}:casey> and **<@u:${ID}:casey>**`,
+    `a custom ${PARTY}, ||${PARTY}|| and **${PARTY}**`,
     "> a quote\n> two lines",
     "> a quote\nafter it",
     "- one\n- two\n  - nested\n    - deeper\n- three",
@@ -241,5 +243,21 @@ describe("lines through Markdown and back", () => {
     expect(
       docToLines(linesToDoc(items(0, 1, 2, 3, 4))).map((l) => l.depth),
     ).toEqual([0, 1, 2, 3, 3]);
+  });
+});
+
+describe("a custom emoji in a link's words", () => {
+  it.each([
+    [`[${PARTY}](https://x.example)`, "[:party_time:](https://x.example)"],
+    [
+      `[go ${PARTY}](https://x.example)`,
+      "[go :party_time:](https://x.example)",
+    ],
+    [
+      `||[go ${PARTY}](https://x.example)||`,
+      "[||go :party_time:||](https://x.example)",
+    ],
+  ])("%j keeps its link, the emoji as words", (md, want) => {
+    expect(toMarkdown(linesToDoc(linesOf(md)))).toBe(want);
   });
 });
