@@ -105,13 +105,20 @@ func TestE2EEmojiCreationSetting(t *testing.T) {
 	}
 }
 
-// A sweep with no grace period leaves a live emoji's files alone.
+// A sweep with no grace period leaves a live emoji's files alone, and
+// does not even try to delete them.
 func TestE2ESweepKeepsCustomEmoji(t *testing.T) {
 	server := newHarness(t, "STOOP_FILE_SWEEP_GRACE", "1ms")
 	casey := server.person("casey")
 	fileID := server.rpc(casey, addEmoji, emojiRequest("porch_light", encodedPNG(t, 64, 64))).expect(t, "ok").str("emoji.fileId")
 	time.Sleep(10 * time.Millisecond)
 	server.rpc(casey, "stoop.files.v1.FileService/SweepFiles", map[string]any{}).expect(t, "ok")
-	server.awaitJobOutcome(casey, "sweep_files", "JOB_OUTCOME_SUCCEEDED", 10*time.Second)
+	row := server.awaitJobOutcome(casey, "sweep_files", "JOB_OUTCOME_SUCCEEDED", 10*time.Second)
+	// A file the sweep wrongly took to be an orphan would fail to delete
+	// (the emoji's row holds it) and count as an error, not vanish.
+	counters, _ := row["counters"].(map[string]any)
+	if counters["errors"] != "0" && counters["errors"] != float64(0) {
+		t.Errorf("sweep counters %v, want no errors", counters)
+	}
 	server.get(casey, "/files/"+fileID).expectStatus(t, http.StatusOK)
 }

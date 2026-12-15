@@ -17,7 +17,7 @@ knows how bytes are stored.
 | `space_icon` | 2 MB in | Stored as sent, then re-encoded to a 512 px PNG by the same job. |
 | `instance_icon` | 2 MB in | The server's own icon, treated exactly as a space icon: stored as sent, then re-encoded to a 512 px PNG by the same job. |
 | `attachment` | The operator's `max_upload_bytes`, or 500 MB when they set none; 100 MB at most in one multipart request | Stored exactly as uploaded; an image's size is read from its header ([Attachment image sizes](#attachment-image-sizes)). |
-| `link_preview` | fetched, bounded at 5 MB | Re-encoded to fit 480 px; an animated GIF frame by frame, kept as a GIF ([Animations](#animations)). |
+| `link_preview` | fetched, bounded at 5 MB | Re-encoded like an icon; an animated GIF frame by frame, kept as a GIF. |
 | `attachment_thumbnail` | made by the server | An image attachment scaled to fit 1024 px, by the `thumbnail_attachment` job ([Thumbnails](#thumbnails)). |
 | `emoji` | 1 MB in | A custom emoji's image, re-encoded in the request to fit 128 px, a still PNG or an animated GIF of at most 256 KB, and an animation's first frame as a PNG ([Custom emoji](#custom-emoji)). |
 
@@ -382,32 +382,49 @@ Link preview images are re-encoded in the request that fetched them
 to four fetches at once decode one at a time and never beside a job's
 decode. The wait comes out of the fetch's own time budget; one that runs
 out saves nothing, and the next message with that link fetches again.
-Custom emoji take the same path ([Custom emoji](#custom-emoji)).
+Custom emoji take the same path ([Custom emoji](#custom-emoji)), and only
+they ask for an animation to be scaled.
 
 ### Animations
 
-An animated GIF, for a link preview or an emoji, is decoded and written
-again frame by frame (`animation.go`), so frames, delays and the loop
-count come through and nothing else does. The caps come first, from a
-walk of its blocks before anything is decoded: at most 500 frames and
-100 Mi pixels across them (a byte a pixel when decoded). One that fits
-the size asked for is written again as it is, since a frame may paint
-only part of the canvas. A larger one is played onto a canvas as a
-viewer shows it (each frame's disposal honoured: kept, cleared, or put
-back as it was before), and each frame is scaled whole with Catmull-Rom,
-with one scaler for all of them, and mapped back onto its own palette's
-colours, the nearest of them, with a transparent entry for whatever is
-less than half opaque. Every frame written covers the canvas and clears
-before the next. The first frame as shown is kept for an emoji's still.
+An animated GIF is decoded and written again frame by frame
+(`animation.go`), so frames, delays and the loop count come through and
+nothing else does. The caps come first, from a walk of its blocks before
+anything is decoded: at most 500 frames and 100 Mi pixels across them (a
+byte a pixel when decoded). A link preview's animation is then written
+again at its own size, whatever it is: a frame may paint only part of
+the canvas, so a small file can hold hundreds of tiny frames, and
+scaling would write each of them whole.
+
+Only an emoji's animation is scaled, when it is larger than 128 px. It
+is played onto a canvas as a viewer shows it (each frame's disposal
+honoured: kept, cleared, or put back as it was before), and each frame
+is scaled whole with Catmull-Rom, one scaler for them all, then mapped
+onto a palette with a transparent entry for whatever is less than half
+opaque and the nearest colour for the rest. When every frame draws from
+the animation's global palette, every frame written uses it and the
+encoder writes it once, with one nearest-colour cache for all frames;
+otherwise each frame gets the 255 commonest colours of its own scaled
+picture, so what earlier frames left on the canvas keeps its colours
+whatever palette the newest frame brought. Every frame written covers
+the canvas and clears before the next. The first frame as shown is kept
+for the still.
+
+The 256 KB cap stops it early: each frame's compressed size is added up
+as it is made, and the work ends once the total passes the cap; the
+final encode is cut off there too. So the hostile shape (one noisy frame
+and 499 one-pixel ones, 293 KB) is refused in about 55 ms with a 3 MiB
+heap, and 40 frames of 457×457 noise in about 130 ms.
 
 Scaling holds the decoded frames, the canvas and its copy for a "put
-back" frame, the scaler's buffer and what is written; at the most the
-caps admit, for 128 or 480 px, that stays within the same 288 MiB
-(`TestAnimationCostWithinTheBound`), so the caps are the bound. It
-costs time rather than memory: the largest an emoji's 1 MB admits, 500
-frames of 457×457, took 1.9 s on a laptop, all of it in the decode slot.
-A link preview's animation over 480 px used to keep its size; it is
-scaled like an emoji's now.
+back" frame, the scaler's buffer and what is written. At the most the
+caps admit, that stays within the same 288 MiB
+(`TestAnimationCostWithinTheBound`), and `TestAnimationPeakWithinItsCost`
+samples the heap of real runs, output included, each in a process of
+its own, against the same reckoning. The worst an emoji can cost is time
+in the decode slot: 500 frames of 457×457 that each compress to almost
+nothing (392 KB in, 111 KB out, so never stopped by the cap) took 1.9 s
+on a laptop at a 125 MiB peak heap, most of it the decoded frames.
 
 ### Custom emoji
 
