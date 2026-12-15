@@ -146,7 +146,9 @@ func scaleAnimation(animation *gif.GIF, width, height, maxBytes int) (*gif.GIF, 
 		if palette == nil {
 			source := animation.Image[index]
 			if source.Bounds() == canvas.Rect && !hasTransparent(source.Palette) {
-				palette = withTransparent(opaque(source.Palette))
+				// Opaque over the whole canvas, so the picture is too
+				// and needs no transparent entry: all 256 colours fit.
+				palette = asPalette(opaque(source.Palette))
 			} else {
 				palette = pictureColours(scaled)
 			}
@@ -177,8 +179,8 @@ func sharedPalette(animation *gif.GIF) color.Palette {
 	if !ok {
 		return nil
 	}
-	inGlobal := map[color.Color]bool{}
-	for _, entry := range global {
+	inGlobal := map[color.NRGBA]bool{}
+	for _, entry := range opaque(global) {
 		inGlobal[entry] = true
 	}
 	for _, frame := range animation.Image {
@@ -192,20 +194,32 @@ func sharedPalette(animation *gif.GIF) color.Palette {
 }
 
 // opaque is the palette's fully opaque entries.
-func opaque(palette color.Palette) color.Palette {
-	var out color.Palette
+func opaque(palette color.Palette) []color.NRGBA {
+	var out []color.NRGBA
 	for _, entry := range palette {
 		if _, _, _, alpha := entry.RGBA(); alpha == 0xffff {
-			out = append(out, entry)
+			out = append(out, color.NRGBAModel.Convert(entry).(color.NRGBA))
 		}
 	}
 	return out
 }
 
-// withTransparent is a palette of a transparent entry and up to 255 of
-// colours.
-func withTransparent(colours color.Palette) color.Palette {
-	return append(color.Palette{color.NRGBA{}}, colours[:min(len(colours), 255)]...)
+// withTransparent is a palette of a transparent entry and the colours,
+// cut to 255 by medianCut when there are more, so no colour is simply
+// dropped.
+func withTransparent(colours []color.NRGBA) color.Palette {
+	if len(colours) > 255 {
+		colours = medianCut(colours, 255)
+	}
+	return append(color.Palette{color.NRGBA{}}, asPalette(colours)...)
+}
+
+func asPalette(colours []color.NRGBA) color.Palette {
+	palette := make(color.Palette, len(colours))
+	for index, colour := range colours {
+		palette[index] = colour
+	}
+	return palette
 }
 
 // pictureColours is a palette of a transparent entry and up to 255
@@ -224,14 +238,7 @@ func pictureColours(img *image.NRGBA) color.Palette {
 			colours = append(colours, colour)
 		}
 	}
-	if len(colours) > 255 {
-		colours = medianCut(colours, 255)
-	}
-	palette := color.Palette{color.NRGBA{}}
-	for _, colour := range colours {
-		palette = append(palette, colour)
-	}
-	return palette
+	return withTransparent(colours)
 }
 
 // medianCut cuts colours into at most count boxes, each time halving
@@ -301,12 +308,16 @@ func hasTransparent(palette color.Palette) bool {
 	return len(opaque(palette)) < len(palette)
 }
 
-// toPaletted maps img onto a palette whose first entry is transparent:
-// that entry for every pixel less than half opaque, and the nearest of
-// the rest otherwise. nearest keeps the answers for this palette.
+// toPaletted maps img onto a palette: each pixel to the nearest colour,
+// and when the first entry is transparent, every pixel less than half
+// opaque to that entry and the rest to the nearest of the others.
+// nearest keeps the answers for this palette.
 func toPaletted(img *image.NRGBA, palette color.Palette, nearest map[color.NRGBA]uint8) *image.Paletted {
 	out := image.NewPaletted(img.Rect, palette)
-	choices := palette[1:]
+	choices, offset := palette, 0
+	if _, _, _, alpha := palette[0].RGBA(); alpha == 0 {
+		choices, offset = palette[1:], 1
+	}
 	if len(choices) == 0 {
 		return out
 	}
@@ -319,7 +330,7 @@ func toPaletted(img *image.NRGBA, palette color.Palette, nearest map[color.NRGBA
 			pixel.A = 0xff
 			index, ok := nearest[pixel]
 			if !ok {
-				index = uint8(choices.Index(pixel) + 1)
+				index = uint8(choices.Index(pixel) + offset)
 				nearest[pixel] = index
 			}
 			out.SetColorIndex(column, row, index)

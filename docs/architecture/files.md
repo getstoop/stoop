@@ -404,8 +404,12 @@ onto a palette with a transparent entry for whatever is less than half
 opaque and the nearest colour for the rest. When every frame draws from
 the animation's global palette, every frame written uses it and the
 encoder writes it once, with one nearest-colour cache for all frames.
+A palette that must make room for the transparent entry and already
+holds 256 colours is cut to 255 by a median cut, which merges the two
+nearest, rather than losing whichever came last.
 Otherwise a frame that covers the canvas with no transparency keeps its
-own palette, and any other frame gets a palette spanning its own scaled
+own palette, all 256 colours of it, since its picture needs no
+transparent entry, and any other frame gets a palette spanning its own scaled
 picture: its distinct colours, cut to 255 by a median cut when there are
 more, so what earlier frames left keeps its colours whatever palette the
 newest frame brought. Against the true scaled picture, the average error

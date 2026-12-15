@@ -173,3 +173,43 @@ func TestStaticBackgroundKeepsItsColours(t *testing.T) {
 		return false
 	})
 }
+
+// A full palette of 256 colours keeps its last one: here red at index
+// 255 among black, the only colour drawn besides black, through the
+// global palette and through palettes of the frames' own.
+func TestFullPaletteKeepsItsLastColour(t *testing.T) {
+	red := color.RGBA{R: 255, A: 255}
+	palette := make(color.Palette, 256)
+	for i := range 255 {
+		palette[i] = color.RGBA{A: 255}
+	}
+	palette[255] = red
+	frames := func() []*image.Paletted {
+		var out []*image.Paletted
+		for frame := range 3 {
+			img := image.NewPaletted(image.Rect(0, 0, 256, 256), palette)
+			for row := 64; row < 192; row++ {
+				for column := 64 + frame; column < 192; column++ {
+					img.SetColorIndex(column, row, 255)
+				}
+			}
+			out = append(out, img)
+		}
+		return out
+	}
+	for name, global := range map[string]color.Palette{"global palette": palette, "own palettes": nil} {
+		fitted, err := processImageFit(encodeAnimation(t, 256, 256, global, frames()...), EmojiSize, emojiAnimations)
+		if err != nil {
+			t.Fatal(err)
+		}
+		written, err := gif.DecodeAll(bytes.NewReader(fitted.data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for index, frame := range written.Image {
+			if got := color.RGBAModel.Convert(frame.At(64, 64)); got != red {
+				t.Errorf("%s, frame %d: centre %v, want red", name, index, got)
+			}
+		}
+	}
+}

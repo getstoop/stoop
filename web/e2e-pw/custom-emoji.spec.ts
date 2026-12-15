@@ -176,7 +176,13 @@ test("space admins add emoji when the server lets them", async ({
     ).toBeFocused();
     await A.unroute(LIST);
     await pickImage(A, image("lgtm.png"));
-    await winA.getByRole("button", { name: "Add emoji" }).click();
+    // A request lost on the way can be sent again as it is.
+    await A.route(ADD, (route) => route.abort(), { times: 1 });
+    const add = winA.getByRole("button", { name: "Add emoji" });
+    await add.click();
+    await expect(winA.locator('.emoji-add [role="alert"]')).toBeVisible();
+    await expect(add).toBeEnabled();
+    await add.click();
     await expect(winA.locator(".emoji-row")).toHaveCount(1);
 
     // Bea, made an admin of the space, is offered it, adds one, and may

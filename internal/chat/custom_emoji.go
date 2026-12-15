@@ -144,6 +144,11 @@ func (s *Service) AddCustomEmoji(ctx context.Context, req *connect.Request[chatv
 	}
 
 	userID := authctx.UserID(ctx)
+	// Read before anything is stored, so a failure here leaves nothing.
+	authors, err := s.resolveAuthors(ctx, []string{userID})
+	if err != nil {
+		return nil, err
+	}
 	fileID, stillFileID, err := s.emojiImages.StoreEmojiImage(ctx, userID, req.Msg.Image)
 	if err != nil {
 		return nil, err
@@ -178,10 +183,6 @@ func (s *Service) AddCustomEmoji(ctx context.Context, req *connect.Request[chatv
 		return nil, err
 	}
 	s.publishCustomEmojiChanged(ctx)
-	authors, err := s.resolveAuthors(ctx, []string{userID})
-	if err != nil {
-		return nil, err
-	}
 	return connect.NewResponse(&chatv1.AddCustomEmojiResponse{Emoji: customEmojiProto(row, authors, true)}), nil
 }
 

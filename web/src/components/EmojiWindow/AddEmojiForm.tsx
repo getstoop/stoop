@@ -77,13 +77,14 @@ export function AddEmojiForm({
     e.target.value = "";
     if (!file) return;
     form.begin();
+    // The old image goes at once, so Add can't send it while this reads.
+    setImage(null);
     if (file.size > MAX_CUSTOM_EMOJI_BYTES) {
-      setImage(null);
       form.set("image", CUSTOM_EMOJI_TOO_BIG);
       return;
     }
     setImage(new Uint8Array(await file.arrayBuffer()));
-    if (!name) setName(emojiNameFromFile(file.name));
+    setName((typed) => typed || emojiNameFromFile(file.name));
   };
 
   const submit = async (e: FormEvent) => {
@@ -153,7 +154,9 @@ export function AddEmojiForm({
         <button
           type="submit"
           className="primary"
-          disabled={busy || !image || !name || !!refusal}
+          // A refused name waits for a new one; any other failure (the
+          // network, a full server) may be tried again as it is.
+          disabled={busy || !image || !name || !!form.errors.name}
         >
           Add emoji
         </button>
