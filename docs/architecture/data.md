@@ -49,22 +49,20 @@ an author ([identity.md](identity.md#deleting-your-account)).
 | `first_session_pending` | True on the server's first account until its first session is made, which takes it. See [identity.md](identity.md#confirm-its-you). |
 
 **`credentials`** — every way of presenting yourself; `kind` is `session`,
-`personal_token`, `bot_token` or `incoming_hook`. `token_hash bytea UNIQUE`
+`personal_token` or `bot_token`. `token_hash bytea UNIQUE`
 is the SHA-256 of an opaque 32-byte token, never the token, so a database
 dump does not hand over live credentials. `grants` is NULL only for a
 session, which covers every action. Its kind says whether it is bounded
-(`authctx.CredentialKind.Bounded`): a bot token and a hook token are, and
-their rows in **`credential_bounds`** (one space or one channel each,
-cascading with it) limit where they reach, so one with no rows left
-reaches nothing; a session and a personal token never are. The
-`bounded` column that once said so went in 00096. A hook token has one
-channel row and a bot token one space row.
+(`authctx.CredentialKind.Bounded`): a bot token is, and its row in
+**`credential_bounds`** (one space, cascading with it) limits where it
+reaches, so one with no row left reaches nothing; a session and a
+personal token never are. The `bounded` column that once said so went in
+00096.
 A bot token's row also names the membership it was minted under
 (`member_id`, `member_since`), a foreign key onto `space_members
-(space_id, user_id, joined_at)`, `MATCH FULL` so every space bound
-has one and a channel bound has none, that cascades: the bot leaving the
-space, or the space going, takes the row, and the hook sweep revokes the
-token. A space bound counts, when a credential is verified, only while
+(space_id, user_id, joined_at)`, `MATCH FULL` so every bound has one,
+that cascades: the bot leaving the space, or the space going, takes the
+row, and the hook sweep revokes the token. A space bound counts, when a credential is verified, only while
 `member_id` is the credential's holder. `joined_at` is a membership's
 generation: set once, never updated. An index on the bound's membership
 columns (`credential_bounds_membership_idx`, space bounds only) is what
@@ -495,16 +493,10 @@ under `storage_key`; this table is the record of truth for everything
 
 ### integrations
 
-**`incoming_webhooks`** — a URL the server hosts: `space_id`, `channel_id`
-(cascades: a hook with no target is nothing), `bot_user_id`, and
-`credential_id` → `credentials(id) ON DELETE SET NULL`, so revoking the
-token disables the hook rather than deleting it. `disabled_at`,
-`disabled_reason`.
-
 **`outgoing_webhooks`** — a URL somebody else hosts: `url`, the raw
 signing `secret`, `event_types`, an optional `channel_id` filter (SET NULL
 on delete: losing the channel widens the hook and must not destroy its
-secret, which is why the two hook kinds are two tables), and `sequence`,
+secret), and `sequence`,
 the `Stoop-Sequence` counter.
 
 **`webhook_deliveries`** — the delivery log: one row per delivery,
@@ -689,7 +681,8 @@ refused. 00065 set the floor to its own number because the release before
 it could not run against a renamed column at all, and 00070, which drops
 `channels.swept_seq`, does the same because 0.15.0's generated queries
 name the column in every read of a channel row, as does 00096, which
-drops `credentials.bounded`; a contract migration the
+drops `credentials.bounded`, and 00097, which drops `incoming_webhooks`
+and `credential_bounds.channel_id`; a contract migration the
 previous release *can* live with points at that release, not at itself.
 
 A contract migration raises the constant `db.Floor` in the same PR.

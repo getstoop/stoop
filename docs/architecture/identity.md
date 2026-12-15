@@ -264,8 +264,8 @@ The result is `Identity.Held`:
 - **Personal tokens** are held with their person: a held person's token
   is refused everything but the WhileHeld calls open to any credential,
   `GetMe`, `Logout`, and `AcceptTerms` when it has the profile grant (the
-  rest need `account.security`, which no token carries). Bot tokens and
-  hooks are never held.
+  rest need `account.security`, which no token carries). Bot tokens are
+  never held.
 - **`RemoveEmail`** is refused, "This server requires an email address.",
   when removing would leave the caller held.
 
@@ -388,8 +388,8 @@ session can't keep a way in: resetting someone's password, changing a
 role, handing on ownership, the login providers and the email (SMTP)
 set-up (a provider or relay the attacker runs would sign them in as
 anyone, or read everyone's reset links), and minting a bot token or a
-hook's URL or secret (creating an incoming or outgoing hook, pointing an
-outgoing one elsewhere, rotating a secret). Creating a bot is among them:
+webhook's signing secret (creating an outgoing hook, pointing one
+elsewhere, rotating a secret). Creating a bot is among them:
 it is the first step of minting its token, and an old session refused
 only at the token would be left with a tokenless bot whose handle is
 taken. These are marked `confirmed`
@@ -505,7 +505,7 @@ listener and a TLS listener can coexist in the same process, so "is this
 connection secure?" genuinely varies per request.
 
 **A session is one kind of credential.** It is a row in `credentials`, the
-table personal tokens, bot tokens and hook URLs share (see
+table personal tokens and bot tokens share (see
 [Personal tokens](#personal-tokens)), and only a person can
 hold one: the insert refuses a bot.
 
@@ -549,8 +549,8 @@ in, and expires after 30, 90 or 365 days, or never.
 - **It can't join voice.** Who is in a call is reported over `/ws`, which
   a token can't open; a voice client belongs on a bot token.
 - **There is no space limit.** "This token can do what you can, wherever
-  you are" is the whole story. Only a bot's credentials are bounded: a
-  hook to its one channel, a bot token to its one space.
+  you are" is the whole story. Only a bot's tokens are bounded, each to
+  its one space.
 - **Some grants need company.** Reading activity is refused without
   reading messages and direct messages beside it, since every activity
   item is a preview of a message from one or the other.
@@ -575,14 +575,9 @@ in, and expires after 30, 90 or 365 days, or never.
 A bot is an account of kind `bot`: a member of the spaces it is put in,
 always with the space role `bot`
 ([permissions.md](permissions.md#the-bot-role)), with no password and
-never a session. It acts through two kinds of credential an instance
-admin mints for it ([integrations.md](integrations.md#bots)):
+never a session. It acts through the tokens an instance admin mints for
+it ([integrations.md](integrations.md#bots)):
 
-- **A hook token** (`stp_hook_`, kind `incoming_hook`) lives in a hook
-  URL, is granted `messages.post` and optionally
-  `messages.notify_entire_channel` and `messages.post_announcements`,
-  and is bounded to one channel. It is refused as a bearer token
-  everywhere.
 - **A bot token** (`stp_bot_`, kind `bot_token`) is a bearer token
   bound to one space, with one row in `credential_bounds` naming it, and
   works there and nowhere else, like a personal token without an expiry.
@@ -593,11 +588,9 @@ admin mints for it ([integrations.md](integrations.md#bots)):
   into a space. It may carry the two actions asked of bots alone,
   `messages.post_announcements` and `messages.report`
   ([permissions.md](permissions.md#actions-asked-of-bots-alone)); a
-  personal token carries neither. A hook's credential is held to the
-  same rule, less `messages.report`.
+  personal token carries neither.
   Each one is checked against what the admin minting it holds in that
-  space, and one they lack is refused by name; changing a credential's
-  grant later follows the same rule for its kind. A bot may hold several
+  space, and one they lack is refused by name. A bot may hold several
   for one space. Adding the bot to another space extends none of them.
   The token's bound names the membership it was minted under (the bot
   and when it joined), as a foreign key onto that `space_members` row,
@@ -615,9 +608,9 @@ admin mints for it ([integrations.md](integrations.md#bots)):
   however late it runs. A bot token not bound to
   exactly one space (a removed bot's, a deleted space's, or one an older
   binary made) authenticates nothing. Revoking a token puts the bot out
-  of voice in its space. It is refused in the hook path and on `/ws`.
+  of voice in its space. It is refused on `/ws`.
 
-Both are stored as SHA-256 with a four-character hint, shown once, and
+It is stored as SHA-256 with a four-character hint, shown once, and
 verified by the same code as a session. Deactivating the bot revokes
 everything and is permanent. Besides `DeactivateBot`, only its creator
 being deleted or demoted deactivates a bot
@@ -649,7 +642,7 @@ Every bot records the server admin who created it, in
 `users.created_by`, which the schema requires of a bot
 (`users_bot_has_creator`). `auth.CreateBot` takes the creator from its
 caller (`IntegrationService.CreateBot` passes the caller; nothing else
-makes a bot, and an incoming webhook requires one that exists). The
+makes a bot). The
 insert finds no row unless the creator is
 an active server admin, and runs under the admin roster lock, so a bot
 cannot be made by someone a demotion has just passed. A creator is never
@@ -689,8 +682,7 @@ is not deactivated (active, or stopped) succeeds and writes nothing, so
 it cannot undo a deactivation that lands while it runs: the write that
 reactivates (`ReactivatePerson`) matches people only. A bot that must come back
 is created again: the old handle stays taken and its messages stay
-under it. The reversible way to pause a bot is to turn its webhooks off
-or revoke its tokens.
+under it. The reversible way to pause a bot is to revoke its tokens.
 
 **Stopped.** Deactivating the creator writes nothing to their bots. An
 account *runs* when it is not deactivated (deletion deactivates too)
@@ -698,10 +690,9 @@ and, for a bot, neither is its creator: the view `running_accounts` is
 the one definition, and everything a bot acts through reads it.
 
 - **Credentials.** `GetCredentialByTokenHash`, the lookup behind every
-  bearer token and every hook URL, joins the view, so a stopped bot's
-  tokens and incoming webhooks are refused exactly as a deactivated
-  account's are. Every place a credential is verified (the Connect
-  interceptor, the file handlers, `/metrics`, the hook path, the
+  bearer token, joins the view, so a stopped bot's tokens are refused
+  exactly as a deactivated account's are. Every place a credential is
+  verified (the Connect interceptor, the file handlers, `/metrics`, the
   WebSocket upgrade, which refuses a bot token anyway) goes through
   this one lookup, so none needs a check of its own.
 - **Other modules** read it through `GetUsersByIDs`, which returns
@@ -727,7 +718,7 @@ admin, so their bots are unaffected.
 
 `IntegrationService` returns the creator of a bot (`Bot.creator`), of a
 token (`BotToken.creator`, who minted it) and of each webhook
-(`IncomingWebhook.creator`, `OutgoingWebhook.creator`) as a
+(`OutgoingWebhook.creator`) as a
 `chat.v1.MessageAuthor`, and `Bot.stopped` beside `Bot.deactivated_at`
 tells active, stopped and deactivated apart.
 

@@ -154,10 +154,9 @@ rather than by what the provider happens to expose, and it stays small.
 | `files` | `SessionVerifier` | auth | Authenticate the plain-HTTP download handler: the identity and its credential. |
 | `files` | `Policy` | instance | The storage quota and the per-upload cap. |
 | `files` | `JobQueue` | jobs | Queue the file sweep by hand, a `normalise_image` job per avatar or icon upload in a lane per target, and a `thumbnail_attachment` job per large image attachment; the kinds files performs. |
-| `integrations` | `Poster` | chat | Post a message with the hook's bot identity and credential already on the context. |
 | `integrations` | `SpaceAccess` | chat | A channel's space and the space's name; add a bot to a space, with the Bot role, and take it out; when a bot joined a space (`MemberSince`), the membership a bot token is bound to; which space actions the caller holds in a space, the cap on what they may give a bot token there and, through `members.manage`, whether they oversee it, for what a bot's profile shows them. |
-| `integrations` | `BotIdentities` | auth | Create (recording the creator), rename and deactivate bots; whether a bot runs; mint, revoke and verify their credentials; delete the tokens whose membership has ended, of a bot about to join a space or of every bot in the sweep; the people behind creator ids. |
-| `integrations` | `Policy` | instance | Whether each webhook direction is on, whether private targets are allowed, the public URL. |
+| `integrations` | `BotIdentities` | auth | Create (recording the creator), rename and deactivate bots; whether a bot runs; mint and revoke their tokens; delete the tokens whose membership has ended, of a bot about to join a space or of every bot in the sweep; the people behind creator ids. |
+| `integrations` | `Policy` | instance | Whether outgoing webhooks are on, whether private targets are allowed, the public URL. |
 | `push` | `Accounts` | auth | Whether the recipient is on do not disturb; which of their sessions have not expired, when heard and before each attempt. |
 | `push` | `Sockets` | realtime | Whether a session has a live socket now, so the item is not pushed to that device too; whether the person used another of their sessions in the last 5 minutes, so it is not pushed to this one. |
 | `push` | `Chat` | chat | The channel's and space's names, and the recipient's waiting total, for the payload; before each attempt, the item as the feed shows it now (actor and preview) or nothing once it is no longer pending (read, gone, unreadable, muted) ([push-payload.md](push-payload.md)). |
@@ -222,7 +221,7 @@ module's tests construct it alone.
 | `chat` | `spaces`, `space_members`, `space_bans`, `user_blocks`, `channels`, `channel_reads`, `channel_mutes`, `space_mutes`, `channel_pins`, `dm_members`, `messages`, `message_mentions`, `message_reactions`, `message_attachments`, `message_links`, `link_previews`, `activity_items`, `invites`, `invite_uses`, `reminders`, `message_reports`, `message_report_filings`, `user_reports`, `user_report_filings` |
 | `instance` | `instance_settings` |
 | `files` | `files` |
-| `integrations` | `incoming_webhooks`, `outgoing_webhooks`, `webhook_deliveries` |
+| `integrations` | `outgoing_webhooks`, `webhook_deliveries` |
 | `jobs` | `jobs`, `job_schedules`, `job_dispatchers` |
 | `push` | `push_keys`, `push_subscriptions` |
 | `realtime` | *(none — by rule)* |
@@ -275,7 +274,7 @@ the recovery model.
    since its whole job is protecting unauthenticated procedures — then the
    auth interceptor.
 7. **Mount one mux**: seven Connect handlers, the multipart upload endpoint,
-   the file download handler, `/hooks/`, `/ws`, `/auth/` for the OIDC redirects,
+   the file download handler, `/ws`, `/auth/` for the OIDC redirects,
    `/livekit/` for the signaling proxy, `/healthz`, `/version`, `/metrics`, and the embedded SPA at
    `/` as the fallback.
 8. **Wrap the mux**: `securityHeaders` inside, `secureTransport` outside.

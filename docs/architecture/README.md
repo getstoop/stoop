@@ -26,7 +26,7 @@ extracted, and nothing needs to be.
                     │                                                       │
   browser ─ HTTPS ─►│  :8080  Connect RPC   auth · chat · instance · files  │
                     │                       voice · integrations · push     │
-                    │         plain HTTP    /auth /files /hooks /healthz    │
+                    │         plain HTTP    /auth /files /healthz           │
                     │                       /version /metrics               │
                     │         WebSocket     /ws  ──►  realtime gateway      │
                     │         WebSocket     /livekit ─► signaling proxy ──┐ │
@@ -66,13 +66,13 @@ this plainly.
 
 | Package             | Owns |
 | ------------------- | ---- |
-| `internal/auth`     | users (incl. instance role and kind), credentials (sessions, personal tokens, bot and hook tokens), password hashing, OIDC sign-in and account linking, self-service profiles, the auth interceptor |
+| `internal/auth`     | users (incl. instance role and kind), credentials (sessions, personal tokens, bot tokens), password hashing, OIDC sign-in and account linking, self-service profiles, the auth interceptor |
 | `internal/chat`     | spaces, members (incl. space role), channels + read markers + mutes, messages (replies, edits, reactions, attachments; every write stamped with the channel's `seq`, deletes as tombstones, `ListChanges` from a position), mentions, activity, invites, bans, blocks, direct messages, link records |
 | `internal/instance` | instance status, runtime settings (registration policy, quotas, reachability, login providers), user administration |
 | `internal/realtime` | the WebSocket gateway; in-memory presence, typing and voice state (no database access at all) |
 | `internal/voice`    | LiveKit token minting, the `/livekit` signaling proxy, ICE/TURN sources |
 | `internal/files`    | uploaded files: the `files` table, upload RPCs, `GET /files/{id}`, the sweep, the quota |
-| `internal/integrations` | incoming and outgoing webhooks, the delivery log and the `deliver_webhook` job, and the admin surface for bots and their credentials |
+| `internal/integrations` | outgoing webhooks, the delivery log and the `deliver_webhook` job, and the admin surface for bots and their credentials |
 | `internal/jobs`     | the background-job queue: the `jobs`, `job_schedules` and `job_dispatchers` tables, the dispatcher and its workers, lanes, per-kind caps, the schedules that materialise periodic kinds |
 | `internal/push`     | push notifications: the server's signing key (`push_keys`) and each signed-in session's one Web Push subscription (`push_subscriptions`), the listener that hears activity items and the `deliver_push` job that sends them |
 
@@ -133,7 +133,7 @@ one its reasoning, its enforcement, and what it costs.
 | [desktop.md](desktop.md) | The contract the desktop shell relies on: `GET /version`, `window.stoop`, deep links, sessions, and what lives in which repository. |
 | [email.md](email.md) | The SMTP settings, `internal/mail`, the hourly cap, the test send and its refusals, and the rules for features that will send mail. |
 | [push-payload.md](push-payload.md) | When an activity item is pushed, the encrypted payload a device decrypts (the contract), the Topic, and what each push service answer does. |
-| [integrations.md](integrations.md) | Bots and their credentials, incoming webhooks and their adapters, outgoing webhooks, deliveries as jobs, egress, and the switches. |
+| [integrations.md](integrations.md) | Bots and their tokens, outgoing webhooks, deliveries as jobs, egress, and the switches. |
 | [mcp.md](mcp.md) | `stoop-mcp`, the MCP program: a client of the API with a token, the tools package and why it takes clients, configuration, the tools, the write switch and `add_reaction` on a toggle, how messages are shown and paged, errors, the test harness, and adding a tool. |
 
 Related documents outside this directory: [../vision.md](../vision.md) for

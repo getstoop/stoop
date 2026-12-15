@@ -5,18 +5,16 @@
 A bot is an account for something that is not a person: an alert relay,
 a shared assistant, a script. It posts under its own name, marked as a
 bot, and it is a member of the spaces it is put in. A bot has no
-password and never signs in; it acts through a bot token or a webhook.
+password and never signs in; it acts through a bot token.
 
-**Only a server admin** makes a bot, adds it to a space, gives it tokens
-and makes webhooks for it. The bot, its spaces and its tokens are under
-Server admin → Integrations (the bot's own page opens from *Open* on its
-row); its webhooks are under each space's settings → Integrations. Any
+**Only a server admin** makes a bot, adds it to a space and gives it
+tokens. The bot, its spaces and its tokens are under Server admin →
+Integrations (the bot's own page opens from *Open* on its row). Any
 server admin can manage any bot.
 
 **A bot works only while its owner is an active server admin.** A bot's
 owner is the server admin who created it. The app does not explain
-this rule, so this page does. A webhook can be made only for a
-bot that is running.
+this rule, so this page does.
 
 | What happens to the owner | What happens to their bots |
 | --- | --- |
@@ -26,8 +24,8 @@ bot that is running.
 
 **A stopped bot** shows as *Stopped*, with "This bot's owner is
 deactivated", in the bot list under Integrations and on the bot's page.
-Its tokens and webhooks are kept but refused, and work again when its
-owner is reactivated. What falls due in the meantime is lost: a reminder
+Its tokens are kept but refused, and work again when its owner is
+reactivated. What falls due in the meantime is lost: a reminder
 the bot set that comes due is dropped for good, an event of its that
 starts gets no start line, ever, and a mention of the bot that one of
 your outgoing webhooks would send is not sent.
@@ -37,11 +35,9 @@ app offers no way to try. It happens in three places: *Deactivate* on a
 bot's row in the bot list under Integrations, *Deactivate* on the bot's
 own page, and *Deactivate* on the bot's row on the Accounts page. It
 also happens when its owner is deleted or stops being a server admin.
-All of its tokens stop for good. Its webhooks stay in the list, no
-longer posting, and cannot be rotated: delete them. A bot that must come
-back is created again; the old handle stays taken and its messages stay
-under it. To pause a bot you can bring back, revoke its tokens and turn
-its webhooks off instead.
+All of its tokens stop for good. A bot that must come back is created
+again; the old handle stays taken and its messages stay under it. To
+pause a bot you can bring back, revoke its tokens instead.
 
 A bot cannot be handed to another admin. A bot that has to outlast its
 owner should be made by the admin who will stay.
@@ -49,11 +45,10 @@ owner should be made by the admin who will stay.
 **In a space, a bot's role is always Bot** and cannot be changed. The
 role gives a bot nothing by itself: what it may do is what its token
 carries. A space's admins and owner can still remove a bot or ban it.
-That ends its tokens for that space and turns off its webhooks there.
-Removal also takes the bot out of every private channel it was in.
-Adding the bot back restores none of this: make its tokens again, turn
-the webhooks on by hand, and add the bot to each private channel again.
-A webhook into a private channel cannot post until you do.
+That ends its tokens for that space. Removal also takes the bot out of
+every private channel it was in. Adding the bot back restores none of
+this: make its tokens again, and add the bot to each private channel
+again.
 
 A space's admins and owner (and server admins) can see on a bot's
 profile what it may do in their space. Other members cannot.
@@ -113,38 +108,9 @@ Revoke that token and the event stays, but posts no start line.
 
 ## Webhooks
 
-**To post into a channel from another tool**, open the space's settings →
-Integrations, choose *New incoming webhook*, pick the channel and the bot
-it posts as, and paste the URL into the tool. A webhook is always made
-for a [bot](#bots) that already exists and is in the space: a server
-admin makes it and adds it to the space from Server admin →
-Integrations, and only a server admin makes the webhook. Anything with a
-webhook URL field works as is, and so does curl:
-
-```sh
-curl -d 'disk is full' https://chat.example.com/hooks/stp_hook_…
-```
-
-The URL posts into that one channel as a bot and can do nothing else.
-Treat it like a password: anyone with it can post there. Rotate it from
-the same page if it leaks. For a private channel, be in the channel
-when you make the webhook; its bot is added to the channel.
-
-In the space's webhook list, a webhook into an announcement channel has
-an *Announce* switch ("may post in the channel") beside *Notify all*;
-the same option is *May post in #channel* when you make a webhook into an
-announcement channel, where it starts on.
-Without it the webhook shows *Not posting* with the reason
-"Announcement channel", and the sender gets a 403 that says the token
-isn't allowed to post in announcement channels. Making a channel an
-announcement channel lists the webhooks that will stop and asks first;
-turn *Announce* on for each to let it keep posting. *Notify all* (*May
-use @channel and @here* when you make the webhook) lets @channel and
-@here in its posts notify people; without it they are posted as plain
-words.
-
-**To have Stoop call your own endpoint** when something happens, choose
-*New outgoing webhook*, give it the URL and tick the events. Each event
+**To have Stoop call your own endpoint** when something happens, open
+the space's settings → Integrations, choose *New outgoing webhook*, give
+it the URL and tick the events. Only a server admin makes one. Each event
 is a JSON POST signed with the secret shown once at creation. Nothing
 from a private channel or a direct message is sent. Verifying
 it, in Python:
@@ -161,9 +127,9 @@ and pick the bot, which must already be in the space. Your endpoint then
 gets a `message.mentioned` event only for a new message that @mentions
 that bot by name, with the message as its `data`; `@channel` and `@here`
 do not count, and nor does an edit. Reply with the bot's own token
-(`SendMessage`) or an incoming webhook that posts as the same bot. If you
-also tick *A message is posted*, every message arrives once as
-`message.created`, the ones that mention the bot included.
+(`SendMessage`). If you also tick *A message is posted*, every message
+arrives once as `message.created`, the ones that mention the bot
+included.
 
 Deliveries retry four times over two and a half minutes and then stop;
 the page shows each hook's log and lets you send a failed one again.
@@ -175,12 +141,12 @@ in a row, turns the hook off until you turn it back on.
 machine) is refused until you tick *Allow private targets* on Server
 admin → Integrations. The cloud metadata address and link-local ranges
 are never reachable. Your own scripts should use a personal token
-against the API rather than a webhook; a program that can set a header
-should use a bot token, made for one space from the bot's own page
+against the API; a program that should act as a bot should use a bot
+token, made for one space from the bot's own page
 (Server admin → Integrations, then *Open* on its row). A token can't be
 changed: to change what the bot may do, make a new one and revoke the
-old. Never paste a bot token into someone else's appliance: a hook URL
-can only post, a bot token can do everything it was given in its space.
+old. Never paste a bot token into someone else's appliance: it can do
+everything it was given in its space.
 
 To let an AI assistant read or post with a token, see
 [Connecting an AI assistant](mcp.md).
@@ -189,12 +155,11 @@ To let an AI assistant read or post with a token, see
 `threadRootId` set to the id of the thread's first message: the `id`
 `SendMessage` returned when you posted it, a message's `id` from
 `ListMessages`, or the `t=` value in a *Copy link to thread* URL. Add
-`"alsoSendToChannel": true` to show the reply in the channel as well. A
-hook URL always posts into the channel.
+`"alsoSendToChannel": true` to show the reply in the channel as well.
 
-`STOOP_WEBHOOKS=false` turns the whole feature off without deleting
-anything; the two direction switches on the admin page do the same per
-direction.
+`STOOP_WEBHOOKS=false` turns outgoing webhooks off without deleting
+anything; the *Outgoing webhooks* switch on the admin page does the
+same.
 
 ## Diagnostics
 

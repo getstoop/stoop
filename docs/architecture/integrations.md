@@ -1,30 +1,27 @@
-# Integrations: webhooks in, webhooks out, and bots
+# Integrations: outgoing webhooks and bots
 
-`internal/integrations` owns what the server talks to: incoming webhooks
-(a URL the server hosts that posts into one channel), outgoing webhooks
+`internal/integrations` owns what the server talks to: outgoing webhooks
 (a URL somebody else hosts that the server POSTs signed events to), the
 delivery log and the job that makes those POSTs, and the admin surface for
-bots and the credentials that authenticate as them. This page is
-what the code does.
+bots and the tokens that authenticate as them. This page is what the
+code does.
 
 ## The shape
 
 ```
-        incoming — synchronous, no queue            outgoing — a job per delivery
-
-  appliance                                   chat.SendMessage
-        │ POST /hooks/{token}                        │ publish
-        ▼                                            ▼
-  vendor adapter                                events.Bus   topic space:ID
-        │ verify the hook's credential               │ subscribe
-        ▼                                            ▼
-  chat.SendMessage — the same one            a log row + a job per hook
-        │  membership, mentions, blocks              │       lane = hook id
-        ├──▶ 200 ok to the caller                    ▼
-        └──▶ events.Bus ──▶ /ws ──▶ tabs      jobs dispatcher ──▶ POST ──▶ the log
-                                                     │    0s · 5s · 30s · 2m, then dead
-                                                     ▼
-                                              the operator's endpoint
+  chat.SendMessage
+        │ publish
+        ▼
+  events.Bus   topic space:ID
+        │ subscribe
+        ▼
+  a log row + a job per hook
+        │       lane = hook id
+        ▼
+  jobs dispatcher ──▶ POST ──▶ the log
+        │    0s · 5s · 30s · 2m, then dead
+        ▼
+  the operator's endpoint
 ```
 
 ## Bots
@@ -36,19 +33,15 @@ authorship and mentions need no special case, and every member, author
 and profile on the wire says which kind it is. Its role in every space
 is `bot`, which nobody else holds and nothing changes
 ([permissions.md](permissions.md#the-bot-role)). Membership is set
-on the bot and nowhere else: chat's `AddMember` refuses a bot, an
-incoming hook is refused unless its bot is already in
-the channel's space, and a bot's own token can't redeem an invite, leave
-a space, create one, or open a direct message, whatever it was granted. A
-hook never makes a bot: `CreateIncoming` requires `bot_user_id`, naming
-a bot that is not deactivated, runs (its creator is not deactivated)
-and is in the space, and refuses anything else on that field, so every
-bot is made deliberately by the server admin it is tied to. It acts only through the credentials it holds
+on the bot and nowhere else: chat's `AddMember` refuses a bot, and a
+bot's own token can't redeem an invite, leave a space, create one, or
+open a direct message, whatever it was granted. Every bot is made
+deliberately by the server admin it is tied to. It acts only through
+the tokens it holds
 ([identity.md](identity.md#bots-and-their-credentials)):
 
 | Credential | Kind | Grant | Bound to | Presented as |
 | --- | --- | --- | --- | --- |
-| hook token | `incoming_hook` | `messages.post`, optionally `messages.notify_entire_channel` and `messages.post_announcements` | one channel | the path of `/hooks/{token}` |
 | bot token | `bot_token` | actions on a space the minting admin holds there; never the server's, an account's, the owner's, or invites | one space the bot is in | `Authorization: Bearer stp_bot_…` |
 
 The grant gates the credential and the bot's role gates the identity;
@@ -60,9 +53,8 @@ the grant ([permissions.md](permissions.md#the-bot-role)): with
 owner, another bot or a server admin, and it never changes a role, adds
 a person or unbans one; it never creates, lists or revokes invites; and
 with `channels.manage` it never changes who is in a private channel. A
-space's admins and owner kick or ban a bot as they would a member. A
-hook token is refused as a bearer token everywhere, and a bot token is
-refused in the hook path. Bot tokens are refused on `/ws`, but download
+space's admins and owner kick or ban a bot as they would a member. Bot
+tokens are refused on `/ws`, but download
 and upload files like a personal token
 ([files.md](files.md#serving)): no direct-message attachments, since a
 bot never holds `dms.read`.
@@ -75,7 +67,7 @@ can't edit any of them. Every bot records the admin who created it and
 runs only while that person is an active server admin; a bot, a token
 and a webhook each return their creator
 ([identity.md](identity.md#a-bots-creator)). Deactivating a bot is
-permanent. Deleting a hook or revoking a token
+permanent. Revoking a token
 removes a credential, never the member, and never deactivates the bot: a
 bot left holding no credential stays active and idle, and only
 `DeactivateBot`, or its creator being deleted or demoted, deactivates
@@ -87,80 +79,23 @@ and a ban all go through chat's one removal path, which then asks auth
 through chat's `BotTokens` port to delete the dead tokens;
 `AddBotToSpace` does the same before a bot that is not in the space
 joins, and the sweep catches the rest ([identity.md](identity.md#bots-and-their-credentials)). Bots are refused as direct-message targets and left out of
-the candidates list. A deleted channel or space cascades its hook rows,
-and a deleted space a token's bound; the sweep revokes the credentials
-the hooks pointed at and the tokens that no longer name a space their
-bot is in. A bot posts in an
+the candidates list. A deleted space cascades a token's bound; the sweep
+revokes the tokens that no longer name a space their bot is in. A bot
+posts in an
 [announcement channel](messaging.md#announcement-channels) only when
 its credential carries `messages.post_announcements`, and files a
 message report only with `messages.report`
 ([permissions.md](permissions.md#actions-asked-of-bots-alone)).
 
-### What a bot may do, on its profile
-
-`GetBotAccess(bot_user_id)` is the one read of a bot's access outside
-Server admin, for the bot's profile. It answers, for each space the bot
-is in where the caller is an admin or the owner (a server admin: every
-space it is in), the permissions of the bot's tokens bound to that space
-combined, and the channels its incoming hooks that are on post into
-there, each with the hook's name; and the bot's creator, whether it is
-stopped and when it was deactivated. Token names, who minted each and
-when it was last used stay in `ListBots`. Integrations asks chat through
-`SpaceAccess.HeldSpaceActions` whether the caller holds
-`members.manage` in the space, which the role table gives to admins and
-the owner; the caller's credential must cover `space.read` there too.
-
-A server admin sees every space the bot is in only when their
-credential carries `instance.integrations.manage`, as `ListBots` asks;
-otherwise their server role is set aside for the question and they are
-judged by their role in each space, like anyone else. Webhooks follow
-`ListWebhooks`: anyone but such a server admin sees only those into
-channels they can read, never one into a private channel they are not
-in.
-
-Nobody else in a space sees a bot's permissions. A space the caller
-does not oversee is left out, and a caller who oversees none of the
-bot's spaces gets an empty response: the same bytes as for an account
-that is a person or does not exist, so the call can't tell anyone which
-accounts are bots. A bot and a webhook may not call it. The procedure
-needs `space.read`, the grant behind the member list the profile is
-built from, so a personal token that reads spaces may ask as its person
-would.
-
-## Incoming
-
-`POST /hooks/{token}` verifies the token, coerces the body, puts the bot
-and the hook's credential on the context and calls chat's `SendMessage`
-through the `Poster` port, after the app adapter runs the credential gate
-the interceptor would have. There is no second write path: membership,
-blocks, mentions and the `@channel` refusal apply as they do to anyone.
-
-A hook into a private channel needs its bot in that channel, so creating
-one adds the bot (`AddBotToChannel`), for a caller who is in the channel
-themself. A create that fails takes the bot back out unless another of
-its hooks posts there. The channel's people see both: putting the bot in
-records a [system message](messaging.md#system-messages) by the person
-making the hook naming the bot as added, and taking it out records the
-bot as having left, so a failed create leaves the two rows behind.
-
-| Body | Read from |
-| --- | --- |
-| `text/plain`, or anything that isn't JSON | verbatim |
-| JSON with `text` (Stoop's own shape; Alertmanager, Grafana, most CI) | `text`, then `attachments[].title` and `.text` |
-| JSON with `content` (Uptime Kuma, the `*arr` stack) | `content` |
-
-`username`, `icon_emoji`, `icon_url` and `blocks` are accepted and
-ignored. Text over the message limit is cut to fit with an ellipsis.
-
 ### Mentions
 
-Only a token mentions anyone, from a hook or a bot as from a person:
+Only a token mentions anyone, from a bot as from a person:
 
 | Mention | Write |
 | --- | --- |
 | A person | `<@u:ID:handle>` |
 | A group | `<@g:ID:handle>` |
-| Everyone in the channel, everyone online | `@channel`, `@here` (needs the grant below) |
+| Everyone in the channel, everyone online | `@channel`, `@here` (needs `messages.notify_entire_channel`) |
 | A link to a channel (tells nobody) | `<#ID:name>` |
 
 Plain `@handle` is text and reaches nobody. Copy a token from the app:
@@ -179,48 +114,32 @@ Messages read back the same way: `content` over the API and in outgoing
 the message was saved; for the current name, look the ID up with
 `GetMember`, or `ListGroups` for a group (both need `space.read`).
 
-| Situation | Answer |
-| --- | --- |
-| Posted | `200 ok` |
-| Unknown, revoked or disabled token; incoming turned off | `404` |
-| Body empty after coercion | `400` |
-| The bot may not post there (kicked, banned) | `403` |
-| Over `STOOP_WEBHOOK_RATE_LIMIT` for this hook (default 60 a minute) | `429` + `Retry-After` |
-| Body over 256 KB | `413` |
-| Sent by a Stoop delivery worker (`User-Agent: Stoop/…`) | `403`, so a hook pointed at this server can't loop |
+### What a bot may do, on its profile
 
-A hook whose bot has left its space, by any path, reads and is stored as
-off with the reason "the bot was removed from this space": removal from
-the bot's settings turns it off at once, a kick or a ban is caught by the
-list on read and by the sweep on its timer. Adding the bot back doesn't
-turn the hook on again; the admin does, and *Turn on* is refused while
-the bot is out.
+`GetBotAccess(bot_user_id)` is the one read of a bot's access outside
+Server admin, for the bot's profile. It answers, for each space the bot
+is in where the caller is an admin or the owner (a server admin: every
+space it is in), the permissions of the bot's tokens bound to that space
+combined; and the bot's creator, whether it is stopped and when it was
+deactivated. Token names, who minted each and
+when it was last used stay in `ListBots`. Integrations asks chat through
+`SpaceAccess.HeldSpaceActions` whether the caller holds
+`members.manage` in the space, which the role table gives to admins and
+the owner; the caller's credential must cover `space.read` there too.
 
-Ticking *may use @channel and @here* on a hook grants
-`messages.notify_entire_channel` to that hook's own credential, and
-unticking takes it away. Nothing else changes: the Bot role holds the
-action already, so the bot's role stays `bot` and its other hooks, which
-lack the grant, still post `@channel` as plain words.
+A server admin sees every space the bot is in only when their
+credential carries `instance.integrations.manage`, as `ListBots` asks;
+otherwise their server role is set aside for the question and they are
+judged by their role in each space, like anyone else.
 
-The second option, `post_announcements` on `CreateIncoming` and
-`UpdateIncoming`, grants `messages.post_announcements` in the same way:
-a hook posts into an announcement channel only with it. Without it the
-post is refused with 403 and "this token isn't allowed to post in
-announcement channels", the answer the sender gets and the one place a
-hook's failed post shows. Each option in an update changes only its own
-grant. A channel made an announcement channel after a hook into it
-exists does not fail and does not change the hook: the hook stops
-posting until an admin ticks the option. The webhook list carries what
-the app needs to say which hooks those are: each hook's channel and its
-`permissions`, beside the channel's `post_policy` the app already has.
-The upgrade to this version gave every existing hook into an
-announcement channel the grant, so those kept posting; a hook into an
-ordinary channel was not given it.
-Rotating a hook mints a new credential with the old one's grant and
-revokes the old one; a hook that was off stays off, unless it was off only
-because its token was revoked, which rotating is the remedy for (the grant
-went with the token, so it comes back post-only). A create that fails
-part-way takes back the credential it minted.
+Nobody else in a space sees a bot's permissions. A space the caller
+does not oversee is left out, and a caller who oversees none of the
+bot's spaces gets an empty response: the same bytes as for an account
+that is a person or does not exist, so the call can't tell anyone which
+accounts are bots. A bot may not call it. The procedure
+needs `space.read`, the grant behind the member list the profile is
+built from, so a personal token that reads spaces may ask as its person
+would.
 
 ## Outgoing
 
@@ -372,9 +291,8 @@ their places, with `event` set and no text of their own (a
 skip what it does not want. A token that may post may also call
 `CreatePoll`, `SetPollVote`, `ClosePoll`, `CreateReminder`,
 `DeleteReminder`, `CreateEvent`, `SetEventResponse`, `UpdateEvent` and
-`CancelEvent`, each under the rules a person's own call meets. `ListEvents` needs a token
-that reads the whole space, as `SearchMessages` does: one bound to a
-channel is refused. A reminder a bot token sets
+`CancelEvent`, each under the rules a person's own call meets. A
+reminder a bot token sets
 records that token and is checked against it when due: what the token
 carries then (`messages.post`, `messages.post_announcements` in an
 announcement channel, and `messages.notify_entire_channel` for
@@ -431,10 +349,9 @@ setting, and can be sent through a proxy with the same checks
 
 ## Switches
 
-`webhooks_incoming`, `webhooks_outgoing` and
-`webhooks_allow_private_targets` are instance settings (on, on, off by
-default), and `STOOP_WEBHOOKS=false` is the floor under all three. With a
-direction off nothing is deleted: hooks answer 404 or wait, a delivery
+`webhooks_outgoing` and `webhooks_allow_private_targets` are instance
+settings (on and off by default), and `STOOP_WEBHOOKS=false` is the
+floor under both. With outgoing off nothing is deleted: a delivery
 already queued is dead with the reason and can be sent again once the
 switch is on, and the settings page says so.
 
@@ -444,8 +361,8 @@ switch is on, and the settings page says so.
 | --- | --- | --- |
 | Instance admin | everything, from Space settings → Integrations and Server admin → Integrations | everything but a token or secret after the moment it's shown |
 | Space owner or admin | removing a bot from the space (a kick or a ban), never its role | the member's view, and on a bot's profile what it may do in the space (`GetBotAccess`) |
-| Member | nothing | the space's hooks: name, channel, grant, fingerprint, who created it, and an outgoing hook's host only. Not a hook that names a private channel they are not in |
+| Member | nothing | the space's hooks: name, channel, events, who created it, and the receiver's host only. Not a hook that names a private channel they are not in |
 
-Secrets appear once: `CreateIncoming`, `CreateOutgoing`, `RotateSecret`
-and `CreateBotToken` are the only responses that carry one. Every read
+Secrets appear once: `CreateOutgoing`, `RotateSecret` and
+`CreateBotToken` are the only responses that carry one. Every read
 answers with the last four characters.

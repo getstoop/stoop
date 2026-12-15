@@ -739,7 +739,7 @@ Built: web and mobile.
 
 **Only a token mentions anyone.** `<@u:ID:handle>` names a person and
 `<@g:ID:handle>` a group; `@channel` and `@here` are the two exceptions,
-typed as words. Plain `@casey` is text, from a person, a bot or a hook,
+typed as words. Plain `@casey` is text, from a person or a bot,
 so a person and a group may share a handle without either being
 mistaken for the other. The web composer writes the tokens: picking from
 the picker, or typing a handle in full that only one person or group
@@ -750,7 +750,7 @@ words on send and save (`withTypedMentions`). Web's reminder form
 holds a plain field: a pick from the composer's picker reads as its
 `@handle`, and on Set `withTypedMentions` writes the tokens, the latest
 mention picked with a handle winning over anyone else's
-([web.md](web.md) → Reminders). Bots and hooks write them directly
+([web.md](web.md) → Reminders). Bots write them directly
 ([integrations.md](integrations.md#mentions)).
 
 `mention_tokens.go` checks every token on send and edit:
@@ -1410,9 +1410,6 @@ announcement channel: the people rows of a private channel are in
 private channels, which never are, and a delete or a dismissed preview
 writes no new row.
 It stays out of `writableChannel` because reactions go through that too.
-An incoming webhook posts as its bot with the webhook's credential, so
-one pointed at an announcement channel posts only with that option
-ticked ([integrations.md](integrations.md#incoming)).
 
 Voice channels and DMs are always `everyone`.
 
@@ -1581,8 +1578,7 @@ rest: they carry words someone wrote and they are not quiet.
   order, to whoever may read the channel.
 - **Membership** (`channel_members.go`, private channels only; a public
   channel holds everyone in the space, so nobody joins or leaves it).
-  `addMembers`, behind `AddChannelMembers` and a webhook's bot
-  (`AddBotToChannel`), holds the channel row first, inserts the people, and
+  `addMembers`, behind `AddChannelMembers`, holds the channel row first, inserts the people, and
   records one "added" row by the caller naming only those it put in:
   someone already in is left out, and a call that puts nobody in
   records nothing. An admin outside the channel who adds only
@@ -1590,8 +1586,8 @@ rest: they carry words someone wrote and they are not quiet.
   "joined". After the commit each new member is sent the channel
   (`channel_created`) and the join, and only then does the row go to
   everyone in it, so a new member's client has the channel when the row
-  arrives. `removeFromChannel`, behind `LeaveChannel`,
-  `RemoveChannelMember` and `RemoveBotFromChannel`, holds the channel
+  arrives. `removeFromChannel`, behind `LeaveChannel` and
+  `RemoveChannelMember`, holds the channel
   row before it deletes the member and their activity (a send by the
   same person takes the channel row and then marks their activity read,
   so the other order deadlocks), and records a "left" row whose author

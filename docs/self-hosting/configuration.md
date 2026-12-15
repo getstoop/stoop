@@ -43,8 +43,7 @@ page or with `stoop admin setting`.
 | `STOOP_PRESENCE_GRACE`     | `30s`                       | How long someone still shows online after their last connection closes, so a reload, a dropped network or the mobile app going to the background doesn't flicker. Signing out is always at once. `0` announces offline at once (the browser tests use it) |
 | `STOOP_ACTIVITY_RETENTION` | `720h`                      | Read mention/reply/DM activity items older than this are removed on the sweep timer; `0` keeps them forever |
 | `STOOP_UNFURL_ALLOW_PRIVATE` | `false`                   | Let link previews fetch private/loopback addresses. **Dev and tests only** — it is what stops the server being used as a proxy into your LAN |
-| `STOOP_WEBHOOKS`           | `true`                      | `false` stops every incoming webhook post and outgoing delivery, whatever the admin settings say; nothing is deleted |
-| `STOOP_WEBHOOK_RATE_LIMIT` | `60`                        | Posts per minute one incoming webhook may make; `0` removes the limit |
+| `STOOP_WEBHOOKS`           | `true`                      | `false` stops every outgoing webhook delivery, whatever the admin settings say; nothing is deleted |
 | `STOOP_WEBHOOK_DELIVERY_RETENTION` | `168h`              | How long finished outgoing webhook deliveries are kept in the log; `0` keeps them forever |
 | `STOOP_JOBS_WORKERS`       | `16`                        | How many background jobs run at once. Webhook deliveries take at most three quarters of them (with 1, that one); the limit is shared by every jobs process on the database |
 | `STOOP_JOBS_POLL`          | `2s`                        | How often the dispatcher looks for due jobs when nothing else has woken it; a job queued for later and a scheduled run start on their own timer |
