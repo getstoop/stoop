@@ -151,6 +151,12 @@ describe("buildDoc: spoilers", () => {
 });
 
 describe("buildDoc: pills", () => {
+  it("draws a custom emoji as its :name: words, not a pill", () => {
+    const { doc } = build(`nice <%00000000-0000-4000-8000-000000000004:party_time>`);
+    expect(doc.runs.map((run) => run.text).join("")).toBe("nice :party_time:");
+    expect(doc.runs.every((run) => run.fill === undefined)).toBe(true);
+  });
+
   it("draws a person mention as a pill, the reader's own filled", () => {
     const { doc } = build(`<@u:${DEE}:dee> and <@u:${ME}:ada>`);
     const dee = runWith(doc, "@dee");

@@ -45,7 +45,10 @@ ALTER TABLE channels DROP COLUMN swept_seq;            -- 00070, 0.16.0
   order but rows commit in another order, so a client could skip one. The
   lock makes "next seq" exact per channel, and every transaction that
   writes message rows takes the channel row first, the retention sweep
-  included.
+  included. One write changes rows without stamping them: removing a
+  custom emoji deletes its reactions across the server, and the apps hide
+  a reaction whose emoji is no longer in the list instead
+  ([messaging.md](messaging.md#custom-emoji-in-messages-and-reactions)).
 - **`Message.seq`** on the proto, and **`channel_seq`** on
   `ListMessagesResponse`. The server reads the counter *before* running the
   page query, so anything committing after it has a higher seq and arrives

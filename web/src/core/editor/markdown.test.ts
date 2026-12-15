@@ -16,6 +16,7 @@ describe("rich editor Markdown round trip", () => {
     "a bare https://example.com/path link",
     "an address with markup https://example.com/a_b__c*d~e|f link",
     "@user_name and @casey",
+    "a custom <%00000000-0000-4000-8000-000000000004:party_time> emoji, ||<%00000000-0000-4000-8000-000000000004:party_time>|| and `:party_time:`",
     "> a quote\n> two lines",
     "- one\n- two\n  - nested\n    - deeper\n- three",
     "1. one\n2. two\n  - bullet child",

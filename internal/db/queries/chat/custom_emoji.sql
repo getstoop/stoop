@@ -24,3 +24,9 @@ SELECT * FROM custom_emoji WHERE id = $1;
 
 -- name: DeleteCustomEmoji :one
 DELETE FROM custom_emoji WHERE id = $1 RETURNING *;
+
+-- ListCustomEmojiNamesByIDs is which of a message's emoji tokens name an
+-- emoji the server has, and its name (chat/mention_tokens.go).
+-- name: ListCustomEmojiNamesByIDs :many
+SELECT id, name FROM custom_emoji WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+

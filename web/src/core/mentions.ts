@@ -4,14 +4,15 @@ import type { Member } from "../gen/stoop/chat/v1/member_pb";
 
 // Only a token mentions anyone: <@u:ID:handle> a person, <@g:ID:handle> a
 // group, the handle being the one current when it was saved. @channel and
-// @here stay typed words. <#ID:name> links a channel: it rides the same
-// machinery but tells nobody. See docs/architecture/messaging.md →
-// Mentions and Channel links.
+// @here stay typed words. <#ID:name> links a channel and <%ID:name> is a
+// custom emoji: they ride the same machinery but tell nobody. See
+// docs/architecture/messaging.md → Mentions, Channel links and Custom
+// emoji.
 
-type MentionKind = "person" | "group" | "channel";
+type MentionKind = "person" | "group" | "channel" | "emoji";
 
-// What a mention or a channel link is in the editor and in a parsed
-// message. A channel's handle is its name.
+// What a mention, a channel link or a custom emoji is in the editor and in
+// a parsed message. A channel's or an emoji's handle is its name.
 export interface MentionRef {
   kind: MentionKind;
   id: string;
@@ -19,22 +20,30 @@ export interface MentionRef {
 }
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const CUSTOM_EMOJI_TOKEN = `<%(${UUID}):([a-z0-9_]{2,32})>`;
+// Every custom emoji token in a string, wherever it is.
+export const CUSTOM_EMOJI_TOKENS = new RegExp(CUSTOM_EMOJI_TOKEN, "g");
 const MENTION_TOKEN = new RegExp(
-  `<@([ug]):(${UUID}):([a-z0-9_]{3,32})>|<#(${UUID}):([a-z0-9_-]{1,32})>`,
+  `<@([ug]):(${UUID}):([a-z0-9_]{3,32})>|<#(${UUID}):([a-z0-9_-]{1,32})>|${CUSTOM_EMOJI_TOKEN}`,
 );
 
 export function mentionToken({ kind, id, handle }: MentionRef): string {
   if (kind === "channel") return `<#${id}:${handle}>`;
+  if (kind === "emoji") return `<%${id}:${handle}>`;
   return `<@${kind === "group" ? "g" : "u"}:${id}:${handle}>`;
 }
 
-// How a mention reads as words: @handle, or #name for a channel.
-export const mentionText = ({ kind, handle }: MentionRef) =>
-  `${kind === "channel" ? "#" : "@"}${handle}`;
+// How a mention reads as words: @handle, #name for a channel, or :name:
+// for an emoji.
+export function mentionText({ kind, handle }: MentionRef): string {
+  if (kind === "emoji") return `:${handle}:`;
+  return `${kind === "channel" ? "#" : "@"}${handle}`;
+}
 
 function refOf(match: RegExpExecArray): MentionRef {
-  const [, letter, id, handle, channelId, name] = match;
+  const [, letter, id, handle, channelId, name, emojiId, emojiName] = match;
   if (channelId) return { kind: "channel", id: channelId, handle: name };
+  if (emojiId) return { kind: "emoji", id: emojiId, handle: emojiName };
   return { kind: letter === "g" ? "group" : "person", id, handle };
 }
 
@@ -47,16 +56,16 @@ export function mentionTokenAt(
   return { mention: refOf(match), length: match[0].length };
 }
 
-// Each token as the @handle or #name it was written with. Mentions don't
-// work in code, so code shows them this way.
+// Each token as the @handle, #name or :name: it was written with. Tokens
+// don't work in code, so code shows them this way.
 export function tokensAsText(content: string): string {
   return content.replace(new RegExp(MENTION_TOKEN.source, "g"), (...match) =>
     mentionText(refOf(match as unknown as RegExpExecArray)),
   );
 }
 
-// Content's length as people read it, each token counted as its handle
-// and each character (code point, not UTF-16 unit) once: the message
+// Content's length as people read it, each token counted as its words
+// (@handle, #name, :name:) and each character (code point, not UTF-16 unit) once: the message
 // limit, as the server counts it.
 export function writtenLength(content: string): number {
   let count = 0;

@@ -5,7 +5,10 @@ package stoop.chat.v1;
 // Reaction is one emoji on a message and everyone who added it. Clients
 // derive the count and whether the viewer reacted from user_ids.
 message Reaction {
-  // The emoji as its Unicode string (a single grapheme cluster).
+  // The emoji as its Unicode string (a single grapheme cluster), or a
+  // custom emoji's token, <%ID:name>. Removing a custom emoji removes its
+  // reactions without restamping the messages, so a client hides a
+  // token whose emoji is not in its list (messaging.md → Custom emoji).
   string emoji = 1;
   // In the order the reactions were added.
   repeated string user_ids = 2;

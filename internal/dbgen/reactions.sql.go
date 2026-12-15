@@ -11,25 +11,35 @@ import (
 
 const addReaction = `-- name: AddReaction :execrows
 
-INSERT INTO message_reactions (message_id, user_id, emoji)
-SELECT $1::uuid, $2::uuid, $3::text
+INSERT INTO message_reactions (message_id, user_id, emoji, custom_emoji_id)
+SELECT $1::uuid, $2::uuid, $3::text, $4::uuid
 WHERE EXISTS (SELECT 1 FROM messages WHERE id = $1::uuid AND deleted_at IS NULL FOR SHARE)
+  AND ($4::uuid IS NULL
+       OR EXISTS (SELECT 1 FROM custom_emoji WHERE id = $4::uuid FOR SHARE))
 ON CONFLICT DO NOTHING
 `
 
 type AddReactionParams struct {
-	MessageID string
-	UserID    string
-	Emoji     string
+	MessageID     string
+	UserID        string
+	Emoji         string
+	CustomEmojiID *string
 }
 
 // Emoji reactions. Owned by the chat module.
 // Only internal/chat may use these queries.
-// AddReaction adds nothing to a root kept as a placeholder. The share lock
-// orders it against TombstoneMessage: a reaction either lands first and is
-// cleared with the rest, or waits and finds the message deleted.
+// AddReaction adds nothing to a root kept as a placeholder, nor with a
+// custom emoji the server no longer has. The share locks order it
+// against TombstoneMessage and DeleteCustomEmoji: a reaction either lands
+// first and is cleared with the rest, or waits and finds the message
+// deleted or the emoji gone.
 func (q *Queries) AddReaction(ctx context.Context, arg AddReactionParams) (int64, error) {
-	result, err := q.db.Exec(ctx, addReaction, arg.MessageID, arg.UserID, arg.Emoji)
+	result, err := q.db.Exec(ctx, addReaction,
+		arg.MessageID,
+		arg.UserID,
+		arg.Emoji,
+		arg.CustomEmojiID,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -51,7 +61,8 @@ type ListReactionsForMessagesRow struct {
 
 // ListReactionsForMessages feeds one grouped pass per page. Ordered by
 // emoji, then by when each reaction was added, so chip order is stable
-// and the reactor lists are in arrival order.
+// and the reactor lists are in arrival order. A custom emoji's emoji is
+// its token, so it groups and orders the same way.
 func (q *Queries) ListReactionsForMessages(ctx context.Context, dollar_1 []string) ([]ListReactionsForMessagesRow, error) {
 	rows, err := q.db.Query(ctx, listReactionsForMessages, dollar_1)
 	if err != nil {

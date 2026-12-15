@@ -123,6 +123,8 @@ export function buildDoc(input: BuildInput): { doc: RichDoc; spoilers: string[] 
   };
 
   const mention = (ref: MentionRef, at: string, context: Context) => {
+    // A custom emoji reads as its :name: for now.
+    if (ref.kind === "emoji") return push(mentionText(ref), context);
     if (ref.kind === "channel") {
       const channel = links?.channels.get(ref.id);
       if (!channel) return push(mentionText(ref), context);

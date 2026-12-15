@@ -132,6 +132,37 @@ func (q *Queries) ListCustomEmoji(ctx context.Context) ([]CustomEmoji, error) {
 	return items, nil
 }
 
+const listCustomEmojiNamesByIDs = `-- name: ListCustomEmojiNamesByIDs :many
+SELECT id, name FROM custom_emoji WHERE id = ANY($1::uuid[])
+`
+
+type ListCustomEmojiNamesByIDsRow struct {
+	ID   string
+	Name string
+}
+
+// ListCustomEmojiNamesByIDs is which of a message's emoji tokens name an
+// emoji the server has, and its name (chat/mention_tokens.go).
+func (q *Queries) ListCustomEmojiNamesByIDs(ctx context.Context, ids []string) ([]ListCustomEmojiNamesByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listCustomEmojiNamesByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCustomEmojiNamesByIDsRow
+	for rows.Next() {
+		var i ListCustomEmojiNamesByIDsRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockCustomEmoji = `-- name: LockCustomEmoji :exec
 
 SELECT pg_advisory_xact_lock(4207040)

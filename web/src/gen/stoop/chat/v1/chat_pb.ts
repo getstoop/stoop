@@ -2720,7 +2720,10 @@ export type ToggleReactionRequest = Message<"stoop.chat.v1.ToggleReactionRequest
   messageId: string;
 
   /**
-   * A single emoji (one grapheme cluster, at most 16 bytes).
+   * A single emoji (one grapheme cluster, at most 16 bytes), or a custom
+   * emoji's token, <%ID:name>, as a message holds it. A token for no
+   * emoji on the server is NotFound; its name need not be current, the
+   * server writes the one it has.
    *
    * @generated from field: string emoji = 2;
    */

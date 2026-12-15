@@ -18,7 +18,7 @@ const (
 	inlineCode
 	inlineLink
 	inlineStyled
-	inlineMention // any token: a mention or a channel link
+	inlineMention // any token: a mention, a channel link or a custom emoji
 )
 
 type inlineNode struct {
@@ -96,31 +96,28 @@ func parseMarkdown(content string) []block {
 		}
 		if item := listLine.FindStringSubmatchIndex(line); item != nil {
 			b := last(blockList)
-			b.items = append(b.items, parseInlineAt(line[item[6]:item[7]], starts[i]+item[6]))
+			b.items = append(b.items, parseInlineAt(line[item[6]:item[7]], starts[i]+item[6], true))
 			i++
 			continue
 		}
 		if quoted := quoteLine.FindStringSubmatchIndex(line); quoted != nil {
 			b := last(blockQuote)
-			b.lines = append(b.lines, parseInlineAt(line[quoted[2]:quoted[3]], starts[i]+quoted[2]))
+			b.lines = append(b.lines, parseInlineAt(line[quoted[2]:quoted[3]], starts[i]+quoted[2], true))
 		} else {
 			b := last(blockLines)
-			b.lines = append(b.lines, parseInlineAt(line, starts[i]))
+			b.lines = append(b.lines, parseInlineAt(line, starts[i], true))
 		}
 		i++
 	}
 	return blocks
 }
 
-// parseInline is the client's parseInline: tokens, code and links kept
-// whole, escapes resolved, styles nested.
-func parseInline(s string) []inlineNode {
-	return parseInlineAt(s, 0)
-}
-
-// parseInlineAt is parseInline for source found at offset base in the content,
-// so each token knows where it is.
-func parseInlineAt(source string, base int) []inlineNode {
+// parseInlineAt is the client's parseInline for source found at offset
+// base in the content, so each token knows where it is: tokens, code and
+// links kept whole, escapes resolved, styles nested. Where mentions is
+// false (a spoiler, a link's words) a mention or channel link reads as
+// its text; a custom emoji is an emoji everywhere but code.
+func parseInlineAt(source string, base int, mentions bool) []inlineNode {
 	var out []inlineNode
 	var text strings.Builder
 	flush := func() {
@@ -134,8 +131,13 @@ func parseInlineAt(source string, base int) []inlineNode {
 		// A token is whole: its handle may hold "__", which isn't underline.
 		if ch == '<' {
 			if length := tokenLength(source[i:]); length > 0 {
-				flush()
-				out = append(out, inlineNode{kind: inlineMention, text: source[i : i+length], at: base + i})
+				token := source[i : i+length]
+				if kind, _, handle := tokenParts(token); !mentions && kind != emojiToken {
+					text.WriteString(tokenAsText(kind, handle))
+				} else {
+					flush()
+					out = append(out, inlineNode{kind: inlineMention, text: token, at: base + i})
+				}
 				i += length
 				continue
 			}
@@ -163,7 +165,7 @@ func parseInlineAt(source string, base int) []inlineNode {
 			}
 		}
 		if ch == '[' {
-			if node, end, ok := matchLabelled(source, i); ok {
+			if node, end, ok := matchLabelled(source, i, base); ok {
 				flush()
 				out = append(out, node)
 				i = end
@@ -175,13 +177,13 @@ func parseInlineAt(source string, base int) []inlineNode {
 			if j := findCloser(source, "***", i+3); j != -1 {
 				flush()
 				out = append(out, inlineNode{kind: inlineStyled, children: []inlineNode{
-					{kind: inlineStyled, children: parseInlineAt(source[i+3:j], base+i+3)},
+					{kind: inlineStyled, children: parseInlineAt(source[i+3:j], base+i+3, mentions)},
 				}})
 				i = j + 3
 				continue
 			}
 		}
-		if children, end, ok := matchDelimited(source, i, base); ok {
+		if children, end, ok := matchDelimited(source, i, base, mentions); ok {
 			flush()
 			out = append(out, inlineNode{kind: inlineStyled, children: children})
 			i = end
@@ -196,7 +198,7 @@ func parseInlineAt(source string, base int) []inlineNode {
 
 // matchLabelled is "[words](https://address)" at start. The words can't hold
 // a link of their own, so a label never shows one address over another.
-func matchLabelled(source string, start int) (node inlineNode, end int, ok bool) {
+func matchLabelled(source string, start, base int) (node inlineNode, end int, ok bool) {
 	labelEnd := start + 1
 	for labelEnd < len(source) && source[labelEnd] != ']' {
 		if source[labelEnd] == '[' {
@@ -235,8 +237,8 @@ func matchLabelled(source string, start int) (node inlineNode, end int, ok bool)
 	if !urlWhole.MatchString(href) {
 		return inlineNode{}, 0, false
 	}
-	// A link's words can't mention anyone: a token there reads as its handle.
-	children := parseInline(tokensAsText(label))
+	// A link's words can't mention anyone: a mention there reads as its handle.
+	children := parseInlineAt(label, base+start+1, false)
 	if holdsLink(children) {
 		return inlineNode{}, 0, false
 	}
@@ -252,7 +254,7 @@ func holdsLink(nodes []inlineNode) bool {
 	return false
 }
 
-func matchDelimited(source string, i, base int) (children []inlineNode, end int, ok bool) {
+func matchDelimited(source string, i, base int, mentions bool) (children []inlineNode, end int, ok bool) {
 	for _, d := range delims {
 		if !strings.HasPrefix(source[i:], d) {
 			continue
@@ -268,25 +270,22 @@ func matchDelimited(source string, i, base int) (children []inlineNode, end int,
 		}
 		j := findCloser(source, d, start+1)
 		if d == "**" {
-			if children, end, ok = closeOnStarRun(source, start, j, base); ok {
+			if children, end, ok = closeOnStarRun(source, start, j, base, mentions); ok {
 				return children, end, true
 			}
 		}
 		if j == -1 {
 			continue
 		}
-		// A spoiler can't mention anyone: a token there reads as its handle.
-		if d == "||" {
-			return parseInline(tokensAsText(source[start:j])), j + len(d), true
-		}
-		return parseInlineAt(source[start:j], base+start), j + len(d), true
+		// A spoiler can't mention anyone: a mention there reads as its handle.
+		return parseInlineAt(source[start:j], base+start, mentions && d != "||"), j + len(d), true
 	}
 	return nil, 0, false
 }
 
 // closeOnStarRun reads "**a *b***": when bold closes on a run of three or
 // more stars, the run's first stars can close the italic inside it.
-func closeOnStarRun(source string, start, closeAt, base int) (children []inlineNode, end int, ok bool) {
+func closeOnStarRun(source string, start, closeAt, base int, mentions bool) (children []inlineNode, end int, ok bool) {
 	if closeAt == -1 || !strings.HasPrefix(source[closeAt:], "***") {
 		return nil, 0, false
 	}
@@ -298,7 +297,7 @@ func closeOnStarRun(source string, start, closeAt, base int) (children []inlineN
 	for runEnd < len(source) && source[runEnd] == '*' {
 		runEnd++
 	}
-	children = parseInlineAt(source[start:runEnd-2], base+start)
+	children = parseInlineAt(source[start:runEnd-2], base+start, mentions)
 	if len(children) == 0 || children[len(children)-1].kind != inlineStyled {
 		return nil, 0, false
 	}
@@ -376,7 +375,7 @@ func inlineString(nodes []inlineNode) string {
 	var sb strings.Builder
 	for _, n := range nodes {
 		// A style reads as its content, a link with a label as its label,
-		// and a token as its @handle or #name.
+		// and a token as its @handle, #name or :name:.
 		switch {
 		case n.kind == inlineStyled || len(n.children) > 0:
 			sb.WriteString(inlineString(n.children))
