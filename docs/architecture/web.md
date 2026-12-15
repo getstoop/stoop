@@ -1492,8 +1492,7 @@ query, `customEmojiQuery` in `api/customEmoji.ts`, under
 and on the reader's own `member_role_changed` or `member_removed`,
 because whether they may add (`may_add`) goes with a space's role and no
 event says so; a change of server role closes the socket, and Ready
-fetches everything again. Saving the Access card's "Who can add emoji"
-asks for it again too.
+fetches everything again.
 
 The Emoji window (`components/EmojiWindow/`) is where it is managed: the
 add row (the image, the name, Add) at the top for someone who may add,
@@ -1506,7 +1505,9 @@ image over 1 MB is refused before it is sent, in the server's words;
 every other refusal is the server's, on the line under the row. It is
 opened from Add emoji at the foot of the emoji picker (shown only when
 `may_add`) and from Manage emoji beside "Who can add emoji" in Server
-admin's Access card; it opens fetching the list afresh. It is mounted at
+admin's Access card; it opens fetching the list afresh, puts the focus
+on the image button even when the list answers after it opened, and
+Escape in its search empties the search before it closes the window. It is mounted at
 the root before `DialogHost`, so the confirm its Remove raises stands
 over it.
 

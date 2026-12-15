@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { instanceClient } from "../../api/clients";
-import { CUSTOM_EMOJI_KEY } from "../../api/customEmoji";
 import { useInstanceStatus } from "../../api/queries";
 import { Select } from "../../components/Select";
 import { SettingRow } from "../../components/SettingRow";
@@ -72,11 +71,7 @@ export function ServerSection() {
   );
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
-  const form = useFieldErrors([
-    "registrationPolicy",
-    "spaceCreation",
-    "emojiCreation",
-  ]);
+  const form = useFieldErrors(["registrationPolicy", "spaceCreation"]);
 
   const shownPolicy =
     policyDraft ?? status?.registrationPolicy ?? RegistrationPolicy.INVITE;
@@ -104,8 +99,6 @@ export function ServerSection() {
       setSpaceDraft(null);
       setEmojiDraft(null);
       await queryClient.invalidateQueries({ queryKey: ["instance-status"] });
-      // Who may add custom emoji, and so remove their own, can change.
-      await queryClient.invalidateQueries({ queryKey: CUSTOM_EMOJI_KEY });
       setSaved(true);
     } catch (err) {
       form.fail(err);
@@ -165,7 +158,6 @@ export function ServerSection() {
         id="emoji-creation"
         title="Who can add emoji"
         description="Everyone can use them, in every space and direct message."
-        error={form.errors.emojiCreation}
       >
         <Select
           id="emoji-creation"

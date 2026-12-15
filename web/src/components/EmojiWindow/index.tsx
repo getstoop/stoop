@@ -16,11 +16,13 @@ import { EmojiRow } from "./EmojiRow";
 // and from server settings (components/EmojiWindowHost.tsx).
 export function EmojiWindow({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
-  // Asked again on every open: nothing says when may_add changes.
-  const { data } = useQuery({ ...customEmojiQuery, refetchOnMount: "always" });
+  // Asked again on every open (the query is never fresh): nothing says
+  // when may_add changes.
+  const { data, error, refetch } = useQuery(customEmojiQuery);
   const { data: me } = useMe();
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
+  const imageButton = useRef<HTMLButtonElement>(null);
 
   const remove = async (emoji: CustomEmoji) => {
     const ok = await confirm({
@@ -33,7 +35,8 @@ export function EmojiWindow({ onClose }: { onClose: () => void }) {
     try {
       await chatClient.removeCustomEmoji({ id: emoji.id });
       await queryClient.invalidateQueries({ queryKey: CUSTOM_EMOJI_KEY });
-      search.current?.focus();
+      // The search goes with the last one; adding is what is left.
+      (list.length > 1 ? search : imageButton).current?.focus();
     } catch (err) {
       await notice({
         title: "Couldn't remove the emoji",
@@ -46,8 +49,17 @@ export function EmojiWindow({ onClose }: { onClose: () => void }) {
   const shown = searchCustomEmoji(list, query);
   return (
     <Modal title="Emoji" onClose={onClose}>
-      {data?.mayAdd && <AddEmojiForm />}
-      {!data ? (
+      {data?.mayAdd && <AddEmojiForm imageButton={imageButton} />}
+      {!data && error ? (
+        <div className="emoji-failed">
+          <p className="error" role="alert">
+            Couldn't load the emoji: {errorText(error)}
+          </p>
+          <button type="button" className="chip" onClick={() => refetch()}>
+            Try again
+          </button>
+        </div>
+      ) : !data ? (
         <p className="muted">Loading…</p>
       ) : list.length === 0 ? (
         <div className="muted empty-state emoji-empty">
@@ -61,6 +73,13 @@ export function EmojiWindow({ onClose }: { onClose: () => void }) {
               ref={search}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                // Escape empties the search first, then closes the window.
+                if (e.key === "Escape" && query) {
+                  e.stopPropagation();
+                  setQuery("");
+                }
+              }}
               placeholder="Search emoji"
               aria-label="Search emoji"
               autoComplete="off"
