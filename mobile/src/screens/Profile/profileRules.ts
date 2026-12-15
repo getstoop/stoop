@@ -75,6 +75,26 @@ export function presenceWords({ online, dnd, mobile }: Presence): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+// "Active yesterday": when someone offline last used the app, counted
+// in the reader's own calendar days, so a time late last night is
+// yesterday even an hour later. A time ahead of the reader's clock is
+// today.
+export function lastActiveWords(at: Date, now: Date): string {
+  const midnight = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  // Rounded, as a day either side of a clock change is 23 or 25 hours.
+  const days = Math.round((midnight(now) - midnight(at)) / 86_400_000);
+  if (days <= 0) return "Active today";
+  if (days === 1) return "Active yesterday";
+  if (days < 7) return `Active ${days} days ago`;
+  if (days < 30) return ago(Math.floor(days / 7), "week");
+  if (days < 365) return ago(Math.max(1, Math.floor(days / 30)), "month");
+  return "Active over a year ago";
+}
+
+function ago(count: number, unit: string): string {
+  return `Active ${count} ${unit}${count === 1 ? "" : "s"} ago`;
+}
+
 // "14 March 2025", in the reader's locale.
 export function longDate(date: Date): string {
   return date.toLocaleDateString(undefined, { dateStyle: "long" });

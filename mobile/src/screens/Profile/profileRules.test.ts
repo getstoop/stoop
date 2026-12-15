@@ -10,7 +10,16 @@ import { BotAccessSchema } from "@stoop/gen/stoop/integrations/v1/bot_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { describe, expect, it } from "vitest";
 import { OFFLINE } from "../../realtime/presence";
-import { afterFailure, botView, isServerAdmin, NOTHING_YET, presenceWords, profileFailure, staleAfter } from "./profileRules";
+import {
+  afterFailure,
+  botView,
+  isServerAdmin,
+  lastActiveWords,
+  NOTHING_YET,
+  presenceWords,
+  profileFailure,
+  staleAfter,
+} from "./profileRules";
 
 const person = (id: string, me: MessageInitShape<typeof UserSchema>) => ({
   profile: create(PublicProfileSchema, { id }),
@@ -92,6 +101,37 @@ describe("presenceWords", () => {
     expect(presenceWords(OFFLINE)).toBe("Offline");
     expect(presenceWords({ online: true, dnd: true, mobile: false })).toBe("Do not disturb");
     expect(presenceWords({ online: true, dnd: false, mobile: true })).toBe("Online on mobile");
+  });
+});
+
+describe("lastActiveWords", () => {
+  // Late morning on 15 June 2026, the reader's local time.
+  const now = new Date(2026, 5, 15, 11, 0);
+  const daysBefore = (days: number, hour = 12) => new Date(2026, 5, 15 - days, hour, 0);
+
+  it("counts the reader's calendar days, not hours", () => {
+    expect(lastActiveWords(new Date(2026, 5, 15, 0, 5), now)).toBe("Active today");
+    expect(lastActiveWords(new Date(2026, 5, 15, 13, 0), now)).toBe("Active today");
+    expect(lastActiveWords(new Date(2026, 5, 14, 23, 55), now)).toBe("Active yesterday");
+    expect(lastActiveWords(new Date(2026, 5, 14, 0, 5), now)).toBe("Active yesterday");
+  });
+
+  it("says days up to six, then weeks", () => {
+    expect(lastActiveWords(daysBefore(2), now)).toBe("Active 2 days ago");
+    expect(lastActiveWords(daysBefore(6), now)).toBe("Active 6 days ago");
+    expect(lastActiveWords(daysBefore(7), now)).toBe("Active 1 week ago");
+    expect(lastActiveWords(daysBefore(13), now)).toBe("Active 1 week ago");
+    expect(lastActiveWords(daysBefore(14), now)).toBe("Active 2 weeks ago");
+    expect(lastActiveWords(daysBefore(29), now)).toBe("Active 4 weeks ago");
+  });
+
+  it("says months from thirty days, then over a year", () => {
+    expect(lastActiveWords(daysBefore(30), now)).toBe("Active 1 month ago");
+    expect(lastActiveWords(daysBefore(59), now)).toBe("Active 1 month ago");
+    expect(lastActiveWords(daysBefore(60), now)).toBe("Active 2 months ago");
+    expect(lastActiveWords(daysBefore(364), now)).toBe("Active 12 months ago");
+    expect(lastActiveWords(daysBefore(365), now)).toBe("Active over a year ago");
+    expect(lastActiveWords(daysBefore(1000), now)).toBe("Active over a year ago");
   });
 });
 
