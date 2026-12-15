@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -36,18 +35,13 @@ type VoiceCheck struct {
 	// interval and timeout are voiceCheckInterval and voiceCheckTimeout
 	// but in tests.
 	interval, timeout time.Duration
-	// unlisted is where, and since when, each person has been seen in a
-	// room with no entry.
-	unlisted map[string]sighting
+	// unlisted is since when each person has been seen in each room they
+	// are not listed in: user, then room.
+	unlisted map[string]map[string]time.Time
 	// failing is whether something could not be answered, so a long
 	// outage is logged when it starts and when it ends; passFailed is the
 	// same for the pass under way.
 	failing, passFailed bool
-}
-
-type sighting struct {
-	room  string
-	since time.Time
 }
 
 // found is someone in a room they may be in.
@@ -61,7 +55,7 @@ func NewVoiceCheck(gateway *Gateway, rooms VoiceRooms, access VoiceAccess) *Voic
 	return &VoiceCheck{
 		gateway: gateway, rooms: rooms, access: access, log: gateway.log,
 		now: time.Now, interval: voiceCheckInterval, timeout: voiceCheckTimeout,
-		unlisted: map[string]sighting{},
+		unlisted: map[string]map[string]time.Time{},
 	}
 }
 
@@ -92,11 +86,13 @@ func (c *VoiceCheck) pass(ctx context.Context) {
 		c.failed("list voice rooms", err)
 		return
 	}
-	// unanswered holds the rooms whose people are not known this pass.
+	// unanswered holds the rooms whose people are not known this pass;
+	// stuck, user/room, those LiveKit still has where they may not be.
 	unanswered := map[string]bool{}
+	stuck := map[string]bool{}
 	present := map[string][]found{}
 	for _, room := range names {
-		people, ok := c.checkRoom(ctx, room)
+		people, ok := c.checkRoom(ctx, room, stuck)
 		if !ok {
 			unanswered[room] = true
 		}
@@ -104,14 +100,17 @@ func (c *VoiceCheck) pass(ctx context.Context) {
 			present[person.UserID] = append(present[person.UserID], person)
 		}
 	}
-	c.dropGone(unanswered, present)
-	c.listUnlisted(now, unanswered, present)
+	c.dropGone(unanswered, stuck, present)
+	for userID, rooms := range present {
+		c.settlePerson(ctx, now, userID, rooms, unanswered)
+	}
+	c.forgetGone(present, unanswered)
 }
 
 // checkRoom removes whoever may not be in room and returns the rest. ok is
-// false when who is in it could not be found out; a failed removal leaves
-// it answered, and the next pass tries again.
-func (c *VoiceCheck) checkRoom(ctx context.Context, room string) (people []found, ok bool) {
+// false when who is in it could not be found out. A removal that fails is
+// noted in stuck, their entry stays, and the next pass tries again.
+func (c *VoiceCheck) checkRoom(ctx context.Context, room string, stuck map[string]bool) (people []found, ok bool) {
 	participants, err := c.rooms.RoomParticipants(ctx, room)
 	if err != nil {
 		c.failed("list a voice room's participants", err)
@@ -137,11 +136,14 @@ func (c *VoiceCheck) checkRoom(ctx context.Context, room string) (people []found
 			people = append(people, found{room: room, access: access, RoomParticipant: participant})
 			continue
 		}
-		c.gateway.publishLeft(participant.UserID, c.gateway.voice.clearInChannel(participant.UserID, room))
+		// Off the roster only once off the call: listed until then. By
+		// channel, so a report of another room that landed meanwhile stays.
 		if err := c.rooms.RemoveParticipantOnce(ctx, room, participant.UserID); err != nil {
 			c.failed("remove someone from a voice room", err)
+			stuck[participant.UserID+"/"+room] = true
 			continue
 		}
+		c.gateway.publishLeft(participant.UserID, c.gateway.voice.clearInChannel(participant.UserID, room))
 		c.log.Info("voice check: removed someone from a voice room they may not be in",
 			"channel_id", room, "user_id", participant.UserID)
 	}
@@ -150,54 +152,135 @@ func (c *VoiceCheck) checkRoom(ctx context.Context, room string) (people []found
 
 // dropGone takes off the roster the entries no connection owns whose
 // person LiveKit no longer has in that room.
-func (c *VoiceCheck) dropGone(unanswered map[string]bool, present map[string][]found) {
+func (c *VoiceCheck) dropGone(unanswered, stuck map[string]bool, present map[string][]found) {
 	for userID, channel := range c.gateway.voice.unowned() {
-		if unanswered[channel] || inRoom(present[userID], channel) != nil {
+		if unanswered[channel] || stuck[userID+"/"+channel] || inRoom(present[userID], channel) != nil {
 			continue
 		}
 		c.gateway.publishLeft(userID, c.gateway.voice.clearUnowned(userID, channel))
 	}
 }
 
-// listUnlisted adds an entry for whoever has been in a room they may be
-// in, with no entry, for unlistedWait, and keeps the ones it added up to
-// date.
-func (c *VoiceCheck) listUnlisted(now time.Time, unanswered map[string]bool, present map[string][]found) {
-	for userID, rooms := range present {
-		if entry := c.gateway.voice.entryOf(userID); entry != nil {
-			delete(c.unlisted, userID)
-			if at := inRoom(rooms, entry.channel); at != nil && entry.conn == noConnection {
-				if fresh := c.gateway.voice.refreshUnowned(userID, at.entry()); fresh != nil {
-					c.gateway.publishVoice(userID, fresh, true)
-				}
-			}
-			// Listed in one room while LiveKit also has them in another:
-			// the roster holds one room per person, so it stays as it is.
-			continue
-		}
-		seen, ok := c.unlisted[userID]
-		if ok && unanswered[seen.room] {
-			continue
-		}
-		at := inRoom(rooms, seen.room)
-		if !ok || at == nil {
-			// In two rooms at once, the same one is chosen every pass.
-			first := slices.MinFunc(rooms, func(one, other found) int { return strings.Compare(one.room, other.room) })
-			c.unlisted[userID] = sighting{room: first.room, since: now}
-			continue
-		}
-		if now.Sub(seen.since) < unlistedWait-passJitter {
-			continue
-		}
-		if added := c.gateway.voice.addUnowned(userID, at.entry()); added != nil {
-			c.log.Info("voice check: listed someone in voice who had not said so",
-				"channel_id", at.room, "user_id", userID)
-			c.gateway.publishVoice(userID, added, true)
-		}
-		delete(c.unlisted, userID)
+// settlePerson holds someone LiveKit has in rooms they may be in to one
+// room: the one they are listed in, or, once they have been unlisted in
+// a room for unlistedWait, that room, added for them. Every other room
+// they have been in that long removes them.
+func (c *VoiceCheck) settlePerson(ctx context.Context, now time.Time, userID string, rooms []found, unanswered map[string]bool) {
+	listed, known := c.listedRoom(userID, rooms, unanswered)
+	if !known {
+		return
 	}
-	for userID, seen := range c.unlisted {
-		if _, ok := present[userID]; !ok && !unanswered[seen.room] {
+	waits := c.waits(now, userID, rooms, listed)
+	if listed == "" {
+		listed = c.addRipe(now, userID, rooms, waits)
+		if listed == "" {
+			return
+		}
+	}
+	for room, since := range waits {
+		// Only a room that answered this pass with them in it.
+		if room == listed || inRoom(rooms, room) == nil || now.Sub(since) < unlistedWait-passJitter {
+			continue
+		}
+		// A report that landed meanwhile, of a move or a leave, wins.
+		if entry := c.gateway.voice.entryOf(userID); entry == nil || entry.channel != listed {
+			return
+		}
+		if err := c.rooms.RemoveParticipantOnce(ctx, room, userID); err != nil {
+			c.failed("remove someone from a second voice room", err)
+			continue
+		}
+		delete(waits, room)
+		c.log.Info("voice check: removed someone from a voice room they are not listed in",
+			"channel_id", room, "user_id", userID, "listed_in", listed)
+	}
+}
+
+// listedRoom is the room userID is listed in: a report's, wherever
+// LiveKit has them, or one the check added while LiveKit still has them
+// there, whose tracks it refreshes. "" when there is none; known is
+// false when the room the check added could not be answered.
+func (c *VoiceCheck) listedRoom(userID string, rooms []found, unanswered map[string]bool) (room string, known bool) {
+	entry := c.gateway.voice.entryOf(userID)
+	switch {
+	case entry == nil:
+		// Unlisted in a room that can't answer, which might be the one to
+		// add: wait for it.
+		for room := range c.unlisted[userID] {
+			if unanswered[room] {
+				return "", false
+			}
+		}
+		return "", true
+	case entry.conn != noConnection:
+		return entry.channel, true
+	}
+	at := inRoom(rooms, entry.channel)
+	if at == nil {
+		// Its room could not be answered (dropGone took it if it was).
+		return "", false
+	}
+	if fresh := c.gateway.voice.refreshUnowned(userID, at.entry()); fresh != nil {
+		c.gateway.publishVoice(userID, fresh, true)
+	}
+	return entry.channel, true
+}
+
+// waits starts the wait in each room userID is in but not listed in, and
+// ends it in the one they are listed in. It returns their waits.
+func (c *VoiceCheck) waits(now time.Time, userID string, rooms []found, listed string) map[string]time.Time {
+	waits := c.unlisted[userID]
+	if waits == nil {
+		waits = map[string]time.Time{}
+		c.unlisted[userID] = waits
+	}
+	delete(waits, listed)
+	for _, at := range rooms {
+		if _, ok := waits[at.room]; !ok && at.room != listed {
+			waits[at.room] = now
+		}
+	}
+	return waits
+}
+
+// addRipe lists userID in the first by name of the rooms they have waited
+// unlistedWait in; "" when there is none or a report landed first.
+func (c *VoiceCheck) addRipe(now time.Time, userID string, rooms []found, waits map[string]time.Time) string {
+	var pick *found
+	for i := range rooms {
+		at := &rooms[i]
+		since, ok := waits[at.room]
+		if !ok || now.Sub(since) < unlistedWait-passJitter {
+			continue
+		}
+		if pick == nil || at.room < pick.room {
+			pick = at
+		}
+	}
+	if pick == nil {
+		return ""
+	}
+	added := c.gateway.voice.addUnowned(userID, pick.entry())
+	if added == nil {
+		return ""
+	}
+	c.log.Info("voice check: listed someone in voice who had not said so",
+		"channel_id", pick.room, "user_id", userID)
+	c.gateway.publishVoice(userID, added, true)
+	delete(waits, pick.room)
+	return pick.room
+}
+
+// forgetGone ends the waits in rooms that answered without the person in
+// them.
+func (c *VoiceCheck) forgetGone(present map[string][]found, unanswered map[string]bool) {
+	for userID, waits := range c.unlisted {
+		for room := range waits {
+			if !unanswered[room] && inRoom(present[userID], room) == nil {
+				delete(waits, room)
+			}
+		}
+		if len(waits) == 0 {
 			delete(c.unlisted, userID)
 		}
 	}

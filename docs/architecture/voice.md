@@ -1163,8 +1163,11 @@ LiveKit webhooks:
   `ChannelMembersAmong` and auth's `RunningAmong` over everyone in it,
   joined by an adapter in `internal/app`.
 - **Whoever may not be there is removed on that pass**, with one
-  `RemoveParticipant` and no repeat (the pass is the repeat), taken off
-  the roster if listed in that channel, and logged.
+  `RemoveParticipant` and no repeat (the pass is the repeat), and
+  logged. Only once the removal has worked are they taken off the roster
+  (if listed in that channel) and the leave announced: while removals
+  fail they are still on the call, and stay listed, whoever's entry it
+  is. The next pass tries again.
 - **Whoever may be there but is not listed is added after 30 s** of
   being seen so, and announced like any join. The wait covers a join
   whose report has not landed and a leave that has not reached LiveKit
@@ -1174,16 +1177,32 @@ LiveKit webhooks:
   and screen share come from what they publish (no microphone track, or
   a muted one, is muted) and are announced again when they change;
   deafened can't be known and stays off.
-- **The roster holds one room per person.** Someone listed in one room
-  while LiveKit also has them in another is left as they are, and
-  someone unlisted in two is added to one, the same one every pass.
+- **An account has one room.** Someone LiveKit has in a room they may
+  be in, but who is listed in another, is removed from it once they have
+  been so for the same 30 s, and their listing is left alone. A listing
+  from a report counts wherever LiveKit has them, since a modified
+  client could report a room it is not in. One the check added counts
+  only while LiveKit still has them in that room: someone who moved
+  without saying so loses the old entry and is added in the new room,
+  never removed from it. Someone unlisted in two rooms is added to the
+  first by name of those they have waited in, and removed from the
+  other. The listing is read again right before each removal, so a move
+  whose report lands meanwhile is not cut off, and the wait starts over
+  if they become listed in that room or leave it.
+- **Two devices in two rooms**: the newest report is the listing, so the
+  other device is dropped from its room after the wait. Its client then
+  reports leaving, which clears only an entry that connection owns; the
+  web app does not rejoin a call it was dropped from, and the mobile app
+  ends its call as soon as the server says its account left that room.
 - **A room whose name is not one of this server's channels is left
   alone**: the LiveKit may be shared. That includes a deleted channel's
   room. A channel that is not voice, or
   whose space has voice off, is one of ours, and nobody may be in it.
 - **Nothing is changed for what could not be answered.** LiveKit or the
   database failing for one room leaves that room's people where they
-  are, listed and unlisted, and the other rooms are still checked. A
+  are, listed and unlisted, and the other rooms are still checked. That
+  includes another room's removal that rests on it: an added entry whose
+  room can't answer, or a room that might be the one to add. A
   failure is logged when it starts and when it ends, not every pass.
 
 So the roster is right within a pass or two, and a kick that failed is

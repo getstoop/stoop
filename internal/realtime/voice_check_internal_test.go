@@ -30,8 +30,10 @@ type fakeRooms struct {
 	listCalls int
 	roomCalls int
 	removed   []string // room/user
-	// during runs inside a participants call, after LiveKit has answered.
-	during func(room string)
+	// during runs inside a participants call, after LiveKit has answered;
+	// onRemove after a removal.
+	during   func(room string)
+	onRemove func(room string)
 }
 
 func (f *fakeRooms) OccupiedRooms(context.Context) ([]string, error) {
@@ -74,6 +76,12 @@ func (f *fakeRooms) RemoveParticipantOnce(_ context.Context, room, userID string
 	}
 	f.removed = append(f.removed, room+"/"+userID)
 	f.rooms[room] = slices.DeleteFunc(f.rooms[room], func(p RoomParticipant) bool { return p.UserID == userID })
+	if f.onRemove != nil {
+		onRemove := f.onRemove
+		f.mu.Unlock()
+		onRemove(room)
+		f.mu.Lock()
+	}
 	return nil
 }
 
@@ -180,6 +188,7 @@ func newCheckRig(t *testing.T) *checkRig {
 			"porch": {Ours: true, SpaceID: "s1"},
 			"den":   {Ours: true, SpaceID: "s1", Private: true},
 			"quiet": {Ours: true, SpaceID: "s1"},
+			"hall":  {Ours: true, SpaceID: "s1"},
 		}},
 		clock:   time.Unix(1_800_000_000, 0),
 		space:   bus.Subscribe(events.SpaceTopic("s1")),
@@ -480,26 +489,197 @@ func TestVoiceCheckRetriesAFailedRemoval(t *testing.T) {
 	}
 }
 
-// Point 8: the roster holds one room per person. Listed in one room while
-// LiveKit also has them in another, nothing changes; unlisted in two, one
-// is added, and it stays that one.
-func TestVoiceCheckKeepsOneRoomPerPerson(t *testing.T) {
+// An account has one room. Listed in porch by a report while LiveKit also
+// has them in the den, they are removed from the den once they have been
+// there the wait, and their listing is untouched. A modified client that
+// reports porch while only in the den is removed from it the same way.
+func TestVoiceCheckRemovesFromARoomNotListedIn(t *testing.T) {
+	for _, alsoInPorch := range []bool{true, false} {
+		rig := newCheckRig(t)
+		rig.access.allow("porch", "ada")
+		rig.access.allow("den", "ada")
+		rig.report("ada", 1, "porch")
+		if alsoInPorch {
+			rig.rooms.put("porch", RoomParticipant{UserID: "ada"})
+		}
+		rig.rooms.put("den", RoomParticipant{UserID: "ada"})
+		rig.pass(0)
+		rig.pass(15 * time.Second)
+		rig.pass(13 * time.Second)
+		if got := rig.rooms.removals(); len(got) != 0 {
+			t.Errorf("also in porch %v: removed %v before the wait", alsoInPorch, got)
+		}
+		rig.pass(1900 * time.Millisecond)
+		if got, want := rig.rooms.removals(), []string{"den/ada"}; !slices.Equal(got, want) {
+			t.Errorf("also in porch %v: removed %v, want %v", alsoInPorch, got, want)
+		}
+		rig.wantEntry("ada", "porch", 1)
+		rig.wantHeard(rig.space, "the space")
+		rig.wantHeard(rig.eve, "the den's people")
+		if n := rig.logs.count("not listed in"); n != 1 {
+			t.Errorf("logged %d removals from a second room, want 1", n)
+		}
+	}
+}
+
+// An entry the check added counts only while LiveKit still has them in
+// its room: in both, the other room is left; moved, the old entry goes
+// and the new room is added, never a removal from it.
+func TestVoiceCheckAddedEntryInTwoRooms(t *testing.T) {
 	rig := newCheckRig(t)
-	rig.access.allow("porch", "ada", "bob")
-	rig.access.allow("den", "ada", "bob")
-	rig.report("ada", 1, "porch")
-	rig.rooms.put("porch", RoomParticipant{UserID: "ada"}, RoomParticipant{UserID: "bob"})
-	rig.rooms.put("den", RoomParticipant{UserID: "ada"}, RoomParticipant{UserID: "bob"})
+	rig.access.allow("porch", "ada")
+	rig.access.allow("den", "ada")
+	rig.rooms.put("porch", RoomParticipant{UserID: "ada"})
+	rig.pass(0)
+	rig.pass(30 * time.Second)
+	rig.wantEntry("ada", "porch", noConnection)
+	heard(rig.space)
+
+	// Into the den as well: out of it after the wait.
+	rig.rooms.put("den", RoomParticipant{UserID: "ada"})
+	rig.pass(15 * time.Second)
+	rig.pass(15 * time.Second)
+	if got := rig.rooms.removals(); len(got) != 0 {
+		t.Errorf("removed %v before the wait", got)
+	}
+	rig.pass(15 * time.Second)
+	if got, want := rig.rooms.removals(), []string{"den/ada"}; !slices.Equal(got, want) {
+		t.Errorf("removed %v, want %v", got, want)
+	}
+	rig.wantEntry("ada", "porch", noConnection)
+
+	// Moved: the den (first by name, so checked first) is not where she
+	// is listed, but porch no longer has her.
+	rig.rooms.put("den", RoomParticipant{UserID: "ada"})
+	rig.pass(15 * time.Second)
+	rig.rooms.put("porch")
+	rig.pass(15 * time.Second)
+	rig.wantEntry("ada", "", 0)
+	rig.wantHeard(rig.space, "porch left", "ada left porch")
+	rig.pass(15 * time.Second)
+	rig.wantEntry("ada", "den", noConnection)
+	if got := rig.rooms.removals(); len(got) != 1 {
+		t.Errorf("removed %v, want only the first den removal", got)
+	}
+}
+
+// An added entry whose room can't answer says nothing about the other room.
+func TestVoiceCheckAddedEntryUnansweredLeavesTheOtherRoom(t *testing.T) {
+	rig := newCheckRig(t)
+	rig.access.allow("porch", "ada")
+	rig.access.allow("den", "ada")
+	rig.rooms.put("porch", RoomParticipant{UserID: "ada"})
+	rig.pass(0)
+	rig.pass(30 * time.Second)
+	rig.rooms.put("den", RoomParticipant{UserID: "ada"})
+	rig.rooms.roomErr["porch"] = errors.New("timeout")
+	for range 4 {
+		rig.pass(15 * time.Second)
+	}
+	if got := rig.rooms.removals(); len(got) != 0 {
+		t.Errorf("removed %v, want nobody while porch can't answer", got)
+	}
+	rig.wantEntry("ada", "porch", noConnection)
+}
+
+// Unlisted in two rooms: one is added, the same one every pass, and they
+// are removed from the other, never from both.
+func TestVoiceCheckUnlistedInTwoRooms(t *testing.T) {
+	rig := newCheckRig(t)
+	rig.access.allow("porch", "bob")
+	rig.access.allow("den", "bob")
+	rig.rooms.put("porch", RoomParticipant{UserID: "bob"})
+	rig.rooms.put("den", RoomParticipant{UserID: "bob"})
 	for range 5 {
 		rig.pass(15 * time.Second)
 	}
-	rig.wantEntry("ada", "porch", 1)
 	rig.wantEntry("bob", "den", noConnection)
-	rig.wantHeard(rig.space, "the space")
-	rig.wantHeard(rig.eve, "the den's people", "bob in den")
-	if len(rig.rooms.removals()) != 0 {
-		t.Errorf("removed %v, want nobody", rig.rooms.removals())
+	if got, want := rig.rooms.removals(), []string{"porch/bob"}; !slices.Equal(got, want) {
+		t.Errorf("removed %v, want %v", got, want)
 	}
+	rig.wantHeard(rig.eve, "the den's people", "bob in den")
+	rig.wantHeard(rig.space, "the space")
+
+	// Seen in porch first: porch, ripe a pass before the den.
+	rig = newCheckRig(t)
+	rig.access.allow("porch", "bob")
+	rig.access.allow("den", "bob")
+	rig.rooms.put("porch", RoomParticipant{UserID: "bob"})
+	rig.pass(0)
+	rig.rooms.put("den", RoomParticipant{UserID: "bob"})
+	for range 5 {
+		rig.pass(15 * time.Second)
+	}
+	rig.wantEntry("bob", "porch", noConnection)
+	if got, want := rig.rooms.removals(), []string{"den/bob"}; !slices.Equal(got, want) {
+		t.Errorf("removed %v, want %v", got, want)
+	}
+}
+
+// An ordinary move from porch to the den, still in porch for a moment: the
+// report lands within the wait, and nobody is removed.
+func TestVoiceCheckLetsAMoveThrough(t *testing.T) {
+	rig := newCheckRig(t)
+	rig.access.allow("porch", "ada")
+	rig.access.allow("den", "ada")
+	rig.report("ada", 1, "porch")
+	rig.rooms.put("porch", RoomParticipant{UserID: "ada"})
+	rig.rooms.put("den", RoomParticipant{UserID: "ada"})
+	rig.pass(0)
+	rig.report("ada", 1, "den")
+	rig.rooms.put("porch")
+	for range 4 {
+		rig.pass(15 * time.Second)
+	}
+	if got := rig.rooms.removals(); len(got) != 0 {
+		t.Errorf("removed %v, want nobody", got)
+	}
+	rig.wantEntry("ada", "den", 1)
+}
+
+// The listing is read again right before each removal: a report that
+// moves the person while a pass removes them stops the rest.
+func TestVoiceCheckRereadsBeforeRemoving(t *testing.T) {
+	rig := newCheckRig(t)
+	for _, room := range []string{"porch", "den", "hall"} {
+		rig.access.allow(room, "ada")
+		rig.rooms.put(room, RoomParticipant{UserID: "ada"})
+	}
+	rig.report("ada", 1, "porch")
+	rig.pass(0)
+	rig.rooms.onRemove = func(room string) {
+		other := map[string]string{"den": "hall", "hall": "den"}[room]
+		rig.report("ada", 1, other)
+	}
+	rig.pass(30 * time.Second)
+	if got := rig.rooms.removals(); len(got) != 1 {
+		t.Errorf("removed %v, want only the first", got)
+	}
+}
+
+// Two devices each reporting: the newest report is the listing, the other
+// device is dropped from its room after the wait, and its leave report
+// can't clear what the other connection owns.
+func TestVoiceCheckTwoDevices(t *testing.T) {
+	rig := newCheckRig(t)
+	rig.access.allow("porch", "ada")
+	rig.access.allow("den", "ada")
+	rig.report("ada", 1, "porch")
+	rig.rooms.put("porch", RoomParticipant{UserID: "ada"})
+	rig.pass(0)
+	rig.report("ada", 2, "den")
+	rig.rooms.put("den", RoomParticipant{UserID: "ada"})
+	rig.pass(15 * time.Second)
+	rig.pass(15 * time.Second)
+	rig.pass(15 * time.Second)
+	if got, want := rig.rooms.removals(), []string{"porch/ada"}; !slices.Equal(got, want) {
+		t.Errorf("removed %v, want %v", got, want)
+	}
+	// The computer, dropped, says it left.
+	if left := rig.voice.clearOwnedBy("ada", 1); left != nil {
+		t.Errorf("the dropped device's leave cleared %+v", left)
+	}
+	rig.wantEntry("ada", "den", 2)
 }
 
 // A report that lands while a pass is under way wins over what the pass
@@ -635,10 +815,58 @@ func TestVoiceCheckWaitSurvivesAFailingRoom(t *testing.T) {
 	rig.access.allow("den", "bob")
 	rig.rooms.put("porch", RoomParticipant{UserID: "bob"})
 	rig.rooms.put("den", RoomParticipant{UserID: "bob"})
-	rig.pass(0) // the den, first by name
-	rig.rooms.roomErr["den"] = errors.New("timeout")
+	rig.pass(0)
 	rig.pass(15 * time.Second)
+	rig.rooms.roomErr["den"] = errors.New("timeout")
+	rig.pass(15 * time.Second) // porch is ripe, but the den would be first
+	rig.wantEntry("bob", "", 0)
 	delete(rig.rooms.roomErr, "den")
 	rig.pass(15 * time.Second)
 	rig.wantEntry("bob", "den", noConnection)
+	if got, want := rig.rooms.removals(), []string{"porch/bob"}; !slices.Equal(got, want) {
+		t.Errorf("removed %v, want %v", got, want)
+	}
+}
+
+// Someone who may not be in a room stays listed until the removal
+// succeeds: a failed one leaves them on the call, and hiding them then is
+// what the check is for. Once it works they leave the roster, announced
+// once, by channel, so a report of another room that landed meanwhile stays.
+func TestVoiceCheckUnlistsOnlyOnceRemoved(t *testing.T) {
+	rig := newCheckRig(t)
+	rig.access.allow("porch", "bob", "cyd", "dan")
+	rig.rooms.put("porch", RoomParticipant{UserID: "bob"}, RoomParticipant{UserID: "cyd"}, RoomParticipant{UserID: "dan"})
+	rig.report("bob", 2, "porch")
+	rig.report("dan", 4, "porch")
+	rig.pass(0)
+	rig.pass(30 * time.Second)
+	rig.wantEntry("cyd", "porch", noConnection)
+	heard(rig.space)
+
+	rig.access.allow("porch") // nobody may be there now
+	rig.rooms.removeErr = errors.New("connection refused")
+	rig.pass(15 * time.Second)
+	rig.pass(15 * time.Second)
+	rig.wantEntry("bob", "porch", 2)
+	rig.wantEntry("cyd", "porch", noConnection)
+	rig.wantEntry("dan", "porch", 4)
+	rig.wantHeard(rig.space, "while removals fail")
+
+	rig.rooms.removeErr = nil
+	rig.rooms.onRemove = func(room string) {
+		if room == "porch" {
+			rig.rooms.onRemove = nil
+			rig.report("dan", 4, "den")
+		}
+	}
+	rig.pass(15 * time.Second)
+	rig.wantEntry("bob", "", 0)
+	rig.wantEntry("cyd", "", 0)
+	rig.wantEntry("dan", "den", 4)
+	got := heard(rig.space)
+	if len(got) != 2 {
+		t.Errorf("heard %d changes, want bob and cyd leaving: %v", len(got), got)
+	}
+	rig.pass(15 * time.Second)
+	rig.wantHeard(rig.space, "after")
 }

@@ -414,7 +414,9 @@ LiveKit is the actual source of truth for media, and the voice check
 room whoever may not be there, and adds an entry, owned by no
 connection, for whoever may be but has been unlisted for 30 s. An added
 entry gives way to the person's own report and goes when LiveKit no
-longer has them in that room. The LiveKit answer is older than the
+longer has them in that room. An account has one room: after the same
+wait, the check removes someone from any room they are in other than
+the one they are listed in, reading the entry again just before. The LiveKit answer is older than the
 roster the pass acts on, so the pass only ever adds for someone with no
 entry, and only ever drops or refreshes an entry no connection owns in
 that channel, each under the state's lock: a report that lands
