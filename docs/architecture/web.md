@@ -267,6 +267,7 @@ The stores, and what each is for:
 | `dialogs` | The promise-shaped `confirm` / `prompt` / `notice` queue. |
 | `recorder` | The one clip being recorded for a composer (a voice clip in its strip, a camera clip's dialog from open to close, or a screen recording from the press until its review ends, drawn by `components/Recorder/ScreenRecordingHost.tsx` in `AppShell` so it follows the member across pages), a finished one waiting for that composer to take it, and why the last attempt did not start ([messaging.md](messaging.md#recording-a-voice-clip)). |
 | `clipPlayback` | The speed voice clips play at, and beside the store which player has the turn, so one plays at a time ([messaging.md](messaging.md#playing-a-clip)). |
+| `emojiWindow` | Whether the Emoji window is open, rendered by `components/EmojiWindowHost.tsx` at the root so the emoji picker can close and leave it standing ([Custom emoji](#custom-emoji)). |
 | `announcer` | The sentence a screen reader is told about a change that only shows on screen; `announce()` sets it and `components/Announcer.tsx` is the hidden live region that speaks it. |
 
 `connection.activeChannelId` deserves a note: it is what lets a realtime
@@ -461,6 +462,9 @@ are testable and reusable:
   server's `item.muted` stamp, which is right even on a cache that has
   never loaded the space, and the badges show counts the server has
   already applied every mute to.
+- `customEmoji.ts` — the server's custom emoji list, one query
+  (`customEmojiQuery`, `useCustomEmoji`) for every place that shows them
+  ([Custom emoji](#custom-emoji)).
 - `theme.ts`, `presence.ts`, `emoji.ts`, `shortcodes.ts`, `formatting.ts`,
   `errors.ts`, `loginErrors.ts`, `mentionClasses.ts`.
 
@@ -534,6 +538,11 @@ with web). `scripts/check-core.mjs` refuses any import from outside
   that names them (a delivered reminder of theirs that names them or
   says `@channel` or `@here`, and the start line of an event they
   planned and are going to).
+- `customEmoji.ts` — custom emoji as the apps read them: the count a
+  server holds and the image's size limit (mirrors of the server's), a
+  name as it is typed (`typedEmojiName`) and from a file's name
+  (`emojiNameFromFile`), whether one moves (`isAnimated`) and
+  `searchCustomEmoji`.
 - `unreads.ts` (`badgeCount`, `isUnread`), `reactions.ts`
   (`toggledReactions`), `dates.ts`, `emojiText.ts`, `identity.ts`.
 
@@ -1470,6 +1479,33 @@ row in the log, listed by the channel's view and the thread's
 naming its thread (`Message.thread_root`) that opens the thread on it;
 in the thread it is tagged "Also sent to #channel". The thread's box
 offers the choice as a checkbox, cleared after each send.
+
+## Custom emoji
+
+The server's one list ([messaging.md](messaging.md#custom-emoji)) is one
+query, `customEmojiQuery` in `api/customEmoji.ts`, under
+`["custom-emoji"]`. `ws.ts` fetches it again on `custom_emoji_changed`,
+and on the reader's own `member_role_changed` or `member_removed`,
+because whether they may add (`may_add`) goes with a space's role and no
+event says so; a change of server role closes the socket, and Ready
+fetches everything again.
+
+The Emoji window (`components/EmojiWindow/`) is where it is managed: the
+add row (the image, the name, Add) at the top for someone who may add,
+then a search and the list by name, each row's still image loaded lazily
+and laid out only near view (`content-visibility`), so 500 rows scroll
+as well as ten. Remove shows where the server's `may_remove` says. The
+name field types as a name (lower case, spaces and hyphens as
+underscores), an empty one is filled from the picked file's name, and an
+image over 1 MB is refused before it is sent, in the server's words;
+every other refusal is the server's, on the line under the row. It is
+opened from Add emoji at the foot of the emoji picker (shown only when
+`may_add`) and from Manage emoji beside "Who can add emoji" in Server
+admin's Access card; it opens fetching the list afresh, puts the focus
+on the image button even when the list answers after it opened, and
+Escape in its search empties the search before it closes the window. It is mounted at
+the root before `DialogHost`, so the confirm its Remove raises stands
+over it.
 
 ## Accessibility choices worth knowing
 

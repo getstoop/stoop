@@ -690,4 +690,18 @@
   .setup-where {
     display: flex;
   }
+
+  /* The Emoji window's add row: the name keeps room for its placeholder,
+     and Add emoji drops to its own line. */
+  .emoji-add-row {
+    flex-wrap: wrap;
+  }
+
+  .emoji-add-row input {
+    flex-basis: 200px;
+  }
+
+  .emoji-add-row button.primary {
+    flex: 1 1 100%;
+  }
 }

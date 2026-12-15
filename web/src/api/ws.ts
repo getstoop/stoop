@@ -35,6 +35,7 @@ import {
 import { channelPeopleKey } from "./channelPeople";
 import { byPosition, withPositions } from "./channels";
 import { authClient } from "./clients";
+import { CUSTOM_EMOJI_KEY } from "./customEmoji";
 import {
   refetchDirectMessages,
   refetchIfPreviewBehind,
@@ -646,6 +647,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         });
         // A moderator made a member loses the space's report items.
         queryClient.invalidateQueries({ queryKey: ["activity"] });
+        // Whether we may add custom emoji can go with a space's role.
+        queryClient.invalidateQueries({ queryKey: CUSTOM_EMOJI_KEY });
       }
       break;
     case "memberUpdated":
@@ -700,6 +703,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         // A moderator who left or was removed loses the space's report
         // items.
         queryClient.invalidateQueries({ queryKey: ["activity"] });
+        // Whether we may add custom emoji can go with a space's role.
+        queryClient.invalidateQueries({ queryKey: CUSTOM_EMOJI_KEY });
         leaveVoiceIn(payload.value.spaceId);
       }
       break;
@@ -736,6 +741,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // deletes it, neither with an event of its own.
       refetchMatching(queryClient, ["activity"]);
       refetchMatching(queryClient, ["user-reports"]);
+      break;
+    case "customEmojiChanged":
+      refetchMatching(queryClient, CUSTOM_EMOJI_KEY);
       break;
     case "spaceDeleted": {
       const id = payload.value.spaceId;

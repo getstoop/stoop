@@ -10,6 +10,7 @@ import { toggleDeafen, toggleMute } from "../api/voice";
 import { stepVolume, useVoiceVolumeStore } from "../api/voiceVolume";
 import { DeviceCheck } from "../components/DeviceCheck";
 import { DialogHost } from "../components/DialogHost";
+import { EmojiWindowHost } from "../components/EmojiWindowHost";
 import { LinkGate } from "../components/LinkGate";
 import { UserReportHost } from "../components/UserReportHost";
 import { alertingTotal } from "../core/alerts";
@@ -113,6 +114,8 @@ export function Root() {
           <Outlet />
         </LinkGate>
       </div>
+      {/* Before DialogHost, so a confirm it raises stands over it. */}
+      <EmojiWindowHost />
       <DialogHost />
       <DeviceCheck />
       <UserReportHost />
