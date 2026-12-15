@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
+import type { CustomEmoji } from "../gen/stoop/chat/v1/emoji_pb";
 import type { Group } from "../gen/stoop/chat/v1/group_pb";
 import type { Member } from "../gen/stoop/chat/v1/member_pb";
-import type { CustomEmoji } from "../gen/stoop/chat/v1/emoji_pb";
 import { emojiSuggestions } from "./customEmoji";
 import {
   atReplace,
