@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useCustomEmoji } from "../api/customEmoji";
 import {
   COMMON_EMOJI,
   emojiName,
@@ -7,11 +8,14 @@ import {
   searchEmoji,
 } from "../api/emoji";
 import { EMOJI_GROUPS } from "../core/emojiData";
+import { useEmojiWindowStore } from "../stores/emojiWindow";
+import { PlusIcon } from "./Icons";
 
 // The reaction picker, anchored below the button that opened it (same
 // placement rules as UserCard): a text filter over every emoji's name,
 // recently used from localStorage, a curated row of common emoji, then the
-// whole set by group.
+// whole set by group. Someone who may add custom emoji gets Add emoji at
+// its foot, which opens the Emoji window in its place.
 export function EmojiPicker({
   anchor,
   onPick,
@@ -25,6 +29,9 @@ export function EmojiPicker({
   const [recent, setRecent] = useState<string[]>(() => recentEmoji());
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // What opened the picker, for the Emoji window to give the focus back to.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  const mayAdd = useCustomEmoji().data?.mayAdd;
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -50,12 +57,20 @@ export function EmojiPicker({
     onClose();
   };
 
+  const addEmoji = () => {
+    opener?.focus();
+    onClose();
+    useEmojiWindowStore.getState().show();
+  };
+
   const width = 300;
   const left = Math.max(
     8,
     Math.min(anchor.left, window.innerWidth - width - 8),
   );
-  const top = Math.min(anchor.bottom + 6, window.innerHeight - 360);
+  // Its height, with the foot when there is one.
+  const height = mayAdd ? 410 : 360;
+  const top = Math.min(anchor.bottom + 6, window.innerHeight - height);
   const results = query.trim() ? searchEmoji(query) : null;
 
   const grid = (className: string, emojis: string[]) => (
@@ -129,6 +144,14 @@ export function EmojiPicker({
           </>
         )}
       </div>
+      {mayAdd && (
+        <div className="emoji-picker-foot">
+          <button type="button" className="option" onClick={addEmoji}>
+            <PlusIcon />
+            Add emoji
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import {
   dayLabel,
   fullDateTime,
   sameDay,
+  shortDate,
   shortDateTime,
   slotLabel,
   slotPhrase,
@@ -164,6 +165,14 @@ describe("shortDateTime", () => {
   it("does not treat the same day of another year as today", () => {
     const d = at(2025, 9, 11, 14, 30);
     expect(shortDateTime(d, now)).not.toBe(timeOf(d));
+  });
+});
+
+describe("shortDate", () => {
+  it("gives the year only when it is not this year's", () => {
+    const now = at(2026, 12, 15);
+    expect(shortDate(at(2026, 12, 2), now)).not.toContain("2026");
+    expect(shortDate(at(2025, 12, 2), now)).toContain("2025");
   });
 });
 

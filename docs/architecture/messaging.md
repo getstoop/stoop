@@ -674,6 +674,8 @@ token.
 Images uploaded under a `:name:`, one list for the whole server rather
 than one per space, so the same emoji work in a direct message and in
 every space (`internal/chat/custom_emoji.go`, the table `custom_emoji`).
+On the web they are managed in the Emoji window
+([web.md](web.md#custom-emoji)).
 
 - **The calls** are `ListCustomEmoji`, `AddCustomEmoji` and
   `RemoveCustomEmoji` on `ChatService`. Anyone signed in lists them, by

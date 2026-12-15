@@ -1,0 +1,106 @@
+/* ---- The Emoji window (components/EmojiWindow/): the row that adds
+   one, the search, and the server's list. The add row and the search
+   keep their height; the list is what scrolls. ---- */
+
+.emoji-add {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.emoji-add-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.emoji-add-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The image picker: a square hole in the panel, the picked image in it. */
+.emoji-add-image {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-muted);
+  transition: border-color var(--dur-fast) var(--ease);
+}
+
+.emoji-add-image:hover {
+  border-color: var(--accent);
+}
+
+.emoji-add-image:has(img) {
+  border-style: solid;
+}
+
+.emoji-add-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.emoji-add .error,
+.emoji-add .hint {
+  font-size: var(--text-sm);
+}
+
+.emoji-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.emoji-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.emoji-search span {
+  white-space: nowrap;
+}
+
+.emoji-row {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  /* Off screen, a row is not laid out until it scrolls near. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}
+
+.emoji-row-image {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.emoji-row-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.emoji-row-name .badge {
+  margin-left: 0;
+}
+
+.emoji-empty {
+  padding: 24px 0;
+}
+
+.emoji-empty p {
+  margin: 0;
+}
