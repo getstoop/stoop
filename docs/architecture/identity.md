@@ -85,7 +85,7 @@ author, shown with the name and a mark that the account is deleted
 (`MessageAuthor.deleted`, `PublicProfile.deleted`); the username stays
 held so nobody can be impersonated by registering it; the display name
 becomes the username and the avatar, bio, pronouns, do-not-disturb state,
-reported time zone and password go, as do every session, token and provider link. The
+reported time zone, last activity and password go, as do every session, token and provider link. The
 account is deactivated for good: an admin cannot bring it back. The bots
 the person created are deactivated for good in the same transaction
 ([A bot's creator](#a-bots-creator)).
@@ -178,6 +178,21 @@ next fetches that profile. That is when they come back to the window or
 tab, open the page again, or reconnect, once their copy is more than 30
 seconds old (the query cache's defaults and the profile query's stale
 time).
+
+### Last active
+
+`users.last_active_at` is when the person last used the app while signed
+in. It is stamped in the same throttled write that records a session's
+use (`TouchCredential`, at most once a minute), so it is accurate to the
+minute at best. A personal token's use does not stamp it, since a script
+running on a token is not the person engaging, and a bot holds no
+session, so a bot's stays null. Deleting an account clears it. 00098
+started each person from the session rows they still held: the latest
+recorded use, or a session's creation when its use was never recorded;
+someone with none stayed null. `GetUserProfile` carries it as
+`PublicProfile.last_active_at` and the admin account list as
+`InstanceUser.last_active_at`; a client words it roughly ("Active 3 days
+ago") and shows presence instead while the person is online.
 
 ### Terms of use
 

@@ -44,7 +44,7 @@ SELECT $1::uuid, $2::text, $3::text, NULL, 'member', 'bot', creator.id
 FROM users creator
 WHERE creator.id = $4::uuid
   AND creator.kind = 'person' AND creator.role = 'admin' AND creator.deactivated_at IS NULL
-RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending, created_by
+RETURNING id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending, created_by, last_active_at
 `
 
 type CreateBotParams struct {
@@ -94,6 +94,7 @@ func (q *Queries) CreateBot(ctx context.Context, arg CreateBotParams) (User, err
 		&i.AcceptedTermsVersion,
 		&i.FirstSessionPending,
 		&i.CreatedBy,
+		&i.LastActiveAt,
 	)
 	return i, err
 }
@@ -428,7 +429,7 @@ func (q *Queries) ListBotCredentials(ctx context.Context, holderIds []string) ([
 }
 
 const listBots = `-- name: ListBots :many
-SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending, created_by FROM users WHERE kind = 'bot' ORDER BY created_at, id
+SELECT id, username, display_name, password_hash, created_at, role, deactivated_at, avatar_file_id, username_pending, username_frozen, pronouns, bio, kind, dnd, dnd_until, deleted_at, is_owner, email, email_confirmed_at, pending_email, pending_email_at, time_zone, show_local_time, accepted_terms_version, first_session_pending, created_by, last_active_at FROM users WHERE kind = 'bot' ORDER BY created_at, id
 `
 
 func (q *Queries) ListBots(ctx context.Context) ([]User, error) {
@@ -467,6 +468,7 @@ func (q *Queries) ListBots(ctx context.Context) ([]User, error) {
 			&i.AcceptedTermsVersion,
 			&i.FirstSessionPending,
 			&i.CreatedBy,
+			&i.LastActiveAt,
 		); err != nil {
 			return nil, err
 		}

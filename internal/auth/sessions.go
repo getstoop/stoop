@@ -180,7 +180,8 @@ func (s *Service) VerifyToken(ctx context.Context, token string) (authctx.Identi
 		}
 	}
 	// At most once a minute, so a busy client doesn't make every read a write.
-	// Not cancelled with the request: a browser dropping a request it no
+	// A session's use also stamps the person's last activity; a token's
+	// doesn't (TouchCredential). Not cancelled with the request: a browser dropping a request it no
 	// longer needs would otherwise abort the write and log it.
 	if c.LastUsedAt == nil || time.Since(*c.LastUsedAt) > time.Minute {
 		if err := s.q.TouchCredential(context.WithoutCancel(ctx), c.ID); err != nil {

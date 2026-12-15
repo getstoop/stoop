@@ -62,7 +62,7 @@ FROM users WHERE id = ANY($1::uuid[]);
 -- put the password hash one line away from a response.
 -- name: GetUserProfile :one
 SELECT id, username, display_name, avatar_file_id, pronouns, bio, kind, dnd, dnd_until, deleted_at, created_at,
-       time_zone, show_local_time
+       time_zone, show_local_time, last_active_at
 FROM users WHERE id = $1;
 
 -- UpdateUserProfile writes the fields a person (or an admin acting on
@@ -131,6 +131,7 @@ SET deleted_at = now(),
     dnd = false,
     dnd_until = NULL,
     time_zone = '',
+    last_active_at = NULL,
     password_hash = NULL
 WHERE id = $1 AND deleted_at IS NULL
 RETURNING *;
