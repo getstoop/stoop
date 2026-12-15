@@ -1,120 +1,280 @@
-Stoop 0.32.0
+Stoop 0.33.0
 
-Stoop 0.32.0 is still a beta: the API and schema may change between
-minor versions. It upgrades in place from 0.31.0 with no migration, and
-`stoop upgrade rollback` takes it back. It brings optional noise removal
-for the microphone in voice rooms, on web and in the desktop app, and a
-dialog to check your camera and microphone during a call. The server
-binary and image are about 18 MB larger, and the content policy now
-lets the browser compile WebAssembly: if you set a content policy of
-your own in front of Stoop, see "For operators" before you upgrade.
+Stoop 0.33.0 is still a beta: the API and schema may change between
+minor versions. It upgrades in place from 0.32.0. **It is a contract
+release: `stoop upgrade rollback` cannot take it back to 0.32.0.** Four
+of its migrations change or drop what 0.32.0 reads, and the schema
+floor goes from 70 to 97, so 0.32.0 and every earlier release refuse to
+start against the result. `stoop upgrade` says so before it starts, and
+the way back is the backup it takes. Check 0.32.0 is working before you
+upgrade.
+
+Three things change at the upgrade on any server with bots or webhooks,
+and need doing again by hand afterwards:
+
+- **Incoming webhooks are removed.** Every hook URL (`POST /hooks/…`)
+  stops working at the upgrade. Outgoing webhooks are unchanged.
+- **Every bot token is revoked.** A bot token now works in one space;
+  make new ones, one for each space a bot works in.
+- **Every bot gets an owner**, and runs only while that person is an
+  active server admin.
+
+The details are under "For operators".
 
 **What's in it.**
 
-- **Remove background noise.** A switch in the microphone menu of a
-  voice room that runs an open-source noise-removal model
-  (DeepFilterNet) in your own browser before your voice is sent. It is
-  off unless you turn it on, and the browser's own noise suppression,
-  as before, stays the default.
-  - **Where it is offered:** Chromium browsers on a computer (Chrome,
-    Edge and the like) and the desktop app. Not in Firefox, Safari or
-    any phone browser, and not in the mobile app. Where it is not
-    offered the menu is as it was.
-  - **The strength.** While it is on, a slider from Less to More sets
-    how much noise is removed. It starts in the middle and never goes
-    to full, which makes voices sound robotic.
-  - **The first time** it is turned on, the browser downloads the model
-    (about 18 MB) from your Stoop server, and says so while it does. The
-    browser's own suppression carries on until the model is running.
-    Later calls start with it on and reuse the download.
-  - **The choice is kept in the browser**, switch and strength, not on
-    your account: another browser or computer starts with it off.
-  - **If the computer cannot keep up**, or the model fails to download
-    or start, it turns itself off, the browser's own suppression comes
-    back and the menu says so. Turning the switch on again tries again.
-- **Check camera and microphone.** A link at the end of the microphone
-  menu and the camera menu during a call opens a dialog with your
-  camera's picture, the camera and microphone pickers, your input level
-  and Remove background noise where it is offered.
-  - **Record a test** records up to 15 seconds and plays it back under
-    "How you sound to others": your voice after the same compression
-    and noise removal the call uses. It runs entirely on your computer,
-    so it does not show what a poor network does.
-  - **You are muted to the room while a test runs.** Record mutes you if
-    you are not; unmuting by any route ends the test. Afterwards the
-    dialog unmutes you only if it muted you and you have not touched
-    your mute since. With push to talk on, it never unmutes you.
-  - A camera or microphone picked in the dialog becomes the call's, as
-    it does in the menus. The recording is kept in memory only, and is
-    gone when you record again or close the dialog.
-- **Fixed: a stretched camera preview.** With your camera off in a call,
-  the preview in the camera menu opened the camera at its default shape
-  rather than the one the call uses, and could look stretched.
-- **The microphone level test** in the menu now asks for the browser's
-  voice isolation too, as the call does, where the browser supports it.
+- **Bots, reworked around what their tokens carry.** A bot is an
+  account for something that is not a person: an alert relay, a shared
+  assistant, a script. What it may do is now what its token carries,
+  in one space, and nothing else.
+  - **The Bot role.** In a space, a bot's role is always Bot. It cannot
+    be changed, and it gives the bot nothing by itself. Member lists
+    say Bot, with no role control, and list bots after people. A
+    space's admins and owner can still remove or ban a bot.
+  - **What a bot never does**, whatever its token carries: change
+    anyone's role, add people to a space, create or manage invites,
+    unban anyone, change who is in a private channel, or remove or ban
+    an admin, the owner, another bot or a server admin. A bot never
+    owns a space, and is never notified of reports.
+  - **A bot token works in one space**, picked when it is made, and
+    carries only the permissions ticked: none are ticked to start
+    with. A bot in two spaces needs a token for each. A token cannot
+    be changed afterwards: make a new one and revoke the old. Removing,
+    kicking or banning the bot ends its tokens for that space at once,
+    and adding it back restores none of them. Revoking a bot's last
+    token no longer deactivates it: a bot with no token stays active
+    and idle.
+  - **Two new permissions** a bot token must carry: *Post in
+    announcement channels* (with *Post messages*) and *Report messages*
+    (with *Read messages*). Before, any bot that could post could post
+    in an announcement channel, and any bot that could read could
+    report. People and personal tokens are unchanged; a personal token
+    cannot carry either.
+  - **Every bot has an owner**: the server admin who created it. Only
+    an active server admin can create a bot. If the owner is
+    deactivated, their bots stop: their tokens are kept but refused,
+    and what falls due meanwhile is lost (a reminder the bot set, an
+    event's start line, an outgoing webhook's mention of the bot). They
+    start again when the owner is reactivated. If the owner's account
+    is deleted, or they stop being a server admin, their bots are
+    deactivated for good. A deactivated bot can never be reactivated;
+    to pause one you can bring back, revoke its tokens instead. A bot
+    cannot be handed to another admin, so a bot that has to outlast its
+    owner should be made by the admin who will stay.
+  - **A bot's reminders and event start lines answer to its token.** A
+    reminder a bot sets is deleted with the token that set it, and is
+    posted only if that token may still post there when it falls due.
+    An event's start line is posted only while the token that last
+    changed the event, or made it, may post it.
+  - **Server admin → Integrations** lists each bot with who created it
+    and whether it is Active, Stopped or Deactivated, and opens a page
+    for each bot: per space, its tokens and what it is sent when
+    mentioned, with ways to add it to another space, remove it from
+    one, edit it and deactivate it. New bot is one path in three steps:
+    who it is, one space with its permissions and the token's name, and
+    the token, shown once. New token groups the permissions as Reading,
+    Posting, Reporting, and Moderation and management, and ticking an
+    option ticks what it needs.
+  - **A bot's profile** shows a space's admins and owner, and server
+    admins, who created the bot and what it may do in each space they
+    share; a stopped or deactivated bot says so. Other members see its
+    name and description, as before.
+  - **Confirmations name the bots that go too**, when you delete your
+    own account, remove a server admin or deactivate someone.
+    Deactivating a bot says it cannot be undone.
+  - **In the mobile app**, a bot's profile shows the same to the same
+    people, and member rows say Bot.
+- **Incoming webhooks are removed.** A hook was the one credential
+  granted by the channel it pointed at rather than by what its holder
+  may do, and it did not fit the bot model above. Gone: the
+  `POST /hooks/{token}` endpoint and every hook URL, the Incoming card
+  in Space settings → Integrations, the switch for incoming webhooks in
+  Server admin, and the `STOOP_WEBHOOK_RATE_LIMIT` setting. A tool that
+  can only post to a URL now needs a small relay you run beside it,
+  which posts through the API with a bot token. Outgoing webhooks are
+  unchanged. Making a channel an announcement channel from Space
+  settings no longer asks first: that confirm only listed the hooks it
+  would stop.
+- **Outgoing webhooks: "A message mentions".** A new trigger,
+  `message.mentioned`, fires when a newly posted message directly
+  mentions the bot picked on the hook (`<@u:ID:handle>`), so a bot that
+  answers mentions no longer has to take every message in the space.
+  `@channel`, `@here`, group mentions, edits and system messages do not
+  fire it. A hook with both triggers gets such a message once, as
+  `message.created`. A bot that leaves the space, or stops, or is
+  deactivated stops firing it, and the hook is not disabled. As before,
+  nothing from private channels or direct messages is sent.
+- **stoop-mcp: an AI assistant on your server.** A separate program
+  that lets an AI assistant read your Stoop server, and post to it if
+  you allow that. It speaks the Model Context Protocol over stdio: it
+  runs on your own computer, your assistant's MCP client starts it, and
+  it calls your server's existing API with a personal or bot token
+  (`STOOP_URL`, `STOOP_TOKEN`). The server needs nothing new.
+  - **18 tools.** Nine read: `whoami`, `list_spaces`, `list_channels`,
+    `list_direct_messages`, `find_member`, `read_channel`,
+    `read_thread`, `search_messages` and `view_attachment` (an image
+    posted in a message, PNG, JPEG, GIF or WebP up to 5 MB). Nine write,
+    and are offered only with `STOOP_MCP_WRITE=true`: `send_message`,
+    `add_reaction`, `open_direct_message`, `edit_message` and
+    `delete_message` (its own messages only), `create_poll`,
+    `create_reminder`, `create_event`, and `send_file`, which also needs
+    a folder named in `STOOP_MCP_UPLOAD_DIR` and sends only from it.
+  - **It never does more than its token.** Start with *Read messages*
+    alone and an expiry. A bot token serves one space, so a bot needs
+    one `stoop-mcp` per space, and a bot cannot use the direct-message
+    tools.
+  - **Getting it.** It is not in the release downloads or the image:
+    build it from source with `make build-mcp`, or
+    `go install github.com/getstoop/stoop/cmd/stoop-mcp@main`. Setup,
+    the permissions to tick, a client entry and cautions are in
+    [Connecting an AI assistant](https://github.com/getstoop/stoop/blob/v0.33.0/docs/self-hosting/mcp.md).
+- **Reminders and event start lines are posted on the minute.** They
+  could be posted up to about half a minute late.
 
 **For operators.**
 
-- **No migration.** The schema stays at 89 and the floor at 70.
-- **Rolling back to 0.31.0** needs nothing undone. The noise-removal
-  choice is stored in each browser, and 0.31.0 ignores it: calls use
-  the browser's own suppression again, and the choice is back in force
-  after the return to 0.32.0.
-- **The content policy allows WebAssembly.** `script-src` gains
-  `'wasm-unsafe-eval'`, which lets the browser compile WebAssembly and
-  nothing else. Stoop sets this header itself. If a proxy in front of
-  Stoop sets a content policy of its own, add `'wasm-unsafe-eval'` to
-  its `script-src`, or the model does not start and the switch turns
-  itself off each time it is tried.
-- **The server binary and image are about 18 MB larger**, with the
-  model's files (85 MB, from 67 MB, on macOS arm64).
-- **The model runs in the speaker's browser, never on the server.** The
-  server only serves its files, at `/denoise/`, and nothing is fetched
-  from anyone else. Each browser downloads the 18 MB once, the first
-  time someone turns noise removal on there; later loads ask the server
-  whether the files changed and get a few hundred bytes back. A private
-  window has no lasting cache and downloads them again. On a fast
-  computer the model takes about 4% of one core; a slow one falls back
-  as above.
-- **Files outside `assets/` now carry an `ETag`** (icons, the manifest,
-  the model's files and the notices), so browsers revalidate them
-  instead of downloading them again. They stay `Cache-Control:
-  no-cache`. The hashed files under `assets/` are unchanged.
-- **Third-party notices.** The licence texts of the open-source
-  software Stoop is built from are now served as plain text: the
-  server's Go modules and the web app's npm packages at
-  `/THIRD-PARTY-NOTICES.txt`, and the model's Rust crates and the Rust
-  standard library at `/denoise/THIRD-PARTY-NOTICES.txt`. DeepFilterNet
-  is under MIT or Apache-2.0, and its own texts are at
-  `/denoise/LICENSE-MIT` and `/denoise/LICENSE-APACHE`. Nothing in the
-  app links to them. None of the dependencies they cover is under a
-  copyleft licence. What a release still ships without a notice (inside
-  the Docker image, for one) is listed in `docs/releasing.md`.
-- **Building from source.** `make build` embeds the model and the
-  notices only if they were built first: `make denoise-model` (needs
-  Docker; about a minute on a laptop) and `make notices`. Without the
-  model's files the switch is simply not offered. `make docker` builds
-  the model, but has the root notices file only after `make notices`.
-- **The microphone is sent as before**, now set by Stoop rather than
-  left to LiveKit's defaults: Opus capped at 48 kbps, mono, with
-  silence-skipping (DTX) and redundancy (RED). LiveKit needs no change.
+- **Four contract migrations.** 00091 adds `space_members.user_kind`
+  and makes every bot's role `bot` (floor 91). 00093 adds
+  `users.created_by`, required of a bot, and the view
+  `running_accounts` (floor 93). 00096 drops `credentials.bounded`
+  (floor 96). 00097 drops `incoming_webhooks` and
+  `credential_bounds.channel_id` (floor 97). If an upgrade fails after
+  00091 has run, `stoop upgrade` prints the restore commands for the
+  backup it took rather than offering `rollback` (if it fails before,
+  it still offers `rollback`)
+  ([Restoring in place](https://github.com/getstoop/stoop/blob/v0.33.0/docs/self-hosting/backups.md#restoring-in-place));
+  anything written after the upgrade is lost by restoring it.
+- **Four more migrations, none a contract.** 00090 adds
+  `outgoing_webhooks.mention_user_id`; 00092 revokes every bot token
+  and ties a bot token's space to the bot's membership
+  (`credential_bounds.member_id`, `member_since`); 00094 adds
+  `webhook_deliveries.mention_user_id`; 00095 adds
+  `reminders.credential_id` and `scheduled_events.credential_id`.
+- **Upgrading from 0.31.0** straight to 0.33.0 runs 00090 through 00097
+  in order and lands in the same place, with no rollback to either.
+- **Checking the release.** The post-publish check in
+  `docs/releasing.md` rolls back with `stoop upgrade rollback`; for this
+  release, skip that step.
+- **Before you upgrade, make sure the server has an active server
+  admin** (`stoop admin list`). The upgrade gives every bot an owner:
+  the server's owner; with no owner, the longest-standing active server
+  admin; with no active admin, the longest-standing admin of any state,
+  and then the bots are deactivated. With bots and no admin at all,
+  00093 stops the upgrade and says to run `stoop admin promote
+  <username>` with the previous version. By then 00091 has raised the
+  floor, so restore the backup first, promote someone with 0.32.0, and
+  upgrade again.
+- **A space a bot owned** passes to the server's owner, or with no
+  owner to the longest-standing active server admin, who joins it as
+  its owner. With a bot-owned space and neither, 00091 stops the
+  upgrade before the floor moves.
+- **Incoming webhooks are gone at the upgrade.** 00097 deletes every
+  hook, its `stp_hook_` credential and the saved incoming-webhooks
+  switch; their bots stay active. `STOOP_WEBHOOK_RATE_LIMIT` is no
+  longer read: take it out of your `.env`. `STOOP_WEBHOOKS` now governs
+  outgoing deliveries only. A how-to for the relay that replaces a hook
+  is not written yet.
+- **A bot that a hook had put into a private channel is taken out of
+  it**, with its Activity items there and no system message. A bot that
+  made the channel, or that someone else added, stays. Where the hook's
+  creator also added that bot to the channel by name, that membership
+  goes too, since both wrote the same row: add the bot again by hand.
+- **Every bot token is revoked** by 00092, since none named a space.
+  Make new ones under Server admin → Integrations, one for each space a
+  bot works in, ticking only what it needs (including the two new
+  permissions where it posts in announcement channels or reports). Bots
+  stay active meanwhile.
+- **Bots lose what they could do by role.** Every bot's role in every
+  space becomes Bot, including one a hook's @channel option had made an
+  admin. A bot that managed members or channels needs a token with
+  those permissions, and some things it did are now refused outright
+  (above).
+- **Bots' waiting reminders are deleted** (00095, and 00096 for any
+  left without a token), and an event a bot made before the upgrade
+  posts no start line.
+- **Space-limited personal tokens from before 0.2.0 are deleted**
+  (00096): without the column that limited them they would reach
+  everything their holder does.
+- **Demoting a server admin deactivates the bots they own, for good**,
+  through the app or `stoop admin demote`; so does deleting their
+  account. `stoop admin demote` does not put a bot already in a voice
+  room out of it. `stoop admin list` shows a stopped bot as `stopped`.
+- **A background job is renamed:** `sweep_hooks` is now
+  `sweep_integrations`, shown in Diagnostics as "Integrations sweep".
+  Its schedule and history carry the new name. On `/metrics`,
+  `stoop_job_last_success_timestamp_seconds` and
+  `stoop_job_last_duration_seconds` carry it in the `job` label, so a
+  dashboard or alert keyed on `sweep_hooks` sees the series renamed.
+- **`deliver_reminders` and `deliver_event_starts` run every minute, on
+  the minute**, from every 30 seconds, which halves the rows they leave
+  in `jobs` (20,160 at the default retention, from 40,320). A failed
+  delivery is retried a minute later. The first run after the upgrade
+  may be off the minute. The job dispatcher now also wakes when the
+  next row is due, at the cost of one small indexed query a pass.
+- **An upload in parts is checked again on every part**: membership,
+  and the token's space and permissions. Someone who leaves a space
+  while an upload there is under way is now refused.
+- **No new environment variable for the server.** `stoop-mcp` reads its
+  own (`STOOP_URL`, `STOOP_TOKEN`, `STOOP_MCP_WRITE`,
+  `STOOP_MCP_UPLOAD_DIR`) on the computer it runs on.
+- **The mobile app** built from this release asks the server what a
+  bot may do for its profile, a call older servers do not have; against
+  them that part of the profile is not shown. Its own check still
+  accepts 0.31.0 or newer. The mobile bot profile has not yet been tried
+  on a device.
 - **The desktop app** is not told to update by this release: the bridge
-  level the server publishes is unchanged. Noise removal and the check
-  run in the app as it is, though neither has been tried there yet.
-- **The mobile app** has nothing new in this release.
-- **No dependency moves** in the server, the web app or the mobile app.
+  level the server publishes is unchanged.
+- **Dependencies.** `stoop-mcp` brings
+  `github.com/modelcontextprotocol/go-sdk` v1.9.1 and four modules it
+  needs. They are not compiled into the server, so its binary, image
+  and notices are unchanged by them. No dependency moves in the web app
+  or the mobile app.
 
-**API changes.** None.
+**API changes.**
 
-**Schema.** 89, unchanged; the floor stays at 70.
+- Removed: `POST /hooks/{token}`, `IntegrationService.CreateIncoming`
+  and `UpdateIncoming`, and the message `IncomingWebhook`. Their fields
+  elsewhere are reserved by number and name: `ListWebhooksResponse`
+  `incoming` (1), `RotateSecretResponse` `url` (1),
+  `GetInstanceStatusResponse` `webhooks_incoming` (12) and
+  `UpdateSettingsRequest` `webhooks_incoming` (8). The `incoming_hook`
+  credential kind is gone.
+- `SpaceRole` gains `SPACE_ROLE_BOT` (4), held by every bot and by
+  nobody else. `SetMemberRole` refuses it as a value and refuses a bot
+  as its target. A bot caller is refused `SetMemberRole`, `AddMember`,
+  `UnbanMember`, the invite calls, `AddChannelMembers` and
+  `RemoveChannelMember`, and `KickMember` and `BanMember` on anyone but
+  a member. `TransferOwnership` refuses a bot.
+- `Permission` gains `PERMISSION_MESSAGES_POST_ANNOUNCEMENTS` (33) and
+  `PERMISSION_MESSAGES_REPORT` (34), asked of bots alone: every call
+  that puts a row in an announcement channel, and `ReportMessage`. A
+  personal token cannot carry either.
+- `CreateBotTokenRequest` gains `space_id` (6), required, naming a
+  space the bot is in. `BotToken` gains `space_id` (10) and `creator`
+  (11). A bot token may carry only actions on a space, never invites,
+  and each permission is capped by what the minting admin holds in that
+  space. A bot token works only in its space: there `ListSpaces`
+  returns that one space, `GetMe` lists no permissions,
+  `GetUserProfile` answers only about the bot itself and members of
+  that space, and `ListInstanceAdmins` is refused.
+- `Bot` gains `creator` (11) and `stopped` (12); `OutgoingWebhook`
+  gains `creator` (14). Creators are `chat.v1.MessageAuthor`.
+  `CreateBot` needs a recent sign-in and an active server admin.
+  `SetUserActive` refuses to reactivate a deactivated bot.
+- `IntegrationService.GetBotAccess` (new) returns a bot's creator, its
+  state and, for each space where the caller may manage members, the
+  permissions its tokens there carry. It needs `space.read`; a bot
+  caller is refused.
+- Outgoing webhooks gain the event type `message.mentioned` (`data`
+  is a `chat.v1.Message`), and `OutgoingWebhook`, `CreateOutgoing` and
+  `UpdateOutgoing` gain `mention_user_id` (13, 6 and 8).
 
-**Pinned alongside this release:** LiveKit, Postgres and `cloudflared`
-are all unchanged from 0.31.0. New: the noise-removal model is built
-from DeepFilterNet commit `7b14b895fe7fc42cab72b4a4c1e49c982bd6404b`,
-pinned in `deploy/Dockerfile.denoise`. It is not a tagged release:
-DeepFilterNet's last release, v0.5.6, has no WebAssembly build.
+**Schema.** 97, up from 89; the floor goes from 70 to 97.
 
-**Known issues.** As 0.31.0's: deleting a message above the part of a
+**Pinned alongside this release:** LiveKit, Postgres, `cloudflared` and
+the noise-removal model are all unchanged from 0.32.0.
+
+**Known issues.** As 0.32.0's: deleting a message above the part of a
 channel you are reading shifts the view by its height; an audio
 attachment starts over if its row is scrolled far enough away to be
 removed from the page and then comes back; two quick jumps land on
@@ -262,50 +422,120 @@ stay on the email step for a few seconds after their link confirms on
 load, when the page's next request for the account fails; on web,
 refusals that are not about the address, other than the email limit, are
 still shown on the address field; an email address at an IPv4 literal is
-still accepted. Newly listed: Remove background noise turns itself off
-when a Mac sleeps with a call open, since the audio stops while it
-sleeps; its message says the computer could not keep up also when the
-model failed to download or start; a clip or recording open on the same
-microphone while the switch is flipped can leave the call with the
-recording's kind of noise suppression until the recording ends; the
-camera and microphone check shows nothing when a test could not be made
-or the microphone was lost during one, and returns to its start; it
-makes no screen-reader announcement when recording starts or stops; in
-the desktop app, a push-to-talk key held down at Record leaves you
-unmuted when the test ends; now and then a microphone is sent as two
-channels without silence-skipping, as it was in earlier releases (a race
-inside LiveKit's negotiation).
+still accepted; Remove background noise turns itself off when a Mac
+sleeps with a call open, since the audio stops while it sleeps; its
+message says the computer could not keep up also when the model failed
+to download or start; a clip or recording open on the same microphone
+while the switch is flipped can leave the call with the recording's kind
+of noise suppression until the recording ends; the camera and microphone
+check shows nothing when a test could not be made or the microphone was
+lost during one, and returns to its start; it makes no screen-reader
+announcement when recording starts or stops; in the desktop app, a
+push-to-talk key held down at Record leaves you unmuted when the test
+ends; now and then a microphone is sent as two channels without
+silence-skipping, as it was in earlier releases (a race inside LiveKit's
+negotiation). Newly listed: a how-to for the relay that replaces an
+incoming webhook is not written yet; `stoop admin demote` does not put a
+bot already in a voice room out of it; what was typed into New bot is
+lost when "Confirm it's you" interrupts it; an ordinary member sees no
+notice on the profile of a stopped or deactivated bot; the mobile app's
+bot profile has not been tried on a device; a reminder made through
+`stoop-mcp` cannot be listed or cancelled through it; `stoop-mcp` is not
+built for Windows, and its upload folder is not meant for it; the first
+reminder and event-start runs after the upgrade can be off the minute.
 
 Report problems in [GitHub issues](https://github.com/getstoop/stoop/issues);
 security problems go through
 [private reporting](https://github.com/getstoop/stoop/security/advisories/new).
 
-Changes since 0.31.0:
+Changes since 0.32.0:
 
-- STOOP-662: one builder for the outgoing microphone (f89da626)
-- Set the microphone's send settings in Stoop, not LiveKit's defaults (0908abfe)
-- STOOP-662: correct two comments on the outgoing microphone (a4420f11)
-- Keep the mic check out of the publish's way; say why mono is stated (cf8cf3f8)
-- STOOP-663: build and ship the noise-removal model; allow WebAssembly in the CSP (c2c0992c)
-- STOOP-663: review fixes for the model build (57e6b546)
-- Let browsers revalidate static files outside assets/ (ed61025d)
-- Test HEAD revalidation of a static file (0c5a5617)
-- Bump actions/setup-node from 7.1.0 to 7.2.0 in the actions group (f70bb309)
-- STOOP-664: run the noise-removal model on the call's microphone (0a5562fa)
-- STOOP-664: the noise removal switch and slider in the microphone menu (cfaaeaa8)
-- STOOP-664: document noise removal (bae1007c)
-- STOOP-664: review fixes for noise removal (f6ef7dd3)
-- STOOP-664: fixes from the pull request review (b8183a1e)
-- STOOP-664: accept the older names for the model files' types (23325bb0)
-- STOOP-665: record the microphone through a local loopback (795b4d9b)
-- STOOP-665: the camera and microphone check dialog (3cf65f3b)
-- STOOP-665: browser spec and docs for the camera and microphone check (98ac7482)
-- STOOP-665: review fixes for the camera and microphone check (4bd35894)
-- STOOP-665: open the camera preview as the call opens its camera (5fcd02aa)
-- STOOP-665: let the test's microphone go when a test ends mid-start (835fb93c)
-- STOOP-665: wait out a mute still on its way; say why a refused microphone fails (243ebd93)
-- STOOP-665: wait for every mute change still on its way, not only the newest (95e9a06e)
-- STOOP-665: close the loopback at once when a test ends mid-connect (817fdef3)
-- STOOP-668: ship third-party notices for the server, the web app and the model (90d65741)
-- STOOP-668: give the model's notices the Rust standard library and real texts for two crates (1d035386)
-- STOOP-668: refuse an empty licence text (f63e80c5)
+- Outgoing webhooks: a trigger for messages that mention a bot (2d7b3b84)
+- Web: pick the bot for an outgoing webhook's mention trigger (8dcfdd65)
+- Mention trigger: stop for a deactivated bot, count a token beside @here (fd74bcc0)
+- STOOP-672: stoop-mcp skeleton with whoami, list_spaces, list_channels (5e4e6ef3)
+- STOOP-672: review fixes for stoop-mcp (f4297cdb)
+- STOOP-672: keep other people's text on its line in tool output (4747dc65)
+- stoop-mcp: list_direct_messages and find_member (fbdb89d4)
+- stoop-mcp: review fixes for the people tools (9e7eac9b)
+- stoop-mcp: keep people tools text on one line (12c25915)
+- stoop-mcp: send_message, add_reaction and open_direct_message (231990d8)
+- stoop-mcp write tools: review fixes (a46e56e3)
+- stoop-mcp: read_channel, read_thread and search_messages (96d31434)
+- stoop-mcp: review fixes for the message tools (5797ac5d)
+- stoop-mcp: fictional name in the message tool fixtures (4303d41f)
+- stoop-mcp write tools: honest put-back failures and mention wording (ee9db098)
+- stoop-mcp: short clips keep a length; header safety from item (d34d0a3d)
+- Mention trigger: read the bot's state through the port, at the fan-out (15c2640f)
+- STOOP-676: document stoop-mcp's tools and how to connect it (3f27f4ac)
+- STOOP-676: rewrap a paragraph in the self-hosting page (77b14be0)
+- STOOP-676: review fixes for the stoop-mcp docs (347dbbf5)
+- STOOP-676: DM writes need Send direct messages; who @here reaches (ac76f027)
+- stoop-mcp write tools: say what @here does (321b2642)
+- Mention trigger: read the bot before the transaction, and tell a failed read from a missing bot (dd82b6ba)
+- docs: bot tokens download and upload files (e4b6a32b)
+- mcp: view_attachment shows an image attached to a message (05f04415)
+- mcp: view_attachment takes one id; tidy the attachment line (316e512e)
+- mcp: view_attachment review fixes (dfb8272b)
+- mcp: view_attachment refuses a PNG or GIF whose header won't read (d773df7c)
+- mcp: edit_message and delete_message write tools (STOOP-682) (d13cf105)
+- mcp: review fixes for edit_message and delete_message (STOOP-682) (cc11b556)
+- docs: tidy MCP pages after rebasing on view_attachment (STOOP-682) (e5086699)
+- stoop-mcp: create_poll, create_reminder and create_event (2656cec5)
+- stoop-mcp: review fixes for the poll, reminder and event tools (8ee5c70d)
+- stoop-mcp: say when a poll, reminder or event may have been created (e5d68c7d)
+- mcp: send_file posts files from an upload folder (c3f37313)
+- mcp: send_file review fixes (0c17fcee)
+- mcp: compare the upload folder with home by identity (e172217d)
+- mcp: root refused on its own; thread advice on an unknown send (7044fbd0)
+- mcp: resolve the upload folder as the system reads it (dbc8d6b8)
+- mcp: use the upload folder and HOME byte for byte (c4e9cce3)
+- mcp: refuse ".." in send_file paths; say when the sweep removes uploads (9b03e55d)
+- chat: the Bot role (STOOP-685) (ea13b76a)
+- chat: a bot leaves a server admin alone; mcp names the Bot role (1c14d8f5)
+- chat: a bot never handles invites, unbans, or changes a private channel's people (e39cbdbb)
+- chat: test a bot managing mention groups and its own private channel (9effc9a8)
+- Bind each bot token to one space (2c3b3436)
+- Close the review's holes around bot space tokens (982b16cb)
+- Keep invites off bot credentials; a space token sees only its space (6619f049)
+- Fit bot space tokens to the Bot role (c0791344)
+- Bind a bot token to the membership it was minted under (fa854ba0)
+- Make the membership tie unavoidable; clean up only dead tokens (d225d602)
+- Regenerate the membership query comments (b44e51be)
+- Index the membership tie; test MATCH FULL for itself (aef0b8d3)
+- Bots record their creator and run only while that admin is active (7b2436d7)
+- An incoming webhook requires an existing bot; fit creators to space tokens (58357335)
+- Bot creators: mint test tokens under a membership (3b32ec1d)
+- Bot creators: close two holes the review found (8a511f70)
+- jobs: wake when the next row is due; reminders and event starts on the minute (e87b293f)
+- Bots post in announcement channels and report messages by their token (ac63058f)
+- Hold every row a bot puts in an announcement channel to its token (1786e407)
+- Bot access for a bot's profile: GetBotAccess (2a655c06)
+- Bot credentials on the web: the screens for space tokens and creators (4e5f5923)
+- Bot credentials on the web: tidy the webhook list, docs, test names (e0170689)
+- New incoming webhook: the announcement option starts on for each channel (a4abd11c)
+- Bot credentials on mobile: what a bot may do on its profile (8d84b44d)
+- Bot credentials on mobile: review fixes (b135170d)
+- Judge a bot's announcement rows under the channel lock (347c0813)
+- Bot credentials: fixes from review (3e71e1b1)
+- docs: bring the self-hosting pages up to the bot credential model (9f9a7bce)
+- Mobile profile: ask again when the reader's own role changes (445a78b3)
+- Ask a bot's reminder again under the channel lock (a2a515eb)
+- docs: bot permissions need Post messages too; private-channel recovery; event start-line token (89089a01)
+- Mobile profile: ask again when a webhook's channel is renamed or deleted (066ed881)
+- Bot token: deleting other people's messages needs Post messages (60405237)
+- Decide a bot's later rows again in the transaction that posts them (c9544134)
+- Bot warnings wait for the list; bot access refreshes with its causes (d5d398a8)
+- One decision for a bot's later rows; judge its close, cancel and pin under the lock (93c78566)
+- Test the one decision's token and place refusals; tidy what describes it (2e757602)
+- Bots: remove what the credentials redesign left unused (STOOP-693) (d1e3ce6c)
+- Bots: leave to the gate what no bot credential can pass (STOOP-693) (5811ee11)
+- Bots: close the token-less reminder gap, end unnamed mention jobs (STOOP-693) (fd459ed4)
+- Integrations: remove incoming webhooks from the server (8f7ef449)
+- Web and mobile: remove incoming webhooks (e70c17a0)
+- Docs: incoming webhooks are gone (9043e573)
+- Integrations: restore the admin-only coverage the hook tests carried (75322f42)
+- Migration 00097: take hook-added bots out of private channels (017b9e3b)
+- Jobs: sweep_hooks becomes sweep_integrations (4af1b827)
+- Diagnostics: label the integrations sweep (5966e2b2)
+- Migration 00097: pin the activity conditions and the accepted overlap (df960a9b)
