@@ -157,7 +157,7 @@ func (h *harness) rpc(token, procedure string, req any) reply {
 	return h.do(request)
 }
 
-// post sends a raw body to a path, as an appliance would.
+// post sends a raw body to a path, as an upload does.
 func (h *harness) post(path, contentType, body string, headers ...string) reply {
 	h.t.Helper()
 	url := path

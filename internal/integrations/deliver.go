@@ -33,8 +33,7 @@ const (
 	attemptTimeout  = 10 * time.Second
 	responseKeep    = 500
 	deadToDisable   = 20
-	userAgentPrefix = "Stoop/"
-	userAgent       = userAgentPrefix + "0.1 (+https://github.com/getstoop/stoop)"
+	userAgent       = "Stoop/0.1 (+https://github.com/getstoop/stoop)"
 	signatureScheme = "v1"
 	reasonOff       = "outgoing webhooks are turned off on this server"
 	// reasonBotNotRunning ends a message.mentioned delivery whose bot

@@ -14,6 +14,7 @@ import (
 	"github.com/getstoop/stoop/internal/accesswire"
 	"github.com/getstoop/stoop/internal/apierr/apierrtest"
 	"github.com/getstoop/stoop/internal/authctx"
+	"github.com/getstoop/stoop/internal/db/dbtest"
 )
 
 func TestBotTokens(t *testing.T) {
@@ -235,4 +236,28 @@ func TestCreatorLookupFailureDoesNotFailACreate(t *testing.T) {
 	if again.Msg.Bot.Creator.GetId() != authctx.UserID(fixture.admin) {
 		t.Errorf("CreateBot with the creator readable: creator %+v", again.Msg.Bot.Creator)
 	}
+}
+
+// The handlers' own gates, behind the interceptor's: a member is refused
+// the bots and the server-wide webhook list, and someone not in the
+// space is refused its list.
+func TestIntegrationsAreTheInstanceAdmins(t *testing.T) {
+	fixture := setup(t)
+	_, err := fixture.svc.ListBots(fixture.member, connect.NewRequest(&integrationsv1.ListBotsRequest{}))
+	apierrtest.ExpectCode(t, err, connect.CodePermissionDenied, "a member listed bots")
+	_, err = fixture.svc.CreateBot(fixture.member, connect.NewRequest(&integrationsv1.CreateBotRequest{Username: "mine", DisplayName: "Mine"}))
+	apierrtest.ExpectCode(t, err, connect.CodePermissionDenied, "a member created a bot")
+	_, err = fixture.svc.ListWebhooks(fixture.member, connect.NewRequest(&integrationsv1.ListWebhooksRequest{}))
+	apierrtest.ExpectCode(t, err, connect.CodePermissionDenied, "a member listed the whole server")
+	if _, err := fixture.svc.ListWebhooks(fixture.member, connect.NewRequest(&integrationsv1.ListWebhooksRequest{SpaceId: fixture.space})); err != nil {
+		t.Errorf("a member listing their space: %v", err)
+	}
+	if _, err := fixture.svc.ListWebhooks(fixture.admin, connect.NewRequest(&integrationsv1.ListWebhooksRequest{})); err != nil {
+		t.Errorf("an instance admin listing the whole server: %v", err)
+	}
+	strangerID := dbtest.NewUser(t, fixture.pool, "bea", "member")
+	stranger := authctx.WithIdentity(context.Background(), authctx.Identity{UserID: strangerID, Role: authctx.RoleMember, Kind: authctx.KindPerson,
+		Credential: authctx.Credential{ID: uuid.NewString(), Kind: authctx.CredentialSession}})
+	_, err = fixture.svc.ListWebhooks(stranger, connect.NewRequest(&integrationsv1.ListWebhooksRequest{SpaceId: fixture.space}))
+	apierrtest.ExpectCode(t, err, connect.CodePermissionDenied, "someone outside the space listed its hooks")
 }
