@@ -9,9 +9,9 @@ import (
 
 type fixedRetention int
 
-func (fixedRetention) MembersMayCreateSpaces(context.Context) (bool, error)   { return true, nil }
-func (days fixedRetention) MessageRetentionDays(context.Context) (int, error) { return int(days), nil }
-func (fixedRetention) VoiceAvailable() bool                                   { return true }
+func (fixedRetention) SpaceAdminsMayCreateSpaces(context.Context) (bool, error) { return true, nil }
+func (days fixedRetention) MessageRetentionDays(context.Context) (int, error)   { return int(days), nil }
+func (fixedRetention) VoiceAvailable() bool                                     { return true }
 
 // unreadableRetention is a settings row that cannot be read.
 type unreadableRetention struct{ fixedRetention }

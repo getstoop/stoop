@@ -3,6 +3,7 @@ package chat_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -308,25 +309,82 @@ func TestGetMember(t *testing.T) {
 
 type fixedPolicy bool
 
-func (p fixedPolicy) MembersMayCreateSpaces(context.Context) (bool, error) { return bool(p), nil }
-func (p fixedPolicy) MessageRetentionDays(context.Context) (int, error)    { return 0, nil }
-func (fixedPolicy) VoiceAvailable() bool                                   { return true }
+func (p fixedPolicy) SpaceAdminsMayCreateSpaces(context.Context) (bool, error) { return bool(p), nil }
+func (p fixedPolicy) MessageRetentionDays(context.Context) (int, error)        { return 0, nil }
+func (fixedPolicy) VoiceAvailable() bool                                       { return true }
 
+// Who may create a space: server admins always; under the space-admins
+// choice also whoever owns or administers a space, and only while they
+// do; never a plain member or a bot.
 func TestSpaceCreationPolicy(t *testing.T) {
 	pool := dbtest.New(t)
-	svc := chat.New(pool, events.NewInProcBus(), noDirectory{})
-	member := newUser(t, pool, "member", authctx.RoleMember)
-	admin := newUser(t, pool, "admin", authctx.RoleAdmin)
+	svc := chat.New(pool, events.NewInProcBus(), botDirectory{pool})
+	casey := newUser(t, pool, "casey", authctx.RoleAdmin)
+	olive := newUser(t, pool, "olive", authctx.RoleMember)
+	adam := newUser(t, pool, "adam", authctx.RoleMember)
+	mia := newUser(t, pool, "mia", authctx.RoleMember)
+	otto := newUser(t, pool, "otto", authctx.RoleMember)
+	nora := newUser(t, pool, "nora", authctx.RoleMember)
+	yard, err := svc.CreateSpace(olive, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Yard"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	spaceID := yard.Msg.Space.Id
+	for _, person := range []context.Context{adam, mia, otto} {
+		invite, err := svc.CreateInvite(olive, connect.NewRequest(&chatv1.CreateInviteRequest{SpaceId: spaceID}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.JoinSpace(person, connect.NewRequest(&chatv1.JoinSpaceRequest{Code: invite.Msg.Invite.Code})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setRole := func(person context.Context, role chatv1.SpaceRole) {
+		t.Helper()
+		if _, err := svc.SetMemberRole(olive, connect.NewRequest(&chatv1.SetMemberRoleRequest{
+			SpaceId: spaceID, UserId: authctx.UserID(person), Role: role,
+		})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bot := newBot(t, pool, "uptime")
+	if err := svc.AddBotMember(context.Background(), spaceID, bot); err != nil {
+		t.Fatal(err)
+	}
+	create := func(who context.Context) error {
+		_, err := svc.CreateSpace(who, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Shed"}))
+		return err
+	}
+	refused := func(who context.Context, label string) {
+		t.Helper()
+		err := create(who)
+		if code(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "you don't have permission to create spaces on this server") {
+			t.Errorf("%s: want the permission_denied refusal, got %v", label, err)
+		}
+	}
+	allowed := func(who context.Context, label string) {
+		t.Helper()
+		if err := create(who); err != nil {
+			t.Errorf("%s: %v", label, err)
+		}
+	}
 
 	svc.UseInstancePolicy(fixedPolicy(false))
-	if _, err := svc.CreateSpace(member, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Nope"})); code(err) != connect.CodePermissionDenied {
-		t.Errorf("member under admins-only: want permission_denied, got %v", err)
-	}
-	if _, err := svc.CreateSpace(admin, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Ok"})); err != nil {
-		t.Errorf("admin under admins-only: %v", err)
-	}
+	allowed(casey, "server admin under admins-only")
+	refused(olive, "space owner under admins-only")
+	refused(mia, "member under admins-only")
+
 	svc.UseInstancePolicy(fixedPolicy(true))
-	if _, err := svc.CreateSpace(member, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Now ok"})); err != nil {
-		t.Errorf("member under everyone: %v", err)
-	}
+	allowed(casey, "server admin under space admins")
+	allowed(olive, "space owner under space admins")
+	refused(mia, "member under space admins")
+	refused(nora, "person in no space under space admins")
+	refused(botToken(bot), "bot under space admins")
+	setRole(adam, chatv1.SpaceRole_SPACE_ROLE_ADMIN)
+	allowed(adam, "space admin under space admins")
+	// otto is made an admin and demoted before creating anything, so he
+	// owns no space of his own.
+	setRole(otto, chatv1.SpaceRole_SPACE_ROLE_ADMIN)
+	setRole(otto, chatv1.SpaceRole_SPACE_ROLE_MEMBER)
+	refused(otto, "space admin demoted to member")
 }

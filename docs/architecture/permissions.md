@@ -110,7 +110,7 @@ setting once or acts as its fallback, depending on the setting — see
 | `instance_description` | A short public line about the server, one line of at most 160 characters with no control characters or direction overrides; empty by default. Published with the name by `GetInstanceStatus`, which needs no session. |
 | `instance_icon` | The file id of the server's icon; empty or unset means none. Not part of `UpdateSettings`: the files module sets it once an upload is normalised (`UploadInstanceIcon`) and clears it (`RemoveInstanceIcon`), both needing `instance.settings.manage`. Published by `GetInstanceStatus`, and the file itself is served without a session ([files.md](files.md#serving)). |
 | `registration_policy` | `invite` (default), `open`, or `closed`. |
-| `space_creation` | Whether members may create spaces, or only admins. |
+| `space_creation` | Who may create spaces: `admins` (default), server admins only, or `space_admins`, server admins and anyone who owns or administers at least one space right now (a bot never does: its role is `bot`). Migration 00099 moved a stored `everyone`, a choice no longer offered, to `space_admins`. |
 | `max_upload_bytes` | Per-file cap. Unset, 500 MB; the operator's number may be lower or higher, with no built-in maximum. |
 | `storage_quota_bytes` | Total upload storage; 0 is unlimited. |
 | `password_sign_in` | `everyone` / `admins` / `off`. See [identity.md](identity.md). |

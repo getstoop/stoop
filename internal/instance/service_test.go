@@ -159,17 +159,21 @@ func TestStatusAndSettings(t *testing.T) {
 	if policy, _ := instance.New(pool, users).RegistrationPolicy(ctx); policy != "closed" {
 		t.Errorf("persisted policy = %q", policy)
 	}
-	// Space creation defaults to admins; admin can open it up.
-	if ok, _ := svc.MembersMayCreateSpaces(ctx); ok {
+	// Space creation defaults to admins; admin can open it to space admins.
+	if ok, _ := svc.SpaceAdminsMayCreateSpaces(ctx); ok {
 		t.Error("space creation should default to admins only")
 	}
-	everyone := instancev1.SpaceCreationPolicy_SPACE_CREATION_POLICY_EVERYONE
-	res2, err := svc.UpdateSettings(admin, connect.NewRequest(&instancev1.UpdateSettingsRequest{SpaceCreation: &everyone}))
-	if err != nil || res2.Msg.Status.SpaceCreation != everyone {
+	spaceAdmins := instancev1.SpaceCreationPolicy_SPACE_CREATION_POLICY_SPACE_ADMINS
+	res2, err := svc.UpdateSettings(admin, connect.NewRequest(&instancev1.UpdateSettingsRequest{SpaceCreation: &spaceAdmins}))
+	if err != nil || res2.Msg.Status.SpaceCreation != spaceAdmins {
 		t.Errorf("space creation update: %v %v", res2, err)
 	}
-	if ok, _ := svc.MembersMayCreateSpaces(ctx); !ok {
-		t.Error("members should be allowed after the update")
+	if ok, _ := svc.SpaceAdminsMayCreateSpaces(ctx); !ok {
+		t.Error("space admins should be allowed after the update")
+	}
+	retired := instancev1.SpaceCreationPolicy(2)
+	if _, err := svc.UpdateSettings(admin, connect.NewRequest(&instancev1.UpdateSettingsRequest{SpaceCreation: &retired})); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("the withdrawn everyone choice: %v", err)
 	}
 	bad := instancev1.RegistrationPolicy_REGISTRATION_POLICY_UNSPECIFIED
 	if _, err := svc.UpdateSettings(admin, connect.NewRequest(&instancev1.UpdateSettingsRequest{RegistrationPolicy: &bad})); code(err) != connect.CodeInvalidArgument {

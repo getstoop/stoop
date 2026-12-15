@@ -267,6 +267,18 @@ func (h *harness) space(token, name string) (spaceID, channelID string) {
 	return created.str("space.id"), created.str("defaultChannel.id")
 }
 
+// ownedSpace creates a space owned by someone who is not a server admin.
+// Only server admins create spaces unless the setting says otherwise, so
+// admin makes them one for the moment it takes.
+func (h *harness) ownedSpace(admin, owner, name string) (spaceID, channelID string) {
+	h.t.Helper()
+	ownerID := h.userID(owner)
+	h.rpc(admin, "stoop.instance.v1.InstanceService/SetUserRole", map[string]any{"userId": ownerID, "role": "INSTANCE_ROLE_ADMIN"}).expect(h.t, "ok")
+	spaceID, channelID = h.space(owner, name)
+	h.rpc(admin, "stoop.instance.v1.InstanceService/SetUserRole", map[string]any{"userId": ownerID, "role": "INSTANCE_ROLE_MEMBER"}).expect(h.t, "ok")
+	return spaceID, channelID
+}
+
 // invite mints an invite code for a space.
 func (h *harness) invite(token, spaceID string) string {
 	h.t.Helper()

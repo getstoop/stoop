@@ -254,9 +254,9 @@ func TestDeliveredReminderRow(t *testing.T) {
 // voiceSwitch is an instance whose voice can be turned off.
 type voiceSwitch struct{ on bool }
 
-func (*voiceSwitch) MembersMayCreateSpaces(context.Context) (bool, error) { return true, nil }
-func (*voiceSwitch) MessageRetentionDays(context.Context) (int, error)    { return 0, nil }
-func (policy *voiceSwitch) VoiceAvailable() bool                          { return policy.on }
+func (*voiceSwitch) SpaceAdminsMayCreateSpaces(context.Context) (bool, error) { return true, nil }
+func (*voiceSwitch) MessageRetentionDays(context.Context) (int, error)        { return 0, nil }
+func (policy *voiceSwitch) VoiceAvailable() bool                              { return policy.on }
 
 // A reminder is dropped, posted nowhere and told to nobody, when the
 // person who set it may no longer post in its channel at its time.

@@ -14,13 +14,12 @@ func TestE2EDeleteAccount(t *testing.T) {
 	ada := h.person("ada")
 	bea := h.person("bea")
 	adaID := h.userID(ada)
-	h.rpc(casey, "stoop.instance.v1.InstanceService/UpdateSettings", map[string]any{"spaceCreation": "SPACE_CREATION_POLICY_EVERYONE"}).expect(t, "ok")
 
 	// ada owns two spaces: one where bea is an admin, one where nobody is.
-	shared, sharedGeneral := h.space(ada, "Shared")
+	shared, sharedGeneral := h.ownedSpace(casey, ada, "Shared")
 	h.join(bea, h.invite(ada, shared))
 	h.rpc(ada, "stoop.chat.v1.ChatService/SetMemberRole", map[string]any{"spaceId": shared, "userId": h.userID(bea), "role": "SPACE_ROLE_ADMIN"}).expect(t, "ok")
-	alone, _ := h.space(ada, "Alone")
+	alone, _ := h.ownedSpace(casey, ada, "Alone")
 	h.send(ada, sharedGeneral, "I was here").expect(t, "ok")
 	// A private channel ada and bea share.
 	inner := h.rpc(ada, "stoop.chat.v1.ChatService/CreateChannel", map[string]any{

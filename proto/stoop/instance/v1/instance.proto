@@ -148,8 +148,11 @@ enum SpaceCreationPolicy {
   SPACE_CREATION_POLICY_UNSPECIFIED = 0;
   // Only instance admins (the default).
   SPACE_CREATION_POLICY_ADMINS = 1;
-  // Any account.
-  SPACE_CREATION_POLICY_EVERYONE = 2;
+  // Instance admins, and the owners and admins of any space.
+  SPACE_CREATION_POLICY_SPACE_ADMINS = 3;
+  // Any account, withdrawn: a server that chose it moved to SPACE_ADMINS.
+  reserved 2;
+  reserved "SPACE_CREATION_POLICY_EVERYONE";
 }
 
 message GetInstanceStatusRequest {}

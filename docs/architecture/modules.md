@@ -115,7 +115,7 @@ rather than by what the provider happens to expose, and it stays small.
 | -------- | ---- | --------- | ------------ |
 | `chat` | `UserDirectory` | auth | Author and member records for rendering messages and rosters; whether an account is an active instance admin, whom anyone may message directly; whether an account is deleted or deactivated, or a bot stopped with its creator, which reminder delivery asks before it posts in someone's name; whether an account owns the server and when it was made, for a report of the person. |
 | `chat` | `PresenceLister` | realtime | Which of these users are connected — the whole of `@here`. |
-| `chat` | `InstancePolicy` | instance | Whether members may create spaces, and whether voice is available. |
+| `chat` | `InstancePolicy` | instance | Whether space admins may create spaces, and whether voice is available. |
 | `chat` | `FileDirectory` | files | Verify an attachment claim; delete a deleted message's files. |
 | `chat` | `Unfurler` | `internal/unfurl` | Fetch a URL's Open Graph metadata, through `internal/netguard`. |
 | `chat` | `PreviewImages` | files | Store a fetched preview image as a file. |

@@ -6,8 +6,9 @@ import "slices"
 // credentials are granted. See docs/architecture/permissions.md.
 type Action string
 
-// Actions on the instance, held by instance admins. Members also hold
-// spaces.create when the instance allows it; chat applies that policy.
+// Actions on the instance, held by instance admins. A space's owner or
+// admin may also create spaces when the instance allows it; chat applies
+// that policy.
 const (
 	InstanceRead               Action = "instance.read"
 	InstanceSettingsManage     Action = "instance.settings.manage"
