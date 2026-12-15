@@ -1,32 +1,33 @@
 import { useEffect, useRef, useState } from "react";
-import { useCustomEmojiOnOpen, useCustomEmojiSet } from "../api/customEmoji";
+import { useCustomEmojiOnOpen, useCustomEmojiSet } from "../../api/customEmoji";
 import {
   COMMON_EMOJI,
   emojiName,
   recentEmoji,
   rememberEmoji,
-} from "../api/emoji";
-import { fileUrl } from "../api/files";
+} from "../../api/emoji";
 import {
   type CustomEmojiIndex,
   customEmojiToken,
   pickerResults,
   reactionCustomEmoji,
   shownRecent,
-} from "../core/customEmoji";
-import { EMOJI_GROUPS } from "../core/emojiData";
-import type { CustomEmoji } from "../gen/stoop/chat/v1/emoji_pb";
-import { useNearScreen } from "../hooks/useNearScreen";
-import { useReducedMotion } from "../hooks/useReducedMotion";
-import { useEmojiWindowStore } from "../stores/emojiWindow";
-import { PlusIcon } from "./Icons";
+} from "../../core/customEmoji";
+import { EMOJI_GROUPS } from "../../core/emojiData";
+import type { CustomEmoji } from "../../gen/stoop/chat/v1/emoji_pb";
+import { useReducedMotion } from "../../hooks/useReducedMotion";
+import { useEmojiWindowStore } from "../../stores/emojiWindow";
+import { PlusIcon } from "../Icons";
+import { CustomOption } from "./CustomOption";
+import { EmojiLoader } from "./emojiLoader";
 
 // The reaction picker, anchored below the button that opened it (same
 // placement rules as UserCard): a text filter over every emoji's name,
 // recently used from localStorage, the server's own custom emoji, a
 // curated row of common emoji, then the whole set by group. A custom
-// emoji shows its still, loaded once it is near the screen, and plays
-// while pointed at or focused. Someone who may add custom emoji gets Add
+// emoji shows its still once it is near the screen, and plays once every
+// still asked for has loaded, or at once when pointed at or focused
+// (emojiLoader.ts). Someone who may add custom emoji gets Add
 // emoji at its foot, which opens the Emoji window in its place.
 export function EmojiPicker({
   anchor,
@@ -46,7 +47,8 @@ export function EmojiPicker({
   // Asked again as it opens: nothing says when may_add changes.
   const mayAdd = useCustomEmojiOnOpen().data?.mayAdd;
   const bodyRef = useRef<HTMLDivElement>(null);
-  const observe = useNearScreen(bodyRef);
+  const [loader] = useState(() => new EmojiLoader(bodyRef));
+  useEffect(() => () => loader.close(), [loader]);
   const reduced = useReducedMotion();
   const { list, index } = useCustomEmojiSet();
 
@@ -97,10 +99,11 @@ export function EmojiPicker({
       {emojis.map((emoji) => {
         const custom = customOf(emoji, index);
         return custom ? (
+          // Made afresh when reduced motion changes, so it is tracked anew.
           <CustomOption
-            key={emoji}
+            key={`${emoji}${reduced}`}
             emoji={custom}
-            observe={observe}
+            loader={loader}
             still={reduced}
             onPick={() => pick(emoji)}
           />
@@ -198,49 +201,4 @@ function customOf(
 ): CustomEmoji | undefined {
   const ref = reactionCustomEmoji(emoji);
   return ref ? index?.get(ref.id) : undefined;
-}
-
-// A custom emoji in the grid: its place held empty until it is near the
-// screen, then its still, and the animation while pointed at or focused
-// unless motion is reduced.
-function CustomOption({
-  emoji,
-  observe,
-  still,
-  onPick,
-}: {
-  emoji: CustomEmoji;
-  observe: (element: Element, onNear: () => void) => () => void;
-  still: boolean;
-  onPick: () => void;
-}) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [near, setNear] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    return element ? observe(element, () => setNear(true)) : undefined;
-  }, [observe]);
-  const name = `:${emoji.name}:`;
-  const file = playing && !still ? emoji.fileId : emoji.stillFileId;
-  return (
-    <button
-      ref={ref}
-      type="button"
-      className="emoji-option"
-      title={name}
-      aria-label={name}
-      onClick={onPick}
-      onPointerEnter={() => setPlaying(true)}
-      onPointerLeave={() => setPlaying(false)}
-      onFocus={() => setPlaying(true)}
-      onBlur={() => setPlaying(false)}
-    >
-      {near ? (
-        <img className="custom-emoji" src={fileUrl(file)} alt="" />
-      ) : (
-        <span className="custom-emoji" />
-      )}
-    </button>
-  );
 }

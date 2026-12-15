@@ -1542,10 +1542,21 @@ rules over it are `core/customEmoji.ts`, shared with mobile.
   tooltip.
 - **The picker** has "This server" between Recent and Common, searched
   by name ahead of the standard set; recents hold a token, and one the
-  list no longer has drops out (`shownRecent`). Each custom emoji shows
-  its still, given its address only once it is within a few rows of the
-  picker's scroll view (`hooks/useNearScreen.ts`, one
-  `IntersectionObserver`), and plays while pointed at or focused.
+  list no longer has drops out (`shownRecent`). Its custom emoji load in
+  order (`components/EmojiPicker/emojiLoader.ts`, two
+  `IntersectionObserver`s for the whole picker): a still is given its
+  address once it is within a few rows of the scroll view; once every
+  still asked for has answered, loaded or failed, the animated files of
+  those on screen load, `ANIMATIONS_AT_ONCE` (3) at a time so the rest of
+  the app keeps its connections. Each is swapped in only after it has
+  loaded and decoded, so the swap shows no gap, and a failed one keeps
+  its still. Scrolling does the same for what comes into view; one that
+  has left the screen when its turn comes is skipped until it is back.
+  Pointing at or focusing one plays it at once, ahead of the queue. One
+  that plays keeps playing, on screen or off: the browser draws nothing
+  it does not show, so the only cost is its file, already loaded.
+  Closing the picker disconnects the observers and drops the files
+  still loading. Search results and Recent work the same way.
 - **The composer's `:name:` list** (`emojiSuggestions`) puts the
   server's own first. Picking one puts a mention node of kind `emoji` in
   the editor, which `RichEditor/mentions.ts` draws as its image (the
@@ -1557,7 +1568,8 @@ rules over it are `core/customEmoji.ts`, shared with mobile.
   names the emoji in another app and pastes back as the emoji here. In the editor an emoji becomes its words only in code,
   or once the loaded list no longer has it.
 - **Reduced motion** (`hooks/useReducedMotion.ts`) shows the still
-  everywhere, the picker's pointer included.
+  everywhere, the picker's pointer included, and the picker then asks
+  for no animated file at all.
 
 ## Accessibility choices worth knowing
 
