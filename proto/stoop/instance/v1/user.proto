@@ -50,4 +50,6 @@ message InstanceUser {
   bool owner = 14;
   // The confirmed email address; empty when none.
   string email = 15;
+  // As PublicProfile.last_active_at: the last signed-in use of the app.
+  google.protobuf.Timestamp last_active_at = 16;
 }

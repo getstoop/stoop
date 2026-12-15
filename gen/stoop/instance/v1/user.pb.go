@@ -136,7 +136,9 @@ type InstanceUser struct {
 	// The server owner: an admin nobody can demote, deactivate or reset.
 	Owner bool `protobuf:"varint,14,opt,name=owner,proto3" json:"owner,omitempty"`
 	// The confirmed email address; empty when none.
-	Email         string `protobuf:"bytes,15,opt,name=email,proto3" json:"email,omitempty"`
+	Email string `protobuf:"bytes,15,opt,name=email,proto3" json:"email,omitempty"`
+	// As PublicProfile.last_active_at: the last signed-in use of the app.
+	LastActiveAt  *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=last_active_at,json=lastActiveAt,proto3" json:"last_active_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -276,6 +278,13 @@ func (x *InstanceUser) GetEmail() string {
 	return ""
 }
 
+func (x *InstanceUser) GetLastActiveAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastActiveAt
+	}
+	return nil
+}
+
 var File_stoop_instance_v1_user_proto protoreflect.FileDescriptor
 
 const file_stoop_instance_v1_user_proto_rawDesc = "" +
@@ -286,7 +295,7 @@ const file_stoop_instance_v1_user_proto_rawDesc = "" +
 	"\busername\x18\x02 \x01(\tR\busername\x12!\n" +
 	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12$\n" +
 	"\x0eavatar_file_id\x18\x04 \x01(\tR\favatarFileId\x12\x14\n" +
-	"\x05owner\x18\x05 \x01(\bR\x05owner\"\xd2\x04\n" +
+	"\x05owner\x18\x05 \x01(\bR\x05owner\"\x94\x05\n" +
 	"\fInstanceUser\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12!\n" +
@@ -305,7 +314,8 @@ const file_stoop_instance_v1_user_proto_rawDesc = "" +
 	"\n" +
 	"deleted_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tdeletedAt\x12\x14\n" +
 	"\x05owner\x18\x0e \x01(\bR\x05owner\x12\x14\n" +
-	"\x05email\x18\x0f \x01(\tR\x05emailB\xc4\x01\n" +
+	"\x05email\x18\x0f \x01(\tR\x05email\x12@\n" +
+	"\x0elast_active_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\flastActiveAtB\xc4\x01\n" +
 	"\x15com.stoop.instance.v1B\tUserProtoP\x01Z:github.com/getstoop/stoop/gen/stoop/instance/v1;instancev1\xa2\x02\x03SIX\xaa\x02\x11Stoop.Instance.V1\xca\x02\x11Stoop\\Instance\\V1\xe2\x02\x1dStoop\\Instance\\V1\\GPBMetadata\xea\x02\x13Stoop::Instance::V1b\x06proto3"
 
 var (
@@ -334,11 +344,12 @@ var file_stoop_instance_v1_user_proto_depIdxs = []int32{
 	3, // 2: stoop.instance.v1.InstanceUser.deactivated_at:type_name -> google.protobuf.Timestamp
 	4, // 3: stoop.instance.v1.InstanceUser.kind:type_name -> stoop.access.v1.IdentityKind
 	3, // 4: stoop.instance.v1.InstanceUser.deleted_at:type_name -> google.protobuf.Timestamp
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	3, // 5: stoop.instance.v1.InstanceUser.last_active_at:type_name -> google.protobuf.Timestamp
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_stoop_instance_v1_user_proto_init() }
