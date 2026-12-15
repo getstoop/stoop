@@ -184,7 +184,7 @@ class InlineParser {
   private boldItalic(): boolean {
     const { s, i } = this;
     if (!s.startsWith("***", i)) return false;
-    const close = findCloser(s, "***", i + 3);
+    const close = findCloser(s, "***", i + 3, i + 3);
     if (close === -1) return false;
     const children = new InlineParser(
       s.slice(i + 3, close),
@@ -205,7 +205,7 @@ class InlineParser {
       // (or, for "*", another "*" — that's an unclosed "**").
       if (start >= s.length || /\s/.test(s[start])) continue;
       if (d === "*" && s[start] === "*") continue;
-      const close = findCloser(s, d, start + 1);
+      const close = findCloser(s, d, start, start + 1);
       const run =
         d === "**" ? closeOnStarRun(s, start, close, this.mentions) : null;
       if (run) return this.emit({ type, children: run.children }, run.end);
@@ -227,18 +227,22 @@ function holdsLink(nodes: Inline[]): boolean {
   );
 }
 
-// The first occurrence of d at or after `from` that follows a non-space.
-// A lone "*" never closes on half of a "**" pair.
-function findCloser(s: string, d: string, from: number): number {
-  let j = s.indexOf(d, from);
-  while (
-    j !== -1 &&
-    (/\s/.test(s[j - 1]) ||
-      (d === "*" && (s[j - 1] === "*" || s[j + 1] === "*")))
-  ) {
-    j = s.indexOf(d, j + 1);
+// The first occurrence of d at or after `from` that follows a non-space,
+// reading from `start`, the content's first character: a token is whole,
+// so a name's "__" closes nothing. A lone "*" never closes on half of a
+// "**" pair.
+function findCloser(s: string, d: string, start: number, from: number): number {
+  for (let j = start; j + d.length <= s.length; j++) {
+    const token = s[j] === "<" ? mentionTokenAt(s.slice(j)) : null;
+    if (token) {
+      j += token.length - 1;
+      continue;
+    }
+    if (j < from || !s.startsWith(d, j)) continue;
+    const halfPair = d === "*" && (s[j - 1] === "*" || s[j + 1] === "*");
+    if (!/\s/.test(s[j - 1]) && !halfPair) return j;
   }
-  return j;
+  return -1;
 }
 
 // "**a *b***": when bold closes on a run of three or more stars, the run's

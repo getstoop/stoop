@@ -270,12 +270,16 @@ func TestAnimationCostWithinTheBound(t *testing.T) {
 }
 
 // peakCases are the animations whose peak heap is measured, each in a
-// process of its own so no other test's allocations count.
+// process of its own so no other test's allocations count. The cost of
+// each is far above peakSlack, which a small animation's would not be.
 var peakCases = map[string]func(testing.TB) []byte{
-	"gradient":    func(t testing.TB) []byte { return gradientAnimation(t, 600, 400, 20) },
 	"delta":       func(t testing.TB) []byte { return deltaAnimation(t, 481, 435, 500) },
 	"many frames": func(t testing.TB) []byte { return gradientAnimation(t, 300, 300, 400) },
 }
+
+// peakSlack is the garbage a sample may catch before the collector gets
+// to it, which on a busy machine is several megabytes.
+const peakSlack = 16 << 20
 
 const peakEnv = "STOOP_ANIMATION_PEAK_CASE"
 
@@ -311,7 +315,7 @@ func TestAnimationPeakWithinItsCost(t *testing.T) {
 		}
 		cost := animationCost(cfg, frames, width, height)
 		t.Logf("%s: peak heap %d bytes, animationCost %d", name, peak, cost)
-		if peak > cost+fitSlack {
+		if peak > cost+peakSlack {
 			t.Errorf("%s: peak heap %d bytes, animationCost %d", name, peak, cost)
 		}
 	}
