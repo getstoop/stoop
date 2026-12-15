@@ -620,6 +620,7 @@ describe("a silent socket", () => {
     const { stop } = start();
     vi.advanceTimersByTime(25_000);
     // A redial is waiting out its backoff.
+    expect(FakeSocket.all[0]?.closed).toBe(true);
     stop();
     expect(vi.getTimerCount()).toBe(0);
     vi.advanceTimersByTime(60_000);
