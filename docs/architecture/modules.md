@@ -148,6 +148,8 @@ rather than by what the provider happens to expose, and it stays small.
 | `realtime` | `MembershipLister` | chat | Which space topics this connection subscribes to. |
 | `realtime` | `ChannelLookup` | chat | Resolve a voice channel's space; list a DM's participants. |
 | `realtime` | `DoNotDisturbLookup` | auth | Whether a person is on do not disturb, and until when. |
+| `realtime` | `VoiceRooms` | voice | Who LiveKit has in which room, and one removal with no repeat, for the voice check. |
+| `realtime` | `VoiceAccess` | chat, auth | Whether a room is one of our channels and which of the people in it may be: readers of an open voice channel (chat) whose accounts may act (auth). |
 | `voice` | `ChannelDirectory` | chat | Is the caller a member of this channel, and is it a voice channel? |
 | `voice` | `UserDirectory` | auth | The display name other participants see. |
 | `voice` | `RelayProvider` | instance | The TURN relay in force, read per join. |
@@ -299,7 +301,8 @@ subcommand, load config, install a signal-cancelled context, `app.New`,
 
 `app.Run` starts the plain listener, then `StartBackground` (the job
 dispatcher, the webhook subscriber, the push listener, the Tailscale and Cloudflare Tunnel
-managers and the sampler; [runtime.md](runtime.md#background-work)),
+managers, the sampler and, with voice configured, the voice check;
+[runtime.md](runtime.md#background-work)),
 then blocks. On cancellation, or when the listener fails, it gives the
 HTTP server and the background goroutines ten seconds together, then
 closes the pool. A failure on the Tailscale listener is logged, never

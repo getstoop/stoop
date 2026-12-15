@@ -12,14 +12,19 @@ import (
 // voiceState is the gateway's in-memory view of who is in which voice
 // channel. Like presence it is client-reported and not persisted: the
 // connection that reported it owns it, and it is dropped when that
-// connection closes. LiveKit itself is the source of truth for media.
+// connection closes. The voice check (voice_check.go) holds it to what
+// LiveKit has, and adds the entries no connection owns.
 type voiceState struct {
 	mu    sync.Mutex
 	users map[string]*voiceEntry
 }
 
+// noConnection owns an entry the voice check added; connection ids start
+// at 1.
+const noConnection = 0
+
 type voiceEntry struct {
-	conn    uint64 // connection that owns this state
+	conn    uint64 // connection that owns this state, or noConnection
 	spaceID string
 	channel string
 	// private: the roster goes to the channel's people, not the space.
@@ -84,6 +89,62 @@ func (v *voiceState) clearIf(userID string, matches func(*voiceEntry) bool) *voi
 // clearInChannel drops userID's voice state if it is in channelID.
 func (v *voiceState) clearInChannel(userID, channelID string) *voiceEntry {
 	return v.clearIf(userID, func(entry *voiceEntry) bool { return entry.channel == channelID })
+}
+
+// entryOf is userID's entry, nil if none. Entries are replaced, never
+// changed, so the entry returned can be read without the lock.
+func (v *voiceState) entryOf(userID string) *voiceEntry {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.users[userID]
+}
+
+// addUnowned records entry for userID on no connection's behalf, unless
+// they already have one; nil then.
+func (v *voiceState) addUnowned(userID string, entry voiceEntry) *voiceEntry {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.users[userID] != nil {
+		return nil
+	}
+	entry.conn = noConnection
+	v.users[userID] = &entry
+	return &entry
+}
+
+// refreshUnowned replaces userID's entry with fresh if no connection owns
+// it, it is in fresh's channel and it differs; the new entry, else nil.
+func (v *voiceState) refreshUnowned(userID string, fresh voiceEntry) *voiceEntry {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	entry := v.users[userID]
+	fresh.conn = noConnection
+	if entry == nil || entry.conn != noConnection || entry.channel != fresh.channel || *entry == fresh {
+		return nil
+	}
+	v.users[userID] = &fresh
+	return &fresh
+}
+
+// unowned lists the entries no connection owns: user to channel.
+func (v *voiceState) unowned() map[string]string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	out := map[string]string{}
+	for id, entry := range v.users {
+		if entry.conn == noConnection {
+			out[id] = entry.channel
+		}
+	}
+	return out
+}
+
+// clearUnowned drops userID's entry if no connection owns it and it is in
+// channelID, so a report that landed meanwhile stays.
+func (v *voiceState) clearUnowned(userID, channelID string) *voiceEntry {
+	return v.clearIf(userID, func(entry *voiceEntry) bool {
+		return entry.conn == noConnection && entry.channel == channelID
+	})
 }
 
 // occupied reports whether anyone is in channelID's voice, and whether

@@ -21,6 +21,8 @@ const (
 	// repeatMargin pads the wait for a join token to expire, against clock
 	// skew between Stoop and the sidecar that validates it.
 	repeatMargin = 15 * time.Second
+	// maxRoomAnswer bounds what is read of a listing.
+	maxRoomAnswer = 8 << 20
 )
 
 // httpBase parses a LiveKit URL for HTTP use; it may be written ws(s)://.
@@ -72,11 +74,15 @@ type roomCall struct {
 
 // RemoveParticipant disconnects one user from a voice channel's room.
 func (s *Service) RemoveParticipant(ctx context.Context, channelID, userID string) error {
-	return s.do(ctx, roomCall{
+	return s.do(ctx, removeCall(channelID, userID))
+}
+
+func removeCall(room, identity string) roomCall {
+	return roomCall{
 		method: "RemoveParticipant",
-		grant:  videoGrant{Room: channelID, RoomAdmin: true},
-		body:   map[string]string{"room": channelID, "identity": userID},
-	})
+		grant:  videoGrant{Room: room, RoomAdmin: true},
+		body:   map[string]string{"room": room, "identity": identity},
+	}
 }
 
 // CloseRoom ends a voice channel's room, disconnecting everyone in it.
@@ -111,7 +117,7 @@ func (s *Service) do(ctx context.Context, c roomCall) error {
 	if s.rooms == nil {
 		return nil
 	}
-	err := s.rooms.call(ctx, c)
+	err := s.rooms.call(ctx, c, nil)
 	s.repeatOnceTokensExpire(c)
 	return err
 }
@@ -132,7 +138,7 @@ func (s *Service) repeatOnceTokensExpire(c roomCall) {
 		if c.reopened != nil && c.reopened(ctx) {
 			return
 		}
-		if err := s.rooms.call(ctx, c); err != nil {
+		if err := s.rooms.call(ctx, c, nil); err != nil {
 			s.log.Warn("could not repeat a livekit room call once tokens expired",
 				"method", c.method, "room", c.body["room"], "err", err)
 		}
@@ -146,21 +152,22 @@ func (s *Service) Close() {
 	s.repeats.Wait()
 }
 
-func (r *rooms) call(ctx context.Context, c roomCall) error {
+// call makes one room call, decoding the answer into out unless it is nil.
+func (r *rooms) call(ctx context.Context, call roomCall, out any) error {
 	token, err := mintToken(tokenParams{
 		apiKey: r.apiKey, apiSecret: r.apiSecret,
 		identity: "stoop-server", // unchecked on a server call; for the sidecar's logs
-		grant:    c.grant, ttl: roomAdminTokenTTL, now: r.now(),
+		grant:    call.grant, ttl: roomAdminTokenTTL, now: r.now(),
 	})
 	if err != nil {
 		return fmt.Errorf("mint room token: %w", err)
 	}
-	payload, err := json.Marshal(c.body)
+	payload, err := json.Marshal(call.body)
 	if err != nil {
 		return err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		r.base+"/twirp/livekit.RoomService/"+c.method, bytes.NewReader(payload))
+		r.base+"/twirp/livekit.RoomService/"+call.method, bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}
@@ -168,10 +175,16 @@ func (r *rooms) call(ctx context.Context, c roomCall) error {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := r.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("livekit %s: %w", c.method, err)
+		return fmt.Errorf("livekit %s: %w", call.method, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode/100 == 2 {
+		if out == nil {
+			return nil
+		}
+		if err := json.NewDecoder(io.LimitReader(resp.Body, maxRoomAnswer)).Decode(out); err != nil {
+			return fmt.Errorf("livekit %s: read the answer: %w", call.method, err)
+		}
 		return nil
 	}
 	msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
@@ -183,5 +196,5 @@ func (r *rooms) call(ctx context.Context, c roomCall) error {
 	if err := json.Unmarshal(msg, &twirp); err == nil && twirp.Code == "not_found" {
 		return nil
 	}
-	return fmt.Errorf("livekit %s: %s: %s", c.method, resp.Status, strings.TrimSpace(string(msg)))
+	return fmt.Errorf("livekit %s: %s: %s", call.method, resp.Status, strings.TrimSpace(string(msg)))
 }

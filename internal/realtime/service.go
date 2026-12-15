@@ -42,6 +42,39 @@ type DoNotDisturbLookup interface {
 	DoNotDisturb(ctx context.Context, userID string) (on bool, until *time.Time, err error)
 }
 
+// VoiceRooms is the voice check's port onto the SFU's rooms; implemented
+// by the voice module, wired in internal/app.
+type VoiceRooms interface {
+	// OccupiedRooms names the rooms anyone is in.
+	OccupiedRooms(ctx context.Context) ([]string, error)
+	// RoomParticipants lists who is in one room; none once it is gone.
+	RoomParticipants(ctx context.Context, room string) ([]RoomParticipant, error)
+	// RemoveParticipantOnce disconnects one person from one room.
+	RemoveParticipantOnce(ctx context.Context, room, userID string) error
+}
+
+// RoomParticipant is someone the SFU has in a room, and what they publish.
+type RoomParticipant struct {
+	UserID                       string
+	Muted, Camera, ScreenSharing bool
+}
+
+// VoiceAccess says who may be in a room; implemented over chat and auth,
+// wired in internal/app.
+type VoiceAccess interface {
+	VoiceRoomAccess(ctx context.Context, room string, userIDs []string) (RoomAccess, error)
+}
+
+// RoomAccess is who may be in a room. A room that is not Ours is not one
+// of this server's channels and is left alone; in one that is, only the
+// Allowed may be.
+type RoomAccess struct {
+	Ours    bool
+	SpaceID string
+	Private bool
+	Allowed []string
+}
+
 type Gateway struct {
 	bus            events.Bus
 	verifier       SessionVerifier

@@ -40,7 +40,7 @@ no way for a saved absolute URL to go stale behind a changed hostname.
 LiveKit access tokens are plain HS256 JWTs carrying a `video` grant. Stoop
 mints them with the standard library (`internal/voice/token.go`) rather
 than depending on `livekit/protocol` for a single claim struct and its
-dependency tree. The two room-management calls below are authorized by the
+dependency tree. The room-management calls below are authorized by the
 same tokens with a different grant, so they did not flip that trade.
 
 - **Room = channel id. Identity = user id.** No mapping table, no
@@ -324,13 +324,26 @@ of modules and neither imports the other.
   padded against clock skew, and the repeat is what actually ends the
   right to be there — the immediate call just makes it quick.
   `Service.Close` abandons repeats still waiting, so a shutdown doesn't
-  block on one; the cost is at most one stale participant, whom the next
-  kick removes.
+  block on one; a stale participant that leaves is removed by the
+  voice check ([Presence in a voice
+  channel](#presence-in-a-voice-channel)), unless the channel is gone.
+- **The voice check catches what these miss in a channel that still
+  exists.** A removal that failed
+  while the sidecar was down, a repeat a restart lost, someone whose
+  client never reported the call: every 15 s the gateway asks LiveKit
+  who is in its rooms and removes whoever may not be there. A deleted
+  channel's room is not covered: with its row gone it looks like someone
+  else's room, which the check leaves alone. If both closes fail, the
+  people in it stay until they hang up.
 
-`internal/voice/rooms.go` makes those calls directly: LiveKit's
-RoomService is Twirp over HTTP, and two endpoints are not worth an SDK.
-`RemoveParticipant` carries a `roomAdmin` grant for the one room,
-`DeleteRoom` a `roomCreate` grant, both on 30-second tokens.
+`internal/voice/rooms.go` and `occupants.go` make those calls directly:
+LiveKit's RoomService is Twirp over HTTP, and four endpoints are not
+worth an SDK. `RemoveParticipant` and `ListParticipants` carry a
+`roomAdmin` grant for the one room, `DeleteRoom` a `roomCreate` grant
+and `ListRooms` a `roomList` grant, all on 30-second tokens. The
+answers are read as Twirp's JSON gives them: snake_case field names,
+enums by name (`"MICROPHONE"`), and a room that is gone listed with no
+participants rather than as not found.
 
 ## The signaling proxy
 
@@ -1129,10 +1142,77 @@ else it is playing — a game, say — so they are kept in this browser as
 
 Who is in which voice channel is **client-reported** over the gateway
 socket and kept in gateway memory
-([realtime.md](realtime.md#voice-state)). The cost of being wrong is a
-stale name in a sidebar until the next reconnect, which is the right
-amount of wrong for a hint — and nothing that enforces a kick reads it,
-precisely because it is one.
+([realtime.md](realtime.md#voice-state)), and **held to LiveKit** by the
+voice check, which the gateway runs every 15 s whenever voice is
+configured. It is the one place that compares the two, and it uses no
+LiveKit webhooks:
+
+- **One `ListRooms`, then `ListParticipants` for each room with anyone
+  in it.** With nobody in any room that one request is the whole pass:
+  no database work. It runs whether or not the roster is empty, since a
+  lone listener nobody knows about is the case it is for. LiveKit's
+  count of a room's participants lags about five seconds behind a first
+  join (1.13.6), so a room that has just filled may be checked a pass
+  later.
+- **Everyone found is asked about, listed or not, on every pass.** The
+  rule is the one for joining (they can read the channel, it is a voice
+  channel, and voice is on for its space) plus an account that may act
+  (`running_accounts`): a deactivated account keeps its memberships, so
+  membership alone would pass it. One room costs four queries whatever
+  its size: the channel, its space's voice switch, then
+  `ChannelMembersAmong` and auth's `RunningAmong` over everyone in it,
+  joined by an adapter in `internal/app`.
+- **Whoever may not be there is removed on that pass**, with one
+  `RemoveParticipant` and no repeat (the pass is the repeat), and
+  logged. Only once the removal has worked are they taken off the roster
+  (if listed in that channel) and the leave announced: while removals
+  fail they are still on the call, and stay listed, whoever's entry it
+  is. The next pass tries again.
+- **Whoever may be there but is not listed is added after 30 s** of
+  being seen so, and announced like any join. The wait covers a join
+  whose report has not landed and a leave that has not reached LiveKit
+  yet; it starts over if they are listed or leave meanwhile. The entry
+  belongs to no connection: a report from the person replaces it, and it
+  goes when LiveKit no longer has them in that room. Its mute, camera
+  and screen share come from what they publish (no microphone track, or
+  a muted one, is muted) and are announced again when they change;
+  deafened can't be known and stays off.
+- **An account has one room.** Someone LiveKit has in a room they may
+  be in, but who is listed in another, is removed from it once they have
+  been so for 60 s, and their listing is left alone. The wait is longer
+  than the one for adding because it must outlast the gateway noticing
+  a dead socket (its 30 s ping and 10 s timeout): a switch of rooms
+  reported into a socket that died leaves the old room listed until
+  then, and the new room is then added rather than removed from. So
+  someone unlisted in two rooms is added to one at 30 s and removed from
+  the other at 60 s. A listing
+  from a report counts wherever LiveKit has them, since a modified
+  client could report a room it is not in. One the check added counts
+  only while LiveKit still has them in that room: someone who moved
+  without saying so loses the old entry and is added in the new room,
+  never removed from it. Someone unlisted in two rooms is added to the
+  first by name of those they have waited in, and removed from the
+  other. The listing is read again right before each removal, so a move
+  whose report lands meanwhile is not cut off, and the wait starts over
+  if they become listed in that room or leave it.
+- **Two devices in two rooms**: the newest report is the listing, so the
+  other device is dropped from its room after 60 s. Its client then
+  reports leaving, which clears only an entry that connection owns; the
+  web app does not rejoin a call it was dropped from, and the mobile app
+  ends its call as soon as the server says its account left that room.
+- **A room whose name is not one of this server's channels is left
+  alone**: the LiveKit may be shared. That includes a deleted channel's
+  room. A channel that is not voice, or
+  whose space has voice off, is one of ours, and nobody may be in it.
+- **Nothing is changed for what could not be answered.** LiveKit or the
+  database failing for one room leaves that room's people where they
+  are, listed and unlisted, and the other rooms are still checked. That
+  includes another room's removal that rests on it: an added entry whose
+  room can't answer, or a room that might be the one to add. A
+  failure is logged when it starts and when it ends, not every pass.
+
+So the roster is right within a pass or two, and a kick that failed is
+enforced within 15 s of the sidecar answering again.
 
 ## Turning voice off
 

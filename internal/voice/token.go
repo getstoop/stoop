@@ -22,6 +22,7 @@ type videoGrant struct {
 	CanPublishData bool   `json:"canPublishData,omitempty"`
 	RoomAdmin      bool   `json:"roomAdmin,omitempty"`
 	RoomCreate     bool   `json:"roomCreate,omitempty"`
+	RoomList       bool   `json:"roomList,omitempty"`
 }
 
 // joinGrant lets one participant into one room, publishing any source.
