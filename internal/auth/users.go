@@ -34,8 +34,9 @@ func (s *Service) GetMe(ctx context.Context, _ *connect.Request[authv1.GetMeRequ
 }
 
 // myActions is every instance and own-account action the caller may use
-// with the credential they called with. Members may also create spaces when
-// the instance allows it; that policy is chat's, and not reflected here.
+// with the credential they called with. A space's owner or admin may also
+// create spaces when the instance allows it; that policy is chat's, and not
+// reflected here.
 func myActions(ctx context.Context) []authctx.Action {
 	var out []authctx.Action
 	for _, a := range authctx.AllActions() {
