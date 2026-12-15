@@ -55,7 +55,7 @@ export function ReactionBar({
               {!custom ? (
                 r.emoji
               ) : image ? (
-                <CustomEmojiImage emoji={image} titled={false} />
+                <CustomEmojiImage emoji={image} named={false} />
               ) : customEmoji.failed ? (
                 label
               ) : (

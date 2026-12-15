@@ -38,7 +38,7 @@ export function EmojiSuggest({
             >
               <span className="emoji-suggest-emoji">
                 {s.kind === "custom" ? (
-                  <CustomEmojiImage emoji={s.emoji} titled={false} />
+                  <CustomEmojiImage emoji={s.emoji} named={false} />
                 ) : (
                   s.shortcode.emoji
                 )}

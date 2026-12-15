@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { chatClient } from "../../api/clients";
-import { CUSTOM_EMOJI_KEY, customEmojiQuery } from "../../api/customEmoji";
+import { CUSTOM_EMOJI_KEY, useCustomEmojiOnOpen } from "../../api/customEmoji";
 import { errorText } from "../../api/errors";
 import { useMe } from "../../api/queries";
 import { MAX_CUSTOM_EMOJI, searchCustomEmoji } from "../../core/customEmoji";
@@ -16,9 +16,8 @@ import { EmojiRow } from "./EmojiRow";
 // and from server settings (components/EmojiWindowHost.tsx).
 export function EmojiWindow({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
-  // Asked again on every open (the query is never fresh): nothing says
-  // when may_add changes.
-  const { data, error, refetch } = useQuery(customEmojiQuery);
+  // Asked again on every open: nothing says when may_add changes.
+  const { data, error, refetch } = useCustomEmojiOnOpen();
   const { data: me } = useMe();
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);

@@ -9,6 +9,7 @@ import {
   emojiSuggestions,
   indexCustomEmoji,
   isAnimated,
+  pickerResults,
   reactionCustomEmoji,
   searchCustomEmoji,
   shownReactions,
@@ -119,19 +120,57 @@ describe("shownRecent", () => {
 });
 
 describe("emojiSuggestions", () => {
-  const list = ["bodega_cat", "cats", "dog"].map((name) => emoji(name));
-
-  it("puts the server's own first, then the standard ones", () => {
-    const rows = emojiSuggestions(list, "cat", 4).map((row) =>
-      row.kind === "custom" ? row.emoji.name : row.shortcode.code,
+  const rows = (list: ReturnType<typeof emoji>[], query: string) =>
+    emojiSuggestions(list, query).map((row) =>
+      row.kind === "custom" ? `custom ${row.emoji.name}` : row.shortcode.code,
     );
-    expect(rows.slice(0, 2)).toEqual(["cats", "bodega_cat"]);
-    expect(rows[2]).toBe("cat");
-    expect(rows).toHaveLength(4);
+  const cats = Array.from({ length: 9 }, (_, i) => emoji(`cat_${i}`));
+
+  it("puts the name typed in full first, of either kind", () => {
+    expect(rows([emoji("bodega_cat")], "cat")[0]).toBe("cat");
+    expect(rows(cats, "cat")[0]).toBe("cat");
+    expect(rows([emoji("cats"), ...cats], "cats")[0]).toBe("custom cats");
+  });
+
+  it("puts the server's own next, keeping room for standard ones", () => {
+    const found = rows(cats, "cat");
+    expect(found).toHaveLength(8);
+    expect(found.slice(1, 5)).toEqual([
+      "custom cat_0",
+      "custom cat_1",
+      "custom cat_2",
+      "custom cat_3",
+    ]);
+    expect(found.slice(5).every((row) => !row.startsWith("custom"))).toBe(true);
+    expect(rows([emoji("bodega_cat")], "cat").slice(0, 2)).toEqual([
+      "cat",
+      "custom bodega_cat",
+    ]);
+  });
+
+  it("gives the custom ones every place no standard one needs", () => {
+    const ours = Array.from({ length: 9 }, (_, i) => emoji(`qq_${i}`));
+    expect(rows(ours, "qq")).toHaveLength(8);
+    expect(rows(ours, "qq").every((row) => row.startsWith("custom"))).toBe(
+      true,
+    );
   });
 
   it("offers nothing for nothing typed", () => {
-    expect(emojiSuggestions(list, "")).toEqual([]);
+    expect(emojiSuggestions(cats, "")).toEqual([]);
+  });
+});
+
+describe("pickerResults", () => {
+  const cats = Array.from({ length: 60 }, (_, i) => emoji(`cat_${i}`));
+
+  it("puts the name typed in full first, then the server's own", () => {
+    const found = pickerResults(cats, "cat");
+    expect(found[0]).toBe("🐱");
+    expect(found[1]).toBe(customEmojiToken(cats[0]));
+    expect(found).toHaveLength(48);
+    expect(found.slice(-3).every((e) => !e.startsWith("<%"))).toBe(true);
+    expect(pickerResults(cats, ":cat_7:")[0]).toBe(customEmojiToken(cats[7]));
   });
 });
 

@@ -1,5 +1,9 @@
 import type { Page } from "@playwright/test";
-import { addCustomEmoji, removeCustomEmoji } from "../e2e/seed.mjs";
+import {
+  addCustomEmoji,
+  removeCustomEmoji,
+  sendMessage,
+} from "../e2e/seed.mjs";
 import { animatedGif } from "./gif";
 import { COMPOSER, expect, rowByText, say, seed, signIn, test } from "./lib";
 import { png } from "./png";
@@ -34,7 +38,7 @@ test("custom emoji in messages, reactions and the picker", async ({
   // Names unique to this run: the list is the whole server's.
   const cat = `cat_${suffix}`;
   const party = `party_${suffix}`;
-  const catEmoji = await addCustomEmoji(tokens.ada, cat, still());
+  await addCustomEmoji(tokens.ada, cat, still());
   const partyEmoji = await addCustomEmoji(tokens.ada, party, moving());
   expect(partyEmoji.fileId, "the GIF is animated").not.toBe(
     partyEmoji.stillFileId,
@@ -42,7 +46,9 @@ test("custom emoji in messages, reactions and the picker", async ({
 
   const A = await (await browser.newContext()).newPage();
   const B = await (
-    await browser.newContext({ permissions: ["clipboard-read"] })
+    await browser.newContext({
+      permissions: ["clipboard-read", "clipboard-write"],
+    })
   ).newPage();
   await signIn(A, tokens.ada);
   await signIn(B, tokens.bea);
@@ -90,6 +96,40 @@ test("custom emoji in messages, reactions and the picker", async ({
   expect(await B.evaluate(() => navigator.clipboard.readText())).toBe(
     `the resident :${cat}: runs the place :${party}:`,
   );
+
+  // Pasting it gives the emoji back, as images in the composer; so does
+  // a copy running across two messages.
+  const bComposer = B.locator(COMPOSER);
+  await bComposer.click();
+  await B.keyboard.press("ControlOrMeta+v");
+  await expect(bComposer.locator("img.custom-emoji")).toHaveCount(2);
+  await expect(
+    bComposer.locator(`img.custom-emoji[data-mention-handle="${party}"]`),
+  ).toHaveCount(1);
+  await bComposer.press("ControlOrMeta+a");
+  await bComposer.press("Backspace");
+  await B.evaluate(
+    ([from, to]) => {
+      const lines = [...document.querySelectorAll(".message-content")];
+      const start = lines.find((line) => line.textContent?.includes(from));
+      const end = lines.find((line) => line.textContent?.includes(to));
+      if (!start || !end) throw new Error("rows not found");
+      const range = document.createRange();
+      range.setStartBefore(start);
+      range.setEndAfter(end);
+      getSelection()?.removeAllRanges();
+      getSelection()?.addRange(range);
+    },
+    [first, "plain words for height"],
+  );
+  await B.keyboard.press("ControlOrMeta+c");
+  await B.evaluate(() => getSelection()?.removeAllRanges());
+  await bComposer.click();
+  await B.keyboard.press("ControlOrMeta+v");
+  await expect(bComposer.locator("img.custom-emoji")).toHaveCount(2);
+  await expect(bComposer).toContainText("plain words for height");
+  await bComposer.press("ControlOrMeta+a");
+  await bComposer.press("Backspace");
 
   // A message of only emoji draws them large.
   await composer.pressSequentially(`:${cat}: :${cat}:`);
@@ -154,6 +194,9 @@ test("custom emoji in messages, reactions and the picker", async ({
 
   // Removed: the open page drops the reaction, the image becomes its
   // name, and Recent forgets it, without a reload. A new one appears.
+  // The message is copied first, to paste after.
+  await rowByText(B, first).locator(".md-lines").selectText();
+  await B.keyboard.press("ControlOrMeta+c");
   await removeCustomEmoji(tokens.ada, partyEmoji.id);
   const added = `new_${suffix}`;
   await addCustomEmoji(tokens.ada, added, still());
@@ -163,6 +206,11 @@ test("custom emoji in messages, reactions and the picker", async ({
     `:${party}:`,
   );
   await expect(image(B, first, cat)).toBeVisible();
+  // Pasted, the removed one reads as its name.
+  await bComposer.click();
+  await B.keyboard.press("ControlOrMeta+v");
+  await expect(bComposer.locator("img.custom-emoji")).toHaveCount(1);
+  await expect(bComposer).toContainText(`:${party}:`);
   await openPicker(B, first);
   await expect(
     picker(B).locator(`.emoji-option[title=":${party}:"]`),
@@ -171,7 +219,6 @@ test("custom emoji in messages, reactions and the picker", async ({
     picker(B).locator(`.emoji-custom .emoji-option[title=":${added}:"]`),
   ).toHaveCount(1);
   await B.keyboard.press("Escape");
-  expect(catEmoji.name).toBe(cat);
 });
 
 test("editing keeps a custom emoji", async ({ browser }) => {
@@ -215,4 +262,44 @@ test("reduced motion shows the still", async ({ browser }) => {
     "src",
     `/files/${emoji.stillFileId}`,
   );
+});
+
+test("the list is fetched once, not per row", async ({ browser }) => {
+  const { suffix, tokens, channels } = await seed({ channels: ["general"] });
+  const cat = `cat_${suffix}`;
+  await addCustomEmoji(tokens.ada, cat, still());
+  for (let i = 0; i < 80; i++) {
+    await sendMessage(tokens.ada, channels.general, `row ${i} :${cat}:`);
+  }
+  const A = await (await browser.newContext()).newPage();
+  let asked = 0;
+  A.on("request", (request) => {
+    if (request.url().endsWith("/ListCustomEmoji")) asked++;
+  });
+  await signIn(A, tokens.ada);
+  await expect(rowByText(A, "row 79")).toBeVisible();
+  // Up to the top and back, drawing new rows each way.
+  const list = A.locator(".message-list");
+  for (let i = 0; i < 6; i++) {
+    await list.evaluate((e) => {
+      e.scrollTop = 0;
+    });
+    await A.waitForTimeout(300);
+  }
+  await list.evaluate((e) => {
+    e.scrollTop = e.scrollHeight;
+  });
+  const settled = asked;
+  expect(settled, "the first load, and Ready's").toBeLessThanOrEqual(2);
+  await A.waitForTimeout(1500);
+  // A not-happened check: it keeps its sleep.
+  expect(asked, "scrolling asks for nothing").toBe(settled);
+
+  // Opening the picker asks once, as nothing says may_add changed.
+  await rowByText(A, "row 79").hover();
+  await rowByText(A, "row 79")
+    .locator('.message-action[aria-label="Add reaction"]')
+    .click();
+  await expect(picker(A)).toBeVisible();
+  await expect.poll(() => asked).toBe(settled + 1);
 });

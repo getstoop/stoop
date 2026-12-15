@@ -1,7 +1,12 @@
 import type { CustomEmoji } from "../gen/stoop/chat/v1/emoji_pb";
 import type { Reaction } from "../gen/stoop/chat/v1/reaction_pb";
+import { searchEmoji } from "./emoji";
 import { type MentionRef, mentionToken, mentionTokenAt } from "./mentions";
-import { type Shortcode, searchShortcodes } from "./shortcodes";
+import {
+  emojiForShortcode,
+  type Shortcode,
+  searchShortcodes,
+} from "./shortcodes";
 
 // The server's custom emoji, as the apps read them. The server decides
 // every rule (docs/architecture/messaging.md → Custom emoji); these are
@@ -103,9 +108,31 @@ export type EmojiSuggestion =
   | { kind: "custom"; emoji: CustomEmoji }
   | { kind: "standard"; shortcode: Shortcode };
 
-// The rows for a :query: the server's own emoji first, each kind with the
-// name typed in full first, then those starting with it, then those
-// holding it.
+// How many places a list of matches keeps for standard emoji, however
+// many of the server's own match.
+const STANDARD_ROOM = 3;
+
+// The server's own matching a name, those starting with it first.
+function customMatches(list: readonly CustomEmoji[], q: string): CustomEmoji[] {
+  return [
+    ...list.filter((emoji) => emoji.name !== q && emoji.name.startsWith(q)),
+    ...list.filter(
+      (emoji) => !emoji.name.startsWith(q) && emoji.name.includes(q),
+    ),
+  ];
+}
+
+// Custom matches, then standard ones, in at most limit places, keeping
+// STANDARD_ROOM of them for standard matches where there are any.
+function shared<C, S>(custom: C[], standard: S[], limit: number): (C | S)[] {
+  const standardKept = Math.min(standard.length, STANDARD_ROOM);
+  const customKept = custom.slice(0, Math.max(0, limit - standardKept));
+  return [...customKept, ...standard.slice(0, limit - customKept.length)];
+}
+
+// The rows for a :query: the name typed in full first, of either kind,
+// then the server's own, then the standard ones, which always keep a few
+// places.
 export function emojiSuggestions(
   list: readonly CustomEmoji[],
   query: string,
@@ -113,19 +140,46 @@ export function emojiSuggestions(
 ): EmojiSuggestion[] {
   const q = query.toLowerCase();
   if (!q) return [];
-  const custom = [
-    ...list.filter((emoji) => emoji.name === q),
-    ...list.filter((emoji) => emoji.name !== q && emoji.name.startsWith(q)),
-    ...list.filter(
-      (emoji) => !emoji.name.startsWith(q) && emoji.name.includes(q),
-    ),
-  ]
-    .slice(0, limit)
-    .map((emoji): EmojiSuggestion => ({ kind: "custom", emoji }));
-  const standard = searchShortcodes(q, limit - custom.length).map(
-    (shortcode): EmojiSuggestion => ({ kind: "standard", shortcode }),
+  const exactCustom = list.find((emoji) => emoji.name === q);
+  const standard = searchShortcodes(q, limit);
+  const exactStandard = standard[0]?.code === q ? standard[0] : undefined;
+  const exact: EmojiSuggestion[] = exactCustom
+    ? [{ kind: "custom", emoji: exactCustom }]
+    : exactStandard
+      ? [{ kind: "standard", shortcode: exactStandard }]
+      : [];
+  const rest = shared<EmojiSuggestion, EmojiSuggestion>(
+    customMatches(list, q).map((emoji) => ({ kind: "custom", emoji })),
+    standard
+      .filter((shortcode) => shortcode !== exactStandard)
+      .map((shortcode) => ({ kind: "standard", shortcode })),
+    limit - exact.length,
   );
-  return [...custom, ...standard];
+  return [...exact, ...rest];
+}
+
+// The picker's search results, each a Unicode emoji or a custom one's
+// token: the name typed in full first, of either kind (a custom name, or
+// a standard shortcode), then the server's own matches, then the
+// standard ones, which always keep a few places.
+export function pickerResults(
+  list: readonly CustomEmoji[],
+  query: string,
+  limit = 48,
+): string[] {
+  const q = typedEmojiName(query.trim()).replace(/:/g, "");
+  const exactCustom = list.find((emoji) => emoji.name === q);
+  const exact = exactCustom
+    ? customEmojiToken(exactCustom)
+    : emojiForShortcode(q);
+  const custom = searchCustomEmoji(list, query)
+    .filter((emoji) => emoji !== exactCustom)
+    .map(customEmojiToken);
+  const standard = searchEmoji(query, limit)
+    .map((entry) => entry.emoji)
+    .filter((emoji) => emoji !== exact);
+  const rest = shared(custom, standard, limit - (exact ? 1 : 0));
+  return exact ? [exact, ...rest] : rest;
 }
 
 // Each custom emoji's token by name, for a :name: typed in full to be

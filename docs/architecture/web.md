@@ -1492,7 +1492,11 @@ query, `customEmojiQuery` in `api/customEmoji.ts`, under
 and on the reader's own `member_role_changed` or `member_removed`,
 because whether they may add (`may_add`) goes with a space's role and no
 event says so; a change of server role closes the socket, and Ready
-fetches everything again.
+fetches everything again. Between those it is never stale
+(`staleTime: Infinity`), so the many messages, chips and editors that
+read it never fetch it on mount or focus. No event says the server's
+"Who can add emoji" setting changed, so the emoji picker and the Emoji
+window each ask for it once as they open (`useCustomEmojiOnOpen`).
 
 The Emoji window (`components/EmojiWindow/`) is where it is managed: the
 add row (the image, the name, Add) at the top for someone who may add,

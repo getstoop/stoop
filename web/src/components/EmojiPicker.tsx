@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { useCustomEmoji, useCustomEmojiSet } from "../api/customEmoji";
+import { useCustomEmojiOnOpen, useCustomEmojiSet } from "../api/customEmoji";
 import {
   COMMON_EMOJI,
   emojiName,
   recentEmoji,
   rememberEmoji,
-  searchEmoji,
 } from "../api/emoji";
 import { fileUrl } from "../api/files";
 import {
   type CustomEmojiIndex,
   customEmojiToken,
+  pickerResults,
   reactionCustomEmoji,
-  searchCustomEmoji,
   shownRecent,
 } from "../core/customEmoji";
 import { EMOJI_GROUPS } from "../core/emojiData";
@@ -44,7 +43,8 @@ export function EmojiPicker({
   const inputRef = useRef<HTMLInputElement>(null);
   // What opened the picker, for the Emoji window to give the focus back to.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
-  const mayAdd = useCustomEmoji().data?.mayAdd;
+  // Asked again as it opens: nothing says when may_add changes.
+  const mayAdd = useCustomEmojiOnOpen().data?.mayAdd;
   const bodyRef = useRef<HTMLDivElement>(null);
   const observe = useNearScreen(bodyRef);
   const reduced = useReducedMotion();
@@ -88,12 +88,7 @@ export function EmojiPicker({
   // Its height, with the foot when there is one.
   const height = mayAdd ? 410 : 360;
   const top = Math.min(anchor.bottom + 6, window.innerHeight - height);
-  const results = query.trim()
-    ? [
-        ...searchCustomEmoji(list, query).map(customEmojiToken),
-        ...searchEmoji(query).map((r) => r.emoji),
-      ]
-    : null;
+  const results = query.trim() ? pickerResults(list, query) : null;
 
   const grid = (className: string, emojis: string[]) => (
     <div className={`emoji-grid ${className}`}>
