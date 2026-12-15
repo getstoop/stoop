@@ -66,6 +66,18 @@ func deltaAnimation(tb testing.TB, width, height, frames int) []byte {
 	return encodeAnimation(tb, width, height, palette, images...)
 }
 
+// newColourAnimation is one noisy frame over the whole screen, then
+// frames of one pixel each with a palette of one new colour.
+func newColourAnimation(tb testing.TB, width, height, frames int) []byte {
+	tb.Helper()
+	images := []*image.Paletted{noiseFrame(image.Rect(0, 0, width, height), wide256(), 1)}
+	for frame := 1; frame < frames; frame++ {
+		palette := color.Palette{color.RGBA{R: uint8(frame), G: uint8(frame >> 8), B: 99, A: 255}}
+		images = append(images, image.NewPaletted(image.Rect(0, 0, 1, 1), palette))
+	}
+	return encodeAnimation(tb, width, height, nil, images...)
+}
+
 // noiseAnimation is frames of noise over the whole screen.
 func noiseAnimation(tb testing.TB, width, height, frames int) []byte {
 	tb.Helper()
@@ -122,6 +134,7 @@ func TestEmojiAnimationStopsAtTheCap(t *testing.T) {
 	for name, data := range map[string][]byte{
 		"delta frames":      deltaAnimation(t, 481, 435, 500),
 		"noise every frame": noiseAnimation(t, 457, 457, 40),
+		"a new colour each": newColourAnimation(t, 457, 457, 500),
 	} {
 		start := time.Now()
 		_, err := processImageFit(data, EmojiSize, emojiAnimations)

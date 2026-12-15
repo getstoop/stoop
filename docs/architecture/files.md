@@ -405,13 +405,13 @@ opaque and the nearest colour for the rest. When every frame draws from
 the animation's global palette, every frame written uses it and the
 encoder writes it once, with one nearest-colour cache for all frames.
 Otherwise a frame that covers the canvas with no transparency keeps its
-own palette, and any other frame gets the colours of every palette that
-may still show on the canvas (newest first, up to 4,096 remembered), cut
-to 255 by a median cut when there are more, so what earlier frames left
-keeps its colours whatever palette the newest frame brought. On a
-many-coloured test picture the average error per pixel (R+G+B, against
-the true scaled picture) is about 13 for whole frames and 21 for partial
-ones. Every frame written covers
+own palette, and any other frame gets a palette spanning its own scaled
+picture: its distinct colours, cut to 255 by a median cut when there are
+more, so what earlier frames left keeps its colours whatever palette the
+newest frame brought. Against the true scaled picture, the average error
+per pixel (R+G+B) is about 13 for whole frames and 25 for partial ones
+on a many-coloured test picture, and about 5 on the last of 24 sprite
+frames over a static background. Every frame written covers
 the canvas and clears before the next. The first frame as shown is kept
 for the still.
 
@@ -419,7 +419,9 @@ The 256 KB cap stops it early: each frame's compressed size is added up
 as it is made, and the work ends once the total passes the cap; the
 final encode is cut off there too. So the hostile shape (one noisy frame
 and 499 one-pixel ones, 293 KB) is refused in about 55 ms with a 3 MiB
-heap, and 40 frames of 457×457 noise in about 130 ms.
+heap, 40 frames of 457×457 noise in about 130 ms, and one noisy frame
+followed by 499 one-pixel frames each with a new colour well under a
+second.
 
 Scaling holds the decoded frames, the canvas and its copy for a "put
 back" frame, the scaler's buffer and what is written. At the most the

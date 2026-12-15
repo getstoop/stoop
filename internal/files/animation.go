@@ -116,8 +116,8 @@ func play(animation *gif.GIF, show func(index int, canvas *image.NRGBA) bool) {
 // from the animation's global palette, so does every frame written,
 // which the encoder then writes once. Otherwise a frame that covers the
 // canvas with no transparency keeps its own palette, and any other gets
-// the colours of every palette that may still show on the canvas
-// (canvasColours), so what earlier frames left keeps its colours. Each
+// colours spanning its own scaled picture (pictureColours), so what
+// earlier frames left keeps its colours. Each
 // frame is mapped to the nearest colour, with the answers kept while the
 // palette stays the same. It returns the first frame's
 // scaled copy too, and stops with errLongAnimation as soon as the frames
@@ -134,7 +134,6 @@ func scaleAnimation(animation *gif.GIF, width, height, maxBytes int) (*gif.GIF, 
 	var first *image.NRGBA
 	nearest := map[color.NRGBA]uint8{}
 	var previous color.Palette
-	onCanvas := newCanvasColours()
 	size := 0
 	var err error
 	play(animation, func(index int, canvas *image.NRGBA) bool {
@@ -146,12 +145,10 @@ func scaleAnimation(animation *gif.GIF, width, height, maxBytes int) (*gif.GIF, 
 		palette := shared
 		if palette == nil {
 			source := animation.Image[index]
-			whole := source.Bounds() == canvas.Rect && !hasTransparent(source.Palette)
-			onCanvas.add(source.Palette, whole)
-			if whole {
+			if source.Bounds() == canvas.Rect && !hasTransparent(source.Palette) {
 				palette = withTransparent(opaque(source.Palette))
 			} else {
-				palette = onCanvas.palette()
+				palette = pictureColours(scaled)
 			}
 			if !slices.Equal(palette, previous) {
 				clear(nearest)
@@ -211,47 +208,22 @@ func withTransparent(colours color.Palette) color.Palette {
 	return append(color.Palette{color.NRGBA{}}, colours[:min(len(colours), 255)]...)
 }
 
-// maxCanvasColours bounds what canvasColours remembers, and so the time
-// its palette takes.
-const maxCanvasColours = 4096
-
-// canvasColours is the opaque colours of the palettes of the frames
-// played so far, newest first: every colour that may still show on the
-// canvas. A frame that covers the whole canvas with no transparency
-// starts it again.
-type canvasColours struct {
-	colours []color.NRGBA
-	seen    map[color.NRGBA]bool
-}
-
-func newCanvasColours() *canvasColours {
-	return &canvasColours{seen: map[color.NRGBA]bool{}}
-}
-
-func (c *canvasColours) add(palette color.Palette, whole bool) {
-	var fresh []color.NRGBA
-	if whole {
-		clear(c.seen)
-		c.colours = nil
-	}
-	for _, entry := range opaque(palette) {
-		colour := color.NRGBAModel.Convert(entry).(color.NRGBA)
-		if !c.seen[colour] {
-			c.seen[colour] = true
-			fresh = append(fresh, colour)
+// pictureColours is a palette of a transparent entry and up to 255
+// colours spanning the picture's distinct opaque ones: themselves when
+// there are few enough, otherwise cut down by medianCut.
+func pictureColours(img *image.NRGBA) color.Palette {
+	seen := map[color.NRGBA]bool{}
+	var colours []color.NRGBA
+	for i := 0; i < len(img.Pix); i += 4 {
+		if img.Pix[i+3] < 0x80 {
+			continue
+		}
+		colour := color.NRGBA{R: img.Pix[i], G: img.Pix[i+1], B: img.Pix[i+2], A: 0xff}
+		if !seen[colour] {
+			seen[colour] = true
+			colours = append(colours, colour)
 		}
 	}
-	c.colours = append(fresh, c.colours...)
-	for _, dropped := range c.colours[min(len(c.colours), maxCanvasColours):] {
-		delete(c.seen, dropped)
-	}
-	c.colours = c.colours[:min(len(c.colours), maxCanvasColours)]
-}
-
-// palette is the colours, a transparent entry first, cut down to 255 by
-// medianCut when there are more.
-func (c *canvasColours) palette() color.Palette {
-	colours := c.colours
 	if len(colours) > 255 {
 		colours = medianCut(colours, 255)
 	}

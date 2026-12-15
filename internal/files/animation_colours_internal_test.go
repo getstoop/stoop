@@ -104,7 +104,7 @@ func TestScaledFramesKeepTheirColours(t *testing.T) {
 		// colours between the palettes on the canvas.
 		limit := 15.0
 		if index >= 2 {
-			limit = 25
+			limit = 27
 		}
 		got := averageError(written.Image[index], truth)
 		t.Logf("frame %d: average error %.1f", index, got)
@@ -112,5 +112,64 @@ func TestScaledFramesKeepTheirColours(t *testing.T) {
 			t.Errorf("frame %d: average error %.1f per pixel, want at most %.0f", index, got, limit)
 		}
 		return true
+	})
+}
+
+// A static background painted once keeps its colours under many partial
+// frames, each a small shaded sprite with a palette of 256 new colours:
+// more than any memory of past palettes would keep.
+func TestStaticBackgroundKeepsItsColours(t *testing.T) {
+	const size, frames = 256, 24
+	background := image.NewNRGBA(image.Rect(0, 0, size, size))
+	for row := range size {
+		for column := range size {
+			background.SetNRGBA(column, row, color.NRGBA{G: uint8(80 + row/2), B: uint8(100 + column/2), A: 255})
+		}
+	}
+	source := &gif.GIF{Config: image.Config{Width: size, Height: size}}
+	source.Image = append(source.Image, framed(background, background.Rect))
+	source.Delay = append(source.Delay, 4)
+	source.Disposal = append(source.Disposal, gif.DisposalNone)
+	for frame := 1; frame < frames; frame++ {
+		at := image.Rect(0, 0, 32, 32).Add(image.Pt(frame*8, 100))
+		sprite := image.NewNRGBA(at)
+		for row := at.Min.Y; row < at.Max.Y; row++ {
+			for column := at.Min.X; column < at.Max.X; column++ {
+				across, down := column-at.Min.X, row-at.Min.Y
+				sprite.SetNRGBA(column, row, color.NRGBA{R: uint8(120 + across*4), G: uint8(down*2 + frame*5), B: uint8(frame), A: 255})
+			}
+		}
+		source.Image = append(source.Image, framed(sprite, at))
+		source.Delay = append(source.Delay, 4)
+		source.Disposal = append(source.Disposal, gif.DisposalPrevious)
+	}
+	var data bytes.Buffer
+	if err := gif.EncodeAll(&data, source); err != nil {
+		t.Fatal(err)
+	}
+	fitted, err := processImageFit(data.Bytes(), EmojiSize, emojiAnimations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := gif.DecodeAll(bytes.NewReader(fitted.data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := gif.DecodeAll(bytes.NewReader(data.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	truth := image.NewNRGBA(image.Rect(0, 0, fitted.width, fitted.height))
+	play(decoded, func(index int, canvas *image.NRGBA) bool {
+		if index != frames-1 {
+			return true
+		}
+		xdraw.CatmullRom.Scale(truth, truth.Rect, canvas, canvas.Rect, xdraw.Src, nil)
+		got := averageError(written.Image[index], truth)
+		t.Logf("last frame: average error %.1f", got)
+		if got > 15 {
+			t.Errorf("last frame: average error %.1f per pixel, want at most 15", got)
+		}
+		return false
 	})
 }
