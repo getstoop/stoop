@@ -215,8 +215,7 @@ credential decides.
   `AddChannelMembers` and `RemoveChannelMember` refuse a bot caller, so
   one with `channels.manage` can neither put itself in nor take anyone
   out, and reads nothing of a channel it was not put in. An admin puts a
-  bot in (by name, or by making a webhook into the channel) and takes it
-  out. A bot does not leave a private channel on its own: `LeaveChannel`
+  bot in by name and takes it out. A bot does not leave a private channel on its own: `LeaveChannel`
   needs `preferences.manage`, which no bot credential carries. The rest of `channels.manage` is as for an admin, and
   that includes creating a private channel, whose maker is its first
   person.

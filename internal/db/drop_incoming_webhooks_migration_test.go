@@ -13,7 +13,9 @@ import (
 
 // The drop_incoming_webhooks migration drops the hooks' table, their
 // credentials with their channel bounds, and their setting; a bot token,
-// its space bound, the bot itself and the other settings stay.
+// its space bound, the bot itself and the other settings stay. A bot a
+// hook put in a private channel leaves it, with its activity there; a
+// bot added by hand or one that made the channel stays, as do people.
 func TestDropIncomingWebhooksMigration(t *testing.T) {
 	version := migrationVersion(t, "drop_incoming_webhooks")
 	pool := dbtest.New(t)
@@ -55,6 +57,31 @@ func TestDropIncomingWebhooksMigration(t *testing.T) {
 		VALUES (gen_random_uuid(), $1, $2, $3, $4, 'alerts', $5)`, space, channel, bot, hook, casey)
 	exec(`INSERT INTO instance_settings (key, value) VALUES ('webhooks_incoming', 'false'), ('webhooks_outgoing', 'false')`)
 
+	// Private channels: secret, where casey's hook put the bot; ops, where
+	// casey added it by hand; notes, which the bot made and casey then
+	// pointed a hook into.
+	exec(`INSERT INTO space_members (space_id, user_id, role, user_kind) VALUES ($1, $2, 'owner', 'person')`, space, casey)
+	private := func(name string) string {
+		return row(`INSERT INTO channels (id, space_id, name, private) VALUES (gen_random_uuid(), $1, $2, true) RETURNING id`, space, name)
+	}
+	secret, ops, notes := private("secret"), private("ops"), private("notes")
+	member := func(channelID, userID, addedBy string) {
+		exec(`INSERT INTO channel_members (channel_id, space_id, user_id, added_by) VALUES ($1, $2, $3, $4)`, channelID, space, userID, addedBy)
+	}
+	member(secret, casey, casey)
+	member(secret, bot, casey)
+	member(ops, bot, casey)
+	member(notes, bot, bot)
+	for _, channelID := range []string{secret, notes} {
+		exec(`INSERT INTO incoming_webhooks (id, space_id, channel_id, bot_user_id, name, created_by)
+			VALUES (gen_random_uuid(), $1, $2, $3, 'alerts', $4)`, space, channelID, bot, casey)
+	}
+	activity := func(channelID string) string {
+		return row(`INSERT INTO activity_items (id, user_id, kind, space_id, channel_id, actor_id)
+			VALUES (gen_random_uuid(), $1, 'mention', $2, $3, $4) RETURNING id`, bot, space, channelID, casey)
+	}
+	secretActivity, opsActivity := activity(secret), activity(ops)
+
 	if err := goose.UpToContext(ctx, sqlDB, "migrations", version); err != nil {
 		t.Fatal(err)
 	}
@@ -86,6 +113,28 @@ func TestDropIncomingWebhooksMigration(t *testing.T) {
 	}
 	if got := count(`SELECT count(*) FROM instance_settings WHERE key = 'webhooks_outgoing'`); got != 1 {
 		t.Error("the outgoing switch went with it")
+	}
+	inChannel := func(channelID, userID string) bool {
+		t.Helper()
+		return count(`SELECT count(*) FROM channel_members WHERE channel_id = $1 AND user_id = $2`, channelID, userID) == 1
+	}
+	if inChannel(secret, bot) {
+		t.Error("the bot a hook put in a private channel is still in it")
+	}
+	if !inChannel(secret, casey) {
+		t.Error("a person left the private channel with the bot")
+	}
+	if !inChannel(ops, bot) || !inChannel(notes, bot) {
+		t.Error("a bot added by hand, or one that made the channel, left it")
+	}
+	if got := count(`SELECT count(*) FROM space_members WHERE space_id = $1 AND user_id = $2`, space, bot); got != 1 {
+		t.Error("the bot left the space")
+	}
+	if got := count(`SELECT count(*) FROM activity_items WHERE id = $1`, secretActivity); got != 0 {
+		t.Error("the bot's activity in the channel it left is still there")
+	}
+	if got := count(`SELECT count(*) FROM activity_items WHERE id = $1`, opsActivity); got != 1 {
+		t.Error("the bot's activity in a channel it stays in went")
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO credentials (id, holder_id, kind, token_hash, grants)
 		VALUES (gen_random_uuid(), $1, 'incoming_hook', 'again', '{messages.post}')`, bot); err == nil {

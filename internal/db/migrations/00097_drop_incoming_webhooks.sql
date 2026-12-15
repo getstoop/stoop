@@ -1,13 +1,31 @@
 -- +goose Up
 -- Owned by the integrations module (incoming_webhooks), the auth module
--- (credentials, credential_bounds) and the instance module
--- (instance_settings).
+-- (credentials, credential_bounds), the chat module (channel_members,
+-- activity_items) and the instance module (instance_settings).
 --
 -- Incoming webhooks are gone. Their table goes, and so does every hook
 -- credential: the bots that held them stay active, as a bot left with no
 -- credential always has. The channel bound was a hook's alone, so a
 -- bound now always names a space, and the unique index that read either
 -- column is rebuilt on that one.
+
+-- A hook into a private channel put its bot in that channel, added by the
+-- hook's creator. That membership goes with the hook, and with it the
+-- bot's activity items there, as a removal from the channel takes them;
+-- no system message records it. Matching the adder keeps a bot a person
+-- added by hand, or one that made the channel, where it is.
+DELETE FROM activity_items item
+USING incoming_webhooks hook, channels channel, channel_members member
+WHERE channel.id = hook.channel_id AND channel.private
+  AND member.channel_id = hook.channel_id AND member.user_id = hook.bot_user_id
+  AND member.added_by = hook.created_by
+  AND item.user_id = hook.bot_user_id AND item.channel_id = hook.channel_id;
+DELETE FROM channel_members member
+USING incoming_webhooks hook, channels channel
+WHERE channel.id = hook.channel_id AND channel.private
+  AND member.channel_id = hook.channel_id AND member.user_id = hook.bot_user_id
+  AND member.added_by = hook.created_by;
+
 DROP TABLE incoming_webhooks;
 DELETE FROM instance_settings WHERE key = 'webhooks_incoming';
 DELETE FROM credentials WHERE kind = 'incoming_hook';
@@ -25,7 +43,8 @@ CREATE UNIQUE INDEX credential_bounds_uniq ON credential_bounds (credential_id, 
 UPDATE schema_floor SET min_migration = 97;
 
 -- +goose Down
--- The hooks and their credentials can't come back.
+-- The hooks, their credentials and their bots' private channel
+-- memberships can't come back.
 UPDATE schema_floor SET min_migration = 96;
 DROP INDEX credential_bounds_uniq;
 ALTER TABLE credential_bounds ALTER COLUMN space_id DROP NOT NULL;
