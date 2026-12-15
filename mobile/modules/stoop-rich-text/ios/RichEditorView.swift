@@ -121,6 +121,7 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     storage.beginEditing()
     restyleAll()
     storage.endEditing()
+    reportHeight()
   }
 
   // The document prop: loaded once per revision, so a re-render with the
@@ -281,19 +282,18 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
       if let pill = Mentions.pill(storage, around: range.location), range.location > pill.location { return false }
       if Mentions.isWholePill(storage, range) { return false }
     }
-    // Only the field's own emoji hold a U+FFFC.
-    if text.contains(Mentions.emojiEdge) {
-      replace(range, with: Mentions.withoutEdges(text))
-      return false
-    }
     let whole = Mentions.whole(storage, range)
     if whole != range {
       replace(whole, with: text)
       return false
     }
-    if text.contains(where: { $0 == "\r" || $0 == "\r\n" || $0 == "\u{2028}" || $0 == "\u{2029}" }) {
-      let plain = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-        .replacingOccurrences(of: "\u{2028}", with: "\n").replacingOccurrences(of: "\u{2029}", with: "\n")
+    // Lines end in "\n" only. Only the field's own emoji hold a U+FFFC,
+    // so one in text from outside goes; an undo or a redo putting an
+    // emoji's own characters back keeps them.
+    var plain = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+      .replacingOccurrences(of: "\u{2028}", with: "\n").replacingOccurrences(of: "\u{2029}", with: "\n")
+    if let undo = textView.undoManager, !undo.isUndoing, !undo.isRedoing { plain = Mentions.withoutEdges(plain) }
+    if plain != text {
       replace(range, with: plain)
       return false
     }

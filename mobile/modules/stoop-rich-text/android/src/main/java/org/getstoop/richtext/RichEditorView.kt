@@ -159,6 +159,7 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     restyleAll(text)
     applying = false
     input.invalidate()
+    post { reportHeight() }
   }
 
   fun setPlaceholder(text: String) {

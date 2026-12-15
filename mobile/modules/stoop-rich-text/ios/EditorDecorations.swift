@@ -83,9 +83,10 @@ final class EditorLayoutManager: RichLayoutManager, NSLayoutManagerDelegate {
     return CGRect(x: position.x, y: position.y - side, width: side, height: side)
   }
 
+  // Never inside a custom emoji, drawn as its image or as its words.
   func layoutManager(_ layoutManager: NSLayoutManager, shouldBreakLineByWordBeforeCharacterAt charIndex: Int) -> Bool {
-    guard let mark = emojiMark(at: charIndex) else { return true }
-    return emojiMark(at: charIndex - 1) !== mark
+    guard let storage = textStorage, let box = Mentions.at(storage, charIndex), box.isEmoji else { return true }
+    return Mentions.at(storage, charIndex - 1) !== box
   }
 
   override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
