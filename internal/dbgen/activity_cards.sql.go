@@ -71,11 +71,12 @@ WITH picked AS (
         count(*) FILTER (WHERE item.read_at IS NULL) OVER card AS new_count,
         bool_or(item.read_at IS NULL AND item.kind IN ('mention', 'reply')) OVER card AS at_you,
         first_value(item.id) OVER (card ORDER BY item.id DESC) AS head_id,
+        first_value(item.message_id) OVER (card ORDER BY (item.read_at IS NOT NULL), item.id) AS first_unread_message_id,
         row_number() OVER (card ORDER BY item.id DESC) AS position
     FROM item
     WINDOW card AS (PARTITION BY item.channel_id, item.card_ref, item.card_split)
 ), ranked AS (
-    SELECT placed.id, placed.kind, placed.space_id, placed.channel_id, placed.message_id, placed.actor_id, placed.created_at, placed.read_at, placed.thread_root_id, placed.message_content, placed.message_kind, placed.message_data, placed.mentions_entire_channel, placed.mentions_here, placed.card_ref, placed.card_split, placed.item_count, placed.new_count, placed.at_you, placed.head_id, placed.position,
+    SELECT placed.id, placed.kind, placed.space_id, placed.channel_id, placed.message_id, placed.actor_id, placed.created_at, placed.read_at, placed.thread_root_id, placed.message_content, placed.message_kind, placed.message_data, placed.mentions_entire_channel, placed.mentions_here, placed.card_ref, placed.card_split, placed.item_count, placed.new_count, placed.at_you, placed.head_id, placed.first_unread_message_id, placed.position,
         dense_rank() OVER (PARTITION BY placed.new_count > 0 ORDER BY placed.head_id DESC) AS card_rank
     FROM placed
 )
@@ -84,6 +85,7 @@ SELECT c.id, c.kind, c.space_id, c.channel_id, c.message_id, c.actor_id, c.creat
     COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = c.message_id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
     c.mentions_entire_channel, c.mentions_here,
     c.card_ref::uuid AS card_ref,
+    c.first_unread_message_id::uuid AS first_unread_message_id,
     c.item_count::int AS item_count, c.new_count::int AS new_count, c.at_you::bool AS at_you
 FROM ranked c
 WHERE c.card_rank <= CASE WHEN c.new_count > 0 THEN $1::int ELSE $2::int END
@@ -119,6 +121,7 @@ type ListActivityCardsRow struct {
 	MentionsEntireChannel bool
 	MentionsHere          bool
 	CardRef               string
+	FirstUnreadMessageID  string
 	ItemCount             int32
 	NewCount              int32
 	AtYou                 bool
@@ -148,10 +151,12 @@ type ListActivityCardsRow struct {
 // it, and one from a channel, space or thread they muted.
 //
 // A card of mentions and replies carries every unread item, or its
-// newest read_item_limit read ones; a thread card only its newest item. item_count and new_count count the whole card, and
-// at_you says a thread holds an unread mention or reply. Every unread
-// card is listed up to unread_card_limit, and the newest read_card_limit
-// read ones.
+// newest read_item_limit read ones; a thread card only its newest item.
+// item_count and new_count count the whole card, at_you says a thread
+// holds an unread mention or reply, and first_unread_message_id is the
+// message of the card's oldest unread item (of its oldest item when
+// nothing is unread, which Go drops). Every unread card is listed up to
+// unread_card_limit, and the newest read_card_limit read ones.
 func (q *Queries) ListActivityCards(ctx context.Context, arg ListActivityCardsParams) ([]ListActivityCardsRow, error) {
 	rows, err := q.db.Query(ctx, listActivityCards,
 		arg.UnreadCardLimit,
@@ -185,6 +190,7 @@ func (q *Queries) ListActivityCards(ctx context.Context, arg ListActivityCardsPa
 			&i.MentionsEntireChannel,
 			&i.MentionsHere,
 			&i.CardRef,
+			&i.FirstUnreadMessageID,
 			&i.ItemCount,
 			&i.NewCount,
 			&i.AtYou,

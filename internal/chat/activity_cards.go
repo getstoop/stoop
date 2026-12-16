@@ -93,6 +93,9 @@ func (s *Service) renderActivityCards(ctx context.Context, rows []dbgen.ListActi
 			if row.MessageThreadRootID != nil {
 				card.Kind = chatv1.ActivityCardKind_ACTIVITY_CARD_KIND_THREAD
 				card.ThreadRootId, card.AtYou = row.CardRef, row.AtYou
+				if card.Unread {
+					card.FirstUnreadMessageId = row.FirstUnreadMessageID
+				}
 				rootIDs = append(rootIDs, row.CardRef)
 			}
 			cards = append(cards, card)

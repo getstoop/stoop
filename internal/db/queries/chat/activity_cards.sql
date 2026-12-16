@@ -23,10 +23,12 @@
 -- it, and one from a channel, space or thread they muted.
 --
 -- A card of mentions and replies carries every unread item, or its
--- newest read_item_limit read ones; a thread card only its newest item. item_count and new_count count the whole card, and
--- at_you says a thread holds an unread mention or reply. Every unread
--- card is listed up to unread_card_limit, and the newest read_card_limit
--- read ones.
+-- newest read_item_limit read ones; a thread card only its newest item.
+-- item_count and new_count count the whole card, at_you says a thread
+-- holds an unread mention or reply, and first_unread_message_id is the
+-- message of the card's oldest unread item (of its oldest item when
+-- nothing is unread, which Go drops). Every unread card is listed up to
+-- unread_card_limit, and the newest read_card_limit read ones.
 -- name: ListActivityCards :many
 WITH picked AS (
     SELECT u.id, u.kind, u.space_id, u.channel_id, u.message_id, u.actor_id, u.created_at, u.read_at
@@ -56,6 +58,7 @@ WITH picked AS (
         count(*) FILTER (WHERE item.read_at IS NULL) OVER card AS new_count,
         bool_or(item.read_at IS NULL AND item.kind IN ('mention', 'reply')) OVER card AS at_you,
         first_value(item.id) OVER (card ORDER BY item.id DESC) AS head_id,
+        first_value(item.message_id) OVER (card ORDER BY (item.read_at IS NOT NULL), item.id) AS first_unread_message_id,
         row_number() OVER (card ORDER BY item.id DESC) AS position
     FROM item
     WINDOW card AS (PARTITION BY item.channel_id, item.card_ref, item.card_split)
@@ -69,6 +72,7 @@ SELECT c.id, c.kind, c.space_id, c.channel_id, c.message_id, c.actor_id, c.creat
     COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = c.message_id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
     c.mentions_entire_channel, c.mentions_here,
     c.card_ref::uuid AS card_ref,
+    c.first_unread_message_id::uuid AS first_unread_message_id,
     c.item_count::int AS item_count, c.new_count::int AS new_count, c.at_you::bool AS at_you
 FROM ranked c
 WHERE c.card_rank <= CASE WHEN c.new_count > 0 THEN sqlc.arg(unread_card_limit)::int ELSE sqlc.arg(read_card_limit)::int END
