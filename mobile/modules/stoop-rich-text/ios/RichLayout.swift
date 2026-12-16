@@ -41,6 +41,9 @@ struct RichEmoji: Record {
   // Its image's key (EmojiImages); none under a spoiler's cover or while
   // the emoji list is loading.
   @Field var image: String?
+  // An animated one's GIF (MovingEmoji), drawn over the still's place once
+  // it plays.
+  @Field var moving: String?
 }
 
 struct RichDoc: Record {
@@ -334,6 +337,21 @@ final class RichLayout {
     manager.boxRects(forCharacterRange: range, pad: 0, in: container)
   }
 
+  // Each animated emoji's square, in view space.
+  func movingEmoji() -> [(key: String, rect: CGRect)] {
+    var squares: [(key: String, rect: CGRect)] = []
+    storage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+      guard let emoji = value as? EmojiAttachment, let key = emoji.moving else { return }
+      let glyph = manager.glyphIndexForCharacter(at: range.location)
+      let line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+      // An emoji's location is its bottom edge.
+      let spot = manager.location(forGlyphAt: glyph)
+      let side = emoji.bounds.width
+      squares.append((key, CGRect(x: line.minX + spot.x, y: line.minY + spot.y - side, width: side, height: side)))
+    }
+    return squares
+  }
+
   // A range's words as a screen reader says them: an emoji by its name.
   func words(_ range: NSRange) -> String {
     let words = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: range))
@@ -408,7 +426,7 @@ final class RichLayout {
       }
       if let emoji = run.emoji {
         let mark = NSMutableAttributedString(attachment: EmojiAttachment(
-          name: run.text, side: CGFloat(emoji.side), key: emoji.image, font: font(run), raised: baselineOffset))
+          name: run.text, side: CGFloat(emoji.side), key: emoji.image, moving: emoji.moving, font: font(run), raised: baselineOffset))
         attrs[.baselineOffset] = nil
         mark.addAttributes(attrs, range: NSRange(location: 0, length: mark.length))
         out.append(mark)

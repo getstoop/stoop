@@ -52,9 +52,10 @@ type Context = {
   spoiler?: { id: number; covered: boolean };
 };
 
-// How a custom emoji is drawn, by its ID: its image's key, nothing yet
-// (its place held empty), or null for its :name: as words.
-export type EmojiLookup = (id: string) => { image?: string } | null;
+// How a custom emoji is drawn, by its ID: its image's key, and its GIF's
+// when it plays; nothing yet (its place held empty); or null for its
+// :name: as words.
+export type EmojiLookup = (id: string) => { image?: string; moving?: string } | null;
 
 export type BuildInput = {
   lines: Line[];
@@ -139,6 +140,7 @@ export function buildDoc(input: BuildInput): { doc: RichDoc; spoilers: string[] 
       emoji: {
         side: input.emojiOnly ? size : size * markdown.emojiScale,
         image: context.covered ? undefined : drawn.image,
+        moving: context.covered ? undefined : drawn.moving,
       },
     });
   };

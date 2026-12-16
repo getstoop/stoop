@@ -52,6 +52,10 @@ class RichEmoji : Record {
   // Its image's key (EmojiImages); none under a spoiler's cover or while
   // the emoji list is loading.
   @Field val image: String? = null
+
+  // An animated one's GIF (MovingEmoji), drawn over the still's place once
+  // it plays.
+  @Field val moving: String? = null
 }
 
 class RichDoc : Record {

@@ -125,7 +125,7 @@ internal class RichLayout(val doc: RichDoc, val width: Int, private val density:
       text.append(if (run.emoji != null) "\uFFFC" else run.text)
       val end = text.length
       run.emoji?.let {
-        text.setSpan(EmojiSpan(it.side.toFloat() * density, it.image), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        text.setSpan(EmojiSpan(it.side.toFloat() * density, it.image, it.moving), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       }
       val style = RunStyle(
         run.size.toFloat() * density,

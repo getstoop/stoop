@@ -1395,7 +1395,11 @@ cases are web's alone.
   message's words, and in the composer's field, the native views draw it
   instead, from images `src/api/emojiImages.ts` loads for the whole app
   (`customEmoji/useEmojiImages.ts`; `docs/architecture/messaging.md` →
-  The phone's rows, The phone's field).
+  The phone's rows, The phone's field). An animated one plays in a
+  message's words, from a GIF `src/api/movingEmoji.ts` loads after its
+  still, unless the phone asks for less motion
+  (`src/hooks/useReduceMotion.ts`, which follows the setting as it
+  changes); the composer's field shows its still.
 - What a blocked person wrote is hidden by the app, from that list
   (`docs/architecture/permissions.md` → Blocks; the rule is
   `core/blocks.ts`, shared with web): nothing the server is asked or
@@ -3683,7 +3687,9 @@ The composer field's rules (marks, links, pills, blocks, typing
 shortcuts: `modules/stoop-rich-text/ios/Editor` and the Kotlin files of
 the same names) have unit tests of their own, a few cases per feature,
 and so does where a custom emoji goes in its line (`EmojiBox`; on Android
-how a line lays it out too):
+how a line lays it out too) and how an animated one plays (`ios/Emoji`:
+the frame for a time, the one clock, the frames kept and when they go,
+reading a GIF):
 
 ```sh
 cd mobile/modules/stoop-rich-text && swift test     # iOS, on a Mac, no simulator
@@ -3743,6 +3749,8 @@ words), `Attachments/bars.ts` (the bars a phone draws of a clip's 64),
 `Attachments/clipSpeed.ts` (the speed voice clips play at),
 `Viewer/items.ts`, `api/fileNames.ts`, `api/emojiImages.ts` (one load
 however many ask, a failed one tried again, nothing kept past sign-out),
+`api/movingEmoji.ts` (a GIF after its still, three at a time, a failed one
+tried again, nothing kept past sign-out),
 `api/files.ts` (the upload's form, a clip's fields among it; which
 path a file takes by its size and the server's part size; a part's
 read and its request against a file and a server faked in memory, the

@@ -30,7 +30,9 @@ export type RichRun = {
   // many points wide, centred on the run's line, its size known before
   // the image is. `image` is the key of the image drawn in it
   // (keepEmojiImage); without one, or until it is kept, it is empty.
-  emoji?: { side: number; image?: string };
+  // `moving` is an animated one's GIF (keepMovingEmoji), which plays in
+  // the image's place once it is kept, while it is in sight.
+  emoji?: { side: number; image?: string; moving?: string };
   spoiler?: number;
   covered?: boolean;
   spoilerFill?: string;
@@ -58,6 +60,8 @@ export type RichTextProps = ViewProps & {
 type Native = {
   measure(doc: RichDoc, width: number): number;
   keepEmojiImage(key: string, image: ImageRef): Promise<void>;
+  keepMovingEmoji(key: string, image: ImageRef): Promise<void>;
+  hasMovingEmoji(key: string): Promise<boolean>;
   forgetEmojiImages(): Promise<void>;
 };
 
@@ -80,6 +84,10 @@ export const richText = native
 export const emojiImages = native
   ? {
       keep: (key: string, image: ImageRef) => native.keepEmojiImage(key, image),
+      // A GIF to play, as expo-image loaded it. Rejects for anything else.
+      keepMoving: (key: string, image: ImageRef) => native.keepMovingEmoji(key, image),
+      hasMoving: (key: string) => native.hasMovingEmoji(key),
+      // The GIFs too.
       forget: () => native.forgetEmojiImages(),
     }
   : null;

@@ -45,7 +45,7 @@ final class LinkElement: UIAccessibilityElement {
 // receiving the touch (RCTSurfaceTouchHandler is never prevented by a
 // descendant's recognizer); the view's own long press recognizer only
 // stops a tap firing after one.
-final class RichTextView: ExpoView, UIGestureRecognizerDelegate {
+final class RichTextView: ExpoView, UIGestureRecognizerDelegate, EmojiPlace {
   let onPressLink = EventDispatcher()
   let onReveal = EventDispatcher()
 
@@ -54,10 +54,13 @@ final class RichTextView: ExpoView, UIGestureRecognizerDelegate {
       layout = nil
       setNeedsDisplay()
       setNeedsLayout()
+      holdMoving()
     }
   }
 
   private var layout: RichLayout?
+  // The animated emoji playing over the words.
+  private var moving: [(key: String, layer: CALayer)] = []
   // The layout the accessibility elements were built from.
   private var accessible: RichLayout?
   // A reveal was asked for: once its doc arrives, a screen reader stays
@@ -91,6 +94,60 @@ final class RichTextView: ExpoView, UIGestureRecognizerDelegate {
     if doc.runs.contains(where: { $0.emoji?.image == key }) { setNeedsDisplay() }
   }
 
+  deinit {
+    MovingEmoji.shared.release(ObjectIdentifier(self))
+  }
+
+  // MARK: Animated emoji
+
+  // Each plays in a layer of its own, so a new frame draws no words again.
+  private func holdMoving() {
+    var sides: [String: Int] = [:]
+    for emoji in doc?.runs.compactMap(\.emoji) ?? [] {
+      guard let key = emoji.moving else { continue }
+      sides[key] = max(sides[key] ?? 0, Int((emoji.side * UIScreen.main.scale).rounded(.up)))
+    }
+    if sides.isEmpty {
+      MovingEmoji.shared.release(ObjectIdentifier(self))
+      EmojiSight.shared.unwatch(self)
+    } else {
+      MovingEmoji.shared.hold(self, sides)
+      if window != nil { EmojiSight.shared.watch(self) }
+    }
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    if window == nil { EmojiSight.shared.unwatch(self) } else { holdMoving() }
+  }
+
+  private func placeMoving() {
+    for (_, layer) in moving { layer.removeFromSuperlayer() }
+    moving = []
+    for (key, rect) in currentLayout()?.movingEmoji() ?? [] {
+      guard let image = MovingEmoji.shared.image(key) else { continue }
+      let square = CALayer()
+      square.contentsGravity = .resizeAspect
+      square.frame = rect
+      square.contents = image
+      layer.addSublayer(square)
+      moving.append((key, square))
+    }
+  }
+
+  func emojiArrived() {
+    setNeedsDisplay()
+    placeMoving()
+  }
+
+  func emojiMoved(_ keys: Set<String>) {
+    CATransaction.begin()
+    // No fade from one frame to the next.
+    CATransaction.setDisableActions(true)
+    for (key, layer) in moving where keys.contains(key) { layer.contents = MovingEmoji.shared.image(key) }
+    CATransaction.commit()
+  }
+
   // Laid out again at any other width, however small the difference, so
   // a line is never cut off at a fractional width.
   private func currentLayout() -> RichLayout? {
@@ -110,6 +167,7 @@ final class RichTextView: ExpoView, UIGestureRecognizerDelegate {
       rebuildAccessibility()
     }
     setNeedsDisplay()
+    placeMoving()
   }
 
   override func draw(_ rect: CGRect) {

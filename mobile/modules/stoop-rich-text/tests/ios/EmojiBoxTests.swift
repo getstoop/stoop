@@ -1,5 +1,5 @@
 import XCTest
-@testable import StoopEditor
+@testable import StoopEmoji
 
 // Where a custom emoji goes in its line and its image in it, the same
 // cases as Android's EmojiTests.

@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from "react";
+import { useCallback, useContext, useMemo, useState } from "react";
 import { Linking, useWindowDimensions } from "react-native";
 import type { richText } from "../../../modules/stoop-rich-text";
 import { useTheme } from "../../theme";
@@ -27,9 +27,10 @@ export default function NativeParagraph({
 }: ParagraphProps & { native: NonNullable<typeof richText> }) {
   const theme = useTheme();
   const links = useContext(ChannelLinksContext);
-  const emoji = useParagraphEmoji(lines);
   const window = useWindowDimensions();
   const { compact, shown, reveal } = body;
+  const isCovered = useCallback((path: string) => compact || !shown.has(path), [compact, shown]);
+  const emoji = useParagraphEmoji(lines, isCovered);
   const [laidOut, setLaidOut] = useState<number | null>(null);
   const width = laidOut ?? paragraphWidth(window.width, body.place, indent);
 
@@ -49,7 +50,7 @@ export default function NativeParagraph({
         compact,
         edited,
         fontScale: window.fontScale,
-        isCovered: (path) => compact || !shown.has(path),
+        isCovered,
         cover: compact ? "spoiler" : COVER,
       }),
     [
@@ -65,7 +66,7 @@ export default function NativeParagraph({
       emoji,
       compact,
       edited,
-      shown,
+      isCovered,
       window.fontScale,
     ],
   );
