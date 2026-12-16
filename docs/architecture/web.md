@@ -1577,8 +1577,9 @@ rules over it are `core/customEmoji.ts`, shared with mobile.
   over it (`RichEditor/emoji.ts`): a standard emoji as its character, a
   custom one as the same node a `:name:` pick makes, which in code turns
   to its words and in a code block goes in as `:name:`. A space follows
-  only where nothing follows on the line, so a pick mid-sentence does
-  not double the space. Escape, a pick and a second press on the button
+  only where nothing follows on the line (a paragraph is one line), so a
+  pick mid-sentence does not double the space; none is added in a code
+  block, which is taken as typed. Escape, a pick and a second press on the button
   close it and give the words the focus back, caret unmoved (the button
   remembers the picker was open at its mousedown, which already closed
   it, so the click closes rather than opens it). A press elsewhere

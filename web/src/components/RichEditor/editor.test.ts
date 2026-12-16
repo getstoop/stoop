@@ -625,8 +625,13 @@ describe("mentions", () => {
       expect(picked(caretAfter(stateOf("see `run` now"), "run"), party)).toBe(
         "see `run:party_time:` now",
       );
-      expect(picked(caretAtEnd(stateOf("```\nrun\n```")), party)).toBe(
-        "```\nrun:party_time: \n```",
+      // A code block is taken as typed: no space, even ending a line.
+      const block = stateOf("```\nrun\nwalk\n```");
+      expect(picked(caretAtEnd(block), party)).toBe(
+        "```\nrun\nwalk:party_time:\n```",
+      );
+      expect(picked(caretAfter(block, "run"), "👍")).toBe(
+        "```\nrun👍\nwalk\n```",
       );
     });
   });

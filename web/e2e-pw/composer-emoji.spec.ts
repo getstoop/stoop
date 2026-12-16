@@ -31,47 +31,47 @@ test("a pick goes in at the caret or over the selection, and is sent", async ({
   const { suffix, tokens } = await seed({ channels: ["general"] });
   const cat = `cat_${suffix}`;
   await addCustomEmoji(tokens.ada, cat, still());
-  const A = await (await browser.newContext()).newPage();
-  const B = await (await browser.newContext()).newPage();
-  await signIn(A, tokens.ada);
-  await signIn(B, tokens.bea);
+  const ada = await (await browser.newContext()).newPage();
+  const bea = await (await browser.newContext()).newPage();
+  await signIn(ada, tokens.ada);
+  await signIn(bea, tokens.bea);
 
-  const composer = A.locator(COMPOSER);
+  const composer = ada.locator(COMPOSER);
   await composer.click();
   await composer.pressSequentially("hello world");
-  for (let step = 0; step < 6; step++) await A.keyboard.press("ArrowLeft");
+  for (let step = 0; step < 6; step++) await ada.keyboard.press("ArrowLeft");
 
   // Above the box, clear of the words, and named for what a pick does.
-  await emojiButton(A).click();
-  await expect(picker(A)).toBeVisible();
-  const box = await A.locator(".composer-input").boundingBox();
-  const shown = await picker(A).boundingBox();
+  await emojiButton(ada).click();
+  await expect(picker(ada)).toBeVisible();
+  const box = await ada.locator(".composer-input").boundingBox();
+  const shown = await picker(ada).boundingBox();
   expect(shown && box && shown.y + shown.height).toBeLessThanOrEqual(
     box?.y ?? 0,
   );
-  await picker(A).locator(".emoji-common .emoji-option").first().click();
-  await expect(picker(A)).toHaveCount(0);
+  await picker(ada).locator(".emoji-common .emoji-option").first().click();
+  await expect(picker(ada)).toHaveCount(0);
   await expect(composer, "the caret is back in the words").toBeFocused();
   // Mid-sentence, no space is added, and typing carries on after it.
-  await A.keyboard.type("!");
+  await ada.keyboard.type("!");
   await expect(composer).toHaveText("hello👍! world");
 
   // Over a selection, a custom one goes in as its image, with a space
   // after it at the end of the line.
-  await A.keyboard.press("End");
+  await ada.keyboard.press("End");
   for (let step = 0; step < 5; step++) {
-    await A.keyboard.press("Shift+ArrowLeft");
+    await ada.keyboard.press("Shift+ArrowLeft");
   }
-  await pickFrom(A, A, cat);
+  await pickFrom(ada, ada, cat);
   await expect(composer.locator("img.custom-emoji")).toHaveAttribute(
     "alt",
     `:${cat}:`,
   );
-  await A.keyboard.type("ok");
+  await ada.keyboard.type("ok");
   await expect(composer).toHaveText("hello👍!  ok");
-  await A.keyboard.press("Enter");
+  await ada.keyboard.press("Enter");
 
-  const sent = rowByText(B, "hello👍!");
+  const sent = rowByText(bea, "hello👍!");
   await expect(sent.locator(".message-content")).toHaveText("hello👍! ok");
   await expect(
     sent.locator(`.message-content img.custom-emoji[alt=":${cat}:"]`),
@@ -79,88 +79,88 @@ test("a pick goes in at the caret or over the selection, and is sent", async ({
 
   // In code a custom one is its name, as the editor has it.
   await composer.pressSequentially("see ");
-  await A.keyboard.press("ControlOrMeta+e");
-  await pickFrom(A, A, cat);
+  await ada.keyboard.press("ControlOrMeta+e");
+  await pickFrom(ada, ada, cat);
   await expect(composer.locator("img.custom-emoji")).toHaveCount(0);
   await expect(composer.locator("code")).toHaveText(`:${cat}: `);
-  await A.keyboard.press("Enter");
-  await expect(rowByText(B, "see").locator(".message-content code")).toHaveText(
-    `:${cat}:`,
-  );
+  await ada.keyboard.press("Enter");
+  await expect(
+    rowByText(bea, "see").locator(".message-content code"),
+  ).toHaveText(`:${cat}:`);
 });
 
 test("a thread's composer, closing, and Add emoji for who may add", async ({
   browser,
 }) => {
   const { suffix, tokens } = await seed({ channels: ["general"] });
-  const A = await (await browser.newContext()).newPage();
-  const B = await (await browser.newContext()).newPage();
-  await signIn(A, tokens.ada);
-  await signIn(B, tokens.bea);
-  await say(A, `stoop talk ${suffix}`);
+  const ada = await (await browser.newContext()).newPage();
+  const bea = await (await browser.newContext()).newPage();
+  await signIn(ada, tokens.ada);
+  await signIn(bea, tokens.bea);
+  await say(ada, `stoop talk ${suffix}`);
 
   // From a thread.
-  const root = rowByText(A, `stoop talk ${suffix}`);
+  const root = rowByText(ada, `stoop talk ${suffix}`);
   await root.hover();
   await root.locator('.message-action[aria-label="Reply in thread"]').click();
-  const panel = A.locator(".side-panel");
+  const panel = ada.locator(".side-panel");
   const threadComposer = panel.locator(COMPOSER);
   await threadComposer.click();
   await threadComposer.pressSequentially("on the stoop ");
-  await pickFrom(panel, A, "sunflower");
+  await pickFrom(panel, ada, "sunflower");
   await expect(threadComposer).toBeFocused();
-  await A.keyboard.press("Enter");
+  await ada.keyboard.press("Enter");
   await expect(
     panel.locator(".message-content", { hasText: "on the stoop 🌻" }),
   ).toHaveCount(1);
 
   // Escape, a second press and a press outside close it, the caret
   // where it was.
-  const composer = A.locator(".channel-view").locator(COMPOSER);
+  const composer = ada.locator(".channel-view").locator(COMPOSER);
   await composer.click();
   await composer.pressSequentially("ab");
-  await A.keyboard.press("ArrowLeft");
-  const main = A.locator(".channel-view");
+  await ada.keyboard.press("ArrowLeft");
+  const main = ada.locator(".channel-view");
   await emojiButton(main).click();
-  await expect(picker(A)).toBeVisible();
-  await A.keyboard.press("Escape");
-  await expect(picker(A)).toHaveCount(0);
+  await expect(picker(ada)).toBeVisible();
+  await ada.keyboard.press("Escape");
+  await expect(picker(ada)).toHaveCount(0);
   await expect(composer).toBeFocused();
 
   await emojiButton(main).click();
-  await expect(picker(A)).toBeVisible();
+  await expect(picker(ada)).toBeVisible();
   await emojiButton(main).click();
   // Not reopened by the click after the press that closed it.
-  await A.waitForTimeout(300);
-  await expect(picker(A)).toHaveCount(0);
+  await ada.waitForTimeout(300);
+  await expect(picker(ada)).toHaveCount(0);
   await expect(composer).toBeFocused();
 
   await emojiButton(main).click();
-  await expect(picker(A)).toBeVisible();
+  await expect(picker(ada)).toBeVisible();
   // A press elsewhere leaves the focus to what was pressed, even a
   // button that keeps its own composer's focus by cancelling mousedown.
   await panel.getByRole("button", { name: "Formatting" }).click();
-  await expect(picker(A)).toHaveCount(0);
-  await A.waitForTimeout(300);
+  await expect(picker(ada)).toHaveCount(0);
+  await ada.waitForTimeout(300);
   await expect(composer, "the focus is not taken back").not.toBeFocused();
   // Back in the words, the caret is where it was.
   await composer.focus();
-  await A.keyboard.type("-");
+  await ada.keyboard.type("-");
   await expect(composer, "the caret did not move").toHaveText("a-b");
 
   // Add emoji: only for who may add; it opens the Emoji window, and
   // closing that gives the words the focus back.
-  await emojiButton(B).click();
-  await expect(picker(B)).toBeVisible();
+  await emojiButton(bea).click();
+  await expect(picker(bea)).toBeVisible();
   await expect(
-    picker(B).getByRole("button", { name: "Add emoji" }),
+    picker(bea).getByRole("button", { name: "Add emoji" }),
   ).toHaveCount(0);
   await emojiButton(main).click();
-  await picker(A).getByRole("button", { name: "Add emoji" }).click();
-  await expect(picker(A)).toHaveCount(0);
-  const win = A.locator(WINDOW);
+  await picker(ada).getByRole("button", { name: "Add emoji" }).click();
+  await expect(picker(ada)).toHaveCount(0);
+  const win = ada.locator(WINDOW);
   await expect(win).toBeVisible();
-  await A.keyboard.press("Escape");
+  await ada.keyboard.press("Escape");
   await expect(win).toHaveCount(0);
   await expect(composer).toBeFocused();
 });
@@ -190,12 +190,12 @@ test("Escape in a thread closes only the composer's picker", async ({
   browser,
 }) => {
   const { suffix, tokens } = await seed({ channels: ["general"] });
-  const A = await (await browser.newContext()).newPage();
-  await signIn(A, tokens.ada);
-  const panel = await openThread(A, `stoop talk ${suffix}`);
+  const ada = await (await browser.newContext()).newPage();
+  await signIn(ada, tokens.ada);
+  const panel = await openThread(ada, `stoop talk ${suffix}`);
   await emojiButton(panel).click();
-  await expect(picker(A)).toBeVisible();
-  await panelStays(A, panel, picker(A));
+  await expect(picker(ada)).toBeVisible();
+  await panelStays(ada, panel, picker(ada));
   await expect(panel.locator(COMPOSER)).toBeFocused();
 });
 
@@ -203,49 +203,49 @@ test("Escape in a thread closes only a reaction's picker", async ({
   browser,
 }) => {
   const { suffix, tokens } = await seed({ channels: ["general"] });
-  const A = await (await browser.newContext()).newPage();
-  await signIn(A, tokens.ada);
-  const panel = await openThread(A, `stoop talk ${suffix}`);
+  const ada = await (await browser.newContext()).newPage();
+  await signIn(ada, tokens.ada);
+  const panel = await openThread(ada, `stoop talk ${suffix}`);
   const message = panel.locator(".message").first();
   await message.hover();
   await message.locator('.message-action[aria-label="Add reaction"]').click();
-  const reaction = A.getByRole("dialog", { name: "Add reaction" });
+  const reaction = ada.getByRole("dialog", { name: "Add reaction" });
   await expect(reaction).toBeVisible();
-  await panelStays(A, panel, reaction);
+  await panelStays(ada, panel, reaction);
 });
 
 test("the picker follows the box as the window gets shorter", async ({
   browser,
 }) => {
   const { tokens } = await seed({ channels: ["general"] });
-  const A = await (
+  const ada = await (
     await browser.newContext({ viewport: { width: 1280, height: 720 } })
   ).newPage();
-  await signIn(A, tokens.ada);
-  await A.locator(COMPOSER).click();
-  await emojiButton(A).click();
-  await expect(picker(A)).toBeVisible();
+  await signIn(ada, tokens.ada);
+  await ada.locator(COMPOSER).click();
+  await emojiButton(ada).click();
+  await expect(picker(ada)).toBeVisible();
 
   // As an on-screen keyboard does when the search takes the focus.
   for (const height of [360, 240]) {
-    await A.setViewportSize({ width: 1280, height });
+    await ada.setViewportSize({ width: 1280, height });
     await expect(async () => {
-      const shown = await picker(A).boundingBox();
+      const shown = await picker(ada).boundingBox();
       expect(shown?.y).toBeGreaterThanOrEqual(0);
       expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThanOrEqual(
         height,
       );
     }).toPass();
-    await expect(picker(A).getByLabel("Search emoji")).toBeInViewport();
+    await expect(picker(ada).getByLabel("Search emoji")).toBeInViewport();
     await expect(
-      picker(A).locator(".emoji-common .emoji-option").first(),
+      picker(ada).locator(".emoji-common .emoji-option").first(),
     ).toBeInViewport();
   }
   // With room above the box, it sits clear of it.
-  await A.setViewportSize({ width: 1280, height: 720 });
+  await ada.setViewportSize({ width: 1280, height: 720 });
   await expect(async () => {
-    const shown = await picker(A).boundingBox();
-    const now = await A.locator(".composer-input").boundingBox();
+    const shown = await picker(ada).boundingBox();
+    const now = await ada.locator(".composer-input").boundingBox();
     expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThanOrEqual(
       now?.y ?? 0,
     );

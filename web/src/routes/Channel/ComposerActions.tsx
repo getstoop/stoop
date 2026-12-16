@@ -132,8 +132,8 @@ export function ComposerActions({
           aria-label="Emoji"
           aria-haspopup="dialog"
           aria-expanded={emojiOpen}
-          onMouseDown={(e) => {
-            e.preventDefault();
+          onMouseDown={(event) => {
+            event.preventDefault();
             emojiPressedOpen.current = emojiOpen;
           }}
           onClick={() => {
