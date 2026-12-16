@@ -500,3 +500,22 @@ func TestActivityCardsUnreadCeiling(t *testing.T) {
 		t.Errorf("MarkActivityRead counts %d threads, %d in all; want %d", read.ThreadsCount, read.UnreadCount, cards)
 	}
 }
+
+// A thread opens at its oldest unread reply, whichever reply's item was
+// written first: two replies sent at once can record theirs out of order.
+func TestActivityCardsFirstUnreadGoesByTheMessage(t *testing.T) {
+	fixture := newCardsFixture(t)
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{Content: "who has the ladder?"})
+	earlier := fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "mine", ThreadRootId: root.Id})
+	later := fixture.send(fixture.casey, &chatv1.SendMessageRequest{Content: "or mine", ThreadRootId: root.Id})
+	fixture.forget()
+	laterItem := fixture.item("", "thread_reply", later, false)
+	earlierItem := fixture.item("", "thread_reply", earlier, false)
+	if earlierItem <= laterItem {
+		t.Fatalf("the earlier reply's item %s is not after the later reply's %s", earlierItem, laterItem)
+	}
+	card := fixture.expect(threads, 0, 1, "thread:"+root.Id)[0]
+	if card.FirstUnreadMessageId != earlier.Id || card.NewCount != 2 {
+		t.Errorf("the thread opens at %q with %d new, want the earlier reply %s and 2", card.FirstUnreadMessageId, card.NewCount, earlier.Id)
+	}
+}

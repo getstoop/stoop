@@ -71,7 +71,7 @@ WITH picked AS (
         count(*) FILTER (WHERE item.read_at IS NULL) OVER card AS new_count,
         bool_or(item.read_at IS NULL AND item.kind IN ('mention', 'reply')) OVER card AS at_you,
         first_value(item.id) OVER (card ORDER BY item.id DESC) AS head_id,
-        first_value(item.message_id) OVER (card ORDER BY (item.read_at IS NOT NULL), item.id) AS first_unread_message_id,
+        first_value(item.message_id) OVER (card ORDER BY (item.read_at IS NOT NULL), item.message_id) AS first_unread_message_id,
         row_number() OVER (card ORDER BY item.id DESC) AS position
     FROM item
     WINDOW card AS (PARTITION BY item.channel_id, item.card_ref, item.card_split)
@@ -154,8 +154,10 @@ type ListActivityCardsRow struct {
 // newest read_item_limit read ones; a thread card only its newest item.
 // item_count and new_count count the whole card, at_you says a thread
 // holds an unread mention or reply, and first_unread_message_id is the
-// message of the card's oldest unread item (of its oldest item when
-// nothing is unread, which Go drops). Every unread card is listed up to
+// oldest message among the card's unread items (among all of them when
+// nothing is unread, which Go drops). It goes by the message's id, as a
+// thread's pages do: an item is written after its message is saved, so
+// two replies sent at once can have items in the other order. Every unread card is listed up to
 // unread_card_limit, and the newest read_card_limit read ones.
 func (q *Queries) ListActivityCards(ctx context.Context, arg ListActivityCardsParams) ([]ListActivityCardsRow, error) {
 	rows, err := q.db.Query(ctx, listActivityCards,
