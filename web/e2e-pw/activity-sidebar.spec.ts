@@ -77,9 +77,7 @@ test("a DM is one card under Direct messages, read by its button", async ({
     redDot(A),
     "the rail's red dot, in view while Activity is open",
   ).toBeVisible();
-  await expect(
-    tab(A, "For you").locator(".activity-tab-dot.alert"),
-  ).toHaveCount(1);
+  await expect(tab(A, "For you").locator(".text-tab-dot.alert")).toHaveCount(1);
 
   // It unfolds to its messages and a link to the conversation.
   await head.click();
@@ -130,7 +128,7 @@ test("a thread is one card, with an @ when a reply names you", async ({
   const chip = thread.locator(".activity-new");
   await expect(chip).toHaveText("2 new");
   await expect(chip, "neutral without an @").not.toHaveClass(/alert/);
-  const threadsDot = tab(A, "Threads").locator(".activity-tab-dot");
+  const threadsDot = tab(A, "Threads").locator(".text-tab-dot");
   await expect(threadsDot).toHaveCount(1);
   await expect(threadsDot).not.toHaveClass(/alert/);
   await expect(whiteDot(A)).toHaveCount(1);
@@ -152,7 +150,7 @@ test("a thread is one card, with an @ when a reply names you", async ({
     whiteDot(A),
     "the red dot takes the white one's place",
   ).toHaveCount(0);
-  await expect(tab(A, "For you").locator(".activity-tab-dot")).toHaveCount(0);
+  await expect(tab(A, "For you").locator(".text-tab-dot")).toHaveCount(0);
   await tab(A, "For you").click();
   await expect(A).toHaveURL(/\/activity$/);
   await expect(cards(A)).toHaveCount(0);
@@ -248,12 +246,8 @@ test("Mark all read clears only the open tab", async ({ browser }) => {
     root.id,
   );
   await expect(redDot(A)).toHaveCount(1);
-  await expect(
-    tab(A, "For you").locator(".activity-tab-dot.alert"),
-  ).toHaveCount(1);
-  await expect(
-    tab(A, "Threads").locator(".activity-tab-dot.alert"),
-  ).toHaveCount(1);
+  await expect(tab(A, "For you").locator(".text-tab-dot.alert")).toHaveCount(1);
+  await expect(tab(A, "Threads").locator(".text-tab-dot.alert")).toHaveCount(1);
 
   await tab(A, "Threads").click();
   await expect(A).toHaveURL(/tab=threads/);
@@ -264,7 +258,7 @@ test("Mark all read clears only the open tab", async ({ browser }) => {
     "nothing new left in the tab",
   ).toHaveText("You're all caught up!");
   await expect(section(A, "New")).toHaveCount(0);
-  await expect(tab(A, "Threads").locator(".activity-tab-dot")).toHaveCount(0);
+  await expect(tab(A, "Threads").locator(".text-tab-dot")).toHaveCount(0);
   await expect(redDot(A), "For you's mention still counts").toHaveCount(1);
 
   await tab(A, "For you").click();

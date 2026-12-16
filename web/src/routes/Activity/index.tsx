@@ -10,6 +10,7 @@ import { markActivityRead } from "../../api/activity";
 import { useActivityCards, useActivityFlags } from "../../api/queries";
 import { MailIcon } from "../../components/Icons";
 import { closeDrawerOnLink } from "../../components/MenuButton";
+import { TextTabs, textTabId } from "../../components/TextTabs";
 import {
   type ActivityItem,
   ActivitySection,
@@ -20,7 +21,6 @@ import { useSidePanelStore } from "../../stores/sidePanel";
 import { ActivityCard } from "./ActivityCard";
 import { ActivityStack } from "./ActivityStack";
 import {
-  type ActivityMark,
   activityMark,
   apiTab,
   cardsReadByOpening,
@@ -111,40 +111,31 @@ export function ActivityLayout() {
             </button>
           </div>
         </header>
-        {/* Text tabs: arrows move between them, and the open one is the
-            one in the tab order. */}
-        <div
+        <TextTabs
           className="activity-tabs"
-          role="tablist"
-          aria-label="Activity"
-          onKeyDown={(e) => {
-            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-            e.preventDefault();
-            const next = tab === "threads" ? "for-you" : "threads";
-            showTab(next);
-            document.getElementById(tabId(next))?.focus();
-          }}
-        >
-          <Tab
-            tab="for-you"
-            name="For you"
-            mark={activityMark(!!flags?.forYouAlert, false)}
-            selected={tab === "for-you"}
-            onSelect={() => showTab("for-you")}
-          />
-          <Tab
-            tab="threads"
-            name="Threads"
-            mark={activityMark(!!flags?.threadsAlert, !!flags?.threadsUnread)}
-            selected={tab === "threads"}
-            onSelect={() => showTab("threads")}
-          />
-        </div>
+          tabs={[
+            {
+              id: "for-you",
+              label: "For you",
+              mark: activityMark(!!flags?.forYouAlert, false),
+            },
+            {
+              id: "threads",
+              label: "Threads",
+              mark: activityMark(!!flags?.threadsAlert, !!flags?.threadsUnread),
+            },
+          ]}
+          selected={tab}
+          onSelect={showTab}
+          label="Activity"
+          idPrefix={TAB_ID_PREFIX}
+          panelId={PANEL_ID}
+        />
         <div
           id={PANEL_ID}
           className="activity-list"
           role="tabpanel"
-          aria-labelledby={tabId(tab)}
+          aria-labelledby={textTabId(TAB_ID_PREFIX, tab)}
         >
           {data && !data.cards.some((card) => card.unread) && (
             <p className="muted activity-caught-up">You're all caught up!</p>
@@ -197,7 +188,7 @@ export function ActivityLayout() {
 }
 
 const PANEL_ID = "activity-panel";
-const tabId = (tab: TabName) => `activity-tab-${tab}`;
+const TAB_ID_PREFIX = "activity-tab";
 
 // A For you section's button, by its heading: marks that section read.
 // Only a section of new cards has one.
@@ -223,44 +214,6 @@ function SectionRead({
       onClick={() => onRead(section)}
     >
       <MailIcon />
-    </button>
-  );
-}
-
-// One tab: its name and its dot, red when something in it is for you.
-function Tab({
-  tab,
-  name,
-  mark,
-  selected,
-  onSelect,
-}: {
-  tab: TabName;
-  name: string;
-  mark: ActivityMark;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      id={tabId(tab)}
-      className="activity-tab"
-      aria-selected={selected}
-      aria-controls={PANEL_ID}
-      tabIndex={selected ? 0 : -1}
-      onClick={onSelect}
-    >
-      {name}
-      {mark && (
-        <span
-          className={`activity-tab-dot ${mark === "alert" ? "alert" : ""}`}
-          title="Unread messages"
-        >
-          <span className="visually-hidden">Unread messages</span>
-        </span>
-      )}
     </button>
   );
 }

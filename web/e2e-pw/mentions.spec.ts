@@ -30,7 +30,7 @@ test("mentions notify, badge and read", async ({ browser }) => {
   const activityBadge = (p: Page) =>
     p.locator(".space-pill.activity .pill-alert");
   const forYouBadge = (p: Page) =>
-    p.getByRole("tab", { name: /For you/ }).locator(".activity-tab-dot.alert");
+    p.getByRole("tab", { name: /For you/ }).locator(".text-tab-dot.alert");
   const mentionCards = (p: Page) =>
     p.locator('section[aria-label="Mentions and replies"] a.activity-card');
   const picker = (p: Page) => p.locator(".mention-picker");
