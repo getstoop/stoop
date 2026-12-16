@@ -107,4 +107,7 @@ message ActivityCard {
   // How many items the card stands for (a stack's chip), even when items is
   // cut short.
   int32 item_count = 12;
+  // A thread card with something unread: the first unread reply, where the
+  // thread opens. Empty otherwise.
+  string first_unread_message_id = 13;
 }

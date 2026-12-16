@@ -387,9 +387,12 @@ type ActivityCard struct {
 	Items []*ActivityItem `protobuf:"bytes,11,rep,name=items,proto3" json:"items,omitempty"`
 	// How many items the card stands for (a stack's chip), even when items is
 	// cut short.
-	ItemCount     int32 `protobuf:"varint,12,opt,name=item_count,json=itemCount,proto3" json:"item_count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ItemCount int32 `protobuf:"varint,12,opt,name=item_count,json=itemCount,proto3" json:"item_count,omitempty"`
+	// A thread card with something unread: the first unread reply, where the
+	// thread opens. Empty otherwise.
+	FirstUnreadMessageId string `protobuf:"bytes,13,opt,name=first_unread_message_id,json=firstUnreadMessageId,proto3" json:"first_unread_message_id,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ActivityCard) Reset() {
@@ -506,6 +509,13 @@ func (x *ActivityCard) GetItemCount() int32 {
 	return 0
 }
 
+func (x *ActivityCard) GetFirstUnreadMessageId() string {
+	if x != nil {
+		return x.FirstUnreadMessageId
+	}
+	return ""
+}
+
 var File_stoop_chat_v1_activity_proto protoreflect.FileDescriptor
 
 const file_stoop_chat_v1_activity_proto_rawDesc = "" +
@@ -528,7 +538,7 @@ const file_stoop_chat_v1_activity_proto_rawDesc = "" +
 	" \x01(\bR\x05muted\x12$\n" +
 	"\x0ethread_root_id\x18\v \x01(\tR\fthreadRootId\x126\n" +
 	"\x17mentions_entire_channel\x18\f \x01(\bR\x15mentionsEntireChannel\x12#\n" +
-	"\rmentions_here\x18\r \x01(\bR\fmentionsHere\"\xaf\x03\n" +
+	"\rmentions_here\x18\r \x01(\bR\fmentionsHere\"\xe6\x03\n" +
 	"\fActivityCard\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.stoop.chat.v1.ActivityCardKindR\x04kind\x12\x19\n" +
@@ -544,7 +554,8 @@ const file_stoop_chat_v1_activity_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\blatestAt\x121\n" +
 	"\x05items\x18\v \x03(\v2\x1b.stoop.chat.v1.ActivityItemR\x05items\x12\x1d\n" +
 	"\n" +
-	"item_count\x18\f \x01(\x05R\titemCount*\xd0\x01\n" +
+	"item_count\x18\f \x01(\x05R\titemCount\x125\n" +
+	"\x17first_unread_message_id\x18\r \x01(\tR\x14firstUnreadMessageId*\xd0\x01\n" +
 	"\fActivityKind\x12\x1d\n" +
 	"\x19ACTIVITY_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ACTIVITY_KIND_MENTION\x10\x01\x12\x17\n" +
