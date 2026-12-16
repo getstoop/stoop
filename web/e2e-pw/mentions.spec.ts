@@ -173,10 +173,10 @@ test("mentions notify, badge and read", async ({ browser }) => {
     .toBe("Stoop notifications are working");
 
   // The activity pill opens Activity; both mentions are read, so they
-  // sit together in one stack under Earlier.
+  // sit together in one stack under Seen.
   await A.locator(".space-pill.activity").click();
   await expect(A, "the activity pill opens /activity").toHaveURL(/\/activity$/);
-  const earlier = A.locator('section[aria-label="Earlier"]');
+  const earlier = A.locator('section[aria-label="Seen"]');
   await expect(
     earlier.locator(".activity-stack"),
     "one stack for both of bea's mentions",

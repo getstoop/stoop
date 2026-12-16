@@ -1126,9 +1126,9 @@ it (`/activity/s/<space>/c/<channel>`; a conversation open when Activity
 was opened stays open at `/activity/dm/<channel>`). Two tabs, For you
 and Threads (`?tab=threads`), each count their cards with something new
 in them; For you holds Mentions and replies, Threads its New, and both
-end in Earlier. A card is a thread, or the mentions and replies from one
-person in one channel; two or more of those make a stack that expands
-in place. Mark all read reads the open tab's items alone; the badges
+end in Seen, with "You're all caught up!" above it when nothing is new.
+A card is a thread, or the mentions and replies from one person in one
+channel; two or more of those make a stack that expands in place. Mark all read reads the open tab's items alone; the badges
 clear when the channel or thread is read. The web holds each tab's
 answer from `ListActivityCards` and fetches it again, debounced, on the
 events that can change it; it merges nothing itself. Direct messages,

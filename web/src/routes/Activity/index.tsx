@@ -31,7 +31,7 @@ import {
 // /activity: the cards in the sidebar slot (so the phone drawer works
 // unchanged), what a card opened via Outlet. Two tabs, For you and
 // Threads, the open one in ?tab=; each shows its new cards in sections,
-// then Earlier. Opening a card keeps the sidebar and lights the card.
+// then Seen. Opening a card keeps the sidebar and lights the card.
 export function ActivityLayout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -126,6 +126,9 @@ export function ActivityLayout() {
           role="tabpanel"
           aria-labelledby={tabId(tab)}
         >
+          {data && !data.cards.some((card) => card.unread) && (
+            <p className="muted activity-caught-up">You're all caught up!</p>
+          )}
           {data &&
             sectionsOf(tab, data.cards).map((section) => (
               <section key={section.name} aria-label={section.name}>

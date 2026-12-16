@@ -37,10 +37,6 @@
     background-color 200ms;
 }
 
-.activity-stack.unread .activity-stack-head {
-  border-color: var(--border);
-}
-
 .activity-stack-preview {
   /* off-scale: the preview line comes back as the card grows. */
   transition: opacity 120ms linear 80ms;
@@ -96,7 +92,7 @@
   gap: 8px;
   align-items: center;
   padding: 0 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--activity-card-border);
   border-radius: var(--radius-md);
   background: var(--panel);
   color: var(--text);

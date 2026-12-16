@@ -163,8 +163,8 @@ test("two mentions from one person stack and expand", async ({ browser }) => {
     "the channel lands on it",
   ).toBeVisible();
   await expect(A.locator(".activity-sidebar")).toBeVisible();
-  // The newest item read the stack: it moves to Earlier.
-  await expect(section(A, "Earlier").locator(".activity-stack")).toHaveCount(1);
+  // The newest item read the stack: it moves to Seen.
+  await expect(section(A, "Seen").locator(".activity-stack")).toHaveCount(1);
   await expect(badge(A)).toHaveCount(0);
 });
 
@@ -191,7 +191,11 @@ test("Mark all read clears only the open tab", async ({ browser }) => {
   await tab(A, "Threads").click();
   await expect(A).toHaveURL(/tab=threads/);
   await A.getByRole("button", { name: "Mark all read" }).click();
-  await expect(section(A, "Earlier").locator(".activity-card")).toHaveCount(1);
+  await expect(section(A, "Seen").locator(".activity-card")).toHaveCount(1);
+  await expect(
+    A.locator(".activity-caught-up"),
+    "nothing new left in the tab",
+  ).toHaveText("You're all caught up!");
   await expect(section(A, "New")).toHaveCount(0);
   await expect(badge(A), "For you's card still counts").toHaveText("1");
 

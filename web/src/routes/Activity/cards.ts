@@ -21,7 +21,7 @@ export const apiTab = (tab: TabName) =>
 export interface Section {
   name: string;
   cards: ActivityCard[];
-  // Earlier shows no count.
+  // Seen shows no count.
   counted: boolean;
 }
 
@@ -30,16 +30,16 @@ const newestFirst = (a: ActivityCard, b: ActivityCard) =>
   (a.latestAt ? timestampMs(a.latestAt) : 0);
 
 // One tab's cards in their sections, newest first in each, empty ones
-// left out. For you: Mentions and replies, then Earlier. Threads: New,
-// then Earlier. (Direct messages are not in Activity.)
+// left out. For you: Mentions and replies, then Seen. Threads: New,
+// then Seen. (Direct messages are not in Activity.)
 export function sectionsOf(tab: TabName, cards: ActivityCard[]): Section[] {
   const fresh = cards.filter((c) => c.unread).sort(newestFirst);
-  const earlier = cards.filter((c) => !c.unread).sort(newestFirst);
+  const seen = cards.filter((c) => !c.unread).sort(newestFirst);
   const sections: Section[] =
     tab === "threads"
       ? [{ name: "New", cards: fresh, counted: true }]
       : [{ name: "Mentions and replies", cards: fresh, counted: true }];
-  sections.push({ name: "Earlier", cards: earlier, counted: false });
+  sections.push({ name: "Seen", cards: seen, counted: false });
   return sections.filter((s) => s.cards.length > 0);
 }
 

@@ -52,7 +52,7 @@ const card = (
   }) as ActivityCard;
 
 describe("sectionsOf", () => {
-  it("puts For you's new cards under Mentions and replies, the rest under Earlier", () => {
+  it("puts For you's new cards under Mentions and replies, the rest under Seen", () => {
     const cards = [
       card("old", ActivityCardKind.MENTIONS, { latestAt: at(10) }),
       card("read", ActivityCardKind.MENTIONS, {
@@ -66,11 +66,11 @@ describe("sectionsOf", () => {
       sections.map((s) => [s.name, s.counted, s.cards.map((c) => c.key)]),
     ).toEqual([
       ["Mentions and replies", true, ["new", "old"]],
-      ["Earlier", false, ["read"]],
+      ["Seen", false, ["read"]],
     ]);
   });
 
-  it("gives Threads New and Earlier, newest first, empty ones left out", () => {
+  it("gives Threads New and Seen, newest first, empty ones left out", () => {
     const cards = [
       card("a", ActivityCardKind.THREAD, { latestAt: at(5) }),
       card("b", ActivityCardKind.THREAD, { latestAt: at(9) }),
