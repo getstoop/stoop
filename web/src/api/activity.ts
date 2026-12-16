@@ -4,6 +4,7 @@ import {
   ActivityTab,
 } from "../gen/stoop/chat/v1/activity_pb";
 import type { ListActivityCardsResponse } from "../gen/stoop/chat/v1/chat_pb";
+import { refetchMatching } from "./stale";
 
 // The Activity sidebar's cache: one ListActivityCards answer per tab, under
 // ["activity", "cards", tab]. Both answers carry both tabs' counts, and
@@ -37,7 +38,9 @@ export function refetchActivity(queryClient: QueryClient) {
   timer = setTimeout(() => {
     timer = undefined;
     firstAsked = undefined;
-    queryClient.invalidateQueries({ queryKey: ["activity"] });
+    // A first load still out may have read the server before the event:
+    // it is fetched again once it lands (stale.ts refetch).
+    void refetchMatching(queryClient, ["activity"]);
   }, wait);
 }
 
@@ -115,5 +118,5 @@ export async function markActivityRead(
       : { cardKeys: what.cardKeys },
   );
   setActivityFlags(queryClient, res);
-  await queryClient.invalidateQueries({ queryKey: ["activity"] });
+  await refetchMatching(queryClient, ["activity"]);
 }

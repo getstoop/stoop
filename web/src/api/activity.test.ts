@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type ActivityCard,
@@ -26,9 +26,12 @@ afterEach(() => {
 });
 
 describe("refetchActivity", () => {
+  const key = activityCardsKey(ActivityTab.FOR_YOU);
+
   it("refetches once, after a burst of events stops", () => {
     vi.useFakeTimers();
     const qc = new QueryClient();
+    qc.setQueryData(key, { cards: [] });
     const invalidate = vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
     refetchActivity(qc);
     vi.advanceTimersByTime(ACTIVITY_REFETCH_MS - 1);
@@ -37,12 +40,13 @@ describe("refetchActivity", () => {
     expect(invalidate).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(invalidate).toHaveBeenCalledTimes(1);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["activity"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: key, exact: true });
   });
 
   it("refetches within the longest wait however steady the events", () => {
     vi.useFakeTimers();
     const qc = new QueryClient();
+    qc.setQueryData(key, { cards: [] });
     const invalidate = vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
     for (let t = 0; t < ACTIVITY_REFETCH_MAX_MS; t += 100) {
       refetchActivity(qc);
@@ -50,6 +54,26 @@ describe("refetchActivity", () => {
     }
     expect(invalidate).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
+  });
+
+  it("asks again after a first load that was out when it fired", async () => {
+    vi.useFakeTimers();
+    const qc = new QueryClient();
+    const answers: ((value: unknown) => void)[] = [];
+    const queryFn = vi.fn(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    const observer = new QueryObserver(qc, { queryKey: key, queryFn });
+    const unsubscribe = observer.subscribe(() => {});
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    refetchActivity(qc);
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
+    // Joined onto the first load, nothing new yet.
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    answers[0]({ cards: [] });
+    await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    answers[1]({ cards: [] });
+    unsubscribe();
   });
 });
 
