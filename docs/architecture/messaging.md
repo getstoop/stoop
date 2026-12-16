@@ -713,7 +713,9 @@ On the web they are managed in the Emoji window
   so a client keeps no copy of the rule. Each carries its `file_id` (a
   PNG, or a GIF when animated) and its `still_file_id`, always set: an
   animation's first frame as a PNG, or the image itself when still, which
-  is what a picker loads.
+  is what a picker loads first; the animated files of those on screen
+  follow once those stills have answered ([web.md](web.md#using-custom-emoji),
+  `mobile/README.md` → Screens and routes, More reactions).
 - **A name** is 2 to 32 of a-z, 0-9 and `_`, lower-cased before it is
   checked, unique on the server (a unique index), and never a standard
   emoji's shortcode. A standard name is refused in the same words as a

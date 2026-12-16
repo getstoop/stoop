@@ -8,10 +8,19 @@ import {
 import { COMMON_EMOJI, emojiName } from "@stoop/core/emoji";
 import { EMOJI_GROUPS } from "@stoop/core/emojiData";
 import type { CustomEmoji } from "@stoop/gen/stoop/chat/v1/emoji_pb";
-import { forwardRef, useImperativeHandle, useMemo, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { forwardRef, useCallback, useImperativeHandle, useMemo, useState } from "react";
+import {
+  FlatList,
+  type ListViewToken,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
-import Animated, { type SharedValue } from "react-native-reanimated";
+import Animated, { type SharedValue, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { rememberEmoji } from "../../api/emoji";
 import CustomEmojiImage from "../../customEmoji/CustomEmojiImage";
@@ -20,6 +29,8 @@ import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useSheet } from "../../hooks/useSheet";
 import { useCurrentServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
+import EmojiPickerImage from "./EmojiPickerImage";
+import { EmojiPlayQueue } from "./emojiPlay";
 
 // The reaction picker, in the message menu's place when More reactions
 // is pressed: web's EmojiPicker as a sheet. A search field over every
@@ -31,10 +42,12 @@ import { type Theme, tokens, useTheme } from "../../theme";
 // no longer has drops out, core/customEmoji shownRecent), the server's
 // own under "This server", the curated common row and then every group
 // in CLDR order, in a grid of 48pt cells, one the reader has already
-// given filled in. A custom emoji shows its still image (no playing
-// here), read as :name:; the grid is a list of rows drawn only near the
-// screen (WINDOW), so only those images load, and 500 of them scroll as
-// ten. A pick toggles that reaction,
+// given filled in. A custom emoji shows its still image, read as
+// :name:; the grid is a list of rows drawn only near the screen
+// (WINDOW), so only those images load, and 500 of them scroll as ten.
+// Once the rows in view have stayed put for SETTLE and their stills
+// have answered, the animated ones there play (./emojiPlay), unless
+// Reduce Motion is on. A pick toggles that reaction,
 // is remembered as recent (api/emoji) and closes the sheet; a second
 // tap while it is closing does nothing. The sheet sits on the keyboard
 // while the field has it, and above the home indicator otherwise. The
@@ -50,6 +63,11 @@ const CUSTOM_SIZE = 32;
 // enough to scroll into without blanks, few enough that the server's
 // images load as they come near.
 const WINDOW = 5;
+// A row is in view, for playing, once half of it has shown for this
+// long without the list moving, so a fling starts nothing until it
+// settles.
+const SETTLE = 250;
+const VIEWABILITY = { itemVisiblePercentThreshold: 50, minimumViewTime: SETTLE };
 // How much of the screen the sheet takes, and what it leaves above
 // itself over the keyboard for the card.
 const SHARE = 0.6;
@@ -82,6 +100,12 @@ export default forwardRef<
   const [focused, setFocused] = useState(false);
   const serverId = useCurrentServer().id;
   const { list, index } = useCustomEmoji(serverId);
+  const reduced = useReducedMotion();
+  const [queue] = useState(() => new EmojiPlayQueue());
+  const onViewableItemsChanged = useCallback(
+    ({ viewableItems }: { viewableItems: ListViewToken[] }) => queue.show(viewableItems.map((token) => token.key)),
+    [queue],
+  );
   useImperativeHandle(ref, () => ({ dismiss }), [dismiss]);
 
   const pick = (emoji: string) => {
@@ -161,6 +185,8 @@ export default forwardRef<
         keyboardDismissMode="on-drag"
         initialNumToRender={12}
         windowSize={WINDOW}
+        viewabilityConfig={VIEWABILITY}
+        onViewableItemsChanged={onViewableItemsChanged}
         renderItem={({ item }) => {
           if (item.kind === "header") return <Text style={styles.section}>{item.label}</Text>;
           if (item.kind === "empty") return <Text style={styles.empty}>{item.label}</Text>;
@@ -179,8 +205,18 @@ export default forwardRef<
                     onPress={() => pick(emoji)}
                     style={({ pressed }) => [styles.cell, { width: cell }, on && styles.reacted, pressed && styles.down]}
                   >
-                    {custom ? (
-                      <CustomEmojiImage emoji={custom} origin={origin} token={token} size={CUSTOM_SIZE} still />
+                    {custom && reduced ? (
+                      <CustomEmojiImage emoji={custom} origin={origin} token={token} size={CUSTOM_SIZE} />
+                    ) : custom ? (
+                      <EmojiPickerImage
+                        queue={queue}
+                        cellKey={`${item.section}:${emoji}`}
+                        row={item.key}
+                        emoji={custom}
+                        origin={origin}
+                        token={token}
+                        size={CUSTOM_SIZE}
+                      />
                     ) : (
                       <Text style={styles.emoji}>{emoji}</Text>
                     )}

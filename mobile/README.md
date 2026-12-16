@@ -1011,13 +1011,35 @@ import a screen; the screens themselves live in `src/screens`, so
   `shownRecent`), the server's own custom emoji under "This server", the
   common row and every group, in a grid of 48pt cells with the reader's
   own filled in (the recent list is read before the picker opens, so its
-  grid is drawn final). A custom emoji shows its still image, never
-  playing there, read as `:name:`; the grid is a list of rows drawn only
-  a couple of screens around the one shown, so only those images load,
-  and the server's 500 scroll as smoothly as ten. Adding and removing
-  custom emoji is web's. A tap toggles that reaction as a
-  quick one does, remembers it and closes the sheet, and a second tap
-  while it is closing does nothing, on the quick row too. The sheet
+  grid is drawn final). A custom emoji shows its still image first,
+  read as `:name:`; the grid is a list of rows drawn only a couple of
+  screens around the one shown, so only those stills load, and the
+  server's 500 scroll as smoothly as ten. The animated ones then play
+  in web's order (`src/screens/Channel/emojiPlay.ts`, one queue per
+  picker; `EmojiPickerImage.tsx` draws a cell): once every still in the
+  rows on screen has answered, loaded or failed, the animated files of
+  those rows load, three at a time, each in the view that holds its
+  still, which keeps the still up until the animation is drawn. On
+  screen is what the list's viewability callback reports: a row half
+  in view that has stayed put for 250 ms, so a fling starts nothing
+  until it settles, and Recently used, This server and search results
+  are all rows alike. One that has left the screen when its turn comes
+  is skipped until it is back; one scrolled off is stopped
+  (`stopAnimating`, so it decodes no frames, keeping the frame it was
+  on and its file until the list unmounts its row) and starts again
+  when it is back. Everything on screen plays, up to fifty-six cells on
+  an iPhone 16: each is a 32pt image of a few frames, and the list
+  unmounts rows a couple of screens away, so no further limit was
+  set. A failed animation keeps its still and is not asked for again
+  while the picker is open; one whose cell unmounts before it has
+  loaded gives its place back. The queue moves on after the commit, so closing the picker or a
+  search replacing the grid starts nothing, and it holds no timer (the
+  list's own viewability timers go with it). Under Reduce Motion (iOS)
+  or Remove animations (Android) only stills are drawn and no animated
+  file is fetched. Adding and removing custom emoji is web's. A tap
+  toggles that reaction as a quick one does, remembers it and closes
+  the sheet, and a second tap while it is closing does nothing, on the
+  quick row too. The sheet
   rises with the keyboard while the field has it; on Android that
   offset is unverified (the system's Modal may resize for the keyboard
   on its own, and then the sheet would rise twice). Copy link puts the
