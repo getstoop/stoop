@@ -435,11 +435,17 @@ message ListActivityCardsResponse {
   // Cards with something new, per tab.
   int32 for_you_count = 2;
   int32 threads_count = 3;
-  // Unread items per tab, counted over the same items as the cards: the
-  // sum of new_count over the tab's unread cards, and exact when the list
-  // of cards is cut short.
+  // Unread items per tab, counted over the same items as the cards and
+  // exact when the list of cards is cut short. for_you_items is the sum of
+  // new_count over the tab's unread cards. threads_items counts only the
+  // items in threads that are addressed to the caller, a mention or a
+  // reply to them (what sets a card's at_you); a plain reply in a thread
+  // is not counted.
   int32 for_you_items = 4;
   int32 threads_items = 5;
+  // Any Threads card is unread, plain replies included: something to show
+  // when threads_items is 0.
+  bool threads_unread = 6;
 }
 
 message MarkActivityReadRequest {
@@ -459,6 +465,8 @@ message MarkActivityReadResponse {
   // Unread items per tab, as ListActivityCardsResponse counts them.
   int32 for_you_items = 4;
   int32 threads_items = 5;
+  // Any Threads card is unread, as ListActivityCardsResponse says it.
+  bool threads_unread = 6;
 }
 
 message ListMembersRequest {

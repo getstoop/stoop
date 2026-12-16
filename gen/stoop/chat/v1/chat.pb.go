@@ -986,11 +986,17 @@ type ListActivityCardsResponse struct {
 	// Cards with something new, per tab.
 	ForYouCount  int32 `protobuf:"varint,2,opt,name=for_you_count,json=forYouCount,proto3" json:"for_you_count,omitempty"`
 	ThreadsCount int32 `protobuf:"varint,3,opt,name=threads_count,json=threadsCount,proto3" json:"threads_count,omitempty"`
-	// Unread items per tab, counted over the same items as the cards: the
-	// sum of new_count over the tab's unread cards, and exact when the list
-	// of cards is cut short.
-	ForYouItems   int32 `protobuf:"varint,4,opt,name=for_you_items,json=forYouItems,proto3" json:"for_you_items,omitempty"`
-	ThreadsItems  int32 `protobuf:"varint,5,opt,name=threads_items,json=threadsItems,proto3" json:"threads_items,omitempty"`
+	// Unread items per tab, counted over the same items as the cards and
+	// exact when the list of cards is cut short. for_you_items is the sum of
+	// new_count over the tab's unread cards. threads_items counts only the
+	// items in threads that are addressed to the caller, a mention or a
+	// reply to them (what sets a card's at_you); a plain reply in a thread
+	// is not counted.
+	ForYouItems  int32 `protobuf:"varint,4,opt,name=for_you_items,json=forYouItems,proto3" json:"for_you_items,omitempty"`
+	ThreadsItems int32 `protobuf:"varint,5,opt,name=threads_items,json=threadsItems,proto3" json:"threads_items,omitempty"`
+	// Any Threads card is unread, plain replies included: something to show
+	// when threads_items is 0.
+	ThreadsUnread bool `protobuf:"varint,6,opt,name=threads_unread,json=threadsUnread,proto3" json:"threads_unread,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1058,6 +1064,13 @@ func (x *ListActivityCardsResponse) GetThreadsItems() int32 {
 		return x.ThreadsItems
 	}
 	return 0
+}
+
+func (x *ListActivityCardsResponse) GetThreadsUnread() bool {
+	if x != nil {
+		return x.ThreadsUnread
+	}
+	return false
 }
 
 type MarkActivityReadRequest struct {
@@ -1130,8 +1143,10 @@ type MarkActivityReadResponse struct {
 	ForYouCount  int32 `protobuf:"varint,2,opt,name=for_you_count,json=forYouCount,proto3" json:"for_you_count,omitempty"`
 	ThreadsCount int32 `protobuf:"varint,3,opt,name=threads_count,json=threadsCount,proto3" json:"threads_count,omitempty"`
 	// Unread items per tab, as ListActivityCardsResponse counts them.
-	ForYouItems   int32 `protobuf:"varint,4,opt,name=for_you_items,json=forYouItems,proto3" json:"for_you_items,omitempty"`
-	ThreadsItems  int32 `protobuf:"varint,5,opt,name=threads_items,json=threadsItems,proto3" json:"threads_items,omitempty"`
+	ForYouItems  int32 `protobuf:"varint,4,opt,name=for_you_items,json=forYouItems,proto3" json:"for_you_items,omitempty"`
+	ThreadsItems int32 `protobuf:"varint,5,opt,name=threads_items,json=threadsItems,proto3" json:"threads_items,omitempty"`
+	// Any Threads card is unread, as ListActivityCardsResponse says it.
+	ThreadsUnread bool `protobuf:"varint,6,opt,name=threads_unread,json=threadsUnread,proto3" json:"threads_unread,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1199,6 +1214,13 @@ func (x *MarkActivityReadResponse) GetThreadsItems() int32 {
 		return x.ThreadsItems
 	}
 	return 0
+}
+
+func (x *MarkActivityReadResponse) GetThreadsUnread() bool {
+	if x != nil {
+		return x.ThreadsUnread
+	}
+	return false
 }
 
 type ListMembersRequest struct {
@@ -8655,23 +8677,25 @@ const file_stoop_chat_v1_chat_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2\x1b.stoop.chat.v1.ActivityItemR\x05items\x12!\n" +
 	"\funread_count\x18\x02 \x01(\x05R\vunreadCount\"H\n" +
 	"\x18ListActivityCardsRequest\x12,\n" +
-	"\x03tab\x18\x01 \x01(\x0e2\x1a.stoop.chat.v1.ActivityTabR\x03tab\"\xe0\x01\n" +
+	"\x03tab\x18\x01 \x01(\x0e2\x1a.stoop.chat.v1.ActivityTabR\x03tab\"\x87\x02\n" +
 	"\x19ListActivityCardsResponse\x121\n" +
 	"\x05cards\x18\x01 \x03(\v2\x1b.stoop.chat.v1.ActivityCardR\x05cards\x12\"\n" +
 	"\rfor_you_count\x18\x02 \x01(\x05R\vforYouCount\x12#\n" +
 	"\rthreads_count\x18\x03 \x01(\x05R\fthreadsCount\x12\"\n" +
 	"\rfor_you_items\x18\x04 \x01(\x05R\vforYouItems\x12#\n" +
-	"\rthreads_items\x18\x05 \x01(\x05R\fthreadsItems\"k\n" +
+	"\rthreads_items\x18\x05 \x01(\x05R\fthreadsItems\x12%\n" +
+	"\x0ethreads_unread\x18\x06 \x01(\bR\rthreadsUnread\"k\n" +
 	"\x17MarkActivityReadRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x10\n" +
 	"\x03all\x18\x02 \x01(\bR\x03all\x12,\n" +
-	"\x03tab\x18\x03 \x01(\x0e2\x1a.stoop.chat.v1.ActivityTabR\x03tab\"\xcf\x01\n" +
+	"\x03tab\x18\x03 \x01(\x0e2\x1a.stoop.chat.v1.ActivityTabR\x03tab\"\xf6\x01\n" +
 	"\x18MarkActivityReadResponse\x12!\n" +
 	"\funread_count\x18\x01 \x01(\x05R\vunreadCount\x12\"\n" +
 	"\rfor_you_count\x18\x02 \x01(\x05R\vforYouCount\x12#\n" +
 	"\rthreads_count\x18\x03 \x01(\x05R\fthreadsCount\x12\"\n" +
 	"\rfor_you_items\x18\x04 \x01(\x05R\vforYouItems\x12#\n" +
-	"\rthreads_items\x18\x05 \x01(\x05R\fthreadsItems\"/\n" +
+	"\rthreads_items\x18\x05 \x01(\x05R\fthreadsItems\x12%\n" +
+	"\x0ethreads_unread\x18\x06 \x01(\bR\rthreadsUnread\"/\n" +
 	"\x12ListMembersRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"F\n" +
 	"\x13ListMembersResponse\x12/\n" +
