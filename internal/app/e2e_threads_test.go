@@ -36,8 +36,7 @@ func TestE2EThreads(t *testing.T) {
 		t.Errorf("root's thread = %v, want replyCount 2", thread)
 	}
 
-	activity := server.rpc(casey, "stoop.chat.v1.ChatService/ListActivity", map[string]any{}).expect(t, "ok")
-	if items := activity.list("items"); len(items) == 0 || items[0].(map[string]any)["threadRootId"] != root {
+	if items := server.activityItems(t, casey); len(items) == 0 || items[0]["threadRootId"] != root {
 		t.Errorf("casey's activity = %v, want the newest item naming the thread", items)
 	}
 	// As cards, the thread is one place under Threads and nothing under

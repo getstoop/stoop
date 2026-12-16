@@ -829,112 +829,6 @@ func (x *MarkThreadReadResponse) GetLastReadMessageId() string {
 	return ""
 }
 
-type ListActivityRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Return items strictly older than this ID. Empty means newest.
-	BeforeId string `protobuf:"bytes,1,opt,name=before_id,json=beforeId,proto3" json:"before_id,omitempty"`
-	// Max to return; server clamps to [1, 100]. 0 means default (50).
-	Limit         int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListActivityRequest) Reset() {
-	*x = ListActivityRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[16]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListActivityRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListActivityRequest) ProtoMessage() {}
-
-func (x *ListActivityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[16]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListActivityRequest.ProtoReflect.Descriptor instead.
-func (*ListActivityRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{16}
-}
-
-func (x *ListActivityRequest) GetBeforeId() string {
-	if x != nil {
-		return x.BeforeId
-	}
-	return ""
-}
-
-func (x *ListActivityRequest) GetLimit() int32 {
-	if x != nil {
-		return x.Limit
-	}
-	return 0
-}
-
-type ListActivityResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*ActivityItem        `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	UnreadCount   int32                  `protobuf:"varint,2,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListActivityResponse) Reset() {
-	*x = ListActivityResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListActivityResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListActivityResponse) ProtoMessage() {}
-
-func (x *ListActivityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListActivityResponse.ProtoReflect.Descriptor instead.
-func (*ListActivityResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *ListActivityResponse) GetItems() []*ActivityItem {
-	if x != nil {
-		return x.Items
-	}
-	return nil
-}
-
-func (x *ListActivityResponse) GetUnreadCount() int32 {
-	if x != nil {
-		return x.UnreadCount
-	}
-	return 0
-}
-
 type ListActivityCardsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Tab           ActivityTab            `protobuf:"varint,1,opt,name=tab,proto3,enum=stoop.chat.v1.ActivityTab" json:"tab,omitempty"`
@@ -944,7 +838,7 @@ type ListActivityCardsRequest struct {
 
 func (x *ListActivityCardsRequest) Reset() {
 	*x = ListActivityCardsRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[18]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -956,7 +850,7 @@ func (x *ListActivityCardsRequest) String() string {
 func (*ListActivityCardsRequest) ProtoMessage() {}
 
 func (x *ListActivityCardsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[18]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -969,7 +863,7 @@ func (x *ListActivityCardsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActivityCardsRequest.ProtoReflect.Descriptor instead.
 func (*ListActivityCardsRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{18}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListActivityCardsRequest) GetTab() ActivityTab {
@@ -997,7 +891,7 @@ type ListActivityCardsResponse struct {
 
 func (x *ListActivityCardsResponse) Reset() {
 	*x = ListActivityCardsResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[19]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1009,7 +903,7 @@ func (x *ListActivityCardsResponse) String() string {
 func (*ListActivityCardsResponse) ProtoMessage() {}
 
 func (x *ListActivityCardsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[19]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1022,7 +916,7 @@ func (x *ListActivityCardsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActivityCardsResponse.ProtoReflect.Descriptor instead.
 func (*ListActivityCardsResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{19}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListActivityCardsResponse) GetCards() []*ActivityCard {
@@ -1074,7 +968,7 @@ type MarkActivityReadRequest struct {
 
 func (x *MarkActivityReadRequest) Reset() {
 	*x = MarkActivityReadRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[20]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1086,7 +980,7 @@ func (x *MarkActivityReadRequest) String() string {
 func (*MarkActivityReadRequest) ProtoMessage() {}
 
 func (x *MarkActivityReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[20]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1099,7 +993,7 @@ func (x *MarkActivityReadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkActivityReadRequest.ProtoReflect.Descriptor instead.
 func (*MarkActivityReadRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{20}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *MarkActivityReadRequest) GetIds() []string {
@@ -1139,9 +1033,6 @@ func (x *MarkActivityReadRequest) GetCardKeys() []string {
 
 type MarkActivityReadResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// What ListActivity counts as unread, for its callers; it goes when
-	// ListActivity does.
-	UnreadCount int32 `protobuf:"varint,1,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
 	// As ListActivityCardsResponse says them.
 	ForYouAlert   bool `protobuf:"varint,2,opt,name=for_you_alert,json=forYouAlert,proto3" json:"for_you_alert,omitempty"`
 	ThreadsAlert  bool `protobuf:"varint,3,opt,name=threads_alert,json=threadsAlert,proto3" json:"threads_alert,omitempty"`
@@ -1156,7 +1047,7 @@ type MarkActivityReadResponse struct {
 
 func (x *MarkActivityReadResponse) Reset() {
 	*x = MarkActivityReadResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[21]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1168,7 +1059,7 @@ func (x *MarkActivityReadResponse) String() string {
 func (*MarkActivityReadResponse) ProtoMessage() {}
 
 func (x *MarkActivityReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[21]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1181,14 +1072,7 @@ func (x *MarkActivityReadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkActivityReadResponse.ProtoReflect.Descriptor instead.
 func (*MarkActivityReadResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{21}
-}
-
-func (x *MarkActivityReadResponse) GetUnreadCount() int32 {
-	if x != nil {
-		return x.UnreadCount
-	}
-	return 0
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MarkActivityReadResponse) GetForYouAlert() bool {
@@ -1228,7 +1112,7 @@ type ListMembersRequest struct {
 
 func (x *ListMembersRequest) Reset() {
 	*x = ListMembersRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[22]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1240,7 +1124,7 @@ func (x *ListMembersRequest) String() string {
 func (*ListMembersRequest) ProtoMessage() {}
 
 func (x *ListMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[22]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1253,7 +1137,7 @@ func (x *ListMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMembersRequest.ProtoReflect.Descriptor instead.
 func (*ListMembersRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{22}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListMembersRequest) GetSpaceId() string {
@@ -1273,7 +1157,7 @@ type ListMembersResponse struct {
 
 func (x *ListMembersResponse) Reset() {
 	*x = ListMembersResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[23]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1285,7 +1169,7 @@ func (x *ListMembersResponse) String() string {
 func (*ListMembersResponse) ProtoMessage() {}
 
 func (x *ListMembersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[23]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1298,7 +1182,7 @@ func (x *ListMembersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMembersResponse.ProtoReflect.Descriptor instead.
 func (*ListMembersResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{23}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListMembersResponse) GetMembers() []*Member {
@@ -1319,7 +1203,7 @@ type SetMemberRoleRequest struct {
 
 func (x *SetMemberRoleRequest) Reset() {
 	*x = SetMemberRoleRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[24]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1331,7 +1215,7 @@ func (x *SetMemberRoleRequest) String() string {
 func (*SetMemberRoleRequest) ProtoMessage() {}
 
 func (x *SetMemberRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[24]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1344,7 +1228,7 @@ func (x *SetMemberRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMemberRoleRequest.ProtoReflect.Descriptor instead.
 func (*SetMemberRoleRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{24}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SetMemberRoleRequest) GetSpaceId() string {
@@ -1377,7 +1261,7 @@ type SetMemberRoleResponse struct {
 
 func (x *SetMemberRoleResponse) Reset() {
 	*x = SetMemberRoleResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[25]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1389,7 +1273,7 @@ func (x *SetMemberRoleResponse) String() string {
 func (*SetMemberRoleResponse) ProtoMessage() {}
 
 func (x *SetMemberRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[25]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1402,7 +1286,7 @@ func (x *SetMemberRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMemberRoleResponse.ProtoReflect.Descriptor instead.
 func (*SetMemberRoleResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{25}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SetMemberRoleResponse) GetMember() *Member {
@@ -1422,7 +1306,7 @@ type KickMemberRequest struct {
 
 func (x *KickMemberRequest) Reset() {
 	*x = KickMemberRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[26]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1434,7 +1318,7 @@ func (x *KickMemberRequest) String() string {
 func (*KickMemberRequest) ProtoMessage() {}
 
 func (x *KickMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[26]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1447,7 +1331,7 @@ func (x *KickMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KickMemberRequest.ProtoReflect.Descriptor instead.
 func (*KickMemberRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{26}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *KickMemberRequest) GetSpaceId() string {
@@ -1472,7 +1356,7 @@ type KickMemberResponse struct {
 
 func (x *KickMemberResponse) Reset() {
 	*x = KickMemberResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[27]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1484,7 +1368,7 @@ func (x *KickMemberResponse) String() string {
 func (*KickMemberResponse) ProtoMessage() {}
 
 func (x *KickMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[27]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1497,7 +1381,7 @@ func (x *KickMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KickMemberResponse.ProtoReflect.Descriptor instead.
 func (*KickMemberResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{27}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{25}
 }
 
 type AddMemberRequest struct {
@@ -1510,7 +1394,7 @@ type AddMemberRequest struct {
 
 func (x *AddMemberRequest) Reset() {
 	*x = AddMemberRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[28]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1522,7 +1406,7 @@ func (x *AddMemberRequest) String() string {
 func (*AddMemberRequest) ProtoMessage() {}
 
 func (x *AddMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[28]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1535,7 +1419,7 @@ func (x *AddMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddMemberRequest.ProtoReflect.Descriptor instead.
 func (*AddMemberRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{28}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *AddMemberRequest) GetSpaceId() string {
@@ -1561,7 +1445,7 @@ type AddMemberResponse struct {
 
 func (x *AddMemberResponse) Reset() {
 	*x = AddMemberResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[29]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1573,7 +1457,7 @@ func (x *AddMemberResponse) String() string {
 func (*AddMemberResponse) ProtoMessage() {}
 
 func (x *AddMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[29]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1586,7 +1470,7 @@ func (x *AddMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddMemberResponse.ProtoReflect.Descriptor instead.
 func (*AddMemberResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{29}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *AddMemberResponse) GetSpace() *Space {
@@ -1608,7 +1492,7 @@ type BanMemberRequest struct {
 
 func (x *BanMemberRequest) Reset() {
 	*x = BanMemberRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[30]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1620,7 +1504,7 @@ func (x *BanMemberRequest) String() string {
 func (*BanMemberRequest) ProtoMessage() {}
 
 func (x *BanMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[30]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1633,7 +1517,7 @@ func (x *BanMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BanMemberRequest.ProtoReflect.Descriptor instead.
 func (*BanMemberRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{30}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *BanMemberRequest) GetSpaceId() string {
@@ -1665,7 +1549,7 @@ type BanMemberResponse struct {
 
 func (x *BanMemberResponse) Reset() {
 	*x = BanMemberResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[31]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1677,7 +1561,7 @@ func (x *BanMemberResponse) String() string {
 func (*BanMemberResponse) ProtoMessage() {}
 
 func (x *BanMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[31]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1690,7 +1574,7 @@ func (x *BanMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BanMemberResponse.ProtoReflect.Descriptor instead.
 func (*BanMemberResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{31}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{29}
 }
 
 type UnbanMemberRequest struct {
@@ -1703,7 +1587,7 @@ type UnbanMemberRequest struct {
 
 func (x *UnbanMemberRequest) Reset() {
 	*x = UnbanMemberRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[32]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1715,7 +1599,7 @@ func (x *UnbanMemberRequest) String() string {
 func (*UnbanMemberRequest) ProtoMessage() {}
 
 func (x *UnbanMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[32]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1728,7 +1612,7 @@ func (x *UnbanMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnbanMemberRequest.ProtoReflect.Descriptor instead.
 func (*UnbanMemberRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{32}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UnbanMemberRequest) GetSpaceId() string {
@@ -1753,7 +1637,7 @@ type UnbanMemberResponse struct {
 
 func (x *UnbanMemberResponse) Reset() {
 	*x = UnbanMemberResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[33]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1765,7 +1649,7 @@ func (x *UnbanMemberResponse) String() string {
 func (*UnbanMemberResponse) ProtoMessage() {}
 
 func (x *UnbanMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[33]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1778,7 +1662,7 @@ func (x *UnbanMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnbanMemberResponse.ProtoReflect.Descriptor instead.
 func (*UnbanMemberResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{33}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{31}
 }
 
 type ListBansRequest struct {
@@ -1790,7 +1674,7 @@ type ListBansRequest struct {
 
 func (x *ListBansRequest) Reset() {
 	*x = ListBansRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[34]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1802,7 +1686,7 @@ func (x *ListBansRequest) String() string {
 func (*ListBansRequest) ProtoMessage() {}
 
 func (x *ListBansRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[34]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1815,7 +1699,7 @@ func (x *ListBansRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBansRequest.ProtoReflect.Descriptor instead.
 func (*ListBansRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{34}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListBansRequest) GetSpaceId() string {
@@ -1837,7 +1721,7 @@ type Ban struct {
 
 func (x *Ban) Reset() {
 	*x = Ban{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[35]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1849,7 +1733,7 @@ func (x *Ban) String() string {
 func (*Ban) ProtoMessage() {}
 
 func (x *Ban) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[35]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1862,7 +1746,7 @@ func (x *Ban) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ban.ProtoReflect.Descriptor instead.
 func (*Ban) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{35}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *Ban) GetUser() *MessageAuthor {
@@ -1895,7 +1779,7 @@ type ListBansResponse struct {
 
 func (x *ListBansResponse) Reset() {
 	*x = ListBansResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[36]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1907,7 +1791,7 @@ func (x *ListBansResponse) String() string {
 func (*ListBansResponse) ProtoMessage() {}
 
 func (x *ListBansResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[36]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1920,7 +1804,7 @@ func (x *ListBansResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBansResponse.ProtoReflect.Descriptor instead.
 func (*ListBansResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{36}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListBansResponse) GetBans() []*Ban {
@@ -1939,7 +1823,7 @@ type ListGroupsRequest struct {
 
 func (x *ListGroupsRequest) Reset() {
 	*x = ListGroupsRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[37]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1951,7 +1835,7 @@ func (x *ListGroupsRequest) String() string {
 func (*ListGroupsRequest) ProtoMessage() {}
 
 func (x *ListGroupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[37]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1964,7 +1848,7 @@ func (x *ListGroupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupsRequest.ProtoReflect.Descriptor instead.
 func (*ListGroupsRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{37}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListGroupsRequest) GetSpaceId() string {
@@ -1983,7 +1867,7 @@ type ListGroupsResponse struct {
 
 func (x *ListGroupsResponse) Reset() {
 	*x = ListGroupsResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[38]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1995,7 +1879,7 @@ func (x *ListGroupsResponse) String() string {
 func (*ListGroupsResponse) ProtoMessage() {}
 
 func (x *ListGroupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[38]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2008,7 +1892,7 @@ func (x *ListGroupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupsResponse.ProtoReflect.Descriptor instead.
 func (*ListGroupsResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{38}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListGroupsResponse) GetGroups() []*Group {
@@ -2030,7 +1914,7 @@ type CreateGroupRequest struct {
 
 func (x *CreateGroupRequest) Reset() {
 	*x = CreateGroupRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[39]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2042,7 +1926,7 @@ func (x *CreateGroupRequest) String() string {
 func (*CreateGroupRequest) ProtoMessage() {}
 
 func (x *CreateGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[39]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2055,7 +1939,7 @@ func (x *CreateGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateGroupRequest.ProtoReflect.Descriptor instead.
 func (*CreateGroupRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{39}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *CreateGroupRequest) GetSpaceId() string {
@@ -2095,7 +1979,7 @@ type CreateGroupResponse struct {
 
 func (x *CreateGroupResponse) Reset() {
 	*x = CreateGroupResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[40]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2107,7 +1991,7 @@ func (x *CreateGroupResponse) String() string {
 func (*CreateGroupResponse) ProtoMessage() {}
 
 func (x *CreateGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[40]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2120,7 +2004,7 @@ func (x *CreateGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateGroupResponse.ProtoReflect.Descriptor instead.
 func (*CreateGroupResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{40}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *CreateGroupResponse) GetGroup() *Group {
@@ -2142,7 +2026,7 @@ type UpdateGroupRequest struct {
 
 func (x *UpdateGroupRequest) Reset() {
 	*x = UpdateGroupRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[41]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2154,7 +2038,7 @@ func (x *UpdateGroupRequest) String() string {
 func (*UpdateGroupRequest) ProtoMessage() {}
 
 func (x *UpdateGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[41]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2167,7 +2051,7 @@ func (x *UpdateGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateGroupRequest.ProtoReflect.Descriptor instead.
 func (*UpdateGroupRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{41}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *UpdateGroupRequest) GetGroupId() string {
@@ -2207,7 +2091,7 @@ type UpdateGroupResponse struct {
 
 func (x *UpdateGroupResponse) Reset() {
 	*x = UpdateGroupResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[42]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2219,7 +2103,7 @@ func (x *UpdateGroupResponse) String() string {
 func (*UpdateGroupResponse) ProtoMessage() {}
 
 func (x *UpdateGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[42]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2232,7 +2116,7 @@ func (x *UpdateGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateGroupResponse.ProtoReflect.Descriptor instead.
 func (*UpdateGroupResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{42}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *UpdateGroupResponse) GetGroup() *Group {
@@ -2251,7 +2135,7 @@ type DeleteGroupRequest struct {
 
 func (x *DeleteGroupRequest) Reset() {
 	*x = DeleteGroupRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[43]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2263,7 +2147,7 @@ func (x *DeleteGroupRequest) String() string {
 func (*DeleteGroupRequest) ProtoMessage() {}
 
 func (x *DeleteGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[43]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2276,7 +2160,7 @@ func (x *DeleteGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteGroupRequest.ProtoReflect.Descriptor instead.
 func (*DeleteGroupRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{43}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *DeleteGroupRequest) GetGroupId() string {
@@ -2294,7 +2178,7 @@ type DeleteGroupResponse struct {
 
 func (x *DeleteGroupResponse) Reset() {
 	*x = DeleteGroupResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[44]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2306,7 +2190,7 @@ func (x *DeleteGroupResponse) String() string {
 func (*DeleteGroupResponse) ProtoMessage() {}
 
 func (x *DeleteGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[44]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2319,7 +2203,7 @@ func (x *DeleteGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteGroupResponse.ProtoReflect.Descriptor instead.
 func (*DeleteGroupResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{44}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{42}
 }
 
 type ListCustomEmojiRequest struct {
@@ -2330,7 +2214,7 @@ type ListCustomEmojiRequest struct {
 
 func (x *ListCustomEmojiRequest) Reset() {
 	*x = ListCustomEmojiRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[45]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2342,7 +2226,7 @@ func (x *ListCustomEmojiRequest) String() string {
 func (*ListCustomEmojiRequest) ProtoMessage() {}
 
 func (x *ListCustomEmojiRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[45]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2355,7 +2239,7 @@ func (x *ListCustomEmojiRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCustomEmojiRequest.ProtoReflect.Descriptor instead.
 func (*ListCustomEmojiRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{45}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{43}
 }
 
 type ListCustomEmojiResponse struct {
@@ -2368,7 +2252,7 @@ type ListCustomEmojiResponse struct {
 
 func (x *ListCustomEmojiResponse) Reset() {
 	*x = ListCustomEmojiResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[46]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2380,7 +2264,7 @@ func (x *ListCustomEmojiResponse) String() string {
 func (*ListCustomEmojiResponse) ProtoMessage() {}
 
 func (x *ListCustomEmojiResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[46]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2393,7 +2277,7 @@ func (x *ListCustomEmojiResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCustomEmojiResponse.ProtoReflect.Descriptor instead.
 func (*ListCustomEmojiResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{46}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ListCustomEmojiResponse) GetEmoji() []*CustomEmoji {
@@ -2424,7 +2308,7 @@ type AddCustomEmojiRequest struct {
 
 func (x *AddCustomEmojiRequest) Reset() {
 	*x = AddCustomEmojiRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[47]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2436,7 +2320,7 @@ func (x *AddCustomEmojiRequest) String() string {
 func (*AddCustomEmojiRequest) ProtoMessage() {}
 
 func (x *AddCustomEmojiRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[47]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2449,7 +2333,7 @@ func (x *AddCustomEmojiRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddCustomEmojiRequest.ProtoReflect.Descriptor instead.
 func (*AddCustomEmojiRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{47}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *AddCustomEmojiRequest) GetName() string {
@@ -2475,7 +2359,7 @@ type AddCustomEmojiResponse struct {
 
 func (x *AddCustomEmojiResponse) Reset() {
 	*x = AddCustomEmojiResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[48]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2487,7 +2371,7 @@ func (x *AddCustomEmojiResponse) String() string {
 func (*AddCustomEmojiResponse) ProtoMessage() {}
 
 func (x *AddCustomEmojiResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[48]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2500,7 +2384,7 @@ func (x *AddCustomEmojiResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddCustomEmojiResponse.ProtoReflect.Descriptor instead.
 func (*AddCustomEmojiResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{48}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *AddCustomEmojiResponse) GetEmoji() *CustomEmoji {
@@ -2519,7 +2403,7 @@ type RemoveCustomEmojiRequest struct {
 
 func (x *RemoveCustomEmojiRequest) Reset() {
 	*x = RemoveCustomEmojiRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[49]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2531,7 +2415,7 @@ func (x *RemoveCustomEmojiRequest) String() string {
 func (*RemoveCustomEmojiRequest) ProtoMessage() {}
 
 func (x *RemoveCustomEmojiRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[49]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2544,7 +2428,7 @@ func (x *RemoveCustomEmojiRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveCustomEmojiRequest.ProtoReflect.Descriptor instead.
 func (*RemoveCustomEmojiRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{49}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *RemoveCustomEmojiRequest) GetId() string {
@@ -2562,7 +2446,7 @@ type RemoveCustomEmojiResponse struct {
 
 func (x *RemoveCustomEmojiResponse) Reset() {
 	*x = RemoveCustomEmojiResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[50]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2574,7 +2458,7 @@ func (x *RemoveCustomEmojiResponse) String() string {
 func (*RemoveCustomEmojiResponse) ProtoMessage() {}
 
 func (x *RemoveCustomEmojiResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[50]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2587,7 +2471,7 @@ func (x *RemoveCustomEmojiResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveCustomEmojiResponse.ProtoReflect.Descriptor instead.
 func (*RemoveCustomEmojiResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{50}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{48}
 }
 
 type BlockUserRequest struct {
@@ -2599,7 +2483,7 @@ type BlockUserRequest struct {
 
 func (x *BlockUserRequest) Reset() {
 	*x = BlockUserRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[51]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2611,7 +2495,7 @@ func (x *BlockUserRequest) String() string {
 func (*BlockUserRequest) ProtoMessage() {}
 
 func (x *BlockUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[51]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2624,7 +2508,7 @@ func (x *BlockUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockUserRequest.ProtoReflect.Descriptor instead.
 func (*BlockUserRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{51}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *BlockUserRequest) GetUserId() string {
@@ -2642,7 +2526,7 @@ type BlockUserResponse struct {
 
 func (x *BlockUserResponse) Reset() {
 	*x = BlockUserResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[52]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2654,7 +2538,7 @@ func (x *BlockUserResponse) String() string {
 func (*BlockUserResponse) ProtoMessage() {}
 
 func (x *BlockUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[52]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2667,7 +2551,7 @@ func (x *BlockUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockUserResponse.ProtoReflect.Descriptor instead.
 func (*BlockUserResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{52}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{50}
 }
 
 type UnblockUserRequest struct {
@@ -2679,7 +2563,7 @@ type UnblockUserRequest struct {
 
 func (x *UnblockUserRequest) Reset() {
 	*x = UnblockUserRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[53]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2691,7 +2575,7 @@ func (x *UnblockUserRequest) String() string {
 func (*UnblockUserRequest) ProtoMessage() {}
 
 func (x *UnblockUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[53]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2704,7 +2588,7 @@ func (x *UnblockUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnblockUserRequest.ProtoReflect.Descriptor instead.
 func (*UnblockUserRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{53}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *UnblockUserRequest) GetUserId() string {
@@ -2722,7 +2606,7 @@ type UnblockUserResponse struct {
 
 func (x *UnblockUserResponse) Reset() {
 	*x = UnblockUserResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[54]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2734,7 +2618,7 @@ func (x *UnblockUserResponse) String() string {
 func (*UnblockUserResponse) ProtoMessage() {}
 
 func (x *UnblockUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[54]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2747,7 +2631,7 @@ func (x *UnblockUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnblockUserResponse.ProtoReflect.Descriptor instead.
 func (*UnblockUserResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{54}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{52}
 }
 
 type ListBlockedUsersRequest struct {
@@ -2758,7 +2642,7 @@ type ListBlockedUsersRequest struct {
 
 func (x *ListBlockedUsersRequest) Reset() {
 	*x = ListBlockedUsersRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[55]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2770,7 +2654,7 @@ func (x *ListBlockedUsersRequest) String() string {
 func (*ListBlockedUsersRequest) ProtoMessage() {}
 
 func (x *ListBlockedUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[55]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2783,7 +2667,7 @@ func (x *ListBlockedUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlockedUsersRequest.ProtoReflect.Descriptor instead.
 func (*ListBlockedUsersRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{55}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{53}
 }
 
 type ListBlockedUsersResponse struct {
@@ -2795,7 +2679,7 @@ type ListBlockedUsersResponse struct {
 
 func (x *ListBlockedUsersResponse) Reset() {
 	*x = ListBlockedUsersResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[56]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2807,7 +2691,7 @@ func (x *ListBlockedUsersResponse) String() string {
 func (*ListBlockedUsersResponse) ProtoMessage() {}
 
 func (x *ListBlockedUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[56]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2820,7 +2704,7 @@ func (x *ListBlockedUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlockedUsersResponse.ProtoReflect.Descriptor instead.
 func (*ListBlockedUsersResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{56}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ListBlockedUsersResponse) GetUsers() []*MessageAuthor {
@@ -2839,7 +2723,7 @@ type LeaveSpaceRequest struct {
 
 func (x *LeaveSpaceRequest) Reset() {
 	*x = LeaveSpaceRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[57]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2851,7 +2735,7 @@ func (x *LeaveSpaceRequest) String() string {
 func (*LeaveSpaceRequest) ProtoMessage() {}
 
 func (x *LeaveSpaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[57]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2864,7 +2748,7 @@ func (x *LeaveSpaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveSpaceRequest.ProtoReflect.Descriptor instead.
 func (*LeaveSpaceRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{57}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *LeaveSpaceRequest) GetSpaceId() string {
@@ -2882,7 +2766,7 @@ type LeaveSpaceResponse struct {
 
 func (x *LeaveSpaceResponse) Reset() {
 	*x = LeaveSpaceResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[58]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2894,7 +2778,7 @@ func (x *LeaveSpaceResponse) String() string {
 func (*LeaveSpaceResponse) ProtoMessage() {}
 
 func (x *LeaveSpaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[58]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2907,7 +2791,7 @@ func (x *LeaveSpaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveSpaceResponse.ProtoReflect.Descriptor instead.
 func (*LeaveSpaceResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{58}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{56}
 }
 
 type TransferOwnershipRequest struct {
@@ -2920,7 +2804,7 @@ type TransferOwnershipRequest struct {
 
 func (x *TransferOwnershipRequest) Reset() {
 	*x = TransferOwnershipRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[59]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2932,7 +2816,7 @@ func (x *TransferOwnershipRequest) String() string {
 func (*TransferOwnershipRequest) ProtoMessage() {}
 
 func (x *TransferOwnershipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[59]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2945,7 +2829,7 @@ func (x *TransferOwnershipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferOwnershipRequest.ProtoReflect.Descriptor instead.
 func (*TransferOwnershipRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{59}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *TransferOwnershipRequest) GetSpaceId() string {
@@ -2971,7 +2855,7 @@ type TransferOwnershipResponse struct {
 
 func (x *TransferOwnershipResponse) Reset() {
 	*x = TransferOwnershipResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[60]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2983,7 +2867,7 @@ func (x *TransferOwnershipResponse) String() string {
 func (*TransferOwnershipResponse) ProtoMessage() {}
 
 func (x *TransferOwnershipResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[60]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2996,7 +2880,7 @@ func (x *TransferOwnershipResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferOwnershipResponse.ProtoReflect.Descriptor instead.
 func (*TransferOwnershipResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{60}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *TransferOwnershipResponse) GetSpace() *Space {
@@ -3026,7 +2910,7 @@ type UpdateSpaceRequest struct {
 
 func (x *UpdateSpaceRequest) Reset() {
 	*x = UpdateSpaceRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[61]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3038,7 +2922,7 @@ func (x *UpdateSpaceRequest) String() string {
 func (*UpdateSpaceRequest) ProtoMessage() {}
 
 func (x *UpdateSpaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[61]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3051,7 +2935,7 @@ func (x *UpdateSpaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSpaceRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSpaceRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{61}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *UpdateSpaceRequest) GetSpaceId() string {
@@ -3112,7 +2996,7 @@ type UpdateSpaceResponse struct {
 
 func (x *UpdateSpaceResponse) Reset() {
 	*x = UpdateSpaceResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[62]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3124,7 +3008,7 @@ func (x *UpdateSpaceResponse) String() string {
 func (*UpdateSpaceResponse) ProtoMessage() {}
 
 func (x *UpdateSpaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[62]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3137,7 +3021,7 @@ func (x *UpdateSpaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSpaceResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSpaceResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{62}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *UpdateSpaceResponse) GetSpace() *Space {
@@ -3156,7 +3040,7 @@ type DeleteSpaceRequest struct {
 
 func (x *DeleteSpaceRequest) Reset() {
 	*x = DeleteSpaceRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[63]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3168,7 +3052,7 @@ func (x *DeleteSpaceRequest) String() string {
 func (*DeleteSpaceRequest) ProtoMessage() {}
 
 func (x *DeleteSpaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[63]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3181,7 +3065,7 @@ func (x *DeleteSpaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSpaceRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSpaceRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{63}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *DeleteSpaceRequest) GetSpaceId() string {
@@ -3199,7 +3083,7 @@ type DeleteSpaceResponse struct {
 
 func (x *DeleteSpaceResponse) Reset() {
 	*x = DeleteSpaceResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[64]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3211,7 +3095,7 @@ func (x *DeleteSpaceResponse) String() string {
 func (*DeleteSpaceResponse) ProtoMessage() {}
 
 func (x *DeleteSpaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[64]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3224,7 +3108,7 @@ func (x *DeleteSpaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSpaceResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSpaceResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{64}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{62}
 }
 
 type CreateInviteRequest struct {
@@ -3247,7 +3131,7 @@ type CreateInviteRequest struct {
 
 func (x *CreateInviteRequest) Reset() {
 	*x = CreateInviteRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[65]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3259,7 +3143,7 @@ func (x *CreateInviteRequest) String() string {
 func (*CreateInviteRequest) ProtoMessage() {}
 
 func (x *CreateInviteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[65]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3272,7 +3156,7 @@ func (x *CreateInviteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInviteRequest.ProtoReflect.Descriptor instead.
 func (*CreateInviteRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{65}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *CreateInviteRequest) GetSpaceId() string {
@@ -3319,7 +3203,7 @@ type CreateInviteResponse struct {
 
 func (x *CreateInviteResponse) Reset() {
 	*x = CreateInviteResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[66]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3331,7 +3215,7 @@ func (x *CreateInviteResponse) String() string {
 func (*CreateInviteResponse) ProtoMessage() {}
 
 func (x *CreateInviteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[66]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3344,7 +3228,7 @@ func (x *CreateInviteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInviteResponse.ProtoReflect.Descriptor instead.
 func (*CreateInviteResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{66}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *CreateInviteResponse) GetInvite() *Invite {
@@ -3363,7 +3247,7 @@ type ListInvitesRequest struct {
 
 func (x *ListInvitesRequest) Reset() {
 	*x = ListInvitesRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[67]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3375,7 +3259,7 @@ func (x *ListInvitesRequest) String() string {
 func (*ListInvitesRequest) ProtoMessage() {}
 
 func (x *ListInvitesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[67]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3388,7 +3272,7 @@ func (x *ListInvitesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInvitesRequest.ProtoReflect.Descriptor instead.
 func (*ListInvitesRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{67}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ListInvitesRequest) GetSpaceId() string {
@@ -3408,7 +3292,7 @@ type ListInvitesResponse struct {
 
 func (x *ListInvitesResponse) Reset() {
 	*x = ListInvitesResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[68]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3420,7 +3304,7 @@ func (x *ListInvitesResponse) String() string {
 func (*ListInvitesResponse) ProtoMessage() {}
 
 func (x *ListInvitesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[68]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3433,7 +3317,7 @@ func (x *ListInvitesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInvitesResponse.ProtoReflect.Descriptor instead.
 func (*ListInvitesResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{68}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ListInvitesResponse) GetInvites() []*Invite {
@@ -3452,7 +3336,7 @@ type RevokeInviteRequest struct {
 
 func (x *RevokeInviteRequest) Reset() {
 	*x = RevokeInviteRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[69]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3464,7 +3348,7 @@ func (x *RevokeInviteRequest) String() string {
 func (*RevokeInviteRequest) ProtoMessage() {}
 
 func (x *RevokeInviteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[69]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3477,7 +3361,7 @@ func (x *RevokeInviteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeInviteRequest.ProtoReflect.Descriptor instead.
 func (*RevokeInviteRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{69}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *RevokeInviteRequest) GetInviteId() string {
@@ -3496,7 +3380,7 @@ type RevokeInviteResponse struct {
 
 func (x *RevokeInviteResponse) Reset() {
 	*x = RevokeInviteResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[70]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3508,7 +3392,7 @@ func (x *RevokeInviteResponse) String() string {
 func (*RevokeInviteResponse) ProtoMessage() {}
 
 func (x *RevokeInviteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[70]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3521,7 +3405,7 @@ func (x *RevokeInviteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeInviteResponse.ProtoReflect.Descriptor instead.
 func (*RevokeInviteResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{70}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *RevokeInviteResponse) GetInvite() *Invite {
@@ -3540,7 +3424,7 @@ type ListInviteUsesRequest struct {
 
 func (x *ListInviteUsesRequest) Reset() {
 	*x = ListInviteUsesRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[71]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3552,7 +3436,7 @@ func (x *ListInviteUsesRequest) String() string {
 func (*ListInviteUsesRequest) ProtoMessage() {}
 
 func (x *ListInviteUsesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[71]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3565,7 +3449,7 @@ func (x *ListInviteUsesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInviteUsesRequest.ProtoReflect.Descriptor instead.
 func (*ListInviteUsesRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{71}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *ListInviteUsesRequest) GetInviteId() string {
@@ -3585,7 +3469,7 @@ type ListInviteUsesResponse struct {
 
 func (x *ListInviteUsesResponse) Reset() {
 	*x = ListInviteUsesResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[72]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3597,7 +3481,7 @@ func (x *ListInviteUsesResponse) String() string {
 func (*ListInviteUsesResponse) ProtoMessage() {}
 
 func (x *ListInviteUsesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[72]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3610,7 +3494,7 @@ func (x *ListInviteUsesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInviteUsesResponse.ProtoReflect.Descriptor instead.
 func (*ListInviteUsesResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{72}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ListInviteUsesResponse) GetUses() []*InviteUse {
@@ -3630,7 +3514,7 @@ type LookupInviteRequest struct {
 
 func (x *LookupInviteRequest) Reset() {
 	*x = LookupInviteRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[73]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3642,7 +3526,7 @@ func (x *LookupInviteRequest) String() string {
 func (*LookupInviteRequest) ProtoMessage() {}
 
 func (x *LookupInviteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[73]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3655,7 +3539,7 @@ func (x *LookupInviteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupInviteRequest.ProtoReflect.Descriptor instead.
 func (*LookupInviteRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{73}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *LookupInviteRequest) GetCode() string {
@@ -3674,7 +3558,7 @@ type LookupInviteResponse struct {
 
 func (x *LookupInviteResponse) Reset() {
 	*x = LookupInviteResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[74]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3686,7 +3570,7 @@ func (x *LookupInviteResponse) String() string {
 func (*LookupInviteResponse) ProtoMessage() {}
 
 func (x *LookupInviteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[74]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3699,7 +3583,7 @@ func (x *LookupInviteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupInviteResponse.ProtoReflect.Descriptor instead.
 func (*LookupInviteResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{74}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *LookupInviteResponse) GetPreview() *InvitePreview {
@@ -3725,7 +3609,7 @@ type CreateChannelRequest struct {
 
 func (x *CreateChannelRequest) Reset() {
 	*x = CreateChannelRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[75]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3737,7 +3621,7 @@ func (x *CreateChannelRequest) String() string {
 func (*CreateChannelRequest) ProtoMessage() {}
 
 func (x *CreateChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[75]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3750,7 +3634,7 @@ func (x *CreateChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChannelRequest.ProtoReflect.Descriptor instead.
 func (*CreateChannelRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{75}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *CreateChannelRequest) GetSpaceId() string {
@@ -3797,7 +3681,7 @@ type CreateChannelResponse struct {
 
 func (x *CreateChannelResponse) Reset() {
 	*x = CreateChannelResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[76]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3809,7 +3693,7 @@ func (x *CreateChannelResponse) String() string {
 func (*CreateChannelResponse) ProtoMessage() {}
 
 func (x *CreateChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[76]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3822,7 +3706,7 @@ func (x *CreateChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChannelResponse.ProtoReflect.Descriptor instead.
 func (*CreateChannelResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{76}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *CreateChannelResponse) GetChannel() *Channel {
@@ -3842,7 +3726,7 @@ type SetChannelMutedRequest struct {
 
 func (x *SetChannelMutedRequest) Reset() {
 	*x = SetChannelMutedRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[77]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3854,7 +3738,7 @@ func (x *SetChannelMutedRequest) String() string {
 func (*SetChannelMutedRequest) ProtoMessage() {}
 
 func (x *SetChannelMutedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[77]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3867,7 +3751,7 @@ func (x *SetChannelMutedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetChannelMutedRequest.ProtoReflect.Descriptor instead.
 func (*SetChannelMutedRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{77}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *SetChannelMutedRequest) GetChannelId() string {
@@ -3893,7 +3777,7 @@ type SetChannelMutedResponse struct {
 
 func (x *SetChannelMutedResponse) Reset() {
 	*x = SetChannelMutedResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[78]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3905,7 +3789,7 @@ func (x *SetChannelMutedResponse) String() string {
 func (*SetChannelMutedResponse) ProtoMessage() {}
 
 func (x *SetChannelMutedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[78]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3918,7 +3802,7 @@ func (x *SetChannelMutedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetChannelMutedResponse.ProtoReflect.Descriptor instead.
 func (*SetChannelMutedResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{78}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *SetChannelMutedResponse) GetChannel() *Channel {
@@ -3938,7 +3822,7 @@ type SetSpaceMutedRequest struct {
 
 func (x *SetSpaceMutedRequest) Reset() {
 	*x = SetSpaceMutedRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[79]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3950,7 +3834,7 @@ func (x *SetSpaceMutedRequest) String() string {
 func (*SetSpaceMutedRequest) ProtoMessage() {}
 
 func (x *SetSpaceMutedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[79]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3963,7 +3847,7 @@ func (x *SetSpaceMutedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpaceMutedRequest.ProtoReflect.Descriptor instead.
 func (*SetSpaceMutedRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{79}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *SetSpaceMutedRequest) GetSpaceId() string {
@@ -3989,7 +3873,7 @@ type SetSpaceMutedResponse struct {
 
 func (x *SetSpaceMutedResponse) Reset() {
 	*x = SetSpaceMutedResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[80]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4001,7 +3885,7 @@ func (x *SetSpaceMutedResponse) String() string {
 func (*SetSpaceMutedResponse) ProtoMessage() {}
 
 func (x *SetSpaceMutedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[80]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4014,7 +3898,7 @@ func (x *SetSpaceMutedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpaceMutedResponse.ProtoReflect.Descriptor instead.
 func (*SetSpaceMutedResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{80}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *SetSpaceMutedResponse) GetSpace() *Space {
@@ -4035,7 +3919,7 @@ type SetThreadMutedRequest struct {
 
 func (x *SetThreadMutedRequest) Reset() {
 	*x = SetThreadMutedRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[81]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4047,7 +3931,7 @@ func (x *SetThreadMutedRequest) String() string {
 func (*SetThreadMutedRequest) ProtoMessage() {}
 
 func (x *SetThreadMutedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[81]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4060,7 +3944,7 @@ func (x *SetThreadMutedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetThreadMutedRequest.ProtoReflect.Descriptor instead.
 func (*SetThreadMutedRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{81}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *SetThreadMutedRequest) GetMessageId() string {
@@ -4085,7 +3969,7 @@ type SetThreadMutedResponse struct {
 
 func (x *SetThreadMutedResponse) Reset() {
 	*x = SetThreadMutedResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[82]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4097,7 +3981,7 @@ func (x *SetThreadMutedResponse) String() string {
 func (*SetThreadMutedResponse) ProtoMessage() {}
 
 func (x *SetThreadMutedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[82]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4110,7 +3994,7 @@ func (x *SetThreadMutedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetThreadMutedResponse.ProtoReflect.Descriptor instead.
 func (*SetThreadMutedResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{82}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{80}
 }
 
 type ListThreadMutesRequest struct {
@@ -4121,7 +4005,7 @@ type ListThreadMutesRequest struct {
 
 func (x *ListThreadMutesRequest) Reset() {
 	*x = ListThreadMutesRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[83]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4133,7 +4017,7 @@ func (x *ListThreadMutesRequest) String() string {
 func (*ListThreadMutesRequest) ProtoMessage() {}
 
 func (x *ListThreadMutesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[83]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4146,7 +4030,7 @@ func (x *ListThreadMutesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListThreadMutesRequest.ProtoReflect.Descriptor instead.
 func (*ListThreadMutesRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{83}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{81}
 }
 
 type ListThreadMutesResponse struct {
@@ -4158,7 +4042,7 @@ type ListThreadMutesResponse struct {
 
 func (x *ListThreadMutesResponse) Reset() {
 	*x = ListThreadMutesResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[84]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4170,7 +4054,7 @@ func (x *ListThreadMutesResponse) String() string {
 func (*ListThreadMutesResponse) ProtoMessage() {}
 
 func (x *ListThreadMutesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[84]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4183,7 +4067,7 @@ func (x *ListThreadMutesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListThreadMutesResponse.ProtoReflect.Descriptor instead.
 func (*ListThreadMutesResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{84}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *ListThreadMutesResponse) GetThreads() []*MutedThread {
@@ -4207,7 +4091,7 @@ type MutedThread struct {
 
 func (x *MutedThread) Reset() {
 	*x = MutedThread{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[85]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4219,7 +4103,7 @@ func (x *MutedThread) String() string {
 func (*MutedThread) ProtoMessage() {}
 
 func (x *MutedThread) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[85]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4232,7 +4116,7 @@ func (x *MutedThread) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MutedThread.ProtoReflect.Descriptor instead.
 func (*MutedThread) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{85}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *MutedThread) GetSpaceId() string {
@@ -4265,7 +4149,7 @@ type ListChannelsRequest struct {
 
 func (x *ListChannelsRequest) Reset() {
 	*x = ListChannelsRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[86]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4277,7 +4161,7 @@ func (x *ListChannelsRequest) String() string {
 func (*ListChannelsRequest) ProtoMessage() {}
 
 func (x *ListChannelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[86]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4290,7 +4174,7 @@ func (x *ListChannelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelsRequest.ProtoReflect.Descriptor instead.
 func (*ListChannelsRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{86}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *ListChannelsRequest) GetSpaceId() string {
@@ -4309,7 +4193,7 @@ type ListAllChannelsRequest struct {
 
 func (x *ListAllChannelsRequest) Reset() {
 	*x = ListAllChannelsRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[87]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4321,7 +4205,7 @@ func (x *ListAllChannelsRequest) String() string {
 func (*ListAllChannelsRequest) ProtoMessage() {}
 
 func (x *ListAllChannelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[87]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4334,7 +4218,7 @@ func (x *ListAllChannelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAllChannelsRequest.ProtoReflect.Descriptor instead.
 func (*ListAllChannelsRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{87}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *ListAllChannelsRequest) GetSpaceId() string {
@@ -4353,7 +4237,7 @@ type ListAllChannelsResponse struct {
 
 func (x *ListAllChannelsResponse) Reset() {
 	*x = ListAllChannelsResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[88]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4365,7 +4249,7 @@ func (x *ListAllChannelsResponse) String() string {
 func (*ListAllChannelsResponse) ProtoMessage() {}
 
 func (x *ListAllChannelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[88]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4378,7 +4262,7 @@ func (x *ListAllChannelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAllChannelsResponse.ProtoReflect.Descriptor instead.
 func (*ListAllChannelsResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{88}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *ListAllChannelsResponse) GetChannels() []*ManagedChannel {
@@ -4403,7 +4287,7 @@ type ManagedChannel struct {
 
 func (x *ManagedChannel) Reset() {
 	*x = ManagedChannel{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[89]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4415,7 +4299,7 @@ func (x *ManagedChannel) String() string {
 func (*ManagedChannel) ProtoMessage() {}
 
 func (x *ManagedChannel) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[89]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4428,7 +4312,7 @@ func (x *ManagedChannel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManagedChannel.ProtoReflect.Descriptor instead.
 func (*ManagedChannel) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{89}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *ManagedChannel) GetChannel() *Channel {
@@ -4461,7 +4345,7 @@ type ListChannelMembersRequest struct {
 
 func (x *ListChannelMembersRequest) Reset() {
 	*x = ListChannelMembersRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[90]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4473,7 +4357,7 @@ func (x *ListChannelMembersRequest) String() string {
 func (*ListChannelMembersRequest) ProtoMessage() {}
 
 func (x *ListChannelMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[90]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4486,7 +4370,7 @@ func (x *ListChannelMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelMembersRequest.ProtoReflect.Descriptor instead.
 func (*ListChannelMembersRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{90}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *ListChannelMembersRequest) GetChannelId() string {
@@ -4506,7 +4390,7 @@ type ListChannelMembersResponse struct {
 
 func (x *ListChannelMembersResponse) Reset() {
 	*x = ListChannelMembersResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[91]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4518,7 +4402,7 @@ func (x *ListChannelMembersResponse) String() string {
 func (*ListChannelMembersResponse) ProtoMessage() {}
 
 func (x *ListChannelMembersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[91]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4531,7 +4415,7 @@ func (x *ListChannelMembersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelMembersResponse.ProtoReflect.Descriptor instead.
 func (*ListChannelMembersResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{91}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *ListChannelMembersResponse) GetUserIds() []string {
@@ -4551,7 +4435,7 @@ type AddChannelMembersRequest struct {
 
 func (x *AddChannelMembersRequest) Reset() {
 	*x = AddChannelMembersRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[92]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4563,7 +4447,7 @@ func (x *AddChannelMembersRequest) String() string {
 func (*AddChannelMembersRequest) ProtoMessage() {}
 
 func (x *AddChannelMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[92]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4576,7 +4460,7 @@ func (x *AddChannelMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddChannelMembersRequest.ProtoReflect.Descriptor instead.
 func (*AddChannelMembersRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{92}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *AddChannelMembersRequest) GetChannelId() string {
@@ -4601,7 +4485,7 @@ type AddChannelMembersResponse struct {
 
 func (x *AddChannelMembersResponse) Reset() {
 	*x = AddChannelMembersResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[93]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4613,7 +4497,7 @@ func (x *AddChannelMembersResponse) String() string {
 func (*AddChannelMembersResponse) ProtoMessage() {}
 
 func (x *AddChannelMembersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[93]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4626,7 +4510,7 @@ func (x *AddChannelMembersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddChannelMembersResponse.ProtoReflect.Descriptor instead.
 func (*AddChannelMembersResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{93}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{91}
 }
 
 type RemoveChannelMemberRequest struct {
@@ -4639,7 +4523,7 @@ type RemoveChannelMemberRequest struct {
 
 func (x *RemoveChannelMemberRequest) Reset() {
 	*x = RemoveChannelMemberRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[94]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4651,7 +4535,7 @@ func (x *RemoveChannelMemberRequest) String() string {
 func (*RemoveChannelMemberRequest) ProtoMessage() {}
 
 func (x *RemoveChannelMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[94]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4664,7 +4548,7 @@ func (x *RemoveChannelMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveChannelMemberRequest.ProtoReflect.Descriptor instead.
 func (*RemoveChannelMemberRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{94}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *RemoveChannelMemberRequest) GetChannelId() string {
@@ -4689,7 +4573,7 @@ type RemoveChannelMemberResponse struct {
 
 func (x *RemoveChannelMemberResponse) Reset() {
 	*x = RemoveChannelMemberResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[95]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4701,7 +4585,7 @@ func (x *RemoveChannelMemberResponse) String() string {
 func (*RemoveChannelMemberResponse) ProtoMessage() {}
 
 func (x *RemoveChannelMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[95]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4714,7 +4598,7 @@ func (x *RemoveChannelMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveChannelMemberResponse.ProtoReflect.Descriptor instead.
 func (*RemoveChannelMemberResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{95}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{93}
 }
 
 type LeaveChannelRequest struct {
@@ -4726,7 +4610,7 @@ type LeaveChannelRequest struct {
 
 func (x *LeaveChannelRequest) Reset() {
 	*x = LeaveChannelRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[96]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4738,7 +4622,7 @@ func (x *LeaveChannelRequest) String() string {
 func (*LeaveChannelRequest) ProtoMessage() {}
 
 func (x *LeaveChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[96]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4751,7 +4635,7 @@ func (x *LeaveChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveChannelRequest.ProtoReflect.Descriptor instead.
 func (*LeaveChannelRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{96}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *LeaveChannelRequest) GetChannelId() string {
@@ -4769,7 +4653,7 @@ type LeaveChannelResponse struct {
 
 func (x *LeaveChannelResponse) Reset() {
 	*x = LeaveChannelResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[97]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4781,7 +4665,7 @@ func (x *LeaveChannelResponse) String() string {
 func (*LeaveChannelResponse) ProtoMessage() {}
 
 func (x *LeaveChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[97]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4794,7 +4678,7 @@ func (x *LeaveChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveChannelResponse.ProtoReflect.Descriptor instead.
 func (*LeaveChannelResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{97}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{95}
 }
 
 type ListChannelsResponse struct {
@@ -4806,7 +4690,7 @@ type ListChannelsResponse struct {
 
 func (x *ListChannelsResponse) Reset() {
 	*x = ListChannelsResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[98]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4818,7 +4702,7 @@ func (x *ListChannelsResponse) String() string {
 func (*ListChannelsResponse) ProtoMessage() {}
 
 func (x *ListChannelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[98]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4831,7 +4715,7 @@ func (x *ListChannelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelsResponse.ProtoReflect.Descriptor instead.
 func (*ListChannelsResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{98}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *ListChannelsResponse) GetChannels() []*Channel {
@@ -4855,7 +4739,7 @@ type UpdateChannelRequest struct {
 
 func (x *UpdateChannelRequest) Reset() {
 	*x = UpdateChannelRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[99]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4867,7 +4751,7 @@ func (x *UpdateChannelRequest) String() string {
 func (*UpdateChannelRequest) ProtoMessage() {}
 
 func (x *UpdateChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[99]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4880,7 +4764,7 @@ func (x *UpdateChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateChannelRequest.ProtoReflect.Descriptor instead.
 func (*UpdateChannelRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{99}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *UpdateChannelRequest) GetChannelId() string {
@@ -4920,7 +4804,7 @@ type UpdateChannelResponse struct {
 
 func (x *UpdateChannelResponse) Reset() {
 	*x = UpdateChannelResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[100]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4932,7 +4816,7 @@ func (x *UpdateChannelResponse) String() string {
 func (*UpdateChannelResponse) ProtoMessage() {}
 
 func (x *UpdateChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[100]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4945,7 +4829,7 @@ func (x *UpdateChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateChannelResponse.ProtoReflect.Descriptor instead.
 func (*UpdateChannelResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{100}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *UpdateChannelResponse) GetChannel() *Channel {
@@ -4964,7 +4848,7 @@ type DeleteChannelRequest struct {
 
 func (x *DeleteChannelRequest) Reset() {
 	*x = DeleteChannelRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[101]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4976,7 +4860,7 @@ func (x *DeleteChannelRequest) String() string {
 func (*DeleteChannelRequest) ProtoMessage() {}
 
 func (x *DeleteChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[101]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4989,7 +4873,7 @@ func (x *DeleteChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChannelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteChannelRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{101}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *DeleteChannelRequest) GetChannelId() string {
@@ -5007,7 +4891,7 @@ type DeleteChannelResponse struct {
 
 func (x *DeleteChannelResponse) Reset() {
 	*x = DeleteChannelResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[102]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5019,7 +4903,7 @@ func (x *DeleteChannelResponse) String() string {
 func (*DeleteChannelResponse) ProtoMessage() {}
 
 func (x *DeleteChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[102]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5032,7 +4916,7 @@ func (x *DeleteChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChannelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteChannelResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{102}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{100}
 }
 
 type ReorderChannelsRequest struct {
@@ -5046,7 +4930,7 @@ type ReorderChannelsRequest struct {
 
 func (x *ReorderChannelsRequest) Reset() {
 	*x = ReorderChannelsRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[103]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5058,7 +4942,7 @@ func (x *ReorderChannelsRequest) String() string {
 func (*ReorderChannelsRequest) ProtoMessage() {}
 
 func (x *ReorderChannelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[103]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5071,7 +4955,7 @@ func (x *ReorderChannelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReorderChannelsRequest.ProtoReflect.Descriptor instead.
 func (*ReorderChannelsRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{103}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *ReorderChannelsRequest) GetSpaceId() string {
@@ -5097,7 +4981,7 @@ type ReorderChannelsResponse struct {
 
 func (x *ReorderChannelsResponse) Reset() {
 	*x = ReorderChannelsResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[104]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5109,7 +4993,7 @@ func (x *ReorderChannelsResponse) String() string {
 func (*ReorderChannelsResponse) ProtoMessage() {}
 
 func (x *ReorderChannelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[104]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5122,7 +5006,7 @@ func (x *ReorderChannelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReorderChannelsResponse.ProtoReflect.Descriptor instead.
 func (*ReorderChannelsResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{104}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *ReorderChannelsResponse) GetChannels() []*Channel {
@@ -5155,7 +5039,7 @@ type SendMessageRequest struct {
 
 func (x *SendMessageRequest) Reset() {
 	*x = SendMessageRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[105]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5167,7 +5051,7 @@ func (x *SendMessageRequest) String() string {
 func (*SendMessageRequest) ProtoMessage() {}
 
 func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[105]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5180,7 +5064,7 @@ func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageRequest.ProtoReflect.Descriptor instead.
 func (*SendMessageRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{105}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *SendMessageRequest) GetChannelId() string {
@@ -5234,7 +5118,7 @@ type SendMessageResponse struct {
 
 func (x *SendMessageResponse) Reset() {
 	*x = SendMessageResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[106]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5246,7 +5130,7 @@ func (x *SendMessageResponse) String() string {
 func (*SendMessageResponse) ProtoMessage() {}
 
 func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[106]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5259,7 +5143,7 @@ func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageResponse.ProtoReflect.Descriptor instead.
 func (*SendMessageResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{106}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *SendMessageResponse) GetMessage() *Message {
@@ -5292,7 +5176,7 @@ type CreatePollRequest struct {
 
 func (x *CreatePollRequest) Reset() {
 	*x = CreatePollRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[107]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5304,7 +5188,7 @@ func (x *CreatePollRequest) String() string {
 func (*CreatePollRequest) ProtoMessage() {}
 
 func (x *CreatePollRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[107]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5317,7 +5201,7 @@ func (x *CreatePollRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePollRequest.ProtoReflect.Descriptor instead.
 func (*CreatePollRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{107}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *CreatePollRequest) GetChannelId() string {
@@ -5365,7 +5249,7 @@ type CreatePollResponse struct {
 
 func (x *CreatePollResponse) Reset() {
 	*x = CreatePollResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[108]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5377,7 +5261,7 @@ func (x *CreatePollResponse) String() string {
 func (*CreatePollResponse) ProtoMessage() {}
 
 func (x *CreatePollResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[108]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5390,7 +5274,7 @@ func (x *CreatePollResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePollResponse.ProtoReflect.Descriptor instead.
 func (*CreatePollResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{108}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *CreatePollResponse) GetMessage() *Message {
@@ -5414,7 +5298,7 @@ type SetPollVoteRequest struct {
 
 func (x *SetPollVoteRequest) Reset() {
 	*x = SetPollVoteRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[109]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5426,7 +5310,7 @@ func (x *SetPollVoteRequest) String() string {
 func (*SetPollVoteRequest) ProtoMessage() {}
 
 func (x *SetPollVoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[109]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5439,7 +5323,7 @@ func (x *SetPollVoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPollVoteRequest.ProtoReflect.Descriptor instead.
 func (*SetPollVoteRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{109}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *SetPollVoteRequest) GetMessageId() string {
@@ -5466,7 +5350,7 @@ type SetPollVoteResponse struct {
 
 func (x *SetPollVoteResponse) Reset() {
 	*x = SetPollVoteResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[110]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5478,7 +5362,7 @@ func (x *SetPollVoteResponse) String() string {
 func (*SetPollVoteResponse) ProtoMessage() {}
 
 func (x *SetPollVoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[110]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5491,7 +5375,7 @@ func (x *SetPollVoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPollVoteResponse.ProtoReflect.Descriptor instead.
 func (*SetPollVoteResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{110}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *SetPollVoteResponse) GetMessage() *Message {
@@ -5511,7 +5395,7 @@ type ClosePollRequest struct {
 
 func (x *ClosePollRequest) Reset() {
 	*x = ClosePollRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[111]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5523,7 +5407,7 @@ func (x *ClosePollRequest) String() string {
 func (*ClosePollRequest) ProtoMessage() {}
 
 func (x *ClosePollRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[111]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5536,7 +5420,7 @@ func (x *ClosePollRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosePollRequest.ProtoReflect.Descriptor instead.
 func (*ClosePollRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{111}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *ClosePollRequest) GetMessageId() string {
@@ -5557,7 +5441,7 @@ type ClosePollResponse struct {
 
 func (x *ClosePollResponse) Reset() {
 	*x = ClosePollResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[112]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5569,7 +5453,7 @@ func (x *ClosePollResponse) String() string {
 func (*ClosePollResponse) ProtoMessage() {}
 
 func (x *ClosePollResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[112]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5582,7 +5466,7 @@ func (x *ClosePollResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosePollResponse.ProtoReflect.Descriptor instead.
 func (*ClosePollResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{112}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *ClosePollResponse) GetMessage() *Message {
@@ -5616,7 +5500,7 @@ type CreateEventRequest struct {
 
 func (x *CreateEventRequest) Reset() {
 	*x = CreateEventRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[113]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5628,7 +5512,7 @@ func (x *CreateEventRequest) String() string {
 func (*CreateEventRequest) ProtoMessage() {}
 
 func (x *CreateEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[113]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5641,7 +5525,7 @@ func (x *CreateEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEventRequest.ProtoReflect.Descriptor instead.
 func (*CreateEventRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{113}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *CreateEventRequest) GetChannelId() string {
@@ -5696,7 +5580,7 @@ type CreateEventResponse struct {
 
 func (x *CreateEventResponse) Reset() {
 	*x = CreateEventResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[114]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5708,7 +5592,7 @@ func (x *CreateEventResponse) String() string {
 func (*CreateEventResponse) ProtoMessage() {}
 
 func (x *CreateEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[114]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5721,7 +5605,7 @@ func (x *CreateEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEventResponse.ProtoReflect.Descriptor instead.
 func (*CreateEventResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{114}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *CreateEventResponse) GetMessage() *Message {
@@ -5743,7 +5627,7 @@ type SetEventResponseRequest struct {
 
 func (x *SetEventResponseRequest) Reset() {
 	*x = SetEventResponseRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[115]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5755,7 +5639,7 @@ func (x *SetEventResponseRequest) String() string {
 func (*SetEventResponseRequest) ProtoMessage() {}
 
 func (x *SetEventResponseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[115]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5768,7 +5652,7 @@ func (x *SetEventResponseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEventResponseRequest.ProtoReflect.Descriptor instead.
 func (*SetEventResponseRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{115}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *SetEventResponseRequest) GetMessageId() string {
@@ -5795,7 +5679,7 @@ type SetEventResponseResponse struct {
 
 func (x *SetEventResponseResponse) Reset() {
 	*x = SetEventResponseResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[116]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5807,7 +5691,7 @@ func (x *SetEventResponseResponse) String() string {
 func (*SetEventResponseResponse) ProtoMessage() {}
 
 func (x *SetEventResponseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[116]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5820,7 +5704,7 @@ func (x *SetEventResponseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEventResponseResponse.ProtoReflect.Descriptor instead.
 func (*SetEventResponseResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{116}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *SetEventResponseResponse) GetMessage() *Message {
@@ -5856,7 +5740,7 @@ type UpdateEventRequest struct {
 
 func (x *UpdateEventRequest) Reset() {
 	*x = UpdateEventRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[117]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5868,7 +5752,7 @@ func (x *UpdateEventRequest) String() string {
 func (*UpdateEventRequest) ProtoMessage() {}
 
 func (x *UpdateEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[117]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5881,7 +5765,7 @@ func (x *UpdateEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEventRequest.ProtoReflect.Descriptor instead.
 func (*UpdateEventRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{117}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *UpdateEventRequest) GetMessageId() string {
@@ -5936,7 +5820,7 @@ type UpdateEventResponse struct {
 
 func (x *UpdateEventResponse) Reset() {
 	*x = UpdateEventResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[118]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5948,7 +5832,7 @@ func (x *UpdateEventResponse) String() string {
 func (*UpdateEventResponse) ProtoMessage() {}
 
 func (x *UpdateEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[118]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5961,7 +5845,7 @@ func (x *UpdateEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEventResponse.ProtoReflect.Descriptor instead.
 func (*UpdateEventResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{118}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *UpdateEventResponse) GetMessage() *Message {
@@ -5981,7 +5865,7 @@ type CancelEventRequest struct {
 
 func (x *CancelEventRequest) Reset() {
 	*x = CancelEventRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[119]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5993,7 +5877,7 @@ func (x *CancelEventRequest) String() string {
 func (*CancelEventRequest) ProtoMessage() {}
 
 func (x *CancelEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[119]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6006,7 +5890,7 @@ func (x *CancelEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelEventRequest.ProtoReflect.Descriptor instead.
 func (*CancelEventRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{119}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *CancelEventRequest) GetMessageId() string {
@@ -6026,7 +5910,7 @@ type CancelEventResponse struct {
 
 func (x *CancelEventResponse) Reset() {
 	*x = CancelEventResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[120]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6038,7 +5922,7 @@ func (x *CancelEventResponse) String() string {
 func (*CancelEventResponse) ProtoMessage() {}
 
 func (x *CancelEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[120]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6051,7 +5935,7 @@ func (x *CancelEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelEventResponse.ProtoReflect.Descriptor instead.
 func (*CancelEventResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{120}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *CancelEventResponse) GetMessage() *Message {
@@ -6070,7 +5954,7 @@ type ListEventsRequest struct {
 
 func (x *ListEventsRequest) Reset() {
 	*x = ListEventsRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[121]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6082,7 +5966,7 @@ func (x *ListEventsRequest) String() string {
 func (*ListEventsRequest) ProtoMessage() {}
 
 func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[121]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6095,7 +5979,7 @@ func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListEventsRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{121}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *ListEventsRequest) GetSpaceId() string {
@@ -6115,7 +5999,7 @@ type ListEventsResponse struct {
 
 func (x *ListEventsResponse) Reset() {
 	*x = ListEventsResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[122]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6127,7 +6011,7 @@ func (x *ListEventsResponse) String() string {
 func (*ListEventsResponse) ProtoMessage() {}
 
 func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[122]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6140,7 +6024,7 @@ func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListEventsResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{122}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *ListEventsResponse) GetMessages() []*Message {
@@ -6160,7 +6044,7 @@ type EditMessageRequest struct {
 
 func (x *EditMessageRequest) Reset() {
 	*x = EditMessageRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[123]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6172,7 +6056,7 @@ func (x *EditMessageRequest) String() string {
 func (*EditMessageRequest) ProtoMessage() {}
 
 func (x *EditMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[123]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6185,7 +6069,7 @@ func (x *EditMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditMessageRequest.ProtoReflect.Descriptor instead.
 func (*EditMessageRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{123}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *EditMessageRequest) GetMessageId() string {
@@ -6211,7 +6095,7 @@ type EditMessageResponse struct {
 
 func (x *EditMessageResponse) Reset() {
 	*x = EditMessageResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[124]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6223,7 +6107,7 @@ func (x *EditMessageResponse) String() string {
 func (*EditMessageResponse) ProtoMessage() {}
 
 func (x *EditMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[124]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6236,7 +6120,7 @@ func (x *EditMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditMessageResponse.ProtoReflect.Descriptor instead.
 func (*EditMessageResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{124}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *EditMessageResponse) GetMessage() *Message {
@@ -6255,7 +6139,7 @@ type DeleteMessageRequest struct {
 
 func (x *DeleteMessageRequest) Reset() {
 	*x = DeleteMessageRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[125]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6267,7 +6151,7 @@ func (x *DeleteMessageRequest) String() string {
 func (*DeleteMessageRequest) ProtoMessage() {}
 
 func (x *DeleteMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[125]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6280,7 +6164,7 @@ func (x *DeleteMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMessageRequest.ProtoReflect.Descriptor instead.
 func (*DeleteMessageRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{125}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *DeleteMessageRequest) GetMessageId() string {
@@ -6298,7 +6182,7 @@ type DeleteMessageResponse struct {
 
 func (x *DeleteMessageResponse) Reset() {
 	*x = DeleteMessageResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[126]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6310,7 +6194,7 @@ func (x *DeleteMessageResponse) String() string {
 func (*DeleteMessageResponse) ProtoMessage() {}
 
 func (x *DeleteMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[126]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6323,7 +6207,7 @@ func (x *DeleteMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMessageResponse.ProtoReflect.Descriptor instead.
 func (*DeleteMessageResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{126}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{124}
 }
 
 type DismissLinkPreviewRequest struct {
@@ -6337,7 +6221,7 @@ type DismissLinkPreviewRequest struct {
 
 func (x *DismissLinkPreviewRequest) Reset() {
 	*x = DismissLinkPreviewRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[127]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6349,7 +6233,7 @@ func (x *DismissLinkPreviewRequest) String() string {
 func (*DismissLinkPreviewRequest) ProtoMessage() {}
 
 func (x *DismissLinkPreviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[127]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6362,7 +6246,7 @@ func (x *DismissLinkPreviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissLinkPreviewRequest.ProtoReflect.Descriptor instead.
 func (*DismissLinkPreviewRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{127}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *DismissLinkPreviewRequest) GetMessageId() string {
@@ -6387,7 +6271,7 @@ type DismissLinkPreviewResponse struct {
 
 func (x *DismissLinkPreviewResponse) Reset() {
 	*x = DismissLinkPreviewResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[128]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6399,7 +6283,7 @@ func (x *DismissLinkPreviewResponse) String() string {
 func (*DismissLinkPreviewResponse) ProtoMessage() {}
 
 func (x *DismissLinkPreviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[128]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6412,7 +6296,7 @@ func (x *DismissLinkPreviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissLinkPreviewResponse.ProtoReflect.Descriptor instead.
 func (*DismissLinkPreviewResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{128}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{126}
 }
 
 type DeleteThreadRequest struct {
@@ -6425,7 +6309,7 @@ type DeleteThreadRequest struct {
 
 func (x *DeleteThreadRequest) Reset() {
 	*x = DeleteThreadRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[129]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6437,7 +6321,7 @@ func (x *DeleteThreadRequest) String() string {
 func (*DeleteThreadRequest) ProtoMessage() {}
 
 func (x *DeleteThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[129]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6450,7 +6334,7 @@ func (x *DeleteThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteThreadRequest.ProtoReflect.Descriptor instead.
 func (*DeleteThreadRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{129}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *DeleteThreadRequest) GetMessageId() string {
@@ -6468,7 +6352,7 @@ type DeleteThreadResponse struct {
 
 func (x *DeleteThreadResponse) Reset() {
 	*x = DeleteThreadResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[130]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6480,7 +6364,7 @@ func (x *DeleteThreadResponse) String() string {
 func (*DeleteThreadResponse) ProtoMessage() {}
 
 func (x *DeleteThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[130]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6493,7 +6377,7 @@ func (x *DeleteThreadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteThreadResponse.ProtoReflect.Descriptor instead.
 func (*DeleteThreadResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{130}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{128}
 }
 
 type ToggleReactionRequest struct {
@@ -6510,7 +6394,7 @@ type ToggleReactionRequest struct {
 
 func (x *ToggleReactionRequest) Reset() {
 	*x = ToggleReactionRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[131]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6522,7 +6406,7 @@ func (x *ToggleReactionRequest) String() string {
 func (*ToggleReactionRequest) ProtoMessage() {}
 
 func (x *ToggleReactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[131]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6535,7 +6419,7 @@ func (x *ToggleReactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToggleReactionRequest.ProtoReflect.Descriptor instead.
 func (*ToggleReactionRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{131}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *ToggleReactionRequest) GetMessageId() string {
@@ -6562,7 +6446,7 @@ type ToggleReactionResponse struct {
 
 func (x *ToggleReactionResponse) Reset() {
 	*x = ToggleReactionResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[132]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6574,7 +6458,7 @@ func (x *ToggleReactionResponse) String() string {
 func (*ToggleReactionResponse) ProtoMessage() {}
 
 func (x *ToggleReactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[132]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6587,7 +6471,7 @@ func (x *ToggleReactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToggleReactionResponse.ProtoReflect.Descriptor instead.
 func (*ToggleReactionResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{132}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *ToggleReactionResponse) GetMessage() *Message {
@@ -6622,7 +6506,7 @@ type ListMessagesRequest struct {
 
 func (x *ListMessagesRequest) Reset() {
 	*x = ListMessagesRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[133]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6634,7 +6518,7 @@ func (x *ListMessagesRequest) String() string {
 func (*ListMessagesRequest) ProtoMessage() {}
 
 func (x *ListMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[133]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6647,7 +6531,7 @@ func (x *ListMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMessagesRequest.ProtoReflect.Descriptor instead.
 func (*ListMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{133}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *ListMessagesRequest) GetChannelId() string {
@@ -6720,7 +6604,7 @@ type ListMessagesResponse struct {
 
 func (x *ListMessagesResponse) Reset() {
 	*x = ListMessagesResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[134]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6732,7 +6616,7 @@ func (x *ListMessagesResponse) String() string {
 func (*ListMessagesResponse) ProtoMessage() {}
 
 func (x *ListMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[134]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6745,7 +6629,7 @@ func (x *ListMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMessagesResponse.ProtoReflect.Descriptor instead.
 func (*ListMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{134}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *ListMessagesResponse) GetMessages() []*Message {
@@ -6803,7 +6687,7 @@ type ListChangesRequest struct {
 
 func (x *ListChangesRequest) Reset() {
 	*x = ListChangesRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[135]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6815,7 +6699,7 @@ func (x *ListChangesRequest) String() string {
 func (*ListChangesRequest) ProtoMessage() {}
 
 func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[135]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6828,7 +6712,7 @@ func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesRequest.ProtoReflect.Descriptor instead.
 func (*ListChangesRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{135}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *ListChangesRequest) GetChannelId() string {
@@ -6880,7 +6764,7 @@ type ListChangesResponse struct {
 
 func (x *ListChangesResponse) Reset() {
 	*x = ListChangesResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[136]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6892,7 +6776,7 @@ func (x *ListChangesResponse) String() string {
 func (*ListChangesResponse) ProtoMessage() {}
 
 func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[136]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6905,7 +6789,7 @@ func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesResponse.ProtoReflect.Descriptor instead.
 func (*ListChangesResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{136}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *ListChangesResponse) GetMessages() []*Message {
@@ -6962,7 +6846,7 @@ type SearchMessagesRequest struct {
 
 func (x *SearchMessagesRequest) Reset() {
 	*x = SearchMessagesRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[137]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6974,7 +6858,7 @@ func (x *SearchMessagesRequest) String() string {
 func (*SearchMessagesRequest) ProtoMessage() {}
 
 func (x *SearchMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[137]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6987,7 +6871,7 @@ func (x *SearchMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchMessagesRequest.ProtoReflect.Descriptor instead.
 func (*SearchMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{137}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *SearchMessagesRequest) GetScope() isSearchMessagesRequest_Scope {
@@ -7050,7 +6934,7 @@ type SearchMessagesResponse struct {
 
 func (x *SearchMessagesResponse) Reset() {
 	*x = SearchMessagesResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[138]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7062,7 +6946,7 @@ func (x *SearchMessagesResponse) String() string {
 func (*SearchMessagesResponse) ProtoMessage() {}
 
 func (x *SearchMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[138]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7075,7 +6959,7 @@ func (x *SearchMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchMessagesResponse.ProtoReflect.Descriptor instead.
 func (*SearchMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{138}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *SearchMessagesResponse) GetMessages() []*Message {
@@ -7103,7 +6987,7 @@ type SetMessagePinnedRequest struct {
 
 func (x *SetMessagePinnedRequest) Reset() {
 	*x = SetMessagePinnedRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[139]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7115,7 +6999,7 @@ func (x *SetMessagePinnedRequest) String() string {
 func (*SetMessagePinnedRequest) ProtoMessage() {}
 
 func (x *SetMessagePinnedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[139]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7128,7 +7012,7 @@ func (x *SetMessagePinnedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMessagePinnedRequest.ProtoReflect.Descriptor instead.
 func (*SetMessagePinnedRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{139}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{137}
 }
 
 func (x *SetMessagePinnedRequest) GetMessageId() string {
@@ -7155,7 +7039,7 @@ type SetMessagePinnedResponse struct {
 
 func (x *SetMessagePinnedResponse) Reset() {
 	*x = SetMessagePinnedResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[140]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7167,7 +7051,7 @@ func (x *SetMessagePinnedResponse) String() string {
 func (*SetMessagePinnedResponse) ProtoMessage() {}
 
 func (x *SetMessagePinnedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[140]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7180,7 +7064,7 @@ func (x *SetMessagePinnedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMessagePinnedResponse.ProtoReflect.Descriptor instead.
 func (*SetMessagePinnedResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{140}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *SetMessagePinnedResponse) GetPin() *PinnedMessage {
@@ -7199,7 +7083,7 @@ type ListPinnedMessagesRequest struct {
 
 func (x *ListPinnedMessagesRequest) Reset() {
 	*x = ListPinnedMessagesRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[141]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7211,7 +7095,7 @@ func (x *ListPinnedMessagesRequest) String() string {
 func (*ListPinnedMessagesRequest) ProtoMessage() {}
 
 func (x *ListPinnedMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[141]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7224,7 +7108,7 @@ func (x *ListPinnedMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPinnedMessagesRequest.ProtoReflect.Descriptor instead.
 func (*ListPinnedMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{141}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{139}
 }
 
 func (x *ListPinnedMessagesRequest) GetChannelId() string {
@@ -7244,7 +7128,7 @@ type ListPinnedMessagesResponse struct {
 
 func (x *ListPinnedMessagesResponse) Reset() {
 	*x = ListPinnedMessagesResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[142]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7256,7 +7140,7 @@ func (x *ListPinnedMessagesResponse) String() string {
 func (*ListPinnedMessagesResponse) ProtoMessage() {}
 
 func (x *ListPinnedMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[142]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7269,7 +7153,7 @@ func (x *ListPinnedMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPinnedMessagesResponse.ProtoReflect.Descriptor instead.
 func (*ListPinnedMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{142}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{140}
 }
 
 func (x *ListPinnedMessagesResponse) GetPins() []*PinnedMessage {
@@ -7301,7 +7185,7 @@ type DirectMessage struct {
 
 func (x *DirectMessage) Reset() {
 	*x = DirectMessage{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[143]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7313,7 +7197,7 @@ func (x *DirectMessage) String() string {
 func (*DirectMessage) ProtoMessage() {}
 
 func (x *DirectMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[143]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7326,7 +7210,7 @@ func (x *DirectMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DirectMessage.ProtoReflect.Descriptor instead.
 func (*DirectMessage) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{143}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *DirectMessage) GetChannel() *Channel {
@@ -7390,7 +7274,7 @@ type CreateReminderRequest struct {
 
 func (x *CreateReminderRequest) Reset() {
 	*x = CreateReminderRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[144]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7402,7 +7286,7 @@ func (x *CreateReminderRequest) String() string {
 func (*CreateReminderRequest) ProtoMessage() {}
 
 func (x *CreateReminderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[144]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7415,7 +7299,7 @@ func (x *CreateReminderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateReminderRequest.ProtoReflect.Descriptor instead.
 func (*CreateReminderRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{144}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *CreateReminderRequest) GetChannelId() string {
@@ -7469,7 +7353,7 @@ type CreateReminderResponse struct {
 
 func (x *CreateReminderResponse) Reset() {
 	*x = CreateReminderResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[145]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7481,7 +7365,7 @@ func (x *CreateReminderResponse) String() string {
 func (*CreateReminderResponse) ProtoMessage() {}
 
 func (x *CreateReminderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[145]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7494,7 +7378,7 @@ func (x *CreateReminderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateReminderResponse.ProtoReflect.Descriptor instead.
 func (*CreateReminderResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{145}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{143}
 }
 
 func (x *CreateReminderResponse) GetId() string {
@@ -7520,7 +7404,7 @@ type DeleteReminderRequest struct {
 
 func (x *DeleteReminderRequest) Reset() {
 	*x = DeleteReminderRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[146]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7532,7 +7416,7 @@ func (x *DeleteReminderRequest) String() string {
 func (*DeleteReminderRequest) ProtoMessage() {}
 
 func (x *DeleteReminderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[146]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7545,7 +7429,7 @@ func (x *DeleteReminderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteReminderRequest.ProtoReflect.Descriptor instead.
 func (*DeleteReminderRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{146}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *DeleteReminderRequest) GetId() string {
@@ -7563,7 +7447,7 @@ type DeleteReminderResponse struct {
 
 func (x *DeleteReminderResponse) Reset() {
 	*x = DeleteReminderResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[147]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7575,7 +7459,7 @@ func (x *DeleteReminderResponse) String() string {
 func (*DeleteReminderResponse) ProtoMessage() {}
 
 func (x *DeleteReminderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[147]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7588,7 +7472,7 @@ func (x *DeleteReminderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteReminderResponse.ProtoReflect.Descriptor instead.
 func (*DeleteReminderResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{147}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{145}
 }
 
 // DirectMessageLast is a conversation's newest message as one line: who
@@ -7610,7 +7494,7 @@ type DirectMessageLast struct {
 
 func (x *DirectMessageLast) Reset() {
 	*x = DirectMessageLast{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[148]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7622,7 +7506,7 @@ func (x *DirectMessageLast) String() string {
 func (*DirectMessageLast) ProtoMessage() {}
 
 func (x *DirectMessageLast) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[148]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7635,7 +7519,7 @@ func (x *DirectMessageLast) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DirectMessageLast.ProtoReflect.Descriptor instead.
 func (*DirectMessageLast) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{148}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{146}
 }
 
 func (x *DirectMessageLast) GetMessageId() string {
@@ -7685,7 +7569,7 @@ type OpenDirectMessageRequest struct {
 
 func (x *OpenDirectMessageRequest) Reset() {
 	*x = OpenDirectMessageRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[149]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[147]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7697,7 +7581,7 @@ func (x *OpenDirectMessageRequest) String() string {
 func (*OpenDirectMessageRequest) ProtoMessage() {}
 
 func (x *OpenDirectMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[149]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[147]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7710,7 +7594,7 @@ func (x *OpenDirectMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenDirectMessageRequest.ProtoReflect.Descriptor instead.
 func (*OpenDirectMessageRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{149}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{147}
 }
 
 func (x *OpenDirectMessageRequest) GetUserIds() []string {
@@ -7729,7 +7613,7 @@ type OpenDirectMessageResponse struct {
 
 func (x *OpenDirectMessageResponse) Reset() {
 	*x = OpenDirectMessageResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[150]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[148]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7741,7 +7625,7 @@ func (x *OpenDirectMessageResponse) String() string {
 func (*OpenDirectMessageResponse) ProtoMessage() {}
 
 func (x *OpenDirectMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[150]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[148]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7754,7 +7638,7 @@ func (x *OpenDirectMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenDirectMessageResponse.ProtoReflect.Descriptor instead.
 func (*OpenDirectMessageResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{150}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{148}
 }
 
 func (x *OpenDirectMessageResponse) GetDirectMessage() *DirectMessage {
@@ -7772,7 +7656,7 @@ type ListDirectMessagesRequest struct {
 
 func (x *ListDirectMessagesRequest) Reset() {
 	*x = ListDirectMessagesRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[151]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[149]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7784,7 +7668,7 @@ func (x *ListDirectMessagesRequest) String() string {
 func (*ListDirectMessagesRequest) ProtoMessage() {}
 
 func (x *ListDirectMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[151]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[149]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7797,7 +7681,7 @@ func (x *ListDirectMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDirectMessagesRequest.ProtoReflect.Descriptor instead.
 func (*ListDirectMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{151}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{149}
 }
 
 type ListDirectMessagesResponse struct {
@@ -7809,7 +7693,7 @@ type ListDirectMessagesResponse struct {
 
 func (x *ListDirectMessagesResponse) Reset() {
 	*x = ListDirectMessagesResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[152]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[150]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7821,7 +7705,7 @@ func (x *ListDirectMessagesResponse) String() string {
 func (*ListDirectMessagesResponse) ProtoMessage() {}
 
 func (x *ListDirectMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[152]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[150]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7834,7 +7718,7 @@ func (x *ListDirectMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDirectMessagesResponse.ProtoReflect.Descriptor instead.
 func (*ListDirectMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{152}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{150}
 }
 
 func (x *ListDirectMessagesResponse) GetDirectMessages() []*DirectMessage {
@@ -7854,7 +7738,7 @@ type SetDirectMessageClosedRequest struct {
 
 func (x *SetDirectMessageClosedRequest) Reset() {
 	*x = SetDirectMessageClosedRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[153]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[151]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7866,7 +7750,7 @@ func (x *SetDirectMessageClosedRequest) String() string {
 func (*SetDirectMessageClosedRequest) ProtoMessage() {}
 
 func (x *SetDirectMessageClosedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[153]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[151]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7879,7 +7763,7 @@ func (x *SetDirectMessageClosedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDirectMessageClosedRequest.ProtoReflect.Descriptor instead.
 func (*SetDirectMessageClosedRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{153}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{151}
 }
 
 func (x *SetDirectMessageClosedRequest) GetChannelId() string {
@@ -7905,7 +7789,7 @@ type SetDirectMessageClosedResponse struct {
 
 func (x *SetDirectMessageClosedResponse) Reset() {
 	*x = SetDirectMessageClosedResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[154]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[152]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7917,7 +7801,7 @@ func (x *SetDirectMessageClosedResponse) String() string {
 func (*SetDirectMessageClosedResponse) ProtoMessage() {}
 
 func (x *SetDirectMessageClosedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[154]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[152]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7930,7 +7814,7 @@ func (x *SetDirectMessageClosedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDirectMessageClosedResponse.ProtoReflect.Descriptor instead.
 func (*SetDirectMessageClosedResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{154}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{152}
 }
 
 func (x *SetDirectMessageClosedResponse) GetDirectMessage() *DirectMessage {
@@ -7948,7 +7832,7 @@ type ListDirectMessageCandidatesRequest struct {
 
 func (x *ListDirectMessageCandidatesRequest) Reset() {
 	*x = ListDirectMessageCandidatesRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[155]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[153]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7960,7 +7844,7 @@ func (x *ListDirectMessageCandidatesRequest) String() string {
 func (*ListDirectMessageCandidatesRequest) ProtoMessage() {}
 
 func (x *ListDirectMessageCandidatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[155]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[153]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7973,7 +7857,7 @@ func (x *ListDirectMessageCandidatesRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ListDirectMessageCandidatesRequest.ProtoReflect.Descriptor instead.
 func (*ListDirectMessageCandidatesRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{155}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{153}
 }
 
 type ListDirectMessageCandidatesResponse struct {
@@ -7985,7 +7869,7 @@ type ListDirectMessageCandidatesResponse struct {
 
 func (x *ListDirectMessageCandidatesResponse) Reset() {
 	*x = ListDirectMessageCandidatesResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[156]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[154]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7997,7 +7881,7 @@ func (x *ListDirectMessageCandidatesResponse) String() string {
 func (*ListDirectMessageCandidatesResponse) ProtoMessage() {}
 
 func (x *ListDirectMessageCandidatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[156]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[154]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8010,7 +7894,7 @@ func (x *ListDirectMessageCandidatesResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ListDirectMessageCandidatesResponse.ProtoReflect.Descriptor instead.
 func (*ListDirectMessageCandidatesResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{156}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{154}
 }
 
 func (x *ListDirectMessageCandidatesResponse) GetUsers() []*MessageAuthor {
@@ -8033,7 +7917,7 @@ type ReportMessageRequest struct {
 
 func (x *ReportMessageRequest) Reset() {
 	*x = ReportMessageRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[157]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[155]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8045,7 +7929,7 @@ func (x *ReportMessageRequest) String() string {
 func (*ReportMessageRequest) ProtoMessage() {}
 
 func (x *ReportMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[157]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[155]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8058,7 +7942,7 @@ func (x *ReportMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportMessageRequest.ProtoReflect.Descriptor instead.
 func (*ReportMessageRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{157}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{155}
 }
 
 func (x *ReportMessageRequest) GetMessageId() string {
@@ -8090,7 +7974,7 @@ type ReportMessageResponse struct {
 
 func (x *ReportMessageResponse) Reset() {
 	*x = ReportMessageResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[158]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[156]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8102,7 +7986,7 @@ func (x *ReportMessageResponse) String() string {
 func (*ReportMessageResponse) ProtoMessage() {}
 
 func (x *ReportMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[158]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[156]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8115,7 +7999,7 @@ func (x *ReportMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportMessageResponse.ProtoReflect.Descriptor instead.
 func (*ReportMessageResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{158}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{156}
 }
 
 type ListMessageReportsRequest struct {
@@ -8134,7 +8018,7 @@ type ListMessageReportsRequest struct {
 
 func (x *ListMessageReportsRequest) Reset() {
 	*x = ListMessageReportsRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[159]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[157]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8146,7 +8030,7 @@ func (x *ListMessageReportsRequest) String() string {
 func (*ListMessageReportsRequest) ProtoMessage() {}
 
 func (x *ListMessageReportsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[159]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[157]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8159,7 +8043,7 @@ func (x *ListMessageReportsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMessageReportsRequest.ProtoReflect.Descriptor instead.
 func (*ListMessageReportsRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{159}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{157}
 }
 
 func (x *ListMessageReportsRequest) GetSpaceId() string {
@@ -8200,7 +8084,7 @@ type ListMessageReportsResponse struct {
 
 func (x *ListMessageReportsResponse) Reset() {
 	*x = ListMessageReportsResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[160]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8212,7 +8096,7 @@ func (x *ListMessageReportsResponse) String() string {
 func (*ListMessageReportsResponse) ProtoMessage() {}
 
 func (x *ListMessageReportsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[160]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8225,7 +8109,7 @@ func (x *ListMessageReportsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMessageReportsResponse.ProtoReflect.Descriptor instead.
 func (*ListMessageReportsResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{160}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{158}
 }
 
 func (x *ListMessageReportsResponse) GetReports() []*MessageReport {
@@ -8246,7 +8130,7 @@ type ResolveMessageReportRequest struct {
 
 func (x *ResolveMessageReportRequest) Reset() {
 	*x = ResolveMessageReportRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[161]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[159]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8258,7 +8142,7 @@ func (x *ResolveMessageReportRequest) String() string {
 func (*ResolveMessageReportRequest) ProtoMessage() {}
 
 func (x *ResolveMessageReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[161]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[159]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8271,7 +8155,7 @@ func (x *ResolveMessageReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveMessageReportRequest.ProtoReflect.Descriptor instead.
 func (*ResolveMessageReportRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{161}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{159}
 }
 
 func (x *ResolveMessageReportRequest) GetReportId() string {
@@ -8296,7 +8180,7 @@ type ResolveMessageReportResponse struct {
 
 func (x *ResolveMessageReportResponse) Reset() {
 	*x = ResolveMessageReportResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[162]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[160]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8308,7 +8192,7 @@ func (x *ResolveMessageReportResponse) String() string {
 func (*ResolveMessageReportResponse) ProtoMessage() {}
 
 func (x *ResolveMessageReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[162]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[160]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8321,7 +8205,7 @@ func (x *ResolveMessageReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveMessageReportResponse.ProtoReflect.Descriptor instead.
 func (*ResolveMessageReportResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{162}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{160}
 }
 
 type ReportUserRequest struct {
@@ -8337,7 +8221,7 @@ type ReportUserRequest struct {
 
 func (x *ReportUserRequest) Reset() {
 	*x = ReportUserRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[163]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[161]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8349,7 +8233,7 @@ func (x *ReportUserRequest) String() string {
 func (*ReportUserRequest) ProtoMessage() {}
 
 func (x *ReportUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[163]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[161]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8362,7 +8246,7 @@ func (x *ReportUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportUserRequest.ProtoReflect.Descriptor instead.
 func (*ReportUserRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{163}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{161}
 }
 
 func (x *ReportUserRequest) GetUserId() string {
@@ -8394,7 +8278,7 @@ type ReportUserResponse struct {
 
 func (x *ReportUserResponse) Reset() {
 	*x = ReportUserResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[164]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[162]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8406,7 +8290,7 @@ func (x *ReportUserResponse) String() string {
 func (*ReportUserResponse) ProtoMessage() {}
 
 func (x *ReportUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[164]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[162]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8419,7 +8303,7 @@ func (x *ReportUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportUserResponse.ProtoReflect.Descriptor instead.
 func (*ReportUserResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{164}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{162}
 }
 
 type ListUserReportsRequest struct {
@@ -8438,7 +8322,7 @@ type ListUserReportsRequest struct {
 
 func (x *ListUserReportsRequest) Reset() {
 	*x = ListUserReportsRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[165]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[163]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8450,7 +8334,7 @@ func (x *ListUserReportsRequest) String() string {
 func (*ListUserReportsRequest) ProtoMessage() {}
 
 func (x *ListUserReportsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[165]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[163]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8463,7 +8347,7 @@ func (x *ListUserReportsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUserReportsRequest.ProtoReflect.Descriptor instead.
 func (*ListUserReportsRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{165}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{163}
 }
 
 func (x *ListUserReportsRequest) GetClosed() bool {
@@ -8498,7 +8382,7 @@ type ListUserReportsResponse struct {
 
 func (x *ListUserReportsResponse) Reset() {
 	*x = ListUserReportsResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[166]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[164]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8510,7 +8394,7 @@ func (x *ListUserReportsResponse) String() string {
 func (*ListUserReportsResponse) ProtoMessage() {}
 
 func (x *ListUserReportsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[166]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[164]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8523,7 +8407,7 @@ func (x *ListUserReportsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUserReportsResponse.ProtoReflect.Descriptor instead.
 func (*ListUserReportsResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{166}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{164}
 }
 
 func (x *ListUserReportsResponse) GetReports() []*UserReport {
@@ -8544,7 +8428,7 @@ type ResolveUserReportRequest struct {
 
 func (x *ResolveUserReportRequest) Reset() {
 	*x = ResolveUserReportRequest{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[167]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[165]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8556,7 +8440,7 @@ func (x *ResolveUserReportRequest) String() string {
 func (*ResolveUserReportRequest) ProtoMessage() {}
 
 func (x *ResolveUserReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[167]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[165]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8569,7 +8453,7 @@ func (x *ResolveUserReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveUserReportRequest.ProtoReflect.Descriptor instead.
 func (*ResolveUserReportRequest) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{167}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{165}
 }
 
 func (x *ResolveUserReportRequest) GetReportId() string {
@@ -8594,7 +8478,7 @@ type ResolveUserReportResponse struct {
 
 func (x *ResolveUserReportResponse) Reset() {
 	*x = ResolveUserReportResponse{}
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[168]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[166]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8606,7 +8490,7 @@ func (x *ResolveUserReportResponse) String() string {
 func (*ResolveUserReportResponse) ProtoMessage() {}
 
 func (x *ResolveUserReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stoop_chat_v1_chat_proto_msgTypes[168]
+	mi := &file_stoop_chat_v1_chat_proto_msgTypes[166]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8619,7 +8503,7 @@ func (x *ResolveUserReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveUserReportResponse.ProtoReflect.Descriptor instead.
 func (*ResolveUserReportResponse) Descriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{168}
+	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{166}
 }
 
 var File_stoop_chat_v1_chat_proto protoreflect.FileDescriptor
@@ -8666,12 +8550,6 @@ const file_stoop_chat_v1_chat_proto_rawDesc = "" +
 	"\breply_id\x18\x02 \x01(\tR\areplyId\"I\n" +
 	"\x16MarkThreadReadResponse\x12/\n" +
 	"\x14last_read_message_id\x18\x01 \x01(\tR\x11lastReadMessageId\"H\n" +
-	"\x13ListActivityRequest\x12\x1b\n" +
-	"\tbefore_id\x18\x01 \x01(\tR\bbeforeId\x12\x14\n" +
-	"\x05limit\x18\x02 \x01(\x05R\x05limit\"l\n" +
-	"\x14ListActivityResponse\x121\n" +
-	"\x05items\x18\x01 \x03(\v2\x1b.stoop.chat.v1.ActivityItemR\x05items\x12!\n" +
-	"\funread_count\x18\x02 \x01(\x05R\vunreadCount\"H\n" +
 	"\x18ListActivityCardsRequest\x12,\n" +
 	"\x03tab\x18\x01 \x01(\x0e2\x1a.stoop.chat.v1.ActivityTabR\x03tab\"\xbe\x01\n" +
 	"\x19ListActivityCardsResponse\x121\n" +
@@ -8684,13 +8562,12 @@ const file_stoop_chat_v1_chat_proto_rawDesc = "" +
 	"\x03all\x18\x02 \x01(\bR\x03all\x12,\n" +
 	"\x03tab\x18\x03 \x01(\x0e2\x1a.stoop.chat.v1.ActivityTabR\x03tab\x128\n" +
 	"\asection\x18\x04 \x01(\x0e2\x1e.stoop.chat.v1.ActivitySectionR\asection\x12\x1b\n" +
-	"\tcard_keys\x18\x05 \x03(\tR\bcardKeys\"\xc8\x01\n" +
-	"\x18MarkActivityReadResponse\x12!\n" +
-	"\funread_count\x18\x01 \x01(\x05R\vunreadCount\x12\"\n" +
+	"\tcard_keys\x18\x05 \x03(\tR\bcardKeys\"\xb9\x01\n" +
+	"\x18MarkActivityReadResponse\x12\"\n" +
 	"\rfor_you_alert\x18\x02 \x01(\bR\vforYouAlert\x12#\n" +
 	"\rthreads_alert\x18\x03 \x01(\bR\fthreadsAlert\x12%\n" +
 	"\x0ethreads_unread\x18\x04 \x01(\bR\rthreadsUnread\x12\x19\n" +
-	"\bread_ids\x18\x05 \x03(\tR\areadIds\"/\n" +
+	"\bread_ids\x18\x05 \x03(\tR\areadIdsJ\x04\b\x01\x10\x02R\funread_count\"/\n" +
 	"\x12ListMembersRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"F\n" +
 	"\x13ListMembersResponse\x12/\n" +
@@ -9128,7 +9005,7 @@ const file_stoop_chat_v1_chat_proto_rawDesc = "" +
 	"\x1dREMINDER_PRESET_IN_20_MINUTES\x10\x01\x12\x1d\n" +
 	"\x19REMINDER_PRESET_IN_1_HOUR\x10\x02\x12\x1e\n" +
 	"\x1aREMINDER_PRESET_IN_3_HOURS\x10\x03\x12!\n" +
-	"\x1dREMINDER_PRESET_TOMORROW_AT_9\x10\x042\xec<\n" +
+	"\x1dREMINDER_PRESET_TOMORROW_AT_9\x10\x042\x91<\n" +
 	"\vChatService\x12V\n" +
 	"\vCreateSpace\x12!.stoop.chat.v1.CreateSpaceRequest\x1a\".stoop.chat.v1.CreateSpaceResponse\"\x00\x12S\n" +
 	"\n" +
@@ -9208,8 +9085,7 @@ const file_stoop_chat_v1_chat_proto_rawDesc = "" +
 	"\x16SetDirectMessageClosed\x12,.stoop.chat.v1.SetDirectMessageClosedRequest\x1a-.stoop.chat.v1.SetDirectMessageClosedResponse\"\x00\x12\x86\x01\n" +
 	"\x1bListDirectMessageCandidates\x121.stoop.chat.v1.ListDirectMessageCandidatesRequest\x1a2.stoop.chat.v1.ListDirectMessageCandidatesResponse\"\x00\x12b\n" +
 	"\x0fMarkChannelRead\x12%.stoop.chat.v1.MarkChannelReadRequest\x1a&.stoop.chat.v1.MarkChannelReadResponse\"\x00\x12_\n" +
-	"\x0eMarkThreadRead\x12$.stoop.chat.v1.MarkThreadReadRequest\x1a%.stoop.chat.v1.MarkThreadReadResponse\"\x00\x12Y\n" +
-	"\fListActivity\x12\".stoop.chat.v1.ListActivityRequest\x1a#.stoop.chat.v1.ListActivityResponse\"\x00\x12h\n" +
+	"\x0eMarkThreadRead\x12$.stoop.chat.v1.MarkThreadReadRequest\x1a%.stoop.chat.v1.MarkThreadReadResponse\"\x00\x12h\n" +
 	"\x11ListActivityCards\x12'.stoop.chat.v1.ListActivityCardsRequest\x1a(.stoop.chat.v1.ListActivityCardsResponse\"\x00\x12e\n" +
 	"\x10MarkActivityRead\x12&.stoop.chat.v1.MarkActivityReadRequest\x1a'.stoop.chat.v1.MarkActivityReadResponse\"\x00\x12\\\n" +
 	"\rReportMessage\x12#.stoop.chat.v1.ReportMessageRequest\x1a$.stoop.chat.v1.ReportMessageResponse\"\x00\x12k\n" +
@@ -9234,7 +9110,7 @@ func file_stoop_chat_v1_chat_proto_rawDescGZIP() []byte {
 }
 
 var file_stoop_chat_v1_chat_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_stoop_chat_v1_chat_proto_msgTypes = make([]protoimpl.MessageInfo, 169)
+var file_stoop_chat_v1_chat_proto_msgTypes = make([]protoimpl.MessageInfo, 167)
 var file_stoop_chat_v1_chat_proto_goTypes = []any{
 	(ReminderPreset)(0),                         // 0: stoop.chat.v1.ReminderPreset
 	(*CreateSpaceRequest)(nil),                  // 1: stoop.chat.v1.CreateSpaceRequest
@@ -9253,446 +9129,440 @@ var file_stoop_chat_v1_chat_proto_goTypes = []any{
 	(*MarkChannelReadResponse)(nil),             // 14: stoop.chat.v1.MarkChannelReadResponse
 	(*MarkThreadReadRequest)(nil),               // 15: stoop.chat.v1.MarkThreadReadRequest
 	(*MarkThreadReadResponse)(nil),              // 16: stoop.chat.v1.MarkThreadReadResponse
-	(*ListActivityRequest)(nil),                 // 17: stoop.chat.v1.ListActivityRequest
-	(*ListActivityResponse)(nil),                // 18: stoop.chat.v1.ListActivityResponse
-	(*ListActivityCardsRequest)(nil),            // 19: stoop.chat.v1.ListActivityCardsRequest
-	(*ListActivityCardsResponse)(nil),           // 20: stoop.chat.v1.ListActivityCardsResponse
-	(*MarkActivityReadRequest)(nil),             // 21: stoop.chat.v1.MarkActivityReadRequest
-	(*MarkActivityReadResponse)(nil),            // 22: stoop.chat.v1.MarkActivityReadResponse
-	(*ListMembersRequest)(nil),                  // 23: stoop.chat.v1.ListMembersRequest
-	(*ListMembersResponse)(nil),                 // 24: stoop.chat.v1.ListMembersResponse
-	(*SetMemberRoleRequest)(nil),                // 25: stoop.chat.v1.SetMemberRoleRequest
-	(*SetMemberRoleResponse)(nil),               // 26: stoop.chat.v1.SetMemberRoleResponse
-	(*KickMemberRequest)(nil),                   // 27: stoop.chat.v1.KickMemberRequest
-	(*KickMemberResponse)(nil),                  // 28: stoop.chat.v1.KickMemberResponse
-	(*AddMemberRequest)(nil),                    // 29: stoop.chat.v1.AddMemberRequest
-	(*AddMemberResponse)(nil),                   // 30: stoop.chat.v1.AddMemberResponse
-	(*BanMemberRequest)(nil),                    // 31: stoop.chat.v1.BanMemberRequest
-	(*BanMemberResponse)(nil),                   // 32: stoop.chat.v1.BanMemberResponse
-	(*UnbanMemberRequest)(nil),                  // 33: stoop.chat.v1.UnbanMemberRequest
-	(*UnbanMemberResponse)(nil),                 // 34: stoop.chat.v1.UnbanMemberResponse
-	(*ListBansRequest)(nil),                     // 35: stoop.chat.v1.ListBansRequest
-	(*Ban)(nil),                                 // 36: stoop.chat.v1.Ban
-	(*ListBansResponse)(nil),                    // 37: stoop.chat.v1.ListBansResponse
-	(*ListGroupsRequest)(nil),                   // 38: stoop.chat.v1.ListGroupsRequest
-	(*ListGroupsResponse)(nil),                  // 39: stoop.chat.v1.ListGroupsResponse
-	(*CreateGroupRequest)(nil),                  // 40: stoop.chat.v1.CreateGroupRequest
-	(*CreateGroupResponse)(nil),                 // 41: stoop.chat.v1.CreateGroupResponse
-	(*UpdateGroupRequest)(nil),                  // 42: stoop.chat.v1.UpdateGroupRequest
-	(*UpdateGroupResponse)(nil),                 // 43: stoop.chat.v1.UpdateGroupResponse
-	(*DeleteGroupRequest)(nil),                  // 44: stoop.chat.v1.DeleteGroupRequest
-	(*DeleteGroupResponse)(nil),                 // 45: stoop.chat.v1.DeleteGroupResponse
-	(*ListCustomEmojiRequest)(nil),              // 46: stoop.chat.v1.ListCustomEmojiRequest
-	(*ListCustomEmojiResponse)(nil),             // 47: stoop.chat.v1.ListCustomEmojiResponse
-	(*AddCustomEmojiRequest)(nil),               // 48: stoop.chat.v1.AddCustomEmojiRequest
-	(*AddCustomEmojiResponse)(nil),              // 49: stoop.chat.v1.AddCustomEmojiResponse
-	(*RemoveCustomEmojiRequest)(nil),            // 50: stoop.chat.v1.RemoveCustomEmojiRequest
-	(*RemoveCustomEmojiResponse)(nil),           // 51: stoop.chat.v1.RemoveCustomEmojiResponse
-	(*BlockUserRequest)(nil),                    // 52: stoop.chat.v1.BlockUserRequest
-	(*BlockUserResponse)(nil),                   // 53: stoop.chat.v1.BlockUserResponse
-	(*UnblockUserRequest)(nil),                  // 54: stoop.chat.v1.UnblockUserRequest
-	(*UnblockUserResponse)(nil),                 // 55: stoop.chat.v1.UnblockUserResponse
-	(*ListBlockedUsersRequest)(nil),             // 56: stoop.chat.v1.ListBlockedUsersRequest
-	(*ListBlockedUsersResponse)(nil),            // 57: stoop.chat.v1.ListBlockedUsersResponse
-	(*LeaveSpaceRequest)(nil),                   // 58: stoop.chat.v1.LeaveSpaceRequest
-	(*LeaveSpaceResponse)(nil),                  // 59: stoop.chat.v1.LeaveSpaceResponse
-	(*TransferOwnershipRequest)(nil),            // 60: stoop.chat.v1.TransferOwnershipRequest
-	(*TransferOwnershipResponse)(nil),           // 61: stoop.chat.v1.TransferOwnershipResponse
-	(*UpdateSpaceRequest)(nil),                  // 62: stoop.chat.v1.UpdateSpaceRequest
-	(*UpdateSpaceResponse)(nil),                 // 63: stoop.chat.v1.UpdateSpaceResponse
-	(*DeleteSpaceRequest)(nil),                  // 64: stoop.chat.v1.DeleteSpaceRequest
-	(*DeleteSpaceResponse)(nil),                 // 65: stoop.chat.v1.DeleteSpaceResponse
-	(*CreateInviteRequest)(nil),                 // 66: stoop.chat.v1.CreateInviteRequest
-	(*CreateInviteResponse)(nil),                // 67: stoop.chat.v1.CreateInviteResponse
-	(*ListInvitesRequest)(nil),                  // 68: stoop.chat.v1.ListInvitesRequest
-	(*ListInvitesResponse)(nil),                 // 69: stoop.chat.v1.ListInvitesResponse
-	(*RevokeInviteRequest)(nil),                 // 70: stoop.chat.v1.RevokeInviteRequest
-	(*RevokeInviteResponse)(nil),                // 71: stoop.chat.v1.RevokeInviteResponse
-	(*ListInviteUsesRequest)(nil),               // 72: stoop.chat.v1.ListInviteUsesRequest
-	(*ListInviteUsesResponse)(nil),              // 73: stoop.chat.v1.ListInviteUsesResponse
-	(*LookupInviteRequest)(nil),                 // 74: stoop.chat.v1.LookupInviteRequest
-	(*LookupInviteResponse)(nil),                // 75: stoop.chat.v1.LookupInviteResponse
-	(*CreateChannelRequest)(nil),                // 76: stoop.chat.v1.CreateChannelRequest
-	(*CreateChannelResponse)(nil),               // 77: stoop.chat.v1.CreateChannelResponse
-	(*SetChannelMutedRequest)(nil),              // 78: stoop.chat.v1.SetChannelMutedRequest
-	(*SetChannelMutedResponse)(nil),             // 79: stoop.chat.v1.SetChannelMutedResponse
-	(*SetSpaceMutedRequest)(nil),                // 80: stoop.chat.v1.SetSpaceMutedRequest
-	(*SetSpaceMutedResponse)(nil),               // 81: stoop.chat.v1.SetSpaceMutedResponse
-	(*SetThreadMutedRequest)(nil),               // 82: stoop.chat.v1.SetThreadMutedRequest
-	(*SetThreadMutedResponse)(nil),              // 83: stoop.chat.v1.SetThreadMutedResponse
-	(*ListThreadMutesRequest)(nil),              // 84: stoop.chat.v1.ListThreadMutesRequest
-	(*ListThreadMutesResponse)(nil),             // 85: stoop.chat.v1.ListThreadMutesResponse
-	(*MutedThread)(nil),                         // 86: stoop.chat.v1.MutedThread
-	(*ListChannelsRequest)(nil),                 // 87: stoop.chat.v1.ListChannelsRequest
-	(*ListAllChannelsRequest)(nil),              // 88: stoop.chat.v1.ListAllChannelsRequest
-	(*ListAllChannelsResponse)(nil),             // 89: stoop.chat.v1.ListAllChannelsResponse
-	(*ManagedChannel)(nil),                      // 90: stoop.chat.v1.ManagedChannel
-	(*ListChannelMembersRequest)(nil),           // 91: stoop.chat.v1.ListChannelMembersRequest
-	(*ListChannelMembersResponse)(nil),          // 92: stoop.chat.v1.ListChannelMembersResponse
-	(*AddChannelMembersRequest)(nil),            // 93: stoop.chat.v1.AddChannelMembersRequest
-	(*AddChannelMembersResponse)(nil),           // 94: stoop.chat.v1.AddChannelMembersResponse
-	(*RemoveChannelMemberRequest)(nil),          // 95: stoop.chat.v1.RemoveChannelMemberRequest
-	(*RemoveChannelMemberResponse)(nil),         // 96: stoop.chat.v1.RemoveChannelMemberResponse
-	(*LeaveChannelRequest)(nil),                 // 97: stoop.chat.v1.LeaveChannelRequest
-	(*LeaveChannelResponse)(nil),                // 98: stoop.chat.v1.LeaveChannelResponse
-	(*ListChannelsResponse)(nil),                // 99: stoop.chat.v1.ListChannelsResponse
-	(*UpdateChannelRequest)(nil),                // 100: stoop.chat.v1.UpdateChannelRequest
-	(*UpdateChannelResponse)(nil),               // 101: stoop.chat.v1.UpdateChannelResponse
-	(*DeleteChannelRequest)(nil),                // 102: stoop.chat.v1.DeleteChannelRequest
-	(*DeleteChannelResponse)(nil),               // 103: stoop.chat.v1.DeleteChannelResponse
-	(*ReorderChannelsRequest)(nil),              // 104: stoop.chat.v1.ReorderChannelsRequest
-	(*ReorderChannelsResponse)(nil),             // 105: stoop.chat.v1.ReorderChannelsResponse
-	(*SendMessageRequest)(nil),                  // 106: stoop.chat.v1.SendMessageRequest
-	(*SendMessageResponse)(nil),                 // 107: stoop.chat.v1.SendMessageResponse
-	(*CreatePollRequest)(nil),                   // 108: stoop.chat.v1.CreatePollRequest
-	(*CreatePollResponse)(nil),                  // 109: stoop.chat.v1.CreatePollResponse
-	(*SetPollVoteRequest)(nil),                  // 110: stoop.chat.v1.SetPollVoteRequest
-	(*SetPollVoteResponse)(nil),                 // 111: stoop.chat.v1.SetPollVoteResponse
-	(*ClosePollRequest)(nil),                    // 112: stoop.chat.v1.ClosePollRequest
-	(*ClosePollResponse)(nil),                   // 113: stoop.chat.v1.ClosePollResponse
-	(*CreateEventRequest)(nil),                  // 114: stoop.chat.v1.CreateEventRequest
-	(*CreateEventResponse)(nil),                 // 115: stoop.chat.v1.CreateEventResponse
-	(*SetEventResponseRequest)(nil),             // 116: stoop.chat.v1.SetEventResponseRequest
-	(*SetEventResponseResponse)(nil),            // 117: stoop.chat.v1.SetEventResponseResponse
-	(*UpdateEventRequest)(nil),                  // 118: stoop.chat.v1.UpdateEventRequest
-	(*UpdateEventResponse)(nil),                 // 119: stoop.chat.v1.UpdateEventResponse
-	(*CancelEventRequest)(nil),                  // 120: stoop.chat.v1.CancelEventRequest
-	(*CancelEventResponse)(nil),                 // 121: stoop.chat.v1.CancelEventResponse
-	(*ListEventsRequest)(nil),                   // 122: stoop.chat.v1.ListEventsRequest
-	(*ListEventsResponse)(nil),                  // 123: stoop.chat.v1.ListEventsResponse
-	(*EditMessageRequest)(nil),                  // 124: stoop.chat.v1.EditMessageRequest
-	(*EditMessageResponse)(nil),                 // 125: stoop.chat.v1.EditMessageResponse
-	(*DeleteMessageRequest)(nil),                // 126: stoop.chat.v1.DeleteMessageRequest
-	(*DeleteMessageResponse)(nil),               // 127: stoop.chat.v1.DeleteMessageResponse
-	(*DismissLinkPreviewRequest)(nil),           // 128: stoop.chat.v1.DismissLinkPreviewRequest
-	(*DismissLinkPreviewResponse)(nil),          // 129: stoop.chat.v1.DismissLinkPreviewResponse
-	(*DeleteThreadRequest)(nil),                 // 130: stoop.chat.v1.DeleteThreadRequest
-	(*DeleteThreadResponse)(nil),                // 131: stoop.chat.v1.DeleteThreadResponse
-	(*ToggleReactionRequest)(nil),               // 132: stoop.chat.v1.ToggleReactionRequest
-	(*ToggleReactionResponse)(nil),              // 133: stoop.chat.v1.ToggleReactionResponse
-	(*ListMessagesRequest)(nil),                 // 134: stoop.chat.v1.ListMessagesRequest
-	(*ListMessagesResponse)(nil),                // 135: stoop.chat.v1.ListMessagesResponse
-	(*ListChangesRequest)(nil),                  // 136: stoop.chat.v1.ListChangesRequest
-	(*ListChangesResponse)(nil),                 // 137: stoop.chat.v1.ListChangesResponse
-	(*SearchMessagesRequest)(nil),               // 138: stoop.chat.v1.SearchMessagesRequest
-	(*SearchMessagesResponse)(nil),              // 139: stoop.chat.v1.SearchMessagesResponse
-	(*SetMessagePinnedRequest)(nil),             // 140: stoop.chat.v1.SetMessagePinnedRequest
-	(*SetMessagePinnedResponse)(nil),            // 141: stoop.chat.v1.SetMessagePinnedResponse
-	(*ListPinnedMessagesRequest)(nil),           // 142: stoop.chat.v1.ListPinnedMessagesRequest
-	(*ListPinnedMessagesResponse)(nil),          // 143: stoop.chat.v1.ListPinnedMessagesResponse
-	(*DirectMessage)(nil),                       // 144: stoop.chat.v1.DirectMessage
-	(*CreateReminderRequest)(nil),               // 145: stoop.chat.v1.CreateReminderRequest
-	(*CreateReminderResponse)(nil),              // 146: stoop.chat.v1.CreateReminderResponse
-	(*DeleteReminderRequest)(nil),               // 147: stoop.chat.v1.DeleteReminderRequest
-	(*DeleteReminderResponse)(nil),              // 148: stoop.chat.v1.DeleteReminderResponse
-	(*DirectMessageLast)(nil),                   // 149: stoop.chat.v1.DirectMessageLast
-	(*OpenDirectMessageRequest)(nil),            // 150: stoop.chat.v1.OpenDirectMessageRequest
-	(*OpenDirectMessageResponse)(nil),           // 151: stoop.chat.v1.OpenDirectMessageResponse
-	(*ListDirectMessagesRequest)(nil),           // 152: stoop.chat.v1.ListDirectMessagesRequest
-	(*ListDirectMessagesResponse)(nil),          // 153: stoop.chat.v1.ListDirectMessagesResponse
-	(*SetDirectMessageClosedRequest)(nil),       // 154: stoop.chat.v1.SetDirectMessageClosedRequest
-	(*SetDirectMessageClosedResponse)(nil),      // 155: stoop.chat.v1.SetDirectMessageClosedResponse
-	(*ListDirectMessageCandidatesRequest)(nil),  // 156: stoop.chat.v1.ListDirectMessageCandidatesRequest
-	(*ListDirectMessageCandidatesResponse)(nil), // 157: stoop.chat.v1.ListDirectMessageCandidatesResponse
-	(*ReportMessageRequest)(nil),                // 158: stoop.chat.v1.ReportMessageRequest
-	(*ReportMessageResponse)(nil),               // 159: stoop.chat.v1.ReportMessageResponse
-	(*ListMessageReportsRequest)(nil),           // 160: stoop.chat.v1.ListMessageReportsRequest
-	(*ListMessageReportsResponse)(nil),          // 161: stoop.chat.v1.ListMessageReportsResponse
-	(*ResolveMessageReportRequest)(nil),         // 162: stoop.chat.v1.ResolveMessageReportRequest
-	(*ResolveMessageReportResponse)(nil),        // 163: stoop.chat.v1.ResolveMessageReportResponse
-	(*ReportUserRequest)(nil),                   // 164: stoop.chat.v1.ReportUserRequest
-	(*ReportUserResponse)(nil),                  // 165: stoop.chat.v1.ReportUserResponse
-	(*ListUserReportsRequest)(nil),              // 166: stoop.chat.v1.ListUserReportsRequest
-	(*ListUserReportsResponse)(nil),             // 167: stoop.chat.v1.ListUserReportsResponse
-	(*ResolveUserReportRequest)(nil),            // 168: stoop.chat.v1.ResolveUserReportRequest
-	(*ResolveUserReportResponse)(nil),           // 169: stoop.chat.v1.ResolveUserReportResponse
-	(*Space)(nil),                               // 170: stoop.chat.v1.Space
-	(*Channel)(nil),                             // 171: stoop.chat.v1.Channel
-	(*SpaceSummary)(nil),                        // 172: stoop.chat.v1.SpaceSummary
-	(*Member)(nil),                              // 173: stoop.chat.v1.Member
-	(*ActivityItem)(nil),                        // 174: stoop.chat.v1.ActivityItem
-	(ActivityTab)(0),                            // 175: stoop.chat.v1.ActivityTab
-	(*ActivityCard)(nil),                        // 176: stoop.chat.v1.ActivityCard
-	(ActivitySection)(0),                        // 177: stoop.chat.v1.ActivitySection
-	(SpaceRole)(0),                              // 178: stoop.chat.v1.SpaceRole
-	(*MessageAuthor)(nil),                       // 179: stoop.chat.v1.MessageAuthor
-	(*timestamppb.Timestamp)(nil),               // 180: google.protobuf.Timestamp
-	(*Group)(nil),                               // 181: stoop.chat.v1.Group
-	(*CustomEmoji)(nil),                         // 182: stoop.chat.v1.CustomEmoji
-	(*durationpb.Duration)(nil),                 // 183: google.protobuf.Duration
-	(*Invite)(nil),                              // 184: stoop.chat.v1.Invite
-	(*InviteUse)(nil),                           // 185: stoop.chat.v1.InviteUse
-	(*InvitePreview)(nil),                       // 186: stoop.chat.v1.InvitePreview
-	(ChannelKind)(0),                            // 187: stoop.chat.v1.ChannelKind
-	(ChannelPostPolicy)(0),                      // 188: stoop.chat.v1.ChannelPostPolicy
-	(*Message)(nil),                             // 189: stoop.chat.v1.Message
-	(*EventPlace)(nil),                          // 190: stoop.chat.v1.EventPlace
-	(EventResponse)(0),                          // 191: stoop.chat.v1.EventResponse
-	(*PinnedMessage)(nil),                       // 192: stoop.chat.v1.PinnedMessage
-	(ReportReason)(0),                           // 193: stoop.chat.v1.ReportReason
-	(*MessageReport)(nil),                       // 194: stoop.chat.v1.MessageReport
-	(MessageReportOutcome)(0),                   // 195: stoop.chat.v1.MessageReportOutcome
-	(*UserReport)(nil),                          // 196: stoop.chat.v1.UserReport
-	(UserReportOutcome)(0),                      // 197: stoop.chat.v1.UserReportOutcome
+	(*ListActivityCardsRequest)(nil),            // 17: stoop.chat.v1.ListActivityCardsRequest
+	(*ListActivityCardsResponse)(nil),           // 18: stoop.chat.v1.ListActivityCardsResponse
+	(*MarkActivityReadRequest)(nil),             // 19: stoop.chat.v1.MarkActivityReadRequest
+	(*MarkActivityReadResponse)(nil),            // 20: stoop.chat.v1.MarkActivityReadResponse
+	(*ListMembersRequest)(nil),                  // 21: stoop.chat.v1.ListMembersRequest
+	(*ListMembersResponse)(nil),                 // 22: stoop.chat.v1.ListMembersResponse
+	(*SetMemberRoleRequest)(nil),                // 23: stoop.chat.v1.SetMemberRoleRequest
+	(*SetMemberRoleResponse)(nil),               // 24: stoop.chat.v1.SetMemberRoleResponse
+	(*KickMemberRequest)(nil),                   // 25: stoop.chat.v1.KickMemberRequest
+	(*KickMemberResponse)(nil),                  // 26: stoop.chat.v1.KickMemberResponse
+	(*AddMemberRequest)(nil),                    // 27: stoop.chat.v1.AddMemberRequest
+	(*AddMemberResponse)(nil),                   // 28: stoop.chat.v1.AddMemberResponse
+	(*BanMemberRequest)(nil),                    // 29: stoop.chat.v1.BanMemberRequest
+	(*BanMemberResponse)(nil),                   // 30: stoop.chat.v1.BanMemberResponse
+	(*UnbanMemberRequest)(nil),                  // 31: stoop.chat.v1.UnbanMemberRequest
+	(*UnbanMemberResponse)(nil),                 // 32: stoop.chat.v1.UnbanMemberResponse
+	(*ListBansRequest)(nil),                     // 33: stoop.chat.v1.ListBansRequest
+	(*Ban)(nil),                                 // 34: stoop.chat.v1.Ban
+	(*ListBansResponse)(nil),                    // 35: stoop.chat.v1.ListBansResponse
+	(*ListGroupsRequest)(nil),                   // 36: stoop.chat.v1.ListGroupsRequest
+	(*ListGroupsResponse)(nil),                  // 37: stoop.chat.v1.ListGroupsResponse
+	(*CreateGroupRequest)(nil),                  // 38: stoop.chat.v1.CreateGroupRequest
+	(*CreateGroupResponse)(nil),                 // 39: stoop.chat.v1.CreateGroupResponse
+	(*UpdateGroupRequest)(nil),                  // 40: stoop.chat.v1.UpdateGroupRequest
+	(*UpdateGroupResponse)(nil),                 // 41: stoop.chat.v1.UpdateGroupResponse
+	(*DeleteGroupRequest)(nil),                  // 42: stoop.chat.v1.DeleteGroupRequest
+	(*DeleteGroupResponse)(nil),                 // 43: stoop.chat.v1.DeleteGroupResponse
+	(*ListCustomEmojiRequest)(nil),              // 44: stoop.chat.v1.ListCustomEmojiRequest
+	(*ListCustomEmojiResponse)(nil),             // 45: stoop.chat.v1.ListCustomEmojiResponse
+	(*AddCustomEmojiRequest)(nil),               // 46: stoop.chat.v1.AddCustomEmojiRequest
+	(*AddCustomEmojiResponse)(nil),              // 47: stoop.chat.v1.AddCustomEmojiResponse
+	(*RemoveCustomEmojiRequest)(nil),            // 48: stoop.chat.v1.RemoveCustomEmojiRequest
+	(*RemoveCustomEmojiResponse)(nil),           // 49: stoop.chat.v1.RemoveCustomEmojiResponse
+	(*BlockUserRequest)(nil),                    // 50: stoop.chat.v1.BlockUserRequest
+	(*BlockUserResponse)(nil),                   // 51: stoop.chat.v1.BlockUserResponse
+	(*UnblockUserRequest)(nil),                  // 52: stoop.chat.v1.UnblockUserRequest
+	(*UnblockUserResponse)(nil),                 // 53: stoop.chat.v1.UnblockUserResponse
+	(*ListBlockedUsersRequest)(nil),             // 54: stoop.chat.v1.ListBlockedUsersRequest
+	(*ListBlockedUsersResponse)(nil),            // 55: stoop.chat.v1.ListBlockedUsersResponse
+	(*LeaveSpaceRequest)(nil),                   // 56: stoop.chat.v1.LeaveSpaceRequest
+	(*LeaveSpaceResponse)(nil),                  // 57: stoop.chat.v1.LeaveSpaceResponse
+	(*TransferOwnershipRequest)(nil),            // 58: stoop.chat.v1.TransferOwnershipRequest
+	(*TransferOwnershipResponse)(nil),           // 59: stoop.chat.v1.TransferOwnershipResponse
+	(*UpdateSpaceRequest)(nil),                  // 60: stoop.chat.v1.UpdateSpaceRequest
+	(*UpdateSpaceResponse)(nil),                 // 61: stoop.chat.v1.UpdateSpaceResponse
+	(*DeleteSpaceRequest)(nil),                  // 62: stoop.chat.v1.DeleteSpaceRequest
+	(*DeleteSpaceResponse)(nil),                 // 63: stoop.chat.v1.DeleteSpaceResponse
+	(*CreateInviteRequest)(nil),                 // 64: stoop.chat.v1.CreateInviteRequest
+	(*CreateInviteResponse)(nil),                // 65: stoop.chat.v1.CreateInviteResponse
+	(*ListInvitesRequest)(nil),                  // 66: stoop.chat.v1.ListInvitesRequest
+	(*ListInvitesResponse)(nil),                 // 67: stoop.chat.v1.ListInvitesResponse
+	(*RevokeInviteRequest)(nil),                 // 68: stoop.chat.v1.RevokeInviteRequest
+	(*RevokeInviteResponse)(nil),                // 69: stoop.chat.v1.RevokeInviteResponse
+	(*ListInviteUsesRequest)(nil),               // 70: stoop.chat.v1.ListInviteUsesRequest
+	(*ListInviteUsesResponse)(nil),              // 71: stoop.chat.v1.ListInviteUsesResponse
+	(*LookupInviteRequest)(nil),                 // 72: stoop.chat.v1.LookupInviteRequest
+	(*LookupInviteResponse)(nil),                // 73: stoop.chat.v1.LookupInviteResponse
+	(*CreateChannelRequest)(nil),                // 74: stoop.chat.v1.CreateChannelRequest
+	(*CreateChannelResponse)(nil),               // 75: stoop.chat.v1.CreateChannelResponse
+	(*SetChannelMutedRequest)(nil),              // 76: stoop.chat.v1.SetChannelMutedRequest
+	(*SetChannelMutedResponse)(nil),             // 77: stoop.chat.v1.SetChannelMutedResponse
+	(*SetSpaceMutedRequest)(nil),                // 78: stoop.chat.v1.SetSpaceMutedRequest
+	(*SetSpaceMutedResponse)(nil),               // 79: stoop.chat.v1.SetSpaceMutedResponse
+	(*SetThreadMutedRequest)(nil),               // 80: stoop.chat.v1.SetThreadMutedRequest
+	(*SetThreadMutedResponse)(nil),              // 81: stoop.chat.v1.SetThreadMutedResponse
+	(*ListThreadMutesRequest)(nil),              // 82: stoop.chat.v1.ListThreadMutesRequest
+	(*ListThreadMutesResponse)(nil),             // 83: stoop.chat.v1.ListThreadMutesResponse
+	(*MutedThread)(nil),                         // 84: stoop.chat.v1.MutedThread
+	(*ListChannelsRequest)(nil),                 // 85: stoop.chat.v1.ListChannelsRequest
+	(*ListAllChannelsRequest)(nil),              // 86: stoop.chat.v1.ListAllChannelsRequest
+	(*ListAllChannelsResponse)(nil),             // 87: stoop.chat.v1.ListAllChannelsResponse
+	(*ManagedChannel)(nil),                      // 88: stoop.chat.v1.ManagedChannel
+	(*ListChannelMembersRequest)(nil),           // 89: stoop.chat.v1.ListChannelMembersRequest
+	(*ListChannelMembersResponse)(nil),          // 90: stoop.chat.v1.ListChannelMembersResponse
+	(*AddChannelMembersRequest)(nil),            // 91: stoop.chat.v1.AddChannelMembersRequest
+	(*AddChannelMembersResponse)(nil),           // 92: stoop.chat.v1.AddChannelMembersResponse
+	(*RemoveChannelMemberRequest)(nil),          // 93: stoop.chat.v1.RemoveChannelMemberRequest
+	(*RemoveChannelMemberResponse)(nil),         // 94: stoop.chat.v1.RemoveChannelMemberResponse
+	(*LeaveChannelRequest)(nil),                 // 95: stoop.chat.v1.LeaveChannelRequest
+	(*LeaveChannelResponse)(nil),                // 96: stoop.chat.v1.LeaveChannelResponse
+	(*ListChannelsResponse)(nil),                // 97: stoop.chat.v1.ListChannelsResponse
+	(*UpdateChannelRequest)(nil),                // 98: stoop.chat.v1.UpdateChannelRequest
+	(*UpdateChannelResponse)(nil),               // 99: stoop.chat.v1.UpdateChannelResponse
+	(*DeleteChannelRequest)(nil),                // 100: stoop.chat.v1.DeleteChannelRequest
+	(*DeleteChannelResponse)(nil),               // 101: stoop.chat.v1.DeleteChannelResponse
+	(*ReorderChannelsRequest)(nil),              // 102: stoop.chat.v1.ReorderChannelsRequest
+	(*ReorderChannelsResponse)(nil),             // 103: stoop.chat.v1.ReorderChannelsResponse
+	(*SendMessageRequest)(nil),                  // 104: stoop.chat.v1.SendMessageRequest
+	(*SendMessageResponse)(nil),                 // 105: stoop.chat.v1.SendMessageResponse
+	(*CreatePollRequest)(nil),                   // 106: stoop.chat.v1.CreatePollRequest
+	(*CreatePollResponse)(nil),                  // 107: stoop.chat.v1.CreatePollResponse
+	(*SetPollVoteRequest)(nil),                  // 108: stoop.chat.v1.SetPollVoteRequest
+	(*SetPollVoteResponse)(nil),                 // 109: stoop.chat.v1.SetPollVoteResponse
+	(*ClosePollRequest)(nil),                    // 110: stoop.chat.v1.ClosePollRequest
+	(*ClosePollResponse)(nil),                   // 111: stoop.chat.v1.ClosePollResponse
+	(*CreateEventRequest)(nil),                  // 112: stoop.chat.v1.CreateEventRequest
+	(*CreateEventResponse)(nil),                 // 113: stoop.chat.v1.CreateEventResponse
+	(*SetEventResponseRequest)(nil),             // 114: stoop.chat.v1.SetEventResponseRequest
+	(*SetEventResponseResponse)(nil),            // 115: stoop.chat.v1.SetEventResponseResponse
+	(*UpdateEventRequest)(nil),                  // 116: stoop.chat.v1.UpdateEventRequest
+	(*UpdateEventResponse)(nil),                 // 117: stoop.chat.v1.UpdateEventResponse
+	(*CancelEventRequest)(nil),                  // 118: stoop.chat.v1.CancelEventRequest
+	(*CancelEventResponse)(nil),                 // 119: stoop.chat.v1.CancelEventResponse
+	(*ListEventsRequest)(nil),                   // 120: stoop.chat.v1.ListEventsRequest
+	(*ListEventsResponse)(nil),                  // 121: stoop.chat.v1.ListEventsResponse
+	(*EditMessageRequest)(nil),                  // 122: stoop.chat.v1.EditMessageRequest
+	(*EditMessageResponse)(nil),                 // 123: stoop.chat.v1.EditMessageResponse
+	(*DeleteMessageRequest)(nil),                // 124: stoop.chat.v1.DeleteMessageRequest
+	(*DeleteMessageResponse)(nil),               // 125: stoop.chat.v1.DeleteMessageResponse
+	(*DismissLinkPreviewRequest)(nil),           // 126: stoop.chat.v1.DismissLinkPreviewRequest
+	(*DismissLinkPreviewResponse)(nil),          // 127: stoop.chat.v1.DismissLinkPreviewResponse
+	(*DeleteThreadRequest)(nil),                 // 128: stoop.chat.v1.DeleteThreadRequest
+	(*DeleteThreadResponse)(nil),                // 129: stoop.chat.v1.DeleteThreadResponse
+	(*ToggleReactionRequest)(nil),               // 130: stoop.chat.v1.ToggleReactionRequest
+	(*ToggleReactionResponse)(nil),              // 131: stoop.chat.v1.ToggleReactionResponse
+	(*ListMessagesRequest)(nil),                 // 132: stoop.chat.v1.ListMessagesRequest
+	(*ListMessagesResponse)(nil),                // 133: stoop.chat.v1.ListMessagesResponse
+	(*ListChangesRequest)(nil),                  // 134: stoop.chat.v1.ListChangesRequest
+	(*ListChangesResponse)(nil),                 // 135: stoop.chat.v1.ListChangesResponse
+	(*SearchMessagesRequest)(nil),               // 136: stoop.chat.v1.SearchMessagesRequest
+	(*SearchMessagesResponse)(nil),              // 137: stoop.chat.v1.SearchMessagesResponse
+	(*SetMessagePinnedRequest)(nil),             // 138: stoop.chat.v1.SetMessagePinnedRequest
+	(*SetMessagePinnedResponse)(nil),            // 139: stoop.chat.v1.SetMessagePinnedResponse
+	(*ListPinnedMessagesRequest)(nil),           // 140: stoop.chat.v1.ListPinnedMessagesRequest
+	(*ListPinnedMessagesResponse)(nil),          // 141: stoop.chat.v1.ListPinnedMessagesResponse
+	(*DirectMessage)(nil),                       // 142: stoop.chat.v1.DirectMessage
+	(*CreateReminderRequest)(nil),               // 143: stoop.chat.v1.CreateReminderRequest
+	(*CreateReminderResponse)(nil),              // 144: stoop.chat.v1.CreateReminderResponse
+	(*DeleteReminderRequest)(nil),               // 145: stoop.chat.v1.DeleteReminderRequest
+	(*DeleteReminderResponse)(nil),              // 146: stoop.chat.v1.DeleteReminderResponse
+	(*DirectMessageLast)(nil),                   // 147: stoop.chat.v1.DirectMessageLast
+	(*OpenDirectMessageRequest)(nil),            // 148: stoop.chat.v1.OpenDirectMessageRequest
+	(*OpenDirectMessageResponse)(nil),           // 149: stoop.chat.v1.OpenDirectMessageResponse
+	(*ListDirectMessagesRequest)(nil),           // 150: stoop.chat.v1.ListDirectMessagesRequest
+	(*ListDirectMessagesResponse)(nil),          // 151: stoop.chat.v1.ListDirectMessagesResponse
+	(*SetDirectMessageClosedRequest)(nil),       // 152: stoop.chat.v1.SetDirectMessageClosedRequest
+	(*SetDirectMessageClosedResponse)(nil),      // 153: stoop.chat.v1.SetDirectMessageClosedResponse
+	(*ListDirectMessageCandidatesRequest)(nil),  // 154: stoop.chat.v1.ListDirectMessageCandidatesRequest
+	(*ListDirectMessageCandidatesResponse)(nil), // 155: stoop.chat.v1.ListDirectMessageCandidatesResponse
+	(*ReportMessageRequest)(nil),                // 156: stoop.chat.v1.ReportMessageRequest
+	(*ReportMessageResponse)(nil),               // 157: stoop.chat.v1.ReportMessageResponse
+	(*ListMessageReportsRequest)(nil),           // 158: stoop.chat.v1.ListMessageReportsRequest
+	(*ListMessageReportsResponse)(nil),          // 159: stoop.chat.v1.ListMessageReportsResponse
+	(*ResolveMessageReportRequest)(nil),         // 160: stoop.chat.v1.ResolveMessageReportRequest
+	(*ResolveMessageReportResponse)(nil),        // 161: stoop.chat.v1.ResolveMessageReportResponse
+	(*ReportUserRequest)(nil),                   // 162: stoop.chat.v1.ReportUserRequest
+	(*ReportUserResponse)(nil),                  // 163: stoop.chat.v1.ReportUserResponse
+	(*ListUserReportsRequest)(nil),              // 164: stoop.chat.v1.ListUserReportsRequest
+	(*ListUserReportsResponse)(nil),             // 165: stoop.chat.v1.ListUserReportsResponse
+	(*ResolveUserReportRequest)(nil),            // 166: stoop.chat.v1.ResolveUserReportRequest
+	(*ResolveUserReportResponse)(nil),           // 167: stoop.chat.v1.ResolveUserReportResponse
+	(*Space)(nil),                               // 168: stoop.chat.v1.Space
+	(*Channel)(nil),                             // 169: stoop.chat.v1.Channel
+	(*SpaceSummary)(nil),                        // 170: stoop.chat.v1.SpaceSummary
+	(*Member)(nil),                              // 171: stoop.chat.v1.Member
+	(ActivityTab)(0),                            // 172: stoop.chat.v1.ActivityTab
+	(*ActivityCard)(nil),                        // 173: stoop.chat.v1.ActivityCard
+	(ActivitySection)(0),                        // 174: stoop.chat.v1.ActivitySection
+	(SpaceRole)(0),                              // 175: stoop.chat.v1.SpaceRole
+	(*MessageAuthor)(nil),                       // 176: stoop.chat.v1.MessageAuthor
+	(*timestamppb.Timestamp)(nil),               // 177: google.protobuf.Timestamp
+	(*Group)(nil),                               // 178: stoop.chat.v1.Group
+	(*CustomEmoji)(nil),                         // 179: stoop.chat.v1.CustomEmoji
+	(*durationpb.Duration)(nil),                 // 180: google.protobuf.Duration
+	(*Invite)(nil),                              // 181: stoop.chat.v1.Invite
+	(*InviteUse)(nil),                           // 182: stoop.chat.v1.InviteUse
+	(*InvitePreview)(nil),                       // 183: stoop.chat.v1.InvitePreview
+	(ChannelKind)(0),                            // 184: stoop.chat.v1.ChannelKind
+	(ChannelPostPolicy)(0),                      // 185: stoop.chat.v1.ChannelPostPolicy
+	(*Message)(nil),                             // 186: stoop.chat.v1.Message
+	(*EventPlace)(nil),                          // 187: stoop.chat.v1.EventPlace
+	(EventResponse)(0),                          // 188: stoop.chat.v1.EventResponse
+	(*PinnedMessage)(nil),                       // 189: stoop.chat.v1.PinnedMessage
+	(ReportReason)(0),                           // 190: stoop.chat.v1.ReportReason
+	(*MessageReport)(nil),                       // 191: stoop.chat.v1.MessageReport
+	(MessageReportOutcome)(0),                   // 192: stoop.chat.v1.MessageReportOutcome
+	(*UserReport)(nil),                          // 193: stoop.chat.v1.UserReport
+	(UserReportOutcome)(0),                      // 194: stoop.chat.v1.UserReportOutcome
 }
 var file_stoop_chat_v1_chat_proto_depIdxs = []int32{
-	170, // 0: stoop.chat.v1.CreateSpaceResponse.space:type_name -> stoop.chat.v1.Space
-	171, // 1: stoop.chat.v1.CreateSpaceResponse.default_channel:type_name -> stoop.chat.v1.Channel
-	170, // 2: stoop.chat.v1.ListSpacesResponse.spaces:type_name -> stoop.chat.v1.Space
-	172, // 3: stoop.chat.v1.ListAllSpacesResponse.spaces:type_name -> stoop.chat.v1.SpaceSummary
-	170, // 4: stoop.chat.v1.GetSpaceResponse.space:type_name -> stoop.chat.v1.Space
-	170, // 5: stoop.chat.v1.JoinSpaceResponse.space:type_name -> stoop.chat.v1.Space
-	173, // 6: stoop.chat.v1.GetMemberResponse.member:type_name -> stoop.chat.v1.Member
-	174, // 7: stoop.chat.v1.ListActivityResponse.items:type_name -> stoop.chat.v1.ActivityItem
-	175, // 8: stoop.chat.v1.ListActivityCardsRequest.tab:type_name -> stoop.chat.v1.ActivityTab
-	176, // 9: stoop.chat.v1.ListActivityCardsResponse.cards:type_name -> stoop.chat.v1.ActivityCard
-	175, // 10: stoop.chat.v1.MarkActivityReadRequest.tab:type_name -> stoop.chat.v1.ActivityTab
-	177, // 11: stoop.chat.v1.MarkActivityReadRequest.section:type_name -> stoop.chat.v1.ActivitySection
-	173, // 12: stoop.chat.v1.ListMembersResponse.members:type_name -> stoop.chat.v1.Member
-	178, // 13: stoop.chat.v1.SetMemberRoleRequest.role:type_name -> stoop.chat.v1.SpaceRole
-	173, // 14: stoop.chat.v1.SetMemberRoleResponse.member:type_name -> stoop.chat.v1.Member
-	170, // 15: stoop.chat.v1.AddMemberResponse.space:type_name -> stoop.chat.v1.Space
-	179, // 16: stoop.chat.v1.Ban.user:type_name -> stoop.chat.v1.MessageAuthor
-	180, // 17: stoop.chat.v1.Ban.created_at:type_name -> google.protobuf.Timestamp
-	36,  // 18: stoop.chat.v1.ListBansResponse.bans:type_name -> stoop.chat.v1.Ban
-	181, // 19: stoop.chat.v1.ListGroupsResponse.groups:type_name -> stoop.chat.v1.Group
-	181, // 20: stoop.chat.v1.CreateGroupResponse.group:type_name -> stoop.chat.v1.Group
-	181, // 21: stoop.chat.v1.UpdateGroupResponse.group:type_name -> stoop.chat.v1.Group
-	182, // 22: stoop.chat.v1.ListCustomEmojiResponse.emoji:type_name -> stoop.chat.v1.CustomEmoji
-	182, // 23: stoop.chat.v1.AddCustomEmojiResponse.emoji:type_name -> stoop.chat.v1.CustomEmoji
-	179, // 24: stoop.chat.v1.ListBlockedUsersResponse.users:type_name -> stoop.chat.v1.MessageAuthor
-	170, // 25: stoop.chat.v1.TransferOwnershipResponse.space:type_name -> stoop.chat.v1.Space
-	170, // 26: stoop.chat.v1.UpdateSpaceResponse.space:type_name -> stoop.chat.v1.Space
-	183, // 27: stoop.chat.v1.CreateInviteRequest.expires_in:type_name -> google.protobuf.Duration
-	178, // 28: stoop.chat.v1.CreateInviteRequest.role:type_name -> stoop.chat.v1.SpaceRole
-	184, // 29: stoop.chat.v1.CreateInviteResponse.invite:type_name -> stoop.chat.v1.Invite
-	184, // 30: stoop.chat.v1.ListInvitesResponse.invites:type_name -> stoop.chat.v1.Invite
-	184, // 31: stoop.chat.v1.RevokeInviteResponse.invite:type_name -> stoop.chat.v1.Invite
-	185, // 32: stoop.chat.v1.ListInviteUsesResponse.uses:type_name -> stoop.chat.v1.InviteUse
-	186, // 33: stoop.chat.v1.LookupInviteResponse.preview:type_name -> stoop.chat.v1.InvitePreview
-	187, // 34: stoop.chat.v1.CreateChannelRequest.kind:type_name -> stoop.chat.v1.ChannelKind
-	188, // 35: stoop.chat.v1.CreateChannelRequest.post_policy:type_name -> stoop.chat.v1.ChannelPostPolicy
-	171, // 36: stoop.chat.v1.CreateChannelResponse.channel:type_name -> stoop.chat.v1.Channel
-	171, // 37: stoop.chat.v1.SetChannelMutedResponse.channel:type_name -> stoop.chat.v1.Channel
-	170, // 38: stoop.chat.v1.SetSpaceMutedResponse.space:type_name -> stoop.chat.v1.Space
-	86,  // 39: stoop.chat.v1.ListThreadMutesResponse.threads:type_name -> stoop.chat.v1.MutedThread
-	189, // 40: stoop.chat.v1.MutedThread.root:type_name -> stoop.chat.v1.Message
-	90,  // 41: stoop.chat.v1.ListAllChannelsResponse.channels:type_name -> stoop.chat.v1.ManagedChannel
-	171, // 42: stoop.chat.v1.ManagedChannel.channel:type_name -> stoop.chat.v1.Channel
-	171, // 43: stoop.chat.v1.ListChannelsResponse.channels:type_name -> stoop.chat.v1.Channel
-	188, // 44: stoop.chat.v1.UpdateChannelRequest.post_policy:type_name -> stoop.chat.v1.ChannelPostPolicy
-	171, // 45: stoop.chat.v1.UpdateChannelResponse.channel:type_name -> stoop.chat.v1.Channel
-	171, // 46: stoop.chat.v1.ReorderChannelsResponse.channels:type_name -> stoop.chat.v1.Channel
-	189, // 47: stoop.chat.v1.SendMessageResponse.message:type_name -> stoop.chat.v1.Message
-	180, // 48: stoop.chat.v1.CreatePollRequest.times:type_name -> google.protobuf.Timestamp
-	189, // 49: stoop.chat.v1.CreatePollResponse.message:type_name -> stoop.chat.v1.Message
-	189, // 50: stoop.chat.v1.SetPollVoteResponse.message:type_name -> stoop.chat.v1.Message
-	189, // 51: stoop.chat.v1.ClosePollResponse.message:type_name -> stoop.chat.v1.Message
-	180, // 52: stoop.chat.v1.CreateEventRequest.starts_at:type_name -> google.protobuf.Timestamp
-	180, // 53: stoop.chat.v1.CreateEventRequest.ends_at:type_name -> google.protobuf.Timestamp
-	190, // 54: stoop.chat.v1.CreateEventRequest.place:type_name -> stoop.chat.v1.EventPlace
-	189, // 55: stoop.chat.v1.CreateEventResponse.message:type_name -> stoop.chat.v1.Message
-	191, // 56: stoop.chat.v1.SetEventResponseRequest.response:type_name -> stoop.chat.v1.EventResponse
-	189, // 57: stoop.chat.v1.SetEventResponseResponse.message:type_name -> stoop.chat.v1.Message
-	180, // 58: stoop.chat.v1.UpdateEventRequest.starts_at:type_name -> google.protobuf.Timestamp
-	180, // 59: stoop.chat.v1.UpdateEventRequest.ends_at:type_name -> google.protobuf.Timestamp
-	190, // 60: stoop.chat.v1.UpdateEventRequest.place:type_name -> stoop.chat.v1.EventPlace
-	189, // 61: stoop.chat.v1.UpdateEventResponse.message:type_name -> stoop.chat.v1.Message
-	189, // 62: stoop.chat.v1.CancelEventResponse.message:type_name -> stoop.chat.v1.Message
-	189, // 63: stoop.chat.v1.ListEventsResponse.messages:type_name -> stoop.chat.v1.Message
-	189, // 64: stoop.chat.v1.EditMessageResponse.message:type_name -> stoop.chat.v1.Message
-	189, // 65: stoop.chat.v1.ToggleReactionResponse.message:type_name -> stoop.chat.v1.Message
-	189, // 66: stoop.chat.v1.ListMessagesResponse.messages:type_name -> stoop.chat.v1.Message
-	189, // 67: stoop.chat.v1.ListChangesResponse.messages:type_name -> stoop.chat.v1.Message
-	189, // 68: stoop.chat.v1.SearchMessagesResponse.messages:type_name -> stoop.chat.v1.Message
-	192, // 69: stoop.chat.v1.SetMessagePinnedResponse.pin:type_name -> stoop.chat.v1.PinnedMessage
-	192, // 70: stoop.chat.v1.ListPinnedMessagesResponse.pins:type_name -> stoop.chat.v1.PinnedMessage
-	171, // 71: stoop.chat.v1.DirectMessage.channel:type_name -> stoop.chat.v1.Channel
-	179, // 72: stoop.chat.v1.DirectMessage.participants:type_name -> stoop.chat.v1.MessageAuthor
-	149, // 73: stoop.chat.v1.DirectMessage.last_message:type_name -> stoop.chat.v1.DirectMessageLast
-	0,   // 74: stoop.chat.v1.CreateReminderRequest.preset:type_name -> stoop.chat.v1.ReminderPreset
-	180, // 75: stoop.chat.v1.CreateReminderResponse.remind_at:type_name -> google.protobuf.Timestamp
-	179, // 76: stoop.chat.v1.DirectMessageLast.author:type_name -> stoop.chat.v1.MessageAuthor
-	180, // 77: stoop.chat.v1.DirectMessageLast.created_at:type_name -> google.protobuf.Timestamp
-	144, // 78: stoop.chat.v1.OpenDirectMessageResponse.direct_message:type_name -> stoop.chat.v1.DirectMessage
-	144, // 79: stoop.chat.v1.ListDirectMessagesResponse.direct_messages:type_name -> stoop.chat.v1.DirectMessage
-	144, // 80: stoop.chat.v1.SetDirectMessageClosedResponse.direct_message:type_name -> stoop.chat.v1.DirectMessage
-	179, // 81: stoop.chat.v1.ListDirectMessageCandidatesResponse.users:type_name -> stoop.chat.v1.MessageAuthor
-	193, // 82: stoop.chat.v1.ReportMessageRequest.reason:type_name -> stoop.chat.v1.ReportReason
-	194, // 83: stoop.chat.v1.ListMessageReportsResponse.reports:type_name -> stoop.chat.v1.MessageReport
-	195, // 84: stoop.chat.v1.ResolveMessageReportRequest.outcome:type_name -> stoop.chat.v1.MessageReportOutcome
-	193, // 85: stoop.chat.v1.ReportUserRequest.reason:type_name -> stoop.chat.v1.ReportReason
-	196, // 86: stoop.chat.v1.ListUserReportsResponse.reports:type_name -> stoop.chat.v1.UserReport
-	197, // 87: stoop.chat.v1.ResolveUserReportRequest.outcome:type_name -> stoop.chat.v1.UserReportOutcome
-	1,   // 88: stoop.chat.v1.ChatService.CreateSpace:input_type -> stoop.chat.v1.CreateSpaceRequest
-	3,   // 89: stoop.chat.v1.ChatService.ListSpaces:input_type -> stoop.chat.v1.ListSpacesRequest
-	5,   // 90: stoop.chat.v1.ChatService.ListAllSpaces:input_type -> stoop.chat.v1.ListAllSpacesRequest
-	7,   // 91: stoop.chat.v1.ChatService.GetSpace:input_type -> stoop.chat.v1.GetSpaceRequest
-	9,   // 92: stoop.chat.v1.ChatService.JoinSpace:input_type -> stoop.chat.v1.JoinSpaceRequest
-	66,  // 93: stoop.chat.v1.ChatService.CreateInvite:input_type -> stoop.chat.v1.CreateInviteRequest
-	68,  // 94: stoop.chat.v1.ChatService.ListInvites:input_type -> stoop.chat.v1.ListInvitesRequest
-	70,  // 95: stoop.chat.v1.ChatService.RevokeInvite:input_type -> stoop.chat.v1.RevokeInviteRequest
-	72,  // 96: stoop.chat.v1.ChatService.ListInviteUses:input_type -> stoop.chat.v1.ListInviteUsesRequest
-	74,  // 97: stoop.chat.v1.ChatService.LookupInvite:input_type -> stoop.chat.v1.LookupInviteRequest
-	11,  // 98: stoop.chat.v1.ChatService.GetMember:input_type -> stoop.chat.v1.GetMemberRequest
-	23,  // 99: stoop.chat.v1.ChatService.ListMembers:input_type -> stoop.chat.v1.ListMembersRequest
-	25,  // 100: stoop.chat.v1.ChatService.SetMemberRole:input_type -> stoop.chat.v1.SetMemberRoleRequest
-	27,  // 101: stoop.chat.v1.ChatService.KickMember:input_type -> stoop.chat.v1.KickMemberRequest
-	29,  // 102: stoop.chat.v1.ChatService.AddMember:input_type -> stoop.chat.v1.AddMemberRequest
-	31,  // 103: stoop.chat.v1.ChatService.BanMember:input_type -> stoop.chat.v1.BanMemberRequest
-	33,  // 104: stoop.chat.v1.ChatService.UnbanMember:input_type -> stoop.chat.v1.UnbanMemberRequest
-	35,  // 105: stoop.chat.v1.ChatService.ListBans:input_type -> stoop.chat.v1.ListBansRequest
-	38,  // 106: stoop.chat.v1.ChatService.ListGroups:input_type -> stoop.chat.v1.ListGroupsRequest
-	40,  // 107: stoop.chat.v1.ChatService.CreateGroup:input_type -> stoop.chat.v1.CreateGroupRequest
-	42,  // 108: stoop.chat.v1.ChatService.UpdateGroup:input_type -> stoop.chat.v1.UpdateGroupRequest
-	44,  // 109: stoop.chat.v1.ChatService.DeleteGroup:input_type -> stoop.chat.v1.DeleteGroupRequest
-	46,  // 110: stoop.chat.v1.ChatService.ListCustomEmoji:input_type -> stoop.chat.v1.ListCustomEmojiRequest
-	48,  // 111: stoop.chat.v1.ChatService.AddCustomEmoji:input_type -> stoop.chat.v1.AddCustomEmojiRequest
-	50,  // 112: stoop.chat.v1.ChatService.RemoveCustomEmoji:input_type -> stoop.chat.v1.RemoveCustomEmojiRequest
-	52,  // 113: stoop.chat.v1.ChatService.BlockUser:input_type -> stoop.chat.v1.BlockUserRequest
-	54,  // 114: stoop.chat.v1.ChatService.UnblockUser:input_type -> stoop.chat.v1.UnblockUserRequest
-	56,  // 115: stoop.chat.v1.ChatService.ListBlockedUsers:input_type -> stoop.chat.v1.ListBlockedUsersRequest
-	58,  // 116: stoop.chat.v1.ChatService.LeaveSpace:input_type -> stoop.chat.v1.LeaveSpaceRequest
-	60,  // 117: stoop.chat.v1.ChatService.TransferOwnership:input_type -> stoop.chat.v1.TransferOwnershipRequest
-	62,  // 118: stoop.chat.v1.ChatService.UpdateSpace:input_type -> stoop.chat.v1.UpdateSpaceRequest
-	64,  // 119: stoop.chat.v1.ChatService.DeleteSpace:input_type -> stoop.chat.v1.DeleteSpaceRequest
-	76,  // 120: stoop.chat.v1.ChatService.CreateChannel:input_type -> stoop.chat.v1.CreateChannelRequest
-	87,  // 121: stoop.chat.v1.ChatService.ListChannels:input_type -> stoop.chat.v1.ListChannelsRequest
-	88,  // 122: stoop.chat.v1.ChatService.ListAllChannels:input_type -> stoop.chat.v1.ListAllChannelsRequest
-	91,  // 123: stoop.chat.v1.ChatService.ListChannelMembers:input_type -> stoop.chat.v1.ListChannelMembersRequest
-	93,  // 124: stoop.chat.v1.ChatService.AddChannelMembers:input_type -> stoop.chat.v1.AddChannelMembersRequest
-	95,  // 125: stoop.chat.v1.ChatService.RemoveChannelMember:input_type -> stoop.chat.v1.RemoveChannelMemberRequest
-	97,  // 126: stoop.chat.v1.ChatService.LeaveChannel:input_type -> stoop.chat.v1.LeaveChannelRequest
-	100, // 127: stoop.chat.v1.ChatService.UpdateChannel:input_type -> stoop.chat.v1.UpdateChannelRequest
-	102, // 128: stoop.chat.v1.ChatService.DeleteChannel:input_type -> stoop.chat.v1.DeleteChannelRequest
-	104, // 129: stoop.chat.v1.ChatService.ReorderChannels:input_type -> stoop.chat.v1.ReorderChannelsRequest
-	78,  // 130: stoop.chat.v1.ChatService.SetChannelMuted:input_type -> stoop.chat.v1.SetChannelMutedRequest
-	80,  // 131: stoop.chat.v1.ChatService.SetSpaceMuted:input_type -> stoop.chat.v1.SetSpaceMutedRequest
-	82,  // 132: stoop.chat.v1.ChatService.SetThreadMuted:input_type -> stoop.chat.v1.SetThreadMutedRequest
-	84,  // 133: stoop.chat.v1.ChatService.ListThreadMutes:input_type -> stoop.chat.v1.ListThreadMutesRequest
-	106, // 134: stoop.chat.v1.ChatService.SendMessage:input_type -> stoop.chat.v1.SendMessageRequest
-	108, // 135: stoop.chat.v1.ChatService.CreatePoll:input_type -> stoop.chat.v1.CreatePollRequest
-	110, // 136: stoop.chat.v1.ChatService.SetPollVote:input_type -> stoop.chat.v1.SetPollVoteRequest
-	112, // 137: stoop.chat.v1.ChatService.ClosePoll:input_type -> stoop.chat.v1.ClosePollRequest
-	145, // 138: stoop.chat.v1.ChatService.CreateReminder:input_type -> stoop.chat.v1.CreateReminderRequest
-	147, // 139: stoop.chat.v1.ChatService.DeleteReminder:input_type -> stoop.chat.v1.DeleteReminderRequest
-	114, // 140: stoop.chat.v1.ChatService.CreateEvent:input_type -> stoop.chat.v1.CreateEventRequest
-	116, // 141: stoop.chat.v1.ChatService.SetEventResponse:input_type -> stoop.chat.v1.SetEventResponseRequest
-	122, // 142: stoop.chat.v1.ChatService.ListEvents:input_type -> stoop.chat.v1.ListEventsRequest
-	118, // 143: stoop.chat.v1.ChatService.UpdateEvent:input_type -> stoop.chat.v1.UpdateEventRequest
-	120, // 144: stoop.chat.v1.ChatService.CancelEvent:input_type -> stoop.chat.v1.CancelEventRequest
-	134, // 145: stoop.chat.v1.ChatService.ListMessages:input_type -> stoop.chat.v1.ListMessagesRequest
-	136, // 146: stoop.chat.v1.ChatService.ListChanges:input_type -> stoop.chat.v1.ListChangesRequest
-	138, // 147: stoop.chat.v1.ChatService.SearchMessages:input_type -> stoop.chat.v1.SearchMessagesRequest
-	140, // 148: stoop.chat.v1.ChatService.SetMessagePinned:input_type -> stoop.chat.v1.SetMessagePinnedRequest
-	142, // 149: stoop.chat.v1.ChatService.ListPinnedMessages:input_type -> stoop.chat.v1.ListPinnedMessagesRequest
-	124, // 150: stoop.chat.v1.ChatService.EditMessage:input_type -> stoop.chat.v1.EditMessageRequest
-	126, // 151: stoop.chat.v1.ChatService.DeleteMessage:input_type -> stoop.chat.v1.DeleteMessageRequest
-	128, // 152: stoop.chat.v1.ChatService.DismissLinkPreview:input_type -> stoop.chat.v1.DismissLinkPreviewRequest
-	130, // 153: stoop.chat.v1.ChatService.DeleteThread:input_type -> stoop.chat.v1.DeleteThreadRequest
-	132, // 154: stoop.chat.v1.ChatService.ToggleReaction:input_type -> stoop.chat.v1.ToggleReactionRequest
-	150, // 155: stoop.chat.v1.ChatService.OpenDirectMessage:input_type -> stoop.chat.v1.OpenDirectMessageRequest
-	152, // 156: stoop.chat.v1.ChatService.ListDirectMessages:input_type -> stoop.chat.v1.ListDirectMessagesRequest
-	154, // 157: stoop.chat.v1.ChatService.SetDirectMessageClosed:input_type -> stoop.chat.v1.SetDirectMessageClosedRequest
-	156, // 158: stoop.chat.v1.ChatService.ListDirectMessageCandidates:input_type -> stoop.chat.v1.ListDirectMessageCandidatesRequest
-	13,  // 159: stoop.chat.v1.ChatService.MarkChannelRead:input_type -> stoop.chat.v1.MarkChannelReadRequest
-	15,  // 160: stoop.chat.v1.ChatService.MarkThreadRead:input_type -> stoop.chat.v1.MarkThreadReadRequest
-	17,  // 161: stoop.chat.v1.ChatService.ListActivity:input_type -> stoop.chat.v1.ListActivityRequest
-	19,  // 162: stoop.chat.v1.ChatService.ListActivityCards:input_type -> stoop.chat.v1.ListActivityCardsRequest
-	21,  // 163: stoop.chat.v1.ChatService.MarkActivityRead:input_type -> stoop.chat.v1.MarkActivityReadRequest
-	158, // 164: stoop.chat.v1.ChatService.ReportMessage:input_type -> stoop.chat.v1.ReportMessageRequest
-	160, // 165: stoop.chat.v1.ChatService.ListMessageReports:input_type -> stoop.chat.v1.ListMessageReportsRequest
-	162, // 166: stoop.chat.v1.ChatService.ResolveMessageReport:input_type -> stoop.chat.v1.ResolveMessageReportRequest
-	164, // 167: stoop.chat.v1.ChatService.ReportUser:input_type -> stoop.chat.v1.ReportUserRequest
-	166, // 168: stoop.chat.v1.ChatService.ListUserReports:input_type -> stoop.chat.v1.ListUserReportsRequest
-	168, // 169: stoop.chat.v1.ChatService.ResolveUserReport:input_type -> stoop.chat.v1.ResolveUserReportRequest
-	2,   // 170: stoop.chat.v1.ChatService.CreateSpace:output_type -> stoop.chat.v1.CreateSpaceResponse
-	4,   // 171: stoop.chat.v1.ChatService.ListSpaces:output_type -> stoop.chat.v1.ListSpacesResponse
-	6,   // 172: stoop.chat.v1.ChatService.ListAllSpaces:output_type -> stoop.chat.v1.ListAllSpacesResponse
-	8,   // 173: stoop.chat.v1.ChatService.GetSpace:output_type -> stoop.chat.v1.GetSpaceResponse
-	10,  // 174: stoop.chat.v1.ChatService.JoinSpace:output_type -> stoop.chat.v1.JoinSpaceResponse
-	67,  // 175: stoop.chat.v1.ChatService.CreateInvite:output_type -> stoop.chat.v1.CreateInviteResponse
-	69,  // 176: stoop.chat.v1.ChatService.ListInvites:output_type -> stoop.chat.v1.ListInvitesResponse
-	71,  // 177: stoop.chat.v1.ChatService.RevokeInvite:output_type -> stoop.chat.v1.RevokeInviteResponse
-	73,  // 178: stoop.chat.v1.ChatService.ListInviteUses:output_type -> stoop.chat.v1.ListInviteUsesResponse
-	75,  // 179: stoop.chat.v1.ChatService.LookupInvite:output_type -> stoop.chat.v1.LookupInviteResponse
-	12,  // 180: stoop.chat.v1.ChatService.GetMember:output_type -> stoop.chat.v1.GetMemberResponse
-	24,  // 181: stoop.chat.v1.ChatService.ListMembers:output_type -> stoop.chat.v1.ListMembersResponse
-	26,  // 182: stoop.chat.v1.ChatService.SetMemberRole:output_type -> stoop.chat.v1.SetMemberRoleResponse
-	28,  // 183: stoop.chat.v1.ChatService.KickMember:output_type -> stoop.chat.v1.KickMemberResponse
-	30,  // 184: stoop.chat.v1.ChatService.AddMember:output_type -> stoop.chat.v1.AddMemberResponse
-	32,  // 185: stoop.chat.v1.ChatService.BanMember:output_type -> stoop.chat.v1.BanMemberResponse
-	34,  // 186: stoop.chat.v1.ChatService.UnbanMember:output_type -> stoop.chat.v1.UnbanMemberResponse
-	37,  // 187: stoop.chat.v1.ChatService.ListBans:output_type -> stoop.chat.v1.ListBansResponse
-	39,  // 188: stoop.chat.v1.ChatService.ListGroups:output_type -> stoop.chat.v1.ListGroupsResponse
-	41,  // 189: stoop.chat.v1.ChatService.CreateGroup:output_type -> stoop.chat.v1.CreateGroupResponse
-	43,  // 190: stoop.chat.v1.ChatService.UpdateGroup:output_type -> stoop.chat.v1.UpdateGroupResponse
-	45,  // 191: stoop.chat.v1.ChatService.DeleteGroup:output_type -> stoop.chat.v1.DeleteGroupResponse
-	47,  // 192: stoop.chat.v1.ChatService.ListCustomEmoji:output_type -> stoop.chat.v1.ListCustomEmojiResponse
-	49,  // 193: stoop.chat.v1.ChatService.AddCustomEmoji:output_type -> stoop.chat.v1.AddCustomEmojiResponse
-	51,  // 194: stoop.chat.v1.ChatService.RemoveCustomEmoji:output_type -> stoop.chat.v1.RemoveCustomEmojiResponse
-	53,  // 195: stoop.chat.v1.ChatService.BlockUser:output_type -> stoop.chat.v1.BlockUserResponse
-	55,  // 196: stoop.chat.v1.ChatService.UnblockUser:output_type -> stoop.chat.v1.UnblockUserResponse
-	57,  // 197: stoop.chat.v1.ChatService.ListBlockedUsers:output_type -> stoop.chat.v1.ListBlockedUsersResponse
-	59,  // 198: stoop.chat.v1.ChatService.LeaveSpace:output_type -> stoop.chat.v1.LeaveSpaceResponse
-	61,  // 199: stoop.chat.v1.ChatService.TransferOwnership:output_type -> stoop.chat.v1.TransferOwnershipResponse
-	63,  // 200: stoop.chat.v1.ChatService.UpdateSpace:output_type -> stoop.chat.v1.UpdateSpaceResponse
-	65,  // 201: stoop.chat.v1.ChatService.DeleteSpace:output_type -> stoop.chat.v1.DeleteSpaceResponse
-	77,  // 202: stoop.chat.v1.ChatService.CreateChannel:output_type -> stoop.chat.v1.CreateChannelResponse
-	99,  // 203: stoop.chat.v1.ChatService.ListChannels:output_type -> stoop.chat.v1.ListChannelsResponse
-	89,  // 204: stoop.chat.v1.ChatService.ListAllChannels:output_type -> stoop.chat.v1.ListAllChannelsResponse
-	92,  // 205: stoop.chat.v1.ChatService.ListChannelMembers:output_type -> stoop.chat.v1.ListChannelMembersResponse
-	94,  // 206: stoop.chat.v1.ChatService.AddChannelMembers:output_type -> stoop.chat.v1.AddChannelMembersResponse
-	96,  // 207: stoop.chat.v1.ChatService.RemoveChannelMember:output_type -> stoop.chat.v1.RemoveChannelMemberResponse
-	98,  // 208: stoop.chat.v1.ChatService.LeaveChannel:output_type -> stoop.chat.v1.LeaveChannelResponse
-	101, // 209: stoop.chat.v1.ChatService.UpdateChannel:output_type -> stoop.chat.v1.UpdateChannelResponse
-	103, // 210: stoop.chat.v1.ChatService.DeleteChannel:output_type -> stoop.chat.v1.DeleteChannelResponse
-	105, // 211: stoop.chat.v1.ChatService.ReorderChannels:output_type -> stoop.chat.v1.ReorderChannelsResponse
-	79,  // 212: stoop.chat.v1.ChatService.SetChannelMuted:output_type -> stoop.chat.v1.SetChannelMutedResponse
-	81,  // 213: stoop.chat.v1.ChatService.SetSpaceMuted:output_type -> stoop.chat.v1.SetSpaceMutedResponse
-	83,  // 214: stoop.chat.v1.ChatService.SetThreadMuted:output_type -> stoop.chat.v1.SetThreadMutedResponse
-	85,  // 215: stoop.chat.v1.ChatService.ListThreadMutes:output_type -> stoop.chat.v1.ListThreadMutesResponse
-	107, // 216: stoop.chat.v1.ChatService.SendMessage:output_type -> stoop.chat.v1.SendMessageResponse
-	109, // 217: stoop.chat.v1.ChatService.CreatePoll:output_type -> stoop.chat.v1.CreatePollResponse
-	111, // 218: stoop.chat.v1.ChatService.SetPollVote:output_type -> stoop.chat.v1.SetPollVoteResponse
-	113, // 219: stoop.chat.v1.ChatService.ClosePoll:output_type -> stoop.chat.v1.ClosePollResponse
-	146, // 220: stoop.chat.v1.ChatService.CreateReminder:output_type -> stoop.chat.v1.CreateReminderResponse
-	148, // 221: stoop.chat.v1.ChatService.DeleteReminder:output_type -> stoop.chat.v1.DeleteReminderResponse
-	115, // 222: stoop.chat.v1.ChatService.CreateEvent:output_type -> stoop.chat.v1.CreateEventResponse
-	117, // 223: stoop.chat.v1.ChatService.SetEventResponse:output_type -> stoop.chat.v1.SetEventResponseResponse
-	123, // 224: stoop.chat.v1.ChatService.ListEvents:output_type -> stoop.chat.v1.ListEventsResponse
-	119, // 225: stoop.chat.v1.ChatService.UpdateEvent:output_type -> stoop.chat.v1.UpdateEventResponse
-	121, // 226: stoop.chat.v1.ChatService.CancelEvent:output_type -> stoop.chat.v1.CancelEventResponse
-	135, // 227: stoop.chat.v1.ChatService.ListMessages:output_type -> stoop.chat.v1.ListMessagesResponse
-	137, // 228: stoop.chat.v1.ChatService.ListChanges:output_type -> stoop.chat.v1.ListChangesResponse
-	139, // 229: stoop.chat.v1.ChatService.SearchMessages:output_type -> stoop.chat.v1.SearchMessagesResponse
-	141, // 230: stoop.chat.v1.ChatService.SetMessagePinned:output_type -> stoop.chat.v1.SetMessagePinnedResponse
-	143, // 231: stoop.chat.v1.ChatService.ListPinnedMessages:output_type -> stoop.chat.v1.ListPinnedMessagesResponse
-	125, // 232: stoop.chat.v1.ChatService.EditMessage:output_type -> stoop.chat.v1.EditMessageResponse
-	127, // 233: stoop.chat.v1.ChatService.DeleteMessage:output_type -> stoop.chat.v1.DeleteMessageResponse
-	129, // 234: stoop.chat.v1.ChatService.DismissLinkPreview:output_type -> stoop.chat.v1.DismissLinkPreviewResponse
-	131, // 235: stoop.chat.v1.ChatService.DeleteThread:output_type -> stoop.chat.v1.DeleteThreadResponse
-	133, // 236: stoop.chat.v1.ChatService.ToggleReaction:output_type -> stoop.chat.v1.ToggleReactionResponse
-	151, // 237: stoop.chat.v1.ChatService.OpenDirectMessage:output_type -> stoop.chat.v1.OpenDirectMessageResponse
-	153, // 238: stoop.chat.v1.ChatService.ListDirectMessages:output_type -> stoop.chat.v1.ListDirectMessagesResponse
-	155, // 239: stoop.chat.v1.ChatService.SetDirectMessageClosed:output_type -> stoop.chat.v1.SetDirectMessageClosedResponse
-	157, // 240: stoop.chat.v1.ChatService.ListDirectMessageCandidates:output_type -> stoop.chat.v1.ListDirectMessageCandidatesResponse
-	14,  // 241: stoop.chat.v1.ChatService.MarkChannelRead:output_type -> stoop.chat.v1.MarkChannelReadResponse
-	16,  // 242: stoop.chat.v1.ChatService.MarkThreadRead:output_type -> stoop.chat.v1.MarkThreadReadResponse
-	18,  // 243: stoop.chat.v1.ChatService.ListActivity:output_type -> stoop.chat.v1.ListActivityResponse
-	20,  // 244: stoop.chat.v1.ChatService.ListActivityCards:output_type -> stoop.chat.v1.ListActivityCardsResponse
-	22,  // 245: stoop.chat.v1.ChatService.MarkActivityRead:output_type -> stoop.chat.v1.MarkActivityReadResponse
-	159, // 246: stoop.chat.v1.ChatService.ReportMessage:output_type -> stoop.chat.v1.ReportMessageResponse
-	161, // 247: stoop.chat.v1.ChatService.ListMessageReports:output_type -> stoop.chat.v1.ListMessageReportsResponse
-	163, // 248: stoop.chat.v1.ChatService.ResolveMessageReport:output_type -> stoop.chat.v1.ResolveMessageReportResponse
-	165, // 249: stoop.chat.v1.ChatService.ReportUser:output_type -> stoop.chat.v1.ReportUserResponse
-	167, // 250: stoop.chat.v1.ChatService.ListUserReports:output_type -> stoop.chat.v1.ListUserReportsResponse
-	169, // 251: stoop.chat.v1.ChatService.ResolveUserReport:output_type -> stoop.chat.v1.ResolveUserReportResponse
-	170, // [170:252] is the sub-list for method output_type
-	88,  // [88:170] is the sub-list for method input_type
-	88,  // [88:88] is the sub-list for extension type_name
-	88,  // [88:88] is the sub-list for extension extendee
-	0,   // [0:88] is the sub-list for field type_name
+	168, // 0: stoop.chat.v1.CreateSpaceResponse.space:type_name -> stoop.chat.v1.Space
+	169, // 1: stoop.chat.v1.CreateSpaceResponse.default_channel:type_name -> stoop.chat.v1.Channel
+	168, // 2: stoop.chat.v1.ListSpacesResponse.spaces:type_name -> stoop.chat.v1.Space
+	170, // 3: stoop.chat.v1.ListAllSpacesResponse.spaces:type_name -> stoop.chat.v1.SpaceSummary
+	168, // 4: stoop.chat.v1.GetSpaceResponse.space:type_name -> stoop.chat.v1.Space
+	168, // 5: stoop.chat.v1.JoinSpaceResponse.space:type_name -> stoop.chat.v1.Space
+	171, // 6: stoop.chat.v1.GetMemberResponse.member:type_name -> stoop.chat.v1.Member
+	172, // 7: stoop.chat.v1.ListActivityCardsRequest.tab:type_name -> stoop.chat.v1.ActivityTab
+	173, // 8: stoop.chat.v1.ListActivityCardsResponse.cards:type_name -> stoop.chat.v1.ActivityCard
+	172, // 9: stoop.chat.v1.MarkActivityReadRequest.tab:type_name -> stoop.chat.v1.ActivityTab
+	174, // 10: stoop.chat.v1.MarkActivityReadRequest.section:type_name -> stoop.chat.v1.ActivitySection
+	171, // 11: stoop.chat.v1.ListMembersResponse.members:type_name -> stoop.chat.v1.Member
+	175, // 12: stoop.chat.v1.SetMemberRoleRequest.role:type_name -> stoop.chat.v1.SpaceRole
+	171, // 13: stoop.chat.v1.SetMemberRoleResponse.member:type_name -> stoop.chat.v1.Member
+	168, // 14: stoop.chat.v1.AddMemberResponse.space:type_name -> stoop.chat.v1.Space
+	176, // 15: stoop.chat.v1.Ban.user:type_name -> stoop.chat.v1.MessageAuthor
+	177, // 16: stoop.chat.v1.Ban.created_at:type_name -> google.protobuf.Timestamp
+	34,  // 17: stoop.chat.v1.ListBansResponse.bans:type_name -> stoop.chat.v1.Ban
+	178, // 18: stoop.chat.v1.ListGroupsResponse.groups:type_name -> stoop.chat.v1.Group
+	178, // 19: stoop.chat.v1.CreateGroupResponse.group:type_name -> stoop.chat.v1.Group
+	178, // 20: stoop.chat.v1.UpdateGroupResponse.group:type_name -> stoop.chat.v1.Group
+	179, // 21: stoop.chat.v1.ListCustomEmojiResponse.emoji:type_name -> stoop.chat.v1.CustomEmoji
+	179, // 22: stoop.chat.v1.AddCustomEmojiResponse.emoji:type_name -> stoop.chat.v1.CustomEmoji
+	176, // 23: stoop.chat.v1.ListBlockedUsersResponse.users:type_name -> stoop.chat.v1.MessageAuthor
+	168, // 24: stoop.chat.v1.TransferOwnershipResponse.space:type_name -> stoop.chat.v1.Space
+	168, // 25: stoop.chat.v1.UpdateSpaceResponse.space:type_name -> stoop.chat.v1.Space
+	180, // 26: stoop.chat.v1.CreateInviteRequest.expires_in:type_name -> google.protobuf.Duration
+	175, // 27: stoop.chat.v1.CreateInviteRequest.role:type_name -> stoop.chat.v1.SpaceRole
+	181, // 28: stoop.chat.v1.CreateInviteResponse.invite:type_name -> stoop.chat.v1.Invite
+	181, // 29: stoop.chat.v1.ListInvitesResponse.invites:type_name -> stoop.chat.v1.Invite
+	181, // 30: stoop.chat.v1.RevokeInviteResponse.invite:type_name -> stoop.chat.v1.Invite
+	182, // 31: stoop.chat.v1.ListInviteUsesResponse.uses:type_name -> stoop.chat.v1.InviteUse
+	183, // 32: stoop.chat.v1.LookupInviteResponse.preview:type_name -> stoop.chat.v1.InvitePreview
+	184, // 33: stoop.chat.v1.CreateChannelRequest.kind:type_name -> stoop.chat.v1.ChannelKind
+	185, // 34: stoop.chat.v1.CreateChannelRequest.post_policy:type_name -> stoop.chat.v1.ChannelPostPolicy
+	169, // 35: stoop.chat.v1.CreateChannelResponse.channel:type_name -> stoop.chat.v1.Channel
+	169, // 36: stoop.chat.v1.SetChannelMutedResponse.channel:type_name -> stoop.chat.v1.Channel
+	168, // 37: stoop.chat.v1.SetSpaceMutedResponse.space:type_name -> stoop.chat.v1.Space
+	84,  // 38: stoop.chat.v1.ListThreadMutesResponse.threads:type_name -> stoop.chat.v1.MutedThread
+	186, // 39: stoop.chat.v1.MutedThread.root:type_name -> stoop.chat.v1.Message
+	88,  // 40: stoop.chat.v1.ListAllChannelsResponse.channels:type_name -> stoop.chat.v1.ManagedChannel
+	169, // 41: stoop.chat.v1.ManagedChannel.channel:type_name -> stoop.chat.v1.Channel
+	169, // 42: stoop.chat.v1.ListChannelsResponse.channels:type_name -> stoop.chat.v1.Channel
+	185, // 43: stoop.chat.v1.UpdateChannelRequest.post_policy:type_name -> stoop.chat.v1.ChannelPostPolicy
+	169, // 44: stoop.chat.v1.UpdateChannelResponse.channel:type_name -> stoop.chat.v1.Channel
+	169, // 45: stoop.chat.v1.ReorderChannelsResponse.channels:type_name -> stoop.chat.v1.Channel
+	186, // 46: stoop.chat.v1.SendMessageResponse.message:type_name -> stoop.chat.v1.Message
+	177, // 47: stoop.chat.v1.CreatePollRequest.times:type_name -> google.protobuf.Timestamp
+	186, // 48: stoop.chat.v1.CreatePollResponse.message:type_name -> stoop.chat.v1.Message
+	186, // 49: stoop.chat.v1.SetPollVoteResponse.message:type_name -> stoop.chat.v1.Message
+	186, // 50: stoop.chat.v1.ClosePollResponse.message:type_name -> stoop.chat.v1.Message
+	177, // 51: stoop.chat.v1.CreateEventRequest.starts_at:type_name -> google.protobuf.Timestamp
+	177, // 52: stoop.chat.v1.CreateEventRequest.ends_at:type_name -> google.protobuf.Timestamp
+	187, // 53: stoop.chat.v1.CreateEventRequest.place:type_name -> stoop.chat.v1.EventPlace
+	186, // 54: stoop.chat.v1.CreateEventResponse.message:type_name -> stoop.chat.v1.Message
+	188, // 55: stoop.chat.v1.SetEventResponseRequest.response:type_name -> stoop.chat.v1.EventResponse
+	186, // 56: stoop.chat.v1.SetEventResponseResponse.message:type_name -> stoop.chat.v1.Message
+	177, // 57: stoop.chat.v1.UpdateEventRequest.starts_at:type_name -> google.protobuf.Timestamp
+	177, // 58: stoop.chat.v1.UpdateEventRequest.ends_at:type_name -> google.protobuf.Timestamp
+	187, // 59: stoop.chat.v1.UpdateEventRequest.place:type_name -> stoop.chat.v1.EventPlace
+	186, // 60: stoop.chat.v1.UpdateEventResponse.message:type_name -> stoop.chat.v1.Message
+	186, // 61: stoop.chat.v1.CancelEventResponse.message:type_name -> stoop.chat.v1.Message
+	186, // 62: stoop.chat.v1.ListEventsResponse.messages:type_name -> stoop.chat.v1.Message
+	186, // 63: stoop.chat.v1.EditMessageResponse.message:type_name -> stoop.chat.v1.Message
+	186, // 64: stoop.chat.v1.ToggleReactionResponse.message:type_name -> stoop.chat.v1.Message
+	186, // 65: stoop.chat.v1.ListMessagesResponse.messages:type_name -> stoop.chat.v1.Message
+	186, // 66: stoop.chat.v1.ListChangesResponse.messages:type_name -> stoop.chat.v1.Message
+	186, // 67: stoop.chat.v1.SearchMessagesResponse.messages:type_name -> stoop.chat.v1.Message
+	189, // 68: stoop.chat.v1.SetMessagePinnedResponse.pin:type_name -> stoop.chat.v1.PinnedMessage
+	189, // 69: stoop.chat.v1.ListPinnedMessagesResponse.pins:type_name -> stoop.chat.v1.PinnedMessage
+	169, // 70: stoop.chat.v1.DirectMessage.channel:type_name -> stoop.chat.v1.Channel
+	176, // 71: stoop.chat.v1.DirectMessage.participants:type_name -> stoop.chat.v1.MessageAuthor
+	147, // 72: stoop.chat.v1.DirectMessage.last_message:type_name -> stoop.chat.v1.DirectMessageLast
+	0,   // 73: stoop.chat.v1.CreateReminderRequest.preset:type_name -> stoop.chat.v1.ReminderPreset
+	177, // 74: stoop.chat.v1.CreateReminderResponse.remind_at:type_name -> google.protobuf.Timestamp
+	176, // 75: stoop.chat.v1.DirectMessageLast.author:type_name -> stoop.chat.v1.MessageAuthor
+	177, // 76: stoop.chat.v1.DirectMessageLast.created_at:type_name -> google.protobuf.Timestamp
+	142, // 77: stoop.chat.v1.OpenDirectMessageResponse.direct_message:type_name -> stoop.chat.v1.DirectMessage
+	142, // 78: stoop.chat.v1.ListDirectMessagesResponse.direct_messages:type_name -> stoop.chat.v1.DirectMessage
+	142, // 79: stoop.chat.v1.SetDirectMessageClosedResponse.direct_message:type_name -> stoop.chat.v1.DirectMessage
+	176, // 80: stoop.chat.v1.ListDirectMessageCandidatesResponse.users:type_name -> stoop.chat.v1.MessageAuthor
+	190, // 81: stoop.chat.v1.ReportMessageRequest.reason:type_name -> stoop.chat.v1.ReportReason
+	191, // 82: stoop.chat.v1.ListMessageReportsResponse.reports:type_name -> stoop.chat.v1.MessageReport
+	192, // 83: stoop.chat.v1.ResolveMessageReportRequest.outcome:type_name -> stoop.chat.v1.MessageReportOutcome
+	190, // 84: stoop.chat.v1.ReportUserRequest.reason:type_name -> stoop.chat.v1.ReportReason
+	193, // 85: stoop.chat.v1.ListUserReportsResponse.reports:type_name -> stoop.chat.v1.UserReport
+	194, // 86: stoop.chat.v1.ResolveUserReportRequest.outcome:type_name -> stoop.chat.v1.UserReportOutcome
+	1,   // 87: stoop.chat.v1.ChatService.CreateSpace:input_type -> stoop.chat.v1.CreateSpaceRequest
+	3,   // 88: stoop.chat.v1.ChatService.ListSpaces:input_type -> stoop.chat.v1.ListSpacesRequest
+	5,   // 89: stoop.chat.v1.ChatService.ListAllSpaces:input_type -> stoop.chat.v1.ListAllSpacesRequest
+	7,   // 90: stoop.chat.v1.ChatService.GetSpace:input_type -> stoop.chat.v1.GetSpaceRequest
+	9,   // 91: stoop.chat.v1.ChatService.JoinSpace:input_type -> stoop.chat.v1.JoinSpaceRequest
+	64,  // 92: stoop.chat.v1.ChatService.CreateInvite:input_type -> stoop.chat.v1.CreateInviteRequest
+	66,  // 93: stoop.chat.v1.ChatService.ListInvites:input_type -> stoop.chat.v1.ListInvitesRequest
+	68,  // 94: stoop.chat.v1.ChatService.RevokeInvite:input_type -> stoop.chat.v1.RevokeInviteRequest
+	70,  // 95: stoop.chat.v1.ChatService.ListInviteUses:input_type -> stoop.chat.v1.ListInviteUsesRequest
+	72,  // 96: stoop.chat.v1.ChatService.LookupInvite:input_type -> stoop.chat.v1.LookupInviteRequest
+	11,  // 97: stoop.chat.v1.ChatService.GetMember:input_type -> stoop.chat.v1.GetMemberRequest
+	21,  // 98: stoop.chat.v1.ChatService.ListMembers:input_type -> stoop.chat.v1.ListMembersRequest
+	23,  // 99: stoop.chat.v1.ChatService.SetMemberRole:input_type -> stoop.chat.v1.SetMemberRoleRequest
+	25,  // 100: stoop.chat.v1.ChatService.KickMember:input_type -> stoop.chat.v1.KickMemberRequest
+	27,  // 101: stoop.chat.v1.ChatService.AddMember:input_type -> stoop.chat.v1.AddMemberRequest
+	29,  // 102: stoop.chat.v1.ChatService.BanMember:input_type -> stoop.chat.v1.BanMemberRequest
+	31,  // 103: stoop.chat.v1.ChatService.UnbanMember:input_type -> stoop.chat.v1.UnbanMemberRequest
+	33,  // 104: stoop.chat.v1.ChatService.ListBans:input_type -> stoop.chat.v1.ListBansRequest
+	36,  // 105: stoop.chat.v1.ChatService.ListGroups:input_type -> stoop.chat.v1.ListGroupsRequest
+	38,  // 106: stoop.chat.v1.ChatService.CreateGroup:input_type -> stoop.chat.v1.CreateGroupRequest
+	40,  // 107: stoop.chat.v1.ChatService.UpdateGroup:input_type -> stoop.chat.v1.UpdateGroupRequest
+	42,  // 108: stoop.chat.v1.ChatService.DeleteGroup:input_type -> stoop.chat.v1.DeleteGroupRequest
+	44,  // 109: stoop.chat.v1.ChatService.ListCustomEmoji:input_type -> stoop.chat.v1.ListCustomEmojiRequest
+	46,  // 110: stoop.chat.v1.ChatService.AddCustomEmoji:input_type -> stoop.chat.v1.AddCustomEmojiRequest
+	48,  // 111: stoop.chat.v1.ChatService.RemoveCustomEmoji:input_type -> stoop.chat.v1.RemoveCustomEmojiRequest
+	50,  // 112: stoop.chat.v1.ChatService.BlockUser:input_type -> stoop.chat.v1.BlockUserRequest
+	52,  // 113: stoop.chat.v1.ChatService.UnblockUser:input_type -> stoop.chat.v1.UnblockUserRequest
+	54,  // 114: stoop.chat.v1.ChatService.ListBlockedUsers:input_type -> stoop.chat.v1.ListBlockedUsersRequest
+	56,  // 115: stoop.chat.v1.ChatService.LeaveSpace:input_type -> stoop.chat.v1.LeaveSpaceRequest
+	58,  // 116: stoop.chat.v1.ChatService.TransferOwnership:input_type -> stoop.chat.v1.TransferOwnershipRequest
+	60,  // 117: stoop.chat.v1.ChatService.UpdateSpace:input_type -> stoop.chat.v1.UpdateSpaceRequest
+	62,  // 118: stoop.chat.v1.ChatService.DeleteSpace:input_type -> stoop.chat.v1.DeleteSpaceRequest
+	74,  // 119: stoop.chat.v1.ChatService.CreateChannel:input_type -> stoop.chat.v1.CreateChannelRequest
+	85,  // 120: stoop.chat.v1.ChatService.ListChannels:input_type -> stoop.chat.v1.ListChannelsRequest
+	86,  // 121: stoop.chat.v1.ChatService.ListAllChannels:input_type -> stoop.chat.v1.ListAllChannelsRequest
+	89,  // 122: stoop.chat.v1.ChatService.ListChannelMembers:input_type -> stoop.chat.v1.ListChannelMembersRequest
+	91,  // 123: stoop.chat.v1.ChatService.AddChannelMembers:input_type -> stoop.chat.v1.AddChannelMembersRequest
+	93,  // 124: stoop.chat.v1.ChatService.RemoveChannelMember:input_type -> stoop.chat.v1.RemoveChannelMemberRequest
+	95,  // 125: stoop.chat.v1.ChatService.LeaveChannel:input_type -> stoop.chat.v1.LeaveChannelRequest
+	98,  // 126: stoop.chat.v1.ChatService.UpdateChannel:input_type -> stoop.chat.v1.UpdateChannelRequest
+	100, // 127: stoop.chat.v1.ChatService.DeleteChannel:input_type -> stoop.chat.v1.DeleteChannelRequest
+	102, // 128: stoop.chat.v1.ChatService.ReorderChannels:input_type -> stoop.chat.v1.ReorderChannelsRequest
+	76,  // 129: stoop.chat.v1.ChatService.SetChannelMuted:input_type -> stoop.chat.v1.SetChannelMutedRequest
+	78,  // 130: stoop.chat.v1.ChatService.SetSpaceMuted:input_type -> stoop.chat.v1.SetSpaceMutedRequest
+	80,  // 131: stoop.chat.v1.ChatService.SetThreadMuted:input_type -> stoop.chat.v1.SetThreadMutedRequest
+	82,  // 132: stoop.chat.v1.ChatService.ListThreadMutes:input_type -> stoop.chat.v1.ListThreadMutesRequest
+	104, // 133: stoop.chat.v1.ChatService.SendMessage:input_type -> stoop.chat.v1.SendMessageRequest
+	106, // 134: stoop.chat.v1.ChatService.CreatePoll:input_type -> stoop.chat.v1.CreatePollRequest
+	108, // 135: stoop.chat.v1.ChatService.SetPollVote:input_type -> stoop.chat.v1.SetPollVoteRequest
+	110, // 136: stoop.chat.v1.ChatService.ClosePoll:input_type -> stoop.chat.v1.ClosePollRequest
+	143, // 137: stoop.chat.v1.ChatService.CreateReminder:input_type -> stoop.chat.v1.CreateReminderRequest
+	145, // 138: stoop.chat.v1.ChatService.DeleteReminder:input_type -> stoop.chat.v1.DeleteReminderRequest
+	112, // 139: stoop.chat.v1.ChatService.CreateEvent:input_type -> stoop.chat.v1.CreateEventRequest
+	114, // 140: stoop.chat.v1.ChatService.SetEventResponse:input_type -> stoop.chat.v1.SetEventResponseRequest
+	120, // 141: stoop.chat.v1.ChatService.ListEvents:input_type -> stoop.chat.v1.ListEventsRequest
+	116, // 142: stoop.chat.v1.ChatService.UpdateEvent:input_type -> stoop.chat.v1.UpdateEventRequest
+	118, // 143: stoop.chat.v1.ChatService.CancelEvent:input_type -> stoop.chat.v1.CancelEventRequest
+	132, // 144: stoop.chat.v1.ChatService.ListMessages:input_type -> stoop.chat.v1.ListMessagesRequest
+	134, // 145: stoop.chat.v1.ChatService.ListChanges:input_type -> stoop.chat.v1.ListChangesRequest
+	136, // 146: stoop.chat.v1.ChatService.SearchMessages:input_type -> stoop.chat.v1.SearchMessagesRequest
+	138, // 147: stoop.chat.v1.ChatService.SetMessagePinned:input_type -> stoop.chat.v1.SetMessagePinnedRequest
+	140, // 148: stoop.chat.v1.ChatService.ListPinnedMessages:input_type -> stoop.chat.v1.ListPinnedMessagesRequest
+	122, // 149: stoop.chat.v1.ChatService.EditMessage:input_type -> stoop.chat.v1.EditMessageRequest
+	124, // 150: stoop.chat.v1.ChatService.DeleteMessage:input_type -> stoop.chat.v1.DeleteMessageRequest
+	126, // 151: stoop.chat.v1.ChatService.DismissLinkPreview:input_type -> stoop.chat.v1.DismissLinkPreviewRequest
+	128, // 152: stoop.chat.v1.ChatService.DeleteThread:input_type -> stoop.chat.v1.DeleteThreadRequest
+	130, // 153: stoop.chat.v1.ChatService.ToggleReaction:input_type -> stoop.chat.v1.ToggleReactionRequest
+	148, // 154: stoop.chat.v1.ChatService.OpenDirectMessage:input_type -> stoop.chat.v1.OpenDirectMessageRequest
+	150, // 155: stoop.chat.v1.ChatService.ListDirectMessages:input_type -> stoop.chat.v1.ListDirectMessagesRequest
+	152, // 156: stoop.chat.v1.ChatService.SetDirectMessageClosed:input_type -> stoop.chat.v1.SetDirectMessageClosedRequest
+	154, // 157: stoop.chat.v1.ChatService.ListDirectMessageCandidates:input_type -> stoop.chat.v1.ListDirectMessageCandidatesRequest
+	13,  // 158: stoop.chat.v1.ChatService.MarkChannelRead:input_type -> stoop.chat.v1.MarkChannelReadRequest
+	15,  // 159: stoop.chat.v1.ChatService.MarkThreadRead:input_type -> stoop.chat.v1.MarkThreadReadRequest
+	17,  // 160: stoop.chat.v1.ChatService.ListActivityCards:input_type -> stoop.chat.v1.ListActivityCardsRequest
+	19,  // 161: stoop.chat.v1.ChatService.MarkActivityRead:input_type -> stoop.chat.v1.MarkActivityReadRequest
+	156, // 162: stoop.chat.v1.ChatService.ReportMessage:input_type -> stoop.chat.v1.ReportMessageRequest
+	158, // 163: stoop.chat.v1.ChatService.ListMessageReports:input_type -> stoop.chat.v1.ListMessageReportsRequest
+	160, // 164: stoop.chat.v1.ChatService.ResolveMessageReport:input_type -> stoop.chat.v1.ResolveMessageReportRequest
+	162, // 165: stoop.chat.v1.ChatService.ReportUser:input_type -> stoop.chat.v1.ReportUserRequest
+	164, // 166: stoop.chat.v1.ChatService.ListUserReports:input_type -> stoop.chat.v1.ListUserReportsRequest
+	166, // 167: stoop.chat.v1.ChatService.ResolveUserReport:input_type -> stoop.chat.v1.ResolveUserReportRequest
+	2,   // 168: stoop.chat.v1.ChatService.CreateSpace:output_type -> stoop.chat.v1.CreateSpaceResponse
+	4,   // 169: stoop.chat.v1.ChatService.ListSpaces:output_type -> stoop.chat.v1.ListSpacesResponse
+	6,   // 170: stoop.chat.v1.ChatService.ListAllSpaces:output_type -> stoop.chat.v1.ListAllSpacesResponse
+	8,   // 171: stoop.chat.v1.ChatService.GetSpace:output_type -> stoop.chat.v1.GetSpaceResponse
+	10,  // 172: stoop.chat.v1.ChatService.JoinSpace:output_type -> stoop.chat.v1.JoinSpaceResponse
+	65,  // 173: stoop.chat.v1.ChatService.CreateInvite:output_type -> stoop.chat.v1.CreateInviteResponse
+	67,  // 174: stoop.chat.v1.ChatService.ListInvites:output_type -> stoop.chat.v1.ListInvitesResponse
+	69,  // 175: stoop.chat.v1.ChatService.RevokeInvite:output_type -> stoop.chat.v1.RevokeInviteResponse
+	71,  // 176: stoop.chat.v1.ChatService.ListInviteUses:output_type -> stoop.chat.v1.ListInviteUsesResponse
+	73,  // 177: stoop.chat.v1.ChatService.LookupInvite:output_type -> stoop.chat.v1.LookupInviteResponse
+	12,  // 178: stoop.chat.v1.ChatService.GetMember:output_type -> stoop.chat.v1.GetMemberResponse
+	22,  // 179: stoop.chat.v1.ChatService.ListMembers:output_type -> stoop.chat.v1.ListMembersResponse
+	24,  // 180: stoop.chat.v1.ChatService.SetMemberRole:output_type -> stoop.chat.v1.SetMemberRoleResponse
+	26,  // 181: stoop.chat.v1.ChatService.KickMember:output_type -> stoop.chat.v1.KickMemberResponse
+	28,  // 182: stoop.chat.v1.ChatService.AddMember:output_type -> stoop.chat.v1.AddMemberResponse
+	30,  // 183: stoop.chat.v1.ChatService.BanMember:output_type -> stoop.chat.v1.BanMemberResponse
+	32,  // 184: stoop.chat.v1.ChatService.UnbanMember:output_type -> stoop.chat.v1.UnbanMemberResponse
+	35,  // 185: stoop.chat.v1.ChatService.ListBans:output_type -> stoop.chat.v1.ListBansResponse
+	37,  // 186: stoop.chat.v1.ChatService.ListGroups:output_type -> stoop.chat.v1.ListGroupsResponse
+	39,  // 187: stoop.chat.v1.ChatService.CreateGroup:output_type -> stoop.chat.v1.CreateGroupResponse
+	41,  // 188: stoop.chat.v1.ChatService.UpdateGroup:output_type -> stoop.chat.v1.UpdateGroupResponse
+	43,  // 189: stoop.chat.v1.ChatService.DeleteGroup:output_type -> stoop.chat.v1.DeleteGroupResponse
+	45,  // 190: stoop.chat.v1.ChatService.ListCustomEmoji:output_type -> stoop.chat.v1.ListCustomEmojiResponse
+	47,  // 191: stoop.chat.v1.ChatService.AddCustomEmoji:output_type -> stoop.chat.v1.AddCustomEmojiResponse
+	49,  // 192: stoop.chat.v1.ChatService.RemoveCustomEmoji:output_type -> stoop.chat.v1.RemoveCustomEmojiResponse
+	51,  // 193: stoop.chat.v1.ChatService.BlockUser:output_type -> stoop.chat.v1.BlockUserResponse
+	53,  // 194: stoop.chat.v1.ChatService.UnblockUser:output_type -> stoop.chat.v1.UnblockUserResponse
+	55,  // 195: stoop.chat.v1.ChatService.ListBlockedUsers:output_type -> stoop.chat.v1.ListBlockedUsersResponse
+	57,  // 196: stoop.chat.v1.ChatService.LeaveSpace:output_type -> stoop.chat.v1.LeaveSpaceResponse
+	59,  // 197: stoop.chat.v1.ChatService.TransferOwnership:output_type -> stoop.chat.v1.TransferOwnershipResponse
+	61,  // 198: stoop.chat.v1.ChatService.UpdateSpace:output_type -> stoop.chat.v1.UpdateSpaceResponse
+	63,  // 199: stoop.chat.v1.ChatService.DeleteSpace:output_type -> stoop.chat.v1.DeleteSpaceResponse
+	75,  // 200: stoop.chat.v1.ChatService.CreateChannel:output_type -> stoop.chat.v1.CreateChannelResponse
+	97,  // 201: stoop.chat.v1.ChatService.ListChannels:output_type -> stoop.chat.v1.ListChannelsResponse
+	87,  // 202: stoop.chat.v1.ChatService.ListAllChannels:output_type -> stoop.chat.v1.ListAllChannelsResponse
+	90,  // 203: stoop.chat.v1.ChatService.ListChannelMembers:output_type -> stoop.chat.v1.ListChannelMembersResponse
+	92,  // 204: stoop.chat.v1.ChatService.AddChannelMembers:output_type -> stoop.chat.v1.AddChannelMembersResponse
+	94,  // 205: stoop.chat.v1.ChatService.RemoveChannelMember:output_type -> stoop.chat.v1.RemoveChannelMemberResponse
+	96,  // 206: stoop.chat.v1.ChatService.LeaveChannel:output_type -> stoop.chat.v1.LeaveChannelResponse
+	99,  // 207: stoop.chat.v1.ChatService.UpdateChannel:output_type -> stoop.chat.v1.UpdateChannelResponse
+	101, // 208: stoop.chat.v1.ChatService.DeleteChannel:output_type -> stoop.chat.v1.DeleteChannelResponse
+	103, // 209: stoop.chat.v1.ChatService.ReorderChannels:output_type -> stoop.chat.v1.ReorderChannelsResponse
+	77,  // 210: stoop.chat.v1.ChatService.SetChannelMuted:output_type -> stoop.chat.v1.SetChannelMutedResponse
+	79,  // 211: stoop.chat.v1.ChatService.SetSpaceMuted:output_type -> stoop.chat.v1.SetSpaceMutedResponse
+	81,  // 212: stoop.chat.v1.ChatService.SetThreadMuted:output_type -> stoop.chat.v1.SetThreadMutedResponse
+	83,  // 213: stoop.chat.v1.ChatService.ListThreadMutes:output_type -> stoop.chat.v1.ListThreadMutesResponse
+	105, // 214: stoop.chat.v1.ChatService.SendMessage:output_type -> stoop.chat.v1.SendMessageResponse
+	107, // 215: stoop.chat.v1.ChatService.CreatePoll:output_type -> stoop.chat.v1.CreatePollResponse
+	109, // 216: stoop.chat.v1.ChatService.SetPollVote:output_type -> stoop.chat.v1.SetPollVoteResponse
+	111, // 217: stoop.chat.v1.ChatService.ClosePoll:output_type -> stoop.chat.v1.ClosePollResponse
+	144, // 218: stoop.chat.v1.ChatService.CreateReminder:output_type -> stoop.chat.v1.CreateReminderResponse
+	146, // 219: stoop.chat.v1.ChatService.DeleteReminder:output_type -> stoop.chat.v1.DeleteReminderResponse
+	113, // 220: stoop.chat.v1.ChatService.CreateEvent:output_type -> stoop.chat.v1.CreateEventResponse
+	115, // 221: stoop.chat.v1.ChatService.SetEventResponse:output_type -> stoop.chat.v1.SetEventResponseResponse
+	121, // 222: stoop.chat.v1.ChatService.ListEvents:output_type -> stoop.chat.v1.ListEventsResponse
+	117, // 223: stoop.chat.v1.ChatService.UpdateEvent:output_type -> stoop.chat.v1.UpdateEventResponse
+	119, // 224: stoop.chat.v1.ChatService.CancelEvent:output_type -> stoop.chat.v1.CancelEventResponse
+	133, // 225: stoop.chat.v1.ChatService.ListMessages:output_type -> stoop.chat.v1.ListMessagesResponse
+	135, // 226: stoop.chat.v1.ChatService.ListChanges:output_type -> stoop.chat.v1.ListChangesResponse
+	137, // 227: stoop.chat.v1.ChatService.SearchMessages:output_type -> stoop.chat.v1.SearchMessagesResponse
+	139, // 228: stoop.chat.v1.ChatService.SetMessagePinned:output_type -> stoop.chat.v1.SetMessagePinnedResponse
+	141, // 229: stoop.chat.v1.ChatService.ListPinnedMessages:output_type -> stoop.chat.v1.ListPinnedMessagesResponse
+	123, // 230: stoop.chat.v1.ChatService.EditMessage:output_type -> stoop.chat.v1.EditMessageResponse
+	125, // 231: stoop.chat.v1.ChatService.DeleteMessage:output_type -> stoop.chat.v1.DeleteMessageResponse
+	127, // 232: stoop.chat.v1.ChatService.DismissLinkPreview:output_type -> stoop.chat.v1.DismissLinkPreviewResponse
+	129, // 233: stoop.chat.v1.ChatService.DeleteThread:output_type -> stoop.chat.v1.DeleteThreadResponse
+	131, // 234: stoop.chat.v1.ChatService.ToggleReaction:output_type -> stoop.chat.v1.ToggleReactionResponse
+	149, // 235: stoop.chat.v1.ChatService.OpenDirectMessage:output_type -> stoop.chat.v1.OpenDirectMessageResponse
+	151, // 236: stoop.chat.v1.ChatService.ListDirectMessages:output_type -> stoop.chat.v1.ListDirectMessagesResponse
+	153, // 237: stoop.chat.v1.ChatService.SetDirectMessageClosed:output_type -> stoop.chat.v1.SetDirectMessageClosedResponse
+	155, // 238: stoop.chat.v1.ChatService.ListDirectMessageCandidates:output_type -> stoop.chat.v1.ListDirectMessageCandidatesResponse
+	14,  // 239: stoop.chat.v1.ChatService.MarkChannelRead:output_type -> stoop.chat.v1.MarkChannelReadResponse
+	16,  // 240: stoop.chat.v1.ChatService.MarkThreadRead:output_type -> stoop.chat.v1.MarkThreadReadResponse
+	18,  // 241: stoop.chat.v1.ChatService.ListActivityCards:output_type -> stoop.chat.v1.ListActivityCardsResponse
+	20,  // 242: stoop.chat.v1.ChatService.MarkActivityRead:output_type -> stoop.chat.v1.MarkActivityReadResponse
+	157, // 243: stoop.chat.v1.ChatService.ReportMessage:output_type -> stoop.chat.v1.ReportMessageResponse
+	159, // 244: stoop.chat.v1.ChatService.ListMessageReports:output_type -> stoop.chat.v1.ListMessageReportsResponse
+	161, // 245: stoop.chat.v1.ChatService.ResolveMessageReport:output_type -> stoop.chat.v1.ResolveMessageReportResponse
+	163, // 246: stoop.chat.v1.ChatService.ReportUser:output_type -> stoop.chat.v1.ReportUserResponse
+	165, // 247: stoop.chat.v1.ChatService.ListUserReports:output_type -> stoop.chat.v1.ListUserReportsResponse
+	167, // 248: stoop.chat.v1.ChatService.ResolveUserReport:output_type -> stoop.chat.v1.ResolveUserReportResponse
+	168, // [168:249] is the sub-list for method output_type
+	87,  // [87:168] is the sub-list for method input_type
+	87,  // [87:87] is the sub-list for extension type_name
+	87,  // [87:87] is the sub-list for extension extendee
+	0,   // [0:87] is the sub-list for field type_name
 }
 
 func init() { file_stoop_chat_v1_chat_proto_init() }
@@ -9710,10 +9580,10 @@ func file_stoop_chat_v1_chat_proto_init() {
 	file_stoop_chat_v1_report_proto_init()
 	file_stoop_chat_v1_activity_proto_init()
 	file_stoop_chat_v1_space_proto_init()
-	file_stoop_chat_v1_chat_proto_msgTypes[61].OneofWrappers = []any{}
-	file_stoop_chat_v1_chat_proto_msgTypes[65].OneofWrappers = []any{}
-	file_stoop_chat_v1_chat_proto_msgTypes[99].OneofWrappers = []any{}
-	file_stoop_chat_v1_chat_proto_msgTypes[137].OneofWrappers = []any{
+	file_stoop_chat_v1_chat_proto_msgTypes[59].OneofWrappers = []any{}
+	file_stoop_chat_v1_chat_proto_msgTypes[63].OneofWrappers = []any{}
+	file_stoop_chat_v1_chat_proto_msgTypes[97].OneofWrappers = []any{}
+	file_stoop_chat_v1_chat_proto_msgTypes[135].OneofWrappers = []any{
 		(*SearchMessagesRequest_SpaceId)(nil),
 	}
 	type x struct{}
@@ -9722,7 +9592,7 @@ func file_stoop_chat_v1_chat_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_chat_v1_chat_proto_rawDesc), len(file_stoop_chat_v1_chat_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   169,
+			NumMessages:   167,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

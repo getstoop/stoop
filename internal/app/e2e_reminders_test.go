@@ -186,11 +186,11 @@ func TestE2EReminderIsDeliveredByTheJob(t *testing.T) {
 	if mentioned, _ := posted["mentionUserIds"].([]any); len(mentioned) != 1 || mentioned[0] != site.userID(casey) {
 		t.Errorf("the row mentions %v, want casey alone", posted["mentionUserIds"])
 	}
-	items := site.rpc(casey, chatService+"ListActivity", map[string]any{}).expect(t, "ok").list("items")
+	items := site.activityItems(t, casey)
 	if len(items) != 1 {
 		t.Fatalf("casey's activity = %v, want one item", items)
 	}
-	if item, _ := items[0].(map[string]any); item["kind"] != "ACTIVITY_KIND_MENTION" || item["preview"] != "Reminder: Order the *pizza* @casey" {
+	if item := items[0]; item["kind"] != "ACTIVITY_KIND_MENTION" || item["preview"] != "Reminder: Order the *pizza* @casey" {
 		t.Errorf("casey's activity = %v, want a mention previewed with the handle", item)
 	}
 	site.rpc(ada, chatService+"DeleteReminder", map[string]any{"id": set.str("id")}).expect(t, "not_found", "reminder not found")

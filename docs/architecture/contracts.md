@@ -103,8 +103,8 @@ Grouped by what they touch rather than declaration order:
   [messaging.md](messaging.md#person-reports).
 - **Direct messages** — `OpenDirectMessage`, `ListDirectMessages`,
   `ListDirectMessageCandidates`, `SetDirectMessageClosed`
-- **Attention** — `MarkChannelRead`, `ListActivity`,
-  `ListActivityCards`, `MarkActivityRead`
+- **Attention** — `MarkChannelRead`, `ListActivityCards`,
+  `MarkActivityRead`
 
 `LookupInvite` is public because an invited stranger has to see what they
 are being invited to before they have an account to see it with. It answers

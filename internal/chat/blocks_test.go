@@ -8,6 +8,7 @@ import (
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/authctx"
+	"github.com/getstoop/stoop/internal/chat"
 )
 
 func TestBlocks(t *testing.T) {
@@ -55,9 +56,9 @@ func TestBlocks(t *testing.T) {
 	if _, err := svc.SendMessage(bob, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: sp.Msg.DefaultChannel.Id, Content: mentionOf(alice) + " hi"})); err != nil {
 		t.Fatal(err)
 	}
-	notes, _ := svc.ListActivity(alice, connect.NewRequest(&chatv1.ListActivityRequest{}))
-	if len(notes.Msg.Items) != 0 {
-		t.Errorf("blocked mention still notified: %v", notes.Msg.Items)
+	notes, _ := svc.HeldActivity(alice)
+	if len(notes) != 0 {
+		t.Errorf("blocked mention still notified: %v", notes)
 	}
 	blocked, _ := svc.ListBlockedUsers(alice, connect.NewRequest(&chatv1.ListBlockedUsersRequest{}))
 	if len(blocked.Msg.Users) != 1 || blocked.Msg.Users[0].Username != "bob" {
@@ -94,11 +95,11 @@ func TestBlockClearsTheirActivity(t *testing.T) {
 
 	unread := func(who context.Context) int32 {
 		t.Helper()
-		got, err := svc.ListActivity(who, connect.NewRequest(&chatv1.ListActivityRequest{}))
+		got, err := svc.HeldActivity(who)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return got.Msg.UnreadCount
+		return chat.UnreadActivity(got)
 	}
 
 	// Bob messages alice directly; casey brings the three of them together
@@ -128,12 +129,12 @@ func TestBlockClearsTheirActivity(t *testing.T) {
 	if count := unread(alice); count != 0 {
 		t.Errorf("alice's unread after blocking bob: got %d, want 0", count)
 	}
-	listed, err := svc.ListActivity(alice, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	listed, err := svc.HeldActivity(alice)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Msg.Items) != 0 {
-		t.Errorf("alice's feed still holds %d item(s) she cannot open", len(listed.Msg.Items))
+	if len(listed) != 0 {
+		t.Errorf("alice's feed still holds %d item(s) she cannot open", len(listed))
 	}
 
 	// Nobody else's feed is touched, and casey — who blocked no one — keeps

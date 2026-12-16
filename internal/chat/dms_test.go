@@ -185,13 +185,13 @@ func TestDirectMessages(t *testing.T) {
 		t.Errorf("second DM: want its activity event, got %v", heard)
 	}
 	drainEvents(aliceSub)
-	bobNotes, err := svc.ListActivity(bob, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	bobNotes, err := svc.HeldActivity(bob)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if items := bobNotes.Msg.Items; len(items) != 2 || items[0].MessageId != second.Msg.Message.Id ||
-		items[1].MessageId != sent.Msg.Message.Id || bobNotes.Msg.UnreadCount != 2 {
-		t.Errorf("bob's feed after two DMs: want an item for each, newest first, got %d (unread %d)", len(items), bobNotes.Msg.UnreadCount)
+	if items := bobNotes; len(items) != 2 || items[0].MessageId != second.Msg.Message.Id ||
+		items[1].MessageId != sent.Msg.Message.Id || chat.UnreadActivity(bobNotes) != 2 {
+		t.Errorf("bob's feed after two DMs: want an item for each, newest first, got %d (unread %d)", len(items), chat.UnreadActivity(bobNotes))
 	}
 
 	if _, err := svc.ListMessages(stranger, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: dm.Channel.Id})); code(err) != connect.CodePermissionDenied {
@@ -249,12 +249,12 @@ func TestDirectMessages(t *testing.T) {
 	if reply.Msg.Message.MentionsEntireChannel || len(reply.Msg.Message.MentionUserIds) != 1 {
 		t.Errorf("DM mentions: entire channel=%v ids=%v", reply.Msg.Message.MentionsEntireChannel, reply.Msg.Message.MentionUserIds)
 	}
-	notes, err := svc.ListActivity(alice, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	notes, err := svc.HeldActivity(alice)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(notes.Msg.Items) != 1 || notes.Msg.Items[0].Kind != chatv1.ActivityKind_ACTIVITY_KIND_MENTION {
-		t.Errorf("alice's activity: want one mention, got %v", notes.Msg.Items)
+	if len(notes) != 1 || notes[0].Kind != chatv1.ActivityKind_ACTIVITY_KIND_MENTION {
+		t.Errorf("alice's activity: want one mention, got %v", notes)
 	}
 
 	// ---- deleting: own only ----
@@ -571,12 +571,12 @@ func TestNotesToSelf(t *testing.T) {
 	// No activity item for her, and nothing at all for bob.
 	noEvent(t, aliceSub)
 	noEvent(t, bobSub)
-	feed, err := svc.ListActivity(alice, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	feed, err := svc.HeldActivity(alice)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(feed.Msg.Items) != 0 {
-		t.Errorf("a note raised %d activity items", len(feed.Msg.Items))
+	if len(feed) != 0 {
+		t.Errorf("a note raised %d activity items", len(feed))
 	}
 
 	if _, err := svc.ListMessages(bob, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: notes.Channel.Id})); code(err) != connect.CodePermissionDenied {

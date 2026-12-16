@@ -2168,9 +2168,8 @@ line words it already.
 - **Previews.** Wherever a row is shown as one line, a poll reads
   "Poll: " and its question and a closing row "Poll closed: " and the
   question, built from the row's `kind` and `content` (`previewOf`): the
-  Activity feed and what push sends (`ListActivity` and
-  `GetPendingActivityItem`, which stay column for column the same), the
-  live `activity_item_created`, a conversation's line in the list
+  Activity cards (`ListActivityCards`) and what push sends
+  (`GetPendingActivityItem`), the live `activity_item_created`, a conversation's line in the list
   (`ListDMLastMessages`), and the excerpt of the message a system row is
   about (a pinned poll's pin row). The question is shown exactly as
   typed: it is not Markdown, so it skips `plainText`, and a token-like
@@ -2815,8 +2814,8 @@ newer, the release that carries events.
   "Event: " and its title, a start line "Event starting: " and the
   title, and a change line "Event changed: " or, when its data records a
   cancel, "Event cancelled: " (`previewOf`, which reads the row's `data`
-  for that one kind; `ListActivity` and `GetPendingActivityItem` carry
-  it as `message_data`). The title is shown exactly as typed
+  for that one kind; `ListActivityCards` and `GetPendingActivityItem`
+  carry it as `message_data`). The title is shown exactly as typed
   (`typedAsIs`), and the Activity row highlights no handle in one
   (`splitPreview`).
 - **Search** matches a card by its title and returns it with its
@@ -3001,21 +3000,19 @@ as the fifth kind, `report` (`report_activity.go`,
   its channel by its author, by a moderator or with its thread. The
   foreign key takes the items when the case itself goes, with its
   channel or space. Nobody is sent to a case that is already handled.
-- **Only a moderator is shown it.** The feed, its unread count and
-  what push asks (`ListActivity`, `CountUnreadActivity`,
-  `GetPendingActivityItem`) admit a report item only while its holder
+- **Only a moderator is pushed it.** What push asks
+  (`GetPendingActivityItem`) admits a report item only while its holder
   moderates its space by `ReportModerators`' rule (a member whose role
   is admin or owner, or a member who is a server admin; a bot's role is
-  neither) and only for a
-  credential that covers `messages.moderate`, as `ListMessageReports`
-  requires: a token narrowed to reading gets none. So an item is never
-  shown past the role, whatever left its row behind (a server admin who
-  stops being one, a role change racing the report).
+  neither). So an item is never pushed past the role, whatever left its
+  row behind (a server admin who stops being one, a role change racing
+  the report).
 - **Losing the role deletes it.** Leaving the space, a kick or a ban
   deletes the person's report items for it (`removeMember`), and so
   does `SetMemberRole` when it leaves the person outside
   `ReportModerators`. This is tidying behind the
-  rule above; a row it misses is unseen and goes when its case closes.
+  rule above; a row it misses is never pushed and goes when its case
+  closes.
 - **An empty preview is not a deletion.** A report item whose copy the
   retention sweep emptied has no preview, and a client shows no preview
   line for it rather than "Message deleted".
@@ -3048,11 +3045,10 @@ differences:
   case (dismissed or deactivated). The foreign key takes them when the
   case goes (the retention sweep, the account deleted). Blocks leave it,
   and it is never muted.
-- **Only an admin is shown it.** The feed, its count and what push asks
-  admit a person report item only while its holder is a server admin and
-  the credential covers `instance.users.manage`, as `ListUserReports`
-  requires. An admin who steps down stops seeing theirs; nothing deletes
-  them.
+- **Only an admin is pushed it.** What push asks
+  (`GetPendingActivityItem`) admits a person report item only while its
+  holder is an active server admin. An admin who steps down stops
+  hearing of theirs; nothing deletes them.
 - **How clients keep up.** Clients fetch the feed again on
   `UserReportsChanged`. Web shows the row as "reported a person", with
   the server's name and Reports, and opens the server admin's Reports.

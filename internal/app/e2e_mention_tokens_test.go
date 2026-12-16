@@ -36,9 +36,8 @@ func TestE2EMentionTokensOverTheWire(t *testing.T) {
 	if found := site.rpc(casey, chat+"SearchMessages", map[string]any{"spaceId": stoop, "query": "ada"}).expect(t, "ok"); len(found.list("messages")) != 1 {
 		t.Errorf("searching the saved handle found %s", found.raw)
 	}
-	activity := site.rpc(ada, chat+"ListActivity", map[string]any{}).expect(t, "ok")
-	if items := activity.list("items"); len(items) != 1 || items[0].(map[string]any)["preview"] != "watering rota @ada_k" {
-		t.Errorf("ListActivity after the rename = %s", activity.raw)
+	if items := site.activityItems(t, ada); len(items) != 1 || items[0]["preview"] != "watering rota @ada_k" {
+		t.Errorf("Activity after the rename = %v", items)
 	}
 
 	// A bot that writes a plain handle mentions nobody.

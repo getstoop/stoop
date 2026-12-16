@@ -215,11 +215,11 @@ func TestDeletesLeaveTombstones(t *testing.T) {
 	if err != nil || len(pins.Msg.Pins) != 0 {
 		t.Errorf("the pin survived: %v %v", pins.Msg.GetPins(), err)
 	}
-	activity, err := svc.ListActivity(bea, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	activity, err := svc.HeldActivity(bea)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, item := range activity.Msg.Items {
+	for _, item := range activity {
 		if item.MessageId == full.Id {
 			t.Errorf("bea still has activity for the deleted message: %+v", item)
 		}

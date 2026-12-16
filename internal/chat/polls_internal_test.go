@@ -95,11 +95,11 @@ func (f *systemRows) listedConversation(reader context.Context, channelID string
 
 func (f *systemRows) activity(reader context.Context) []*chatv1.ActivityItem {
 	f.t.Helper()
-	feed, err := f.svc.ListActivity(reader, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	feed, err := f.svc.HeldActivity(reader)
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return feed.Msg.Items
+	return feed
 }
 
 // everyEvent is every event a subscription receives within a moment.

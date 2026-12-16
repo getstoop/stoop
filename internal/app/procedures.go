@@ -246,7 +246,6 @@ var procedures = map[string]authctx.Rule{
 	chatv1connect.ChatServiceListUserReportsProcedure:   needs(authctx.InstanceUsersManage),
 	chatv1connect.ChatServiceResolveUserReportProcedure: needs(authctx.InstanceUsersManage),
 
-	chatv1connect.ChatServiceListActivityProcedure:      needs(authctx.ActivityRead),
 	chatv1connect.ChatServiceListActivityCardsProcedure: needs(authctx.ActivityRead),
 	chatv1connect.ChatServiceMarkActivityReadProcedure:  needs(authctx.ActivityRead),
 }

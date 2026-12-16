@@ -3,6 +3,8 @@ import { Tabs } from "expo-router";
 import { BottomTabBar } from "expo-router/tabs";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useActivityBadge } from "../../../../activity/ActivityProvider";
+import { markLabel } from "../../../../activity/feed";
 import { useAlerts } from "../../../../alerts/AlertsProvider";
 import { BellIcon, MessagesIcon, PersonIcon, SpacesIcon } from "../../../../components/Icons";
 import CallBar from "../../../../components/CallBar";
@@ -13,9 +15,10 @@ import { tokens, useTheme } from "../../../../theme";
 // A server's four tabs, at the bottom of its stack (../_layout.tsx). This
 // drawn tab bar is Android's; iOS uses the system's own (_layout.ios.tsx).
 // Each tab's screen puts its own heading in its body, so the tabs carry
-// no header. Activity's badge is the server's count of what is addressed
-// to you in the spaces past your markers, and Messages' the unread
-// messages in your conversations (src/alerts), each hidden at none.
+// no header. Activity's badge is a dot, red for something for you, the
+// unread dot for a thread's new replies alone (src/activity), and
+// Messages' the unread messages in your conversations (src/alerts), each
+// hidden at none.
 // With more than one server saved the server chip is docked on the bar,
 // part of it; in a call the call bar is, in the chip's place, with any
 // number of servers. The top of the bar (the row's, when one shows) is rounded
@@ -31,11 +34,17 @@ export const unstable_settings = { anchor: "(spaces)" };
 // top line while the system's gesture area gives the labels air below:
 // this much more goes above the icons, so the bar reads even.
 const TAB_BAR_HEIGHT = 49;
+
+// Activity's badge, empty, drawn as a dot the size of a channel's unread
+// dot: red for something for you, the unread dot's colour for a thread's
+// new replies alone (the colours are the theme's, below).
+const DOT = { minWidth: 8, height: 8, borderRadius: 4, paddingHorizontal: 0 } as const;
 const TAB_BAR_TOP_ROOM = 8;
 
 export default function TabsLayout() {
   const theme = useTheme();
-  const { activity: alerting, messages: unread } = useAlerts();
+  const alerting = useActivityBadge();
+  const { messages: unread } = useAlerts();
   const badgeStyle = { backgroundColor: theme.danger, color: theme.onAccent };
   const row = useTabRow();
   const insets = useSafeAreaInsets();
@@ -89,11 +98,11 @@ export default function TabsLayout() {
         options={{
           title: "Activity",
           tabBarButtonTestID: "tab-activity",
-          tabBarBadge: alerting > 0 ? badgeCount(alerting) : undefined,
-          // The badge said, as iOS says its own ("1 item"), for a screen
-          // reader and the flows.
-          tabBarAccessibilityLabel: alerting > 0 ? `Activity, ${badgeCount(alerting)} new` : "Activity",
-          tabBarBadgeStyle: badgeStyle,
+          // A dot is an empty badge drawn small.
+          tabBarBadge: alerting ? "" : undefined,
+          // The dot said, as web's rail says it (feed.ts markLabel).
+          tabBarAccessibilityLabel: markLabel("Activity", alerting),
+          tabBarBadgeStyle: [DOT, { backgroundColor: alerting === "alert" ? theme.danger : theme.text }],
           tabBarIcon: ({ color }) => <BellIcon color={color} />,
         }}
       />

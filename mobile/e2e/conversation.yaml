@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: Open a conversation from Messages, read it live, answer, reply in a thread, and open it from Activity
+name: Open a conversation from Messages, read it live, answer and reply in a thread
 ---
 # As ada (seed.mjs). dee writes to ada as another device would; ada opens
 # the conversation from her Messages row. Its title says who it is with
@@ -7,7 +7,7 @@ name: Open a conversation from Messages, read it live, answer, reply in a thread
 # conversation has, and what ada sends lands there once. dee writing
 # while it is open arrives live and is read, so back on Messages the row
 # isn't unread. A thread works as in a channel, titled by the
-# conversation, and the Activity tab's direct message row opens it too.
+# conversation.
 - clearKeychain
 - launchApp:
     clearState: true
@@ -101,14 +101,3 @@ name: Open a conversation from Messages, read it live, answer, reply in a thread
     visible: "${POSTER}, offline, [^,]*, Thanks, it's under the mat"
     timeout: 10000
 - assertNotVisible: "${POSTER}, offline, unread, .*"
-# The Activity tab's row for dee's message opens the conversation at it.
-- tapOn:
-    id: "tab-activity"
-- extendedWaitUntil:
-    visible: ".*${POSTER} sent you a direct message.*Thanks, it's under the mat"
-    timeout: 15000
-- tapOn: ".*${POSTER} sent you a direct message.*Thanks, it's under the mat"
-- extendedWaitUntil:
-    visible: "${POSTER}, @${POSTER}, offline"
-    timeout: 10000
-- assertVisible: "Thanks, it's under the mat"

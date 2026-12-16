@@ -5,16 +5,13 @@ import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 
 // Every saved server's badges, by server ID, with the way to ask each
 // again: filled by one loader per session (loader.ts) and read by that
-// server's Activity and Messages tabs and by the app's icon, which
+// server's Messages tab and by the app's icon, which
 // shows the totals added up. Held outside React so a reader follows
 // only what it reads (useSyncExternalStore), not every change on every
 // server.
 
 // One server's badges, each off the same two lists (api/alerts).
 export type ServerBadges = {
-  // The Activity tab's: what is addressed to the reader in the spaces,
-  // past their markers.
-  activity: number;
   // The Messages tab's: the unread messages in the conversations, as
   // web's DM pill counts them (core/dms dmUnreadTotal).
   messages: number;
@@ -24,11 +21,10 @@ export type ServerBadges = {
   total: number;
 };
 
-export const NO_BADGES: Readonly<ServerBadges> = { activity: 0, messages: 0, total: 0 };
+export const NO_BADGES: Readonly<ServerBadges> = { messages: 0, total: 0 };
 
 export function serverBadges(spaces: Space[] | undefined, dms: DirectMessage[] | undefined): ServerBadges {
   return {
-    activity: alertingTotal(spaces, undefined),
     messages: dmUnreadTotal(dms),
     total: alertingTotal(spaces, dms),
   };
@@ -55,7 +51,7 @@ export type AlertsStore = {
 };
 
 const same = (a: ServerBadges | undefined, b: ServerBadges | undefined) =>
-  a === b || (!!a && !!b && a.activity === b.activity && a.messages === b.messages && a.total === b.total);
+  a === b || (!!a && !!b && a.messages === b.messages && a.total === b.total);
 
 export function alertsStore(): AlertsStore {
   const held = new Map<string, ServerBadges>();

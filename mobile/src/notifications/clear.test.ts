@@ -1,4 +1,4 @@
-import { ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import { ActivityKind, ActivitySection, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { describe, expect, it } from "vitest";
 import { clears, readOfPlace } from "./clear";
 import type { NotificationData } from "./content";
@@ -50,6 +50,36 @@ describe("what a read clears", () => {
     expect(clears({ serverId: "a", itemIds: ["two", "three"] }, inThread)).toBe(true);
     expect(clears({ serverId: "a", itemIds: ["two", "three"] }, inChannel)).toBe(false);
     expect(clears({ serverId: "a", itemIds: [] }, inChannel)).toBe(false);
+  });
+
+  it("is one Activity tab's, or one section of For you's", () => {
+    const forYou = { serverId: "a", activityTab: ActivityTab.FOR_YOU };
+    const threads = { serverId: "a", activityTab: ActivityTab.THREADS };
+    const dms = { ...forYou, section: ActivitySection.DIRECT_MESSAGES };
+    const mentions = { ...forYou, section: ActivitySection.MENTIONS };
+    const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "" };
+    const report = { ...inChannel, kind: ActivityKind.REPORT };
+    expect(clears(forYou, inChannel)).toBe(true);
+    expect(clears(forYou, { ...inChannel, kind: ActivityKind.REPLY })).toBe(true);
+    expect(clears(forYou, dm)).toBe(true);
+    expect(clears(forYou, inThread)).toBe(false);
+    expect(clears(forYou, report)).toBe(false);
+    expect(clears(dms, dm)).toBe(true);
+    expect(clears(dms, inChannel)).toBe(false);
+    expect(clears(mentions, inChannel)).toBe(true);
+    expect(clears(mentions, dm)).toBe(false);
+    expect(clears(threads, inThread)).toBe(true);
+    expect(clears(threads, { ...inThread, kind: ActivityKind.THREAD_REPLY })).toBe(true);
+    expect(clears(threads, inChannel)).toBe(false);
+    expect(clears(threads, { ...dm, threadRootId: "root" })).toBe(false);
+  });
+
+  it("is everything in a conversation read whole, its threads' replies too", () => {
+    const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
+    const read = { serverId: "a", conversationId: "d1" };
+    expect(clears(read, dm)).toBe(true);
+    expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" })).toBe(true);
+    expect(clears(read, { ...dm, channelId: "d2" })).toBe(false);
   });
 
   it("is everything for all", () => {

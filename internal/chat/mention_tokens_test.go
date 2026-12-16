@@ -92,12 +92,12 @@ func TestMentionTokensPreviewsFollowRenames(t *testing.T) {
 	if got := history[sent.Id].Content; !strings.Contains(got, "<@u:"+beaID+":bea>") {
 		t.Errorf("content after the renames = %q, want the token as stored", got)
 	}
-	activity, err := fixture.svc.ListActivity(fixture.bea, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	activity, err := fixture.svc.HeldActivity(fixture.bea)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(activity.Msg.Items) == 0 || activity.Msg.Items[0].Preview != "hi @bea_k and @growers" {
-		t.Errorf("bea's activity after the renames = %v", activity.Msg.Items)
+	if len(activity) == 0 || activity[0].Preview != "hi @bea_k and @growers" {
+		t.Errorf("bea's activity after the renames = %v", activity)
 	}
 
 	// A group deleted since previews as its saved handle.
@@ -124,12 +124,12 @@ func TestMentionTokensPreviewHandlesWhole(t *testing.T) {
 	if got := fixture.history(t, fixture.cal)[reply.Msg.Message.Id].ReplyTo.Preview; got != "@b__e__a hi" {
 		t.Errorf("reply quote listed = %q", got)
 	}
-	activity, err := fixture.svc.ListActivity(fixture.bea, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	activity, err := fixture.svc.HeldActivity(fixture.bea)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(activity.Msg.Items) != 1 || activity.Msg.Items[0].Preview != "@b__e__a hi" {
-		t.Errorf("bea's activity = %v", activity.Msg.Items)
+	if len(activity) != 1 || activity[0].Preview != "@b__e__a hi" {
+		t.Errorf("bea's activity = %v", activity)
 	}
 }
 

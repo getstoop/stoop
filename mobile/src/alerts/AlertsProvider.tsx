@@ -79,14 +79,15 @@ function useAlertsStore(): AlertsStore {
   return store;
 }
 
-// The current server's two tab badges (store.ts ServerBadges), and the
-// way to ask for them again.
-export function useAlerts(): { activity: number; messages: number; refresh: () => Promise<void> } {
+// The current server's Messages badge (store.ts ServerBadges), and the
+// way to ask for the badges again. Activity's is its own
+// (src/activity useActivityBadge).
+export function useAlerts(): { messages: number; refresh: () => Promise<void> } {
   const store = useAlertsStore();
   const { id } = useCurrentServer();
-  const { activity, messages } = useSyncExternalStore(store.subscribe, () => store.badges(id));
+  const { messages } = useSyncExternalStore(store.subscribe, () => store.badges(id));
   const refresh = useCallback(() => store.refresh(id), [store, id]);
-  return useMemo(() => ({ activity, messages, refresh }), [activity, messages, refresh]);
+  return useMemo(() => ({ messages, refresh }), [messages, refresh]);
 }
 
 // What waits on every saved server, added up (store.ts).

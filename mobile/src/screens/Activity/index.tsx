@@ -1,37 +1,55 @@
-import { withOlderPages } from "@stoop/core/activity";
-import { type ActivityItem, ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import { type ActivityCard as Card, type ActivityItem, ActivitySection } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
+import Animated, { LayoutAnimationConfig, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useActivity } from "../../activity/ActivityProvider";
 import { hostOf } from "../../api/probe";
-import TabRowOverlay from "../../components/TabRowOverlay";
+import { CheckIcon } from "../../components/Icons";
+import SwipeAction from "../../components/SwipeAction";
 import TabNotice from "../../components/TabNotice";
+import TabRowOverlay from "../../components/TabRowOverlay";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useServerChipRoom } from "../../hooks/useServerChipRoom";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import type { SavedServer } from "../../servers";
-import { channelRoute, reportsRoute, threadRoute, userReportsRoute } from "../Channel/routes";
 import { type Theme, tokens, useTheme } from "../../theme";
-import ActivityRow from "./ActivityRow";
-import { type FeedRow, feedRows } from "./rows";
+import { channelRoute, threadRoute } from "../Channel/routes";
+import ActivityCard from "./ActivityCard";
+import {
+  cardReadByOpening,
+  cardTarget,
+  goToLabel,
+  isStack,
+  itemTarget,
+  placeTarget,
+  type Row,
+  rowsOf,
+  stackId,
+  swipeRead,
+  type Target,
+} from "./cards";
 import SectionHead from "./SectionHead";
+import StackLine from "./StackLine";
+import TabSwitch from "./TabSwitch";
 import { usePlaces } from "./usePlaces";
 
-// The Activity tab: everything that has happened to you on this server,
-// as web's inbox has it (web/src/routes/Activity). New holds what is
-// unread, newest first, as cards, with Mark activity read on its
-// heading; Read is the history, flat, the first row of each day carrying
-// the day. The first page is the server's feed (src/activity; the tab's
-// badge is not counted from it, src/alerts), kept live there with the
-// older pages loaded as
-// the list reaches its end (held there too, so a read stamps them), and
-// a pull loads the feed again. Opening a row reads it and opens the
-// channel (a direct message's conversation) at the message, or its
-// thread at the reply; a report's opens its space's Reports, and a
-// report about a person's the server's.
-
+// The Activity tab: what is addressed to you on this server, as web's
+// Activity sidebar (web/src/routes/Activity), one card per place. Two
+// tabs under the title, For you and Threads, each with its dot; Mark all
+// read reads the open one. For you lists Direct messages and Mentions
+// and replies, each with an envelope that reads just it, then Seen;
+// Threads New, then Seen; with no new cards a side says "You're all
+// caught up!" instead. A conversation opens at its first unread; a
+// thread at its first unread reply (its newest once read); a single
+// mention at it in its channel; any card of more than one item is a
+// stack that opens in place, its lines each opening their message, then
+// a link to its place. A new card swipes left to Read the whole place: a
+// conversation's or a thread's marker moves, a mention card is read by
+// its key. The cards
+// and dots are the server's (src/activity), and a pull loads them again.
 export default function Activity({ server }: { server: SavedServer }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -40,27 +58,24 @@ export default function Activity({ server }: { server: SavedServer }) {
   const router = useRouter();
   const signInAgain = useSignInAgain(server.origin);
   const pushOnce = usePushOnce();
-  const { feed, refresh, reload, loadMore, markRead } = useActivity();
+  const { feed, tab, showTab, refresh, markRead, readThread, readConversation } = useActivity();
   const [refreshing, setRefreshing] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
 
   const ready = feed.state === "ready" ? feed : null;
   const token = ready?.token ?? null;
-  const all = useMemo(() => (ready ? withOlderPages(ready.data.items, ready.older) : []), [ready]);
-  const rows = useMemo(() => feedRows(all), [all]);
-  const places = usePlaces(server.origin, token, all);
-  const unread = ready ? all.some((item) => !item.readAt) : false;
-  const exhausted = ready?.exhausted ?? false;
-  const [loadingMore, setLoadingMore] = useState(false);
-  const more = useCallback(async () => {
-    setLoadingMore(true);
-    await loadMore();
-    setLoadingMore(false);
-  }, [loadMore]);
+  // The open tab's cards, undefined until its first load lands.
+  const held = ready?.cards[tab];
+  const cards = useMemo(() => held ?? [], [held]);
+  const tabFailed = !!ready && !held && ready.failed === tab;
+  const rows = useMemo(() => rowsOf(tab, cards, expanded), [tab, cards, expanded]);
+  const places = usePlaces(server.origin, token, cards);
+  const handle = ready?.reader.username ?? "";
 
   const pull = async () => {
     setRefreshing(true);
-    await reload();
+    await refresh();
     setRefreshing(false);
   };
 
@@ -70,71 +85,159 @@ export default function Activity({ server }: { server: SavedServer }) {
     setRetrying(false);
   };
 
-  const open = useCallback(
-    (item: ActivityItem) => {
-      // Read on the way; a refusal doesn't hold the channel back.
-      if (!item.readAt) markRead([item.id]).catch(() => {});
-      // A report names no channel or message: its space's Reports.
-      if (item.kind === ActivityKind.REPORT) {
-        pushOnce(() => router.push(reportsRoute(server.id, item.spaceId)));
-        return;
-      }
-      // A report about a person names nothing: the server's Reports.
-      if (item.kind === ActivityKind.USER_REPORT) {
-        pushOnce(() => router.push(userReportsRoute(server.id)));
-        return;
-      }
-      // A direct message has no space: its conversation's route.
-      const { spaceId, channelId, threadRootId, messageId } = item;
+  const go = useCallback(
+    (target: Target) => {
+      const { spaceId, channelId, messageId } = target;
       pushOnce(() =>
         router.push(
-          threadRootId
-            ? threadRoute(server.id, spaceId, channelId, threadRootId, messageId)
-            : channelRoute(server.id, spaceId, channelId, messageId),
+          target.kind === "thread"
+            ? threadRoute(server.id, spaceId, channelId, target.rootId, messageId || undefined)
+            : channelRoute(server.id, spaceId, channelId, messageId || undefined),
         ),
       );
     },
-    [markRead, pushOnce, router, server.id],
+    [pushOnce, router, server.id],
   );
 
-  const markAll = useCallback(() => {
-    markRead("all").catch(() => {});
-  }, [markRead]);
+  // Opening reads what it opens on the way; a refusal doesn't hold the
+  // channel back.
+  const opened = useCallback(
+    (card: Card, item: ActivityItem | undefined) => {
+      const what = cardReadByOpening(card, item);
+      if (what) markRead(what).catch(() => {});
+    },
+    [markRead],
+  );
 
-  const renderRow = ({ item: row }: { item: FeedRow }) => {
-    if (row.kind === "newHead") return <SectionHead title="New" count={row.count} onMarkAll={markAll} />;
-    if (row.kind === "readHead") {
+  const pressCard = useCallback(
+    (card: Card) => {
+      if (isStack(card)) {
+        setExpanded((held) => {
+          const next = new Set(held);
+          if (!next.delete(stackId(card))) next.add(stackId(card));
+          return next;
+        });
+        return;
+      }
+      opened(card, card.items[0]);
+      go(cardTarget(card));
+    },
+    [opened, go],
+  );
+
+  const pressLine = useCallback(
+    (card: Card, item: ActivityItem) => {
+      opened(card, item);
+      go(itemTarget(card, item));
+    },
+    [opened, go],
+  );
+
+  // A swipe's Read. The next load shows what is still new if it fails.
+  const read = useCallback(
+    (card: Card) => {
+      const what = swipeRead(card);
+      if (!what || !token) return;
+      if ("channelId" in what) readConversation(what.channelId).catch(() => {});
+      else if ("threadRootId" in what) readThread(what.threadRootId).catch(() => {});
+      else markRead(what).catch(() => {});
+    },
+    [markRead, readThread, readConversation, token],
+  );
+
+  // The card resting open on Read, closed as another is swiped.
+  const openRow = useRef<SwipeableMethods | null>(null);
+  const swiped = useCallback((row: SwipeableMethods) => {
+    if (openRow.current !== row) openRow.current?.close();
+    openRow.current = row;
+  }, []);
+
+  const markAll = useCallback(() => {
+    markRead({ tab }).catch(() => {});
+  }, [markRead, tab]);
+
+  const renderRow = ({ item: row }: { item: Row }) => {
+    if (row.kind === "head") {
+      const section = row.section;
       return (
-        <View style={unread && styles.afterNew}>
-          <SectionHead title="Read" />
-        </View>
+        <SectionHead
+          title={row.title}
+          onRead={section ? () => markRead({ tab, section }).catch(() => {}) : undefined}
+          readLabel={
+            section === ActivitySection.DIRECT_MESSAGES ? "Mark direct messages read" : "Mark mentions and replies read"
+          }
+        />
       );
     }
+    if (row.kind === "goTo") {
+      return (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => go(placeTarget(row.card))}
+          style={({ pressed }) => [styles.goTo, pressed && styles.goToPressed]}
+        >
+          <Text style={styles.goToText}>{goToLabel(row.card)}</Text>
+        </Pressable>
+      );
+    }
+    if (row.kind === "caughtUp") return <Text style={styles.empty}>You're all caught up!</Text>;
+    if (row.kind === "item") return <StackLine card={row.card} item={row.item} handle={handle} onPress={pressLine} />;
+    const face = (
+      <ActivityCard
+        card={row.card}
+        stack={row.stack}
+        expanded={row.expanded}
+        channelName={places.channelName(row.card)}
+        spaceName={places.spaceName(row.card)}
+        dm={places.conversation(row.card)}
+        readerId={ready?.reader.id ?? ""}
+        handle={handle}
+        origin={server.origin}
+        token={token ?? ""}
+        onPress={pressCard}
+        onRead={row.card.unread ? read : undefined}
+      />
+    );
     return (
-      <View style={row.kind === "new" && styles.card}>
-        <ActivityRow
-          item={row.item}
-          unread={row.kind === "new"}
-          day={row.kind === "read" ? row.day : undefined}
-          last={row.kind === "read" && row.last}
-          channelName={places.channelName(row.item)}
-          spaceName={places.spaceName(row.item)}
-          serverName={server.name}
-          handle={ready?.reader.username ?? ""}
-          origin={server.origin}
-          token={token ?? ""}
-          onPress={open}
-        />
+      <View style={styles.card}>
+        {row.card.unread ? (
+          <SwipeAction
+            label="Read"
+            accessibilityLabel="Read"
+            icon={(color) => <CheckIcon color={color} size={20} />}
+            onAction={() => read(row.card)}
+            onSwipe={swiped}
+          >
+            {face}
+          </SwipeAction>
+        ) : (
+          face
+        )}
       </View>
     );
   };
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <Text style={styles.title} accessibilityRole="header">
-        Activity
-      </Text>
-      {(feed.state === "loading" || retrying) && <ActivityIndicator style={styles.center} color={theme.textMuted} />}
+      <View style={styles.header}>
+        <Text style={styles.title} accessibilityRole="header">
+          Activity
+        </Text>
+        {ready && (
+          // The chip is drawn small; the press covers 44pt.
+          <Pressable accessibilityRole="button" onPress={markAll} style={styles.chipTarget}>
+            {({ pressed }) => (
+              <View style={[styles.chip, pressed && styles.chipPressed]}>
+                <Text style={styles.chipLabel}>Mark all read</Text>
+              </View>
+            )}
+          </Pressable>
+        )}
+      </View>
+      {ready && <TabSwitch tab={tab} flags={ready.flags} onChange={showTab} />}
+      {(feed.state === "loading" || retrying || (ready && !held && !tabFailed)) && (
+        <ActivityIndicator style={styles.center} color={theme.textMuted} />
+      )}
       {feed.state === "ended" && (
         <TabNotice
           message={`Your sign-in to ${server.name} has ended. Sign in again to carry on.`}
@@ -144,31 +247,26 @@ export default function Activity({ server }: { server: SavedServer }) {
           }}
         />
       )}
-      {feed.state === "failed" && !retrying && (
+      {(feed.state === "failed" || tabFailed) && !retrying && (
         <TabNotice message={`Couldn't reach ${hostOf(server.origin)}.`} action={{ label: "Try again", onPress: retry }} />
       )}
-      {ready && (
-        <FlatList
-          data={rows}
-          keyExtractor={(row) => row.key}
-          renderItem={renderRow}
-          contentContainerStyle={[styles.list, { paddingBottom: LIST_PADDING + chipRoom }]}
-          scrollIndicatorInsets={{ bottom: chipRoom }}
-          onEndReached={exhausted ? undefined : more}
-          onEndReachedThreshold={0.5}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={theme.textMuted} />}
-          ListHeaderComponent={
-            all.length > 0 && !unread ? <Text style={styles.caughtUp}>You're all caught up.</Text> : undefined
-          }
-          ListEmptyComponent={
-            <Text style={styles.empty}>
-              When someone mentions you, replies to you or messages you, it shows up here.
-            </Text>
-          }
-          ListFooterComponent={
-            loadingMore ? <ActivityIndicator style={styles.more} color={theme.textMuted} /> : undefined
-          }
-        />
+      {ready && held && (
+        // A list per tab: switching swaps it at once, its rows neither
+        // leaving nor arriving animated; within a tab, a stack's lines
+        // still fade and the cards still move.
+        <LayoutAnimationConfig key={tab} skipEntering skipExiting>
+          <Animated.FlatList
+            data={rows}
+            keyExtractor={(row) => row.key}
+            renderItem={renderRow}
+            // A stack's lines make room as it opens and close up as it
+            // closes, and cards move when a load reorders them.
+            itemLayoutAnimation={LinearTransition.duration(tokens.dur)}
+            contentContainerStyle={[styles.list, { paddingBottom: LIST_PADDING + chipRoom }]}
+            scrollIndicatorInsets={{ bottom: chipRoom }}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={theme.textMuted} />}
+          />
+        </LayoutAnimationConfig>
       )}
       <TabRowOverlay />
     </View>
@@ -185,42 +283,77 @@ function makeStyles(theme: Theme) {
       flex: 1,
       backgroundColor: theme.surface,
     },
-    title: {
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
       marginTop: 12,
       marginBottom: 8,
-      marginHorizontal: 20,
+      marginLeft: 20,
+      marginRight: 16,
+    },
+    title: {
+      flex: 1,
       color: theme.text,
       fontSize: tokens.textDisplay,
       lineHeight: tokens.textDisplay * tokens.leadingTight,
       fontWeight: "700",
     },
+    chipTarget: {
+      height: 44,
+      paddingLeft: 8,
+      justifyContent: "center",
+    },
+    chip: {
+      height: 30,
+      paddingHorizontal: 12,
+      borderRadius: tokens.radiusPill,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.panel,
+      justifyContent: "center",
+    },
+    chipPressed: {
+      backgroundColor: theme.hover,
+    },
+    chipLabel: {
+      color: theme.text,
+      fontSize: tokens.textUi,
+    },
     center: {
       marginTop: 24,
     },
     list: {
-      paddingHorizontal: 12,
+      paddingHorizontal: 10,
     },
     card: {
-      marginBottom: 4,
+      marginBottom: 6,
     },
-    afterNew: {
-      marginTop: 12,
+    // The link under an open stack: small, the accent's, at the lines'
+    // inset, and the cards' gap under it.
+    goTo: {
+      alignSelf: "flex-start",
+      minHeight: 32,
+      justifyContent: "center",
+      marginLeft: 16,
+      marginBottom: 6,
+      paddingHorizontal: 10,
+      borderRadius: tokens.radiusMd,
     },
-    caughtUp: {
-      marginHorizontal: 8,
-      marginBottom: 16,
-      color: theme.textMuted,
+    goToPressed: {
+      backgroundColor: theme.hover,
+    },
+    goToText: {
+      color: theme.accent,
       fontSize: tokens.textUi,
+      fontWeight: "600",
     },
     empty: {
+      textAlign: "center",
       marginVertical: 24,
       marginHorizontal: 8,
       color: theme.textMuted,
       fontSize: tokens.textBody,
       lineHeight: tokens.textBody * tokens.leadingBody,
-    },
-    more: {
-      marginTop: 12,
     },
   });
 }
