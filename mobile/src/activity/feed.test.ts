@@ -9,6 +9,7 @@ import {
   activityReadFlags,
   cardsAfterRead,
   forYouMark,
+  notificationsRead,
   readsOwnPost,
   refetchesActivity,
   threadsMark,
@@ -210,5 +211,18 @@ describe("activityReadFlags", () => {
 
   it("is nothing for any other event", () => {
     expect(activityReadFlags(event({ case: "channelRead", value: {} }))).toBeNull();
+  });
+});
+
+describe("notificationsRead", () => {
+  it("clears a whole card's notifications by the ids the server read, past the five it holds", () => {
+    const ids = ["1", "2", "3", "4", "5", "6", "7"];
+    expect(notificationsRead({ cardKeys: ["mentions:c:p:unread"] }, ids)).toEqual({ itemIds: ids });
+    expect(notificationsRead({ ids: ["1"] }, ["1"])).toEqual({ itemIds: ["1"] });
+  });
+
+  it("clears a tab's or a section's by where they are", () => {
+    const read = { tab: ActivityTab.FOR_YOU, section: ActivitySection.MENTIONS };
+    expect(notificationsRead(read, [])).toEqual({ activityTab: ActivityTab.FOR_YOU, section: ActivitySection.MENTIONS });
   });
 });

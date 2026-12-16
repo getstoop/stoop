@@ -9,7 +9,7 @@ import {
 } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
-import type { ActivityFlags } from "../api/activity";
+import type { ActivityFlags, ActivityRead } from "../api/activity";
 
 // The store's rules (ActivityProvider) that draw nothing: which events
 // ask for the cards again, and what a read the server took does to the
@@ -155,4 +155,14 @@ export function activityReadFlags(event: ServerEvent): ActivityFlags | null {
   if (event.payload.case !== "activityRead") return null;
   const { forYouAlert, threadsAlert, threadsUnread } = event.payload.value;
   return { forYouAlert, threadsAlert, threadsUnread };
+}
+
+// Which notifications a read the server took clears: for items or whole
+// cards, the ids it says it read (every unread item of a card, not only
+// the five the card holds); for a tab or a section, its notifications.
+export function notificationsRead(
+  what: ActivityRead,
+  readIds: string[],
+): { itemIds: string[] } | { activityTab: ActivityTab; section?: ActivitySection } {
+  return "tab" in what ? { activityTab: what.tab, section: what.section } : { itemIds: readIds };
 }

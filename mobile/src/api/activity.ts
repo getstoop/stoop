@@ -41,9 +41,13 @@ export type ActivityRead =
   | { cardKeys: string[] }
   | { tab: ActivityTab; section?: ActivitySection };
 
-// Reads the given items, or one tab's or section's. Says what the badges
-// show now.
-export async function readActivity(origin: string, token: string, what: ActivityRead): Promise<ActivityFlags> {
+// Reads the given items, whole cards, or one tab's or section's. Says
+// what the badges show now and, for items or cards, the ids it read.
+export async function readActivity(
+  origin: string,
+  token: string,
+  what: ActivityRead,
+): Promise<{ flags: ActivityFlags; readIds: string[] }> {
   const res = await chatClient(origin, token).markActivityRead(
     "tab" in what
       ? { all: true, tab: what.tab, section: what.section }
@@ -52,7 +56,7 @@ export async function readActivity(origin: string, token: string, what: Activity
         : { ids: what.ids },
     { timeoutMs: TIMEOUT_MS },
   );
-  return flagsOf(res);
+  return { flags: flagsOf(res), readIds: res.readIds };
 }
 
 export async function loadReader(origin: string, token: string): Promise<Reader> {

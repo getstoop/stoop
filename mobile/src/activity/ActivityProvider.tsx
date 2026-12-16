@@ -23,6 +23,7 @@ import {
   type BadgeMark,
   type CardsRead,
   cardsAfterRead,
+  notificationsRead,
   refetchesActivity,
 } from "./feed";
 
@@ -199,25 +200,10 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
       const session = await token();
       if (!session) throw new Error("Signed out.");
       try {
-        const flags = await readActivity(server.origin, session, what);
+        const { flags, readIds } = await readActivity(server.origin, session, what);
         stamp(what, flags);
-        // What was read no longer waits in the system's list: a whole
-        // card's notifications go by the items held on it (a card holds
-        // at most five; the rest go when their place is read).
-        const held = feedRef.current;
-        const itemIds =
-          "ids" in what
-            ? what.ids
-            : "cardKeys" in what && held.state === "ready"
-              ? Object.values(held.cards)
-                  .flat()
-                  .filter((card) => card && what.cardKeys.includes(card.key))
-                  .flatMap((card) => card?.items.map((item) => item.id) ?? [])
-              : null;
-        void dismissNotifications({
-          serverId: server.id,
-          ...(itemIds ? { itemIds } : "tab" in what ? { activityTab: what.tab, section: what.section } : { itemIds: [] }),
-        });
+        // What was read no longer waits in the system's list.
+        void dismissNotifications({ serverId: server.id, ...notificationsRead(what, readIds) });
       } catch (err) {
         if (unauthenticated(err)) end();
         throw err;
