@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, rowByText, seed, signIn, test } from "./lib";
+import { channelLink, expect, rowByText, seed, signIn, test } from "./lib";
 
 // The Activity sidebar (STOOP-711): cards, not one row per message. A DM
 // is not in Activity; a thread is one card, with an @ when a reply names
@@ -225,4 +225,52 @@ test("a muted channel leaves no card", async ({ browser }) => {
     "in the muted one",
   );
   await expect(badge(A)).toHaveText("1");
+});
+
+test("opening Activity keeps the place in the channel open", async ({
+  browser,
+}) => {
+  const { tokens, channels } = await seed();
+  for (let n = 1; n <= 60; n++) {
+    await send(tokens.bea, channels.general, `line ${n}`);
+  }
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada);
+  await channelLink(A, "general").click();
+  // It opens on the unread line; read to the newest first, so the
+  // channel alone would open at the bottom again.
+  await A.getByRole("button", { name: /Jump to latest/ }).click();
+  await expect(rowByText(A, "line 60")).toBeInViewport();
+
+  // Read back a way, then open Activity from the rail.
+  const list = A.locator(".channel-view .message-list");
+  await list.evaluate((el) => {
+    el.scrollTop = el.scrollHeight / 3;
+  });
+  // The rows there are drawn a frame after the scroll.
+  const atMiddle = () =>
+    list.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const y = box.top + box.height / 2;
+      const row = [...el.querySelectorAll<HTMLElement>('[id^="msg-"]')].find(
+        (r) => {
+          const rect = r.getBoundingClientRect();
+          return rect.top <= y && rect.bottom > y;
+        },
+      );
+      return row?.id ?? "";
+    });
+  await expect
+    .poll(atMiddle, { message: "a row sits at the middle" })
+    .not.toBe("");
+  const middle = await atMiddle();
+  await A.locator(".space-pill.activity").click();
+  await expect(A).toHaveURL(
+    new RegExp(`/activity/s/[^/]+/c/${channels.general}`),
+  );
+  await expect(A.locator(".activity-sidebar")).toBeVisible();
+  await expect(
+    A.locator(`.channel-view #${middle}`),
+    "the message read is still in view",
+  ).toBeInViewport();
 });
