@@ -11,16 +11,34 @@ import (
 )
 
 const activityAlerts = `-- name: ActivityAlerts :one
-SELECT COALESCE(bool_or(a.space_id IS NULL OR m.thread_root_id IS NULL), false)::bool AS for_you,
-    COALESCE(bool_or(a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL AND a.kind IN ('mention', 'reply')), false)::bool AS threads_alert,
-    COALESCE(bool_or(a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL), false)::bool AS threads_unread
-FROM activity_items a
-JOIN messages m ON m.id = a.message_id
-WHERE a.user_id = $1::uuid AND a.read_at IS NULL
-  AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
-  AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
-  AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
-  AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)
+SELECT
+    EXISTS (
+        SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
+        WHERE a.user_id = $1::uuid AND a.read_at IS NULL
+          AND (a.space_id IS NULL OR m.thread_root_id IS NULL)
+          AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+          AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
+          AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
+          AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)
+    )::bool AS for_you,
+    EXISTS (
+        SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
+        WHERE a.user_id = $1::uuid AND a.read_at IS NULL
+          AND a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL AND a.kind IN ('mention', 'reply')
+          AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+          AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
+          AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
+          AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)
+    )::bool AS threads_alert,
+    EXISTS (
+        SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
+        WHERE a.user_id = $1::uuid AND a.read_at IS NULL
+          AND a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL
+          AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+          AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
+          AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
+          AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)
+    )::bool AS threads_unread
 `
 
 type ActivityAlertsRow struct {
@@ -34,7 +52,8 @@ type ActivityAlertsRow struct {
 // for_you says a direct message's, mentions' or replies' card is unread,
 // threads_unread that a thread's is, and threads_alert that a thread
 // holds an unread mention of the person or reply to them, which is what
-// sets its card's at_you.
+// sets its card's at_you. Each is its own check, which stops at the
+// first item it finds.
 func (q *Queries) ActivityAlerts(ctx context.Context, userID string) (ActivityAlertsRow, error) {
 	row := q.db.QueryRow(ctx, activityAlerts, userID)
 	var i ActivityAlertsRow
@@ -252,6 +271,42 @@ func (q *Queries) ListActivityThreadRoots(ctx context.Context, ids []string) ([]
 		return nil, err
 	}
 	return items, nil
+}
+
+const markActivityCardsRead = `-- name: MarkActivityCardsRead :exec
+UPDATE activity_items a SET read_at = now()
+FROM messages m
+WHERE a.user_id = $1::uuid AND a.read_at IS NULL
+  AND m.id = a.message_id
+  AND CASE WHEN a.space_id IS NULL THEN a.channel_id = ANY($2::uuid[])
+           WHEN m.thread_root_id IS NOT NULL THEN m.thread_root_id = ANY($3::uuid[])
+           ELSE (a.channel_id, a.actor_id) IN (SELECT unnest($4::uuid[]), unnest($5::uuid[]))
+      END
+`
+
+type MarkActivityCardsReadParams struct {
+	UserID            string
+	DmChannelIds      []string
+	ThreadRootIds     []string
+	MentionChannelIds []string
+	MentionActorIds   []string
+}
+
+// MarkActivityCardsRead reads every unread item on the named cards, as
+// ListActivityCards places them: a direct message's by its channel, a
+// thread's by its root, and a person's mentions and replies in a channel
+// by the pair (mention_channel_ids and mention_actor_ids go together,
+// one of each per card). A card carries only its newest items, so this
+// is how a client reads the rest.
+func (q *Queries) MarkActivityCardsRead(ctx context.Context, arg MarkActivityCardsReadParams) error {
+	_, err := q.db.Exec(ctx, markActivityCardsRead,
+		arg.UserID,
+		arg.DmChannelIds,
+		arg.ThreadRootIds,
+		arg.MentionChannelIds,
+		arg.MentionActorIds,
+	)
+	return err
 }
 
 const markActivityTabRead = `-- name: MarkActivityTabRead :exec

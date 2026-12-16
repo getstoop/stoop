@@ -97,18 +97,37 @@ WHERE m.id = ANY(sqlc.arg(ids)::uuid[]);
 -- for_you says a direct message's, mentions' or replies' card is unread,
 -- threads_unread that a thread's is, and threads_alert that a thread
 -- holds an unread mention of the person or reply to them, which is what
--- sets its card's at_you.
+-- sets its card's at_you. Each is its own check, which stops at the
+-- first item it finds.
 -- name: ActivityAlerts :one
-SELECT COALESCE(bool_or(a.space_id IS NULL OR m.thread_root_id IS NULL), false)::bool AS for_you,
-    COALESCE(bool_or(a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL AND a.kind IN ('mention', 'reply')), false)::bool AS threads_alert,
-    COALESCE(bool_or(a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL), false)::bool AS threads_unread
-FROM activity_items a
-JOIN messages m ON m.id = a.message_id
-WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
-  AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
-  AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
-  AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
-  AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id);
+SELECT
+    EXISTS (
+        SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
+        WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
+          AND (a.space_id IS NULL OR m.thread_root_id IS NULL)
+          AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+          AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
+          AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
+          AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)
+    )::bool AS for_you,
+    EXISTS (
+        SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
+        WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
+          AND a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL AND a.kind IN ('mention', 'reply')
+          AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+          AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
+          AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
+          AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)
+    )::bool AS threads_alert,
+    EXISTS (
+        SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
+        WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
+          AND a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL
+          AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+          AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
+          AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
+          AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)
+    )::bool AS threads_unread;
 
 -- MarkActivityTabRead is Mark all read for one tab: the unread items
 -- whose card is a thread's (threads), or a direct message's or a
@@ -124,3 +143,19 @@ WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
   AND m.id = a.message_id
   AND (a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL) = sqlc.arg(threads)::bool
   AND (sqlc.narg(direct_messages)::bool IS NULL OR (a.space_id IS NULL) = sqlc.narg(direct_messages)::bool);
+
+-- MarkActivityCardsRead reads every unread item on the named cards, as
+-- ListActivityCards places them: a direct message's by its channel, a
+-- thread's by its root, and a person's mentions and replies in a channel
+-- by the pair (mention_channel_ids and mention_actor_ids go together,
+-- one of each per card). A card carries only its newest items, so this
+-- is how a client reads the rest.
+-- name: MarkActivityCardsRead :exec
+UPDATE activity_items a SET read_at = now()
+FROM messages m
+WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
+  AND m.id = a.message_id
+  AND CASE WHEN a.space_id IS NULL THEN a.channel_id = ANY(sqlc.arg(dm_channel_ids)::uuid[])
+           WHEN m.thread_root_id IS NOT NULL THEN m.thread_root_id = ANY(sqlc.arg(thread_root_ids)::uuid[])
+           ELSE (a.channel_id, a.actor_id) IN (SELECT unnest(sqlc.arg(mention_channel_ids)::uuid[]), unnest(sqlc.arg(mention_actor_ids)::uuid[]))
+      END;

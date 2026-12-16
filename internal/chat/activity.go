@@ -315,9 +315,16 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 		if err := s.q.MarkAllActivityRead(ctx, userID); err != nil {
 			return nil, fmt.Errorf("mark all read: %w", err)
 		}
-	case len(req.Msg.Ids) > 0:
-		if err := s.q.MarkActivityRead(ctx, dbgen.MarkActivityReadParams{UserID: userID, Ids: req.Msg.Ids}); err != nil {
-			return nil, fmt.Errorf("mark read: %w", err)
+	default:
+		if len(req.Msg.Ids) > 0 {
+			if err := s.q.MarkActivityRead(ctx, dbgen.MarkActivityReadParams{UserID: userID, Ids: req.Msg.Ids}); err != nil {
+				return nil, fmt.Errorf("mark read: %w", err)
+			}
+		}
+		if cards := activityCardsNamed(userID, req.Msg.CardKeys); cards != nil {
+			if err := s.q.MarkActivityCardsRead(ctx, *cards); err != nil {
+				return nil, fmt.Errorf("mark cards read: %w", err)
+			}
 		}
 	}
 	readsReports, serverAdmin := reportReader(ctx)
@@ -330,6 +337,17 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 	alerts, err := s.q.ActivityAlerts(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("activity alerts: %w", err)
+	}
+	// The person's other tabs and devices fetch Activity again; a call that
+	// only asked what the badges show changed nothing for them.
+	if req.Msg.All || len(req.Msg.Ids) > 0 || len(req.Msg.CardKeys) > 0 {
+		s.bus.Publish(events.UserTopic(userID), events.Stamp(&realtimev1.ServerEvent{
+			Payload: &realtimev1.ServerEvent_ActivityRead{
+				ActivityRead: &realtimev1.ActivityRead{
+					ForYouAlert: alerts.ForYou, ThreadsAlert: alerts.ThreadsAlert, ThreadsUnread: alerts.ThreadsUnread,
+				},
+			},
+		}))
 	}
 	return connect.NewResponse(&chatv1.MarkActivityReadResponse{
 		UnreadCount: int32(unread),

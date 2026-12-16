@@ -14,6 +14,7 @@ import (
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/chat"
+	"github.com/getstoop/stoop/internal/events"
 )
 
 const (
@@ -26,6 +27,7 @@ const (
 type cardsFixture struct {
 	t                      *testing.T
 	pool                   *pgxpool.Pool
+	bus                    *events.InProcBus
 	svc                    *chat.Service
 	owner, ada, bea, casey context.Context
 	spaceID, channelID, dm string
@@ -34,9 +36,9 @@ type cardsFixture struct {
 
 func newCardsFixture(t *testing.T) *cardsFixture {
 	t.Helper()
-	pool, _, svc := newTestService(t)
+	pool, bus, svc := newTestService(t)
 	fixture := &cardsFixture{
-		t: t, pool: pool, svc: svc,
+		t: t, pool: pool, bus: bus, svc: svc,
 		owner: newUser(t, pool, "owner", authctx.RoleMember),
 		ada:   newUser(t, pool, "ada", authctx.RoleMember),
 		bea:   newUser(t, pool, "bea", authctx.RoleMember),

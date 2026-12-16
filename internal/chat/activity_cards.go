@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -11,6 +12,7 @@ import (
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/dbgen"
+	"github.com/getstoop/stoop/internal/rowid"
 )
 
 const (
@@ -23,9 +25,10 @@ const (
 	// runaway account. The badge flags stay true past it.
 	unreadCardLimit = 1000
 
-	// A card's kind as ListActivityCards names it.
-	cardKindDM     = "dm"
-	cardKindThread = "thread"
+	// A card's kind as ListActivityCards names it, and as its key starts.
+	cardKindDM       = "dm"
+	cardKindThread   = "thread"
+	cardKindMentions = "mentions"
 )
 
 // ListActivityCards is one tab of the Activity sidebar: the caller's
@@ -129,7 +132,40 @@ func activityCardKey(row dbgen.ListActivityCardsRow) string {
 	if row.NewCount > 0 {
 		state = "unread"
 	}
-	return "mentions:" + *row.ChannelID + ":" + row.CardRef + ":" + state
+	return cardKindMentions + ":" + *row.ChannelID + ":" + row.CardRef + ":" + state
+}
+
+// activityCardsNamed reads card keys back into the places they name, for
+// MarkActivityCardsRead; nil when none of them names one. A key that is
+// not one activityCardKey writes names nothing, and neither does a read
+// card of mentions, which has nothing unread on it.
+func activityCardsNamed(userID string, keys []string) *dbgen.MarkActivityCardsReadParams {
+	cards := dbgen.MarkActivityCardsReadParams{UserID: userID}
+	named := false
+	for _, key := range keys {
+		parts := strings.Split(key, ":")
+		for _, id := range parts[1:min(len(parts), 3)] {
+			if !rowid.Is(id) {
+				parts = nil
+			}
+		}
+		switch {
+		case len(parts) == 2 && parts[0] == cardKindDM:
+			cards.DmChannelIds = append(cards.DmChannelIds, parts[1])
+		case len(parts) == 2 && parts[0] == cardKindThread:
+			cards.ThreadRootIds = append(cards.ThreadRootIds, parts[1])
+		case len(parts) == 4 && parts[0] == cardKindMentions && parts[3] == "unread":
+			cards.MentionChannelIds = append(cards.MentionChannelIds, parts[1])
+			cards.MentionActorIds = append(cards.MentionActorIds, parts[2])
+		default:
+			continue
+		}
+		named = true
+	}
+	if !named {
+		return nil
+	}
+	return &cards
 }
 
 // threadRootPreviews is each thread root's excerpt, worded as an activity

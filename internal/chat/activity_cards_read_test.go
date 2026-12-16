@@ -1,0 +1,141 @@
+package chat_test
+
+import (
+	"testing"
+
+	"connectrpc.com/connect"
+
+	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
+)
+
+// Reading a conversation reads everything on its card: a reply in a
+// thread there goes with the conversation's marker, as it would not in a
+// space's channel.
+func TestReadingADirectMessageClearsItsCard(t *testing.T) {
+	fixture := newCardsFixture(t)
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
+	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "yes", ThreadRootId: root.Id})
+	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: mentionOf(fixture.ada) + " what time?"})
+	last := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "hello?"})
+	key := "dm:" + fixture.dm
+	if card := fixture.expect(forYou, key)[0]; !card.Unread || card.NewCount != 3 {
+		t.Fatalf("before reading = %+v, want 3 new", card)
+	}
+	if _, err := fixture.svc.MarkChannelRead(fixture.ada, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: fixture.dm})); err != nil {
+		t.Fatal(err)
+	}
+	if card := fixture.expect(forYou, key)[0]; card.Unread || card.NewCount != 0 || card.ItemCount != 3 {
+		t.Errorf("after reading the conversation = %+v, want its card read, the thread reply too", card)
+	}
+	fixture.alerts(false, false, false)
+
+	// A reply in the thread after the conversation's newest message is
+	// past the marker: it waits for its thread to be read.
+	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "ten?", ThreadRootId: root.Id})
+	if _, err := fixture.svc.MarkChannelRead(fixture.ada, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: fixture.dm, MessageId: last.Id})); err != nil {
+		t.Fatal(err)
+	}
+	if card := fixture.expect(forYou, key)[0]; !card.Unread || card.NewCount != 1 {
+		t.Errorf("with a newer thread reply = %+v, want 1 new", card)
+	}
+	if _, err := fixture.svc.MarkThreadRead(fixture.ada, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id})); err != nil {
+		t.Fatal(err)
+	}
+	if card := fixture.expect(forYou, key)[0]; card.Unread {
+		t.Errorf("after reading the thread = %+v, want the card read", card)
+	}
+}
+
+// A card carries five items and may stand for more; its key reads them
+// all, on any kind of card, and nothing on a card that was not named.
+func TestMarkActivityReadByCard(t *testing.T) {
+	fixture := newCardsFixture(t)
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{Content: "who has the ladder?"})
+	for range 8 {
+		fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: mentionOf(fixture.ada) + " again"})
+		fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "and again", ThreadRootId: root.Id})
+		fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "psst"})
+	}
+	fixture.send(fixture.casey, &chatv1.SendMessageRequest{Content: mentionOf(fixture.ada) + " from casey"})
+	conversation, thread := "dm:"+fixture.dm, "thread:"+root.Id
+	stack := "mentions:" + fixture.channelID + ":" + fixture.beaID
+	other := "mentions:" + fixture.channelID + ":" + fixture.caseyID + ":unread"
+	cards := fixture.expect(forYou, other, conversation, stack+":unread")
+	if card := cards[2]; card.NewCount != 8 || len(card.Items) != 5 {
+		t.Fatalf("bea's stack = %d new, %d carried; want 8 and 5", card.NewCount, len(card.Items))
+	}
+	// read is the tab's card under a key.
+	read := func(tab chatv1.ActivityTab, key string) *chatv1.ActivityCard {
+		t.Helper()
+		for _, card := range fixture.list(tab).Cards {
+			if card.Key == key {
+				return card
+			}
+		}
+		t.Fatalf("%v has no card %s", tab, key)
+		return nil
+	}
+
+	// Keys that name nothing read nothing.
+	fixture.markRead(&chatv1.MarkActivityReadRequest{CardKeys: []string{
+		"", "nonsense", "dm:not-an-id", "thread:" + fixture.channelID, stack + ":read", stack, "mentions:" + fixture.channelID + ":unread",
+	}})
+	fixture.expect(forYou, other, conversation, stack+":unread")
+	fixture.alerts(true, false, true)
+
+	fixture.markRead(&chatv1.MarkActivityReadRequest{CardKeys: []string{stack + ":unread"}})
+	fixture.expect(forYou, other, conversation, stack+":read")
+	if card := read(forYou, stack+":read"); card.ItemCount != 8 || card.NewCount != 0 {
+		t.Errorf("bea's stack after reading its key = %d items, %d new; want all 8 read", card.ItemCount, card.NewCount)
+	}
+	if card := read(threads, thread); card.NewCount != 8 {
+		t.Errorf("the thread after reading the stack = %d new, want its 8 untouched", card.NewCount)
+	}
+
+	// The other two kinds, in one call, with an item of casey's by id.
+	casey := read(forYou, other)
+	fixture.markRead(&chatv1.MarkActivityReadRequest{CardKeys: []string{conversation, thread}, Ids: []string{casey.Items[0].Id}})
+	for tab, key := range map[chatv1.ActivityTab]string{forYou: conversation, threads: thread} {
+		if card := read(tab, key); card.Unread || card.NewCount != 0 || card.ItemCount != 8 {
+			t.Errorf("%s after reading its key = %+v, want all 8 read", key, card)
+		}
+	}
+	fixture.alerts(false, false, false)
+}
+
+// MarkActivityRead tells the person's other tabs and devices when it was
+// asked to read something, with what the badges now show.
+func TestMarkActivityReadPublishesActivityRead(t *testing.T) {
+	fixture := newCardsFixture(t)
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{Content: "who has the ladder?"})
+	fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: mentionOf(fixture.ada) + " hello"})
+	fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "mine", ThreadRootId: root.Id})
+	mention := fixture.expect(forYou, "mentions:"+fixture.channelID+":"+fixture.beaID+":unread")[0]
+	sub := fixture.bus.Subscribe("user:" + fixture.adaID)
+	defer sub.Close()
+	others := fixture.bus.Subscribe("user:" + fixture.beaID)
+	defer others.Close()
+	heard := func(what string, forYouAlert, threadsUnread bool) {
+		t.Helper()
+		event := nextEvent(t, sub).GetActivityRead()
+		if event == nil || event.ForYouAlert != forYouAlert || event.ThreadsAlert || event.ThreadsUnread != threadsUnread {
+			t.Errorf("%s: event = %+v, want an ActivityRead with for_you_alert %v and threads_unread %v", what, event, forYouAlert, threadsUnread)
+		}
+	}
+
+	// Only asking what the badges show says nothing.
+	fixture.markRead(&chatv1.MarkActivityReadRequest{})
+	noEvent(t, sub)
+
+	fixture.send(fixture.casey, &chatv1.SendMessageRequest{Content: mentionOf(fixture.ada) + " from casey"})
+	nextActivityItem(t, sub)
+	fixture.markRead(&chatv1.MarkActivityReadRequest{Ids: []string{mention.Items[0].Id}})
+	heard("by id", true, true)
+	fixture.markRead(&chatv1.MarkActivityReadRequest{CardKeys: []string{"thread:" + root.Id}})
+	heard("by card", true, false)
+	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou})
+	heard("a tab", false, false)
+	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true})
+	heard("everything", false, false)
+	noEvent(t, others)
+}

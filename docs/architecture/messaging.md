@@ -1098,8 +1098,10 @@ One setting filters the feed: a mute. Nothing is written for a person
 about a message in a channel, space or thread they have muted, whatever
 its kind ([Mutes](#mutes)), and unmuting brings back nothing that
 arrived meanwhile. Everything else addressed to them is there. The pill
-on the rail is a dot rather than a count — the number changes
-too often to be worth reading there, and the page header carries it.
+on the rail shows a dot, red or white, rather than a count. It is read
+from the three badge flags `ListActivityCards` and `MarkActivityRead`
+answer with ([below](#one-item-per-message)), not from a count of cards
+or items.
 Retention sweeps *read* items (below).
 
 Five kinds: `mention`, `reply`, `dm`, `thread_reply`, `report`. The first
@@ -1224,6 +1226,19 @@ that tab's or section's unread items and nothing else, and with no tab
 everything, reports included. It moves no channel or thread read
 marker, so the channel's own unread state is as it was.
 
+**A card is read by its key.** A card carries five items, so reading
+it by their ids would leave the rest: `MarkActivityRead` with
+`card_keys` reads every unread item on the cards named (`dm:<channel>`,
+`thread:<root>`, `mentions:<channel>:<actor>:unread`), alongside any
+`ids`. A key that names none of the caller's cards reads nothing.
+
+**`ActivityRead` tells the person's other tabs and devices.** A
+`MarkActivityRead` that was asked to read something (by id, by card, or
+all) publishes it on the caller's personal topic with the three flags
+as they now stand, and clients fetch Activity again. A call that only
+asks for the flags publishes nothing, and a read marker that reads
+activity says so with its own `ChannelRead` or `ThreadRead`.
+
 The cost is more rows: a conversation's message makes one per other
 participant and a thread's reply one per person in it. Nothing is
 written for a muted recipient, read items are swept
@@ -1268,7 +1283,7 @@ messages at or before the stored marker in that timeline:
 | --- | --- | --- |
 | `mention`, `reply` | when its message is in the channel (`in_channel`: top-level, or a reply also sent there) | when its message is a reply in the thread |
 | `dm` | when its message is in the conversation | when its message is a reply in the thread |
-| `thread_reply` | never | when the reply it points at is passed |
+| `thread_reply` | never in a space; in a direct message, when the reply is at or before the marker | when the reply it points at is passed |
 
 The channel's marker moves with `MarkChannelRead` and with the author's
 own message in `SendMessage` (`MarkChannelActivityRead`); a thread's with
@@ -1278,6 +1293,16 @@ in its thread, so only the thread's marker reads it, even when the reply
 was also sent to the channel. A `dm` item goes with where its message
 is: the conversation's marker for a message the conversation shows, the
 thread's for a reply in a thread there.
+
+**A direct message's marker reads more.** There it reads every item
+about a message at or before it, of any kind and in a thread or not
+(`MarkChannelActivityRead`). Activity shows a conversation as one card
+with its thread replies on it, so reading the conversation has to be
+able to clear that card; in a space a thread has its own card, which
+its own marker clears. A reply in a thread there that is newer than the
+conversation's marker (the newest message the conversation itself
+shows) stays unread until the thread is read or a later message in the
+conversation is.
 
 The stored marker is the bound, not the request's target: the marker
 only moves forward, and an item written after the read is born read by
@@ -1412,10 +1437,14 @@ is, so a banner or a push never has to work a mute out. That closes a
 gap the client cannot: a space's channel list only loads when the space
 is opened, so a fresh tab cannot see a channel mute in a space it has
 never visited. `ActivityItem.muted` is the recipient's effective mute
-for where a listed item happened, stamped from the mute tables: true
-for an item whose place was muted after it arrived, which is also what
-push asks again before each attempt. The stamp is a snapshot, so the
-web app refetches the feed when a mute changes.
+for where an item happened, stamped from the mute tables. Nothing is
+written for a muted recipient, so it is never true on an
+`ActivityItemCreated`, and `ListActivityCards` leaves muted places out,
+so it is never true on a card's item either. It is true only for an
+item whose place was muted after it arrived, where the item is still
+read one at a time: in `ListActivity`, and when push asks again before
+each attempt (`GetPendingActivityItem`). Clients fetch Activity again
+when a mute changes, since a card appears or goes with it.
 
 `ChannelMuted` and `SpaceMuted` go to the personal topic, like the read
 marker, so the setting follows the person across devices.
