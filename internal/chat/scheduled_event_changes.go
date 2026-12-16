@@ -67,16 +67,18 @@ func eventRow(ctx context.Context, queries *dbgen.Queries, cardID string) (dbgen
 	return stored, nil
 }
 
-// eventNotice is a change line as saved, and the people it tells.
+// eventNotice is a change line as saved, and the items that tell people
+// about it.
 type eventNotice struct {
 	line  messageRow
-	goers []string
+	items []dbgen.ActivityItem
 }
 
 // postEventChange records a change line by actorID inside a transaction
 // that holds the channel row, with everyone going but the actor as its
-// mentions, and moves the actor's read marker to it. The goers are read
-// here, under the lock, from the people who may read the channel now.
+// mentions and an activity item for each, and moves the actor's read
+// marker to it. The goers are read here, under the lock, from the people
+// who may read the channel now.
 func postEventChange(ctx context.Context, qtx *dbgen.Queries, channel dbgen.Channel, actorID string, change eventChanged) (eventNotice, error) {
 	line, err := recordEvent(ctx, qtx, channel, actorID, change)
 	if err != nil {
@@ -95,14 +97,17 @@ func postEventChange(ctx context.Context, qtx *dbgen.Queries, channel dbgen.Chan
 	if err := markChannelRead(ctx, qtx, actorID, channel.ID, line.ID); err != nil {
 		return eventNotice{}, err
 	}
-	return eventNotice{line: line, goers: goers}, nil
+	items, err := recordMentions(ctx, qtx, line, channel, goers)
+	if err != nil {
+		return eventNotice{}, err
+	}
+	return eventNotice{line: line, items: items}, nil
 }
 
 // publishEventChange tells the channel about a saved edit or cancel: the
 // card as message_updated at the seq the write gave it, then the change
-// line when one was posted, with an alert for each person it mentions.
-// Nothing here fails the request: the card comes back nil when it could
-// not be reloaded.
+// line when one was posted, with its activity items. Nothing here fails
+// the request: the card comes back nil when it could not be reloaded.
 func (s *Service) publishEventChange(ctx context.Context, channel dbgen.Channel, participants []string, cardID string, cardSeq int64, notice *eventNotice, actor *chatv1.MessageAuthor) *chatv1.Message {
 	card, err := s.loadMessage(ctx, cardID, spaceOf(channel))
 	if err != nil {
@@ -128,9 +133,6 @@ func (s *Service) publishEventChange(ctx context.Context, channel dbgen.Channel,
 			Payload: &realtimev1.ServerEvent_MessageCreated{MessageCreated: line},
 		}))
 	}
-	about := alert{msg: notice.line, spaceID: channel.SpaceID, author: actor}
-	if err := s.recordMentions(ctx, about, notice.goers); err != nil {
-		slog.Default().Warn("event: could not alert the people going", "message_id", notice.line.ID, "err", err)
-	}
+	s.publishActivity(notice.items, notice.line, actor, "")
 	return card
 }

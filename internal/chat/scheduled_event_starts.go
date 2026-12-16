@@ -100,8 +100,9 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 	var refusal error
 	outcome := eventStartGone
 	var channel dbgen.Channel
-	var participants, goers []string
+	var participants []string
 	var row messageRow
+	var items []dbgen.ActivityItem
 	err := s.inTxWith(ctx, func(tx pgx.Tx, qtx *dbgen.Queries) error {
 		if _, err := qtx.LockChannel(ctx, due.ChannelID); errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -145,9 +146,10 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		}
 		// The lock holds a private channel's membership still. Leaving a
 		// space takes no public channel's row, so someone going can leave
-		// one after this read and still be named on the line; notify asks
-		// again who can read the channel, so they get no item or push.
-		if goers, err = qtx.ListEventGoers(ctx, dbgen.ListEventGoersParams{MessageID: due.MessageID}); err != nil {
+		// one after this read and still be named on the line; writeActivity
+		// asks again who can read the channel, so they get no item or push.
+		goers, err := qtx.ListEventGoers(ctx, dbgen.ListEventGoersParams{MessageID: due.MessageID})
+		if err != nil {
 			return fmt.Errorf("list people going: %w", err)
 		}
 		// The times as they stand, so a client can tell whether the event
@@ -165,6 +167,11 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 			if err := qtx.InsertMessageMentions(ctx, dbgen.InsertMessageMentionsParams{MessageID: row.ID, UserIds: goers}); err != nil {
 				return fmt.Errorf("record people going: %w", err)
 			}
+		}
+		// Everyone going is alerted as a mention alerts them, the creator
+		// among them, less whoever blocked the creator.
+		if items, err = recordMentions(ctx, qtx, row, channel, goers); err != nil {
+			return err
 		}
 		outcome = eventStartDelivered
 		return nil
@@ -191,15 +198,10 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 			Payload: &realtimev1.ServerEvent_MessageCreated{MessageCreated: message},
 		}))
 	}
-	// Everyone going is alerted as a mention alerts them, the creator
-	// among them. notify leaves out whoever blocked the creator.
 	authors, err := s.resolveAuthors(ctx, []string{row.AuthorID})
 	if err != nil {
 		slog.Default().Warn("event start: could not look up the creator", "message_id", row.ID, "err", err)
 	}
-	about := alert{msg: row, spaceID: channel.SpaceID, author: authors[row.AuthorID]}
-	if err := s.recordMentions(ctx, about, goers); err != nil {
-		slog.Default().Warn("event start: could not alert the people going", "message_id", row.ID, "err", err)
-	}
+	s.publishActivity(items, row, authors[row.AuthorID], "")
 	return eventStartDelivered, nil
 }

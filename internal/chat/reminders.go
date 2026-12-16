@@ -332,6 +332,7 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 	outcome := reminderGone
 	var participants []string
 	var row messageRow
+	var items []dbgen.ActivityItem
 	err := s.inTxWith(ctx, func(tx pgx.Tx, qtx *dbgen.Queries) error {
 		if _, err := qtx.LockChannel(ctx, due.ChannelID); errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -385,6 +386,9 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 				return fmt.Errorf("record mention: %w", err)
 			}
 		}
+		if items, err = recordReminderActivity(ctx, qtx, row, channel, participants, mentions.userIDs); err != nil {
+			return err
+		}
 		outcome = reminderDelivered
 		return nil
 	})
@@ -413,28 +417,30 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 			Payload: &realtimev1.ServerEvent_MessageCreated{MessageCreated: message},
 		}))
 	}
-	// The people it mentions are alerted as a message's are, the person
-	// who set it among them when it names them. Beyond those, in a
-	// channel it only marks unread, as a poll does. In a conversation it
-	// alerts everyone in it, the person who set it included: it is the
-	// one message of theirs they were not there to send, and in their
-	// own notes they are the only one to tell. Someone mentioned there
-	// has their one alert already. The row's tokens carry the current
-	// names: they were checked a moment ago.
-	about := alert{msg: row, spaceID: channel.SpaceID, author: author}
-	if err := s.recordMentions(ctx, about, mentions.userIDs); err != nil {
-		slog.Default().Warn("reminder: could not alert the people it mentions", "message_id", row.ID, "err", err)
-	}
-	if isDM(channel) {
-		told := make(map[string]bool, len(mentions.userIDs))
-		for _, id := range mentions.userIDs {
-			told[id] = true
-		}
-		if err := s.recordDM(ctx, about, participants, told); err != nil {
-			slog.Default().Warn("reminder: could not alert the conversation", "message_id", row.ID, "err", err)
-		}
-	}
+	// The row's tokens carry the current names: they were checked a
+	// moment ago.
+	s.publishActivity(items, row, author, "")
 	return reminderDelivered, nil
+}
+
+// recordReminderActivity is recordActivity for a delivered reminder. The
+// people it mentions are alerted as a message's are, the person who set
+// it among them when it names them. Beyond those, in a channel it only
+// marks unread, as a poll does. In a conversation it alerts everyone in
+// it, the person who set it included: it is the one message of theirs
+// they were not there to send, and in their own notes they are the only
+// one to tell. Someone mentioned there has their one alert already.
+func recordReminderActivity(ctx context.Context, qtx *dbgen.Queries, row messageRow, channel dbgen.Channel, participants, mentioned []string) ([]dbgen.ActivityItem, error) {
+	items, err := recordMentions(ctx, qtx, row, channel, mentioned)
+	if err != nil || !isDM(channel) {
+		return items, err
+	}
+	told := make(map[string]bool, len(mentioned))
+	for _, id := range mentioned {
+		told[id] = true
+	}
+	inConversation, err := recordDM(ctx, qtx, row, channel, participants, told)
+	return append(items, inConversation...), err
 }
 
 // dropsReminder says a refusal is the person's standing and not a

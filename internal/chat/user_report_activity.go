@@ -18,7 +18,7 @@ import (
 // no preview, and never the person reported, so their name never sits in
 // a device's notification store. An admin opens Reports to see whom.
 //
-// It is written here and not through notify, as a message report's is
+// It is written here and not through writeActivity, as a message report's is
 // (report_activity.go): an admin who blocked the reporter still hears,
 // and no mute silences it. Do not disturb holds the push and the banner
 // as it does for any item.

@@ -18,7 +18,7 @@ import (
 // message; it carries no channel and no message id, so a moderator
 // outside a private channel gets no pointer into it.
 //
-// It is written here and not through notify, whose rules are about
+// It is written here and not through writeActivity, whose rules are about
 // reading a channel: a moderator who blocked the reporter still hears,
 // channel membership is not required, and no mute silences it. Do not
 // disturb holds the push and the banner as it does for any item.

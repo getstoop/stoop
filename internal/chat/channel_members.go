@@ -160,7 +160,7 @@ func (s *Service) addMembers(ctx context.Context, channel dbgen.Channel, userIDs
 		added, recorded = added[:0], ""
 		// FOR NO KEY UPDATE, as a removal takes it: it shuts out every
 		// other writer of the channel, and the add has no need to hold up
-		// a foreign-key check (an alert, a read marker) meanwhile.
+		// a foreign-key check (a mute, a reminder) meanwhile.
 		if _, err := qtx.LockChannelNoKey(ctx, channel.ID); err != nil {
 			return apierr.NotFoundOr(err, "channel")
 		}
@@ -286,10 +286,9 @@ func (s *Service) removeFromChannel(ctx context.Context, channel dbgen.Channel, 
 		removed, recorded, remaining = 0, "", nil
 		// The channel row before the member's (seq.go): a send by the
 		// same person holds it while it marks their activity read. Held
-		// FOR NO KEY UPDATE: every other writer of the channel still
-		// waits, but an alert being written for someone else here, which
-		// may hold this person's alert, gets its foreign-key check
-		// through instead of waiting on us while we wait on that alert.
+		// FOR NO KEY UPDATE: every other writer of the channel waits, a
+		// message's alerts and a read marker among them, but a
+		// foreign-key check (a mute, a reminder) goes through.
 		if _, err := qtx.LockChannelNoKey(ctx, channel.ID); err != nil {
 			return apierr.NotFoundOr(err, "channel")
 		}

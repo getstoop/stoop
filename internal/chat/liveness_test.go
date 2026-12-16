@@ -17,7 +17,6 @@ import (
 	"github.com/getstoop/stoop/internal/db/dbtest"
 	"github.com/getstoop/stoop/internal/dbgen"
 	"github.com/getstoop/stoop/internal/events"
-	"github.com/getstoop/stoop/internal/rowid"
 )
 
 // A handler checks its target message before its transaction, and the
@@ -318,65 +317,5 @@ func TestThreadMutesSkipAHiddenRoot(t *testing.T) {
 	}
 	if got := listed(bea); !slices.Equal(got, []string{placeholder.Id}) {
 		t.Errorf("ListThreadMutes = %v, want the placeholder alone", got)
-	}
-}
-
-// Activity is recorded after a send commits, so its message can be a
-// tombstone by then: no item is written for one.
-func TestActivityItemsAreNotWrittenForATombstone(t *testing.T) {
-	pool, _, svc := newTestService(t)
-	queries := dbgen.New(pool)
-	ctx := context.Background()
-	owner := newUser(t, pool, "owner", authctx.RoleMember)
-	bea := newUser(t, pool, "bea", authctx.RoleMember)
-	sp, err := svc.CreateSpace(owner, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	spaceID, channelID := sp.Msg.Space.Id, sp.Msg.DefaultChannel.Id
-	send := func(content string) *chatv1.Message {
-		t.Helper()
-		res, err := svc.SendMessage(owner, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: content}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return res.Msg.Message
-	}
-	live := send("still here")
-	gone := send("deleted meanwhile")
-	if _, err := svc.DeleteMessage(owner, connect.NewRequest(&chatv1.DeleteMessageRequest{MessageId: gone.Id})); err != nil {
-		t.Fatal(err)
-	}
-	recipients := []string{authctx.UserID(bea)}
-	itemsFor := func(person context.Context) (count int, messageID string) {
-		t.Helper()
-		err := pool.QueryRow(ctx, `SELECT count(*), COALESCE(min(message_id::text), '') FROM activity_items WHERE user_id = $1`, authctx.UserID(person)).Scan(&count, &messageID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return count, messageID
-	}
-
-	items, err := queries.CreateActivityItems(ctx, dbgen.CreateActivityItemsParams{
-		Ids: []string{rowid.New()}, UserIds: recipients, Kind: "mention", SpaceID: &spaceID,
-		ChannelID: channelID, MessageID: gone.Id, ActorID: authctx.UserID(owner),
-	})
-	if err != nil || len(items) != 0 {
-		t.Errorf("CreateActivityItems for a tombstone = %v, %v; want nothing", items, err)
-	}
-	if count, _ := itemsFor(bea); count != 0 {
-		t.Errorf("bea has %d items after the refused create", count)
-	}
-	// A direct message's kind goes through the same statement.
-	for _, messageID := range []string{live.Id, gone.Id} {
-		if _, err := queries.CreateActivityItems(ctx, dbgen.CreateActivityItemsParams{
-			Ids: []string{rowid.New()}, UserIds: recipients, Kind: "dm",
-			ChannelID: channelID, MessageID: messageID, ActorID: authctx.UserID(owner),
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if count, messageID := itemsFor(bea); count != 1 || messageID != live.Id {
-		t.Errorf("bea's items: %d, pointing at %s; want the one about the live message", count, messageID)
 	}
 }

@@ -64,9 +64,9 @@ SELECT id FROM channels WHERE id = $1 FOR UPDATE;
 -- channel's messages and membership but must not hold up a row that only
 -- points at the channel. It excludes every other writer of the channel
 -- (NextChannelSeq, LockChannel, ShareChannel, a reorder, a delete) as
--- LockChannel does, but lets a foreign-key check through: an activity
--- item or a read marker being written for someone else in the channel
--- does not wait on it, and so can't be caught in a cycle with it.
+-- LockChannel does, but lets a foreign-key check through: a row that
+-- only points at the channel (a mute, a reminder) does not wait on it,
+-- and so can't be caught in a cycle with it.
 -- name: LockChannelNoKey :one
 SELECT id FROM channels WHERE id = $1 FOR NO KEY UPDATE;
 

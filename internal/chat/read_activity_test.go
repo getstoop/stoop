@@ -222,11 +222,11 @@ func (bus readsOnThreadChanged) Publish(topic string, ev *realtimev1.ServerEvent
 	}
 }
 
-// SendMessage publishes a reply before it writes the reply's activity, so
-// a read answering the event can land first. The item is then born read,
-// whatever its kind, and its event says so: a client with the thread on
-// screen never sees it unread.
-func TestThreadReadBeforeTheItemIsWritten(t *testing.T) {
+// A read answering a reply's own events can land before SendMessage
+// publishes the reply's items. They were saved with the reply, so the
+// read reads them, whatever their kind, and their events, which go out
+// after it, leave nothing unread behind.
+func TestThreadReadBeforeTheItemIsPublished(t *testing.T) {
 	fx := newReadActivityFixture(t)
 	root := fx.send(fx.ada, &chatv1.SendMessageRequest{Content: "ladder"})
 	bus := events.NewInProcBus()
@@ -253,8 +253,8 @@ func TestThreadReadBeforeTheItemIsWritten(t *testing.T) {
 				t.Fatal(err)
 			}
 			item := nextActivityItem(t, sub).Item
-			if item.MessageId != res.Msg.Message.Id || item.Kind != reply.kind || item.ReadAt == nil {
-				t.Errorf("ada's event after the read landed first = %v, want the item born read", item)
+			if item.MessageId != res.Msg.Message.Id || item.Kind != reply.kind {
+				t.Errorf("ada's event after the read landed first = %v, want the reply's item", item)
 			}
 			if got, count := fx.unread(fx.ada); len(got) != 0 || count != 0 {
 				t.Errorf("ada after the read landed first: unread %v (count %d), want none", got, count)

@@ -286,11 +286,9 @@ func (s *Service) removeMember(ctx context.Context, spaceID, userID string) ([]l
 // row takes them in id order (seq.go), so two removals that share
 // channels, or a removal and a reorder, never wait on each other in a
 // circle. The rows are held FOR NO KEY UPDATE (LockChannelNoKey): that
-// shuts out every other writer of the channel but not a foreign-key
-// check, so an alert being written for someone else in the channel
-// does not wait on the removal while the removal waits on that
-// writer's hold on the departing person's alert. The list is read
-// again under the locks: a channel deleted
+// shuts out every other writer of the channel, a message's alerts and a
+// read marker included, but not a foreign-key check (a mute, a
+// reminder). The list is read again under the locks: a channel deleted
 // meanwhile, or one the person was taken out of meanwhile (which
 // recorded its own row), drops out.
 func lockPrivateChannelsOf(ctx context.Context, qtx *dbgen.Queries, spaceID, userID string) ([]dbgen.Channel, error) {

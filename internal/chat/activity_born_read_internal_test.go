@@ -36,11 +36,11 @@ func (users poolUsers) GetUsers(ctx context.Context, ids []string) ([]UserRecord
 	return out, rows.Err()
 }
 
-// A message is published before its activity is recorded, so a client
-// with the channel or thread on screen can move the marker past it before
-// the item exists. The item is then born read, by the rule the markers
-// apply later, whatever its kind. SendMessage can't be interposed from a
-// test, so the write query is driven directly.
+// An item about a message the recipient's marker is already past is born
+// read, by the rule the markers apply, whatever its kind. A marker is
+// past a message not yet posted only when their ids come from clocks that
+// disagree (a job's process on another machine), which a test can't
+// arrange, so the write query is driven directly.
 func TestActivityItemBornReadBehindTheMarker(t *testing.T) {
 	pool := dbtest.New(t)
 	ctx := context.Background()
@@ -73,7 +73,7 @@ func TestActivityItemBornReadBehindTheMarker(t *testing.T) {
 		return res.Msg.Message
 	}
 	// writeMention records a mention item for bea about a message as
-	// notify would, and says whether it was born read.
+	// writeActivity would, and says whether it was born read.
 	writeMention := func(message *chatv1.Message) bool {
 		t.Helper()
 		items, err := queries.CreateActivityItems(ctx, dbgen.CreateActivityItemsParams{
@@ -249,10 +249,9 @@ func TestActivityItemBornReadBehindTheMarker(t *testing.T) {
 }
 
 // In a direct message the conversation's marker reads every item at or
-// before it, a thread reply's too, so an item written late for a reply
-// the reader has already read past is born read and the conversation's
-// card stays cleared. SendMessage can't be interposed from a test, so
-// the write query is driven directly.
+// before it, a thread reply's too, so an item for a reply the reader's
+// marker is already past is born read and the conversation's card stays
+// cleared. The write query is driven directly, as above.
 func TestDirectMessageThreadReplyBornReadBehindTheChannelMarker(t *testing.T) {
 	pool := dbtest.New(t)
 	ctx := context.Background()
