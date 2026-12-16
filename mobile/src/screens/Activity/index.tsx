@@ -302,6 +302,7 @@ function makeStyles(theme: Theme) {
       marginBottom: 6,
     },
     empty: {
+      textAlign: "center",
       marginVertical: 24,
       marginHorizontal: 8,
       color: theme.textMuted,
