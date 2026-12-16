@@ -1,280 +1,135 @@
-Stoop 0.33.0
+Stoop 0.34.0
 
-Stoop 0.33.0 is still a beta: the API and schema may change between
-minor versions. It upgrades in place from 0.32.0. **It is a contract
-release: `stoop upgrade rollback` cannot take it back to 0.32.0.** Four
-of its migrations change or drop what 0.32.0 reads, and the schema
-floor goes from 70 to 97, so 0.32.0 and every earlier release refuse to
-start against the result. `stoop upgrade` says so before it starts, and
-the way back is the backup it takes. Check 0.32.0 is working before you
-upgrade.
+Stoop 0.34.0 is still a beta: the API and schema may change between
+minor versions. It upgrades in place from 0.33.0, and `stoop upgrade
+rollback` can take it back to 0.33.0: its four migrations only add, and
+the schema floor stays at 97.
 
-Three things change at the upgrade on any server with bots or webhooks,
-and need doing again by hand afterwards:
-
-- **Incoming webhooks are removed.** Every hook URL (`POST /hooks/…`)
-  stops working at the upgrade. Outgoing webhooks are unchanged.
-- **Every bot token is revoked.** A bot token now works in one space;
-  make new ones, one for each space a bot works in.
-- **Every bot gets an owner**, and runs only while that person is an
-  active server admin.
-
-The details are under "For operators".
+One setting changes at the upgrade: **"Everyone" is gone from Who can
+create spaces.** A server that had it moves to "Server and space
+admins". Details under "For operators".
 
 **What's in it.**
 
-- **Bots, reworked around what their tokens carry.** A bot is an
-  account for something that is not a person: an alert relay, a shared
-  assistant, a script. What it may do is now what its token carries,
-  in one space, and nothing else.
-  - **The Bot role.** In a space, a bot's role is always Bot. It cannot
-    be changed, and it gives the bot nothing by itself. Member lists
-    say Bot, with no role control, and list bots after people. A
-    space's admins and owner can still remove or ban a bot.
-  - **What a bot never does**, whatever its token carries: change
-    anyone's role, add people to a space, create or manage invites,
-    unban anyone, change who is in a private channel, or remove or ban
-    an admin, the owner, another bot or a server admin. A bot never
-    owns a space, and is never notified of reports.
-  - **A bot token works in one space**, picked when it is made, and
-    carries only the permissions ticked: none are ticked to start
-    with. A bot in two spaces needs a token for each. A token cannot
-    be changed afterwards: make a new one and revoke the old. Removing,
-    kicking or banning the bot ends its tokens for that space at once,
-    and adding it back restores none of them. Revoking a bot's last
-    token no longer deactivates it: a bot with no token stays active
-    and idle.
-  - **Two new permissions** a bot token must carry: *Post in
-    announcement channels* (with *Post messages*) and *Report messages*
-    (with *Read messages*). Before, any bot that could post could post
-    in an announcement channel, and any bot that could read could
-    report. People and personal tokens are unchanged; a personal token
-    cannot carry either.
-  - **Every bot has an owner**: the server admin who created it. Only
-    an active server admin can create a bot. If the owner is
-    deactivated, their bots stop: their tokens are kept but refused,
-    and what falls due meanwhile is lost (a reminder the bot set, an
-    event's start line, an outgoing webhook's mention of the bot). They
-    start again when the owner is reactivated. If the owner's account
-    is deleted, or they stop being a server admin, their bots are
-    deactivated for good. A deactivated bot can never be reactivated;
-    to pause one you can bring back, revoke its tokens instead. A bot
-    cannot be handed to another admin, so a bot that has to outlast its
-    owner should be made by the admin who will stay.
-  - **A bot's reminders and event start lines answer to its token.** A
-    reminder a bot sets is deleted with the token that set it, and is
-    posted only if that token may still post there when it falls due.
-    An event's start line is posted only while the token that last
-    changed the event, or made it, may post it.
-  - **Server admin → Integrations** lists each bot with who created it
-    and whether it is Active, Stopped or Deactivated, and opens a page
-    for each bot: per space, its tokens and what it is sent when
-    mentioned, with ways to add it to another space, remove it from
-    one, edit it and deactivate it. New bot is one path in three steps:
-    who it is, one space with its permissions and the token's name, and
-    the token, shown once. New token groups the permissions as Reading,
-    Posting, Reporting, and Moderation and management, and ticking an
-    option ticks what it needs.
-  - **A bot's profile** shows a space's admins and owner, and server
-    admins, who created the bot and what it may do in each space they
-    share; a stopped or deactivated bot says so. Other members see its
-    name and description, as before.
-  - **Confirmations name the bots that go too**, when you delete your
-    own account, remove a server admin or deactivate someone.
-    Deactivating a bot says it cannot be undone.
-  - **In the mobile app**, a bot's profile shows the same to the same
-    people, and member rows say Bot.
-- **Incoming webhooks are removed.** A hook was the one credential
-  granted by the channel it pointed at rather than by what its holder
-  may do, and it did not fit the bot model above. Gone: the
-  `POST /hooks/{token}` endpoint and every hook URL, the Incoming card
-  in Space settings → Integrations, the switch for incoming webhooks in
-  Server admin, and the `STOOP_WEBHOOK_RATE_LIMIT` setting. A tool that
-  can only post to a URL now needs a small relay you run beside it,
-  which posts through the API with a bot token. Outgoing webhooks are
-  unchanged. Making a channel an announcement channel from Space
-  settings no longer asks first: that confirm only listed the hooks it
-  would stop.
-- **Outgoing webhooks: "A message mentions".** A new trigger,
-  `message.mentioned`, fires when a newly posted message directly
-  mentions the bot picked on the hook (`<@u:ID:handle>`), so a bot that
-  answers mentions no longer has to take every message in the space.
-  `@channel`, `@here`, group mentions, edits and system messages do not
-  fire it. A hook with both triggers gets such a message once, as
-  `message.created`. A bot that leaves the space, or stops, or is
-  deactivated stops firing it, and the hook is not disabled. As before,
-  nothing from private channels or direct messages is sent.
-- **stoop-mcp: an AI assistant on your server.** A separate program
-  that lets an AI assistant read your Stoop server, and post to it if
-  you allow that. It speaks the Model Context Protocol over stdio: it
-  runs on your own computer, your assistant's MCP client starts it, and
-  it calls your server's existing API with a personal or bot token
-  (`STOOP_URL`, `STOOP_TOKEN`). The server needs nothing new.
-  - **18 tools.** Nine read: `whoami`, `list_spaces`, `list_channels`,
-    `list_direct_messages`, `find_member`, `read_channel`,
-    `read_thread`, `search_messages` and `view_attachment` (an image
-    posted in a message, PNG, JPEG, GIF or WebP up to 5 MB). Nine write,
-    and are offered only with `STOOP_MCP_WRITE=true`: `send_message`,
-    `add_reaction`, `open_direct_message`, `edit_message` and
-    `delete_message` (its own messages only), `create_poll`,
-    `create_reminder`, `create_event`, and `send_file`, which also needs
-    a folder named in `STOOP_MCP_UPLOAD_DIR` and sends only from it.
-  - **It never does more than its token.** Start with *Read messages*
-    alone and an expiry. A bot token serves one space, so a bot needs
-    one `stoop-mcp` per space, and a bot cannot use the direct-message
-    tools.
-  - **Getting it.** It is not in the release downloads or the image:
-    build it from source with `make build-mcp`, or
-    `go install github.com/getstoop/stoop/cmd/stoop-mcp@main`. Setup,
-    the permissions to tick, a client entry and cautions are in
-    [Connecting an AI assistant](https://github.com/getstoop/stoop/blob/v0.33.0/docs/self-hosting/mcp.md).
-- **Reminders and event start lines are posted on the minute.** They
-  could be posted up to about half a minute late.
+- **Custom emoji.** Upload images under a `:name:` and use them in
+  messages and reactions, in every space and in direct messages: one
+  list for the whole server.
+  - **Adding and removing** is in the Emoji window, opened from Add
+    emoji at the foot of the emoji picker, or from Manage emoji in
+    Server admin → Server. Who may add is a new setting there, **Who can
+    add emoji**: "Server admins only" (the default) or "Server and space
+    admins". A server admin removes any emoji; anyone else removes only
+    what they added, and only while they may still add. Bots can do
+    neither. Adding and removing are on the web only.
+  - **Limits.** A name is 2 to 32 of a-z, 0-9 and `_`, and cannot be a
+    standard emoji's name. An emoji cannot be renamed. The image is a
+    PNG, JPEG, GIF or WebP of at most 1 MB, fitted to 128 px; an
+    animated GIF stays animated if it comes to 256 KB or less once
+    fitted. A server holds at most 500.
+  - **Removing an emoji** removes its reactions too. Messages that used
+    it are not changed, and show `:name:` in its place.
+  - **On the web**, the composer has a new emoji button beside @, opening
+    the same picker. Typing `:` suggests emoji, custom ones included. A
+    message of emoji alone shows them large. The picker shows stills
+    first and plays the animated ones on screen once those have loaded.
+    Search finds a message by an emoji's name. Previews, notifications
+    and plain-text places show `:name:`.
+  - **In the mobile app**, custom emoji show in messages and reactions,
+    are in the emoji picker, and can be typed in the composer, where `:`
+    suggests them. Animated ones show as stills for now.
+  - `stoop-mcp`'s `add_reaction` takes a custom emoji by its `:name:`,
+    and its reading tools show one as `:name:`.
+- **Last active.** A person's profile says when someone offline was last
+  active, roughly: "Active today", "yesterday", "3 days ago", up to
+  "over a year ago". Online, away and Do not disturb show as before.
+  Server admin → Accounts gains a sortable **Last active** column. Only
+  signed-in use of the web, desktop or mobile app counts; a personal
+  token's use does not, and bots have none. The mobile profile shows it
+  too.
+- **Who can create spaces** offers "Server admins only" (the default)
+  or "Server and space admins": server admins and anyone who owns or
+  administers a space. "Everyone" is no longer offered.
+- **A computer that slept mid-call reconnects properly.** The app could
+  get its audio back while still holding a dead connection to the
+  server, so it was missing from the voice room until restarted. The
+  server now sends a small `ping` event every 10 seconds (30 to the
+  mobile app), and the web and desktop apps dial again after 25 seconds
+  without hearing anything (the mobile app after 70).
+- **The voice room list is checked against LiveKit every 15 seconds.**
+  Someone in a room who may not be there (removed from the channel or
+  space, or deactivated) is put out of it. Someone who may be there but
+  has been missing from the list for 30 seconds is added to it. An
+  account is in one room at a time: someone found in a second room is
+  removed from the one they are not listed in after 60 seconds.
 
 **For operators.**
 
-- **Four contract migrations.** 00091 adds `space_members.user_kind`
-  and makes every bot's role `bot` (floor 91). 00093 adds
-  `users.created_by`, required of a bot, and the view
-  `running_accounts` (floor 93). 00096 drops `credentials.bounded`
-  (floor 96). 00097 drops `incoming_webhooks` and
-  `credential_bounds.channel_id` (floor 97). If an upgrade fails after
-  00091 has run, `stoop upgrade` prints the restore commands for the
-  backup it took rather than offering `rollback` (if it fails before,
-  it still offers `rollback`)
-  ([Restoring in place](https://github.com/getstoop/stoop/blob/v0.33.0/docs/self-hosting/backups.md#restoring-in-place));
-  anything written after the upgrade is lost by restoring it.
-- **Four more migrations, none a contract.** 00090 adds
-  `outgoing_webhooks.mention_user_id`; 00092 revokes every bot token
-  and ties a bot token's space to the bot's membership
-  (`credential_bounds.member_id`, `member_since`); 00094 adds
-  `webhook_deliveries.mention_user_id`; 00095 adds
-  `reminders.credential_id` and `scheduled_events.credential_id`.
-- **Upgrading from 0.31.0** straight to 0.33.0 runs 00090 through 00097
-  in order and lands in the same place, with no rollback to either.
-- **Checking the release.** The post-publish check in
-  `docs/releasing.md` rolls back with `stoop upgrade rollback`; for this
-  release, skip that step.
-- **Before you upgrade, make sure the server has an active server
-  admin** (`stoop admin list`). The upgrade gives every bot an owner:
-  the server's owner; with no owner, the longest-standing active server
-  admin; with no active admin, the longest-standing admin of any state,
-  and then the bots are deactivated. With bots and no admin at all,
-  00093 stops the upgrade and says to run `stoop admin promote
-  <username>` with the previous version. By then 00091 has raised the
-  floor, so restore the backup first, promote someone with 0.32.0, and
-  upgrade again.
-- **A space a bot owned** passes to the server's owner, or with no
-  owner to the longest-standing active server admin, who joins it as
-  its owner. With a bot-owned space and neither, 00091 stops the
-  upgrade before the floor moves.
-- **Incoming webhooks are gone at the upgrade.** 00097 deletes every
-  hook, its `stp_hook_` credential and the saved incoming-webhooks
-  switch; their bots stay active. `STOOP_WEBHOOK_RATE_LIMIT` is no
-  longer read: take it out of your `.env`. `STOOP_WEBHOOKS` now governs
-  outgoing deliveries only. A how-to for the relay that replaces a hook
-  is not written yet.
-- **A bot that a hook had put into a private channel is taken out of
-  it**, with its Activity items there and no system message. A bot that
-  made the channel, or that someone else added, stays. Where the hook's
-  creator also added that bot to the channel by name, that membership
-  goes too, since both wrote the same row: add the bot again by hand.
-- **Every bot token is revoked** by 00092, since none named a space.
-  Make new ones under Server admin → Integrations, one for each space a
-  bot works in, ticking only what it needs (including the two new
-  permissions where it posts in announcement channels or reports). Bots
-  stay active meanwhile.
-- **Bots lose what they could do by role.** Every bot's role in every
-  space becomes Bot, including one a hook's @channel option had made an
-  admin. A bot that managed members or channels needs a token with
-  those permissions, and some things it did are now refused outright
-  (above).
-- **Bots' waiting reminders are deleted** (00095, and 00096 for any
-  left without a token), and an event a bot made before the upgrade
-  posts no start line.
-- **Space-limited personal tokens from before 0.2.0 are deleted**
-  (00096): without the column that limited them they would reach
-  everything their holder does.
-- **Demoting a server admin deactivates the bots they own, for good**,
-  through the app or `stoop admin demote`; so does deleting their
-  account. `stoop admin demote` does not put a bot already in a voice
-  room out of it. `stoop admin list` shows a stopped bot as `stopped`.
-- **A background job is renamed:** `sweep_hooks` is now
-  `sweep_integrations`, shown in Diagnostics as "Integrations sweep".
-  Its schedule and history carry the new name. On `/metrics`,
-  `stoop_job_last_success_timestamp_seconds` and
-  `stoop_job_last_duration_seconds` carry it in the `job` label, so a
-  dashboard or alert keyed on `sweep_hooks` sees the series renamed.
-- **`deliver_reminders` and `deliver_event_starts` run every minute, on
-  the minute**, from every 30 seconds, which halves the rows they leave
-  in `jobs` (20,160 at the default retention, from 40,320). A failed
-  delivery is retried a minute later. The first run after the upgrade
-  may be off the minute. The job dispatcher now also wakes when the
-  next row is due, at the cost of one small indexed query a pass.
-- **An upload in parts is checked again on every part**: membership,
-  and the token's space and permissions. Someone who leaves a space
-  while an upload there is under way is now refused.
-- **No new environment variable for the server.** `stoop-mcp` reads its
-  own (`STOOP_URL`, `STOOP_TOKEN`, `STOOP_MCP_WRITE`,
-  `STOOP_MCP_UPLOAD_DIR`) on the computer it runs on.
-- **The mobile app** built from this release asks the server what a
-  bot may do for its profile, a call older servers do not have; against
-  them that part of the profile is not shown. Its own check still
-  accepts 0.31.0 or newer. The mobile bot profile has not yet been tried
-  on a device.
+- **Four migrations, none a contract.** 00098 adds `users.last_active_at`
+  and starts each person from the sign-in sessions they still have (the
+  latest use of any, or its creation when none is recorded); someone
+  with no session left starts with none. 00099 moves a stored `everyone`
+  for `space_creation` to `space_admins`. 00100 adds the table
+  `custom_emoji`. 00101 adds `message_reactions.custom_emoji_id`.
+  0.33.0 starts against the result, so `stoop upgrade rollback` works.
+  After a rollback, a server that had "Everyone" stays on server admins
+  only (0.33.0 reads the new value as that, which is stricter) until
+  someone picks again; 0.33.0 knows no custom emoji, so messages and
+  reactions that use them show the raw `<%ID:name>` text.
+- **If your server let everyone create spaces**, it now lets server
+  admins and space owners and admins. Spaces already made are
+  unchanged. Pick again under Server admin → Server if that is not what
+  you want.
+- **Custom emoji are files on the server**: at most 500, each 256 KB
+  or less. Retention never expires them: an emoji stays until it is
+  removed.
+- **The voice check** runs in the server whenever voice is configured,
+  every 15 seconds: one call to LiveKit with nobody in any room, then one
+  per room with someone in it and four small queries each. It logs each
+  removal. It needs no LiveKit webhooks and no setting.
+- **Upgrade the server before using a mobile build from this release.**
+  The new mobile app redials after 70 seconds without hearing from the
+  server, and an older server never sends the `ping` event, so against
+  one an idle mobile app redials about every 70 seconds. The web and
+  desktop apps come from the server, so they are always in step.
+- **No new environment variable.**
 - **The desktop app** is not told to update by this release: the bridge
   level the server publishes is unchanged.
-- **Dependencies.** `stoop-mcp` brings
-  `github.com/modelcontextprotocol/go-sdk` v1.9.1 and four modules it
-  needs. They are not compiled into the server, so its binary, image
-  and notices are unchanged by them. No dependency moves in the web app
-  or the mobile app.
+- **Dependencies.** None moved in the server, the web app or the mobile
+  app.
 
 **API changes.**
 
-- Removed: `POST /hooks/{token}`, `IntegrationService.CreateIncoming`
-  and `UpdateIncoming`, and the message `IncomingWebhook`. Their fields
-  elsewhere are reserved by number and name: `ListWebhooksResponse`
-  `incoming` (1), `RotateSecretResponse` `url` (1),
-  `GetInstanceStatusResponse` `webhooks_incoming` (12) and
-  `UpdateSettingsRequest` `webhooks_incoming` (8). The `incoming_hook`
-  credential kind is gone.
-- `SpaceRole` gains `SPACE_ROLE_BOT` (4), held by every bot and by
-  nobody else. `SetMemberRole` refuses it as a value and refuses a bot
-  as its target. A bot caller is refused `SetMemberRole`, `AddMember`,
-  `UnbanMember`, the invite calls, `AddChannelMembers` and
-  `RemoveChannelMember`, and `KickMember` and `BanMember` on anyone but
-  a member. `TransferOwnership` refuses a bot.
-- `Permission` gains `PERMISSION_MESSAGES_POST_ANNOUNCEMENTS` (33) and
-  `PERMISSION_MESSAGES_REPORT` (34), asked of bots alone: every call
-  that puts a row in an announcement channel, and `ReportMessage`. A
-  personal token cannot carry either.
-- `CreateBotTokenRequest` gains `space_id` (6), required, naming a
-  space the bot is in. `BotToken` gains `space_id` (10) and `creator`
-  (11). A bot token may carry only actions on a space, never invites,
-  and each permission is capped by what the minting admin holds in that
-  space. A bot token works only in its space: there `ListSpaces`
-  returns that one space, `GetMe` lists no permissions,
-  `GetUserProfile` answers only about the bot itself and members of
-  that space, and `ListInstanceAdmins` is refused.
-- `Bot` gains `creator` (11) and `stopped` (12); `OutgoingWebhook`
-  gains `creator` (14). Creators are `chat.v1.MessageAuthor`.
-  `CreateBot` needs a recent sign-in and an active server admin.
-  `SetUserActive` refuses to reactivate a deactivated bot.
-- `IntegrationService.GetBotAccess` (new) returns a bot's creator, its
-  state and, for each space where the caller may manage members, the
-  permissions its tokens there carry. It needs `space.read`; a bot
-  caller is refused.
-- Outgoing webhooks gain the event type `message.mentioned` (`data`
-  is a `chat.v1.Message`), and `OutgoingWebhook`, `CreateOutgoing` and
-  `UpdateOutgoing` gain `mention_user_id` (13, 6 and 8).
+- `ChatService` gains `ListCustomEmoji`, `AddCustomEmoji` and
+  `RemoveCustomEmoji`, and the message `CustomEmoji`
+  (`stoop/chat/v1/emoji.proto`). Anyone signed in may list, a bot
+  included; the answer carries `may_add`, and each emoji `may_remove`.
+- A custom emoji in message content and in `Reaction.emoji` is the
+  token `<%ID:name>`. Removing an emoji removes its reactions without
+  restamping the messages, so a client hides a reaction token whose
+  emoji is not in its list.
+- `Permission` gains `PERMISSION_EMOJI_MANAGE` (9), needed to add or
+  remove; a bot token can never carry it.
+- The realtime event `custom_emoji_changed` (42) goes to every active
+  person when an emoji is added or removed: refetch `ListCustomEmoji`.
+  Outgoing webhooks never forward it.
+- The realtime `ping` event (4), reserved until now, is sent every 10 s,
+  or every 30 s to a socket opened with `?client=mobile`. It is empty
+  and wants no reply.
+- `SpaceCreationPolicy` gains `SPACE_CREATION_POLICY_SPACE_ADMINS` (3);
+  `SPACE_CREATION_POLICY_EVERYONE` (2) is removed and reserved.
+- `EmojiCreationPolicy` (new): `ADMINS` (1), `SPACE_ADMINS` (2).
+  `GetInstanceStatusResponse` gains `emoji_creation` (28) and
+  `UpdateSettingsRequest` gains `emoji_creation` (21).
+- `PublicProfile` gains `last_active_at` (12) and `InstanceUser` gains
+  `last_active_at` (16), unset when never recorded, for a bot and for a
+  deleted account.
 
-**Schema.** 97, up from 89; the floor goes from 70 to 97.
+**Schema.** 101, up from 97; the floor stays at 97.
 
 **Pinned alongside this release:** LiveKit, Postgres, `cloudflared` and
-the noise-removal model are all unchanged from 0.32.0.
+the noise-removal model are all unchanged from 0.33.0.
 
-**Known issues.** As 0.32.0's: deleting a message above the part of a
+**Known issues.** As 0.33.0's: deleting a message above the part of a
 channel you are reading shifts the view by its height; an audio
 attachment starts over if its row is scrolled far enough away to be
 removed from the page and then comes back; two quick jumps land on
@@ -430,112 +285,84 @@ while the switch is flipped can leave the call with the recording's kind
 of noise suppression until the recording ends; the camera and microphone
 check shows nothing when a test could not be made or the microphone was
 lost during one, and returns to its start; it makes no screen-reader
-announcement when recording starts or stops; in the desktop app, a
-push-to-talk key held down at Record leaves you unmuted when the test
-ends; now and then a microphone is sent as two channels without
-silence-skipping, as it was in earlier releases (a race inside LiveKit's
-negotiation). Newly listed: a how-to for the relay that replaces an
-incoming webhook is not written yet; `stoop admin demote` does not put a
-bot already in a voice room out of it; what was typed into New bot is
-lost when "Confirm it's you" interrupts it; an ordinary member sees no
-notice on the profile of a stopped or deactivated bot; the mobile app's
-bot profile has not been tried on a device; a reminder made through
-`stoop-mcp` cannot be listed or cancelled through it; `stoop-mcp` is not
-built for Windows, and its upload folder is not meant for it; the first
-reminder and event-start runs after the upgrade can be off the minute.
+announcement when recording starts or stops; in the desktop app, a push-
+to-talk key held down at Record leaves you unmuted when the test ends;
+now and then a microphone is sent as two channels without silence-
+skipping, as it was in earlier releases (a race inside LiveKit's
+negotiation); a how-to for the relay that replaces an incoming webhook
+is not written yet; `stoop admin demote` does not put a bot already in a
+voice room out of it; what was typed into New bot is lost when "Confirm
+it's you" interrupts it; an ordinary member sees no notice on the
+profile of a stopped or deactivated bot; the mobile app's bot profile
+has not been tried on a device; a reminder made through `stoop-mcp`
+cannot be listed or cancelled through it; `stoop-mcp` is not built for
+Windows, and its upload folder is not meant for it. Newly listed: on
+mobile, animated custom emoji show as stills, in messages and in the
+picker; custom emoji are added and removed on the web only, and the
+mobile composer has no emoji button; the mobile composer's custom emoji
+have not been tried on a phone, nor with VoiceOver, TalkBack or
+dictation; after someone's role or Who can add emoji changes, Add emoji
+can show or stay hidden wrongly until the emoji list is next fetched
+(the server still decides); an app left open and visible counts as
+activity for Last active; the voice check does not cover a deleted
+channel's room, so if closing it fails the people in it stay until they
+hang up; the reconnect after a sleep has not yet been tried with a real
+sleep during a call.
 
 Report problems in [GitHub issues](https://github.com/getstoop/stoop/issues);
 security problems go through
 [private reporting](https://github.com/getstoop/stoop/security/advisories/new).
 
-Changes since 0.32.0:
+Changes since 0.33.0:
 
-- Outgoing webhooks: a trigger for messages that mention a bot (2d7b3b84)
-- Web: pick the bot for an outgoing webhook's mention trigger (8dcfdd65)
-- Mention trigger: stop for a deactivated bot, count a token beside @here (fd74bcc0)
-- STOOP-672: stoop-mcp skeleton with whoami, list_spaces, list_channels (5e4e6ef3)
-- STOOP-672: review fixes for stoop-mcp (f4297cdb)
-- STOOP-672: keep other people's text on its line in tool output (4747dc65)
-- stoop-mcp: list_direct_messages and find_member (fbdb89d4)
-- stoop-mcp: review fixes for the people tools (9e7eac9b)
-- stoop-mcp: keep people tools text on one line (12c25915)
-- stoop-mcp: send_message, add_reaction and open_direct_message (231990d8)
-- stoop-mcp write tools: review fixes (a46e56e3)
-- stoop-mcp: read_channel, read_thread and search_messages (96d31434)
-- stoop-mcp: review fixes for the message tools (5797ac5d)
-- stoop-mcp: fictional name in the message tool fixtures (4303d41f)
-- stoop-mcp write tools: honest put-back failures and mention wording (ee9db098)
-- stoop-mcp: short clips keep a length; header safety from item (d34d0a3d)
-- Mention trigger: read the bot's state through the port, at the fan-out (15c2640f)
-- STOOP-676: document stoop-mcp's tools and how to connect it (3f27f4ac)
-- STOOP-676: rewrap a paragraph in the self-hosting page (77b14be0)
-- STOOP-676: review fixes for the stoop-mcp docs (347dbbf5)
-- STOOP-676: DM writes need Send direct messages; who @here reaches (ac76f027)
-- stoop-mcp write tools: say what @here does (321b2642)
-- Mention trigger: read the bot before the transaction, and tell a failed read from a missing bot (dd82b6ba)
-- docs: bot tokens download and upload files (e4b6a32b)
-- mcp: view_attachment shows an image attached to a message (05f04415)
-- mcp: view_attachment takes one id; tidy the attachment line (316e512e)
-- mcp: view_attachment review fixes (dfb8272b)
-- mcp: view_attachment refuses a PNG or GIF whose header won't read (d773df7c)
-- mcp: edit_message and delete_message write tools (STOOP-682) (d13cf105)
-- mcp: review fixes for edit_message and delete_message (STOOP-682) (cc11b556)
-- docs: tidy MCP pages after rebasing on view_attachment (STOOP-682) (e5086699)
-- stoop-mcp: create_poll, create_reminder and create_event (2656cec5)
-- stoop-mcp: review fixes for the poll, reminder and event tools (8ee5c70d)
-- stoop-mcp: say when a poll, reminder or event may have been created (e5d68c7d)
-- mcp: send_file posts files from an upload folder (c3f37313)
-- mcp: send_file review fixes (0c17fcee)
-- mcp: compare the upload folder with home by identity (e172217d)
-- mcp: root refused on its own; thread advice on an unknown send (7044fbd0)
-- mcp: resolve the upload folder as the system reads it (dbc8d6b8)
-- mcp: use the upload folder and HOME byte for byte (c4e9cce3)
-- mcp: refuse ".." in send_file paths; say when the sweep removes uploads (9b03e55d)
-- chat: the Bot role (STOOP-685) (ea13b76a)
-- chat: a bot leaves a server admin alone; mcp names the Bot role (1c14d8f5)
-- chat: a bot never handles invites, unbans, or changes a private channel's people (e39cbdbb)
-- chat: test a bot managing mention groups and its own private channel (9effc9a8)
-- Bind each bot token to one space (2c3b3436)
-- Close the review's holes around bot space tokens (982b16cb)
-- Keep invites off bot credentials; a space token sees only its space (6619f049)
-- Fit bot space tokens to the Bot role (c0791344)
-- Bind a bot token to the membership it was minted under (fa854ba0)
-- Make the membership tie unavoidable; clean up only dead tokens (d225d602)
-- Regenerate the membership query comments (b44e51be)
-- Index the membership tie; test MATCH FULL for itself (aef0b8d3)
-- Bots record their creator and run only while that admin is active (7b2436d7)
-- An incoming webhook requires an existing bot; fit creators to space tokens (58357335)
-- Bot creators: mint test tokens under a membership (3b32ec1d)
-- Bot creators: close two holes the review found (8a511f70)
-- jobs: wake when the next row is due; reminders and event starts on the minute (e87b293f)
-- Bots post in announcement channels and report messages by their token (ac63058f)
-- Hold every row a bot puts in an announcement channel to its token (1786e407)
-- Bot access for a bot's profile: GetBotAccess (2a655c06)
-- Bot credentials on the web: the screens for space tokens and creators (4e5f5923)
-- Bot credentials on the web: tidy the webhook list, docs, test names (e0170689)
-- New incoming webhook: the announcement option starts on for each channel (a4abd11c)
-- Bot credentials on mobile: what a bot may do on its profile (8d84b44d)
-- Bot credentials on mobile: review fixes (b135170d)
-- Judge a bot's announcement rows under the channel lock (347c0813)
-- Bot credentials: fixes from review (3e71e1b1)
-- docs: bring the self-hosting pages up to the bot credential model (9f9a7bce)
-- Mobile profile: ask again when the reader's own role changes (445a78b3)
-- Ask a bot's reminder again under the channel lock (a2a515eb)
-- docs: bot permissions need Post messages too; private-channel recovery; event start-line token (89089a01)
-- Mobile profile: ask again when a webhook's channel is renamed or deleted (066ed881)
-- Bot token: deleting other people's messages needs Post messages (60405237)
-- Decide a bot's later rows again in the transaction that posts them (c9544134)
-- Bot warnings wait for the list; bot access refreshes with its causes (d5d398a8)
-- One decision for a bot's later rows; judge its close, cancel and pin under the lock (93c78566)
-- Test the one decision's token and place refusals; tidy what describes it (2e757602)
-- Bots: remove what the credentials redesign left unused (STOOP-693) (d1e3ce6c)
-- Bots: leave to the gate what no bot credential can pass (STOOP-693) (5811ee11)
-- Bots: close the token-less reminder gap, end unnamed mention jobs (STOOP-693) (fd459ed4)
-- Integrations: remove incoming webhooks from the server (8f7ef449)
-- Web and mobile: remove incoming webhooks (e70c17a0)
-- Docs: incoming webhooks are gone (9043e573)
-- Integrations: restore the admin-only coverage the hook tests carried (75322f42)
-- Migration 00097: take hook-added bots out of private channels (017b9e3b)
-- Jobs: sweep_hooks becomes sweep_integrations (4af1b827)
-- Diagnostics: label the integrations sweep (5966e2b2)
-- Migration 00097: pin the activity conditions and the accepted overlap (df960a9b)
+- Proto: last_active_at on profiles and the admin account list (553104ba)
+- Mobile profile: say when someone offline was last active (a5df48e1)
+- Web: say when someone was last active (e9d4fc4a)
+- Accounts: sort Last active by the stamp alone (19d7e9d2)
+- Record when a person was last active, and show it (8d1070cc)
+- Accounts: say what each name holds in the Last active code (9cd01d04)
+- STOOP-695: let space admins create spaces instead of everyone (842082dd)
+- STOOP-695: offer space creation to space admins on the web (b9079eb3)
+- Space creation: correct the myActions comment (00736eb6)
+- STOOP-697: custom emoji on the server (19117e1f)
+- STOOP-698: custom emoji in messages and reactions (1aa9b621)
+- Custom emoji: scale animations for emoji alone, and stop at the cap (95c69c47)
+- STOOP-699: manage custom emoji on the web (871c5f1d)
+- Custom emoji: keep links and reminders whole, hide web reactions (0d9157e2)
+- STOOP-699: review fixes for the Emoji window (b3a12caa)
+- Custom emoji: keep each frame's colours when scaling an animation (72dee0e0)
+- STOOP-700: use custom emoji on the web (147a863f)
+- Custom emoji: build a partial frame's palette from its own picture (d62d169e)
+- STOOP-699: let a failed add be tried again, drop the old image on a pick (f98166a7)
+- Custom emoji: keep a full palette's last colour; read the author first (dd679e79)
+- Markdown: look for a closing marker outside tokens only (49e84dc1)
+- STOOP-700: review fixes for custom emoji on the web (ecdc844b)
+- Custom emoji: give the animation memory test room for uncollected garbage (2b63fb77)
+- STOOP-700: underscored names, editor copies, longer names (117a44da)
+- Mobile: redial a realtime socket that has gone silent (00c14eb3)
+- Mobile: describe the silent socket as mobile meets it (d8173ed6)
+- Realtime: send a Ping event every 10 s, 30 s to mobile (73ce42e6)
+- Web: give up a socket that has gone silent (efc3f788)
+- Mobile: watch a realtime socket for silence from its open (b6222fa1)
+- Web: prove a redial was waiting before the stop test stops (7476c9d5)
+- STOOP-702: the emoji picker plays custom emoji once its stills load (b1fc8de0)
+- STOOP-702: gate the picker's animations on the emoji on screen (dfbd386f)
+- STOOP-702: a failed animation in the picker gives way to the still (cb0089e7)
+- Mobile: hold each server's custom emoji list (05eec42f)
+- Mobile: custom emoji in reactions and the emoji picker (6f7c696c)
+- Mobile: ask for the custom emoji on every Ready, not on role changes (a9edf5ed)
+- Mobile: draw custom emoji in message text (a9d8c0e6)
+- STOOP-704: check the voice roster against LiveKit every 15 s (3b89a954)
+- Say what the voice check does not cover (cceb20ef)
+- Mobile: ask again for a custom emoji iOS had given up on (0661ed1d)
+- STOOP-704: one room per account, and unlist only once removed (6670ddfd)
+- STOOP-704: wait 60 s before removing someone from a second room (ee3c1557)
+- Mobile: custom emoji in the composer (STOOPMOBIL-145) (e6833bf8)
+- Mobile: sort the emoji pick test's imports (e3c681c5)
+- Mobile: break iOS lines on either side of a custom emoji (6a156a0c)
+- Mobile: leave a pasted :name: as words until the message goes (a34ef79b)
+- Mobile: custom emoji in the field read :name: when not drawn (5d260a7d)
+- Mobile: undo brings a custom emoji back in the iOS field (c1132248)
+- Web: an emoji button in the composer (24cb29c2)
+- Web: the composer's emoji picker keeps a thread open and stays on screen (bd92f3c2)
+- Web: no space after an emoji picked into a code block; names spelled out (0471a08f)
