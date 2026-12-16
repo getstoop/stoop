@@ -43,7 +43,7 @@ import { usePlaces } from "./usePlaces";
 // each opening the channel at theirs. A new card swipes left to Read: a
 // mention card reads its items, a thread card moves the thread's
 // marker. The cards and counts are the server's (src/activity), and a
-// pull loads them again.
+// pull loads them again. A tab with no cards says so.
 export default function Activity({ server }: { server: SavedServer }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -232,6 +232,7 @@ export default function Activity({ server }: { server: SavedServer }) {
           contentContainerStyle={[styles.list, { paddingBottom: LIST_PADDING + chipRoom }]}
           scrollIndicatorInsets={{ bottom: chipRoom }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={theme.textMuted} />}
+          ListEmptyComponent={<Text style={styles.empty}>You're all caught up</Text>}
         />
       )}
       <TabRowOverlay />
@@ -293,6 +294,13 @@ function makeStyles(theme: Theme) {
     },
     card: {
       marginBottom: 6,
+    },
+    empty: {
+      marginVertical: 24,
+      marginHorizontal: 8,
+      color: theme.textMuted,
+      fontSize: tokens.textBody,
+      lineHeight: tokens.textBody * tokens.leadingBody,
     },
   });
 }

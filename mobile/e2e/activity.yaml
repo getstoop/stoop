@@ -49,6 +49,9 @@ name: See a mention in Activity with the tab's badge, open it, and see it read
     timeout: 10000
 - tapOn:
     id: "activity-tab-for-you"
+- extendedWaitUntil:
+    visible: "You're all caught up"
+    timeout: 10000
 - assertNotVisible:
     id: "tab-activity"
     text: ".*items?|Activity, \\d+ new"
