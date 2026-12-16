@@ -28,9 +28,9 @@ test("mentions notify, badge and read", async ({ browser }) => {
 
   const composer = (p: Page) => p.locator(".composer .rich-editor-content");
   const activityBadge = (p: Page) =>
-    p.locator(".space-pill.activity .pill-badge");
+    p.locator(".space-pill.activity .pill-dot.danger");
   const forYouBadge = (p: Page) =>
-    p.getByRole("tab", { name: /For you/ }).locator(".channel-badge");
+    p.getByRole("tab", { name: /For you/ }).locator(".activity-tab-dot.alert");
   const mentionCards = (p: Page) =>
     p.locator('section[aria-label="Mentions and replies"] a.activity-card');
   const picker = (p: Page) => p.locator(".mention-picker");
@@ -121,7 +121,7 @@ test("mentions notify, badge and read", async ({ browser }) => {
   await expect(
     activityBadge(A),
     "A's activity pill counts one card",
-  ).toHaveText("1");
+  ).toHaveCount(1);
   await expect(
     A.locator(".space-rail-list .pill-badge"),
     "A's space pill shows 1 unread",
@@ -200,8 +200,8 @@ test("mentions notify, badge and read", async ({ browser }) => {
   await expect(
     activityBadge(A),
     "the pill counts it while on Activity",
-  ).toHaveText("1");
-  await expect(forYouBadge(A), "and so does the For you tab").toHaveText("1");
+  ).toHaveCount(1);
+  await expect(forYouBadge(A), "and so does the For you tab").toHaveCount(1);
   await mentionCards(A).first().click();
   await expect(A, "clicking the card navigates to the channel").toHaveURL(
     /\/activity\/s\/[^/]+\/c\//,
@@ -247,7 +247,7 @@ test("mentions notify, badge and read", async ({ browser }) => {
   await A.keyboard.press("Enter");
   await type(A, "game night");
   await A.keyboard.press("Enter");
-  await expect(activityBadge(B), "B is notified by @channel").toHaveText("1");
+  await expect(activityBadge(B), "B is notified by @channel").toHaveCount(1);
   await B.locator(".space-rail-list a.space-pill").click();
   await expect(
     B.locator(".mention.me").filter({ hasText: "@channel" }),
@@ -284,7 +284,7 @@ test("mentions notify, badge and read", async ({ browser }) => {
   await expect(
     activityBadge(A),
     "mention while on /profile → the pill counts it",
-  ).toHaveText("1");
+  ).toHaveCount(1);
   await A.locator(".space-pill.activity").click();
   await A.locator(".activity-mark-all").click();
   await expect(
@@ -363,7 +363,7 @@ test("mentions notify, badge and read", async ({ browser }) => {
   await expect(
     forYouBadge(A),
     "the server read the fifty-five that landed in the open channel",
-  ).toHaveText("1");
+  ).toHaveCount(1);
   await expect(
     mentionCards(A).and(A.locator(".unread")),
     "the one new card is the buried mention",

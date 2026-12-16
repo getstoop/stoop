@@ -53,7 +53,7 @@ test("mutes silence every badge", async ({ browser }) => {
   // or modal over everything that follows.
   const railPill = (p: Page) => p.locator(".space-rail-list a.space-pill");
   const activityBadge = (p: Page) =>
-    p.locator(".space-pill.activity .pill-badge");
+    p.locator(".space-pill.activity .pill-dot.danger");
 
   // Mute or unmute a channel row: the first on the page unless one is named.
   const setMuted = async (
@@ -300,7 +300,7 @@ test("mutes silence every badge", async ({ browser }) => {
     railPill(A2).locator(".pill-badge"),
     "and badges the space pill",
   ).toHaveCount(1);
-  await expect(activityBadge(A2), "and the activity pill").toHaveText("1");
+  await expect(activityBadge(A2), "and the activity pill").toHaveCount(1);
 
   // ---- Muting a whole space (STOOP-135) ----
 

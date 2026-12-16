@@ -423,7 +423,7 @@ export function useUserTokens(userId: string, enabled: boolean) {
   });
 }
 
-// One tab of the Activity sidebar: its cards, and both tabs' counts.
+// One tab of the Activity sidebar: its cards, and both tabs' badge flags.
 export function useActivityCards(tab: ActivityTab) {
   return useQuery({
     queryKey: activityCardsKey(tab),
@@ -431,17 +431,15 @@ export function useActivityCards(tab: ActivityTab) {
   });
 }
 
-// The unread activities in each tab and their sum, the rail badge, and
-// whether any thread is unread (a dot where no number shows: plain
-// replies count as no activity). Read off For you's answer, which carries
-// both tabs'.
-export function useActivityCounts() {
+// What the badges go by: something addressed to the reader in each tab,
+// and a thread unread. Read off For you's answer, which carries both
+// tabs'.
+export function useActivityFlags() {
   const { data } = useActivityCards(ActivityTab.FOR_YOU);
   if (!data) return undefined;
   return {
-    forYou: data.forYouItems,
-    threads: data.threadsItems,
-    total: data.forYouItems + data.threadsItems,
+    forYouAlert: data.forYouAlert,
+    threadsAlert: data.threadsAlert,
     threadsUnread: data.threadsUnread,
   };
 }

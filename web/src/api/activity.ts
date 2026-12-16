@@ -1,5 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { ActivityTab } from "../gen/stoop/chat/v1/activity_pb";
+import {
+  type ActivitySection,
+  ActivityTab,
+} from "../gen/stoop/chat/v1/activity_pb";
 import type { ListActivityCardsResponse } from "../gen/stoop/chat/v1/chat_pb";
 
 // The Activity sidebar's cache: one ListActivityCards answer per tab, under
@@ -38,17 +41,19 @@ export function refetchActivity(queryClient: QueryClient) {
   }, wait);
 }
 
-// Marks activity read: one tab's items with Mark all read, or the given
-// items when a mention is opened. The counts the server answers with go
-// into every tab's answer at once, so the badges move before the refetch
-// lands.
+// Marks activity read: one tab's items with Mark all read, one For you
+// section's with its heading's button, or the given items when a mention
+// is opened. The badge flags the server answers with go into every tab's
+// answer at once, so the dots move before the refetch lands.
 export async function markActivityRead(
   queryClient: QueryClient,
-  what: { tab: ActivityTab } | { ids: string[] },
+  what: { tab: ActivityTab; section?: ActivitySection } | { ids: string[] },
 ) {
   const { chatClient } = await import("./clients");
   const res = await chatClient.markActivityRead(
-    "tab" in what ? { all: true, tab: what.tab } : { ids: what.ids },
+    "tab" in what
+      ? { all: true, tab: what.tab, section: what.section }
+      : { ids: what.ids },
   );
   for (const tab of [ActivityTab.FOR_YOU, ActivityTab.THREADS]) {
     queryClient.setQueryData<ListActivityCardsResponse>(
@@ -56,8 +61,8 @@ export async function markActivityRead(
       (old) =>
         old && {
           ...old,
-          forYouItems: res.forYouItems,
-          threadsItems: res.threadsItems,
+          forYouAlert: res.forYouAlert,
+          threadsAlert: res.threadsAlert,
           threadsUnread: res.threadsUnread,
         },
     );

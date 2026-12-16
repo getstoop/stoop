@@ -1,14 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import {
-  ActivityCardKind,
-  type ActivityCard as Card,
-} from "../../gen/stoop/chat/v1/activity_pb";
+import type { ActivityCard as Card } from "../../gen/stoop/chat/v1/activity_pb";
+import { ActivityChip } from "./ActivityChip";
 import { CardFace } from "./CardFace";
 import { cardTarget, type TabName } from "./cards";
 
-// A card that opens by itself: a thread, or a single mention. A new
-// thread says how many replies are new: in the badges' red with an @ when
-// one names you (or replies to you), neutral otherwise.
+// A card of one item, which opens by itself: a conversation at its first
+// unread message, a thread at its root, a mention at its message.
 export function ActivityCard({
   card,
   tab,
@@ -20,8 +17,6 @@ export function ActivityCard({
   open: boolean;
   onOpen: () => void;
 }) {
-  const counted =
-    card.unread && card.newCount > 0 && card.kind === ActivityCardKind.THREAD;
   return (
     <Link
       {...cardTarget(card, tab)}
@@ -29,21 +24,7 @@ export function ActivityCard({
       aria-current={open ? "true" : undefined}
       onClick={onOpen}
     >
-      <CardFace
-        card={card}
-        chip={
-          counted && (
-            <span className={`activity-new ${card.atYou ? "at-you" : ""}`}>
-              {card.atYou && (
-                <>
-                  @<span className="activity-new-dot">·</span>
-                </>
-              )}
-              {card.newCount} new
-            </span>
-          )
-        }
-      />
+      <CardFace card={card} chip={<ActivityChip card={card} />} />
     </Link>
   );
 }

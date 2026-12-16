@@ -12,6 +12,8 @@
   --stack-head: 80px;
   /* off-scale: an open card's two lines and padding. */
   --stack-head-open: 62px;
+  /* off-scale: the link to the place under the open list. */
+  --stack-place: 28px;
   /* off-scale: an item row, and the step from one to the next. */
   --stack-item: 40px;
   --stack-step: 46px;
@@ -42,29 +44,15 @@
   transition: opacity 120ms linear 80ms;
 }
 
-/* The count, with a chevron that turns over when open. */
-.activity-stack-chip {
+/* The chip carries a chevron that turns over when open. */
+.activity-new.stacked {
   height: 20px;
-  display: inline-flex;
-  align-items: center;
   gap: 2px;
   padding: 0 6px 0 8px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--raised);
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
-
-/* While new, the badges' colour, like the rail's and the tabs'. */
-.activity-stack.unread .activity-stack-chip {
-  border-color: var(--danger);
-  background: var(--danger);
-  color: var(--on-accent);
 }
 
 /* The chevron points down while closed, up when open. */
-.activity-stack-chip > svg {
+.activity-new.stacked > svg {
   width: 12px;
   height: 12px;
   transform: rotate(90deg);
@@ -135,8 +123,42 @@
   transition: opacity 80ms linear;
 }
 
+/* The link to the place, under the list once it is open; hidden behind
+   the card while closed. */
+.activity-stack-place {
+  position: absolute;
+  top: calc(var(--stack-head) - var(--stack-place));
+  left: 16px;
+  height: var(--stack-place);
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  opacity: 0;
+  /* off-scale: it goes with the items' words when closing. */
+  transition: opacity 80ms linear;
+}
+
+.activity-stack-place:hover {
+  color: var(--text);
+}
+
+.activity-stack.expanded .activity-stack-place {
+  top: calc(var(--stack-head-open) + 6px + var(--n) * var(--stack-step));
+  opacity: 1;
+  /* off-scale: it fades in after the last layer. */
+  transition: opacity 140ms linear 120ms;
+}
+
 .activity-stack.expanded {
-  height: calc(var(--stack-head-open) + 6px + var(--n) * var(--stack-step));
+  height: calc(
+    var(--stack-head-open) +
+    6px +
+    var(--n) *
+    var(--stack-step) +
+    var(--stack-place)
+  );
   /* off-scale: the stack's own open timing. */
   transition: height 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -156,7 +178,7 @@
   transition: opacity 60ms linear;
 }
 
-.activity-stack.expanded .activity-stack-chip > svg {
+.activity-stack.expanded .activity-new.stacked > svg {
   transform: rotate(-90deg);
   /* off-scale: the stack's own open timing. */
   transition-duration: 260ms;

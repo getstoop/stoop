@@ -19,7 +19,7 @@ import { isSignedOut } from "../api/errors";
 import { parseInviteCode } from "../api/invites";
 import { useDndActive } from "../api/presence";
 import {
-  useActivityCounts,
+  useActivityFlags,
   useEmailRequired,
   useMe,
   useMyPermissions,
@@ -184,12 +184,15 @@ function SpaceRail() {
     permissions?.includes(Permission.INSTANCE_USERS_MANAGE) ?? false,
   );
   const peopleReported = (openUserReports?.length ?? 0) > 0;
-  // Activity's badge counts the new cards in both its tabs; the space
-  // pills' badges below are the server's alert counts.
-  const activityCounts = useActivityCounts();
-  const activityMark = activityCounts
-    ? markOf(activityCounts.total, activityCounts.threadsUnread)
-    : null;
+  // Activity's dot: red for something addressed to the reader in either
+  // tab, white for a thread unread; the space pills' badges below are the
+  // server's alert counts.
+  const activityFlags = useActivityFlags();
+  const activityMark = markOf(
+    !!activityFlags &&
+      (activityFlags.forYouAlert || activityFlags.threadsAlert),
+    !!activityFlags?.threadsUnread,
+  );
   // Under /activity the space in the path is what a card opened, so
   // Activity stays lit and no space does. The link carries the channel
   // or conversation open now into Activity, and the tab within it.
@@ -353,14 +356,12 @@ function SpaceRail() {
             aria-label="Activity"
           >
             <BellRingIcon />
-            {/* A number for what is addressed to the reader, else the
-                space pills' unread dot for a thread with plain replies. */}
-            {activityMark === "dot" ? (
-              <span className="pill-dot" title="Unread messages" />
-            ) : (
-              activityMark !== null && (
-                <span className="pill-badge">{badgeCount(activityMark)}</span>
-              )
+            {/* The space pills' unread dot, red when it is for you. */}
+            {activityMark && (
+              <span
+                className={`pill-dot ${activityMark === "alert" ? "danger" : ""}`}
+                title="Unread messages"
+              />
             )}
           </Link>
         </Tooltip>

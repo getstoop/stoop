@@ -5,13 +5,16 @@ import {
   ActivityCardKind,
   type ActivityItem,
   ActivityKind,
+  ActivitySection,
 } from "../../gen/stoop/chat/v1/activity_pb";
 import {
   activityMark,
   cardTarget,
+  chipOf,
   idsReadByOpening,
   isOpenCard,
   itemTarget,
+  placeTarget,
   railActivityTarget,
   sectionsOf,
 } from "./cards";
@@ -40,7 +43,7 @@ const card = (
   ({
     key,
     kind,
-    spaceId: "s1",
+    spaceId: kind === ActivityCardKind.DM ? "" : "s1",
     channelId: "c1",
     threadRootId: "",
     unread: true,
@@ -53,21 +56,23 @@ const card = (
   }) as ActivityCard;
 
 describe("sectionsOf", () => {
-  it("puts For you's new cards under Mentions and replies, the rest under Seen", () => {
+  it("puts For you's new cards under Direct messages or Mentions and replies, the rest under Seen", () => {
     const cards = [
       card("old", ActivityCardKind.MENTIONS, { latestAt: at(10) }),
       card("read", ActivityCardKind.MENTIONS, {
         unread: false,
         latestAt: at(90),
       }),
+      card("dm", ActivityCardKind.DM, { latestAt: at(20) }),
       card("new", ActivityCardKind.MENTIONS, { latestAt: at(80) }),
     ];
     const sections = sectionsOf("for-you", cards);
     expect(
-      sections.map((s) => [s.name, s.counted, s.cards.map((c) => c.key)]),
+      sections.map((s) => [s.name, s.readable, s.cards.map((c) => c.key)]),
     ).toEqual([
-      ["Mentions and replies", true, ["new", "old"]],
-      ["Seen", false, ["read"]],
+      ["Direct messages", ActivitySection.DIRECT_MESSAGES, ["dm"]],
+      ["Mentions and replies", ActivitySection.MENTIONS, ["new", "old"]],
+      ["Seen", undefined, ["read"]],
     ]);
   });
 
@@ -85,7 +90,77 @@ describe("sectionsOf", () => {
   });
 });
 
+describe("chipOf", () => {
+  it("says what is new on a conversation or a thread, red when for you", () => {
+    expect(chipOf(card("d", ActivityCardKind.DM, { newCount: 2 }))).toEqual({
+      label: "2 new",
+      at: false,
+      alert: true,
+    });
+    const thread = card("t", ActivityCardKind.THREAD, { newCount: 3 });
+    expect(chipOf(thread)).toEqual({ label: "3 new", at: false, alert: false });
+    expect(chipOf({ ...thread, atYou: true })).toEqual({
+      label: "3 new",
+      at: true,
+      alert: true,
+    });
+  });
+
+  it("counts a stack's items, red while its mentions are new", () => {
+    const stack = card("m", ActivityCardKind.MENTIONS, {
+      items: [item("2"), item("1")],
+      itemCount: 7,
+    });
+    expect(chipOf(stack)).toEqual({ label: "7", at: false, alert: true });
+    expect(chipOf({ ...stack, unread: false })).toEqual({
+      label: "7",
+      at: false,
+      alert: false,
+    });
+    expect(chipOf(card("one", ActivityCardKind.MENTIONS))).toBe(null);
+  });
+});
+
+describe("placeTarget", () => {
+  it("opens a conversation or a channel plain, a thread at its root", () => {
+    const items = [item("2"), item("1")];
+    expect(
+      placeTarget(card("d", ActivityCardKind.DM, { items }), "for-you"),
+    ).toEqual({
+      to: "/activity/dm/$channelId",
+      params: { channelId: "c1" },
+      search: {},
+    });
+    expect(
+      placeTarget(card("m", ActivityCardKind.MENTIONS, { items }), "for-you"),
+    ).toEqual({
+      to: "/activity/s/$spaceId/c/$channelId",
+      params: { spaceId: "s1", channelId: "c1" },
+      search: {},
+    });
+  });
+
+  it("opens a thread's item in the thread", () => {
+    const thread = card("t", ActivityCardKind.THREAD, { threadRootId: "root" });
+    expect(
+      itemTarget(
+        thread,
+        item("r", { messageId: "reply", threadRootId: "root" }),
+        "threads",
+      ).search,
+    ).toEqual({ tab: "threads", t: "root", m: "reply" });
+  });
+});
+
 describe("cardTarget", () => {
+  it("opens a conversation at its first unread message", () => {
+    expect(cardTarget(card("d", ActivityCardKind.DM), "for-you")).toEqual({
+      to: "/activity/dm/$channelId",
+      params: { channelId: "c1" },
+      search: {},
+    });
+  });
+
   it("opens a thread at its root, landing on its first unread reply", () => {
     const thread = card("t", ActivityCardKind.THREAD, {
       threadRootId: "root",
@@ -186,9 +261,18 @@ describe("railActivityTarget", () => {
 });
 
 describe("activityMark", () => {
-  it("counts what is addressed to the reader, else dots an unread thread", () => {
-    expect(activityMark(3, true)).toBe(3);
-    expect(activityMark(0, true)).toBe("dot");
-    expect(activityMark(0, false)).toBe(null);
+  it("is red for the reader, else white for an unread thread", () => {
+    expect(activityMark(true, true)).toBe("alert");
+    expect(activityMark(true, false)).toBe("alert");
+    expect(activityMark(false, true)).toBe("unread");
+    expect(activityMark(false, false)).toBe(null);
+  });
+});
+
+describe("isOpenCard", () => {
+  it("lights a conversation by its channel", () => {
+    const dm = card("d", ActivityCardKind.DM);
+    expect(isOpenCard(dm, { channelId: "c1" })).toBe(true);
+    expect(isOpenCard(dm, { channelId: "c2" })).toBe(false);
   });
 });

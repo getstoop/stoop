@@ -1,33 +1,39 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Link } from "@tanstack/react-router";
 import { type CSSProperties, useState } from "react";
-import { ChevronIcon } from "../../components/Icons";
 import { activityTime } from "../../core/activity";
 import { fullDateTime } from "../../core/dates";
-import type {
-  ActivityCard,
-  ActivityItem,
+import {
+  type ActivityCard,
+  ActivityCardKind,
+  type ActivityItem,
 } from "../../gen/stoop/chat/v1/activity_pb";
+import { ActivityChip } from "./ActivityChip";
 import { CardFace } from "./CardFace";
-import { itemTarget, type TabName } from "./cards";
+import { itemTarget, placeTarget, type TabName } from "./cards";
 import { ItemText } from "./ItemText";
 import { KindGlyph } from "./KindGlyph";
 
-// Two or more mentions and replies from one person in one channel. Closed,
-// the card shows the newest with a count, its items peeking beneath as
-// layers; opened, the layers slide down into a list, newest first, each a
-// link to the channel at that message (activity-stack.css).
+// A card of more than one item: a conversation, a thread, or mentions
+// and replies from one person in one channel. Closed, the card shows the
+// newest with its chip, its items peeking beneath as layers; opened, the
+// layers slide down into a list, newest first (the five the server
+// sends), each a link to its message, and under them a link to the
+// place itself (activity-stack.css).
 export function ActivityStack({
   card,
   tab,
+  open,
   openMessageId,
   onOpen,
 }: {
   card: ActivityCard;
   tab: TabName;
+  // The card's place is the one open (a conversation, a thread).
+  open: boolean;
   // The message last opened from the sidebar, if it is one of these.
   openMessageId: string | undefined;
-  onOpen: (item: ActivityItem) => void;
+  onOpen: (item: ActivityItem | undefined) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const holdsOpen = card.items.some((i) => i.messageId === openMessageId);
@@ -38,19 +44,14 @@ export function ActivityStack({
     >
       <button
         type="button"
-        className={`activity-card activity-stack-head ${holdsOpen && !expanded ? "open" : ""}`}
+        className={`activity-card activity-stack-head ${open || (holdsOpen && !expanded) ? "open" : ""}`}
         aria-expanded={expanded}
         onClick={() => setExpanded((e) => !e)}
       >
         <CardFace
           card={card}
           lineClass="activity-stack-preview"
-          chip={
-            <span className="activity-stack-chip">
-              {card.itemCount}
-              <ChevronIcon />
-            </span>
-          }
+          chip={<ActivityChip card={card} stacked />}
         />
       </button>
       <ul className="activity-stack-items" inert={!expanded}>
@@ -82,7 +83,21 @@ export function ActivityStack({
             </li>
           );
         })}
+        <li>
+          <Link
+            {...placeTarget(card, tab)}
+            className="activity-stack-place"
+            onClick={() => onOpen(undefined)}
+          >
+            {PLACE_LINK[card.kind] ?? "Go to channel"}
+          </Link>
+        </li>
       </ul>
     </div>
   );
 }
+
+const PLACE_LINK: Partial<Record<ActivityCardKind, string>> = {
+  [ActivityCardKind.DM]: "Go to direct message",
+  [ActivityCardKind.THREAD]: "Go to thread",
+};

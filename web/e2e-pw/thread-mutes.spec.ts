@@ -46,13 +46,14 @@ test("thread mutes and new replies", async ({ browser }) => {
   ).toHaveText(/2 new/i);
 
   // Activity's Threads tab holds one card for the thread, not one per
-  // reply, and opening it opens the thread and reads it.
+  // reply, a stack of the two; its link opens the thread and reads it.
   await A.locator(".space-pill.activity").click();
   await A.getByRole("tab", { name: /Threads/ }).click();
-  const entries = A.locator('section[aria-label="New"] a.activity-card');
+  const entries = A.locator('section[aria-label="New"] .activity-stack');
   await expect(entries, "one Activity card for two replies").toHaveCount(1);
   await expect(entries.locator(".activity-new")).toHaveText("2 new");
-  await entries.click();
+  await entries.locator(".activity-stack-head").click();
+  await entries.getByRole("link", { name: "Go to thread" }).click();
   await expect(panel(A), "the card opens the thread").toBeVisible();
   // Reading needs the window's attention, which only one page has.
   await focus(A);

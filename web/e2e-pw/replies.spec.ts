@@ -46,9 +46,9 @@ test("replies quote, notify and jump back", async ({ browser }) => {
 
   // A is notified with a Reply card.
   await expect(
-    activityPill(A).locator(".pill-badge"),
+    activityPill(A).locator(".pill-dot.danger"),
     "A gets an activity card",
-  ).toHaveText("1");
+  ).toHaveCount(1);
   await activityPill(A).click();
   const card = A.locator("a.activity-card.unread");
   await expect(card.locator(".activity-card-title"), "from bea").toHaveText(
@@ -66,7 +66,7 @@ test("replies quote, notify and jump back", async ({ browser }) => {
   );
   await card.click();
   await expect(
-    activityPill(A).locator(".pill-badge"),
+    activityPill(A).locator(".pill-dot.danger"),
     "opening it clears the badge",
   ).toHaveCount(0);
 
@@ -92,7 +92,7 @@ test("replies quote, notify and jump back", async ({ browser }) => {
     "pizza",
   );
   await expect(
-    activityPill(A).locator(".pill-badge"),
+    activityPill(A).locator(".pill-dot.danger"),
     "a self-reply doesn't notify",
   ).toHaveCount(0);
 });

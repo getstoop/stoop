@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 import { channelLink, expect, rowByText, seed, signIn, test } from "./lib";
 
-// The Activity sidebar (STOOP-711): cards, not one row per message. A DM
-// is not in Activity; a thread is one card, with an @ when a reply names
-// you; mentions from one person in one channel stack and expand in
+// The Activity sidebar (STOOP-711): cards, not one row per message. A
+// conversation is one card; a thread is one card, with an @ when a reply
+// names you; mentions from one person in one channel stack and expand in
 // place; Mark all read clears only the open tab; a muted channel leaves
 // no card. The sections, links and the rail link's rules are
 // routes/Activity/cards.test.ts.
@@ -40,15 +40,20 @@ const send = (
 // A mention as the composer stores it: a token, not the typed text.
 const mention = (id: string, handle: string) => `<@u:${id}:${handle}>`;
 
-const badge = (p: Page) => p.locator(".space-pill.activity .pill-badge");
+// The rail's dot: red for something for you, white for an unread thread.
+const redDot = (p: Page) => p.locator(".space-pill.activity .pill-dot.danger");
+const whiteDot = (p: Page) =>
+  p.locator(".space-pill.activity .pill-dot:not(.danger)");
 const tab = (p: Page, name: string) =>
   p.locator(".activity-tabs").getByRole("tab", { name });
 const section = (p: Page, name: string) =>
   p.locator(`.activity-list section[aria-label="${name}"]`);
 const cards = (p: Page) => p.locator(".activity-list .activity-card");
 
-test("a DM makes no Activity card and no count", async ({ browser }) => {
-  const { suffix, tokens, ids, channels } = await seed();
+test("a DM is one card under Direct messages, read by its button", async ({
+  browser,
+}) => {
+  const { tokens, ids } = await seed();
   const A = await (await browser.newContext()).newPage();
   await signIn(A, tokens.ada, "/activity");
 
@@ -60,20 +65,36 @@ test("a DM makes no Activity card and no count", async ({ browser }) => {
   for (const words of ["are you around?", "got a minute?", "it's quick"]) {
     await send(tokens.bea, directMessage.channel.id, words);
   }
-  // Something that does make a card, sent after, so its arrival says
-  // the DM's would have shown by now.
-  await send(
-    tokens.bea,
-    channels.general,
-    `${mention(ids.ada, `ada${suffix}`)} after the DM`,
-  );
+
+  // One card for the conversation, a stack of its three messages.
+  const dms = section(A, "Direct messages");
+  const stack = dms.locator(".activity-stack");
+  await expect(stack, "one card for the conversation").toHaveCount(1);
+  const head = stack.locator(".activity-stack-head");
+  await expect(head.locator(".activity-line")).toContainText("it's quick");
+  await expect(head.locator(".activity-new")).toHaveText("3 new");
+  await expect(head.locator(".activity-new")).toHaveClass(/alert/);
+  await expect(redDot(A), "the rail's dot is red").toHaveCount(1);
   await expect(
-    section(A, "Mentions and replies").locator(".activity-card"),
-    "the mention arrives",
+    tab(A, "For you").locator(".activity-tab-dot.alert"),
   ).toHaveCount(1);
-  await expect(cards(A), "and nothing for the DM").toHaveCount(1);
+
+  // It unfolds to its messages and a link to the conversation.
+  await head.click();
+  await expect(stack.locator(".activity-stack-item")).toHaveText([
+    /it's quick/,
+    /got a minute\?/,
+    /are you around\?/,
+  ]);
+  await expect(stack.locator(".activity-stack-place")).toHaveText(
+    "Go to direct message",
+  );
+
+  // Its section's button reads it, and goes with it.
+  await dms.getByRole("button", { name: "Mark direct messages read" }).click();
+  await expect(section(A, "Seen").locator(".activity-stack")).toHaveCount(1);
   await expect(section(A, "Direct messages")).toHaveCount(0);
-  await expect(badge(A), "the rail counts the one mention").toHaveText("1");
+  await expect(A.locator(".space-pill.activity .pill-dot")).toHaveCount(0);
 });
 
 test("a thread is one card, with an @ when a reply names you", async ({
@@ -93,22 +114,22 @@ test("a thread is one card, with an @ when a reply names you", async ({
   await send(tokens.bea, channels.general, "I do", root.id);
   await send(tokens.cy, channels.general, "me too", root.id);
 
-  // Plain replies: one card, a neutral count, and a dot (nothing to
-  // count) on the tab and the rail.
-  const thread = section(A, "New").locator(".activity-card");
+  // Plain replies: one card, a neutral count, and white dots on the tab
+  // and the rail.
+  const thread = section(A, "New").locator(".activity-stack");
   await expect(thread, "one card for two replies").toHaveCount(1);
   await expect(thread.locator(".activity-card-title")).toHaveText(
     "who has a ladder?",
   );
   const chip = thread.locator(".activity-new");
   await expect(chip).toHaveText("2 new");
-  await expect(chip, "neutral without an @").not.toHaveClass(/at-you/);
-  await expect(tab(A, "Threads").locator(".activity-tab-dot")).toHaveCount(1);
-  await expect(tab(A, "Threads").locator(".channel-badge")).toHaveCount(0);
-  await expect(A.locator(".space-pill.activity .pill-dot")).toHaveCount(1);
-  await expect(badge(A)).toHaveCount(0);
+  await expect(chip, "neutral without an @").not.toHaveClass(/alert/);
+  const threadsDot = tab(A, "Threads").locator(".activity-tab-dot");
+  await expect(threadsDot).toHaveCount(1);
+  await expect(threadsDot).not.toHaveClass(/alert/);
+  await expect(whiteDot(A)).toHaveCount(1);
 
-  // A reply naming her: the @, red, and numbers instead of dots.
+  // A reply naming her: the @, and red.
   await send(
     tokens.bea,
     channels.general,
@@ -116,23 +137,22 @@ test("a thread is one card, with an @ when a reply names you", async ({
     root.id,
   );
   await expect(chip, "@ and the count").toHaveText(/@\s*·\s*3 new/);
-  await expect(chip).toHaveClass(/at-you/);
-  await expect(tab(A, "Threads"), "the tab counts the mention").toContainText(
-    "1",
-  );
-  await expect(tab(A, "Threads").locator(".activity-tab-dot")).toHaveCount(0);
+  await expect(chip).toHaveClass(/alert/);
+  await expect(threadsDot).toHaveClass(/alert/);
 
   // The mention inside the thread is on the thread's card, not in For you.
-  await expect(badge(A), "the rail counts the mention").toHaveText("1");
-  await expect(A.locator(".space-pill.activity .pill-dot")).toHaveCount(0);
+  await expect(redDot(A)).toHaveCount(1);
+  await expect(tab(A, "For you").locator(".activity-tab-dot")).toHaveCount(0);
   await tab(A, "For you").click();
   await expect(A).toHaveURL(/\/activity$/);
   await expect(cards(A)).toHaveCount(0);
 
-  // Opening it moves the timeline to the root and the thread to the side
-  // panel; the sidebar stays and lights the card.
+  // Unfolded, its link moves the timeline to the root and the thread to
+  // the side panel; the sidebar stays and lights the card.
   await tab(A, "Threads").click();
-  await thread.click();
+  await thread.locator(".activity-stack-head").click();
+  await expect(thread.locator(".activity-stack-item")).toHaveCount(3);
+  await thread.getByRole("link", { name: "Go to thread" }).click();
   await expect(A).toHaveURL(
     new RegExp(`/activity/s/[^/]+/c/${channels.general}`),
   );
@@ -155,9 +175,12 @@ test("two mentions from one person stack and expand", async ({ browser }) => {
   await expect(stack, "one stack for both").toHaveCount(1);
   const head = stack.locator(".activity-stack-head");
   await expect(head).toHaveAttribute("aria-expanded", "false");
-  await expect(head.locator(".activity-stack-chip")).toHaveText("2");
+  await expect(head.locator(".activity-new")).toHaveText("2");
+  await expect(head.locator(".activity-new"), "red while new").toHaveClass(
+    /alert/,
+  );
   await expect(head.locator(".activity-line")).toContainText("second question");
-  await expect(badge(A), "the rail counts both mentions").toHaveText("2");
+  await expect(redDot(A)).toHaveCount(1);
 
   await head.click();
   await expect(head).toHaveAttribute("aria-expanded", "true");
@@ -166,6 +189,9 @@ test("two mentions from one person stack and expand", async ({ browser }) => {
     /second question/,
     /first question/,
   ]);
+  await expect(stack.locator(".activity-stack-place")).toHaveText(
+    "Go to channel",
+  );
 
   // An item opens the channel at its message, with the sidebar beside it.
   await items.first().click();
@@ -179,7 +205,7 @@ test("two mentions from one person stack and expand", async ({ browser }) => {
   await expect(A.locator(".activity-sidebar")).toBeVisible();
   // The newest item read the stack: it moves to Seen.
   await expect(section(A, "Seen").locator(".activity-stack")).toHaveCount(1);
-  await expect(badge(A)).toHaveCount(0);
+  await expect(A.locator(".space-pill.activity .pill-dot")).toHaveCount(0);
 });
 
 test("Mark all read clears only the open tab", async ({ browser }) => {
@@ -203,9 +229,13 @@ test("Mark all read clears only the open tab", async ({ browser }) => {
     `${mention(ids.ada, `ada${suffix}`)} tacos`,
     root.id,
   );
-  await expect(badge(A), "one unread in each tab").toHaveText("2");
-  await expect(tab(A, "For you")).toContainText("1");
-  await expect(tab(A, "Threads")).toContainText("1");
+  await expect(redDot(A)).toHaveCount(1);
+  await expect(
+    tab(A, "For you").locator(".activity-tab-dot.alert"),
+  ).toHaveCount(1);
+  await expect(
+    tab(A, "Threads").locator(".activity-tab-dot.alert"),
+  ).toHaveCount(1);
 
   await tab(A, "Threads").click();
   await expect(A).toHaveURL(/tab=threads/);
@@ -216,7 +246,8 @@ test("Mark all read clears only the open tab", async ({ browser }) => {
     "nothing new left in the tab",
   ).toHaveText("You're all caught up!");
   await expect(section(A, "New")).toHaveCount(0);
-  await expect(badge(A), "For you's mention still counts").toHaveText("1");
+  await expect(tab(A, "Threads").locator(".activity-tab-dot")).toHaveCount(0);
+  await expect(redDot(A), "For you's mention still counts").toHaveCount(1);
 
   await tab(A, "For you").click();
   await expect(
@@ -247,7 +278,7 @@ test("a muted channel leaves no card", async ({ browser }) => {
   await expect(A.locator(".activity-list")).not.toContainText(
     "in the muted one",
   );
-  await expect(badge(A)).toHaveText("1");
+  await expect(redDot(A)).toHaveCount(1);
 });
 
 test("opening Activity keeps the place in the channel open", async ({

@@ -7,48 +7,45 @@ import {
 } from "@tanstack/react-router";
 import { useState } from "react";
 import { markActivityRead } from "../../api/activity";
-import { useActivityCards, useActivityCounts } from "../../api/queries";
+import { useActivityCards, useActivityFlags } from "../../api/queries";
+import { MailIcon } from "../../components/Icons";
 import { closeDrawerOnLink } from "../../components/MenuButton";
-import { badgeCount } from "../../core/unreads";
 import {
-  ActivityCardKind,
   type ActivityItem,
+  ActivitySection,
+  ActivityTab,
   type ActivityCard as Card,
 } from "../../gen/stoop/chat/v1/activity_pb";
 import { useSidePanelStore } from "../../stores/sidePanel";
 import { ActivityCard } from "./ActivityCard";
 import { ActivityStack } from "./ActivityStack";
 import {
+  type ActivityMark,
   activityMark,
   apiTab,
   idsReadByOpening,
   isOpenCard,
   type OpenPlace,
   sectionsOf,
+  stacks,
   type TabName,
   tabFromSearch,
 } from "./cards";
 
 // /activity: the cards in the sidebar slot (so the phone drawer works
 // unchanged), what a card opened via Outlet. Two tabs, For you and
-// Threads, the open one in ?tab=; each shows its new cards in sections,
-// then Seen. Opening a card keeps the sidebar and lights the card.
+// Threads, the open one in ?tab=, each with a dot while it holds
+// something new; each shows its new cards in sections, then Seen.
+// Opening a card keeps the sidebar and lights the card.
 export function ActivityLayout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { tab?: string };
   const tab = tabFromSearch(search.tab);
   const { data } = useActivityCards(apiTab(tab));
-  // Both tabs' counts, from the answer the rail keeps current (For
+  // Both tabs' badge flags, from the answer the rail keeps current (For
   // you's), or the open tab's until that one has landed.
-  const railCounts = useActivityCounts();
-  const counts =
-    railCounts ??
-    (data && {
-      forYou: data.forYouItems,
-      threads: data.threadsItems,
-      threadsUnread: data.threadsUnread,
-    });
+  const flags = useActivityFlags() ?? data;
   const { channelId } = useParams({ strict: false }) as { channelId?: string };
   const threadRootId = useSidePanelStore((s) =>
     s.open?.kind === "thread" ? s.open.params.rootId : undefined,
@@ -76,6 +73,12 @@ export function ActivityLayout() {
 
   const markAll = () => {
     markActivityRead(queryClient, { tab: apiTab(tab) }).catch(() => {});
+  };
+  const markSection = (section: ActivitySection) => {
+    markActivityRead(queryClient, {
+      tab: ActivityTab.FOR_YOU,
+      section,
+    }).catch(() => {});
   };
 
   return (
@@ -113,17 +116,14 @@ export function ActivityLayout() {
           <Tab
             tab="for-you"
             name="For you"
-            mark={activityMark(counts?.forYou ?? 0, false)}
+            mark={activityMark(!!flags?.forYouAlert, false)}
             selected={tab === "for-you"}
             onSelect={() => showTab("for-you")}
           />
           <Tab
             tab="threads"
             name="Threads"
-            mark={activityMark(
-              counts?.threads ?? 0,
-              counts?.threadsUnread ?? false,
-            )}
+            mark={activityMark(!!flags?.threadsAlert, !!flags?.threadsUnread)}
             selected={tab === "threads"}
             onSelect={() => showTab("threads")}
           />
@@ -142,20 +142,21 @@ export function ActivityLayout() {
               <section key={section.name} aria-label={section.name}>
                 <h2 className="activity-section-head eyebrow">
                   {section.name}
-                  {section.counted && (
-                    <span className="activity-section-count">
-                      {section.cards.length}
-                    </span>
+                  {section.readable && (
+                    <SectionRead
+                      section={section.readable}
+                      onRead={markSection}
+                    />
                   )}
                 </h2>
                 <ul className="activity-cards">
                   {section.cards.map((card) => (
                     <li key={card.key}>
-                      {card.kind === ActivityCardKind.MENTIONS &&
-                      card.items.length > 1 ? (
+                      {stacks(card) ? (
                         <ActivityStack
                           card={card}
                           tab={tab}
+                          open={isOpenCard(card, { ...open, messageId: "" })}
                           openMessageId={
                             channelId === card.channelId ? messageId : undefined
                           }
@@ -184,7 +185,35 @@ export function ActivityLayout() {
 const PANEL_ID = "activity-panel";
 const tabId = (tab: TabName) => `activity-tab-${tab}`;
 
-// One tab: its name and how many of its activities are new, or a dot.
+// A For you section's button, by its heading: marks that section read.
+// Only a section of new cards has one.
+const SECTION_READ: Record<ActivitySection, string> = {
+  [ActivitySection.UNSPECIFIED]: "",
+  [ActivitySection.DIRECT_MESSAGES]: "Mark direct messages read",
+  [ActivitySection.MENTIONS]: "Mark mentions and replies read",
+};
+
+function SectionRead({
+  section,
+  onRead,
+}: {
+  section: ActivitySection;
+  onRead: (section: ActivitySection) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="icon-button activity-section-read"
+      aria-label={SECTION_READ[section]}
+      title={SECTION_READ[section]}
+      onClick={() => onRead(section)}
+    >
+      <MailIcon />
+    </button>
+  );
+}
+
+// One tab: its name and its dot, red when something in it is for you.
 function Tab({
   tab,
   name,
@@ -194,7 +223,7 @@ function Tab({
 }: {
   tab: TabName;
   name: string;
-  mark: number | "dot" | null;
+  mark: ActivityMark;
   selected: boolean;
   onSelect: () => void;
 }) {
@@ -210,12 +239,11 @@ function Tab({
       onClick={onSelect}
     >
       {name}
-      {mark === "dot" ? (
-        <span className="activity-tab-dot" title="Unread messages" />
-      ) : (
-        mark !== null && (
-          <span className="channel-badge">{badgeCount(mark)}</span>
-        )
+      {mark && (
+        <span
+          className={`activity-tab-dot ${mark === "alert" ? "alert" : ""}`}
+          title="Unread messages"
+        />
       )}
     </button>
   );

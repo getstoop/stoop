@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ActivityTab } from "../gen/stoop/chat/v1/activity_pb";
+import { ActivitySection, ActivityTab } from "../gen/stoop/chat/v1/activity_pb";
 import type { ListActivityCardsResponse } from "../gen/stoop/chat/v1/chat_pb";
 import {
   ACTIVITY_REFETCH_MAX_MS,
@@ -49,22 +49,24 @@ describe("refetchActivity", () => {
 });
 
 describe("markActivityRead", () => {
-  const answer = (forYouItems: number, threadsItems: number) =>
+  const answer = (forYouAlert: boolean, threadsAlert: boolean) =>
     ({
       cards: [],
-      forYouItems,
-      threadsItems,
+      forYouAlert,
+      threadsAlert,
+      threadsUnread: true,
     }) as unknown as ListActivityCardsResponse;
 
-  it("reads one tab and puts the new counts in both tabs' answers", async () => {
+  it("reads one tab and puts the new flags in both tabs' answers", async () => {
     markActivityReadRpc.mockResolvedValue({
-      forYouItems: 0,
-      threadsItems: 5,
+      forYouAlert: false,
+      threadsAlert: true,
+      threadsUnread: true,
     });
     const qc = new QueryClient();
     vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
-    qc.setQueryData(activityCardsKey(ActivityTab.FOR_YOU), answer(3, 2));
-    qc.setQueryData(activityCardsKey(ActivityTab.THREADS), answer(3, 2));
+    qc.setQueryData(activityCardsKey(ActivityTab.FOR_YOU), answer(true, true));
+    qc.setQueryData(activityCardsKey(ActivityTab.THREADS), answer(true, true));
     await markActivityRead(qc, { tab: ActivityTab.FOR_YOU });
     expect(markActivityReadRpc).toHaveBeenCalledWith({
       all: true,
@@ -74,12 +76,27 @@ describe("markActivityRead", () => {
       const data = qc.getQueryData<ListActivityCardsResponse>(
         activityCardsKey(tab),
       );
-      expect([data?.forYouItems, data?.threadsItems]).toEqual([0, 5]);
+      expect([data?.forYouAlert, data?.threadsAlert]).toEqual([false, true]);
     }
   });
 
+  it("reads one For you section", async () => {
+    markActivityReadRpc.mockResolvedValue({});
+    const qc = new QueryClient();
+    vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
+    await markActivityRead(qc, {
+      tab: ActivityTab.FOR_YOU,
+      section: ActivitySection.MENTIONS,
+    });
+    expect(markActivityReadRpc).toHaveBeenCalledWith({
+      all: true,
+      tab: ActivityTab.FOR_YOU,
+      section: ActivitySection.MENTIONS,
+    });
+  });
+
   it("reads items by id", async () => {
-    markActivityReadRpc.mockResolvedValue({ forYouItems: 0, threadsItems: 0 });
+    markActivityReadRpc.mockResolvedValue({});
     const qc = new QueryClient();
     vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
     await markActivityRead(qc, { ids: ["a", "b"] });

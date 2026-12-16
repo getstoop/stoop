@@ -91,6 +91,15 @@
   background: var(--text);
 }
 
+.activity-tab-dot.alert {
+  background: var(--danger);
+}
+
+/* A section's button, at the end of its heading, not making it taller. */
+.activity-section-read {
+  margin: -4px 0 -4px auto;
+}
+
 .activity-tab[aria-selected="true"] {
   color: var(--text);
 }
@@ -118,6 +127,7 @@
 
 .activity-section-head {
   display: flex;
+  align-items: center;
   gap: 8px;
   margin: 0;
   padding: 16px 8px 6px;
@@ -127,11 +137,6 @@
   margin: 0;
   padding: 16px 8px 6px;
   text-align: center;
-}
-
-.activity-section-count {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
 }
 
 .activity-cards {
@@ -261,7 +266,7 @@
   color: var(--on-accent);
 }
 
-/* "4 new", and "@ · 4 new" on a thread that names you. */
+/* "4 new", "@ · 4 new" on a thread that names you, or a stack's count. */
 .activity-new {
   height: 18px;
   display: inline-flex;
@@ -277,8 +282,9 @@
   white-space: nowrap;
 }
 
-/* A reply that names you or answers you: the badges' red. */
-.activity-new.at-you {
+/* For the reader (a new conversation, a thread that names you, new
+   mentions): the badges' red. */
+.activity-new.alert {
   border-color: var(--danger);
   background: var(--danger);
   color: var(--on-accent);
