@@ -4,32 +4,39 @@ import { type LayoutChangeEvent, Pressable, StyleSheet, Text } from "react-nativ
 import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { type SharedValue, SlideOutLeft, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CloseIcon } from "../../components/Icons";
-import { type Theme, tokens, useTheme } from "../../theme";
+import { type Theme, tokens, useTheme } from "../theme";
 
-// A Messages row that swipes left to show Close, a shortcut for its
-// menu's Close conversation (onClose). A swipe past most of the row's
-// width closes it on letting go, where the finger is when it lets go
-// deciding, with a buzz when it gets that far; short of that it rests
-// open on Close. Behind the row is Close's colour, so a long swipe reads
-// as Close growing. One row rests open at a time (onSwipe: the screen
-// closes the last as another starts). Close is drawn under every row,
-// so a screen reader is kept from it until the row is open; it has Close
-// among the row's own actions instead. However it goes (a swipe, Close,
-// the menu), a closed row slides on off to the left as it leaves the
-// list, and the list closes up behind it (Messages' itemLayoutAnimation).
+// A row that swipes left to show one action, a shortcut for something
+// the row offers elsewhere too (onAction): a Messages row's Close, an
+// Activity card's Read. A swipe past most of the row's width does it on
+// letting go, where the finger is when it lets go deciding, with a buzz
+// when it gets that far; short of that it rests open on the action.
+// Behind the row is the action's colour, so a long swipe reads as the
+// action growing. One row rests open at a time (onSwipe: the screen
+// closes the last as another starts). The action is drawn under every
+// row, so a screen reader is kept from it until the row is open; the row
+// has it among its own actions instead. A row that leaves the list
+// slides on off to the left, and the list closes up behind it (the
+// list's itemLayoutAnimation).
 
 const ACTION_WIDTH = 88;
-// How far across the row, as a share of its width, a swipe closes it.
+// How far across the row, as a share of its width, a swipe does the action.
 const FULL_SWIPE = 0.6;
 
-export default function SwipeToClose({
+export default function SwipeAction({
   children,
-  onClose,
+  label,
+  accessibilityLabel,
+  icon,
+  onAction,
   onSwipe,
 }: {
   children: ReactNode;
-  onClose: () => void;
+  // The action's word under its icon, and its name to a screen reader.
+  label: string;
+  accessibilityLabel: string;
+  icon: (color: string) => ReactNode;
+  onAction: () => void;
   onSwipe: (row: SwipeableMethods) => void;
 }) {
   const theme = useTheme();
@@ -60,12 +67,15 @@ export default function SwipeToClose({
         renderRightActions={(_progress, translation) => {
           offset.current = translation;
           return (
-            <CloseAction
+            <Action
               translation={translation}
               width={width}
               hidden={!open}
+              label={label}
+              accessibilityLabel={accessibilityLabel}
+              icon={icon}
               onFull={buzz}
-              onPress={onClose}
+              onPress={onAction}
               styles={styles}
             />
           );
@@ -73,8 +83,8 @@ export default function SwipeToClose({
         onSwipeableOpenStartDrag={swiping}
         onSwipeableWillOpen={() => {
           swiping();
-          // Read as it is let go, before the row springs back to Close.
-          if (-(offset.current?.value ?? 0) > width.value * FULL_SWIPE) onClose();
+          // Read as it is let go, before the row springs back to the action.
+          if (-(offset.current?.value ?? 0) > width.value * FULL_SWIPE) onAction();
         }}
         onSwipeableOpen={() => setOpen(true)}
         onSwipeableWillClose={() => setOpen(false)}
@@ -85,10 +95,13 @@ export default function SwipeToClose({
   );
 }
 
-function CloseAction({
+function Action({
   translation,
   width,
   hidden,
+  label,
+  accessibilityLabel,
+  icon,
   onFull,
   onPress,
   styles,
@@ -96,6 +109,9 @@ function CloseAction({
   translation: SharedValue<number>;
   width: SharedValue<number>;
   hidden: boolean;
+  label: string;
+  accessibilityLabel: string;
+  icon: (color: string) => ReactNode;
   onFull: () => void;
   onPress: () => void;
   styles: ReturnType<typeof makeStyles>;
@@ -114,12 +130,12 @@ function CloseAction({
       accessibilityElementsHidden={hidden}
       importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
       accessibilityRole="button"
-      accessibilityLabel={hidden ? undefined : "Close conversation"}
+      accessibilityLabel={hidden ? undefined : accessibilityLabel}
       onPress={onPress}
       style={({ pressed }) => [styles.action, pressed && styles.pressed]}
     >
-      <CloseIcon color={theme.text} size={20} />
-      <Text style={styles.label}>Close</Text>
+      {icon(theme.text)}
+      <Text style={styles.label}>{label}</Text>
     </Pressable>
   );
 }

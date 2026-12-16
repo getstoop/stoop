@@ -1,38 +1,38 @@
-import type { ActivityData } from "@stoop/core/activity";
-import type { ActivityItem } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import type { ActivityCard, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { authClient, chatClient } from "./clients";
 
-// The Activity tab (src/activity): the first page of the feed with the
-// server's unread count, older pages as the list is scrolled, reading
-// items, who is reading (whose handle a preview lights, and whose own
-// message moves a read marker), and the names of the spaces and channels
-// the rows point at, which an item carries only as IDs. The feed's rules
-// are core/activity.ts, shared with web. The tab's badge is not counted
-// from the feed: api/alerts.ts.
+// The Activity tab (src/activity): one tab's cards with both tabs' counts
+// of new cards, reading items, who is reading (whose handle a preview
+// lights, and whose own message moves a read marker), and the names of
+// the spaces and channels the cards point at, which a card carries only
+// as IDs.
 
 const TIMEOUT_MS = 10000;
 
 export type Reader = { id: string; username: string };
 
-export async function loadActivity(origin: string, token: string): Promise<ActivityData> {
-  const { items, unreadCount } = await chatClient(origin, token).listActivity({}, { timeoutMs: TIMEOUT_MS });
-  return { items, unreadCount };
+// Both tabs' counts of cards with something new.
+export type ActivityCounts = { forYou: number; threads: number };
+
+export type ActivityCards = { cards: ActivityCard[]; counts: ActivityCounts };
+
+export async function loadActivityCards(origin: string, token: string, tab: ActivityTab): Promise<ActivityCards> {
+  const res = await chatClient(origin, token).listActivityCards({ tab }, { timeoutMs: TIMEOUT_MS });
+  return { cards: res.cards, counts: { forYou: res.forYouCount, threads: res.threadsCount } };
 }
 
-// The page of items older than beforeId; empty past the oldest.
-export async function loadOlderActivity(origin: string, token: string, beforeId: string): Promise<ActivityItem[]> {
-  const { items } = await chatClient(origin, token).listActivity({ beforeId }, { timeoutMs: TIMEOUT_MS });
-  return items;
-}
+// What to read: the given items, or everything in one tab (Mark all
+// read).
+export type ActivityRead = { ids: string[] } | { tab: ActivityTab };
 
-// Reads the given items, or all of them. Says the server's new count.
-export async function readActivity(origin: string, token: string, ids: string[] | "all"): Promise<number> {
-  const { unreadCount } = await chatClient(origin, token).markActivityRead(ids === "all" ? { all: true } : { ids }, {
+// Reads the given items, or one tab's. Says the server's new counts.
+export async function readActivity(origin: string, token: string, what: ActivityRead): Promise<ActivityCounts> {
+  const res = await chatClient(origin, token).markActivityRead("tab" in what ? { all: true, tab: what.tab } : { ids: what.ids }, {
     timeoutMs: TIMEOUT_MS,
   });
-  return unreadCount;
+  return { forYou: res.forYouCount, threads: res.threadsCount };
 }
 
 export async function loadReader(origin: string, token: string): Promise<Reader> {
@@ -41,13 +41,13 @@ export async function loadReader(origin: string, token: string): Promise<Reader>
   return { id: user.id, username: user.username };
 }
 
-// The spaces this account is in, for a row's space name.
+// The spaces this account is in, for a card's space name.
 export async function loadSpaceList(origin: string, token: string): Promise<Space[]> {
   const { spaces } = await chatClient(origin, token).listSpaces({}, { timeoutMs: TIMEOUT_MS });
   return spaces;
 }
 
-// A space's channels, for a row's channel name.
+// A space's channels, for a card's channel name.
 export async function loadChannelList(origin: string, token: string, spaceId: string): Promise<Channel[]> {
   const { channels } = await chatClient(origin, token).listChannels({ spaceId }, { timeoutMs: TIMEOUT_MS });
   return channels;

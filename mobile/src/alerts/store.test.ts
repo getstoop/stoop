@@ -9,14 +9,14 @@ import {
 } from "./store";
 
 // Badges whose total is `total`, all of it in the spaces.
-const of = (total: number): ServerBadges => ({ activity: total, messages: 0, total });
+const of = (total: number): ServerBadges => ({ messages: 0, total });
 
 describe("alertsStore", () => {
   it("has none for a server until it is told, and after the server is taken out", () => {
     const store = alertsStore();
     expect(store.badges("a")).toBe(NO_BADGES);
-    store.set("a", { activity: 3, messages: 2, total: 4 });
-    expect(store.badges("a")).toEqual({ activity: 3, messages: 2, total: 4 });
+    store.set("a", { messages: 2, total: 4 });
+    expect(store.badges("a")).toEqual({ messages: 2, total: 4 });
     store.set("a", undefined);
     expect(store.badges("a")).toBe(NO_BADGES);
   });
@@ -32,10 +32,10 @@ describe("alertsStore", () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(store.badges("a")).toBe(held);
     // One tab's badge moving is a change, though the total stays.
-    store.set("a", { activity: 2, messages: 7, total: 3 });
+    store.set("a", { messages: 7, total: 3 });
     expect(listener).toHaveBeenCalledTimes(2);
     // As is a second message in a conversation already unread.
-    store.set("a", { activity: 2, messages: 8, total: 3 });
+    store.set("a", { messages: 8, total: 3 });
     expect(listener).toHaveBeenCalledTimes(3);
     expect(store.badges("a").messages).toBe(8);
     store.set("a", undefined);
@@ -82,13 +82,12 @@ describe("serverBadges", () => {
     expect(serverBadges(undefined, undefined)).toEqual(NO_BADGES);
   });
 
-  it("keeps direct messages out of Activity's badge and counts their messages on Messages'", () => {
-    expect(badges([space(2), space(1)], [dm(7), dm(1), dm(0)])).toEqual({ activity: 3, messages: 8, total: 5 });
+  it("counts direct messages' messages on Messages' badge and once each in the total", () => {
+    expect(badges([space(2), space(1)], [dm(7), dm(1), dm(0)])).toEqual({ messages: 8, total: 5 });
   });
 
   it("counts nothing muted or closed", () => {
     expect(badges([space(2), space(9, true)], [dm(4), dm(5, { muted: true }), dm(6, { closed: true })])).toEqual({
-      activity: 2,
       messages: 4,
       total: 3,
     });

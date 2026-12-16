@@ -1,7 +1,7 @@
 appId: ${APP_ID}
 name: See a mention in Activity with the tab's badge, open it, and see it read
 ---
-# As ada (seed.mjs). Mark activity read first clears what the seed and the
+# As ada (seed.mjs). Mark all read first clears what the seed and the
 # flows before left unread (dee's mention in general among it, which
 # space-channels.yaml needs unread, so this flow goes after it), so the
 # badge is this flow's own. Then dee mentions ada in a channel made for
@@ -34,13 +34,12 @@ name: See a mention in Activity with the tab's badge, open it, and see it read
 - tapOn:
     id: "tab-activity"
 - extendedWaitUntil:
-    visible: "Mark activity read"
+    visible: "Mark all read"
     timeout: 15000
-- tapOn: "Mark activity read"
+- tapOn: "Mark all read"
 - extendedWaitUntil:
-    visible: "You're all caught up."
+    notVisible: "Mentions and replies.*"
     timeout: 10000
-- assertNotVisible: "Mark activity read"
 - assertNotVisible:
     id: "tab-activity"
     text: ".*items?|Activity, \\d+ new"
@@ -53,29 +52,30 @@ name: See a mention in Activity with the tab's badge, open it, and see it read
     file: scripts/rpc.js
     env:
       STEP: mention
-# The row, under New: who, what, where, unread, and the words, with the
-# channel's name looked up once the space's list has it.
+# The card, under Mentions and replies: who, where, when, and the words,
+# with the channel's name looked up once the space's list has it.
 - extendedWaitUntil:
-    visible: "${POSTER} mentioned you in #activity-check, ${SPACE}, unread, .*over here"
+    visible: "${POSTER}, #activity-check · ${SPACE}, .*: .*over here"
     timeout: 15000
-- assertVisible: "New 1"
+- assertVisible: "Mentions and replies 1"
 # The tab's badge: iOS gives the tab its count as its value ("1
 # item"); on Android the app's own label says it ("Activity, 1 new").
 - assertVisible:
     id: "tab-activity"
     text: "1 item|Activity, 1 new"
-- tapOn: "${POSTER} mentioned you in #activity-check, ${SPACE}, unread, .*"
+- tapOn: "${POSTER}, #activity-check · ${SPACE}, .*"
 - extendedWaitUntil:
     visible: "activity-check, ${SPACE}, \\d+ members"
     timeout: 15000
 - assertVisible: ".*over here"
 - tapOn: "Back"
-# Back on Activity: the row has moved under Read, and the badge has gone.
+# Back on Activity: the card has moved under Earlier, and the badge has
+# gone.
 - extendedWaitUntil:
-    visible: "(Today, )?${POSTER} mentioned you in #activity-check, ${SPACE}, (just now|\\d+m ago): .*over here"
+    visible: "Earlier"
     timeout: 10000
-- assertNotVisible: ".*activity-check.*unread.*"
-- assertVisible: "You're all caught up."
+- assertVisible: "${POSTER}, #activity-check · ${SPACE}, .*: .*over here"
+- assertNotVisible: "Mentions and replies.*"
 - assertNotVisible:
     id: "tab-activity"
     text: ".*items?|Activity, \\d+ new"

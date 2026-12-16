@@ -47,7 +47,7 @@ export function useProfileActions({
   const router = useRouter();
   const pushOnce = usePushOnce();
   const { refresh: refreshAlerts } = useAlerts();
-  const { reload: reloadActivity } = useActivity();
+  const { refresh: refreshActivity } = useActivity();
   const blocks = useBlocks();
   const [busy, setBusy] = useState(false);
   // After a block from the report sheet, until the screens leave.
@@ -114,7 +114,7 @@ export function useProfileActions({
     blocks.noteBlocked(server.id, blockedRow(profile));
     conversationsChanged({ serverId: server.id, goneId: dmId, blockedId: profile.id });
     void refreshAlerts();
-    void reloadActivity();
+    void refreshActivity();
     if (dmId) {
       void dismissNotifications({ serverId: server.id, goneChannelId: dmId });
       // Otherwise the conversation leaves by itself (useConversationMenu).
@@ -140,7 +140,7 @@ export function useProfileActions({
     blocks.noteUnblocked(server.id, profile.id);
     conversationsChanged({ serverId: server.id, unblockedId: profile.id });
     void refreshAlerts();
-    void reloadActivity();
+    void refreshActivity();
   };
 
   const setBlocked = (blocked: boolean) =>

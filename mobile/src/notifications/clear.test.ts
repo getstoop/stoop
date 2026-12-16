@@ -1,4 +1,4 @@
-import { ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import { ActivityKind, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { describe, expect, it } from "vitest";
 import { clears, readOfPlace } from "./clear";
 import type { NotificationData } from "./content";
@@ -50,6 +50,20 @@ describe("what a read clears", () => {
     expect(clears({ serverId: "a", itemIds: ["two", "three"] }, inThread)).toBe(true);
     expect(clears({ serverId: "a", itemIds: ["two", "three"] }, inChannel)).toBe(false);
     expect(clears({ serverId: "a", itemIds: [] }, inChannel)).toBe(false);
+  });
+
+  it("is one Activity tab's mentions, replies and thread replies in a space", () => {
+    const forYou = { serverId: "a", activityTab: ActivityTab.FOR_YOU };
+    const threads = { serverId: "a", activityTab: ActivityTab.THREADS };
+    expect(clears(forYou, inChannel)).toBe(true);
+    expect(clears(forYou, { ...inChannel, kind: ActivityKind.REPLY })).toBe(true);
+    expect(clears(forYou, inThread)).toBe(false);
+    expect(clears(threads, inThread)).toBe(true);
+    expect(clears(threads, { ...inThread, kind: ActivityKind.THREAD_REPLY })).toBe(true);
+    expect(clears(threads, inChannel)).toBe(false);
+    const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "" };
+    expect(clears(forYou, dm)).toBe(false);
+    expect(clears(forYou, { ...inChannel, kind: ActivityKind.REPORT })).toBe(false);
   });
 
   it("is everything for all", () => {

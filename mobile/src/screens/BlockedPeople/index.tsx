@@ -43,7 +43,7 @@ export default function BlockedPeople({ server }: { server: SavedServer }) {
   const focused = useIsFocused();
   const signInAgain = useSignInAgain(server.origin);
   const { refresh: refreshAlerts } = useAlerts();
-  const { reload: reloadActivity } = useActivity();
+  const { refresh: refreshActivity } = useActivity();
   const blocks = useBlocks();
   const people = useBlockedPeople(server.id);
   const loadFailure = useBlockedLoadFailure(server.id);
@@ -98,7 +98,7 @@ export default function BlockedPeople({ server }: { server: SavedServer }) {
         blocks.noteUnblocked(server.id, person.id);
         conversationsChanged({ serverId: server.id, unblockedId: person.id });
         void refreshAlerts();
-        void reloadActivity();
+        void refreshActivity();
       } catch (err) {
         if (!alive.current) return;
         if (unauthenticated(err)) setToken(null);
@@ -108,7 +108,7 @@ export default function BlockedPeople({ server }: { server: SavedServer }) {
         if (alive.current) setBusy(new Set(acting.current));
       }
     },
-    [token, server.origin, server.id, blocks, refreshAlerts, reloadActivity],
+    [token, server.origin, server.id, blocks, refreshAlerts, refreshActivity],
   );
 
   const pull = async () => {

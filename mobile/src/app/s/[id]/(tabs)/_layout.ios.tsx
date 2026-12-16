@@ -1,5 +1,6 @@
 import { badgeCount } from "@stoop/core/unreads";
 import { NativeTabs } from "expo-router/native-tabs";
+import { useActivityCount } from "../../../../activity/ActivityProvider";
 import { useAlerts } from "../../../../alerts/AlertsProvider";
 import ServerChipSlot from "../../../../components/ServerChipSlot";
 import { serverChipPlace, useTabRow } from "../../../../hooks/useServerChipRoom";
@@ -8,10 +9,9 @@ import { useTheme } from "../../../../theme";
 // On iOS the four tabs are the system's own tab bar (Liquid Glass from
 // iOS 26), with SF Symbols for icons, as the native back button the
 // pushed screens already have. Android keeps the drawn bar in
-// _layout.tsx until it has icons of its own. Activity's badge is the
-// server's count of what is addressed to you in the spaces past your
-// markers, and Messages' the unread messages in your conversations
-// (src/alerts), each hidden at none.
+// _layout.tsx until it has icons of its own. Activity's badge is its two
+// tabs' new cards added up (src/activity), and Messages' the unread
+// messages in your conversations (src/alerts), each hidden at none.
 // With more than one server saved the server chip sits in the bar's own
 // slot over it, from iOS 26, which has one; an older iOS has each tab's
 // screen draw it (hooks/useServerChipRoom.ts). The bar never shrinks on
@@ -30,7 +30,8 @@ export default function TabsLayout() {
   // opened for the first time doesn't flash the system background before
   // its screen draws.
   const content = { backgroundColor: theme.surface };
-  const { activity: alerting, messages: unread } = useAlerts();
+  const alerting = useActivityCount();
+  const { messages: unread } = useAlerts();
   const chip = useTabRow() === "chip" && serverChipPlace === "slot";
 
   return (

@@ -26,12 +26,13 @@ selected space's channels beside it (text channels with what is waiting
 in each, voice rooms with who is in them, each opening its room: a tile
 for everyone in it, live, over a Join that does nothing yet; a long
 press on either opens its menu, Mute or Unmute, Copy link and, for a channel with a topic,
-About this channel, which opens the topic in a sheet); Activity, what
-has happened to you there (mentions, replies, thread replies and direct
-messages, and for a space's moderators a message reported there), new
-above read, with the server's count of what is addressed
-to you in the spaces past your read markers on its tab, each opening its
-channel or thread at the message (a report its space's Reports);
+About this channel, which opens the topic in a sheet); Activity, one
+card per place: For you (mentions and replies, one card per person per
+channel, two or more a stack that opens in place) and Threads (one card
+per thread, with how many replies are new), new above Earlier, each tab
+with its count of new cards and the two added up on the tab bar, a card
+opening its channel at the message or its thread at the first unread
+reply, a swipe reading it, and Mark all read reading the open tab;
 Messages, this account's direct messages and groups, newest first, each
 opening its conversation, with New message picking who to talk to (Your
 notes, a button above the people, opens the conversation with nobody
@@ -1201,8 +1202,7 @@ cases are web's alone.
   the server fills for a moderator alone. The count is the rail's
   list's, which ReportsChanged and MemberRoleChanged reload
   (`api/spaces.ts` `touchesSpaces`; a promotion or a demotion sends no
-  ReportsChanged). A report's Activity row and its notification open
-  the same screen.
+  ReportsChanged). A report's notification opens the same screen.
 - The screen loads the space, its channels and its open cases together
   (`api/reports.ts` `loadOpenReports`, `ListMessageReports`, at most a
   hundred: a full page says "Showing the latest 100."), and again when
@@ -1488,10 +1488,7 @@ cases are web's alone.
   (the channel, its threads, its pins, its members) says it isn't
   available any more, the Spaces tab asks for the space's channels
   and the rail's badges again when it is next in sight, the badges
-  are counted again, and the Activity tab's list is fetched again
-  (afresh, older pages dropped, when one of them holds an item of the
-  channel or is still on its way: `activity/feed.ts`
-  `goneChannelDropsOlder`; the first page alone would keep them).
+  are counted again, and the Activity tab's cards are fetched again.
   So that none of it depends on the socket, a leave the server took
   hands this device's listeners the same event itself
   (`leaveRules.ts` `channelLeftEvent`, `RealtimeProvider`'s
@@ -1742,9 +1739,8 @@ Filing a report from a profile is not part of this screen.
   named for the current server, above Blocked people, shown to a server
   admin always, even with nothing open. Its count is the open list's
   length (the server keeps no count) in the pill a server's count has,
-  nothing at zero. A person report's Activity row (the flag on the
-  reporter's avatar, "reported a person · {server} · Reports", no
-  preview, never the person) and its notification open the same screen.
+  nothing at zero. A person report's notification opens the same
+  screen.
 - The list is `ListUserReports` (`api/userReports.ts`, open cases, at
   most a hundred: a full page says "Showing the latest 100."). The You
   row and the screen each hold their own (`useUserReports.ts`), asked
@@ -1815,32 +1811,21 @@ reload only while the tab is in sight: under a pushed channel or behind
 another tab a change is remembered and reloaded once on return, and a
 reload that fails keeps what is shown
 (`src/screens/Spaces/reloads.ts`). Each server's
-activity feed is held once, in its stack (`src/activity`), for the
-Activity tab: the first page, loaded on
-opening, on coming back to the app and on Ready, with
-ActivityItemCreated laid on it, and loaded again when a read marker
-moves where it could have read something held (`core/activity`
-`readMayClearActivity`) or a mute or a deletion makes it stale, or a
-space's reports, or the reader's role or membership in one, changed
-(ReportsChanged: a report's item is refreshed and deleted with no event
-of its own), or the server's reports about people changed
-(UserReportsChanged, to a server admin, the same for a person report's
-item). The
-older pages the tab scrolls to are held beside it, and while the server
-counts more unread than the pages held show, the next older page is
-loaded without a scroll until New holds everything counted, up to ten
-pages (`core/activity` `needsOlderPageForNew`); past that the person
-scrolls. The
-badges are not counted from it. The Activity tab's badge is the
-server's alert counts (`docs/architecture/messaging.md` → Alert
-counts) for the spaces, less the muted ones; direct messages are not
-in it. The Messages tab's badge is the unread messages in the
+Activity is held once, in its stack (`src/activity`): the open tab's
+cards from ListActivityCards and both tabs' counts of new cards,
+loaded on opening, on coming back to the app, on Ready and on switching
+tabs, and loaded again a moment after any event that may have changed
+them (`activity/feed.ts` `refetchesActivity`: an item, a read marker
+moving, the reader's own post, a deletion, a mute, the reader's role or
+membership); nothing is merged on the phone. The Activity tab's badge
+is the two counts added up; direct messages are not in Activity. The
+Messages tab's badge is the unread messages in the
 conversations, less the muted and closed ones, as web's DM pill counts
 them (`core/dms` `dmUnreadTotal`). A server's total, for the app's
 icon, is `core/alerts` `alertingTotal`: the spaces' counts plus one
 per conversation with unread messages, so one busy conversation counts
 once there. A store at the root of the app (`src/alerts`) holds the
-three (`store.ts` `serverBadges`) for
+two (`store.ts` `serverBadges`) for
 every saved server, not only the one on screen, one loader per session
 (`loader.ts`): it asks for the two lists on
 opening, on coming back to the app and on Ready, and again, after a
@@ -2527,8 +2512,9 @@ push (below), in a build with a relay set.
   anything by the person's own message sent from another device, for
   which the server sends no ChannelRead.
 - The icon's badge is every saved server's total added up
-  (`src/alerts/store.ts` `waitingEverywhere`), each what its Activity
-  tab shows plus one per conversation with unread messages; a server
+  (`src/alerts/store.ts` `waitingEverywhere`), each the server's count
+  of what is addressed to you in the spaces past your read markers plus
+  one per conversation with unread messages; a server
   whose sign-in has ended, or that hasn't answered, adds nothing, and forgetting a server takes its count out.
   It is set whenever that sum changes and once more as the app goes to
   the background (`AppIconBadge.tsx`, `badge.ts`), so a badge allowed

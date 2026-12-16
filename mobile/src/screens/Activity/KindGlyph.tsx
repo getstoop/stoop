@@ -1,31 +1,40 @@
-import { ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import { type ActivityCard, ActivityCardKind, type ActivityItem, ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { StyleSheet, Text, View } from "react-native";
-import { BubbleGlyph, FlagGlyph, MailGlyph, ReplyGlyph } from "../../components/Icons";
+import { BubbleGlyph, ReplyGlyph } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 
-// What happened, on the corner of the avatar of who did it: @ for a
-// mention, an arrow for a reply, a bubble for a thread, an envelope for
-// a direct message. Badge red while unread, quiet once read; the ring is
-// the row's own background, so it reads as cut out of the avatar.
-// Decorative: the row's label says the kind in its verb.
-export default function KindGlyph({ kind, unread, ring }: { kind: ActivityKind; unread: boolean; ring: string }) {
+// What happened: a bubble for a thread, an arrow for a reply, @ for a
+// mention. On a card it sits on the corner of the avatar, ringed in the
+// card's own background so it reads as cut out of it; on a stack's line
+// it stands alone at its start. Badge red while new, quiet once read.
+// Decorative: the card's words say what it is.
+export default function KindGlyph({
+  card,
+  item,
+  unread,
+  ring,
+}: {
+  card: ActivityCard;
+  // A stack's line: its own kind, drawn inline.
+  item?: ActivityItem;
+  unread: boolean;
+  // The card's background, for the ring; none on a line.
+  ring?: string;
+}) {
   const theme = useTheme();
   const styles = makeStyles(theme);
   const color = unread ? theme.onAccent : theme.textMuted;
+  const kind = (item ?? card.items[0])?.kind;
   return (
     <View
-      style={[styles.glyph, { borderColor: ring }, unread && styles.unread]}
+      style={[styles.glyph, ring ? [styles.corner, { borderColor: ring }] : styles.inline, unread && styles.unread]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {kind === ActivityKind.REPLY ? (
-        <ReplyGlyph color={color} />
-      ) : kind === ActivityKind.DM ? (
-        <MailGlyph color={color} />
-      ) : kind === ActivityKind.THREAD_REPLY ? (
+      {card.kind === ActivityCardKind.THREAD ? (
         <BubbleGlyph color={color} />
-      ) : kind === ActivityKind.REPORT || kind === ActivityKind.USER_REPORT ? (
-        <FlagGlyph color={color} />
+      ) : kind === ActivityKind.REPLY ? (
+        <ReplyGlyph color={color} />
       ) : (
         <Text style={[styles.at, { color }]}>@</Text>
       )}
@@ -36,6 +45,11 @@ export default function KindGlyph({ kind, unread, ring }: { kind: ActivityKind; 
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
     glyph: {
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.raised,
+    },
+    corner: {
       position: "absolute",
       right: -4,
       bottom: -4,
@@ -43,9 +57,11 @@ function makeStyles(theme: Theme) {
       height: 20,
       borderRadius: 10,
       borderWidth: 2,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: theme.raised,
+    },
+    inline: {
+      width: 18,
+      height: 18,
+      borderRadius: 9,
     },
     unread: {
       backgroundColor: theme.danger,
