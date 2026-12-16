@@ -15,6 +15,7 @@ import { atReplace } from "../../core/mentionPicks";
 import type { MentionRef } from "../../core/mentions";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { activeFormats, formatCommands } from "./commands";
+import { insertEmoji } from "./emoji";
 import { LinkDialog } from "./LinkDialog";
 import {
   type LinkDraft,
@@ -48,6 +49,8 @@ export interface RichField {
   typeAt(): void;
   // The same, with a mention and a space after it.
   mentionBeforeCaret(count: number, mention: MentionRef): void;
+  // Put a picked emoji over the selection (./emoji.ts).
+  insertEmoji(emoji: string): void;
   // Whether what is typed at the caret can't be a mention.
   mentionsOffAtCaret(): boolean;
   // The draft to send, with a handle still at the caret made a mention.
@@ -259,6 +262,7 @@ export function RichEditor({
         );
         view.focus();
       },
+      insertEmoji: (emoji) => view.dispatch(insertEmoji(view.state, emoji)),
       mentionsOffAtCaret: () => mentionsOffAtCaret(view.state),
       sendable: () => {
         const settled = settleMentions(

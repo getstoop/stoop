@@ -8,6 +8,7 @@ import {
   PlusIcon,
   PollIcon,
   SendIcon,
+  SmileIcon,
 } from "../../components/Icons";
 import { RecordButton } from "../../components/Recorder/RecordButton";
 import { Tooltip } from "../../components/Tooltip";
@@ -25,11 +26,11 @@ const ICONS: Record<CommandName, ReactNode> = {
 // The row along the bottom of the composer's box: a plus that opens a
 // menu of the commands offered here (each also reachable by typing its
 // name), the paperclip, then after a divider what helps with the words:
-// the switch for the formatting row and an @ that opens the mention
-// list. After a second divider come the clips: the microphone that records a voice clip, the
+// the switch for the formatting row, an @ that opens the mention list
+// and a smiling face that opens the emoji picker. After a second divider come the clips: the microphone that records a voice clip, the
 // camera that opens a camera clip's dialog and the screen that records
 // what the member shares. Where no command is offered (a thread) the
-// plus is not drawn. The two that act on the words keep the editor
+// plus is not drawn. The three that act on the words keep the editor
 // focused (mousedown is cancelled), so the caret stays where it was. At
 // the far end is Send, the form's submit: dimmed while there is nothing
 // to send, but never disabled, so a press on it then still leaves the
@@ -45,6 +46,8 @@ export function ComposerActions({
   formattingId,
   onFormatting,
   onMention,
+  emojiOpen,
+  onEmoji,
   canSend,
 }: {
   commands: Command[];
@@ -59,10 +62,18 @@ export function ComposerActions({
   formattingId: string;
   onFormatting: (shown: boolean) => void;
   onMention: () => void;
+  // Whether the emoji picker is open, and a press on its button: one
+  // that closes it (it was open as the button was pressed) or opens it.
+  emojiOpen: boolean;
+  onEmoji: (close: boolean) => void;
   // Whether a send would post anything now.
   canSend: boolean;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Whether the picker was open as the button was pressed: it closes
+  // itself on that press, and the click after closes it, giving the
+  // words the focus back, rather than opening it again.
+  const emojiPressedOpen = useRef(false);
   return (
     <div className="composer-actions">
       {commands.length > 0 && (
@@ -112,6 +123,25 @@ export function ComposerActions({
           onClick={onMention}
         >
           @
+        </button>
+      </Tooltip>
+      <Tooltip text="Emoji" describes={false}>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Emoji"
+          aria-haspopup="dialog"
+          aria-expanded={emojiOpen}
+          onMouseDown={(event) => {
+            event.preventDefault();
+            emojiPressedOpen.current = emojiOpen;
+          }}
+          onClick={() => {
+            onEmoji(emojiPressedOpen.current || emojiOpen);
+            emojiPressedOpen.current = false;
+          }}
+        >
+          <SmileIcon />
         </button>
       </Tooltip>
       <span

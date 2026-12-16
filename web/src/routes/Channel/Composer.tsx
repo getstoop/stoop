@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {
   type DragEvent,
   type FormEvent,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -43,6 +44,7 @@ import {
 import { BotMark } from "../../components/BotMark";
 import { CommandList } from "../../components/CommandList";
 import { DeletedMark } from "../../components/DeletedMark";
+import { EmojiPicker } from "../../components/EmojiPicker";
 import { EmojiSuggest } from "../../components/EmojiSuggest";
 import { NewEvent } from "../../components/EventForm/NewEvent";
 import { FormatToolbar } from "../../components/FormatToolbar";
@@ -175,6 +177,16 @@ export function Composer({
   const commandDismissed = useRef(false);
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<RichField>(null);
+  // The box, which the emoji picker opens above while it is open.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [emojiOver, setEmojiOver] = useState<HTMLDivElement | null>(null);
+  // The words get the focus back, but not from a press elsewhere, which
+  // keeps it. Stable, as the picker sets up its listeners again on a
+  // new one.
+  const closeEmoji = useCallback((pressedOutside: boolean) => {
+    setEmojiOver(null);
+    if (!pressedOutside) inputRef.current?.focus();
+  }, []);
   // The formatting row inside the box: shown or not is the device's
   // choice, the same for every composer.
   const formatting = useComposerFormattingStore((s) => s.shown);
@@ -489,6 +501,7 @@ export function Composer({
     focusAfterForm.current = false;
     setFormIn(null);
     setReminderSet(null);
+    setEmojiOver(null);
   }, [channelId]);
   const members = usePeople(spaceId, channelId);
   const { data: spaces } = useSpaces();
@@ -859,6 +872,7 @@ export function Composer({
             buttons, goes to the words and keeps the caret. */}
           {/* biome-ignore lint/a11y/noStaticElementInteractions: the editor inside is the control; this only widens its target for a mouse */}
           <div
+            ref={boxRef}
             className="composer-input"
             onMouseDown={(e) => {
               const on = e.target as HTMLElement;
@@ -937,6 +951,10 @@ export function Composer({
               formattingId={formatId}
               onFormatting={setFormatting}
               onMention={() => inputRef.current?.typeAt()}
+              emojiOpen={!!emojiOver}
+              onEmoji={(close) =>
+                close ? closeEmoji(false) : setEmojiOver(boxRef.current)
+              }
               canSend={canSend}
             />
           </div>
@@ -966,6 +984,16 @@ export function Composer({
           returnFocus={() => inputRef.current?.focus()}
         />
       </form>
+      {/* Beside the form, not in it: the box takes a press on its ground
+        for the words, and Enter in the search would send the message. */}
+      {emojiOver && (
+        <EmojiPicker
+          at={{ above: emojiOver }}
+          label="Insert emoji"
+          onPick={(emoji) => inputRef.current?.insertEmoji(emoji)}
+          onClose={closeEmoji}
+        />
+      )}
       {/* A camera clip being made for this composer: its dialog. */}
       {recorder.kind === "camera" && <CameraClipDialog />}
       {/* Beside the composer's form, not in it: a form in a form would

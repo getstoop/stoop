@@ -16,6 +16,7 @@ import type { CustomEmoji } from "../../gen/stoop/chat/v1/emoji_pb";
 import type { Group } from "../../gen/stoop/chat/v1/group_pb";
 import type { Member } from "../../gen/stoop/chat/v1/member_pb";
 import { activeFormats, formatCommands, newLine } from "./commands";
+import { insertEmoji } from "./emoji";
 import { linkAround, linkDraft, saveLink } from "./links";
 import {
   mentionDecorations,
@@ -601,6 +602,37 @@ describe("mentions", () => {
         emoji: { ...emoji, still: true },
       }).find()[0] as unknown as { type: { attrs: { src: string } } };
       expect(still.type.attrs.src).toBe("/files/party.png");
+    });
+
+    it("puts a picked emoji at the caret or over the selection", () => {
+      const picked = (state: EditorState, emoji: string) => {
+        const next = state.apply(insertEmoji(state, emoji));
+        const tr = settleMentions(next.tr, withEmoji);
+        return md(tr ? next.apply(tr) : next);
+      };
+      expect(picked(caretAfter(stateOf("hello world"), "hello"), "👍")).toBe(
+        "hello👍 world",
+      );
+      expect(picked(caretAtEnd(stateOf("hello")), party)).toBe(
+        `hello${party} `,
+      );
+      expect(picked(selecting(stateOf("hello world"), "world"), party)).toBe(
+        `hello ${party} `,
+      );
+      expect(picked(selecting(stateOf("hello world ok"), "world"), "👍")).toBe(
+        "hello 👍 ok",
+      );
+      expect(picked(caretAfter(stateOf("see `run` now"), "run"), party)).toBe(
+        "see `run:party_time:` now",
+      );
+      // A code block is taken as typed: no space, even ending a line.
+      const block = stateOf("```\nrun\nwalk\n```");
+      expect(picked(caretAtEnd(block), party)).toBe(
+        "```\nrun\nwalk:party_time:\n```",
+      );
+      expect(picked(caretAfter(block, "run"), "👍")).toBe(
+        "```\nrun👍\nwalk\n```",
+      );
     });
   });
 

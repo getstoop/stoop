@@ -929,7 +929,8 @@ window" is what the view's range holds.
   `core/commands.ts`), each with its icon, its words and what to type
   for it; the paperclip; after a divider, Aa, which opens and shuts the
   formatting row, and an @ that types an "@" at the caret (`atReplace`,
-  shared with mobile) so the mention list opens; then, after a second
+  shared with mobile) so the mention list opens, and a smiling face
+  (Emoji) that opens the emoji picker; then, after a second
   divider, the microphone, the camera and the screen, which record clips
   ([messaging.md](messaging.md#recording-a-voice-clip)). The formatting
   row starts shut and slides open over the words; whether it is shown is
@@ -1561,6 +1562,31 @@ rules over it are `core/customEmoji.ts`, shared with mobile.
   nothing for the emoji it takes away, and each of those drops its
   animated file if it is still loading (the browser cancels the
   request). Search results and Recent work the same way.
+- **The composer's emoji button** opens the reactions' picker
+  (`components/EmojiPicker/`), labelled Insert emoji, rendered beside
+  the composer's form (the box takes a press on its ground for the
+  words, and Enter in the search would send). It opens above the box,
+  clear of the words, its foot held by `bottom` so no height is guessed,
+  and as tall as the room above allows, measured again on every resize
+  so it follows the box when an on-screen keyboard shortens the window;
+  with less room than the search and a few rows need, it covers the
+  box's top instead. A reaction's opens below its button as before. The
+  picker hears keys on the window in the capture phase and claims the
+  Escape it closes on, so a thread panel it sits in stays open. The button's mousedown is cancelled, so the editor
+  keeps its selection while the search has the focus, and a pick goes
+  over it (`RichEditor/emoji.ts`): a standard emoji as its character, a
+  custom one as the same node a `:name:` pick makes, which in code turns
+  to its words and in a code block goes in as `:name:`. A space follows
+  only where nothing follows on the line (a paragraph is one line), so a
+  pick mid-sentence does not double the space; none is added in a code
+  block, which is taken as typed. Escape, a pick and a second press on the button
+  close it and give the words the focus back, caret unmoved (the button
+  remembers the picker was open at its mousedown, which already closed
+  it, so the click closes rather than opens it). A press elsewhere
+  closes it without touching the focus, which stays with what was
+  pressed: taking it back would cancel a text selection begun by that
+  press. Add emoji closes it and opens
+  the Emoji window, which gives the focus back to the words.
 - **The composer's `:name:` list** (`emojiSuggestions`) puts the
   server's own first. Picking one puts a mention node of kind `emoji` in
   the editor, which `RichEditor/mentions.ts` draws as its image (the
