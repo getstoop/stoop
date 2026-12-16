@@ -468,6 +468,10 @@ message MarkActivityReadResponse {
   bool for_you_alert = 2;
   bool threads_alert = 3;
   bool threads_unread = 4;
+  // The items this call read by ids and card_keys: the ones that were
+  // unread, so a client can clear what it shows for each. Empty for a
+  // read with all, which a client clears by tab or section.
+  repeated string read_ids = 5;
 }
 
 message ListMembersRequest {

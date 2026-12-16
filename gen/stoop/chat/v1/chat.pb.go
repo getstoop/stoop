@@ -1146,6 +1146,10 @@ type MarkActivityReadResponse struct {
 	ForYouAlert   bool `protobuf:"varint,2,opt,name=for_you_alert,json=forYouAlert,proto3" json:"for_you_alert,omitempty"`
 	ThreadsAlert  bool `protobuf:"varint,3,opt,name=threads_alert,json=threadsAlert,proto3" json:"threads_alert,omitempty"`
 	ThreadsUnread bool `protobuf:"varint,4,opt,name=threads_unread,json=threadsUnread,proto3" json:"threads_unread,omitempty"`
+	// The items this call read by ids and card_keys: the ones that were
+	// unread, so a client can clear what it shows for each. Empty for a
+	// read with all, which a client clears by tab or section.
+	ReadIds       []string `protobuf:"bytes,5,rep,name=read_ids,json=readIds,proto3" json:"read_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1206,6 +1210,13 @@ func (x *MarkActivityReadResponse) GetThreadsUnread() bool {
 		return x.ThreadsUnread
 	}
 	return false
+}
+
+func (x *MarkActivityReadResponse) GetReadIds() []string {
+	if x != nil {
+		return x.ReadIds
+	}
+	return nil
 }
 
 type ListMembersRequest struct {
@@ -8673,12 +8684,13 @@ const file_stoop_chat_v1_chat_proto_rawDesc = "" +
 	"\x03all\x18\x02 \x01(\bR\x03all\x12,\n" +
 	"\x03tab\x18\x03 \x01(\x0e2\x1a.stoop.chat.v1.ActivityTabR\x03tab\x128\n" +
 	"\asection\x18\x04 \x01(\x0e2\x1e.stoop.chat.v1.ActivitySectionR\asection\x12\x1b\n" +
-	"\tcard_keys\x18\x05 \x03(\tR\bcardKeys\"\xad\x01\n" +
+	"\tcard_keys\x18\x05 \x03(\tR\bcardKeys\"\xc8\x01\n" +
 	"\x18MarkActivityReadResponse\x12!\n" +
 	"\funread_count\x18\x01 \x01(\x05R\vunreadCount\x12\"\n" +
 	"\rfor_you_alert\x18\x02 \x01(\bR\vforYouAlert\x12#\n" +
 	"\rthreads_alert\x18\x03 \x01(\bR\fthreadsAlert\x12%\n" +
-	"\x0ethreads_unread\x18\x04 \x01(\bR\rthreadsUnread\"/\n" +
+	"\x0ethreads_unread\x18\x04 \x01(\bR\rthreadsUnread\x12\x19\n" +
+	"\bread_ids\x18\x05 \x03(\tR\areadIds\"/\n" +
 	"\x12ListMembersRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"F\n" +
 	"\x13ListMembersResponse\x12/\n" +
