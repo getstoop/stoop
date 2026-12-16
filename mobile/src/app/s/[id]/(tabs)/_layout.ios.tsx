@@ -9,10 +9,11 @@ import { useTheme } from "../../../../theme";
 // On iOS the four tabs are the system's own tab bar (Liquid Glass from
 // iOS 26), with SF Symbols for icons, as the native back button the
 // pushed screens already have. Android keeps the drawn bar in
-// _layout.tsx until it has icons of its own. Activity's badge is its two
-// tabs' unread items added up (src/activity; the dot Android draws for
-// new thread replies alone is the bell with a dot here), and Messages' the unread
-// messages in your conversations (src/alerts), each hidden at none.
+// _layout.tsx until it has icons of its own. Activity shows the system's
+// empty red badge for something for you, the bell with a dot for a
+// thread's new replies alone (src/activity), and Messages' badge the
+// unread messages in your conversations (src/alerts), each hidden at
+// none.
 // With more than one server saved the server chip sits in the bar's own
 // slot over it, from iOS 26, which has one; an older iOS has each tab's
 // screen draw it (hooks/useServerChipRoom.ts). The bar never shrinks on
@@ -50,19 +51,19 @@ export default function TabsLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="activity" testID="tab-activity" contentStyle={content}>
         <NativeTabs.Trigger.Label>Activity</NativeTabs.Trigger.Label>
-        {/* New thread replies alone (no number) are a dot, and the
-            system's badge can't be one (always badge-sized, in the bar's
-            one badge colour): the bell with a dot instead, drawn as the
-            bar draws every icon, in its tint, dot included. */}
+        {/* Something for you is the system's red badge, empty (it can't
+            be drawn small); a thread's new replies alone are the bell with
+            a dot, drawn as the bar draws every icon, in its tint. The
+            system's badge can't be that dot: it is always badge-sized and
+            in the bar's one badge colour. */}
         <NativeTabs.Trigger.Icon
           sf={
-            alerting === "dot"
+            alerting === "unread"
               ? { default: "bell.badge", selected: "bell.badge.fill" }
               : { default: "bell", selected: "bell.fill" }
           }
         />
-        {/* Left out at none: `hidden` still draws a "0". */}
-        {typeof alerting === "number" && <NativeTabs.Trigger.Badge>{badgeCount(alerting)}</NativeTabs.Trigger.Badge>}
+        {alerting === "alert" && <NativeTabs.Trigger.Badge />}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="messages" testID="tab-messages" contentStyle={content}>
         <NativeTabs.Trigger.Label>Messages</NativeTabs.Trigger.Label>

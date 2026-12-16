@@ -1,10 +1,10 @@
 import { type ActivityCard, ActivityCardKind, type ActivityItem, ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { StyleSheet, Text, View } from "react-native";
-import { BubbleGlyph, ReplyGlyph } from "../../components/Icons";
+import { BubbleGlyph, MailGlyph, ReplyGlyph } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 
-// What happened: a bubble for a thread, an arrow for a reply, @ for a
-// mention. On a card it sits on the corner of the avatar, ringed in the
+// What happened: a bubble for a thread, an envelope for a direct
+// message, an arrow for a reply, @ for a mention. On a card it sits on the corner of the avatar, ringed in the
 // card's own background so it reads as cut out of it; on a stack's line
 // it stands alone at its start. Badge red while new, quiet once read.
 // Decorative: the card's words say what it is.
@@ -33,6 +33,8 @@ export default function KindGlyph({
     >
       {card.kind === ActivityCardKind.THREAD ? (
         <BubbleGlyph color={color} />
+      ) : (item ? kind === ActivityKind.DM : card.kind === ActivityCardKind.DM) ? (
+        <MailGlyph color={color} />
       ) : kind === ActivityKind.REPLY ? (
         <ReplyGlyph color={color} />
       ) : (

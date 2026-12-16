@@ -27,14 +27,16 @@ in each, voice rooms with who is in them, each opening its room: a tile
 for everyone in it, live, over a Join that does nothing yet; a long
 press on either opens its menu, Mute or Unmute, Copy link and, for a channel with a topic,
 About this channel, which opens the topic in a sheet); Activity, one
-card per place: For you (mentions and replies, one card per person per
-channel, two or more a stack that opens in place) and Threads (one card
-per thread, with how many replies are new), new above Seen (or "You're all caught up!" with nothing new), each tab
-with its count of unread mentions, replies and thread replies and the
-two added up on the tab bar (Threads counts only what is for you in
-threads; other new replies show as the unread dot there and on the
-tab bar, on iOS as the bell with a dot), a card
-opening its channel at the message or its thread at the first unread
+card per place: For you (Direct messages, one card per conversation,
+then Mentions and replies, one card per person per channel, each
+section read by the envelope on its heading) and Threads (one card per
+thread), new above Seen (or "You're all caught up!" with nothing new);
+any card of more than one item a stack that opens in place, with a
+link to its place under it; each tab with a dot, red for something for
+you, the neutral unread dot for a thread's other new replies, and the
+tab bar's Activity the same (on iOS the system's red badge, and the
+bell with a dot for the neutral one), a card
+opening its conversation or channel, or its thread at the first unread
 reply, a swipe reading it, and Mark all read reading the open tab;
 Messages, this account's direct messages and groups, newest first, each
 opening its conversation, with New message picking who to talk to (Your
@@ -1815,16 +1817,16 @@ another tab a change is remembered and reloaded once on return, and a
 reload that fails keeps what is shown
 (`src/screens/Spaces/reloads.ts`). Each server's
 Activity is held once, in its stack (`src/activity`): the open tab's
-cards from ListActivityCards and both tabs' counts of unread items,
+cards from ListActivityCards and what both tabs' badges show (flags),
 loaded on opening, on coming back to the app, on Ready and on switching
 tabs, and loaded again a moment after any event that may have changed
 them (`activity/feed.ts` `refetchesActivity`: an item, a read marker
 moving, the reader's own post, a deletion, a mute, the reader's role or
 membership); nothing is merged on the phone. The Activity tab's badge
-is the two counts added up, or on Android the unread dot for new
-thread replies alone (`activity/feed.ts` `activityBadge`; iOS's system
-badge can't be drawn as one, so the tab's bell becomes `bell.badge`); direct messages are not in
-Activity. The
+is a dot: red for an alert on either tab, else the unread dot for a
+thread's new replies (`activity/feed.ts` `activityBadge`; on iOS the
+system's empty red badge, and `bell.badge` for the unread dot, since
+the system's badge can't be drawn small or neutral). The
 Messages tab's badge is the unread messages in the
 conversations, less the muted and closed ones, as web's DM pill counts
 them (`core/dms` `dmUnreadTotal`). A server's total, for the app's
@@ -3849,8 +3851,8 @@ profile and You, create an account from a
 pasted invite link and accept the terms on the gate it lands on (the
 only flow that meets it: the seed accepts for every account it makes),
 open an invite the way the web's open-in-app page does, then sign in and
-join, and see a mention arrive in Activity with the tab's badge, open
-it in its channel and come back to it read with the badge gone.
+join, and see a mention arrive in Activity, open it in its channel and
+come back to it read.
 They find things by the words on screen, or by a `testID` where
 words won't do: text fields, the tabs, and the rail's spaces
 (`space-<id>`). They run in the order `e2e/config.yaml` lists them: by their

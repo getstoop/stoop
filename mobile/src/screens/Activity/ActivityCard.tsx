@@ -1,33 +1,37 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { activityTime } from "@stoop/core/activity";
-import { personName } from "@stoop/core/dms";
+import { dmFaces, dmIsGroup, dmTitle, personName } from "@stoop/core/dms";
 import { type ActivityCard as Card, ActivityCardKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import type { DirectMessage } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Avatar from "../../components/Avatar";
+import ConversationFaces from "../../components/ConversationFaces";
 import { ChevronDownIcon, ChevronUpIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
-import { chipWords, kindWord } from "./cards";
+import { chipOf, chipWords, kindWord } from "./cards";
 import ItemText from "./ItemText";
 import KindGlyph from "./KindGlyph";
 
 const AVATAR = 40;
 
 // One card, as web's: who mentioned you (a thread: its root's opening
-// line) and when; the place, "#channel · Space", with a chip; then the
-// newest line, a thread's with who replied. A new thread's chip says how
-// many replies are new, with an @ when one names you or replies to you.
-// A stack (two or more mentions and replies from one person in one
-// channel) has a chip with its count and a chevron; closed, its older
-// items peek beneath as layers, and a press opens it in place, its lines
-// then listed under it (StackLine) and its own line hidden. A card under
-// Seen has a lighter border. A press opens a card that is not a stack (onPress).
+// line; a conversation: who it is with, with their faces) and when; the
+// place, "#channel · Space" or "Direct message", with a chip (cards.ts
+// chipOf); then the newest line, with who said it in a thread or a
+// group. A stack (a card of two or more items) has a chevron in its
+// chip; closed, its older items peek beneath as layers, and a press
+// opens it in place, its lines then listed under it (StackLine) and its
+// own line hidden. A card under Seen has a lighter border. A press opens
+// a card that is not a stack (onPress).
 export default memo(function ActivityCard({
   card,
   stack,
   expanded,
   channelName,
   spaceName,
+  dm,
+  readerId,
   handle,
   origin,
   token,
@@ -40,6 +44,9 @@ export default memo(function ActivityCard({
   // Undefined while not known.
   channelName?: string;
   spaceName?: string;
+  // A conversation's card: the conversation, once listed.
+  dm?: DirectMessage;
+  readerId: string;
   handle: string;
   origin: string;
   token: string;
@@ -52,13 +59,16 @@ export default memo(function ActivityCard({
   const newest = card.items[0];
   const who = personName(newest?.actor) || "Someone";
   const thread = card.kind === ActivityCardKind.THREAD;
-  const title = thread ? card.rootPreview || "…" : who;
+  const conversation = card.kind === ActivityCardKind.DM;
+  const title = thread ? card.rootPreview || "…" : dm ? dmTitle(dm, readerId) : who;
+  const sayer = thread || (!!dm && dmIsGroup(dm));
   const when = card.latestAt ? activityTime(timestampDate(card.latestAt), true) : "";
-  const place = `${channelName ? `#${channelName}` : "…"}${spaceName ? ` · ${spaceName}` : ""}`;
-  const counted = thread && card.unread && card.newCount > 0;
-  const chip = counted ? `${card.atYou ? "@ · " : ""}${card.newCount} new` : stack ? `${card.itemCount}` : "";
-  const line = newest ? `${thread ? `${who}: ` : ""}${newest.preview}` : "";
-  const spoken = chipWords(card, stack);
+  const place = conversation
+    ? "Direct message"
+    : `${channelName ? `#${channelName}` : "…"}${spaceName ? ` · ${spaceName}` : ""}`;
+  const chip = chipOf(card);
+  const line = newest ? `${sayer ? `${who}: ` : ""}${newest.preview}` : "";
+  const spoken = chipWords(card);
   const label =
     [kindWord(card), title, place, spoken, when].filter(Boolean).join(", ") +
     (line && !(stack && expanded) ? `: ${line}` : "");
@@ -89,7 +99,11 @@ export default memo(function ActivityCard({
         ]}
       >
         <View style={styles.avatar}>
-          <Avatar name={who} fileId={newest?.actor?.avatarFileId ?? ""} origin={origin} token={token} size={AVATAR} />
+          {dm ? (
+            <ConversationFaces faces={dmFaces(dm, readerId)} origin={origin} token={token} size={AVATAR} />
+          ) : (
+            <Avatar name={who} fileId={newest?.actor?.avatarFileId ?? ""} origin={origin} token={token} size={AVATAR} />
+          )}
           <KindGlyph card={card} unread={card.unread} ring={ring} />
         </View>
         <View style={styles.main}>
@@ -103,19 +117,17 @@ export default memo(function ActivityCard({
             <Text style={styles.place} numberOfLines={1}>
               {place}
             </Text>
-            {counted && (
-              <View style={[styles.newChip, card.atYou ? styles.newChipAt : styles.newChipPlain]}>
-                <Text style={[styles.newChipText, card.atYou && styles.newChipTextAt]}>{chip}</Text>
-              </View>
-            )}
-            {stack && (
-              <View style={[styles.stackChip, card.unread ? styles.stackChipNew : styles.stackChipRead]}>
-                <Text style={[styles.stackChipText, card.unread && styles.stackChipTextNew]}>{chip}</Text>
-                {expanded ? (
-                  <ChevronUpIcon color={card.unread ? theme.onAccent : theme.text} size={12} />
-                ) : (
-                  <ChevronDownIcon color={card.unread ? theme.onAccent : theme.text} size={12} />
-                )}
+            {chip && (
+              <View style={[styles.chip, chip.alert ? styles.chipAlert : styles.chipPlain]}>
+                <Text style={[styles.chipText, chip.alert && styles.chipTextAlert]}>
+                  {chip.at ? `@ · ${chip.label}` : chip.label}
+                </Text>
+                {stack &&
+                  (expanded ? (
+                    <ChevronUpIcon color={chip.alert ? theme.onAccent : theme.text} size={12} />
+                  ) : (
+                    <ChevronDownIcon color={chip.alert ? theme.onAccent : theme.text} size={12} />
+                  ))}
               </View>
             )}
           </View>
@@ -123,7 +135,7 @@ export default memo(function ActivityCard({
             <ItemText
               item={newest}
               handle={handle}
-              lead={thread ? <Text style={styles.who}>{`${who}: `}</Text> : undefined}
+              lead={sayer ? <Text style={styles.who}>{`${who}: `}</Text> : undefined}
             />
           )}
         </View>
@@ -216,59 +228,32 @@ function makeStyles(theme: Theme) {
       color: theme.textMuted,
       fontSize: tokens.textUi,
     },
-    newChip: {
-      flexShrink: 0,
-      height: 18,
-      paddingHorizontal: 7,
-      borderRadius: tokens.radiusPill,
-      borderWidth: 1,
-      justifyContent: "center",
-    },
-    // Red, as a badge, only when a reply in the thread is for you;
-    // otherwise neutral.
-    newChipAt: {
-      borderColor: theme.danger,
-      backgroundColor: theme.danger,
-    },
-    newChipPlain: {
-      borderColor: theme.border,
-      backgroundColor: "transparent",
-    },
-    newChipText: {
-      color: theme.text,
-      fontSize: tokens.textXs,
-      fontWeight: "700",
-    },
-    newChipTextAt: {
-      color: theme.onAccent,
-    },
-    stackChip: {
+    chip: {
       flexShrink: 0,
       flexDirection: "row",
       alignItems: "center",
       gap: 3,
       height: 20,
-      paddingLeft: 8,
-      paddingRight: 6,
+      paddingHorizontal: 7,
       borderRadius: tokens.radiusPill,
       borderWidth: 1,
     },
-    // A new stack's count is a badge, in the badges' colour; a seen
-    // stack's is neutral.
-    stackChipNew: {
+    // In the badges' red when it is for you (cards.ts chipOf); otherwise
+    // neutral.
+    chipAlert: {
       borderColor: theme.danger,
       backgroundColor: theme.danger,
     },
-    stackChipRead: {
+    chipPlain: {
       borderColor: theme.border,
       backgroundColor: "transparent",
     },
-    stackChipText: {
+    chipText: {
       color: theme.text,
       fontSize: tokens.textXs,
       fontWeight: "700",
     },
-    stackChipTextNew: {
+    chipTextAlert: {
       color: theme.onAccent,
     },
     who: {

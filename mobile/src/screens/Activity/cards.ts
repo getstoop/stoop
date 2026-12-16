@@ -5,64 +5,105 @@ import {
   ActivityCardKind,
   type ActivityItem,
   ActivityKind,
+  ActivitySection,
   ActivityTab,
 } from "@stoop/gen/stoop/chat/v1/activity_pb";
 
 // The Activity tab's rules that draw nothing: the list's rows, in their
-// sections, with any stack that is open laid out beneath its card; where
-// a card or one of a stack's lines opens; what opening one reads; and
-// what a swipe reads.
+// sections, with any stack that is open laid out beneath its card; what
+// a card's chip says; where a card, one of a stack's lines or a stack's
+// link opens; what opening one reads; and what a swipe reads.
 
 export type Row =
-  | { kind: "head"; key: string; title: string; count?: number }
+  // A section's heading; a section of For you can be read by its button.
+  | { kind: "head"; key: string; title: string; section?: ActivitySection }
   // No new cards: "You're all caught up!", above Seen if it has any.
   | { kind: "caughtUp"; key: string }
-  // A card: a thread, a single mention, or a stack's head.
+  // A card: one of a single item, or a stack's head.
   | { kind: "card"; key: string; card: ActivityCard; stack: boolean; expanded: boolean }
   // One line of an open stack.
-  | { kind: "item"; key: string; card: ActivityCard; item: ActivityItem };
+  | { kind: "item"; key: string; card: ActivityCard; item: ActivityItem }
+  // The link under an open stack's lines, to its place.
+  | { kind: "goTo"; key: string; card: ActivityCard };
 
 const newestFirst = (a: ActivityCard, b: ActivityCard) =>
   (b.latestAt ? timestampMs(b.latestAt) : 0) - (a.latestAt ? timestampMs(a.latestAt) : 0);
 
-// Two or more mentions and replies from one person in one channel.
-export const isStack = (card: ActivityCard) =>
-  card.kind === ActivityCardKind.MENTIONS && card.items.length > 1;
+// Any card with more than one item: a conversation, a thread, or one
+// person's mentions and replies in a channel.
+export const isStack = (card: ActivityCard) => card.items.length > 1;
 
-// One tab's rows: its new cards (For you: Mentions and replies; Threads:
-// New) under a heading with their count, or the caught-up line when it
-// has none; then Seen, newest first in each, an empty Seen left out; a stack whose key is in `expanded`
-// has its lines after it, newest first.
+// One tab's rows: its new cards (For you: Direct messages, then Mentions
+// and replies; Threads: New) under their headings, or the caught-up line
+// when it has none; then Seen, newest first in each, an empty section
+// left out. A stack whose key is in `expanded` has its lines after it,
+// newest first (at most the five the server sends), then its link.
 export function rowsOf(tab: ActivityTab, cards: ActivityCard[], expanded: ReadonlySet<string>): Row[] {
   const fresh = cards.filter((c) => c.unread).sort(newestFirst);
-  const earlier = cards.filter((c) => !c.unread).sort(newestFirst);
+  const seen = cards.filter((c) => !c.unread).sort(newestFirst);
   const rows: Row[] = [];
-  const section = (title: string, list: ActivityCard[], counted: boolean) => {
+  const section = (title: string, list: ActivityCard[], readable?: ActivitySection) => {
     if (list.length === 0) return;
-    rows.push({ kind: "head", key: `head:${title}`, title, ...(counted ? { count: list.length } : {}) });
+    rows.push({ kind: "head", key: `head:${title}`, title, ...(readable ? { section: readable } : {}) });
     for (const card of list) {
       const stack = isStack(card);
       const open = stack && expanded.has(card.key);
       rows.push({ kind: "card", key: card.key, card, stack, expanded: open });
       if (open) {
         for (const item of card.items) rows.push({ kind: "item", key: `${card.key}:${item.id}`, card, item });
+        rows.push({ kind: "goTo", key: `${card.key}:go`, card });
       }
     }
   };
   if (fresh.length === 0) rows.push({ kind: "caughtUp", key: "caught-up" });
-  section(tab === ActivityTab.THREADS ? "New" : "Mentions and replies", fresh, true);
-  section("Seen", earlier, false);
+  if (tab === ActivityTab.THREADS) section("New", fresh);
+  else {
+    const dm = (c: ActivityCard) => c.kind === ActivityCardKind.DM;
+    section("Direct messages", fresh.filter(dm), ActivitySection.DIRECT_MESSAGES);
+    section("Mentions and replies", fresh.filter((c) => !dm(c)), ActivitySection.MENTIONS);
+  }
+  section("Seen", seen);
   return rows;
 }
 
-// Where a card or a line opens: a channel at a message, or a thread.
+// A card's chip, as web's: "N new" on a new conversation or thread (with
+// an @ on a thread that names you), else a stack's count of items.
+// `alert` draws it in the badges' red: a new conversation, a thread that
+// names you, a new stack of mentions.
+export type Chip = { label: string; at: boolean; alert: boolean };
+
+export function chipOf(card: ActivityCard): Chip | null {
+  const counted = card.unread && card.newCount > 0;
+  if (counted && card.kind === ActivityCardKind.DM) return { label: `${card.newCount} new`, at: false, alert: true };
+  if (counted && card.kind === ActivityCardKind.THREAD) {
+    return { label: `${card.newCount} new`, at: card.atYou, alert: card.atYou };
+  }
+  if (!isStack(card)) return null;
+  return { label: String(card.itemCount), at: false, alert: card.unread && card.kind === ActivityCardKind.MENTIONS };
+}
+
+// The link under an open stack.
+export function goToLabel(card: ActivityCard): string {
+  switch (card.kind) {
+    case ActivityCardKind.DM:
+      return "Go to direct message";
+    case ActivityCardKind.THREAD:
+      return "Go to thread";
+    default:
+      return "Go to channel";
+  }
+}
+
+// Where a card, a line or a link opens: a channel (a conversation has no
+// space) at a message, or at its own landing with none; or a thread.
 export type Target =
   | { kind: "channel"; spaceId: string; channelId: string; messageId: string }
   | { kind: "thread"; spaceId: string; channelId: string; rootId: string; messageId: string };
 
-// A card that opens by itself: a thread at its first unread reply, or
-// its newest once read; a single mention at its message.
-export function cardTarget(card: ActivityCard): Target {
+// A card's place: a conversation or a channel at its own landing (its
+// first unread), a thread at its first unread reply, or its newest once
+// read.
+export function placeTarget(card: ActivityCard): Target {
   if (card.kind === ActivityCardKind.THREAD) {
     return {
       kind: "thread",
@@ -72,27 +113,41 @@ export function cardTarget(card: ActivityCard): Target {
       messageId: (card.unread && card.firstUnreadMessageId) || (card.items[0]?.messageId ?? ""),
     };
   }
-  return itemTarget(card, card.items[0]);
+  return { kind: "channel", spaceId: card.spaceId, channelId: card.channelId, messageId: "" };
 }
 
-// One line of a stack: the channel at that message.
+// A card of one item: a mention opens at it; a conversation or a thread
+// opens its place.
+export function cardTarget(card: ActivityCard): Target {
+  return card.kind === ActivityCardKind.MENTIONS ? itemTarget(card, card.items[0]) : placeTarget(card);
+}
+
+// One line of a stack: its message, in its thread when it is a reply in
+// one.
 export function itemTarget(card: ActivityCard, item: ActivityItem | undefined): Target {
-  return { kind: "channel", spaceId: card.spaceId, channelId: card.channelId, messageId: item?.messageId ?? "" };
+  if (!item?.messageId) return placeTarget(card);
+  const { spaceId, channelId } = card;
+  return item.threadRootId
+    ? { kind: "thread", spaceId, channelId, rootId: item.threadRootId, messageId: item.messageId }
+    : { kind: "channel", spaceId, channelId, messageId: item.messageId };
 }
 
-// The items read by id as one is opened: an unread mention alone, or the
-// whole stack when it is the newest (the channel's marker would pass the
-// rest when read there). A thread is read by its own screen.
+// The items read by id as one is opened, as web's: the newest of an
+// unread mention card, a single mention or a stack's, reads the card
+// (the channel's marker would pass the rest when read there). An older
+// line of a stack reads nothing by id, so the stack holds still while
+// it is worked through. Conversations and threads are read by their own
+// screens.
 export function idsReadByOpening(card: ActivityCard, item: ActivityItem | undefined): string[] {
   if (!item || card.kind !== ActivityCardKind.MENTIONS || !card.unread) return [];
-  if (item.id === card.items[0]?.id) return unreadIds(card);
-  return item.readAt ? [] : [item.id];
+  return item.id === card.items[0]?.id ? unreadIds(card) : [];
 }
 
 const unreadIds = (card: ActivityCard) => card.items.filter((i) => !i.readAt).map((i) => i.id);
 
-// What a swipe on a new card reads: a mention card's unread items by id,
-// a thread by its read marker. Nothing for a card under Seen.
+// What a swipe on a new card reads: a conversation's or a mention
+// card's unread items by id, a thread by its read marker. Nothing for a
+// card under Seen.
 export type SwipeRead = { ids: string[] } | { threadRootId: string } | null;
 
 export function swipeRead(card: ActivityCard): SwipeRead {
@@ -119,18 +174,22 @@ export function itemWords(item: ActivityItem, handle: string): { tag: string; pa
 }
 
 // What a card or a stack's line is, said first to a screen reader: a
-// thread card "Thread reply", a reply "Reply", anything else "Mention".
+// thread card "Thread reply", a reply "Reply", a mention "Mention"; a
+// conversation's card and its messages say nothing more than their
+// words.
 export function kindWord(card: ActivityCard, item?: ActivityItem): string {
   if (!item && card.kind === ActivityCardKind.THREAD) return "Thread reply";
-  return (item ?? card.items[0])?.kind === ActivityKind.REPLY ? "Reply" : "Mention";
+  const kind = (item ?? card.items[0])?.kind;
+  if (kind === ActivityKind.REPLY) return "Reply";
+  if (kind === ActivityKind.MENTION) return "Mention";
+  return card.kind === ActivityCardKind.THREAD ? "Thread reply" : "";
 }
 
-// A card's chip as a screen reader hears it: a new thread's "N new"
-// (with its @), a new stack's count as "N new" (all its items are
-// unread), a read stack's bare count; nothing on other cards.
-export function chipWords(card: ActivityCard, stack: boolean): string {
-  const thread = card.kind === ActivityCardKind.THREAD;
-  if (thread) return card.unread && card.newCount > 0 ? `${card.atYou ? "@ · " : ""}${card.newCount} new` : "";
-  if (!stack) return "";
-  return card.unread ? `${card.itemCount} new` : `${card.itemCount}`;
+// A card's chip as a screen reader hears it: its words, a new stack's
+// bare count as "N new" (all its items are unread).
+export function chipWords(card: ActivityCard): string {
+  const chip = chipOf(card);
+  if (!chip) return "";
+  const label = /^\d+$/.test(chip.label) && card.unread ? `${chip.label} new` : chip.label;
+  return chip.at ? `@ · ${label}` : label;
 }

@@ -1,4 +1,4 @@
-import type { ActivityCard as Card, ActivityItem } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import { type ActivityCard as Card, type ActivityItem, ActivitySection } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
@@ -20,9 +20,11 @@ import { channelRoute, threadRoute } from "../Channel/routes";
 import ActivityCard from "./ActivityCard";
 import {
   cardTarget,
+  goToLabel,
   idsReadByOpening,
   isStack,
   itemTarget,
+  placeTarget,
   type Row,
   rowsOf,
   swipeRead,
@@ -35,16 +37,17 @@ import { usePlaces } from "./usePlaces";
 
 // The Activity tab: what is addressed to you on this server, as web's
 // Activity sidebar (web/src/routes/Activity), one card per place. Two
-// tabs under the title, For you and Threads, each with its count of
-// unread items; Mark all read reads the open one. For you lists Mentions and
-// replies, then Seen; Threads New, then Seen; with no new cards a
-// side says "You're all caught up!" instead. A thread card opens
-// the thread at its first unread reply (its newest once read); a single
-// mention opens the channel at it; a stack opens in place, its lines
-// each opening the channel at theirs. A new card swipes left to Read: a
-// mention card reads its items, a thread card moves the thread's
-// marker. The cards and counts are the server's (src/activity), and a
-// pull loads them again.
+// tabs under the title, For you and Threads, each with its dot; Mark all
+// read reads the open one. For you lists Direct messages and Mentions
+// and replies, each with an envelope that reads just it, then Seen;
+// Threads New, then Seen; with no new cards a side says "You're all
+// caught up!" instead. A conversation opens at its first unread; a
+// thread at its first unread reply (its newest once read); a single
+// mention at it in its channel; any card of more than one item is a
+// stack that opens in place, its lines each opening their message, then
+// a link to its place. A new card swipes left to Read: a conversation's
+// or a mention card's items are read, a thread's marker moves. The cards
+// and dots are the server's (src/activity), and a pull loads them again.
 export default function Activity({ server }: { server: SavedServer }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -154,7 +157,29 @@ export default function Activity({ server }: { server: SavedServer }) {
   }, [markRead, tab]);
 
   const renderRow = ({ item: row }: { item: Row }) => {
-    if (row.kind === "head") return <SectionHead title={row.title} count={row.count} />;
+    if (row.kind === "head") {
+      const section = row.section;
+      return (
+        <SectionHead
+          title={row.title}
+          onRead={section ? () => markRead({ tab, section }).catch(() => {}) : undefined}
+          readLabel={
+            section === ActivitySection.DIRECT_MESSAGES ? "Mark direct messages read" : "Mark mentions and replies read"
+          }
+        />
+      );
+    }
+    if (row.kind === "goTo") {
+      return (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => go(placeTarget(row.card))}
+          style={({ pressed }) => [styles.goTo, pressed && styles.goToPressed]}
+        >
+          <Text style={styles.goToText}>{goToLabel(row.card)}</Text>
+        </Pressable>
+      );
+    }
     if (row.kind === "caughtUp") return <Text style={styles.empty}>You're all caught up!</Text>;
     if (row.kind === "item") return <StackLine card={row.card} item={row.item} handle={handle} onPress={pressLine} />;
     const face = (
@@ -164,6 +189,8 @@ export default function Activity({ server }: { server: SavedServer }) {
         expanded={row.expanded}
         channelName={places.channelName(row.card)}
         spaceName={places.spaceName(row.card)}
+        dm={places.conversation(row.card)}
+        readerId={ready?.reader.id ?? ""}
         handle={handle}
         origin={server.origin}
         token={token ?? ""}
@@ -207,7 +234,7 @@ export default function Activity({ server }: { server: SavedServer }) {
           </Pressable>
         )}
       </View>
-      {ready && <TabSwitch tab={tab} counts={ready.counts} onChange={showTab} />}
+      {ready && <TabSwitch tab={tab} flags={ready.flags} onChange={showTab} />}
       {(feed.state === "loading" || retrying || (ready && !held && !tabFailed)) && (
         <ActivityIndicator style={styles.center} color={theme.textMuted} />
       )}
@@ -300,6 +327,25 @@ function makeStyles(theme: Theme) {
     },
     card: {
       marginBottom: 6,
+    },
+    // The link under an open stack: small, the accent's, at the lines'
+    // inset, and the cards' gap under it.
+    goTo: {
+      alignSelf: "flex-start",
+      minHeight: 32,
+      justifyContent: "center",
+      marginLeft: 16,
+      marginBottom: 6,
+      paddingHorizontal: 10,
+      borderRadius: tokens.radiusMd,
+    },
+    goToPressed: {
+      backgroundColor: theme.hover,
+    },
+    goToText: {
+      color: theme.accent,
+      fontSize: tokens.textUi,
+      fontWeight: "600",
     },
     empty: {
       textAlign: "center",

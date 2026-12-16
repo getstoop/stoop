@@ -14,10 +14,10 @@ import { tokens, useTheme } from "../../../../theme";
 // A server's four tabs, at the bottom of its stack (../_layout.tsx). This
 // drawn tab bar is Android's; iOS uses the system's own (_layout.ios.tsx).
 // Each tab's screen puts its own heading in its body, so the tabs carry
-// no header. Activity's badge is its two tabs' unread items added up, or
-// a dot for new thread replies alone
-// (src/activity), and Messages' the unread messages in your
-// conversations (src/alerts), each hidden at none.
+// no header. Activity's badge is a dot, red for something for you, the
+// unread dot for a thread's new replies alone (src/activity), and
+// Messages' the unread messages in your conversations (src/alerts), each
+// hidden at none.
 // With more than one server saved the server chip is docked on the bar,
 // part of it; in a call the call bar is, in the chip's place, with any
 // number of servers. The top of the bar (the row's, when one shows) is rounded
@@ -34,8 +34,9 @@ export const unstable_settings = { anchor: "(spaces)" };
 // this much more goes above the icons, so the bar reads even.
 const TAB_BAR_HEIGHT = 49;
 
-// An empty badge drawn as the unread dot: a channel's, in size and colour
-// (the colour is the theme's, below).
+// Activity's badge, empty, drawn as a dot the size of a channel's unread
+// dot: red for something for you, the unread dot's colour for a thread's
+// new replies alone (the colours are the theme's, below).
 const DOT = { minWidth: 8, height: 8, borderRadius: 4, paddingHorizontal: 0 } as const;
 const TAB_BAR_TOP_ROOM = 8;
 
@@ -97,11 +98,9 @@ export default function TabsLayout() {
           title: "Activity",
           tabBarButtonTestID: "tab-activity",
           // A dot is an empty badge drawn small.
-          tabBarBadge: typeof alerting === "number" ? badgeCount(alerting) : alerting === "dot" ? "" : undefined,
-          // The badge said, as iOS says its own ("1 item"), for a screen
-          // reader and the flows.
-          tabBarAccessibilityLabel: typeof alerting === "number" ? `Activity, ${badgeCount(alerting)} new` : "Activity",
-          tabBarBadgeStyle: alerting === "dot" ? [badgeStyle, DOT, { backgroundColor: theme.text }] : badgeStyle,
+          tabBarBadge: alerting ? "" : undefined,
+          tabBarAccessibilityLabel: "Activity",
+          tabBarBadgeStyle: [DOT, { backgroundColor: alerting === "alert" ? theme.danger : theme.text }],
           tabBarIcon: ({ color }) => <BellIcon color={color} />,
         }}
       />

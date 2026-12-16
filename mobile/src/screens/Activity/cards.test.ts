@@ -7,16 +7,20 @@ import {
   type ActivityItem,
   ActivityItemSchema,
   ActivityKind,
+  ActivitySection,
   ActivityTab,
 } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { describe, expect, it } from "vitest";
 import {
   cardTarget,
+  chipOf,
   chipWords,
+  goToLabel,
   idsReadByOpening,
   itemTarget,
   itemWords,
   kindWord,
+  placeTarget,
   rowsOf,
   swipeRead,
 } from "./cards";
@@ -36,6 +40,18 @@ const mentions = (key: string, at: number, items: ActivityItem[], unread = true)
     itemCount: items.length,
   });
 
+const dm = (key: string, at: number, items: ActivityItem[]): ActivityCard =>
+  create(ActivityCardSchema, {
+    key,
+    kind: ActivityCardKind.DM,
+    channelId: "conversation",
+    unread: true,
+    latestAt: timestampFromMs(at),
+    items,
+    itemCount: items.length,
+    newCount: items.length,
+  });
+
 const thread = (key: string, at: number, over: MessageInitShape<typeof ActivityCardSchema> = {}): ActivityCard =>
   create(ActivityCardSchema, {
     key,
@@ -52,7 +68,7 @@ const thread = (key: string, at: number, over: MessageInitShape<typeof ActivityC
 
 const shape = (rows: ReturnType<typeof rowsOf>) =>
   rows.map((row) =>
-    row.kind === "head" ? `# ${row.title} ${row.count ?? ""}`.trim() : row.kind === "caughtUp" ? "caught up" : `${row.kind} ${row.key}`,
+    row.kind === "head" ? `# ${row.title}` : row.kind === "caughtUp" ? "caught up" : `${row.kind} ${row.key}`,
   );
 
 describe("rowsOf", () => {
@@ -63,7 +79,7 @@ describe("rowsOf", () => {
       mentions("c", 9, [item("c")]),
     ];
     expect(shape(rowsOf(ActivityTab.FOR_YOU, cards, new Set()))).toEqual([
-      "# Mentions and replies 2",
+      "# Mentions and replies",
       "card c",
       "card b",
       "# Seen",
@@ -72,7 +88,7 @@ describe("rowsOf", () => {
   });
 
   it("names Threads' new section New and leaves an empty Seen out", () => {
-    expect(shape(rowsOf(ActivityTab.THREADS, [thread("t", 1)], new Set()))).toEqual(["# New 1", "card t"]);
+    expect(shape(rowsOf(ActivityTab.THREADS, [thread("t", 1)], new Set()))).toEqual(["# New", "card t"]);
   });
 
   it("says caught up with no new cards, above Seen, or alone with none seen either", () => {
@@ -84,16 +100,33 @@ describe("rowsOf", () => {
     ]);
   });
 
-  it("lists an open stack's items under it, newest first; a closed one keeps them in", () => {
+  it("puts Direct messages above Mentions and replies, each readable by its button", () => {
+    const rows = rowsOf(ActivityTab.FOR_YOU, [mentions("m", 9, [item("m")]), dm("d", 1, [item("d")])], new Set());
+    expect(shape(rows)).toEqual(["# Direct messages", "card d", "# Mentions and replies", "card m"]);
+    expect(rows[0]).toMatchObject({ section: ActivitySection.DIRECT_MESSAGES });
+    expect(rows[2]).toMatchObject({ section: ActivitySection.MENTIONS });
+  });
+
+  it("lists an open stack's items under it, newest first, then its link; a closed one keeps them in", () => {
     const stack = mentions("s", 1, [item("2"), item("1")]);
     expect(shape(rowsOf(ActivityTab.FOR_YOU, [stack], new Set(["s"])))).toEqual([
-      "# Mentions and replies 1",
+      "# Mentions and replies",
       "card s",
       "item s:2",
       "item s:1",
+      "goTo s:go",
     ]);
     const [, closed] = rowsOf(ActivityTab.FOR_YOU, [stack], new Set());
     expect(closed).toMatchObject({ kind: "card", stack: true, expanded: false });
+  });
+
+  it("makes a stack of any card of more than one item", () => {
+    const rows = rowsOf(
+      ActivityTab.FOR_YOU,
+      [dm("d", 1, [item("2"), item("1")]), thread("t", 2, { items: [item("a"), item("b")] })],
+      new Set(),
+    );
+    expect(rows.filter((row) => row.kind === "card").every((row) => row.kind === "card" && row.stack)).toBe(true);
   });
 
   it("never opens a single mention as a stack", () => {
@@ -117,6 +150,23 @@ describe("where a card opens", () => {
     expect(cardTarget(thread("t", 1, { unread: false, firstUnreadMessageId: "" })).messageId).toBe("reply9");
   });
 
+  it("opens a conversation at its own landing, and its link the same", () => {
+    const card = dm("d", 1, [item("1", { kind: ActivityKind.DM })]);
+    expect(cardTarget(card)).toEqual({ kind: "channel", spaceId: "", channelId: "conversation", messageId: "" });
+    expect(placeTarget(card)).toEqual(cardTarget(card));
+  });
+
+  it("opens a stack's line in its thread when it is a reply in one", () => {
+    const card = dm("d", 1, [item("2", { threadRootId: "root" }), item("1")]);
+    expect(itemTarget(card, card.items[0])).toEqual({
+      kind: "thread",
+      spaceId: "",
+      channelId: "conversation",
+      rootId: "root",
+      messageId: "m-2",
+    });
+  });
+
   it("opens a mention, and a stack's line, at the message", () => {
     const card = mentions("s", 1, [item("2"), item("1")]);
     expect(cardTarget(card)).toEqual({ kind: "channel", spaceId: "s1", channelId: "general", messageId: "m-2" });
@@ -131,8 +181,8 @@ describe("idsReadByOpening", () => {
     expect(idsReadByOpening(card, card.items[0])).toEqual(["3", "1"]);
   });
 
-  it("reads an older unread item alone, and nothing for a read one", () => {
-    expect(idsReadByOpening(card, card.items[2])).toEqual(["1"]);
+  it("reads nothing by id for an older line, so the stack holds still", () => {
+    expect(idsReadByOpening(card, card.items[2])).toEqual([]);
     expect(idsReadByOpening(card, card.items[1])).toEqual([]);
   });
 
@@ -143,6 +193,10 @@ describe("idsReadByOpening", () => {
 });
 
 describe("swipeRead", () => {
+  it("reads a conversation's unread items by id", () => {
+    expect(swipeRead(dm("d", 1, [item("2"), item("1")]))).toEqual({ ids: ["2", "1"] });
+  });
+
   it("reads a mention card's unread items by id", () => {
     const card = mentions("s", 1, [item("2"), item("1", { readAt: timestampFromMs(1) })]);
     expect(swipeRead(card)).toEqual({ ids: ["2"] });
@@ -185,9 +239,38 @@ describe("what a screen reader hears", () => {
   });
 
   it("says a new stack's count as new, a read one's bare, and a new thread's with its @", () => {
-    expect(chipWords(mentions("s", 1, [item("2"), item("1")]), true)).toBe("2 new");
-    expect(chipWords(mentions("s", 1, [item("2"), item("1")], false), true)).toBe("2");
-    expect(chipWords(thread("t", 1, { newCount: 4, atYou: true }), false)).toBe("@ · 4 new");
-    expect(chipWords(mentions("one", 1, [item("1")]), false)).toBe("");
+    expect(chipWords(mentions("s", 1, [item("2"), item("1")]))).toBe("2 new");
+    expect(chipWords(mentions("s", 1, [item("2"), item("1")], false))).toBe("2");
+    expect(chipWords(thread("t", 1, { newCount: 4, atYou: true }))).toBe("@ · 4 new");
+    expect(chipWords(mentions("one", 1, [item("1")]))).toBe("");
+  });
+
+  it("says nothing more of a conversation than its words", () => {
+    expect(kindWord(dm("d", 1, [item("1", { kind: ActivityKind.DM })]))).toBe("");
+  });
+});
+
+describe("chipOf", () => {
+  it("is red N new on a new conversation", () => {
+    expect(chipOf({ ...dm("d", 1, [item("1")]), newCount: 3 })).toEqual({ label: "3 new", at: false, alert: true });
+  });
+
+  it("is red on a thread only when it names you", () => {
+    expect(chipOf(thread("t", 1, { newCount: 2 }))).toMatchObject({ label: "2 new", alert: false });
+    expect(chipOf(thread("t", 1, { newCount: 2, atYou: true }))).toMatchObject({ at: true, alert: true });
+  });
+
+  it("is a stack's count, red while its mentions are new", () => {
+    expect(chipOf(mentions("s", 1, [item("2"), item("1")]))).toEqual({ label: "2", at: false, alert: true });
+    expect(chipOf(mentions("s", 1, [item("2"), item("1")], false))).toMatchObject({ alert: false });
+    expect(chipOf(mentions("one", 1, [item("1")]))).toBeNull();
+  });
+});
+
+describe("goToLabel", () => {
+  it("names the place an open stack's link goes to", () => {
+    expect(goToLabel(dm("d", 1, []))).toBe("Go to direct message");
+    expect(goToLabel(thread("t", 1))).toBe("Go to thread");
+    expect(goToLabel(mentions("s", 1, []))).toBe("Go to channel");
   });
 });

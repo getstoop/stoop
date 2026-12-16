@@ -1,41 +1,49 @@
-import type { ActivityCard, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import type { ActivityCard, ActivitySection, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import type { DirectMessage } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { authClient, chatClient } from "./clients";
 
-// The Activity tab (src/activity): one tab's cards with both tabs' counts
-// of unread activity, reading items, who is reading (whose handle a preview
+// The Activity tab (src/activity): one tab's cards with what both tabs'
+// badges show, reading items, who is reading (whose handle a preview
 // lights, and whose own message moves a read marker), and the names of
-// the spaces and channels the cards point at, which a card carries only
-// as IDs.
+// the spaces, channels and conversations the cards point at, which a
+// card carries only as IDs.
 
 const TIMEOUT_MS = 10000;
 
 export type Reader = { id: string; username: string };
 
-// Both tabs' counts of unread activity (items, not cards): For you's
-// mentions and replies, Threads' mentions and replies inside threads;
-// and whether any thread has something new at all (threadsUnread),
-// which shows as a dot where there is no number.
-export type ActivityCounts = { forYou: number; threads: number; threadsUnread: boolean };
+// What the badges show, as the server says it for both tabs: something
+// in For you, or a mention of or reply to the reader in a thread, is an
+// alert (red); a thread with new replies is unread (a neutral dot).
+export type ActivityFlags = { forYouAlert: boolean; threadsAlert: boolean; threadsUnread: boolean };
 
-export type ActivityCards = { cards: ActivityCard[]; counts: ActivityCounts };
+export type ActivityCards = { cards: ActivityCard[]; flags: ActivityFlags };
+
+const flagsOf = (res: ActivityFlags): ActivityFlags => ({
+  forYouAlert: res.forYouAlert,
+  threadsAlert: res.threadsAlert,
+  threadsUnread: res.threadsUnread,
+});
 
 export async function loadActivityCards(origin: string, token: string, tab: ActivityTab): Promise<ActivityCards> {
   const res = await chatClient(origin, token).listActivityCards({ tab }, { timeoutMs: TIMEOUT_MS });
-  return { cards: res.cards, counts: { forYou: res.forYouItems, threads: res.threadsItems, threadsUnread: res.threadsUnread } };
+  return { cards: res.cards, flags: flagsOf(res) };
 }
 
 // What to read: the given items, or everything in one tab (Mark all
-// read).
-export type ActivityRead = { ids: string[] } | { tab: ActivityTab };
+// read), or in one section of For you (its heading's button).
+export type ActivityRead = { ids: string[] } | { tab: ActivityTab; section?: ActivitySection };
 
-// Reads the given items, or one tab's. Says the server's new counts.
-export async function readActivity(origin: string, token: string, what: ActivityRead): Promise<ActivityCounts> {
-  const res = await chatClient(origin, token).markActivityRead("tab" in what ? { all: true, tab: what.tab } : { ids: what.ids }, {
-    timeoutMs: TIMEOUT_MS,
-  });
-  return { forYou: res.forYouItems, threads: res.threadsItems, threadsUnread: res.threadsUnread };
+// Reads the given items, or one tab's or section's. Says what the badges
+// show now.
+export async function readActivity(origin: string, token: string, what: ActivityRead): Promise<ActivityFlags> {
+  const res = await chatClient(origin, token).markActivityRead(
+    "tab" in what ? { all: true, tab: what.tab, section: what.section } : { ids: what.ids },
+    { timeoutMs: TIMEOUT_MS },
+  );
+  return flagsOf(res);
 }
 
 export async function loadReader(origin: string, token: string): Promise<Reader> {
@@ -54,4 +62,11 @@ export async function loadSpaceList(origin: string, token: string): Promise<Spac
 export async function loadChannelList(origin: string, token: string, spaceId: string): Promise<Channel[]> {
   const { channels } = await chatClient(origin, token).listChannels({ spaceId }, { timeoutMs: TIMEOUT_MS });
   return channels;
+}
+
+// The account's conversations, closed ones too, for a direct message
+// card's title and faces.
+export async function loadDirectMessageList(origin: string, token: string): Promise<DirectMessage[]> {
+  const { directMessages } = await chatClient(origin, token).listDirectMessages({}, { timeoutMs: TIMEOUT_MS });
+  return directMessages;
 }

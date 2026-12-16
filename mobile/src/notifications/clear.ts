@@ -1,4 +1,4 @@
-import { ActivityKind, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import { ActivityKind, ActivitySection, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { NotificationData } from "./content";
 import type { FocusedPlace } from "./focus";
 
@@ -20,7 +20,7 @@ import type { FocusedPlace } from "./focus";
 export type Read = { serverId: string } & (
   | { all: true }
   | { itemIds: string[] }
-  | { activityTab: ActivityTab }
+  | { activityTab: ActivityTab; section?: ActivitySection }
   | { channelId: string }
   | { goneChannelId: string }
   | { threadRootId: string }
@@ -30,7 +30,7 @@ export function clears(read: Read, data: NotificationData): boolean {
   if (data.serverId !== read.serverId) return false;
   if ("all" in read) return true;
   if ("itemIds" in read) return read.itemIds.includes(data.itemId);
-  if ("activityTab" in read) return inTab(read.activityTab, data);
+  if ("activityTab" in read) return inTab(read.activityTab, read.section, data);
   if ("threadRootId" in read) return data.threadRootId === read.threadRootId;
   if ("goneChannelId" in read) return data.channelId === read.goneChannelId;
   return !data.threadRootId && data.channelId === read.channelId;
@@ -42,11 +42,17 @@ export function readOfPlace({ serverId, channelId, threadRootId }: FocusedPlace)
   return threadRootId ? { serverId, threadRootId } : { serverId, channelId };
 }
 
-// Whether a notification's item is one Mark all read reads in a tab:
-// a mention, a reply or a thread's reply in a space, in its channel for
-// For you, in a thread for Threads.
-function inTab(tab: ActivityTab, data: NotificationData): boolean {
-  const kinds = [ActivityKind.MENTION, ActivityKind.REPLY, ActivityKind.THREAD_REPLY];
-  if (!data.spaceId || !kinds.includes(data.kind)) return false;
-  return tab === ActivityTab.THREADS ? data.threadRootId !== "" : data.threadRootId === "";
+// Whether a notification's item is one Mark all read reads in a tab, or
+// a section's button in a section of For you: Direct messages holds
+// everything in a conversation; Mentions and replies a mention or a
+// reply in a space's channel, outside threads; Threads a mention, a
+// reply or a thread's reply in a space's thread. A report is no tab's.
+function inTab(tab: ActivityTab, section: ActivitySection | undefined, data: NotificationData): boolean {
+  if (data.kind === ActivityKind.REPORT || data.kind === ActivityKind.USER_REPORT) return false;
+  const dm = !data.spaceId;
+  if (tab === ActivityTab.THREADS) return !dm && data.threadRootId !== "";
+  const mention = !dm && data.threadRootId === "" && [ActivityKind.MENTION, ActivityKind.REPLY].includes(data.kind);
+  if (section === ActivitySection.DIRECT_MESSAGES) return dm;
+  if (section === ActivitySection.MENTIONS) return mention;
+  return dm || mention;
 }

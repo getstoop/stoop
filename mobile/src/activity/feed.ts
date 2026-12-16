@@ -1,15 +1,20 @@
 import { timestampNow } from "@bufbuild/protobuf/wkt";
 import { isSystemRow } from "@stoop/core/systemMessages";
 import { isOwnSend } from "@stoop/core/unreads";
-import { type ActivityCard, ActivityCardKind, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import {
+  type ActivityCard,
+  ActivityCardKind,
+  ActivitySection,
+  ActivityTab,
+} from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
-import type { ActivityCounts } from "../api/activity";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
+import type { ActivityFlags } from "../api/activity";
 
 // The store's rules (ActivityProvider) that draw nothing: which events
 // ask for the cards again, and what a read the server took does to the
 // cards held until that refetch lands. Nothing else is merged on the
-// phone: every change is a refetch of the open tab and the counts.
+// phone: every change is a refetch of the open tab and the badges.
 
 // Events come in bursts (a live conversation, a reconnect), so the
 // refetch they ask for waits until they stop.
@@ -60,15 +65,25 @@ export function readsOwnPost(message: Message, readerId: string | undefined): bo
   return isOwnSend(message, readerId);
 }
 
-// What a read reads: items by id, one tab's (Mark all read), or a
-// thread by its marker.
-export type CardsRead = { ids: string[] } | { tab: ActivityTab } | { threadRootId: string };
+// What a read reads: items by id, one tab's (Mark all read) or one
+// section of For you's (its heading's button), or a thread by its marker.
+export type CardsRead = { ids: string[] } | { tab: ActivityTab; section?: ActivitySection } | { threadRootId: string };
+
+// Whether Mark all read on a tab, or a section of For you, takes a card.
+function readsCard(card: ActivityCard, tab: ActivityTab, read: { tab: ActivityTab; section?: ActivitySection }) {
+  if (read.tab !== tab) return false;
+  if (read.tab !== ActivityTab.FOR_YOU || !read.section) return true;
+  return read.section === ActivitySection.DIRECT_MESSAGES
+    ? card.kind === ActivityCardKind.DM
+    : card.kind === ActivityCardKind.MENTIONS;
+}
 
 // One tab's cards after a read the server took, so what was read leaves
 // New at once, whether or not the refetch that follows lands: the items
 // read are stamped, and a card with nothing unread left is read, with no
-// new count (Seen shows none). The same cards come back when nothing
-// changed. `tab` is the tab these cards are.
+// new count (Seen shows none). A card holds at most five items, so one
+// read by id keeps whatever its count says is still unread. The same
+// cards come back when nothing changed. `tab` is the tab these cards are.
 export function cardsAfterRead(cards: ActivityCard[], tab: ActivityTab, read: CardsRead): ActivityCard[] {
   const readAt = timestampNow();
   let changed = false;
@@ -76,20 +91,22 @@ export function cardsAfterRead(cards: ActivityCard[], tab: ActivityTab, read: Ca
     if (!card.unread) return card;
     let items = card.items;
     if ("tab" in read) {
-      if (read.tab !== tab) return card;
+      if (!readsCard(card, tab, read)) return card;
       items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
     } else if ("threadRootId" in read) {
       if (card.kind !== ActivityCardKind.THREAD || card.threadRootId !== read.threadRootId) return card;
       items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
     } else {
-      if (!card.items.some((item) => !item.readAt && read.ids.includes(item.id))) return card;
+      const hit = card.items.filter((item) => !item.readAt && read.ids.includes(item.id)).length;
+      if (hit === 0) return card;
       items = items.map((item) => (!item.readAt && read.ids.includes(item.id) ? { ...item, readAt } : item));
-      // A thread card holds only its newest item, so an id read there
-      // says nothing of the rest; the refetch says.
+      // A thread is read by its marker; an id read there says nothing of
+      // the rest, and the refetch says.
       if (card.kind === ActivityCardKind.THREAD) return card;
-      if (items.some((item) => !item.readAt)) {
+      const left = card.newCount - hit;
+      if (left > 0) {
         changed = true;
-        return { ...card, items, newCount: items.filter((item) => !item.readAt).length };
+        return { ...card, items, newCount: left };
       }
     }
     changed = true;
@@ -98,20 +115,19 @@ export function cardsAfterRead(cards: ActivityCard[], tab: ActivityTab, read: Ca
   return changed ? next : cards;
 }
 
-// A count as a badge shows it: the number, a dot, or nothing.
-export type BadgeMark = number | "dot" | null;
+// What a badge shows: a red dot (or the system's red badge) for an
+// alert, a neutral dot for a thread's new replies, or nothing.
+export type BadgeMark = "alert" | "unread" | null;
 
-// The Threads side's mark: its mentions and replies, or a dot when it
-// has none but a thread has new replies.
-export function threadsMark(counts: ActivityCounts): BadgeMark {
-  if (counts.threads > 0) return counts.threads;
-  return counts.threadsUnread ? "dot" : null;
-}
+const markOf = (alert: boolean, unread: boolean): BadgeMark => (alert ? "alert" : unread ? "unread" : null);
 
-// The Activity tab's badge: both sides' mentions and replies added up,
-// or a dot when there are none but a thread has new replies.
-export function activityBadge(counts: ActivityCounts): BadgeMark {
-  const items = counts.forYou + counts.threads;
-  if (items > 0) return items;
-  return counts.threadsUnread ? "dot" : null;
-}
+// For you's side of the switch: anything new there is an alert.
+export const forYouMark = (flags: ActivityFlags): BadgeMark => markOf(flags.forYouAlert, false);
+
+// The Threads side: a mention of or reply to the reader in a thread is
+// an alert; other new replies are unread.
+export const threadsMark = (flags: ActivityFlags): BadgeMark => markOf(flags.threadsAlert, flags.threadsUnread);
+
+// The Activity tab: either side's alert, else a thread's new replies.
+export const activityBadge = (flags: ActivityFlags): BadgeMark =>
+  markOf(flags.forYouAlert || flags.threadsAlert, flags.threadsUnread);

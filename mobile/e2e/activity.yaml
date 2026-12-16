@@ -1,12 +1,13 @@
 appId: ${APP_ID}
-name: See a mention in Activity with the tab's badge, open it, and see it read
+name: See a mention in Activity, open it, and see it read
 ---
 # As ada (seed.mjs). Mark all read, on For you and then on Threads (it
-# reads only the open tab, and the badge adds both up), first clears
-# what the seed and the flows before left unread (dee's mention in general among it, which
-# space-channels.yaml needs unread, so this flow goes after it), so the
-# badge is this flow's own. Then dee mentions ada in a channel made for
-# it, as another device would, and it arrives live.
+# reads only the open tab), first clears what the seed and the flows
+# before left unread (dee's mention in general among it, which
+# space-channels.yaml needs unread, so this flow goes after it). Then
+# dee mentions ada in a channel made for it, as another device would,
+# and it arrives live. The tab's badge is a dot with no words, which
+# the flow can't read.
 - clearKeychain
 - launchApp:
     clearState: true
@@ -52,9 +53,6 @@ name: See a mention in Activity with the tab's badge, open it, and see it read
 - extendedWaitUntil:
     visible: "You're all caught up!"
     timeout: 10000
-- assertNotVisible:
-    id: "tab-activity"
-    text: ".*items?|Activity, \\d+ new"
 - runScript:
     file: scripts/rpc.js
     env:
@@ -69,12 +67,7 @@ name: See a mention in Activity with the tab's badge, open it, and see it read
 - extendedWaitUntil:
     visible: "Mention, ${POSTER}, #activity-check · ${SPACE}, .*: .*over here"
     timeout: 15000
-- assertVisible: "Mentions and replies 1"
-# The tab's badge: iOS gives the tab its count as its value ("1
-# item"); on Android the app's own label says it ("Activity, 1 new").
-- assertVisible:
-    id: "tab-activity"
-    text: "1 item|Activity, 1 new"
+- assertVisible: "Mentions and replies"
 - tapOn: "Mention, ${POSTER}, #activity-check · ${SPACE}, .*"
 - extendedWaitUntil:
     visible: "activity-check, ${SPACE}, \\d+ members"
@@ -82,16 +75,13 @@ name: See a mention in Activity with the tab's badge, open it, and see it read
 - assertVisible: ".*over here"
 - tapOn: "Back"
 # Back on Activity: the card has moved under Seen, below the caught-up
-# line, and the badge has gone.
+# line.
 - extendedWaitUntil:
     visible: "Seen"
     timeout: 10000
 - assertVisible: "Mention, ${POSTER}, #activity-check · ${SPACE}, .*: .*over here"
 - assertNotVisible: "Mentions and replies.*"
 - assertVisible: "You're all caught up!"
-- assertNotVisible:
-    id: "tab-activity"
-    text: ".*items?|Activity, \\d+ new"
 - runScript:
     file: scripts/rpc.js
     env:

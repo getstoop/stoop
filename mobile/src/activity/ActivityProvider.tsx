@@ -3,7 +3,7 @@ import { type ActivityCard, ActivityTab } from "@stoop/gen/stoop/chat/v1/activit
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
-  type ActivityCounts,
+  type ActivityFlags,
   type ActivityRead,
   loadActivityCards,
   loadReader,
@@ -20,13 +20,13 @@ import { ACTIVITY_REFETCH_MS, activityBadge, type BadgeMark, type CardsRead, car
 
 // One server's Activity: the open tab's cards from ListActivityCards
 // (the other tab's as last loaded, shown while it loads again), and
-// both tabs' counts of unread items, which the Activity tab's badge adds
-// up (or shows as a dot: feed.ts activityBadge). Nothing is merged here: loaded on mounting, on the socket's Ready
+// what both tabs' badges show (flags; feed.ts activityBadge). Nothing is
+// merged here: loaded on mounting, on the socket's Ready
 // (a reconnect, which coming back to the app brings; a few seconds
 // without one load anyway) and on switching tabs, and loaded again a
 // moment after any event that may have changed it (feed.ts
 // refetchesActivity), the last load asked for winning. Reading through
-// markRead takes the server's counts at once, loads the cards again,
+// markRead takes the server's flags at once, loads the cards again,
 // and takes the read's notifications out of the system's list
 // (src/notifications/clear.ts). CredentialRevoked says the session has
 // ended.
@@ -39,7 +39,7 @@ export type Feed =
       reader: Reader;
       // Each tab's cards as last loaded; a tab not yet loaded has none.
       cards: Partial<Record<ActivityTab, ActivityCard[]>>;
-      counts: ActivityCounts;
+      flags: ActivityFlags;
       // A tab whose first load failed, so it has no cards to show.
       failed?: ActivityTab;
     }
@@ -112,7 +112,7 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
       return;
     }
     try {
-      const [{ cards, counts }, me] = await Promise.all([
+      const [{ cards, flags }, me] = await Promise.all([
         loadActivityCards(server.origin, session, open),
         reader.current ?? loadReader(server.origin, session),
       ]);
@@ -126,7 +126,7 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
               token: session,
               reader: me,
               cards: { ...(held.state === "ready" ? held.cards : {}), [open]: cards },
-              counts,
+              flags,
             },
       );
     } catch (err) {
@@ -162,17 +162,17 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
   );
 
   // A read the server took, on the cards held (feed.ts cardsAfterRead)
-  // with its counts when it says them, then the load that puts them
+  // with its flags when it says them, then the load that puts them
   // right; one started before the read is dropped.
   const stamp = useCallback(
-    (read: CardsRead, counts?: ActivityCounts) => {
+    (read: CardsRead, flags?: ActivityFlags) => {
       set((held) => {
         if (held.state !== "ready") return held;
         const cards: Partial<Record<ActivityTab, ActivityCard[]>> = {};
         for (const [tab, list] of Object.entries(held.cards)) {
           if (list) cards[Number(tab) as ActivityTab] = cardsAfterRead(list, Number(tab) as ActivityTab, read);
         }
-        return { ...held, cards, counts: counts ?? held.counts };
+        return { ...held, cards, flags: flags ?? held.flags };
       });
       void refresh();
     },
@@ -184,12 +184,12 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
       const session = await token();
       if (!session) throw new Error("Signed out.");
       try {
-        const counts = await readActivity(server.origin, session, what);
-        stamp(what, counts);
+        const flags = await readActivity(server.origin, session, what);
+        stamp(what, flags);
         // What was read no longer waits in the system's list.
         void dismissNotifications({
           serverId: server.id,
-          ...("ids" in what ? { itemIds: what.ids } : { activityTab: what.tab }),
+          ...("ids" in what ? { itemIds: what.ids } : { activityTab: what.tab, section: what.section }),
         });
       } catch (err) {
         if (unauthenticated(err)) end();
@@ -209,7 +209,7 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
         if (unauthenticated(err)) end();
         throw err;
       }
-      // The marker read the thread's items; the counts come with the load.
+      // The marker read the thread's items; the flags come with the load.
       stamp({ threadRootId: rootId });
     },
     [server.origin, token, stamp, end],
@@ -249,5 +249,5 @@ export function useActivity(): Store {
 // The Activity tab's badge (feed.ts activityBadge), none until loaded.
 export function useActivityBadge(): BadgeMark {
   const { feed } = useActivity();
-  return feed.state === "ready" ? activityBadge(feed.counts) : null;
+  return feed.state === "ready" ? activityBadge(feed.flags) : null;
 }
