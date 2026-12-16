@@ -128,11 +128,19 @@
   background: var(--accent);
 }
 
-/* A card's border, and its stack's layers': plain once seen, stronger
-   while something on it is new (the fields' stronger border). */
+/* The header and the tabs keep their place and the list scrolls under
+   them: it starts at its content's height and shrinks to the room left,
+   as the channel list does (a 0% basis can leave it at full height where
+   the sidebar's height is not taken as definite). A card's border, and
+   its stack's layers', is plain once seen and stronger while something
+   on it is new (the fields' stronger border). */
+.activity-sidebar > .sidebar-header {
+  flex: none;
+}
+
 .activity-list {
   --activity-card-border: var(--border);
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   padding: 0 8px 8px;

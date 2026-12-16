@@ -363,3 +363,34 @@ test("opening Activity keeps the place in the channel open", async ({
     ),
   ).toEqual([]);
 });
+
+test("a long list scrolls under the heading and tabs", async ({ browser }) => {
+  const { tokens, channels } = await seed();
+  // Twenty-five threads with a reply each: twenty-five cards.
+  for (let n = 1; n <= 25; n++) {
+    const { message: root } = await send(
+      tokens.ada,
+      channels.general,
+      `topic ${n}`,
+    );
+    await send(tokens.bea, channels.general, `reply ${n}`, root.id);
+  }
+  const A = await (
+    await browser.newContext({ viewport: { width: 1280, height: 700 } })
+  ).newPage();
+  await signIn(A, tokens.ada, "/activity?tab=threads");
+  const all = section(A, "New").locator(".activity-card");
+  await expect(all).toHaveCount(25);
+
+  // The last is below the fold; scrolling the list brings it in, and the
+  // heading and tabs stay where they were.
+  const last = all.last();
+  await expect(last).not.toBeInViewport();
+  await A.locator(".activity-list").hover();
+  await A.mouse.wheel(0, 5000);
+  await expect(last).toBeInViewport();
+  await expect(
+    A.getByRole("button", { name: "Mark all read" }),
+  ).toBeInViewport();
+  await expect(tab(A, "Threads")).toBeInViewport();
+});
