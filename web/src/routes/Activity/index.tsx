@@ -43,7 +43,7 @@ export function ActivityLayout() {
   const railCounts = useActivityCounts();
   const counts =
     railCounts ??
-    (data && { forYou: data.forYouCount, threads: data.threadsCount });
+    (data && { forYou: data.forYouItems, threads: data.threadsItems });
   const { channelId } = useParams({ strict: false }) as { channelId?: string };
   const threadRootId = useSidePanelStore((s) =>
     s.open?.kind === "thread" ? s.open.params.rootId : undefined,

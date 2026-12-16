@@ -56,8 +56,8 @@ export async function markActivityRead(
       (old) =>
         old && {
           ...old,
-          forYouCount: res.forYouCount,
-          threadsCount: res.threadsCount,
+          forYouItems: res.forYouItems,
+          threadsItems: res.threadsItems,
         },
     );
   }

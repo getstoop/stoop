@@ -49,18 +49,17 @@ describe("refetchActivity", () => {
 });
 
 describe("markActivityRead", () => {
-  const answer = (forYouCount: number, threadsCount: number) =>
+  const answer = (forYouItems: number, threadsItems: number) =>
     ({
       cards: [],
-      forYouCount,
-      threadsCount,
+      forYouItems,
+      threadsItems,
     }) as unknown as ListActivityCardsResponse;
 
   it("reads one tab and puts the new counts in both tabs' answers", async () => {
     markActivityReadRpc.mockResolvedValue({
-      unreadCount: 2,
-      forYouCount: 0,
-      threadsCount: 2,
+      forYouItems: 0,
+      threadsItems: 5,
     });
     const qc = new QueryClient();
     vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
@@ -75,12 +74,12 @@ describe("markActivityRead", () => {
       const data = qc.getQueryData<ListActivityCardsResponse>(
         activityCardsKey(tab),
       );
-      expect([data?.forYouCount, data?.threadsCount]).toEqual([0, 2]);
+      expect([data?.forYouItems, data?.threadsItems]).toEqual([0, 5]);
     }
   });
 
   it("reads items by id", async () => {
-    markActivityReadRpc.mockResolvedValue({ forYouCount: 0, threadsCount: 0 });
+    markActivityReadRpc.mockResolvedValue({ forYouItems: 0, threadsItems: 0 });
     const qc = new QueryClient();
     vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
     await markActivityRead(qc, { ids: ["a", "b"] });

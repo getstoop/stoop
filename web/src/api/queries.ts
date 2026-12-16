@@ -431,15 +431,15 @@ export function useActivityCards(tab: ActivityTab) {
   });
 }
 
-// The new cards in each tab and their sum, the rail badge. Read off For
-// you's answer, which carries both.
+// The unread activities in each tab and their sum, the rail badge. Read
+// off For you's answer, which carries both.
 export function useActivityCounts() {
   const { data } = useActivityCards(ActivityTab.FOR_YOU);
   if (!data) return undefined;
   return {
-    forYou: data.forYouCount,
-    threads: data.threadsCount,
-    total: data.forYouCount + data.threadsCount,
+    forYou: data.forYouItems,
+    threads: data.threadsItems,
+    total: data.forYouItems + data.threadsItems,
   };
 }
 

@@ -73,7 +73,7 @@ test("a DM makes no Activity card and no count", async ({ browser }) => {
   ).toHaveCount(1);
   await expect(cards(A), "and nothing for the DM").toHaveCount(1);
   await expect(section(A, "Direct messages")).toHaveCount(0);
-  await expect(badge(A), "the rail counts the one card").toHaveText("1");
+  await expect(badge(A), "the rail counts the one mention").toHaveText("1");
 });
 
 test("a thread is one card, with an @ when a reply names you", async ({
@@ -107,10 +107,12 @@ test("a thread is one card, with an @ when a reply names you", async ({
   await expect(thread.locator(".activity-new"), "@ and the count").toHaveText(
     /@\s*·\s*3 new/,
   );
-  await expect(tab(A, "Threads")).toContainText("1");
+  await expect(tab(A, "Threads"), "the tab counts the replies").toContainText(
+    "3",
+  );
 
   // The mention inside the thread is on the thread's card, not in For you.
-  await expect(badge(A), "the rail counts the one card").toHaveText("1");
+  await expect(badge(A), "the rail counts the replies").toHaveText("3");
   await tab(A, "For you").click();
   await expect(A).toHaveURL(/\/activity$/);
   await expect(cards(A)).toHaveCount(0);
@@ -143,7 +145,7 @@ test("two mentions from one person stack and expand", async ({ browser }) => {
   await expect(head).toHaveAttribute("aria-expanded", "false");
   await expect(head.locator(".activity-stack-chip")).toHaveText("2");
   await expect(head.locator(".activity-line")).toContainText("second question");
-  await expect(badge(A), "a stack is one card").toHaveText("1");
+  await expect(badge(A), "the rail counts both mentions").toHaveText("2");
 
   await head.click();
   await expect(head).toHaveAttribute("aria-expanded", "true");
@@ -184,7 +186,7 @@ test("Mark all read clears only the open tab", async ({ browser }) => {
     "lunch plans?",
   );
   await send(tokens.bea, channels.general, "tacos", root.id);
-  await expect(badge(A), "one card in each tab").toHaveText("2");
+  await expect(badge(A), "one unread in each tab").toHaveText("2");
   await expect(tab(A, "For you")).toContainText("1");
   await expect(tab(A, "Threads")).toContainText("1");
 
@@ -197,7 +199,7 @@ test("Mark all read clears only the open tab", async ({ browser }) => {
     "nothing new left in the tab",
   ).toHaveText("You're all caught up!");
   await expect(section(A, "New")).toHaveCount(0);
-  await expect(badge(A), "For you's card still counts").toHaveText("1");
+  await expect(badge(A), "For you's mention still counts").toHaveText("1");
 
   await tab(A, "For you").click();
   await expect(

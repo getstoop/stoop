@@ -56,6 +56,13 @@
   font-weight: 700;
 }
 
+/* While new, the badges' colour, like the rail's and the tabs'. */
+.activity-stack.unread .activity-stack-chip {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-accent);
+}
+
 /* The chevron points down while closed, up when open. */
 .activity-stack-chip > svg {
   width: 12px;
