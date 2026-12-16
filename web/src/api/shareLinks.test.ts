@@ -10,6 +10,7 @@ import {
   sharedLinkKind,
   shareOrigin,
   shareUrl,
+  showsChannel,
   spacePath,
   threadFromLink,
 } from "./shareLinks";
@@ -316,5 +317,21 @@ describe("copyShareLink", () => {
     await expect(
       copyShareLink("https://chat.example.test/s/spc_porch"),
     ).resolves.toBe(false);
+  });
+});
+
+describe("showsChannel", () => {
+  it("knows a channel or DM at its own address or inside Activity", () => {
+    for (const path of [
+      `/s/${SPACE}/c/${CHANNEL}`,
+      `/activity/s/${SPACE}/c/${CHANNEL}`,
+    ]) {
+      expect(showsChannel(path, SPACE, CHANNEL)).toBe(true);
+    }
+    expect(showsChannel(`/activity/dm/${DM}`, "", DM)).toBe(true);
+    expect(showsChannel(`/dm/${DM}`, "", DM)).toBe(true);
+    expect(showsChannel(`/s/${SPACE}/c/other`, SPACE, CHANNEL)).toBe(false);
+    expect(showsChannel(`/dm/${DM}`, SPACE, DM)).toBe(false);
+    expect(showsChannel("/activity", SPACE, CHANNEL)).toBe(false);
   });
 });

@@ -738,7 +738,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       queryClient.invalidateQueries({
         queryKey: ["user-profile", payload.value.userId],
       });
-      // If it was us, the spaces list shrinks and SpaceLayout bounces home.
+      // If it was us, the spaces list shrinks: SpaceLayout bounces home, and
+      // a channel of it open inside Activity goes back to /activity
+      // (ChannelView).
       if (payload.value.userId === useConnectionStore.getState().userId) {
         queryClient.invalidateQueries({ queryKey: ["spaces"] });
         // The space's places leave Activity.

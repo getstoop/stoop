@@ -99,14 +99,17 @@ export function ChannelView() {
   // for a link the page around the message (the list's jump brings it).
   useOpenView({ channelId }, jumpTarget);
   const messages = useChannelItems(channelId);
-  // Deleted (or never existed): back to the space's first channel, or
-  // the DM list; inside Activity, to Activity with nothing open.
+  // Deleted (or never existed), or its space is no longer the reader's
+  // (left, removed, deleted; its channel list then never loads): back to
+  // the space's first channel, or the DM list; inside Activity, which no
+  // space layout guards, to Activity with nothing open.
   const navigate = useNavigate();
   const inActivity = useRouterState({
     select: (s) => s.location.pathname.startsWith("/activity/"),
   });
+  const gone = (loaded && !channel) || (!!spaceId && !!spaces && !space);
   useEffect(() => {
-    if (!loaded || channel) return;
+    if (!gone) return;
     if (inActivity) {
       navigate({
         to: "/activity",
@@ -120,7 +123,7 @@ export function ChannelView() {
     } else {
       navigate({ to: "/dm", replace: true });
     }
-  }, [loaded, channel, navigate, spaceId, inActivity]);
+  }, [gone, navigate, spaceId, inActivity]);
   // Where "new" starts: the read marker as it was when this channel was
   // opened. Snapshotted so the divider doesn't chase the marker as the
   // hook below advances it.

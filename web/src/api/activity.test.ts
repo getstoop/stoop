@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActivityTab } from "../gen/stoop/chat/v1/activity_pb";
 import type { ListActivityCardsResponse } from "../gen/stoop/chat/v1/chat_pb";
 import {
+  ACTIVITY_REFETCH_MAX_MS,
   ACTIVITY_REFETCH_MS,
   activityCardsKey,
   markActivityRead,
@@ -32,6 +33,18 @@ describe("refetchActivity", () => {
     vi.advanceTimersByTime(1);
     expect(invalidate).toHaveBeenCalledTimes(1);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["activity"] });
+  });
+
+  it("refetches within the longest wait however steady the events", () => {
+    vi.useFakeTimers();
+    const qc = new QueryClient();
+    const invalidate = vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
+    for (let t = 0; t < ACTIVITY_REFETCH_MAX_MS; t += 100) {
+      refetchActivity(qc);
+      vi.advanceTimersByTime(100);
+    }
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
   });
 });
 

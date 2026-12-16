@@ -11,19 +11,31 @@ export const activityCardsKey = (tab: ActivityTab) =>
   ["activity", "cards", tab] as const;
 
 // Events come in bursts (a live conversation, a reconnect), so the
-// refetch they ask for waits until they stop.
+// refetch they ask for waits until they pause, but never longer than
+// ACTIVITY_REFETCH_MAX_MS after the first, so a steady stream still
+// refreshes the list.
 export const ACTIVITY_REFETCH_MS = 300;
+export const ACTIVITY_REFETCH_MAX_MS = 1500;
 
 let timer: ReturnType<typeof setTimeout> | undefined;
+// When the first event still waiting asked.
+let firstAsked: number | undefined;
 
 // Asks for the open tab and the counts again, once the events asking for
 // it have paused.
 export function refetchActivity(queryClient: QueryClient) {
   clearTimeout(timer);
+  const now = Date.now();
+  firstAsked ??= now;
+  const wait = Math.min(
+    ACTIVITY_REFETCH_MS,
+    firstAsked + ACTIVITY_REFETCH_MAX_MS - now,
+  );
   timer = setTimeout(() => {
     timer = undefined;
+    firstAsked = undefined;
     queryClient.invalidateQueries({ queryKey: ["activity"] });
-  }, ACTIVITY_REFETCH_MS);
+  }, wait);
 }
 
 // Marks activity read: one tab's items with Mark all read, or the given

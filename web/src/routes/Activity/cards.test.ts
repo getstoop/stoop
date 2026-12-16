@@ -127,8 +127,13 @@ describe("idsReadByOpening", () => {
     expect(idsReadByOpening(stack, stack.items[0])).toEqual(["3", "2", "1"]);
   });
 
-  it("reads an older item alone", () => {
-    expect(idsReadByOpening(stack, stack.items[2])).toEqual(["1"]);
+  it("reads nothing by id for an older item of a stack", () => {
+    expect(idsReadByOpening(stack, stack.items[2])).toEqual([]);
+  });
+
+  it("reads a single mention", () => {
+    const one = card("o", ActivityCardKind.MENTIONS);
+    expect(idsReadByOpening(one, one.items[0])).toEqual(["o-1"]);
   });
 
   it("reads nothing by id for a read stack or a thread", () => {

@@ -31,6 +31,23 @@ function placeSegments(pathname: string): string[] {
     : seg;
 }
 
+// Whether a path shows this channel or conversation, at its own address
+// or opened inside Activity.
+export function showsChannel(
+  pathname: string,
+  spaceId: string,
+  channelId: string,
+): boolean {
+  const seg = placeSegments(pathname);
+  return spaceId
+    ? seg.length === 4 &&
+        seg[0] === "s" &&
+        seg[1] === spaceId &&
+        seg[2] === "c" &&
+        seg[3] === channelId
+    : seg.length === 2 && seg[0] === "dm" && seg[1] === channelId;
+}
+
 // Matches on the path alone: no lookup, nothing fetched, so this can run
 // above the route tree before anything has read anything.
 export function sharedLinkKind(

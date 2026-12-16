@@ -1,5 +1,6 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { showsChannel } from "../../api/shareLinks";
 import { useNarrowScreen } from "../../hooks/useNarrowScreen";
 import { useSidePanelStore } from "../../stores/sidePanel";
 
@@ -22,6 +23,24 @@ export function ThreadChannelLink({
   const onClick = () => {
     if (narrow) close();
   };
+  // The channel open now (at its own address or inside Activity) stays
+  // where it is and moves to the root.
+  const here = useRouterState({
+    select: (s) => showsChannel(s.location.pathname, spaceId, channelId),
+  });
+  if (here) {
+    return (
+      <Link
+        className="thread-channel-link"
+        to="."
+        search={(prev) => ({ ...prev, m: rootId })}
+        replace={narrow}
+        onClick={onClick}
+      >
+        {label}
+      </Link>
+    );
+  }
   return spaceId ? (
     <Link
       className="thread-channel-link"

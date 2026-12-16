@@ -87,19 +87,19 @@ export function itemTarget(
   return target(card, tab, item?.messageId ? { m: item.messageId } : {});
 }
 
-// The items to mark read by id when one is opened: an unread mention
-// alone, or the whole stack when it is the newest (the channel's marker
-// would pass the rest when read there). Threads are read by their view,
-// as before.
+// The items to mark read by id when one is opened: the newest of an
+// unread card, a single mention or a stack's, reads the card (the
+// channel's marker would pass the rest when read there). An older item
+// of a stack reads nothing by id, so the stack holds still while it is
+// worked through; the channel's marker reads it. Threads are read by
+// their view, as before.
 export function idsReadByOpening(
   card: ActivityCard,
   item: ActivityItem,
 ): string[] {
   if (card.kind !== ActivityCardKind.MENTIONS || !card.unread) return [];
-  if (item.id === card.items[0]?.id) {
-    return card.items.filter((i) => !i.readAt).map((i) => i.id);
-  }
-  return item.readAt ? [] : [item.id];
+  if (item.id !== card.items[0]?.id) return [];
+  return card.items.filter((i) => !i.readAt).map((i) => i.id);
 }
 
 // What is open in the main area and the side panel, for the highlight.

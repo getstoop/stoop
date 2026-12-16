@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { useState } from "react";
 import { markActivityRead } from "../../api/activity";
-import { useActivityCards } from "../../api/queries";
+import { useActivityCards, useActivityCounts } from "../../api/queries";
 import { closeDrawerOnLink } from "../../components/MenuButton";
 import { badgeCount } from "../../core/unreads";
 import {
@@ -38,6 +38,12 @@ export function ActivityLayout() {
   const search = useSearch({ strict: false }) as { tab?: string };
   const tab = tabFromSearch(search.tab);
   const { data } = useActivityCards(apiTab(tab));
+  // Both tabs' counts, from the answer the rail keeps current (For
+  // you's), or the open tab's until that one has landed.
+  const railCounts = useActivityCounts();
+  const counts =
+    railCounts ??
+    (data && { forYou: data.forYouCount, threads: data.threadsCount });
   const { channelId } = useParams({ strict: false }) as { channelId?: string };
   const threadRootId = useSidePanelStore((s) =>
     s.open?.kind === "thread" ? s.open.params.rootId : undefined,
@@ -85,24 +91,40 @@ export function ActivityLayout() {
             </button>
           </div>
         </header>
-        <div className="activity-tabs" role="tablist">
+        {/* Text tabs: arrows move between them, and the open one is the
+            one in the tab order. */}
+        <div
+          className="activity-tabs"
+          role="tablist"
+          aria-label="Activity"
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            e.preventDefault();
+            const next = tab === "threads" ? "for-you" : "threads";
+            showTab(next);
+            document.getElementById(tabId(next))?.focus();
+          }}
+        >
           <Tab
+            tab="for-you"
             name="For you"
-            count={data?.forYouCount ?? 0}
+            count={counts?.forYou ?? 0}
             selected={tab === "for-you"}
             onSelect={() => showTab("for-you")}
           />
           <Tab
+            tab="threads"
             name="Threads"
-            count={data?.threadsCount ?? 0}
+            count={counts?.threads ?? 0}
             selected={tab === "threads"}
             onSelect={() => showTab("threads")}
           />
         </div>
         <div
+          id={PANEL_ID}
           className="activity-list"
           role="tabpanel"
-          aria-label={tab === "threads" ? "Threads" : "For you"}
+          aria-labelledby={tabId(tab)}
         >
           {data &&
             sectionsOf(tab, data.cards).map((section) => (
@@ -148,13 +170,18 @@ export function ActivityLayout() {
   );
 }
 
+const PANEL_ID = "activity-panel";
+const tabId = (tab: TabName) => `activity-tab-${tab}`;
+
 // One tab: its name and how many of its cards are new.
 function Tab({
+  tab,
   name,
   count,
   selected,
   onSelect,
 }: {
+  tab: TabName;
   name: string;
   count: number;
   selected: boolean;
@@ -164,8 +191,11 @@ function Tab({
     <button
       type="button"
       role="tab"
+      id={tabId(tab)}
       className="activity-tab"
       aria-selected={selected}
+      aria-controls={PANEL_ID}
+      tabIndex={selected ? 0 : -1}
       onClick={onSelect}
     >
       {name}
