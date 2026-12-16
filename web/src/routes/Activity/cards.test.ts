@@ -39,7 +39,7 @@ const card = (
   ({
     key,
     kind,
-    spaceId: kind === ActivityCardKind.DM ? "" : "s1",
+    spaceId: "s1",
     channelId: "c1",
     threadRootId: "",
     unread: true,
@@ -52,19 +52,20 @@ const card = (
   }) as ActivityCard;
 
 describe("sectionsOf", () => {
-  it("puts For you's new cards under DMs or mentions, the rest under Earlier", () => {
+  it("puts For you's new cards under Mentions and replies, the rest under Earlier", () => {
     const cards = [
-      card("dm-old", ActivityCardKind.DM, { latestAt: at(10) }),
-      card("men", ActivityCardKind.MENTIONS, { latestAt: at(50) }),
-      card("read", ActivityCardKind.DM, { unread: false, latestAt: at(90) }),
-      card("dm-new", ActivityCardKind.DM, { latestAt: at(80) }),
+      card("old", ActivityCardKind.MENTIONS, { latestAt: at(10) }),
+      card("read", ActivityCardKind.MENTIONS, {
+        unread: false,
+        latestAt: at(90),
+      }),
+      card("new", ActivityCardKind.MENTIONS, { latestAt: at(80) }),
     ];
     const sections = sectionsOf("for-you", cards);
     expect(
       sections.map((s) => [s.name, s.counted, s.cards.map((c) => c.key)]),
     ).toEqual([
-      ["Direct messages", true, ["dm-new", "dm-old"]],
-      ["Mentions and replies", true, ["men"]],
+      ["Mentions and replies", true, ["new", "old"]],
       ["Earlier", false, ["read"]],
     ]);
   });
@@ -84,14 +85,6 @@ describe("sectionsOf", () => {
 });
 
 describe("cardTarget", () => {
-  it("opens a DM plain, keeping the tab", () => {
-    expect(cardTarget(card("d", ActivityCardKind.DM), "for-you")).toEqual({
-      to: "/activity/dm/$channelId",
-      params: { channelId: "c1" },
-      search: {},
-    });
-  });
-
   it("opens a thread at its root, landing on a lone new reply", () => {
     const one = card("t", ActivityCardKind.THREAD, {
       threadRootId: "root",
@@ -138,20 +131,17 @@ describe("idsReadByOpening", () => {
     expect(idsReadByOpening(stack, stack.items[2])).toEqual(["1"]);
   });
 
-  it("reads nothing by id for a read stack, a DM or a thread", () => {
+  it("reads nothing by id for a read stack or a thread", () => {
     expect(
       idsReadByOpening({ ...stack, unread: false }, stack.items[0]),
     ).toEqual([]);
-    const dm = card("d", ActivityCardKind.DM);
-    expect(idsReadByOpening(dm, dm.items[0])).toEqual([]);
+    const thread = card("t", ActivityCardKind.THREAD);
+    expect(idsReadByOpening(thread, thread.items[0])).toEqual([]);
   });
 });
 
 describe("isOpenCard", () => {
-  it("lights a DM by its channel, a thread by the panel's root", () => {
-    const dm = card("d", ActivityCardKind.DM);
-    expect(isOpenCard(dm, { channelId: "c1" })).toBe(true);
-    expect(isOpenCard(dm, { channelId: "c2" })).toBe(false);
+  it("lights a thread by the panel's root", () => {
     const thread = card("t", ActivityCardKind.THREAD, { threadRootId: "r" });
     expect(isOpenCard(thread, { channelId: "c1", threadRootId: "r" })).toBe(
       true,

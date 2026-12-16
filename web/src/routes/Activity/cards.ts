@@ -30,80 +30,54 @@ const newestFirst = (a: ActivityCard, b: ActivityCard) =>
   (a.latestAt ? timestampMs(a.latestAt) : 0);
 
 // One tab's cards in their sections, newest first in each, empty ones
-// left out. For you: Direct messages and Mentions and replies hold what
-// is new, Earlier the rest. Threads: New, then Earlier.
+// left out. For you: Mentions and replies, then Earlier. Threads: New,
+// then Earlier. (Direct messages are not in Activity.)
 export function sectionsOf(tab: TabName, cards: ActivityCard[]): Section[] {
   const fresh = cards.filter((c) => c.unread).sort(newestFirst);
   const earlier = cards.filter((c) => !c.unread).sort(newestFirst);
   const sections: Section[] =
     tab === "threads"
       ? [{ name: "New", cards: fresh, counted: true }]
-      : [
-          {
-            name: "Direct messages",
-            cards: fresh.filter((c) => c.kind === ActivityCardKind.DM),
-            counted: true,
-          },
-          {
-            name: "Mentions and replies",
-            cards: fresh.filter((c) => c.kind !== ActivityCardKind.DM),
-            counted: true,
-          },
-        ];
+      : [{ name: "Mentions and replies", cards: fresh, counted: true }];
   sections.push({ name: "Earlier", cards: earlier, counted: false });
   return sections.filter((s) => s.cards.length > 0);
 }
 
 // Where something in the sidebar opens, as the router takes it. The
 // Activity layout stays; the tab rides along.
-export type ActivityTarget =
-  | {
-      to: "/activity/dm/$channelId";
-      params: { channelId: string };
-      search: { tab?: "threads"; m?: string; t?: string };
-    }
-  | {
-      to: "/activity/s/$spaceId/c/$channelId";
-      params: { spaceId: string; channelId: string };
-      search: { tab?: "threads"; m?: string; t?: string };
-    };
+export interface ActivityTarget {
+  to: "/activity/s/$spaceId/c/$channelId";
+  params: { spaceId: string; channelId: string };
+  search: { tab?: "threads"; m?: string; t?: string };
+}
 
 function target(
-  spaceId: string,
-  channelId: string,
+  card: ActivityCard,
   tab: TabName,
   at: { m?: string; t?: string },
 ): ActivityTarget {
-  const search = { ...(tab === "threads" ? { tab } : {}), ...at };
-  return spaceId
-    ? {
-        to: "/activity/s/$spaceId/c/$channelId",
-        params: { spaceId, channelId },
-        search,
-      }
-    : { to: "/activity/dm/$channelId", params: { channelId }, search };
+  return {
+    to: "/activity/s/$spaceId/c/$channelId",
+    params: { spaceId: card.spaceId, channelId: card.channelId },
+    search: { ...(tab === "threads" ? { tab } : {}), ...at },
+  };
 }
 
-// A card that opens by itself (a DM, a thread, a single mention). A DM
-// opens plain: the conversation lands on its first unread message, or
-// the newest once read. A thread opens its root with the thread in the
-// side panel; a card with one new reply lands the panel on it, which is
-// the only unread reply the card names. A single mention opens at it.
+// A card that opens by itself (a thread, a single mention). A thread
+// opens its root with the thread in the side panel; a card with one new
+// reply lands the panel on it, which is the only unread reply the card
+// names. A single mention opens at it.
 export function cardTarget(card: ActivityCard, tab: TabName): ActivityTarget {
   const newest = card.items[0];
-  switch (card.kind) {
-    case ActivityCardKind.DM:
-      return target("", card.channelId, tab, {});
-    case ActivityCardKind.THREAD:
-      return target(card.spaceId, card.channelId, tab, {
-        t: card.threadRootId,
-        ...(card.unread && card.newCount === 1 && newest
-          ? { m: newest.messageId }
-          : {}),
-      });
-    default:
-      return itemTarget(card, newest, tab);
+  if (card.kind !== ActivityCardKind.THREAD) {
+    return itemTarget(card, newest, tab);
   }
+  return target(card, tab, {
+    t: card.threadRootId,
+    ...(card.unread && card.newCount === 1 && newest
+      ? { m: newest.messageId }
+      : {}),
+  });
 }
 
 // One item of a stack: the channel at that message.
@@ -112,18 +86,13 @@ export function itemTarget(
   item: ActivityItem | undefined,
   tab: TabName,
 ): ActivityTarget {
-  return target(
-    card.spaceId,
-    card.channelId,
-    tab,
-    item?.messageId ? { m: item.messageId } : {},
-  );
+  return target(card, tab, item?.messageId ? { m: item.messageId } : {});
 }
 
 // The items to mark read by id when one is opened: an unread mention
 // alone, or the whole stack when it is the newest (the channel's marker
-// would pass the rest when read there). DMs and threads are read by
-// their views, as before.
+// would pass the rest when read there). Threads are read by their view,
+// as before.
 export function idsReadByOpening(
   card: ActivityCard,
   item: ActivityItem,
@@ -145,19 +114,15 @@ export interface OpenPlace {
 
 export function isOpenCard(card: ActivityCard, open: OpenPlace): boolean {
   if (!open.channelId || card.channelId !== open.channelId) return false;
-  switch (card.kind) {
-    case ActivityCardKind.DM:
-      return true;
-    case ActivityCardKind.THREAD:
-      return card.threadRootId === open.threadRootId;
-    default:
-      return card.items.some((i) => i.messageId === open.messageId);
-  }
+  return card.kind === ActivityCardKind.THREAD
+    ? card.threadRootId === open.threadRootId
+    : card.items.some((i) => i.messageId === open.messageId);
 }
 
 // Where the rail's Activity link leads: the channel or conversation open
-// now, inside Activity, so opening Activity keeps it; anything else
-// opens Activity with an empty main area.
+// now, inside Activity, so opening Activity keeps it (a conversation has
+// no cards, but stays open beside them); anything else opens Activity
+// with an empty main area.
 export type RailActivityTarget =
   | { to: "/activity" }
   | { to: "/activity/dm/$channelId"; params: { channelId: string } }

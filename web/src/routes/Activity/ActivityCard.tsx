@@ -6,9 +6,9 @@ import {
 import { CardFace } from "./CardFace";
 import { cardTarget, type TabName } from "./cards";
 
-// A card that opens by itself: a conversation, a thread, or a single
-// mention. A new conversation or thread says how many messages are new,
-// and a thread with one naming you (or replying to you) says so with an @.
+// A card that opens by itself: a thread, or a single mention. A new
+// thread says how many replies are new, and with an @ when one names you
+// (or replies to you).
 export function ActivityCard({
   card,
   tab,
@@ -21,7 +21,7 @@ export function ActivityCard({
   onOpen: () => void;
 }) {
   const counted =
-    card.unread && card.newCount > 0 && card.kind !== ActivityCardKind.MENTIONS;
+    card.unread && card.newCount > 0 && card.kind === ActivityCardKind.THREAD;
   return (
     <Link
       {...cardTarget(card, tab)}
