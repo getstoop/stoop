@@ -1094,14 +1094,13 @@ feed's own `unread_count` and the activity dot on the rail are the feed's;
 the badges on channels and spaces are not read off it but counted from
 the read markers ([Alert counts](#alert-counts)).
 
-The feed is complete by design. Nothing a person configures filters what
-is addressed to them,
-because a feed with gaps is a feed they can't trust: a mention in a room
-they muted is still in their activity, and still lights the activity pill
-on the rail. That pill is a dot rather than a count — the number changes
+One setting filters the feed: a mute. Nothing is written for a person
+about a message in a channel, space or thread they have muted, whatever
+its kind ([Mutes](#mutes)), and unmuting brings back nothing that
+arrived meanwhile. Everything else addressed to them is there. The pill
+on the rail is a dot rather than a count — the number changes
 too often to be worth reading there, and the page header carries it.
-Retention still sweeps *read* items (below); "complete" means "not
-filtered by settings", not "kept forever".
+Retention sweeps *read* items (below).
 
 Five kinds: `mention`, `reply`, `dm`, `thread_reply`, `report`. The first
 four point at where it happened
@@ -1150,49 +1149,57 @@ earlier one told. Being mentioned in a reply in a DM is one entry, not
 three.
 
 **Blocked people raise nothing, and nobody is told about a room they're
-no longer in.** `notify` filters every recipient list through
-`withoutBlockers` and then `ChannelMembersAmong`, so both apply once, at
-the point of delivery, rather than in each record path. A message row
-outlives its author's leave, kick or ban, and a quote of it would
-otherwise hand them the new message's text.
+no longer in or have muted.** `notify` filters every recipient list
+through `withoutBlockers`, then `ChannelMembersAmong`, then `MutedAmong`
+(the recipient's own mute of the channel, its space or the message's
+thread), so all three apply once, at the point of delivery, rather than
+in each record path. A message row outlives its author's leave, kick or
+ban, and a quote of it would otherwise hand them the new message's text.
+A muted recipient gets no item and no `ActivityItemCreated`: an item
+there would never be listed as new or read, and an unread item is never
+swept, so they would pile up. Someone an earlier step would have told
+but for their mute is not told by a later one either: the steps skip
+whoever an earlier one named, and each goes through the same filter.
 
-**Delivery is batched.** Each of the three goes through `notify`, which
-filters blockers, writes every recipient's item, and reads their mutes in
-one query each, so a `@channel` costs the same handful of queries in
-any size of space.
+**Delivery is batched.** Every step goes through `notify`, which
+filters blockers, readers and mutes and writes every remaining
+recipient's item in one query each, so a `@channel` costs the same
+handful of queries in any size of space.
 
-### The DM feed collapses
+### One item per message
 
-The activity feed holds **one entry per conversation, not per
-message**. While an entry is unread, further messages refresh it
-(`UpsertUnreadActivityItems`): the newest preview and time, and a new id,
-so that it reads as new and sorts to the top of a feed ordered by id
-rather than staying where the first unread message put it. Once it has
-been read, the next message starts a new entry. Because the id changes,
-a channel's coalescing writes run one after the other, under an advisory
-lock per channel (`LockActivityPlace`), with the new ids minted once the
-lock is held: two at once would otherwise leave the second re-checking
-an id the first had already changed, and its refresh lost, or moving the
-entry to an id older than the one just published. The old id is gone with
-the refresh (`ActivityItemCreated` carries the new one), so a client
-coalesces by conversation, or by thread for a `thread_reply`, never by
-id: the arriving item replaces the unread entry it holds for the same
-place, and an older page still carrying the old row drops it
-(`withActivityItem`, `withoutRefreshed` in `core/activity.ts`). Events
-are published once the lock is released, so they can cross: an unread
-arrival older than the held entry is the row that refresh took away,
-and is dropped; a read arrival is a row the server keeps (a refresh
-only ever takes an unread one), and is kept in its place by id.
-`MarkActivityRead` with an id that no longer exists reads nothing and
-loses nothing: the entry is read on the next tap or by the marker. A
-refreshed entry is born read by the same rule as a new one, when the
-recipient's marker has already passed the new message.
+Every kind is **one activity item per message per recipient**, a direct
+message's and a thread reply's as much as a mention's
+(`CreateActivityItems`): five messages in a conversation are five `dm`
+items for each other participant, and five replies in a thread are five
+`thread_reply` items for each person in it. An item keeps its id, its
+message and its time for as long as it exists, so an id a client or a
+queued push holds stays good, and a later message never changes or
+replaces an earlier one's item, read or unread. The unread items in a
+place are its new messages, with no marker arithmetic.
 
-The event still goes out for every message, so a desktop banner fires per
-message unless that DM is on screen and focused. That split is intentional:
-the *feed* is a list of conversations needing attention, while a *banner*
-is a real-time interruption, and collapsing the second would lose messages
-a person was meant to see arrive.
+**Grouping happens when the list is read, not when an item is written.**
+Activity shows one card per conversation, one per thread, and one per
+person per channel for mentions and replies, made from these rows by
+the place each is in. Writing one row per place instead would have to
+find and rewrite the place's row on every message, and a reply in a
+thread that names someone is a `mention` item, not a `thread_reply`,
+which a row per thread would miss and grouping by the message's thread
+does not.
+
+The cost is more rows: a conversation's message makes one per other
+participant and a thread's reply one per person in it. Nothing is
+written for a muted recipient, read items are swept
+([Retention](#retention)), and an item whose message the recipient's
+marker has already passed is born read.
+
+The event goes out for every item, so a desktop banner fires per message
+unless that conversation is on screen and focused, and a push is queued
+per message, which the device shows as one notification per conversation
+or thread ([push-payload.md](push-payload.md)). That split is
+intentional: the *list* is the places needing attention, while a
+*banner* is a real-time interruption, and collapsing the second would
+lose messages a person was meant to see arrive.
 
 ### Retention
 
@@ -1228,16 +1235,15 @@ messages at or before the stored marker in that timeline:
 The channel's marker moves with `MarkChannelRead` and with the author's
 own message in `SendMessage` (`MarkChannelActivityRead`); a thread's with
 `MarkThreadRead` and with the author's own reply
-(`MarkThreadActivityRead`). A `thread_reply` item stands for every unread
-reply in its thread, most of which the channel never shows, so only the
-thread reads it. A `dm` item stands for the whole conversation but goes
-with where its newest message is; one that was also standing for an
-earlier reply in a thread clears with the channel's marker, though that
-reply was never seen.
+(`MarkThreadActivityRead`). A `thread_reply` item is about a reply, read
+in its thread, so only the thread's marker reads it, even when the reply
+was also sent to the channel. A `dm` item goes with where its message
+is: the conversation's marker for a message the conversation shows, the
+thread's for a reply in a thread there.
 
 The stored marker is the bound, not the request's target: the marker
 only moves forward, and an item written after the read is born read by
-the same rule (`CreateActivityItems`, `UpsertUnreadActivityItems`), since
+the same rule (`CreateActivityItems`), since
 `MessageCreated` goes out before the activity is written and a live
 client may have read the message by then. Only a credential that covers
 `activity.read` clears anything: a token that posts or reads as the
@@ -1300,10 +1306,10 @@ or sixty of them, is counted as it is rather than as what a page holds.
 channel in it: a channel is *effectively muted* when it has its own mute
 or its space is muted, and with two states a channel cannot be louder
 than its space. Both are preferences, so membership or read access is the
-only gate. A mute owns every attention surface; the activity feed is the
-one thing it never touches, apart from a thread mute stopping that
-thread's `thread_reply` items, which are its unread signal
-([Threads](#threads)). `SetThreadMuted` is the third mute, on a thread.
+only gate. A mute owns every attention surface, the activity feed
+included: no item is written for a message in a place its recipient has
+muted ([Activity](#activity)). `SetThreadMuted` is the third mute, on a
+thread ([Threads](#threads)).
 
 | Surface | Unmuted | Muted |
 | --- | --- | --- |
@@ -1314,15 +1320,15 @@ thread's `thread_reply` items, which are its unread signal
 | Space pill unread dot | yes | no |
 | Space pill alert count badge (`alert_count`) | yes | no |
 | DMs pill dot and badge (for a muted DM) | yes | no |
-| Activity item written | yes | yes |
-| `thread_reply` item (thread mute) | yes | no |
-| Activity pill dot | shows for it | shows for it |
+| Activity item written (channel, space or thread mute) | yes | no |
+| Activity pill dot | shows for it | nothing to show |
 | Space header's mute button (space mute) | plain bell | red crossed-out bell |
 | Mark-read on open, jump from the feed | works | works |
 
-Mute means "don't interrupt me about the room", not "hide things
-addressed to me": the mention still reaches the person through activity,
-which nothing they configure filters.
+Mute means "don't tell me about the room": a mention there is still in
+the room when the person opens it, but it raises no activity item, and
+none appears for it on unmuting. An item written before the mute stays,
+listed with the muted stamp.
 
 The controls sit where the thing is — the channel row's menu, the mute
 button in the space's sidebar header — and Profile → Muted lists every mute with an
@@ -1362,14 +1368,16 @@ alone: `Channel.alert_count` and `Space.alert_count` already apply all
 three mutes ([Alert counts](#alert-counts)).
 
 The surfaces that are about a single event do not derive at all.
-`ActivityItem.muted` is the recipient's effective mute for where the item
-happened, stamped by the server from both tables, and the desktop banner
-reads it. That closes a gap the client cannot: a
-space's channel list only loads when the space is opened, so a fresh tab
-cannot see a channel mute in a space it has never visited. It is also the
-derivation push notifications will need once banners leave the browser.
-The stamp is a snapshot, so the web app refetches the feed when a mute
-changes. The feed itself is never filtered by it.
+The server applies the mute when it writes: no item, and so no
+`ActivityItemCreated`, for a recipient who has muted where the message
+is, so a banner or a push never has to work a mute out. That closes a
+gap the client cannot: a space's channel list only loads when the space
+is opened, so a fresh tab cannot see a channel mute in a space it has
+never visited. `ActivityItem.muted` is the recipient's effective mute
+for where a listed item happened, stamped from the mute tables: true
+for an item whose place was muted after it arrived, which is also what
+push asks again before each attempt. The stamp is a snapshot, so the
+web app refetches the feed when a mute changes.
 
 `ChannelMuted` and `SpaceMuted` go to the personal topic, like the read
 marker, so the setting follows the person across devices.
@@ -1381,9 +1389,8 @@ tables leave room for, none of it started:
   mentions, muted — lets a channel row override its space in either
   direction, the one thing the two-state model rules out. The derivation
   stays in `mutes.ts` and the item stamp.
-- **Push.** When banners leave the browser, the server already stamps
-  the effective mute on every item; the tables hold what a push sender
-  needs.
+- **Push.** The server already applies the effective mute to every
+  item; the tables hold what a push sender needs.
 - **Suppressing `@channel` separately** is a candidate level, not a new
   table.
 
@@ -3176,14 +3183,11 @@ in the root's thread and not in the channel's timeline
 - **Activity.** A reply tells the people in the thread (below) who
   haven't muted it and are still in the space or conversation, after
   mentions and quote-replies (one item per person). It is a
-  `thread_reply` item, one per thread while unread, refreshed by later
-  replies as the DM feed collapses (`UpsertUnreadActivityItems` with a
-  thread root), under a new id each time so the thread sorts to the top;
-  a client coalesces them by thread root, not by id. A `thread_reply`
-  item is a thread's unread signal, not
-  something addressed to you, so a thread mute stops it; a mention or a
-  quote-reply in a muted thread is still written, marked muted, as in a
-  muted channel. It lights the activity pill and the summary's "new"
+  `thread_reply` item, one per reply
+  ([One item per message](#one-item-per-message)), grouped by thread
+  root when Activity is listed. A thread mute stops them, and a mention
+  or a quote-reply in the muted thread with them, as a channel's mute
+  does. It lights the activity pill and the summary's "new"
   count but no red badge on the channel or space, whose `alert_count`
   counts what is addressed to you; a mention in a thread, or a reply to
   your message there, still does until the thread is read. Activity items and
@@ -3320,10 +3324,8 @@ predicate a row uses, so the pill is always the sum of the badges beside
 it. A conversation's `alert_count` is always 0 ([Alert
 counts](#alert-counts)): every message there is addressed to the reader,
 so `unread_count` is the number. It deliberately does *not* come from the
-activity feed: a conversation holds one unread feed entry however many
-messages arrive — `recordDM` refreshes it rather than adding rows — so
-the feed counts conversations, and two identical-looking pills would
-disagree in plain sight.
+activity feed, which leaves out a muted conversation and is cleared by
+its own mark-read without the conversation being opened.
 
 On the web, `spaceId === ""` is the DM signal. `ChannelView` renders a DM
 from `/dm/$channelId` with an empty space; `api/dms.ts` holds the `["dms"]`

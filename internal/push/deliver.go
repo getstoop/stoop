@@ -162,9 +162,8 @@ func (s *Service) fail(ctx context.Context, sub dbgen.GetPushSubscriptionRow, ve
 
 // stillWanted asks again, before every attempt, what may have changed
 // since the item was heard: the session may have expired, and the item
-// may have been read, deleted, replaced by a newer one under the same
-// topic, muted, or put out of the recipient's reach. Each ends the
-// delivery unsent and unrecorded: nothing failed.
+// may have been read, deleted, muted, or put out of the recipient's
+// reach. Each ends the delivery unsent and unrecorded: nothing failed.
 func (s *Service) stillWanted(ctx context.Context, sessionID string, item ItemFacts) (*chatv1.ActivityItem, error) {
 	if s.accounts == nil || s.chat == nil {
 		return nil, errors.New("push is not wired")

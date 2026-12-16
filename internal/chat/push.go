@@ -38,9 +38,10 @@ func (s *Service) PlaceNames(ctx context.Context, channelID string) (space, chan
 // PendingActivity is an item as the feed would show it now (its actor
 // and its preview from the message as it now reads), or nil when it is no
 // longer worth a notification to its recipient: no longer theirs or
-// unread (read, refreshed under a newer id, or deleted with its message,
-// a block, or a channel they lost), in a channel they can no longer read,
-// or muted for them now.
+// unread (read, or deleted with its message, a block, or a channel they
+// lost), in a channel they can no longer read, or muted for them now. A
+// newer message in the same conversation or thread has its own item and
+// leaves this one pending.
 func (s *Service) PendingActivity(ctx context.Context, userID, itemID string) (*chatv1.ActivityItem, error) {
 	// Push speaks for a signed-in device, whose session covers every
 	// action; whether the person is a server admin is the directory's to
