@@ -53,7 +53,7 @@ func (s *Service) ListActivityCards(ctx context.Context, req *connect.Request[ch
 	}
 	return connect.NewResponse(&chatv1.ListActivityCardsResponse{
 		Cards: cards, ForYouCount: counts.ForYou, ThreadsCount: counts.Threads,
-		ForYouItems: counts.ForYouItems, ThreadsItems: counts.ThreadsItems,
+		ForYouItems: counts.ForYouItems, ThreadsItems: counts.ThreadsItems, ThreadsUnread: counts.Threads > 0,
 	}), nil
 }
 

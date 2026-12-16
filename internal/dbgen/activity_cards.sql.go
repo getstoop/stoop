@@ -14,10 +14,11 @@ const countUnreadActivityCards = `-- name: CountUnreadActivityCards :one
 SELECT (count(*) FILTER (WHERE NOT card.threads))::int AS for_you,
     (count(*) FILTER (WHERE card.threads))::int AS threads,
     COALESCE(sum(card.items) FILTER (WHERE NOT card.threads), 0)::int AS for_you_items,
-    COALESCE(sum(card.items) FILTER (WHERE card.threads), 0)::int AS threads_items
+    COALESCE(sum(card.addressed) FILTER (WHERE card.threads), 0)::int AS threads_items
 FROM (
     SELECT (m.thread_root_id IS NOT NULL) AS threads, a.channel_id,
-        COALESCE(m.thread_root_id, a.actor_id) AS card_ref, count(*) AS items
+        COALESCE(m.thread_root_id, a.actor_id) AS card_ref, count(*) AS items,
+        count(*) FILTER (WHERE a.kind IN ('mention', 'reply')) AS addressed
     FROM activity_items a
     JOIN messages m ON m.id = a.message_id
     WHERE a.user_id = $1::uuid AND a.read_at IS NULL AND a.space_id IS NOT NULL
@@ -39,7 +40,10 @@ type CountUnreadActivityCardsRow struct {
 // CountUnreadActivityCards is how many cards hold something unread, per
 // tab, and how many unread items those cards hold: the distinct places
 // among the unread items ListActivityCards would list, and the items
-// themselves, with no ceiling.
+// themselves, with no ceiling. In threads only the items addressed to
+// the person are counted, a mention or a reply to them, which is what
+// sets a card's at_you; a plain thread reply makes its card unread and
+// adds nothing to threads_items.
 func (q *Queries) CountUnreadActivityCards(ctx context.Context, userID string) (CountUnreadActivityCardsRow, error) {
 	row := q.db.QueryRow(ctx, countUnreadActivityCards, userID)
 	var i CountUnreadActivityCardsRow
