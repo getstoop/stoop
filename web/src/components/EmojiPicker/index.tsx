@@ -21,8 +21,9 @@ import { PlusIcon } from "../Icons";
 import { CustomOption } from "./CustomOption";
 import { EmojiLoader } from "./emojiLoader";
 
-// The reaction picker, anchored below the button that opened it (same
-// placement rules as UserCard): a text filter over every emoji's name,
+// The emoji picker, for a reaction anchored below the button that opened
+// it (same placement rules as UserCard), for the composer above its box,
+// clear of the words and as tall as the room there allows: a text filter over every emoji's name,
 // recently used from localStorage, the server's own custom emoji, a
 // curated row of common emoji, then the whole set by group. A custom
 // emoji shows its still once it is near the screen, and plays once every
@@ -31,10 +32,16 @@ import { EmojiLoader } from "./emojiLoader";
 // emoji at its foot, which opens the Emoji window in its place.
 export function EmojiPicker({
   anchor,
+  above = false,
+  label,
   onPick,
   onClose,
 }: {
   anchor: DOMRect;
+  // Opens above the anchor rather than below it.
+  above?: boolean;
+  // Its accessible name: what a pick does.
+  label: string;
   onPick: (emoji: string) => void;
   onClose: () => void;
 }) {
@@ -88,9 +95,14 @@ export function EmojiPicker({
     8,
     Math.min(anchor.left, window.innerWidth - width - 8),
   );
-  // Its height, with the foot when there is one.
+  // Its height below, with the foot when there is one.
   const height = mayAdd ? 410 : 360;
-  const top = Math.min(anchor.bottom + 6, window.innerHeight - height);
+  const place = above
+    ? {
+        bottom: window.innerHeight - anchor.top + 6,
+        maxHeight: anchor.top - 14,
+      }
+    : { top: Math.min(anchor.bottom + 6, window.innerHeight - height) };
   const results = query.trim() ? pickerResults(list, query) : null;
 
   const grid = (className: string, emojis: string[]) => (
@@ -129,8 +141,8 @@ export function EmojiPicker({
       ref={ref}
       className="emoji-picker popover"
       role="dialog"
-      aria-label="Add reaction"
-      style={{ left, top, width }}
+      aria-label={label}
+      style={{ left, width, ...place }}
     >
       <input
         ref={inputRef}
