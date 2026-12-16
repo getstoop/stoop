@@ -57,6 +57,7 @@ import { useConnectionStore } from "../stores/connection";
 import { prompt } from "../stores/dialogs";
 import { useLayoutStore } from "../stores/layout";
 import { railActivityTarget } from "./Activity/cards";
+import { readingPlace } from "./Activity/readingPlace";
 
 // AppShell guards every authenticated route: it verifies the session,
 // asks for the terms of use, and, where this server requires one, for an
@@ -193,6 +194,7 @@ function SpaceRail() {
   const inActivity =
     pathname === "/activity" || pathname.startsWith("/activity/");
   const { tab } = useSearch({ strict: false }) as { tab?: "threads" };
+  const activityTarget = railActivityTarget(pathname);
   // Direct messages: a badge counting the messages the rows count
   // (api/dms.ts → dmUnreadTotal). No unread tab: every unread message
   // counts, so the badge is always there when the tab would be.
@@ -309,7 +311,15 @@ function SpaceRail() {
           />
         </div>
       </div>
-      <div className="space-rail-footer" onClickCapture={closeDrawerOnLink}>
+      <div
+        className="space-rail-footer"
+        onClickCapture={(e) => {
+          // Activity's list is the drawer's sidebar on a phone, so opening
+          // it leaves the drawer open; a card picked there closes it.
+          if ((e.target as HTMLElement).closest(".space-pill.activity")) return;
+          closeDrawerOnLink(e);
+        }}
+      >
         <Tooltip text={`Realtime: ${status}`} side="right" describes={false}>
           <span
             className={`status-icon ${status}`}
@@ -321,8 +331,17 @@ function SpaceRail() {
         </Tooltip>
         <Tooltip text="Activity" side="right" describes={false}>
           <Link
-            {...railActivityTarget(pathname)}
+            {...activityTarget}
             search={{ tab: inActivity ? tab : undefined }}
+            onClick={(e) => {
+              // Someone reading back in the channel keeps their place: the
+              // channel opens beside Activity at the message they were on.
+              if (inActivity || activityTarget.to === "/activity") return;
+              const m = readingPlace();
+              if (!m) return;
+              e.preventDefault();
+              navigate({ ...activityTarget, search: { m } });
+            }}
             className={`space-pill add activity ${inActivity ? "active" : ""}`}
             aria-label="Activity"
           >
