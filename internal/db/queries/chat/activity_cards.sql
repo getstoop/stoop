@@ -149,8 +149,8 @@ WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
 -- thread's by its root, and a person's mentions and replies in a channel
 -- by the pair (mention_channel_ids and mention_actor_ids go together,
 -- one of each per card). A card carries only its newest items, so this
--- is how a client reads the rest.
--- name: MarkActivityCardsRead :exec
+-- is how a client reads the rest. It returns the items it read.
+-- name: MarkActivityCardsRead :many
 UPDATE activity_items a SET read_at = now()
 FROM messages m
 WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
@@ -158,4 +158,5 @@ WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
   AND CASE WHEN a.space_id IS NULL THEN a.channel_id = ANY(sqlc.arg(dm_channel_ids)::uuid[])
            WHEN m.thread_root_id IS NOT NULL THEN m.thread_root_id = ANY(sqlc.arg(thread_root_ids)::uuid[])
            ELSE (a.channel_id, a.actor_id) IN (SELECT unnest(sqlc.arg(mention_channel_ids)::uuid[]), unnest(sqlc.arg(mention_actor_ids)::uuid[]))
-      END;
+      END
+RETURNING a.id;

@@ -1,9 +1,12 @@
 package chat_test
 
 import (
+	"context"
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 )
@@ -138,4 +141,75 @@ func TestMarkActivityReadPublishesActivityRead(t *testing.T) {
 	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true})
 	heard("everything", false, false)
 	noEvent(t, others)
+}
+
+// MarkActivityRead names the items a read by id or by card read, each
+// once and only those that were unread, so a device can clear what it
+// shows for them; a read of everything names none.
+func TestMarkActivityReadReturnsWhatItRead(t *testing.T) {
+	fixture := newCardsFixture(t)
+	for range 8 {
+		fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: mentionOf(fixture.ada) + " again"})
+	}
+	fixture.send(fixture.casey, &chatv1.SendMessageRequest{Content: mentionOf(fixture.ada) + " from casey"})
+	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "psst"})
+	itemIDs := func(actorID string) []string {
+		t.Helper()
+		rows, err := fixture.pool.Query(context.Background(),
+			`SELECT id::text FROM activity_items WHERE user_id = $1 AND actor_id = $2 AND space_id IS NOT NULL ORDER BY id`, fixture.adaID, actorID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids
+	}
+	stack, casey := itemIDs(fixture.beaID), itemIDs(fixture.caseyID)
+	if len(stack) != 8 || len(casey) != 1 {
+		t.Fatalf("bea's stack holds %d items and casey's card %d, want 8 and 1", len(stack), len(casey))
+	}
+	same := func(what string, got, want []string) {
+		t.Helper()
+		got = slices.Sorted(slices.Values(got))
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: read_ids = %v, want %v", what, got, want)
+		}
+	}
+	stackKey := "mentions:" + fixture.channelID + ":" + fixture.beaID + ":unread"
+
+	if read := fixture.markRead(&chatv1.MarkActivityReadRequest{}); len(read.ReadIds) != 0 {
+		t.Errorf("a call that reads nothing: read_ids = %v", read.ReadIds)
+	}
+	// One of the stack's by id, then the card: the seven still unread.
+	same("by id", fixture.markRead(&chatv1.MarkActivityReadRequest{Ids: []string{stack[0], stack[0]}}).ReadIds, stack[:1])
+	same("the rest of the card", fixture.markRead(&chatv1.MarkActivityReadRequest{CardKeys: []string{stackKey}}).ReadIds, stack[1:])
+	same("the card again", fixture.markRead(&chatv1.MarkActivityReadRequest{CardKeys: []string{stackKey}}).ReadIds, nil)
+
+	// All read: none named, though the conversation's item was read.
+	if read := fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou}); len(read.ReadIds) != 0 || read.ForYouAlert {
+		t.Errorf("Mark all read on a tab: read_ids = %v, for_you_alert %v; want none and false", read.ReadIds, read.ForYouAlert)
+	}
+}
+
+// A card of eight unread items, read whole by its key, names all eight,
+// and an id given with it is named once.
+func TestMarkActivityReadByCardReturnsEveryItem(t *testing.T) {
+	fixture := newCardsFixture(t)
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{Content: "who has the ladder?"})
+	for range 8 {
+		fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "and again", ThreadRootId: root.Id})
+	}
+	card := fixture.expect(threads, "thread:"+root.Id)[0]
+	if card.NewCount != 8 || len(card.Items) != 5 {
+		t.Fatalf("the thread's card = %d new, %d carried; want 8 and 5", card.NewCount, len(card.Items))
+	}
+	read := fixture.markRead(&chatv1.MarkActivityReadRequest{CardKeys: []string{card.Key}, Ids: []string{card.Items[0].Id}})
+	if distinct := slices.Compact(slices.Sorted(slices.Values(read.ReadIds))); len(read.ReadIds) != 8 || len(distinct) != 8 || !slices.Contains(distinct, card.Items[0].Id) {
+		t.Errorf("read_ids = %v, want the card's 8 items, each once", read.ReadIds)
+	}
+	if read := fixture.markRead(&chatv1.MarkActivityReadRequest{All: true}); len(read.ReadIds) != 0 {
+		t.Errorf("Mark all read: read_ids = %v, want none", read.ReadIds)
+	}
 }

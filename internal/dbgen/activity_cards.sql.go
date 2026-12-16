@@ -273,7 +273,7 @@ func (q *Queries) ListActivityThreadRoots(ctx context.Context, ids []string) ([]
 	return items, nil
 }
 
-const markActivityCardsRead = `-- name: MarkActivityCardsRead :exec
+const markActivityCardsRead = `-- name: MarkActivityCardsRead :many
 UPDATE activity_items a SET read_at = now()
 FROM messages m
 WHERE a.user_id = $1::uuid AND a.read_at IS NULL
@@ -282,6 +282,7 @@ WHERE a.user_id = $1::uuid AND a.read_at IS NULL
            WHEN m.thread_root_id IS NOT NULL THEN m.thread_root_id = ANY($3::uuid[])
            ELSE (a.channel_id, a.actor_id) IN (SELECT unnest($4::uuid[]), unnest($5::uuid[]))
       END
+RETURNING a.id
 `
 
 type MarkActivityCardsReadParams struct {
@@ -297,16 +298,31 @@ type MarkActivityCardsReadParams struct {
 // thread's by its root, and a person's mentions and replies in a channel
 // by the pair (mention_channel_ids and mention_actor_ids go together,
 // one of each per card). A card carries only its newest items, so this
-// is how a client reads the rest.
-func (q *Queries) MarkActivityCardsRead(ctx context.Context, arg MarkActivityCardsReadParams) error {
-	_, err := q.db.Exec(ctx, markActivityCardsRead,
+// is how a client reads the rest. It returns the items it read.
+func (q *Queries) MarkActivityCardsRead(ctx context.Context, arg MarkActivityCardsReadParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, markActivityCardsRead,
 		arg.UserID,
 		arg.DmChannelIds,
 		arg.ThreadRootIds,
 		arg.MentionChannelIds,
 		arg.MentionActorIds,
 	)
-	return err
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const markActivityTabRead = `-- name: MarkActivityTabRead :exec

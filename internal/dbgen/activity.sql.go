@@ -499,9 +499,10 @@ func (q *Queries) ListActivity(ctx context.Context, arg ListActivityParams) ([]L
 	return items, nil
 }
 
-const markActivityRead = `-- name: MarkActivityRead :exec
+const markActivityRead = `-- name: MarkActivityRead :many
 UPDATE activity_items SET read_at = now()
 WHERE user_id = $1 AND read_at IS NULL AND id = ANY($2::uuid[])
+RETURNING id
 `
 
 type MarkActivityReadParams struct {
@@ -509,11 +510,27 @@ type MarkActivityReadParams struct {
 	Ids    []string
 }
 
-// MarkActivityRead reads the named items. An id that no longer exists
-// (its message was deleted, say) is skipped.
-func (q *Queries) MarkActivityRead(ctx context.Context, arg MarkActivityReadParams) error {
-	_, err := q.db.Exec(ctx, markActivityRead, arg.UserID, arg.Ids)
-	return err
+// MarkActivityRead reads the named items and returns the ones it read.
+// An id that no longer exists (its message was deleted, say) is skipped,
+// and so is one already read.
+func (q *Queries) MarkActivityRead(ctx context.Context, arg MarkActivityReadParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, markActivityRead, arg.UserID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const markAllActivityRead = `-- name: MarkAllActivityRead :exec

@@ -97,11 +97,13 @@ WHERE a.user_id = $1 AND a.read_at IS NULL
                               AND (sm.role IN ('admin', 'owner') OR sqlc.arg(server_admin)::bool))
       END;
 
--- MarkActivityRead reads the named items. An id that no longer exists
--- (its message was deleted, say) is skipped.
--- name: MarkActivityRead :exec
+-- MarkActivityRead reads the named items and returns the ones it read.
+-- An id that no longer exists (its message was deleted, say) is skipped,
+-- and so is one already read.
+-- name: MarkActivityRead :many
 UPDATE activity_items SET read_at = now()
-WHERE user_id = $1 AND read_at IS NULL AND id = ANY(sqlc.arg('ids')::uuid[]);
+WHERE user_id = $1 AND read_at IS NULL AND id = ANY(sqlc.arg('ids')::uuid[])
+RETURNING id;
 
 -- name: MarkAllActivityRead :exec
 UPDATE activity_items SET read_at = now()

@@ -300,6 +300,9 @@ func activityExcerpt(row dbgen.ListActivityRow, files map[string]FileRecord) (co
 
 func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[chatv1.MarkActivityReadRequest]) (*connect.Response[chatv1.MarkActivityReadResponse], error) {
 	userID := authctx.UserID(ctx)
+	// What a read by id or by card read, for the answer; a read of
+	// everything, a tab or a section names none.
+	var readIDs []string
 	switch {
 	case req.Msg.All && req.Msg.Tab != chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED:
 		params := dbgen.MarkActivityTabReadParams{UserID: userID, Threads: req.Msg.Tab == chatv1.ActivityTab_ACTIVITY_TAB_THREADS}
@@ -317,14 +320,18 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 		}
 	default:
 		if len(req.Msg.Ids) > 0 {
-			if err := s.q.MarkActivityRead(ctx, dbgen.MarkActivityReadParams{UserID: userID, Ids: req.Msg.Ids}); err != nil {
+			read, err := s.q.MarkActivityRead(ctx, dbgen.MarkActivityReadParams{UserID: userID, Ids: req.Msg.Ids})
+			if err != nil {
 				return nil, fmt.Errorf("mark read: %w", err)
 			}
+			readIDs = read
 		}
 		if cards := activityCardsNamed(userID, req.Msg.CardKeys); cards != nil {
-			if err := s.q.MarkActivityCardsRead(ctx, *cards); err != nil {
+			read, err := s.q.MarkActivityCardsRead(ctx, *cards)
+			if err != nil {
 				return nil, fmt.Errorf("mark cards read: %w", err)
 			}
+			readIDs = append(readIDs, read...)
 		}
 	}
 	readsReports, serverAdmin := reportReader(ctx)
@@ -352,6 +359,7 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 	return connect.NewResponse(&chatv1.MarkActivityReadResponse{
 		UnreadCount: int32(unread),
 		ForYouAlert: alerts.ForYou, ThreadsAlert: alerts.ThreadsAlert, ThreadsUnread: alerts.ThreadsUnread,
+		ReadIds: readIDs,
 	}), nil
 }
 
