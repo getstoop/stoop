@@ -15,31 +15,26 @@ export function isPageOutdated(serverBuild: string, own = OWN_BUILD): boolean {
 // is coming back to where it was, not arriving at a link someone shared.
 const REFRESHING = "stoop.refreshing";
 
-// Read once, as this page loads, and spent at once.
+// Read once, as this page loads, and spent by every load. It counts only
+// when this load is a reload: a reload that was called off (a screen
+// recording's "Leave site?") leaves the mark behind, and a shared link
+// opened later in the tab is a navigation, which still meets the gate.
 export const refreshedByNotice = (() => {
   try {
-    const was = sessionStorage.getItem(REFRESHING) !== null;
+    const marked = sessionStorage.getItem(REFRESHING) !== null;
     sessionStorage.removeItem(REFRESHING);
-    return was;
+    const [entry] = performance.getEntriesByType("navigation");
+    return marked && (entry as PerformanceNavigationTiming)?.type === "reload";
   } catch {
     return false;
   }
 })();
 
-// The mark is written only once the page is really going (pagehide), so
-// a reload that is called off (a screen recording's "Leave site?") leaves
-// nothing behind for a later load to find.
 export function refreshPage() {
-  addEventListener(
-    "pagehide",
-    () => {
-      try {
-        sessionStorage.setItem(REFRESHING, "1");
-      } catch {
-        // Storage refused: the gate asks, as on any fresh load.
-      }
-    },
-    { once: true },
-  );
+  try {
+    sessionStorage.setItem(REFRESHING, "1");
+  } catch {
+    // Storage refused: the gate asks, as on any fresh load.
+  }
   location.reload();
 }
