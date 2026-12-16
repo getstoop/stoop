@@ -5,8 +5,8 @@ import { fileSource } from "../api/files";
 
 // A custom emoji's image in a square of `size`, fetched with the session
 // as a bearer token (api/files fileSource), as web's CustomEmojiImage.
-// An animated one (a GIF, with a PNG still) plays, unless `still` asks for its first frame (a
-// picker, which loads only stills) or Reduce Motion is on. Hidden from a
+// An animated one (a GIF, with a PNG still) plays, unless `still` asks for its first frame (the
+// composer's list, which loads only stills) or Reduce Motion is on. Hidden from a
 // screen reader: the control around it says :name:.
 export default function CustomEmojiImage({
   emoji,
