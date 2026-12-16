@@ -5,6 +5,8 @@ import {
   useNavigate,
   useParams,
   useRouter,
+  useRouterState,
+  useSearch,
 } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useBlocked } from "../api/blocks";
@@ -17,7 +19,7 @@ import { isSignedOut } from "../api/errors";
 import { parseInviteCode } from "../api/invites";
 import { useDndActive } from "../api/presence";
 import {
-  useActivity,
+  useActivityCounts,
   useEmailRequired,
   useMe,
   useMyPermissions,
@@ -54,6 +56,7 @@ import { Permission } from "../gen/stoop/access/v1/access_pb";
 import { useConnectionStore } from "../stores/connection";
 import { prompt } from "../stores/dialogs";
 import { useLayoutStore } from "../stores/layout";
+import { railActivityTarget } from "./Activity/cards";
 
 // AppShell guards every authenticated route: it verifies the session,
 // asks for the terms of use, and, where this server requires one, for an
@@ -180,9 +183,16 @@ function SpaceRail() {
     permissions?.includes(Permission.INSTANCE_USERS_MANAGE) ?? false,
   );
   const peopleReported = (openUserReports?.length ?? 0) > 0;
-  // The activity pill's dot is the feed's; the space pills' badges below
-  // are the server's alert counts.
-  const { data: activity } = useActivity();
+  // Activity's badge counts the new cards in both its tabs; the space
+  // pills' badges below are the server's alert counts.
+  const activityCounts = useActivityCounts();
+  // Under /activity the space in the path is what a card opened, so
+  // Activity stays lit and no space does. The link carries the channel
+  // or conversation open now into Activity, and the tab within it.
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const inActivity =
+    pathname === "/activity" || pathname.startsWith("/activity/");
+  const { tab } = useSearch({ strict: false }) as { tab?: "threads" };
   // Direct messages: a badge counting the messages the rows count
   // (api/dms.ts → dmUnreadTotal). No unread tab: every unread message
   // counts, so the badge is always there when the tab would be.
@@ -264,7 +274,7 @@ function SpaceRail() {
               <Link
                 to="/s/$spaceId"
                 params={{ spaceId: space.id }}
-                className={`space-pill ${space.id === spaceId ? "active" : ""} ${space.muted ? "muted" : ""}`}
+                className={`space-pill ${space.id === spaceId && !inActivity ? "active" : ""} ${space.muted ? "muted" : ""}`}
                 aria-label={space.name}
               >
                 <SpaceIcon name={space.name} fileId={space.iconFileId} />
@@ -311,14 +321,16 @@ function SpaceRail() {
         </Tooltip>
         <Tooltip text="Activity" side="right" describes={false}>
           <Link
-            to="/activity"
-            className="space-pill add activity"
-            activeProps={{ className: "space-pill add activity active" }}
+            {...railActivityTarget(pathname)}
+            search={{ tab: inActivity ? tab : undefined }}
+            className={`space-pill add activity ${inActivity ? "active" : ""}`}
             aria-label="Activity"
           >
             <PulseIcon />
-            {(activity?.unreadCount ?? 0) > 0 && (
-              <span className="pill-dot corner" title="Unread activity" />
+            {(activityCounts?.total ?? 0) > 0 && (
+              <span className="pill-badge">
+                {badgeCount(activityCounts?.total ?? 0)}
+              </span>
             )}
           </Link>
         </Tooltip>

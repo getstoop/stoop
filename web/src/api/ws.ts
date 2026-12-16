@@ -20,11 +20,7 @@ import {
 import { useConnectionStore } from "../stores/connection";
 import { useVoiceStore } from "../stores/voice";
 import { startActiveReport } from "./activeReport";
-import {
-  receiveActivityItem,
-  refetchActivityAfterDelete,
-  refetchActivityAfterRead,
-} from "./activity";
+import { refetchActivity } from "./activity";
 import { noteAlert, refetchAlerts, refetchAlertsIfAny } from "./alerts";
 import {
   applyEvent as applyToLog,
@@ -371,7 +367,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       }
       if (mine) {
         // Sending moved our read marker without a ChannelRead.
-        refetchActivityAfterRead(queryClient, { channelId: m.channelId });
+        refetchActivity(queryClient);
         refetchAlertsIfAny(queryClient, m.spaceId, m.channelId);
       } else if (reading) {
         // Seen as it landed; the hook for the channel on screen tells the
@@ -399,8 +395,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       const c = payload.value;
       patchChannel(queryClient, c.spaceId, c.channelId, { muted: c.muted });
       recomputeSpaceUnread(queryClient, c.spaceId);
-      // The mute stamps on items already in the feed are now stale.
-      queryClient.invalidateQueries({ queryKey: ["activity"] });
+      // A muted place leaves Activity; an unmuted one comes back.
+      refetchActivity(queryClient);
       // The alert counts apply the mute: a mute can only lower them, an
       // unmute brings back what it silenced.
       if (c.muted) refetchAlertsIfAny(queryClient, c.spaceId, c.channelId);
@@ -413,8 +409,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       queryClient.setQueryData<Space[]>(["spaces"], (old) =>
         old?.map((x) => (x.id === s.spaceId ? { ...x, muted: s.muted } : x)),
       );
-      // The mute stamps on items already in the feed are now stale.
-      queryClient.invalidateQueries({ queryKey: ["activity"] });
+      // A muted place leaves Activity; an unmuted one comes back.
+      refetchActivity(queryClient);
       if (s.muted) refetchAlertsIfAny(queryClient, s.spaceId);
       else refetchAlerts(queryClient, s.spaceId);
       break;
@@ -437,9 +433,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         refetchIfPreviewBehind(queryClient, payload.value.channelId);
       }
       recomputeSpaceUnread(queryClient, payload.value.spaceId);
-      refetchActivityAfterRead(queryClient, {
-        channelId: payload.value.channelId,
-      });
+      refetchActivity(queryClient);
       // The alerts the marker passed are gone, but not one in a thread
       // the channel doesn't show, so the count is asked for, never zeroed.
       refetchAlertsIfAny(
@@ -478,7 +472,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         invalidateEvents(queryClient, payload.value.spaceId);
       }
       if (payload.value.deleted) {
-        refetchActivityAfterDelete(queryClient, payload.value.id);
+        refetchActivity(queryClient);
         refetchAlertsIfAny(
           queryClient,
           payload.value.spaceId,
@@ -502,7 +496,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     case "threadRead": {
       const t = payload.value;
       applyThreadRead(t.channelId, t.rootMessageId);
-      refetchActivityAfterRead(queryClient, { threadRootId: t.rootMessageId });
+      refetchActivity(queryClient);
       refetchAlertsIfAny(queryClient, t.spaceId, t.channelId);
       break;
     }
@@ -539,7 +533,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       queryClient.invalidateQueries({
         queryKey: d.spaceId ? ["channels", d.spaceId] : ["dms"],
       });
-      refetchActivityAfterDelete(queryClient, d.messageId);
+      refetchActivity(queryClient);
       // The tombstone does not say what the row was: an event's card
       // takes its event off the space's list.
       invalidateEvents(queryClient, d.spaceId);
@@ -588,7 +582,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       });
       // Its alerts went with it, and so did its share of the space's dot
       // and count.
-      queryClient.invalidateQueries({ queryKey: ["activity"] });
+      refetchActivity(queryClient);
       recomputeSpaceUnread(queryClient, payload.value.spaceId);
       refetchAlertsIfAny(queryClient, payload.value.spaceId);
       useVoiceStore.getState().dropChannel(payload.value.channelId);
@@ -632,7 +626,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     case "activityItemCreated": {
       const item = payload.value.item;
       if (item) {
-        receiveActivityItem(queryClient, item);
+        refetchActivity(queryClient);
         // No banner while reading that DM or thread, while we're on Do not
         // disturb, or from somewhere we muted — the server stamped that on
         // the item, so it holds even for a space this tab has never opened.
@@ -692,8 +686,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         queryClient.removeQueries({
           queryKey: ["reports", payload.value.spaceId],
         });
-        // A moderator made a member loses the space's report items.
-        queryClient.invalidateQueries({ queryKey: ["activity"] });
+        // A role can open or close private channels.
+        refetchActivity(queryClient);
         // Whether we may add custom emoji can go with a space's role.
         queryClient.invalidateQueries({ queryKey: CUSTOM_EMOJI_KEY });
       }
@@ -747,9 +741,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // If it was us, the spaces list shrinks and SpaceLayout bounces home.
       if (payload.value.userId === useConnectionStore.getState().userId) {
         queryClient.invalidateQueries({ queryKey: ["spaces"] });
-        // A moderator who left or was removed loses the space's report
-        // items.
-        queryClient.invalidateQueries({ queryKey: ["activity"] });
+        // The space's places leave Activity.
+        refetchActivity(queryClient);
         // Whether we may add custom emoji can go with a space's role.
         queryClient.invalidateQueries({ queryKey: CUSTOM_EMOJI_KEY });
         leaveVoiceIn(payload.value.spaceId);
@@ -778,15 +771,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // list; the Reports page's lists are asked again if on screen.
       refetchMatching(queryClient, ["spaces"]);
       refetchMatching(queryClient, ["reports", payload.value.spaceId]);
-      // A later report refreshes a moderator's activity item and a closed
-      // case deletes it, neither with an event of its own.
-      refetchMatching(queryClient, ["activity"]);
       break;
     case "userReportsChanged":
-      // A case about a person opened, gained a report or closed: a later
-      // report refreshes an admin's activity item and a closed case
-      // deletes it, neither with an event of its own.
-      refetchMatching(queryClient, ["activity"]);
+      // A case about a person opened, gained a report or closed.
       refetchMatching(queryClient, ["user-reports"]);
       break;
     case "customEmojiChanged":
@@ -801,7 +788,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // A bot's profile listed what it may do there.
       queryClient.invalidateQueries({ queryKey: BOT_ACCESS_KEY });
       // Its activity went with it on the server.
-      queryClient.invalidateQueries({ queryKey: ["activity"] });
+      refetchActivity(queryClient);
       leaveVoiceIn(id);
       break;
     }

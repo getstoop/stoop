@@ -1,104 +1,76 @@
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
-import type { ActivityData } from "../core/activity";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ActivityTab } from "../gen/stoop/chat/v1/activity_pb";
+import type { ListActivityCardsResponse } from "../gen/stoop/chat/v1/chat_pb";
 import {
-  type ActivityItem,
-  ActivityKind,
-} from "../gen/stoop/chat/v1/activity_pb";
-import { receiveActivityItem } from "./activity";
+  ACTIVITY_REFETCH_MS,
+  activityCardsKey,
+  markActivityRead,
+  refetchActivity,
+} from "./activity";
 
-const stamp = (seconds: number): Timestamp =>
-  ({
-    $typeName: "google.protobuf.Timestamp",
-    seconds: BigInt(seconds),
-    nanos: 0,
-  }) as Timestamp;
+const markActivityReadRpc = vi.fn();
+vi.mock("./clients", () => ({
+  chatClient: { markActivityRead: (req: unknown) => markActivityReadRpc(req) },
+}));
 
-const item = (id: string, over: Partial<ActivityItem> = {}): ActivityItem =>
-  ({
-    id,
-    kind: ActivityKind.MENTION,
-    spaceId: "s1",
-    channelId: "general",
-    messageId: `m-${id}`,
-    preview: "",
-    muted: false,
-    ...over,
-  }) as ActivityItem;
+afterEach(() => {
+  vi.useRealTimers();
+  markActivityReadRpc.mockReset();
+});
 
-const data = (
-  items: ActivityItem[],
-  unreadCount = items.length,
-): ActivityData => ({ items, unreadCount });
-
-describe("receiveActivityItem", () => {
-  it("refetches when the feed has not been loaded", () => {
+describe("refetchActivity", () => {
+  it("refetches once, after a burst of events stops", () => {
+    vi.useFakeTimers();
     const qc = new QueryClient();
     const invalidate = vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
-    receiveActivityItem(qc, item("1"));
+    refetchActivity(qc);
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS - 1);
+    refetchActivity(qc);
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS - 1);
+    expect(invalidate).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(invalidate).toHaveBeenCalledTimes(1);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["activity"] });
-    expect(qc.getQueryData(["activity"])).toBeUndefined();
   });
+});
 
-  it("puts a new item on top and counts it", () => {
-    const qc = new QueryClient();
-    qc.setQueryData(["activity"], data([item("1")], 1));
-    receiveActivityItem(qc, item("2"));
-    const next = qc.getQueryData<ActivityData>(["activity"]);
-    expect(next?.items.map((x) => x.id)).toEqual(["2", "1"]);
-    expect(next?.unreadCount).toBe(2);
-  });
+describe("markActivityRead", () => {
+  const answer = (forYouCount: number, threadsCount: number) =>
+    ({
+      cards: [],
+      forYouCount,
+      threadsCount,
+    }) as unknown as ListActivityCardsResponse;
 
-  it("does not count an item that arrives already read", () => {
-    const qc = new QueryClient();
-    qc.setQueryData(["activity"], data([item("1")], 1));
-    receiveActivityItem(qc, item("2", { readAt: stamp(10) }));
-    expect(qc.getQueryData<ActivityData>(["activity"])?.unreadCount).toBe(1);
-  });
-
-  it("ignores a replay of a known mention", () => {
-    const qc = new QueryClient();
-    qc.setQueryData(["activity"], data([item("1"), item("2")], 2));
-    receiveActivityItem(qc, item("1", { preview: "edited" }));
-    const next = qc.getQueryData<ActivityData>(["activity"]);
-    expect(next?.items.map((x) => x.id)).toEqual(["1", "2"]);
-    expect(next?.unreadCount).toBe(2);
-  });
-
-  const dmItem = (id: string, over: Partial<ActivityItem> = {}) =>
-    item(id, {
-      kind: ActivityKind.DM,
-      spaceId: "",
-      channelId: "ada",
-      ...over,
+  it("reads one tab and puts the new counts in both tabs' answers", async () => {
+    markActivityReadRpc.mockResolvedValue({
+      unreadCount: 2,
+      forYouCount: 0,
+      threadsCount: 2,
     });
-
-  // The server refreshed the conversation's entry under a new id
-  // (core withActivityItem has the rule; this is the cache applying it).
-  it("replaces an unread direct message entry without double counting", () => {
     const qc = new QueryClient();
-    qc.setQueryData(
-      ["activity"],
-      data([item("1"), dmItem("dm-1", { preview: "hi" })], 2),
-    );
-    receiveActivityItem(qc, dmItem("dm-2", { preview: "you there?" }));
-    const next = qc.getQueryData<ActivityData>(["activity"]);
-    expect(next?.items.map((x) => x.id)).toEqual(["dm-2", "1"]);
-    expect(next?.items[0].preview).toBe("you there?");
-    expect(next?.unreadCount).toBe(2);
+    vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
+    qc.setQueryData(activityCardsKey(ActivityTab.FOR_YOU), answer(3, 2));
+    qc.setQueryData(activityCardsKey(ActivityTab.THREADS), answer(3, 2));
+    await markActivityRead(qc, { tab: ActivityTab.FOR_YOU });
+    expect(markActivityReadRpc).toHaveBeenCalledWith({
+      all: true,
+      tab: ActivityTab.FOR_YOU,
+    });
+    for (const tab of [ActivityTab.FOR_YOU, ActivityTab.THREADS]) {
+      const data = qc.getQueryData<ListActivityCardsResponse>(
+        activityCardsKey(tab),
+      );
+      expect([data?.forYouCount, data?.threadsCount]).toEqual([0, 2]);
+    }
   });
 
-  it("counts a new entry for a conversation whose last one was read", () => {
+  it("reads items by id", async () => {
+    markActivityReadRpc.mockResolvedValue({ forYouCount: 0, threadsCount: 0 });
     const qc = new QueryClient();
-    qc.setQueryData(
-      ["activity"],
-      data([dmItem("dm-1", { readAt: stamp(10) })], 0),
-    );
-    receiveActivityItem(qc, dmItem("dm-2", { preview: "back" }));
-    const next = qc.getQueryData<ActivityData>(["activity"]);
-    expect(next?.items.map((x) => x.id)).toEqual(["dm-2", "dm-1"]);
-    expect(next?.items[0].readAt).toBeUndefined();
-    expect(next?.unreadCount).toBe(1);
+    vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
+    await markActivityRead(qc, { ids: ["a", "b"] });
+    expect(markActivityReadRpc).toHaveBeenCalledWith({ ids: ["a", "b"] });
   });
 });

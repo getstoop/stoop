@@ -1,4 +1,9 @@
-import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import {
+  useNavigate,
+  useParams,
+  useRouterState,
+  useSearch,
+} from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useChannelItems, useOpenView } from "../../api/channelLog";
 import { channelNameText, isAnnouncement } from "../../api/channels";
@@ -95,16 +100,27 @@ export function ChannelView() {
   useOpenView({ channelId }, jumpTarget);
   const messages = useChannelItems(channelId);
   // Deleted (or never existed): back to the space's first channel, or
-  // the DM list.
+  // the DM list; inside Activity, to Activity with nothing open.
   const navigate = useNavigate();
+  const inActivity = useRouterState({
+    select: (s) => s.location.pathname.startsWith("/activity/"),
+  });
   useEffect(() => {
     if (!loaded || channel) return;
-    if (spaceId) {
+    if (inActivity) {
+      navigate({
+        to: "/activity",
+        search: (prev) => ({
+          tab: prev.tab === "threads" ? prev.tab : undefined,
+        }),
+        replace: true,
+      });
+    } else if (spaceId) {
       navigate({ to: "/s/$spaceId", params: { spaceId }, replace: true });
     } else {
       navigate({ to: "/dm", replace: true });
     }
-  }, [loaded, channel, navigate, spaceId]);
+  }, [loaded, channel, navigate, spaceId, inActivity]);
   // Where "new" starts: the read marker as it was when this channel was
   // opened. Snapshotted so the divider doesn't chase the marker as the
   // hook below advances it.

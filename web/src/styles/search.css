@@ -1,6 +1,6 @@
 /* ---- Message search: the header launcher and the results page. ----
-   docs/architecture/messaging.md. The page borrows the activity page's
-   shape (header bar, scrolling list, rows that open a channel). */
+   docs/architecture/messaging.md. A header bar, a scrolling list, rows
+   that open a channel. */
 
 /* The launcher at the right end of a channel header: a compact field on
    a desktop; mobile.css hides it and shows the icon button instead. */
@@ -76,8 +76,7 @@
   max-width: 960px;
 }
 
-/* A row: avatar, who and where, when, then the message. Same bones as
-   .activity-row. */
+/* A row: avatar, who and where, when, then the message. */
 .search-row {
   width: 100%;
   display: grid;

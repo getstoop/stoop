@@ -1,84 +1,53 @@
 import type { QueryClient } from "@tanstack/react-query";
-import {
-  type ActivityData,
-  deletionMayClearActivity,
-  type ReadPlace,
-  readMayClearActivity,
-  withActivityItem,
-  withActivityRead,
-} from "../core/activity";
-import type { ActivityItem } from "../gen/stoop/chat/v1/activity_pb";
+import { ActivityTab } from "../gen/stoop/chat/v1/activity_pb";
+import type { ListActivityCardsResponse } from "../gen/stoop/chat/v1/chat_pb";
 
-// The ["activity"] query cache, kept in sync by the WS client. The
-// feed's rules live in core/activity.ts, shared with the phone; this
-// file applies them to the cache.
+// The Activity sidebar's cache: one ListActivityCards answer per tab, under
+// ["activity", "cards", tab]. Both answers carry both tabs' counts, and
+// the rail badge reads For you's. Nothing is merged on the client: every
+// change is a refetch.
 
-// Adds a freshly delivered item to the cache (or refetches if the list
-// hasn't been loaded yet).
-export function receiveActivityItem(
-  queryClient: QueryClient,
-  item: ActivityItem,
-) {
-  const current = queryClient.getQueryData<ActivityData>(["activity"]);
-  if (!current) {
+export const activityCardsKey = (tab: ActivityTab) =>
+  ["activity", "cards", tab] as const;
+
+// Events come in bursts (a live conversation, a reconnect), so the
+// refetch they ask for waits until they stop.
+export const ACTIVITY_REFETCH_MS = 300;
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+// Asks for the open tab and the counts again, once the events asking for
+// it have paused.
+export function refetchActivity(queryClient: QueryClient) {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    timer = undefined;
     queryClient.invalidateQueries({ queryKey: ["activity"] });
-    return;
-  }
-  const next = withActivityItem(current, item);
-  if (next !== current) {
-    queryClient.setQueryData<ActivityData>(["activity"], next);
-  }
+  }, ACTIVITY_REFETCH_MS);
 }
 
-// A read marker that moved, on this device or another, read the activity
-// it passed on the server (messaging.md → Reads and unreads), so the feed
-// is fetched again when it could have changed.
-export function refetchActivityAfterRead(
-  queryClient: QueryClient,
-  place: ReadPlace,
-) {
-  const current = queryClient.getQueryData<ActivityData>(["activity"]);
-  if (readMayClearActivity(current, place)) {
-    queryClient.invalidateQueries({ queryKey: ["activity"] });
-  }
-}
-
-// A deleted message takes its activity with it on the server, with no
-// event of its own, so the feed is fetched again when it could have held
-// some.
-export function refetchActivityAfterDelete(
-  queryClient: QueryClient,
-  messageId: string,
-) {
-  const current = queryClient.getQueryData<ActivityData>(["activity"]);
-  if (deletionMayClearActivity(current, messageId)) {
-    queryClient.invalidateQueries({ queryKey: ["activity"] });
-  }
-}
-
-// Marks activity read on the server and mirrors the result into the
-// cache: the activity page's "Mark activity read". It reads the feed
-// alone; the badges clear when the channel or thread is read.
+// Marks activity read: one tab's items with Mark all read, or the given
+// items when a mention is opened. The counts the server answers with go
+// into every tab's answer at once, so the badges move before the refetch
+// lands.
 export async function markActivityRead(
   queryClient: QueryClient,
-  ids: string[] | "all",
+  what: { tab: ActivityTab } | { ids: string[] },
 ) {
   const { chatClient } = await import("./clients");
   const res = await chatClient.markActivityRead(
-    ids === "all" ? { all: true } : { ids },
+    "tab" in what ? { all: true, tab: what.tab } : { ids: what.ids },
   );
-  const readAt = nowTimestamp();
-  queryClient.setQueryData<ActivityData>(["activity"], (old) =>
-    old ? withActivityRead(old, ids, res.unreadCount, readAt) : old,
-  );
-  return res.unreadCount;
-}
-
-function nowTimestamp() {
-  const ms = Date.now();
-  return {
-    $typeName: "google.protobuf.Timestamp" as const,
-    seconds: BigInt(Math.floor(ms / 1000)),
-    nanos: (ms % 1000) * 1_000_000,
-  };
+  for (const tab of [ActivityTab.FOR_YOU, ActivityTab.THREADS]) {
+    queryClient.setQueryData<ListActivityCardsResponse>(
+      activityCardsKey(tab),
+      (old) =>
+        old && {
+          ...old,
+          forYouCount: res.forYouCount,
+          threadsCount: res.threadsCount,
+        },
+    );
+  }
+  await queryClient.invalidateQueries({ queryKey: ["activity"] });
 }

@@ -50,9 +50,29 @@ describe("thread links", () => {
     );
   });
 
+  it("reads a thread opened from Activity, in a space and in a DM", () => {
+    expect(
+      threadFromLink(
+        new URLSearchParams(`tab=threads&t=root1&m=${MESSAGE}`),
+        `/activity/s/${SPACE}/c/${CHANNEL}`,
+      ),
+    ).toEqual({
+      spaceId: SPACE,
+      channelId: CHANNEL,
+      rootId: "root1",
+      focusId: MESSAGE,
+    });
+    expect(
+      threadFromLink(new URLSearchParams("t=root1"), `/activity/dm/${DM}`),
+    ).toEqual({ spaceId: "", channelId: DM, rootId: "root1" });
+  });
+
   it("refuses a link that isn't a channel's", () => {
     expect(
       threadFromLink(new URLSearchParams("t=root1"), `/s/${SPACE}`),
+    ).toBeNull();
+    expect(
+      threadFromLink(new URLSearchParams("t=root1"), "/activity"),
     ).toBeNull();
   });
 
@@ -74,6 +94,16 @@ describe("sharedLinkKind", () => {
 
   it("recognises a channel in a space", () => {
     expect(sharedLinkKind(`/s/${SPACE}/c/${CHANNEL}`, "")).toBe("channel");
+  });
+
+  it("recognises a channel or DM opened from Activity", () => {
+    expect(sharedLinkKind(`/activity/s/${SPACE}/c/${CHANNEL}`, "")).toBe(
+      "channel",
+    );
+    expect(sharedLinkKind(`/activity/dm/${DM}`, `?m=${MESSAGE}`)).toBe(
+      "message",
+    );
+    expect(sharedLinkKind("/activity", "?tab=threads")).toBe("");
   });
 
   it("recognises a DM as a channel", () => {

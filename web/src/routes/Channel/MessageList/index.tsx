@@ -603,22 +603,14 @@ export function MessageList({
     });
     // A thread's link was read by the side panel; only a channel's sits
     // in the address.
+    // The page stays where it is (a channel, a conversation, or one
+    // opened inside Activity, whose tab stays in the address).
     if (threadRootId) return;
-    if (spaceId) {
-      navigate({
-        to: "/s/$spaceId/c/$channelId",
-        params: { spaceId, channelId },
-        search: {},
-        replace: true,
-      });
-    } else {
-      navigate({
-        to: "/dm/$channelId",
-        params: { channelId },
-        search: {},
-        replace: true,
-      });
-    }
+    navigate({
+      to: ".",
+      search: (prev) => ({ ...prev, m: undefined, t: undefined }),
+      replace: true,
+    });
   }, [jumpTarget, jumpVisit]);
 
   const pendingNewer = range?.pendingNewer ?? 0;

@@ -5,12 +5,11 @@ import {
 } from "../gen/stoop/chat/v1/activity_pb";
 import { sameDay, shortDateTime } from "./dates";
 
-// The activity feed as a client holds it: the first page of
+// The activity feed as the phone holds it: the first page of
 // ListActivity, kept current from ActivityItemCreated, and the server's
-// count of everything unread (which can reach past the page). Web keeps
-// it in its query cache (api/activity.ts); the phone in its own store.
-// No badge is counted from it: those read the server's alert counts
-// (core/alerts.ts).
+// count of everything unread (which can reach past the page). Web lists
+// cards instead (ListActivityCards, api/activity.ts). No badge is
+// counted from it: those read the server's alert counts (core/alerts.ts).
 export interface ActivityData {
   items: ActivityItem[];
   unreadCount: number;
