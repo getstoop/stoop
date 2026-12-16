@@ -242,8 +242,6 @@ service ChatService {
   // present. Channel members only. Reactions never notify anyone and never
   // affect unread state.
   rpc ToggleReaction(ToggleReactionRequest) returns (ToggleReactionResponse) {}
-  // ListActivity returns the caller's activity items, newest first,
-  // with the current unread count.
   // MarkChannelRead moves the caller's read marker to the channel's newest
   // message (or to message_id if given). Members only.
   // Direct messages. A DM is a channel with no space; messages, read
@@ -276,7 +274,6 @@ service ChatService {
   // MarkThreadRead moves the caller's read marker in a thread to its
   // newest reply (or to reply_id if given). Only forward.
   rpc MarkThreadRead(MarkThreadReadRequest) returns (MarkThreadReadResponse) {}
-  rpc ListActivity(ListActivityRequest) returns (ListActivityResponse) {}
   // ListActivityCards returns one tab of the Activity sidebar: every unread
   // card, then up to 50 read cards from the last 7 days, newest first in each,
   // plus what both tabs' badges show.
@@ -415,18 +412,6 @@ message MarkThreadReadResponse {
   string last_read_message_id = 1;
 }
 
-message ListActivityRequest {
-  // Return items strictly older than this ID. Empty means newest.
-  string before_id = 1;
-  // Max to return; server clamps to [1, 100]. 0 means default (50).
-  int32 limit = 2;
-}
-
-message ListActivityResponse {
-  repeated ActivityItem items = 1;
-  int32 unread_count = 2;
-}
-
 message ListActivityCardsRequest {
   ActivityTab tab = 1;
 }
@@ -461,9 +446,8 @@ message MarkActivityReadRequest {
 }
 
 message MarkActivityReadResponse {
-  // What ListActivity counts as unread, for its callers; it goes when
-  // ListActivity does.
-  int32 unread_count = 1;
+  reserved 1;
+  reserved "unread_count";
   // As ListActivityCardsResponse says them.
   bool for_you_alert = 2;
   bool threads_alert = 3;

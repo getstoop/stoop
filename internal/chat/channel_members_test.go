@@ -217,7 +217,7 @@ func TestPrivateChannelPeople(t *testing.T) {
 	}
 }
 
-// The activity list and its unread count follow who is in a private
+// The Activity cards and their alert follow who is in a private
 // channel when they are read, so an alert written at the moment someone
 // is removed shows them nothing.
 func TestActivityFollowsPrivateChannelAccess(t *testing.T) {
@@ -225,14 +225,14 @@ func TestActivityFollowsPrivateChannelAccess(t *testing.T) {
 	fixture.add(t, fixture.owner)
 	fixture.send(t, fixture.owner, mentionOf(fixture.bea)+" the flyer is out", "")
 	listed := func() int {
-		res, err := fixture.svc.ListActivity(fixture.bea, connect.NewRequest(&chatv1.ListActivityRequest{}))
+		res, err := fixture.svc.ListActivityCards(fixture.bea, connect.NewRequest(&chatv1.ListActivityCardsRequest{}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if int(res.Msg.UnreadCount) != len(res.Msg.Items) {
-			t.Errorf("unread count %d, items %d", res.Msg.UnreadCount, len(res.Msg.Items))
+		if res.Msg.ForYouAlert != (len(res.Msg.Cards) > 0) {
+			t.Errorf("for_you_alert %v, cards %d", res.Msg.ForYouAlert, len(res.Msg.Cards))
 		}
-		return len(res.Msg.Items)
+		return len(res.Msg.Cards)
 	}
 	if got := listed(); got != 1 {
 		t.Fatalf("in the channel: %d alerts, want 1", got)

@@ -221,9 +221,6 @@ const (
 	// ChatServiceMarkThreadReadProcedure is the fully-qualified name of the ChatService's
 	// MarkThreadRead RPC.
 	ChatServiceMarkThreadReadProcedure = "/stoop.chat.v1.ChatService/MarkThreadRead"
-	// ChatServiceListActivityProcedure is the fully-qualified name of the ChatService's ListActivity
-	// RPC.
-	ChatServiceListActivityProcedure = "/stoop.chat.v1.ChatService/ListActivity"
 	// ChatServiceListActivityCardsProcedure is the fully-qualified name of the ChatService's
 	// ListActivityCards RPC.
 	ChatServiceListActivityCardsProcedure = "/stoop.chat.v1.ChatService/ListActivityCards"
@@ -473,8 +470,6 @@ type ChatServiceClient interface {
 	// present. Channel members only. Reactions never notify anyone and never
 	// affect unread state.
 	ToggleReaction(context.Context, *connect.Request[v1.ToggleReactionRequest]) (*connect.Response[v1.ToggleReactionResponse], error)
-	// ListActivity returns the caller's activity items, newest first,
-	// with the current unread count.
 	// MarkChannelRead moves the caller's read marker to the channel's newest
 	// message (or to message_id if given). Members only.
 	// Direct messages. A DM is a channel with no space; messages, read
@@ -507,7 +502,6 @@ type ChatServiceClient interface {
 	// MarkThreadRead moves the caller's read marker in a thread to its
 	// newest reply (or to reply_id if given). Only forward.
 	MarkThreadRead(context.Context, *connect.Request[v1.MarkThreadReadRequest]) (*connect.Response[v1.MarkThreadReadResponse], error)
-	ListActivity(context.Context, *connect.Request[v1.ListActivityRequest]) (*connect.Response[v1.ListActivityResponse], error)
 	// ListActivityCards returns one tab of the Activity sidebar: every unread
 	// card, then up to 50 read cards from the last 7 days, newest first in each,
 	// plus what both tabs' badges show.
@@ -1016,12 +1010,6 @@ func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(chatServiceMethods.ByName("MarkThreadRead")),
 			connect.WithClientOptions(opts...),
 		),
-		listActivity: connect.NewClient[v1.ListActivityRequest, v1.ListActivityResponse](
-			httpClient,
-			baseURL+ChatServiceListActivityProcedure,
-			connect.WithSchema(chatServiceMethods.ByName("ListActivity")),
-			connect.WithClientOptions(opts...),
-		),
 		listActivityCards: connect.NewClient[v1.ListActivityCardsRequest, v1.ListActivityCardsResponse](
 			httpClient,
 			baseURL+ChatServiceListActivityCardsProcedure,
@@ -1148,7 +1136,6 @@ type chatServiceClient struct {
 	listDirectMessageCandidates *connect.Client[v1.ListDirectMessageCandidatesRequest, v1.ListDirectMessageCandidatesResponse]
 	markChannelRead             *connect.Client[v1.MarkChannelReadRequest, v1.MarkChannelReadResponse]
 	markThreadRead              *connect.Client[v1.MarkThreadReadRequest, v1.MarkThreadReadResponse]
-	listActivity                *connect.Client[v1.ListActivityRequest, v1.ListActivityResponse]
 	listActivityCards           *connect.Client[v1.ListActivityCardsRequest, v1.ListActivityCardsResponse]
 	markActivityRead            *connect.Client[v1.MarkActivityReadRequest, v1.MarkActivityReadResponse]
 	reportMessage               *connect.Client[v1.ReportMessageRequest, v1.ReportMessageResponse]
@@ -1524,11 +1511,6 @@ func (c *chatServiceClient) MarkThreadRead(ctx context.Context, req *connect.Req
 	return c.markThreadRead.CallUnary(ctx, req)
 }
 
-// ListActivity calls stoop.chat.v1.ChatService.ListActivity.
-func (c *chatServiceClient) ListActivity(ctx context.Context, req *connect.Request[v1.ListActivityRequest]) (*connect.Response[v1.ListActivityResponse], error) {
-	return c.listActivity.CallUnary(ctx, req)
-}
-
 // ListActivityCards calls stoop.chat.v1.ChatService.ListActivityCards.
 func (c *chatServiceClient) ListActivityCards(ctx context.Context, req *connect.Request[v1.ListActivityCardsRequest]) (*connect.Response[v1.ListActivityCardsResponse], error) {
 	return c.listActivityCards.CallUnary(ctx, req)
@@ -1793,8 +1775,6 @@ type ChatServiceHandler interface {
 	// present. Channel members only. Reactions never notify anyone and never
 	// affect unread state.
 	ToggleReaction(context.Context, *connect.Request[v1.ToggleReactionRequest]) (*connect.Response[v1.ToggleReactionResponse], error)
-	// ListActivity returns the caller's activity items, newest first,
-	// with the current unread count.
 	// MarkChannelRead moves the caller's read marker to the channel's newest
 	// message (or to message_id if given). Members only.
 	// Direct messages. A DM is a channel with no space; messages, read
@@ -1827,7 +1807,6 @@ type ChatServiceHandler interface {
 	// MarkThreadRead moves the caller's read marker in a thread to its
 	// newest reply (or to reply_id if given). Only forward.
 	MarkThreadRead(context.Context, *connect.Request[v1.MarkThreadReadRequest]) (*connect.Response[v1.MarkThreadReadResponse], error)
-	ListActivity(context.Context, *connect.Request[v1.ListActivityRequest]) (*connect.Response[v1.ListActivityResponse], error)
 	// ListActivityCards returns one tab of the Activity sidebar: every unread
 	// card, then up to 50 read cards from the last 7 days, newest first in each,
 	// plus what both tabs' badges show.
@@ -2332,12 +2311,6 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(chatServiceMethods.ByName("MarkThreadRead")),
 		connect.WithHandlerOptions(opts...),
 	)
-	chatServiceListActivityHandler := connect.NewUnaryHandler(
-		ChatServiceListActivityProcedure,
-		svc.ListActivity,
-		connect.WithSchema(chatServiceMethods.ByName("ListActivity")),
-		connect.WithHandlerOptions(opts...),
-	)
 	chatServiceListActivityCardsHandler := connect.NewUnaryHandler(
 		ChatServiceListActivityCardsProcedure,
 		svc.ListActivityCards,
@@ -2534,8 +2507,6 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 			chatServiceMarkChannelReadHandler.ServeHTTP(w, r)
 		case ChatServiceMarkThreadReadProcedure:
 			chatServiceMarkThreadReadHandler.ServeHTTP(w, r)
-		case ChatServiceListActivityProcedure:
-			chatServiceListActivityHandler.ServeHTTP(w, r)
 		case ChatServiceListActivityCardsProcedure:
 			chatServiceListActivityCardsHandler.ServeHTTP(w, r)
 		case ChatServiceMarkActivityReadProcedure:
@@ -2851,10 +2822,6 @@ func (UnimplementedChatServiceHandler) MarkChannelRead(context.Context, *connect
 
 func (UnimplementedChatServiceHandler) MarkThreadRead(context.Context, *connect.Request[v1.MarkThreadReadRequest]) (*connect.Response[v1.MarkThreadReadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.MarkThreadRead is not implemented"))
-}
-
-func (UnimplementedChatServiceHandler) ListActivity(context.Context, *connect.Request[v1.ListActivityRequest]) (*connect.Response[v1.ListActivityResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.ListActivity is not implemented"))
 }
 
 func (UnimplementedChatServiceHandler) ListActivityCards(context.Context, *connect.Request[v1.ListActivityCardsRequest]) (*connect.Response[v1.ListActivityCardsResponse], error) {

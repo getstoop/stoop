@@ -10,40 +10,6 @@ import (
 	"time"
 )
 
-const countUnreadActivity = `-- name: CountUnreadActivity :one
-SELECT count(*) FROM activity_items a
-WHERE a.user_id = $1 AND a.read_at IS NULL
-  AND CASE WHEN a.user_report_id IS NOT NULL
-           THEN $2::bool
-           WHEN a.report_id IS NULL
-           THEN EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
-           ELSE $3::bool
-                AND EXISTS (SELECT 1 FROM space_members sm
-                            WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
-                              AND (sm.role IN ('admin', 'owner') OR $4::bool))
-      END
-`
-
-type CountUnreadActivityParams struct {
-	UserID           string
-	ReadsUserReports bool
-	ReadsReports     bool
-	ServerAdmin      bool
-}
-
-// CountUnreadActivity counts what ListActivity would list.
-func (q *Queries) CountUnreadActivity(ctx context.Context, arg CountUnreadActivityParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countUnreadActivity,
-		arg.UserID,
-		arg.ReadsUserReports,
-		arg.ReadsReports,
-		arg.ServerAdmin,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const createActivityItems = `-- name: CreateActivityItems :many
 
 WITH live AS (
@@ -341,16 +307,31 @@ type GetPendingActivityItemRow struct {
 	ReportFirstFile     string
 }
 
-// GetPendingActivityItem is one of ListActivity's rows, while the item
-// is still its recipient's, unread, and in a channel they can read: for
-// push, which reads it before every attempt and sends nothing for an item
-// read, deleted, or out of reach since it was heard. A dm or
+// GetPendingActivityItem is one activity item with what renders it: the
+// message text for a preview (NULL if the message has since been
+// deleted) and its kind, which words a poll's, and the recipient's
+// effective mute for where it happened. It is returned while the item is
+// still its recipient's, unread, and in reach: for push, which reads it
+// before every attempt and sends nothing for an item read, deleted, or
+// out of reach since it was heard. An item in reach is from a channel
+// the recipient can read. A report item has no channel and no message:
+// it is in reach while its holder moderates its space, which is
+// chat.ReportModerators' rule (a member whose role is admin or owner, or
+// a member who is a server admin, which the caller says in server_admin
+// since the users table is auth's) and while the holder's credential
+// covers messages.moderate (reads_reports), as ListMessageReports asks.
+// It is never muted, and carries the case's copy of the message for the
+// preview (report_text, report_first_file). A person report item has no
+// space either: it is in reach while its holder is an active server
+// admin whose credential covers instance.users.manage, which the caller
+// says in reads_user_reports, as ListUserReports asks. It is never muted
+// and has no preview. A dm or
 // thread_reply item is also no longer pending once the recipient has a
 // newer unread item of its kind in the same conversation or thread
 // (found among their unread items, activity_items_user_unread_idx): the
 // device shows one notification per place, so only the newest is worth
 // sending, and an older delivery retried late cannot take a newer
-// one's place. Same columns as ListActivity, so it renders the same way.
+// one's place.
 func (q *Queries) GetPendingActivityItem(ctx context.Context, arg GetPendingActivityItemParams) (GetPendingActivityItemRow, error) {
 	row := q.db.QueryRow(ctx, getPendingActivityItem,
 		arg.ID,
@@ -382,121 +363,6 @@ func (q *Queries) GetPendingActivityItem(ctx context.Context, arg GetPendingActi
 		&i.ReportFirstFile,
 	)
 	return i, err
-}
-
-const listActivity = `-- name: ListActivity :many
-SELECT a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at, a.report_id, a.user_report_id, m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
-    m.data AS message_data,
-    m.thread_root_id AS message_thread_root_id,
-    COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = m.id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
-    (a.report_id IS NULL AND a.user_report_id IS NULL
-        AND (EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
-            OR EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
-            OR EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)))::bool AS muted,
-    rp.snapshot_text AS report_text,
-    COALESCE(rp.snapshot_files[1], '')::text AS report_first_file
-FROM activity_items a
-LEFT JOIN messages m ON m.id = a.message_id
-LEFT JOIN message_reports rp ON rp.id = a.report_id
-WHERE a.user_id = $1
-  AND CASE WHEN a.user_report_id IS NOT NULL
-           THEN $3::bool
-           WHEN a.report_id IS NULL
-           THEN EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
-           ELSE $4::bool
-                AND EXISTS (SELECT 1 FROM space_members sm
-                            WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
-                              AND (sm.role IN ('admin', 'owner') OR $5::bool))
-      END
-  AND ($6::uuid IS NULL OR a.id < $6::uuid)
-ORDER BY a.id DESC
-LIMIT $2
-`
-
-type ListActivityParams struct {
-	UserID           string
-	Limit            int32
-	ReadsUserReports bool
-	ReadsReports     bool
-	ServerAdmin      bool
-	BeforeID         *string
-}
-
-type ListActivityRow struct {
-	ActivityItem        ActivityItem
-	MessageContent      *string
-	MessageKind         int16
-	MessageData         []byte
-	MessageThreadRootID *string
-	MessageFirstFileID  string
-	Muted               bool
-	ReportText          *string
-	ReportFirstFile     string
-}
-
-// ListActivity returns newest first with the message text for a
-// preview (NULL if the message has since been deleted) and its kind,
-// which words a poll's, and the recipient's effective mute for where
-// each item happened. An item from
-// a channel the recipient can no longer read is left out: its preview
-// shows the message as it now reads. A report item has no channel and no
-// message: it is listed while its holder moderates its space, which is
-// chat.ReportModerators' rule (a member whose role is admin or owner, or a
-// member who is a server admin, which the caller says in server_admin
-// since the users table is auth's) and while the caller's credential
-// covers messages.moderate (reads_reports), as ListMessageReports asks.
-// It is never muted, and carries the case's copy of the message for the
-// preview (report_text, report_first_file). A person report item has no
-// space either: it is listed while its holder is an active server admin
-// whose credential covers instance.users.manage, which the caller says in
-// reads_user_reports, as ListUserReports asks. It is never muted and has
-// no preview. CountUnreadActivity and GetPendingActivityItem apply the
-// same condition.
-func (q *Queries) ListActivity(ctx context.Context, arg ListActivityParams) ([]ListActivityRow, error) {
-	rows, err := q.db.Query(ctx, listActivity,
-		arg.UserID,
-		arg.Limit,
-		arg.ReadsUserReports,
-		arg.ReadsReports,
-		arg.ServerAdmin,
-		arg.BeforeID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListActivityRow
-	for rows.Next() {
-		var i ListActivityRow
-		if err := rows.Scan(
-			&i.ActivityItem.ID,
-			&i.ActivityItem.UserID,
-			&i.ActivityItem.Kind,
-			&i.ActivityItem.SpaceID,
-			&i.ActivityItem.ChannelID,
-			&i.ActivityItem.MessageID,
-			&i.ActivityItem.ActorID,
-			&i.ActivityItem.CreatedAt,
-			&i.ActivityItem.ReadAt,
-			&i.ActivityItem.ReportID,
-			&i.ActivityItem.UserReportID,
-			&i.MessageContent,
-			&i.MessageKind,
-			&i.MessageData,
-			&i.MessageThreadRootID,
-			&i.MessageFirstFileID,
-			&i.Muted,
-			&i.ReportText,
-			&i.ReportFirstFile,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const markActivityRead = `-- name: MarkActivityRead :many

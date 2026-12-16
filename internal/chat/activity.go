@@ -204,46 +204,25 @@ func (s *Service) writeActivityItems(ctx context.Context, recipients []string, a
 
 var errActivityNeedsReads = errors.New("reading activity needs reading messages and direct messages as well")
 
-func (s *Service) ListActivity(ctx context.Context, req *connect.Request[chatv1.ListActivityRequest]) (*connect.Response[chatv1.ListActivityResponse], error) {
-	userID := authctx.UserID(ctx)
-	limit := clampPageSize(req.Msg.Limit, defaultPageSize, maxPageSize)
-	var before *string
-	if req.Msg.BeforeId != "" {
-		before = &req.Msg.BeforeId
-	}
-	// Every item previews a message, from a space or a direct message, so
-	// the feed needs both read grants beside activity.read. A session has
-	// them; a token is only ever minted with all three together.
-	if !authctx.Covers(ctx, authctx.MessagesRead) || !authctx.Covers(ctx, authctx.DMsRead) {
-		return nil, connect.NewError(connect.CodePermissionDenied, errActivityNeedsReads)
-	}
-	readsReports, serverAdmin := reportReader(ctx)
-	readsUserReports := userReportReader(ctx)
-	rows, err := s.q.ListActivity(ctx, dbgen.ListActivityParams{
-		UserID: userID, BeforeID: before, Limit: limit, ReadsReports: readsReports, ServerAdmin: serverAdmin,
-		ReadsUserReports: readsUserReports,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("list activity: %w", err)
-	}
-	out, err := s.renderActivity(ctx, rows)
-	if err != nil {
-		return nil, err
-	}
-	unread, err := s.q.CountUnreadActivity(ctx, dbgen.CountUnreadActivityParams{
-		UserID: userID, ReadsReports: readsReports, ServerAdmin: serverAdmin, ReadsUserReports: readsUserReports,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("count unread: %w", err)
-	}
-	return connect.NewResponse(&chatv1.ListActivityResponse{
-		Items: out, UnreadCount: int32(unread),
-	}), nil
+// activityRow is an activity item with what renders it: its message as
+// it now reads (content nil once deleted), the recipient's effective mute
+// for where it happened, and for a report the case's copy of the message.
+// It has GetPendingActivityItem's columns, so push converts its row.
+type activityRow struct {
+	ActivityItem        dbgen.ActivityItem
+	MessageContent      *string
+	MessageKind         int16
+	MessageData         []byte
+	MessageThreadRootID *string
+	MessageFirstFileID  string
+	Muted               bool
+	ReportText          *string
+	ReportFirstFile     string
 }
 
-// renderActivity is the feed's rows as the client sees them: actors
+// renderActivity is activity rows as the client sees them: actors
 // resolved, the preview from the message as it now reads.
-func (s *Service) renderActivity(ctx context.Context, rows []dbgen.ListActivityRow) ([]*chatv1.ActivityItem, error) {
+func (s *Service) renderActivity(ctx context.Context, rows []activityRow) ([]*chatv1.ActivityItem, error) {
 	actorIDs := make([]string, 0, len(rows))
 	seen := map[string]bool{}
 	for _, r := range rows {
@@ -288,10 +267,10 @@ func (s *Service) renderActivity(ctx context.Context, rows []dbgen.ListActivityR
 	return out, nil
 }
 
-// activityExcerpt is what a feed row's preview is made from: its
+// activityExcerpt is what an activity row's preview is made from: its
 // message's text as it now reads (nil once deleted) and first
 // attachment, or for a report the case's copy of both.
-func activityExcerpt(row dbgen.ListActivityRow, files map[string]FileRecord) (content *string, firstAttachment string) {
+func activityExcerpt(row activityRow, files map[string]FileRecord) (content *string, firstAttachment string) {
 	if row.ActivityItem.ReportID != nil {
 		return row.ReportText, row.ReportFirstFile
 	}
@@ -334,13 +313,6 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 			readIDs = append(readIDs, read...)
 		}
 	}
-	readsReports, serverAdmin := reportReader(ctx)
-	unread, err := s.q.CountUnreadActivity(ctx, dbgen.CountUnreadActivityParams{
-		UserID: userID, ReadsReports: readsReports, ServerAdmin: serverAdmin, ReadsUserReports: userReportReader(ctx),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("count unread: %w", err)
-	}
 	alerts, err := s.q.ActivityAlerts(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("activity alerts: %w", err)
@@ -357,7 +329,6 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 		}))
 	}
 	return connect.NewResponse(&chatv1.MarkActivityReadResponse{
-		UnreadCount: int32(unread),
 		ForYouAlert: alerts.ForYou, ThreadsAlert: alerts.ThreadsAlert, ThreadsUnread: alerts.ThreadsUnread,
 		ReadIds: readIDs,
 	}), nil
