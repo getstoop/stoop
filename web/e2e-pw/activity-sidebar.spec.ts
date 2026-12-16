@@ -41,9 +41,8 @@ const send = (
 const mention = (id: string, handle: string) => `<@u:${id}:${handle}>`;
 
 // The rail's dot: red for something for you, white for an unread thread.
-const redDot = (p: Page) => p.locator(".space-pill.activity .pill-dot.danger");
-const whiteDot = (p: Page) =>
-  p.locator(".space-pill.activity .pill-dot:not(.danger)");
+const redDot = (p: Page) => p.locator(".space-pill.activity .pill-alert");
+const whiteDot = (p: Page) => p.locator(".space-pill.activity .pill-dot");
 const tab = (p: Page, name: string) =>
   p.locator(".activity-tabs").getByRole("tab", { name });
 const section = (p: Page, name: string) =>
@@ -74,7 +73,10 @@ test("a DM is one card under Direct messages, read by its button", async ({
   await expect(head.locator(".activity-line")).toContainText("it's quick");
   await expect(head.locator(".activity-new")).toHaveText("3 new");
   await expect(head.locator(".activity-new")).toHaveClass(/alert/);
-  await expect(redDot(A), "the rail's dot is red").toHaveCount(1);
+  await expect(
+    redDot(A),
+    "the rail's red dot, in view while Activity is open",
+  ).toBeVisible();
   await expect(
     tab(A, "For you").locator(".activity-tab-dot.alert"),
   ).toHaveCount(1);
@@ -94,7 +96,11 @@ test("a DM is one card under Direct messages, read by its button", async ({
   await dms.getByRole("button", { name: "Mark direct messages read" }).click();
   await expect(section(A, "Seen").locator(".activity-stack")).toHaveCount(1);
   await expect(section(A, "Direct messages")).toHaveCount(0);
-  await expect(A.locator(".space-pill.activity .pill-dot")).toHaveCount(0);
+  await expect(
+    A.locator(
+      ".space-pill.activity .pill-dot, .space-pill.activity .pill-alert",
+    ),
+  ).toHaveCount(0);
 });
 
 test("a thread is one card, with an @ when a reply names you", async ({
@@ -142,6 +148,10 @@ test("a thread is one card, with an @ when a reply names you", async ({
 
   // The mention inside the thread is on the thread's card, not in For you.
   await expect(redDot(A)).toHaveCount(1);
+  await expect(
+    whiteDot(A),
+    "the red dot takes the white one's place",
+  ).toHaveCount(0);
   await expect(tab(A, "For you").locator(".activity-tab-dot")).toHaveCount(0);
   await tab(A, "For you").click();
   await expect(A).toHaveURL(/\/activity$/);
@@ -205,7 +215,11 @@ test("two mentions from one person stack and expand", async ({ browser }) => {
   await expect(A.locator(".activity-sidebar")).toBeVisible();
   // The newest item read the stack: it moves to Seen.
   await expect(section(A, "Seen").locator(".activity-stack")).toHaveCount(1);
-  await expect(A.locator(".space-pill.activity .pill-dot")).toHaveCount(0);
+  await expect(
+    A.locator(
+      ".space-pill.activity .pill-dot, .space-pill.activity .pill-alert",
+    ),
+  ).toHaveCount(0);
 });
 
 test("Mark all read clears only the open tab", async ({ browser }) => {

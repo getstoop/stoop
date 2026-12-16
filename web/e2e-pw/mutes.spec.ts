@@ -53,7 +53,7 @@ test("mutes silence every badge", async ({ browser }) => {
   // or modal over everything that follows.
   const railPill = (p: Page) => p.locator(".space-rail-list a.space-pill");
   const activityBadge = (p: Page) =>
-    p.locator(".space-pill.activity .pill-dot.danger");
+    p.locator(".space-pill.activity .pill-alert");
 
   // Mute or unmute a channel row: the first on the page unless one is named.
   const setMuted = async (

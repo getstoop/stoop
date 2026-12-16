@@ -23,6 +23,19 @@
   border: 2px solid var(--canvas);
 }
 
+/* Activity's red mark: a dot where a space pill's count sits, ringed
+   like it, with no number. */
+.pill-alert {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--danger);
+  border: 2px solid var(--canvas);
+}
+
 .channel-name {
   flex: 1;
   min-width: 0;

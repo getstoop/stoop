@@ -28,7 +28,7 @@ test("mentions notify, badge and read", async ({ browser }) => {
 
   const composer = (p: Page) => p.locator(".composer .rich-editor-content");
   const activityBadge = (p: Page) =>
-    p.locator(".space-pill.activity .pill-dot.danger");
+    p.locator(".space-pill.activity .pill-alert");
   const forYouBadge = (p: Page) =>
     p.getByRole("tab", { name: /For you/ }).locator(".activity-tab-dot.alert");
   const mentionCards = (p: Page) =>

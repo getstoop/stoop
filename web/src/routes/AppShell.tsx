@@ -356,12 +356,13 @@ function SpaceRail() {
             aria-label="Activity"
           >
             <BellRingIcon />
-            {/* The space pills' unread dot, red when it is for you. */}
-            {activityMark && (
-              <span
-                className={`pill-dot ${activityMark === "alert" ? "danger" : ""}`}
-                title="Unread messages"
-              />
+            {/* Something for you: a red dot where the space pills' counts
+                sit. A thread unread: the space pills' unread tab. */}
+            {activityMark === "alert" && (
+              <span className="pill-alert" title="Unread messages" />
+            )}
+            {activityMark === "unread" && (
+              <span className="pill-dot" title="Unread messages" />
             )}
           </Link>
         </Tooltip>
