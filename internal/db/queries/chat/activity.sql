@@ -11,7 +11,10 @@
 -- message is published before its activity is recorded, and a client
 -- with the channel or thread on screen may have marked it read in
 -- between. The rule is the one MarkChannelActivityRead and
--- MarkThreadActivityRead apply later.
+-- MarkThreadActivityRead apply later, a direct message's included: there
+-- (no space) the channel's marker speaks for an item of any kind, about
+-- a reply in a thread too, so one written after the conversation was
+-- read past its message does not bring the conversation's card back.
 -- name: CreateActivityItems :many
 WITH live AS (
     SELECT m.id, m.channel_id, m.in_channel, m.thread_root_id FROM messages m
@@ -22,7 +25,7 @@ WITH live AS (
 INSERT INTO activity_items (id, user_id, kind, space_id, channel_id, message_id, actor_id, read_at)
 SELECT r.id, r.user_id, sqlc.arg('kind')::text,
     sqlc.narg('space_id')::uuid, sqlc.arg('channel_id')::uuid, m.id, sqlc.arg('actor_id')::uuid,
-    CASE WHEN (sqlc.arg('kind')::text <> 'thread_reply' AND m.in_channel
+    CASE WHEN ((sqlc.narg('space_id')::uuid IS NULL OR (sqlc.arg('kind')::text <> 'thread_reply' AND m.in_channel))
                AND EXISTS (SELECT 1 FROM channel_reads cr
                            WHERE cr.user_id = r.user_id AND cr.channel_id = m.channel_id
                              AND cr.last_read_message_id >= m.id))

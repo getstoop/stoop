@@ -55,7 +55,7 @@ WITH live AS (
 INSERT INTO activity_items (id, user_id, kind, space_id, channel_id, message_id, actor_id, read_at)
 SELECT r.id, r.user_id, $1::text,
     $2::uuid, $3::uuid, m.id, $4::uuid,
-    CASE WHEN ($1::text <> 'thread_reply' AND m.in_channel
+    CASE WHEN (($2::uuid IS NULL OR ($1::text <> 'thread_reply' AND m.in_channel))
                AND EXISTS (SELECT 1 FROM channel_reads cr
                            WHERE cr.user_id = r.user_id AND cr.channel_id = m.channel_id
                              AND cr.last_read_message_id >= m.id))
@@ -90,7 +90,10 @@ type CreateActivityItemsParams struct {
 // message is published before its activity is recorded, and a client
 // with the channel or thread on screen may have marked it read in
 // between. The rule is the one MarkChannelActivityRead and
-// MarkThreadActivityRead apply later.
+// MarkThreadActivityRead apply later, a direct message's included: there
+// (no space) the channel's marker speaks for an item of any kind, about
+// a reply in a thread too, so one written after the conversation was
+// read past its message does not bring the conversation's card back.
 func (q *Queries) CreateActivityItems(ctx context.Context, arg CreateActivityItemsParams) ([]ActivityItem, error) {
 	rows, err := q.db.Query(ctx, createActivityItems,
 		arg.Kind,

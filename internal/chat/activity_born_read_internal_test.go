@@ -225,17 +225,18 @@ func TestActivityItemBornReadBehindTheMarker(t *testing.T) {
 		t.Error("DM item past the marker: born read")
 	}
 
-	// A reply only its thread shows is not read by the channel's marker,
-	// and its unread item does not keep a later message's from being
-	// born read.
-	aside := send(&chatv1.SendMessageRequest{ChannelId: dmID, Content: "aside", ThreadRootId: again.Id})
+	// A reply in a thread there, sent after the conversation was read, is
+	// past the marker, and its unread item does not keep an earlier
+	// message's from being born read. (One behind the marker is born
+	// read: TestDirectMessageThreadReplyBornReadBehindTheChannelMarker.)
 	more := send(&chatv1.SendMessageRequest{ChannelId: dmID, Content: "more"})
 	if _, err := svc.MarkChannelRead(bea, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: dmID})); err != nil {
 		t.Fatal(err)
 	}
+	aside := send(&chatv1.SendMessageRequest{ChannelId: dmID, Content: "aside", ThreadRootId: again.Id})
 	asideItem := writeDM(aside)
 	if asideItem.ReadAt != nil {
-		t.Fatal("DM item at a reply only its thread shows: born read")
+		t.Fatal("DM item at a thread reply past the marker: born read")
 	}
 	moreItem := writeDM(more)
 	if moreItem.ReadAt == nil || moreItem.ID == asideItem.ID {
@@ -244,5 +245,86 @@ func TestActivityItemBornReadBehindTheMarker(t *testing.T) {
 	var kept bool
 	if err = pool.QueryRow(ctx, `SELECT read_at IS NULL FROM activity_items WHERE id = $1`, asideItem.ID).Scan(&kept); err != nil || !kept {
 		t.Errorf("the reply's item after the later write: unread %v (%v), want it kept unread", kept, err)
+	}
+}
+
+// In a direct message the conversation's marker reads every item at or
+// before it, a thread reply's too, so an item written late for a reply
+// the reader has already read past is born read and the conversation's
+// card stays cleared. SendMessage can't be interposed from a test, so
+// the write query is driven directly.
+func TestDirectMessageThreadReplyBornReadBehindTheChannelMarker(t *testing.T) {
+	pool := dbtest.New(t)
+	ctx := context.Background()
+	svc := New(pool, events.NewInProcBus(), poolUsers{pool})
+	queries := dbgen.New(pool)
+	person := func(name string) context.Context {
+		return authctx.WithIdentity(ctx, authctx.Identity{UserID: dbtest.NewUser(t, pool, name, "member"), Role: authctx.RoleMember})
+	}
+	ada, bea := person("ada"), person("bea")
+	adaID, beaID := authctx.UserID(ada), authctx.UserID(bea)
+	space, err := svc.CreateSpace(ada, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	invite, err := svc.CreateInvite(ada, connect.NewRequest(&chatv1.CreateInviteRequest{SpaceId: space.Msg.Space.Id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.JoinSpace(bea, connect.NewRequest(&chatv1.JoinSpaceRequest{Code: invite.Msg.Invite.Code})); err != nil {
+		t.Fatal(err)
+	}
+	opened, err := svc.OpenDirectMessage(ada, connect.NewRequest(&chatv1.OpenDirectMessageRequest{UserIds: []string{beaID}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	conversation := opened.Msg.DirectMessage.Channel.Id
+	send := func(content, threadRootID string) *chatv1.Message {
+		t.Helper()
+		res, err := svc.SendMessage(ada, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: conversation, Content: content, ThreadRootId: threadRootID}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Message
+	}
+	root := send("saturday?", "")
+	reply := send("at ten", root.Id)
+	later := send("hello?", "")
+	afterwards := send("or eleven", root.Id)
+
+	// bea reads the conversation, then the items the sends wrote are
+	// dropped so each can be written again as if it had come late.
+	if _, err := svc.MarkChannelRead(bea, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: conversation, MessageId: later.Id})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM activity_items WHERE user_id = $1`, beaID); err != nil {
+		t.Fatal(err)
+	}
+	bornRead := func(message *chatv1.Message) bool {
+		t.Helper()
+		items, err := queries.CreateActivityItems(ctx, dbgen.CreateActivityItemsParams{
+			Ids: []string{rowid.New()}, UserIds: []string{beaID}, Kind: activityKindThreadReply,
+			ChannelID: conversation, MessageID: message.Id, ActorID: adaID,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(items) != 1 {
+			t.Fatalf("wrote %d items, want 1", len(items))
+		}
+		return items[0].ReadAt != nil
+	}
+	if !bornRead(reply) {
+		t.Error("a thread reply behind the conversation's marker: born unread")
+	}
+	alerts, err := queries.ActivityAlerts(ctx, beaID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if alerts.ForYou {
+		t.Error("the conversation's card is unread again after a late item for a reply already read past")
+	}
+	if bornRead(afterwards) {
+		t.Error("a thread reply past the conversation's marker: born read")
 	}
 }
