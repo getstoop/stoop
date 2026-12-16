@@ -322,6 +322,7 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 	}
 	return connect.NewResponse(&chatv1.MarkActivityReadResponse{
 		UnreadCount: counts.ForYou + counts.Threads, ForYouCount: counts.ForYou, ThreadsCount: counts.Threads,
+		ForYouItems: counts.ForYouItems, ThreadsItems: counts.ThreadsItems,
 	}), nil
 }
 

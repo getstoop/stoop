@@ -93,14 +93,17 @@ FROM messages m
 WHERE m.id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- CountUnreadActivityCards is how many cards hold something unread, per
--- tab: the distinct places among the unread items ListActivityCards would
--- list, with no ceiling.
+-- tab, and how many unread items those cards hold: the distinct places
+-- among the unread items ListActivityCards would list, and the items
+-- themselves, with no ceiling.
 -- name: CountUnreadActivityCards :one
 SELECT (count(*) FILTER (WHERE NOT card.threads))::int AS for_you,
-    (count(*) FILTER (WHERE card.threads))::int AS threads
+    (count(*) FILTER (WHERE card.threads))::int AS threads,
+    COALESCE(sum(card.items) FILTER (WHERE NOT card.threads), 0)::int AS for_you_items,
+    COALESCE(sum(card.items) FILTER (WHERE card.threads), 0)::int AS threads_items
 FROM (
-    SELECT DISTINCT (m.thread_root_id IS NOT NULL) AS threads, a.channel_id,
-        COALESCE(m.thread_root_id, a.actor_id) AS card_ref
+    SELECT (m.thread_root_id IS NOT NULL) AS threads, a.channel_id,
+        COALESCE(m.thread_root_id, a.actor_id) AS card_ref, count(*) AS items
     FROM activity_items a
     JOIN messages m ON m.id = a.message_id
     WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL AND a.space_id IS NOT NULL
@@ -108,6 +111,7 @@ FROM (
       AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
       AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
       AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)
+    GROUP BY 1, 2, 3
 ) card;
 
 -- MarkActivityTabRead is Mark all read for one tab: the unread items

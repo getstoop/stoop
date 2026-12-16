@@ -125,6 +125,20 @@ func (fixture *cardsFixture) expect(tab chatv1.ActivityTab, forYouCount, threads
 	return got.Cards
 }
 
+// items checks the unread items counted per tab, which every listing and
+// MarkActivityRead say alike.
+func (fixture *cardsFixture) items(forYouItems, threadsItems int32) {
+	fixture.t.Helper()
+	for _, tab := range []chatv1.ActivityTab{forYou, threads} {
+		if got := fixture.list(tab); got.ForYouItems != forYouItems || got.ThreadsItems != threadsItems {
+			fixture.t.Errorf("%v counts %d unread items for you, %d in threads; want %d, %d", tab, got.ForYouItems, got.ThreadsItems, forYouItems, threadsItems)
+		}
+	}
+	if read := fixture.markRead(&chatv1.MarkActivityReadRequest{}); read.ForYouItems != forYouItems || read.ThreadsItems != threadsItems {
+		fixture.t.Errorf("MarkActivityRead counts %d unread items for you, %d in threads; want %d, %d", read.ForYouItems, read.ThreadsItems, forYouItems, threadsItems)
+	}
+}
+
 func (fixture *cardsFixture) markRead(req *chatv1.MarkActivityReadRequest) *chatv1.MarkActivityReadResponse {
 	fixture.t.Helper()
 	res, err := fixture.svc.MarkActivityRead(fixture.ada, connect.NewRequest(req))
@@ -162,6 +176,7 @@ func TestActivityCardsLeaveOutDirectMessages(t *testing.T) {
 		if read := fixture.markRead(&chatv1.MarkActivityReadRequest{}); read.UnreadCount != 0 || read.ForYouCount != 0 || read.ThreadsCount != 0 {
 			t.Errorf("%s: MarkActivityRead counts %d, %d, %d; want 0", when, read.UnreadCount, read.ForYouCount, read.ThreadsCount)
 		}
+		fixture.items(0, 0)
 	}
 
 	// As sent: the items exist, since push reads them.
@@ -214,6 +229,7 @@ func TestActivityCardsThreadWithAMention(t *testing.T) {
 		t.Errorf("the thread opens at %q, want its first unread reply %s", card.FirstUnreadMessageId, named.Id)
 	}
 	fixture.expect(forYou, 0, 1)
+	fixture.items(0, 2)
 
 	// With the mention read, the card keeps its unread reply and loses the @.
 	if _, err := fixture.pool.Exec(context.Background(),
@@ -223,11 +239,13 @@ func TestActivityCardsThreadWithAMention(t *testing.T) {
 	if card := fixture.expect(threads, 0, 1, key)[0]; card.AtYou || card.NewCount != 1 || !card.Unread || card.FirstUnreadMessageId != plain.Id {
 		t.Errorf("with the mention read = %+v, want 1 new, no @, opening at the unread reply", card)
 	}
+	fixture.items(0, 1)
 	// All read: the same card, under Earlier.
 	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true})
 	if card := fixture.expect(threads, 0, 0, key)[0]; card.Unread || card.AtYou || card.NewCount != 0 || card.Items[0].MessageId != plain.Id || card.FirstUnreadMessageId != "" {
 		t.Errorf("read = %+v, want the same card, read, on the newest reply, with no first unread", card)
 	}
+	fixture.items(0, 0)
 }
 
 // Mentions and replies from one person in one channel stack; another
@@ -243,6 +261,8 @@ func TestActivityCardsMentionStacks(t *testing.T) {
 	beaKey := "mentions:" + fixture.channelID + ":" + fixture.beaID
 	caseyKey := "mentions:" + fixture.channelID + ":" + fixture.caseyID
 	cards := fixture.expect(forYou, 2, 0, beaKey+":unread", caseyKey+":unread")
+	// Two cards, four unread items.
+	fixture.items(4, 0)
 	stack, single := cards[0], cards[1]
 	if stack.Kind != chatv1.ActivityCardKind_ACTIVITY_CARD_KIND_MENTIONS || !stack.Unread || stack.NewCount != 3 || stack.ItemCount != 3 ||
 		stack.SpaceId != fixture.spaceID || stack.ChannelId != fixture.channelID || len(stack.Items) != 3 ||
@@ -267,6 +287,7 @@ func TestActivityCardsMentionStacks(t *testing.T) {
 	if read := fixture.markRead(&chatv1.MarkActivityReadRequest{Ids: ids}); read.ForYouCount != 1 || read.ThreadsCount != 0 || read.UnreadCount != 1 {
 		t.Errorf("after reading the stack: %d for you, %d threads, %d in all; want 1, 0, 1", read.ForYouCount, read.ThreadsCount, read.UnreadCount)
 	}
+	fixture.items(1, 0)
 	cards = fixture.expect(forYou, 1, 0, caseyKey+":unread", beaKey+":read")
 	if earlier := cards[1]; earlier.Unread || earlier.NewCount != 0 || earlier.ItemCount != 3 || len(earlier.Items) != 3 {
 		t.Errorf("bea's read stack = %+v, want her three read items", earlier)
@@ -302,6 +323,7 @@ func TestActivityCardsLeaveOutMutedPlaces(t *testing.T) {
 		t.Helper()
 		fixture.expect(forYou, 1, 1, mention)
 		fixture.expect(threads, 1, 1, thread)
+		fixture.items(1, 1)
 	}
 	muteThread := func(muted bool) {
 		t.Helper()
@@ -326,6 +348,7 @@ func TestActivityCardsLeaveOutMutedPlaces(t *testing.T) {
 	muteThread(true)
 	fixture.expect(forYou, 1, 0, mention)
 	fixture.expect(threads, 1, 0)
+	fixture.items(1, 0)
 	muteThread(false)
 	all()
 
@@ -341,6 +364,7 @@ func TestActivityCardsLeaveOutMutedPlaces(t *testing.T) {
 	muteSpace(true)
 	fixture.expect(forYou, 0, 0)
 	fixture.expect(threads, 0, 0)
+	fixture.items(0, 0)
 	muteSpace(false)
 	all()
 
@@ -350,6 +374,7 @@ func TestActivityCardsLeaveOutMutedPlaces(t *testing.T) {
 	}
 	fixture.expect(forYou, 0, 0)
 	fixture.expect(threads, 0, 0)
+	fixture.items(0, 0)
 }
 
 // Earlier holds a tab's newest 50 read cards from the last 7 days; an
@@ -395,6 +420,7 @@ func TestMarkActivityReadByTab(t *testing.T) {
 	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{Content: "who has the ladder?"})
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: mentionOf(fixture.ada) + " hello"})
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "mine", ThreadRootId: root.Id})
+	fixture.send(fixture.casey, &chatv1.SendMessageRequest{Content: "or mine", ThreadRootId: root.Id})
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "psst"})
 	// ada moderates the space, and holds a report item: neither tab's.
 	if _, err := fixture.pool.Exec(context.Background(),
@@ -415,16 +441,19 @@ func TestMarkActivityReadByTab(t *testing.T) {
 		}
 		return res.Msg.UnreadCount
 	}
-	if got := unreadItems(); got != 4 {
-		t.Fatalf("ada holds %d unread items, want a mention, a thread reply, a direct message and a report", got)
+	if got := unreadItems(); got != 5 {
+		t.Fatalf("ada holds %d unread items, want a mention, two thread replies, a direct message and a report", got)
 	}
 	mention := "mentions:" + fixture.channelID + ":" + fixture.beaID
 	fixture.expect(forYou, 1, 1, mention+":unread")
+	// The direct message and the report are no tab's items.
+	fixture.items(1, 2)
 
 	if read := fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: threads}); read.ForYouCount != 1 || read.ThreadsCount != 0 || read.UnreadCount != 1 {
 		t.Errorf("Mark all read on Threads = %d for you, %d threads, %d in all; want 1, 0, 1", read.ForYouCount, read.ThreadsCount, read.UnreadCount)
 	}
 	fixture.expect(forYou, 1, 0, mention+":unread")
+	fixture.items(1, 0)
 	if cards := fixture.expect(threads, 1, 0, "thread:"+root.Id); cards[0].Unread {
 		t.Error("the thread's card is still unread")
 	}
@@ -433,6 +462,7 @@ func TestMarkActivityReadByTab(t *testing.T) {
 		t.Errorf("Mark all read on For you = %d for you, %d threads, %d in all; want 0, 0, 0", read.ForYouCount, read.ThreadsCount, read.UnreadCount)
 	}
 	fixture.expect(forYou, 0, 0, mention+":read")
+	fixture.items(0, 0)
 	if got := unreadItems(); got != 2 {
 		t.Errorf("after both tabs were read ada holds %d unread items, want the report and the direct message", got)
 	}
@@ -489,6 +519,10 @@ func TestActivityCardsUnreadCeiling(t *testing.T) {
 		rootIDs, replyIDs, itemIDs, fixture.channelID, fixture.spaceID, fixture.adaID, fixture.beaID); err != nil {
 		t.Fatal(err)
 	}
+	// A second unread item on the oldest thread, older still, which the
+	// list cuts: the items counted are one more than the cards.
+	fixture.item(idAt(time.Now().Add(-time.Hour)), "thread_reply", &chatv1.Message{Id: replyIDs[0], ChannelId: fixture.channelID, Author: &chatv1.MessageAuthor{Id: fixture.beaID}}, false)
+	fixture.items(0, cards+1)
 	got := fixture.list(threads)
 	if len(got.Cards) != 1000 || got.ThreadsCount != cards || got.ForYouCount != 0 {
 		t.Fatalf("Threads lists %d cards and counts %d (for you %d), want 1000 listed and %d counted", len(got.Cards), got.ThreadsCount, got.ForYouCount, cards)
