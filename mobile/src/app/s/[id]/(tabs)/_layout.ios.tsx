@@ -10,8 +10,8 @@ import { useTheme } from "../../../../theme";
 // iOS 26), with SF Symbols for icons, as the native back button the
 // pushed screens already have. Android keeps the drawn bar in
 // _layout.tsx until it has icons of its own. Activity's badge is its two
-// tabs' unread items added up, or a dot for new thread replies alone
-// (src/activity), and Messages' the unread
+// tabs' unread items added up (src/activity; the dot Android draws for
+// new thread replies alone has no system form here), and Messages' the unread
 // messages in your conversations (src/alerts), each hidden at none.
 // With more than one server saved the server chip sits in the bar's own
 // slot over it, from iOS 26, which has one; an older iOS has each tab's
@@ -51,10 +51,10 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="activity" testID="tab-activity" contentStyle={content}>
         <NativeTabs.Trigger.Label>Activity</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "bell", selected: "bell.fill" }} />
-        {/* Left out at none: `hidden` still draws a "0". With no words
-            the system draws its empty badge, the dot. */}
+        {/* Left out at none: `hidden` still draws a "0". Nor is there a
+            dot for new thread replies alone: the system's badge is always
+            badge-sized and takes the bar's one badge colour. */}
         {typeof alerting === "number" && <NativeTabs.Trigger.Badge>{badgeCount(alerting)}</NativeTabs.Trigger.Badge>}
-        {alerting === "dot" && <NativeTabs.Trigger.Badge />}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="messages" testID="tab-messages" contentStyle={content}>
         <NativeTabs.Trigger.Label>Messages</NativeTabs.Trigger.Label>

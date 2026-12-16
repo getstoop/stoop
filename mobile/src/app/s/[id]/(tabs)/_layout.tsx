@@ -34,7 +34,8 @@ export const unstable_settings = { anchor: "(spaces)" };
 // this much more goes above the icons, so the bar reads even.
 const TAB_BAR_HEIGHT = 49;
 
-// An empty badge drawn as a dot, the size of a channel's unread dot.
+// An empty badge drawn as the unread dot: a channel's, in size and colour
+// (the colour is the theme's, below).
 const DOT = { minWidth: 8, height: 8, borderRadius: 4, paddingHorizontal: 0 } as const;
 const TAB_BAR_TOP_ROOM = 8;
 
@@ -100,7 +101,7 @@ export default function TabsLayout() {
           // The badge said, as iOS says its own ("1 item"), for a screen
           // reader and the flows.
           tabBarAccessibilityLabel: typeof alerting === "number" ? `Activity, ${badgeCount(alerting)} new` : "Activity",
-          tabBarBadgeStyle: alerting === "dot" ? [badgeStyle, DOT] : badgeStyle,
+          tabBarBadgeStyle: alerting === "dot" ? [badgeStyle, DOT, { backgroundColor: theme.text }] : badgeStyle,
           tabBarIcon: ({ color }) => <BellIcon color={color} />,
         }}
       />
