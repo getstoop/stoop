@@ -31,6 +31,19 @@ describe("readingPlace", () => {
     expect(readingPlace(root({ top: 0, height: 2000 }, rows))).toBe("b");
   });
 
+  it("names the message below a divider at the middle", () => {
+    const divided: [string, number, number][] = [
+      ["a", 100, 280],
+      ["b", 320, 420],
+    ];
+    expect(readingPlace(root({ top: 0, height: 2000 }, divided))).toBe("b");
+  });
+
+  it("names the last message above when none is below the middle", () => {
+    const short: [string, number, number][] = [["a", 100, 200]];
+    expect(readingPlace(root({ top: 0, height: 2000 }, short))).toBe("a");
+  });
+
   it("names nothing at the newest", () => {
     expect(readingPlace(root({ top: 1550, height: 2000 }, rows))).toBe(
       undefined,
