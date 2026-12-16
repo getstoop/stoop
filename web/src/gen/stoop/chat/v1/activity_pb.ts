@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stoop/chat/v1/activity.proto.
  */
 export const file_stoop_chat_v1_activity: GenFile = /*@__PURE__*/
-  fileDesc("ChxzdG9vcC9jaGF0L3YxL2FjdGl2aXR5LnByb3RvEg1zdG9vcC5jaGF0LnYxIsECCgxBY3Rpdml0eUl0ZW0SCgoCaWQYASABKAkSKQoEa2luZBgCIAEoDjIbLnN0b29wLmNoYXQudjEuQWN0aXZpdHlLaW5kEhAKCHNwYWNlX2lkGAMgASgJEhIKCmNoYW5uZWxfaWQYBCABKAkSEgoKbWVzc2FnZV9pZBgFIAEoCRIrCgVhY3RvchgGIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvchIPCgdwcmV2aWV3GAcgASgJEi4KCmNyZWF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3JlYWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBW11dGVkGAogASgIEhYKDnRocmVhZF9yb290X2lkGAsgASgJKtABCgxBY3Rpdml0eUtpbmQSHQoZQUNUSVZJVFlfS0lORF9VTlNQRUNJRklFRBAAEhkKFUFDVElWSVRZX0tJTkRfTUVOVElPThABEhcKE0FDVElWSVRZX0tJTkRfUkVQTFkQAhIUChBBQ1RJVklUWV9LSU5EX0RNEAMSHgoaQUNUSVZJVFlfS0lORF9USFJFQURfUkVQTFkQBBIYChRBQ1RJVklUWV9LSU5EX1JFUE9SVBAFEh0KGUFDVElWSVRZX0tJTkRfVVNFUl9SRVBPUlQQBkKsAQoRY29tLnN0b29wLmNoYXQudjFCDUFjdGl2aXR5UHJvdG9QAVoyZ2l0aHViLmNvbS9nZXRzdG9vcC9zdG9vcC9nZW4vc3Rvb3AvY2hhdC92MTtjaGF0djGiAgNTQ1iqAg1TdG9vcC5DaGF0LlYxygINU3Rvb3BcQ2hhdFxWMeICGVN0b29wXENoYXRcVjFcR1BCTWV0YWRhdGHqAg9TdG9vcDo6Q2hhdDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_stoop_chat_v1_message]);
+  fileDesc("ChxzdG9vcC9jaGF0L3YxL2FjdGl2aXR5LnByb3RvEg1zdG9vcC5jaGF0LnYxIvkCCgxBY3Rpdml0eUl0ZW0SCgoCaWQYASABKAkSKQoEa2luZBgCIAEoDjIbLnN0b29wLmNoYXQudjEuQWN0aXZpdHlLaW5kEhAKCHNwYWNlX2lkGAMgASgJEhIKCmNoYW5uZWxfaWQYBCABKAkSEgoKbWVzc2FnZV9pZBgFIAEoCRIrCgVhY3RvchgGIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvchIPCgdwcmV2aWV3GAcgASgJEi4KCmNyZWF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3JlYWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBW11dGVkGAogASgIEhYKDnRocmVhZF9yb290X2lkGAsgASgJEh8KF21lbnRpb25zX2VudGlyZV9jaGFubmVsGAwgASgIEhUKDW1lbnRpb25zX2hlcmUYDSABKAgiwAIKDEFjdGl2aXR5Q2FyZBILCgNrZXkYASABKAkSLQoEa2luZBgCIAEoDjIfLnN0b29wLmNoYXQudjEuQWN0aXZpdHlDYXJkS2luZBIQCghzcGFjZV9pZBgDIAEoCRISCgpjaGFubmVsX2lkGAQgASgJEhYKDnRocmVhZF9yb290X2lkGAUgASgJEhQKDHJvb3RfcHJldmlldxgGIAEoCRIOCgZ1bnJlYWQYByABKAgSEQoJbmV3X2NvdW50GAggASgFEg4KBmF0X3lvdRgJIAEoCBItCglsYXRlc3RfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEioKBWl0ZW1zGAsgAygLMhsuc3Rvb3AuY2hhdC52MS5BY3Rpdml0eUl0ZW0SEgoKaXRlbV9jb3VudBgMIAEoBSrQAQoMQWN0aXZpdHlLaW5kEh0KGUFDVElWSVRZX0tJTkRfVU5TUEVDSUZJRUQQABIZChVBQ1RJVklUWV9LSU5EX01FTlRJT04QARIXChNBQ1RJVklUWV9LSU5EX1JFUExZEAISFAoQQUNUSVZJVFlfS0lORF9ETRADEh4KGkFDVElWSVRZX0tJTkRfVEhSRUFEX1JFUExZEAQSGAoUQUNUSVZJVFlfS0lORF9SRVBPUlQQBRIdChlBQ1RJVklUWV9LSU5EX1VTRVJfUkVQT1JUEAYqXwoLQWN0aXZpdHlUYWISHAoYQUNUSVZJVFlfVEFCX1VOU1BFQ0lGSUVEEAASGAoUQUNUSVZJVFlfVEFCX0ZPUl9ZT1UQARIYChRBQ1RJVklUWV9UQUJfVEhSRUFEUxACKpEBChBBY3Rpdml0eUNhcmRLaW5kEiIKHkFDVElWSVRZX0NBUkRfS0lORF9VTlNQRUNJRklFRBAAEhkKFUFDVElWSVRZX0NBUkRfS0lORF9ETRABEh0KGUFDVElWSVRZX0NBUkRfS0lORF9USFJFQUQQAhIfChtBQ1RJVklUWV9DQVJEX0tJTkRfTUVOVElPTlMQA0KsAQoRY29tLnN0b29wLmNoYXQudjFCDUFjdGl2aXR5UHJvdG9QAVoyZ2l0aHViLmNvbS9nZXRzdG9vcC9zdG9vcC9nZW4vc3Rvb3AvY2hhdC92MTtjaGF0djGiAgNTQ1iqAg1TdG9vcC5DaGF0LlYxygINU3Rvb3BcQ2hhdFxWMeICGVN0b29wXENoYXRcVjFcR1BCTWV0YWRhdGHqAg9TdG9vcDo6Q2hhdDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_stoop_chat_v1_message]);
 
 /**
  * ActivityItem is something that happened to the recipient. It points at
@@ -96,6 +96,21 @@ export type ActivityItem = Message<"stoop.chat.v1.ActivityItem"> & {
    * @generated from field: string thread_root_id = 11;
    */
   threadRootId: string;
+
+  /**
+   * The message @mentioned everyone in the channel (@channel); set on
+   * mention items only.
+   *
+   * @generated from field: bool mentions_entire_channel = 12;
+   */
+  mentionsEntireChannel: boolean;
+
+  /**
+   * The message @mentioned everyone online (@here); set on mention items only.
+   *
+   * @generated from field: bool mentions_here = 13;
+   */
+  mentionsHere: boolean;
 };
 
 /**
@@ -104,6 +119,99 @@ export type ActivityItem = Message<"stoop.chat.v1.ActivityItem"> & {
  */
 export const ActivityItemSchema: GenMessage<ActivityItem> = /*@__PURE__*/
   messageDesc(file_stoop_chat_v1_activity, 0);
+
+/**
+ * ActivityCard is one place in the Activity list.
+ *
+ * @generated from message stoop.chat.v1.ActivityCard
+ */
+export type ActivityCard = Message<"stoop.chat.v1.ActivityCard"> & {
+  /**
+   * The place key, stable across refetches: "thread:<root>",
+   * "mentions:<channel>:<actor>:unread" or "...:read".
+   *
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * @generated from field: stoop.chat.v1.ActivityCardKind kind = 2;
+   */
+  kind: ActivityCardKind;
+
+  /**
+   * @generated from field: string space_id = 3;
+   */
+  spaceId: string;
+
+  /**
+   * @generated from field: string channel_id = 4;
+   */
+  channelId: string;
+
+  /**
+   * A thread card only.
+   *
+   * @generated from field: string thread_root_id = 5;
+   */
+  threadRootId: string;
+
+  /**
+   * A thread card: an excerpt of the root message.
+   *
+   * @generated from field: string root_preview = 6;
+   */
+  rootPreview: string;
+
+  /**
+   * True while anything on the card is unread (New); false under Earlier.
+   *
+   * @generated from field: bool unread = 7;
+   */
+  unread: boolean;
+
+  /**
+   * Unread items on the card: "4 new".
+   *
+   * @generated from field: int32 new_count = 8;
+   */
+  newCount: number;
+
+  /**
+   * A thread card: an unread mention of, or reply to, the caller inside it.
+   *
+   * @generated from field: bool at_you = 9;
+   */
+  atYou: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp latest_at = 10;
+   */
+  latestAt?: Timestamp | undefined;
+
+  /**
+   * Newest first. A mention card: every unread item, or up to 20 read ones.
+   * A thread card: its newest item only. items[0] is the card's line.
+   *
+   * @generated from field: repeated stoop.chat.v1.ActivityItem items = 11;
+   */
+  items: ActivityItem[];
+
+  /**
+   * How many items the card stands for (a stack's chip), even when items is
+   * cut short.
+   *
+   * @generated from field: int32 item_count = 12;
+   */
+  itemCount: number;
+};
+
+/**
+ * Describes the message stoop.chat.v1.ActivityCard.
+ * Use `create(ActivityCardSchema)` to create a new message.
+ */
+export const ActivityCardSchema: GenMessage<ActivityCard> = /*@__PURE__*/
+  messageDesc(file_stoop_chat_v1_activity, 1);
 
 /**
  * @generated from enum stoop.chat.v1.ActivityKind
@@ -171,4 +279,72 @@ export enum ActivityKind {
  */
 export const ActivityKindSchema: GenEnum<ActivityKind> = /*@__PURE__*/
   enumDesc(file_stoop_chat_v1_activity, 0);
+
+/**
+ * ActivityTab is one of the Activity sidebar's tabs.
+ *
+ * @generated from enum stoop.chat.v1.ActivityTab
+ */
+export enum ActivityTab {
+  /**
+   * @generated from enum value: ACTIVITY_TAB_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ACTIVITY_TAB_FOR_YOU = 1;
+   */
+  FOR_YOU = 1,
+
+  /**
+   * @generated from enum value: ACTIVITY_TAB_THREADS = 2;
+   */
+  THREADS = 2,
+}
+
+/**
+ * Describes the enum stoop.chat.v1.ActivityTab.
+ */
+export const ActivityTabSchema: GenEnum<ActivityTab> = /*@__PURE__*/
+  enumDesc(file_stoop_chat_v1_activity, 1);
+
+/**
+ * ActivityCardKind is what a card stands for.
+ *
+ * @generated from enum stoop.chat.v1.ActivityCardKind
+ */
+export enum ActivityCardKind {
+  /**
+   * @generated from enum value: ACTIVITY_CARD_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Unused: direct messages are not part of Activity, so no card has this
+   * kind. The number is kept.
+   *
+   * @generated from enum value: ACTIVITY_CARD_KIND_DM = 1;
+   */
+  DM = 1,
+
+  /**
+   * One thread in a space's channel.
+   *
+   * @generated from enum value: ACTIVITY_CARD_KIND_THREAD = 2;
+   */
+  THREAD = 2,
+
+  /**
+   * Mentions and replies from one person in one channel, unread and read apart.
+   *
+   * @generated from enum value: ACTIVITY_CARD_KIND_MENTIONS = 3;
+   */
+  MENTIONS = 3,
+}
+
+/**
+ * Describes the enum stoop.chat.v1.ActivityCardKind.
+ */
+export const ActivityCardKindSchema: GenEnum<ActivityCardKind> = /*@__PURE__*/
+  enumDesc(file_stoop_chat_v1_activity, 2);
 

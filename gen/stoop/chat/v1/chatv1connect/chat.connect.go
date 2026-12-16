@@ -224,6 +224,9 @@ const (
 	// ChatServiceListActivityProcedure is the fully-qualified name of the ChatService's ListActivity
 	// RPC.
 	ChatServiceListActivityProcedure = "/stoop.chat.v1.ChatService/ListActivity"
+	// ChatServiceListActivityCardsProcedure is the fully-qualified name of the ChatService's
+	// ListActivityCards RPC.
+	ChatServiceListActivityCardsProcedure = "/stoop.chat.v1.ChatService/ListActivityCards"
 	// ChatServiceMarkActivityReadProcedure is the fully-qualified name of the ChatService's
 	// MarkActivityRead RPC.
 	ChatServiceMarkActivityReadProcedure = "/stoop.chat.v1.ChatService/MarkActivityRead"
@@ -505,6 +508,11 @@ type ChatServiceClient interface {
 	// newest reply (or to reply_id if given). Only forward.
 	MarkThreadRead(context.Context, *connect.Request[v1.MarkThreadReadRequest]) (*connect.Response[v1.MarkThreadReadResponse], error)
 	ListActivity(context.Context, *connect.Request[v1.ListActivityRequest]) (*connect.Response[v1.ListActivityResponse], error)
+	// ListActivityCards returns one tab of the Activity sidebar: every unread
+	// card, then up to 50 read cards from the last 7 days, newest first in each,
+	// plus the new-card counts of both tabs. Direct messages are not part of
+	// it: nothing from one is listed or counted.
+	ListActivityCards(context.Context, *connect.Request[v1.ListActivityCardsRequest]) (*connect.Response[v1.ListActivityCardsResponse], error)
 	// MarkActivityRead marks the given activity items (or all of them)
 	// read and returns the new unread count.
 	MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error)
@@ -1012,6 +1020,12 @@ func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(chatServiceMethods.ByName("ListActivity")),
 			connect.WithClientOptions(opts...),
 		),
+		listActivityCards: connect.NewClient[v1.ListActivityCardsRequest, v1.ListActivityCardsResponse](
+			httpClient,
+			baseURL+ChatServiceListActivityCardsProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("ListActivityCards")),
+			connect.WithClientOptions(opts...),
+		),
 		markActivityRead: connect.NewClient[v1.MarkActivityReadRequest, v1.MarkActivityReadResponse](
 			httpClient,
 			baseURL+ChatServiceMarkActivityReadProcedure,
@@ -1133,6 +1147,7 @@ type chatServiceClient struct {
 	markChannelRead             *connect.Client[v1.MarkChannelReadRequest, v1.MarkChannelReadResponse]
 	markThreadRead              *connect.Client[v1.MarkThreadReadRequest, v1.MarkThreadReadResponse]
 	listActivity                *connect.Client[v1.ListActivityRequest, v1.ListActivityResponse]
+	listActivityCards           *connect.Client[v1.ListActivityCardsRequest, v1.ListActivityCardsResponse]
 	markActivityRead            *connect.Client[v1.MarkActivityReadRequest, v1.MarkActivityReadResponse]
 	reportMessage               *connect.Client[v1.ReportMessageRequest, v1.ReportMessageResponse]
 	listMessageReports          *connect.Client[v1.ListMessageReportsRequest, v1.ListMessageReportsResponse]
@@ -1512,6 +1527,11 @@ func (c *chatServiceClient) ListActivity(ctx context.Context, req *connect.Reque
 	return c.listActivity.CallUnary(ctx, req)
 }
 
+// ListActivityCards calls stoop.chat.v1.ChatService.ListActivityCards.
+func (c *chatServiceClient) ListActivityCards(ctx context.Context, req *connect.Request[v1.ListActivityCardsRequest]) (*connect.Response[v1.ListActivityCardsResponse], error) {
+	return c.listActivityCards.CallUnary(ctx, req)
+}
+
 // MarkActivityRead calls stoop.chat.v1.ChatService.MarkActivityRead.
 func (c *chatServiceClient) MarkActivityRead(ctx context.Context, req *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error) {
 	return c.markActivityRead.CallUnary(ctx, req)
@@ -1806,6 +1826,11 @@ type ChatServiceHandler interface {
 	// newest reply (or to reply_id if given). Only forward.
 	MarkThreadRead(context.Context, *connect.Request[v1.MarkThreadReadRequest]) (*connect.Response[v1.MarkThreadReadResponse], error)
 	ListActivity(context.Context, *connect.Request[v1.ListActivityRequest]) (*connect.Response[v1.ListActivityResponse], error)
+	// ListActivityCards returns one tab of the Activity sidebar: every unread
+	// card, then up to 50 read cards from the last 7 days, newest first in each,
+	// plus the new-card counts of both tabs. Direct messages are not part of
+	// it: nothing from one is listed or counted.
+	ListActivityCards(context.Context, *connect.Request[v1.ListActivityCardsRequest]) (*connect.Response[v1.ListActivityCardsResponse], error)
 	// MarkActivityRead marks the given activity items (or all of them)
 	// read and returns the new unread count.
 	MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error)
@@ -2309,6 +2334,12 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(chatServiceMethods.ByName("ListActivity")),
 		connect.WithHandlerOptions(opts...),
 	)
+	chatServiceListActivityCardsHandler := connect.NewUnaryHandler(
+		ChatServiceListActivityCardsProcedure,
+		svc.ListActivityCards,
+		connect.WithSchema(chatServiceMethods.ByName("ListActivityCards")),
+		connect.WithHandlerOptions(opts...),
+	)
 	chatServiceMarkActivityReadHandler := connect.NewUnaryHandler(
 		ChatServiceMarkActivityReadProcedure,
 		svc.MarkActivityRead,
@@ -2501,6 +2532,8 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 			chatServiceMarkThreadReadHandler.ServeHTTP(w, r)
 		case ChatServiceListActivityProcedure:
 			chatServiceListActivityHandler.ServeHTTP(w, r)
+		case ChatServiceListActivityCardsProcedure:
+			chatServiceListActivityCardsHandler.ServeHTTP(w, r)
 		case ChatServiceMarkActivityReadProcedure:
 			chatServiceMarkActivityReadHandler.ServeHTTP(w, r)
 		case ChatServiceReportMessageProcedure:
@@ -2818,6 +2851,10 @@ func (UnimplementedChatServiceHandler) MarkThreadRead(context.Context, *connect.
 
 func (UnimplementedChatServiceHandler) ListActivity(context.Context, *connect.Request[v1.ListActivityRequest]) (*connect.Response[v1.ListActivityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.ListActivity is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) ListActivityCards(context.Context, *connect.Request[v1.ListActivityCardsRequest]) (*connect.Response[v1.ListActivityCardsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.ListActivityCards is not implemented"))
 }
 
 func (UnimplementedChatServiceHandler) MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error) {

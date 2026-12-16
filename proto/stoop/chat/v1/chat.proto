@@ -277,6 +277,11 @@ service ChatService {
   // newest reply (or to reply_id if given). Only forward.
   rpc MarkThreadRead(MarkThreadReadRequest) returns (MarkThreadReadResponse) {}
   rpc ListActivity(ListActivityRequest) returns (ListActivityResponse) {}
+  // ListActivityCards returns one tab of the Activity sidebar: every unread
+  // card, then up to 50 read cards from the last 7 days, newest first in each,
+  // plus the new-card counts of both tabs. Direct messages are not part of
+  // it: nothing from one is listed or counted.
+  rpc ListActivityCards(ListActivityCardsRequest) returns (ListActivityCardsResponse) {}
   // MarkActivityRead marks the given activity items (or all of them)
   // read and returns the new unread count.
   rpc MarkActivityRead(MarkActivityReadRequest) returns (MarkActivityReadResponse) {}
@@ -420,14 +425,32 @@ message ListActivityResponse {
   int32 unread_count = 2;
 }
 
+message ListActivityCardsRequest {
+  ActivityTab tab = 1;
+}
+
+message ListActivityCardsResponse {
+  // Unread cards first, then Earlier; newest first in each.
+  repeated ActivityCard cards = 1;
+  // Cards with something new, per tab.
+  int32 for_you_count = 2;
+  int32 threads_count = 3;
+}
+
 message MarkActivityReadRequest {
   repeated string ids = 1;
   // When true, ids is ignored and everything is marked read.
   bool all = 2;
+  // With all: only this tab's items, so nothing from a direct message.
+  // Unspecified with all reads everything.
+  ActivityTab tab = 3;
 }
 
 message MarkActivityReadResponse {
+  // The sum of the two counts below.
   int32 unread_count = 1;
+  int32 for_you_count = 2;
+  int32 threads_count = 3;
 }
 
 message ListMembersRequest {

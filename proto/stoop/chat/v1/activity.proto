@@ -56,4 +56,55 @@ message ActivityItem {
   bool muted = 10;
   // Set when the message is a reply in a thread: the thread to open on it.
   string thread_root_id = 11;
+  // The message @mentioned everyone in the channel (@channel); set on
+  // mention items only.
+  bool mentions_entire_channel = 12;
+  // The message @mentioned everyone online (@here); set on mention items only.
+  bool mentions_here = 13;
+}
+
+// ActivityTab is one of the Activity sidebar's tabs.
+enum ActivityTab {
+  ACTIVITY_TAB_UNSPECIFIED = 0;
+  ACTIVITY_TAB_FOR_YOU = 1;
+  ACTIVITY_TAB_THREADS = 2;
+}
+
+// ActivityCardKind is what a card stands for.
+enum ActivityCardKind {
+  ACTIVITY_CARD_KIND_UNSPECIFIED = 0;
+  // Unused: direct messages are not part of Activity, so no card has this
+  // kind. The number is kept.
+  ACTIVITY_CARD_KIND_DM = 1;
+  // One thread in a space's channel.
+  ACTIVITY_CARD_KIND_THREAD = 2;
+  // Mentions and replies from one person in one channel, unread and read apart.
+  ACTIVITY_CARD_KIND_MENTIONS = 3;
+}
+
+// ActivityCard is one place in the Activity list.
+message ActivityCard {
+  // The place key, stable across refetches: "thread:<root>",
+  // "mentions:<channel>:<actor>:unread" or "...:read".
+  string key = 1;
+  ActivityCardKind kind = 2;
+  string space_id = 3;
+  string channel_id = 4;
+  // A thread card only.
+  string thread_root_id = 5;
+  // A thread card: an excerpt of the root message.
+  string root_preview = 6;
+  // True while anything on the card is unread (New); false under Earlier.
+  bool unread = 7;
+  // Unread items on the card: "4 new".
+  int32 new_count = 8;
+  // A thread card: an unread mention of, or reply to, the caller inside it.
+  bool at_you = 9;
+  google.protobuf.Timestamp latest_at = 10;
+  // Newest first. A mention card: every unread item, or up to 20 read ones.
+  // A thread card: its newest item only. items[0] is the card's line.
+  repeated ActivityItem items = 11;
+  // How many items the card stands for (a stack's chip), even when items is
+  // cut short.
+  int32 item_count = 12;
 }
