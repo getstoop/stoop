@@ -108,7 +108,9 @@ function showDesktopNotification(
   note.onclick = async () => {
     window.focus();
     note.close();
-    if (location.pathname === path) return;
+    // Already there, at its own address or opened inside Activity.
+    const here = location.pathname.replace(/^\/activity(?=\/(s|dm)\/)/, "");
+    if (here === path) return;
     const { router } = await import("../router");
     // A path may carry a query (a report's, to its settings tab).
     const [to, query] = path.split("?");
