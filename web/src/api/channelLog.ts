@@ -95,7 +95,13 @@ export function useOpenView(view: ViewRef, landing?: string) {
       const held = (holders.get(channelId) ?? 1) - 1;
       if (held === 0) {
         holders.delete(channelId);
-        forget(channelId);
+        if (rootId) closeThread(channelId, rootId);
+        // After the commit: the same channel mounting on another route
+        // (a channel carried into Activity) takes the log over rather
+        // than finding it gone under the rows it already drew.
+        queueMicrotask(() => {
+          if (!holders.has(channelId)) forget(channelId);
+        });
       } else {
         holders.set(channelId, held);
         if (rootId) closeThread(channelId, rootId);

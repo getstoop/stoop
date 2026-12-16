@@ -32,7 +32,7 @@ export default forwardRef<
 >(function MessageReportSheet({ message, serverId, spaceName, origin, token, ...rest }, ref) {
   const blocks = useBlocks();
   const { refresh: refreshAlerts } = useAlerts();
-  const { reload: reloadActivity } = useActivity();
+  const { refresh: refreshActivity } = useActivity();
   const author = message.author ? authorName(message.author) : "The author";
   return (
     <ReportSheet
@@ -53,7 +53,7 @@ export default forwardRef<
         if (message.author) blocks.noteBlocked(serverId, message.author);
         conversationsChanged({ serverId, blockedId: person.id });
         void refreshAlerts();
-        void reloadActivity();
+        void refreshActivity();
       }}
     />
   );

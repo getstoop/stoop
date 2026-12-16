@@ -8,6 +8,7 @@ import {
   discardRecording,
   failScreenClip,
 } from "../../api/recording";
+import { showsChannel } from "../../api/shareLinks";
 import {
   clipLengthWords,
   clipSizeWords,
@@ -93,8 +94,7 @@ export function ScreenReview() {
         open.params.rootId === rootId;
       if (!shown) openSidePanel("thread", { spaceId, channelId, rootId });
     };
-    const path = spaceId ? `/s/${spaceId}/c/${channelId}` : `/dm/${channelId}`;
-    if (router.state.location.pathname === path) {
+    if (showsChannel(router.state.location.pathname, spaceId, channelId)) {
       const panel = useSidePanelStore.getState();
       if (rootId) openThread();
       // On a narrow screen the panel covers the channel's composer.

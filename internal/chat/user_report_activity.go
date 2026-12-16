@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
-	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/dbgen"
 	"github.com/getstoop/stoop/internal/events"
 	"github.com/getstoop/stoop/internal/rowid"
@@ -28,23 +27,15 @@ import (
 // activity_item_created, which push hears too. A later filing by someone
 // else refreshes the item while it is unread (the newest reporter and
 // time, the same id) with no event of its own, so nothing is pushed
-// twice; clients fetch the feed again on user_reports_changed, which
+// twice; clients fetch the cases again on user_reports_changed, which
 // every filing sends. Closing the case deletes its items in the closing
 // statement (CloseUserReport), and the foreign key takes them when the
 // case goes (the retention sweep, an account deleted).
 //
-// The feed shows an item while its holder is an active server admin and
-// their credential covers instance.users.manage (userReportReader), so
-// an admin who steps down stops seeing theirs with nothing to clean up.
+// Push sends an item only while its holder is an active server admin
+// (GetPendingActivityItem), so an admin who steps down stops hearing of
+// theirs with nothing to clean up.
 // docs/architecture/messaging.md → Report activity.
-
-// userReportReader is what the feed's queries are told about the caller,
-// to admit person report items: whether they are a server admin whose
-// credential covers instance.users.manage, as ListUserReports requires.
-// A deactivated account has no credential to ask with.
-func userReportReader(ctx context.Context) bool {
-	return authctx.Allows(ctx, authctx.InstanceUsersManage)
-}
 
 // recordUserReportActivity writes a filing's activity inside the
 // filing's own transaction, which holds the case row, so it is ordered
@@ -74,14 +65,13 @@ func recordUserReportActivity(ctx context.Context, qtx *dbgen.Queries, reportID,
 	return created, nil
 }
 
-// publishUserReportActivity delivers a case's new items live, each as the
-// feed shows it: the reporter, no preview. The report is saved by now, so
-// a failure here is logged and the report still succeeds: the item is in
-// the feed on its next fetch. The recipients were listed before the
-// transaction, so they are checked again here: someone who stopped being
-// an admin in between is sent nothing (their row is one the feed never
-// shows). A change landing after this check is not ordered against the
-// publish.
+// publishUserReportActivity delivers a case's new items live, each with
+// the reporter and no preview. The report is saved by now, so a failure
+// here is logged and the report still succeeds. The recipients were
+// listed before the transaction, so they are checked again here: someone
+// who stopped being an admin in between is sent nothing (push passes over
+// their row too). A change landing after this check is not ordered
+// against the publish.
 func (s *Service) publishUserReportActivity(ctx context.Context, subjectID string, items []dbgen.ActivityItem) {
 	if len(items) == 0 {
 		return
@@ -94,9 +84,9 @@ func (s *Service) publishUserReportActivity(ctx context.Context, subjectID strin
 	items = slices.DeleteFunc(slices.Clone(items), func(item dbgen.ActivityItem) bool {
 		return !slices.Contains(admins, item.UserID)
 	})
-	rows := make([]dbgen.ListActivityRow, len(items))
+	rows := make([]activityRow, len(items))
 	for index, item := range items {
-		rows[index] = dbgen.ListActivityRow{ActivityItem: item}
+		rows[index] = activityRow{ActivityItem: item}
 	}
 	rendered, err := s.renderActivity(ctx, rows)
 	if err != nil {

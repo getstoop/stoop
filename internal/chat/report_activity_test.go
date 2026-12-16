@@ -12,21 +12,21 @@ import (
 	"github.com/getstoop/stoop/internal/events"
 )
 
-// reportItems is the report items in a person's Activity feed, newest
-// first, and the feed's unread count.
+// reportItems is the report items a person holds, newest first, and
+// how many of all their items are unread.
 func reportItems(t *testing.T, svc *chat.Service, person context.Context) ([]*chatv1.ActivityItem, int32) {
 	t.Helper()
-	feed, err := svc.ListActivity(person, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	feed, err := svc.HeldActivity(person)
 	if err != nil {
 		t.Fatalf("list activity: %v", err)
 	}
 	var reports []*chatv1.ActivityItem
-	for _, item := range feed.Msg.Items {
+	for _, item := range feed {
 		if item.Kind == chatv1.ActivityKind_ACTIVITY_KIND_REPORT {
 			reports = append(reports, item)
 		}
 	}
-	return reports, feed.Msg.UnreadCount
+	return reports, chat.UnreadActivity(feed)
 }
 
 // reportsHeard empties a subscription and returns the report items it
@@ -240,9 +240,8 @@ func TestReportActivityRefresh(t *testing.T) {
 	}
 
 	// Read, then reported once more: the item stays read and as it was.
-	read, err := fixture.svc.MarkActivityRead(fixture.owner, connect.NewRequest(&chatv1.MarkActivityReadRequest{Ids: []string{refreshed[0].Id}}))
-	if err != nil || read.Msg.UnreadCount != 0 {
-		t.Fatalf("mark read: %v, unread count %d", err, read.Msg.GetUnreadCount())
+	if _, err := fixture.svc.MarkActivityRead(fixture.owner, connect.NewRequest(&chatv1.MarkActivityReadRequest{Ids: []string{refreshed[0].Id}})); err != nil {
+		t.Fatalf("mark read: %v", err)
 	}
 	fixture.mustReport(fixture.cal, messageID)
 	after, unread := reportItems(t, fixture.svc, fixture.owner)
@@ -416,7 +415,7 @@ func TestReportActivityGoesWithTheRole(t *testing.T) {
 }
 
 // The item a later filing creates is previewed from the case's copy, in
-// the live event as in the feed: an edit made since the first report is
+// the live event as in the stored item: an edit made since the first report is
 // for the people in the channel, and a moderator outside a private
 // channel is sent only what was reported.
 func TestReportActivityEventPreviewsTheCopy(t *testing.T) {
@@ -456,15 +455,13 @@ func TestReportActivityEventPreviewsTheCopy(t *testing.T) {
 		t.Fatalf("the new moderator heard %+v, want one item previewing the copy", heard)
 	}
 	if listed, _ := reportItems(t, fixture.svc, dee); len(listed) != 1 || listed[0].Preview != "original text" || listed[0].Id != heard[0].Id {
-		t.Errorf("their feed shows %+v", listed)
+		t.Errorf("their item renders as %+v", listed)
 	}
 }
 
-// A report item is shown only while its holder moderates its space,
-// whatever left the row behind: the feed, its count and what push asks
-// all leave it out, and a credential that withholds messages.moderate
-// reads none.
-func TestReportActivityNeedsAModeratorToRead(t *testing.T) {
+// A report item is pushed only while its holder moderates its space,
+// whatever left the row behind.
+func TestReportActivityPushNeedsAModerator(t *testing.T) {
 	fixture := newReportsFixture(t)
 	ctx := context.Background()
 	joined := newUser(t, fixture.pool, "root", authctx.RoleAdmin)
@@ -480,13 +477,6 @@ func TestReportActivityNeedsAModeratorToRead(t *testing.T) {
 		}
 		return item != nil
 	}
-	shown := func(who string, person context.Context, want int) {
-		t.Helper()
-		items, unread := reportItems(t, fixture.svc, person)
-		if len(items) != want || int(unread) != want {
-			t.Errorf("%s is shown %d report items, unread count %d, want %d", who, len(items), unread, want)
-		}
-	}
 
 	// A server admin who joined holds one, until they stop being one.
 	theirs, _ := reportItems(t, fixture.svc, joined)
@@ -496,14 +486,12 @@ func TestReportActivityNeedsAModeratorToRead(t *testing.T) {
 	if _, err := fixture.pool.Exec(ctx, `UPDATE users SET role = 'member' WHERE id = $1`, authctx.UserID(joined)); err != nil {
 		t.Fatal(err)
 	}
-	demoted := authctx.WithIdentity(ctx, authctx.Identity{UserID: authctx.UserID(joined), Role: authctx.RoleMember})
-	shown("a former server admin", demoted, 0)
 	if pending(joined, theirs[0].Id) {
 		t.Error("a former server admin's item is still pending for push")
 	}
 
 	// A role changed by a path that deleted nothing (a bot's admin role
-	// cleared, a demotion racing the report): the row is there, unseen.
+	// cleared, a demotion racing the report): the row is there, not pushed.
 	admins, _ := reportItems(t, fixture.svc, fixture.dee)
 	if len(admins) != 1 {
 		t.Fatalf("the admin's item: %+v", admins)
@@ -512,25 +500,7 @@ func TestReportActivityNeedsAModeratorToRead(t *testing.T) {
 		fixture.spaceID, authctx.UserID(fixture.dee)); err != nil {
 		t.Fatal(err)
 	}
-	shown("an admin made a member behind the service's back", fixture.dee, 0)
 	if pending(fixture.dee, admins[0].Id) {
 		t.Error("their item is still pending for push")
 	}
-	read, err := fixture.svc.MarkActivityRead(fixture.dee, connect.NewRequest(&chatv1.MarkActivityReadRequest{}))
-	if err != nil || read.Msg.UnreadCount != 0 {
-		t.Errorf("their unread count from MarkActivityRead = %d (%v)", read.Msg.GetUnreadCount(), err)
-	}
-
-	// The owner's own tokens: one that reads but does not moderate sees
-	// no report item; one that moderates does.
-	token := func(grants ...authctx.Action) context.Context {
-		return authctx.WithIdentity(ctx, authctx.Identity{
-			UserID: authctx.UserID(fixture.owner), Role: authctx.RoleMember,
-			Credential: authctx.Credential{ID: "token", Kind: authctx.CredentialPersonalToken, Grants: grants},
-		})
-	}
-	reads := []authctx.Action{authctx.ActivityRead, authctx.MessagesRead, authctx.DMsRead}
-	shown("a read-only token of the owner's", token(reads...), 0)
-	shown("a token with messages.moderate", token(append(reads, authctx.MessagesModerate)...), 1)
-	shown("the owner signed in", fixture.owner, 1)
 }

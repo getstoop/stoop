@@ -12,6 +12,7 @@ import (
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
 	"github.com/getstoop/stoop/internal/authctx"
+	"github.com/getstoop/stoop/internal/chat"
 	"github.com/getstoop/stoop/internal/events"
 )
 
@@ -75,13 +76,13 @@ func TestMutedRecipientGetsNoActivity(t *testing.T) {
 		}
 		return res.Msg.Message
 	}
-	feed := func(t *testing.T, who context.Context) *chatv1.ListActivityResponse {
+	feed := func(t *testing.T, who context.Context) []*chatv1.ActivityItem {
 		t.Helper()
-		list, err := svc.ListActivity(who, connect.NewRequest(&chatv1.ListActivityRequest{}))
+		list, err := svc.HeldActivity(who)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return list.Msg
+		return list
 	}
 	stored := func(t *testing.T, who context.Context) int {
 		t.Helper()
@@ -102,9 +103,9 @@ func TestMutedRecipientGetsNoActivity(t *testing.T) {
 		if after := stored(t, bea); after != before {
 			t.Errorf("%s: bea has %d more activity items, want none", what, after-before)
 		}
-		if now := feed(t, bea); len(now.Items) != len(listed.Items) || now.UnreadCount != listed.UnreadCount {
+		if now := feed(t, bea); len(now) != len(listed) || chat.UnreadActivity(now) != chat.UnreadActivity(listed) {
 			t.Errorf("%s: bea's list went from %d items (%d unread) to %d (%d)", what,
-				len(listed.Items), listed.UnreadCount, len(now.Items), now.UnreadCount)
+				len(listed), chat.UnreadActivity(listed), len(now), chat.UnreadActivity(now))
 		}
 		if item := nextActivityItem(t, caseySub).Item; item.MessageId != sent.Id || item.Muted || item.ReadAt != nil {
 			t.Errorf("%s: casey, who muted nothing, got %+v; want an unread, unmuted item about the message", what, item)
@@ -117,8 +118,8 @@ func TestMutedRecipientGetsNoActivity(t *testing.T) {
 		t.Errorf("unmuted mention: event = %+v, want an unmuted item about the message", item)
 	}
 	nextActivityItem(t, caseySub)
-	if list := feed(t, bea); len(list.Items) != 1 || list.Items[0].Muted {
-		t.Errorf("unmuted mention: listed %+v, want the one item, unmuted", list.Items)
+	if list := feed(t, bea); len(list) != 1 || list[0].Muted {
+		t.Errorf("unmuted mention: listed %+v, want the one item, unmuted", list)
 	}
 
 	// Bea's own channel row. The item from before is listed as muted.
@@ -126,8 +127,8 @@ func TestMutedRecipientGetsNoActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	quiet(t, "muted channel", &chatv1.SendMessageRequest{Content: both + "two"})
-	if list := feed(t, bea); len(list.Items) != 1 || !list.Items[0].Muted {
-		t.Errorf("muted channel: listed %+v, want the earlier item, muted", list.Items)
+	if list := feed(t, bea); len(list) != 1 || !list[0].Muted {
+		t.Errorf("muted channel: listed %+v, want the earlier item, muted", list)
 	}
 
 	// Bea's own space row, with the channel unmuted again: unmuting
@@ -135,8 +136,8 @@ func TestMutedRecipientGetsNoActivity(t *testing.T) {
 	if _, err := svc.SetChannelMuted(bea, connect.NewRequest(&chatv1.SetChannelMutedRequest{ChannelId: channelID, Muted: false})); err != nil {
 		t.Fatal(err)
 	}
-	if list := feed(t, bea); len(list.Items) != 1 || list.Items[0].MessageId != first.Id {
-		t.Errorf("after unmuting: listed %+v, want only the item from before the mute", list.Items)
+	if list := feed(t, bea); len(list) != 1 || list[0].MessageId != first.Id {
+		t.Errorf("after unmuting: listed %+v, want only the item from before the mute", list)
 	}
 	if _, err := svc.SetSpaceMuted(bea, connect.NewRequest(&chatv1.SetSpaceMutedRequest{SpaceId: spaceID, Muted: true})); err != nil {
 		t.Fatal(err)
@@ -190,8 +191,8 @@ func TestMutedRecipientGetsNoActivity(t *testing.T) {
 	quiet(t, "mention in a muted conversation", &chatv1.SendMessageRequest{ChannelId: dmChannel, Content: mentionOf(bea) + " psst"})
 }
 
-// An activity item previews the message it is about, so a token sees it
-// only with the grant that message needs.
+// An Activity card previews a message, from a space or a direct
+// message, so a token lists the cards only with both read grants.
 func TestActivityListFollowsTheReadGrants(t *testing.T) {
 	pool, _, svc := newTestService(t)
 	owner := newUser(t, pool, "owner", authctx.RoleMember)
@@ -205,15 +206,7 @@ func TestActivityListFollowsTheReadGrants(t *testing.T) {
 	if _, err := svc.JoinSpace(bea, connect.NewRequest(&chatv1.JoinSpaceRequest{Code: inv.Msg.Invite.Code})); err != nil {
 		t.Fatal(err)
 	}
-	// One mention in the space, one direct message: two items for bea.
 	if _, err := svc.SendMessage(owner, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: sp.Msg.DefaultChannel.Id, Content: mentionOf(bea) + " the gate"})); err != nil {
-		t.Fatal(err)
-	}
-	dm, err := svc.OpenDirectMessage(owner, connect.NewRequest(&chatv1.OpenDirectMessageRequest{UserIds: []string{beaID}}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.SendMessage(owner, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: dm.Msg.DirectMessage.Channel.Id, Content: "the secret word"})); err != nil {
 		t.Fatal(err)
 	}
 
@@ -221,33 +214,33 @@ func TestActivityListFollowsTheReadGrants(t *testing.T) {
 		return authctx.WithIdentity(context.Background(), authctx.Identity{UserID: beaID, Role: authctx.RoleMember, Kind: authctx.KindPerson,
 			Credential: authctx.Credential{ID: uuid.NewString(), Kind: authctx.CredentialPersonalToken, Grants: grants}})
 	}
-	kinds := func(ctx context.Context) []chatv1.ActivityKind {
+	cards := func(ctx context.Context) []*chatv1.ActivityCard {
 		t.Helper()
-		list, err := svc.ListActivity(ctx, connect.NewRequest(&chatv1.ListActivityRequest{}))
+		list, err := svc.ListActivityCards(ctx, connect.NewRequest(&chatv1.ListActivityCardsRequest{}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		out := []chatv1.ActivityKind{}
-		for _, it := range list.Msg.Items {
-			out = append(out, it.Kind)
-			if it.Kind == chatv1.ActivityKind_ACTIVITY_KIND_DM && !strings.Contains(it.Preview, "secret") {
-				t.Errorf("DM preview lost: %q", it.Preview)
+		for _, card := range list.Msg.Cards {
+			for _, item := range card.Items {
+				if !strings.Contains(item.Preview, "the gate") {
+					t.Errorf("mention preview lost: %q", item.Preview)
+				}
 			}
 		}
-		return out
+		return list.Msg.Cards
 	}
-	if got := kinds(bea); len(got) != 2 {
-		t.Fatalf("session sees %v, want both", got)
+	if got := cards(bea); len(got) != 1 {
+		t.Fatalf("session sees %d cards, want the mention's", len(got))
 	}
-	if got := kinds(asToken(authctx.ActivityRead, authctx.MessagesRead, authctx.DMsRead)); len(got) != 2 {
-		t.Errorf("with both reads saw %v, want both", got)
+	if got := cards(asToken(authctx.ActivityRead, authctx.MessagesRead, authctx.DMsRead)); len(got) != 1 {
+		t.Errorf("with both reads saw %d cards, want the mention's", len(got))
 	}
 	for _, grants := range [][]authctx.Action{
 		{authctx.ActivityRead},
 		{authctx.ActivityRead, authctx.MessagesRead},
 		{authctx.ActivityRead, authctx.DMsRead},
 	} {
-		if _, err := svc.ListActivity(asToken(grants...), connect.NewRequest(&chatv1.ListActivityRequest{})); code(err) != connect.CodePermissionDenied {
+		if _, err := svc.ListActivityCards(asToken(grants...), connect.NewRequest(&chatv1.ListActivityCardsRequest{})); code(err) != connect.CodePermissionDenied {
 			t.Errorf("activity with %v: %v", grants, err)
 		}
 	}

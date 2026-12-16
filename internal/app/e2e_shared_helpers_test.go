@@ -47,11 +47,11 @@ func TestE2ETextShaping(t *testing.T) {
 	if got := reply.str("message.replyTo.preview"); got != wantPreview {
 		t.Errorf("reply preview = %q (%d runes)", got, utf8.RuneCountInString(got))
 	}
-	items := h.rpc(casey, chat+"ListActivity", map[string]any{}).expect(t, "ok").list("items")
+	items := h.activityItems(t, casey)
 	if len(items) != 1 {
 		t.Fatalf("casey has %d activity items, want 1", len(items))
 	}
-	item := items[0].(map[string]any)
+	item := items[0]
 	if got, _ := item["preview"].(string); got != wantPreview {
 		t.Errorf("activity preview = %q", got)
 	}
@@ -92,16 +92,16 @@ func TestE2EOptionalTimestamps(t *testing.T) {
 	if edited.str("message.editedAt") == "" {
 		t.Errorf("an edited message carries no editedAt: %s", edited.raw)
 	}
-	items := h.rpc(ada, chat+"ListActivity", map[string]any{}).expect(t, "ok").list("items")
+	items := h.activityItems(t, ada)
 	if len(items) != 1 {
 		t.Fatalf("ada has %d activity items, want 1", len(items))
 	}
-	mention := items[0].(map[string]any)
+	mention := items[0]
 	if mention["readAt"] != nil {
 		t.Errorf("an unread mention carries readAt: %v", mention)
 	}
 	h.rpc(ada, chat+"MarkActivityRead", map[string]any{"ids": []string{mention["id"].(string)}}).expect(t, "ok")
-	if read := h.rpc(ada, chat+"ListActivity", map[string]any{}).expect(t, "ok").list("items")[0].(map[string]any); read["readAt"] == nil {
+	if read := h.activityItems(t, ada); len(read) != 1 || read[0]["readAt"] == nil {
 		t.Errorf("a read mention carries no readAt: %v", read)
 	}
 

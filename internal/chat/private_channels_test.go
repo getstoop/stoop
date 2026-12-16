@@ -95,11 +95,11 @@ func (f privateFixture) send(t *testing.T, person context.Context, content, thre
 
 func (f privateFixture) unread(t *testing.T, person context.Context) int32 {
 	t.Helper()
-	list, err := f.svc.ListActivity(person, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	list, err := f.svc.HeldActivity(person)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return list.Msg.UnreadCount
+	return chat.UnreadActivity(list)
 }
 
 func TestPrivateChannelIsReadByItsPeopleOnly(t *testing.T) {

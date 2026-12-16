@@ -40,11 +40,11 @@ func TestThreadActivity(t *testing.T) {
 	}
 	items := func(ctx context.Context) []*chatv1.ActivityItem {
 		t.Helper()
-		res, err := svc.ListActivity(ctx, connect.NewRequest(&chatv1.ListActivityRequest{}))
+		res, err := svc.HeldActivity(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return res.Msg.Items
+		return res
 	}
 	threadItems := func(ctx context.Context) []*chatv1.ActivityItem {
 		t.Helper()
@@ -165,11 +165,11 @@ func TestThreadActivityInADM(t *testing.T) {
 	if _, err := svc.SendMessage(bea, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: "reply", ThreadRootId: root.Msg.Message.Id})); err != nil {
 		t.Fatal(err)
 	}
-	res, err := svc.ListActivity(ada, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	res, err := svc.HeldActivity(ada)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if items := res.Msg.Items; len(items) != 1 || items[0].Kind != chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY {
+	if items := res; len(items) != 1 || items[0].Kind != chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY {
 		t.Errorf("ada's items = %+v, want one thread_reply item", items)
 	}
 }

@@ -1,0 +1,394 @@
+import type { Page } from "@playwright/test";
+import { channelLink, expect, rowByText, seed, signIn, test } from "./lib";
+
+// The Activity sidebar (STOOP-711): cards, not one row per message. A
+// conversation is one card; a thread is one card, with an @ when a reply
+// names you; mentions from one person in one channel stack and expand in
+// place; Mark all read clears only the open tab; a muted channel leaves
+// no card. The sections, links and the rail link's rules are
+// routes/Activity/cards.test.ts.
+
+const BASE = process.env.STOOP_E2E_BASE_URL ?? "http://localhost:8091";
+
+// A call as the token's account, for what seed() does not make.
+async function rpc(proc: string, body: unknown, token: string) {
+  const res = await fetch(`${BASE}/stoop.${proc}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  });
+  const out = await res.json();
+  if (!res.ok) throw new Error(`${proc}: ${res.status} ${JSON.stringify(out)}`);
+  return out;
+}
+
+const send = (
+  token: string,
+  channelId: string,
+  content: string,
+  threadRootId = "",
+): Promise<{ message: { id: string } }> =>
+  rpc(
+    "chat.v1.ChatService/SendMessage",
+    { channelId, content, threadRootId },
+    token,
+  );
+
+// A mention as the composer stores it: a token, not the typed text.
+const mention = (id: string, handle: string) => `<@u:${id}:${handle}>`;
+
+// The rail's dot: red for something for you, white for an unread thread.
+const redDot = (p: Page) => p.locator(".space-pill.activity .pill-alert");
+const whiteDot = (p: Page) => p.locator(".space-pill.activity .pill-dot");
+const tab = (p: Page, name: string) =>
+  p.locator(".activity-tabs").getByRole("tab", { name });
+const section = (p: Page, name: string) =>
+  p.locator(`.activity-list section[aria-label="${name}"]`);
+const cards = (p: Page) => p.locator(".activity-list .activity-card");
+
+test("a DM is one card under Direct messages, read by its button", async ({
+  browser,
+}) => {
+  const { tokens, ids } = await seed();
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada, "/activity");
+
+  const { directMessage } = await rpc(
+    "chat.v1.ChatService/OpenDirectMessage",
+    { userIds: [ids.ada] },
+    tokens.bea,
+  );
+  for (const words of ["are you around?", "got a minute?", "it's quick"]) {
+    await send(tokens.bea, directMessage.channel.id, words);
+  }
+
+  // One card for the conversation, a stack of its three messages.
+  const dms = section(A, "Direct messages");
+  const stack = dms.locator(".activity-stack");
+  await expect(stack, "one card for the conversation").toHaveCount(1);
+  const head = stack.locator(".activity-stack-head");
+  await expect(head.locator(".activity-line")).toContainText("it's quick");
+  await expect(head.locator(".activity-new")).toHaveText("3 new");
+  await expect(head.locator(".activity-new")).toHaveClass(/alert/);
+  await expect(
+    redDot(A),
+    "the rail's red dot, in view while Activity is open",
+  ).toBeVisible();
+  await expect(tab(A, "For you").locator(".text-tab-dot.alert")).toHaveCount(1);
+
+  // It unfolds to its messages and a link to the conversation.
+  await head.click();
+  await expect(stack.locator(".activity-stack-item")).toHaveText([
+    /it's quick/,
+    /got a minute\?/,
+    /are you around\?/,
+  ]);
+  await expect(stack.locator(".activity-stack-place")).toHaveText(
+    "Go to direct message",
+  );
+
+  // Its section's button reads it, and goes with it.
+  await dms.getByRole("button", { name: "Mark direct messages read" }).click();
+  await expect(section(A, "Seen").locator(".activity-stack")).toHaveCount(1);
+  await expect(section(A, "Direct messages")).toHaveCount(0);
+  await expect(
+    A.locator(
+      ".space-pill.activity .pill-dot, .space-pill.activity .pill-alert",
+    ),
+  ).toHaveCount(0);
+});
+
+test("a thread is one card, with an @ when a reply names you", async ({
+  browser,
+}) => {
+  const { suffix, tokens, ids, channels } = await seed({
+    users: ["ada", "bea", "cy"],
+  });
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada, "/activity?tab=threads");
+
+  const { message: root } = await send(
+    tokens.ada,
+    channels.general,
+    "who has a ladder?",
+  );
+  await send(tokens.bea, channels.general, "I do", root.id);
+  await send(tokens.cy, channels.general, "me too", root.id);
+
+  // Plain replies: one card, a neutral count, and white dots on the tab
+  // and the rail.
+  const thread = section(A, "New").locator(".activity-stack");
+  await expect(thread, "one card for two replies").toHaveCount(1);
+  await expect(thread.locator(".activity-card-title")).toHaveText(
+    "who has a ladder?",
+  );
+  const chip = thread.locator(".activity-new");
+  await expect(chip).toHaveText("2 new");
+  await expect(chip, "neutral without an @").not.toHaveClass(/alert/);
+  const threadsDot = tab(A, "Threads").locator(".text-tab-dot");
+  await expect(threadsDot).toHaveCount(1);
+  await expect(threadsDot).not.toHaveClass(/alert/);
+  await expect(whiteDot(A)).toHaveCount(1);
+
+  // A reply naming her: the @, and red.
+  await send(
+    tokens.bea,
+    channels.general,
+    `${mention(ids.ada, `ada${suffix}`)} come get it`,
+    root.id,
+  );
+  await expect(chip, "@ and the count").toHaveText(/@\s*·\s*3 new/);
+  await expect(chip).toHaveClass(/alert/);
+  await expect(threadsDot).toHaveClass(/alert/);
+
+  // The mention inside the thread is on the thread's card, not in For you.
+  await expect(redDot(A)).toHaveCount(1);
+  await expect(
+    whiteDot(A),
+    "the red dot takes the white one's place",
+  ).toHaveCount(0);
+  await expect(tab(A, "For you").locator(".text-tab-dot")).toHaveCount(0);
+  await tab(A, "For you").click();
+  await expect(A).toHaveURL(/\/activity$/);
+  await expect(cards(A)).toHaveCount(0);
+
+  // Unfolded, its link moves the timeline to the root and the thread to
+  // the side panel; the sidebar stays and lights the card.
+  await tab(A, "Threads").click();
+  await thread.locator(".activity-stack-head").click();
+  await expect(thread.locator(".activity-stack-item")).toHaveCount(3);
+  await thread.getByRole("link", { name: "Go to thread" }).click();
+  await expect(A).toHaveURL(
+    new RegExp(`/activity/s/[^/]+/c/${channels.general}`),
+  );
+  await expect(A.locator(".side-panel"), "the thread opens").toContainText(
+    "come get it",
+  );
+  await expect(A.locator(".activity-card.open")).toHaveCount(1);
+});
+
+test("two mentions from one person stack and expand", async ({ browser }) => {
+  const { suffix, tokens, ids, channels } = await seed();
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada, "/activity");
+
+  const me = mention(ids.ada, `ada${suffix}`);
+  await send(tokens.bea, channels.general, `${me} first question`);
+  await send(tokens.bea, channels.general, `${me} second question`);
+
+  const stack = section(A, "Mentions and replies").locator(".activity-stack");
+  await expect(stack, "one stack for both").toHaveCount(1);
+  const head = stack.locator(".activity-stack-head");
+  await expect(head).toHaveAttribute("aria-expanded", "false");
+  await expect(head.locator(".activity-new")).toHaveText("2");
+  await expect(head.locator(".activity-new"), "red while new").toHaveClass(
+    /alert/,
+  );
+  await expect(head.locator(".activity-line")).toContainText("second question");
+  await expect(redDot(A)).toHaveCount(1);
+
+  await head.click();
+  await expect(head).toHaveAttribute("aria-expanded", "true");
+  const items = stack.locator(".activity-stack-item");
+  await expect(items, "both, newest first").toHaveText([
+    /second question/,
+    /first question/,
+  ]);
+  await expect(stack.locator(".activity-stack-place")).toHaveText(
+    "Go to channel",
+  );
+
+  // An item opens the channel at its message, with the sidebar beside it.
+  await items.first().click();
+  await expect(A).toHaveURL(
+    new RegExp(`/activity/s/[^/]+/c/${channels.general}`),
+  );
+  await expect(
+    rowByText(A, "second question"),
+    "the channel lands on it",
+  ).toBeVisible();
+  await expect(A.locator(".activity-sidebar")).toBeVisible();
+  // The newest item read the stack: it moves to Seen, still open.
+  await expect(section(A, "Seen").locator(".activity-stack")).toHaveCount(1);
+  await expect(
+    section(A, "Seen").locator(".activity-stack-head"),
+    "the stack stays open across the move",
+  ).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    A.locator(
+      ".space-pill.activity .pill-dot, .space-pill.activity .pill-alert",
+    ),
+  ).toHaveCount(0);
+});
+
+test("Mark all read clears only the open tab", async ({ browser }) => {
+  const { suffix, tokens, ids, channels } = await seed();
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada, "/activity");
+
+  await send(
+    tokens.bea,
+    channels.random,
+    `${mention(ids.ada, `ada${suffix}`)} in random`,
+  );
+  const { message: root } = await send(
+    tokens.ada,
+    channels.general,
+    "lunch plans?",
+  );
+  await send(
+    tokens.bea,
+    channels.general,
+    `${mention(ids.ada, `ada${suffix}`)} tacos`,
+    root.id,
+  );
+  await expect(redDot(A)).toHaveCount(1);
+  await expect(tab(A, "For you").locator(".text-tab-dot.alert")).toHaveCount(1);
+  await expect(tab(A, "Threads").locator(".text-tab-dot.alert")).toHaveCount(1);
+
+  await tab(A, "Threads").click();
+  await expect(A).toHaveURL(/tab=threads/);
+  await A.getByRole("button", { name: "Mark all read" }).click();
+  await expect(section(A, "Seen").locator(".activity-card")).toHaveCount(1);
+  await expect(
+    A.locator(".activity-caught-up"),
+    "nothing new left in the tab",
+  ).toHaveText("You're all caught up!");
+  await expect(section(A, "New")).toHaveCount(0);
+  await expect(tab(A, "Threads").locator(".text-tab-dot")).toHaveCount(0);
+  await expect(redDot(A), "For you's mention still counts").toHaveCount(1);
+
+  await tab(A, "For you").click();
+  await expect(
+    section(A, "Mentions and replies").locator(".activity-card"),
+    "For you is untouched",
+  ).toHaveCount(1);
+});
+
+test("a muted channel leaves no card", async ({ browser }) => {
+  const { suffix, tokens, ids, channels } = await seed();
+  await rpc(
+    "chat.v1.ChatService/SetChannelMuted",
+    { channelId: channels.random, muted: true },
+    tokens.ada,
+  );
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada, "/activity");
+
+  const me = mention(ids.ada, `ada${suffix}`);
+  await send(tokens.bea, channels.random, `${me} in the muted one`);
+  // One that does show, sent after, so its arrival says the muted one's
+  // would have shown by now.
+  await send(tokens.bea, channels.general, `${me} in general`);
+  await expect(
+    section(A, "Mentions and replies").locator(".activity-card"),
+    "only the unmuted channel's",
+  ).toHaveText([/in general/]);
+  await expect(A.locator(".activity-list")).not.toContainText(
+    "in the muted one",
+  );
+  await expect(redDot(A)).toHaveCount(1);
+});
+
+test("opening Activity keeps the place in the channel open", async ({
+  browser,
+}) => {
+  const { tokens, channels } = await seed();
+  for (let n = 1; n <= 60; n++) {
+    await send(tokens.bea, channels.general, `line ${n}`);
+  }
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada);
+  await channelLink(A, "general").click();
+  // It opens on the unread line; read to the newest first, so the
+  // channel alone would open at the bottom again.
+  await A.getByRole("button", { name: /Jump to latest/ }).click();
+  await expect(rowByText(A, "line 60")).toBeInViewport();
+
+  // Read back a way, then open Activity from the rail.
+  const list = A.locator(".channel-view .message-list");
+  await list.evaluate((el) => {
+    el.scrollTop = el.scrollHeight / 3;
+  });
+  // The rows there are drawn a frame after the scroll.
+  const atMiddle = () =>
+    list.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const y = box.top + box.height / 2;
+      const row = [...el.querySelectorAll<HTMLElement>('[id^="msg-"]')].find(
+        (r) => {
+          const rect = r.getBoundingClientRect();
+          return rect.top <= y && rect.bottom > y;
+        },
+      );
+      return row?.id ?? "";
+    });
+  await expect
+    .poll(atMiddle, { message: "a row sits at the middle" })
+    .not.toBe("");
+  const middle = await atMiddle();
+  // Note any row that flashes from here on.
+  await A.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __flashed: string[] }).__flashed = seen;
+    new MutationObserver((changes) => {
+      for (const c of changes) {
+        const el = c.target as HTMLElement;
+        if (el.classList?.contains("flash")) seen.push(el.id);
+      }
+    }).observe(document.body, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+  });
+  await A.locator(".space-pill.activity").click();
+  await expect(A).toHaveURL(
+    new RegExp(`/activity/s/[^/]+/c/${channels.general}`),
+  );
+  await expect(A.locator(".activity-sidebar")).toBeVisible();
+  await expect(
+    A.locator(`.channel-view #${middle}`),
+    "the message read is still in view",
+  ).toBeInViewport();
+  // A place kept, not a link followed: nothing flashed.
+  expect(
+    await A.evaluate(
+      () => (window as unknown as { __flashed: string[] }).__flashed,
+    ),
+  ).toEqual([]);
+});
+
+test("a long list scrolls under the heading and tabs", async ({ browser }) => {
+  const { tokens, channels } = await seed();
+  // Twenty-five threads with a reply each: twenty-five cards.
+  for (let n = 1; n <= 25; n++) {
+    const { message: root } = await send(
+      tokens.ada,
+      channels.general,
+      `topic ${n}`,
+    );
+    await send(tokens.bea, channels.general, `reply ${n}`, root.id);
+  }
+  const A = await (
+    await browser.newContext({ viewport: { width: 1280, height: 700 } })
+  ).newPage();
+  await signIn(A, tokens.ada, "/activity?tab=threads");
+  const all = section(A, "New").locator(".activity-card");
+  await expect(all).toHaveCount(25);
+
+  // The last is below the fold; scrolling the list brings it in, and the
+  // heading and tabs stay where they were.
+  const last = all.last();
+  await expect(last).not.toBeInViewport();
+  await A.locator(".activity-list").hover();
+  await A.mouse.wheel(0, 5000);
+  await expect(last).toBeInViewport();
+  await expect(
+    A.getByRole("button", { name: "Mark all read" }),
+  ).toBeInViewport();
+  await expect(tab(A, "Threads")).toBeInViewport();
+});

@@ -21,7 +21,8 @@ import { errorText } from "../../api/errors";
 import { hostOf } from "../../api/probe";
 import { sessionToken } from "../../api/servers";
 import { conversationLink } from "../../api/shareLinks";
-import { ComposeIcon } from "../../components/Icons";
+import { CloseIcon, ComposeIcon } from "../../components/Icons";
+import SwipeAction from "../../components/SwipeAction";
 import TabRowOverlay from "../../components/TabRowOverlay";
 import TabNotice from "../../components/TabNotice";
 import { usePushOnce } from "../../hooks/usePushOnce";
@@ -34,7 +35,6 @@ import { channelRoute } from "../Channel/routes";
 import { type Theme, tokens, useTheme } from "../../theme";
 import ConversationMenu from "./ConversationMenu";
 import ConversationRow, { type ConversationAction } from "./ConversationRow";
-import SwipeToClose from "./SwipeToClose";
 
 // The Messages tab: this account's direct messages on the current server,
 // newest first, as web's DM list (web/src/routes/DirectMessages), each
@@ -42,7 +42,7 @@ import SwipeToClose from "./SwipeToClose";
 // to the app, and a moment after the socket says a conversation changed.
 // A row opens its conversation (the channel screen with no space), a
 // long press its menu (ConversationMenu), and a swipe left shows Close
-// (SwipeToClose): a mute or a close shows at once and is put back, and
+// (components/SwipeAction): a mute or a close shows at once and is put back, and
 // said, if the server refuses it. A conversation's own screen closes it
 // too, and blocks its person, from its title's menu, and says so here
 // (api/conversations onConversationsChanged). The pencil opens New message
@@ -267,7 +267,14 @@ export default function Messages({ server }: { server: SavedServer }) {
           itemLayoutAnimation={LinearTransition.duration(tokens.dur)}
           keyExtractor={(dm) => dm.channel?.id ?? ""}
           renderItem={({ item }) => (
-            <SwipeToClose onClose={() => act(item, "close")} onSwipe={swiped}>
+            <SwipeAction
+              label="Close"
+              accessibilityLabel="Close conversation"
+              icon={(color) => <CloseIcon color={color} size={20} />}
+              onAction={() => act(item, "close")}
+              onSwipe={swiped}
+              slidesOut
+            >
               <ConversationRow
                 dm={item}
                 meId={ready.list.reader.id}
@@ -278,7 +285,7 @@ export default function Messages({ server }: { server: SavedServer }) {
                 onLongPress={openMenu}
                 onAction={act}
               />
-            </SwipeToClose>
+            </SwipeAction>
           )}
           contentContainerStyle={[styles.list, { paddingBottom: LIST_PADDING + chipRoom }]}
           scrollIndicatorInsets={{ bottom: chipRoom }}

@@ -108,10 +108,11 @@ export function PinnedMessages({
                     canUnpin={manage}
                     onOpen={() => {
                       setOpen(false);
+                      // The channel open now, at its own address or
+                      // inside Activity: the page stays, at the message.
                       navigate({
-                        to: "/s/$spaceId/c/$channelId",
-                        params: { spaceId, channelId },
-                        search: { m: pin.message?.id },
+                        to: ".",
+                        search: (prev) => ({ ...prev, m: pin.message?.id }),
                       });
                     }}
                     onUnpin={() =>

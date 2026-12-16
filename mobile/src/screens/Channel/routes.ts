@@ -40,8 +40,8 @@ export function pinsRoute(serverId: string, spaceId: string, channelId: string) 
 }
 
 // A space's open reports, for its moderators (screens/Reports): from
-// the Reports button under the space's name, a report's Activity row and
-// its notification.
+// the Reports button under the space's name, and a report's
+// notification.
 export function reportsRoute(serverId: string, spaceId: string) {
   return { pathname: "/s/[id]/space/[spaceId]/reports", params: { id: serverId, spaceId } } as const;
 }
@@ -53,8 +53,8 @@ export function eventsRoute(serverId: string, spaceId: string) {
 }
 
 // The server's open reports about people, for its admins
-// (screens/UserReports): from the You tab, a person report's Activity
-// row and its notification.
+// (screens/UserReports): from the You tab, and a person report's
+// notification.
 export function userReportsRoute(serverId: string) {
   return { pathname: "/s/[id]/user-reports", params: { id: serverId } } as const;
 }

@@ -85,21 +85,21 @@ func (f *personReportsFixture) reportPerson(person, subject context.Context) {
 	}
 }
 
-// userReportItems is the person report items in someone's feed, newest
-// first, and the feed's unread count.
+// userReportItems is the person report items someone holds, newest
+// first, and how many of all their items are unread.
 func (f *personReportsFixture) userReportItems(person context.Context) ([]*chatv1.ActivityItem, int32) {
 	f.t.Helper()
-	feed, err := f.svc.ListActivity(person, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	feed, err := f.svc.HeldActivity(person)
 	if err != nil {
 		f.t.Fatalf("list activity: %v", err)
 	}
 	var items []*chatv1.ActivityItem
-	for _, item := range feed.Msg.Items {
+	for _, item := range feed {
 		if item.Kind == chatv1.ActivityKind_ACTIVITY_KIND_USER_REPORT {
 			items = append(items, item)
 		}
 	}
-	return items, feed.Msg.UnreadCount
+	return items, chat.UnreadActivity(feed)
 }
 
 func (f *personReportsFixture) own(person context.Context) *events.Subscription {
@@ -222,9 +222,8 @@ func TestUserReportActivityRefresh(t *testing.T) {
 		t.Errorf("a later filing sent %d activity_item_created, want none", len(heard))
 	}
 
-	read, err := fixture.svc.MarkActivityRead(fixture.root, connect.NewRequest(&chatv1.MarkActivityReadRequest{Ids: []string{refreshed[0].Id}}))
-	if err != nil || read.Msg.UnreadCount != 0 {
-		t.Fatalf("mark read: %v, unread count %d", err, read.Msg.GetUnreadCount())
+	if _, err := fixture.svc.MarkActivityRead(fixture.root, connect.NewRequest(&chatv1.MarkActivityReadRequest{Ids: []string{refreshed[0].Id}})); err != nil {
+		t.Fatalf("mark read: %v", err)
 	}
 	dee := newUser(t, fixture.pool, "dee", authctx.RoleMember)
 	fixture.reportPerson(dee, fixture.bea)
@@ -310,10 +309,9 @@ func TestUserReportActivityIgnoresBlocks(t *testing.T) {
 	}
 }
 
-// A person report item is shown only while its holder is a server admin
-// whose credential covers instance.users.manage: the feed, its count and
-// what push asks all leave it out otherwise, with nothing deleted.
-func TestUserReportActivityNeedsAnAdminToRead(t *testing.T) {
+// A person report item is pushed only while its holder is an active
+// server admin, with nothing deleted.
+func TestUserReportActivityPushNeedsAnAdmin(t *testing.T) {
 	fixture := newPersonReportsFixture(t)
 	ctx := context.Background()
 	fixture.reportPerson(fixture.ada, fixture.bea)
@@ -324,13 +322,6 @@ func TestUserReportActivityNeedsAnAdminToRead(t *testing.T) {
 			t.Fatalf("pending activity: %v", err)
 		}
 		return item != nil
-	}
-	shown := func(who string, person context.Context, want int) {
-		t.Helper()
-		items, unread := fixture.userReportItems(person)
-		if len(items) != want || int(unread) != want {
-			t.Errorf("%s is shown %d person report items, unread count %d, want %d", who, len(items), unread, want)
-		}
 	}
 
 	theirs, _ := fixture.userReportItems(fixture.rue)
@@ -343,18 +334,12 @@ func TestUserReportActivityNeedsAnAdminToRead(t *testing.T) {
 		t.Errorf("what push is given: %+v, %v", pushed, err)
 	}
 
-	// Stepped down: the row is there, unseen and not pushed.
+	// Stepped down: the row is there, not pushed.
 	if _, err := fixture.pool.Exec(ctx, `UPDATE users SET role = 'member' WHERE id = $1`, authctx.UserID(fixture.rue)); err != nil {
 		t.Fatal(err)
 	}
-	demoted := authctx.WithIdentity(ctx, authctx.Identity{UserID: authctx.UserID(fixture.rue), Role: authctx.RoleMember})
-	shown("a former server admin", demoted, 0)
 	if pending(fixture.rue, theirs[0].Id) {
 		t.Error("a former server admin's item is still pending for push")
-	}
-	read, err := fixture.svc.MarkActivityRead(demoted, connect.NewRequest(&chatv1.MarkActivityReadRequest{}))
-	if err != nil || read.Msg.UnreadCount != 0 {
-		t.Errorf("their unread count from MarkActivityRead = %d (%v)", read.Msg.GetUnreadCount(), err)
 	}
 
 	// Deactivated: push sends nothing.
@@ -368,17 +353,4 @@ func TestUserReportActivityNeedsAnAdminToRead(t *testing.T) {
 	if pending(fixture.root, rootItems[0].Id) {
 		t.Error("a deactivated admin's item is still pending for push")
 	}
-
-	// An admin's own tokens: one without instance.users.manage sees no
-	// person report item; one with it does.
-	token := func(grants ...authctx.Action) context.Context {
-		return authctx.WithIdentity(ctx, authctx.Identity{
-			UserID: authctx.UserID(fixture.root), Role: authctx.RoleAdmin,
-			Credential: authctx.Credential{ID: "token", Kind: authctx.CredentialPersonalToken, Grants: grants},
-		})
-	}
-	reads := []authctx.Action{authctx.ActivityRead, authctx.MessagesRead, authctx.DMsRead}
-	shown("a read-only token of an admin's", token(reads...), 0)
-	shown("a token with instance.users.manage", token(append(reads, authctx.InstanceUsersManage)...), 1)
-	shown("the admin signed in", fixture.root, 1)
 }

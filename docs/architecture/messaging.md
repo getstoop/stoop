@@ -1090,7 +1090,7 @@ The activity feed is the record of what happened to you: every mention,
 reply and direct message, newest first, with a read state. *Notification*
 means only the ways Stoop asks for attention about it — desktop banners,
 bold channel names, badges — and those are the reader's to turn off. The
-feed's own `unread_count` and the activity dot on the rail are the feed's;
+feed's own flags and the Activity dot on the rail are the feed's;
 the badges on channels and spaces are not read off it but counted from
 the read markers ([Alert counts](#alert-counts)).
 
@@ -1098,8 +1098,10 @@ One setting filters the feed: a mute. Nothing is written for a person
 about a message in a channel, space or thread they have muted, whatever
 its kind ([Mutes](#mutes)), and unmuting brings back nothing that
 arrived meanwhile. Everything else addressed to them is there. The pill
-on the rail is a dot rather than a count — the number changes
-too often to be worth reading there, and the page header carries it.
+on the rail shows a dot, red or white, rather than a count. It is read
+from the three badge flags `ListActivityCards` and `MarkActivityRead`
+answer with ([below](#one-item-per-message)), not from a count of cards
+or items.
 Retention sweeps *read* items (below).
 
 Five kinds: `mention`, `reply`, `dm`, `thread_reply`, `report`. The first
@@ -1118,28 +1120,23 @@ written and carried on its `ActivityItemCreated`: the message is
 published before its activity is recorded, so a client with the channel
 or thread on screen can move the marker in between.
 
-**On the web the feed is an inbox** (`routes/Activity/`): a New section
-of unread items, newest first, with Mark activity read on its heading
-(it reads the feed alone; the badges clear when the channel or thread
-is read), and a
-Read section of read ones with a rule between each, the first row of a
-day carrying the day, loading older pages as the list reaches its end.
-The first page is the newest items whatever their state, so while the
-server counts more unread than the page holds, it loads older pages on
-its own until New holds everything counted, up to ten pages
-(`core/activity` `needsOlderPageForNew`); past that the person scrolls.
-A row is the actor with the kind as a glyph on
-the avatar's corner (@, a reply arrow, a thread bubble, an envelope, a
-flag for a report), a
-verb line ("mentioned you", "replied to you", "replied in a thread",
-"sent you a direct message") with the channel beside it, the space
-when the reader belongs to more than one, and the muted bell when they
-silenced the room, then two lines of preview with the reader's handle and
-@channel lit. Mutes never hide a row. A report's row reads "reported a
-message" with the space's name and "Reports" beside it, never a channel,
-and opens the space's settings at Reports
-(`/s/<space>/settings?tab=reports`); on mobile, the space's Reports
-screen.
+**On the web Activity is a sidebar of cards** (`routes/Activity/`),
+in the slot a space's channel list takes, with what a card opened beside
+it (`/activity/s/<space>/c/<channel>` or `/activity/dm/<channel>`). Two
+tabs, For you and Threads (`?tab=threads`). For you holds Direct
+messages, then Mentions and replies, each with a button by its heading
+that marks that section read; Threads holds New; both end in Seen, with
+"You're all caught up!" above it when nothing is new. A card is a
+conversation, a thread, or the mentions and replies from one person in
+one channel; one with more than one item is a stack that expands in
+place to the five items it carries and a link to its place. The tabs and
+the rail show a dot, not a count: red when `for_you_alert` (For you) or
+`threads_alert` (Threads; either on the rail), white when only
+`threads_unread`. Mark all read reads the open tab's items alone; the
+badges on channels clear when the channel or thread is read. The web
+holds each tab's answer from `ListActivityCards` and fetches it again,
+debounced, on the events that can change it; it merges nothing itself.
+Muted places and reports are not in it.
 
 **Each message raises at most one activity item per person.** The ordering
 in `SendMessage` enforces it: mentions first, then the reply target unless
@@ -1187,6 +1184,56 @@ thread that names someone is a `mention` item, not a `thread_reply`,
 which a row per thread would miss and grouping by the message's thread
 does not.
 
+**`ListActivityCards` does the grouping**, one query per tab
+(`activity_cards.sql`). An item's card is its place:
+
+- In a direct message, the conversation: a `dm` card, whatever the
+  item's kind, so a mention there or a reply in a thread there joins it.
+- Else, when its message is in a thread, the thread: a `thread` card,
+  again whatever the kind. A `mention` or `reply` item among its unread
+  ones sets the card's `at_you`, and `first_unread_message_id` is the
+  oldest unread reply, by message id, where the thread opens.
+- Else the channel and the person who wrote: a `mentions` card, with
+  unread and read items on separate cards, so a new mention from someone
+  never revives their read one.
+
+For you lists the `dm` and `mentions` cards, Threads the `thread` cards.
+A tab is every unread card (up to 1,000, a guard on the response), then
+the newest 50 read ones from the last 7 days, newest first in each
+half. A card carries at most its 5 newest items, unread ones while it
+holds any and read ones after, with `new_count` (its unread items) and
+`item_count` (those and its read items from the 7 days) for what was
+left off. Left out of the cards and the badges alike: items from a
+channel the person can no longer read, items from a channel, space or
+thread they have since muted, and `report` and `user_report` items,
+which have no message.
+
+**The badges are three flags, not counts**, on `ListActivityCards` and
+`MarkActivityRead` (`ActivityAlerts`), for both tabs whichever was asked
+for and true past the 1,000-card guard: `for_you_alert`, an unread For
+you card; `threads_unread`, an unread thread card; and `threads_alert`,
+an unread mention or reply inside a thread, which is the difference
+between a thread that moved and one that asks for the person.
+
+**Mark all read** takes a tab, and on For you a section (direct
+messages, or mentions and replies): `MarkActivityRead` with `all` reads
+that tab's or section's unread items and nothing else, and with no tab
+everything, reports included. It moves no channel or thread read
+marker, so the channel's own unread state is as it was.
+
+**A card is read by its key.** A card carries five items, so reading
+it by their ids would leave the rest: `MarkActivityRead` with
+`card_keys` reads every unread item on the cards named (`dm:<channel>`,
+`thread:<root>`, `mentions:<channel>:<actor>:unread`), alongside any
+`ids`. A key that names none of the caller's cards reads nothing.
+
+**`ActivityRead` tells the person's other tabs and devices.** A
+`MarkActivityRead` that was asked to read something (by id, by card, or
+all) publishes it on the caller's personal topic with the three flags
+as they now stand, and clients fetch Activity again. A call that only
+asks for the flags publishes nothing, and a read marker that reads
+activity says so with its own `ChannelRead` or `ThreadRead`.
+
 The cost is more rows: a conversation's message makes one per other
 participant and a thread's reply one per person in it. Nothing is
 written for a muted recipient, read items are swept
@@ -1231,7 +1278,7 @@ messages at or before the stored marker in that timeline:
 | --- | --- | --- |
 | `mention`, `reply` | when its message is in the channel (`in_channel`: top-level, or a reply also sent there) | when its message is a reply in the thread |
 | `dm` | when its message is in the conversation | when its message is a reply in the thread |
-| `thread_reply` | never | when the reply it points at is passed |
+| `thread_reply` | never in a space; in a direct message, when the reply is at or before the marker | when the reply it points at is passed |
 
 The channel's marker moves with `MarkChannelRead` and with the author's
 own message in `SendMessage` (`MarkChannelActivityRead`); a thread's with
@@ -1241,6 +1288,16 @@ in its thread, so only the thread's marker reads it, even when the reply
 was also sent to the channel. A `dm` item goes with where its message
 is: the conversation's marker for a message the conversation shows, the
 thread's for a reply in a thread there.
+
+**A direct message's marker reads more.** There it reads every item
+about a message at or before it, of any kind and in a thread or not
+(`MarkChannelActivityRead`). Activity shows a conversation as one card
+with its thread replies on it, so reading the conversation has to be
+able to clear that card; in a space a thread has its own card, which
+its own marker clears. A reply in a thread there that is newer than the
+conversation's marker (the newest message the conversation itself
+shows) stays unread until the thread is read or a later message in the
+conversation is.
 
 The stored marker is the bound, not the request's target: the marker
 only moves forward, and an item written after the read is born read by
@@ -1322,14 +1379,14 @@ thread ([Threads](#threads)).
 | Space pill alert count badge (`alert_count`) | yes | no |
 | DMs pill dot and badge (for a muted DM) | yes | no |
 | Activity item written (channel, space or thread mute) | yes | no |
-| Activity pill dot | shows for it | nothing to show |
+| Activity pill count | counts it | nothing to count |
 | Space header's mute button (space mute) | plain bell | red crossed-out bell |
 | Mark-read on open, jump from the feed | works | works |
 
 Mute means "don't tell me about the room": a mention there is still in
 the room when the person opens it, but it raises no activity item, and
 none appears for it on unmuting. An item written before the mute stays,
-listed with the muted stamp.
+but Activity does not list it while the mute holds.
 
 The controls sit where the thing is — the channel row's menu, the mute
 button in the space's sidebar header — and Profile → Muted lists every mute with an
@@ -1375,10 +1432,14 @@ is, so a banner or a push never has to work a mute out. That closes a
 gap the client cannot: a space's channel list only loads when the space
 is opened, so a fresh tab cannot see a channel mute in a space it has
 never visited. `ActivityItem.muted` is the recipient's effective mute
-for where a listed item happened, stamped from the mute tables: true
-for an item whose place was muted after it arrived, which is also what
-push asks again before each attempt. The stamp is a snapshot, so the
-web app refetches the feed when a mute changes.
+for where an item happened, stamped from the mute tables. Nothing is
+written for a muted recipient, so it is never true on an
+`ActivityItemCreated`, and `ListActivityCards` leaves muted places out,
+so it is never true on a card's item either. It is true only for an
+item whose place was muted after it arrived, where the item is still
+read one at a time: in `ListActivity`, and when push asks again before
+each attempt (`GetPendingActivityItem`). Clients fetch Activity again
+when a mute changes, since a card appears or goes with it.
 
 `ChannelMuted` and `SpaceMuted` go to the personal topic, like the read
 marker, so the setting follows the person across devices.
@@ -2107,9 +2168,8 @@ line words it already.
 - **Previews.** Wherever a row is shown as one line, a poll reads
   "Poll: " and its question and a closing row "Poll closed: " and the
   question, built from the row's `kind` and `content` (`previewOf`): the
-  Activity feed and what push sends (`ListActivity` and
-  `GetPendingActivityItem`, which stay column for column the same), the
-  live `activity_item_created`, a conversation's line in the list
+  Activity cards (`ListActivityCards`) and what push sends
+  (`GetPendingActivityItem`), the live `activity_item_created`, a conversation's line in the list
   (`ListDMLastMessages`), and the excerpt of the message a system row is
   about (a pinned poll's pin row). The question is shown exactly as
   typed: it is not Markdown, so it skips `plainText`, and a token-like
@@ -2754,8 +2814,8 @@ newer, the release that carries events.
   "Event: " and its title, a start line "Event starting: " and the
   title, and a change line "Event changed: " or, when its data records a
   cancel, "Event cancelled: " (`previewOf`, which reads the row's `data`
-  for that one kind; `ListActivity` and `GetPendingActivityItem` carry
-  it as `message_data`). The title is shown exactly as typed
+  for that one kind; `ListActivityCards` and `GetPendingActivityItem`
+  carry it as `message_data`). The title is shown exactly as typed
   (`typedAsIs`), and the Activity row highlights no handle in one
   (`splitPreview`).
 - **Search** matches a card by its title and returns it with its
@@ -2808,7 +2868,7 @@ dismiss the report. The code is `internal/chat/reports.go`,
 
 Built: the server side; on web, reporting a message with an "Also block"
 checkbox in the form, the Reports queue
-in Space settings and the Activity row; on mobile, reporting a message
+in Space settings; on mobile, reporting a message
 with the same checkbox in the form,
 the Reports screen of a space's open cases (reached from the Reports
 button under the space's name), the Activity row, the in-app
@@ -2940,21 +3000,19 @@ as the fifth kind, `report` (`report_activity.go`,
   its channel by its author, by a moderator or with its thread. The
   foreign key takes the items when the case itself goes, with its
   channel or space. Nobody is sent to a case that is already handled.
-- **Only a moderator is shown it.** The feed, its unread count and
-  what push asks (`ListActivity`, `CountUnreadActivity`,
-  `GetPendingActivityItem`) admit a report item only while its holder
+- **Only a moderator is pushed it.** What push asks
+  (`GetPendingActivityItem`) admits a report item only while its holder
   moderates its space by `ReportModerators`' rule (a member whose role
   is admin or owner, or a member who is a server admin; a bot's role is
-  neither) and only for a
-  credential that covers `messages.moderate`, as `ListMessageReports`
-  requires: a token narrowed to reading gets none. So an item is never
-  shown past the role, whatever left its row behind (a server admin who
-  stops being one, a role change racing the report).
+  neither). So an item is never pushed past the role, whatever left its
+  row behind (a server admin who stops being one, a role change racing
+  the report).
 - **Losing the role deletes it.** Leaving the space, a kick or a ban
   deletes the person's report items for it (`removeMember`), and so
   does `SetMemberRole` when it leaves the person outside
   `ReportModerators`. This is tidying behind the
-  rule above; a row it misses is unseen and goes when its case closes.
+  rule above; a row it misses is never pushed and goes when its case
+  closes.
 - **An empty preview is not a deletion.** A report item whose copy the
   retention sweep emptied has no preview, and a client shows no preview
   line for it rather than "Message deleted".
@@ -2987,11 +3045,10 @@ differences:
   case (dismissed or deactivated). The foreign key takes them when the
   case goes (the retention sweep, the account deleted). Blocks leave it,
   and it is never muted.
-- **Only an admin is shown it.** The feed, its count and what push asks
-  admit a person report item only while its holder is a server admin and
-  the credential covers `instance.users.manage`, as `ListUserReports`
-  requires. An admin who steps down stops seeing theirs; nothing deletes
-  them.
+- **Only an admin is pushed it.** What push asks
+  (`GetPendingActivityItem`) admits a person report item only while its
+  holder is an active server admin. An admin who steps down stops
+  hearing of theirs; nothing deletes them.
 - **How clients keep up.** Clients fetch the feed again on
   `UserReportsChanged`. Web shows the row as "reported a person", with
   the server's name and Reports, and opens the server admin's Reports.
@@ -3013,9 +3070,9 @@ moderators), who deactivate the account or dismiss the report. The code
 is `internal/chat/user_reports.go` and `queries/chat/user_reports.sql`
 ([permissions.md](permissions.md#person-reports) has who sees what).
 
-Built: the server side, and each admin's Activity item, push and web
-Activity row ([Report activity](#report-activity)). No web or mobile
-screen to report or review yet.
+Built: the server side, and each admin's Activity item and push
+([Report activity](#report-activity)); the web's Activity sidebar does
+not list it. No web or mobile screen to report or review yet.
 
 - **One case per person at a time.** `user_reports` is the case and
   `user_report_filings` one row per person who reported them in it
@@ -3188,7 +3245,7 @@ in the root's thread and not in the channel's timeline
   ([One item per message](#one-item-per-message)), grouped by thread
   root when Activity is listed. A thread mute stops them, and a mention
   or a quote-reply in the muted thread with them, as a channel's mute
-  does. It lights the activity pill and the summary's "new"
+  does. It counts on the Activity pill and in the summary's "new"
   count but no red badge on the channel or space, whose `alert_count`
   counts what is addressed to you; a mention in a thread, or a reply to
   your message there, still does until the thread is read. Activity items and
@@ -3305,8 +3362,8 @@ a group says "these people" or "this conversation" instead.
 
 Blocking also **deletes the blocker's existing alerts** from that person
 and from every conversation they are in (`DeleteActivityForBlocked`), not
-just stopping new ones. An item left behind would be a feed entry, and a dot on the
-activity pill, pointing at a conversation that is no longer in the list —
+just stopping new ones. An item left behind would be a feed entry, and a count on the
+Activity pill, pointing at a conversation that is no longer in the list —
 nothing to open and no way to clear it. Unblocking restores the
 conversation and all its messages; it does not bring the alerts back.
 

@@ -10,6 +10,7 @@ import {
   sharedLinkKind,
   shareOrigin,
   shareUrl,
+  showsChannel,
   spacePath,
   threadFromLink,
 } from "./shareLinks";
@@ -50,9 +51,29 @@ describe("thread links", () => {
     );
   });
 
+  it("reads a thread opened from Activity, in a space and in a DM", () => {
+    expect(
+      threadFromLink(
+        new URLSearchParams(`tab=threads&t=root1&m=${MESSAGE}`),
+        `/activity/s/${SPACE}/c/${CHANNEL}`,
+      ),
+    ).toEqual({
+      spaceId: SPACE,
+      channelId: CHANNEL,
+      rootId: "root1",
+      focusId: MESSAGE,
+    });
+    expect(
+      threadFromLink(new URLSearchParams("t=root1"), `/activity/dm/${DM}`),
+    ).toEqual({ spaceId: "", channelId: DM, rootId: "root1" });
+  });
+
   it("refuses a link that isn't a channel's", () => {
     expect(
       threadFromLink(new URLSearchParams("t=root1"), `/s/${SPACE}`),
+    ).toBeNull();
+    expect(
+      threadFromLink(new URLSearchParams("t=root1"), "/activity"),
     ).toBeNull();
   });
 
@@ -74,6 +95,16 @@ describe("sharedLinkKind", () => {
 
   it("recognises a channel in a space", () => {
     expect(sharedLinkKind(`/s/${SPACE}/c/${CHANNEL}`, "")).toBe("channel");
+  });
+
+  it("recognises a channel or DM opened from Activity", () => {
+    expect(sharedLinkKind(`/activity/s/${SPACE}/c/${CHANNEL}`, "")).toBe(
+      "channel",
+    );
+    expect(sharedLinkKind(`/activity/dm/${DM}`, `?m=${MESSAGE}`)).toBe(
+      "message",
+    );
+    expect(sharedLinkKind("/activity", "?tab=threads")).toBe("");
   });
 
   it("recognises a DM as a channel", () => {
@@ -286,5 +317,21 @@ describe("copyShareLink", () => {
     await expect(
       copyShareLink("https://chat.example.test/s/spc_porch"),
     ).resolves.toBe(false);
+  });
+});
+
+describe("showsChannel", () => {
+  it("knows a channel or DM at its own address or inside Activity", () => {
+    for (const path of [
+      `/s/${SPACE}/c/${CHANNEL}`,
+      `/activity/s/${SPACE}/c/${CHANNEL}`,
+    ]) {
+      expect(showsChannel(path, SPACE, CHANNEL)).toBe(true);
+    }
+    expect(showsChannel(`/activity/dm/${DM}`, "", DM)).toBe(true);
+    expect(showsChannel(`/dm/${DM}`, "", DM)).toBe(true);
+    expect(showsChannel(`/s/${SPACE}/c/other`, SPACE, CHANNEL)).toBe(false);
+    expect(showsChannel(`/dm/${DM}`, SPACE, DM)).toBe(false);
+    expect(showsChannel("/activity", SPACE, CHANNEL)).toBe(false);
   });
 });

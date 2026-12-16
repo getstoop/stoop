@@ -15,7 +15,7 @@ const act = async (row: Locator, label: string) => {
 };
 
 // Phase 2 of threads (STOOP-433 to 435): the new-reply count on the
-// summary, one Activity entry per thread, reading by opening it, and a
+// summary, one Activity card per thread, reading by opening it, and a
 // mute that silences both until it is undone from the panel or Profile.
 test("thread mutes and new replies", async ({ browser }) => {
   const { tokens } = await seed({ channels: ["general"] });
@@ -45,15 +45,16 @@ test("thread mutes and new replies", async ({ browser }) => {
     "and says both are new to A",
   ).toHaveText(/2 new/i);
 
-  // Activity holds one entry for the thread, not one per reply, and
-  // opening it opens the thread and reads it.
+  // Activity's Threads tab holds one card for the thread, not one per
+  // reply, a stack of the two; its link opens the thread and reads it.
   await A.locator(".space-pill.activity").click();
-  const entries = A.locator(".activity-row", {
-    hasText: "replied in a thread",
-  });
-  await expect(entries, "one Activity entry for two replies").toHaveCount(1);
-  await entries.click();
-  await expect(panel(A), "the entry opens the thread").toBeVisible();
+  await A.getByRole("tab", { name: /Threads/ }).click();
+  const entries = A.locator('section[aria-label="New"] .activity-stack');
+  await expect(entries, "one Activity card for two replies").toHaveCount(1);
+  await expect(entries.locator(".activity-new")).toHaveText("2 new");
+  await entries.locator(".activity-stack-head").click();
+  await entries.getByRole("link", { name: "Go to thread" }).click();
+  await expect(panel(A), "the card opens the thread").toBeVisible();
   // Reading needs the window's attention, which only one page has.
   await focus(A);
   await expect(
@@ -61,7 +62,7 @@ test("thread mutes and new replies", async ({ browser }) => {
     "seeing the replies clears the count",
   ).toHaveCount(0);
 
-  // A mute shows on the summary and stops both the count and the entry.
+  // A mute shows on the summary and stops both the count and the card.
   await panel(A).getByRole("button", { name: "Mute thread" }).click();
   await expect(
     panel(A).getByRole("button", { name: "Unmute thread" }),

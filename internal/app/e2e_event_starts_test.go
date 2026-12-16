@@ -87,15 +87,15 @@ func TestE2EEventStartIsDeliveredByTheJob(t *testing.T) {
 		t.Errorf("the line names %v, want ada and bea", posted["mentionUserIds"])
 	}
 	for name, person := range map[string]string{"the creator": ada, "someone going": bea} {
-		items := site.rpc(person, chatService+"ListActivity", map[string]any{}).expect(t, "ok").list("items")
+		items := site.activityItems(t, person)
 		if len(items) != 1 {
 			t.Fatalf("%s: activity = %v, want one item", name, items)
 		}
-		if item, _ := items[0].(map[string]any); item["kind"] != "ACTIVITY_KIND_MENTION" || item["preview"] != "Event starting: Movie night" {
+		if item := items[0]; item["kind"] != "ACTIVITY_KIND_MENTION" || item["preview"] != "Event starting: Movie night" {
 			t.Errorf("%s: activity = %v, want a mention previewing the start", name, item)
 		}
 	}
-	if items := site.rpc(casey, chatService+"ListActivity", map[string]any{}).expect(t, "ok").list("items"); len(items) != 0 {
+	if items := site.activityItems(t, casey); len(items) != 0 {
 		t.Errorf("someone who did not answer has activity: %v", items)
 	}
 }

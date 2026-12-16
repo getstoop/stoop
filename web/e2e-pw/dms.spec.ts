@@ -6,7 +6,6 @@ import {
   reload,
   say,
   seed,
-  sendMessage,
   signIn,
   test,
 } from "./lib";
@@ -63,11 +62,8 @@ test("direct messages", async ({ browser }) => {
     "the DM list has the one conversation",
   ).toHaveCount(1);
 
-  // A talks (twice) and B reads it live. The rail pill counts messages,
-  // the same number the row badge shows: the activity feed holds one
-  // entry per conversation, but a pill reading 1 beside a row reading 2
-  // would be two identical badges disagreeing (api/dms.ts →
-  // dmUnreadTotal, and the unit tests beside it).
+  // A talks (twice) and B reads it live. The DMs pill counts messages,
+  // the same number the row badge shows (api/dms.ts → dmUnreadTotal).
   await say(A, "hello bea");
   await A.locator(".message-content", { hasText: "hello bea" }).waitFor();
   await say(A, "you there?");
@@ -75,10 +71,6 @@ test("direct messages", async ({ browser }) => {
     dmsPill(B).locator(".pill-badge"),
     "B's DMs pill counts both messages",
   ).toHaveText("2");
-  await expect(
-    B.locator(".space-pill.activity .pill-dot"),
-    "B's activity pill is dotted after two messages",
-  ).toBeVisible();
   await expect(
     B.locator(".channel-link"),
     "B's space channel list has no DM in it",
@@ -109,18 +101,15 @@ test("direct messages", async ({ browser }) => {
     A.locator(".message-content", { hasText: "hi ada" }),
     "A sees B's reply live",
   ).toBeVisible();
-  // The alert is asked about after A answers, not at once. B's message
-  // is announced before its alert is written, so A, with the conversation
-  // open, can read it in between: the alert is then stored or shown as
-  // new although its message was read (STOOP-606, known and left as is).
-  // A's own message moves A's marker past it, which reads it for good.
+  // The alert is asked about after A answers, not at once: A's own
+  // message moves A's marker past B's for good (STOOP-606).
   await say(A, "all good");
   await expect(
     B.locator(".message-content", { hasText: "all good" }),
     "B sees A's answer live",
   ).toBeVisible();
   await expect(
-    A.locator(".space-pill.activity .pill-dot"),
+    dmsPill(A).locator(".pill-badge"),
     "A, having read and answered the DM, has no lingering alert",
   ).toHaveCount(0);
 
@@ -175,67 +164,4 @@ test("direct messages", async ({ browser }) => {
   await say(C, "still there?");
   await expect(list, "a new message brings it back").toHaveCount(2);
   await expect(list.first(), "…at the top").toHaveText(cName);
-});
-
-// A conversation has one entry in the activity feed while unread, and a
-// further message refreshes it under a new id (messaging.md → The DM feed
-// collapses), so the entry sorts to the top of New past whatever arrived
-// in between, live and after a reload, with the newest preview.
-test("a direct message lifts its one feed entry to the top", async ({
-  browser,
-}) => {
-  const { suffix, tokens, ids, channels } = await seed({
-    users: ["ada", "bea", "cal"],
-    channels: ["general"],
-  });
-  const aName = `ada${suffix}`;
-
-  // A keeps the activity page open, where nothing is read until tapped.
-  const A = await (await browser.newContext()).newPage();
-  await signIn(A, tokens.ada, "/activity");
-  const B = await (await browser.newContext()).newPage();
-  await signIn(B, tokens.bea);
-  await B.locator(".composer .rich-editor-content").waitFor();
-
-  await B.locator(".member-row", { hasText: aName }).click();
-  await B.locator(".user-card .message-button").click();
-  await expect(B, "Message opens the conversation").toHaveURL(/\/dm\//);
-  await say(B, "hello ada");
-
-  const fresh = A.locator(".activity-section.new .activity-row");
-  const conversation = fresh.filter({ hasText: "sent you a direct message" });
-  await expect(conversation, "the first message makes the entry").toHaveCount(
-    1,
-  );
-
-  // Three mentions from C put the conversation's entry below them.
-  for (const word of ["one", "two", "three"]) {
-    await sendMessage(
-      tokens.cal,
-      channels.general,
-      `<@u:${ids.ada}:${aName}> ${word}`,
-    );
-  }
-  await expect(fresh, "three mentions join the DM in New").toHaveCount(4);
-  await expect(fresh.first(), "the newest mention is on top").toContainText(
-    "mentioned you",
-  );
-
-  // B writes again: the entry climbs, once, with the newest preview.
-  await say(B, "you there?");
-  await expect(
-    fresh.first(),
-    "the conversation's entry is back on top",
-  ).toContainText("you there?");
-  await expect(conversation, "the conversation is listed once").toHaveCount(1);
-  await expect(fresh, "and nothing else moved").toHaveCount(4);
-
-  // The feed as the server lists it says the same.
-  await reload(A);
-  await expect(
-    fresh.first(),
-    "after a reload the entry is still on top",
-  ).toContainText("you there?");
-  await expect(conversation, "and still listed once").toHaveCount(1);
-  await expect(fresh, "with the mentions below it").toHaveCount(4);
 });

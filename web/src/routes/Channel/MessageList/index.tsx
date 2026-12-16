@@ -110,6 +110,7 @@ export function MessageList({
   newAfterId,
   jumpTarget,
   jumpVisit = 0,
+  jumpQuiet = false,
   editingId,
   onEdit,
   onReply,
@@ -138,6 +139,8 @@ export function MessageList({
   // Which following of a link this is: the same target lands again when
   // it changes.
   jumpVisit?: number;
+  // The jump keeps a place rather than following a link: no flash.
+  jumpQuiet?: boolean;
   // The message open in the inline editor, if any.
   editingId: string | null;
   onEdit: (id: string | null) => void;
@@ -468,6 +471,9 @@ export function MessageList({
   // already is (a jump may not render anything), else after the render
   // that brings it in.
   const pendingFlash = useRef<string | null>(null);
+  // The message a quiet jump (jumpQuiet) is landing on, which must not
+  // flash when it lands.
+  const quietJump = useRef<string | null>(null);
   const flashPending = useCallback(() => {
     const id = pendingFlash.current;
     if (!id) return;
@@ -499,7 +505,8 @@ export function MessageList({
       if (index < 0) return;
       landed(view);
       scrollToItem(index);
-      pendingFlash.current = land.id;
+      if (quietJump.current === land.id) quietJump.current = null;
+      else pendingFlash.current = land.id;
       return;
     }
     const pinned = anchor.current;
@@ -564,6 +571,10 @@ export function MessageList({
       const index = indexOfMessage(itemsRef.current, id);
       if (index >= 0) {
         scrollToItem(index);
+        if (quietJump.current === id) {
+          quietJump.current = null;
+          return true;
+        }
         pendingFlash.current = id;
         flashPending();
         return true;
@@ -596,29 +607,29 @@ export function MessageList({
     const visit = `${jumpVisit}:${jumpTarget}`;
     if (!jumpTarget || jumped === visit) return;
     setJumped(visit);
+    quietJump.current = jumpQuiet ? jumpTarget : null;
     void jumpTo(jumpTarget).then(async (ok) => {
       if (ok) return;
+      // Nothing landed, so nothing is left to keep from flashing.
+      quietJump.current = null;
       await jumpViewToLatest(view);
       scrollToBottom();
     });
     // A thread's link was read by the side panel; only a channel's sits
     // in the address.
+    // The page stays where it is (a channel, a conversation, or one
+    // opened inside Activity, whose tab stays in the address).
     if (threadRootId) return;
-    if (spaceId) {
-      navigate({
-        to: "/s/$spaceId/c/$channelId",
-        params: { spaceId, channelId },
-        search: {},
-        replace: true,
-      });
-    } else {
-      navigate({
-        to: "/dm/$channelId",
-        params: { channelId },
-        search: {},
-        replace: true,
-      });
-    }
+    navigate({
+      to: ".",
+      search: (prev) => ({
+        ...prev,
+        m: undefined,
+        t: undefined,
+        at: undefined,
+      }),
+      replace: true,
+    });
   }, [jumpTarget, jumpVisit]);
 
   const pendingNewer = range?.pendingNewer ?? 0;

@@ -22,13 +22,39 @@ export {
 // admin and search are not sharing surfaces and never match.
 export type SharedLinkKind = "invite" | "message" | "channel" | "space" | "";
 
+// A path's segments, less the /activity a channel or conversation opened
+// from Activity sits under (/activity/s/…/c/… and /activity/dm/…).
+function placeSegments(pathname: string): string[] {
+  const seg = pathname.split("/").filter((s) => s !== "");
+  return seg[0] === "activity" && (seg[1] === "s" || seg[1] === "dm")
+    ? seg.slice(1)
+    : seg;
+}
+
+// Whether a path shows this channel or conversation, at its own address
+// or opened inside Activity.
+export function showsChannel(
+  pathname: string,
+  spaceId: string,
+  channelId: string,
+): boolean {
+  const seg = placeSegments(pathname);
+  return spaceId
+    ? seg.length === 4 &&
+        seg[0] === "s" &&
+        seg[1] === spaceId &&
+        seg[2] === "c" &&
+        seg[3] === channelId
+    : seg.length === 2 && seg[0] === "dm" && seg[1] === channelId;
+}
+
 // Matches on the path alone: no lookup, nothing fetched, so this can run
 // above the route tree before anything has read anything.
 export function sharedLinkKind(
   pathname: string,
   search: string,
 ): SharedLinkKind {
-  const seg = pathname.split("/").filter((s) => s !== "");
+  const seg = placeSegments(pathname);
   const query = new URLSearchParams(search);
   const toMessage = query.has("m") || query.has("t");
   if (seg.length === 2 && seg[0] === "join") return "invite";
@@ -59,7 +85,7 @@ export function threadFromLink(
   pathname: string,
 ): Record<string, string> | null {
   const rootId = search.get("t");
-  const seg = pathname.split("/").filter((s) => s !== "");
+  const seg = placeSegments(pathname);
   let spaceId: string;
   let channelId: string;
   if (seg.length === 4 && seg[0] === "s" && seg[2] === "c") {

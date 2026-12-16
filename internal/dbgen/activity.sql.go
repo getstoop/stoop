@@ -10,40 +10,6 @@ import (
 	"time"
 )
 
-const countUnreadActivity = `-- name: CountUnreadActivity :one
-SELECT count(*) FROM activity_items a
-WHERE a.user_id = $1 AND a.read_at IS NULL
-  AND CASE WHEN a.user_report_id IS NOT NULL
-           THEN $2::bool
-           WHEN a.report_id IS NULL
-           THEN EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
-           ELSE $3::bool
-                AND EXISTS (SELECT 1 FROM space_members sm
-                            WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
-                              AND (sm.role IN ('admin', 'owner') OR $4::bool))
-      END
-`
-
-type CountUnreadActivityParams struct {
-	UserID           string
-	ReadsUserReports bool
-	ReadsReports     bool
-	ServerAdmin      bool
-}
-
-// CountUnreadActivity counts what ListActivity would list.
-func (q *Queries) CountUnreadActivity(ctx context.Context, arg CountUnreadActivityParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countUnreadActivity,
-		arg.UserID,
-		arg.ReadsUserReports,
-		arg.ReadsReports,
-		arg.ServerAdmin,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const createActivityItems = `-- name: CreateActivityItems :many
 
 WITH live AS (
@@ -55,7 +21,7 @@ WITH live AS (
 INSERT INTO activity_items (id, user_id, kind, space_id, channel_id, message_id, actor_id, read_at)
 SELECT r.id, r.user_id, $1::text,
     $2::uuid, $3::uuid, m.id, $4::uuid,
-    CASE WHEN ($1::text <> 'thread_reply' AND m.in_channel
+    CASE WHEN (($2::uuid IS NULL OR ($1::text <> 'thread_reply' AND m.in_channel))
                AND EXISTS (SELECT 1 FROM channel_reads cr
                            WHERE cr.user_id = r.user_id AND cr.channel_id = m.channel_id
                              AND cr.last_read_message_id >= m.id))
@@ -90,7 +56,10 @@ type CreateActivityItemsParams struct {
 // message is published before its activity is recorded, and a client
 // with the channel or thread on screen may have marked it read in
 // between. The rule is the one MarkChannelActivityRead and
-// MarkThreadActivityRead apply later.
+// MarkThreadActivityRead apply later, a direct message's included: there
+// (no space) the channel's marker speaks for an item of any kind, about
+// a reply in a thread too, so one written after the conversation was
+// read past its message does not bring the conversation's card back.
 func (q *Queries) CreateActivityItems(ctx context.Context, arg CreateActivityItemsParams) ([]ActivityItem, error) {
 	rows, err := q.db.Query(ctx, createActivityItems,
 		arg.Kind,
@@ -338,16 +307,31 @@ type GetPendingActivityItemRow struct {
 	ReportFirstFile     string
 }
 
-// GetPendingActivityItem is one of ListActivity's rows, while the item
-// is still its recipient's, unread, and in a channel they can read: for
-// push, which reads it before every attempt and sends nothing for an item
-// read, deleted, or out of reach since it was heard. A dm or
+// GetPendingActivityItem is one activity item with what renders it: the
+// message text for a preview (NULL if the message has since been
+// deleted) and its kind, which words a poll's, and the recipient's
+// effective mute for where it happened. It is returned while the item is
+// still its recipient's, unread, and in reach: for push, which reads it
+// before every attempt and sends nothing for an item read, deleted, or
+// out of reach since it was heard. An item in reach is from a channel
+// the recipient can read. A report item has no channel and no message:
+// it is in reach while its holder moderates its space, which is
+// chat.ReportModerators' rule (a member whose role is admin or owner, or
+// a member who is a server admin, which the caller says in server_admin
+// since the users table is auth's) and while the holder's credential
+// covers messages.moderate (reads_reports), as ListMessageReports asks.
+// It is never muted, and carries the case's copy of the message for the
+// preview (report_text, report_first_file). A person report item has no
+// space either: it is in reach while its holder is an active server
+// admin whose credential covers instance.users.manage, which the caller
+// says in reads_user_reports, as ListUserReports asks. It is never muted
+// and has no preview. A dm or
 // thread_reply item is also no longer pending once the recipient has a
 // newer unread item of its kind in the same conversation or thread
 // (found among their unread items, activity_items_user_unread_idx): the
 // device shows one notification per place, so only the newest is worth
 // sending, and an older delivery retried late cannot take a newer
-// one's place. Same columns as ListActivity, so it renders the same way.
+// one's place.
 func (q *Queries) GetPendingActivityItem(ctx context.Context, arg GetPendingActivityItemParams) (GetPendingActivityItemRow, error) {
 	row := q.db.QueryRow(ctx, getPendingActivityItem,
 		arg.ID,
@@ -381,124 +365,10 @@ func (q *Queries) GetPendingActivityItem(ctx context.Context, arg GetPendingActi
 	return i, err
 }
 
-const listActivity = `-- name: ListActivity :many
-SELECT a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at, a.report_id, a.user_report_id, m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
-    m.data AS message_data,
-    m.thread_root_id AS message_thread_root_id,
-    COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = m.id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
-    (a.report_id IS NULL AND a.user_report_id IS NULL
-        AND (EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
-            OR EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
-            OR EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)))::bool AS muted,
-    rp.snapshot_text AS report_text,
-    COALESCE(rp.snapshot_files[1], '')::text AS report_first_file
-FROM activity_items a
-LEFT JOIN messages m ON m.id = a.message_id
-LEFT JOIN message_reports rp ON rp.id = a.report_id
-WHERE a.user_id = $1
-  AND CASE WHEN a.user_report_id IS NOT NULL
-           THEN $3::bool
-           WHEN a.report_id IS NULL
-           THEN EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
-           ELSE $4::bool
-                AND EXISTS (SELECT 1 FROM space_members sm
-                            WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
-                              AND (sm.role IN ('admin', 'owner') OR $5::bool))
-      END
-  AND ($6::uuid IS NULL OR a.id < $6::uuid)
-ORDER BY a.id DESC
-LIMIT $2
-`
-
-type ListActivityParams struct {
-	UserID           string
-	Limit            int32
-	ReadsUserReports bool
-	ReadsReports     bool
-	ServerAdmin      bool
-	BeforeID         *string
-}
-
-type ListActivityRow struct {
-	ActivityItem        ActivityItem
-	MessageContent      *string
-	MessageKind         int16
-	MessageData         []byte
-	MessageThreadRootID *string
-	MessageFirstFileID  string
-	Muted               bool
-	ReportText          *string
-	ReportFirstFile     string
-}
-
-// ListActivity returns newest first with the message text for a
-// preview (NULL if the message has since been deleted) and its kind,
-// which words a poll's, and the recipient's effective mute for where
-// each item happened. An item from
-// a channel the recipient can no longer read is left out: its preview
-// shows the message as it now reads. A report item has no channel and no
-// message: it is listed while its holder moderates its space, which is
-// chat.ReportModerators' rule (a member whose role is admin or owner, or a
-// member who is a server admin, which the caller says in server_admin
-// since the users table is auth's) and while the caller's credential
-// covers messages.moderate (reads_reports), as ListMessageReports asks.
-// It is never muted, and carries the case's copy of the message for the
-// preview (report_text, report_first_file). A person report item has no
-// space either: it is listed while its holder is an active server admin
-// whose credential covers instance.users.manage, which the caller says in
-// reads_user_reports, as ListUserReports asks. It is never muted and has
-// no preview. CountUnreadActivity and GetPendingActivityItem apply the
-// same condition.
-func (q *Queries) ListActivity(ctx context.Context, arg ListActivityParams) ([]ListActivityRow, error) {
-	rows, err := q.db.Query(ctx, listActivity,
-		arg.UserID,
-		arg.Limit,
-		arg.ReadsUserReports,
-		arg.ReadsReports,
-		arg.ServerAdmin,
-		arg.BeforeID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListActivityRow
-	for rows.Next() {
-		var i ListActivityRow
-		if err := rows.Scan(
-			&i.ActivityItem.ID,
-			&i.ActivityItem.UserID,
-			&i.ActivityItem.Kind,
-			&i.ActivityItem.SpaceID,
-			&i.ActivityItem.ChannelID,
-			&i.ActivityItem.MessageID,
-			&i.ActivityItem.ActorID,
-			&i.ActivityItem.CreatedAt,
-			&i.ActivityItem.ReadAt,
-			&i.ActivityItem.ReportID,
-			&i.ActivityItem.UserReportID,
-			&i.MessageContent,
-			&i.MessageKind,
-			&i.MessageData,
-			&i.MessageThreadRootID,
-			&i.MessageFirstFileID,
-			&i.Muted,
-			&i.ReportText,
-			&i.ReportFirstFile,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const markActivityRead = `-- name: MarkActivityRead :exec
+const markActivityRead = `-- name: MarkActivityRead :many
 UPDATE activity_items SET read_at = now()
 WHERE user_id = $1 AND read_at IS NULL AND id = ANY($2::uuid[])
+RETURNING id
 `
 
 type MarkActivityReadParams struct {
@@ -506,11 +376,27 @@ type MarkActivityReadParams struct {
 	Ids    []string
 }
 
-// MarkActivityRead reads the named items. An id that no longer exists
-// (its message was deleted, say) is skipped.
-func (q *Queries) MarkActivityRead(ctx context.Context, arg MarkActivityReadParams) error {
-	_, err := q.db.Exec(ctx, markActivityRead, arg.UserID, arg.Ids)
-	return err
+// MarkActivityRead reads the named items and returns the ones it read.
+// An id that no longer exists (its message was deleted, say) is skipped,
+// and so is one already read.
+func (q *Queries) MarkActivityRead(ctx context.Context, arg MarkActivityReadParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, markActivityRead, arg.UserID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const markAllActivityRead = `-- name: MarkAllActivityRead :exec
@@ -527,9 +413,10 @@ const markChannelActivityRead = `-- name: MarkChannelActivityRead :exec
 UPDATE activity_items a SET read_at = now()
 FROM channel_reads r, messages m
 WHERE a.user_id = $1 AND a.channel_id = $2::uuid
-  AND a.read_at IS NULL AND a.kind <> 'thread_reply'
+  AND a.read_at IS NULL
   AND r.user_id = a.user_id AND r.channel_id = a.channel_id
-  AND m.id = a.message_id AND m.in_channel
+  AND m.id = a.message_id
+  AND (a.space_id IS NULL OR (a.kind <> 'thread_reply' AND m.in_channel))
   AND a.message_id <= r.last_read_message_id
 `
 
@@ -542,8 +429,15 @@ type MarkChannelActivityReadParams struct {
 // a channel's timeline at or before their stored channel read marker:
 // passing a message there is seeing it. A thread_reply item waits for its
 // thread's marker (MarkThreadActivityRead): it is about a reply, which
-// is read in the thread even when it was also sent to the channel. A dm
-// item goes with where its message is, as a mention does.
+// is read in the thread even when it was also sent to the channel.
+//
+// A direct message (no space) is the exception: there the marker reads
+// every item about a message at or before it, of any kind and in a
+// thread or not. Activity shows a conversation as one card, thread
+// replies included, and reading the conversation has to be able to clear
+// it. A reply in a thread there that is newer than the marker stays
+// unread until its thread's marker, or a later one of the channel's,
+// passes it.
 func (q *Queries) MarkChannelActivityRead(ctx context.Context, arg MarkChannelActivityReadParams) error {
 	_, err := q.db.Exec(ctx, markChannelActivityRead, arg.UserID, arg.ChannelID)
 	return err

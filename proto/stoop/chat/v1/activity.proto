@@ -50,10 +50,79 @@ message ActivityItem {
   // Set once read.
   google.protobuf.Timestamp read_at = 9;
   // The recipient's effective mute for where this happened: their own
-  // channel_mutes row OR their own space_mutes row. Computed by the
-  // server; the feed itself is never filtered by it. Never set for a
-  // report or a person report.
+  // channel_mutes, space_mutes or thread_mutes row. ListActivity sets it
+  // for an item whose place was muted after it arrived. Never set on a
+  // card's item (ListActivityCards leaves muted places out), on an
+  // ActivityItemCreated (nothing is written for a muted recipient), or
+  // for a report or a person report.
   bool muted = 10;
   // Set when the message is a reply in a thread: the thread to open on it.
   string thread_root_id = 11;
+  // The message @mentioned everyone in the channel (@channel); set on
+  // mention items only.
+  bool mentions_entire_channel = 12;
+  // The message @mentioned everyone online (@here); set on mention items only.
+  bool mentions_here = 13;
+}
+
+// ActivityTab is one of the Activity sidebar's tabs.
+enum ActivityTab {
+  ACTIVITY_TAB_UNSPECIFIED = 0;
+  // Direct messages, and mentions and replies in channels.
+  ACTIVITY_TAB_FOR_YOU = 1;
+  // Threads in channels.
+  ACTIVITY_TAB_THREADS = 2;
+}
+
+// ActivitySection is one part of the For you tab, for MarkActivityRead.
+enum ActivitySection {
+  ACTIVITY_SECTION_UNSPECIFIED = 0;
+  // The direct-message cards.
+  ACTIVITY_SECTION_DIRECT_MESSAGES = 1;
+  // The cards of mentions and replies in channels.
+  ACTIVITY_SECTION_MENTIONS = 2;
+}
+
+// ActivityCardKind is what a card stands for.
+enum ActivityCardKind {
+  ACTIVITY_CARD_KIND_UNSPECIFIED = 0;
+  // One direct-message conversation, group DMs included: every item from
+  // it, a mention or a reply in a thread there too.
+  ACTIVITY_CARD_KIND_DM = 1;
+  // One thread in a space's channel.
+  ACTIVITY_CARD_KIND_THREAD = 2;
+  // Mentions and replies from one person in one channel, unread and read apart.
+  ACTIVITY_CARD_KIND_MENTIONS = 3;
+}
+
+// ActivityCard is one place in the Activity list.
+message ActivityCard {
+  // The place key, stable across refetches: "dm:<channel>", "thread:<root>",
+  // "mentions:<channel>:<actor>:unread" or "...:read".
+  string key = 1;
+  ActivityCardKind kind = 2;
+  // Empty for a DM.
+  string space_id = 3;
+  string channel_id = 4;
+  // A thread card only.
+  string thread_root_id = 5;
+  // A thread card: an excerpt of the root message.
+  string root_preview = 6;
+  // True while anything on the card is unread (New); false under Earlier.
+  bool unread = 7;
+  // Unread items on the card: "4 new".
+  int32 new_count = 8;
+  // A thread card: an unread mention of, or reply to, the caller inside it.
+  bool at_you = 9;
+  // When items[0] was made.
+  google.protobuf.Timestamp latest_at = 10;
+  // Newest first, at most 5: the newest unread items of an unread card, or
+  // the newest read ones of a read card. items[0] is the card's line.
+  repeated ActivityItem items = 11;
+  // Every item on the card: its unread ones (new_count) and its read ones
+  // from the last 7 days. More than items holds when the card is cut short.
+  int32 item_count = 12;
+  // A thread card with something unread: the first unread reply, where the
+  // thread opens. Empty otherwise.
+  string first_unread_message_id = 13;
 }

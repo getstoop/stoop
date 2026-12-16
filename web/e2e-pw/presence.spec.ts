@@ -101,7 +101,7 @@ test("who is online, who is typing, and who @here reaches", async ({
   await composer(A).pressSequentially("standup in 5", { delay: 20 });
   await A.keyboard.press("Enter");
   await expect(
-    B.locator(".activity .pill-dot"),
+    B.locator(".space-pill.activity .pill-alert"),
     "online member is notified by @here",
   ).toHaveCount(1);
 
@@ -113,7 +113,7 @@ test("who is online, who is typing, and who @here reaches", async ({
   // same moment to land that the puppeteer spec did.
   await C2.waitForTimeout(1000);
   expect(
-    await C2.locator(".activity .pill-dot").count(),
+    await C2.locator(".space-pill.activity .pill-alert").count(),
     "offline member was not notified by @here",
   ).toBe(0);
 

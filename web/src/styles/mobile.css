@@ -143,11 +143,10 @@
   }
 
   /* The name alone can fill a phone's header. The topic stays reachable
-     from the channel's ⋮ → About this channel; the Activity and Events
-     blurbs are only notes. */
+     from the channel's ⋮ → About this channel; the Events blurb is only
+     a note. */
   .channel-topic,
   .channel-topic-rule,
-  .activity-blurb,
   .events-page-blurb {
     display: none;
   }
@@ -319,9 +318,9 @@
     font-size: 16px;
   }
 
-  /* Pages and overlays use the width they have. */
-  .activity-scroll {
-    padding: 8px;
+  /* Activity with nothing open keeps the button that opens the drawer. */
+  .activity-empty-header {
+    display: flex;
   }
 
   /* The settings nav moves above the content: its header, then the
