@@ -164,6 +164,10 @@ message Ready {
   // (including the caller), with whether each is on do not disturb. Kept
   // current by PresenceChanged.
   repeated UserPresence presences = 5;
+  // The web app build the server embeds, a random id made when it was
+  // built; empty when it embeds none. A page built with another id was
+  // loaded from an older server and asks to be refreshed.
+  string web_build = 6;
 }
 
 // PresenceChanged is broadcast to a user's spaces when they come online

@@ -31,6 +31,9 @@ interface ConnectionState {
   mobile: Record<string, boolean>;
   // channelId → userId → expiry (ms since epoch) for "is typing…" hints.
   typing: Record<string, Record<string, number>>;
+  // The server has a newer web build than this page (api/webBuild.ts):
+  // set by Ready, and only a refresh clears it.
+  pageOutdated: boolean;
   setStatus: (status: ConnectionStatus) => void;
   setUserId: (userId: string) => void;
   setActiveChannel: (channelId: string | null) => void;
@@ -43,6 +46,7 @@ interface ConnectionState {
     mobile: boolean,
   ) => void;
   setTyping: (channelId: string, userId: string) => void;
+  setPageOutdated: () => void;
   expireTyping: () => void;
 }
 
@@ -54,7 +58,9 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
   dnd: {},
   mobile: {},
   typing: {},
+  pageOutdated: false,
   setStatus: (status) => set({ status }),
+  setPageOutdated: () => set({ pageOutdated: true }),
   setUserId: (userId) => set({ userId }),
   setActiveChannel: (activeChannelId) => set({ activeChannelId }),
   setOnline: (ids) => set({ online: new Set(ids) }),

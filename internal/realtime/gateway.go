@@ -299,6 +299,7 @@ func (g *Gateway) ready(ctx context.Context, userID string, spaceIDs []string) *
 				UserId: userID, SpaceIds: spaceIDs,
 				Presences:         g.presence.presencesIn(spaceIDs),
 				VoiceParticipants: g.voiceRoster(ctx, userID, spaceIDs),
+				WebBuild:          g.webBuild,
 			},
 		},
 	})

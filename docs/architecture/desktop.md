@@ -282,7 +282,12 @@ exactly as it would have.
 arrived at, not navigated to; following the router's location instead
 would raise the gate every time someone opened a channel from the
 sidebar. The answer lasts as long as the page is loaded, and nothing is
-stored, so a fresh load asks again.
+stored, so a fresh load asks again. The one exception is the reload the
+refresh notice starts after an upgrade ([web.md](web.md#build-and-embedding)):
+it marks itself in `sessionStorage`, and a load that finds the mark and
+is a reload has the gate stand aside, since the page is coming back to
+where it was rather than arriving at a link. Every load spends the mark,
+so a reload that was called off never lets a later shared link through.
 
 It fires for everyone, because a browser cannot tell whether the app is
 installed: there is no API, and the user agent is off limits

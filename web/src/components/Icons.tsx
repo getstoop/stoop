@@ -615,6 +615,26 @@ export function CloseIcon() {
   );
 }
 
+// A circling arrow: refresh the page (RefreshNotice).
+export function RefreshIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+      <path d="M20 4v5h-5" />
+    </svg>
+  );
+}
+
 // Back to where you were: a left-pointing chevron.
 export function BackIcon() {
   return (

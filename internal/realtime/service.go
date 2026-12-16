@@ -93,6 +93,8 @@ type Gateway struct {
 	// app's.
 	eventPingInterval       time.Duration
 	mobileEventPingInterval time.Duration
+	// The embedded web build's id, sent in Ready (SetWebBuild).
+	webBuild string
 }
 
 // presenceGrace is how long someone stays online after their last
@@ -125,3 +127,8 @@ func NewGateway(bus events.Bus, verifier SessionVerifier, members MembershipList
 // connection closes (STOOP_PRESENCE_GRACE); zero announces offline at once.
 // Called before the gateway serves.
 func (g *Gateway) SetPresenceGrace(grace time.Duration) { g.presence.grace = grace }
+
+// SetWebBuild sets the web build id Ready carries (webui.BuildID), so a
+// page loaded from an older server asks to be refreshed. Called before
+// the gateway serves.
+func (g *Gateway) SetWebBuild(id string) { g.webBuild = id }

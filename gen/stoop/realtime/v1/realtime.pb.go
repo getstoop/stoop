@@ -1252,7 +1252,11 @@ type Ready struct {
 	// Users currently online who share at least one space with the caller
 	// (including the caller), with whether each is on do not disturb. Kept
 	// current by PresenceChanged.
-	Presences     []*UserPresence `protobuf:"bytes,5,rep,name=presences,proto3" json:"presences,omitempty"`
+	Presences []*UserPresence `protobuf:"bytes,5,rep,name=presences,proto3" json:"presences,omitempty"`
+	// The web app build the server embeds, a random id made when it was
+	// built; empty when it embeds none. A page built with another id was
+	// loaded from an older server and asks to be refreshed.
+	WebBuild      string `protobuf:"bytes,6,opt,name=web_build,json=webBuild,proto3" json:"web_build,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1313,6 +1317,13 @@ func (x *Ready) GetPresences() []*UserPresence {
 		return x.Presences
 	}
 	return nil
+}
+
+func (x *Ready) GetWebBuild() string {
+	if x != nil {
+		return x.WebBuild
+	}
+	return ""
 }
 
 // PresenceChanged is broadcast to a user's spaces when they come online
@@ -3168,12 +3179,13 @@ const file_stoop_realtime_v1_realtime_proto_rawDesc = "" +
 	"\n" +
 	"channel_id\x18\x02 \x01(\tR\tchannelId\"8\n" +
 	"\x11CredentialRevoked\x12#\n" +
-	"\rcredential_id\x18\x01 \x01(\tR\fcredentialId\"\xe7\x01\n" +
+	"\rcredential_id\x18\x01 \x01(\tR\fcredentialId\"\x84\x02\n" +
 	"\x05Ready\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1b\n" +
 	"\tspace_ids\x18\x02 \x03(\tR\bspaceIds\x12R\n" +
 	"\x12voice_participants\x18\x04 \x03(\v2#.stoop.realtime.v1.VoiceParticipantR\x11voiceParticipants\x12=\n" +
-	"\tpresences\x18\x05 \x03(\v2\x1f.stoop.realtime.v1.UserPresenceR\tpresencesJ\x04\b\x03\x10\x04R\x0fonline_user_ids\"z\n" +
+	"\tpresences\x18\x05 \x03(\v2\x1f.stoop.realtime.v1.UserPresenceR\tpresences\x12\x1b\n" +
+	"\tweb_build\x18\x06 \x01(\tR\bwebBuildJ\x04\b\x03\x10\x04R\x0fonline_user_ids\"z\n" +
 	"\x0fPresenceChanged\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
 	"\x06online\x18\x02 \x01(\bR\x06online\x12\x10\n" +

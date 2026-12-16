@@ -5,7 +5,8 @@ generated Connect client. No component library, no CSS framework, no state
 management library beyond Zustand's small stores. The whole app is compiled
 into `web/dist` and embedded in the Go binary with `go:embed`, so **there
 is no separate front-end deployment** and no version skew between the API
-and the client that calls it.
+and the client that calls it — except a page left open across an upgrade,
+which asks to be refreshed ([Build and embedding](#build-and-embedding)).
 
 ## Layers
 
@@ -1776,6 +1777,20 @@ install Stoop as an app (`display: standalone`, start URL `/`). There is
 deliberately no service worker: the app is not useful offline, and a
 worker that cached the SPA shell would keep an old build running against
 a new server, the version skew the embedded build exists to prevent.
+
+**A page left open across an upgrade asks to be refreshed.** Each
+production build gets a random id (`web/vite.config.ts`): compiled into
+the page and written to `build-id.txt` beside it. The server reads that
+file from what it embeds (`webui.BuildID`) and sends it in every realtime
+`Ready`, and a restart means a reconnect and a fresh `Ready`. When the id
+differs from the page's own (`api/webBuild.ts`), `components/RefreshNotice`
+puts a card over the top of the app — "Stoop has been updated." and
+Refresh — with no close, so it stays until the page is reloaded. Either
+side without an id (the Vite dev server, a binary built without the web
+app) is never out of date. The reload Refresh starts skips the shared-link
+gate once ([desktop.md](desktop.md)): the page is coming back to where it
+was. The desktop shell shows the same page, so it gets the same card;
+mobile ships its own code and has none.
 
 ```
 pnpm build              → web/dist          (tsc -b, then vite build)
