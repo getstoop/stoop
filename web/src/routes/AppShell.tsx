@@ -35,8 +35,8 @@ import { Announcer } from "../components/Announcer";
 import { Avatar } from "../components/Avatar";
 import { EmailGate } from "../components/EmailGate";
 import {
+  BellRingIcon,
   MessagesIcon,
-  PulseIcon,
   ServerAdminIcon,
   WifiIcon,
 } from "../components/Icons";
@@ -349,7 +349,7 @@ function SpaceRail() {
             className={`space-pill add activity ${inActivity ? "active" : ""}`}
             aria-label="Activity"
           >
-            <PulseIcon />
+            <BellRingIcon />
             {(activityCounts?.total ?? 0) > 0 && (
               <span className="pill-badge">
                 {badgeCount(activityCounts?.total ?? 0)}
