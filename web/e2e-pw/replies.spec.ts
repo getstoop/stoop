@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, say, seed, signIn, test } from "./lib";
 
 // Replying: the bar that says who and what, the quote on the sent
-// message, the "replied to you" activity item, and the jump back to the
+// message, the reply's Activity card, and the jump back to the
 // original. A reply to yourself quotes but doesn't notify.
 // Ported from web/e2e/replies.mjs (STOOP-238).
 test("replies quote, notify and jump back", async ({ browser }) => {
@@ -44,23 +44,29 @@ test("replies quote, notify and jump back", async ({ browser }) => {
     "the quote carries the original message",
   ).toContainText("anyone up for pizza?");
 
-  // A is notified with "replied to you".
+  // A is notified with a Reply card.
   await expect(
-    activityPill(A).locator(".pill-dot"),
-    "A gets an activity item",
-  ).toBeVisible();
+    activityPill(A).locator(".pill-badge"),
+    "A gets an activity card",
+  ).toHaveText("1");
   await activityPill(A).click();
+  const card = A.locator("a.activity-card.unread");
+  await expect(card.locator(".activity-card-title"), "from bea").toHaveText(
+    `bea${suffix}`,
+  );
+  await expect(card.locator(".activity-kind"), "as a reply").toHaveAttribute(
+    "title",
+    "Reply",
+  );
+  await expect(card.locator(".activity-place"), "and where").toContainText(
+    "general",
+  );
+  await expect(card.locator(".activity-line"), "with what").toContainText(
+    "yes! 7pm?",
+  );
+  await card.click();
   await expect(
-    A.locator(".activity-row"),
-    "timeline says 'replied to you'",
-  ).toContainText(`bea${suffix} replied to you`);
-  await expect(
-    A.locator(".activity-row .activity-place"),
-    "and where",
-  ).toContainText("#general");
-  await A.locator(".activity-row.unread").click();
-  await expect(
-    activityPill(A).locator(".pill-dot"),
+    activityPill(A).locator(".pill-badge"),
     "opening it clears the badge",
   ).toHaveCount(0);
 
@@ -75,7 +81,7 @@ test("replies quote, notify and jump back", async ({ browser }) => {
     "the flash is on the original message",
   ).toHaveText("anyone up for pizza?");
 
-  // Esc cancels a pending reply; a self-reply makes no activity item.
+  // Esc cancels a pending reply; a self-reply makes no activity card.
   await replyTo(original);
   await expect(replyBar(A), "Reply opens the bar").toBeVisible();
   await A.keyboard.press("Escape");
@@ -86,7 +92,7 @@ test("replies quote, notify and jump back", async ({ browser }) => {
     "pizza",
   );
   await expect(
-    activityPill(A).locator(".pill-dot"),
+    activityPill(A).locator(".pill-badge"),
     "a self-reply doesn't notify",
   ).toHaveCount(0);
 });

@@ -124,7 +124,7 @@ test("pinned messages", async ({ browser }) => {
   ).toHaveText(/2/);
 
   // Picking a row closes the panel and lands on that message, the jump
-  // activity rows and search results already make. The timeline drops
+  // activity cards and search results already make. The timeline drops
   // ?m= once it has landed, so the flash is the evidence.
   await rows(A).nth(1).click();
   await expect(panel(A), "picking a row closes the panel").toHaveCount(0);

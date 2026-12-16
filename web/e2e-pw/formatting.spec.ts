@@ -376,7 +376,7 @@ test("formatting in the composer and the timeline", async ({ browser }) => {
     })
     .not.toBe("rgba(0, 0, 0, 0)");
 
-  // Previews are plain: the reply bar, the reply quote, and B's activity row.
+  // Previews are plain: the reply bar, the reply quote, and B's activity card.
   await clickAction(first(A), "Reply");
   const bar = A.locator(".reply-bar");
   await expect(bar, "reply bar preview carries the words").toContainText(
@@ -391,8 +391,8 @@ test("formatting in the composer and the timeline", async ({ browser }) => {
   await expect(quote, "reply quote preview is plain text").not.toContainText(
     "**",
   );
-  await B.locator('a[href="/activity"]').click();
-  const preview = B.locator(".activity-preview");
+  await B.locator(".space-pill.activity").click();
+  const preview = B.locator(".activity-card .activity-line").first();
   await expect(preview, "activity preview carries the words").toContainText(
     "bold it under gone",
   );
