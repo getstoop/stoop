@@ -74,6 +74,14 @@ describe("what a read clears", () => {
     expect(clears(threads, { ...dm, threadRootId: "root" })).toBe(false);
   });
 
+  it("is everything in a conversation read whole, its threads' replies too", () => {
+    const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
+    const read = { serverId: "a", conversationId: "d1" };
+    expect(clears(read, dm)).toBe(true);
+    expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" })).toBe(true);
+    expect(clears(read, { ...dm, channelId: "d2" })).toBe(false);
+  });
+
   it("is everything for all", () => {
     expect(clears({ serverId: "a", all: true }, inChannel)).toBe(true);
     expect(clears({ serverId: "a", all: true }, inThread)).toBe(true);

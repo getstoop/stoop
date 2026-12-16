@@ -7,13 +7,13 @@ import type { FocusedPlace } from "./focus";
 // channel's read (its screen in front, or its marker moved, here or on
 // another device) clears what landed in the channel itself and leaves
 // its threads' replies, which only the thread's read clears; marking
-// activity read clears those items, or one Activity tab's (Mark all
-// read: For you's mentions and replies in a space's channels, Threads'
-// in its threads, never a direct message or a report's); and everything goes
-// when the server is forgotten or its session ends. A channel or a
-// conversation that has gone for the reader (left; closed, or its
-// person blocked: `goneChannelId`) takes
-// everything in it, its threads' replies too. A thread's reply
+// activity read clears those items, or one Activity tab's or section's
+// (inTab, below); and everything goes when the server is forgotten or its
+// session ends. A channel or a conversation that has gone for the reader
+// (left; closed, or its person blocked: `goneChannelId`) takes
+// everything in it, its threads' replies too, and so does a
+// conversation read whole from Activity (`conversationId`): its marker
+// reads its threads' items as well. A thread's reply
 // also sent to its channel counts as the thread's alone: the data
 // doesn't say it is in the channel too.
 
@@ -23,6 +23,7 @@ export type Read = { serverId: string } & (
   | { activityTab: ActivityTab; section?: ActivitySection }
   | { channelId: string }
   | { goneChannelId: string }
+  | { conversationId: string }
   | { threadRootId: string }
 );
 
@@ -33,6 +34,7 @@ export function clears(read: Read, data: NotificationData): boolean {
   if ("activityTab" in read) return inTab(read.activityTab, read.section, data);
   if ("threadRootId" in read) return data.threadRootId === read.threadRootId;
   if ("goneChannelId" in read) return data.channelId === read.goneChannelId;
+  if ("conversationId" in read) return data.channelId === read.conversationId;
   return !data.threadRootId && data.channelId === read.channelId;
 }
 

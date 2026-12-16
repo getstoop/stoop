@@ -255,7 +255,8 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
         throw err;
       }
       stamp({ channelId });
-      void dismissNotifications({ serverId: server.id, channelId });
+      // The marker read the conversation's thread items too.
+      void dismissNotifications({ serverId: server.id, conversationId: channelId });
     },
     [server.origin, server.id, token, stamp, end],
   );
