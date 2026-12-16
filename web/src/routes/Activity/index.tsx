@@ -19,6 +19,7 @@ import { useSidePanelStore } from "../../stores/sidePanel";
 import { ActivityCard } from "./ActivityCard";
 import { ActivityStack } from "./ActivityStack";
 import {
+  activityMark,
   apiTab,
   idsReadByOpening,
   isOpenCard,
@@ -43,7 +44,11 @@ export function ActivityLayout() {
   const railCounts = useActivityCounts();
   const counts =
     railCounts ??
-    (data && { forYou: data.forYouItems, threads: data.threadsItems });
+    (data && {
+      forYou: data.forYouItems,
+      threads: data.threadsItems,
+      threadsUnread: data.threadsUnread,
+    });
   const { channelId } = useParams({ strict: false }) as { channelId?: string };
   const threadRootId = useSidePanelStore((s) =>
     s.open?.kind === "thread" ? s.open.params.rootId : undefined,
@@ -108,14 +113,17 @@ export function ActivityLayout() {
           <Tab
             tab="for-you"
             name="For you"
-            count={counts?.forYou ?? 0}
+            mark={activityMark(counts?.forYou ?? 0, false)}
             selected={tab === "for-you"}
             onSelect={() => showTab("for-you")}
           />
           <Tab
             tab="threads"
             name="Threads"
-            count={counts?.threads ?? 0}
+            mark={activityMark(
+              counts?.threads ?? 0,
+              counts?.threadsUnread ?? false,
+            )}
             selected={tab === "threads"}
             onSelect={() => showTab("threads")}
           />
@@ -176,17 +184,17 @@ export function ActivityLayout() {
 const PANEL_ID = "activity-panel";
 const tabId = (tab: TabName) => `activity-tab-${tab}`;
 
-// One tab: its name and how many of its cards are new.
+// One tab: its name and how many of its activities are new, or a dot.
 function Tab({
   tab,
   name,
-  count,
+  mark,
   selected,
   onSelect,
 }: {
   tab: TabName;
   name: string;
-  count: number;
+  mark: number | "dot" | null;
   selected: boolean;
   onSelect: () => void;
 }) {
@@ -202,7 +210,13 @@ function Tab({
       onClick={onSelect}
     >
       {name}
-      {count > 0 && <span className="channel-badge">{badgeCount(count)}</span>}
+      {mark === "dot" ? (
+        <span className="activity-tab-dot" title="Unread messages" />
+      ) : (
+        mark !== null && (
+          <span className="channel-badge">{badgeCount(mark)}</span>
+        )
+      )}
     </button>
   );
 }

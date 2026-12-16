@@ -431,8 +431,10 @@ export function useActivityCards(tab: ActivityTab) {
   });
 }
 
-// The unread activities in each tab and their sum, the rail badge. Read
-// off For you's answer, which carries both.
+// The unread activities in each tab and their sum, the rail badge, and
+// whether any thread is unread (a dot where no number shows: plain
+// replies count as no activity). Read off For you's answer, which carries
+// both tabs'.
 export function useActivityCounts() {
   const { data } = useActivityCards(ActivityTab.FOR_YOU);
   if (!data) return undefined;
@@ -440,6 +442,7 @@ export function useActivityCounts() {
     forYou: data.forYouItems,
     threads: data.threadsItems,
     total: data.forYouItems + data.threadsItems,
+    threadsUnread: data.threadsUnread,
   };
 }
 

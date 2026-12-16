@@ -143,3 +143,14 @@ export function railActivityTarget(pathname: string): RailActivityTarget {
   }
   return { to: "/activity" };
 }
+
+// What a tab or the rail's bell shows: the number of activities addressed
+// to the reader, else a dot while a thread has plain replies unread, else
+// nothing.
+export function activityMark(
+  count: number,
+  threadsUnread: boolean,
+): number | "dot" | null {
+  if (count > 0) return count;
+  return threadsUnread ? "dot" : null;
+}

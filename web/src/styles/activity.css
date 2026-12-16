@@ -83,6 +83,14 @@
   cursor: pointer;
 }
 
+/* Something new in the tab with nothing to count: the unread dot. */
+.activity-tab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
 .activity-tab[aria-selected="true"] {
   color: var(--text);
 }
@@ -261,11 +269,19 @@
   gap: 4px;
   padding: 0 6px;
   border-radius: var(--radius-pill);
-  background: var(--danger);
-  color: var(--on-accent);
+  border: 1px solid var(--border);
+  background: var(--raised);
+  color: var(--text);
   font-size: var(--text-xs);
   font-weight: 700;
   white-space: nowrap;
+}
+
+/* A reply that names you or answers you: the badges' red. */
+.activity-new.at-you {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-accent);
 }
 
 /* "@channel" or "@here", before the words of an item that named everyone. */

@@ -7,6 +7,7 @@ import {
   ActivityKind,
 } from "../../gen/stoop/chat/v1/activity_pb";
 import {
+  activityMark,
   cardTarget,
   idsReadByOpening,
   isOpenCard,
@@ -181,5 +182,13 @@ describe("railActivityTarget", () => {
     for (const path of ["/profile", "/s/s1", "/s/s1/events", "/dm/u/u1", "/"]) {
       expect(railActivityTarget(path)).toEqual({ to: "/activity" });
     }
+  });
+});
+
+describe("activityMark", () => {
+  it("counts what is addressed to the reader, else dots an unread thread", () => {
+    expect(activityMark(3, true)).toBe(3);
+    expect(activityMark(0, true)).toBe("dot");
+    expect(activityMark(0, false)).toBe(null);
   });
 });

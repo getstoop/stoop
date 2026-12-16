@@ -7,8 +7,8 @@ import { CardFace } from "./CardFace";
 import { cardTarget, type TabName } from "./cards";
 
 // A card that opens by itself: a thread, or a single mention. A new
-// thread says how many replies are new, and with an @ when one names you
-// (or replies to you).
+// thread says how many replies are new: in the badges' red with an @ when
+// one names you (or replies to you), neutral otherwise.
 export function ActivityCard({
   card,
   tab,
@@ -33,7 +33,7 @@ export function ActivityCard({
         card={card}
         chip={
           counted && (
-            <span className="activity-new">
+            <span className={`activity-new ${card.atYou ? "at-you" : ""}`}>
               {card.atYou && (
                 <>
                   @<span className="activity-new-dot">·</span>

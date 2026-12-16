@@ -58,6 +58,7 @@ export async function markActivityRead(
           ...old,
           forYouItems: res.forYouItems,
           threadsItems: res.threadsItems,
+          threadsUnread: res.threadsUnread,
         },
     );
   }

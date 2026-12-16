@@ -92,27 +92,39 @@ test("a thread is one card, with an @ when a reply names you", async ({
   );
   await send(tokens.bea, channels.general, "I do", root.id);
   await send(tokens.cy, channels.general, "me too", root.id);
+
+  // Plain replies: one card, a neutral count, and a dot (nothing to
+  // count) on the tab and the rail.
+  const thread = section(A, "New").locator(".activity-card");
+  await expect(thread, "one card for two replies").toHaveCount(1);
+  await expect(thread.locator(".activity-card-title")).toHaveText(
+    "who has a ladder?",
+  );
+  const chip = thread.locator(".activity-new");
+  await expect(chip).toHaveText("2 new");
+  await expect(chip, "neutral without an @").not.toHaveClass(/at-you/);
+  await expect(tab(A, "Threads").locator(".activity-tab-dot")).toHaveCount(1);
+  await expect(tab(A, "Threads").locator(".channel-badge")).toHaveCount(0);
+  await expect(A.locator(".space-pill.activity .pill-dot")).toHaveCount(1);
+  await expect(badge(A)).toHaveCount(0);
+
+  // A reply naming her: the @, red, and numbers instead of dots.
   await send(
     tokens.bea,
     channels.general,
     `${mention(ids.ada, `ada${suffix}`)} come get it`,
     root.id,
   );
-
-  const thread = section(A, "New").locator(".activity-card");
-  await expect(thread, "one card for three replies").toHaveCount(1);
-  await expect(thread.locator(".activity-card-title")).toHaveText(
-    "who has a ladder?",
+  await expect(chip, "@ and the count").toHaveText(/@\s*·\s*3 new/);
+  await expect(chip).toHaveClass(/at-you/);
+  await expect(tab(A, "Threads"), "the tab counts the mention").toContainText(
+    "1",
   );
-  await expect(thread.locator(".activity-new"), "@ and the count").toHaveText(
-    /@\s*·\s*3 new/,
-  );
-  await expect(tab(A, "Threads"), "the tab counts the replies").toContainText(
-    "3",
-  );
+  await expect(tab(A, "Threads").locator(".activity-tab-dot")).toHaveCount(0);
 
   // The mention inside the thread is on the thread's card, not in For you.
-  await expect(badge(A), "the rail counts the replies").toHaveText("3");
+  await expect(badge(A), "the rail counts the mention").toHaveText("1");
+  await expect(A.locator(".space-pill.activity .pill-dot")).toHaveCount(0);
   await tab(A, "For you").click();
   await expect(A).toHaveURL(/\/activity$/);
   await expect(cards(A)).toHaveCount(0);
@@ -185,7 +197,12 @@ test("Mark all read clears only the open tab", async ({ browser }) => {
     channels.general,
     "lunch plans?",
   );
-  await send(tokens.bea, channels.general, "tacos", root.id);
+  await send(
+    tokens.bea,
+    channels.general,
+    `${mention(ids.ada, `ada${suffix}`)} tacos`,
+    root.id,
+  );
   await expect(badge(A), "one unread in each tab").toHaveText("2");
   await expect(tab(A, "For you")).toContainText("1");
   await expect(tab(A, "Threads")).toContainText("1");

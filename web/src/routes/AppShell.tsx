@@ -56,7 +56,7 @@ import { Permission } from "../gen/stoop/access/v1/access_pb";
 import { useConnectionStore } from "../stores/connection";
 import { prompt } from "../stores/dialogs";
 import { useLayoutStore } from "../stores/layout";
-import { railActivityTarget } from "./Activity/cards";
+import { activityMark as markOf, railActivityTarget } from "./Activity/cards";
 import { readingPlace } from "./Activity/readingPlace";
 
 // AppShell guards every authenticated route: it verifies the session,
@@ -187,6 +187,9 @@ function SpaceRail() {
   // Activity's badge counts the new cards in both its tabs; the space
   // pills' badges below are the server's alert counts.
   const activityCounts = useActivityCounts();
+  const activityMark = activityCounts
+    ? markOf(activityCounts.total, activityCounts.threadsUnread)
+    : null;
   // Under /activity the space in the path is what a card opened, so
   // Activity stays lit and no space does. The link carries the channel
   // or conversation open now into Activity, and the tab within it.
@@ -350,10 +353,14 @@ function SpaceRail() {
             aria-label="Activity"
           >
             <BellRingIcon />
-            {(activityCounts?.total ?? 0) > 0 && (
-              <span className="pill-badge">
-                {badgeCount(activityCounts?.total ?? 0)}
-              </span>
+            {/* A number for what is addressed to the reader, else the
+                space pills' unread dot for a thread with plain replies. */}
+            {activityMark === "dot" ? (
+              <span className="pill-dot" title="Unread messages" />
+            ) : (
+              activityMark !== null && (
+                <span className="pill-badge">{badgeCount(activityMark)}</span>
+              )
             )}
           </Link>
         </Tooltip>
