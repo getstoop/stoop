@@ -118,6 +118,7 @@
 .activity-caught-up {
   margin: 0;
   padding: 16px 8px 6px;
+  text-align: center;
 }
 
 .activity-section-count {
