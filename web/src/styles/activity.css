@@ -343,9 +343,11 @@
   font-weight: 700;
 }
 
+/* The chevron points down while closed, up when open. */
 .activity-stack-chip > svg {
   width: 12px;
   height: 12px;
+  transform: rotate(90deg);
   /* off-scale: the stack's own close timing. */
   transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -398,6 +400,10 @@
   background: var(--raised);
 }
 
+.activity-stack-item .activity-line {
+  grid-column: auto;
+}
+
 .activity-stack-item .activity-kind {
   position: static;
   border: 0;
@@ -431,7 +437,7 @@
 }
 
 .activity-stack.expanded .activity-stack-chip > svg {
-  transform: rotate(180deg);
+  transform: rotate(-90deg);
   /* off-scale: the stack's own open timing. */
   transition-duration: 260ms;
 }
