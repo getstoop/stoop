@@ -4,7 +4,15 @@ import { ActivityCardKind, ActivityCardSchema, ActivitySection, ActivityTab } fr
 import { MessageAuthorSchema, MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { ServerEventSchema } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { describe, expect, it } from "vitest";
-import { activityBadge, cardsAfterRead, forYouMark, readsOwnPost, refetchesActivity, threadsMark } from "./feed";
+import {
+  activityBadge,
+  activityReadFlags,
+  cardsAfterRead,
+  forYouMark,
+  readsOwnPost,
+  refetchesActivity,
+  threadsMark,
+} from "./feed";
 
 const row = (init: MessageInitShape<typeof MessageSchema>) => {
   const made = create(MessageSchema, init);
@@ -28,6 +36,7 @@ describe("refetchesActivity", () => {
       "channelMuted",
       "spaceMuted",
       "threadMuted",
+      "activityRead",
     ]) {
       expect(refetchesActivity(event({ case: kind, value: {} }), "me"), kind).toBe(true);
     }
@@ -143,6 +152,17 @@ describe("cardsAfterRead", () => {
     expect(card).toMatchObject({ unread: true, newCount: 5 });
   });
 
+  it("reads whole cards by key, however many items they hold", () => {
+    const cards = [mention("a", ["1"], { newCount: 9 }), mention("b", ["2"])];
+    expect(cardsAfterRead(cards, ActivityTab.FOR_YOU, { cardKeys: ["a"] }).map((c) => c.unread)).toEqual([false, true]);
+  });
+
+  it("reads a conversation's card by its channel's marker", () => {
+    const cards = [mention("dm:c", ["9"], { kind: ActivityCardKind.DM, channelId: "c", newCount: 7 }), mention("a", ["1"])];
+    const after = cardsAfterRead(cards, ActivityTab.FOR_YOU, { channelId: "c" });
+    expect(after.map((c) => c.unread)).toEqual([false, true]);
+  });
+
   it("reads a thread card by its marker, with its count and @ gone", () => {
     const [card] = cardsAfterRead([thread("root")], ActivityTab.THREADS, { threadRootId: "root" });
     expect(card).toMatchObject({ unread: false, newCount: 0, atYou: false, firstUnreadMessageId: "" });
@@ -179,5 +199,16 @@ describe("badge marks", () => {
     expect(activityBadge(flags(false, true, true))).toBe("alert");
     expect(activityBadge(flags(false, false, true))).toBe("unread");
     expect(activityBadge(flags(false, false, false))).toBeNull();
+  });
+});
+
+describe("activityReadFlags", () => {
+  it("takes what the badges show from a read elsewhere", () => {
+    const read = event({ case: "activityRead", value: { forYouAlert: false, threadsAlert: true, threadsUnread: true } });
+    expect(activityReadFlags(read)).toEqual({ forYouAlert: false, threadsAlert: true, threadsUnread: true });
+  });
+
+  it("is nothing for any other event", () => {
+    expect(activityReadFlags(event({ case: "channelRead", value: {} }))).toBeNull();
   });
 });

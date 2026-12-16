@@ -132,29 +132,28 @@ export function itemTarget(card: ActivityCard, item: ActivityItem | undefined): 
     : { kind: "channel", spaceId, channelId, messageId: item.messageId };
 }
 
-// The items read by id as one is opened, as web's: the newest of an
-// unread mention card, a single mention or a stack's, reads the card
-// (the channel's marker would pass the rest when read there). An older
-// line of a stack reads nothing by id, so the stack holds still while
-// it is worked through. Conversations and threads are read by their own
+// The card read as one is opened, as web's: the newest of an unread
+// mention card, a single mention or a stack's, reads the whole card by
+// its key (the channel's marker would pass the rest when read there). An
+// older line of a stack reads nothing, so the stack holds still while it
+// is worked through. Conversations and threads are read by their own
 // screens.
-export function idsReadByOpening(card: ActivityCard, item: ActivityItem | undefined): string[] {
-  if (!item || card.kind !== ActivityCardKind.MENTIONS || !card.unread) return [];
-  return item.id === card.items[0]?.id ? unreadIds(card) : [];
+export function cardReadByOpening(card: ActivityCard, item: ActivityItem | undefined): { cardKeys: string[] } | null {
+  if (!item || card.kind !== ActivityCardKind.MENTIONS || !card.unread) return null;
+  return item.id === card.items[0]?.id ? { cardKeys: [card.key] } : null;
 }
 
-const unreadIds = (card: ActivityCard) => card.items.filter((i) => !i.readAt).map((i) => i.id);
-
-// What a swipe on a new card reads: a conversation's or a mention
-// card's unread items by id, a thread by its read marker. Nothing for a
+// What a swipe on a new card reads, the whole place: a conversation by
+// its read marker (its Messages count clears too), a thread by its own,
+// a mention card by its key, however many items it holds. Nothing for a
 // card under Seen.
-export type SwipeRead = { ids: string[] } | { threadRootId: string } | null;
+export type SwipeRead = { channelId: string } | { threadRootId: string } | { cardKeys: string[] } | null;
 
 export function swipeRead(card: ActivityCard): SwipeRead {
   if (!card.unread) return null;
+  if (card.kind === ActivityCardKind.DM) return { channelId: card.channelId };
   if (card.kind === ActivityCardKind.THREAD) return { threadRootId: card.threadRootId };
-  const ids = unreadIds(card);
-  return ids.length > 0 ? { ids } : null;
+  return { cardKeys: [card.key] };
 }
 
 // An item's words: its tag when it named everyone ("@channel",

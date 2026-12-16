@@ -81,7 +81,7 @@ function useAlertsStore(): AlertsStore {
 
 // The current server's Messages badge (store.ts ServerBadges), and the
 // way to ask for the badges again. Activity's is its own
-// (src/activity useActivityCount).
+// (src/activity useActivityBadge).
 export function useAlerts(): { messages: number; refresh: () => Promise<void> } {
   const store = useAlertsStore();
   const { id } = useCurrentServer();

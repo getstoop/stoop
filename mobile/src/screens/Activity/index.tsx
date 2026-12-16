@@ -19,9 +19,9 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import { channelRoute, threadRoute } from "../Channel/routes";
 import ActivityCard from "./ActivityCard";
 import {
+  cardReadByOpening,
   cardTarget,
   goToLabel,
-  idsReadByOpening,
   isStack,
   itemTarget,
   placeTarget,
@@ -45,8 +45,9 @@ import { usePlaces } from "./usePlaces";
 // thread at its first unread reply (its newest once read); a single
 // mention at it in its channel; any card of more than one item is a
 // stack that opens in place, its lines each opening their message, then
-// a link to its place. A new card swipes left to Read: a conversation's
-// or a mention card's items are read, a thread's marker moves. The cards
+// a link to its place. A new card swipes left to Read the whole place: a
+// conversation's or a thread's marker moves, a mention card is read by
+// its key. The cards
 // and dots are the server's (src/activity), and a pull loads them again.
 export default function Activity({ server }: { server: SavedServer }) {
   const theme = useTheme();
@@ -56,7 +57,7 @@ export default function Activity({ server }: { server: SavedServer }) {
   const router = useRouter();
   const signInAgain = useSignInAgain(server.origin);
   const pushOnce = usePushOnce();
-  const { feed, tab, showTab, refresh, markRead, readThread } = useActivity();
+  const { feed, tab, showTab, refresh, markRead, readThread, readConversation } = useActivity();
   const [refreshing, setRefreshing] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
@@ -101,8 +102,8 @@ export default function Activity({ server }: { server: SavedServer }) {
   // channel back.
   const opened = useCallback(
     (card: Card, item: ActivityItem | undefined) => {
-      const ids = idsReadByOpening(card, item);
-      if (ids.length > 0) markRead({ ids }).catch(() => {});
+      const what = cardReadByOpening(card, item);
+      if (what) markRead(what).catch(() => {});
     },
     [markRead],
   );
@@ -136,13 +137,11 @@ export default function Activity({ server }: { server: SavedServer }) {
     (card: Card) => {
       const what = swipeRead(card);
       if (!what || !token) return;
-      if ("ids" in what) {
-        markRead(what).catch(() => {});
-        return;
-      }
-      readThread(what.threadRootId).catch(() => {});
+      if ("channelId" in what) readConversation(what.channelId).catch(() => {});
+      else if ("threadRootId" in what) readThread(what.threadRootId).catch(() => {});
+      else markRead(what).catch(() => {});
     },
-    [markRead, readThread, token],
+    [markRead, readThread, readConversation, token],
   );
 
   // The card resting open on Read, closed as another is swiped.

@@ -12,11 +12,11 @@ import {
 } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { describe, expect, it } from "vitest";
 import {
+  cardReadByOpening,
   cardTarget,
   chipOf,
   chipWords,
   goToLabel,
-  idsReadByOpening,
   itemTarget,
   itemWords,
   kindWord,
@@ -174,32 +174,34 @@ describe("where a card opens", () => {
   });
 });
 
-describe("idsReadByOpening", () => {
+describe("cardReadByOpening", () => {
   const card = mentions("s", 1, [item("3"), item("2", { readAt: timestampFromMs(1) }), item("1")]);
 
-  it("reads the whole stack's unread items when the newest is opened", () => {
-    expect(idsReadByOpening(card, card.items[0])).toEqual(["3", "1"]);
+  it("reads the whole card by its key when the newest is opened", () => {
+    expect(cardReadByOpening(card, card.items[0])).toEqual({ cardKeys: ["s"] });
   });
 
-  it("reads nothing by id for an older line, so the stack holds still", () => {
-    expect(idsReadByOpening(card, card.items[2])).toEqual([]);
-    expect(idsReadByOpening(card, card.items[1])).toEqual([]);
+  it("reads nothing for an older line, so the stack holds still", () => {
+    expect(cardReadByOpening(card, card.items[2])).toBeNull();
+    expect(cardReadByOpening(card, card.items[1])).toBeNull();
   });
 
-  it("reads nothing for a thread or a card under Seen", () => {
-    expect(idsReadByOpening(thread("t", 1), item("r9"))).toEqual([]);
-    expect(idsReadByOpening({ ...card, unread: false }, card.items[0])).toEqual([]);
+  it("reads nothing for a conversation, a thread or a card under Seen", () => {
+    expect(cardReadByOpening(dm("d", 1, [item("1")]), item("1"))).toBeNull();
+    expect(cardReadByOpening(thread("t", 1), item("r9"))).toBeNull();
+    expect(cardReadByOpening({ ...card, unread: false }, card.items[0])).toBeNull();
   });
 });
 
 describe("swipeRead", () => {
-  it("reads a conversation's unread items by id", () => {
-    expect(swipeRead(dm("d", 1, [item("2"), item("1")]))).toEqual({ ids: ["2", "1"] });
+  it("moves a conversation's read marker", () => {
+    expect(swipeRead(dm("d", 1, [item("2"), item("1")]))).toEqual({ channelId: "conversation" });
   });
 
-  it("reads a mention card's unread items by id", () => {
-    const card = mentions("s", 1, [item("2"), item("1", { readAt: timestampFromMs(1) })]);
-    expect(swipeRead(card)).toEqual({ ids: ["2"] });
+  it("reads a whole mention card by its key", () => {
+    expect(swipeRead(mentions("s", 1, [item("2"), item("1", { readAt: timestampFromMs(1) })]))).toEqual({
+      cardKeys: ["s"],
+    });
   });
 
   it("moves a thread card's marker", () => {

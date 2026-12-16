@@ -45,6 +45,10 @@ export function refetchesActivity(event: ServerEvent, readerId: string | undefin
       return payload.value.deleted;
     case "messageCreated":
       return readsOwnPost(payload.value, readerId);
+    // A read on another of the reader's devices or tabs (its flags are
+    // taken at once: activityReadFlags).
+    case "activityRead":
+      return true;
     case "memberRoleChanged":
     case "memberRemoved":
       return readerId !== undefined && payload.value.userId === readerId;
@@ -65,9 +69,15 @@ export function readsOwnPost(message: Message, readerId: string | undefined): bo
   return isOwnSend(message, readerId);
 }
 
-// What a read reads: items by id, one tab's (Mark all read) or one
-// section of For you's (its heading's button), or a thread by its marker.
-export type CardsRead = { ids: string[] } | { tab: ActivityTab; section?: ActivitySection } | { threadRootId: string };
+// What a read reads: items by id, whole cards by key, one tab's (Mark
+// all read) or one section of For you's (its heading's button), a thread
+// by its marker, or a conversation by its channel's marker.
+export type CardsRead =
+  | { ids: string[] }
+  | { cardKeys: string[] }
+  | { tab: ActivityTab; section?: ActivitySection }
+  | { threadRootId: string }
+  | { channelId: string };
 
 // Whether Mark all read on a tab, or a section of For you, takes a card.
 function readsCard(card: ActivityCard, tab: ActivityTab, read: { tab: ActivityTab; section?: ActivitySection }) {
@@ -93,8 +103,15 @@ export function cardsAfterRead(cards: ActivityCard[], tab: ActivityTab, read: Ca
     if ("tab" in read) {
       if (!readsCard(card, tab, read)) return card;
       items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
+    } else if ("cardKeys" in read) {
+      if (!read.cardKeys.includes(card.key)) return card;
+      items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
     } else if ("threadRootId" in read) {
       if (card.kind !== ActivityCardKind.THREAD || card.threadRootId !== read.threadRootId) return card;
+      items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
+    } else if ("channelId" in read) {
+      // A conversation's marker reads it all, its threads' items too.
+      if (card.kind !== ActivityCardKind.DM || card.channelId !== read.channelId) return card;
       items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
     } else {
       const hit = card.items.filter((item) => !item.readAt && read.ids.includes(item.id)).length;
@@ -131,3 +148,11 @@ export const threadsMark = (flags: ActivityFlags): BadgeMark => markOf(flags.thr
 // The Activity tab: either side's alert, else a thread's new replies.
 export const activityBadge = (flags: ActivityFlags): BadgeMark =>
   markOf(flags.forYouAlert || flags.threadsAlert, flags.threadsUnread);
+
+// What the badges show after a read elsewhere (ActivityRead), or null for
+// any other event.
+export function activityReadFlags(event: ServerEvent): ActivityFlags | null {
+  if (event.payload.case !== "activityRead") return null;
+  const { forYouAlert, threadsAlert, threadsUnread } = event.payload.value;
+  return { forYouAlert, threadsAlert, threadsUnread };
+}

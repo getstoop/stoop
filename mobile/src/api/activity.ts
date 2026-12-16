@@ -32,15 +32,24 @@ export async function loadActivityCards(origin: string, token: string, tab: Acti
   return { cards: res.cards, flags: flagsOf(res) };
 }
 
-// What to read: the given items, or everything in one tab (Mark all
-// read), or in one section of For you (its heading's button).
-export type ActivityRead = { ids: string[] } | { tab: ActivityTab; section?: ActivitySection };
+// What to read: the given items; every unread item of the named cards
+// (by ActivityCard.key), however many more than it holds; or everything
+// in one tab (Mark all read) or one section of For you (its heading's
+// button).
+export type ActivityRead =
+  | { ids: string[] }
+  | { cardKeys: string[] }
+  | { tab: ActivityTab; section?: ActivitySection };
 
 // Reads the given items, or one tab's or section's. Says what the badges
 // show now.
 export async function readActivity(origin: string, token: string, what: ActivityRead): Promise<ActivityFlags> {
   const res = await chatClient(origin, token).markActivityRead(
-    "tab" in what ? { all: true, tab: what.tab, section: what.section } : { ids: what.ids },
+    "tab" in what
+      ? { all: true, tab: what.tab, section: what.section }
+      : "cardKeys" in what
+        ? { cardKeys: what.cardKeys }
+        : { ids: what.ids },
     { timeoutMs: TIMEOUT_MS },
   );
   return flagsOf(res);

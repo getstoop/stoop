@@ -10,13 +10,21 @@ import {
   type Reader,
   readActivity,
 } from "../api/activity";
-import { markThreadRead } from "../api/messages";
+import { markRead as markChannelRead, markThreadRead } from "../api/messages";
 import { sessionToken } from "../api/servers";
 import { useLoadOnReturn } from "../hooks/useLoadOnReturn";
 import { dismissNotifications } from "../notifications/dismiss";
 import { useServerEvents } from "../realtime/RealtimeProvider";
 import type { SavedServer } from "../servers";
-import { ACTIVITY_REFETCH_MS, activityBadge, type BadgeMark, type CardsRead, cardsAfterRead, refetchesActivity } from "./feed";
+import {
+  ACTIVITY_REFETCH_MS,
+  activityBadge,
+  activityReadFlags,
+  type BadgeMark,
+  type CardsRead,
+  cardsAfterRead,
+  refetchesActivity,
+} from "./feed";
 
 // One server's Activity: the open tab's cards from ListActivityCards
 // (the other tab's as last loaded, shown while it loads again), and
@@ -56,11 +64,16 @@ type Store = {
   showTab: (tab: ActivityTab) => void;
   // Loads the open tab now; resolves once it has landed.
   refresh: () => Promise<void>;
-  // Reads items, or one tab's. Throws when the server refuses.
+  // Reads items, whole cards, or one tab's or section's. Throws when the
+  // server refuses.
   markRead: (what: ActivityRead) => Promise<void>;
   // Moves a thread's read marker to its newest reply, which reads its
   // activity. Throws when the server refuses.
   readThread: (rootId: string) => Promise<void>;
+  // Moves a conversation's read marker to its newest message, which reads
+  // its activity, its threads' too, and its Messages count. Throws when
+  // the server refuses.
+  readConversation: (channelId: string) => Promise<void>;
 };
 
 const ActivityContext = createContext<Store | null>(null);
@@ -106,6 +119,8 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
     clearTimeout(timer.current);
     const mine = ++loads.current;
     const open = tabRef.current;
+    // A tab whose load failed shows the spinner again while this one runs.
+    set((held) => (held.state === "ready" && held.failed !== undefined ? { ...held, failed: undefined } : held));
     const session = await sessionToken(server.id).catch(() => null);
     if (!session) {
       end();
@@ -186,10 +201,22 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
       try {
         const flags = await readActivity(server.origin, session, what);
         stamp(what, flags);
-        // What was read no longer waits in the system's list.
+        // What was read no longer waits in the system's list: a whole
+        // card's notifications go by the items held on it (a card holds
+        // at most five; the rest go when their place is read).
+        const held = feedRef.current;
+        const itemIds =
+          "ids" in what
+            ? what.ids
+            : "cardKeys" in what && held.state === "ready"
+              ? Object.values(held.cards)
+                  .flat()
+                  .filter((card) => card && what.cardKeys.includes(card.key))
+                  .flatMap((card) => card?.items.map((item) => item.id) ?? [])
+              : null;
         void dismissNotifications({
           serverId: server.id,
-          ...("ids" in what ? { itemIds: what.ids } : { activityTab: what.tab, section: what.section }),
+          ...(itemIds ? { itemIds } : "tab" in what ? { activityTab: what.tab, section: what.section } : { itemIds: [] }),
         });
       } catch (err) {
         if (unauthenticated(err)) end();
@@ -211,8 +238,26 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
       }
       // The marker read the thread's items; the flags come with the load.
       stamp({ threadRootId: rootId });
+      // Its notifications go now, ahead of the ThreadRead event.
+      void dismissNotifications({ serverId: server.id, threadRootId: rootId });
     },
-    [server.origin, token, stamp, end],
+    [server.origin, server.id, token, stamp, end],
+  );
+
+  const readConversation = useCallback(
+    async (channelId: string) => {
+      const session = await token();
+      if (!session) throw new Error("Signed out.");
+      try {
+        await markChannelRead(server.origin, session, channelId, "");
+      } catch (err) {
+        if (unauthenticated(err)) end();
+        throw err;
+      }
+      stamp({ channelId });
+      void dismissNotifications({ serverId: server.id, channelId });
+    },
+    [server.origin, server.id, token, stamp, end],
   );
 
   // Loaded on mounting and on coming back from the background, unless
@@ -229,12 +274,16 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
         void refresh();
         return;
     }
+    // A read elsewhere says what the badges show now; the cards follow
+    // with the refetch.
+    const flags = activityReadFlags(event);
+    if (flags) set((held) => (held.state === "ready" ? { ...held, flags } : held));
     if (refetchesActivity(event, reader.current?.id)) refetch();
   });
 
   const store = useMemo(
-    () => ({ feed, tab, showTab, refresh, markRead, readThread }),
-    [feed, tab, showTab, refresh, markRead, readThread],
+    () => ({ feed, tab, showTab, refresh, markRead, readThread, readConversation }),
+    [feed, tab, showTab, refresh, markRead, readThread, readConversation],
   );
   return <ActivityContext.Provider value={store}>{children}</ActivityContext.Provider>;
 }
