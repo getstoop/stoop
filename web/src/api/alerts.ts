@@ -6,13 +6,14 @@ import { isMuted } from "./mutes";
 import { refetch } from "./stale";
 import { patchChannel } from "./unreads";
 
-// The alert counts between answers (core/alerts.ts). Increments are
+// The alert counts between answers (core/alerts.ts). The server counts
+// the reader's unread mention and reply activity items. Increments are
 // local: a message addressed to the reader that lands somewhere they are
 // not reading adds one to its channel and its space. Decrements refetch:
-// anything that can only lower a count (a read, a deletion, a mute) asks
-// for the lists again while the held count is above zero, and an unmute,
-// which can raise one, always does. A direct message is never counted
-// here; its alertCount is always 0.
+// anything that can only lower a count (a read here or in Activity, a
+// deletion, a mute) asks for the lists again while the held count is
+// above zero, and an unmute, which can raise one, always does. A direct
+// message is never counted here; its alertCount is always 0.
 
 function heldChannel(
   queryClient: QueryClient,
@@ -115,4 +116,23 @@ export function refetchAlerts(queryClient: QueryClient, spaceId: string) {
   if (spaceId === "") return;
   refetchKey(queryClient, ["channels", spaceId]);
   refetchKey(queryClient, ["spaces"]);
+}
+
+// Activity was read, on this tab or another device: any count may have
+// dropped, in any space. Every held channel list with a count above zero
+// goes again, and the spaces list while any count is held.
+export function refetchEveryAlertIfAny(queryClient: QueryClient) {
+  let held = (queryClient.getQueryData<Space[]>(["spaces"]) ?? []).some(
+    (s) => s.alertCount > 0,
+  );
+  for (const query of queryClient
+    .getQueryCache()
+    .findAll({ queryKey: ["channels"] })) {
+    const channels = query.state.data as Channel[] | undefined;
+    if (channels?.some((c) => c.alertCount > 0)) {
+      held = true;
+      refetch(queryClient, query);
+    }
+  }
+  if (held) refetchKey(queryClient, ["spaces"]);
 }

@@ -25,7 +25,12 @@ import {
   refetchActivityAfterRead,
   setActivityFlags,
 } from "./activity";
-import { noteAlert, refetchAlerts, refetchAlertsIfAny } from "./alerts";
+import {
+  noteAlert,
+  refetchAlerts,
+  refetchAlertsIfAny,
+  refetchEveryAlertIfAny,
+} from "./alerts";
 import {
   applyEvent as applyToLog,
   forget,
@@ -502,9 +507,11 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       break;
     }
     case "activityRead": {
-      // Read here or on another device: the dots now, the cards after.
+      // Read here or on another device: the dots now, the cards after,
+      // and the alert counts, which are of unread items too.
       setActivityFlags(queryClient, payload.value);
       refetchActivity(queryClient);
+      refetchEveryAlertIfAny(queryClient);
       break;
     }
     case "threadRead": {

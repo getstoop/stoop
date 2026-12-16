@@ -6,8 +6,9 @@ import { touchesSpaces } from "./spaces";
 const event = (kind: string, value: object = {}): ServerEvent => ({ payload: { case: kind, value } }) as ServerEvent;
 
 describe("touchesSpaces", () => {
-  it("reloads on a reconnect and on a space joined", () => {
+  it("reloads on a reconnect, on a space joined and on Activity read", () => {
     expect(touchesSpaces(event("ready"))).toBe(true);
+    expect(touchesSpaces(event("activityRead"))).toBe(true);
     expect(touchesSpaces(event("spaceJoined", { space: { id: "books" } }))).toBe(true);
   });
 

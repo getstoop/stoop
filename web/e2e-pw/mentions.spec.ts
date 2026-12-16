@@ -275,9 +275,9 @@ test("mentions notify, badge and read", async ({ browser }) => {
   ).toHaveCount(0);
 
   // Mark all read in Activity, after a mention arrives while
-  // A is on /profile. It reads the feed and nothing else: the badges on
-  // the channel and the space are the server's count of what is past
-  // A's read marker there, and only reading #general clears them.
+  // A is on /profile. The badges on the channel and the space count the
+  // unread mentions and replies, so they clear with the feed; the
+  // channel's read marker stays, so #general is still unread.
   await A.locator(".space-rail-list a.space-pill").click();
   await A.locator(".space-pill.avatar").click();
   await send(B, `@ada${suffix} last one`);
@@ -285,6 +285,10 @@ test("mentions notify, badge and read", async ({ browser }) => {
     activityBadge(A),
     "mention while on /profile → the pill counts it",
   ).toHaveCount(1);
+  await expect(
+    A.locator(".space-rail-list .pill-badge"),
+    "and the space badge counts it",
+  ).toHaveText("1");
   await A.locator(".space-pill.activity").click();
   await A.locator(".activity-mark-all").click();
   await expect(
@@ -297,18 +301,23 @@ test("mentions notify, badge and read", async ({ browser }) => {
   ).toHaveCount(0);
   await expect(
     A.locator(".space-rail-list .pill-badge"),
-    "but not the space badge, which counts the unread mention in #general",
-  ).toHaveText("1");
-  await focus(A);
-  await A.locator(".space-rail-list a.space-pill").click();
-  await channelLink(A, "general").click();
-  await expect(
-    A.locator(".space-rail-list .pill-badge"),
-    "reading #general clears it",
+    "and the space badge, which counted the mention it read",
   ).toHaveCount(0);
+  await A.locator(".space-rail-list a.space-pill").click();
+  await expect(
+    channelLink(A, "general").locator(".channel-badge"),
+    "#general has no badge",
+  ).toHaveCount(0);
+  await expect(
+    channelLink(A, "general"),
+    "but is still unread: its marker did not move",
+  ).toHaveClass(/unread/);
+  await focus(A);
+  await channelLink(A, "general").click();
+  await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
 
   // More mentions than the feed's first page holds. The badge is the
-  // server's count of what is addressed to A past her marker, so sixty
+  // server's count of A's unread mentions and replies, so sixty
   // show as sixty, not as the fifty items a page holds. Sent over RPC:
   // the subject is how many arrive, not the typing of them.
   await channelLink(A, "random").click();

@@ -4,6 +4,7 @@ import { ChannelSchema } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import { MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import {
   ActivityItemCreatedSchema,
+  ActivityReadSchema,
   ChannelDeletedSchema,
   ChannelMemberChangedSchema,
   ChannelMutedSchema,
@@ -36,6 +37,7 @@ describe("touchesAlerts", () => {
     ["a message deleted", { case: "messageDeleted", value: create(MessageDeletedSchema, { spaceId: "s1" }) }],
     ["a channel read", { case: "channelRead", value: create(ChannelReadSchema, { spaceId: "s1" }) }],
     ["a thread read", { case: "threadRead", value: create(ThreadReadSchema, { spaceId: "s1" }) }],
+    ["Activity read", { case: "activityRead", value: create(ActivityReadSchema, {}) }],
     ["a channel muted", { case: "channelMuted", value: create(ChannelMutedSchema, { spaceId: "s1" }) }],
     ["a thread muted", { case: "threadMuted", value: create(ThreadMutedSchema, { spaceId: "s1" }) }],
     ["a space muted", { case: "spaceMuted", value: create(SpaceMutedSchema, { spaceId: "s1" }) }],

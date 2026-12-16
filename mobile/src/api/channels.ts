@@ -86,10 +86,12 @@ export function voiceRoomLabel(channel: Pick<Channel, "name" | "muted">, inIt: s
 // an unread or an alert with it; a thread muted changes which alerts
 // count; a read marker, channel or thread, reads the alerts it passes),
 // the space itself, or who is in it. Ready follows a reconnect, when
-// anything may have been missed. Who is in voice is not here: the roster
-// follows it.
+// anything may have been missed, and Activity read anywhere
+// (ActivityRead, which names no space) can lower any alert count. Who is
+// in voice is not here: the roster follows it.
 export function touchesSpace(event: ServerEvent, spaceId: string): boolean {
-  return event.payload.case === "ready" || eventSpaceId(event) === spaceId;
+  const kind = event.payload.case;
+  return kind === "ready" || kind === "activityRead" || eventSpaceId(event) === spaceId;
 }
 
 // The space an event of those kinds is about: "" for one in a direct

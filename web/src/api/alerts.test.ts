@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
-import { noteAlert, refetchAlertsIfAny } from "./alerts";
+import {
+  noteAlert,
+  refetchAlertsIfAny,
+  refetchEveryAlertIfAny,
+} from "./alerts";
 
 // This module reaches ./unreads → ./dms → ./clients, which builds its
 // transport from location.origin at import time; the node environment
@@ -128,6 +132,48 @@ describe("refetchAlertsIfAny", () => {
     invalidate.mockClear();
     refetchAlertsIfAny(qc, "hq", "general");
     refetchAlertsIfAny(qc, "hq");
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+});
+
+describe("refetchEveryAlertIfAny", () => {
+  it("asks again for every channel list holding a count, and the spaces", () => {
+    const qc = loaded();
+    qc.setQueryData(["channels", "club"], [channel("lobby", 0)]);
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
+    refetchEveryAlertIfAny(qc);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["channels", "hq"],
+      exact: true,
+    });
+    expect(invalidate).not.toHaveBeenCalledWith({
+      queryKey: ["channels", "club"],
+      exact: true,
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["spaces"],
+      exact: true,
+    });
+  });
+
+  it("asks for the spaces alone when only a space holds a count", () => {
+    const qc = loaded();
+    qc.setQueryData(["channels", "hq"], [channel("general", 0)]);
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
+    refetchEveryAlertIfAny(qc);
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["spaces"],
+      exact: true,
+    });
+  });
+
+  it("asks for nothing while no count is held", () => {
+    const qc = loaded();
+    qc.setQueryData(["channels", "hq"], [channel("general", 0)]);
+    qc.setQueryData(["spaces"], [space("hq", 0), space("club", 0)]);
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
+    refetchEveryAlertIfAny(qc);
     expect(invalidate).not.toHaveBeenCalled();
   });
 });

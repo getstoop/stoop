@@ -223,8 +223,8 @@ export function SpaceLayout() {
                   <ChannelGlyph channel={channel} />
                   <span className="channel-name">{channel.name}</span>
                   {mutedByCaller(channel) && <MutedMark />}
-                  {/* The server's count of what is addressed to you past
-                      your marker, mutes applied (core/alerts.ts). */}
+                  {/* The server's count of your unread mentions and
+                      replies, mutes applied (core/alerts.ts). */}
                   {channel.alertCount > 0 && (
                     <span className="channel-badge" title="Unread mentions">
                       {badgeCount(channel.alertCount)}

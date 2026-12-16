@@ -1839,8 +1839,9 @@ every saved server, not only the one on screen, one loader per session
 opening, on coming back to the app and on Ready, and again, after a
 moment's quiet, on any event of that server's socket that could change
 a badge
-(`api/alerts` `touchesAlerts`: a message anywhere, a marker moving, a
-mute, a deletion, a space or a conversation coming or going), and when
+(`api/alerts` `touchesAlerts`: a message anywhere, a marker moving,
+Activity read here or elsewhere (ActivityRead), a mute, a deletion, a
+space or a conversation coming or going), and when
 the Messages tab closes a conversation, or a conversation's own menu
 closes it or blocks its person, which no event says. A load
 that fails keeps the last badges, and a session that has ended holds
@@ -1851,7 +1852,8 @@ switcher and You still ask the other servers the same two lists
 themselves, as they open, for their
 badges (`src/servers/useWaiting`). A channel screen reads nothing of
 the feed: moving the reader's marker reads, on the server, the
-activity it passes, and the badges follow the markers. A channel runs on
+activity it passes, and the red counts are of unread mentions and
+replies, so they follow both the markers and Activity. A channel runs on
 the channel log web's timeline runs on (`core/channelLog`,
 `docs/architecture/realtime.md` → The channel log on the client): one
 log for the channel, every row by id, merged by the `seq` the server
@@ -2525,8 +2527,9 @@ push (below), in a build with a relay set.
   which the server sends no ChannelRead.
 - The icon's badge is every saved server's total added up
   (`src/alerts/store.ts` `waitingEverywhere`), each the server's count
-  of what is addressed to you in the spaces past your read markers plus
-  one per conversation with unread messages; a server
+  of the mentions and replies in its spaces still unread plus one per
+  conversation with unread messages (Mark all read on the direct
+  messages reads those conversations too); a server
   whose sign-in has ended, or that hasn't answered, adds nothing, and forgetting a server takes its count out.
   It is set whenever that sum changes and once more as the app goes to
   the background (`AppIconBadge.tsx`, `badge.ts`), so a badge allowed

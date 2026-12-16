@@ -158,14 +158,14 @@ type Channel struct {
 	// Only the people in it can see or read the channel. Set when it is
 	// created and never changed. Always false for a direct message.
 	Private bool `protobuf:"varint,13,opt,name=private,proto3" json:"private,omitempty"`
-	// Messages newer than the caller's read marker that are addressed to
-	// them: a mention of them, or a reply to one of their messages, by
-	// someone they have not blocked, in a channel, space and thread they
-	// have not muted. A thread-only reply counts against the thread's
-	// marker. What the badge shows; see docs/architecture/messaging.md →
-	// Alert counts. Always 0 for a direct message, where every message is
-	// addressed to them and unread_count is the number that matters.
-	// Their own, like unread_count; never set on broadcast events.
+	// The caller's unread mention and reply activity items here: what is
+	// addressed to them and not yet read, by opening the channel or thread
+	// or in Activity, in a channel, space and thread they have not muted.
+	// What the badge shows; see docs/architecture/messaging.md → Alert
+	// counts. Always 0 for a direct message, where every message is
+	// addressed to them and unread_count is the number that matters, and
+	// for a voice channel. Their own, like unread_count; never set on
+	// broadcast events.
 	AlertCount    int32 `protobuf:"varint,14,opt,name=alert_count,json=alertCount,proto3" json:"alert_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

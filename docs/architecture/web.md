@@ -452,10 +452,13 @@ are testable and reusable:
   spaces list when the cache cannot say); anything that can only lower a
   count (a read, the reader's own send, a deletion, a mute) fetches the
   channel list and the spaces again while the held count is above zero
-  (`refetchAlertsIfAny`), and an unmute always does (`refetchAlerts`). A
+  (`refetchAlertsIfAny`), and an unmute always does (`refetchAlerts`).
+  The counts are of unread mention and reply items, so Activity read on
+  this tab or any other (`activityRead`) fetches every held channel list
+  with a count, and the spaces (`refetchEveryAlertIfAny`). A
   `channel_read` never zeroes a count: a mention in a reply the channel
-  doesn't show is counted against the thread's marker and stays until
-  that is read. A conversation's `alertCount` is always 0;
+  doesn't show is read by the thread's marker and stays until that is
+  read. A conversation's `alertCount` is always 0;
   `core/alerts.ts` counts it once while it has unread messages.
 - `mutes.ts` — the one place the effective mute is derived for the
   room-shaped surfaces. The wire carries raw per-space and per-channel

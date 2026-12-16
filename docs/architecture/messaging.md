@@ -1098,9 +1098,9 @@ The activity feed is the record of what happened to you: every mention,
 reply and direct message, newest first, with a read state. *Notification*
 means only the ways Stoop asks for attention about it — desktop banners,
 bold channel names, badges — and those are the reader's to turn off. The
-feed's own flags and the Activity dot on the rail are the feed's;
-the badges on channels and spaces are not read off it but counted from
-the read markers ([Alert counts](#alert-counts)).
+feed's own flags and the Activity dot on the rail are the feed's, and
+so are the red counts on channels and spaces: they count its unread
+mentions and replies ([Alert counts](#alert-counts)).
 
 One setting filters the feed: a mute. Nothing is written for a person
 about a message in a channel, space or thread they have muted, whatever
@@ -1149,8 +1149,8 @@ one channel; one with more than one item is a stack that expands in
 place to the five items it carries and a link to its place. The tabs and
 the rail show a dot, not a count: red when `for_you_alert` (For you) or
 `threads_alert` (Threads; either on the rail), white when only
-`threads_unread`. Mark all read reads the open tab's items alone; the
-badges on channels clear when the channel or thread is read. The web
+`threads_unread`. Mark all read reads the open tab's items alone, and
+the red counts on channels and spaces clear with them. The web
 holds each tab's answer from `ListActivityCards` and fetches it again,
 debounced, on the events that can change it; it merges nothing itself.
 Muted places and reports are not in it.
@@ -1236,9 +1236,25 @@ between a thread that moved and one that asks for the person.
 
 **Mark all read** takes a tab, and on For you a section (direct
 messages, or mentions and replies): `MarkActivityRead` with `all` reads
-that tab's or section's unread items and nothing else, and with no tab
-everything, reports included. It moves no channel or thread read
-marker, so the channel's own unread state is as it was.
+that tab's or section's unread items, and with no tab everything,
+reports included. A space's channels keep their read markers, so a
+channel stays bold, but its red count goes with the mentions and
+replies read ([Alert counts](#alert-counts)).
+
+Reading the direct messages (everything, For you, or its Direct
+messages section) also reads those conversations, so the Messages
+badge and the app icon clear with Activity's dot. In one transaction,
+holding the conversations' channel rows in id order as `MarkChannelRead`
+holds one, each conversation with an unread item Activity lists moves
+its marker to the newest message of its timeline whose item the request
+read, and each thread in it moves its marker to the newest such reply.
+No newest message is looked up and the client sends no cutoff, so a
+message that arrives after the request stays unread. A marker never
+moves back, a muted conversation or thread keeps its marker, and the
+moved markers go out as `ChannelRead` and `ThreadRead` on the person's
+topic after the commit. Moving a marker takes `preferences.manage`, as
+`MarkChannelRead` and `MarkThreadRead` do: a token that holds only what
+reading Activity needs reads the items and moves no marker.
 
 **A card is read by its key.** A card carries five items, so reading
 it by their ids would leave the rest: `MarkActivityRead` with
@@ -1333,47 +1349,50 @@ there or the server counts unread items past the cached page.
 ### Alert counts
 
 The badge on a channel row, and the one on a space pill, show
-`Channel.alert_count` and `Space.alert_count`: not the feed's unread
-items but **messages past the reader's marker that are addressed to
-them**, counted by `CountAlerts` (`internal/db/queries/chat/alerts.sql`)
-whenever a channel list or a space list is answered. A message counts
-for a person when every one of these holds:
+`Channel.alert_count` and `Space.alert_count`: **the reader's unread
+`mention` and `reply` activity items**, what is addressed to them and
+not yet dealt with, counted by `CountAlerts`
+(`internal/db/queries/chat/alerts.sql`) whenever a channel list or a
+space list is answered. An item counts when every one of these holds:
 
-- it is in a text channel of a space they can read (`channel_readers`)
-  and is not deleted — a placeholder root with a living thread counts
-  for `unread_count` but not here;
-- someone else wrote it, and not someone they have blocked. Two rows
-  of their own count, both posted by the server in their name while
-  they are not at the keyboard: a delivered [reminder](#reminders) that
-  mentions them (`kind = 9`), and the start line of an
-  [event](#events) they planned and are going to (`kind = 11`);
-- it is addressed to them: a `message_mentions` row (which is how
-  `@channel` and `@here` reach people, and names the author only on
-  those two rows), or its `reply_to_message_id` is a message of
-  theirs;
-- it is past their marker — the channel's when the channel shows it
-  (`in_channel`: a top-level message, or a reply also sent to the
-  channel, which counts against the channel's marker only), the thread's
-  for a reply only its thread shows;
+- it is unread, and its kind is `mention` or `reply`: a `thread_reply`
+  never counts;
+- it is in a text channel (a voice channel's chat and a direct message
+  count nothing here) that the reader can read (`channel_readers`);
 - they have not muted the channel, its space, or, for a reply in a
   thread, the thread.
+
+What makes an item is [Activity](#activity)'s rules: one per message per
+person, written for a mention (a `message_mentions` row, which is how
+`@channel` and `@here` reach people, and names the author only on a
+delivered [reminder](#reminders) that mentions them, `kind = 9`, and
+the start line of an [event](#events) they planned and are going to,
+`kind = 11`) or a reply to a message of theirs, never for an author
+they have blocked. Blocking deletes the items the blocked person
+caused, and deleting a message deletes its items, a placeholder root
+with a living thread included. So an unmute brings back only what was
+written before the mute and is still unread, and an unblock brings back
+nothing.
+
+An item goes read when the marker of the timeline its message is in
+passes it, or in Activity: by id, by card, or with Mark all read. So
+opening the channel or thread clears the count as it did, and so does
+dealing with it in Activity, on any device: the web fetches the lists
+again on `ActivityRead`, and the phone's badges reload on it.
 
 A direct message's `alert_count` is always 0: every message there is
 addressed to the reader, so `unread_count` is the number, and a client
 counts a conversation as one alert while it has unread messages. A
 space's count is the sum of its channels'. Both are the caller's own,
 like `unread_count` and `muted`, and never set on broadcast events.
+Bold, the white dots, `unread_count` and `has_unread` stay on the read
+markers.
 
-The count is driven by rows about the person — their mentions
-(`message_mentions_user_idx`) and their own messages
-(`messages_author_idx`, then `messages_reply_to_idx` for the replies to
-them) — so its cost follows what they have been told and have said, not
-the length of any channel. The rules live in that one query; the
-per-channel `unread_count` in `ListChannelsBySpace` is kept apart from it
-on purpose. Reading clears it the way it clears `unread_count`: the
-channel or thread marker moves, and the next list answers with the
-messages still past it, so a mention older than the feed's first page,
-or sixty of them, is counted as it is rather than as what a page holds.
+The count reads the person's unread items
+(`activity_items_user_unread_idx`), so its cost follows what is waiting
+for them, not the length of any channel. The rules live in that one
+query; the per-channel `unread_count` in `ListChannelsBySpace` is kept
+apart from it on purpose.
 
 ### Mutes
 
@@ -2728,8 +2747,8 @@ newer, the release that carries events.
   alert and the push back, and do not disturb and "active elsewhere"
   apply as they do to any mention. Someone going raises the channel's
   [alert count](#alert-counts); the creator, when going, is among them,
-  which is why `CountAlerts` and `addressesMe` let a start line count
-  for its own author. Someone who is not going, or did not answer, gets
+  which is why the line writes them an item and `addressesMe` lets a
+  start line count for its own author. Someone who is not going, or did not answer, gets
   the unread mark alone. Blocks follow the line's author: someone going
   who has blocked the creator gets no item, no push and no count
   (`writeActivity`, `CountAlerts`), which is accepted. Someone who answered
@@ -3269,7 +3288,8 @@ in the root's thread and not in the channel's timeline
   does. It counts on the Activity pill and in the summary's "new"
   count but no red badge on the channel or space, whose `alert_count`
   counts what is addressed to you; a mention in a thread, or a reply to
-  your message there, still does until the thread is read. Activity items and
+  your message there, still does until the thread is read or the item
+  is read in Activity. Activity items and
   search results carry `thread_root_id`, so the client can open the
   thread.
 - **Who is in a thread.** Its root's author, everyone who replied, and
