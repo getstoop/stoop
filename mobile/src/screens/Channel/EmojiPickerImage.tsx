@@ -46,7 +46,6 @@ export default function EmojiPickerImage({
     <Image
       ref={image}
       source={mode === "still" ? still : fileSource(origin, token, emoji.fileId)}
-      placeholder={still}
       onLoad={() => {
         queue.answered(cellKey);
         if (mode === "still") return;

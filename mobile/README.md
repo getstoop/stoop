@@ -1020,10 +1020,10 @@ import a screen; the screens themselves live in `src/screens`, so
   rows on screen has answered, loaded or failed, the animated files of
   those rows load, three at a time, each in the view that holds its
   still, which keeps the still up until the animation is drawn. On
-  screen is what the list's viewability callback reports: a row half
-  in view that has stayed put for 250 ms, so a fling starts nothing
-  until it settles, and Recently used, This server and search results
-  are all rows alike. One that has left the screen when its turn comes
+  screen is what the list's viewability callback reports: a row any
+  part of which is in view, once the rows in view have stayed put for
+  250 ms, so a fling starts nothing until it settles, and Recently
+  used, This server and search results are all rows alike. One that has left the screen when its turn comes
   is skipped until it is back; one scrolled off is stopped
   (`stopAnimating`, so it decodes no frames, keeping the frame it was
   on and its file until the list unmounts its row) and starts again

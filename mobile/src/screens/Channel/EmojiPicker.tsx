@@ -63,11 +63,11 @@ const CUSTOM_SIZE = 32;
 // enough to scroll into without blanks, few enough that the server's
 // images load as they come near.
 const WINDOW = 5;
-// A row is in view, for playing, once half of it has shown for this
+// A row is in view, for playing, once any of it has shown for this
 // long without the list moving, so a fling starts nothing until it
 // settles.
 const SETTLE = 250;
-const VIEWABILITY = { itemVisiblePercentThreshold: 50, minimumViewTime: SETTLE };
+const VIEWABILITY = { itemVisiblePercentThreshold: 0, minimumViewTime: SETTLE };
 // How much of the screen the sheet takes, and what it leaves above
 // itself over the keyboard for the card.
 const SHARE = 0.6;
