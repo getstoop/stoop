@@ -166,7 +166,9 @@ The voice check beside it has two more: `VoiceRooms` (voice) and
 5. **Send `Ready`** — the user's id, their space ids, who is online, who
    is on do not disturb, and everyone currently in a voice channel. One frame that
    seeds all the ephemeral state the client needs, so there is no
-   "connected but don't know anything yet" gap.
+   "connected but don't know anything yet" gap. It also names the web
+   build the server embeds (`web_build`), so a page loaded from an older
+   server asks to be refreshed ([web.md](web.md#build-and-embedding)).
 6. **Run two loops.** A read loop decodes client events and hands them
    to the main loop, which selects over them, the subscription, two
    tickers, and context cancellation. Only the main loop

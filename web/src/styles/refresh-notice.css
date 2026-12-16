@@ -1,0 +1,61 @@
+/* ---- Refresh notice (components/RefreshNotice.tsx): a card over the top
+   of the app, centred, once the server has a newer web build than the
+   page. Over the drawer and the side panel's full-screen form, so Refresh
+   stays in reach; under modals. ---- */
+
+.refresh-notice-region {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-popover);
+  /* Its own width, not what is left right of the middle. */
+  width: max-content;
+  max-width: calc(100vw - 32px);
+}
+
+.refresh-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 16px;
+  color: var(--text);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+}
+
+/* The kit's popover (its border and shadow), raised and rounder, as the
+   card stands alone over the page. */
+.refresh-notice.popover {
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+}
+
+.refresh-notice p {
+  margin: 0;
+}
+
+.refresh-notice-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+}
+
+.refresh-notice button.primary {
+  flex: none;
+  padding: 4px 12px;
+  font-size: var(--text-ui);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .refresh-notice {
+    animation: refresh-notice-in var(--dur) var(--ease);
+  }
+}
+
+@keyframes refresh-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}

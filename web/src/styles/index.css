@@ -81,6 +81,7 @@
 @import "./time-polls.css";
 @import "./commands.css";
 @import "./transient-notice.css";
+@import "./refresh-notice.css";
 @import "./reminders.css";
 @import "./recorder.css";
 @import "./camera-clip.css";

@@ -249,6 +249,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	gateway := realtime.NewGateway(bus, identityVerifier{authSvc}, chatSvc, chatSvc, cfg.AllowedWSOrigins, log)
 	gateway.UseDoNotDisturb(authSvc)
 	gateway.SetPresenceGrace(cfg.PresenceGrace)
+	gateway.SetWebBuild(webui.BuildID())
 	chatSvc.UsePresence(gateway)
 	shared.push.UseSockets(gateway)
 	jobList := jobReader(jobsSvc)

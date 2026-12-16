@@ -42,6 +42,7 @@ import { LiveIndicator } from "../components/LiveIndicator";
 import { closeDrawerOnLink } from "../components/MenuButton";
 import { NavBackdrop } from "../components/NavBackdrop";
 import { ScreenRecordingHost } from "../components/Recorder/ScreenRecordingHost";
+import { RefreshNotice } from "../components/RefreshNotice";
 import { SidePanel } from "../components/SidePanel";
 import { SpaceIcon } from "../components/SpaceIcon";
 import { TermsGate } from "../components/TermsGate";
@@ -163,6 +164,9 @@ function Shell() {
           panel makes the shell's other children inert, and a recording's
           Stop must still work. */}
       <ScreenRecordingHost />
+      {/* Beside the shell for the same reason: Refresh must stay
+          reachable. */}
+      <RefreshNotice />
     </>
   );
 }

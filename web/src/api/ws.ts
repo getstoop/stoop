@@ -67,6 +67,7 @@ import {
   setSpaceUnread,
 } from "./unreads";
 import { leaveVoice, reportVoiceState } from "./voice";
+import { isPageOutdated } from "./webBuild";
 
 // The realtime client: one WebSocket carrying binary ServerEvent frames.
 // An event about a message goes to its channel's log (api/channelLog.ts),
@@ -295,6 +296,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         .setOnline(payload.value.presences.map((presence) => presence.userId));
       useConnectionStore.getState().setPresences(payload.value.presences);
       useVoiceStore.getState().setParticipants(payload.value.voiceParticipants);
+      if (isPageOutdated(payload.value.webBuild)) {
+        useConnectionStore.getState().setPageOutdated();
+      }
       break;
     case "voiceStateChanged":
       if (payload.value.participant) {

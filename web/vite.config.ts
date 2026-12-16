@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createReadStream, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
@@ -36,36 +37,57 @@ function denoiseWeights(): Plugin {
   };
 }
 
+// A fresh id for each production build, compiled into the page and
+// written to build-id.txt beside it; the server embeds that file and
+// sends the id in the realtime Ready, so a page loaded from an older
+// server sees it is out of date (components/RefreshNotice). The dev server
+// has none: the page Vite serves is always the current one.
+function webBuild(id: string): Plugin {
+  return {
+    name: "stoop-web-build",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "build-id.txt", source: id });
+    },
+  };
+}
+
 // Connect RPC routes live under /<proto package>.<Service>/<Method>, so
 // proxying the "/stoop." prefix covers every API service; /ws is the
 // realtime gateway and /livekit the proxied LiveKit signaling socket.
 // /files is the one plain-HTTP route the app uses (avatars, space icons
 // and attachment bytes); without it the dev server answers those with
 // index.html and every uploaded image renders blank.
-export default defineConfig({
-  plugins: [react(), denoiseWeights()],
-  server: {
-    // Pinned: the server's dev proxy (STOOP_DEV_WEB_URL) and the README
-    // name this port, so a collision must fail here rather than drift.
-    port: 5173,
-    strictPort: true,
-    proxy: {
-      "/stoop.": {
-        target: "http://localhost:8091",
-        changeOrigin: false,
-      },
-      "/files": {
-        target: "http://localhost:8091",
-        changeOrigin: false,
-      },
-      "/ws": {
-        target: "http://localhost:8091",
-        ws: true,
-      },
-      "/livekit": {
-        target: "http://localhost:8091",
-        ws: true,
+export default defineConfig(({ command }) => {
+  const build = command === "build" ? randomUUID() : "";
+  return {
+    plugins: [react(), denoiseWeights(), webBuild(build)],
+    define: {
+      "import.meta.env.STOOP_WEB_BUILD": JSON.stringify(build),
+    },
+    server: {
+      // Pinned: the server's dev proxy (STOOP_DEV_WEB_URL) and the README
+      // name this port, so a collision must fail here rather than drift.
+      port: 5173,
+      strictPort: true,
+      proxy: {
+        "/stoop.": {
+          target: "http://localhost:8091",
+          changeOrigin: false,
+        },
+        "/files": {
+          target: "http://localhost:8091",
+          changeOrigin: false,
+        },
+        "/ws": {
+          target: "http://localhost:8091",
+          ws: true,
+        },
+        "/livekit": {
+          target: "http://localhost:8091",
+          ws: true,
+        },
       },
     },
-  },
+  };
 });
