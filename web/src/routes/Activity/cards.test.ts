@@ -85,25 +85,25 @@ describe("sectionsOf", () => {
 });
 
 describe("cardTarget", () => {
-  it("opens a thread at its root, landing on a lone new reply", () => {
-    const one = card("t", ActivityCardKind.THREAD, {
+  it("opens a thread at its root, landing on its first unread reply", () => {
+    const thread = card("t", ActivityCardKind.THREAD, {
       threadRootId: "root",
-      items: [item("r", { messageId: "reply" })],
+      newCount: 3,
+      firstUnreadMessageId: "first",
+      items: [item("r", { messageId: "newest" })],
     });
-    expect(cardTarget(one, "threads")).toEqual({
+    expect(cardTarget(thread, "threads")).toEqual({
       to: "/activity/s/$spaceId/c/$channelId",
       params: { spaceId: "s1", channelId: "c1" },
-      search: { tab: "threads", t: "root", m: "reply" },
+      search: { tab: "threads", t: "root", m: "first" },
     });
-    // More than one new reply, or none: the root alone.
-    expect(cardTarget({ ...one, newCount: 3 }, "threads").search).toEqual({
-      tab: "threads",
-      t: "root",
-    });
-    expect(cardTarget({ ...one, unread: false }, "threads").search).toEqual({
-      tab: "threads",
-      t: "root",
-    });
+    // Read: the root alone, and the panel opens at the newest.
+    expect(
+      cardTarget(
+        { ...thread, unread: false, firstUnreadMessageId: "" },
+        "threads",
+      ).search,
+    ).toEqual({ tab: "threads", t: "root" });
   });
 
   it("opens a single mention at its message", () => {

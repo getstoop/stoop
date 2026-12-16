@@ -64,18 +64,16 @@ function target(
 }
 
 // A card that opens by itself (a thread, a single mention). A thread
-// opens its root with the thread in the side panel; a card with one new
-// reply lands the panel on it, which is the only unread reply the card
-// names. A single mention opens at it.
+// opens its root with the thread in the side panel, at its first unread
+// reply, or its newest once read. A single mention opens at it.
 export function cardTarget(card: ActivityCard, tab: TabName): ActivityTarget {
-  const newest = card.items[0];
   if (card.kind !== ActivityCardKind.THREAD) {
-    return itemTarget(card, newest, tab);
+    return itemTarget(card, card.items[0], tab);
   }
   return target(card, tab, {
     t: card.threadRootId,
-    ...(card.unread && card.newCount === 1 && newest
-      ? { m: newest.messageId }
+    ...(card.unread && card.firstUnreadMessageId
+      ? { m: card.firstUnreadMessageId }
       : {}),
   });
 }
