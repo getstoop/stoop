@@ -250,6 +250,22 @@ final class MovingEmojiTests: XCTestCase {
     XCTAssertEqual(file.decoded.count, 8)
   }
 
+  func testSmallAgainOnceTheLargePlaceIsGone() {
+    // Too many to keep at the large size, few enough at the small one.
+    let file = File(frames: 100)
+    keep("party", file)
+    let large = shown(90, "party")
+    world.decode()
+    XCTAssertEqual(emoji.bytes, 0)
+    emoji.release(ObjectIdentifier(large))
+    let small = shown(60, "party")
+    emoji.see(small, false)
+    world.pass(2 * EmojiLimits.idle)
+    emoji.see(small, true)
+    world.decode()
+    XCTAssertEqual(emoji.bytes, 60 * 60 * 4 * 100)
+  }
+
   func testForgetStopsAndDropsWhatLandsAfter() {
     keep("party", File())
     let view = shown(50, "party")

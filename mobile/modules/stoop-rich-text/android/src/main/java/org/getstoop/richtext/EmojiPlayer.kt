@@ -46,7 +46,7 @@ internal class EmojiPlayer(val file: EmojiFile) {
   // The kept frames' bytes, counted from when they are asked for.
   var bytes = 0
 
-  // The pixels a side the frames are decoded for.
+  // The pixels a side the frames are decoded for, 0 with none.
   var side = 0
 
   // What shows now; it stays when the frames are dropped.
@@ -63,6 +63,7 @@ internal class EmojiPlayer(val file: EmojiFile) {
   fun drop() {
     frames = Frames.None
     bytes = 0
+    side = 0
   }
 
   // The image for a time; true when it changed.

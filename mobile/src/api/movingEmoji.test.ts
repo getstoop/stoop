@@ -116,7 +116,18 @@ describe("the GIFs of animated emoji", () => {
     await settle();
     expect(asked("party")).toHaveLength(2);
     clearEmojiImages();
-    await answer("party");
+    // Asked for again at once, while the one thrown away is on its way.
+    load("party");
+    await settle();
+    await answer("party-still", "png");
+    expect(asked("party")).toHaveLength(3);
+    asked("party")[1].resolve("gif");
+    await settle();
     expect(kept.size).toBe(0);
+    load("party");
+    await settle();
+    expect(asked("party")).toHaveLength(3);
+    await answer("party");
+    expect(kept.size).toBe(1);
   });
 });

@@ -10,8 +10,10 @@ import { fileUrl } from "./files";
 
 const AT_ONCE = 3;
 
-// The addresses being loaded, and those waiting their turn.
-const loading = new Set<string>();
+// The addresses being loaded, each with the sign-outs there had been
+// (emojiImagesGeneration): one a sign-out will throw away is asked for
+// again. Then those waiting their turn.
+const loading = new Map<string, number>();
 const waiting: (() => void)[] = [];
 let running = 0;
 
@@ -34,9 +36,9 @@ export async function loadMovingEmoji(
   emoji: { fileId: string; stillFileId: string },
 ): Promise<void> {
   const uri = fileUrl(origin, emoji.fileId);
-  if (!emojiImages || loading.has(uri)) return;
-  loading.add(uri);
   const mine = emojiImagesGeneration();
+  if (!emojiImages || loading.get(uri) === mine) return;
+  loading.set(uri, mine);
   try {
     if (await emojiImages.hasMoving(uri)) return;
     await loadEmojiImage(serverId, origin, emoji.stillFileId);
@@ -52,6 +54,6 @@ export async function loadMovingEmoji(
   } catch {
     // Its still stays.
   } finally {
-    loading.delete(uri);
+    if (loading.get(uri) === mine) loading.delete(uri);
   }
 }

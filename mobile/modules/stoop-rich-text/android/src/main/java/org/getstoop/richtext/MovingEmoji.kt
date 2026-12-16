@@ -138,10 +138,13 @@ internal class MovingEmoji(private val runtime: EmojiRuntime) {
     if (seen) view.emojiMoved()
   }
 
+  // The size of the largest place in sight one has, null with none.
+  private fun largest(key: String): Int? = places.values.filter { it.seen }.mapNotNull { it.sides[key] }.maxOrNull()
+
   // Plays or stops one, by who sees it now.
   private fun refresh(key: String) {
     val player = players[key] ?: return
-    val side = places.values.filter { it.seen }.mapNotNull { it.sides[key] }.maxOrNull()
+    val side = largest(key)
     if (side == null) {
       if (player.playing) {
         player.playing = false
@@ -150,11 +153,11 @@ internal class MovingEmoji(private val runtime: EmojiRuntime) {
       }
     } else {
       player.playing = true
-      if (side > player.side) {
-        player.drop()
+      if (side > player.side) player.drop()
+      if (player.frames is EmojiPlayer.Frames.None) {
         player.side = side
+        load(key, player)
       }
-      if (player.frames is EmojiPlayer.Frames.None) load(key, player)
     }
     schedule()
   }
@@ -236,11 +239,11 @@ internal class MovingEmoji(private val runtime: EmojiRuntime) {
   }
 
   // The system is short of memory: no frames are kept, and those in sight
-  // go on a few frames ahead until they are next seen.
+  // go on a few frames ahead until those too are dropped.
   fun easeMemory() {
     for ((key, player) in players) {
       player.drop()
-      if (!player.playing) continue
+      player.side = largest(key) ?: continue
       player.frames = EmojiPlayer.Frames.Ahead()
       fill(key, player)
     }

@@ -270,6 +270,22 @@ class MovingEmojiTests {
   }
 
   @Test
+  fun smallAgainOnceTheLargePlaceIsGone() {
+    // Too many to keep at the large size, few enough at the small one.
+    keep("party", File(frames = 100))
+    val large = shown(90, "party")
+    world.decode()
+    assertEquals(0, emoji.bytes)
+    emoji.release(large)
+    val small = shown(60, "party")
+    emoji.see(small, false)
+    world.pass(2 * EmojiLimits.IDLE)
+    emoji.see(small, true)
+    world.decode()
+    assertEquals(60 * 60 * 4 * 100, emoji.bytes)
+  }
+
+  @Test
   fun forgetStopsAndDropsWhatLandsAfter() {
     keep("party", File())
     val view = shown(50, "party")

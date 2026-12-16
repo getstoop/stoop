@@ -38,7 +38,7 @@ final class EmojiPlayer {
   var frames = Frames.none
   // The kept frames' bytes, counted from when they are asked for.
   var bytes = 0
-  // The pixels a side the frames are decoded for.
+  // The pixels a side the frames are decoded for, 0 with none.
   var side = 0
   // Counts what `frames` has been set to: a decode that lands after it
   // changed is dropped.
@@ -57,6 +57,7 @@ final class EmojiPlayer {
   func drop() {
     frames = .none
     bytes = 0
+    side = 0
     version += 1
   }
 

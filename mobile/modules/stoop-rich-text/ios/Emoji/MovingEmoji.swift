@@ -132,10 +132,15 @@ final class MovingEmoji {
     if seen { view.emojiMoved(Set(place.sides.keys)) }
   }
 
+  // The size of the largest place in sight one has, nil with none.
+  private func largest(_ key: String) -> Int? {
+    places.values.filter(\.seen).compactMap { $0.sides[key] }.max()
+  }
+
   // Plays or stops one, by who sees it now.
   private func refresh(_ key: String) {
     guard let player = players[key] else { return }
-    guard let side = places.values.filter(\.seen).compactMap({ $0.sides[key] }).max() else {
+    guard let side = largest(key) else {
       if player.playing {
         player.playing = false
         player.lastSeen = runtime.now()
@@ -145,11 +150,11 @@ final class MovingEmoji {
       return
     }
     player.playing = true
-    if side > player.side {
-      player.drop()
+    if side > player.side { player.drop() }
+    if case .none = player.frames {
       player.side = side
+      load(key, player)
     }
-    if case .none = player.frames { load(key, player) }
     schedule()
   }
 
@@ -230,11 +235,12 @@ final class MovingEmoji {
   }
 
   // The system is short of memory: no frames are kept, and those in sight
-  // go on a few frames ahead until they are next seen.
+  // go on a few frames ahead until those too are dropped.
   func easeMemory() {
     for (key, player) in players {
       player.drop()
-      guard player.playing else { continue }
+      guard let side = largest(key) else { continue }
+      player.side = side
       player.frames = .ahead([], next: 0, asked: 0)
       fill(key, player)
     }

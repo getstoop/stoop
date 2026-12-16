@@ -270,6 +270,12 @@ describe("buildDoc: custom emoji", () => {
     expect(emojiIn(lines)).toEqual([PARTY, WAVE]);
     expect(emojiIn(paragraph("no emoji 🌳").lines)).toEqual([]);
   });
+
+  it("finds only those that show, when told what is covered", () => {
+    const { lines } = paragraph(`${wave} ||**${party}** ||[a ${party}](https://example.com)||||`);
+    expect(emojiIn(lines, () => true)).toEqual([WAVE]);
+    expect(emojiIn(lines, (path) => path !== "0.0.2")).toEqual([WAVE, PARTY]);
+  });
 });
 
 describe("buildDoc: links", () => {
