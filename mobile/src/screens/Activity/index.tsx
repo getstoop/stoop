@@ -27,6 +27,7 @@ import {
   placeTarget,
   type Row,
   rowsOf,
+  stackId,
   swipeRead,
   type Target,
 } from "./cards";
@@ -113,7 +114,7 @@ export default function Activity({ server }: { server: SavedServer }) {
       if (isStack(card)) {
         setExpanded((held) => {
           const next = new Set(held);
-          if (!next.delete(card.key)) next.add(card.key);
+          if (!next.delete(stackId(card))) next.add(stackId(card));
           return next;
         });
         return;

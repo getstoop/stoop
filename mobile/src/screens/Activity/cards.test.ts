@@ -22,6 +22,7 @@ import {
   kindWord,
   placeTarget,
   rowsOf,
+  stackId,
   swipeRead,
 } from "./cards";
 
@@ -127,6 +128,14 @@ describe("rowsOf", () => {
       new Set(),
     );
     expect(rows.filter((row) => row.kind === "card").every((row) => row.kind === "card" && row.stack)).toBe(true);
+  });
+
+  it("keeps a mention stack open once it is read, its key's read state aside", () => {
+    expect(stackId(mentions("mentions:c:p:unread", 1, []))).toBe("mentions:c:p");
+    expect(stackId(thread("thread:root", 1))).toBe("thread:root");
+    const read = mentions("mentions:c:p:read", 1, [item("2"), item("1")], false);
+    const [, , card] = rowsOf(ActivityTab.FOR_YOU, [read], new Set(["mentions:c:p"]));
+    expect(card).toMatchObject({ kind: "card", key: "mentions:c:p:read", expanded: true });
   });
 
   it("never opens a single mention as a stack", () => {

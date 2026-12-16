@@ -29,6 +29,11 @@ export type Row =
 const newestFirst = (a: ActivityCard, b: ActivityCard) =>
   (b.latestAt ? timestampMs(b.latestAt) : 0) - (a.latestAt ? timestampMs(a.latestAt) : 0);
 
+// What an open stack is remembered by, as web's: its card's key less the
+// read state a mention card's key ends in, so a stack read while open
+// (by a swipe, Mark all read or a refetch) stays open.
+export const stackId = (card: ActivityCard) => card.key.replace(/:(unread|read)$/, "");
+
 // Any card with more than one item: a conversation, a thread, or one
 // person's mentions and replies in a channel.
 export const isStack = (card: ActivityCard) => card.items.length > 1;
@@ -36,7 +41,7 @@ export const isStack = (card: ActivityCard) => card.items.length > 1;
 // One tab's rows: its new cards (For you: Direct messages, then Mentions
 // and replies; Threads: New) under their headings, or the caught-up line
 // when it has none; then Seen, newest first in each, an empty section
-// left out. A stack whose key is in `expanded` has its lines after it,
+// left out. A stack whose stackId is in `expanded` has its lines after it,
 // newest first (at most the five the server sends), then its link.
 export function rowsOf(tab: ActivityTab, cards: ActivityCard[], expanded: ReadonlySet<string>): Row[] {
   const fresh = cards.filter((c) => c.unread).sort(newestFirst);
@@ -47,7 +52,7 @@ export function rowsOf(tab: ActivityTab, cards: ActivityCard[], expanded: Readon
     rows.push({ kind: "head", key: `head:${title}`, title, ...(readable ? { section: readable } : {}) });
     for (const card of list) {
       const stack = isStack(card);
-      const open = stack && expanded.has(card.key);
+      const open = stack && expanded.has(stackId(card));
       rows.push({ kind: "card", key: card.key, card, stack, expanded: open });
       if (open) {
         for (const item of card.items) rows.push({ kind: "item", key: `${card.key}:${item.id}`, card, item });
