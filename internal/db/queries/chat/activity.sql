@@ -2,7 +2,9 @@
 -- Only internal/chat may use these queries.
 
 -- CreateActivityItems writes one item of a kind for each recipient of
--- a message, in one statement (see chat.notify). Nothing is written for
+-- a message, in one statement (see chat.notify): every kind is one item
+-- per message, a direct message's and a thread reply's included, and the
+-- list groups them when it is read. Nothing is written for
 -- a message deleted since it was sent: activity is recorded after the
 -- send commits, and a tombstone's items go with it. An item whose
 -- message the recipient's marker has already passed is born read: the
@@ -92,10 +94,8 @@ WHERE a.user_id = $1 AND a.read_at IS NULL
                               AND (sm.role IN ('admin', 'owner') OR sqlc.arg(server_admin)::bool))
       END;
 
--- MarkActivityRead reads the named items. An id that no longer exists is
--- skipped: a refreshed entry takes a new id (UpsertUnreadActivityItems),
--- and a client still holding the old one loses nothing, since the entry
--- is read on the next tap or by the marker.
+-- MarkActivityRead reads the named items. An id that no longer exists
+-- (its message was deleted, say) is skipped.
 -- name: MarkActivityRead :exec
 UPDATE activity_items SET read_at = now()
 WHERE user_id = $1 AND read_at IS NULL AND id = ANY(sqlc.arg('ids')::uuid[]);
@@ -107,9 +107,9 @@ WHERE user_id = $1 AND read_at IS NULL;
 -- MarkChannelActivityRead marks read a person's items about messages in
 -- a channel's timeline at or before their stored channel read marker:
 -- passing a message there is seeing it. A thread_reply item waits for its
--- thread's marker (MarkThreadActivityRead), since it stands for every
--- unread reply there, most of which the channel never shows. A dm item
--- goes with where its message is, as a mention does.
+-- thread's marker (MarkThreadActivityRead): it is about a reply, which
+-- is read in the thread even when it was also sent to the channel. A dm
+-- item goes with where its message is, as a mention does.
 -- name: MarkChannelActivityRead :exec
 UPDATE activity_items a SET read_at = now()
 FROM channel_reads r, messages m
@@ -121,8 +121,8 @@ WHERE a.user_id = sqlc.arg(user_id) AND a.channel_id = sqlc.arg(channel_id)::uui
 
 -- MarkThreadActivityRead is MarkChannelActivityRead for a thread: items
 -- of any kind about its replies at or before the person's thread read
--- marker. The person's unread items are few (activity_items_user_unread_idx),
--- so the channel and thread are filters over them.
+-- marker. It reads the person's unread items (activity_items_user_unread_idx),
+-- with the channel and thread as filters over them.
 -- name: MarkThreadActivityRead :exec
 UPDATE activity_items a SET read_at = now()
 FROM thread_reads r, messages m
@@ -131,86 +131,6 @@ WHERE a.user_id = sqlc.arg(user_id) AND a.channel_id = sqlc.arg(channel_id)::uui
   AND r.user_id = a.user_id AND r.root_message_id = sqlc.arg(root_id)::uuid
   AND m.id = a.message_id AND m.thread_root_id = r.root_message_id
   AND a.message_id <= r.last_read_message_id;
-
--- LockActivityPlace serialises a channel's coalescing writes
--- (UpsertUnreadActivityItems, in chat.writeActivityItems) until the
--- transaction ends. Two at once would each read a recipient's unread
--- entry from their own snapshot; the second's UPDATE, waiting on the
--- row, re-checks the id the first changed, matches nothing, and writes
--- nothing (its snapshot says the entry exists, so none is created
--- either): a lost refresh. Taken first, the second's statement starts
--- after the first commits and sees the entry under its new id. The ids
--- are minted once the lock is held, so a refresh always moves an entry
--- to a greater id (clients ignore an arrival older than the entry they
--- hold). The transaction holds only this lock and the entry rows, never the
--- channel row, so there is no cycle with MarkChannelRead (ShareChannel,
--- then channel_reads and activity_items). 4207030 is this lock's
--- namespace; the others are in files.sql and jobs.sql.
--- name: LockActivityPlace :exec
-SELECT pg_advisory_xact_lock(4207030, hashtext(sqlc.arg(channel_id)::text));
-
--- UpsertUnreadActivityItems is CreateActivityItems for a kind that
--- coalesces per channel, as a DM's alerts do (see chat.recordDM), or per
--- thread when thread_root_id is set: a recipient's newest unread item of
--- the kind there is pointed at the new message and stamped now, under the
--- fresh id the caller generated for them, so it sorts as new (the feed is
--- ordered by id; nothing references the old one); a recipient without one
--- gets a new item. Either is born read when the recipient's marker has
--- already passed the new message, by the rule CreateActivityItems
--- applies. Nothing is refreshed or written for a message deleted since it
--- was sent, as CreateActivityItems writes nothing.
--- name: UpsertUnreadActivityItems :many
-WITH live AS (
-    SELECT m.id, m.channel_id, m.in_channel, m.thread_root_id FROM messages m
-    WHERE m.id = sqlc.arg('message_id')::uuid AND m.deleted_at IS NULL
-), recipient AS (
-    SELECT unnest(sqlc.arg('ids')::uuid[]) AS id, unnest(sqlc.arg('user_ids')::uuid[]) AS user_id
-), unread AS (
-    SELECT DISTINCT ON (a.user_id) a.id, a.user_id
-    FROM activity_items a
-    WHERE a.user_id = ANY(sqlc.arg('user_ids')::uuid[])
-      AND a.channel_id = sqlc.arg('channel_id')::uuid
-      AND a.kind = sqlc.arg('kind')::text
-      AND a.read_at IS NULL
-      AND (sqlc.narg('thread_root_id')::uuid IS NULL
-           OR EXISTS (SELECT 1 FROM messages m
-                      WHERE m.id = a.message_id AND m.thread_root_id = sqlc.narg('thread_root_id')::uuid))
-    ORDER BY a.user_id, a.id DESC
-), refreshed AS (
-    UPDATE activity_items a
-    SET id = r.id, message_id = m.id, actor_id = sqlc.arg('actor_id')::uuid, created_at = now(),
-        read_at = CASE WHEN (sqlc.arg('kind')::text <> 'thread_reply' AND m.in_channel
-                             AND EXISTS (SELECT 1 FROM channel_reads cr
-                                         WHERE cr.user_id = r.user_id AND cr.channel_id = m.channel_id
-                                           AND cr.last_read_message_id >= m.id))
-                         OR (m.thread_root_id IS NOT NULL
-                             AND EXISTS (SELECT 1 FROM thread_reads tr
-                                         WHERE tr.user_id = r.user_id AND tr.root_message_id = m.thread_root_id
-                                           AND tr.last_read_message_id >= m.id))
-                       THEN now() END
-    FROM unread u, recipient r, live m
-    WHERE a.id = u.id AND r.user_id = u.user_id
-    RETURNING a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at, a.report_id, a.user_report_id
-), created AS (
-    INSERT INTO activity_items (id, user_id, kind, space_id, channel_id, message_id, actor_id, read_at)
-    SELECT r.id, r.user_id, sqlc.arg('kind')::text, sqlc.narg('space_id')::uuid,
-        sqlc.arg('channel_id')::uuid, m.id, sqlc.arg('actor_id')::uuid,
-        CASE WHEN (sqlc.arg('kind')::text <> 'thread_reply' AND m.in_channel
-                   AND EXISTS (SELECT 1 FROM channel_reads cr
-                               WHERE cr.user_id = r.user_id AND cr.channel_id = m.channel_id
-                                 AND cr.last_read_message_id >= m.id))
-               OR (m.thread_root_id IS NOT NULL
-                   AND EXISTS (SELECT 1 FROM thread_reads tr
-                               WHERE tr.user_id = r.user_id AND tr.root_message_id = m.thread_root_id
-                                 AND tr.last_read_message_id >= m.id))
-             THEN now() END
-    FROM recipient r, live m
-    WHERE NOT EXISTS (SELECT 1 FROM unread u WHERE u.user_id = r.user_id)
-    RETURNING id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id, user_report_id
-)
-SELECT id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id, user_report_id FROM refreshed
-UNION ALL
-SELECT id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id, user_report_id FROM created;
 
 -- DeleteReadActivityBefore drops read items older than the
 -- retention window; unread ones stay however old (see chat.SweepActivity).
@@ -249,8 +169,10 @@ WHERE a.user_id = sqlc.arg(user_id) AND c.id = a.channel_id
 -- GetPendingActivityItem is one of ListActivity's rows, while the item
 -- is still its recipient's, unread, and in a channel they can read: for
 -- push, which reads it before every attempt and sends nothing for an item
--- read, refreshed under a new id, deleted, or out of reach since it was
--- heard. Same columns as ListActivity, so it renders the same way.
+-- read, deleted, or out of reach since it was heard. An item is one
+-- message's and keeps its id, so a newer message in the same
+-- conversation or thread leaves it pending. Same columns as ListActivity,
+-- so it renders the same way.
 -- name: GetPendingActivityItem :one
 SELECT sqlc.embed(a), m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
     m.data AS message_data,

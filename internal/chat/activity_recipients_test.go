@@ -53,15 +53,10 @@ func TestActivityForSeveralRecipients(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent := send(t, casey, &chatv1.SendMessageRequest{Content: "@channel game night"})
-	adaItem, beaItem := nextActivityItem(t, adaSub).Item, nextActivityItem(t, beaSub).Item
-	if !adaItem.Muted || beaItem.Muted {
-		t.Errorf("channel mute: ada muted %v, bea muted %v; want true, false", adaItem.Muted, beaItem.Muted)
-	}
-	for _, item := range []*chatv1.ActivityItem{adaItem, beaItem} {
-		if item.Kind != chatv1.ActivityKind_ACTIVITY_KIND_MENTION || item.MessageId != sent.Id ||
-			item.Preview != "@channel game night" || item.Actor.Username != "casey" || item.SpaceId != spaceID {
-			t.Errorf("mention item: %+v", item)
-		}
+	noActivityItem(t, adaSub, "channel mute, ada")
+	if item := nextActivityItem(t, beaSub).Item; item.Muted || item.Kind != chatv1.ActivityKind_ACTIVITY_KIND_MENTION || item.MessageId != sent.Id ||
+		item.Preview != "@channel game night" || item.Actor.Username != "casey" || item.SpaceId != spaceID {
+		t.Errorf("channel mute, bea's mention item: %+v", item)
 	}
 	if _, err := svc.SetChannelMuted(ada, connect.NewRequest(&chatv1.SetChannelMutedRequest{ChannelId: channelID, Muted: false})); err != nil {
 		t.Fatal(err)
@@ -70,9 +65,12 @@ func TestActivityForSeveralRecipients(t *testing.T) {
 		t.Fatal(err)
 	}
 	send(t, casey, &chatv1.SendMessageRequest{Content: "@channel again"})
-	adaItem, beaItem = nextActivityItem(t, adaSub).Item, nextActivityItem(t, beaSub).Item
-	if adaItem.Muted || !beaItem.Muted {
-		t.Errorf("space mute: ada muted %v, bea muted %v; want false, true", adaItem.Muted, beaItem.Muted)
+	noActivityItem(t, beaSub, "space mute, bea")
+	if item := nextActivityItem(t, adaSub).Item; item.Muted || item.Preview != "@channel again" {
+		t.Errorf("space mute, ada's mention item: %+v", item)
+	}
+	if _, err := svc.SetSpaceMuted(bea, connect.NewRequest(&chatv1.SetSpaceMutedRequest{SpaceId: spaceID, Muted: false})); err != nil {
+		t.Fatal(err)
 	}
 
 	// bea blocks casey: an @channel still reaches ada, and a reply to
@@ -100,9 +98,9 @@ func TestActivityForSeveralRecipients(t *testing.T) {
 	}
 }
 
-// In a group conversation each participant's feed collapses on its own:
-// one who has read the entry gets a new one, one who hasn't gets theirs
-// refreshed, and both are told live.
+// In a group conversation each participant gets an item for every
+// message, whether or not they have read the one before, and both are
+// told live.
 func TestGroupDirectMessageActivityPerParticipant(t *testing.T) {
 	pool, bus, svc := newTestService(t)
 	casey := newUser(t, pool, "casey", authctx.RoleMember)
@@ -149,10 +147,10 @@ func TestGroupDirectMessageActivityPerParticipant(t *testing.T) {
 		}
 	}
 	if adaFeed := feed(t, ada); len(adaFeed.Items) != 2 || adaFeed.UnreadCount != 1 || adaFeed.Items[0].MessageId != second {
-		t.Errorf("ada read the first: want a new entry beside it, got %d items, %d unread", len(adaFeed.Items), adaFeed.UnreadCount)
+		t.Errorf("ada read the first: want a new item beside it, got %d items, %d unread", len(adaFeed.Items), adaFeed.UnreadCount)
 	}
-	if beaFeed := feed(t, bea); len(beaFeed.Items) != 1 || beaFeed.UnreadCount != 1 || beaFeed.Items[0].MessageId != second {
-		t.Errorf("bea had not read: want her one entry refreshed, got %d items, %d unread", len(beaFeed.Items), beaFeed.UnreadCount)
+	if beaFeed := feed(t, bea); len(beaFeed.Items) != 2 || beaFeed.UnreadCount != 2 || beaFeed.Items[0].MessageId != second {
+		t.Errorf("bea had not read: want an item for each message, both unread, got %d items, %d unread", len(beaFeed.Items), beaFeed.UnreadCount)
 	}
 }
 

@@ -11,9 +11,8 @@ import (
 )
 
 // A thread reply tells the people in the thread who haven't muted it, as
-// one thread_reply entry per thread while unread; mentions and quotes in
-// it stay their own items. Its activity item and search hit name the
-// thread.
+// a thread_reply item per reply; mentions and quotes in it are items of
+// their own kind. Its activity item and search hit name the thread.
 func TestThreadActivity(t *testing.T) {
 	pool, _, svc := newTestService(t)
 	ada := newUser(t, pool, "ada", authctx.RoleMember)
@@ -68,11 +67,12 @@ func TestThreadActivity(t *testing.T) {
 		t.Error("bea was told about her own reply")
 	}
 
-	// While ada's entry is unread, casey's reply refreshes it rather than
-	// adding one; bea, who replied, gets her first.
+	// Casey's reply is an item of its own for ada, beside the unread one
+	// she has; bea, who replied, gets her first.
 	second := send(casey, "I can bring a drill", root.Id)
-	if got := threadItems(ada); len(got) != 1 || got[0].MessageId != second.Id {
-		t.Errorf("ada after casey's reply = %+v, want her one entry pointing at casey's reply", got)
+	if got := threadItems(ada); len(got) != 2 || got[0].MessageId != second.Id || got[1].MessageId != first.Id ||
+		got[0].ReadAt != nil || got[1].ReadAt != nil {
+		t.Errorf("ada after casey's reply = %+v, want an unread item for each reply, newest first", got)
 	}
 	if len(threadItems(bea)) != 1 || len(threadItems(casey)) != 0 {
 		t.Errorf("after casey's reply: bea %d, casey %d thread items; want 1, 0", len(threadItems(bea)), len(threadItems(casey)))
@@ -92,17 +92,17 @@ func TestThreadActivity(t *testing.T) {
 		t.Errorf("dot, mentioned by name, has %d thread_reply items; want 1", len(threadItems(dot)))
 	}
 
-	// Once read, the next reply starts a new entry.
+	// Read or unread, the next reply is one more: ada has an item for
+	// each of the four replies so far.
 	if _, err := svc.MarkActivityRead(ada, connect.NewRequest(&chatv1.MarkActivityReadRequest{All: true})); err != nil {
 		t.Fatal(err)
 	}
 	send(bea, "bring snacks", root.Id)
-	if got := threadItems(ada); len(got) != 2 || got[0].ReadAt != nil {
-		t.Errorf("ada after reading and a new reply = %d thread items, want 2 with the newest unread", len(got))
+	if got := threadItems(ada); len(got) != 5 || got[0].ReadAt != nil || got[1].ReadAt == nil {
+		t.Errorf("ada after reading and a new reply = %d thread items, want 5 with only the newest unread", len(got))
 	}
 
-	// A mute stops the entries; a mention in the muted thread still
-	// arrives, marked muted so no banner fires.
+	// A mute stops the items, a mention in the muted thread included.
 	if _, err := svc.SetThreadMuted(ada, connect.NewRequest(&chatv1.SetThreadMutedRequest{MessageId: root.Id, Muted: true})); err != nil {
 		t.Fatal(err)
 	}
@@ -115,8 +115,8 @@ func TestThreadActivity(t *testing.T) {
 		t.Errorf("ada muted the thread and got %d new items for a reply", after-before)
 	}
 	send(bea, mentionOf(ada)+" you too", root.Id)
-	if got := items(ada); len(got) != before+1 || got[0].Kind != chatv1.ActivityKind_ACTIVITY_KIND_MENTION || !got[0].Muted {
-		t.Errorf("ada's newest item = %+v, want a muted mention", got[0])
+	if after := len(items(ada)); after != before {
+		t.Errorf("ada muted the thread and got %d new items for a mention in it", after-before)
 	}
 
 	// Someone who replied and then left the space hears nothing more.

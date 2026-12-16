@@ -24,7 +24,7 @@ const (
 	activityKindMention = "mention"
 	activityKindReply   = "reply"
 	activityKindDM      = "dm"
-	// Thread replies, one unread entry per thread (messaging.md → Threads).
+	// A reply in a thread, for the people in it (messaging.md → Threads).
 	activityKindThreadReply = "thread_reply"
 	// A report of a message, for the space's moderators (report_activity.go).
 	activityKindReport = "report"
@@ -75,8 +75,8 @@ func (s *Service) recordActivity(ctx context.Context, msg messageRow, channel db
 }
 
 // recordThreadReply tells the people in a thread who haven't muted it
-// about a new reply, unless an earlier step already told them, as one
-// thread_reply entry per thread while unread. It returns who it told.
+// about a new reply, unless an earlier step already told them, as a
+// thread_reply item each. It returns who it told.
 func (s *Service) recordThreadReply(ctx context.Context, about alert, rootID string, told map[string]bool) ([]string, error) {
 	people, err := s.q.ThreadParticipants(ctx, dbgen.ThreadParticipantsParams{RootID: rootID, ReplyID: about.msg.ID})
 	if err != nil {
@@ -88,7 +88,7 @@ func (s *Service) recordThreadReply(ctx context.Context, about alert, rootID str
 			recipients = append(recipients, id)
 		}
 	}
-	about.kind, about.coalesce = activityKindThreadReply, true
+	about.kind = activityKindThreadReply
 	return recipients, s.notify(ctx, recipients, about)
 }
 
@@ -99,9 +99,6 @@ type alert struct {
 	spaceID         *string
 	author          *chatv1.MessageAuthor
 	firstAttachment string
-	// coalesce refreshes a recipient's unread item of the kind in the
-	// channel instead of adding one.
-	coalesce bool
 }
 
 // preview is the alert's excerpt of its message, whose content the
@@ -131,8 +128,8 @@ func (s *Service) recordReply(ctx context.Context, about alert, parentAuthorID s
 // less the ones in told: recordActivity puts the author there, and
 // anyone an earlier step told about the same message (one alert is
 // enough). A delivered reminder passes only the people it mentions, so
-// the person who set it is told with the rest. See messaging.md → The DM
-// feed collapses.
+// the person who set it is told with the rest. See messaging.md → One
+// item per message.
 func (s *Service) recordDM(ctx context.Context, about alert, participants []string, told map[string]bool) error {
 	var recipients []string
 	for _, id := range participants {
@@ -140,14 +137,17 @@ func (s *Service) recordDM(ctx context.Context, about alert, participants []stri
 			recipients = append(recipients, id)
 		}
 	}
-	about.kind, about.spaceID, about.coalesce = activityKindDM, nil, true
+	about.kind, about.spaceID = activityKindDM, nil
 	return s.notify(ctx, recipients, about)
 }
 
-// notify writes the alert's activity items for the recipients, less any
-// who blocked the author or can no longer read the channel (a quoted
-// message's author who left), and delivers each live with its
-// recipient's mute. Its query count does not grow with the recipients.
+// notify writes the alert's activity item for each recipient, one per
+// message, and delivers it live. It leaves out anyone who blocked the
+// author, anyone who can no longer read the channel (a quoted message's
+// author who left), and anyone who muted the channel, its space or the
+// message's thread: a muted place is not in Activity at all, and its
+// items, never read, would never be swept. Its query count does not grow
+// with the recipients.
 func (s *Service) notify(ctx context.Context, recipients []string, about alert) error {
 	recipients, err := s.withoutBlockers(ctx, about.msg.AuthorID, recipients)
 	if err != nil || len(recipients) == 0 {
@@ -161,11 +161,15 @@ func (s *Service) notify(ctx context.Context, recipients []string, about alert) 
 	if len(recipients) == 0 {
 		return nil
 	}
-	items, err := s.writeActivityItems(ctx, recipients, about)
+	muted, err := s.mutedAmong(ctx, recipients, about.msg.ChannelID, about.spaceID, about.msg.ThreadRootID)
 	if err != nil {
 		return err
 	}
-	muted, err := s.mutedAmong(ctx, recipients, about.msg.ChannelID, about.spaceID, about.msg.ThreadRootID)
+	recipients = slices.DeleteFunc(recipients, func(id string) bool { return muted[id] })
+	if len(recipients) == 0 {
+		return nil
+	}
+	items, err := s.writeActivityItems(ctx, recipients, about)
 	if err != nil {
 		return err
 	}
@@ -173,7 +177,7 @@ func (s *Service) notify(ctx context.Context, recipients []string, about alert) 
 		s.bus.Publish(events.UserTopic(item.UserID), events.Stamp(&realtimev1.ServerEvent{
 			Payload: &realtimev1.ServerEvent_ActivityItemCreated{
 				ActivityItemCreated: &realtimev1.ActivityItemCreated{
-					Item:   toProtoActivityItem(item, about.preview(), about.msg.ThreadRootID, about.author, muted[item.UserID]),
+					Item:   toProtoActivityItem(item, about.preview(), about.msg.ThreadRootID, about.author, false),
 					UserId: item.UserID,
 				},
 			},
@@ -182,51 +186,18 @@ func (s *Service) notify(ctx context.Context, recipients []string, about alert) 
 	return nil
 }
 
+// writeActivityItems writes the alert's item for each recipient.
 func (s *Service) writeActivityItems(ctx context.Context, recipients []string, about alert) ([]dbgen.ActivityItem, error) {
-	mintIDs := func() []string {
-		ids := make([]string, len(recipients))
-		for index := range recipients {
-			ids[index] = rowid.New()
-		}
-		return ids
+	ids := make([]string, len(recipients))
+	for index := range recipients {
+		ids[index] = rowid.New()
 	}
-	if !about.coalesce {
-		items, err := s.q.CreateActivityItems(ctx, dbgen.CreateActivityItemsParams{
-			Ids: mintIDs(), UserIds: recipients, Kind: about.kind, SpaceID: about.spaceID,
-			ChannelID: about.msg.ChannelID, MessageID: about.msg.ID, ActorID: about.msg.AuthorID,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("create %s activity items: %w", about.kind, err)
-		}
-		return items, nil
-	}
-	var threadRootID *string
-	if about.kind == activityKindThreadReply {
-		threadRootID = about.msg.ThreadRootID
-	}
-	// A refresh gives the entry a new id, so two for one channel at once
-	// must run one after the other (LockActivityPlace says why), and the
-	// ids are minted once the lock is held, so the later writer's are
-	// the greater ones.
-	var rows []dbgen.UpsertUnreadActivityItemsRow
-	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
-		if err := qtx.LockActivityPlace(ctx, about.msg.ChannelID); err != nil {
-			return fmt.Errorf("lock activity place: %w", err)
-		}
-		var err error
-		rows, err = qtx.UpsertUnreadActivityItems(ctx, dbgen.UpsertUnreadActivityItemsParams{
-			Ids: mintIDs(), UserIds: recipients, Kind: about.kind, SpaceID: about.spaceID,
-			ChannelID: about.msg.ChannelID, MessageID: about.msg.ID, ActorID: about.msg.AuthorID,
-			ThreadRootID: threadRootID,
-		})
-		return err
+	items, err := s.q.CreateActivityItems(ctx, dbgen.CreateActivityItemsParams{
+		Ids: ids, UserIds: recipients, Kind: about.kind, SpaceID: about.spaceID,
+		ChannelID: about.msg.ChannelID, MessageID: about.msg.ID, ActorID: about.msg.AuthorID,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("upsert %s activity items: %w", about.kind, err)
-	}
-	items := make([]dbgen.ActivityItem, len(rows))
-	for index, row := range rows {
-		items[index] = dbgen.ActivityItem(row)
+		return nil, fmt.Errorf("create %s activity items: %w", about.kind, err)
 	}
 	return items, nil
 }
@@ -395,8 +366,10 @@ func toProtoActivityItem(item dbgen.ActivityItem, preview, threadRootID *string,
 	return out
 }
 
-// mutedAmong is each recipient's effective mute for a channel: their own
-// channel row or their own space row. spaceID is nil for a direct message.
+// mutedAmong is each recipient's effective mute for where a message is:
+// their own channel row, their own space row, or their own row for its
+// thread. spaceID is nil for a direct message, threadRootID outside a
+// thread.
 func (s *Service) mutedAmong(ctx context.Context, userIDs []string, channelID string, spaceID, threadRootID *string) (map[string]bool, error) {
 	mutedIDs, err := s.q.MutedAmong(ctx, dbgen.MutedAmongParams{UserIds: userIDs, ChannelID: channelID, SpaceID: spaceID, ThreadRootID: threadRootID})
 	if err != nil {

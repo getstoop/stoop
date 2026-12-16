@@ -156,8 +156,8 @@ func TestActivityPending(t *testing.T) {
 		t.Error("a deleted message's mention is still pending")
 	}
 
-	// A conversation's newer message refreshes its entry under a new id:
-	// the older one is no longer pending, so its retry sends nothing.
+	// A conversation's newer message has an item of its own: the older
+	// one stays pending beside it until it is read.
 	dm, err := fixture.svc.OpenDirectMessage(fixture.bea, connect.NewRequest(&chatv1.OpenDirectMessageRequest{UserIds: []string{ada}}))
 	if err != nil {
 		t.Fatal(err)
@@ -165,8 +165,8 @@ func TestActivityPending(t *testing.T) {
 	dmID := dm.Msg.DirectMessage.Channel.Id
 	older := itemFor(fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: dmID, Content: "hi"}).Id)
 	newer := itemFor(fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: dmID, Content: "there"}).Id)
-	if newer == "" || older == newer || pendingFor(ada, older) || !pendingFor(ada, newer) {
-		t.Errorf("older %q, newer %q: the newer alone should be pending", older, newer)
+	if older == "" || newer == "" || older == newer || !pendingFor(ada, older) || !pendingFor(ada, newer) {
+		t.Errorf("older %q, newer %q: both should be pending", older, newer)
 	}
 	if _, err := fixture.svc.SetChannelMuted(fixture.owner, connect.NewRequest(&chatv1.SetChannelMutedRequest{ChannelId: dmID, Muted: true})); err != nil {
 		t.Fatal(err)

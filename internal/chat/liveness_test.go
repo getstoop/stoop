@@ -322,8 +322,7 @@ func TestThreadMutesSkipAHiddenRoot(t *testing.T) {
 }
 
 // Activity is recorded after a send commits, so its message can be a
-// tombstone by then: neither insert writes an item for one, and an
-// unread item is not refreshed to point at one.
+// tombstone by then: no item is written for one.
 func TestActivityItemsAreNotWrittenForATombstone(t *testing.T) {
 	pool, _, svc := newTestService(t)
 	queries := dbgen.New(pool)
@@ -368,32 +367,16 @@ func TestActivityItemsAreNotWrittenForATombstone(t *testing.T) {
 	if count, _ := itemsFor(bea); count != 0 {
 		t.Errorf("bea has %d items after the refused create", count)
 	}
-
-	upsert := func(messageID string) []dbgen.UpsertUnreadActivityItemsRow {
-		t.Helper()
-		rows, err := queries.UpsertUnreadActivityItems(ctx, dbgen.UpsertUnreadActivityItemsParams{
+	// A direct message's kind goes through the same statement.
+	for _, messageID := range []string{live.Id, gone.Id} {
+		if _, err := queries.CreateActivityItems(ctx, dbgen.CreateActivityItemsParams{
 			Ids: []string{rowid.New()}, UserIds: recipients, Kind: "dm",
 			ChannelID: channelID, MessageID: messageID, ActorID: authctx.UserID(owner),
-		})
-		if err != nil {
+		}); err != nil {
 			t.Fatal(err)
 		}
-		return rows
-	}
-	if rows := upsert(live.Id); len(rows) != 1 {
-		t.Fatalf("upsert for a live message wrote %d items, want 1", len(rows))
-	}
-	if rows := upsert(gone.Id); len(rows) != 0 {
-		t.Errorf("upsert for a tombstone refreshed or wrote %d items", len(rows))
 	}
 	if count, messageID := itemsFor(bea); count != 1 || messageID != live.Id {
-		t.Errorf("bea's items after the refused upsert: %d, pointing at %s; want the one about the live message", count, messageID)
-	}
-	// A recipient with no unread item gets none either.
-	if rows, err := queries.UpsertUnreadActivityItems(ctx, dbgen.UpsertUnreadActivityItemsParams{
-		Ids: []string{rowid.New()}, UserIds: []string{authctx.UserID(owner)}, Kind: "dm",
-		ChannelID: channelID, MessageID: gone.Id, ActorID: authctx.UserID(owner),
-	}); err != nil || len(rows) != 0 {
-		t.Errorf("upsert for a tombstone with no unread item = %v, %v; want nothing", rows, err)
+		t.Errorf("bea's items: %d, pointing at %s; want the one about the live message", count, messageID)
 	}
 }

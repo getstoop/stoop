@@ -81,7 +81,9 @@ type CreateActivityItemsParams struct {
 // Activity items. Owned by the chat module.
 // Only internal/chat may use these queries.
 // CreateActivityItems writes one item of a kind for each recipient of
-// a message, in one statement (see chat.notify). Nothing is written for
+// a message, in one statement (see chat.notify): every kind is one item
+// per message, a direct message's and a thread reply's included, and the
+// list groups them when it is read. Nothing is written for
 // a message deleted since it was sent: activity is recorded after the
 // send commits, and a tombstone's items go with it. An item whose
 // message the recipient's marker has already passed is born read: the
@@ -333,8 +335,10 @@ type GetPendingActivityItemRow struct {
 // GetPendingActivityItem is one of ListActivity's rows, while the item
 // is still its recipient's, unread, and in a channel they can read: for
 // push, which reads it before every attempt and sends nothing for an item
-// read, refreshed under a new id, deleted, or out of reach since it was
-// heard. Same columns as ListActivity, so it renders the same way.
+// read, deleted, or out of reach since it was heard. An item is one
+// message's and keeps its id, so a newer message in the same
+// conversation or thread leaves it pending. Same columns as ListActivity,
+// so it renders the same way.
 func (q *Queries) GetPendingActivityItem(ctx context.Context, arg GetPendingActivityItemParams) (GetPendingActivityItemRow, error) {
 	row := q.db.QueryRow(ctx, getPendingActivityItem,
 		arg.ID,
@@ -483,29 +487,6 @@ func (q *Queries) ListActivity(ctx context.Context, arg ListActivityParams) ([]L
 	return items, nil
 }
 
-const lockActivityPlace = `-- name: LockActivityPlace :exec
-SELECT pg_advisory_xact_lock(4207030, hashtext($1::text))
-`
-
-// LockActivityPlace serialises a channel's coalescing writes
-// (UpsertUnreadActivityItems, in chat.writeActivityItems) until the
-// transaction ends. Two at once would each read a recipient's unread
-// entry from their own snapshot; the second's UPDATE, waiting on the
-// row, re-checks the id the first changed, matches nothing, and writes
-// nothing (its snapshot says the entry exists, so none is created
-// either): a lost refresh. Taken first, the second's statement starts
-// after the first commits and sees the entry under its new id. The ids
-// are minted once the lock is held, so a refresh always moves an entry
-// to a greater id (clients ignore an arrival older than the entry they
-// hold). The transaction holds only this lock and the entry rows, never the
-// channel row, so there is no cycle with MarkChannelRead (ShareChannel,
-// then channel_reads and activity_items). 4207030 is this lock's
-// namespace; the others are in files.sql and jobs.sql.
-func (q *Queries) LockActivityPlace(ctx context.Context, channelID string) error {
-	_, err := q.db.Exec(ctx, lockActivityPlace, channelID)
-	return err
-}
-
 const markActivityRead = `-- name: MarkActivityRead :exec
 UPDATE activity_items SET read_at = now()
 WHERE user_id = $1 AND read_at IS NULL AND id = ANY($2::uuid[])
@@ -516,10 +497,8 @@ type MarkActivityReadParams struct {
 	Ids    []string
 }
 
-// MarkActivityRead reads the named items. An id that no longer exists is
-// skipped: a refreshed entry takes a new id (UpsertUnreadActivityItems),
-// and a client still holding the old one loses nothing, since the entry
-// is read on the next tap or by the marker.
+// MarkActivityRead reads the named items. An id that no longer exists
+// (its message was deleted, say) is skipped.
 func (q *Queries) MarkActivityRead(ctx context.Context, arg MarkActivityReadParams) error {
 	_, err := q.db.Exec(ctx, markActivityRead, arg.UserID, arg.Ids)
 	return err
@@ -553,9 +532,9 @@ type MarkChannelActivityReadParams struct {
 // MarkChannelActivityRead marks read a person's items about messages in
 // a channel's timeline at or before their stored channel read marker:
 // passing a message there is seeing it. A thread_reply item waits for its
-// thread's marker (MarkThreadActivityRead), since it stands for every
-// unread reply there, most of which the channel never shows. A dm item
-// goes with where its message is, as a mention does.
+// thread's marker (MarkThreadActivityRead): it is about a reply, which
+// is read in the thread even when it was also sent to the channel. A dm
+// item goes with where its message is, as a mention does.
 func (q *Queries) MarkChannelActivityRead(ctx context.Context, arg MarkChannelActivityReadParams) error {
 	_, err := q.db.Exec(ctx, markChannelActivityRead, arg.UserID, arg.ChannelID)
 	return err
@@ -579,8 +558,8 @@ type MarkThreadActivityReadParams struct {
 
 // MarkThreadActivityRead is MarkChannelActivityRead for a thread: items
 // of any kind about its replies at or before the person's thread read
-// marker. The person's unread items are few (activity_items_user_unread_idx),
-// so the channel and thread are filters over them.
+// marker. It reads the person's unread items (activity_items_user_unread_idx),
+// with the channel and thread as filters over them.
 func (q *Queries) MarkThreadActivityRead(ctx context.Context, arg MarkThreadActivityReadParams) error {
 	_, err := q.db.Exec(ctx, markThreadActivityRead, arg.UserID, arg.ChannelID, arg.RootID)
 	return err
@@ -608,134 +587,4 @@ type RefreshReportActivityItemsParams struct {
 func (q *Queries) RefreshReportActivityItems(ctx context.Context, arg RefreshReportActivityItemsParams) error {
 	_, err := q.db.Exec(ctx, refreshReportActivityItems, arg.ActorID, arg.ReportID, arg.UserIds)
 	return err
-}
-
-const upsertUnreadActivityItems = `-- name: UpsertUnreadActivityItems :many
-WITH live AS (
-    SELECT m.id, m.channel_id, m.in_channel, m.thread_root_id FROM messages m
-    WHERE m.id = $1::uuid AND m.deleted_at IS NULL
-), recipient AS (
-    SELECT unnest($2::uuid[]) AS id, unnest($3::uuid[]) AS user_id
-), unread AS (
-    SELECT DISTINCT ON (a.user_id) a.id, a.user_id
-    FROM activity_items a
-    WHERE a.user_id = ANY($3::uuid[])
-      AND a.channel_id = $4::uuid
-      AND a.kind = $5::text
-      AND a.read_at IS NULL
-      AND ($6::uuid IS NULL
-           OR EXISTS (SELECT 1 FROM messages m
-                      WHERE m.id = a.message_id AND m.thread_root_id = $6::uuid))
-    ORDER BY a.user_id, a.id DESC
-), refreshed AS (
-    UPDATE activity_items a
-    SET id = r.id, message_id = m.id, actor_id = $7::uuid, created_at = now(),
-        read_at = CASE WHEN ($5::text <> 'thread_reply' AND m.in_channel
-                             AND EXISTS (SELECT 1 FROM channel_reads cr
-                                         WHERE cr.user_id = r.user_id AND cr.channel_id = m.channel_id
-                                           AND cr.last_read_message_id >= m.id))
-                         OR (m.thread_root_id IS NOT NULL
-                             AND EXISTS (SELECT 1 FROM thread_reads tr
-                                         WHERE tr.user_id = r.user_id AND tr.root_message_id = m.thread_root_id
-                                           AND tr.last_read_message_id >= m.id))
-                       THEN now() END
-    FROM unread u, recipient r, live m
-    WHERE a.id = u.id AND r.user_id = u.user_id
-    RETURNING a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at, a.report_id, a.user_report_id
-), created AS (
-    INSERT INTO activity_items (id, user_id, kind, space_id, channel_id, message_id, actor_id, read_at)
-    SELECT r.id, r.user_id, $5::text, $8::uuid,
-        $4::uuid, m.id, $7::uuid,
-        CASE WHEN ($5::text <> 'thread_reply' AND m.in_channel
-                   AND EXISTS (SELECT 1 FROM channel_reads cr
-                               WHERE cr.user_id = r.user_id AND cr.channel_id = m.channel_id
-                                 AND cr.last_read_message_id >= m.id))
-               OR (m.thread_root_id IS NOT NULL
-                   AND EXISTS (SELECT 1 FROM thread_reads tr
-                               WHERE tr.user_id = r.user_id AND tr.root_message_id = m.thread_root_id
-                                 AND tr.last_read_message_id >= m.id))
-             THEN now() END
-    FROM recipient r, live m
-    WHERE NOT EXISTS (SELECT 1 FROM unread u WHERE u.user_id = r.user_id)
-    RETURNING id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id, user_report_id
-)
-SELECT id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id, user_report_id FROM refreshed
-UNION ALL
-SELECT id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id, user_report_id FROM created
-`
-
-type UpsertUnreadActivityItemsParams struct {
-	MessageID    string
-	Ids          []string
-	UserIds      []string
-	ChannelID    string
-	Kind         string
-	ThreadRootID *string
-	ActorID      string
-	SpaceID      *string
-}
-
-type UpsertUnreadActivityItemsRow struct {
-	ID           string
-	UserID       string
-	Kind         string
-	SpaceID      *string
-	ChannelID    *string
-	MessageID    *string
-	ActorID      string
-	CreatedAt    time.Time
-	ReadAt       *time.Time
-	ReportID     *string
-	UserReportID *string
-}
-
-// UpsertUnreadActivityItems is CreateActivityItems for a kind that
-// coalesces per channel, as a DM's alerts do (see chat.recordDM), or per
-// thread when thread_root_id is set: a recipient's newest unread item of
-// the kind there is pointed at the new message and stamped now, under the
-// fresh id the caller generated for them, so it sorts as new (the feed is
-// ordered by id; nothing references the old one); a recipient without one
-// gets a new item. Either is born read when the recipient's marker has
-// already passed the new message, by the rule CreateActivityItems
-// applies. Nothing is refreshed or written for a message deleted since it
-// was sent, as CreateActivityItems writes nothing.
-func (q *Queries) UpsertUnreadActivityItems(ctx context.Context, arg UpsertUnreadActivityItemsParams) ([]UpsertUnreadActivityItemsRow, error) {
-	rows, err := q.db.Query(ctx, upsertUnreadActivityItems,
-		arg.MessageID,
-		arg.Ids,
-		arg.UserIds,
-		arg.ChannelID,
-		arg.Kind,
-		arg.ThreadRootID,
-		arg.ActorID,
-		arg.SpaceID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []UpsertUnreadActivityItemsRow
-	for rows.Next() {
-		var i UpsertUnreadActivityItemsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.Kind,
-			&i.SpaceID,
-			&i.ChannelID,
-			&i.MessageID,
-			&i.ActorID,
-			&i.CreatedAt,
-			&i.ReadAt,
-			&i.ReportID,
-			&i.UserReportID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }

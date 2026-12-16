@@ -169,28 +169,29 @@ func TestDirectMessages(t *testing.T) {
 	}
 	noEvent(t, aliceSub)
 
-	// A second message before bob reads: the same feed entry, refreshed
-	// (one row, newest message), but the event still goes out.
+	// A second message before bob reads: an item of its own, beside
+	// the first, with its own event.
 	second, err := svc.SendMessage(alice, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: dm.Channel.Id, Content: "you there?"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var refreshed *chatv1.ActivityItem
+	var heard *chatv1.ActivityItem
 	for index := 0; index < 2; index++ {
 		if item := nextEvent(t, bobSub).GetActivityItemCreated(); item != nil {
-			refreshed = item.Item
+			heard = item.Item
 		}
 	}
-	if refreshed == nil || refreshed.MessageId != second.Msg.Message.Id || refreshed.Preview != "you there?" {
-		t.Errorf("second DM: want the refreshed activity event, got %v", refreshed)
+	if heard == nil || heard.MessageId != second.Msg.Message.Id || heard.Preview != "you there?" {
+		t.Errorf("second DM: want its activity event, got %v", heard)
 	}
 	drainEvents(aliceSub)
 	bobNotes, err := svc.ListActivity(bob, connect.NewRequest(&chatv1.ListActivityRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if items := bobNotes.Msg.Items; len(items) != 1 || items[0].MessageId != second.Msg.Message.Id || bobNotes.Msg.UnreadCount != 1 {
-		t.Errorf("bob's feed after two DMs: want one entry at the newest message, got %d (unread %d)", len(items), bobNotes.Msg.UnreadCount)
+	if items := bobNotes.Msg.Items; len(items) != 2 || items[0].MessageId != second.Msg.Message.Id ||
+		items[1].MessageId != sent.Msg.Message.Id || bobNotes.Msg.UnreadCount != 2 {
+		t.Errorf("bob's feed after two DMs: want an item for each, newest first, got %d (unread %d)", len(items), bobNotes.Msg.UnreadCount)
 	}
 
 	if _, err := svc.ListMessages(stranger, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: dm.Channel.Id})); code(err) != connect.CodePermissionDenied {
