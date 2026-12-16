@@ -10,6 +10,7 @@ import {
   type Reader,
   readActivity,
 } from "../api/activity";
+import { markThreadRead } from "../api/messages";
 import { sessionToken } from "../api/servers";
 import { useLoadOnReturn } from "../hooks/useLoadOnReturn";
 import { dismissNotifications } from "../notifications/dismiss";
@@ -39,6 +40,8 @@ export type Feed =
       // Each tab's cards as last loaded; a tab not yet loaded has none.
       cards: Partial<Record<ActivityTab, ActivityCard[]>>;
       counts: ActivityCounts;
+      // A tab whose first load failed, so it has no cards to show.
+      failed?: ActivityTab;
     }
   // Only the server saying the session is over counts as signed out; it
   // stays so until this server's stack mounts again.
@@ -55,6 +58,9 @@ type Store = {
   refresh: () => Promise<void>;
   // Reads items, or one tab's. Throws when the server refuses.
   markRead: (what: ActivityRead) => Promise<void>;
+  // Moves a thread's read marker to its newest reply, which reads its
+  // activity. Throws when the server refuses.
+  readThread: (rootId: string) => Promise<void>;
 };
 
 const ActivityContext = createContext<Store | null>(null);
@@ -125,7 +131,17 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
       );
     } catch (err) {
       if (unauthenticated(err)) end();
-      else set((held) => (held.state === "ready" || held.state === "ended" ? held : { state: "failed" }));
+      else if (mine === loads.current) {
+        set((held) =>
+          held.state === "ended"
+            ? held
+            : held.state === "ready"
+              ? held.cards[open]
+                ? held
+                : { ...held, failed: open }
+              : { state: "failed" },
+        );
+      }
     }
   }, [server, set, end]);
 
@@ -166,6 +182,22 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
     [server.origin, server.id, token, set, refresh, end],
   );
 
+  const readThread = useCallback(
+    async (rootId: string) => {
+      const session = await token();
+      if (!session) throw new Error("Signed out.");
+      try {
+        await markThreadRead(server.origin, session, rootId);
+      } catch (err) {
+        if (unauthenticated(err)) end();
+        throw err;
+      }
+      // The marker read the thread's items; the counts come with the load.
+      await refresh();
+    },
+    [server.origin, token, refresh, end],
+  );
+
   // Loaded on mounting and on coming back from the background, unless
   // the socket's Ready loads it first.
   const readyCame = useLoadOnReturn(refresh);
@@ -184,8 +216,8 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
   });
 
   const store = useMemo(
-    () => ({ feed, tab, showTab, refresh, markRead }),
-    [feed, tab, showTab, refresh, markRead],
+    () => ({ feed, tab, showTab, refresh, markRead, readThread }),
+    [feed, tab, showTab, refresh, markRead, readThread],
   );
   return <ActivityContext.Provider value={store}>{children}</ActivityContext.Provider>;
 }

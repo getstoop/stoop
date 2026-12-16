@@ -5,6 +5,7 @@ import { memo } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { type Theme, tokens, useTheme } from "../../theme";
+import { kindWord } from "./cards";
 import ItemText from "./ItemText";
 import KindGlyph from "./KindGlyph";
 
@@ -32,7 +33,7 @@ export default memo(function StackLine({
     <Animated.View entering={FadeIn.duration(tokens.dur)} exiting={FadeOut.duration(tokens.dur)}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[item.preview, when].filter(Boolean).join(", ")}
+        accessibilityLabel={[kindWord(card, item), item.preview, when].filter(Boolean).join(", ")}
         onPress={() => onPress(card, item)}
         style={({ pressed }) => [styles.line, unread ? styles.unread : styles.read, pressed && styles.pressed]}
       >

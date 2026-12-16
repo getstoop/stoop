@@ -10,7 +10,16 @@ import {
   ActivityTab,
 } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { describe, expect, it } from "vitest";
-import { cardTarget, idsReadByOpening, itemTarget, itemWords, rowsOf, swipeRead } from "./cards";
+import {
+  cardTarget,
+  chipWords,
+  idsReadByOpening,
+  itemTarget,
+  itemWords,
+  kindWord,
+  rowsOf,
+  swipeRead,
+} from "./cards";
 
 const item = (id: string, over: MessageInitShape<typeof ActivityItemSchema> = {}): ActivityItem =>
   create(ActivityItemSchema, { id, kind: ActivityKind.MENTION, messageId: `m-${id}`, ...over });
@@ -154,5 +163,21 @@ describe("itemWords", () => {
     expect(channel.tag).toBe("@channel");
     expect(channel.parts).toEqual([{ text: "room is booked", mention: false }]);
     expect(itemWords(item("2", { preview: "hey @here", mentionsHere: true }), "ada").tag).toBe("@here");
+  });
+});
+
+describe("what a screen reader hears", () => {
+  it("says a thread card's kind, and a mention's or a reply's by its item", () => {
+    const card = mentions("s", 1, [item("2", { kind: ActivityKind.REPLY }), item("1")]);
+    expect(kindWord(thread("t", 1))).toBe("Thread reply");
+    expect(kindWord(card)).toBe("Reply");
+    expect(kindWord(card, card.items[1])).toBe("Mention");
+  });
+
+  it("says a new stack's count as new, a read one's bare, and a new thread's with its @", () => {
+    expect(chipWords(mentions("s", 1, [item("2"), item("1")]), true)).toBe("2 new");
+    expect(chipWords(mentions("s", 1, [item("2"), item("1")], false), true)).toBe("2");
+    expect(chipWords(thread("t", 1, { newCount: 4, atYou: true }), false)).toBe("@ · 4 new");
+    expect(chipWords(mentions("one", 1, [item("1")]), false)).toBe("");
   });
 });

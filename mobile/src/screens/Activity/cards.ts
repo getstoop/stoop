@@ -4,6 +4,7 @@ import {
   type ActivityCard,
   ActivityCardKind,
   type ActivityItem,
+  ActivityKind,
   ActivityTab,
 } from "@stoop/gen/stoop/chat/v1/activity_pb";
 
@@ -112,4 +113,21 @@ export function itemWords(item: ActivityItem, handle: string): { tag: string; pa
     if (tagged === 0 && next) parts[0] = { ...next, text: next.text.trimStart() };
   }
   return { tag, parts };
+}
+
+// What a card or a stack's line is, said first to a screen reader: a
+// thread card "Thread reply", a reply "Reply", anything else "Mention".
+export function kindWord(card: ActivityCard, item?: ActivityItem): string {
+  if (!item && card.kind === ActivityCardKind.THREAD) return "Thread reply";
+  return (item ?? card.items[0])?.kind === ActivityKind.REPLY ? "Reply" : "Mention";
+}
+
+// A card's chip as a screen reader hears it: a new thread's "N new"
+// (with its @), a new stack's count as "N new" (all its items are
+// unread), a read stack's bare count; nothing on other cards.
+export function chipWords(card: ActivityCard, stack: boolean): string {
+  const thread = card.kind === ActivityCardKind.THREAD;
+  if (thread) return card.unread && card.newCount > 0 ? `${card.atYou ? "@ · " : ""}${card.newCount} new` : "";
+  if (!stack) return "";
+  return card.unread ? `${card.itemCount} new` : `${card.itemCount}`;
 }

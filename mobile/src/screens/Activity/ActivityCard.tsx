@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Avatar from "../../components/Avatar";
 import { ChevronDownIcon, ChevronUpIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
+import { chipWords, kindWord } from "./cards";
 import ItemText from "./ItemText";
 import KindGlyph from "./KindGlyph";
 
@@ -57,7 +58,10 @@ export default memo(function ActivityCard({
   const counted = thread && card.unread && card.newCount > 0;
   const chip = counted ? `${card.atYou ? "@ · " : ""}${card.newCount} new` : stack ? `${card.itemCount}` : "";
   const line = newest ? `${thread ? `${who}: ` : ""}${newest.preview}` : "";
-  const label = [title, place, chip, when].filter(Boolean).join(", ") + (line && !(stack && expanded) ? `: ${line}` : "");
+  const spoken = chipWords(card, stack);
+  const label =
+    [kindWord(card), title, place, spoken, when].filter(Boolean).join(", ") +
+    (line && !(stack && expanded) ? `: ${line}` : "");
   const ring = card.unread ? theme.panel : theme.surface;
   const layered = stack && !expanded;
 

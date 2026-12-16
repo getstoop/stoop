@@ -6,7 +6,6 @@ import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSw
 import Animated, { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useActivity } from "../../activity/ActivityProvider";
-import { markThreadRead } from "../../api/messages";
 import { hostOf } from "../../api/probe";
 import { CheckIcon } from "../../components/Icons";
 import SwipeAction from "../../components/SwipeAction";
@@ -53,14 +52,17 @@ export default function Activity({ server }: { server: SavedServer }) {
   const router = useRouter();
   const signInAgain = useSignInAgain(server.origin);
   const pushOnce = usePushOnce();
-  const { feed, tab, showTab, refresh, markRead } = useActivity();
+  const { feed, tab, showTab, refresh, markRead, readThread } = useActivity();
   const [refreshing, setRefreshing] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
 
   const ready = feed.state === "ready" ? feed : null;
   const token = ready?.token ?? null;
-  const cards = useMemo(() => ready?.cards[tab] ?? [], [ready, tab]);
+  // The open tab's cards, undefined until its first load lands.
+  const held = ready?.cards[tab];
+  const cards = useMemo(() => held ?? [], [held]);
+  const tabFailed = !!ready && !held && ready.failed === tab;
   const rows = useMemo(() => rowsOf(tab, cards, expanded), [tab, cards, expanded]);
   const places = usePlaces(server.origin, token, cards);
   const handle = ready?.reader.username ?? "";
@@ -134,11 +136,9 @@ export default function Activity({ server }: { server: SavedServer }) {
         markRead(what).catch(() => {});
         return;
       }
-      markThreadRead(server.origin, token, what.threadRootId)
-        .then(refresh)
-        .catch(() => {});
+      readThread(what.threadRootId).catch(() => {});
     },
-    [markRead, refresh, server.origin, token],
+    [markRead, readThread, token],
   );
 
   // The card resting open on Read, closed as another is swiped.
@@ -206,7 +206,9 @@ export default function Activity({ server }: { server: SavedServer }) {
         )}
       </View>
       {ready && <TabSwitch tab={tab} counts={ready.counts} onChange={showTab} />}
-      {(feed.state === "loading" || retrying) && <ActivityIndicator style={styles.center} color={theme.textMuted} />}
+      {(feed.state === "loading" || retrying || (ready && !held && !tabFailed)) && (
+        <ActivityIndicator style={styles.center} color={theme.textMuted} />
+      )}
       {feed.state === "ended" && (
         <TabNotice
           message={`Your sign-in to ${server.name} has ended. Sign in again to carry on.`}
@@ -216,10 +218,10 @@ export default function Activity({ server }: { server: SavedServer }) {
           }}
         />
       )}
-      {feed.state === "failed" && !retrying && (
+      {(feed.state === "failed" || tabFailed) && !retrying && (
         <TabNotice message={`Couldn't reach ${hostOf(server.origin)}.`} action={{ label: "Try again", onPress: retry }} />
       )}
-      {ready && (
+      {ready && held && (
         <Animated.FlatList
           data={rows}
           keyExtractor={(row) => row.key}
