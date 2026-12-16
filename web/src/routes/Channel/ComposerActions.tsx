@@ -62,16 +62,17 @@ export function ComposerActions({
   formattingId: string;
   onFormatting: (shown: boolean) => void;
   onMention: () => void;
-  // Whether the emoji picker is open, and the press that opens or
-  // closes it.
+  // Whether the emoji picker is open, and a press on its button: one
+  // that closes it (it was open as the button was pressed) or opens it.
   emojiOpen: boolean;
-  onEmoji: () => void;
+  onEmoji: (close: boolean) => void;
   // Whether a send would post anything now.
   canSend: boolean;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Whether the picker was open as the button was pressed: it closes
-  // itself on that press, and the click after must not open it again.
+  // itself on that press, and the click after closes it, giving the
+  // words the focus back, rather than opening it again.
   const emojiPressedOpen = useRef(false);
   return (
     <div className="composer-actions">
@@ -127,7 +128,7 @@ export function ComposerActions({
       <Tooltip text="Emoji" describes={false}>
         <button
           type="button"
-          className="icon-button composer-emoji"
+          className="icon-button"
           aria-label="Emoji"
           aria-haspopup="dialog"
           aria-expanded={emojiOpen}
@@ -136,8 +137,8 @@ export function ComposerActions({
             emojiPressedOpen.current = emojiOpen;
           }}
           onClick={() => {
-            if (emojiPressedOpen.current) emojiPressedOpen.current = false;
-            else onEmoji();
+            onEmoji(emojiPressedOpen.current || emojiOpen);
+            emojiPressedOpen.current = false;
           }}
         >
           <SmileIcon />

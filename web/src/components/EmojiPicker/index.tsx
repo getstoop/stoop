@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useCustomEmojiOnOpen, useCustomEmojiSet } from "../../api/customEmoji";
 import {
   COMMON_EMOJI,
@@ -21,29 +21,29 @@ import { PlusIcon } from "../Icons";
 import { CustomOption } from "./CustomOption";
 import { EmojiLoader } from "./emojiLoader";
 
-// The emoji picker, for a reaction anchored below the button that opened
-// it (same placement rules as UserCard), for the composer above its box,
-// clear of the words and as tall as the room there allows: a text filter over every emoji's name,
-// recently used from localStorage, the server's own custom emoji, a
-// curated row of common emoji, then the whole set by group. A custom
-// emoji shows its still once it is near the screen, and plays once every
-// one on screen has loaded, or at once when pointed at or focused
-// (emojiLoader.ts). Someone who may add custom emoji gets Add
-// emoji at its foot, which opens the Emoji window in its place.
+// The emoji picker: a text filter over every emoji's name, recently used
+// from localStorage, the server's own custom emoji, a curated row of
+// common emoji, then the whole set by group. A custom emoji shows its
+// still once it is near the screen, and plays once every one on screen
+// has loaded, or at once when pointed at or focused (emojiLoader.ts).
+// Someone who may add custom emoji gets Add emoji at its foot, which
+// opens the Emoji window in its place. It takes the Escape it closes on,
+// so a panel it sits in stays open.
 export function EmojiPicker({
-  anchor,
-  above = false,
+  at,
   label,
   onPick,
   onClose,
 }: {
-  anchor: DOMRect;
-  // Opens above the anchor rather than below it.
-  above?: boolean;
+  // Where it opens: below a reaction's button (same placement rules as
+  // UserCard), or above the composer's box, clear of the words, which
+  // it follows as the window changes size (an on-screen keyboard).
+  at: { below: DOMRect } | { above: HTMLElement };
   // Its accessible name: what a pick does.
   label: string;
   onPick: (emoji: string) => void;
-  onClose: () => void;
+  // pressedOutside: closed by a press elsewhere, which keeps the focus.
+  onClose: (pressedOutside: boolean) => void;
 }) {
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>(() => recentEmoji());
@@ -57,23 +57,36 @@ export function EmojiPicker({
   const [loader] = useState(() => new EmojiLoader(bodyRef));
   const reduced = useReducedMotion();
   const { list, index } = useCustomEmojiSet();
+  // Drawn again on a resize, to follow the box it opens above.
+  const [, setResized] = useState(0);
+  const above = "above" in at;
+  useEffect(() => {
+    if (!above) return;
+    const onResize = () => setResized((count) => count + 1);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [above]);
 
   useEffect(() => {
     inputRef.current?.focus();
+    // Heard before React's handlers, so the Escape is claimed before a
+    // side panel reads it as its own.
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onClose(false);
     };
     const onClick = (event: MouseEvent) => {
       if (ref.current && !ref.current.contains(event.target as Node)) {
-        onClose();
+        onClose(true);
       }
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     // Deferred so the click that opened the picker doesn't close it.
     const id = setTimeout(() => window.addEventListener("mousedown", onClick));
     return () => {
       clearTimeout(id);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("mousedown", onClick);
     };
   }, [onClose]);
@@ -81,28 +94,21 @@ export function EmojiPicker({
   const pick = (emoji: string) => {
     setRecent(rememberEmoji(emoji));
     onPick(emoji);
-    onClose();
+    onClose(false);
   };
 
   const addEmoji = () => {
     opener?.focus();
-    onClose();
+    onClose(false);
     useEmojiWindowStore.getState().show();
   };
 
   const width = 300;
+  const anchor = "above" in at ? at.above.getBoundingClientRect() : at.below;
   const left = Math.max(
     8,
     Math.min(anchor.left, window.innerWidth - width - 8),
   );
-  // Its height below, with the foot when there is one.
-  const height = mayAdd ? 410 : 360;
-  const place = above
-    ? {
-        bottom: window.innerHeight - anchor.top + 6,
-        maxHeight: anchor.top - 14,
-      }
-    : { top: Math.min(anchor.bottom + 6, window.innerHeight - height) };
   const results = query.trim() ? pickerResults(list, query) : null;
 
   const grid = (className: string, emojis: string[]) => (
@@ -142,7 +148,7 @@ export function EmojiPicker({
       className="emoji-picker popover"
       role="dialog"
       aria-label={label}
-      style={{ left, width, ...place }}
+      style={{ left, width, ...placement(at, anchor, !!mayAdd) }}
     >
       <input
         ref={inputRef}
@@ -203,6 +209,33 @@ export function EmojiPicker({
       )}
     </div>
   );
+}
+
+// The shortest it gets above the box: the search and a few rows. In a
+// window with less room than that above the box, it covers the box's top.
+const SHORTEST_ABOVE = 240;
+
+// Its vertical place. Below, its height is taken as the full picker's,
+// with the foot when there is one. Above, its foot is set and its height
+// is the room there.
+function placement(
+  at: { below: DOMRect } | { above: HTMLElement },
+  anchor: DOMRect,
+  withFoot: boolean,
+): CSSProperties {
+  const screen = window.innerHeight;
+  if ("below" in at) {
+    const height = withFoot ? 410 : 360;
+    return { top: Math.min(anchor.bottom + 6, screen - height) };
+  }
+  const maxHeight = Math.max(
+    anchor.top - 14,
+    Math.min(SHORTEST_ABOVE, screen - 16),
+  );
+  return {
+    bottom: Math.min(screen - anchor.top + 6, screen - 8 - maxHeight),
+    maxHeight,
+  };
 }
 
 // The custom emoji an entry's token names, when the list has it.

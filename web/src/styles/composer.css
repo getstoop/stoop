@@ -211,8 +211,8 @@
   height: 28px;
 }
 
-/* The plus is the one that opens something over the box, so it is drawn
-   as a filled button, set a little apart. */
+/* The plus, the way to the commands, is drawn as a filled button, set a
+   little apart. */
 .composer-actions .composer-more {
   margin-right: 4px;
   border-radius: var(--radius-pill);
@@ -225,7 +225,7 @@
   background: var(--border);
 }
 
-/* Either side of the words' two: after the paperclip, and before the
+/* Either side of the words' three: after the paperclip, and before the
    clips' buttons. */
 .composer-actions-divider {
   width: 1px;

@@ -177,13 +177,15 @@ export function Composer({
   const commandDismissed = useRef(false);
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<RichField>(null);
-  // The box the emoji picker opens above, and where it is while open.
+  // The box, which the emoji picker opens above while it is open.
   const boxRef = useRef<HTMLDivElement>(null);
-  const [emojiAt, setEmojiAt] = useState<DOMRect | null>(null);
-  // Stable, as the picker sets up its listeners again on a new one.
-  const closeEmoji = useCallback(() => {
-    setEmojiAt(null);
-    inputRef.current?.focus();
+  const [emojiOver, setEmojiOver] = useState<HTMLDivElement | null>(null);
+  // The words get the focus back, but not from a press elsewhere, which
+  // keeps it. Stable, as the picker sets up its listeners again on a
+  // new one.
+  const closeEmoji = useCallback((pressedOutside: boolean) => {
+    setEmojiOver(null);
+    if (!pressedOutside) inputRef.current?.focus();
   }, []);
   // The formatting row inside the box: shown or not is the device's
   // choice, the same for every composer.
@@ -499,7 +501,7 @@ export function Composer({
     focusAfterForm.current = false;
     setFormIn(null);
     setReminderSet(null);
-    setEmojiAt(null);
+    setEmojiOver(null);
   }, [channelId]);
   const members = usePeople(spaceId, channelId);
   const { data: spaces } = useSpaces();
@@ -949,12 +951,10 @@ export function Composer({
               formattingId={formatId}
               onFormatting={setFormatting}
               onMention={() => inputRef.current?.typeAt()}
-              emojiOpen={!!emojiAt}
-              onEmoji={() => {
-                if (emojiAt) closeEmoji();
-                else
-                  setEmojiAt(boxRef.current?.getBoundingClientRect() ?? null);
-              }}
+              emojiOpen={!!emojiOver}
+              onEmoji={(close) =>
+                close ? closeEmoji(false) : setEmojiOver(boxRef.current)
+              }
               canSend={canSend}
             />
           </div>
@@ -986,10 +986,9 @@ export function Composer({
       </form>
       {/* Beside the form, not in it: the box takes a press on its ground
         for the words, and Enter in the search would send the message. */}
-      {emojiAt && (
+      {emojiOver && (
         <EmojiPicker
-          anchor={emojiAt}
-          above
+          at={{ above: emojiOver }}
           label="Insert emoji"
           onPick={(emoji) => inputRef.current?.insertEmoji(emoji)}
           onClose={closeEmoji}

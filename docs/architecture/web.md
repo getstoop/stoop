@@ -1567,8 +1567,12 @@ rules over it are `core/customEmoji.ts`, shared with mobile.
   the composer's form (the box takes a press on its ground for the
   words, and Enter in the search would send). It opens above the box,
   clear of the words, its foot held by `bottom` so no height is guessed,
-  and as tall as the room above allows; a reaction's opens below its
-  button as before. The button's mousedown is cancelled, so the editor
+  and as tall as the room above allows, measured again on every resize
+  so it follows the box when an on-screen keyboard shortens the window;
+  with less room than the search and a few rows need, it covers the
+  box's top instead. A reaction's opens below its button as before. The
+  picker hears keys on the window in the capture phase and claims the
+  Escape it closes on, so a thread panel it sits in stays open. The button's mousedown is cancelled, so the editor
   keeps its selection while the search has the focus, and a pick goes
   over it (`RichEditor/emoji.ts`): a standard emoji as its character, a
   custom one as the same node a `:name:` pick makes, which in code turns
@@ -1577,9 +1581,10 @@ rules over it are `core/customEmoji.ts`, shared with mobile.
   not double the space. Escape, a pick and a second press on the button
   close it and give the words the focus back, caret unmoved (the button
   remembers the picker was open at its mousedown, which already closed
-  it, so the click does not open it again). A press elsewhere closes it
-  and leaves the focus to what was pressed: taking it back would cancel
-  a text selection begun by that press. Add emoji closes it and opens
+  it, so the click closes rather than opens it). A press elsewhere
+  closes it without touching the focus, which stays with what was
+  pressed: taking it back would cancel a text selection begun by that
+  press. Add emoji closes it and opens
   the Emoji window, which gives the focus back to the words.
 - **The composer's `:name:` list** (`emojiSuggestions`) puts the
   server's own first. Picking one puts a mention node of kind `emoji` in

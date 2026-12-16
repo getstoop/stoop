@@ -137,12 +137,13 @@ test("a thread's composer, closing, and Add emoji for who may add", async ({
 
   await emojiButton(main).click();
   await expect(picker(A)).toBeVisible();
-  await A.locator(".channel-view .message-list").click({
-    position: { x: 20, y: 20 },
-  });
+  // A press elsewhere leaves the focus to what was pressed, even a
+  // button that keeps its own composer's focus by cancelling mousedown.
+  await panel.getByRole("button", { name: "Formatting" }).click();
   await expect(picker(A)).toHaveCount(0);
-  // The press decides where the focus goes; back in the words, the caret
-  // is where it was.
+  await A.waitForTimeout(300);
+  await expect(composer, "the focus is not taken back").not.toBeFocused();
+  // Back in the words, the caret is where it was.
   await composer.focus();
   await A.keyboard.type("-");
   await expect(composer, "the caret did not move").toHaveText("a-b");
@@ -162,4 +163,91 @@ test("a thread's composer, closing, and Add emoji for who may add", async ({
   await A.keyboard.press("Escape");
   await expect(win).toHaveCount(0);
   await expect(composer).toBeFocused();
+});
+
+// Opens a thread on a fresh message, its composer focused.
+const openThread = async (page: Page, text: string) => {
+  await say(page, text);
+  const root = rowByText(page, text);
+  await root.hover();
+  await root.locator('.message-action[aria-label="Reply in thread"]').click();
+  const panel = page.locator(".side-panel");
+  await panel.locator(COMPOSER).click();
+  return panel;
+};
+
+// Escape closed the picker, and only the picker: the panel would be on
+// its way out by now.
+const panelStays = async (page: Page, panel: Locator, shown: Locator) => {
+  await page.keyboard.press("Escape");
+  await expect(shown).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await expect(panel, "the thread stays open").toBeVisible();
+  await expect(panel).not.toHaveClass(/leaving/);
+};
+
+test("Escape in a thread closes only the composer's picker", async ({
+  browser,
+}) => {
+  const { suffix, tokens } = await seed({ channels: ["general"] });
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada);
+  const panel = await openThread(A, `stoop talk ${suffix}`);
+  await emojiButton(panel).click();
+  await expect(picker(A)).toBeVisible();
+  await panelStays(A, panel, picker(A));
+  await expect(panel.locator(COMPOSER)).toBeFocused();
+});
+
+test("Escape in a thread closes only a reaction's picker", async ({
+  browser,
+}) => {
+  const { suffix, tokens } = await seed({ channels: ["general"] });
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada);
+  const panel = await openThread(A, `stoop talk ${suffix}`);
+  const message = panel.locator(".message").first();
+  await message.hover();
+  await message.locator('.message-action[aria-label="Add reaction"]').click();
+  const reaction = A.getByRole("dialog", { name: "Add reaction" });
+  await expect(reaction).toBeVisible();
+  await panelStays(A, panel, reaction);
+});
+
+test("the picker follows the box as the window gets shorter", async ({
+  browser,
+}) => {
+  const { tokens } = await seed({ channels: ["general"] });
+  const A = await (
+    await browser.newContext({ viewport: { width: 1280, height: 720 } })
+  ).newPage();
+  await signIn(A, tokens.ada);
+  await A.locator(COMPOSER).click();
+  await emojiButton(A).click();
+  await expect(picker(A)).toBeVisible();
+
+  // As an on-screen keyboard does when the search takes the focus.
+  for (const height of [360, 240]) {
+    await A.setViewportSize({ width: 1280, height });
+    await expect(async () => {
+      const shown = await picker(A).boundingBox();
+      expect(shown?.y).toBeGreaterThanOrEqual(0);
+      expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThanOrEqual(
+        height,
+      );
+    }).toPass();
+    await expect(picker(A).getByLabel("Search emoji")).toBeInViewport();
+    await expect(
+      picker(A).locator(".emoji-common .emoji-option").first(),
+    ).toBeInViewport();
+  }
+  // With room above the box, it sits clear of it.
+  await A.setViewportSize({ width: 1280, height: 720 });
+  await expect(async () => {
+    const shown = await picker(A).boundingBox();
+    const now = await A.locator(".composer-input").boundingBox();
+    expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThanOrEqual(
+      now?.y ?? 0,
+    );
+  }).toPass();
 });

@@ -1060,7 +1060,7 @@ export function MessageList({
           )}
           {rows.picker && (
             <EmojiPicker
-              anchor={rows.picker.anchor}
+              at={{ below: rows.picker.anchor }}
               label="Add reaction"
               onPick={(emoji) =>
                 me &&
