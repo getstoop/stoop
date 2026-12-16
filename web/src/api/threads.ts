@@ -7,6 +7,7 @@ import type {
   ThreadChanged,
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useSidePanelStore } from "../stores/sidePanel";
+import { refetchActivity } from "./activity";
 import { applyEvent, patchThread, readRow } from "./channelLog";
 import { chatClient } from "./clients";
 
@@ -64,7 +65,7 @@ export function applyThreadMuted(
 ) {
   patchThread(channelId, rootId, mutedOverlay(muted));
   queryClient.invalidateQueries({ queryKey: ["threadMutes"] });
-  queryClient.invalidateQueries({ queryKey: ["activity"] });
+  refetchActivity(queryClient);
 }
 
 export function applyThreadRead(channelId: string, rootId: string) {

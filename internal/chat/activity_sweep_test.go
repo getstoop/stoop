@@ -9,6 +9,7 @@ import (
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/authctx"
+	"github.com/getstoop/stoop/internal/chat"
 )
 
 func TestSweepActivity(t *testing.T) {
@@ -30,11 +31,11 @@ func TestSweepActivity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	list, _ := svc.ListActivity(bea, connect.NewRequest(&chatv1.ListActivityRequest{}))
-	if len(list.Msg.Items) != 3 {
-		t.Fatalf("want 3 activity items, got %d", len(list.Msg.Items))
+	list, _ := svc.HeldActivity(bea)
+	if len(list) != 3 {
+		t.Fatalf("want 3 activity items, got %d", len(list))
 	}
-	old, recent := list.Msg.Items[2].Id, list.Msg.Items[1].Id
+	old, recent := list[2].Id, list[1].Id
 	if _, err := svc.MarkActivityRead(bea, connect.NewRequest(&chatv1.MarkActivityReadRequest{Ids: []string{old, recent}})); err != nil {
 		t.Fatal(err)
 	}
@@ -46,13 +47,13 @@ func TestSweepActivity(t *testing.T) {
 	if err != nil || removed != 1 {
 		t.Fatalf("sweep removed %d (%v), want 1", removed, err)
 	}
-	list, _ = svc.ListActivity(bea, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	list, _ = svc.HeldActivity(bea)
 	ids := map[string]bool{}
-	for _, item := range list.Msg.Items {
+	for _, item := range list {
 		ids[item.Id] = true
 	}
-	if ids[old] || !ids[recent] || len(list.Msg.Items) != 2 || list.Msg.UnreadCount != 1 {
-		t.Errorf("after sweep: %d left (unread %d), old present %v, recent present %v", len(list.Msg.Items), list.Msg.UnreadCount, ids[old], ids[recent])
+	if ids[old] || !ids[recent] || len(list) != 2 || chat.UnreadActivity(list) != 1 {
+		t.Errorf("after sweep: %d left (unread %d), old present %v, recent present %v", len(list), chat.UnreadActivity(list), ids[old], ids[recent])
 	}
 	// A zero retention is "keep everything".
 	if removed, _ := svc.SweepActivity(context.Background(), 0); removed != 0 {

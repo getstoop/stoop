@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { useCustomEmojiSet } from "../api/customEmoji";
 import {
@@ -29,6 +28,7 @@ import {
   splitEveryone,
 } from "../core/mentions";
 import type { Group } from "../gen/stoop/chat/v1/group_pb";
+import { ChannelPlaceLink } from "./ChannelPlaceLink";
 import { CustomEmojiImage } from "./CustomEmojiImage";
 import { MessageLink } from "./MessageLink";
 
@@ -129,15 +129,15 @@ export function MessageBody({
           #{handle}
         </span>
       ) : (
-        <Link
+        <ChannelPlaceLink
           key={key}
-          to="/s/$spaceId/c/$channelId"
-          params={{ spaceId: channel.spaceId, channelId: channel.id }}
+          spaceId={channel.spaceId}
+          channelId={channel.id}
           className={CHANNEL_LINK_CLASS}
           onClick={(event) => event.stopPropagation()}
         >
           #{handle}
-        </Link>
+        </ChannelPlaceLink>
       );
     }
     const group = ref.kind === "group" ? groups.get(ref.id) : undefined;

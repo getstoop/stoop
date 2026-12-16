@@ -7,8 +7,10 @@ import {
 } from "@tanstack/react-query";
 import { type SharedSpace, sharedSpaces } from "../core/profile";
 import { serverOrigins } from "../core/shareLinks";
+import { ActivityTab } from "../gen/stoop/chat/v1/activity_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import type { GetInstanceStatusResponse } from "../gen/stoop/instance/v1/instance_pb";
+import { activityCardsKey } from "./activity";
 import {
   authClient,
   chatClient,
@@ -421,14 +423,25 @@ export function useUserTokens(userId: string, enabled: boolean) {
   });
 }
 
-export function useActivity() {
+// One tab of the Activity sidebar: its cards, and both tabs' badge flags.
+export function useActivityCards(tab: ActivityTab) {
   return useQuery({
-    queryKey: ["activity"],
-    queryFn: async () => {
-      const res = await chatClient.listActivity({});
-      return { items: res.items, unreadCount: res.unreadCount };
-    },
+    queryKey: activityCardsKey(tab),
+    queryFn: () => chatClient.listActivityCards({ tab }),
   });
+}
+
+// What the badges go by: something addressed to the reader in each tab,
+// and a thread unread. Read off For you's answer, which carries both
+// tabs'.
+export function useActivityFlags() {
+  const { data } = useActivityCards(ActivityTab.FOR_YOU);
+  if (!data) return undefined;
+  return {
+    forYouAlert: data.forYouAlert,
+    threadsAlert: data.threadsAlert,
+    threadsUnread: data.threadsUnread,
+  };
 }
 
 // Instance admins only: which Stoop this is. Fixed for the life of the

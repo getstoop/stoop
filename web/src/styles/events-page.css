@@ -1,6 +1,5 @@
 /* ---- Events page (routes/Events): a space's events that are live or
-   still to come, in three groups, laid out as the search and activity
-   pages are. The card itself is events.css. ---- */
+   still to come, in three groups, laid out as the search page is. The card itself is events.css. ---- */
 
 .events-page {
   flex: 1;
@@ -81,7 +80,7 @@
   grid-template-columns: auto 1fr auto;
   gap: 2px 12px;
   align-items: center;
-  /* off-scale: the activity row's padding, between 8 and 12 */
+  /* off-scale: a card's padding, between 8 and 12 */
   padding: 10px 12px;
   border-radius: var(--radius-md);
   color: var(--text);

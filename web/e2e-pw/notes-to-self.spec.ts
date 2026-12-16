@@ -80,10 +80,6 @@ test("notes to self", async ({ browser }) => {
     dmsPill.locator(".pill-badge"),
     "your own note raises no badge",
   ).toHaveCount(0);
-  await expect(
-    A.locator(".space-pill.activity .pill-dot"),
-    "nor an alert",
-  ).toHaveCount(0);
   await reload(A);
   await expect(
     A.locator(".message-content", { hasText: "buy milk" }),

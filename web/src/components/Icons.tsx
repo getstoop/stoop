@@ -93,11 +93,12 @@ export function BellIcon({ size = 22 }: { size?: number }) {
   );
 }
 
-export function PulseIcon() {
+// The bell, ringing: a line either side of it. The rail's Activity.
+export function BellRingIcon({ size = 22 }: { size?: number }) {
   return (
     <svg
-      width="22"
-      height="22"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -106,7 +107,10 @@ export function PulseIcon() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M2 12h4l3 8 4-16 3 8h6" />
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+      <path d="M4 2C2.8 3.7 2 5.7 2 8" />
+      <path d="M22 8c0-2.3-.8-4.3-2-6" />
     </svg>
   );
 }

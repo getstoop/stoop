@@ -1,0 +1,94 @@
+import { ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { type BadgeMark, forYouMark, markLabel, threadsMark } from "../../activity/feed";
+import type { ActivityFlags } from "../../api/activity";
+import { type Theme, tokens, useTheme } from "../../theme";
+
+const TABS = [
+  { tab: ActivityTab.FOR_YOU, name: "For you" },
+  { tab: ActivityTab.THREADS, name: "Threads" },
+] as const;
+
+// For you and Threads, as two segments under the title, the open one
+// raised; each with a dot: red when something there is for you, the
+// neutral unread dot when Threads has only other new replies (feed.ts
+// forYouMark, threadsMark), nothing otherwise. A screen reader hears
+// tabs, a dot as "Unread messages" (markLabel).
+export default function TabSwitch({
+  tab,
+  flags,
+  onChange,
+}: {
+  tab: ActivityTab;
+  flags: ActivityFlags;
+  onChange: (tab: ActivityTab) => void;
+}) {
+  const theme = useTheme();
+  const styles = makeStyles(theme);
+  return (
+    <View style={styles.switch} accessibilityRole="tablist">
+      {TABS.map(({ tab: each, name }) => {
+        const on = each === tab;
+        const mark: BadgeMark = each === ActivityTab.THREADS ? threadsMark(flags) : forYouMark(flags);
+        return (
+          <Pressable
+            key={each}
+            accessibilityRole="tab"
+            accessibilityLabel={markLabel(name, mark)}
+            accessibilityState={{ selected: on }}
+            testID={each === ActivityTab.THREADS ? "activity-tab-threads" : "activity-tab-for-you"}
+            onPress={() => onChange(each)}
+            style={[styles.segment, on && styles.on]}
+          >
+            <Text style={[styles.name, on && styles.nameOn]}>{name}</Text>
+            {mark && <View style={[styles.dot, mark === "alert" && styles.alert]} />}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function makeStyles(theme: Theme) {
+  return StyleSheet.create({
+    switch: {
+      flexDirection: "row",
+      gap: 2,
+      marginHorizontal: 16,
+      marginBottom: 6,
+      padding: 2,
+      borderRadius: tokens.radiusMd,
+      backgroundColor: theme.panel,
+    },
+    segment: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      minHeight: 36,
+      borderRadius: tokens.radius,
+    },
+    on: {
+      backgroundColor: theme.raised,
+    },
+    name: {
+      color: theme.textMuted,
+      fontSize: tokens.textBody,
+      fontWeight: "600",
+    },
+    nameOn: {
+      color: theme.text,
+    },
+    // As a channel's unread dot.
+    dot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: theme.text,
+    },
+    alert: {
+      backgroundColor: theme.danger,
+    },
+  });
+}

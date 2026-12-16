@@ -54,7 +54,7 @@ export default function OpenTappedNotification({ server }: { server: SavedServer
       router.navigate(spaces);
       return;
     }
-    if (tap.itemId) markRead([tap.itemId]).catch(() => {});
+    if (tap.itemId) markRead({ ids: [tap.itemId] }).catch(() => {});
     if (action.close === "over") backToServer(navigation);
     else if (action.close === "sheet") router.dismiss();
     // A channel jumps to the message; a thread lands only as it opens,

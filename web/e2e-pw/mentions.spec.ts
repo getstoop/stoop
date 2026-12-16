@@ -19,7 +19,7 @@ declare global {
 }
 
 // @mentions: the picker, the desktop banner, the badges on the activity
-// pill, the space pill and the channel, the activity timeline, @channel —
+// pill, the space pill and the channel, the Activity sidebar, @channel —
 // which the owner has and a member doesn't — and a badge that counts
 // past the feed's first page.
 // Ported from web/e2e/mentions.mjs (STOOP-238).
@@ -27,7 +27,12 @@ test("mentions notify, badge and read", async ({ browser }) => {
   const { suffix, tokens, ids, space, channels } = await seed();
 
   const composer = (p: Page) => p.locator(".composer .rich-editor-content");
-  const activityDot = (p: Page) => p.locator(".space-pill.activity .pill-dot");
+  const activityBadge = (p: Page) =>
+    p.locator(".space-pill.activity .pill-alert");
+  const forYouBadge = (p: Page) =>
+    p.getByRole("tab", { name: /For you/ }).locator(".text-tab-dot.alert");
+  const mentionCards = (p: Page) =>
+    p.locator('section[aria-label="Mentions and replies"] a.activity-card');
   const picker = (p: Page) => p.locator(".mention-picker");
   // The picker opens and filters per keystroke, so the composer is typed
   // into, never filled.
@@ -113,7 +118,10 @@ test("mentions notify, badge and read", async ({ browser }) => {
 
   // Badges on the activity pill, space pill and the #general channel — A
   // is elsewhere, so nothing is auto-read.
-  await expect(activityDot(A), "A's activity pill is dotted").toBeVisible();
+  await expect(
+    activityBadge(A),
+    "A's activity pill counts one card",
+  ).toHaveCount(1);
   await expect(
     A.locator(".space-rail-list .pill-badge"),
     "A's space pill shows 1 unread",
@@ -136,7 +144,7 @@ test("mentions notify, badge and read", async ({ browser }) => {
     "mention token highlighted as 'me' for A",
   ).toHaveText(`@ada${suffix}`);
   await expect(
-    activityDot(A),
+    activityBadge(A),
     "viewing the channel clears the activity badge",
   ).toHaveCount(0);
   await expect(
@@ -150,7 +158,7 @@ test("mentions notify, badge and read", async ({ browser }) => {
   await send(B, `@ada${suffix} still there?`);
   await A.locator(".message-content", { hasText: "still there?" }).waitFor();
   await expect(
-    activityDot(A),
+    activityBadge(A),
     "a mention arriving in the open channel is read immediately",
   ).toHaveCount(0);
 
@@ -164,49 +172,49 @@ test("mentions notify, badge and read", async ({ browser }) => {
     })
     .toBe("Stoop notifications are working");
 
-  // The activity pill opens the timeline; both mentions are listed and read.
+  // The activity pill opens Activity; both mentions are read, so they
+  // sit together in one stack under Seen.
   await A.locator(".space-pill.activity").click();
   await expect(A, "the activity pill opens /activity").toHaveURL(/\/activity$/);
+  const earlier = A.locator('section[aria-label="Seen"]');
   await expect(
-    A.locator(".activity-row"),
-    "timeline lists both mentions",
+    earlier.locator(".activity-stack"),
+    "one stack for both of bea's mentions",
+  ).toHaveCount(1);
+  await expect(
+    earlier.locator(".activity-stack-item"),
+    "holding both",
   ).toHaveCount(2);
-  await expect(A.locator(".activity-row.unread"), "both are read").toHaveCount(
-    0,
-  );
   await expect(
-    A.locator(".activity-page-header"),
-    "header says caught up",
-  ).toContainText("all caught up");
+    A.locator(".activity-list .unread"),
+    "both are read",
+  ).toHaveCount(0);
 
-  // A third mention while on the timeline: an unread row appears, and
+  // A third mention while on Activity: an unread card appears, and
   // clicking it navigates and reads it.
   await send(B, `@ada${suffix} one more`);
   await expect(
-    A.locator(".activity-row.unread"),
-    "new mention shows unread on the timeline",
+    mentionCards(A).and(A.locator(".unread")),
+    "new mention shows as an unread card",
   ).toHaveCount(1);
   await expect(
-    activityDot(A),
-    "the pill is dotted while on the timeline",
-  ).toBeVisible();
-  await expect(
-    A.locator(".activity-page-header"),
-    "the page header keeps the count the pill dropped",
-  ).toContainText("1 unread");
-  await A.locator(".activity-row.unread").click();
-  await expect(A, "clicking the row navigates to the channel").toHaveURL(
-    /\/c\//,
+    activityBadge(A),
+    "the pill counts it while on Activity",
+  ).toHaveCount(1);
+  await expect(forYouBadge(A), "and so does the For you tab").toHaveCount(1);
+  await mentionCards(A).first().click();
+  await expect(A, "clicking the card navigates to the channel").toHaveURL(
+    /\/activity\/s\/[^/]+\/c\//,
   );
-  await expect(activityDot(A), "and reads it").toHaveCount(0);
+  await expect(activityBadge(A), "and reads it").toHaveCount(0);
 
   // Self-mention and non-member mention create nothing.
   await send(A, `talking to @ada${suffix} and @nobody123`);
   await expect(
-    A.locator(".mention"),
+    A.locator(".message-content .mention"),
     "only real members render as mention tokens",
   ).toHaveCount(4);
-  await expect(activityDot(A), "self-mention doesn't notify").toHaveCount(0);
+  await expect(activityBadge(A), "self-mention doesn't notify").toHaveCount(0);
 
   // @channel: the owner can (the picker offers it, B is notified); a
   // member can't (it stays plain text).
@@ -239,7 +247,7 @@ test("mentions notify, badge and read", async ({ browser }) => {
   await A.keyboard.press("Enter");
   await type(A, "game night");
   await A.keyboard.press("Enter");
-  await expect(activityDot(B), "B is notified by @channel").toBeVisible();
+  await expect(activityBadge(B), "B is notified by @channel").toHaveCount(1);
   await B.locator(".space-rail-list a.space-pill").click();
   await expect(
     B.locator(".mention.me").filter({ hasText: "@channel" }),
@@ -262,11 +270,11 @@ test("mentions notify, badge and read", async ({ browser }) => {
     "member's @channel renders as plain text",
   ).toHaveCount(1);
   await expect(
-    activityDot(A),
+    activityBadge(A),
     "member's @channel doesn't notify the owner",
   ).toHaveCount(0);
 
-  // Mark activity read from the timeline, after a mention arrives while
+  // Mark all read in Activity, after a mention arrives while
   // A is on /profile. It reads the feed and nothing else: the badges on
   // the channel and the space are the server's count of what is past
   // A's read marker there, and only reading #general clears them.
@@ -274,18 +282,18 @@ test("mentions notify, badge and read", async ({ browser }) => {
   await A.locator(".space-pill.avatar").click();
   await send(B, `@ada${suffix} last one`);
   await expect(
-    activityDot(A),
-    "mention while on /profile → the pill is dotted",
-  ).toBeVisible();
+    activityBadge(A),
+    "mention while on /profile → the pill counts it",
+  ).toHaveCount(1);
   await A.locator(".space-pill.activity").click();
   await A.locator(".activity-mark-all").click();
   await expect(
-    activityDot(A),
-    "Mark activity read clears the activity dot",
+    activityBadge(A),
+    "Mark all read clears the activity badge",
   ).toHaveCount(0);
   await expect(
-    A.locator(".activity-row.unread"),
-    "no rows remain unread",
+    A.locator(".activity-list .unread"),
+    "no cards remain unread",
   ).toHaveCount(0);
   await expect(
     A.locator(".space-rail-list .pill-badge"),
@@ -323,10 +331,9 @@ test("mentions notify, badge and read", async ({ browser }) => {
     "the server counts the same sixty",
   ).toHaveText("60");
 
-  // A mention older than the feed's first page still badges, and the
-  // inbox still shows it: one unread in #general, then fifty-five read
-  // as they land in #random, where A is, push it past the page the feed
-  // holds.
+  // A mention older than fifty-five newer read ones still badges, and
+  // Activity still shows it: one unread in #general, then fifty-five read
+  // as they land in #random, where A is.
   await focus(A);
   await channelLink(A, "general").click();
   await expect(
@@ -348,31 +355,19 @@ test("mentions notify, badge and read", async ({ browser }) => {
     channelLink(A, "random").locator(".channel-badge"),
     "the fifty-five read as they landed badge nothing",
   ).toHaveCount(0);
-  // The server read them too, which the feed shows while nothing on
-  // screen could read #random again: only the one in #general is unread.
+  // The server read them too, which Activity shows once nothing on
+  // screen could read #random again: only the one in #general is new.
+  await A.locator(".space-pill.avatar").click();
   await A.locator(".space-pill.activity").click();
+  await expect(A).toHaveURL(/\/activity$/);
   await expect(
-    A.locator(".activity-page-header"),
+    forYouBadge(A),
     "the server read the fifty-five that landed in the open channel",
-  ).toContainText("1 unread");
-  // Opened fresh, the inbox's first page is the fifty-five read items,
-  // and the one unread sits past it; the page loads older pages on its
-  // own until New holds everything the server counts, so the mention is
-  // in New without a scroll.
-  await reload(A);
-  await A.locator(".space-pill.activity").click();
+  ).toHaveCount(1);
   await expect(
-    A.locator(".activity-section.new .activity-row.unread"),
-    "New shows the mention past the first page",
+    mentionCards(A).and(A.locator(".unread")),
+    "the one new card is the buried mention",
   ).toContainText("buried");
-  await expect(
-    A.locator(".activity-page-header"),
-    "and the header counts it",
-  ).toContainText("1 unread");
-  expect(
-    await A.locator(".activity-scroll").evaluate((list) => list.scrollTop),
-    "without the list having scrolled",
-  ).toBe(0);
   await gotoShared(A, `/s/${space.id}/c/${channels.random}`);
   await expect(
     channelLink(A, "general").locator(".channel-badge"),

@@ -1,5 +1,4 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { Link } from "@tanstack/react-router";
 import { useLinkableChannels } from "../../api/channelLinks";
 import { useChannelGroups } from "../../api/groups";
 import {
@@ -19,6 +18,7 @@ import { Attachments } from "../Attachments";
 import { Avatar } from "../Avatar";
 import { BotMark } from "../BotMark";
 import { ChannelName } from "../ChannelName";
+import { ChannelPlaceLink } from "../ChannelPlaceLink";
 import { DeletedMark } from "../DeletedMark";
 import { EventPreview } from "../EventPreview";
 import { MessageBody } from "../MessageBody";
@@ -53,10 +53,10 @@ export function LinkedMessageCard({ target }: { target: LinkedMessage }) {
   const membersById = mentionMembers(members);
   return (
     <div className="link-preview linked-message">
-      <Link
+      <ChannelPlaceLink
         className="linked-message-head"
-        to="/s/$spaceId/c/$channelId"
-        params={{ spaceId, channelId }}
+        spaceId={spaceId}
+        channelId={channelId}
         search={messageSearch(messageId, threadRootId)}
       >
         <Avatar
@@ -81,7 +81,7 @@ export function LinkedMessageCard({ target }: { target: LinkedMessage }) {
         <span className="linked-message-where muted">
           Posted in <ChannelName channel={channel} />
         </span>
-      </Link>
+      </ChannelPlaceLink>
       {pollPreview(message) !== null ? (
         <div className="linked-message-body message-content">
           <PollPreview message={message} />

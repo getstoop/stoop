@@ -4,7 +4,8 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { safeRedirect } from "./api/safeRedirect";
-import { ActivityPage } from "./routes/Activity";
+import { ActivityLayout } from "./routes/Activity";
+import { ActivityIndex } from "./routes/Activity/ActivityIndex";
 import { AdminPage } from "./routes/Admin";
 import { AppShell } from "./routes/AppShell";
 import { ChannelView } from "./routes/Channel";
@@ -226,10 +227,22 @@ const adminRoute = createRoute({
   }),
 });
 
+// Activity: the cards in the sidebar slot, the place a card opened (or
+// the channel that was open when Activity was) via Outlet. ?tab=threads
+// picks the Threads tab; For you is the default.
 const activityRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/activity",
-  component: ActivityPage,
+  component: ActivityLayout,
+  validateSearch: (search: Record<string, unknown>): { tab?: "threads" } => ({
+    tab: search.tab === "threads" ? "threads" : undefined,
+  }),
+});
+
+const activityIndexRoute = createRoute({
+  getParentRoute: () => activityRoute,
+  path: "/",
+  component: ActivityIndex,
 });
 
 const profileRoute = createRoute({
@@ -302,15 +315,33 @@ const dmIndexRoute = createRoute({
 
 // ?m=<id> opens a channel around a message; ?t=<root> opens that thread in
 // the side panel, which then takes both out of the address
-// (components/SidePanel/links.ts).
+// (components/SidePanel/links.ts). ?at=<id> opens around a message without
+// flashing it: the place a reader was at, carried into Activity.
 function channelSearch(search: Record<string, unknown>): {
   m?: string;
   t?: string;
+  at?: string;
 } {
   const text = (value: unknown) =>
     typeof value === "string" && value !== "" ? value : undefined;
-  return { m: text(search.m), t: text(search.t) };
+  return { m: text(search.m), t: text(search.t), at: text(search.at) };
 }
+
+// What a card opens, beside the Activity list: a conversation, or a
+// channel (its space kept in the path, which ChannelView reads).
+const activityDmRoute = createRoute({
+  getParentRoute: () => activityRoute,
+  path: "/dm/$channelId",
+  component: ChannelView,
+  validateSearch: channelSearch,
+});
+
+const activityChannelRoute = createRoute({
+  getParentRoute: () => activityRoute,
+  path: "/s/$spaceId/c/$channelId",
+  component: ChannelView,
+  validateSearch: channelSearch,
+});
 
 const dmChannelRoute = createRoute({
   getParentRoute: () => dmRoute,
@@ -416,7 +447,11 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     homeRoute,
     adminRoute,
-    activityRoute,
+    activityRoute.addChildren([
+      activityIndexRoute,
+      activityDmRoute,
+      activityChannelRoute,
+    ]),
     profileRoute,
     joinRoute,
     dmRoute.addChildren([dmIndexRoute, dmProfileRoute, dmChannelRoute]),

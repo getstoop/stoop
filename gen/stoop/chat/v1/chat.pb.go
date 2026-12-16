@@ -829,30 +829,27 @@ func (x *MarkThreadReadResponse) GetLastReadMessageId() string {
 	return ""
 }
 
-type ListActivityRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Return items strictly older than this ID. Empty means newest.
-	BeforeId string `protobuf:"bytes,1,opt,name=before_id,json=beforeId,proto3" json:"before_id,omitempty"`
-	// Max to return; server clamps to [1, 100]. 0 means default (50).
-	Limit         int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+type ListActivityCardsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tab           ActivityTab            `protobuf:"varint,1,opt,name=tab,proto3,enum=stoop.chat.v1.ActivityTab" json:"tab,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ListActivityRequest) Reset() {
-	*x = ListActivityRequest{}
+func (x *ListActivityCardsRequest) Reset() {
+	*x = ListActivityCardsRequest{}
 	mi := &file_stoop_chat_v1_chat_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListActivityRequest) String() string {
+func (x *ListActivityCardsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListActivityRequest) ProtoMessage() {}
+func (*ListActivityCardsRequest) ProtoMessage() {}
 
-func (x *ListActivityRequest) ProtoReflect() protoreflect.Message {
+func (x *ListActivityCardsRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_stoop_chat_v1_chat_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -864,47 +861,48 @@ func (x *ListActivityRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ListActivityRequest.ProtoReflect.Descriptor instead.
-func (*ListActivityRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListActivityCardsRequest.ProtoReflect.Descriptor instead.
+func (*ListActivityCardsRequest) Descriptor() ([]byte, []int) {
 	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{16}
 }
 
-func (x *ListActivityRequest) GetBeforeId() string {
+func (x *ListActivityCardsRequest) GetTab() ActivityTab {
 	if x != nil {
-		return x.BeforeId
+		return x.Tab
 	}
-	return ""
+	return ActivityTab_ACTIVITY_TAB_UNSPECIFIED
 }
 
-func (x *ListActivityRequest) GetLimit() int32 {
-	if x != nil {
-		return x.Limit
-	}
-	return 0
-}
-
-type ListActivityResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*ActivityItem        `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	UnreadCount   int32                  `protobuf:"varint,2,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
+type ListActivityCardsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unread cards first, then Earlier; newest first in each.
+	Cards []*ActivityCard `protobuf:"bytes,1,rep,name=cards,proto3" json:"cards,omitempty"`
+	// What the badges show, for both tabs whichever was asked for, and true
+	// however many cards are listed.
+	// A For you card is unread: a direct message, a mention or a reply.
+	ForYouAlert bool `protobuf:"varint,2,opt,name=for_you_alert,json=forYouAlert,proto3" json:"for_you_alert,omitempty"`
+	// A thread holds an unread mention of, or reply to, the caller.
+	ThreadsAlert bool `protobuf:"varint,3,opt,name=threads_alert,json=threadsAlert,proto3" json:"threads_alert,omitempty"`
+	// A Threads card is unread, with or without such an item.
+	ThreadsUnread bool `protobuf:"varint,4,opt,name=threads_unread,json=threadsUnread,proto3" json:"threads_unread,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ListActivityResponse) Reset() {
-	*x = ListActivityResponse{}
+func (x *ListActivityCardsResponse) Reset() {
+	*x = ListActivityCardsResponse{}
 	mi := &file_stoop_chat_v1_chat_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListActivityResponse) String() string {
+func (x *ListActivityCardsResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListActivityResponse) ProtoMessage() {}
+func (*ListActivityCardsResponse) ProtoMessage() {}
 
-func (x *ListActivityResponse) ProtoReflect() protoreflect.Message {
+func (x *ListActivityCardsResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_stoop_chat_v1_chat_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -916,30 +914,54 @@ func (x *ListActivityResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ListActivityResponse.ProtoReflect.Descriptor instead.
-func (*ListActivityResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListActivityCardsResponse.ProtoReflect.Descriptor instead.
+func (*ListActivityCardsResponse) Descriptor() ([]byte, []int) {
 	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{17}
 }
 
-func (x *ListActivityResponse) GetItems() []*ActivityItem {
+func (x *ListActivityCardsResponse) GetCards() []*ActivityCard {
 	if x != nil {
-		return x.Items
+		return x.Cards
 	}
 	return nil
 }
 
-func (x *ListActivityResponse) GetUnreadCount() int32 {
+func (x *ListActivityCardsResponse) GetForYouAlert() bool {
 	if x != nil {
-		return x.UnreadCount
+		return x.ForYouAlert
 	}
-	return 0
+	return false
+}
+
+func (x *ListActivityCardsResponse) GetThreadsAlert() bool {
+	if x != nil {
+		return x.ThreadsAlert
+	}
+	return false
+}
+
+func (x *ListActivityCardsResponse) GetThreadsUnread() bool {
+	if x != nil {
+		return x.ThreadsUnread
+	}
+	return false
 }
 
 type MarkActivityReadRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Ids   []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
 	// When true, ids is ignored and everything is marked read.
-	All           bool `protobuf:"varint,2,opt,name=all,proto3" json:"all,omitempty"`
+	All bool `protobuf:"varint,2,opt,name=all,proto3" json:"all,omitempty"`
+	// With all: only this tab's items. Unspecified with all reads everything.
+	Tab ActivityTab `protobuf:"varint,3,opt,name=tab,proto3,enum=stoop.chat.v1.ActivityTab" json:"tab,omitempty"`
+	// With all and the For you tab: only this section's items. Unspecified
+	// reads the whole tab.
+	Section ActivitySection `protobuf:"varint,4,opt,name=section,proto3,enum=stoop.chat.v1.ActivitySection" json:"section,omitempty"`
+	// Without all: every unread item on these cards, named by ActivityCard.key
+	// ("dm:<channel>", "thread:<root>", "mentions:<channel>:<actor>:unread"),
+	// for a card that holds more unread items than it carries. A key that
+	// names no card of the caller's reads nothing. Read together with ids.
+	CardKeys      []string `protobuf:"bytes,5,rep,name=card_keys,json=cardKeys,proto3" json:"card_keys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -988,9 +1010,37 @@ func (x *MarkActivityReadRequest) GetAll() bool {
 	return false
 }
 
+func (x *MarkActivityReadRequest) GetTab() ActivityTab {
+	if x != nil {
+		return x.Tab
+	}
+	return ActivityTab_ACTIVITY_TAB_UNSPECIFIED
+}
+
+func (x *MarkActivityReadRequest) GetSection() ActivitySection {
+	if x != nil {
+		return x.Section
+	}
+	return ActivitySection_ACTIVITY_SECTION_UNSPECIFIED
+}
+
+func (x *MarkActivityReadRequest) GetCardKeys() []string {
+	if x != nil {
+		return x.CardKeys
+	}
+	return nil
+}
+
 type MarkActivityReadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UnreadCount   int32                  `protobuf:"varint,1,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As ListActivityCardsResponse says them.
+	ForYouAlert   bool `protobuf:"varint,2,opt,name=for_you_alert,json=forYouAlert,proto3" json:"for_you_alert,omitempty"`
+	ThreadsAlert  bool `protobuf:"varint,3,opt,name=threads_alert,json=threadsAlert,proto3" json:"threads_alert,omitempty"`
+	ThreadsUnread bool `protobuf:"varint,4,opt,name=threads_unread,json=threadsUnread,proto3" json:"threads_unread,omitempty"`
+	// The items this call read by ids and card_keys: the ones that were
+	// unread, so a client can clear what it shows for each. Empty for a
+	// read with all, which a client clears by tab or section.
+	ReadIds       []string `protobuf:"bytes,5,rep,name=read_ids,json=readIds,proto3" json:"read_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1025,11 +1075,32 @@ func (*MarkActivityReadResponse) Descriptor() ([]byte, []int) {
 	return file_stoop_chat_v1_chat_proto_rawDescGZIP(), []int{19}
 }
 
-func (x *MarkActivityReadResponse) GetUnreadCount() int32 {
+func (x *MarkActivityReadResponse) GetForYouAlert() bool {
 	if x != nil {
-		return x.UnreadCount
+		return x.ForYouAlert
 	}
-	return 0
+	return false
+}
+
+func (x *MarkActivityReadResponse) GetThreadsAlert() bool {
+	if x != nil {
+		return x.ThreadsAlert
+	}
+	return false
+}
+
+func (x *MarkActivityReadResponse) GetThreadsUnread() bool {
+	if x != nil {
+		return x.ThreadsUnread
+	}
+	return false
+}
+
+func (x *MarkActivityReadResponse) GetReadIds() []string {
+	if x != nil {
+		return x.ReadIds
+	}
+	return nil
 }
 
 type ListMembersRequest struct {
@@ -8479,17 +8550,24 @@ const file_stoop_chat_v1_chat_proto_rawDesc = "" +
 	"\breply_id\x18\x02 \x01(\tR\areplyId\"I\n" +
 	"\x16MarkThreadReadResponse\x12/\n" +
 	"\x14last_read_message_id\x18\x01 \x01(\tR\x11lastReadMessageId\"H\n" +
-	"\x13ListActivityRequest\x12\x1b\n" +
-	"\tbefore_id\x18\x01 \x01(\tR\bbeforeId\x12\x14\n" +
-	"\x05limit\x18\x02 \x01(\x05R\x05limit\"l\n" +
-	"\x14ListActivityResponse\x121\n" +
-	"\x05items\x18\x01 \x03(\v2\x1b.stoop.chat.v1.ActivityItemR\x05items\x12!\n" +
-	"\funread_count\x18\x02 \x01(\x05R\vunreadCount\"=\n" +
+	"\x18ListActivityCardsRequest\x12,\n" +
+	"\x03tab\x18\x01 \x01(\x0e2\x1a.stoop.chat.v1.ActivityTabR\x03tab\"\xbe\x01\n" +
+	"\x19ListActivityCardsResponse\x121\n" +
+	"\x05cards\x18\x01 \x03(\v2\x1b.stoop.chat.v1.ActivityCardR\x05cards\x12\"\n" +
+	"\rfor_you_alert\x18\x02 \x01(\bR\vforYouAlert\x12#\n" +
+	"\rthreads_alert\x18\x03 \x01(\bR\fthreadsAlert\x12%\n" +
+	"\x0ethreads_unread\x18\x04 \x01(\bR\rthreadsUnread\"\xc2\x01\n" +
 	"\x17MarkActivityReadRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x10\n" +
-	"\x03all\x18\x02 \x01(\bR\x03all\"=\n" +
-	"\x18MarkActivityReadResponse\x12!\n" +
-	"\funread_count\x18\x01 \x01(\x05R\vunreadCount\"/\n" +
+	"\x03all\x18\x02 \x01(\bR\x03all\x12,\n" +
+	"\x03tab\x18\x03 \x01(\x0e2\x1a.stoop.chat.v1.ActivityTabR\x03tab\x128\n" +
+	"\asection\x18\x04 \x01(\x0e2\x1e.stoop.chat.v1.ActivitySectionR\asection\x12\x1b\n" +
+	"\tcard_keys\x18\x05 \x03(\tR\bcardKeys\"\xb9\x01\n" +
+	"\x18MarkActivityReadResponse\x12\"\n" +
+	"\rfor_you_alert\x18\x02 \x01(\bR\vforYouAlert\x12#\n" +
+	"\rthreads_alert\x18\x03 \x01(\bR\fthreadsAlert\x12%\n" +
+	"\x0ethreads_unread\x18\x04 \x01(\bR\rthreadsUnread\x12\x19\n" +
+	"\bread_ids\x18\x05 \x03(\tR\areadIdsJ\x04\b\x01\x10\x02R\funread_count\"/\n" +
 	"\x12ListMembersRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"F\n" +
 	"\x13ListMembersResponse\x12/\n" +
@@ -8927,7 +9005,7 @@ const file_stoop_chat_v1_chat_proto_rawDesc = "" +
 	"\x1dREMINDER_PRESET_IN_20_MINUTES\x10\x01\x12\x1d\n" +
 	"\x19REMINDER_PRESET_IN_1_HOUR\x10\x02\x12\x1e\n" +
 	"\x1aREMINDER_PRESET_IN_3_HOURS\x10\x03\x12!\n" +
-	"\x1dREMINDER_PRESET_TOMORROW_AT_9\x10\x042\x82<\n" +
+	"\x1dREMINDER_PRESET_TOMORROW_AT_9\x10\x042\x91<\n" +
 	"\vChatService\x12V\n" +
 	"\vCreateSpace\x12!.stoop.chat.v1.CreateSpaceRequest\x1a\".stoop.chat.v1.CreateSpaceResponse\"\x00\x12S\n" +
 	"\n" +
@@ -9007,8 +9085,8 @@ const file_stoop_chat_v1_chat_proto_rawDesc = "" +
 	"\x16SetDirectMessageClosed\x12,.stoop.chat.v1.SetDirectMessageClosedRequest\x1a-.stoop.chat.v1.SetDirectMessageClosedResponse\"\x00\x12\x86\x01\n" +
 	"\x1bListDirectMessageCandidates\x121.stoop.chat.v1.ListDirectMessageCandidatesRequest\x1a2.stoop.chat.v1.ListDirectMessageCandidatesResponse\"\x00\x12b\n" +
 	"\x0fMarkChannelRead\x12%.stoop.chat.v1.MarkChannelReadRequest\x1a&.stoop.chat.v1.MarkChannelReadResponse\"\x00\x12_\n" +
-	"\x0eMarkThreadRead\x12$.stoop.chat.v1.MarkThreadReadRequest\x1a%.stoop.chat.v1.MarkThreadReadResponse\"\x00\x12Y\n" +
-	"\fListActivity\x12\".stoop.chat.v1.ListActivityRequest\x1a#.stoop.chat.v1.ListActivityResponse\"\x00\x12e\n" +
+	"\x0eMarkThreadRead\x12$.stoop.chat.v1.MarkThreadReadRequest\x1a%.stoop.chat.v1.MarkThreadReadResponse\"\x00\x12h\n" +
+	"\x11ListActivityCards\x12'.stoop.chat.v1.ListActivityCardsRequest\x1a(.stoop.chat.v1.ListActivityCardsResponse\"\x00\x12e\n" +
 	"\x10MarkActivityRead\x12&.stoop.chat.v1.MarkActivityReadRequest\x1a'.stoop.chat.v1.MarkActivityReadResponse\"\x00\x12\\\n" +
 	"\rReportMessage\x12#.stoop.chat.v1.ReportMessageRequest\x1a$.stoop.chat.v1.ReportMessageResponse\"\x00\x12k\n" +
 	"\x12ListMessageReports\x12(.stoop.chat.v1.ListMessageReportsRequest\x1a).stoop.chat.v1.ListMessageReportsResponse\"\x00\x12q\n" +
@@ -9051,8 +9129,8 @@ var file_stoop_chat_v1_chat_proto_goTypes = []any{
 	(*MarkChannelReadResponse)(nil),             // 14: stoop.chat.v1.MarkChannelReadResponse
 	(*MarkThreadReadRequest)(nil),               // 15: stoop.chat.v1.MarkThreadReadRequest
 	(*MarkThreadReadResponse)(nil),              // 16: stoop.chat.v1.MarkThreadReadResponse
-	(*ListActivityRequest)(nil),                 // 17: stoop.chat.v1.ListActivityRequest
-	(*ListActivityResponse)(nil),                // 18: stoop.chat.v1.ListActivityResponse
+	(*ListActivityCardsRequest)(nil),            // 17: stoop.chat.v1.ListActivityCardsRequest
+	(*ListActivityCardsResponse)(nil),           // 18: stoop.chat.v1.ListActivityCardsResponse
 	(*MarkActivityReadRequest)(nil),             // 19: stoop.chat.v1.MarkActivityReadRequest
 	(*MarkActivityReadResponse)(nil),            // 20: stoop.chat.v1.MarkActivityReadResponse
 	(*ListMembersRequest)(nil),                  // 21: stoop.chat.v1.ListMembersRequest
@@ -9206,27 +9284,29 @@ var file_stoop_chat_v1_chat_proto_goTypes = []any{
 	(*Channel)(nil),                             // 169: stoop.chat.v1.Channel
 	(*SpaceSummary)(nil),                        // 170: stoop.chat.v1.SpaceSummary
 	(*Member)(nil),                              // 171: stoop.chat.v1.Member
-	(*ActivityItem)(nil),                        // 172: stoop.chat.v1.ActivityItem
-	(SpaceRole)(0),                              // 173: stoop.chat.v1.SpaceRole
-	(*MessageAuthor)(nil),                       // 174: stoop.chat.v1.MessageAuthor
-	(*timestamppb.Timestamp)(nil),               // 175: google.protobuf.Timestamp
-	(*Group)(nil),                               // 176: stoop.chat.v1.Group
-	(*CustomEmoji)(nil),                         // 177: stoop.chat.v1.CustomEmoji
-	(*durationpb.Duration)(nil),                 // 178: google.protobuf.Duration
-	(*Invite)(nil),                              // 179: stoop.chat.v1.Invite
-	(*InviteUse)(nil),                           // 180: stoop.chat.v1.InviteUse
-	(*InvitePreview)(nil),                       // 181: stoop.chat.v1.InvitePreview
-	(ChannelKind)(0),                            // 182: stoop.chat.v1.ChannelKind
-	(ChannelPostPolicy)(0),                      // 183: stoop.chat.v1.ChannelPostPolicy
-	(*Message)(nil),                             // 184: stoop.chat.v1.Message
-	(*EventPlace)(nil),                          // 185: stoop.chat.v1.EventPlace
-	(EventResponse)(0),                          // 186: stoop.chat.v1.EventResponse
-	(*PinnedMessage)(nil),                       // 187: stoop.chat.v1.PinnedMessage
-	(ReportReason)(0),                           // 188: stoop.chat.v1.ReportReason
-	(*MessageReport)(nil),                       // 189: stoop.chat.v1.MessageReport
-	(MessageReportOutcome)(0),                   // 190: stoop.chat.v1.MessageReportOutcome
-	(*UserReport)(nil),                          // 191: stoop.chat.v1.UserReport
-	(UserReportOutcome)(0),                      // 192: stoop.chat.v1.UserReportOutcome
+	(ActivityTab)(0),                            // 172: stoop.chat.v1.ActivityTab
+	(*ActivityCard)(nil),                        // 173: stoop.chat.v1.ActivityCard
+	(ActivitySection)(0),                        // 174: stoop.chat.v1.ActivitySection
+	(SpaceRole)(0),                              // 175: stoop.chat.v1.SpaceRole
+	(*MessageAuthor)(nil),                       // 176: stoop.chat.v1.MessageAuthor
+	(*timestamppb.Timestamp)(nil),               // 177: google.protobuf.Timestamp
+	(*Group)(nil),                               // 178: stoop.chat.v1.Group
+	(*CustomEmoji)(nil),                         // 179: stoop.chat.v1.CustomEmoji
+	(*durationpb.Duration)(nil),                 // 180: google.protobuf.Duration
+	(*Invite)(nil),                              // 181: stoop.chat.v1.Invite
+	(*InviteUse)(nil),                           // 182: stoop.chat.v1.InviteUse
+	(*InvitePreview)(nil),                       // 183: stoop.chat.v1.InvitePreview
+	(ChannelKind)(0),                            // 184: stoop.chat.v1.ChannelKind
+	(ChannelPostPolicy)(0),                      // 185: stoop.chat.v1.ChannelPostPolicy
+	(*Message)(nil),                             // 186: stoop.chat.v1.Message
+	(*EventPlace)(nil),                          // 187: stoop.chat.v1.EventPlace
+	(EventResponse)(0),                          // 188: stoop.chat.v1.EventResponse
+	(*PinnedMessage)(nil),                       // 189: stoop.chat.v1.PinnedMessage
+	(ReportReason)(0),                           // 190: stoop.chat.v1.ReportReason
+	(*MessageReport)(nil),                       // 191: stoop.chat.v1.MessageReport
+	(MessageReportOutcome)(0),                   // 192: stoop.chat.v1.MessageReportOutcome
+	(*UserReport)(nil),                          // 193: stoop.chat.v1.UserReport
+	(UserReportOutcome)(0),                      // 194: stoop.chat.v1.UserReportOutcome
 }
 var file_stoop_chat_v1_chat_proto_depIdxs = []int32{
 	168, // 0: stoop.chat.v1.CreateSpaceResponse.space:type_name -> stoop.chat.v1.Space
@@ -9236,250 +9316,253 @@ var file_stoop_chat_v1_chat_proto_depIdxs = []int32{
 	168, // 4: stoop.chat.v1.GetSpaceResponse.space:type_name -> stoop.chat.v1.Space
 	168, // 5: stoop.chat.v1.JoinSpaceResponse.space:type_name -> stoop.chat.v1.Space
 	171, // 6: stoop.chat.v1.GetMemberResponse.member:type_name -> stoop.chat.v1.Member
-	172, // 7: stoop.chat.v1.ListActivityResponse.items:type_name -> stoop.chat.v1.ActivityItem
-	171, // 8: stoop.chat.v1.ListMembersResponse.members:type_name -> stoop.chat.v1.Member
-	173, // 9: stoop.chat.v1.SetMemberRoleRequest.role:type_name -> stoop.chat.v1.SpaceRole
-	171, // 10: stoop.chat.v1.SetMemberRoleResponse.member:type_name -> stoop.chat.v1.Member
-	168, // 11: stoop.chat.v1.AddMemberResponse.space:type_name -> stoop.chat.v1.Space
-	174, // 12: stoop.chat.v1.Ban.user:type_name -> stoop.chat.v1.MessageAuthor
-	175, // 13: stoop.chat.v1.Ban.created_at:type_name -> google.protobuf.Timestamp
-	34,  // 14: stoop.chat.v1.ListBansResponse.bans:type_name -> stoop.chat.v1.Ban
-	176, // 15: stoop.chat.v1.ListGroupsResponse.groups:type_name -> stoop.chat.v1.Group
-	176, // 16: stoop.chat.v1.CreateGroupResponse.group:type_name -> stoop.chat.v1.Group
-	176, // 17: stoop.chat.v1.UpdateGroupResponse.group:type_name -> stoop.chat.v1.Group
-	177, // 18: stoop.chat.v1.ListCustomEmojiResponse.emoji:type_name -> stoop.chat.v1.CustomEmoji
-	177, // 19: stoop.chat.v1.AddCustomEmojiResponse.emoji:type_name -> stoop.chat.v1.CustomEmoji
-	174, // 20: stoop.chat.v1.ListBlockedUsersResponse.users:type_name -> stoop.chat.v1.MessageAuthor
-	168, // 21: stoop.chat.v1.TransferOwnershipResponse.space:type_name -> stoop.chat.v1.Space
-	168, // 22: stoop.chat.v1.UpdateSpaceResponse.space:type_name -> stoop.chat.v1.Space
-	178, // 23: stoop.chat.v1.CreateInviteRequest.expires_in:type_name -> google.protobuf.Duration
-	173, // 24: stoop.chat.v1.CreateInviteRequest.role:type_name -> stoop.chat.v1.SpaceRole
-	179, // 25: stoop.chat.v1.CreateInviteResponse.invite:type_name -> stoop.chat.v1.Invite
-	179, // 26: stoop.chat.v1.ListInvitesResponse.invites:type_name -> stoop.chat.v1.Invite
-	179, // 27: stoop.chat.v1.RevokeInviteResponse.invite:type_name -> stoop.chat.v1.Invite
-	180, // 28: stoop.chat.v1.ListInviteUsesResponse.uses:type_name -> stoop.chat.v1.InviteUse
-	181, // 29: stoop.chat.v1.LookupInviteResponse.preview:type_name -> stoop.chat.v1.InvitePreview
-	182, // 30: stoop.chat.v1.CreateChannelRequest.kind:type_name -> stoop.chat.v1.ChannelKind
-	183, // 31: stoop.chat.v1.CreateChannelRequest.post_policy:type_name -> stoop.chat.v1.ChannelPostPolicy
-	169, // 32: stoop.chat.v1.CreateChannelResponse.channel:type_name -> stoop.chat.v1.Channel
-	169, // 33: stoop.chat.v1.SetChannelMutedResponse.channel:type_name -> stoop.chat.v1.Channel
-	168, // 34: stoop.chat.v1.SetSpaceMutedResponse.space:type_name -> stoop.chat.v1.Space
-	84,  // 35: stoop.chat.v1.ListThreadMutesResponse.threads:type_name -> stoop.chat.v1.MutedThread
-	184, // 36: stoop.chat.v1.MutedThread.root:type_name -> stoop.chat.v1.Message
-	88,  // 37: stoop.chat.v1.ListAllChannelsResponse.channels:type_name -> stoop.chat.v1.ManagedChannel
-	169, // 38: stoop.chat.v1.ManagedChannel.channel:type_name -> stoop.chat.v1.Channel
-	169, // 39: stoop.chat.v1.ListChannelsResponse.channels:type_name -> stoop.chat.v1.Channel
-	183, // 40: stoop.chat.v1.UpdateChannelRequest.post_policy:type_name -> stoop.chat.v1.ChannelPostPolicy
-	169, // 41: stoop.chat.v1.UpdateChannelResponse.channel:type_name -> stoop.chat.v1.Channel
-	169, // 42: stoop.chat.v1.ReorderChannelsResponse.channels:type_name -> stoop.chat.v1.Channel
-	184, // 43: stoop.chat.v1.SendMessageResponse.message:type_name -> stoop.chat.v1.Message
-	175, // 44: stoop.chat.v1.CreatePollRequest.times:type_name -> google.protobuf.Timestamp
-	184, // 45: stoop.chat.v1.CreatePollResponse.message:type_name -> stoop.chat.v1.Message
-	184, // 46: stoop.chat.v1.SetPollVoteResponse.message:type_name -> stoop.chat.v1.Message
-	184, // 47: stoop.chat.v1.ClosePollResponse.message:type_name -> stoop.chat.v1.Message
-	175, // 48: stoop.chat.v1.CreateEventRequest.starts_at:type_name -> google.protobuf.Timestamp
-	175, // 49: stoop.chat.v1.CreateEventRequest.ends_at:type_name -> google.protobuf.Timestamp
-	185, // 50: stoop.chat.v1.CreateEventRequest.place:type_name -> stoop.chat.v1.EventPlace
-	184, // 51: stoop.chat.v1.CreateEventResponse.message:type_name -> stoop.chat.v1.Message
-	186, // 52: stoop.chat.v1.SetEventResponseRequest.response:type_name -> stoop.chat.v1.EventResponse
-	184, // 53: stoop.chat.v1.SetEventResponseResponse.message:type_name -> stoop.chat.v1.Message
-	175, // 54: stoop.chat.v1.UpdateEventRequest.starts_at:type_name -> google.protobuf.Timestamp
-	175, // 55: stoop.chat.v1.UpdateEventRequest.ends_at:type_name -> google.protobuf.Timestamp
-	185, // 56: stoop.chat.v1.UpdateEventRequest.place:type_name -> stoop.chat.v1.EventPlace
-	184, // 57: stoop.chat.v1.UpdateEventResponse.message:type_name -> stoop.chat.v1.Message
-	184, // 58: stoop.chat.v1.CancelEventResponse.message:type_name -> stoop.chat.v1.Message
-	184, // 59: stoop.chat.v1.ListEventsResponse.messages:type_name -> stoop.chat.v1.Message
-	184, // 60: stoop.chat.v1.EditMessageResponse.message:type_name -> stoop.chat.v1.Message
-	184, // 61: stoop.chat.v1.ToggleReactionResponse.message:type_name -> stoop.chat.v1.Message
-	184, // 62: stoop.chat.v1.ListMessagesResponse.messages:type_name -> stoop.chat.v1.Message
-	184, // 63: stoop.chat.v1.ListChangesResponse.messages:type_name -> stoop.chat.v1.Message
-	184, // 64: stoop.chat.v1.SearchMessagesResponse.messages:type_name -> stoop.chat.v1.Message
-	187, // 65: stoop.chat.v1.SetMessagePinnedResponse.pin:type_name -> stoop.chat.v1.PinnedMessage
-	187, // 66: stoop.chat.v1.ListPinnedMessagesResponse.pins:type_name -> stoop.chat.v1.PinnedMessage
-	169, // 67: stoop.chat.v1.DirectMessage.channel:type_name -> stoop.chat.v1.Channel
-	174, // 68: stoop.chat.v1.DirectMessage.participants:type_name -> stoop.chat.v1.MessageAuthor
-	147, // 69: stoop.chat.v1.DirectMessage.last_message:type_name -> stoop.chat.v1.DirectMessageLast
-	0,   // 70: stoop.chat.v1.CreateReminderRequest.preset:type_name -> stoop.chat.v1.ReminderPreset
-	175, // 71: stoop.chat.v1.CreateReminderResponse.remind_at:type_name -> google.protobuf.Timestamp
-	174, // 72: stoop.chat.v1.DirectMessageLast.author:type_name -> stoop.chat.v1.MessageAuthor
-	175, // 73: stoop.chat.v1.DirectMessageLast.created_at:type_name -> google.protobuf.Timestamp
-	142, // 74: stoop.chat.v1.OpenDirectMessageResponse.direct_message:type_name -> stoop.chat.v1.DirectMessage
-	142, // 75: stoop.chat.v1.ListDirectMessagesResponse.direct_messages:type_name -> stoop.chat.v1.DirectMessage
-	142, // 76: stoop.chat.v1.SetDirectMessageClosedResponse.direct_message:type_name -> stoop.chat.v1.DirectMessage
-	174, // 77: stoop.chat.v1.ListDirectMessageCandidatesResponse.users:type_name -> stoop.chat.v1.MessageAuthor
-	188, // 78: stoop.chat.v1.ReportMessageRequest.reason:type_name -> stoop.chat.v1.ReportReason
-	189, // 79: stoop.chat.v1.ListMessageReportsResponse.reports:type_name -> stoop.chat.v1.MessageReport
-	190, // 80: stoop.chat.v1.ResolveMessageReportRequest.outcome:type_name -> stoop.chat.v1.MessageReportOutcome
-	188, // 81: stoop.chat.v1.ReportUserRequest.reason:type_name -> stoop.chat.v1.ReportReason
-	191, // 82: stoop.chat.v1.ListUserReportsResponse.reports:type_name -> stoop.chat.v1.UserReport
-	192, // 83: stoop.chat.v1.ResolveUserReportRequest.outcome:type_name -> stoop.chat.v1.UserReportOutcome
-	1,   // 84: stoop.chat.v1.ChatService.CreateSpace:input_type -> stoop.chat.v1.CreateSpaceRequest
-	3,   // 85: stoop.chat.v1.ChatService.ListSpaces:input_type -> stoop.chat.v1.ListSpacesRequest
-	5,   // 86: stoop.chat.v1.ChatService.ListAllSpaces:input_type -> stoop.chat.v1.ListAllSpacesRequest
-	7,   // 87: stoop.chat.v1.ChatService.GetSpace:input_type -> stoop.chat.v1.GetSpaceRequest
-	9,   // 88: stoop.chat.v1.ChatService.JoinSpace:input_type -> stoop.chat.v1.JoinSpaceRequest
-	64,  // 89: stoop.chat.v1.ChatService.CreateInvite:input_type -> stoop.chat.v1.CreateInviteRequest
-	66,  // 90: stoop.chat.v1.ChatService.ListInvites:input_type -> stoop.chat.v1.ListInvitesRequest
-	68,  // 91: stoop.chat.v1.ChatService.RevokeInvite:input_type -> stoop.chat.v1.RevokeInviteRequest
-	70,  // 92: stoop.chat.v1.ChatService.ListInviteUses:input_type -> stoop.chat.v1.ListInviteUsesRequest
-	72,  // 93: stoop.chat.v1.ChatService.LookupInvite:input_type -> stoop.chat.v1.LookupInviteRequest
-	11,  // 94: stoop.chat.v1.ChatService.GetMember:input_type -> stoop.chat.v1.GetMemberRequest
-	21,  // 95: stoop.chat.v1.ChatService.ListMembers:input_type -> stoop.chat.v1.ListMembersRequest
-	23,  // 96: stoop.chat.v1.ChatService.SetMemberRole:input_type -> stoop.chat.v1.SetMemberRoleRequest
-	25,  // 97: stoop.chat.v1.ChatService.KickMember:input_type -> stoop.chat.v1.KickMemberRequest
-	27,  // 98: stoop.chat.v1.ChatService.AddMember:input_type -> stoop.chat.v1.AddMemberRequest
-	29,  // 99: stoop.chat.v1.ChatService.BanMember:input_type -> stoop.chat.v1.BanMemberRequest
-	31,  // 100: stoop.chat.v1.ChatService.UnbanMember:input_type -> stoop.chat.v1.UnbanMemberRequest
-	33,  // 101: stoop.chat.v1.ChatService.ListBans:input_type -> stoop.chat.v1.ListBansRequest
-	36,  // 102: stoop.chat.v1.ChatService.ListGroups:input_type -> stoop.chat.v1.ListGroupsRequest
-	38,  // 103: stoop.chat.v1.ChatService.CreateGroup:input_type -> stoop.chat.v1.CreateGroupRequest
-	40,  // 104: stoop.chat.v1.ChatService.UpdateGroup:input_type -> stoop.chat.v1.UpdateGroupRequest
-	42,  // 105: stoop.chat.v1.ChatService.DeleteGroup:input_type -> stoop.chat.v1.DeleteGroupRequest
-	44,  // 106: stoop.chat.v1.ChatService.ListCustomEmoji:input_type -> stoop.chat.v1.ListCustomEmojiRequest
-	46,  // 107: stoop.chat.v1.ChatService.AddCustomEmoji:input_type -> stoop.chat.v1.AddCustomEmojiRequest
-	48,  // 108: stoop.chat.v1.ChatService.RemoveCustomEmoji:input_type -> stoop.chat.v1.RemoveCustomEmojiRequest
-	50,  // 109: stoop.chat.v1.ChatService.BlockUser:input_type -> stoop.chat.v1.BlockUserRequest
-	52,  // 110: stoop.chat.v1.ChatService.UnblockUser:input_type -> stoop.chat.v1.UnblockUserRequest
-	54,  // 111: stoop.chat.v1.ChatService.ListBlockedUsers:input_type -> stoop.chat.v1.ListBlockedUsersRequest
-	56,  // 112: stoop.chat.v1.ChatService.LeaveSpace:input_type -> stoop.chat.v1.LeaveSpaceRequest
-	58,  // 113: stoop.chat.v1.ChatService.TransferOwnership:input_type -> stoop.chat.v1.TransferOwnershipRequest
-	60,  // 114: stoop.chat.v1.ChatService.UpdateSpace:input_type -> stoop.chat.v1.UpdateSpaceRequest
-	62,  // 115: stoop.chat.v1.ChatService.DeleteSpace:input_type -> stoop.chat.v1.DeleteSpaceRequest
-	74,  // 116: stoop.chat.v1.ChatService.CreateChannel:input_type -> stoop.chat.v1.CreateChannelRequest
-	85,  // 117: stoop.chat.v1.ChatService.ListChannels:input_type -> stoop.chat.v1.ListChannelsRequest
-	86,  // 118: stoop.chat.v1.ChatService.ListAllChannels:input_type -> stoop.chat.v1.ListAllChannelsRequest
-	89,  // 119: stoop.chat.v1.ChatService.ListChannelMembers:input_type -> stoop.chat.v1.ListChannelMembersRequest
-	91,  // 120: stoop.chat.v1.ChatService.AddChannelMembers:input_type -> stoop.chat.v1.AddChannelMembersRequest
-	93,  // 121: stoop.chat.v1.ChatService.RemoveChannelMember:input_type -> stoop.chat.v1.RemoveChannelMemberRequest
-	95,  // 122: stoop.chat.v1.ChatService.LeaveChannel:input_type -> stoop.chat.v1.LeaveChannelRequest
-	98,  // 123: stoop.chat.v1.ChatService.UpdateChannel:input_type -> stoop.chat.v1.UpdateChannelRequest
-	100, // 124: stoop.chat.v1.ChatService.DeleteChannel:input_type -> stoop.chat.v1.DeleteChannelRequest
-	102, // 125: stoop.chat.v1.ChatService.ReorderChannels:input_type -> stoop.chat.v1.ReorderChannelsRequest
-	76,  // 126: stoop.chat.v1.ChatService.SetChannelMuted:input_type -> stoop.chat.v1.SetChannelMutedRequest
-	78,  // 127: stoop.chat.v1.ChatService.SetSpaceMuted:input_type -> stoop.chat.v1.SetSpaceMutedRequest
-	80,  // 128: stoop.chat.v1.ChatService.SetThreadMuted:input_type -> stoop.chat.v1.SetThreadMutedRequest
-	82,  // 129: stoop.chat.v1.ChatService.ListThreadMutes:input_type -> stoop.chat.v1.ListThreadMutesRequest
-	104, // 130: stoop.chat.v1.ChatService.SendMessage:input_type -> stoop.chat.v1.SendMessageRequest
-	106, // 131: stoop.chat.v1.ChatService.CreatePoll:input_type -> stoop.chat.v1.CreatePollRequest
-	108, // 132: stoop.chat.v1.ChatService.SetPollVote:input_type -> stoop.chat.v1.SetPollVoteRequest
-	110, // 133: stoop.chat.v1.ChatService.ClosePoll:input_type -> stoop.chat.v1.ClosePollRequest
-	143, // 134: stoop.chat.v1.ChatService.CreateReminder:input_type -> stoop.chat.v1.CreateReminderRequest
-	145, // 135: stoop.chat.v1.ChatService.DeleteReminder:input_type -> stoop.chat.v1.DeleteReminderRequest
-	112, // 136: stoop.chat.v1.ChatService.CreateEvent:input_type -> stoop.chat.v1.CreateEventRequest
-	114, // 137: stoop.chat.v1.ChatService.SetEventResponse:input_type -> stoop.chat.v1.SetEventResponseRequest
-	120, // 138: stoop.chat.v1.ChatService.ListEvents:input_type -> stoop.chat.v1.ListEventsRequest
-	116, // 139: stoop.chat.v1.ChatService.UpdateEvent:input_type -> stoop.chat.v1.UpdateEventRequest
-	118, // 140: stoop.chat.v1.ChatService.CancelEvent:input_type -> stoop.chat.v1.CancelEventRequest
-	132, // 141: stoop.chat.v1.ChatService.ListMessages:input_type -> stoop.chat.v1.ListMessagesRequest
-	134, // 142: stoop.chat.v1.ChatService.ListChanges:input_type -> stoop.chat.v1.ListChangesRequest
-	136, // 143: stoop.chat.v1.ChatService.SearchMessages:input_type -> stoop.chat.v1.SearchMessagesRequest
-	138, // 144: stoop.chat.v1.ChatService.SetMessagePinned:input_type -> stoop.chat.v1.SetMessagePinnedRequest
-	140, // 145: stoop.chat.v1.ChatService.ListPinnedMessages:input_type -> stoop.chat.v1.ListPinnedMessagesRequest
-	122, // 146: stoop.chat.v1.ChatService.EditMessage:input_type -> stoop.chat.v1.EditMessageRequest
-	124, // 147: stoop.chat.v1.ChatService.DeleteMessage:input_type -> stoop.chat.v1.DeleteMessageRequest
-	126, // 148: stoop.chat.v1.ChatService.DismissLinkPreview:input_type -> stoop.chat.v1.DismissLinkPreviewRequest
-	128, // 149: stoop.chat.v1.ChatService.DeleteThread:input_type -> stoop.chat.v1.DeleteThreadRequest
-	130, // 150: stoop.chat.v1.ChatService.ToggleReaction:input_type -> stoop.chat.v1.ToggleReactionRequest
-	148, // 151: stoop.chat.v1.ChatService.OpenDirectMessage:input_type -> stoop.chat.v1.OpenDirectMessageRequest
-	150, // 152: stoop.chat.v1.ChatService.ListDirectMessages:input_type -> stoop.chat.v1.ListDirectMessagesRequest
-	152, // 153: stoop.chat.v1.ChatService.SetDirectMessageClosed:input_type -> stoop.chat.v1.SetDirectMessageClosedRequest
-	154, // 154: stoop.chat.v1.ChatService.ListDirectMessageCandidates:input_type -> stoop.chat.v1.ListDirectMessageCandidatesRequest
-	13,  // 155: stoop.chat.v1.ChatService.MarkChannelRead:input_type -> stoop.chat.v1.MarkChannelReadRequest
-	15,  // 156: stoop.chat.v1.ChatService.MarkThreadRead:input_type -> stoop.chat.v1.MarkThreadReadRequest
-	17,  // 157: stoop.chat.v1.ChatService.ListActivity:input_type -> stoop.chat.v1.ListActivityRequest
-	19,  // 158: stoop.chat.v1.ChatService.MarkActivityRead:input_type -> stoop.chat.v1.MarkActivityReadRequest
-	156, // 159: stoop.chat.v1.ChatService.ReportMessage:input_type -> stoop.chat.v1.ReportMessageRequest
-	158, // 160: stoop.chat.v1.ChatService.ListMessageReports:input_type -> stoop.chat.v1.ListMessageReportsRequest
-	160, // 161: stoop.chat.v1.ChatService.ResolveMessageReport:input_type -> stoop.chat.v1.ResolveMessageReportRequest
-	162, // 162: stoop.chat.v1.ChatService.ReportUser:input_type -> stoop.chat.v1.ReportUserRequest
-	164, // 163: stoop.chat.v1.ChatService.ListUserReports:input_type -> stoop.chat.v1.ListUserReportsRequest
-	166, // 164: stoop.chat.v1.ChatService.ResolveUserReport:input_type -> stoop.chat.v1.ResolveUserReportRequest
-	2,   // 165: stoop.chat.v1.ChatService.CreateSpace:output_type -> stoop.chat.v1.CreateSpaceResponse
-	4,   // 166: stoop.chat.v1.ChatService.ListSpaces:output_type -> stoop.chat.v1.ListSpacesResponse
-	6,   // 167: stoop.chat.v1.ChatService.ListAllSpaces:output_type -> stoop.chat.v1.ListAllSpacesResponse
-	8,   // 168: stoop.chat.v1.ChatService.GetSpace:output_type -> stoop.chat.v1.GetSpaceResponse
-	10,  // 169: stoop.chat.v1.ChatService.JoinSpace:output_type -> stoop.chat.v1.JoinSpaceResponse
-	65,  // 170: stoop.chat.v1.ChatService.CreateInvite:output_type -> stoop.chat.v1.CreateInviteResponse
-	67,  // 171: stoop.chat.v1.ChatService.ListInvites:output_type -> stoop.chat.v1.ListInvitesResponse
-	69,  // 172: stoop.chat.v1.ChatService.RevokeInvite:output_type -> stoop.chat.v1.RevokeInviteResponse
-	71,  // 173: stoop.chat.v1.ChatService.ListInviteUses:output_type -> stoop.chat.v1.ListInviteUsesResponse
-	73,  // 174: stoop.chat.v1.ChatService.LookupInvite:output_type -> stoop.chat.v1.LookupInviteResponse
-	12,  // 175: stoop.chat.v1.ChatService.GetMember:output_type -> stoop.chat.v1.GetMemberResponse
-	22,  // 176: stoop.chat.v1.ChatService.ListMembers:output_type -> stoop.chat.v1.ListMembersResponse
-	24,  // 177: stoop.chat.v1.ChatService.SetMemberRole:output_type -> stoop.chat.v1.SetMemberRoleResponse
-	26,  // 178: stoop.chat.v1.ChatService.KickMember:output_type -> stoop.chat.v1.KickMemberResponse
-	28,  // 179: stoop.chat.v1.ChatService.AddMember:output_type -> stoop.chat.v1.AddMemberResponse
-	30,  // 180: stoop.chat.v1.ChatService.BanMember:output_type -> stoop.chat.v1.BanMemberResponse
-	32,  // 181: stoop.chat.v1.ChatService.UnbanMember:output_type -> stoop.chat.v1.UnbanMemberResponse
-	35,  // 182: stoop.chat.v1.ChatService.ListBans:output_type -> stoop.chat.v1.ListBansResponse
-	37,  // 183: stoop.chat.v1.ChatService.ListGroups:output_type -> stoop.chat.v1.ListGroupsResponse
-	39,  // 184: stoop.chat.v1.ChatService.CreateGroup:output_type -> stoop.chat.v1.CreateGroupResponse
-	41,  // 185: stoop.chat.v1.ChatService.UpdateGroup:output_type -> stoop.chat.v1.UpdateGroupResponse
-	43,  // 186: stoop.chat.v1.ChatService.DeleteGroup:output_type -> stoop.chat.v1.DeleteGroupResponse
-	45,  // 187: stoop.chat.v1.ChatService.ListCustomEmoji:output_type -> stoop.chat.v1.ListCustomEmojiResponse
-	47,  // 188: stoop.chat.v1.ChatService.AddCustomEmoji:output_type -> stoop.chat.v1.AddCustomEmojiResponse
-	49,  // 189: stoop.chat.v1.ChatService.RemoveCustomEmoji:output_type -> stoop.chat.v1.RemoveCustomEmojiResponse
-	51,  // 190: stoop.chat.v1.ChatService.BlockUser:output_type -> stoop.chat.v1.BlockUserResponse
-	53,  // 191: stoop.chat.v1.ChatService.UnblockUser:output_type -> stoop.chat.v1.UnblockUserResponse
-	55,  // 192: stoop.chat.v1.ChatService.ListBlockedUsers:output_type -> stoop.chat.v1.ListBlockedUsersResponse
-	57,  // 193: stoop.chat.v1.ChatService.LeaveSpace:output_type -> stoop.chat.v1.LeaveSpaceResponse
-	59,  // 194: stoop.chat.v1.ChatService.TransferOwnership:output_type -> stoop.chat.v1.TransferOwnershipResponse
-	61,  // 195: stoop.chat.v1.ChatService.UpdateSpace:output_type -> stoop.chat.v1.UpdateSpaceResponse
-	63,  // 196: stoop.chat.v1.ChatService.DeleteSpace:output_type -> stoop.chat.v1.DeleteSpaceResponse
-	75,  // 197: stoop.chat.v1.ChatService.CreateChannel:output_type -> stoop.chat.v1.CreateChannelResponse
-	97,  // 198: stoop.chat.v1.ChatService.ListChannels:output_type -> stoop.chat.v1.ListChannelsResponse
-	87,  // 199: stoop.chat.v1.ChatService.ListAllChannels:output_type -> stoop.chat.v1.ListAllChannelsResponse
-	90,  // 200: stoop.chat.v1.ChatService.ListChannelMembers:output_type -> stoop.chat.v1.ListChannelMembersResponse
-	92,  // 201: stoop.chat.v1.ChatService.AddChannelMembers:output_type -> stoop.chat.v1.AddChannelMembersResponse
-	94,  // 202: stoop.chat.v1.ChatService.RemoveChannelMember:output_type -> stoop.chat.v1.RemoveChannelMemberResponse
-	96,  // 203: stoop.chat.v1.ChatService.LeaveChannel:output_type -> stoop.chat.v1.LeaveChannelResponse
-	99,  // 204: stoop.chat.v1.ChatService.UpdateChannel:output_type -> stoop.chat.v1.UpdateChannelResponse
-	101, // 205: stoop.chat.v1.ChatService.DeleteChannel:output_type -> stoop.chat.v1.DeleteChannelResponse
-	103, // 206: stoop.chat.v1.ChatService.ReorderChannels:output_type -> stoop.chat.v1.ReorderChannelsResponse
-	77,  // 207: stoop.chat.v1.ChatService.SetChannelMuted:output_type -> stoop.chat.v1.SetChannelMutedResponse
-	79,  // 208: stoop.chat.v1.ChatService.SetSpaceMuted:output_type -> stoop.chat.v1.SetSpaceMutedResponse
-	81,  // 209: stoop.chat.v1.ChatService.SetThreadMuted:output_type -> stoop.chat.v1.SetThreadMutedResponse
-	83,  // 210: stoop.chat.v1.ChatService.ListThreadMutes:output_type -> stoop.chat.v1.ListThreadMutesResponse
-	105, // 211: stoop.chat.v1.ChatService.SendMessage:output_type -> stoop.chat.v1.SendMessageResponse
-	107, // 212: stoop.chat.v1.ChatService.CreatePoll:output_type -> stoop.chat.v1.CreatePollResponse
-	109, // 213: stoop.chat.v1.ChatService.SetPollVote:output_type -> stoop.chat.v1.SetPollVoteResponse
-	111, // 214: stoop.chat.v1.ChatService.ClosePoll:output_type -> stoop.chat.v1.ClosePollResponse
-	144, // 215: stoop.chat.v1.ChatService.CreateReminder:output_type -> stoop.chat.v1.CreateReminderResponse
-	146, // 216: stoop.chat.v1.ChatService.DeleteReminder:output_type -> stoop.chat.v1.DeleteReminderResponse
-	113, // 217: stoop.chat.v1.ChatService.CreateEvent:output_type -> stoop.chat.v1.CreateEventResponse
-	115, // 218: stoop.chat.v1.ChatService.SetEventResponse:output_type -> stoop.chat.v1.SetEventResponseResponse
-	121, // 219: stoop.chat.v1.ChatService.ListEvents:output_type -> stoop.chat.v1.ListEventsResponse
-	117, // 220: stoop.chat.v1.ChatService.UpdateEvent:output_type -> stoop.chat.v1.UpdateEventResponse
-	119, // 221: stoop.chat.v1.ChatService.CancelEvent:output_type -> stoop.chat.v1.CancelEventResponse
-	133, // 222: stoop.chat.v1.ChatService.ListMessages:output_type -> stoop.chat.v1.ListMessagesResponse
-	135, // 223: stoop.chat.v1.ChatService.ListChanges:output_type -> stoop.chat.v1.ListChangesResponse
-	137, // 224: stoop.chat.v1.ChatService.SearchMessages:output_type -> stoop.chat.v1.SearchMessagesResponse
-	139, // 225: stoop.chat.v1.ChatService.SetMessagePinned:output_type -> stoop.chat.v1.SetMessagePinnedResponse
-	141, // 226: stoop.chat.v1.ChatService.ListPinnedMessages:output_type -> stoop.chat.v1.ListPinnedMessagesResponse
-	123, // 227: stoop.chat.v1.ChatService.EditMessage:output_type -> stoop.chat.v1.EditMessageResponse
-	125, // 228: stoop.chat.v1.ChatService.DeleteMessage:output_type -> stoop.chat.v1.DeleteMessageResponse
-	127, // 229: stoop.chat.v1.ChatService.DismissLinkPreview:output_type -> stoop.chat.v1.DismissLinkPreviewResponse
-	129, // 230: stoop.chat.v1.ChatService.DeleteThread:output_type -> stoop.chat.v1.DeleteThreadResponse
-	131, // 231: stoop.chat.v1.ChatService.ToggleReaction:output_type -> stoop.chat.v1.ToggleReactionResponse
-	149, // 232: stoop.chat.v1.ChatService.OpenDirectMessage:output_type -> stoop.chat.v1.OpenDirectMessageResponse
-	151, // 233: stoop.chat.v1.ChatService.ListDirectMessages:output_type -> stoop.chat.v1.ListDirectMessagesResponse
-	153, // 234: stoop.chat.v1.ChatService.SetDirectMessageClosed:output_type -> stoop.chat.v1.SetDirectMessageClosedResponse
-	155, // 235: stoop.chat.v1.ChatService.ListDirectMessageCandidates:output_type -> stoop.chat.v1.ListDirectMessageCandidatesResponse
-	14,  // 236: stoop.chat.v1.ChatService.MarkChannelRead:output_type -> stoop.chat.v1.MarkChannelReadResponse
-	16,  // 237: stoop.chat.v1.ChatService.MarkThreadRead:output_type -> stoop.chat.v1.MarkThreadReadResponse
-	18,  // 238: stoop.chat.v1.ChatService.ListActivity:output_type -> stoop.chat.v1.ListActivityResponse
-	20,  // 239: stoop.chat.v1.ChatService.MarkActivityRead:output_type -> stoop.chat.v1.MarkActivityReadResponse
-	157, // 240: stoop.chat.v1.ChatService.ReportMessage:output_type -> stoop.chat.v1.ReportMessageResponse
-	159, // 241: stoop.chat.v1.ChatService.ListMessageReports:output_type -> stoop.chat.v1.ListMessageReportsResponse
-	161, // 242: stoop.chat.v1.ChatService.ResolveMessageReport:output_type -> stoop.chat.v1.ResolveMessageReportResponse
-	163, // 243: stoop.chat.v1.ChatService.ReportUser:output_type -> stoop.chat.v1.ReportUserResponse
-	165, // 244: stoop.chat.v1.ChatService.ListUserReports:output_type -> stoop.chat.v1.ListUserReportsResponse
-	167, // 245: stoop.chat.v1.ChatService.ResolveUserReport:output_type -> stoop.chat.v1.ResolveUserReportResponse
-	165, // [165:246] is the sub-list for method output_type
-	84,  // [84:165] is the sub-list for method input_type
-	84,  // [84:84] is the sub-list for extension type_name
-	84,  // [84:84] is the sub-list for extension extendee
-	0,   // [0:84] is the sub-list for field type_name
+	172, // 7: stoop.chat.v1.ListActivityCardsRequest.tab:type_name -> stoop.chat.v1.ActivityTab
+	173, // 8: stoop.chat.v1.ListActivityCardsResponse.cards:type_name -> stoop.chat.v1.ActivityCard
+	172, // 9: stoop.chat.v1.MarkActivityReadRequest.tab:type_name -> stoop.chat.v1.ActivityTab
+	174, // 10: stoop.chat.v1.MarkActivityReadRequest.section:type_name -> stoop.chat.v1.ActivitySection
+	171, // 11: stoop.chat.v1.ListMembersResponse.members:type_name -> stoop.chat.v1.Member
+	175, // 12: stoop.chat.v1.SetMemberRoleRequest.role:type_name -> stoop.chat.v1.SpaceRole
+	171, // 13: stoop.chat.v1.SetMemberRoleResponse.member:type_name -> stoop.chat.v1.Member
+	168, // 14: stoop.chat.v1.AddMemberResponse.space:type_name -> stoop.chat.v1.Space
+	176, // 15: stoop.chat.v1.Ban.user:type_name -> stoop.chat.v1.MessageAuthor
+	177, // 16: stoop.chat.v1.Ban.created_at:type_name -> google.protobuf.Timestamp
+	34,  // 17: stoop.chat.v1.ListBansResponse.bans:type_name -> stoop.chat.v1.Ban
+	178, // 18: stoop.chat.v1.ListGroupsResponse.groups:type_name -> stoop.chat.v1.Group
+	178, // 19: stoop.chat.v1.CreateGroupResponse.group:type_name -> stoop.chat.v1.Group
+	178, // 20: stoop.chat.v1.UpdateGroupResponse.group:type_name -> stoop.chat.v1.Group
+	179, // 21: stoop.chat.v1.ListCustomEmojiResponse.emoji:type_name -> stoop.chat.v1.CustomEmoji
+	179, // 22: stoop.chat.v1.AddCustomEmojiResponse.emoji:type_name -> stoop.chat.v1.CustomEmoji
+	176, // 23: stoop.chat.v1.ListBlockedUsersResponse.users:type_name -> stoop.chat.v1.MessageAuthor
+	168, // 24: stoop.chat.v1.TransferOwnershipResponse.space:type_name -> stoop.chat.v1.Space
+	168, // 25: stoop.chat.v1.UpdateSpaceResponse.space:type_name -> stoop.chat.v1.Space
+	180, // 26: stoop.chat.v1.CreateInviteRequest.expires_in:type_name -> google.protobuf.Duration
+	175, // 27: stoop.chat.v1.CreateInviteRequest.role:type_name -> stoop.chat.v1.SpaceRole
+	181, // 28: stoop.chat.v1.CreateInviteResponse.invite:type_name -> stoop.chat.v1.Invite
+	181, // 29: stoop.chat.v1.ListInvitesResponse.invites:type_name -> stoop.chat.v1.Invite
+	181, // 30: stoop.chat.v1.RevokeInviteResponse.invite:type_name -> stoop.chat.v1.Invite
+	182, // 31: stoop.chat.v1.ListInviteUsesResponse.uses:type_name -> stoop.chat.v1.InviteUse
+	183, // 32: stoop.chat.v1.LookupInviteResponse.preview:type_name -> stoop.chat.v1.InvitePreview
+	184, // 33: stoop.chat.v1.CreateChannelRequest.kind:type_name -> stoop.chat.v1.ChannelKind
+	185, // 34: stoop.chat.v1.CreateChannelRequest.post_policy:type_name -> stoop.chat.v1.ChannelPostPolicy
+	169, // 35: stoop.chat.v1.CreateChannelResponse.channel:type_name -> stoop.chat.v1.Channel
+	169, // 36: stoop.chat.v1.SetChannelMutedResponse.channel:type_name -> stoop.chat.v1.Channel
+	168, // 37: stoop.chat.v1.SetSpaceMutedResponse.space:type_name -> stoop.chat.v1.Space
+	84,  // 38: stoop.chat.v1.ListThreadMutesResponse.threads:type_name -> stoop.chat.v1.MutedThread
+	186, // 39: stoop.chat.v1.MutedThread.root:type_name -> stoop.chat.v1.Message
+	88,  // 40: stoop.chat.v1.ListAllChannelsResponse.channels:type_name -> stoop.chat.v1.ManagedChannel
+	169, // 41: stoop.chat.v1.ManagedChannel.channel:type_name -> stoop.chat.v1.Channel
+	169, // 42: stoop.chat.v1.ListChannelsResponse.channels:type_name -> stoop.chat.v1.Channel
+	185, // 43: stoop.chat.v1.UpdateChannelRequest.post_policy:type_name -> stoop.chat.v1.ChannelPostPolicy
+	169, // 44: stoop.chat.v1.UpdateChannelResponse.channel:type_name -> stoop.chat.v1.Channel
+	169, // 45: stoop.chat.v1.ReorderChannelsResponse.channels:type_name -> stoop.chat.v1.Channel
+	186, // 46: stoop.chat.v1.SendMessageResponse.message:type_name -> stoop.chat.v1.Message
+	177, // 47: stoop.chat.v1.CreatePollRequest.times:type_name -> google.protobuf.Timestamp
+	186, // 48: stoop.chat.v1.CreatePollResponse.message:type_name -> stoop.chat.v1.Message
+	186, // 49: stoop.chat.v1.SetPollVoteResponse.message:type_name -> stoop.chat.v1.Message
+	186, // 50: stoop.chat.v1.ClosePollResponse.message:type_name -> stoop.chat.v1.Message
+	177, // 51: stoop.chat.v1.CreateEventRequest.starts_at:type_name -> google.protobuf.Timestamp
+	177, // 52: stoop.chat.v1.CreateEventRequest.ends_at:type_name -> google.protobuf.Timestamp
+	187, // 53: stoop.chat.v1.CreateEventRequest.place:type_name -> stoop.chat.v1.EventPlace
+	186, // 54: stoop.chat.v1.CreateEventResponse.message:type_name -> stoop.chat.v1.Message
+	188, // 55: stoop.chat.v1.SetEventResponseRequest.response:type_name -> stoop.chat.v1.EventResponse
+	186, // 56: stoop.chat.v1.SetEventResponseResponse.message:type_name -> stoop.chat.v1.Message
+	177, // 57: stoop.chat.v1.UpdateEventRequest.starts_at:type_name -> google.protobuf.Timestamp
+	177, // 58: stoop.chat.v1.UpdateEventRequest.ends_at:type_name -> google.protobuf.Timestamp
+	187, // 59: stoop.chat.v1.UpdateEventRequest.place:type_name -> stoop.chat.v1.EventPlace
+	186, // 60: stoop.chat.v1.UpdateEventResponse.message:type_name -> stoop.chat.v1.Message
+	186, // 61: stoop.chat.v1.CancelEventResponse.message:type_name -> stoop.chat.v1.Message
+	186, // 62: stoop.chat.v1.ListEventsResponse.messages:type_name -> stoop.chat.v1.Message
+	186, // 63: stoop.chat.v1.EditMessageResponse.message:type_name -> stoop.chat.v1.Message
+	186, // 64: stoop.chat.v1.ToggleReactionResponse.message:type_name -> stoop.chat.v1.Message
+	186, // 65: stoop.chat.v1.ListMessagesResponse.messages:type_name -> stoop.chat.v1.Message
+	186, // 66: stoop.chat.v1.ListChangesResponse.messages:type_name -> stoop.chat.v1.Message
+	186, // 67: stoop.chat.v1.SearchMessagesResponse.messages:type_name -> stoop.chat.v1.Message
+	189, // 68: stoop.chat.v1.SetMessagePinnedResponse.pin:type_name -> stoop.chat.v1.PinnedMessage
+	189, // 69: stoop.chat.v1.ListPinnedMessagesResponse.pins:type_name -> stoop.chat.v1.PinnedMessage
+	169, // 70: stoop.chat.v1.DirectMessage.channel:type_name -> stoop.chat.v1.Channel
+	176, // 71: stoop.chat.v1.DirectMessage.participants:type_name -> stoop.chat.v1.MessageAuthor
+	147, // 72: stoop.chat.v1.DirectMessage.last_message:type_name -> stoop.chat.v1.DirectMessageLast
+	0,   // 73: stoop.chat.v1.CreateReminderRequest.preset:type_name -> stoop.chat.v1.ReminderPreset
+	177, // 74: stoop.chat.v1.CreateReminderResponse.remind_at:type_name -> google.protobuf.Timestamp
+	176, // 75: stoop.chat.v1.DirectMessageLast.author:type_name -> stoop.chat.v1.MessageAuthor
+	177, // 76: stoop.chat.v1.DirectMessageLast.created_at:type_name -> google.protobuf.Timestamp
+	142, // 77: stoop.chat.v1.OpenDirectMessageResponse.direct_message:type_name -> stoop.chat.v1.DirectMessage
+	142, // 78: stoop.chat.v1.ListDirectMessagesResponse.direct_messages:type_name -> stoop.chat.v1.DirectMessage
+	142, // 79: stoop.chat.v1.SetDirectMessageClosedResponse.direct_message:type_name -> stoop.chat.v1.DirectMessage
+	176, // 80: stoop.chat.v1.ListDirectMessageCandidatesResponse.users:type_name -> stoop.chat.v1.MessageAuthor
+	190, // 81: stoop.chat.v1.ReportMessageRequest.reason:type_name -> stoop.chat.v1.ReportReason
+	191, // 82: stoop.chat.v1.ListMessageReportsResponse.reports:type_name -> stoop.chat.v1.MessageReport
+	192, // 83: stoop.chat.v1.ResolveMessageReportRequest.outcome:type_name -> stoop.chat.v1.MessageReportOutcome
+	190, // 84: stoop.chat.v1.ReportUserRequest.reason:type_name -> stoop.chat.v1.ReportReason
+	193, // 85: stoop.chat.v1.ListUserReportsResponse.reports:type_name -> stoop.chat.v1.UserReport
+	194, // 86: stoop.chat.v1.ResolveUserReportRequest.outcome:type_name -> stoop.chat.v1.UserReportOutcome
+	1,   // 87: stoop.chat.v1.ChatService.CreateSpace:input_type -> stoop.chat.v1.CreateSpaceRequest
+	3,   // 88: stoop.chat.v1.ChatService.ListSpaces:input_type -> stoop.chat.v1.ListSpacesRequest
+	5,   // 89: stoop.chat.v1.ChatService.ListAllSpaces:input_type -> stoop.chat.v1.ListAllSpacesRequest
+	7,   // 90: stoop.chat.v1.ChatService.GetSpace:input_type -> stoop.chat.v1.GetSpaceRequest
+	9,   // 91: stoop.chat.v1.ChatService.JoinSpace:input_type -> stoop.chat.v1.JoinSpaceRequest
+	64,  // 92: stoop.chat.v1.ChatService.CreateInvite:input_type -> stoop.chat.v1.CreateInviteRequest
+	66,  // 93: stoop.chat.v1.ChatService.ListInvites:input_type -> stoop.chat.v1.ListInvitesRequest
+	68,  // 94: stoop.chat.v1.ChatService.RevokeInvite:input_type -> stoop.chat.v1.RevokeInviteRequest
+	70,  // 95: stoop.chat.v1.ChatService.ListInviteUses:input_type -> stoop.chat.v1.ListInviteUsesRequest
+	72,  // 96: stoop.chat.v1.ChatService.LookupInvite:input_type -> stoop.chat.v1.LookupInviteRequest
+	11,  // 97: stoop.chat.v1.ChatService.GetMember:input_type -> stoop.chat.v1.GetMemberRequest
+	21,  // 98: stoop.chat.v1.ChatService.ListMembers:input_type -> stoop.chat.v1.ListMembersRequest
+	23,  // 99: stoop.chat.v1.ChatService.SetMemberRole:input_type -> stoop.chat.v1.SetMemberRoleRequest
+	25,  // 100: stoop.chat.v1.ChatService.KickMember:input_type -> stoop.chat.v1.KickMemberRequest
+	27,  // 101: stoop.chat.v1.ChatService.AddMember:input_type -> stoop.chat.v1.AddMemberRequest
+	29,  // 102: stoop.chat.v1.ChatService.BanMember:input_type -> stoop.chat.v1.BanMemberRequest
+	31,  // 103: stoop.chat.v1.ChatService.UnbanMember:input_type -> stoop.chat.v1.UnbanMemberRequest
+	33,  // 104: stoop.chat.v1.ChatService.ListBans:input_type -> stoop.chat.v1.ListBansRequest
+	36,  // 105: stoop.chat.v1.ChatService.ListGroups:input_type -> stoop.chat.v1.ListGroupsRequest
+	38,  // 106: stoop.chat.v1.ChatService.CreateGroup:input_type -> stoop.chat.v1.CreateGroupRequest
+	40,  // 107: stoop.chat.v1.ChatService.UpdateGroup:input_type -> stoop.chat.v1.UpdateGroupRequest
+	42,  // 108: stoop.chat.v1.ChatService.DeleteGroup:input_type -> stoop.chat.v1.DeleteGroupRequest
+	44,  // 109: stoop.chat.v1.ChatService.ListCustomEmoji:input_type -> stoop.chat.v1.ListCustomEmojiRequest
+	46,  // 110: stoop.chat.v1.ChatService.AddCustomEmoji:input_type -> stoop.chat.v1.AddCustomEmojiRequest
+	48,  // 111: stoop.chat.v1.ChatService.RemoveCustomEmoji:input_type -> stoop.chat.v1.RemoveCustomEmojiRequest
+	50,  // 112: stoop.chat.v1.ChatService.BlockUser:input_type -> stoop.chat.v1.BlockUserRequest
+	52,  // 113: stoop.chat.v1.ChatService.UnblockUser:input_type -> stoop.chat.v1.UnblockUserRequest
+	54,  // 114: stoop.chat.v1.ChatService.ListBlockedUsers:input_type -> stoop.chat.v1.ListBlockedUsersRequest
+	56,  // 115: stoop.chat.v1.ChatService.LeaveSpace:input_type -> stoop.chat.v1.LeaveSpaceRequest
+	58,  // 116: stoop.chat.v1.ChatService.TransferOwnership:input_type -> stoop.chat.v1.TransferOwnershipRequest
+	60,  // 117: stoop.chat.v1.ChatService.UpdateSpace:input_type -> stoop.chat.v1.UpdateSpaceRequest
+	62,  // 118: stoop.chat.v1.ChatService.DeleteSpace:input_type -> stoop.chat.v1.DeleteSpaceRequest
+	74,  // 119: stoop.chat.v1.ChatService.CreateChannel:input_type -> stoop.chat.v1.CreateChannelRequest
+	85,  // 120: stoop.chat.v1.ChatService.ListChannels:input_type -> stoop.chat.v1.ListChannelsRequest
+	86,  // 121: stoop.chat.v1.ChatService.ListAllChannels:input_type -> stoop.chat.v1.ListAllChannelsRequest
+	89,  // 122: stoop.chat.v1.ChatService.ListChannelMembers:input_type -> stoop.chat.v1.ListChannelMembersRequest
+	91,  // 123: stoop.chat.v1.ChatService.AddChannelMembers:input_type -> stoop.chat.v1.AddChannelMembersRequest
+	93,  // 124: stoop.chat.v1.ChatService.RemoveChannelMember:input_type -> stoop.chat.v1.RemoveChannelMemberRequest
+	95,  // 125: stoop.chat.v1.ChatService.LeaveChannel:input_type -> stoop.chat.v1.LeaveChannelRequest
+	98,  // 126: stoop.chat.v1.ChatService.UpdateChannel:input_type -> stoop.chat.v1.UpdateChannelRequest
+	100, // 127: stoop.chat.v1.ChatService.DeleteChannel:input_type -> stoop.chat.v1.DeleteChannelRequest
+	102, // 128: stoop.chat.v1.ChatService.ReorderChannels:input_type -> stoop.chat.v1.ReorderChannelsRequest
+	76,  // 129: stoop.chat.v1.ChatService.SetChannelMuted:input_type -> stoop.chat.v1.SetChannelMutedRequest
+	78,  // 130: stoop.chat.v1.ChatService.SetSpaceMuted:input_type -> stoop.chat.v1.SetSpaceMutedRequest
+	80,  // 131: stoop.chat.v1.ChatService.SetThreadMuted:input_type -> stoop.chat.v1.SetThreadMutedRequest
+	82,  // 132: stoop.chat.v1.ChatService.ListThreadMutes:input_type -> stoop.chat.v1.ListThreadMutesRequest
+	104, // 133: stoop.chat.v1.ChatService.SendMessage:input_type -> stoop.chat.v1.SendMessageRequest
+	106, // 134: stoop.chat.v1.ChatService.CreatePoll:input_type -> stoop.chat.v1.CreatePollRequest
+	108, // 135: stoop.chat.v1.ChatService.SetPollVote:input_type -> stoop.chat.v1.SetPollVoteRequest
+	110, // 136: stoop.chat.v1.ChatService.ClosePoll:input_type -> stoop.chat.v1.ClosePollRequest
+	143, // 137: stoop.chat.v1.ChatService.CreateReminder:input_type -> stoop.chat.v1.CreateReminderRequest
+	145, // 138: stoop.chat.v1.ChatService.DeleteReminder:input_type -> stoop.chat.v1.DeleteReminderRequest
+	112, // 139: stoop.chat.v1.ChatService.CreateEvent:input_type -> stoop.chat.v1.CreateEventRequest
+	114, // 140: stoop.chat.v1.ChatService.SetEventResponse:input_type -> stoop.chat.v1.SetEventResponseRequest
+	120, // 141: stoop.chat.v1.ChatService.ListEvents:input_type -> stoop.chat.v1.ListEventsRequest
+	116, // 142: stoop.chat.v1.ChatService.UpdateEvent:input_type -> stoop.chat.v1.UpdateEventRequest
+	118, // 143: stoop.chat.v1.ChatService.CancelEvent:input_type -> stoop.chat.v1.CancelEventRequest
+	132, // 144: stoop.chat.v1.ChatService.ListMessages:input_type -> stoop.chat.v1.ListMessagesRequest
+	134, // 145: stoop.chat.v1.ChatService.ListChanges:input_type -> stoop.chat.v1.ListChangesRequest
+	136, // 146: stoop.chat.v1.ChatService.SearchMessages:input_type -> stoop.chat.v1.SearchMessagesRequest
+	138, // 147: stoop.chat.v1.ChatService.SetMessagePinned:input_type -> stoop.chat.v1.SetMessagePinnedRequest
+	140, // 148: stoop.chat.v1.ChatService.ListPinnedMessages:input_type -> stoop.chat.v1.ListPinnedMessagesRequest
+	122, // 149: stoop.chat.v1.ChatService.EditMessage:input_type -> stoop.chat.v1.EditMessageRequest
+	124, // 150: stoop.chat.v1.ChatService.DeleteMessage:input_type -> stoop.chat.v1.DeleteMessageRequest
+	126, // 151: stoop.chat.v1.ChatService.DismissLinkPreview:input_type -> stoop.chat.v1.DismissLinkPreviewRequest
+	128, // 152: stoop.chat.v1.ChatService.DeleteThread:input_type -> stoop.chat.v1.DeleteThreadRequest
+	130, // 153: stoop.chat.v1.ChatService.ToggleReaction:input_type -> stoop.chat.v1.ToggleReactionRequest
+	148, // 154: stoop.chat.v1.ChatService.OpenDirectMessage:input_type -> stoop.chat.v1.OpenDirectMessageRequest
+	150, // 155: stoop.chat.v1.ChatService.ListDirectMessages:input_type -> stoop.chat.v1.ListDirectMessagesRequest
+	152, // 156: stoop.chat.v1.ChatService.SetDirectMessageClosed:input_type -> stoop.chat.v1.SetDirectMessageClosedRequest
+	154, // 157: stoop.chat.v1.ChatService.ListDirectMessageCandidates:input_type -> stoop.chat.v1.ListDirectMessageCandidatesRequest
+	13,  // 158: stoop.chat.v1.ChatService.MarkChannelRead:input_type -> stoop.chat.v1.MarkChannelReadRequest
+	15,  // 159: stoop.chat.v1.ChatService.MarkThreadRead:input_type -> stoop.chat.v1.MarkThreadReadRequest
+	17,  // 160: stoop.chat.v1.ChatService.ListActivityCards:input_type -> stoop.chat.v1.ListActivityCardsRequest
+	19,  // 161: stoop.chat.v1.ChatService.MarkActivityRead:input_type -> stoop.chat.v1.MarkActivityReadRequest
+	156, // 162: stoop.chat.v1.ChatService.ReportMessage:input_type -> stoop.chat.v1.ReportMessageRequest
+	158, // 163: stoop.chat.v1.ChatService.ListMessageReports:input_type -> stoop.chat.v1.ListMessageReportsRequest
+	160, // 164: stoop.chat.v1.ChatService.ResolveMessageReport:input_type -> stoop.chat.v1.ResolveMessageReportRequest
+	162, // 165: stoop.chat.v1.ChatService.ReportUser:input_type -> stoop.chat.v1.ReportUserRequest
+	164, // 166: stoop.chat.v1.ChatService.ListUserReports:input_type -> stoop.chat.v1.ListUserReportsRequest
+	166, // 167: stoop.chat.v1.ChatService.ResolveUserReport:input_type -> stoop.chat.v1.ResolveUserReportRequest
+	2,   // 168: stoop.chat.v1.ChatService.CreateSpace:output_type -> stoop.chat.v1.CreateSpaceResponse
+	4,   // 169: stoop.chat.v1.ChatService.ListSpaces:output_type -> stoop.chat.v1.ListSpacesResponse
+	6,   // 170: stoop.chat.v1.ChatService.ListAllSpaces:output_type -> stoop.chat.v1.ListAllSpacesResponse
+	8,   // 171: stoop.chat.v1.ChatService.GetSpace:output_type -> stoop.chat.v1.GetSpaceResponse
+	10,  // 172: stoop.chat.v1.ChatService.JoinSpace:output_type -> stoop.chat.v1.JoinSpaceResponse
+	65,  // 173: stoop.chat.v1.ChatService.CreateInvite:output_type -> stoop.chat.v1.CreateInviteResponse
+	67,  // 174: stoop.chat.v1.ChatService.ListInvites:output_type -> stoop.chat.v1.ListInvitesResponse
+	69,  // 175: stoop.chat.v1.ChatService.RevokeInvite:output_type -> stoop.chat.v1.RevokeInviteResponse
+	71,  // 176: stoop.chat.v1.ChatService.ListInviteUses:output_type -> stoop.chat.v1.ListInviteUsesResponse
+	73,  // 177: stoop.chat.v1.ChatService.LookupInvite:output_type -> stoop.chat.v1.LookupInviteResponse
+	12,  // 178: stoop.chat.v1.ChatService.GetMember:output_type -> stoop.chat.v1.GetMemberResponse
+	22,  // 179: stoop.chat.v1.ChatService.ListMembers:output_type -> stoop.chat.v1.ListMembersResponse
+	24,  // 180: stoop.chat.v1.ChatService.SetMemberRole:output_type -> stoop.chat.v1.SetMemberRoleResponse
+	26,  // 181: stoop.chat.v1.ChatService.KickMember:output_type -> stoop.chat.v1.KickMemberResponse
+	28,  // 182: stoop.chat.v1.ChatService.AddMember:output_type -> stoop.chat.v1.AddMemberResponse
+	30,  // 183: stoop.chat.v1.ChatService.BanMember:output_type -> stoop.chat.v1.BanMemberResponse
+	32,  // 184: stoop.chat.v1.ChatService.UnbanMember:output_type -> stoop.chat.v1.UnbanMemberResponse
+	35,  // 185: stoop.chat.v1.ChatService.ListBans:output_type -> stoop.chat.v1.ListBansResponse
+	37,  // 186: stoop.chat.v1.ChatService.ListGroups:output_type -> stoop.chat.v1.ListGroupsResponse
+	39,  // 187: stoop.chat.v1.ChatService.CreateGroup:output_type -> stoop.chat.v1.CreateGroupResponse
+	41,  // 188: stoop.chat.v1.ChatService.UpdateGroup:output_type -> stoop.chat.v1.UpdateGroupResponse
+	43,  // 189: stoop.chat.v1.ChatService.DeleteGroup:output_type -> stoop.chat.v1.DeleteGroupResponse
+	45,  // 190: stoop.chat.v1.ChatService.ListCustomEmoji:output_type -> stoop.chat.v1.ListCustomEmojiResponse
+	47,  // 191: stoop.chat.v1.ChatService.AddCustomEmoji:output_type -> stoop.chat.v1.AddCustomEmojiResponse
+	49,  // 192: stoop.chat.v1.ChatService.RemoveCustomEmoji:output_type -> stoop.chat.v1.RemoveCustomEmojiResponse
+	51,  // 193: stoop.chat.v1.ChatService.BlockUser:output_type -> stoop.chat.v1.BlockUserResponse
+	53,  // 194: stoop.chat.v1.ChatService.UnblockUser:output_type -> stoop.chat.v1.UnblockUserResponse
+	55,  // 195: stoop.chat.v1.ChatService.ListBlockedUsers:output_type -> stoop.chat.v1.ListBlockedUsersResponse
+	57,  // 196: stoop.chat.v1.ChatService.LeaveSpace:output_type -> stoop.chat.v1.LeaveSpaceResponse
+	59,  // 197: stoop.chat.v1.ChatService.TransferOwnership:output_type -> stoop.chat.v1.TransferOwnershipResponse
+	61,  // 198: stoop.chat.v1.ChatService.UpdateSpace:output_type -> stoop.chat.v1.UpdateSpaceResponse
+	63,  // 199: stoop.chat.v1.ChatService.DeleteSpace:output_type -> stoop.chat.v1.DeleteSpaceResponse
+	75,  // 200: stoop.chat.v1.ChatService.CreateChannel:output_type -> stoop.chat.v1.CreateChannelResponse
+	97,  // 201: stoop.chat.v1.ChatService.ListChannels:output_type -> stoop.chat.v1.ListChannelsResponse
+	87,  // 202: stoop.chat.v1.ChatService.ListAllChannels:output_type -> stoop.chat.v1.ListAllChannelsResponse
+	90,  // 203: stoop.chat.v1.ChatService.ListChannelMembers:output_type -> stoop.chat.v1.ListChannelMembersResponse
+	92,  // 204: stoop.chat.v1.ChatService.AddChannelMembers:output_type -> stoop.chat.v1.AddChannelMembersResponse
+	94,  // 205: stoop.chat.v1.ChatService.RemoveChannelMember:output_type -> stoop.chat.v1.RemoveChannelMemberResponse
+	96,  // 206: stoop.chat.v1.ChatService.LeaveChannel:output_type -> stoop.chat.v1.LeaveChannelResponse
+	99,  // 207: stoop.chat.v1.ChatService.UpdateChannel:output_type -> stoop.chat.v1.UpdateChannelResponse
+	101, // 208: stoop.chat.v1.ChatService.DeleteChannel:output_type -> stoop.chat.v1.DeleteChannelResponse
+	103, // 209: stoop.chat.v1.ChatService.ReorderChannels:output_type -> stoop.chat.v1.ReorderChannelsResponse
+	77,  // 210: stoop.chat.v1.ChatService.SetChannelMuted:output_type -> stoop.chat.v1.SetChannelMutedResponse
+	79,  // 211: stoop.chat.v1.ChatService.SetSpaceMuted:output_type -> stoop.chat.v1.SetSpaceMutedResponse
+	81,  // 212: stoop.chat.v1.ChatService.SetThreadMuted:output_type -> stoop.chat.v1.SetThreadMutedResponse
+	83,  // 213: stoop.chat.v1.ChatService.ListThreadMutes:output_type -> stoop.chat.v1.ListThreadMutesResponse
+	105, // 214: stoop.chat.v1.ChatService.SendMessage:output_type -> stoop.chat.v1.SendMessageResponse
+	107, // 215: stoop.chat.v1.ChatService.CreatePoll:output_type -> stoop.chat.v1.CreatePollResponse
+	109, // 216: stoop.chat.v1.ChatService.SetPollVote:output_type -> stoop.chat.v1.SetPollVoteResponse
+	111, // 217: stoop.chat.v1.ChatService.ClosePoll:output_type -> stoop.chat.v1.ClosePollResponse
+	144, // 218: stoop.chat.v1.ChatService.CreateReminder:output_type -> stoop.chat.v1.CreateReminderResponse
+	146, // 219: stoop.chat.v1.ChatService.DeleteReminder:output_type -> stoop.chat.v1.DeleteReminderResponse
+	113, // 220: stoop.chat.v1.ChatService.CreateEvent:output_type -> stoop.chat.v1.CreateEventResponse
+	115, // 221: stoop.chat.v1.ChatService.SetEventResponse:output_type -> stoop.chat.v1.SetEventResponseResponse
+	121, // 222: stoop.chat.v1.ChatService.ListEvents:output_type -> stoop.chat.v1.ListEventsResponse
+	117, // 223: stoop.chat.v1.ChatService.UpdateEvent:output_type -> stoop.chat.v1.UpdateEventResponse
+	119, // 224: stoop.chat.v1.ChatService.CancelEvent:output_type -> stoop.chat.v1.CancelEventResponse
+	133, // 225: stoop.chat.v1.ChatService.ListMessages:output_type -> stoop.chat.v1.ListMessagesResponse
+	135, // 226: stoop.chat.v1.ChatService.ListChanges:output_type -> stoop.chat.v1.ListChangesResponse
+	137, // 227: stoop.chat.v1.ChatService.SearchMessages:output_type -> stoop.chat.v1.SearchMessagesResponse
+	139, // 228: stoop.chat.v1.ChatService.SetMessagePinned:output_type -> stoop.chat.v1.SetMessagePinnedResponse
+	141, // 229: stoop.chat.v1.ChatService.ListPinnedMessages:output_type -> stoop.chat.v1.ListPinnedMessagesResponse
+	123, // 230: stoop.chat.v1.ChatService.EditMessage:output_type -> stoop.chat.v1.EditMessageResponse
+	125, // 231: stoop.chat.v1.ChatService.DeleteMessage:output_type -> stoop.chat.v1.DeleteMessageResponse
+	127, // 232: stoop.chat.v1.ChatService.DismissLinkPreview:output_type -> stoop.chat.v1.DismissLinkPreviewResponse
+	129, // 233: stoop.chat.v1.ChatService.DeleteThread:output_type -> stoop.chat.v1.DeleteThreadResponse
+	131, // 234: stoop.chat.v1.ChatService.ToggleReaction:output_type -> stoop.chat.v1.ToggleReactionResponse
+	149, // 235: stoop.chat.v1.ChatService.OpenDirectMessage:output_type -> stoop.chat.v1.OpenDirectMessageResponse
+	151, // 236: stoop.chat.v1.ChatService.ListDirectMessages:output_type -> stoop.chat.v1.ListDirectMessagesResponse
+	153, // 237: stoop.chat.v1.ChatService.SetDirectMessageClosed:output_type -> stoop.chat.v1.SetDirectMessageClosedResponse
+	155, // 238: stoop.chat.v1.ChatService.ListDirectMessageCandidates:output_type -> stoop.chat.v1.ListDirectMessageCandidatesResponse
+	14,  // 239: stoop.chat.v1.ChatService.MarkChannelRead:output_type -> stoop.chat.v1.MarkChannelReadResponse
+	16,  // 240: stoop.chat.v1.ChatService.MarkThreadRead:output_type -> stoop.chat.v1.MarkThreadReadResponse
+	18,  // 241: stoop.chat.v1.ChatService.ListActivityCards:output_type -> stoop.chat.v1.ListActivityCardsResponse
+	20,  // 242: stoop.chat.v1.ChatService.MarkActivityRead:output_type -> stoop.chat.v1.MarkActivityReadResponse
+	157, // 243: stoop.chat.v1.ChatService.ReportMessage:output_type -> stoop.chat.v1.ReportMessageResponse
+	159, // 244: stoop.chat.v1.ChatService.ListMessageReports:output_type -> stoop.chat.v1.ListMessageReportsResponse
+	161, // 245: stoop.chat.v1.ChatService.ResolveMessageReport:output_type -> stoop.chat.v1.ResolveMessageReportResponse
+	163, // 246: stoop.chat.v1.ChatService.ReportUser:output_type -> stoop.chat.v1.ReportUserResponse
+	165, // 247: stoop.chat.v1.ChatService.ListUserReports:output_type -> stoop.chat.v1.ListUserReportsResponse
+	167, // 248: stoop.chat.v1.ChatService.ResolveUserReport:output_type -> stoop.chat.v1.ResolveUserReportResponse
+	168, // [168:249] is the sub-list for method output_type
+	87,  // [87:168] is the sub-list for method input_type
+	87,  // [87:87] is the sub-list for extension type_name
+	87,  // [87:87] is the sub-list for extension extendee
+	0,   // [0:87] is the sub-list for field type_name
 }
 
 func init() { file_stoop_chat_v1_chat_proto_init() }

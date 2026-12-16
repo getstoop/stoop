@@ -61,14 +61,14 @@ describe("alertsLoader", () => {
     expect(lists).toHaveBeenCalledWith(SERVER.origin, "session");
   });
 
-  it("hands on each tab's badge beside the total", async () => {
+  it("hands on the Messages badge beside the total", async () => {
     lists.mockResolvedValue({
       spaces: [{ muted: false, alertCount: 3 }],
       dms: [{ closed: false, channel: { muted: false, unreadCount: 5 } }],
     } as never);
     const said: unknown[] = [];
     await alertsLoader(SERVER, (badges) => said.push(badges)).refresh();
-    expect(said).toEqual([{ activity: 3, messages: 5, total: 4 }]);
+    expect(said).toEqual([{ messages: 5, total: 4 }]);
   });
 
   it("says how many spaces the account is in, each time the server answers", async () => {
@@ -81,7 +81,7 @@ describe("alertsLoader", () => {
     expect(counts).toEqual([2]);
   });
 
-  it("clears both tabs' badges with the total when the session ends", async () => {
+  it("clears the Messages badge with the total when the session ends", async () => {
     lists.mockResolvedValue({
       spaces: [{ muted: false, alertCount: 3 }],
       dms: [{ closed: false, channel: { muted: false, unreadCount: 5 } }],
@@ -90,7 +90,7 @@ describe("alertsLoader", () => {
     const loader = alertsLoader(SERVER, (badges) => said.push(badges));
     await loader.refresh();
     loader.event(revoked);
-    expect(said).toEqual([{ activity: 3, messages: 5, total: 4 }, NO_BADGES]);
+    expect(said).toEqual([{ messages: 5, total: 4 }, NO_BADGES]);
   });
 
   it("asks once, after a moment's quiet, for a burst of events", async () => {

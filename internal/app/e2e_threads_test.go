@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -35,10 +36,23 @@ func TestE2EThreads(t *testing.T) {
 		t.Errorf("root's thread = %v, want replyCount 2", thread)
 	}
 
-	activity := server.rpc(casey, "stoop.chat.v1.ChatService/ListActivity", map[string]any{}).expect(t, "ok")
-	if items := activity.list("items"); len(items) == 0 || items[0].(map[string]any)["threadRootId"] != root {
+	if items := server.activityItems(t, casey); len(items) == 0 || items[0]["threadRootId"] != root {
 		t.Errorf("casey's activity = %v, want the newest item naming the thread", items)
 	}
+	// As cards, the thread is one place under Threads and nothing under
+	// For you, and a token that may not read activity is refused.
+	cards := server.rpc(casey, "stoop.chat.v1.ChatService/ListActivityCards", map[string]any{"tab": "ACTIVITY_TAB_THREADS"}).expect(t, "ok")
+	if list := cards.list("cards"); len(list) != 1 || list[0].(map[string]any)["threadRootId"] != root ||
+		list[0].(map[string]any)["kind"] != "ACTIVITY_CARD_KIND_THREAD" || list[0].(map[string]any)["rootPreview"] != "who has the long ladder?" {
+		t.Errorf("casey's Threads cards = %s, want the thread's one card", cards.raw)
+	}
+	if !strings.Contains(cards.raw, `"threadsUnread":true`) || strings.Contains(cards.raw, `"forYouAlert"`) || strings.Contains(cards.raw, `"threadsAlert"`) {
+		t.Errorf("casey's badges = %s, want an unread thread and no alert", cards.raw)
+	}
+	if list := server.rpc(casey, "stoop.chat.v1.ChatService/ListActivityCards", map[string]any{"tab": "ACTIVITY_TAB_FOR_YOU"}).expect(t, "ok").list("cards"); len(list) != 0 {
+		t.Errorf("casey's For you cards = %v, want none", list)
+	}
+	server.rpc(server.pat(casey, "space.read", "messages.read"), "stoop.chat.v1.ChatService/ListActivityCards", map[string]any{}).expect(t, "permission_denied")
 
 	page := server.rpc(casey, "stoop.chat.v1.ChatService/ListMessages", map[string]any{"channelId": garden, "threadId": root}).expect(t, "ok")
 	if replies := page.list("messages"); len(replies) != 2 {

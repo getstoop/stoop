@@ -183,7 +183,7 @@ func TestDeletingAClosingRowLeavesThePollClosed(t *testing.T) {
 
 // In a conversation its author deletes a closed poll, and the closing
 // row goes with it, though nobody there could delete that row alone: the
-// other person's alert about it goes, and the conversation's last
+// other person's alerts about the two go, and the conversation's last
 // message and unread count go back to what is left.
 func TestDeletedPollInAConversation(t *testing.T) {
 	fixture := newSystemRows(t)
@@ -192,8 +192,8 @@ func TestDeletedPollInAConversation(t *testing.T) {
 	poll := fixture.poll(fixture.ada, &chatv1.CreatePollRequest{ChannelId: conversation.ID, Question: "Lunch?", Options: yesNo})
 	fixture.voted(fixture.bea, poll.Id, 1)
 	closing := fixture.closing(fixture.ada, poll)
-	if listed := fixture.listedConversation(fixture.bea, conversation.ID); listed.Channel.UnreadCount != 2 || len(fixture.activity(fixture.bea)) != 1 {
-		t.Fatalf("bea before the delete = %v, want two unread and an alert", listed)
+	if listed := fixture.listedConversation(fixture.bea, conversation.ID); listed.Channel.UnreadCount != 2 || len(fixture.activity(fixture.bea)) != 2 {
+		t.Fatalf("bea before the delete = %v, want two unread and an alert for each", listed)
 	}
 	bea := fixture.subscribeUser(fixture.bea)
 

@@ -162,6 +162,23 @@ func (r reply) list(path string) []any {
 	return items
 }
 
+// activityItems is every item on a person's Activity cards, For you
+// and then Threads, each card's items newest first.
+func (h *harness) activityItems(t *testing.T, token string) []map[string]any {
+	t.Helper()
+	var items []map[string]any
+	for _, tab := range []string{"ACTIVITY_TAB_FOR_YOU", "ACTIVITY_TAB_THREADS"} {
+		cards := h.rpc(token, "stoop.chat.v1.ChatService/ListActivityCards", map[string]any{"tab": tab}).expect(t, "ok")
+		for _, card := range cards.list("cards") {
+			listed, _ := card.(map[string]any)["items"].([]any)
+			for _, item := range listed {
+				items = append(items, item.(map[string]any))
+			}
+		}
+	}
+	return items
+}
+
 // rpc calls one Connect procedure ("stoop.chat.v1.ChatService/SendMessage")
 // as a bearer token; "" is anonymous.
 func (h *harness) rpc(token, procedure string, req any) reply {

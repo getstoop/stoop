@@ -1,11 +1,12 @@
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { ChannelPlaceLink } from "../../components/ChannelPlaceLink";
 import { useNarrowScreen } from "../../hooks/useNarrowScreen";
 import { useSidePanelStore } from "../../stores/sidePanel";
 
 // Where a thread lives, in its header: opens that channel on the thread's
-// root. A narrow screen has the panel over the page, so the panel closes
-// and the channel takes the history entry the panel added.
+// root (staying in Activity when it is the channel open there). A narrow
+// screen has the panel over the page, so the panel closes and the channel
+// takes the history entry the panel added.
 export function ThreadChannelLink({
   spaceId,
   channelId,
@@ -19,30 +20,18 @@ export function ThreadChannelLink({
 }) {
   const close = useSidePanelStore((s) => s.close);
   const narrow = useNarrowScreen();
-  const onClick = () => {
-    if (narrow) close();
-  };
-  return spaceId ? (
-    <Link
+  return (
+    <ChannelPlaceLink
       className="thread-channel-link"
-      to="/s/$spaceId/c/$channelId"
-      params={{ spaceId, channelId }}
+      spaceId={spaceId}
+      channelId={channelId}
       search={{ m: rootId }}
       replace={narrow}
-      onClick={onClick}
+      onClick={() => {
+        if (narrow) close();
+      }}
     >
       {label}
-    </Link>
-  ) : (
-    <Link
-      className="thread-channel-link"
-      to="/dm/$channelId"
-      params={{ channelId }}
-      search={{ m: rootId }}
-      replace={narrow}
-      onClick={onClick}
-    >
-      {label}
-    </Link>
+    </ChannelPlaceLink>
   );
 }

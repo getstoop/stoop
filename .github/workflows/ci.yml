@@ -81,6 +81,13 @@ jobs:
     services:
       postgres:
         image: postgres:16-alpine
+        # Signed in, pulls count against our own Docker Hub allowance, not
+        # the one per runner IP that everyone's anonymous pulls share.
+        # Without the secrets (Dependabot and fork PRs) the runner skips
+        # the sign-in and pulls anonymously.
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           POSTGRES_USER: stoop
           POSTGRES_PASSWORD: stoop
@@ -178,6 +185,19 @@ jobs:
         with:
           path: web/public/denoise
           key: denoise-model-${{ hashFiles('deploy/Dockerfile.denoise', 'deploy/notices/model/**') }}
+      # The model build pulls rust from Docker Hub. Signed in, that counts
+      # against our own allowance, not the one per runner IP that
+      # everyone's anonymous pulls share. Skipped where the secrets are not
+      # given (Dependabot and fork PRs).
+      - name: Sign in to Docker Hub
+        if: steps.denoise.outputs.cache-hit != 'true'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "$DOCKERHUB_TOKEN" ]; then
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          fi
       - name: Build the noise-removal model
         if: steps.denoise.outputs.cache-hit != 'true'
         run: make denoise-model
@@ -207,6 +227,13 @@ jobs:
     services:
       postgres:
         image: postgres:16-alpine
+        # Signed in, pulls count against our own Docker Hub allowance, not
+        # the one per runner IP that everyone's anonymous pulls share.
+        # Without the secrets (Dependabot and fork PRs) the runner skips
+        # the sign-in and pulls anonymously.
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           POSTGRES_USER: stoop
           POSTGRES_PASSWORD: stoop
@@ -247,6 +274,16 @@ jobs:
           echo "::add-mask::$secret"
           echo "LK_KEY=APIci$(openssl rand -hex 6)" >> "$GITHUB_ENV"
           echo "LK_SECRET=$secret" >> "$GITHUB_ENV"
+
+      # As in e2e-build: pulls the LiveKit image signed in where it can.
+      - name: Sign in to Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "$DOCKERHUB_TOKEN" ]; then
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          fi
 
       # Host networking, not a service container: browsers hide their local
       # IPs behind mDNS names, which nothing on a Docker bridge network can
