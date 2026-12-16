@@ -1,8 +1,10 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { ActivityCardKind, ActivityCardSchema, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { MessageAuthorSchema, MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { ServerEventSchema } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { describe, expect, it } from "vitest";
-import { readsOwnPost, refetchesActivity } from "./feed";
+import { cardsAfterRead, readsOwnPost, refetchesActivity } from "./feed";
 
 const row = (init: MessageInitShape<typeof MessageSchema>) => {
   const made = create(MessageSchema, init);
@@ -79,5 +81,55 @@ describe("readsOwnPost", () => {
   it("is not the reader's reminder the server delivered", () => {
     const reminder = row({ content: "Order the pizza", event: { kind: { case: "reminder", value: {} } } });
     expect(readsOwnPost(reminder, "me")).toBe(false);
+  });
+});
+
+describe("cardsAfterRead", () => {
+  const read = timestampFromMs(1);
+  const mention = (key: string, ids: string[], over: MessageInitShape<typeof ActivityCardSchema> = {}) =>
+    create(ActivityCardSchema, {
+      key,
+      kind: ActivityCardKind.MENTIONS,
+      unread: true,
+      newCount: ids.length,
+      items: ids.map((id) => ({ id })),
+      ...over,
+    });
+  const thread = (root: string) =>
+    create(ActivityCardSchema, {
+      key: `thread:${root}`,
+      kind: ActivityCardKind.THREAD,
+      threadRootId: root,
+      unread: true,
+      newCount: 4,
+      atYou: true,
+      firstUnreadMessageId: "r1",
+      items: [{ id: "t9" }],
+    });
+
+  it("reads a stack whose items were all read, and leaves the rest new", () => {
+    const cards = [mention("a", ["1", "2"]), mention("b", ["3", "4"])];
+    const [a, b] = cardsAfterRead(cards, ActivityTab.FOR_YOU, { ids: ["1", "2", "3"] });
+    expect(a).toMatchObject({ unread: false, newCount: 0 });
+    expect(a.items.every((item) => item.readAt)).toBe(true);
+    expect(b).toMatchObject({ unread: true, newCount: 1 });
+  });
+
+  it("reads every new card of the tab Mark all read named, and no other tab's", () => {
+    const cards = [mention("a", ["1"]), thread("root")];
+    expect(cardsAfterRead(cards, ActivityTab.FOR_YOU, { tab: ActivityTab.FOR_YOU }).every((c) => !c.unread)).toBe(true);
+    expect(cardsAfterRead(cards, ActivityTab.THREADS, { tab: ActivityTab.FOR_YOU })).toBe(cards);
+  });
+
+  it("reads a thread card by its marker, with its count and @ gone", () => {
+    const [card] = cardsAfterRead([thread("root")], ActivityTab.THREADS, { threadRootId: "root" });
+    expect(card).toMatchObject({ unread: false, newCount: 0, atYou: false, firstUnreadMessageId: "" });
+    const other = [thread("other")];
+    expect(cardsAfterRead(other, ActivityTab.THREADS, { threadRootId: "root" })).toBe(other);
+  });
+
+  it("leaves read cards and untouched cards as they were", () => {
+    const cards = [mention("a", ["1"], { unread: false, items: [{ id: "1", readAt: read }] })];
+    expect(cardsAfterRead(cards, ActivityTab.FOR_YOU, { ids: ["1"] })).toBe(cards);
   });
 });

@@ -1,11 +1,14 @@
+import { timestampNow } from "@bufbuild/protobuf/wkt";
 import { isSystemRow } from "@stoop/core/systemMessages";
 import { isOwnSend } from "@stoop/core/unreads";
+import { type ActivityCard, ActivityCardKind, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 
 // The store's rules (ActivityProvider) that draw nothing: which events
-// ask for the cards again. Nothing is merged on the phone: every change
-// is a refetch of the open tab and the counts.
+// ask for the cards again, and what a read the server took does to the
+// cards held until that refetch lands. Nothing else is merged on the
+// phone: every change is a refetch of the open tab and the counts.
 
 // Events come in bursts (a live conversation, a reconnect), so the
 // refetch they ask for waits until they stop.
@@ -54,4 +57,42 @@ export function refetchesActivity(event: ServerEvent, readerId: string | undefin
 export function readsOwnPost(message: Message, readerId: string | undefined): boolean {
   if (isSystemRow(message) && message.quiet) return false;
   return isOwnSend(message, readerId);
+}
+
+// What a read reads: items by id, one tab's (Mark all read), or a
+// thread by its marker.
+export type CardsRead = { ids: string[] } | { tab: ActivityTab } | { threadRootId: string };
+
+// One tab's cards after a read the server took, so what was read leaves
+// New at once, whether or not the refetch that follows lands: the items
+// read are stamped, and a card with nothing unread left is read, with no
+// new count (Earlier shows none). The same cards come back when nothing
+// changed. `tab` is the tab these cards are.
+export function cardsAfterRead(cards: ActivityCard[], tab: ActivityTab, read: CardsRead): ActivityCard[] {
+  const readAt = timestampNow();
+  let changed = false;
+  const next = cards.map((card) => {
+    if (!card.unread) return card;
+    let items = card.items;
+    if ("tab" in read) {
+      if (read.tab !== tab) return card;
+      items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
+    } else if ("threadRootId" in read) {
+      if (card.kind !== ActivityCardKind.THREAD || card.threadRootId !== read.threadRootId) return card;
+      items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
+    } else {
+      if (!card.items.some((item) => !item.readAt && read.ids.includes(item.id))) return card;
+      items = items.map((item) => (!item.readAt && read.ids.includes(item.id) ? { ...item, readAt } : item));
+      // A thread card holds only its newest item, so an id read there
+      // says nothing of the rest; the refetch says.
+      if (card.kind === ActivityCardKind.THREAD) return card;
+      if (items.some((item) => !item.readAt)) {
+        changed = true;
+        return { ...card, items, newCount: items.filter((item) => !item.readAt).length };
+      }
+    }
+    changed = true;
+    return { ...card, items, unread: false, newCount: 0, atYou: false, firstUnreadMessageId: "" };
+  });
+  return changed ? next : cards;
 }

@@ -16,7 +16,7 @@ import { useLoadOnReturn } from "../hooks/useLoadOnReturn";
 import { dismissNotifications } from "../notifications/dismiss";
 import { useServerEvents } from "../realtime/RealtimeProvider";
 import type { SavedServer } from "../servers";
-import { ACTIVITY_REFETCH_MS, refetchesActivity } from "./feed";
+import { ACTIVITY_REFETCH_MS, type CardsRead, cardsAfterRead, refetchesActivity } from "./feed";
 
 // One server's Activity: the open tab's cards from ListActivityCards
 // (the other tab's as last loaded, shown while it loads again), and
@@ -161,14 +161,31 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
     [refresh],
   );
 
+  // A read the server took, on the cards held (feed.ts cardsAfterRead)
+  // with its counts when it says them, then the load that puts them
+  // right; one started before the read is dropped.
+  const stamp = useCallback(
+    (read: CardsRead, counts?: ActivityCounts) => {
+      set((held) => {
+        if (held.state !== "ready") return held;
+        const cards: Partial<Record<ActivityTab, ActivityCard[]>> = {};
+        for (const [tab, list] of Object.entries(held.cards)) {
+          if (list) cards[Number(tab) as ActivityTab] = cardsAfterRead(list, Number(tab) as ActivityTab, read);
+        }
+        return { ...held, cards, counts: counts ?? held.counts };
+      });
+      void refresh();
+    },
+    [set, refresh],
+  );
+
   const markRead = useCallback(
     async (what: ActivityRead) => {
       const session = await token();
       if (!session) throw new Error("Signed out.");
       try {
         const counts = await readActivity(server.origin, session, what);
-        set((held) => (held.state === "ready" ? { ...held, counts } : held));
-        void refresh();
+        stamp(what, counts);
         // What was read no longer waits in the system's list.
         void dismissNotifications({
           serverId: server.id,
@@ -179,7 +196,7 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
         throw err;
       }
     },
-    [server.origin, server.id, token, set, refresh, end],
+    [server.origin, server.id, token, stamp, end],
   );
 
   const readThread = useCallback(
@@ -193,9 +210,9 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
         throw err;
       }
       // The marker read the thread's items; the counts come with the load.
-      await refresh();
+      stamp({ threadRootId: rootId });
     },
-    [server.origin, token, refresh, end],
+    [server.origin, token, stamp, end],
   );
 
   // Loaded on mounting and on coming back from the background, unless
