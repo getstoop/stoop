@@ -2509,8 +2509,12 @@ push (below), in a build with a relay set.
   when ChannelRead or ThreadRead arrives on the server's socket, so
   reading on another device clears them here. Coming back to the app
   on one of those screens puts it on screen again, and clears the same.
-  Marking activity read clears those items, or all of that server's
-  (`ActivityProvider`'s `markRead`). A session ending (CredentialRevoked,
+  Reading activity clears what was read (`ActivityProvider`'s
+  `markRead`, rules in `clear.ts`): items and whole cards by the ids the
+  server says it read; Mark all read a tab's notifications, For you's
+  direct messages included, or a section's (Direct messages, or
+  Mentions and replies); and a conversation read whole by a swipe all of
+  it, its threads' replies too. A session ending (CredentialRevoked,
   or a request the server refuses), signing in again and forgetting the
   server clear all of that server's. Both systems take a tapped
   notification out themselves. Not cleared: a thread's reply also sent
