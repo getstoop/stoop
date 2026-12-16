@@ -50,7 +50,7 @@ name: See a mention in Activity with the tab's badge, open it, and see it read
 - tapOn:
     id: "activity-tab-for-you"
 - extendedWaitUntil:
-    visible: "You're all caught up"
+    visible: "You're all caught up!"
     timeout: 10000
 - assertNotVisible:
     id: "tab-activity"
@@ -81,13 +81,14 @@ name: See a mention in Activity with the tab's badge, open it, and see it read
     timeout: 15000
 - assertVisible: ".*over here"
 - tapOn: "Back"
-# Back on Activity: the card has moved under Earlier, and the badge has
-# gone.
+# Back on Activity: the card has moved under Seen, below the caught-up
+# line, and the badge has gone.
 - extendedWaitUntil:
-    visible: "Earlier"
+    visible: "Seen"
     timeout: 10000
 - assertVisible: "Mention, ${POSTER}, #activity-check · ${SPACE}, .*: .*over here"
 - assertNotVisible: "Mentions and replies.*"
+- assertVisible: "You're all caught up!"
 - assertNotVisible:
     id: "tab-activity"
     text: ".*items?|Activity, \\d+ new"

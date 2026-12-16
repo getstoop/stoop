@@ -66,7 +66,7 @@ export type CardsRead = { ids: string[] } | { tab: ActivityTab } | { threadRootI
 // One tab's cards after a read the server took, so what was read leaves
 // New at once, whether or not the refetch that follows lands: the items
 // read are stamped, and a card with nothing unread left is read, with no
-// new count (Earlier shows none). The same cards come back when nothing
+// new count (Seen shows none). The same cards come back when nothing
 // changed. `tab` is the tab these cards are.
 export function cardsAfterRead(cards: ActivityCard[], tab: ActivityTab, read: CardsRead): ActivityCard[] {
   const readAt = timestampNow();

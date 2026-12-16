@@ -15,6 +15,8 @@ import {
 
 export type Row =
   | { kind: "head"; key: string; title: string; count?: number }
+  // No new cards: "You're all caught up!", above Seen if it has any.
+  | { kind: "caughtUp"; key: string }
   // A card: a thread, a single mention, or a stack's head.
   | { kind: "card"; key: string; card: ActivityCard; stack: boolean; expanded: boolean }
   // One line of an open stack.
@@ -28,8 +30,8 @@ export const isStack = (card: ActivityCard) =>
   card.kind === ActivityCardKind.MENTIONS && card.items.length > 1;
 
 // One tab's rows: its new cards (For you: Mentions and replies; Threads:
-// New) under a heading with their count, then Earlier, newest first in
-// each, an empty section left out; a stack whose key is in `expanded`
+// New) under a heading with their count, or the caught-up line when it
+// has none; then Seen, newest first in each, an empty Seen left out; a stack whose key is in `expanded`
 // has its lines after it, newest first.
 export function rowsOf(tab: ActivityTab, cards: ActivityCard[], expanded: ReadonlySet<string>): Row[] {
   const fresh = cards.filter((c) => c.unread).sort(newestFirst);
@@ -47,8 +49,9 @@ export function rowsOf(tab: ActivityTab, cards: ActivityCard[], expanded: Readon
       }
     }
   };
+  if (fresh.length === 0) rows.push({ kind: "caughtUp", key: "caught-up" });
   section(tab === ActivityTab.THREADS ? "New" : "Mentions and replies", fresh, true);
-  section("Earlier", earlier, false);
+  section("Seen", earlier, false);
   return rows;
 }
 
@@ -89,7 +92,7 @@ export function idsReadByOpening(card: ActivityCard, item: ActivityItem | undefi
 const unreadIds = (card: ActivityCard) => card.items.filter((i) => !i.readAt).map((i) => i.id);
 
 // What a swipe on a new card reads: a mention card's unread items by id,
-// a thread by its read marker. Nothing for a card under Earlier.
+// a thread by its read marker. Nothing for a card under Seen.
 export type SwipeRead = { ids: string[] } | { threadRootId: string } | null;
 
 export function swipeRead(card: ActivityCard): SwipeRead {

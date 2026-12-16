@@ -57,12 +57,14 @@ function makeStyles(theme: Theme) {
       paddingHorizontal: 10,
       borderRadius: tokens.radiusMd,
       borderWidth: 1,
-      borderColor: theme.border,
     },
+    // As the cards: a new line's border is the stronger one.
     unread: {
+      borderColor: theme.textMuted,
       backgroundColor: theme.panel,
     },
     read: {
+      borderColor: theme.border,
       backgroundColor: theme.surface,
     },
     pressed: {

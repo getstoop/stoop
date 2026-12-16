@@ -51,10 +51,12 @@ const thread = (key: string, at: number, over: MessageInitShape<typeof ActivityC
   });
 
 const shape = (rows: ReturnType<typeof rowsOf>) =>
-  rows.map((row) => (row.kind === "head" ? `# ${row.title} ${row.count ?? ""}`.trim() : `${row.kind} ${row.key}`));
+  rows.map((row) =>
+    row.kind === "head" ? `# ${row.title} ${row.count ?? ""}`.trim() : row.kind === "caughtUp" ? "caught up" : `${row.kind} ${row.key}`,
+  );
 
 describe("rowsOf", () => {
-  it("lays For you out as Mentions and replies, then Earlier, newest first in each", () => {
+  it("lays For you out as Mentions and replies, then Seen, newest first in each", () => {
     const cards = [
       mentions("old", 1, [item("a", { readAt: timestampFromMs(2) })], false),
       mentions("b", 5, [item("b")]),
@@ -64,14 +66,22 @@ describe("rowsOf", () => {
       "# Mentions and replies 2",
       "card c",
       "card b",
-      "# Earlier",
+      "# Seen",
       "card old",
     ]);
   });
 
-  it("names Threads' new section New and leaves an empty section out", () => {
+  it("names Threads' new section New and leaves an empty Seen out", () => {
     expect(shape(rowsOf(ActivityTab.THREADS, [thread("t", 1)], new Set()))).toEqual(["# New 1", "card t"]);
-    expect(rowsOf(ActivityTab.THREADS, [], new Set())).toEqual([]);
+  });
+
+  it("says caught up with no new cards, above Seen, or alone with none seen either", () => {
+    expect(shape(rowsOf(ActivityTab.THREADS, [], new Set()))).toEqual(["caught up"]);
+    expect(shape(rowsOf(ActivityTab.FOR_YOU, [thread("t", 1, { unread: false })], new Set()))).toEqual([
+      "caught up",
+      "# Seen",
+      "card t",
+    ]);
   });
 
   it("lists an open stack's items under it, newest first; a closed one keeps them in", () => {
@@ -126,7 +136,7 @@ describe("idsReadByOpening", () => {
     expect(idsReadByOpening(card, card.items[1])).toEqual([]);
   });
 
-  it("reads nothing for a thread or a card under Earlier", () => {
+  it("reads nothing for a thread or a card under Seen", () => {
     expect(idsReadByOpening(thread("t", 1), item("r9"))).toEqual([]);
     expect(idsReadByOpening({ ...card, unread: false }, card.items[0])).toEqual([]);
   });
@@ -142,7 +152,7 @@ describe("swipeRead", () => {
     expect(swipeRead(thread("t", 1))).toEqual({ threadRootId: "root" });
   });
 
-  it("does nothing under Earlier", () => {
+  it("does nothing under Seen", () => {
     expect(swipeRead(thread("t", 1, { unread: false }))).toBeNull();
   });
 });

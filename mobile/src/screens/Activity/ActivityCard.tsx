@@ -21,7 +21,7 @@ const AVATAR = 40;
 // channel) has a chip with its count and a chevron; closed, its older
 // items peek beneath as layers, and a press opens it in place, its lines
 // then listed under it (StackLine) and its own line hidden. A card under
-// Earlier lies flat. A press opens a card that is not a stack (onPress).
+// Seen has a lighter border. A press opens a card that is not a stack (onPress).
 export default memo(function ActivityCard({
   card,
   stack,
@@ -44,7 +44,7 @@ export default memo(function ActivityCard({
   origin: string;
   token: string;
   onPress: (card: Card) => void;
-  // A new card's Read, for a screen reader's actions; none under Earlier.
+  // A new card's Read, for a screen reader's actions; none under Seen.
   onRead?: (card: Card) => void;
 }) {
   const theme = useTheme();
@@ -69,8 +69,8 @@ export default memo(function ActivityCard({
     <View style={layered && styles.layered}>
       {layered && (
         <>
-          <View style={[styles.layer, styles.layerBack, !card.unread && styles.layerRead]} />
-          <View style={[styles.layer, styles.layerFront, !card.unread && styles.layerRead]} />
+          <View style={[styles.layer, styles.layerBack, card.unread ? styles.unread : styles.read]} />
+          <View style={[styles.layer, styles.layerFront, card.unread ? styles.unread : styles.read]} />
         </>
       )}
       <Pressable
@@ -143,8 +143,6 @@ function makeStyles(theme: Theme) {
       height: 20,
       borderRadius: tokens.radiusMd,
       borderWidth: 1,
-      borderColor: theme.border,
-      backgroundColor: theme.panel,
     },
     layerBack: {
       bottom: 0,
@@ -157,9 +155,6 @@ function makeStyles(theme: Theme) {
       left: 4,
       right: 4,
     },
-    layerRead: {
-      backgroundColor: theme.surface,
-    },
     card: {
       flexDirection: "row",
       gap: 10,
@@ -167,12 +162,13 @@ function makeStyles(theme: Theme) {
       borderRadius: tokens.radiusMd,
       borderWidth: 1,
     },
+    // New cards are drawn in a clearly stronger line than seen ones.
     unread: {
-      borderColor: theme.border,
+      borderColor: theme.textMuted,
       backgroundColor: theme.panel,
     },
     read: {
-      borderColor: "transparent",
+      borderColor: theme.border,
       backgroundColor: theme.surface,
     },
     open: {

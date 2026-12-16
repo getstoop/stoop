@@ -37,13 +37,14 @@ import { usePlaces } from "./usePlaces";
 // Activity sidebar (web/src/routes/Activity), one card per place. Two
 // tabs under the title, For you and Threads, each with its count of new
 // cards; Mark all read reads the open one. For you lists Mentions and
-// replies, then Earlier; Threads New, then Earlier. A thread card opens
+// replies, then Seen; Threads New, then Seen; with no new cards a
+// side says "You're all caught up!" instead. A thread card opens
 // the thread at its first unread reply (its newest once read); a single
 // mention opens the channel at it; a stack opens in place, its lines
 // each opening the channel at theirs. A new card swipes left to Read: a
 // mention card reads its items, a thread card moves the thread's
 // marker. The cards and counts are the server's (src/activity), and a
-// pull loads them again. A tab with no cards says so.
+// pull loads them again.
 export default function Activity({ server }: { server: SavedServer }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -154,6 +155,7 @@ export default function Activity({ server }: { server: SavedServer }) {
 
   const renderRow = ({ item: row }: { item: Row }) => {
     if (row.kind === "head") return <SectionHead title={row.title} count={row.count} />;
+    if (row.kind === "caughtUp") return <Text style={styles.empty}>You're all caught up!</Text>;
     if (row.kind === "item") return <StackLine card={row.card} item={row.item} handle={handle} onPress={pressLine} />;
     const face = (
       <ActivityCard
@@ -232,7 +234,6 @@ export default function Activity({ server }: { server: SavedServer }) {
           contentContainerStyle={[styles.list, { paddingBottom: LIST_PADDING + chipRoom }]}
           scrollIndicatorInsets={{ bottom: chipRoom }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={theme.textMuted} />}
-          ListEmptyComponent={<Text style={styles.empty}>You're all caught up</Text>}
         />
       )}
       <TabRowOverlay />
