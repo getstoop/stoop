@@ -217,6 +217,15 @@ describe("buildDoc: custom emoji", () => {
     expect(doc.label).toBe("nice :party_time:");
   });
 
+  it("gives an animated one its GIF, but none under a cover", () => {
+    const emoji = () => ({ image: "party-image", moving: "party-gif" });
+    expect(runWith(build(party, { emoji }).doc, ":party_time:").emoji?.moving).toBe("party-gif");
+    const { doc } = build(`||${party}||`, { emoji });
+    expect(doc.runs.filter((run) => run.emoji).map((run) => [run.emoji?.image, run.emoji?.moving])).toEqual([
+      [undefined, undefined],
+    ]);
+  });
+
   it("draws one large in a message of only emoji, beside standard ones", () => {
     const { doc } = build(`${party} 🌳`);
     expect(runWith(doc, ":party_time:").emoji?.side).toBe(runWith(doc, "🌳").size);

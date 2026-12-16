@@ -1,6 +1,10 @@
 import ExpoModulesCore
 import UIKit
 
+final class NotAnAnimation: Exception {
+  override var reason: String { "The image is no animation" }
+}
+
 public class StoopRichTextModule: Module {
   public func definition() -> ModuleDefinition {
     Name("StoopRichText")
@@ -15,7 +19,19 @@ public class StoopRichTextModule: Module {
     AsyncFunction("keepEmojiImage") { (key: String, image: SharedRef<UIImage>) in
       EmojiImages.shared.keep(image.ref, for: key)
     }.runOnQueue(.main)
+    // And the GIFs of the animated ones (MovingEmoji). Anything that is no
+    // animation is refused, for JS to ask again.
+    AsyncFunction("keepMovingEmoji") { (key: String, image: SharedRef<UIImage>, promise: Promise) in
+      let picture = image.ref
+      MovingEmoji.shared.keep(key, read: { EmojiGif(picture) }) { kept in
+        if kept { promise.resolve() } else { promise.reject(NotAnAnimation()) }
+      }
+    }.runOnQueue(.main)
+    AsyncFunction("hasMovingEmoji") { (key: String) in
+      MovingEmoji.shared.has(key)
+    }.runOnQueue(.main)
     AsyncFunction("forgetEmojiImages") {
+      MovingEmoji.shared.forget()
       EmojiImages.shared.forget()
     }.runOnQueue(.main)
 

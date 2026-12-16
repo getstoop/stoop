@@ -32,20 +32,23 @@ final class EmojiImages {
 // A custom emoji among words: its square, centred on the line of the font
 // beside it, and its image once it is kept. A subclass rather than an
 // image set on it, so a line laid out before the image came needs only
-// drawing again.
+// drawing again. An animated one that plays is drawn by the view over
+// its place, which is left empty.
 final class EmojiAttachment: NSTextAttachment {
   // What it reads as, ":name:".
   let name: String
   // Its bottom edge over the words' baseline (EmojiBox).
   let bottom: CGFloat
+  let moving: String?
   private let key: String?
 
   // `raised` is the words' baseline offset. The attachment is raised by it
   // itself and takes no such attribute, which TextKit would leave out as
   // it fits the line to the attachment, moving the words up.
-  init(name: String, side: CGFloat, key: String?, font: UIFont, raised: CGFloat) {
+  init(name: String, side: CGFloat, key: String?, moving: String? = nil, font: UIFont, raised: CGFloat) {
     self.name = name
     self.key = key
+    self.moving = moving
     bottom = EmojiBox.bottom(side: side, ascender: font.ascender, descender: font.descender)
     super.init(data: nil, ofType: nil)
     bounds = CGRect(x: 0, y: raised + bottom, width: side, height: side)
@@ -54,6 +57,7 @@ final class EmojiAttachment: NSTextAttachment {
   required init?(coder: NSCoder) { nil }
 
   override func image(forBounds bounds: CGRect, textContainer: NSTextContainer?, characterIndex: Int) -> UIImage? {
-    key.flatMap(EmojiImages.shared.image) ?? UIImage()
+    if let moving = moving, MovingEmoji.shared.image(moving) != nil { return UIImage() }
+    return key.flatMap(EmojiImages.shared.image) ?? UIImage()
   }
 }

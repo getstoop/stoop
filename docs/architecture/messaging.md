@@ -195,6 +195,35 @@ tapped, an emoji-only message at twice the size.
   view to draw. One that failed is asked for again when the emoji list
   next loads, which every reconnect does, and by the next paragraph that
   shows it.
+- **An animated custom emoji plays over the words**, in its place among
+  them, so a new frame draws none of them again: a `CALayer` for each on
+  iOS, one child view over the paragraph on Android (a drawable in the
+  view's overlay would draw the paragraph again each time). The words
+  leave its place empty once its first frame can be drawn; until then,
+  and for good if the GIF won't load, the still is there. The GIF
+  (`emoji.moving` on its run) is loaded after its still, three
+  at a time, and retried as a still is (`api/movingEmoji.ts`).
+  - *One player each* (`MovingEmoji`, the same on both), shared by every
+    place that shows it, so copies are in step. Which frame shows goes by
+    the clock, and images change only on ticks 33 ms apart, about 30 a
+    second, so GIFs of one pace are one redraw and slow ones cost nothing
+    in between. Every GIF goes round for as long as it is seen, whatever
+    its own loop count says.
+  - *Its frames are kept decoded at the size drawn* (the largest place in
+    sight), as decoding them again each time round cost more than drawing
+    them: at most 2 MB for one GIF, about 130 frames at a message's size,
+    and 12 MB for all, some twenty of forty frames. Past either it is
+    decoded three frames ahead instead. Those unseen longest go first to
+    make room, all go on a memory warning, and one nobody has seen for 30
+    seconds goes too, the file with it once no paragraph mounted shows it.
+    Sign-out forgets everything.
+  - *It stops* out of sight, in the background, behind another screen and
+    under a spoiler's cover (which is given no GIF, as it is given no
+    still), and the clock stops with the last one. `EmojiSight` looks at
+    which paragraphs are in sight, ten times a second at most while the
+    list scrolls: a list keeps rows mounted well past the screen.
+  - *Reduce Motion* (Remove animations on Android) leaves the still and
+    loads no GIF, as soon as it is switched (`hooks/useReduceMotion.ts`).
 - **Measured before it is laid out.** The view lays out at a width it is
   given and reports a height, so a row is the right height the first
   time: a synchronous call measures the runs at the window's width less
@@ -807,8 +836,8 @@ emoji's name. With `<%` the name is indexed as words (`party_time` as
 - **Drawn large.** `emojiOnly` (`core/emojiText.ts`) counts a token as
   one emoji, so a message of only standard and custom emoji, up to 23,
   is drawn large.
-- **On mobile** the native view draws the still image in the line
-  ([the phone's rows](#the-phones-rows)).
+- **On mobile** the native view draws the image in the line, an animated
+  one playing ([the phone's rows](#the-phones-rows)).
 
 **Reactions.** `ToggleReaction`'s `emoji` is one Unicode emoji or a
 custom emoji's token, and `Reaction.emoji` carries the same, so a

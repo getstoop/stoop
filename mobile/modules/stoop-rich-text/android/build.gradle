@@ -21,6 +21,11 @@ dependencies {
   // React Native itself, already in the app, for androidx's
   // ExploreByTouchHelper (customview), which it brings and uses.
   implementation 'com.facebook.react:react-android'
+  // Already in the app: expo-image brings Glide, whose GIF decoder plays
+  // animated emoji (EmojiGif). Only compiled against here, at the version
+  // expo-image names.
+  compileOnly 'com.github.bumptech.glide:glide:5.0.5'
+  testImplementation 'com.github.bumptech.glide:glide:5.0.5'
   // The editor's rules run under Robolectric (src/test), which gives
   // android.text a real implementation on the JVM: no emulator needed.
   testImplementation 'junit:junit:4.13.2'

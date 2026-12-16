@@ -111,8 +111,15 @@ internal class GlyphSpan(
 
 // A custom emoji among words: its square, centred on the line of the font
 // beside it, and its image once it is kept (EmojiImages), so a line laid
-// out before the image came needs only drawing again.
-internal open class EmojiSpan(private val side: Float, val key: String?) : ReplacementSpan() {
+// out before the image came needs only drawing again. An animated one that
+// plays is drawn by the view over its place, which is left empty.
+internal open class EmojiSpan(val side: Float, val key: String?, val moving: String? = null) : ReplacementSpan() {
+  // Where its square was last drawn.
+  var left = 0f
+    private set
+  var top = 0f
+    private set
+
   override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int =
     side.roundToInt()
 
@@ -127,9 +134,12 @@ internal open class EmojiSpan(private val side: Float, val key: String?) : Repla
     bottom: Int,
     paint: Paint,
   ) {
+    left = x
+    this.top = y + EmojiBox.top(side, paint.ascent(), paint.descent())
+    if (moving != null && MovingEmoji.shared.image(moving) != null) return
     val image = key?.let { EmojiImages[it] } ?: return
     val box = EmojiBox.fit(image.intrinsicWidth, image.intrinsicHeight, side)
-    box.offset(x, y + EmojiBox.top(side, paint.ascent(), paint.descent()))
+    box.offset(left, this.top)
     // Every place that shows this emoji draws this one drawable.
     image.setBounds(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
     image.draw(canvas)

@@ -31,5 +31,5 @@ export function useEmojiImages(ids: readonly string[]) {
       broken.split(" ").includes(emoji.stillFileId) ? null : fileUrl(server.origin, emoji.stillFileId),
     [broken, server.origin],
   );
-  return { ...set, imageOf };
+  return { ...set, imageOf, generation };
 }

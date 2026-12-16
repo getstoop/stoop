@@ -11,6 +11,7 @@ import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
 import kotlin.math.abs
+import kotlin.math.ceil
 
 // A message's paragraph drawn from a StaticLayout (RichLayout). Its height
 // is set from JS, which measured the same doc at the same width
@@ -18,7 +19,7 @@ import kotlin.math.abs
 // back to JS. A long press is left to React Native's row: its touch
 // handler sees every event at the root, whatever this view does with them,
 // and this view only declines to call a press held that long a tap.
-class RichTextView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
+class RichTextView(context: Context, appContext: AppContext) : ExpoView(context, appContext), EmojiPlace {
   private val onPressLink by EventDispatcher()
   private val onReveal by EventDispatcher()
 
@@ -28,6 +29,7 @@ class RichTextView(context: Context, appContext: AppContext) : ExpoView(context,
       layout = null
       accessibility.invalidateRoot()
       invalidate()
+      holdMoving()
       if (revealing) {
         revealing = false
         // After the doc with the words revealed: a screen reader stays on
@@ -37,6 +39,9 @@ class RichTextView(context: Context, appContext: AppContext) : ExpoView(context,
     }
 
   private var layout: RichLayout? = null
+
+  // The animated emoji playing over the words.
+  private var moving: MovingEmojiLayer? = null
   private val accessibility = RichAccessibility(this)
   // A reveal was asked for; its doc is on the way.
   private var revealing = false
@@ -56,13 +61,71 @@ class RichTextView(context: Context, appContext: AppContext) : ExpoView(context,
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    holdMoving()
     EmojiImages.watch(this) { key -> doc?.runs.orEmpty().any { it.emoji?.image == key } }
   }
 
   override fun onDetachedFromWindow() {
     EmojiImages.unwatch(this)
+    EmojiSight.unwatch(this)
     super.onDetachedFromWindow()
   }
+
+  override fun onWindowVisibilityChanged(visibility: Int) {
+    super.onWindowVisibilityChanged(visibility)
+    // The app left the screen; as it comes back it draws, which EmojiSight
+    // sees.
+    if (visibility != VISIBLE) MovingEmoji.shared.see(this, false)
+  }
+
+  // Animated emoji
+
+  // Each plays in a view of its own over the words, so a new frame draws
+  // none of them again.
+  private fun holdMoving() {
+    val sides = HashMap<String, Int>()
+    for (run in doc?.runs.orEmpty()) {
+      val emoji = run.emoji ?: continue
+      val key = emoji.moving ?: continue
+      sides[key] = maxOf(sides[key] ?: 0, ceil(emoji.side * resources.displayMetrics.density).toInt())
+    }
+    if (sides.isEmpty()) {
+      EmojiSight.unwatch(this)
+      MovingEmoji.shared.release(this)
+      moving?.let(::removeView)
+      moving = null
+    } else {
+      if (moving == null) {
+        moving = MovingEmojiLayer(this).also(::addView)
+        fitMoving()
+      }
+      MovingEmoji.shared.hold(this, sides)
+      if (isAttachedToWindow) EmojiSight.watch(this)
+    }
+    moving?.invalidate()
+  }
+
+  // React Native lays out only what it made.
+  private fun fitMoving() {
+    val layer = moving ?: return
+    layer.measure(
+      MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+      MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
+    )
+    layer.layout(0, 0, width, height)
+  }
+
+  override fun emojiArrived() {
+    invalidate()
+    moving?.invalidate()
+  }
+
+  override fun emojiMoved() {
+    moving?.invalidate()
+  }
+
+  // React has let the view go.
+  internal fun destroyed() = MovingEmoji.shared.release(this)
 
   // Laid out again at any other width, so a line is never cut off.
   internal fun currentLayout(): RichLayout? {
@@ -74,6 +137,7 @@ class RichTextView(context: Context, appContext: AppContext) : ExpoView(context,
 
   override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
     super.onSizeChanged(w, h, oldw, oldh)
+    fitMoving()
     accessibility.invalidateRoot()
   }
 

@@ -1,16 +1,36 @@
 package org.getstoop.richtext
 
+import android.content.ComponentCallbacks2
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.drawable.Drawable
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.sharedobjects.SharedRef
 import kotlin.math.roundToInt
 
+internal class NotAnAnimation : CodedException("The image is no animation")
+
 class StoopRichTextModule : Module() {
+  private val memory = object : ComponentCallbacks2 {
+    override fun onTrimMemory(level: Int) {
+      // The app merely leaving the screen is not a shortage.
+      if (level != ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) MovingEmoji.shared.easeMemory()
+    }
+    override fun onConfigurationChanged(config: Configuration) {}
+
+    @Deprecated("The system calls onTrimMemory too")
+    override fun onLowMemory() {}
+  }
+
   override fun definition() = ModuleDefinition {
     Name("StoopRichText")
+
+    OnCreate { appContext.reactContext?.applicationContext?.registerComponentCallbacks(memory) }
+    OnDestroy { appContext.reactContext?.applicationContext?.unregisterComponentCallbacks(memory) }
 
     // Synchronous, on the JS thread: the paragraph's height at a width, so
     // a row renders at its height the first time. Both in dp; the layout
@@ -24,13 +44,26 @@ class StoopRichTextModule : Module() {
     AsyncFunction("keepEmojiImage") { key: String, image: SharedRef<Drawable> ->
       EmojiImages.keep(key, image.ref)
     }.runOnQueue(Queues.MAIN)
+    // And the GIFs of the animated ones (MovingEmoji). Anything that is no
+    // animation is refused, for JS to ask again.
+    AsyncFunction("keepMovingEmoji") { key: String, image: SharedRef<Drawable>, promise: Promise ->
+      val drawable = image.ref
+      MovingEmoji.shared.keep(key, { EmojiGif.read(drawable) }) { kept ->
+        if (kept) promise.resolve() else promise.reject(NotAnAnimation())
+      }
+    }.runOnQueue(Queues.MAIN)
+    AsyncFunction("hasMovingEmoji") { key: String ->
+      MovingEmoji.shared.has(key)
+    }.runOnQueue(Queues.MAIN)
     AsyncFunction<Unit>("forgetEmojiImages") {
+      MovingEmoji.shared.forget()
       EmojiImages.forget()
     }.runOnQueue(Queues.MAIN)
 
     // The first view is the module's default: the timeline's paragraph.
     View(RichTextView::class) {
       Events("onPressLink", "onReveal")
+      OnViewDestroys { view: RichTextView -> view.destroyed() }
       Prop("doc") { view: RichTextView, doc: RichDoc ->
         view.doc = doc
       }
