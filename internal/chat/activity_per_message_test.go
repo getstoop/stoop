@@ -63,13 +63,12 @@ func TestOneActivityItemPerMessage(t *testing.T) {
 
 	// Reading the first by its id reads it alone, and the next message
 	// is one more item.
-	if _, err := fx.svc.MarkActivityRead(fx.ada, connect.NewRequest(&chatv1.MarkActivityReadRequest{Ids: []string{first.Id}})); err != nil {
+	read, err := fx.svc.MarkActivityRead(fx.ada, connect.NewRequest(&chatv1.MarkActivityReadRequest{Ids: []string{first.Id}}))
+	if err != nil {
 		t.Fatal(err)
 	}
-	// The feed's own count: MarkActivityRead's counts cards, which leave
-	// direct messages out.
-	if unread := list().UnreadCount; unread != 2 {
-		t.Errorf("reading the first item: %d unread, want 2", unread)
+	if read.Msg.UnreadCount != 2 {
+		t.Errorf("reading the first item: unread_count %d, want 2", read.Msg.UnreadCount)
 	}
 	fx.send(fx.bea, &chatv1.SendMessageRequest{ChannelId: dmID, Content: "hello?"})
 	nextActivityItem(t, sub)

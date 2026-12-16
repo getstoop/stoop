@@ -47,8 +47,8 @@ func TestE2EThreads(t *testing.T) {
 		list[0].(map[string]any)["kind"] != "ACTIVITY_CARD_KIND_THREAD" || list[0].(map[string]any)["rootPreview"] != "who has the long ladder?" {
 		t.Errorf("casey's Threads cards = %s, want the thread's one card", cards.raw)
 	}
-	if !strings.Contains(cards.raw, `"threadsCount":1`) || strings.Contains(cards.raw, `"forYouCount"`) {
-		t.Errorf("casey's counts = %s, want 1 thread and nothing for you", cards.raw)
+	if !strings.Contains(cards.raw, `"threadsUnread":true`) || strings.Contains(cards.raw, `"forYouAlert"`) || strings.Contains(cards.raw, `"threadsAlert"`) {
+		t.Errorf("casey's badges = %s, want an unread thread and no alert", cards.raw)
 	}
 	if list := server.rpc(casey, "stoop.chat.v1.ChatService/ListActivityCards", map[string]any{"tab": "ACTIVITY_TAB_FOR_YOU"}).expect(t, "ok").list("cards"); len(list) != 0 {
 		t.Errorf("casey's For you cards = %v, want none", list)

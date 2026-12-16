@@ -1187,6 +1187,43 @@ thread that names someone is a `mention` item, not a `thread_reply`,
 which a row per thread would miss and grouping by the message's thread
 does not.
 
+**`ListActivityCards` does the grouping**, one query per tab
+(`activity_cards.sql`). An item's card is its place:
+
+- In a direct message, the conversation: a `dm` card, whatever the
+  item's kind, so a mention there or a reply in a thread there joins it.
+- Else, when its message is in a thread, the thread: a `thread` card,
+  again whatever the kind. A `mention` or `reply` item among its unread
+  ones sets the card's `at_you`, and `first_unread_message_id` is the
+  oldest unread reply, by message id, where the thread opens.
+- Else the channel and the person who wrote: a `mentions` card, with
+  unread and read items on separate cards, so a new mention from someone
+  never revives their read one.
+
+For you lists the `dm` and `mentions` cards, Threads the `thread` cards.
+A tab is every unread card (up to 1,000, a guard on the response), then
+the newest 50 read ones from the last 7 days, newest first in each
+half. A card carries at most its 5 newest items, unread ones while it
+holds any and read ones after, with `new_count` (its unread items) and
+`item_count` (those and its read items from the 7 days) for what was
+left off. Left out of the cards and the badges alike: items from a
+channel the person can no longer read, items from a channel, space or
+thread they have since muted, and `report` and `user_report` items,
+which have no message.
+
+**The badges are three flags, not counts**, on `ListActivityCards` and
+`MarkActivityRead` (`ActivityAlerts`), for both tabs whichever was asked
+for and true past the 1,000-card guard: `for_you_alert`, an unread For
+you card; `threads_unread`, an unread thread card; and `threads_alert`,
+an unread mention or reply inside a thread, which is the difference
+between a thread that moved and one that asks for the person.
+
+**Mark all read** takes a tab, and on For you a section (direct
+messages, or mentions and replies): `MarkActivityRead` with `all` reads
+that tab's or section's unread items and nothing else, and with no tab
+everything, reports included. It moves no channel or thread read
+marker, so the channel's own unread state is as it was.
+
 The cost is more rows: a conversation's message makes one per other
 participant and a thread's reply one per person in it. Nothing is
 written for a muted recipient, read items are swept

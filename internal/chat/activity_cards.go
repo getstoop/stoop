@@ -17,18 +17,21 @@ const (
 	// Read cards go back this far, and a tab lists at most this many.
 	activityCardWindow = 7 * 24 * time.Hour
 	readCardLimit      = 50
-	// A read stack of mentions and replies keeps its newest items.
-	readStackItemLimit = 20
+	// A card carries its newest items; item_count says how many it stands for.
+	cardItemLimit = 5
 	// Every unread card is listed; this guards the response against a
-	// runaway account. The counts stay exact past it.
+	// runaway account. The badge flags stay true past it.
 	unreadCardLimit = 1000
+
+	// A card's kind as ListActivityCards names it.
+	cardKindDM     = "dm"
+	cardKindThread = "thread"
 )
 
 // ListActivityCards is one tab of the Activity sidebar: the caller's
-// activity items from spaces grouped by place (the query says how; direct
-// messages have their own list and badge), every card with
-// something unread and then the recent read ones, with both tabs' counts
-// of new cards. An unspecified tab is For you, the one that opens first.
+// activity items grouped by place (the query says how), every card with
+// something unread and then the recent read ones, with what both tabs'
+// badges show. An unspecified tab is For you, the one that opens first.
 func (s *Service) ListActivityCards(ctx context.Context, req *connect.Request[chatv1.ListActivityCardsRequest]) (*connect.Response[chatv1.ListActivityCardsResponse], error) {
 	userID := authctx.UserID(ctx)
 	// Every card previews a message, as ListActivity's items do.
@@ -38,7 +41,7 @@ func (s *Service) ListActivityCards(ctx context.Context, req *connect.Request[ch
 	rows, err := s.q.ListActivityCards(ctx, dbgen.ListActivityCardsParams{
 		UserID: userID, Threads: req.Msg.Tab == chatv1.ActivityTab_ACTIVITY_TAB_THREADS,
 		Since:           cutoffID(time.Now().Add(-activityCardWindow)),
-		UnreadCardLimit: unreadCardLimit, ReadCardLimit: readCardLimit, ReadItemLimit: readStackItemLimit,
+		UnreadCardLimit: unreadCardLimit, ReadCardLimit: readCardLimit, ItemLimit: cardItemLimit,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list activity cards: %w", err)
@@ -47,13 +50,12 @@ func (s *Service) ListActivityCards(ctx context.Context, req *connect.Request[ch
 	if err != nil {
 		return nil, err
 	}
-	counts, err := s.q.CountUnreadActivityCards(ctx, userID)
+	alerts, err := s.q.ActivityAlerts(ctx, userID)
 	if err != nil {
-		return nil, fmt.Errorf("count unread cards: %w", err)
+		return nil, fmt.Errorf("activity alerts: %w", err)
 	}
 	return connect.NewResponse(&chatv1.ListActivityCardsResponse{
-		Cards: cards, ForYouCount: counts.ForYou, ThreadsCount: counts.Threads,
-		ForYouItems: counts.ForYouItems, ThreadsItems: counts.ThreadsItems, ThreadsUnread: counts.Threads > 0,
+		Cards: cards, ForYouAlert: alerts.ForYou, ThreadsAlert: alerts.ThreadsAlert, ThreadsUnread: alerts.ThreadsUnread,
 	}), nil
 }
 
@@ -91,7 +93,10 @@ func (s *Service) renderActivityCards(ctx context.Context, rows []dbgen.ListActi
 				Unread: row.NewCount > 0, NewCount: row.NewCount, ItemCount: row.ItemCount,
 				LatestAt: timestamppb.New(row.CreatedAt),
 			}
-			if row.MessageThreadRootID != nil {
+			switch row.CardKind {
+			case cardKindDM:
+				card.Kind = chatv1.ActivityCardKind_ACTIVITY_CARD_KIND_DM
+			case cardKindThread:
 				card.Kind = chatv1.ActivityCardKind_ACTIVITY_CARD_KIND_THREAD
 				card.ThreadRootId, card.AtYou = row.CardRef, row.AtYou
 				if card.Unread {
@@ -116,8 +121,9 @@ func (s *Service) renderActivityCards(ctx context.Context, rows []dbgen.ListActi
 // activityCardKey is the place key of a row's card, which stays the same
 // from one listing to the next.
 func activityCardKey(row dbgen.ListActivityCardsRow) string {
-	if row.MessageThreadRootID != nil {
-		return "thread:" + row.CardRef
+	switch row.CardKind {
+	case cardKindDM, cardKindThread:
+		return row.CardKind + ":" + row.CardRef
 	}
 	state := "read"
 	if row.NewCount > 0 {

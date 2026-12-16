@@ -302,9 +302,13 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 	userID := authctx.UserID(ctx)
 	switch {
 	case req.Msg.All && req.Msg.Tab != chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED:
-		if err := s.q.MarkActivityTabRead(ctx, dbgen.MarkActivityTabReadParams{
-			UserID: userID, Threads: req.Msg.Tab == chatv1.ActivityTab_ACTIVITY_TAB_THREADS,
-		}); err != nil {
+		params := dbgen.MarkActivityTabReadParams{UserID: userID, Threads: req.Msg.Tab == chatv1.ActivityTab_ACTIVITY_TAB_THREADS}
+		// A section is a part of For you.
+		if section := req.Msg.Section; !params.Threads && section != chatv1.ActivitySection_ACTIVITY_SECTION_UNSPECIFIED {
+			directMessages := section == chatv1.ActivitySection_ACTIVITY_SECTION_DIRECT_MESSAGES
+			params.DirectMessages = &directMessages
+		}
+		if err := s.q.MarkActivityTabRead(ctx, params); err != nil {
 			return nil, fmt.Errorf("mark tab read: %w", err)
 		}
 	case req.Msg.All:
@@ -316,13 +320,20 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 			return nil, fmt.Errorf("mark read: %w", err)
 		}
 	}
-	counts, err := s.q.CountUnreadActivityCards(ctx, userID)
+	readsReports, serverAdmin := reportReader(ctx)
+	unread, err := s.q.CountUnreadActivity(ctx, dbgen.CountUnreadActivityParams{
+		UserID: userID, ReadsReports: readsReports, ServerAdmin: serverAdmin, ReadsUserReports: userReportReader(ctx),
+	})
 	if err != nil {
-		return nil, fmt.Errorf("count unread cards: %w", err)
+		return nil, fmt.Errorf("count unread: %w", err)
+	}
+	alerts, err := s.q.ActivityAlerts(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("activity alerts: %w", err)
 	}
 	return connect.NewResponse(&chatv1.MarkActivityReadResponse{
-		UnreadCount: counts.ForYou + counts.Threads, ForYouCount: counts.ForYou, ThreadsCount: counts.Threads,
-		ForYouItems: counts.ForYouItems, ThreadsItems: counts.ThreadsItems, ThreadsUnread: counts.Threads > 0,
+		UnreadCount: int32(unread),
+		ForYouAlert: alerts.ForYou, ThreadsAlert: alerts.ThreadsAlert, ThreadsUnread: alerts.ThreadsUnread,
 	}), nil
 }
 
