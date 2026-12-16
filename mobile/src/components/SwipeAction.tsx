@@ -15,9 +15,9 @@ import { type Theme, tokens, useTheme } from "../theme";
 // action growing. One row rests open at a time (onSwipe: the screen
 // closes the last as another starts). The action is drawn under every
 // row, so a screen reader is kept from it until the row is open; the row
-// has it among its own actions instead. A row that leaves the list
-// slides on off to the left, and the list closes up behind it (the
-// list's itemLayoutAnimation).
+// has it among its own actions instead. A row asked to (slidesOut)
+// slides on off to the left as it leaves the list, and the list closes
+// up behind it (the list's itemLayoutAnimation).
 
 const ACTION_WIDTH = 88;
 // How far across the row, as a share of its width, a swipe does the action.
@@ -30,6 +30,7 @@ export default function SwipeAction({
   icon,
   onAction,
   onSwipe,
+  slidesOut = false,
 }: {
   children: ReactNode;
   // The action's word under its icon, and its name to a screen reader.
@@ -38,6 +39,9 @@ export default function SwipeAction({
   icon: (color: string) => ReactNode;
   onAction: () => void;
   onSwipe: (row: SwipeableMethods) => void;
+  // Whether the row slides off to the left as it leaves the list (a
+  // Messages row closed); otherwise it goes at once.
+  slidesOut?: boolean;
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
@@ -53,7 +57,7 @@ export default function SwipeAction({
 
   return (
     <Animated.View
-      exiting={SlideOutLeft.duration(tokens.dur)}
+      exiting={slidesOut ? SlideOutLeft.duration(tokens.dur) : undefined}
       onLayout={(event: LayoutChangeEvent) => {
         width.value = event.nativeEvent.layout.width;
       }}

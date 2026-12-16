@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
-import Animated, { LinearTransition } from "react-native-reanimated";
+import Animated, { LayoutAnimationConfig, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useActivity } from "../../activity/ActivityProvider";
 import { hostOf } from "../../api/probe";
@@ -224,17 +224,22 @@ export default function Activity({ server }: { server: SavedServer }) {
         <TabNotice message={`Couldn't reach ${hostOf(server.origin)}.`} action={{ label: "Try again", onPress: retry }} />
       )}
       {ready && held && (
-        <Animated.FlatList
-          data={rows}
-          keyExtractor={(row) => row.key}
-          renderItem={renderRow}
-          // A stack's lines make room as it opens and close up as it
-          // closes, and cards move when a load reorders them.
-          itemLayoutAnimation={LinearTransition.duration(tokens.dur)}
-          contentContainerStyle={[styles.list, { paddingBottom: LIST_PADDING + chipRoom }]}
-          scrollIndicatorInsets={{ bottom: chipRoom }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={theme.textMuted} />}
-        />
+        // A list per tab: switching swaps it at once, its rows neither
+        // leaving nor arriving animated; within a tab, a stack's lines
+        // still fade and the cards still move.
+        <LayoutAnimationConfig key={tab} skipEntering skipExiting>
+          <Animated.FlatList
+            data={rows}
+            keyExtractor={(row) => row.key}
+            renderItem={renderRow}
+            // A stack's lines make room as it opens and close up as it
+            // closes, and cards move when a load reorders them.
+            itemLayoutAnimation={LinearTransition.duration(tokens.dur)}
+            contentContainerStyle={[styles.list, { paddingBottom: LIST_PADDING + chipRoom }]}
+            scrollIndicatorInsets={{ bottom: chipRoom }}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={theme.textMuted} />}
+          />
+        </LayoutAnimationConfig>
       )}
       <TabRowOverlay />
     </View>

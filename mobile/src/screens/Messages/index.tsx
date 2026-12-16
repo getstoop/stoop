@@ -273,6 +273,7 @@ export default function Messages({ server }: { server: SavedServer }) {
               icon={(color) => <CloseIcon color={color} size={20} />}
               onAction={() => act(item, "close")}
               onSwipe={swiped}
+              slidesOut
             >
               <ConversationRow
                 dm={item}
