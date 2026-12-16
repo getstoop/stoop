@@ -53,7 +53,9 @@ function makeStyles(theme: Theme) {
       gap: 8,
       minHeight: 44,
       marginLeft: 16,
-      marginTop: 6,
+      // The gap under every line is the cards' own (the screen's 6 under
+      // each card), so the head, each line and the next card sit evenly.
+      marginBottom: 6,
       paddingHorizontal: 10,
       borderRadius: tokens.radiusMd,
       borderWidth: 1,
