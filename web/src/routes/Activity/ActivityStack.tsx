@@ -16,7 +16,7 @@ import { KindGlyph } from "./KindGlyph";
 // Two or more mentions and replies from one person in one channel. Closed,
 // the card shows the newest with a count, its items peeking beneath as
 // layers; opened, the layers slide down into a list, newest first, each a
-// link to the channel at that message (activity.css → The stack).
+// link to the channel at that message (activity-stack.css).
 export function ActivityStack({
   card,
   tab,

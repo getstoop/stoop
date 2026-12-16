@@ -33,6 +33,7 @@
 @import "./mention-picker.css";
 @import "./channel-links.css";
 @import "./activity.css";
+@import "./activity-stack.css";
 @import "./composer.css";
 @import "./rich-editor.css";
 @import "./invites.css";
