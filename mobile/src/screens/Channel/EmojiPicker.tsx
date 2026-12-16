@@ -45,7 +45,7 @@ import { EmojiPlayQueue } from "./emojiPlay";
 // given filled in. A custom emoji shows its still image, read as
 // :name:; the grid is a list of rows drawn only near the screen
 // (WINDOW), so only those images load, and 500 of them scroll as ten.
-// Once the rows in view have stayed put for SETTLE and their stills
+// Once the rows in view have stayed the same for SETTLE and their stills
 // have answered, the animated ones there play (./emojiPlay), unless
 // Reduce Motion is on. A pick toggles that reaction,
 // is remembered as recent (api/emoji) and closes the sheet; a second
@@ -63,9 +63,9 @@ const CUSTOM_SIZE = 32;
 // enough to scroll into without blanks, few enough that the server's
 // images load as they come near.
 const WINDOW = 5;
-// A row is in view, for playing, once any of it has shown for this
-// long without the list moving, so a fling starts nothing until it
-// settles.
+// A row is in view, for playing, once any of it has shown while the
+// rows in view stayed the same for this long, so a fling starts nothing
+// until it settles.
 const SETTLE = 250;
 const VIEWABILITY = { itemVisiblePercentThreshold: 0, minimumViewTime: SETTLE };
 // How much of the screen the sheet takes, and what it leaves above

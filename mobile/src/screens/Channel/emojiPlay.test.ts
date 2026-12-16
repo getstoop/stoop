@@ -22,7 +22,7 @@ function answerRow(queue: EmojiPlayQueue, row: number) {
 }
 
 const modes = (queue: EmojiPlayQueue, row: number) =>
-  ["porch", "stoop", "lamp", "mat"].map((name) => queue.mode(`row:${row}`, `${name}_${row}`));
+  ["porch", "stoop", "lamp", "mat"].map((name) => queue.mode(`${name}_${row}`));
 
 describe("the reaction picker's play queue", () => {
   it("waits for every still on screen, then loads three animations at a time", async () => {
@@ -56,11 +56,48 @@ describe("the reaction picker's play queue", () => {
     await settled();
     queue.played("porch_0", false);
     await settled();
-    expect(queue.mode("row:0", "porch_0")).toBe("still");
+    expect(queue.mode("porch_0")).toBe("still");
     queue.show([]);
     queue.show(["row:0"]);
     await settled();
-    expect(queue.mode("row:0", "porch_0")).toBe("still");
+    expect(queue.mode("porch_0")).toBe("still");
+  });
+
+  it("starts an emoji played elsewhere with its still, in its turn", async () => {
+    const queue = new EmojiPlayQueue();
+    const forget = grid(queue, 1);
+    queue.show(["row:0", "row:9"]);
+    answerRow(queue, 0);
+    await settled();
+    queue.played("porch_0", true);
+    await settled();
+    expect(queue.mode("porch_0")).toBe("playing");
+    // Its row unmounts, and it mounts again beside a still not yet in.
+    for (const done of forget.values()) done();
+    queue.track("again", "row:9", "porch_0", true);
+    queue.track("rug", "row:9", "rug_9", false);
+    queue.answered("again");
+    await settled();
+    expect(queue.mode("again")).toBe("still");
+    queue.answered("rug");
+    await settled();
+    expect(queue.mode("again")).toBe("playing");
+  });
+
+  it("asks for a failed animation in no other cell", async () => {
+    const queue = new EmojiPlayQueue();
+    grid(queue, 1);
+    queue.track("again", "row:1", "porch_0", true);
+    queue.show(["row:0"]);
+    answerRow(queue, 0);
+    queue.answered("again");
+    await settled();
+    queue.played("porch_0", false);
+    queue.played("stoop_0", true);
+    queue.played("lamp_0", true);
+    queue.show(["row:0", "row:1"]);
+    await settled();
+    expect(queue.mode("again")).toBe("still");
   });
 
   it("pauses what leaves the screen and skips what left before its turn", async () => {
@@ -73,10 +110,10 @@ describe("the reaction picker's play queue", () => {
     queue.played("porch_0", true);
     queue.show(["row:0"]);
     await settled();
-    expect(queue.mode("row:0", "porch_0")).toBe("playing");
+    expect(queue.mode("porch_0")).toBe("playing");
     queue.show(["row:1"]);
     await settled();
-    expect(queue.mode("row:0", "porch_0")).toBe("paused");
+    expect(queue.mode("porch_0")).toBe("paused");
     // Row 1's turn came while it was on screen again.
     expect(modes(queue, 1)).toEqual(["playing", "still", "still", "still"]);
     queue.show([]);

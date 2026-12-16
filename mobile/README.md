@@ -1021,18 +1021,23 @@ import a screen; the screens themselves live in `src/screens`, so
   those rows load, three at a time, each in the view that holds its
   still, which keeps the still up until the animation is drawn. On
   screen is what the list's viewability callback reports: a row any
-  part of which is in view, once the rows in view have stayed put for
-  250 ms, so a fling starts nothing until it settles, and Recently
-  used, This server and search results are all rows alike. One that has left the screen when its turn comes
-  is skipped until it is back; one scrolled off is stopped
-  (`stopAnimating`, so it decodes no frames, keeping the frame it was
-  on and its file until the list unmounts its row) and starts again
-  when it is back. Everything on screen plays, up to fifty-six cells on
-  an iPhone 16: each is a 32pt image of a few frames, and the list
-  unmounts rows a couple of screens away, so no further limit was
-  set. A failed animation keeps its still and is not asked for again
-  while the picker is open; one whose cell unmounts before it has
-  loaded gives its place back. The queue moves on after the commit, so closing the picker or a
+  part of which is in view, once the set of rows in view has not
+  changed for 250 ms. A fling starts nothing until it settles; a slow
+  drag that keeps a row in view that long may start its animations
+  while the list moves, as on web, three at a time. Recently used, This
+  server and search results are all rows alike. Every cell starts with
+  its still and waits its turn, even for an emoji another cell has
+  played, so a row mounting again goes through the queue too. One that
+  has left the screen when its turn comes is skipped until it is back;
+  one scrolled off is stopped (`stopAnimating`, so it decodes no
+  frames, keeping the frame it was on and its file until the list
+  unmounts its row) and starts again when it is back. Everything on
+  screen plays, up to fifty-six cells on an iPhone 16: each is a 32pt
+  image of a few frames, and the list unmounts rows a couple of screens
+  away, so no further limit was set. A failed animation keeps its still
+  and is not asked for again in any cell while the picker is open; a
+  cell that unmounts before its animation has loaded gives its place
+  back. The queue moves on after the commit, so closing the picker or a
   search replacing the grid starts nothing, and it holds no timer (the
   list's own viewability timers go with it). Under Reduce Motion (iOS)
   or Remove animations (Android) only stills are drawn and no animated

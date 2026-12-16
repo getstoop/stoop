@@ -29,7 +29,7 @@ export default function EmojiPickerImage({
 }) {
   const image = useRef<Image>(null);
   const animated = isAnimated(emoji);
-  const mode = useSyncExternalStore(queue.subscribe, () => queue.mode(row, emoji.id));
+  const mode = useSyncExternalStore(queue.subscribe, () => queue.mode(cellKey));
 
   useLayoutEffect(() => queue.track(cellKey, row, emoji.id, animated), [queue, cellKey, row, emoji.id, animated]);
 
@@ -49,12 +49,12 @@ export default function EmojiPickerImage({
       onLoad={() => {
         queue.answered(cellKey);
         if (mode === "still") return;
-        queue.played(emoji.id, true);
+        queue.played(cellKey, true);
         if (mode === "paused") image.current?.stopAnimating().catch(() => {});
       }}
       onError={() => {
         queue.answered(cellKey);
-        if (mode !== "still") queue.played(emoji.id, false);
+        if (mode !== "still") queue.played(cellKey, false);
       }}
       style={{ width: size, height: size }}
       contentFit="contain"

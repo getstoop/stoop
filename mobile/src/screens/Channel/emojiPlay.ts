@@ -8,23 +8,33 @@ const ANIMATIONS_AT_ONCE = 3;
 type EmojiPlayMode = "still" | "paused" | "playing";
 
 // A custom emoji in a cell: `id` is the emoji's, `animated` whether it
-// has an animated file to load.
-type Cell = { row: string; id: string; animated: boolean; answered: boolean };
+// has an animated file to load, `animation` how far that has got in
+// this cell.
+type Cell = {
+  row: string;
+  id: string;
+  animated: boolean;
+  answered: boolean;
+  animation: "waiting" | "loading" | "ready";
+};
 
 // Plays the reaction picker's custom emoji in web's order
 // (components/EmojiPicker/emojiLoader.ts): once every cell on screen has
 // answered (its image loaded or failed), the animated files of those on
 // screen load, a few at a time, each drawn over its still once it has
 // loaded. On screen is the rows the list last reported in view
-// (`show`). One that has left the screen when its turn comes waits until
-// it is back; one off screen is paused. A failed animation keeps its
-// still and is not asked for again while the picker is open. The queue
-// moves on after the current commit, so a picker closing or a search
-// replacing the grid starts nothing for the cells it takes away.
+// (`show`). Every cell starts with its still and waits its turn, even
+// for an emoji another cell has played: a cell that unmounts takes its
+// place in the queue with it. One that has left the screen when its turn
+// comes waits until it is back; one off screen is paused. A failed
+// animation keeps its still and is not asked for again in any cell while
+// the picker is open. The queue moves on after the current commit, so a
+// picker closing or a search replacing the grid starts nothing for the
+// cells it takes away.
 export class EmojiPlayQueue {
   private readonly cells = new Map<string, Cell>();
-  // By emoji ID: the same emoji can be in two sections at once.
-  private readonly animations = new Map<string, "loading" | "ready" | "failed">();
+  // By emoji ID.
+  private readonly failed = new Set<string>();
   private readonly listeners = new Set<() => void>();
   private shown = new Set<string>();
   private nextQueued = false;
@@ -36,23 +46,19 @@ export class EmojiPlayQueue {
     };
   };
 
-  mode(row: string, id: string): EmojiPlayMode {
-    const animation = this.animations.get(id);
-    if (animation !== "loading" && animation !== "ready") return "still";
-    return this.shown.has(row) ? "playing" : "paused";
+  // Still until the cell is tracked and its turn has come.
+  mode(key: string): EmojiPlayMode {
+    const cell = this.cells.get(key);
+    if (cell?.animation !== "loading" && cell?.animation !== "ready") return "still";
+    return this.shown.has(cell.row) ? "playing" : "paused";
   }
 
-  // Follows one cell until the returned function forgets it. A cell
-  // forgotten while its emoji's file loads, with no other cell showing
-  // that emoji, gives its place back: the image view that loaded it is
-  // gone, and the emoji is asked for again when it is next on screen.
+  // Follows one cell until the returned function forgets it.
   track(key: string, row: string, id: string, animated: boolean): () => void {
-    this.cells.set(key, { row, id, animated, answered: false });
+    this.cells.set(key, { row, id, animated, answered: false, animation: "waiting" });
     this.queueNext();
     return () => {
       this.cells.delete(key);
-      const showing = [...this.cells.values()].some((cell) => cell.id === id);
-      if (!showing && this.animations.get(id) === "loading") this.animations.delete(id);
       this.queueNext();
     };
   }
@@ -72,10 +78,12 @@ export class EmojiPlayQueue {
     this.queueNext();
   }
 
-  // An emoji's animated file has loaded and can play, or has failed.
-  played(id: string, ok: boolean) {
-    if (this.animations.get(id) !== "loading") return;
-    this.animations.set(id, ok ? "ready" : "failed");
+  // A cell's animated file has loaded and can play, or has failed.
+  played(key: string, ok: boolean) {
+    const cell = this.cells.get(key);
+    if (cell?.animation !== "loading") return;
+    cell.animation = ok ? "ready" : "waiting";
+    if (!ok) this.failed.add(cell.id);
     this.changed();
     this.queueNext();
   }
@@ -94,14 +102,15 @@ export class EmojiPlayQueue {
   }
 
   private next() {
-    const onScreen = [...this.cells.values()].filter((cell) => this.shown.has(cell.row));
+    const cells = [...this.cells.values()];
+    const onScreen = cells.filter((cell) => this.shown.has(cell.row));
     if (onScreen.some((cell) => !cell.answered)) return;
-    let loading = [...this.animations.values()].filter((animation) => animation === "loading").length;
+    let loading = cells.filter((cell) => cell.animation === "loading").length;
     let started = false;
-    for (const { id, animated } of onScreen) {
+    for (const cell of onScreen) {
       if (loading >= ANIMATIONS_AT_ONCE) break;
-      if (!animated || this.animations.has(id)) continue;
-      this.animations.set(id, "loading");
+      if (!cell.animated || cell.animation !== "waiting" || this.failed.has(cell.id)) continue;
+      cell.animation = "loading";
       loading += 1;
       started = true;
     }
