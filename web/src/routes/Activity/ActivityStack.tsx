@@ -1,6 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Link } from "@tanstack/react-router";
-import { type CSSProperties, useState } from "react";
+import type { CSSProperties } from "react";
 import { activityTime } from "../../core/activity";
 import { fullDateTime } from "../../core/dates";
 import {
@@ -26,6 +26,8 @@ export function ActivityStack({
   open,
   openMessageId,
   onOpen,
+  expanded,
+  onToggle,
 }: {
   card: ActivityCard;
   tab: TabName;
@@ -33,9 +35,12 @@ export function ActivityStack({
   open: boolean;
   // The message last opened from the sidebar, if it is one of these.
   openMessageId: string | undefined;
-  onOpen: (item: ActivityItem | undefined) => void;
+  onOpen: (opened: ActivityItem | "place") => void;
+  // Held by the layout, so a stack stays open when opening one of its
+  // items moves the card to Seen.
+  expanded: boolean;
+  onToggle: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const holdsOpen = card.items.some((i) => i.messageId === openMessageId);
   return (
     <div
@@ -46,7 +51,7 @@ export function ActivityStack({
         type="button"
         className={`activity-card activity-stack-head ${open || (holdsOpen && !expanded) ? "open" : ""}`}
         aria-expanded={expanded}
-        onClick={() => setExpanded((e) => !e)}
+        onClick={onToggle}
       >
         <CardFace
           card={card}
@@ -87,7 +92,7 @@ export function ActivityStack({
           <Link
             {...placeTarget(card, tab)}
             className="activity-stack-place"
-            onClick={() => onOpen(undefined)}
+            onClick={() => onOpen("place")}
           >
             {PLACE_LINK[card.kind] ?? "Go to channel"}
           </Link>

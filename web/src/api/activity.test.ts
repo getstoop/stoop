@@ -1,12 +1,17 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ActivitySection, ActivityTab } from "../gen/stoop/chat/v1/activity_pb";
+import {
+  type ActivityCard,
+  ActivitySection,
+  ActivityTab,
+} from "../gen/stoop/chat/v1/activity_pb";
 import type { ListActivityCardsResponse } from "../gen/stoop/chat/v1/chat_pb";
 import {
   ACTIVITY_REFETCH_MAX_MS,
   ACTIVITY_REFETCH_MS,
   activityCardsKey,
   markActivityRead,
+  readMayChangeActivity,
   refetchActivity,
 } from "./activity";
 
@@ -95,11 +100,43 @@ describe("markActivityRead", () => {
     });
   });
 
-  it("reads items by id", async () => {
+  it("reads whole cards by key", async () => {
     markActivityReadRpc.mockResolvedValue({});
     const qc = new QueryClient();
     vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
-    await markActivityRead(qc, { ids: ["a", "b"] });
-    expect(markActivityReadRpc).toHaveBeenCalledWith({ ids: ["a", "b"] });
+    await markActivityRead(qc, { cardKeys: ["dm:c1"] });
+    expect(markActivityReadRpc).toHaveBeenCalledWith({ cardKeys: ["dm:c1"] });
+  });
+});
+
+describe("readMayChangeActivity", () => {
+  const answer = (
+    over: Partial<ListActivityCardsResponse>,
+  ): ListActivityCardsResponse =>
+    ({
+      cards: [],
+      forYouAlert: false,
+      threadsAlert: false,
+      threadsUnread: false,
+      ...over,
+    }) as unknown as ListActivityCardsResponse;
+  const unreadIn = (channelId: string) =>
+    ({ unread: true, channelId }) as unknown as ActivityCard;
+
+  it("skips a read when nothing held is new", () => {
+    expect(readMayChangeActivity([answer({}), undefined], "c1")).toBe(false);
+    expect(readMayChangeActivity([undefined, undefined], "c1")).toBe(false);
+  });
+
+  it("refetches while a badge is up or the channel has a new card", () => {
+    expect(readMayChangeActivity([answer({ forYouAlert: true })], "c1")).toBe(
+      true,
+    );
+    expect(readMayChangeActivity([answer({ threadsUnread: true })], "c1")).toBe(
+      true,
+    );
+    expect(
+      readMayChangeActivity([answer({ cards: [unreadIn("c1")] })], "c1"),
+    ).toBe(true);
   });
 });

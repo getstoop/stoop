@@ -1122,17 +1122,21 @@ or thread on screen can move the marker in between.
 
 **On the web Activity is a sidebar of cards** (`routes/Activity/`),
 in the slot a space's channel list takes, with what a card opened beside
-it (`/activity/s/<space>/c/<channel>`; a conversation open when Activity
-was opened stays open at `/activity/dm/<channel>`). Two tabs, For you
-and Threads (`?tab=threads`), each count their cards with something new
-in them; For you holds Mentions and replies, Threads its New, and both
-end in Seen, with "You're all caught up!" above it when nothing is new.
-A card is a thread, or the mentions and replies from one person in one
-channel; two or more of those make a stack that expands in place. Mark all read reads the open tab's items alone; the badges
-clear when the channel or thread is read. The web holds each tab's
-answer from `ListActivityCards` and fetches it again, debounced, on the
-events that can change it; it merges nothing itself. Direct messages,
-muted places and reports are not in it.
+it (`/activity/s/<space>/c/<channel>` or `/activity/dm/<channel>`). Two
+tabs, For you and Threads (`?tab=threads`). For you holds Direct
+messages, then Mentions and replies, each with a button by its heading
+that marks that section read; Threads holds New; both end in Seen, with
+"You're all caught up!" above it when nothing is new. A card is a
+conversation, a thread, or the mentions and replies from one person in
+one channel; one with more than one item is a stack that expands in
+place to the five items it carries and a link to its place. The tabs and
+the rail show a dot, not a count: red when `for_you_alert` (For you) or
+`threads_alert` (Threads; either on the rail), white when only
+`threads_unread`. Mark all read reads the open tab's items alone; the
+badges on channels clear when the channel or thread is read. The web
+holds each tab's answer from `ListActivityCards` and fetches it again,
+debounced, on the events that can change it; it merges nothing itself.
+Muted places and reports are not in it.
 
 **Each message raises at most one activity item per person.** The ordering
 in `SendMessage` enforces it: mentions first, then the reply target unless

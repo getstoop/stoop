@@ -20,7 +20,11 @@ import {
 import { useConnectionStore } from "../stores/connection";
 import { useVoiceStore } from "../stores/voice";
 import { startActiveReport } from "./activeReport";
-import { refetchActivity } from "./activity";
+import {
+  refetchActivity,
+  refetchActivityAfterRead,
+  setActivityFlags,
+} from "./activity";
 import { noteAlert, refetchAlerts, refetchAlertsIfAny } from "./alerts";
 import {
   applyEvent as applyToLog,
@@ -367,7 +371,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       }
       if (mine) {
         // Sending moved our read marker without a ChannelRead.
-        refetchActivity(queryClient);
+        refetchActivityAfterRead(queryClient, m.channelId);
         refetchAlertsIfAny(queryClient, m.spaceId, m.channelId);
       } else if (reading) {
         // Seen as it landed; the hook for the channel on screen tells the
@@ -433,7 +437,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         refetchIfPreviewBehind(queryClient, payload.value.channelId);
       }
       recomputeSpaceUnread(queryClient, payload.value.spaceId);
-      refetchActivity(queryClient);
+      refetchActivityAfterRead(queryClient, payload.value.channelId);
       // The alerts the marker passed are gone, but not one in a thread
       // the channel doesn't show, so the count is asked for, never zeroed.
       refetchAlertsIfAny(
@@ -493,10 +497,16 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       else refetchAlerts(queryClient, t.spaceId);
       break;
     }
+    case "activityRead": {
+      // Read here or on another device: the dots now, the cards after.
+      setActivityFlags(queryClient, payload.value);
+      refetchActivity(queryClient);
+      break;
+    }
     case "threadRead": {
       const t = payload.value;
       applyThreadRead(t.channelId, t.rootMessageId);
-      refetchActivity(queryClient);
+      refetchActivityAfterRead(queryClient, t.channelId);
       refetchAlertsIfAny(queryClient, t.spaceId, t.channelId);
       break;
     }

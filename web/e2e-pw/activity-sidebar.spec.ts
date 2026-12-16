@@ -213,8 +213,12 @@ test("two mentions from one person stack and expand", async ({ browser }) => {
     "the channel lands on it",
   ).toBeVisible();
   await expect(A.locator(".activity-sidebar")).toBeVisible();
-  // The newest item read the stack: it moves to Seen.
+  // The newest item read the stack: it moves to Seen, still open.
   await expect(section(A, "Seen").locator(".activity-stack")).toHaveCount(1);
+  await expect(
+    section(A, "Seen").locator(".activity-stack-head"),
+    "the stack stays open across the move",
+  ).toHaveAttribute("aria-expanded", "true");
   await expect(
     A.locator(
       ".space-pill.activity .pill-dot, .space-pill.activity .pill-alert",

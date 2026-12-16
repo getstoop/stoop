@@ -353,7 +353,11 @@ function SpaceRail() {
               navigate({ ...activityTarget, search: { at } });
             }}
             className={`space-pill add activity ${inActivity ? "active" : ""}`}
-            aria-label="Activity"
+            // The link's name is its label, so the dot is said there, as
+            // Server admin says what its dot means.
+            aria-label={
+              activityMark ? "Activity — Unread messages" : "Activity"
+            }
           >
             <BellRingIcon />
             {/* Something for you: a red dot where the space pills' counts

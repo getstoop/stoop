@@ -155,20 +155,29 @@ export function itemTarget(
   });
 }
 
-// The items to mark read by id when one is opened: the newest of an
-// unread mention card, a single mention or a stack's, reads the card (the
-// channel's marker would pass the rest when read there). An older item
-// of a stack reads nothing by id, so the stack holds still while it is
-// worked through; the channel's marker reads it. Conversations and
-// threads are read by their views, as before.
-export function idsReadByOpening(
+// The cards to mark read when something on one is opened (by key: a
+// card carries only five of its items). A new conversation or mention
+// card is read whole when it is opened, from its newest item, or (a
+// conversation) from the link to its place; the channel's marker would
+// pass the rest when read there. An older item of a stack reads nothing
+// here, so the stack holds still while it is worked through; the
+// channel's marker reads it. A thread is read by its view, as before.
+export function cardsReadByOpening(
   card: ActivityCard,
-  item: ActivityItem,
+  opened: ActivityItem | "place",
 ): string[] {
-  if (card.kind !== ActivityCardKind.MENTIONS || !card.unread) return [];
-  if (item.id !== card.items[0]?.id) return [];
-  return card.items.filter((i) => !i.readAt).map((i) => i.id);
+  if (!card.unread || card.kind === ActivityCardKind.THREAD) return [];
+  if (opened === "place") {
+    return card.kind === ActivityCardKind.DM ? [card.key] : [];
+  }
+  return opened.id === card.items[0]?.id ? [card.key] : [];
 }
+
+// A stack's identity across a read: a mention card's key names whether
+// it is new, and the card moving to Seen must not fold the stack open in
+// front of the reader.
+export const stackId = (card: ActivityCard) =>
+  card.key.replace(/:(unread|read)$/, "");
 
 // What is open in the main area and the side panel, for the highlight.
 export interface OpenPlace {

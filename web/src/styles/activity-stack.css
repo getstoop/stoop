@@ -1,8 +1,9 @@
-/* ---- Activity's stack (routes/Activity/ActivityStack.tsx): two or
-   more mentions from one person in one channel. Closed, the card has a fixed height and its items wait behind it, the
-   newest two peeking 4px and 8px below; opened, the card loses its
-   preview line and the items slide down into a list under it, the
-   stack's height growing with them so the cards below glide too. --n is
+/* ---- Activity's stack (routes/Activity/ActivityStack.tsx): a card of
+   more than one item. Closed, the card has a fixed height and its items
+   wait behind it, the newest two peeking 4px and 8px below; opened, the
+   card loses its preview line and the items slide down into a list under
+   it, then the link to its place, the stack's height growing with them
+   so the cards below glide too. --n is
    the number of items, --i an item's place, newest first. The timings
    are the stack's own, off the --dur tokens: open 260ms easing out, the
    items 30ms apart and their words fading in at 120ms; close 200ms

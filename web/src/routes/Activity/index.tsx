@@ -23,10 +23,11 @@ import {
   type ActivityMark,
   activityMark,
   apiTab,
-  idsReadByOpening,
+  cardsReadByOpening,
   isOpenCard,
   type OpenPlace,
   sectionsOf,
+  stackId,
   stacks,
   type TabName,
   tabFromSearch,
@@ -64,11 +65,22 @@ export function ActivityLayout() {
       }),
     });
 
-  const opened = (card: Card, item: ActivityItem | undefined) => {
-    setMessageId(item?.messageId);
-    const ids = item ? idsReadByOpening(card, item) : [];
+  // The stacks open, by stackId.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (card: Card) =>
+    setExpanded((was) => {
+      const next = new Set(was);
+      if (!next.delete(stackId(card))) next.add(stackId(card));
+      return next;
+    });
+
+  const opened = (card: Card, what: ActivityItem | "place") => {
+    setMessageId(what === "place" ? undefined : what.messageId);
+    const cardKeys = cardsReadByOpening(card, what);
     // The next refetch shows what is still unread if this fails.
-    if (ids.length > 0) markActivityRead(queryClient, { ids }).catch(() => {});
+    if (cardKeys.length > 0) {
+      markActivityRead(queryClient, { cardKeys }).catch(() => {});
+    }
   };
 
   const markAll = () => {
@@ -160,14 +172,16 @@ export function ActivityLayout() {
                           openMessageId={
                             channelId === card.channelId ? messageId : undefined
                           }
-                          onOpen={(item) => opened(card, item)}
+                          onOpen={(what) => opened(card, what)}
+                          expanded={expanded.has(stackId(card))}
+                          onToggle={() => toggle(card)}
                         />
                       ) : (
                         <ActivityCard
                           card={card}
                           tab={tab}
                           open={isOpenCard(card, open)}
-                          onOpen={() => opened(card, card.items[0])}
+                          onOpen={() => opened(card, card.items[0] ?? "place")}
                         />
                       )}
                     </li>
@@ -243,7 +257,9 @@ function Tab({
         <span
           className={`activity-tab-dot ${mark === "alert" ? "alert" : ""}`}
           title="Unread messages"
-        />
+        >
+          <span className="visually-hidden">Unread messages</span>
+        </span>
       )}
     </button>
   );

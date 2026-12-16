@@ -70,8 +70,8 @@
   font-weight: 400;
 }
 
-/* Text tabs under the heading, each with its count of new cards; the
-   open one is underlined. */
+/* Text tabs under the heading, each with its dot while it holds
+   something new; the open one is underlined. */
 .activity-tabs {
   display: flex;
   gap: 16px;

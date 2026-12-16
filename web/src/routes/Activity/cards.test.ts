@@ -9,14 +9,15 @@ import {
 } from "../../gen/stoop/chat/v1/activity_pb";
 import {
   activityMark,
+  cardsReadByOpening,
   cardTarget,
   chipOf,
-  idsReadByOpening,
   isOpenCard,
   itemTarget,
   placeTarget,
   railActivityTarget,
   sectionsOf,
+  stackId,
 } from "./cards";
 
 const at = (seconds: number): Timestamp =>
@@ -193,31 +194,46 @@ describe("cardTarget", () => {
   });
 });
 
-describe("idsReadByOpening", () => {
-  const stack = card("s", ActivityCardKind.MENTIONS, {
+describe("cardsReadByOpening", () => {
+  const stack = card("mentions:c1:bea:unread", ActivityCardKind.MENTIONS, {
     items: [item("3"), item("2"), item("1")],
-    itemCount: 3,
+    itemCount: 9,
   });
 
-  it("reads the whole stack from its newest item", () => {
-    expect(idsReadByOpening(stack, stack.items[0])).toEqual(["3", "2", "1"]);
+  it("reads the whole card, by key, from its newest item", () => {
+    expect(cardsReadByOpening(stack, stack.items[0])).toEqual([stack.key]);
   });
 
-  it("reads nothing by id for an older item of a stack", () => {
-    expect(idsReadByOpening(stack, stack.items[2])).toEqual([]);
+  it("reads nothing for an older item of a stack", () => {
+    expect(cardsReadByOpening(stack, stack.items[2])).toEqual([]);
   });
 
-  it("reads a single mention", () => {
+  it("reads a single mention, and a conversation opened anyhow", () => {
     const one = card("o", ActivityCardKind.MENTIONS);
-    expect(idsReadByOpening(one, one.items[0])).toEqual(["o-1"]);
+    expect(cardsReadByOpening(one, one.items[0])).toEqual(["o"]);
+    const dm = card("dm:c1", ActivityCardKind.DM, {
+      items: [item("2"), item("1")],
+    });
+    expect(cardsReadByOpening(dm, dm.items[0])).toEqual(["dm:c1"]);
+    expect(cardsReadByOpening(dm, "place")).toEqual(["dm:c1"]);
+    expect(cardsReadByOpening(stack, "place")).toEqual([]);
   });
 
-  it("reads nothing by id for a read stack or a thread", () => {
+  it("reads nothing for a seen card or a thread", () => {
     expect(
-      idsReadByOpening({ ...stack, unread: false }, stack.items[0]),
+      cardsReadByOpening({ ...stack, unread: false }, stack.items[0]),
     ).toEqual([]);
     const thread = card("t", ActivityCardKind.THREAD);
-    expect(idsReadByOpening(thread, thread.items[0])).toEqual([]);
+    expect(cardsReadByOpening(thread, thread.items[0])).toEqual([]);
+  });
+});
+
+describe("stackId", () => {
+  it("is the same for a mention card new and seen", () => {
+    expect(
+      stackId(card("mentions:c1:bea:unread", ActivityCardKind.MENTIONS)),
+    ).toBe(stackId(card("mentions:c1:bea:read", ActivityCardKind.MENTIONS)));
+    expect(stackId(card("dm:c1", ActivityCardKind.DM))).toBe("dm:c1");
   });
 });
 

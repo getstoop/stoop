@@ -610,6 +610,8 @@ export function MessageList({
     quietJump.current = jumpQuiet ? jumpTarget : null;
     void jumpTo(jumpTarget).then(async (ok) => {
       if (ok) return;
+      // Nothing landed, so nothing is left to keep from flashing.
+      quietJump.current = null;
       await jumpViewToLatest(view);
       scrollToBottom();
     });
