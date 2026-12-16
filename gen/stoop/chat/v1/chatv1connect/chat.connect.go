@@ -510,11 +510,11 @@ type ChatServiceClient interface {
 	ListActivity(context.Context, *connect.Request[v1.ListActivityRequest]) (*connect.Response[v1.ListActivityResponse], error)
 	// ListActivityCards returns one tab of the Activity sidebar: every unread
 	// card, then up to 50 read cards from the last 7 days, newest first in each,
-	// plus the new-card counts of both tabs. Direct messages are not part of
-	// it: nothing from one is listed or counted.
+	// plus what both tabs' badges show.
 	ListActivityCards(context.Context, *connect.Request[v1.ListActivityCardsRequest]) (*connect.Response[v1.ListActivityCardsResponse], error)
-	// MarkActivityRead marks the given activity items (or all of them)
-	// read and returns the new unread count.
+	// MarkActivityRead marks the given activity items read, or all of them,
+	// or all of one Activity tab or section, and returns what the badges
+	// show afterwards. It moves no channel or thread read marker.
 	MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error)
 	// ReportMessage reports a message in a space's channel to the space's
 	// moderators, with a reason and an optional note. Whoever can read the
@@ -1828,11 +1828,11 @@ type ChatServiceHandler interface {
 	ListActivity(context.Context, *connect.Request[v1.ListActivityRequest]) (*connect.Response[v1.ListActivityResponse], error)
 	// ListActivityCards returns one tab of the Activity sidebar: every unread
 	// card, then up to 50 read cards from the last 7 days, newest first in each,
-	// plus the new-card counts of both tabs. Direct messages are not part of
-	// it: nothing from one is listed or counted.
+	// plus what both tabs' badges show.
 	ListActivityCards(context.Context, *connect.Request[v1.ListActivityCardsRequest]) (*connect.Response[v1.ListActivityCardsResponse], error)
-	// MarkActivityRead marks the given activity items (or all of them)
-	// read and returns the new unread count.
+	// MarkActivityRead marks the given activity items read, or all of them,
+	// or all of one Activity tab or section, and returns what the badges
+	// show afterwards. It moves no channel or thread read marker.
 	MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error)
 	// ReportMessage reports a message in a space's channel to the space's
 	// moderators, with a reason and an optional note. Whoever can read the

@@ -103,8 +103,10 @@ type ActivityTab int32
 
 const (
 	ActivityTab_ACTIVITY_TAB_UNSPECIFIED ActivityTab = 0
-	ActivityTab_ACTIVITY_TAB_FOR_YOU     ActivityTab = 1
-	ActivityTab_ACTIVITY_TAB_THREADS     ActivityTab = 2
+	// Direct messages, and mentions and replies in channels.
+	ActivityTab_ACTIVITY_TAB_FOR_YOU ActivityTab = 1
+	// Threads in channels.
+	ActivityTab_ACTIVITY_TAB_THREADS ActivityTab = 2
 )
 
 // Enum value maps for ActivityTab.
@@ -148,13 +150,65 @@ func (ActivityTab) EnumDescriptor() ([]byte, []int) {
 	return file_stoop_chat_v1_activity_proto_rawDescGZIP(), []int{1}
 }
 
+// ActivitySection is one part of the For you tab, for MarkActivityRead.
+type ActivitySection int32
+
+const (
+	ActivitySection_ACTIVITY_SECTION_UNSPECIFIED ActivitySection = 0
+	// The direct-message cards.
+	ActivitySection_ACTIVITY_SECTION_DIRECT_MESSAGES ActivitySection = 1
+	// The cards of mentions and replies in channels.
+	ActivitySection_ACTIVITY_SECTION_MENTIONS ActivitySection = 2
+)
+
+// Enum value maps for ActivitySection.
+var (
+	ActivitySection_name = map[int32]string{
+		0: "ACTIVITY_SECTION_UNSPECIFIED",
+		1: "ACTIVITY_SECTION_DIRECT_MESSAGES",
+		2: "ACTIVITY_SECTION_MENTIONS",
+	}
+	ActivitySection_value = map[string]int32{
+		"ACTIVITY_SECTION_UNSPECIFIED":     0,
+		"ACTIVITY_SECTION_DIRECT_MESSAGES": 1,
+		"ACTIVITY_SECTION_MENTIONS":        2,
+	}
+)
+
+func (x ActivitySection) Enum() *ActivitySection {
+	p := new(ActivitySection)
+	*p = x
+	return p
+}
+
+func (x ActivitySection) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ActivitySection) Descriptor() protoreflect.EnumDescriptor {
+	return file_stoop_chat_v1_activity_proto_enumTypes[2].Descriptor()
+}
+
+func (ActivitySection) Type() protoreflect.EnumType {
+	return &file_stoop_chat_v1_activity_proto_enumTypes[2]
+}
+
+func (x ActivitySection) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ActivitySection.Descriptor instead.
+func (ActivitySection) EnumDescriptor() ([]byte, []int) {
+	return file_stoop_chat_v1_activity_proto_rawDescGZIP(), []int{2}
+}
+
 // ActivityCardKind is what a card stands for.
 type ActivityCardKind int32
 
 const (
 	ActivityCardKind_ACTIVITY_CARD_KIND_UNSPECIFIED ActivityCardKind = 0
-	// Unused: direct messages are not part of Activity, so no card has this
-	// kind. The number is kept.
+	// One direct-message conversation, group DMs included: every item from
+	// it, a mention or a reply in a thread there too.
 	ActivityCardKind_ACTIVITY_CARD_KIND_DM ActivityCardKind = 1
 	// One thread in a space's channel.
 	ActivityCardKind_ACTIVITY_CARD_KIND_THREAD ActivityCardKind = 2
@@ -189,11 +243,11 @@ func (x ActivityCardKind) String() string {
 }
 
 func (ActivityCardKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_stoop_chat_v1_activity_proto_enumTypes[2].Descriptor()
+	return file_stoop_chat_v1_activity_proto_enumTypes[3].Descriptor()
 }
 
 func (ActivityCardKind) Type() protoreflect.EnumType {
-	return &file_stoop_chat_v1_activity_proto_enumTypes[2]
+	return &file_stoop_chat_v1_activity_proto_enumTypes[3]
 }
 
 func (x ActivityCardKind) Number() protoreflect.EnumNumber {
@@ -202,7 +256,7 @@ func (x ActivityCardKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ActivityCardKind.Descriptor instead.
 func (ActivityCardKind) EnumDescriptor() ([]byte, []int) {
-	return file_stoop_chat_v1_activity_proto_rawDescGZIP(), []int{2}
+	return file_stoop_chat_v1_activity_proto_rawDescGZIP(), []int{3}
 }
 
 // ActivityItem is something that happened to the recipient. It points at
@@ -365,12 +419,13 @@ func (x *ActivityItem) GetMentionsHere() bool {
 // ActivityCard is one place in the Activity list.
 type ActivityCard struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The place key, stable across refetches: "thread:<root>",
+	// The place key, stable across refetches: "dm:<channel>", "thread:<root>",
 	// "mentions:<channel>:<actor>:unread" or "...:read".
-	Key       string           `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
-	Kind      ActivityCardKind `protobuf:"varint,2,opt,name=kind,proto3,enum=stoop.chat.v1.ActivityCardKind" json:"kind,omitempty"`
-	SpaceId   string           `protobuf:"bytes,3,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	ChannelId string           `protobuf:"bytes,4,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	Key  string           `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Kind ActivityCardKind `protobuf:"varint,2,opt,name=kind,proto3,enum=stoop.chat.v1.ActivityCardKind" json:"kind,omitempty"`
+	// Empty for a DM.
+	SpaceId   string `protobuf:"bytes,3,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	ChannelId string `protobuf:"bytes,4,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
 	// A thread card only.
 	ThreadRootId string `protobuf:"bytes,5,opt,name=thread_root_id,json=threadRootId,proto3" json:"thread_root_id,omitempty"`
 	// A thread card: an excerpt of the root message.
@@ -380,13 +435,14 @@ type ActivityCard struct {
 	// Unread items on the card: "4 new".
 	NewCount int32 `protobuf:"varint,8,opt,name=new_count,json=newCount,proto3" json:"new_count,omitempty"`
 	// A thread card: an unread mention of, or reply to, the caller inside it.
-	AtYou    bool                   `protobuf:"varint,9,opt,name=at_you,json=atYou,proto3" json:"at_you,omitempty"`
+	AtYou bool `protobuf:"varint,9,opt,name=at_you,json=atYou,proto3" json:"at_you,omitempty"`
+	// When items[0] was made.
 	LatestAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=latest_at,json=latestAt,proto3" json:"latest_at,omitempty"`
-	// Newest first. A mention card: every unread item, or up to 20 read ones.
-	// A thread card: its newest item only. items[0] is the card's line.
+	// Newest first, at most 5: the newest unread items of an unread card, or
+	// the newest read ones of a read card. items[0] is the card's line.
 	Items []*ActivityItem `protobuf:"bytes,11,rep,name=items,proto3" json:"items,omitempty"`
-	// How many items the card stands for (a stack's chip), even when items is
-	// cut short.
+	// Every item on the card: its unread ones (new_count) and its read ones
+	// from the last 7 days. More than items holds when the card is cut short.
 	ItemCount int32 `protobuf:"varint,12,opt,name=item_count,json=itemCount,proto3" json:"item_count,omitempty"`
 	// A thread card with something unread: the first unread reply, where the
 	// thread opens. Empty otherwise.
@@ -567,7 +623,11 @@ const file_stoop_chat_v1_activity_proto_rawDesc = "" +
 	"\vActivityTab\x12\x1c\n" +
 	"\x18ACTIVITY_TAB_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14ACTIVITY_TAB_FOR_YOU\x10\x01\x12\x18\n" +
-	"\x14ACTIVITY_TAB_THREADS\x10\x02*\x91\x01\n" +
+	"\x14ACTIVITY_TAB_THREADS\x10\x02*x\n" +
+	"\x0fActivitySection\x12 \n" +
+	"\x1cACTIVITY_SECTION_UNSPECIFIED\x10\x00\x12$\n" +
+	" ACTIVITY_SECTION_DIRECT_MESSAGES\x10\x01\x12\x1d\n" +
+	"\x19ACTIVITY_SECTION_MENTIONS\x10\x02*\x91\x01\n" +
 	"\x10ActivityCardKind\x12\"\n" +
 	"\x1eACTIVITY_CARD_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ACTIVITY_CARD_KIND_DM\x10\x01\x12\x1d\n" +
@@ -587,25 +647,26 @@ func file_stoop_chat_v1_activity_proto_rawDescGZIP() []byte {
 	return file_stoop_chat_v1_activity_proto_rawDescData
 }
 
-var file_stoop_chat_v1_activity_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_stoop_chat_v1_activity_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
 var file_stoop_chat_v1_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_stoop_chat_v1_activity_proto_goTypes = []any{
 	(ActivityKind)(0),             // 0: stoop.chat.v1.ActivityKind
 	(ActivityTab)(0),              // 1: stoop.chat.v1.ActivityTab
-	(ActivityCardKind)(0),         // 2: stoop.chat.v1.ActivityCardKind
-	(*ActivityItem)(nil),          // 3: stoop.chat.v1.ActivityItem
-	(*ActivityCard)(nil),          // 4: stoop.chat.v1.ActivityCard
-	(*MessageAuthor)(nil),         // 5: stoop.chat.v1.MessageAuthor
-	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
+	(ActivitySection)(0),          // 2: stoop.chat.v1.ActivitySection
+	(ActivityCardKind)(0),         // 3: stoop.chat.v1.ActivityCardKind
+	(*ActivityItem)(nil),          // 4: stoop.chat.v1.ActivityItem
+	(*ActivityCard)(nil),          // 5: stoop.chat.v1.ActivityCard
+	(*MessageAuthor)(nil),         // 6: stoop.chat.v1.MessageAuthor
+	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
 }
 var file_stoop_chat_v1_activity_proto_depIdxs = []int32{
 	0, // 0: stoop.chat.v1.ActivityItem.kind:type_name -> stoop.chat.v1.ActivityKind
-	5, // 1: stoop.chat.v1.ActivityItem.actor:type_name -> stoop.chat.v1.MessageAuthor
-	6, // 2: stoop.chat.v1.ActivityItem.created_at:type_name -> google.protobuf.Timestamp
-	6, // 3: stoop.chat.v1.ActivityItem.read_at:type_name -> google.protobuf.Timestamp
-	2, // 4: stoop.chat.v1.ActivityCard.kind:type_name -> stoop.chat.v1.ActivityCardKind
-	6, // 5: stoop.chat.v1.ActivityCard.latest_at:type_name -> google.protobuf.Timestamp
-	3, // 6: stoop.chat.v1.ActivityCard.items:type_name -> stoop.chat.v1.ActivityItem
+	6, // 1: stoop.chat.v1.ActivityItem.actor:type_name -> stoop.chat.v1.MessageAuthor
+	7, // 2: stoop.chat.v1.ActivityItem.created_at:type_name -> google.protobuf.Timestamp
+	7, // 3: stoop.chat.v1.ActivityItem.read_at:type_name -> google.protobuf.Timestamp
+	3, // 4: stoop.chat.v1.ActivityCard.kind:type_name -> stoop.chat.v1.ActivityCardKind
+	7, // 5: stoop.chat.v1.ActivityCard.latest_at:type_name -> google.protobuf.Timestamp
+	4, // 6: stoop.chat.v1.ActivityCard.items:type_name -> stoop.chat.v1.ActivityItem
 	7, // [7:7] is the sub-list for method output_type
 	7, // [7:7] is the sub-list for method input_type
 	7, // [7:7] is the sub-list for extension type_name
@@ -624,7 +685,7 @@ func file_stoop_chat_v1_activity_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_chat_v1_activity_proto_rawDesc), len(file_stoop_chat_v1_activity_proto_rawDesc)),
-			NumEnums:      3,
+			NumEnums:      4,
 			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   0,

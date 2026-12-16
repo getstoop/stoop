@@ -66,15 +66,26 @@ message ActivityItem {
 // ActivityTab is one of the Activity sidebar's tabs.
 enum ActivityTab {
   ACTIVITY_TAB_UNSPECIFIED = 0;
+  // Direct messages, and mentions and replies in channels.
   ACTIVITY_TAB_FOR_YOU = 1;
+  // Threads in channels.
   ACTIVITY_TAB_THREADS = 2;
+}
+
+// ActivitySection is one part of the For you tab, for MarkActivityRead.
+enum ActivitySection {
+  ACTIVITY_SECTION_UNSPECIFIED = 0;
+  // The direct-message cards.
+  ACTIVITY_SECTION_DIRECT_MESSAGES = 1;
+  // The cards of mentions and replies in channels.
+  ACTIVITY_SECTION_MENTIONS = 2;
 }
 
 // ActivityCardKind is what a card stands for.
 enum ActivityCardKind {
   ACTIVITY_CARD_KIND_UNSPECIFIED = 0;
-  // Unused: direct messages are not part of Activity, so no card has this
-  // kind. The number is kept.
+  // One direct-message conversation, group DMs included: every item from
+  // it, a mention or a reply in a thread there too.
   ACTIVITY_CARD_KIND_DM = 1;
   // One thread in a space's channel.
   ACTIVITY_CARD_KIND_THREAD = 2;
@@ -84,10 +95,11 @@ enum ActivityCardKind {
 
 // ActivityCard is one place in the Activity list.
 message ActivityCard {
-  // The place key, stable across refetches: "thread:<root>",
+  // The place key, stable across refetches: "dm:<channel>", "thread:<root>",
   // "mentions:<channel>:<actor>:unread" or "...:read".
   string key = 1;
   ActivityCardKind kind = 2;
+  // Empty for a DM.
   string space_id = 3;
   string channel_id = 4;
   // A thread card only.
@@ -100,12 +112,13 @@ message ActivityCard {
   int32 new_count = 8;
   // A thread card: an unread mention of, or reply to, the caller inside it.
   bool at_you = 9;
+  // When items[0] was made.
   google.protobuf.Timestamp latest_at = 10;
-  // Newest first. A mention card: every unread item, or up to 20 read ones.
-  // A thread card: its newest item only. items[0] is the card's line.
+  // Newest first, at most 5: the newest unread items of an unread card, or
+  // the newest read ones of a read card. items[0] is the card's line.
   repeated ActivityItem items = 11;
-  // How many items the card stands for (a stack's chip), even when items is
-  // cut short.
+  // Every item on the card: its unread ones (new_count) and its read ones
+  // from the last 7 days. More than items holds when the card is cut short.
   int32 item_count = 12;
   // A thread card with something unread: the first unread reply, where the
   // thread opens. Empty otherwise.

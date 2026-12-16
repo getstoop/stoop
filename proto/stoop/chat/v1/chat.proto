@@ -279,11 +279,11 @@ service ChatService {
   rpc ListActivity(ListActivityRequest) returns (ListActivityResponse) {}
   // ListActivityCards returns one tab of the Activity sidebar: every unread
   // card, then up to 50 read cards from the last 7 days, newest first in each,
-  // plus the new-card counts of both tabs. Direct messages are not part of
-  // it: nothing from one is listed or counted.
+  // plus what both tabs' badges show.
   rpc ListActivityCards(ListActivityCardsRequest) returns (ListActivityCardsResponse) {}
-  // MarkActivityRead marks the given activity items (or all of them)
-  // read and returns the new unread count.
+  // MarkActivityRead marks the given activity items read, or all of them,
+  // or all of one Activity tab or section, and returns what the badges
+  // show afterwards. It moves no channel or thread read marker.
   rpc MarkActivityRead(MarkActivityReadRequest) returns (MarkActivityReadResponse) {}
   // ReportMessage reports a message in a space's channel to the space's
   // moderators, with a reason and an optional note. Whoever can read the
@@ -432,41 +432,35 @@ message ListActivityCardsRequest {
 message ListActivityCardsResponse {
   // Unread cards first, then Earlier; newest first in each.
   repeated ActivityCard cards = 1;
-  // Cards with something new, per tab.
-  int32 for_you_count = 2;
-  int32 threads_count = 3;
-  // Unread items per tab, counted over the same items as the cards and
-  // exact when the list of cards is cut short. for_you_items is the sum of
-  // new_count over the tab's unread cards. threads_items counts only the
-  // items in threads that are addressed to the caller, a mention or a
-  // reply to them (what sets a card's at_you); a plain reply in a thread
-  // is not counted.
-  int32 for_you_items = 4;
-  int32 threads_items = 5;
-  // Any Threads card is unread, plain replies included: something to show
-  // when threads_items is 0.
-  bool threads_unread = 6;
+  // What the badges show, for both tabs whichever was asked for, and true
+  // however many cards are listed.
+  // A For you card is unread: a direct message, a mention or a reply.
+  bool for_you_alert = 2;
+  // A thread holds an unread mention of, or reply to, the caller.
+  bool threads_alert = 3;
+  // A Threads card is unread, with or without such an item.
+  bool threads_unread = 4;
 }
 
 message MarkActivityReadRequest {
   repeated string ids = 1;
   // When true, ids is ignored and everything is marked read.
   bool all = 2;
-  // With all: only this tab's items, so nothing from a direct message.
-  // Unspecified with all reads everything.
+  // With all: only this tab's items. Unspecified with all reads everything.
   ActivityTab tab = 3;
+  // With all and the For you tab: only this section's items. Unspecified
+  // reads the whole tab.
+  ActivitySection section = 4;
 }
 
 message MarkActivityReadResponse {
-  // The sum of the two counts below.
+  // What ListActivity counts as unread, for its callers; it goes when
+  // ListActivity does.
   int32 unread_count = 1;
-  int32 for_you_count = 2;
-  int32 threads_count = 3;
-  // Unread items per tab, as ListActivityCardsResponse counts them.
-  int32 for_you_items = 4;
-  int32 threads_items = 5;
-  // Any Threads card is unread, as ListActivityCardsResponse says it.
-  bool threads_unread = 6;
+  // As ListActivityCardsResponse says them.
+  bool for_you_alert = 2;
+  bool threads_alert = 3;
+  bool threads_unread = 4;
 }
 
 message ListMembersRequest {
