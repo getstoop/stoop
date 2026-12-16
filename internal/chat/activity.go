@@ -300,23 +300,29 @@ func activityExcerpt(row dbgen.ListActivityRow, files map[string]FileRecord) (co
 
 func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[chatv1.MarkActivityReadRequest]) (*connect.Response[chatv1.MarkActivityReadResponse], error) {
 	userID := authctx.UserID(ctx)
-	if req.Msg.All {
+	switch {
+	case req.Msg.All && req.Msg.Tab != chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED:
+		if err := s.q.MarkActivityTabRead(ctx, dbgen.MarkActivityTabReadParams{
+			UserID: userID, Threads: req.Msg.Tab == chatv1.ActivityTab_ACTIVITY_TAB_THREADS,
+		}); err != nil {
+			return nil, fmt.Errorf("mark tab read: %w", err)
+		}
+	case req.Msg.All:
 		if err := s.q.MarkAllActivityRead(ctx, userID); err != nil {
 			return nil, fmt.Errorf("mark all read: %w", err)
 		}
-	} else if len(req.Msg.Ids) > 0 {
+	case len(req.Msg.Ids) > 0:
 		if err := s.q.MarkActivityRead(ctx, dbgen.MarkActivityReadParams{UserID: userID, Ids: req.Msg.Ids}); err != nil {
 			return nil, fmt.Errorf("mark read: %w", err)
 		}
 	}
-	readsReports, serverAdmin := reportReader(ctx)
-	unread, err := s.q.CountUnreadActivity(ctx, dbgen.CountUnreadActivityParams{
-		UserID: userID, ReadsReports: readsReports, ServerAdmin: serverAdmin, ReadsUserReports: userReportReader(ctx),
-	})
+	counts, err := s.q.CountUnreadActivityCards(ctx, userID)
 	if err != nil {
-		return nil, fmt.Errorf("count unread: %w", err)
+		return nil, fmt.Errorf("count unread cards: %w", err)
 	}
-	return connect.NewResponse(&chatv1.MarkActivityReadResponse{UnreadCount: int32(unread)}), nil
+	return connect.NewResponse(&chatv1.MarkActivityReadResponse{
+		UnreadCount: counts.ForYou + counts.Threads, ForYouCount: counts.ForYou, ThreadsCount: counts.Threads,
+	}), nil
 }
 
 // toProtoActivityItem renders an activity item; preview is its message's

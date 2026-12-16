@@ -2,15 +2,156 @@ package chat
 
 import (
 	"context"
-	"errors"
+	"fmt"
+	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
+	"github.com/getstoop/stoop/internal/authctx"
+	"github.com/getstoop/stoop/internal/dbgen"
 )
 
-// ListActivityCards is not built yet: the proto lands first so the web
-// can be written against it.
-func (s *Service) ListActivityCards(context.Context, *connect.Request[chatv1.ListActivityCardsRequest]) (*connect.Response[chatv1.ListActivityCardsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("not built yet"))
+const (
+	// Read cards go back this far, and a tab lists at most this many.
+	activityCardWindow = 7 * 24 * time.Hour
+	readCardLimit      = 50
+	// A read stack of mentions and replies keeps its newest items.
+	readStackItemLimit = 20
+	// Every unread card is listed; this guards the response against a
+	// runaway account. The counts stay exact past it.
+	unreadCardLimit = 1000
+)
+
+// ListActivityCards is one tab of the Activity sidebar: the caller's
+// activity items from spaces grouped by place (the query says how; direct
+// messages have their own list and badge), every card with
+// something unread and then the recent read ones, with both tabs' counts
+// of new cards. An unspecified tab is For you, the one that opens first.
+func (s *Service) ListActivityCards(ctx context.Context, req *connect.Request[chatv1.ListActivityCardsRequest]) (*connect.Response[chatv1.ListActivityCardsResponse], error) {
+	userID := authctx.UserID(ctx)
+	// Every card previews a message, as ListActivity's items do.
+	if !authctx.Covers(ctx, authctx.MessagesRead) || !authctx.Covers(ctx, authctx.DMsRead) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errActivityNeedsReads)
+	}
+	rows, err := s.q.ListActivityCards(ctx, dbgen.ListActivityCardsParams{
+		UserID: userID, Threads: req.Msg.Tab == chatv1.ActivityTab_ACTIVITY_TAB_THREADS,
+		Since:           cutoffID(time.Now().Add(-activityCardWindow)),
+		UnreadCardLimit: unreadCardLimit, ReadCardLimit: readCardLimit, ReadItemLimit: readStackItemLimit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list activity cards: %w", err)
+	}
+	cards, err := s.renderActivityCards(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+	counts, err := s.q.CountUnreadActivityCards(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("count unread cards: %w", err)
+	}
+	return connect.NewResponse(&chatv1.ListActivityCardsResponse{
+		Cards: cards, ForYouCount: counts.ForYou, ThreadsCount: counts.Threads,
+	}), nil
+}
+
+// renderActivityCards folds ListActivityCards' rows, which come card by
+// card with each card's newest item first, into cards. The items are
+// rendered as ListActivity's are.
+func (s *Service) renderActivityCards(ctx context.Context, rows []dbgen.ListActivityCardsRow) ([]*chatv1.ActivityCard, error) {
+	feed := make([]dbgen.ListActivityRow, len(rows))
+	for index, row := range rows {
+		feed[index] = dbgen.ListActivityRow{
+			ActivityItem: dbgen.ActivityItem{
+				ID: row.ID, Kind: row.Kind, SpaceID: row.SpaceID, ChannelID: row.ChannelID,
+				MessageID: row.MessageID, ActorID: row.ActorID, CreatedAt: row.CreatedAt, ReadAt: row.ReadAt,
+			},
+			MessageContent: &row.MessageContent, MessageKind: row.MessageKind, MessageData: row.MessageData,
+			MessageThreadRootID: row.MessageThreadRootID, MessageFirstFileID: row.MessageFirstFileID,
+		}
+	}
+	items, err := s.renderActivity(ctx, feed)
+	if err != nil {
+		return nil, err
+	}
+	var cards []*chatv1.ActivityCard
+	var card *chatv1.ActivityCard
+	var rootIDs []string
+	for index, row := range rows {
+		item := items[index]
+		if row.Kind == activityKindMention {
+			item.MentionsEntireChannel, item.MentionsHere = row.MentionsEntireChannel, row.MentionsHere
+		}
+		if key := activityCardKey(row); card == nil || card.Key != key {
+			card = &chatv1.ActivityCard{
+				Key: key, Kind: chatv1.ActivityCardKind_ACTIVITY_CARD_KIND_MENTIONS,
+				SpaceId: item.SpaceId, ChannelId: item.ChannelId,
+				Unread: row.NewCount > 0, NewCount: row.NewCount, ItemCount: row.ItemCount,
+				LatestAt: timestamppb.New(row.CreatedAt),
+			}
+			if row.MessageThreadRootID != nil {
+				card.Kind = chatv1.ActivityCardKind_ACTIVITY_CARD_KIND_THREAD
+				card.ThreadRootId, card.AtYou = row.CardRef, row.AtYou
+				rootIDs = append(rootIDs, row.CardRef)
+			}
+			cards = append(cards, card)
+		}
+		card.Items = append(card.Items, item)
+	}
+	previews, err := s.threadRootPreviews(ctx, rootIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, card := range cards {
+		card.RootPreview = previews[card.ThreadRootId]
+	}
+	return cards, nil
+}
+
+// activityCardKey is the place key of a row's card, which stays the same
+// from one listing to the next.
+func activityCardKey(row dbgen.ListActivityCardsRow) string {
+	if row.MessageThreadRootID != nil {
+		return "thread:" + row.CardRef
+	}
+	state := "read"
+	if row.NewCount > 0 {
+		state = "unread"
+	}
+	return "mentions:" + *row.ChannelID + ":" + row.CardRef + ":" + state
+}
+
+// threadRootPreviews is each thread root's excerpt, worded as an activity
+// item's preview is; a deleted root has none.
+func (s *Service) threadRootPreviews(ctx context.Context, rootIDs []string) (map[string]string, error) {
+	if len(rootIDs) == 0 {
+		return nil, nil
+	}
+	roots, err := s.q.ListActivityThreadRoots(ctx, rootIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list thread roots: %w", err)
+	}
+	var fileIDs, contents []string
+	for _, root := range roots {
+		if root.FirstFileID != "" {
+			fileIDs = append(fileIDs, root.FirstFileID)
+		}
+		if holdsTokens(root.Kind) {
+			contents = append(contents, root.Content)
+		}
+	}
+	files, err := s.fileRecords(ctx, fileIDs)
+	if err != nil {
+		return nil, err
+	}
+	names, err := s.mentionNames(ctx, contents...)
+	if err != nil {
+		return nil, err
+	}
+	previews := make(map[string]string, len(roots))
+	for _, root := range roots {
+		previews[root.ID] = names.preview(root.Kind, root.Data, root.Content, files[root.FirstFileID].label())
+	}
+	return previews, nil
 }

@@ -165,6 +165,8 @@ func TestE2EPrivateChannelOutsider(t *testing.T) {
 			{chat + "ListChannels", map[string]any{"spaceId": stoop}},
 			{chat + "SearchMessages", map[string]any{"spaceId": stoop, "query": marker}},
 			{chat + "ListActivity", map[string]any{}},
+			{chat + "ListActivityCards", map[string]any{"tab": "ACTIVITY_TAB_FOR_YOU"}},
+			{chat + "ListActivityCards", map[string]any{"tab": "ACTIVITY_TAB_THREADS"}},
 			{chat + "ListThreadMutes", map[string]any{}},
 		} {
 			got := site.rpc(token, call.procedure, call.request).expect(t, "ok")
@@ -213,6 +215,9 @@ func TestE2EPrivateChannelOutsider(t *testing.T) {
 	site.list(ada, captains).expect(t, "not_found")
 	if got := site.rpc(ada, chat+"ListActivity", map[string]any{}).expect(t, "ok"); strings.Contains(got.raw, marker) {
 		t.Errorf("someone who left still has the channel's alerts: %s", got.raw)
+	}
+	if got := site.rpc(ada, chat+"ListActivityCards", map[string]any{}).expect(t, "ok"); strings.Contains(got.raw, marker) {
+		t.Errorf("someone who left still has the channel's cards: %s", got.raw)
 	}
 
 	// Nothing of any of it reached the outsider's socket.
