@@ -67,18 +67,24 @@ export function ChannelView() {
   // A thread link opens the channel at its root, which ?t= names (the
   // server centres a bare ?m= reply's window there too); the side panel
   // opens the thread itself.
-  const { m, t } = useSearch({ strict: false }) as { m?: string; t?: string };
+  const { m, t, at } = useSearch({ strict: false }) as {
+    m?: string;
+    t?: string;
+    at?: string;
+  };
   // Held for the channel it arrived in: the side panel takes a thread
   // link's ?t= and ?m= out of the address before the first page may have
   // landed, and the channel must still land on the root. `visit` counts
   // the links followed, so the same message linked twice lands twice.
+  // `quiet` for ?at=, a place kept rather than a link followed: no flash.
   const [arrival, setArrival] = useState<{
     channelId: string;
     id: string;
     inAddress: boolean;
     visit: number;
+    quiet: boolean;
   } | null>(null);
-  const linked = t ?? m;
+  const linked = t ?? m ?? at;
   if (
     linked &&
     (!arrival?.inAddress ||
@@ -90,6 +96,7 @@ export function ChannelView() {
       id: linked,
       inAddress: true,
       visit: (arrival?.visit ?? 0) + 1,
+      quiet: !t && !m,
     });
   } else if (!linked && arrival?.inAddress) {
     setArrival({ ...arrival, inAddress: false });
@@ -212,6 +219,7 @@ export function ChannelView() {
             }
             jumpTarget={jumpTarget}
             jumpVisit={arrival?.visit}
+            jumpQuiet={arrival?.quiet}
             editingId={editingId}
             onEdit={setEditingId}
             onReply={setReplyTo}

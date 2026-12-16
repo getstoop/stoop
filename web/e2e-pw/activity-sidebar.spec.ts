@@ -264,6 +264,21 @@ test("opening Activity keeps the place in the channel open", async ({
     .poll(atMiddle, { message: "a row sits at the middle" })
     .not.toBe("");
   const middle = await atMiddle();
+  // Note any row that flashes from here on.
+  await A.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __flashed: string[] }).__flashed = seen;
+    new MutationObserver((changes) => {
+      for (const c of changes) {
+        const el = c.target as HTMLElement;
+        if (el.classList?.contains("flash")) seen.push(el.id);
+      }
+    }).observe(document.body, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+  });
   await A.locator(".space-pill.activity").click();
   await expect(A).toHaveURL(
     new RegExp(`/activity/s/[^/]+/c/${channels.general}`),
@@ -273,4 +288,10 @@ test("opening Activity keeps the place in the channel open", async ({
     A.locator(`.channel-view #${middle}`),
     "the message read is still in view",
   ).toBeInViewport();
+  // A place kept, not a link followed: nothing flashed.
+  expect(
+    await A.evaluate(
+      () => (window as unknown as { __flashed: string[] }).__flashed,
+    ),
+  ).toEqual([]);
 });

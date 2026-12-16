@@ -336,11 +336,15 @@ function SpaceRail() {
             onClick={(e) => {
               // Someone reading back in the channel keeps their place: the
               // channel opens beside Activity at the message they were on.
+              // A new tab or window (a modifier, another button) opens the
+              // link as it is.
+              const modified = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+              if (e.button !== 0 || modified) return;
               if (inActivity || activityTarget.to === "/activity") return;
-              const m = readingPlace();
-              if (!m) return;
+              const at = readingPlace();
+              if (!at) return;
               e.preventDefault();
-              navigate({ ...activityTarget, search: { m } });
+              navigate({ ...activityTarget, search: { at } });
             }}
             className={`space-pill add activity ${inActivity ? "active" : ""}`}
             aria-label="Activity"

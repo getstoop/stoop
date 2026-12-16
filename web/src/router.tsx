@@ -315,14 +315,16 @@ const dmIndexRoute = createRoute({
 
 // ?m=<id> opens a channel around a message; ?t=<root> opens that thread in
 // the side panel, which then takes both out of the address
-// (components/SidePanel/links.ts).
+// (components/SidePanel/links.ts). ?at=<id> opens around a message without
+// flashing it: the place a reader was at, carried into Activity.
 function channelSearch(search: Record<string, unknown>): {
   m?: string;
   t?: string;
+  at?: string;
 } {
   const text = (value: unknown) =>
     typeof value === "string" && value !== "" ? value : undefined;
-  return { m: text(search.m), t: text(search.t) };
+  return { m: text(search.m), t: text(search.t), at: text(search.at) };
 }
 
 // What a card opens, beside the Activity list: a conversation, or a
