@@ -374,14 +374,36 @@ func (q *Queries) MarkActivityRead(ctx context.Context, arg MarkActivityReadPara
 	return items, nil
 }
 
-const markAllActivityRead = `-- name: MarkAllActivityRead :exec
-UPDATE activity_items SET read_at = now()
-WHERE user_id = $1 AND read_at IS NULL
+const markAllActivityRead = `-- name: MarkAllActivityRead :many
+WITH done AS (
+    UPDATE activity_items SET read_at = now()
+    WHERE user_id = $1 AND read_at IS NULL
+    RETURNING message_id, space_id
+)
+SELECT done.message_id::uuid FROM done
+WHERE done.space_id IS NULL AND done.message_id IS NOT NULL
 `
 
-func (q *Queries) MarkAllActivityRead(ctx context.Context, userID string) error {
-	_, err := q.db.Exec(ctx, markAllActivityRead, userID)
-	return err
+// MarkAllActivityRead reads every unread item, and returns the messages
+// of the direct messages' items it read, as MarkActivityTabRead does.
+func (q *Queries) MarkAllActivityRead(ctx context.Context, userID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, markAllActivityRead, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var done_message_id string
+		if err := rows.Scan(&done_message_id); err != nil {
+			return nil, err
+		}
+		items = append(items, done_message_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const markChannelActivityRead = `-- name: MarkChannelActivityRead :exec

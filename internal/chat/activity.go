@@ -262,20 +262,12 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 	// What a read by id or by card read, for the answer; a read of
 	// everything, a tab or a section names none.
 	var readIDs []string
+	var moved conversationReads
 	switch {
-	case req.Msg.All && req.Msg.Tab != chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED:
-		params := dbgen.MarkActivityTabReadParams{UserID: userID, Threads: req.Msg.Tab == chatv1.ActivityTab_ACTIVITY_TAB_THREADS}
-		// A section is a part of For you.
-		if section := req.Msg.Section; !params.Threads && section != chatv1.ActivitySection_ACTIVITY_SECTION_UNSPECIFIED {
-			directMessages := section == chatv1.ActivitySection_ACTIVITY_SECTION_DIRECT_MESSAGES
-			params.DirectMessages = &directMessages
-		}
-		if err := s.q.MarkActivityTabRead(ctx, params); err != nil {
-			return nil, fmt.Errorf("mark tab read: %w", err)
-		}
 	case req.Msg.All:
-		if err := s.q.MarkAllActivityRead(ctx, userID); err != nil {
-			return nil, fmt.Errorf("mark all read: %w", err)
+		var err error
+		if moved, err = s.markActivityTabRead(ctx, userID, req.Msg.Tab, req.Msg.Section); err != nil {
+			return nil, err
 		}
 	default:
 		if len(req.Msg.Ids) > 0 {
@@ -297,6 +289,7 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 	if err != nil {
 		return nil, fmt.Errorf("activity alerts: %w", err)
 	}
+	s.publishConversationReads(userID, moved)
 	// The person's other tabs and devices fetch Activity again; a call that
 	// only asked what the badges show changed nothing for them.
 	if req.Msg.All || len(req.Msg.Ids) > 0 || len(req.Msg.CardKeys) > 0 {

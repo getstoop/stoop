@@ -280,9 +280,14 @@ service ChatService {
   rpc ListActivityCards(ListActivityCardsRequest) returns (ListActivityCardsResponse) {}
   // MarkActivityRead marks the given activity items read, or all of them,
   // or all of one Activity tab or section, or whole cards, and returns
-  // what the badges show afterwards. It moves no channel or thread read
-  // marker. When it was asked to read anything, the caller's personal
-  // topic gets an ActivityRead.
+  // what the badges show afterwards. A read of everything, of For you, or
+  // of its Direct messages section also moves the caller's read markers
+  // in the direct messages it read, each to the newest message whose item
+  // it read and never back, and in their threads the same way, when the
+  // credential covers preferences.manage; muted ones keep theirs, and no
+  // space channel's marker moves. Each moved marker goes out as a
+  // ChannelRead or ThreadRead on the caller's personal topic, and when it
+  // was asked to read anything, an ActivityRead follows.
   rpc MarkActivityRead(MarkActivityReadRequest) returns (MarkActivityReadResponse) {}
   // ReportMessage reports a message in a space's channel to the space's
   // moderators, with a reason and an optional note. Whoever can read the

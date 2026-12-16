@@ -20,9 +20,16 @@ UPDATE activity_items SET read_at = now()
 WHERE user_id = $1 AND read_at IS NULL AND id = ANY(sqlc.arg('ids')::uuid[])
 RETURNING id;
 
--- name: MarkAllActivityRead :exec
-UPDATE activity_items SET read_at = now()
-WHERE user_id = $1 AND read_at IS NULL;
+-- MarkAllActivityRead reads every unread item, and returns the messages
+-- of the direct messages' items it read, as MarkActivityTabRead does.
+-- name: MarkAllActivityRead :many
+WITH done AS (
+    UPDATE activity_items SET read_at = now()
+    WHERE user_id = $1 AND read_at IS NULL
+    RETURNING message_id, space_id
+)
+SELECT done.message_id::uuid FROM done
+WHERE done.space_id IS NULL AND done.message_id IS NOT NULL;
 
 -- MarkChannelActivityRead marks read a person's items about messages in
 -- a channel's timeline at or before their stored channel read marker:
