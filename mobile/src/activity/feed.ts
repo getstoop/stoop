@@ -3,6 +3,7 @@ import { isSystemRow } from "@stoop/core/systemMessages";
 import { isOwnSend } from "@stoop/core/unreads";
 import { type ActivityCard, ActivityCardKind, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
+import type { ActivityCounts } from "../api/activity";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 
 // The store's rules (ActivityProvider) that draw nothing: which events
@@ -95,4 +96,22 @@ export function cardsAfterRead(cards: ActivityCard[], tab: ActivityTab, read: Ca
     return { ...card, items, unread: false, newCount: 0, atYou: false, firstUnreadMessageId: "" };
   });
   return changed ? next : cards;
+}
+
+// A count as a badge shows it: the number, a dot, or nothing.
+export type BadgeMark = number | "dot" | null;
+
+// The Threads side's mark: its mentions and replies, or a dot when it
+// has none but a thread has new replies.
+export function threadsMark(counts: ActivityCounts): BadgeMark {
+  if (counts.threads > 0) return counts.threads;
+  return counts.threadsUnread ? "dot" : null;
+}
+
+// The Activity tab's badge: both sides' mentions and replies added up,
+// or a dot when there are none but a thread has new replies.
+export function activityBadge(counts: ActivityCounts): BadgeMark {
+  const items = counts.forYou + counts.threads;
+  if (items > 0) return items;
+  return counts.threadsUnread ? "dot" : null;
 }

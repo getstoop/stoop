@@ -31,7 +31,8 @@ card per place: For you (mentions and replies, one card per person per
 channel, two or more a stack that opens in place) and Threads (one card
 per thread, with how many replies are new), new above Seen (or "You're all caught up!" with nothing new), each tab
 with its count of unread mentions, replies and thread replies and the
-two added up on the tab bar, a card
+two added up on the tab bar (Threads counts only what is for you in
+threads; other new replies show as a dot there and on the tab bar), a card
 opening its channel at the message or its thread at the first unread
 reply, a swipe reading it, and Mark all read reading the open tab;
 Messages, this account's direct messages and groups, newest first, each
@@ -1819,7 +1820,9 @@ tabs, and loaded again a moment after any event that may have changed
 them (`activity/feed.ts` `refetchesActivity`: an item, a read marker
 moving, the reader's own post, a deletion, a mute, the reader's role or
 membership); nothing is merged on the phone. The Activity tab's badge
-is the two counts added up; direct messages are not in Activity. The
+is the two counts added up, or a dot for new thread replies alone
+(`activity/feed.ts` `activityBadge`); direct messages are not in
+Activity. The
 Messages tab's badge is the unread messages in the
 conversations, less the muted and closed ones, as web's DM pill counts
 them (`core/dms` `dmUnreadTotal`). A server's total, for the app's

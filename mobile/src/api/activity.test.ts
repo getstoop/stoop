@@ -8,7 +8,7 @@ vi.mock("./clients", () => ({ chatClient: vi.fn(), authClient: vi.fn() }));
 const listActivityCards = vi.fn();
 const markActivityRead = vi.fn();
 // Card counts and item counts apart, so a mix-up shows.
-const COUNTS = { forYouCount: 1, threadsCount: 2, forYouItems: 5, threadsItems: 7 };
+const COUNTS = { forYouCount: 1, threadsCount: 2, forYouItems: 5, threadsItems: 7, threadsUnread: true };
 
 describe("Activity's counts", () => {
   beforeEach(() => {
@@ -21,13 +21,14 @@ describe("Activity's counts", () => {
 
   it("are the unread items per tab, not the cards, from the list", async () => {
     const { counts } = await loadActivityCards("https://stoop.example", "session", ActivityTab.FOR_YOU);
-    expect(counts).toEqual({ forYou: 5, threads: 7 });
+    expect(counts).toEqual({ forYou: 5, threads: 7, threadsUnread: true });
   });
 
   it("are the unread items per tab from a read", async () => {
     expect(await readActivity("https://stoop.example", "session", { tab: ActivityTab.THREADS })).toEqual({
       forYou: 5,
       threads: 7,
+      threadsUnread: true,
     });
     expect(markActivityRead).toHaveBeenCalledWith({ all: true, tab: ActivityTab.THREADS }, expect.anything());
   });

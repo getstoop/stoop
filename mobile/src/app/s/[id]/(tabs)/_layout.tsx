@@ -3,7 +3,7 @@ import { Tabs } from "expo-router";
 import { BottomTabBar } from "expo-router/tabs";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useActivityCount } from "../../../../activity/ActivityProvider";
+import { useActivityBadge } from "../../../../activity/ActivityProvider";
 import { useAlerts } from "../../../../alerts/AlertsProvider";
 import { BellIcon, MessagesIcon, PersonIcon, SpacesIcon } from "../../../../components/Icons";
 import CallBar from "../../../../components/CallBar";
@@ -14,7 +14,8 @@ import { tokens, useTheme } from "../../../../theme";
 // A server's four tabs, at the bottom of its stack (../_layout.tsx). This
 // drawn tab bar is Android's; iOS uses the system's own (_layout.ios.tsx).
 // Each tab's screen puts its own heading in its body, so the tabs carry
-// no header. Activity's badge is its two tabs' unread items added up
+// no header. Activity's badge is its two tabs' unread items added up, or
+// a dot for new thread replies alone
 // (src/activity), and Messages' the unread messages in your
 // conversations (src/alerts), each hidden at none.
 // With more than one server saved the server chip is docked on the bar,
@@ -32,11 +33,14 @@ export const unstable_settings = { anchor: "(spaces)" };
 // top line while the system's gesture area gives the labels air below:
 // this much more goes above the icons, so the bar reads even.
 const TAB_BAR_HEIGHT = 49;
+
+// An empty badge drawn as a dot, the size of a channel's unread dot.
+const DOT = { minWidth: 8, height: 8, borderRadius: 4, paddingHorizontal: 0 } as const;
 const TAB_BAR_TOP_ROOM = 8;
 
 export default function TabsLayout() {
   const theme = useTheme();
-  const alerting = useActivityCount();
+  const alerting = useActivityBadge();
   const { messages: unread } = useAlerts();
   const badgeStyle = { backgroundColor: theme.danger, color: theme.onAccent };
   const row = useTabRow();
@@ -91,11 +95,12 @@ export default function TabsLayout() {
         options={{
           title: "Activity",
           tabBarButtonTestID: "tab-activity",
-          tabBarBadge: alerting > 0 ? badgeCount(alerting) : undefined,
+          // A dot is an empty badge drawn small.
+          tabBarBadge: typeof alerting === "number" ? badgeCount(alerting) : alerting === "dot" ? "" : undefined,
           // The badge said, as iOS says its own ("1 item"), for a screen
           // reader and the flows.
-          tabBarAccessibilityLabel: alerting > 0 ? `Activity, ${badgeCount(alerting)} new` : "Activity",
-          tabBarBadgeStyle: badgeStyle,
+          tabBarAccessibilityLabel: typeof alerting === "number" ? `Activity, ${badgeCount(alerting)} new` : "Activity",
+          tabBarBadgeStyle: alerting === "dot" ? [badgeStyle, DOT] : badgeStyle,
           tabBarIcon: ({ color }) => <BellIcon color={color} />,
         }}
       />

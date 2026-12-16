@@ -16,12 +16,12 @@ import { useLoadOnReturn } from "../hooks/useLoadOnReturn";
 import { dismissNotifications } from "../notifications/dismiss";
 import { useServerEvents } from "../realtime/RealtimeProvider";
 import type { SavedServer } from "../servers";
-import { ACTIVITY_REFETCH_MS, type CardsRead, cardsAfterRead, refetchesActivity } from "./feed";
+import { ACTIVITY_REFETCH_MS, activityBadge, type BadgeMark, type CardsRead, cardsAfterRead, refetchesActivity } from "./feed";
 
 // One server's Activity: the open tab's cards from ListActivityCards
 // (the other tab's as last loaded, shown while it loads again), and
 // both tabs' counts of unread items, which the Activity tab's badge adds
-// up. Nothing is merged here: loaded on mounting, on the socket's Ready
+// up (or shows as a dot: feed.ts activityBadge). Nothing is merged here: loaded on mounting, on the socket's Ready
 // (a reconnect, which coming back to the app brings; a few seconds
 // without one load anyway) and on switching tabs, and loaded again a
 // moment after any event that may have changed it (feed.ts
@@ -246,8 +246,8 @@ export function useActivity(): Store {
   return store;
 }
 
-// The Activity tab's badge: both tabs' unread items, none until loaded.
-export function useActivityCount(): number {
+// The Activity tab's badge (feed.ts activityBadge), none until loaded.
+export function useActivityBadge(): BadgeMark {
   const { feed } = useActivity();
-  return feed.state === "ready" ? feed.counts.forYou + feed.counts.threads : 0;
+  return feed.state === "ready" ? activityBadge(feed.counts) : null;
 }

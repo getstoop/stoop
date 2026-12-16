@@ -13,15 +13,17 @@ const TIMEOUT_MS = 10000;
 
 export type Reader = { id: string; username: string };
 
-// Both tabs' counts of unread activity (items, not cards): the switch's
-// and, added up, the Activity tab's badge.
-export type ActivityCounts = { forYou: number; threads: number };
+// Both tabs' counts of unread activity (items, not cards): For you's
+// mentions and replies, Threads' mentions and replies inside threads;
+// and whether any thread has something new at all (threadsUnread),
+// which shows as a dot where there is no number.
+export type ActivityCounts = { forYou: number; threads: number; threadsUnread: boolean };
 
 export type ActivityCards = { cards: ActivityCard[]; counts: ActivityCounts };
 
 export async function loadActivityCards(origin: string, token: string, tab: ActivityTab): Promise<ActivityCards> {
   const res = await chatClient(origin, token).listActivityCards({ tab }, { timeoutMs: TIMEOUT_MS });
-  return { cards: res.cards, counts: { forYou: res.forYouItems, threads: res.threadsItems } };
+  return { cards: res.cards, counts: { forYou: res.forYouItems, threads: res.threadsItems, threadsUnread: res.threadsUnread } };
 }
 
 // What to read: the given items, or everything in one tab (Mark all
@@ -33,7 +35,7 @@ export async function readActivity(origin: string, token: string, what: Activity
   const res = await chatClient(origin, token).markActivityRead("tab" in what ? { all: true, tab: what.tab } : { ids: what.ids }, {
     timeoutMs: TIMEOUT_MS,
   });
-  return { forYou: res.forYouItems, threads: res.threadsItems };
+  return { forYou: res.forYouItems, threads: res.threadsItems, threadsUnread: res.threadsUnread };
 }
 
 export async function loadReader(origin: string, token: string): Promise<Reader> {

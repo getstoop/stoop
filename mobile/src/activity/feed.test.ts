@@ -4,7 +4,7 @@ import { ActivityCardKind, ActivityCardSchema, ActivityTab } from "@stoop/gen/st
 import { MessageAuthorSchema, MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { ServerEventSchema } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { describe, expect, it } from "vitest";
-import { cardsAfterRead, readsOwnPost, refetchesActivity } from "./feed";
+import { activityBadge, cardsAfterRead, readsOwnPost, refetchesActivity, threadsMark } from "./feed";
 
 const row = (init: MessageInitShape<typeof MessageSchema>) => {
   const made = create(MessageSchema, init);
@@ -131,5 +131,20 @@ describe("cardsAfterRead", () => {
   it("leaves read cards and untouched cards as they were", () => {
     const cards = [mention("a", ["1"], { unread: false, items: [{ id: "1", readAt: read }] })];
     expect(cardsAfterRead(cards, ActivityTab.FOR_YOU, { ids: ["1"] })).toBe(cards);
+  });
+});
+
+describe("badge marks", () => {
+  it("number the Threads side's mentions and replies, or dot new replies alone", () => {
+    expect(threadsMark({ forYou: 0, threads: 2, threadsUnread: true })).toBe(2);
+    expect(threadsMark({ forYou: 3, threads: 0, threadsUnread: true })).toBe("dot");
+    expect(threadsMark({ forYou: 3, threads: 0, threadsUnread: false })).toBeNull();
+  });
+
+  it("number the Activity tab with both sides added up, or dot new thread replies alone", () => {
+    expect(activityBadge({ forYou: 1, threads: 2, threadsUnread: true })).toBe(3);
+    expect(activityBadge({ forYou: 1, threads: 0, threadsUnread: true })).toBe(1);
+    expect(activityBadge({ forYou: 0, threads: 0, threadsUnread: true })).toBe("dot");
+    expect(activityBadge({ forYou: 0, threads: 0, threadsUnread: false })).toBeNull();
   });
 });

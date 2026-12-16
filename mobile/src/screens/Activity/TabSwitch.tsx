@@ -1,6 +1,8 @@
 import { badgeCount } from "@stoop/core/unreads";
 import { ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { type BadgeMark, threadsMark } from "../../activity/feed";
+import type { ActivityCounts } from "../../api/activity";
 import { type Theme, tokens, useTheme } from "../../theme";
 
 const TABS = [
@@ -9,15 +11,16 @@ const TABS = [
 ] as const;
 
 // For you and Threads, as two segments under the title, the open one
-// raised; each with its count of unread items, hidden at none. A screen
-// reader hears tabs, a count as "N new".
+// raised; each with its count of unread items, hidden at none, Threads
+// with a dot instead when a thread has new replies but none for you
+// (feed.ts threadsMark). A screen reader hears tabs, a count as "N new".
 export default function TabSwitch({
   tab,
   counts,
   onChange,
 }: {
   tab: ActivityTab;
-  counts: { forYou: number; threads: number };
+  counts: ActivityCounts;
   onChange: (tab: ActivityTab) => void;
 }) {
   const theme = useTheme();
@@ -26,23 +29,25 @@ export default function TabSwitch({
     <View style={styles.switch} accessibilityRole="tablist">
       {TABS.map(({ tab: each, name }) => {
         const on = each === tab;
-        const count = each === ActivityTab.THREADS ? counts.threads : counts.forYou;
+        const mark: BadgeMark =
+          each === ActivityTab.THREADS ? threadsMark(counts) : counts.forYou > 0 ? counts.forYou : null;
         return (
           <Pressable
             key={each}
             accessibilityRole="tab"
-            accessibilityLabel={count > 0 ? `${name}, ${badgeCount(count)} new` : name}
+            accessibilityLabel={typeof mark === "number" ? `${name}, ${badgeCount(mark)} new` : name}
             accessibilityState={{ selected: on }}
             testID={each === ActivityTab.THREADS ? "activity-tab-threads" : "activity-tab-for-you"}
             onPress={() => onChange(each)}
             style={[styles.segment, on && styles.on]}
           >
             <Text style={[styles.name, on && styles.nameOn]}>{name}</Text>
-            {count > 0 && (
+            {typeof mark === "number" && (
               <View style={styles.count}>
-                <Text style={styles.countText}>{badgeCount(count)}</Text>
+                <Text style={styles.countText}>{badgeCount(mark)}</Text>
               </View>
             )}
+            {mark === "dot" && <View style={styles.dot} />}
           </Pressable>
         );
       })}
@@ -89,6 +94,13 @@ function makeStyles(theme: Theme) {
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: theme.danger,
+    },
+    // As a channel's unread dot.
+    dot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: theme.text,
     },
     countText: {
       color: theme.onAccent,

@@ -104,8 +104,8 @@ export default memo(function ActivityCard({
               {place}
             </Text>
             {counted && (
-              <View style={styles.newChip}>
-                <Text style={styles.newChipText}>{chip}</Text>
+              <View style={[styles.newChip, card.atYou ? styles.newChipAt : styles.newChipPlain]}>
+                <Text style={[styles.newChipText, card.atYou && styles.newChipTextAt]}>{chip}</Text>
               </View>
             )}
             {stack && (
@@ -221,13 +221,26 @@ function makeStyles(theme: Theme) {
       height: 18,
       paddingHorizontal: 7,
       borderRadius: tokens.radiusPill,
+      borderWidth: 1,
       justifyContent: "center",
+    },
+    // Red, as a badge, only when a reply in the thread is for you;
+    // otherwise neutral.
+    newChipAt: {
+      borderColor: theme.danger,
       backgroundColor: theme.danger,
     },
+    newChipPlain: {
+      borderColor: theme.border,
+      backgroundColor: "transparent",
+    },
     newChipText: {
-      color: theme.onAccent,
+      color: theme.text,
       fontSize: tokens.textXs,
       fontWeight: "700",
+    },
+    newChipTextAt: {
+      color: theme.onAccent,
     },
     stackChip: {
       flexShrink: 0,

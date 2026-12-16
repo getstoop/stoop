@@ -1,6 +1,6 @@
 import { badgeCount } from "@stoop/core/unreads";
 import { NativeTabs } from "expo-router/native-tabs";
-import { useActivityCount } from "../../../../activity/ActivityProvider";
+import { useActivityBadge } from "../../../../activity/ActivityProvider";
 import { useAlerts } from "../../../../alerts/AlertsProvider";
 import ServerChipSlot from "../../../../components/ServerChipSlot";
 import { serverChipPlace, useTabRow } from "../../../../hooks/useServerChipRoom";
@@ -10,7 +10,8 @@ import { useTheme } from "../../../../theme";
 // iOS 26), with SF Symbols for icons, as the native back button the
 // pushed screens already have. Android keeps the drawn bar in
 // _layout.tsx until it has icons of its own. Activity's badge is its two
-// tabs' unread items added up (src/activity), and Messages' the unread
+// tabs' unread items added up, or a dot for new thread replies alone
+// (src/activity), and Messages' the unread
 // messages in your conversations (src/alerts), each hidden at none.
 // With more than one server saved the server chip sits in the bar's own
 // slot over it, from iOS 26, which has one; an older iOS has each tab's
@@ -30,7 +31,7 @@ export default function TabsLayout() {
   // opened for the first time doesn't flash the system background before
   // its screen draws.
   const content = { backgroundColor: theme.surface };
-  const alerting = useActivityCount();
+  const alerting = useActivityBadge();
   const { messages: unread } = useAlerts();
   const chip = useTabRow() === "chip" && serverChipPlace === "slot";
 
@@ -50,8 +51,10 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="activity" testID="tab-activity" contentStyle={content}>
         <NativeTabs.Trigger.Label>Activity</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "bell", selected: "bell.fill" }} />
-        {/* Left out at none: `hidden` still draws a "0". */}
-        {alerting > 0 && <NativeTabs.Trigger.Badge>{badgeCount(alerting)}</NativeTabs.Trigger.Badge>}
+        {/* Left out at none: `hidden` still draws a "0". With no words
+            the system draws its empty badge, the dot. */}
+        {typeof alerting === "number" && <NativeTabs.Trigger.Badge>{badgeCount(alerting)}</NativeTabs.Trigger.Badge>}
+        {alerting === "dot" && <NativeTabs.Trigger.Badge />}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="messages" testID="tab-messages" contentStyle={content}>
         <NativeTabs.Trigger.Label>Messages</NativeTabs.Trigger.Label>
