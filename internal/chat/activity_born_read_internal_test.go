@@ -123,13 +123,13 @@ func TestActivityItemBornReadBehindTheMarker(t *testing.T) {
 		t.Error("mention past the thread marker: born read")
 	}
 
-	// The feed does not count what was born read.
-	list, err := svc.ListActivity(bea, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	// Nothing counts what was born read.
+	list, err := svc.HeldActivity(bea)
 	if err != nil {
 		t.Fatal(err)
 	}
 	read, unread := 0, 0
-	for _, item := range list.Msg.Items {
+	for _, item := range list {
 		if item.ReadAt != nil {
 			read++
 		} else {
@@ -139,11 +139,11 @@ func TestActivityItemBornReadBehindTheMarker(t *testing.T) {
 	// Born read: the first, and the thread mention written after the
 	// thread read. Read by a marker: the second, by the channel read, and
 	// the earlier thread mention, by the thread read. Unread: the last.
-	if read != 4 || unread != 1 || list.Msg.UnreadCount != 1 {
-		t.Errorf("feed: %d read, %d unread, unread_count %d; want 4, 1 and 1", read, unread, list.Msg.UnreadCount)
+	if read != 4 || unread != 1 {
+		t.Errorf("items: %d read, %d unread; want 4 and 1", read, unread)
 	}
-	if count, err := queries.CountUnreadActivity(ctx, dbgen.CountUnreadActivityParams{UserID: beaID}); err != nil || int(count) != unread {
-		t.Errorf("CountUnreadActivity = %d (%v), want %d", count, err, unread)
+	if alerts, err := queries.ActivityAlerts(ctx, beaID); err != nil || (!alerts.ForYou && !alerts.ThreadsUnread) {
+		t.Errorf("ActivityAlerts = %+v (%v), want the unread item to show", alerts, err)
 	}
 
 	// The channel's marker, however far past the replies' ids, says

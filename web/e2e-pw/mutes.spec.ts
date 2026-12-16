@@ -21,14 +21,13 @@ declare global {
 }
 
 // Mutes own the badges (STOOP-133): a muted channel or DM raises no dot
-// and no mention badge anywhere, while the mention still reaches the
-// activity feed and lights the activity pill's dot. STOOP-135 adds the
+// and no mention badge anywhere, Activity included. STOOP-135 adds the
 // space half: muting a space silences every channel under it. STOOP-136
 // lists every mute on Profile → Notifications.
 // Ported from web/e2e/mutes.mjs (STOOP-238). One case per wiring: which
 // mute silences what is api/mutes.test.ts and api/unreads.test.ts, so the
 // mention is the case here, and a plain message is not checked again.
-test("mutes silence every badge but the feed", async ({ browser }) => {
+test("mutes silence every badge", async ({ browser }) => {
   const { suffix, tokens } = await seed();
   const aName = `ada${suffix}`;
   const bName = `bea${suffix}`;
@@ -53,7 +52,8 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
   // it is the only match — .first() then clicks it and leaves its menu
   // or modal over everything that follows.
   const railPill = (p: Page) => p.locator(".space-rail-list a.space-pill");
-  const activityDot = (p: Page) => p.locator(".space-pill.activity .pill-dot");
+  const activityBadge = (p: Page) =>
+    p.locator(".space-pill.activity .pill-alert");
 
   // Mute or unmute a channel row: the first on the page unless one is named.
   const setMuted = async (
@@ -77,22 +77,11 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
     else await expect(link).not.toHaveClass(/muted/);
   };
 
-  // The activity page lists items without reading them; the New section's
-  // button is what clears the feed.
+  // On /activity, Mark all read clears the For you tab, which is all
+  // this spec puts there.
   const markAllRead = async (p: Page) => {
-    const chip = p.locator(".activity-mark-all");
-    // The feed arrives after the page does, so give the button its chance
-    // before concluding there is nothing to clear.
-    const offered = await chip
-      .waitFor({ state: "attached", timeout: 5_000 })
-      .then(
-        () => true,
-        () => false,
-      );
-    if (!offered) return;
-    await chip.click();
-    // It goes when the count reaches zero, which is after the RPC.
-    await expect(chip).toHaveCount(0);
+    await p.locator(".activity-mark-all").click();
+    await expect(activityBadge(p)).toHaveCount(0);
   };
 
   // The picker opens and filters per keystroke, so the composer is typed
@@ -154,13 +143,16 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
     "and Muted channels appears on top of the members list",
   ).toBeVisible();
 
-  // A mention in a muted channel: activity yes, every other badge no. The
-  // dot first, so the rest is asserted once the event has landed.
+  // A mention in a muted channel raises nothing, Activity included.
+  // Nothing on A's screen marks the event's landing any more (the dot
+  // was it), so these negatives can pass early; activity-sidebar.spec.ts
+  // checks the muted channel's missing card against one that arrives.
   await mention(B, aName, "are you around?");
+  await B.locator(".message-content", { hasText: "are you around?" }).waitFor();
   await expect(
-    activityDot(A),
-    "a mention in a muted channel lights the activity pill's dot",
-  ).toBeAttached();
+    activityBadge(A),
+    "a mention in a muted channel raises no activity badge",
+  ).toHaveCount(0);
   await expect(
     channelLink(A, "general"),
     "a message in a muted channel doesn't bring its row back",
@@ -174,21 +166,10 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
     "and no mention badge on it",
   ).toHaveCount(0);
   await A.locator(".space-pill.activity").click();
+  await expect(A.getByRole("tab", { name: /For you/ })).toBeVisible();
   await expect(
-    A.locator(".activity-row").first(),
-    "the mention is on the activity page all the same",
-  ).toContainText("are you around?");
-  await expect(
-    A.locator(".activity-page-header"),
-    "and counts on the page header, which mutes never touch",
-  ).toContainText("1 unread");
-  // The page lists without reading; clearing it is Mark activity read on
-  // New — and read state only counts on the page holding the attention.
-  await focus(A);
-  await markAllRead(A);
-  await expect(
-    activityDot(A),
-    "marking all read clears the pill's dot",
+    A.locator(".activity-list .activity-card"),
+    "and makes no Activity card",
   ).toHaveCount(0);
 
   // ---- Unmuting brings the badges back.
@@ -233,7 +214,7 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
   ).toHaveText(["Mute", "Copy link"]);
   await B.keyboard.press("Escape");
 
-  // ---- A muted DM: the DMs pill stays clean, activity still hears.
+  // ---- A muted DM: the DMs pill stays clean (DMs are not in Activity).
   await A.locator(".member-row", { hasText: bName }).click();
   await A.locator(".user-card .message-button").click();
   // Message navigates once the server has answered; until then the
@@ -249,22 +230,19 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
   await A.goto("/activity");
   await focus(A);
   await markAllRead(A);
-  await expect(activityDot(A), "the activity pill starts clean").toHaveCount(0);
+  await expect(activityBadge(A), "the activity pill starts clean").toHaveCount(
+    0,
+  );
   await A.goto("/profile");
   await B.locator(".space-pill.dms").click();
   await B.locator(".composer .rich-editor-content").waitFor();
   await say(B, "you there?");
   await B.locator(".message-content", { hasText: "you there?" }).waitFor();
-  // The DMs pill is meant to stay clean, so this waits rather than polls.
-  await A.waitForTimeout(1500);
   await expect(
     A.locator(".space-pill.dms .pill-badge, .space-pill.dms .pill-dot"),
     "a message in a muted DM raises nothing on the DMs pill",
   ).toHaveCount(0);
-  await expect(
-    activityDot(A),
-    "but the activity pill is dotted for it",
-  ).toBeAttached();
+  await expect(activityBadge(A), "nor on the activity pill").toHaveCount(0);
 
   // ---- A fresh tab that never opens the space (STOOP-138). Its channel
   // list is cold, so the mute can only come from the server's stamp on
@@ -305,16 +283,11 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
   await railPill(B).first().click();
   await channelLink(B, "general").click();
   await mention(B, aName, "cold cache, muted");
-  // Again a badge that should never appear: nothing to poll on.
-  await A2.waitForTimeout(1500);
   await expect(
     railPill(A2).locator(".pill-badge"),
     "a mention in a muted channel raises no space badge on a tab that never opened the space",
   ).toHaveCount(0);
-  await expect(
-    activityDot(A2),
-    "and the activity pill is dotted for it all the same",
-  ).toBeAttached();
+  await expect(activityBadge(A2), "nor on the activity pill").toHaveCount(0);
   expect(await notes(), "and no desktop banner fires for it").toBe(0);
 
   // The control: the same tab, an unmuted channel, banner and badge both.
@@ -327,6 +300,7 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
     railPill(A2).locator(".pill-badge"),
     "and badges the space pill",
   ).toHaveCount(1);
+  await expect(activityBadge(A2), "and the activity pill").toHaveCount(1);
 
   // ---- Muting a whole space (STOOP-135) ----
 
@@ -405,8 +379,6 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
 
   await channelLink(B, "general").click();
   await mention(B, aName, "muted space mention");
-  // Badges that should never appear: nothing to poll on.
-  await A.waitForTimeout(1500);
   await expect(
     railPill(A).locator(".pill-dot"),
     "a message in a muted space raises no unread dot",
@@ -415,10 +387,7 @@ test("mutes silence every badge but the feed", async ({ browser }) => {
     railPill(A).locator(".pill-badge"),
     "and a mention there raises no badge on the space pill",
   ).toHaveCount(0);
-  await expect(
-    activityDot(A),
-    "but it does light the activity pill's dot",
-  ).toBeAttached();
+  await expect(activityBadge(A), "nor on the activity pill").toHaveCount(0);
   expect(await notes(), "and fires no desktop banner").toBe(notesBefore);
 
   // ---- Unmuting gives everything back.

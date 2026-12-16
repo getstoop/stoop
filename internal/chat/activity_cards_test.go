@@ -477,6 +477,17 @@ func TestMarkActivityReadByTabAndSection(t *testing.T) {
 		t.Fatal(err)
 	}
 	conversation, thread := "dm:"+fixture.dm, "thread:"+root.Id
+	unreadItems := func() int32 {
+		t.Helper()
+		res, err := fixture.svc.HeldActivity(fixture.ada)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return chat.UnreadActivity(res)
+	}
+	if got := unreadItems(); got != 4 {
+		t.Fatalf("ada holds %d unread items, want a mention, a mention in a thread, a direct message and a report", got)
+	}
 	mention := "mentions:" + fixture.channelID + ":" + fixture.beaID
 	unread := func(tab chatv1.ActivityTab, keys ...string) {
 		t.Helper()
@@ -496,13 +507,13 @@ func TestMarkActivityReadByTabAndSection(t *testing.T) {
 
 	// One section of For you at a time.
 	read := fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou, Section: chatv1.ActivitySection_ACTIVITY_SECTION_DIRECT_MESSAGES})
-	if !read.ForYouAlert || !read.ThreadsAlert || !read.ThreadsUnread || read.UnreadCount != 3 {
+	if !read.ForYouAlert || !read.ThreadsAlert || !read.ThreadsUnread || unreadItems() != 3 {
 		t.Errorf("after reading Direct messages: %+v, want every flag still set and 3 items unread", read)
 	}
 	unread(forYou, mention+":unread")
 	unread(threads, thread)
 	read = fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou, Section: chatv1.ActivitySection_ACTIVITY_SECTION_MENTIONS})
-	if read.ForYouAlert || !read.ThreadsAlert || !read.ThreadsUnread || read.UnreadCount != 2 {
+	if read.ForYouAlert || !read.ThreadsAlert || !read.ThreadsUnread || unreadItems() != 2 {
 		t.Errorf("after reading Mentions and replies: %+v, want only the threads' flags and 2 items unread", read)
 	}
 	unread(forYou)
@@ -520,15 +531,16 @@ func TestMarkActivityReadByTabAndSection(t *testing.T) {
 	unread(forYou, conversation, mention+":unread")
 	unread(threads)
 	read = fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou})
-	if read.ForYouAlert || read.ThreadsAlert || read.ThreadsUnread || read.UnreadCount != 1 {
+	if read.ForYouAlert || read.ThreadsAlert || read.ThreadsUnread || unreadItems() != 1 {
 		t.Errorf("after Mark all read on For you: %+v, want no flag and the report alone unread", read)
 	}
 	unread(forYou)
 	fixture.alerts(false, false, false)
 
 	// With no tab it reads everything, as it always has.
-	if read := fixture.markRead(&chatv1.MarkActivityReadRequest{All: true}); read.UnreadCount != 0 {
-		t.Errorf("after Mark all read with no tab %d items are unread, want 0", read.UnreadCount)
+	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true})
+	if got := unreadItems(); got != 0 {
+		t.Errorf("after Mark all read with no tab %d items are unread, want 0", got)
 	}
 }
 

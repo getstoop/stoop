@@ -68,7 +68,7 @@ func (s *Service) PendingActivity(ctx context.Context, userID, itemID string) (*
 	if row.Muted || (row.MessageContent == nil && row.ActivityItem.ReportID == nil && row.ActivityItem.UserReportID == nil) {
 		return nil, nil
 	}
-	items, err := s.renderActivity(ctx, []dbgen.ListActivityRow{dbgen.ListActivityRow(row)})
+	items, err := s.renderActivity(ctx, []activityRow{activityRow(row)})
 	if err != nil {
 		return nil, err
 	}

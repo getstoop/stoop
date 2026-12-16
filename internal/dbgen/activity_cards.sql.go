@@ -167,8 +167,8 @@ type ListActivityCardsRow struct {
 // no older than since (a UUIDv7 bound, so by creation time) from
 // activity_items_user_recent_idx. A report or person report has no
 // message, so the join to messages leaves it out. Left out too: an item
-// from a channel the person can no longer read, as ListActivity leaves
-// it, and one from a channel, space or thread they muted.
+// from a channel the person can no longer read, and one from a channel,
+// space or thread they muted.
 //
 // A card carries its newest item_limit items: unread ones while it holds
 // any, else read ones. Its first row is the card's line, and the cards

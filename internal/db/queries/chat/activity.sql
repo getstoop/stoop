@@ -37,66 +37,6 @@ SELECT r.id, r.user_id, sqlc.arg('kind')::text,
 FROM recipient r, live m
 RETURNING *;
 
--- ListActivity returns newest first with the message text for a
--- preview (NULL if the message has since been deleted) and its kind,
--- which words a poll's, and the recipient's effective mute for where
--- each item happened. An item from
--- a channel the recipient can no longer read is left out: its preview
--- shows the message as it now reads. A report item has no channel and no
--- message: it is listed while its holder moderates its space, which is
--- chat.ReportModerators' rule (a member whose role is admin or owner, or a
--- member who is a server admin, which the caller says in server_admin
--- since the users table is auth's) and while the caller's credential
--- covers messages.moderate (reads_reports), as ListMessageReports asks.
--- It is never muted, and carries the case's copy of the message for the
--- preview (report_text, report_first_file). A person report item has no
--- space either: it is listed while its holder is an active server admin
--- whose credential covers instance.users.manage, which the caller says in
--- reads_user_reports, as ListUserReports asks. It is never muted and has
--- no preview. CountUnreadActivity and GetPendingActivityItem apply the
--- same condition.
--- name: ListActivity :many
-SELECT sqlc.embed(a), m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
-    m.data AS message_data,
-    m.thread_root_id AS message_thread_root_id,
-    COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = m.id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
-    (a.report_id IS NULL AND a.user_report_id IS NULL
-        AND (EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
-            OR EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
-            OR EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)))::bool AS muted,
-    rp.snapshot_text AS report_text,
-    COALESCE(rp.snapshot_files[1], '')::text AS report_first_file
-FROM activity_items a
-LEFT JOIN messages m ON m.id = a.message_id
-LEFT JOIN message_reports rp ON rp.id = a.report_id
-WHERE a.user_id = $1
-  AND CASE WHEN a.user_report_id IS NOT NULL
-           THEN sqlc.arg(reads_user_reports)::bool
-           WHEN a.report_id IS NULL
-           THEN EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
-           ELSE sqlc.arg(reads_reports)::bool
-                AND EXISTS (SELECT 1 FROM space_members sm
-                            WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
-                              AND (sm.role IN ('admin', 'owner') OR sqlc.arg(server_admin)::bool))
-      END
-  AND (sqlc.narg('before_id')::uuid IS NULL OR a.id < sqlc.narg('before_id')::uuid)
-ORDER BY a.id DESC
-LIMIT $2;
-
--- CountUnreadActivity counts what ListActivity would list.
--- name: CountUnreadActivity :one
-SELECT count(*) FROM activity_items a
-WHERE a.user_id = $1 AND a.read_at IS NULL
-  AND CASE WHEN a.user_report_id IS NOT NULL
-           THEN sqlc.arg(reads_user_reports)::bool
-           WHEN a.report_id IS NULL
-           THEN EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
-           ELSE sqlc.arg(reads_reports)::bool
-                AND EXISTS (SELECT 1 FROM space_members sm
-                            WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
-                              AND (sm.role IN ('admin', 'owner') OR sqlc.arg(server_admin)::bool))
-      END;
-
 -- MarkActivityRead reads the named items and returns the ones it read.
 -- An id that no longer exists (its message was deleted, say) is skipped,
 -- and so is one already read.
@@ -179,16 +119,31 @@ DELETE FROM activity_items a USING channels c
 WHERE a.user_id = sqlc.arg(user_id) AND c.id = a.channel_id
   AND c.space_id = sqlc.arg(space_id)::uuid AND c.private;
 
--- GetPendingActivityItem is one of ListActivity's rows, while the item
--- is still its recipient's, unread, and in a channel they can read: for
--- push, which reads it before every attempt and sends nothing for an item
--- read, deleted, or out of reach since it was heard. A dm or
+-- GetPendingActivityItem is one activity item with what renders it: the
+-- message text for a preview (NULL if the message has since been
+-- deleted) and its kind, which words a poll's, and the recipient's
+-- effective mute for where it happened. It is returned while the item is
+-- still its recipient's, unread, and in reach: for push, which reads it
+-- before every attempt and sends nothing for an item read, deleted, or
+-- out of reach since it was heard. An item in reach is from a channel
+-- the recipient can read. A report item has no channel and no message:
+-- it is in reach while its holder moderates its space, which is
+-- chat.ReportModerators' rule (a member whose role is admin or owner, or
+-- a member who is a server admin, which the caller says in server_admin
+-- since the users table is auth's) and while the holder's credential
+-- covers messages.moderate (reads_reports), as ListMessageReports asks.
+-- It is never muted, and carries the case's copy of the message for the
+-- preview (report_text, report_first_file). A person report item has no
+-- space either: it is in reach while its holder is an active server
+-- admin whose credential covers instance.users.manage, which the caller
+-- says in reads_user_reports, as ListUserReports asks. It is never muted
+-- and has no preview. A dm or
 -- thread_reply item is also no longer pending once the recipient has a
 -- newer unread item of its kind in the same conversation or thread
 -- (found among their unread items, activity_items_user_unread_idx): the
 -- device shows one notification per place, so only the newest is worth
 -- sending, and an older delivery retried late cannot take a newer
--- one's place. Same columns as ListActivity, so it renders the same way.
+-- one's place.
 -- name: GetPendingActivityItem :one
 SELECT sqlc.embed(a), m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
     m.data AS message_data,

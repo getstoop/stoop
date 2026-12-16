@@ -37,7 +37,10 @@ const (
 // badges show. An unspecified tab is For you, the one that opens first.
 func (s *Service) ListActivityCards(ctx context.Context, req *connect.Request[chatv1.ListActivityCardsRequest]) (*connect.Response[chatv1.ListActivityCardsResponse], error) {
 	userID := authctx.UserID(ctx)
-	// Every card previews a message, as ListActivity's items do.
+	// Every card previews a message in a space, so the list needs
+	// messages.read beside activity.read. It asks for dms.read too, as
+	// activity.read has always come with both: a session has them, and a
+	// token is only ever minted with all three together.
 	if !authctx.Covers(ctx, authctx.MessagesRead) || !authctx.Covers(ctx, authctx.DMsRead) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errActivityNeedsReads)
 	}
@@ -64,11 +67,11 @@ func (s *Service) ListActivityCards(ctx context.Context, req *connect.Request[ch
 
 // renderActivityCards folds ListActivityCards' rows, which come card by
 // card with each card's newest item first, into cards. The items are
-// rendered as ListActivity's are.
+// rendered as one activity item is anywhere else (renderActivity).
 func (s *Service) renderActivityCards(ctx context.Context, rows []dbgen.ListActivityCardsRow) ([]*chatv1.ActivityCard, error) {
-	feed := make([]dbgen.ListActivityRow, len(rows))
+	feed := make([]activityRow, len(rows))
 	for index, row := range rows {
-		feed[index] = dbgen.ListActivityRow{
+		feed[index] = activityRow{
 			ActivityItem: dbgen.ActivityItem{
 				ID: row.ID, Kind: row.Kind, SpaceID: row.SpaceID, ChannelID: row.ChannelID,
 				MessageID: row.MessageID, ActorID: row.ActorID, CreatedAt: row.CreatedAt, ReadAt: row.ReadAt,

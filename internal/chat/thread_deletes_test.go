@@ -105,11 +105,11 @@ func TestDeletedRootBecomesPlaceholder(t *testing.T) {
 	if quoted := ts.find(quote.Id).ReplyTo; quoted.GetAuthor() != nil || quoted.GetPreview() != "" {
 		t.Errorf("quote of the placeholder = %+v, want only its id", quoted)
 	}
-	activity, err := ts.svc.ListActivity(ts.bea, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	activity, err := ts.svc.HeldActivity(ts.bea)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, item := range activity.Msg.Items {
+	for _, item := range activity {
 		if item.MessageId == root.Id {
 			t.Errorf("bea still has activity for the deleted root: %+v", item)
 		}

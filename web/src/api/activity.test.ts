@@ -1,104 +1,166 @@
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
-import type { ActivityData } from "../core/activity";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  type ActivityItem,
-  ActivityKind,
+  type ActivityCard,
+  ActivitySection,
+  ActivityTab,
 } from "../gen/stoop/chat/v1/activity_pb";
-import { receiveActivityItem } from "./activity";
+import type { ListActivityCardsResponse } from "../gen/stoop/chat/v1/chat_pb";
+import {
+  ACTIVITY_REFETCH_MAX_MS,
+  ACTIVITY_REFETCH_MS,
+  activityCardsKey,
+  markActivityRead,
+  readMayChangeActivity,
+  refetchActivity,
+} from "./activity";
 
-const stamp = (seconds: number): Timestamp =>
-  ({
-    $typeName: "google.protobuf.Timestamp",
-    seconds: BigInt(seconds),
-    nanos: 0,
-  }) as Timestamp;
+const markActivityReadRpc = vi.fn();
+vi.mock("./clients", () => ({
+  chatClient: { markActivityRead: (req: unknown) => markActivityReadRpc(req) },
+}));
 
-const item = (id: string, over: Partial<ActivityItem> = {}): ActivityItem =>
-  ({
-    id,
-    kind: ActivityKind.MENTION,
-    spaceId: "s1",
-    channelId: "general",
-    messageId: `m-${id}`,
-    preview: "",
-    muted: false,
-    ...over,
-  }) as ActivityItem;
+afterEach(() => {
+  vi.useRealTimers();
+  markActivityReadRpc.mockReset();
+});
 
-const data = (
-  items: ActivityItem[],
-  unreadCount = items.length,
-): ActivityData => ({ items, unreadCount });
+describe("refetchActivity", () => {
+  const key = activityCardsKey(ActivityTab.FOR_YOU);
 
-describe("receiveActivityItem", () => {
-  it("refetches when the feed has not been loaded", () => {
+  it("refetches once, after a burst of events stops", () => {
+    vi.useFakeTimers();
     const qc = new QueryClient();
+    qc.setQueryData(key, { cards: [] });
     const invalidate = vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
-    receiveActivityItem(qc, item("1"));
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["activity"] });
-    expect(qc.getQueryData(["activity"])).toBeUndefined();
+    refetchActivity(qc);
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS - 1);
+    refetchActivity(qc);
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS - 1);
+    expect(invalidate).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: key, exact: true });
   });
 
-  it("puts a new item on top and counts it", () => {
+  it("refetches within the longest wait however steady the events", () => {
+    vi.useFakeTimers();
     const qc = new QueryClient();
-    qc.setQueryData(["activity"], data([item("1")], 1));
-    receiveActivityItem(qc, item("2"));
-    const next = qc.getQueryData<ActivityData>(["activity"]);
-    expect(next?.items.map((x) => x.id)).toEqual(["2", "1"]);
-    expect(next?.unreadCount).toBe(2);
+    qc.setQueryData(key, { cards: [] });
+    const invalidate = vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
+    for (let t = 0; t < ACTIVITY_REFETCH_MAX_MS; t += 100) {
+      refetchActivity(qc);
+      vi.advanceTimersByTime(100);
+    }
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
   });
 
-  it("does not count an item that arrives already read", () => {
+  it("asks again after a first load that was out when it fired", async () => {
+    vi.useFakeTimers();
     const qc = new QueryClient();
-    qc.setQueryData(["activity"], data([item("1")], 1));
-    receiveActivityItem(qc, item("2", { readAt: stamp(10) }));
-    expect(qc.getQueryData<ActivityData>(["activity"])?.unreadCount).toBe(1);
+    const answers: ((value: unknown) => void)[] = [];
+    const queryFn = vi.fn(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    const observer = new QueryObserver(qc, { queryKey: key, queryFn });
+    const unsubscribe = observer.subscribe(() => {});
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    refetchActivity(qc);
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
+    // Joined onto the first load, nothing new yet.
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    answers[0]({ cards: [] });
+    await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    answers[1]({ cards: [] });
+    unsubscribe();
   });
+});
 
-  it("ignores a replay of a known mention", () => {
-    const qc = new QueryClient();
-    qc.setQueryData(["activity"], data([item("1"), item("2")], 2));
-    receiveActivityItem(qc, item("1", { preview: "edited" }));
-    const next = qc.getQueryData<ActivityData>(["activity"]);
-    expect(next?.items.map((x) => x.id)).toEqual(["1", "2"]);
-    expect(next?.unreadCount).toBe(2);
-  });
+describe("markActivityRead", () => {
+  const answer = (forYouAlert: boolean, threadsAlert: boolean) =>
+    ({
+      cards: [],
+      forYouAlert,
+      threadsAlert,
+      threadsUnread: true,
+    }) as unknown as ListActivityCardsResponse;
 
-  const dmItem = (id: string, over: Partial<ActivityItem> = {}) =>
-    item(id, {
-      kind: ActivityKind.DM,
-      spaceId: "",
-      channelId: "ada",
-      ...over,
+  it("reads one tab and puts the new flags in both tabs' answers", async () => {
+    markActivityReadRpc.mockResolvedValue({
+      forYouAlert: false,
+      threadsAlert: true,
+      threadsUnread: true,
     });
-
-  // The server refreshed the conversation's entry under a new id
-  // (core withActivityItem has the rule; this is the cache applying it).
-  it("replaces an unread direct message entry without double counting", () => {
     const qc = new QueryClient();
-    qc.setQueryData(
-      ["activity"],
-      data([item("1"), dmItem("dm-1", { preview: "hi" })], 2),
-    );
-    receiveActivityItem(qc, dmItem("dm-2", { preview: "you there?" }));
-    const next = qc.getQueryData<ActivityData>(["activity"]);
-    expect(next?.items.map((x) => x.id)).toEqual(["dm-2", "1"]);
-    expect(next?.items[0].preview).toBe("you there?");
-    expect(next?.unreadCount).toBe(2);
+    vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
+    qc.setQueryData(activityCardsKey(ActivityTab.FOR_YOU), answer(true, true));
+    qc.setQueryData(activityCardsKey(ActivityTab.THREADS), answer(true, true));
+    await markActivityRead(qc, { tab: ActivityTab.FOR_YOU });
+    expect(markActivityReadRpc).toHaveBeenCalledWith({
+      all: true,
+      tab: ActivityTab.FOR_YOU,
+    });
+    for (const tab of [ActivityTab.FOR_YOU, ActivityTab.THREADS]) {
+      const data = qc.getQueryData<ListActivityCardsResponse>(
+        activityCardsKey(tab),
+      );
+      expect([data?.forYouAlert, data?.threadsAlert]).toEqual([false, true]);
+    }
   });
 
-  it("counts a new entry for a conversation whose last one was read", () => {
+  it("reads one For you section", async () => {
+    markActivityReadRpc.mockResolvedValue({});
     const qc = new QueryClient();
-    qc.setQueryData(
-      ["activity"],
-      data([dmItem("dm-1", { readAt: stamp(10) })], 0),
+    vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
+    await markActivityRead(qc, {
+      tab: ActivityTab.FOR_YOU,
+      section: ActivitySection.MENTIONS,
+    });
+    expect(markActivityReadRpc).toHaveBeenCalledWith({
+      all: true,
+      tab: ActivityTab.FOR_YOU,
+      section: ActivitySection.MENTIONS,
+    });
+  });
+
+  it("reads whole cards by key", async () => {
+    markActivityReadRpc.mockResolvedValue({});
+    const qc = new QueryClient();
+    vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
+    await markActivityRead(qc, { cardKeys: ["dm:c1"] });
+    expect(markActivityReadRpc).toHaveBeenCalledWith({ cardKeys: ["dm:c1"] });
+  });
+});
+
+describe("readMayChangeActivity", () => {
+  const answer = (
+    over: Partial<ListActivityCardsResponse>,
+  ): ListActivityCardsResponse =>
+    ({
+      cards: [],
+      forYouAlert: false,
+      threadsAlert: false,
+      threadsUnread: false,
+      ...over,
+    }) as unknown as ListActivityCardsResponse;
+  const unreadIn = (channelId: string) =>
+    ({ unread: true, channelId }) as unknown as ActivityCard;
+
+  it("skips a read when nothing held is new", () => {
+    expect(readMayChangeActivity([answer({}), undefined], "c1")).toBe(false);
+    expect(readMayChangeActivity([undefined, undefined], "c1")).toBe(false);
+  });
+
+  it("refetches while a badge is up or the channel has a new card", () => {
+    expect(readMayChangeActivity([answer({ forYouAlert: true })], "c1")).toBe(
+      true,
     );
-    receiveActivityItem(qc, dmItem("dm-2", { preview: "back" }));
-    const next = qc.getQueryData<ActivityData>(["activity"]);
-    expect(next?.items.map((x) => x.id)).toEqual(["dm-2", "dm-1"]);
-    expect(next?.items[0].readAt).toBeUndefined();
-    expect(next?.unreadCount).toBe(1);
+    expect(readMayChangeActivity([answer({ threadsUnread: true })], "c1")).toBe(
+      true,
+    );
+    expect(
+      readMayChangeActivity([answer({ cards: [unreadIn("c1")] })], "c1"),
+    ).toBe(true);
   });
 });

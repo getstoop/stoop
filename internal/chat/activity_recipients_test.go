@@ -8,6 +8,7 @@ import (
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/authctx"
+	"github.com/getstoop/stoop/internal/chat"
 	"github.com/getstoop/stoop/internal/events"
 )
 
@@ -41,11 +42,11 @@ func TestActivityForSeveralRecipients(t *testing.T) {
 	}
 	unread := func(t *testing.T, who context.Context) int32 {
 		t.Helper()
-		list, err := svc.ListActivity(who, connect.NewRequest(&chatv1.ListActivityRequest{}))
+		list, err := svc.HeldActivity(who)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return list.Msg.UnreadCount
+		return chat.UnreadActivity(list)
 	}
 
 	// ada mutes the channel, then bea the space instead.
@@ -125,13 +126,13 @@ func TestGroupDirectMessageActivityPerParticipant(t *testing.T) {
 		}
 		return res.Msg.Message.Id
 	}
-	feed := func(t *testing.T, who context.Context) *chatv1.ListActivityResponse {
+	feed := func(t *testing.T, who context.Context) []*chatv1.ActivityItem {
 		t.Helper()
-		list, err := svc.ListActivity(who, connect.NewRequest(&chatv1.ListActivityRequest{}))
+		list, err := svc.HeldActivity(who)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return list.Msg
+		return list
 	}
 
 	send(t, "one")
@@ -146,11 +147,11 @@ func TestGroupDirectMessageActivityPerParticipant(t *testing.T) {
 			t.Errorf("%s's second event: %+v", name, item)
 		}
 	}
-	if adaFeed := feed(t, ada); len(adaFeed.Items) != 2 || adaFeed.UnreadCount != 1 || adaFeed.Items[0].MessageId != second {
-		t.Errorf("ada read the first: want a new item beside it, got %d items, %d unread", len(adaFeed.Items), adaFeed.UnreadCount)
+	if adaFeed := feed(t, ada); len(adaFeed) != 2 || chat.UnreadActivity(adaFeed) != 1 || adaFeed[0].MessageId != second {
+		t.Errorf("ada read the first: want a new item beside it, got %d items, %d unread", len(adaFeed), chat.UnreadActivity(adaFeed))
 	}
-	if beaFeed := feed(t, bea); len(beaFeed.Items) != 2 || beaFeed.UnreadCount != 2 || beaFeed.Items[0].MessageId != second {
-		t.Errorf("bea had not read: want an item for each message, both unread, got %d items, %d unread", len(beaFeed.Items), beaFeed.UnreadCount)
+	if beaFeed := feed(t, bea); len(beaFeed) != 2 || chat.UnreadActivity(beaFeed) != 2 || beaFeed[0].MessageId != second {
+		t.Errorf("bea had not read: want an item for each message, both unread, got %d items, %d unread", len(beaFeed), chat.UnreadActivity(beaFeed))
 	}
 }
 
@@ -181,11 +182,11 @@ func TestQuotingAFormerMemberTellsThemNothing(t *testing.T) {
 	}
 	items := func(who context.Context) int {
 		t.Helper()
-		res, err := svc.ListActivity(who, connect.NewRequest(&chatv1.ListActivityRequest{}))
+		res, err := svc.HeldActivity(who)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return len(res.Msg.Items)
+		return len(res)
 	}
 
 	adaOld := send(ada, "the ladder is in my garage", "")

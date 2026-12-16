@@ -845,6 +845,16 @@ export function BubbleGlyph({ color, size = 10 }: IconProps) {
   );
 }
 
+// An envelope, at an icon's size: reading a section of Activity.
+export function MailIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Rect x={3} y={5} width={18} height={14} rx={2} />
+      <Path d="M3 7l9 6 9-6" />
+    </Stroke>
+  );
+}
+
 export function MailGlyph({ color, size = 10 }: IconProps) {
   return (
     <Glyph color={color} size={size}>

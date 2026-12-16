@@ -88,7 +88,7 @@ export function SpaceActions({ space }: { space: Space }) {
       queryClient.setQueryData<Space[]>(["spaces"], (old) =>
         old?.map((s) => (s.id === spaceId ? { ...s, muted } : s)),
       );
-      // The mute stamps on items already in the feed are now stale.
+      // A muted space leaves Activity; an unmuted one comes back.
       queryClient.invalidateQueries({ queryKey: ["activity"] });
     } catch (err) {
       notice({ title: "Couldn't update the space", body: errorText(err) });

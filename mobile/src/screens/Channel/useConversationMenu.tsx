@@ -66,7 +66,7 @@ export function useConversationMenu({
   const router = useRouter();
   const pushOnce = usePushOnce();
   const { refresh: refreshAlerts } = useAlerts();
-  const { reload: reloadActivity } = useActivity();
+  const { refresh: refreshActivity } = useActivity();
   const blocks = useBlocks();
   const other = dm && !dmIsGroup(dm) && !dmIsNotes(dm) ? dmOther(dm, myUserId) : undefined;
   const pronouns = usePronouns(server.origin, token, other?.id);
@@ -126,7 +126,7 @@ export function useConversationMenu({
             conversationsChanged({ serverId: server.id, goneId: id, blockedId: row === "block" ? other?.id : undefined });
             void refreshAlerts();
             void dismissNotifications({ serverId: server.id, goneChannelId: id });
-            if (row === "block") void reloadActivity();
+            if (row === "block") void refreshActivity();
             if (alive.current) setAnswer({ id });
           },
           (err) => {
@@ -138,7 +138,7 @@ export function useConversationMenu({
           if (alive.current) setAsked(null);
         });
     },
-    [channelId, server.id, other, blocks, refreshAlerts, reloadActivity],
+    [channelId, server.id, other, blocks, refreshAlerts, refreshActivity],
   );
 
   if (!dm || myUserId === undefined || !mute) return undefined;

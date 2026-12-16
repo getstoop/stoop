@@ -1,7 +1,7 @@
-import { Link } from "@tanstack/react-router";
 import { useChannels, useLinkedMessage, useSpaces } from "../api/queries";
 import { type LinkedMessage, messageSearch } from "../api/shareLinks";
 import { ChannelName } from "./ChannelName";
+import { ChannelPlaceLink } from "./ChannelPlaceLink";
 import { ChatBubbleIcon } from "./Icons";
 
 // A bare link to a message on this server, read as who said it and
@@ -44,15 +44,15 @@ export function MessageLink({
 
   const who = message.author?.displayName || message.author?.username || "…";
   return (
-    <Link
+    <ChannelPlaceLink
       className="md-link message-link"
-      to="/s/$spaceId/c/$channelId"
-      params={{ spaceId, channelId }}
+      spaceId={spaceId}
+      channelId={channelId}
       search={messageSearch(messageId, threadRootId)}
       title={href}
     >
       <ChatBubbleIcon />
       {who} in <ChannelName channel={channel} />
-    </Link>
+    </ChannelPlaceLink>
   );
 }

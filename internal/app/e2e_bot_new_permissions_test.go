@@ -423,7 +423,7 @@ func TestE2EBotEventStartLinesAnswerToTheirToken(t *testing.T) {
 		}
 	}
 	// bea is told of the three lines posted and nothing else.
-	items := site.rpc(bea, chatService+"ListActivity", map[string]any{}).expect(t, "ok").list("items")
+	items := site.activityItems(t, bea)
 	if len(items) != 3 {
 		t.Errorf("bea's activity = %v, want the three start lines", items)
 	}
