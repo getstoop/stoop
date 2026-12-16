@@ -1090,7 +1090,7 @@ The activity feed is the record of what happened to you: every mention,
 reply and direct message, newest first, with a read state. *Notification*
 means only the ways Stoop asks for attention about it — desktop banners,
 bold channel names, badges — and those are the reader's to turn off. The
-feed's own `unread_count` and the activity dot on the rail are the feed's;
+feed's own flags and the Activity dot on the rail are the feed's;
 the badges on channels and spaces are not read off it but counted from
 the read markers ([Alert counts](#alert-counts)).
 
@@ -1120,28 +1120,19 @@ written and carried on its `ActivityItemCreated`: the message is
 published before its activity is recorded, so a client with the channel
 or thread on screen can move the marker in between.
 
-**On the web the feed is an inbox** (`routes/Activity/`): a New section
-of unread items, newest first, with Mark activity read on its heading
-(it reads the feed alone; the badges clear when the channel or thread
-is read), and a
-Read section of read ones with a rule between each, the first row of a
-day carrying the day, loading older pages as the list reaches its end.
-The first page is the newest items whatever their state, so while the
-server counts more unread than the page holds, it loads older pages on
-its own until New holds everything counted, up to ten pages
-(`core/activity` `needsOlderPageForNew`); past that the person scrolls.
-A row is the actor with the kind as a glyph on
-the avatar's corner (@, a reply arrow, a thread bubble, an envelope, a
-flag for a report), a
-verb line ("mentioned you", "replied to you", "replied in a thread",
-"sent you a direct message") with the channel beside it, the space
-when the reader belongs to more than one, and the muted bell when they
-silenced the room, then two lines of preview with the reader's handle and
-@channel lit. Mutes never hide a row. A report's row reads "reported a
-message" with the space's name and "Reports" beside it, never a channel,
-and opens the space's settings at Reports
-(`/s/<space>/settings?tab=reports`); on mobile, the space's Reports
-screen.
+**On the web Activity is a sidebar of cards** (`routes/Activity/`),
+in the slot a space's channel list takes, with what a card opened beside
+it (`/activity/s/<space>/c/<channel>`; a conversation open when Activity
+was opened stays open at `/activity/dm/<channel>`). Two tabs, For you
+and Threads (`?tab=threads`), each count their cards with something new
+in them; For you holds Mentions and replies, Threads its New, and both
+end in Earlier. A card is a thread, or the mentions and replies from one
+person in one channel; two or more of those make a stack that expands
+in place. Mark all read reads the open tab's items alone; the badges
+clear when the channel or thread is read. The web holds each tab's
+answer from `ListActivityCards` and fetches it again, debounced, on the
+events that can change it; it merges nothing itself. Direct messages,
+muted places and reports are not in it.
 
 **Each message raises at most one activity item per person.** The ordering
 in `SendMessage` enforces it: mentions first, then the reply target unless
@@ -1384,14 +1375,14 @@ thread ([Threads](#threads)).
 | Space pill alert count badge (`alert_count`) | yes | no |
 | DMs pill dot and badge (for a muted DM) | yes | no |
 | Activity item written (channel, space or thread mute) | yes | no |
-| Activity pill dot | shows for it | nothing to show |
+| Activity pill count | counts it | nothing to count |
 | Space header's mute button (space mute) | plain bell | red crossed-out bell |
 | Mark-read on open, jump from the feed | works | works |
 
 Mute means "don't tell me about the room": a mention there is still in
 the room when the person opens it, but it raises no activity item, and
 none appears for it on unmuting. An item written before the mute stays,
-listed with the muted stamp.
+but Activity does not list it while the mute holds.
 
 The controls sit where the thing is — the channel row's menu, the mute
 button in the space's sidebar header — and Profile → Muted lists every mute with an
@@ -2874,7 +2865,7 @@ dismiss the report. The code is `internal/chat/reports.go`,
 
 Built: the server side; on web, reporting a message with an "Also block"
 checkbox in the form, the Reports queue
-in Space settings and the Activity row; on mobile, reporting a message
+in Space settings; on mobile, reporting a message
 with the same checkbox in the form,
 the Reports screen of a space's open cases (reached from the Reports
 button under the space's name), the Activity row, the in-app
@@ -3079,9 +3070,9 @@ moderators), who deactivate the account or dismiss the report. The code
 is `internal/chat/user_reports.go` and `queries/chat/user_reports.sql`
 ([permissions.md](permissions.md#person-reports) has who sees what).
 
-Built: the server side, and each admin's Activity item, push and web
-Activity row ([Report activity](#report-activity)). No web or mobile
-screen to report or review yet.
+Built: the server side, and each admin's Activity item and push
+([Report activity](#report-activity)); the web's Activity sidebar does
+not list it. No web or mobile screen to report or review yet.
 
 - **One case per person at a time.** `user_reports` is the case and
   `user_report_filings` one row per person who reported them in it
@@ -3254,7 +3245,7 @@ in the root's thread and not in the channel's timeline
   ([One item per message](#one-item-per-message)), grouped by thread
   root when Activity is listed. A thread mute stops them, and a mention
   or a quote-reply in the muted thread with them, as a channel's mute
-  does. It lights the activity pill and the summary's "new"
+  does. It counts on the Activity pill and in the summary's "new"
   count but no red badge on the channel or space, whose `alert_count`
   counts what is addressed to you; a mention in a thread, or a reply to
   your message there, still does until the thread is read. Activity items and
@@ -3371,8 +3362,8 @@ a group says "these people" or "this conversation" instead.
 
 Blocking also **deletes the blocker's existing alerts** from that person
 and from every conversation they are in (`DeleteActivityForBlocked`), not
-just stopping new ones. An item left behind would be a feed entry, and a dot on the
-activity pill, pointing at a conversation that is no longer in the list —
+just stopping new ones. An item left behind would be a feed entry, and a count on the
+Activity pill, pointing at a conversation that is no longer in the list —
 nothing to open and no way to clear it. Unblocking restores the
 conversation and all its messages; it does not bring the alerts back.
 

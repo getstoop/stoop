@@ -89,10 +89,11 @@ function showDesktopNotification(
   // banners is the app's rather than any one page's. The permission is
   // still granted; the app is choosing not to spend it.
   if (!shellNotifications()) return;
-  // The tag is the entry's key (core activityEntryKey): one banner per
-  // conversation or thread in the tray, each message replacing the last,
-  // and renotify makes the replacement alert again where supported, so a
-  // banner still fires per message (messaging.md → The DM feed collapses).
+  // The tag is the place's key (core activityEntryKey): one banner per
+  // conversation or thread in the tray, each message's replacing the
+  // last, and renotify makes the replacement alert again where supported,
+  // so a banner still fires per message (messaging.md → One item per
+  // message).
   const options: NotificationOptions & { renotify?: boolean } = {
     body,
     tag,
