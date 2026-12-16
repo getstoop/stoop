@@ -156,18 +156,51 @@ func TestActivityPending(t *testing.T) {
 		t.Error("a deleted message's mention is still pending")
 	}
 
-	// A conversation's newer message has an item of its own: the older
-	// one stays pending beside it until it is read.
+	// A conversation's newer message has an item of its own, and the
+	// older one is no longer pending beside it, so its retry sends
+	// nothing. Once the newer is read the older, still unread, is the
+	// newest again.
 	dm, err := fixture.svc.OpenDirectMessage(fixture.bea, connect.NewRequest(&chatv1.OpenDirectMessageRequest{UserIds: []string{ada}}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	dmID := dm.Msg.DirectMessage.Channel.Id
+	mentionBeside := itemFor(fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: mentionOf(fixture.owner) + " beside"}).Id)
 	older := itemFor(fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: dmID, Content: "hi"}).Id)
 	newer := itemFor(fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: dmID, Content: "there"}).Id)
-	if older == "" || newer == "" || older == newer || !pendingFor(ada, older) || !pendingFor(ada, newer) {
-		t.Errorf("older %q, newer %q: both should be pending", older, newer)
+	if older == "" || newer == "" || older == newer || pendingFor(ada, older) || !pendingFor(ada, newer) {
+		t.Errorf("older %q, newer %q: the newer alone should be pending", older, newer)
 	}
+	if !pendingFor(ada, mentionBeside) {
+		t.Error("a mention stopped being pending when a conversation got a newer message")
+	}
+
+	// A thread's replies the same way, each thread on its own, and a
+	// mention in the channel is never set aside by a later one.
+	rootA := fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: "thread a"})
+	rootB := fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: "thread b"})
+	replyA := itemFor(fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "a one", ThreadRootId: rootA.Id}).Id)
+	replyB := itemFor(fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "b one", ThreadRootId: rootB.Id}).Id)
+	if replyA == "" || replyB == "" || !pendingFor(ada, replyA) || !pendingFor(ada, replyB) {
+		t.Fatalf("thread replies %q and %q: each thread's only reply should be pending", replyA, replyB)
+	}
+	laterA := itemFor(fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "a two", ThreadRootId: rootA.Id}).Id)
+	if laterA == "" || pendingFor(ada, replyA) || !pendingFor(ada, laterA) || !pendingFor(ada, replyB) {
+		t.Errorf("after a second reply in one thread: want it and the other thread's reply pending, the first not")
+	}
+	earlier := itemFor(fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: mentionOf(fixture.owner) + " three"}).Id)
+	later := itemFor(fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: mentionOf(fixture.owner) + " four"}).Id)
+	if !pendingFor(ada, earlier) || !pendingFor(ada, later) {
+		t.Error("two mentions in a channel: both should be pending")
+	}
+
+	if _, err := fixture.svc.MarkActivityRead(fixture.owner, connect.NewRequest(&chatv1.MarkActivityReadRequest{Ids: []string{newer}})); err != nil {
+		t.Fatal(err)
+	}
+	if !pendingFor(ada, older) {
+		t.Error("the older message's item is not pending once the newer is read")
+	}
+	newer = older
 	if _, err := fixture.svc.SetChannelMuted(fixture.owner, connect.NewRequest(&chatv1.SetChannelMutedRequest{ChannelId: dmID, Muted: true})); err != nil {
 		t.Fatal(err)
 	}

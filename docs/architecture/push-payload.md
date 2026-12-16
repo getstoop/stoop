@@ -74,12 +74,13 @@ when:
    moderating the space (a person report's, once its holder stops being
    a server admin), and is otherwise pending for as long as it
    exists, never muted. A direct message's or
-   thread reply's item is its own message's and stays pending when a
-   newer message arrives, so an older delivery still being retried
-   after the newer one was sent can land last and take its place under
-   their shared topic, until the person reads past it. The push
-   service's own copy of an undelivered older one is replaced by the
-   newer under that topic.
+   thread reply's item is not pending once the recipient has a newer
+   unread item of the same kind for the same conversation or thread,
+   so an older delivery retried after the newer one sends nothing and
+   does not replace it under their shared topic, and after an outage
+   only the newest per place is sent. (Two attempts in flight at the
+   same moment are not ordered: an older one already past this check
+   can still land last.)
 
 Not asked again: the server-wide switch, do not disturb, the live
 socket and use elsewhere, which are about the moment the item arrived. A message edited

@@ -40,8 +40,9 @@ func (s *Service) PlaceNames(ctx context.Context, channelID string) (space, chan
 // longer worth a notification to its recipient: no longer theirs or
 // unread (read, or deleted with its message, a block, or a channel they
 // lost), in a channel they can no longer read, or muted for them now. A
-// newer message in the same conversation or thread has its own item and
-// leaves this one pending.
+// direct message's or thread reply's item is also no longer pending once
+// a newer unread one of its kind is there for the same conversation or
+// thread: only the newest per place is worth sending.
 func (s *Service) PendingActivity(ctx context.Context, userID, itemID string) (*chatv1.ActivityItem, error) {
 	// Push speaks for a signed-in device, whose session covers every
 	// action; whether the person is a server admin is the directory's to

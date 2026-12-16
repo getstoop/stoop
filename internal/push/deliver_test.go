@@ -271,8 +271,8 @@ func TestDeliveryChecksAgainBeforeSending(t *testing.T) {
 }
 
 // An older delivery retried after a newer one for the same conversation
-// sends nothing once its item is no longer pending (the person read up
-// to it meanwhile, say), so the newer notification is not overwritten
+// sends nothing: with a newer unread item for the conversation its own
+// is no longer pending, so the newer notification is not overwritten
 // under the shared topic.
 func TestOlderRetryDoesNotReplaceANewerNotification(t *testing.T) {
 	bench := newRig(t)
@@ -290,7 +290,7 @@ func TestOlderRetryDoesNotReplaceANewerNotification(t *testing.T) {
 	if pushTopic(older.Item) != pushTopic(newer.Item) {
 		t.Fatal("one conversation, two topics")
 	}
-	// The older message's item was read; the newer one's is still pending.
+	// Chat no longer counts the older item pending beside the newer one.
 	bench.stale[older.Item.ID] = true
 	bench.relay.answer(http.StatusCreated, "")
 	if verdict, err := bench.svc.DeliverPush(context.Background(), newer, 1); err != nil || verdict != (Verdict{Done: true}) {

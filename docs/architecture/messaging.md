@@ -1196,7 +1196,8 @@ marker has already passed is born read.
 The event goes out for every item, so a desktop banner fires per message
 unless that conversation is on screen and focused, and a push is queued
 per message, which the device shows as one notification per conversation
-or thread ([push-payload.md](push-payload.md)). That split is
+or thread; a delivery whose item has a newer unread one for the same
+place sends nothing ([push-payload.md](push-payload.md)). That split is
 intentional: the *list* is the places needing attention, while a
 *banner* is a real-time interruption, and collapsing the second would
 lose messages a person was meant to see arrive.

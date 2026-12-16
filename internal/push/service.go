@@ -52,7 +52,9 @@ type Chat interface {
 	WaitingTotal(ctx context.Context, userID string) (int, error)
 	// PendingActivity is the item as the feed shows it now (its actor and
 	// preview), or nil once it is no longer the person's and unread, in a
-	// channel they can read, and unmuted: read, deleted or muted since.
+	// channel they can read, and unmuted: read, deleted or muted since,
+	// or followed by a newer unread item for the same conversation or
+	// thread.
 	PendingActivity(ctx context.Context, userID, itemID string) (*chatv1.ActivityItem, error)
 }
 

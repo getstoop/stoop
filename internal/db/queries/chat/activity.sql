@@ -169,10 +169,13 @@ WHERE a.user_id = sqlc.arg(user_id) AND c.id = a.channel_id
 -- GetPendingActivityItem is one of ListActivity's rows, while the item
 -- is still its recipient's, unread, and in a channel they can read: for
 -- push, which reads it before every attempt and sends nothing for an item
--- read, deleted, or out of reach since it was heard. An item is one
--- message's and keeps its id, so a newer message in the same
--- conversation or thread leaves it pending. Same columns as ListActivity,
--- so it renders the same way.
+-- read, deleted, or out of reach since it was heard. A dm or
+-- thread_reply item is also no longer pending once the recipient has a
+-- newer unread item of its kind in the same conversation or thread
+-- (found among their unread items, activity_items_user_unread_idx): the
+-- device shows one notification per place, so only the newest is worth
+-- sending, and an older delivery retried late cannot take a newer
+-- one's place. Same columns as ListActivity, so it renders the same way.
 -- name: GetPendingActivityItem :one
 SELECT sqlc.embed(a), m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
     m.data AS message_data,
@@ -196,7 +199,13 @@ WHERE a.id = sqlc.arg(id)::uuid AND a.user_id = sqlc.arg(user_id)::uuid AND a.re
                 AND EXISTS (SELECT 1 FROM space_members sm
                             WHERE sm.space_id = a.space_id AND sm.user_id = a.user_id
                               AND (sm.role IN ('admin', 'owner') OR sqlc.arg(server_admin)::bool))
-      END;
+      END
+  AND NOT (a.kind IN ('dm', 'thread_reply')
+           AND EXISTS (SELECT 1 FROM activity_items n
+                       LEFT JOIN messages nm ON nm.id = n.message_id
+                       WHERE n.user_id = a.user_id AND n.read_at IS NULL
+                         AND n.kind = a.kind AND n.channel_id = a.channel_id AND n.id > a.id
+                         AND (a.kind = 'dm' OR nm.thread_root_id = m.thread_root_id)));
 
 -- RefreshReportActivityItems is a later filing on an open case, for the
 -- moderators who still hold its item unread: the item names the newest
