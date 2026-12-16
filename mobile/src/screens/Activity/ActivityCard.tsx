@@ -109,12 +109,12 @@ export default memo(function ActivityCard({
               </View>
             )}
             {stack && (
-              <View style={[styles.stackChip, !card.unread && styles.stackChipRead]}>
-                <Text style={styles.stackChipText}>{chip}</Text>
+              <View style={[styles.stackChip, card.unread ? styles.stackChipNew : styles.stackChipRead]}>
+                <Text style={[styles.stackChipText, card.unread && styles.stackChipTextNew]}>{chip}</Text>
                 {expanded ? (
-                  <ChevronUpIcon color={theme.text} size={12} />
+                  <ChevronUpIcon color={card.unread ? theme.onAccent : theme.text} size={12} />
                 ) : (
-                  <ChevronDownIcon color={theme.text} size={12} />
+                  <ChevronDownIcon color={card.unread ? theme.onAccent : theme.text} size={12} />
                 )}
               </View>
             )}
@@ -239,16 +239,24 @@ function makeStyles(theme: Theme) {
       paddingRight: 6,
       borderRadius: tokens.radiusPill,
       borderWidth: 1,
-      borderColor: theme.border,
-      backgroundColor: theme.raised,
+    },
+    // A new stack's count is a badge, in the badges' colour; a seen
+    // stack's is neutral.
+    stackChipNew: {
+      borderColor: theme.danger,
+      backgroundColor: theme.danger,
     },
     stackChipRead: {
+      borderColor: theme.border,
       backgroundColor: "transparent",
     },
     stackChipText: {
       color: theme.text,
       fontSize: tokens.textXs,
       fontWeight: "700",
+    },
+    stackChipTextNew: {
+      color: theme.onAccent,
     },
     who: {
       color: theme.textMuted,

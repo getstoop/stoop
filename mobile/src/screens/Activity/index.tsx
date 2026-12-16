@@ -35,8 +35,8 @@ import { usePlaces } from "./usePlaces";
 
 // The Activity tab: what is addressed to you on this server, as web's
 // Activity sidebar (web/src/routes/Activity), one card per place. Two
-// tabs under the title, For you and Threads, each with its count of new
-// cards; Mark all read reads the open one. For you lists Mentions and
+// tabs under the title, For you and Threads, each with its count of
+// unread items; Mark all read reads the open one. For you lists Mentions and
 // replies, then Seen; Threads New, then Seen; with no new cards a
 // side says "You're all caught up!" instead. A thread card opens
 // the thread at its first unread reply (its newest once read); a single

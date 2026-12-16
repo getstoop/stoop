@@ -20,7 +20,7 @@ import { ACTIVITY_REFETCH_MS, type CardsRead, cardsAfterRead, refetchesActivity 
 
 // One server's Activity: the open tab's cards from ListActivityCards
 // (the other tab's as last loaded, shown while it loads again), and
-// both tabs' counts of new cards, which the Activity tab's badge adds
+// both tabs' counts of unread items, which the Activity tab's badge adds
 // up. Nothing is merged here: loaded on mounting, on the socket's Ready
 // (a reconnect, which coming back to the app brings; a few seconds
 // without one load anyway) and on switching tabs, and loaded again a
@@ -246,7 +246,7 @@ export function useActivity(): Store {
   return store;
 }
 
-// The Activity tab's badge: both tabs' new cards, none until loaded.
+// The Activity tab's badge: both tabs' unread items, none until loaded.
 export function useActivityCount(): number {
   const { feed } = useActivity();
   return feed.state === "ready" ? feed.counts.forYou + feed.counts.threads : 0;

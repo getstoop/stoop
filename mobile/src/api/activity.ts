@@ -4,7 +4,7 @@ import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { authClient, chatClient } from "./clients";
 
 // The Activity tab (src/activity): one tab's cards with both tabs' counts
-// of new cards, reading items, who is reading (whose handle a preview
+// of unread activity, reading items, who is reading (whose handle a preview
 // lights, and whose own message moves a read marker), and the names of
 // the spaces and channels the cards point at, which a card carries only
 // as IDs.
@@ -13,14 +13,15 @@ const TIMEOUT_MS = 10000;
 
 export type Reader = { id: string; username: string };
 
-// Both tabs' counts of cards with something new.
+// Both tabs' counts of unread activity (items, not cards): the switch's
+// and, added up, the Activity tab's badge.
 export type ActivityCounts = { forYou: number; threads: number };
 
 export type ActivityCards = { cards: ActivityCard[]; counts: ActivityCounts };
 
 export async function loadActivityCards(origin: string, token: string, tab: ActivityTab): Promise<ActivityCards> {
   const res = await chatClient(origin, token).listActivityCards({ tab }, { timeoutMs: TIMEOUT_MS });
-  return { cards: res.cards, counts: { forYou: res.forYouCount, threads: res.threadsCount } };
+  return { cards: res.cards, counts: { forYou: res.forYouItems, threads: res.threadsItems } };
 }
 
 // What to read: the given items, or everything in one tab (Mark all
@@ -32,7 +33,7 @@ export async function readActivity(origin: string, token: string, what: Activity
   const res = await chatClient(origin, token).markActivityRead("tab" in what ? { all: true, tab: what.tab } : { ids: what.ids }, {
     timeoutMs: TIMEOUT_MS,
   });
-  return { forYou: res.forYouCount, threads: res.threadsCount };
+  return { forYou: res.forYouItems, threads: res.threadsItems };
 }
 
 export async function loadReader(origin: string, token: string): Promise<Reader> {

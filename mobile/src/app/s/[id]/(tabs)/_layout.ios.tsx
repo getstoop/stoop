@@ -10,7 +10,7 @@ import { useTheme } from "../../../../theme";
 // iOS 26), with SF Symbols for icons, as the native back button the
 // pushed screens already have. Android keeps the drawn bar in
 // _layout.tsx until it has icons of its own. Activity's badge is its two
-// tabs' new cards added up (src/activity), and Messages' the unread
+// tabs' unread items added up (src/activity), and Messages' the unread
 // messages in your conversations (src/alerts), each hidden at none.
 // With more than one server saved the server chip sits in the bar's own
 // slot over it, from iOS 26, which has one; an older iOS has each tab's

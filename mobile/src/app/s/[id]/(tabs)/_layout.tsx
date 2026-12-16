@@ -14,7 +14,7 @@ import { tokens, useTheme } from "../../../../theme";
 // A server's four tabs, at the bottom of its stack (../_layout.tsx). This
 // drawn tab bar is Android's; iOS uses the system's own (_layout.ios.tsx).
 // Each tab's screen puts its own heading in its body, so the tabs carry
-// no header. Activity's badge is its two tabs' new cards added up
+// no header. Activity's badge is its two tabs' unread items added up
 // (src/activity), and Messages' the unread messages in your
 // conversations (src/alerts), each hidden at none.
 // With more than one server saved the server chip is docked on the bar,

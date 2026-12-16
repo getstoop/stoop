@@ -9,7 +9,7 @@ const TABS = [
 ] as const;
 
 // For you and Threads, as two segments under the title, the open one
-// raised; each with its count of new cards, hidden at none. A screen
+// raised; each with its count of unread items, hidden at none. A screen
 // reader hears tabs, a count as "N new".
 export default function TabSwitch({
   tab,

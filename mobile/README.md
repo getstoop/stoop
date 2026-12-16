@@ -30,7 +30,8 @@ About this channel, which opens the topic in a sheet); Activity, one
 card per place: For you (mentions and replies, one card per person per
 channel, two or more a stack that opens in place) and Threads (one card
 per thread, with how many replies are new), new above Seen (or "You're all caught up!" with nothing new), each tab
-with its count of new cards and the two added up on the tab bar, a card
+with its count of unread mentions, replies and thread replies and the
+two added up on the tab bar, a card
 opening its channel at the message or its thread at the first unread
 reply, a swipe reading it, and Mark all read reading the open tab;
 Messages, this account's direct messages and groups, newest first, each
@@ -1812,7 +1813,7 @@ another tab a change is remembered and reloaded once on return, and a
 reload that fails keeps what is shown
 (`src/screens/Spaces/reloads.ts`). Each server's
 Activity is held once, in its stack (`src/activity`): the open tab's
-cards from ListActivityCards and both tabs' counts of new cards,
+cards from ListActivityCards and both tabs' counts of unread items,
 loaded on opening, on coming back to the app, on Ready and on switching
 tabs, and loaded again a moment after any event that may have changed
 them (`activity/feed.ts` `refetchesActivity`: an item, a read marker
