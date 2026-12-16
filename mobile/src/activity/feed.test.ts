@@ -9,6 +9,7 @@ import {
   activityReadFlags,
   cardsAfterRead,
   forYouMark,
+  markLabel,
   notificationsRead,
   readsOwnPost,
   refetchesActivity,
@@ -224,5 +225,13 @@ describe("notificationsRead", () => {
   it("clears a tab's or a section's by where they are", () => {
     const read = { tab: ActivityTab.FOR_YOU, section: ActivitySection.MENTIONS };
     expect(notificationsRead(read, [])).toEqual({ activityTab: ActivityTab.FOR_YOU, section: ActivitySection.MENTIONS });
+  });
+});
+
+describe("markLabel", () => {
+  it("says Unread messages while a dot shows, red or neutral", () => {
+    expect(markLabel("Activity", "alert")).toBe("Activity, Unread messages");
+    expect(markLabel("Threads", "unread")).toBe("Threads, Unread messages");
+    expect(markLabel("For you", null)).toBe("For you");
   });
 });

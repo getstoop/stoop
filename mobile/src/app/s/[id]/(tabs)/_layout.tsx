@@ -4,6 +4,7 @@ import { BottomTabBar } from "expo-router/tabs";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useActivityBadge } from "../../../../activity/ActivityProvider";
+import { markLabel } from "../../../../activity/feed";
 import { useAlerts } from "../../../../alerts/AlertsProvider";
 import { BellIcon, MessagesIcon, PersonIcon, SpacesIcon } from "../../../../components/Icons";
 import CallBar from "../../../../components/CallBar";
@@ -99,7 +100,8 @@ export default function TabsLayout() {
           tabBarButtonTestID: "tab-activity",
           // A dot is an empty badge drawn small.
           tabBarBadge: alerting ? "" : undefined,
-          tabBarAccessibilityLabel: "Activity",
+          // The dot said, as web's rail says it (feed.ts markLabel).
+          tabBarAccessibilityLabel: markLabel("Activity", alerting),
           tabBarBadgeStyle: [DOT, { backgroundColor: alerting === "alert" ? theme.danger : theme.text }],
           tabBarIcon: ({ color }) => <BellIcon color={color} />,
         }}

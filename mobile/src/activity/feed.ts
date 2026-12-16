@@ -166,3 +166,8 @@ export function notificationsRead(
 ): { itemIds: string[] } | { activityTab: ActivityTab; section?: ActivitySection } {
   return "tab" in what ? { activityTab: what.tab, section: what.section } : { itemIds: readIds };
 }
+
+// What a screen reader hears for something marked with a dot: its name,
+// and "Unread messages" while the dot shows (red or neutral), as web's
+// rail says it.
+export const markLabel = (name: string, mark: BadgeMark): string => (mark ? `${name}, Unread messages` : name);

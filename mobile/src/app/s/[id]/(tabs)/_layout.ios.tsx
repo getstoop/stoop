@@ -1,6 +1,7 @@
 import { badgeCount } from "@stoop/core/unreads";
 import { NativeTabs } from "expo-router/native-tabs";
 import { useActivityBadge } from "../../../../activity/ActivityProvider";
+import { markLabel } from "../../../../activity/feed";
 import { useAlerts } from "../../../../alerts/AlertsProvider";
 import ServerChipSlot from "../../../../components/ServerChipSlot";
 import { serverChipPlace, useTabRow } from "../../../../hooks/useServerChipRoom";
@@ -49,7 +50,13 @@ export default function TabsLayout() {
           sf={{ default: "square.grid.2x2", selected: "square.grid.2x2.fill" }}
         />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="activity" testID="tab-activity" contentStyle={content}>
+      <NativeTabs.Trigger
+        name="activity"
+        testID="tab-activity"
+        // The badge or the dotted bell said, as web's rail says it.
+        accessibilityLabel={markLabel("Activity", alerting)}
+        contentStyle={content}
+      >
         <NativeTabs.Trigger.Label>Activity</NativeTabs.Trigger.Label>
         {/* Something for you is the system's red badge, empty (it can't
             be drawn small); a thread's new replies alone are the bell with

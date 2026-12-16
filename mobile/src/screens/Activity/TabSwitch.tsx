@@ -1,6 +1,6 @@
 import { ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { type BadgeMark, forYouMark, threadsMark } from "../../activity/feed";
+import { type BadgeMark, forYouMark, markLabel, threadsMark } from "../../activity/feed";
 import type { ActivityFlags } from "../../api/activity";
 import { type Theme, tokens, useTheme } from "../../theme";
 
@@ -13,7 +13,7 @@ const TABS = [
 // raised; each with a dot: red when something there is for you, the
 // neutral unread dot when Threads has only other new replies (feed.ts
 // forYouMark, threadsMark), nothing otherwise. A screen reader hears
-// tabs.
+// tabs, a dot as "Unread messages" (markLabel).
 export default function TabSwitch({
   tab,
   flags,
@@ -34,7 +34,7 @@ export default function TabSwitch({
           <Pressable
             key={each}
             accessibilityRole="tab"
-            accessibilityLabel={name}
+            accessibilityLabel={markLabel(name, mark)}
             accessibilityState={{ selected: on }}
             testID={each === ActivityTab.THREADS ? "activity-tab-threads" : "activity-tab-for-you"}
             onPress={() => onChange(each)}
