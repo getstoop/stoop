@@ -280,9 +280,11 @@ type ActivityItem struct {
 	// Set once read.
 	ReadAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
 	// The recipient's effective mute for where this happened: their own
-	// channel_mutes row OR their own space_mutes row. Computed by the
-	// server; the feed itself is never filtered by it. Never set for a
-	// report or a person report.
+	// channel_mutes, space_mutes or thread_mutes row. ListActivity sets it
+	// for an item whose place was muted after it arrived. Never set on a
+	// card's item (ListActivityCards leaves muted places out), on an
+	// ActivityItemCreated (nothing is written for a muted recipient), or
+	// for a report or a person report.
 	Muted bool `protobuf:"varint,10,opt,name=muted,proto3" json:"muted,omitempty"`
 	// Set when the message is a reply in a thread: the thread to open on it.
 	ThreadRootId string `protobuf:"bytes,11,opt,name=thread_root_id,json=threadRootId,proto3" json:"thread_root_id,omitempty"`

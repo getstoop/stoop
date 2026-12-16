@@ -513,8 +513,10 @@ type ChatServiceClient interface {
 	// plus what both tabs' badges show.
 	ListActivityCards(context.Context, *connect.Request[v1.ListActivityCardsRequest]) (*connect.Response[v1.ListActivityCardsResponse], error)
 	// MarkActivityRead marks the given activity items read, or all of them,
-	// or all of one Activity tab or section, and returns what the badges
-	// show afterwards. It moves no channel or thread read marker.
+	// or all of one Activity tab or section, or whole cards, and returns
+	// what the badges show afterwards. It moves no channel or thread read
+	// marker. When it was asked to read anything, the caller's personal
+	// topic gets an ActivityRead.
 	MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error)
 	// ReportMessage reports a message in a space's channel to the space's
 	// moderators, with a reason and an optional note. Whoever can read the
@@ -1831,8 +1833,10 @@ type ChatServiceHandler interface {
 	// plus what both tabs' badges show.
 	ListActivityCards(context.Context, *connect.Request[v1.ListActivityCardsRequest]) (*connect.Response[v1.ListActivityCardsResponse], error)
 	// MarkActivityRead marks the given activity items read, or all of them,
-	// or all of one Activity tab or section, and returns what the badges
-	// show afterwards. It moves no channel or thread read marker.
+	// or all of one Activity tab or section, or whole cards, and returns
+	// what the badges show afterwards. It moves no channel or thread read
+	// marker. When it was asked to read anything, the caller's personal
+	// topic gets an ActivityRead.
 	MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error)
 	// ReportMessage reports a message in a space's channel to the space's
 	// moderators, with a reason and an optional note. Whoever can read the

@@ -61,6 +61,8 @@ message ServerEvent {
     ReportsChanged reports_changed = 40;
     UserReportsChanged user_reports_changed = 41;
     CustomEmojiChanged custom_emoji_changed = 42;
+    // The person marked activity read (MarkActivityRead).
+    ActivityRead activity_read = 43;
   }
 }
 
@@ -307,6 +309,17 @@ message ChannelRead {
   string space_id = 1;
   string channel_id = 2;
   string last_read_message_id = 3;
+}
+
+// ActivityRead is delivered on a person's personal topic when their
+// MarkActivityRead read something by id, by card or all at once, so their
+// other tabs and devices fetch Activity again. It carries what the badges
+// show afterwards, as MarkActivityReadResponse does. A read marker moving
+// reads activity too and says so with ChannelRead or ThreadRead instead.
+message ActivityRead {
+  bool for_you_alert = 1;
+  bool threads_alert = 2;
+  bool threads_unread = 3;
 }
 
 // ThreadRead is delivered on the reader's personal topic when their read

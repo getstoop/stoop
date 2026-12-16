@@ -82,9 +82,11 @@ export type ActivityItem = Message<"stoop.chat.v1.ActivityItem"> & {
 
   /**
    * The recipient's effective mute for where this happened: their own
-   * channel_mutes row OR their own space_mutes row. Computed by the
-   * server; the feed itself is never filtered by it. Never set for a
-   * report or a person report.
+   * channel_mutes, space_mutes or thread_mutes row. ListActivity sets it
+   * for an item whose place was muted after it arrived. Never set on a
+   * card's item (ListActivityCards leaves muted places out), on an
+   * ActivityItemCreated (nothing is written for a muted recipient), or
+   * for a report or a person report.
    *
    * @generated from field: bool muted = 10;
    */

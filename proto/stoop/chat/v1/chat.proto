@@ -282,8 +282,10 @@ service ChatService {
   // plus what both tabs' badges show.
   rpc ListActivityCards(ListActivityCardsRequest) returns (ListActivityCardsResponse) {}
   // MarkActivityRead marks the given activity items read, or all of them,
-  // or all of one Activity tab or section, and returns what the badges
-  // show afterwards. It moves no channel or thread read marker.
+  // or all of one Activity tab or section, or whole cards, and returns
+  // what the badges show afterwards. It moves no channel or thread read
+  // marker. When it was asked to read anything, the caller's personal
+  // topic gets an ActivityRead.
   rpc MarkActivityRead(MarkActivityReadRequest) returns (MarkActivityReadResponse) {}
   // ReportMessage reports a message in a space's channel to the space's
   // moderators, with a reason and an optional note. Whoever can read the
@@ -451,6 +453,11 @@ message MarkActivityReadRequest {
   // With all and the For you tab: only this section's items. Unspecified
   // reads the whole tab.
   ActivitySection section = 4;
+  // Without all: every unread item on these cards, named by ActivityCard.key
+  // ("dm:<channel>", "thread:<root>", "mentions:<channel>:<actor>:unread"),
+  // for a card that holds more unread items than it carries. A key that
+  // names no card of the caller's reads nothing. Read together with ids.
+  repeated string card_keys = 5;
 }
 
 message MarkActivityReadResponse {

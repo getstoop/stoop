@@ -1062,7 +1062,12 @@ type MarkActivityReadRequest struct {
 	Tab ActivityTab `protobuf:"varint,3,opt,name=tab,proto3,enum=stoop.chat.v1.ActivityTab" json:"tab,omitempty"`
 	// With all and the For you tab: only this section's items. Unspecified
 	// reads the whole tab.
-	Section       ActivitySection `protobuf:"varint,4,opt,name=section,proto3,enum=stoop.chat.v1.ActivitySection" json:"section,omitempty"`
+	Section ActivitySection `protobuf:"varint,4,opt,name=section,proto3,enum=stoop.chat.v1.ActivitySection" json:"section,omitempty"`
+	// Without all: every unread item on these cards, named by ActivityCard.key
+	// ("dm:<channel>", "thread:<root>", "mentions:<channel>:<actor>:unread"),
+	// for a card that holds more unread items than it carries. A key that
+	// names no card of the caller's reads nothing. Read together with ids.
+	CardKeys      []string `protobuf:"bytes,5,rep,name=card_keys,json=cardKeys,proto3" json:"card_keys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1123,6 +1128,13 @@ func (x *MarkActivityReadRequest) GetSection() ActivitySection {
 		return x.Section
 	}
 	return ActivitySection_ACTIVITY_SECTION_UNSPECIFIED
+}
+
+func (x *MarkActivityReadRequest) GetCardKeys() []string {
+	if x != nil {
+		return x.CardKeys
+	}
+	return nil
 }
 
 type MarkActivityReadResponse struct {
@@ -8655,12 +8667,13 @@ const file_stoop_chat_v1_chat_proto_rawDesc = "" +
 	"\x05cards\x18\x01 \x03(\v2\x1b.stoop.chat.v1.ActivityCardR\x05cards\x12\"\n" +
 	"\rfor_you_alert\x18\x02 \x01(\bR\vforYouAlert\x12#\n" +
 	"\rthreads_alert\x18\x03 \x01(\bR\fthreadsAlert\x12%\n" +
-	"\x0ethreads_unread\x18\x04 \x01(\bR\rthreadsUnread\"\xa5\x01\n" +
+	"\x0ethreads_unread\x18\x04 \x01(\bR\rthreadsUnread\"\xc2\x01\n" +
 	"\x17MarkActivityReadRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x10\n" +
 	"\x03all\x18\x02 \x01(\bR\x03all\x12,\n" +
 	"\x03tab\x18\x03 \x01(\x0e2\x1a.stoop.chat.v1.ActivityTabR\x03tab\x128\n" +
-	"\asection\x18\x04 \x01(\x0e2\x1e.stoop.chat.v1.ActivitySectionR\asection\"\xad\x01\n" +
+	"\asection\x18\x04 \x01(\x0e2\x1e.stoop.chat.v1.ActivitySectionR\asection\x12\x1b\n" +
+	"\tcard_keys\x18\x05 \x03(\tR\bcardKeys\"\xad\x01\n" +
 	"\x18MarkActivityReadResponse\x12!\n" +
 	"\funread_count\x18\x01 \x01(\x05R\vunreadCount\x12\"\n" +
 	"\rfor_you_alert\x18\x02 \x01(\bR\vforYouAlert\x12#\n" +
