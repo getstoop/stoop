@@ -1,81 +1,173 @@
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import {
-  type ActivityData,
-  deletionMayClearActivity as firstPageMayClear,
-  goesWithDeleted,
-  withActivityRead,
-  withoutRefreshed,
-} from "@stoop/core/activity";
+import { timestampNow } from "@bufbuild/protobuf/wkt";
 import { isSystemRow } from "@stoop/core/systemMessages";
 import { isOwnSend } from "@stoop/core/unreads";
-import type { ActivityItem } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import {
+  type ActivityCard,
+  ActivityCardKind,
+  ActivitySection,
+  ActivityTab,
+} from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
+import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
+import type { ActivityFlags, ActivityRead } from "../api/activity";
 
-// The store's rules for the older pages it holds beside the first
-// (ActivityProvider). The first page's rules are core/activity.ts. Both
-// rules here first drop an older entry the first page has refreshed
-// (core withoutRefreshed): that row is gone on the server, and stamped
-// read it would show its conversation twice.
+// The store's rules (ActivityProvider) that draw nothing: which events
+// ask for the cards again, and what a read the server took does to the
+// cards held until that refetch lands. Nothing else is merged on the
+// phone: every change is a refetch of the open tab and the badges.
 
-// The older pages after a read: the same items stamped as the first page
-// is (core withActivityRead), so a row past the first page leaves New
-// too. first is the first page as it was before the read.
-export function olderAfterRead(
-  older: ActivityItem[],
-  first: ActivityData,
-  ids: string[] | "all",
-  readAt: Timestamp,
-): ActivityItem[] {
-  return withActivityRead({ items: withoutRefreshed(first.items, older), unreadCount: 0 }, ids, 0, readAt).items;
+// Events come in bursts (a live conversation, a reconnect), so the
+// refetch they ask for waits until they stop.
+export const ACTIVITY_REFETCH_MS = 300;
+
+// Whether an event may have changed the cards or the counts: an item
+// arrived; a read marker moved, on this phone or another device, which
+// reads the activity it passed; the reader's own post moved one
+// (readsOwnPost); a message, channel or space went, taking its items
+// with it (a thread's root deleted with its replies comes as an update);
+// a mute hides a place; or the reader's role in a space, or their
+// membership, changed what they may read. The socket's Ready is the
+// provider's own.
+export function refetchesActivity(event: ServerEvent, readerId: string | undefined): boolean {
+  const payload = event.payload;
+  switch (payload.case) {
+    case "activityItemCreated":
+    case "channelRead":
+    case "threadRead":
+    case "messageDeleted":
+    case "channelDeleted":
+    case "spaceDeleted":
+    case "channelMuted":
+    case "spaceMuted":
+    case "threadMuted":
+      return true;
+    case "messageUpdated":
+      return payload.value.deleted;
+    case "messageCreated":
+      return readsOwnPost(payload.value, readerId);
+    // A read on another of the reader's devices or tabs (its flags are
+    // taken at once: activityReadFlags).
+    case "activityRead":
+      return true;
+    case "memberRoleChanged":
+    case "memberRemoved":
+      return readerId !== undefined && payload.value.userId === readerId;
+    default:
+      return false;
+  }
 }
 
-// The older pages after the first page was loaded again: when the
-// server counts no more unread than the first page shows, nothing past
-// it is unread, so an older row still drawn unread (read elsewhere, by
-// a marker) is stamped read.
-export function olderAfterLoad(older: ActivityItem[], first: ActivityData, readAt: Timestamp): ActivityItem[] {
-  const kept = withoutRefreshed(first.items, older);
-  const unreadShown = first.items.filter((item) => !item.readAt).length;
-  if (first.unreadCount > unreadShown || kept.every((item) => item.readAt)) return kept;
-  return withActivityRead({ items: kept, unreadCount: 0 }, "all", 0, readAt).items;
+// Whether a new row is the reader's own post, which moves their marker
+// (the channel's, or the thread's for a reply) without a read event. A
+// quiet system message recording the reader's own action (a rename, a
+// topic) is not a send; a row that is not quiet (a poll, or its closing
+// row) moves its author's marker as a send does (CreatePoll, ClosePoll).
+// A reminder of theirs that the server delivered moves no marker
+// (isOwnSend).
+export function readsOwnPost(message: Message, readerId: string | undefined): boolean {
+  if (isSystemRow(message) && message.quiet) return false;
+  return isOwnSend(message, readerId);
 }
 
-// Whether a channel gone for the reader (deleted, or left) takes the
-// older pages with it: one holds an item of it, which loading the first
-// page again would keep, or one is out (`paging`) and may bring some.
-// Then the feed is loaded afresh, as a pull loads it.
-export function goneChannelDropsOlder(older: ActivityItem[], channelId: string, paging: boolean): boolean {
-  return paging || older.some((item) => item.channelId === channelId);
+// What a read reads: items by id, whole cards by key, one tab's (Mark
+// all read) or one section of For you's (its heading's button), a thread
+// by its marker, or a conversation by its channel's marker.
+export type CardsRead =
+  | { ids: string[] }
+  | { cardKeys: string[] }
+  | { tab: ActivityTab; section?: ActivitySection }
+  | { threadRootId: string }
+  | { channelId: string };
+
+// Whether Mark all read on a tab, or a section of For you, takes a card.
+function readsCard(card: ActivityCard, tab: ActivityTab, read: { tab: ActivityTab; section?: ActivitySection }) {
+  if (read.tab !== tab) return false;
+  if (read.tab !== ActivityTab.FOR_YOU || !read.section) return true;
+  return read.section === ActivitySection.DIRECT_MESSAGES
+    ? card.kind === ActivityCardKind.DM
+    : card.kind === ActivityCardKind.MENTIONS;
 }
 
-// Whether a deleted message could take something held with it, by web's
-// rule for the first page (core deletionMayClearActivity: an item for it
-// or, when it is a thread's root, for a reply in its thread, or unread
-// items the server counts past the first page) and the same items in
-// the older pages. The server deletes a message's items with it and
-// says nothing of them; Delete thread sends one event, for the root.
-export function deletionMayClearActivity(data: ActivityData, older: ActivityItem[], messageId: string): boolean {
-  return firstPageMayClear(data, messageId) || older.some((item) => goesWithDeleted(item, messageId));
+// One tab's cards after a read the server took, so what was read leaves
+// New at once, whether or not the refetch that follows lands: the items
+// read are stamped, and a card with nothing unread left is read, with no
+// new count (Seen shows none). A card holds at most five items, so one
+// read by id keeps whatever its count says is still unread. The same
+// cards come back when nothing changed. `tab` is the tab these cards are.
+export function cardsAfterRead(cards: ActivityCard[], tab: ActivityTab, read: CardsRead): ActivityCard[] {
+  const readAt = timestampNow();
+  let changed = false;
+  const next = cards.map((card) => {
+    if (!card.unread) return card;
+    let items = card.items;
+    if ("tab" in read) {
+      if (!readsCard(card, tab, read)) return card;
+      items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
+    } else if ("cardKeys" in read) {
+      if (!read.cardKeys.includes(card.key)) return card;
+      items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
+    } else if ("threadRootId" in read) {
+      if (card.kind !== ActivityCardKind.THREAD || card.threadRootId !== read.threadRootId) return card;
+      items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
+    } else if ("channelId" in read) {
+      // A conversation's marker reads it all, its threads' items too.
+      if (card.kind !== ActivityCardKind.DM || card.channelId !== read.channelId) return card;
+      items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
+    } else {
+      const hit = card.items.filter((item) => !item.readAt && read.ids.includes(item.id)).length;
+      if (hit === 0) return card;
+      items = items.map((item) => (!item.readAt && read.ids.includes(item.id) ? { ...item, readAt } : item));
+      // A thread is read by its marker; an id read there says nothing of
+      // the rest, and the refetch says.
+      if (card.kind === ActivityCardKind.THREAD) return card;
+      const left = card.newCount - hit;
+      if (left > 0) {
+        changed = true;
+        return { ...card, items, newCount: left };
+      }
+    }
+    changed = true;
+    return { ...card, items, unread: false, newCount: 0, atYou: false, firstUnreadMessageId: "" };
+  });
+  return changed ? next : cards;
 }
 
-// The older pages after a message was deleted: without the items that
-// went with it, which loading the first page again would not take out.
-// The same pages come back when nothing is dropped.
-export function olderAfterDelete(older: ActivityItem[], messageId: string): ActivityItem[] {
-  const kept = older.filter((item) => !goesWithDeleted(item, messageId));
-  return kept.length === older.length ? older : kept;
+// What a badge shows: a red dot (or the system's red badge) for an
+// alert, a neutral dot for a thread's new replies, or nothing.
+export type BadgeMark = "alert" | "unread" | null;
+
+const markOf = (alert: boolean, unread: boolean): BadgeMark => (alert ? "alert" : unread ? "unread" : null);
+
+// For you's side of the switch: anything new there is an alert.
+export const forYouMark = (flags: ActivityFlags): BadgeMark => markOf(flags.forYouAlert, false);
+
+// The Threads side: a mention of or reply to the reader in a thread is
+// an alert; other new replies are unread.
+export const threadsMark = (flags: ActivityFlags): BadgeMark => markOf(flags.threadsAlert, flags.threadsUnread);
+
+// The Activity tab: either side's alert, else a thread's new replies.
+export const activityBadge = (flags: ActivityFlags): BadgeMark =>
+  markOf(flags.forYouAlert || flags.threadsAlert, flags.threadsUnread);
+
+// What the badges show after a read elsewhere (ActivityRead), or null for
+// any other event.
+export function activityReadFlags(event: ServerEvent): ActivityFlags | null {
+  if (event.payload.case !== "activityRead") return null;
+  const { forYouAlert, threadsAlert, threadsUnread } = event.payload.value;
+  return { forYouAlert, threadsAlert, threadsUnread };
 }
 
-// The channel whose marker a new row moved for the reader, as their own
-// posting moves it, or null. Sending moves the sender's marker without a
-// ChannelRead; a reply only in its thread moves no channel marker, as
-// web's ws.ts; nor does a quiet system message recording the reader's own
-// action (a rename, a topic), which is not a send. A row that is not
-// quiet (a poll, or its closing row) moves its author's marker as a send
-// does (CreatePoll, ClosePoll). A reminder of theirs that the server
-// delivered moves no marker (isOwnSend).
-export function ownPostRead(message: Message, readerId: string | undefined): string | null {
-  if (message.threadRootId && !message.inChannel) return null;
-  if (isSystemRow(message) && message.quiet) return null;
-  return isOwnSend(message, readerId) ? message.channelId : null;
+// Which notifications a read the server took clears: for items or whole
+// cards, the ids it says it read (every unread item of a card, not only
+// the five the card holds); for a tab or a section, its notifications.
+export function notificationsRead(
+  what: ActivityRead,
+  readIds: string[],
+): { itemIds: string[] } | { activityTab: ActivityTab; section?: ActivitySection } {
+  return "tab" in what ? { activityTab: what.tab, section: what.section } : { itemIds: readIds };
 }
+
+// What a screen reader hears for something marked with a dot: its name,
+// and "Unread messages" while the dot shows (red or neutral), as web's
+// rail says it.
+export const markLabel = (name: string, mark: BadgeMark): string => (mark ? `${name}, Unread messages` : name);

@@ -8,6 +8,7 @@ import (
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/authctx"
+	"github.com/getstoop/stoop/internal/chat"
 )
 
 func TestReplies(t *testing.T) {
@@ -22,11 +23,11 @@ func TestReplies(t *testing.T) {
 	}
 	other, _ := svc.CreateChannel(owner, connect.NewRequest(&chatv1.CreateChannelRequest{SpaceId: spaceID, Name: "other"}))
 	unread := func(ctx context.Context) (int32, chatv1.ActivityKind) {
-		activity, _ := svc.ListActivity(ctx, connect.NewRequest(&chatv1.ListActivityRequest{}))
-		if len(activity.Msg.Items) == 0 {
-			return activity.Msg.UnreadCount, 0
+		activity, _ := svc.HeldActivity(ctx)
+		if len(activity) == 0 {
+			return chat.UnreadActivity(activity), 0
 		}
-		return activity.Msg.UnreadCount, activity.Msg.Items[0].Kind
+		return chat.UnreadActivity(activity), activity[0].Kind
 	}
 
 	orig, err := svc.SendMessage(owner, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: "anyone up for pizza?"}))
@@ -53,8 +54,8 @@ func TestReplies(t *testing.T) {
 	if _, err := svc.SendMessage(owner, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: "(me)", ReplyToMessageId: orig.Msg.Message.Id})); err != nil {
 		t.Fatal(err)
 	}
-	if activity, _ := svc.ListActivity(owner, connect.NewRequest(&chatv1.ListActivityRequest{})); len(activity.Msg.Items) != 1 {
-		t.Errorf("self-reply notified: %d items", len(activity.Msg.Items))
+	if activity, _ := svc.HeldActivity(owner); len(activity) != 1 {
+		t.Errorf("self-reply notified: %d items", len(activity))
 	}
 	if count, _ := unread(owner); count != 0 {
 		t.Errorf("owner's own reply left bea's unread: unread=%d", count)

@@ -63,20 +63,20 @@ func (fx *readActivityFixture) send(ctx context.Context, req *chatv1.SendMessage
 }
 
 // unread is the person's unread items by the message each is about, and
-// the server's unread count, which reaches past the first page.
+// how many there are.
 func (fx *readActivityFixture) unread(ctx context.Context) (map[string]chatv1.ActivityKind, int32) {
 	fx.t.Helper()
-	res, err := fx.svc.ListActivity(ctx, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	res, err := fx.svc.HeldActivity(ctx)
 	if err != nil {
 		fx.t.Fatal(err)
 	}
 	out := map[string]chatv1.ActivityKind{}
-	for _, item := range res.Msg.Items {
+	for _, item := range res {
 		if item.ReadAt == nil {
 			out[item.MessageId] = item.Kind
 		}
 	}
-	return out, res.Msg.UnreadCount
+	return out, chat.UnreadActivity(res)
 }
 
 func (fx *readActivityFixture) readChannel(ctx context.Context, messageID string) {
@@ -263,8 +263,8 @@ func TestThreadReadBeforeTheItemIsWritten(t *testing.T) {
 	}
 }
 
-// Every unread item the marker passes clears, however far past the
-// feed's first page it sits.
+// Every unread item the marker passes clears, however many there are
+// (more than a page of the Activity sidebar).
 func TestChannelReadClearsBeyondFirstPage(t *testing.T) {
 	fx := newReadActivityFixture(t)
 	const sent = 60
@@ -370,7 +370,7 @@ func TestDMReadClearsActivity(t *testing.T) {
 }
 
 // A credential that can't read activity can't clear it either: a token
-// that posts and reads as ada leaves her feed as it was.
+// that posts and reads as ada leaves her items as they were.
 func TestTokenReadLeavesActivity(t *testing.T) {
 	fx := newReadActivityFixture(t)
 	mention := fx.send(fx.bea, &chatv1.SendMessageRequest{Content: mentionOf(fx.ada) + " ping"})
@@ -383,7 +383,7 @@ func TestTokenReadLeavesActivity(t *testing.T) {
 	fx.send(token, &chatv1.SendMessageRequest{Content: "posted by a script"})
 	fx.readChannel(token, "")
 	if got, _ := fx.unread(fx.ada); len(got) != 1 {
-		t.Errorf("a token without activity.read cleared ada's feed: unread %v", got)
+		t.Errorf("a token without activity.read cleared ada's items: unread %v", got)
 	} else if _, ok := got[mention.Id]; !ok {
 		t.Errorf("ada's unread = %v, want bea's mention", got)
 	}

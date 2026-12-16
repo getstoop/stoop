@@ -1,208 +1,219 @@
-import { timestampDate, timestampNow } from "@bufbuild/protobuf/wkt";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { markActivityRead } from "../../api/activity";
-import { chatClient } from "../../api/clients";
-import { useActivity } from "../../api/queries";
-import { MenuButton } from "../../components/MenuButton";
 import {
-  type ActivityData,
-  needsOlderPageForNew,
-  startsDay,
-  withOlderPages,
-  withoutRefreshed,
-} from "../../core/activity";
-import { dayLabel } from "../../core/dates";
-import type { ActivityItem } from "../../gen/stoop/chat/v1/activity_pb";
-import { ActivityRow } from "./ActivityRow";
+  Outlet,
+  useNavigate,
+  useParams,
+  useSearch,
+} from "@tanstack/react-router";
+import { useState } from "react";
+import { markActivityRead } from "../../api/activity";
+import { useActivityCards, useActivityFlags } from "../../api/queries";
+import { MailIcon } from "../../components/Icons";
+import { closeDrawerOnLink } from "../../components/MenuButton";
+import { TextTabs, textTabId } from "../../components/TextTabs";
+import {
+  type ActivityItem,
+  ActivitySection,
+  ActivityTab,
+  type ActivityCard as Card,
+} from "../../gen/stoop/chat/v1/activity_pb";
+import { useSidePanelStore } from "../../stores/sidePanel";
+import { ActivityCard } from "./ActivityCard";
+import { ActivityStack } from "./ActivityStack";
+import {
+  activityMark,
+  apiTab,
+  cardsReadByOpening,
+  isOpenCard,
+  type OpenPlace,
+  sectionsOf,
+  stackId,
+  stacks,
+  type TabName,
+  tabFromSearch,
+} from "./cards";
 
-// The activity inbox: everything that has happened to you, in two
-// sections. New holds what is unread, newest first, with "Mark activity
-// read" on its heading, which reads the feed and nothing else (the
-// badges on channels and spaces clear when those are read); Read is the
-// read history, the first row of each day carrying the day. The first
-// page comes from the shared cache (the one the activity pill's dot
-// reads), and older pages load as the list is scrolled to its end, and
-// on their own while the server counts more unread than New holds, up
-// to a bound (core needsOlderPageForNew). A row that is read moves from
-// one section to the other because the cache stamps it, not because
-// the page moves it.
-export function ActivityPage() {
-  const { data, isFetching } = useActivity();
-  const [older, setOlder] = useState<ActivityItem[]>([]);
-  const [exhausted, setExhausted] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  // One page in flight, whichever asked for it; the state above is for
-  // drawing and lags a render behind.
-  const inFlight = useRef(false);
-  // Pages fetched for New's sake on this visit, against the bound.
-  const autoPages = useRef(0);
+// /activity: the cards in the sidebar slot (so the phone drawer works
+// unchanged), what a card opened via Outlet. Two tabs, For you and
+// Threads, the open one in ?tab=, each with a dot while it holds
+// something new; each shows its new cards in sections, then Seen.
+// Opening a card keeps the sidebar and lights the card.
+export function ActivityLayout() {
   const queryClient = useQueryClient();
-
-  const recent = data?.items;
-  const all = useMemo(
-    () => withOlderPages(recent ?? [], older),
-    [recent, older],
+  const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as { tab?: string };
+  const tab = tabFromSearch(search.tab);
+  const { data } = useActivityCards(apiTab(tab));
+  // Both tabs' badge flags, from the answer the rail keeps current (For
+  // you's), or the open tab's until that one has landed.
+  const flags = useActivityFlags() ?? data;
+  const { channelId } = useParams({ strict: false }) as { channelId?: string };
+  const threadRootId = useSidePanelStore((s) =>
+    s.open?.kind === "thread" ? s.open.params.rootId : undefined,
   );
-  const fresh = all.filter((item) => !item.readAt);
-  const earlier = all.filter((item) => item.readAt);
+  // The mention last opened here: the address forgets it once the
+  // channel has landed on it.
+  const [messageId, setMessageId] = useState<string>();
+  const open: OpenPlace = { channelId, threadRootId, messageId };
 
-  const loadOlderPage = useCallback(
-    async (forNew: boolean) => {
-      const last = all[all.length - 1];
-      if (!last || inFlight.current || exhausted) return;
-      inFlight.current = true;
-      if (forNew) autoPages.current++;
-      setLoadingMore(true);
-      try {
-        const res = await chatClient.listActivity({ beforeId: last.id });
-        setOlder((o) => [...o, ...res.items]);
-        if (res.items.length === 0) setExhausted(true);
-      } finally {
-        inFlight.current = false;
-        setLoadingMore(false);
-      }
-    },
-    [all, exhausted],
-  );
-  const loadMore = useCallback(() => loadOlderPage(false), [loadOlderPage]);
+  const showTab = (next: TabName) =>
+    navigate({
+      to: ".",
+      search: (prev) => ({
+        ...prev,
+        tab: next === "threads" ? ("threads" as const) : undefined,
+      }),
+    });
 
-  // New holds everything the server counts: once the first page is the
-  // server's (not a cached copy about to be replaced), and after each
-  // older page lands, the next is asked for while the rule says so. A
-  // page that fails is left to the sentinel, which asks again on the
-  // next scroll.
-  useEffect(() => {
-    if (!data || isFetching) return;
-    if (
-      needsOlderPageForNew(data.unreadCount, all, exhausted, autoPages.current)
-    ) {
-      loadOlderPage(true).catch(() => {});
+  // The stacks open, by stackId.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (card: Card) =>
+    setExpanded((was) => {
+      const next = new Set(was);
+      if (!next.delete(stackId(card))) next.add(stackId(card));
+      return next;
+    });
+
+  const opened = (card: Card, what: ActivityItem | "place") => {
+    setMessageId(what === "place" ? undefined : what.messageId);
+    const cardKeys = cardsReadByOpening(card, what);
+    // The next refetch shows what is still unread if this fails.
+    if (cardKeys.length > 0) {
+      markActivityRead(queryClient, { cardKeys }).catch(() => {});
     }
-  }, [data, isFetching, all, exhausted, loadOlderPage]);
+  };
 
-  // The server reads everything, older pages included, but only the
-  // first page is in the cache it stamps, so the page stamps the rest,
-  // less an entry the first page refreshed: that row is gone on the
-  // server, and stamped it would show its conversation twice in Read.
-  // The first page is read from the cache once the server has answered,
-  // since an entry can be refreshed while the request is in flight.
-  const markAllRead = async () => {
-    await markActivityRead(queryClient, "all");
-    const readAt = timestampNow();
-    const first =
-      queryClient.getQueryData<ActivityData>(["activity"])?.items ?? [];
-    setOlder((o) =>
-      withoutRefreshed(first, o).map((item) =>
-        item.readAt ? item : { ...item, readAt },
-      ),
-    );
+  const markAll = () => {
+    markActivityRead(queryClient, { tab: apiTab(tab) }).catch(() => {});
+  };
+  const markSection = (section: ActivitySection) => {
+    markActivityRead(queryClient, {
+      tab: ActivityTab.FOR_YOU,
+      section,
+    }).catch(() => {});
   };
 
   return (
-    <div className="activity-page">
-      <header className="channel-header activity-page-header">
-        <MenuButton />
-        <span className="channel-title">Activity</span>
-        <span className="channel-topic-rule" aria-hidden="true" />
-        <span className="activity-blurb">
-          This is your activity feed across this server.
-        </span>
-        <span className="muted activity-count">
-          {data && data.unreadCount > 0
-            ? `${data.unreadCount} unread`
-            : "You're all caught up."}
-        </span>
-      </header>
-
-      <div className="activity-scroll">
-        {data && all.length === 0 && (
-          <p className="muted empty-state">
-            When someone mentions you, replies to you or messages you, it shows
-            up here.
-          </p>
-        )}
-
-        {fresh.length > 0 && (
-          <section className="activity-section new" aria-label="New">
-            <h2 className="activity-section-head eyebrow">
-              New
-              <span className="activity-section-count">{fresh.length}</span>
-              <button
-                type="button"
-                className="chip activity-mark-all"
-                onClick={markAllRead}
-              >
-                Mark activity read
-              </button>
-            </h2>
-            <ul className="activity-list">
-              {fresh.map((item) => (
-                <li key={item.id}>
-                  <ActivityRow item={item} dated />
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {earlier.length > 0 && (
-          <section className="activity-section read" aria-label="Read">
-            <h2 className="activity-section-head eyebrow">Read</h2>
-            <ul className="activity-list">
-              {earlier.map((item, i) => (
-                <li key={item.id}>
-                  <ActivityRow
-                    item={item}
-                    day={
-                      item.createdAt && startsDay(item, earlier[i - 1])
-                        ? dayLabel(timestampDate(item.createdAt))
-                        : undefined
-                    }
-                  />
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {all.length > 0 && !exhausted && (
-          <LoadMoreSentinel onVisible={loadMore} loading={loadingMore} />
-        )}
-      </div>
-    </div>
+    <>
+      <aside
+        className="channel-sidebar activity-sidebar"
+        onClickCapture={closeDrawerOnLink}
+      >
+        <header className="sidebar-header">
+          <div className="sidebar-header-row">
+            <span className="space-name">Activity</span>
+            <button
+              type="button"
+              className="chip activity-mark-all"
+              onClick={markAll}
+            >
+              Mark all read
+            </button>
+          </div>
+        </header>
+        <TextTabs
+          className="activity-tabs"
+          tabs={[
+            {
+              id: "for-you",
+              label: "For you",
+              mark: activityMark(!!flags?.forYouAlert, false),
+            },
+            {
+              id: "threads",
+              label: "Threads",
+              mark: activityMark(!!flags?.threadsAlert, !!flags?.threadsUnread),
+            },
+          ]}
+          selected={tab}
+          onSelect={showTab}
+          label="Activity"
+          idPrefix={TAB_ID_PREFIX}
+          panelId={PANEL_ID}
+        />
+        <div
+          id={PANEL_ID}
+          className="activity-list"
+          role="tabpanel"
+          aria-labelledby={textTabId(TAB_ID_PREFIX, tab)}
+        >
+          {data && !data.cards.some((card) => card.unread) && (
+            <p className="muted activity-caught-up">You're all caught up!</p>
+          )}
+          {data &&
+            sectionsOf(tab, data.cards).map((section) => (
+              <section key={section.name} aria-label={section.name}>
+                <h2 className="activity-section-head eyebrow">
+                  {section.name}
+                  {section.readable && (
+                    <SectionRead
+                      section={section.readable}
+                      onRead={markSection}
+                    />
+                  )}
+                </h2>
+                <ul className="activity-cards">
+                  {section.cards.map((card) => (
+                    <li key={card.key}>
+                      {stacks(card) ? (
+                        <ActivityStack
+                          card={card}
+                          tab={tab}
+                          open={isOpenCard(card, { ...open, messageId: "" })}
+                          openMessageId={
+                            channelId === card.channelId ? messageId : undefined
+                          }
+                          onOpen={(what) => opened(card, what)}
+                          expanded={expanded.has(stackId(card))}
+                          onToggle={() => toggle(card)}
+                        />
+                      ) : (
+                        <ActivityCard
+                          card={card}
+                          tab={tab}
+                          open={isOpenCard(card, open)}
+                          onOpen={() => opened(card, card.items[0] ?? "place")}
+                        />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+        </div>
+      </aside>
+      <Outlet />
+    </>
   );
 }
 
-// The end of the list: scrolling it into view asks for the next page.
-// A button as well, for a keyboard and for a viewport that never
-// scrolls because the list is short.
-function LoadMoreSentinel({
-  onVisible,
-  loading,
+const PANEL_ID = "activity-panel";
+const TAB_ID_PREFIX = "activity-tab";
+
+// A For you section's button, by its heading: marks that section read.
+// Only a section of new cards has one.
+const SECTION_READ: Record<ActivitySection, string> = {
+  [ActivitySection.UNSPECIFIED]: "",
+  [ActivitySection.DIRECT_MESSAGES]: "Mark direct messages read",
+  [ActivitySection.MENTIONS]: "Mark mentions and replies read",
+};
+
+function SectionRead({
+  section,
+  onRead,
 }: {
-  onVisible: () => void;
-  loading: boolean;
+  section: ActivitySection;
+  onRead: (section: ActivitySection) => void;
 }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) onVisible();
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [onVisible]);
   return (
     <button
-      ref={ref}
       type="button"
-      className="chip activity-more"
-      onClick={onVisible}
-      disabled={loading}
+      className="icon-button activity-section-read"
+      aria-label={SECTION_READ[section]}
+      title={SECTION_READ[section]}
+      onClick={() => onRead(section)}
     >
-      {loading ? "Loading…" : "Load older"}
+      <MailIcon />
     </button>
   );
 }

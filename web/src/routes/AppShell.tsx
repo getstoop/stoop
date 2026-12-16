@@ -5,6 +5,8 @@ import {
   useNavigate,
   useParams,
   useRouter,
+  useRouterState,
+  useSearch,
 } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useBlocked } from "../api/blocks";
@@ -17,7 +19,7 @@ import { isSignedOut } from "../api/errors";
 import { parseInviteCode } from "../api/invites";
 import { useDndActive } from "../api/presence";
 import {
-  useActivity,
+  useActivityFlags,
   useEmailRequired,
   useMe,
   useMyPermissions,
@@ -33,8 +35,8 @@ import { Announcer } from "../components/Announcer";
 import { Avatar } from "../components/Avatar";
 import { EmailGate } from "../components/EmailGate";
 import {
+  BellRingIcon,
   MessagesIcon,
-  PulseIcon,
   ServerAdminIcon,
   WifiIcon,
 } from "../components/Icons";
@@ -54,6 +56,8 @@ import { Permission } from "../gen/stoop/access/v1/access_pb";
 import { useConnectionStore } from "../stores/connection";
 import { prompt } from "../stores/dialogs";
 import { useLayoutStore } from "../stores/layout";
+import { activityMark as markOf, railActivityTarget } from "./Activity/cards";
+import { readingPlace } from "./Activity/readingPlace";
 
 // AppShell guards every authenticated route: it verifies the session,
 // asks for the terms of use, and, where this server requires one, for an
@@ -180,9 +184,23 @@ function SpaceRail() {
     permissions?.includes(Permission.INSTANCE_USERS_MANAGE) ?? false,
   );
   const peopleReported = (openUserReports?.length ?? 0) > 0;
-  // The activity pill's dot is the feed's; the space pills' badges below
-  // are the server's alert counts.
-  const { data: activity } = useActivity();
+  // Activity's dot: red for something addressed to the reader in either
+  // tab, white for a thread unread; the space pills' badges below are the
+  // server's alert counts.
+  const activityFlags = useActivityFlags();
+  const activityMark = markOf(
+    !!activityFlags &&
+      (activityFlags.forYouAlert || activityFlags.threadsAlert),
+    !!activityFlags?.threadsUnread,
+  );
+  // Under /activity the space in the path is what a card opened, so
+  // Activity stays lit and no space does. The link carries the channel
+  // or conversation open now into Activity, and the tab within it.
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const inActivity =
+    pathname === "/activity" || pathname.startsWith("/activity/");
+  const { tab } = useSearch({ strict: false }) as { tab?: "threads" };
+  const activityTarget = railActivityTarget(pathname);
   // Direct messages: a badge counting the messages the rows count
   // (api/dms.ts → dmUnreadTotal). No unread tab: every unread message
   // counts, so the badge is always there when the tab would be.
@@ -264,7 +282,7 @@ function SpaceRail() {
               <Link
                 to="/s/$spaceId"
                 params={{ spaceId: space.id }}
-                className={`space-pill ${space.id === spaceId ? "active" : ""} ${space.muted ? "muted" : ""}`}
+                className={`space-pill ${space.id === spaceId && !inActivity ? "active" : ""} ${space.muted ? "muted" : ""}`}
                 aria-label={space.name}
               >
                 <SpaceIcon name={space.name} fileId={space.iconFileId} />
@@ -299,7 +317,15 @@ function SpaceRail() {
           />
         </div>
       </div>
-      <div className="space-rail-footer" onClickCapture={closeDrawerOnLink}>
+      <div
+        className="space-rail-footer"
+        onClickCapture={(e) => {
+          // Activity's list is the drawer's sidebar on a phone, so opening
+          // it leaves the drawer open; a card picked there closes it.
+          if ((e.target as HTMLElement).closest(".space-pill.activity")) return;
+          closeDrawerOnLink(e);
+        }}
+      >
         <Tooltip text={`Realtime: ${status}`} side="right" describes={false}>
           <span
             className={`status-icon ${status}`}
@@ -311,14 +337,36 @@ function SpaceRail() {
         </Tooltip>
         <Tooltip text="Activity" side="right" describes={false}>
           <Link
-            to="/activity"
-            className="space-pill add activity"
-            activeProps={{ className: "space-pill add activity active" }}
-            aria-label="Activity"
+            {...activityTarget}
+            search={{ tab: inActivity ? tab : undefined }}
+            onClick={(e) => {
+              // Someone reading back in the channel keeps their place: the
+              // channel opens beside Activity at the message they were on.
+              // A new tab or window (a modifier, another button) opens the
+              // link as it is.
+              const modified = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+              if (e.button !== 0 || modified) return;
+              if (inActivity || activityTarget.to === "/activity") return;
+              const at = readingPlace();
+              if (!at) return;
+              e.preventDefault();
+              navigate({ ...activityTarget, search: { at } });
+            }}
+            className={`space-pill add activity ${inActivity ? "active" : ""}`}
+            // The link's name is its label, so the dot is said there, as
+            // Server admin says what its dot means.
+            aria-label={
+              activityMark ? "Activity — Unread messages" : "Activity"
+            }
           >
-            <PulseIcon />
-            {(activity?.unreadCount ?? 0) > 0 && (
-              <span className="pill-dot corner" title="Unread activity" />
+            <BellRingIcon />
+            {/* Something for you: a red dot where the space pills' counts
+                sit. A thread unread: the space pills' unread tab. */}
+            {activityMark === "alert" && (
+              <span className="pill-alert" title="Unread messages" />
+            )}
+            {activityMark === "unread" && (
+              <span className="pill-dot" title="Unread messages" />
             )}
           </Link>
         </Tooltip>

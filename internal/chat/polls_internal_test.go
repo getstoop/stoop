@@ -95,11 +95,11 @@ func (f *systemRows) listedConversation(reader context.Context, channelID string
 
 func (f *systemRows) activity(reader context.Context) []*chatv1.ActivityItem {
 	f.t.Helper()
-	feed, err := f.svc.ListActivity(reader, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	feed, err := f.svc.HeldActivity(reader)
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return feed.Msg.Items
+	return feed
 }
 
 // everyEvent is every event a subscription receives within a moment.
@@ -457,8 +457,8 @@ func TestClosingRowAndItsPreviews(t *testing.T) {
 		t.Errorf("the conversation = %v, want two unread and last message %q", listed, want)
 	}
 	items := fixture.activity(fixture.bea)
-	if len(items) != 1 || items[0].MessageId != row.ID || items[0].Preview != want {
-		t.Fatalf("activity = %v, want the one dm item moved to the closing row, previewed %q", items, want)
+	if len(items) != 2 || items[0].MessageId != row.ID || items[0].Preview != want || items[1].MessageId != poll.Id {
+		t.Fatalf("activity = %v, want a dm item for the closing row, previewed %q, above the poll's", items, want)
 	}
 	pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(fixture.bea), items[0].Id)
 	if err != nil || pending.GetPreview() != want {

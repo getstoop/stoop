@@ -139,8 +139,9 @@ test("phone layout: drawer, toolbar on tap, and back to three columns", async ({
     )
     .toBe("1");
 
-  // Other pages carry the menu button too, and following a rail link closes
-  // the drawer.
+  // Other pages carry the menu button too. Activity's list is the drawer's
+  // sidebar, so its rail link leaves the drawer open; following another
+  // rail link closes it.
   await P.goto("/profile");
   await expect
     .poll(async () => (await layout(P)).menuShown, {
@@ -153,9 +154,20 @@ test("phone layout: drawer, toolbar on tap, and back to three columns", async ({
     .poll(
       async () => {
         l = await layout(P);
-        return !l.open && new URL(P.url()).pathname === "/activity";
+        return l.open && new URL(P.url()).pathname === "/activity";
       },
-      { message: "rail link navigates and closes the drawer" },
+      { message: "Activity opens with its list in the drawer" },
+    )
+    .toBe(true);
+  await expect(P.locator(".activity-sidebar .activity-tabs")).toBeVisible();
+  await P.locator(".space-pill.avatar").tap();
+  await expect
+    .poll(
+      async () => {
+        l = await layout(P);
+        return !l.open && new URL(P.url()).pathname === "/profile";
+      },
+      { message: "another rail link navigates and closes the drawer" },
     )
     .toBe(true);
 

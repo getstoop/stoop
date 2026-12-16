@@ -365,8 +365,7 @@ func TestReminderMentionInAConversation(t *testing.T) {
 }
 
 // Someone who blocked the person who set the reminder, or muted the
-// channel, is treated as for a message's mention: no item for a block,
-// a muted item for a mute.
+// channel, is treated as for a message's mention: no item for either.
 func TestReminderMentionRespectsBlocksAndMutes(t *testing.T) {
 	fixture := newSystemRows(t)
 	if _, err := fixture.pool.Exec(context.Background(),
@@ -385,8 +384,8 @@ func TestReminderMentionRespectsBlocksAndMutes(t *testing.T) {
 		t.Errorf("their state = %+v, want no alert", state)
 	}
 	items := fixture.itemsAbout(fixture.cat, posted.Id, chatv1.ActivityKind_ACTIVITY_KIND_MENTION)
-	if len(items) != 1 || !items[0].Muted {
-		t.Errorf("activity of someone who muted the channel = %v, want one muted item", items)
+	if len(items) != 0 {
+		t.Errorf("activity of someone who muted the channel = %v, want none", items)
 	}
 	if state := fixture.state(fixture.cat); state.channelAlerts != 0 {
 		t.Errorf("their state = %+v, want no alert in a muted channel", state)

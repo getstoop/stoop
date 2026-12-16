@@ -723,58 +723,6 @@ func (f *systemRows) twoPrivateChannels(members ...string) (lower, higher string
 	return min(first, second), max(first, second)
 }
 
-// A thread reply's alerts are written while cat is being removed: cat's
-// unread thread-reply item is refreshed and bea gets one. The removal
-// holds the channel and will delete cat's item; the write holds cat's
-// item and adds bea's, whose foreign key points at the channel. Holding
-// the channel FOR UPDATE stopped that check and the two waited on each
-// other; FOR NO KEY UPDATE lets it through, and both go in.
-func TestThreadAlertDuringDepartureDoesNotDeadlock(t *testing.T) {
-	fixture := newSystemRows(t)
-	ctx := context.Background()
-	catID, beaID := authctx.UserID(fixture.cat), authctx.UserID(fixture.bea)
-	lower, higher := fixture.twoPrivateChannels(catID, beaID)
-	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: lower, Content: "root"})
-	first := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: lower, Content: "one", ThreadRootId: root.Id})
-	second := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: lower, Content: "two", ThreadRootId: root.Id})
-	about := func(id string) alert {
-		row, err := fixture.svc.q.GetMessage(ctx, id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return alert{kind: activityKindThreadReply, coalesce: true, msg: row, spaceID: &fixture.spaceID}
-	}
-	if _, err := fixture.pool.Exec(ctx, `DELETE FROM activity_items`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fixture.svc.writeActivityItems(ctx, []string{catID}, about(first.Id)); err != nil {
-		t.Fatal(err)
-	}
-
-	release, kicked := stalledKick(t, fixture, higher)
-	wrote := make(chan error, 1)
-	go func() {
-		_, err := fixture.svc.writeActivityItems(ctx, []string{catID, beaID}, about(second.Id))
-		wrote <- err
-	}()
-	time.Sleep(settleFor)
-	release()
-	if err := <-kicked; err != nil {
-		t.Errorf("kick: %v", err)
-	}
-	if err := <-wrote; err != nil {
-		t.Errorf("alerts: %v", err)
-	}
-	var beas int
-	if err := fixture.pool.QueryRow(ctx,
-		`SELECT count(*) FROM activity_items WHERE user_id = $1 AND message_id = $2`, beaID, second.Id).Scan(&beas); err != nil {
-		t.Fatal(err)
-	}
-	if beas != 1 {
-		t.Errorf("bea has %d alerts for the reply, want 1", beas)
-	}
-}
-
 // A group cat stays in is saved while cat is being removed. The removal
 // holds cat's membership and, through its cascade, will delete cat's
 // group row. Clearing the group and adding everyone back held that row

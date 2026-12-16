@@ -9,6 +9,7 @@ import (
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/authctx"
+	"github.com/getstoop/stoop/internal/chat"
 )
 
 func TestMentionsAndActivity(t *testing.T) {
@@ -49,16 +50,16 @@ func TestMentionsAndActivity(t *testing.T) {
 	if nc == nil || nc.Item.Actor.Username != "owner" || nc.Item.ChannelId != channelID || nc.Item.Preview == "" {
 		t.Fatalf("expected ActivityItemCreated for bea, got %v", ev)
 	}
-	list, err := svc.ListActivity(bea, connect.NewRequest(&chatv1.ListActivityRequest{}))
+	list, err := svc.HeldActivity(bea)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Msg.Items) != 1 || list.Msg.UnreadCount != 1 || list.Msg.Items[0].ReadAt != nil {
-		t.Errorf("bea's activity = %+v", list.Msg)
+	if len(list) != 1 || chat.UnreadActivity(list) != 1 || list[0].ReadAt != nil {
+		t.Errorf("bea's activity = %+v", list)
 	}
-	calList, _ := svc.ListActivity(cal, connect.NewRequest(&chatv1.ListActivityRequest{}))
-	if len(calList.Msg.Items) != 0 {
-		t.Errorf("cal should have no activity, got %d", len(calList.Msg.Items))
+	calList, _ := svc.HeldActivity(cal)
+	if len(calList) != 0 {
+		t.Errorf("cal should have no activity, got %d", len(calList))
 	}
 
 	// ListMessages carries the mentions back.
@@ -68,26 +69,33 @@ func TestMentionsAndActivity(t *testing.T) {
 	}
 
 	// Mark read by id, then a second mention and mark-all.
-	mr, err := svc.MarkActivityRead(bea, connect.NewRequest(&chatv1.MarkActivityReadRequest{Ids: []string{list.Msg.Items[0].Id}}))
-	if err != nil || mr.Msg.UnreadCount != 0 {
-		t.Errorf("mark read: %v %v", mr, err)
+	if _, err := svc.MarkActivityRead(bea, connect.NewRequest(&chatv1.MarkActivityReadRequest{Ids: []string{list[0].Id}})); err != nil {
+		t.Errorf("mark read: %v", err)
+	}
+	if held, _ := svc.HeldActivity(bea); chat.UnreadActivity(held) != 0 {
+		t.Errorf("mark read: %d unread", chat.UnreadActivity(held))
 	}
 	if _, err := svc.SendMessage(cal, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: mentionOf(bea) + " again"})); err != nil {
 		t.Fatal(err)
 	}
 	<-beaEvents.Events()
-	list, _ = svc.ListActivity(bea, connect.NewRequest(&chatv1.ListActivityRequest{}))
-	if len(list.Msg.Items) != 2 || list.Msg.UnreadCount != 1 {
-		t.Errorf("after second mention: %d activity items, %d unread", len(list.Msg.Items), list.Msg.UnreadCount)
+	list, _ = svc.HeldActivity(bea)
+	if len(list) != 2 || chat.UnreadActivity(list) != 1 {
+		t.Errorf("after second mention: %d activity items, %d unread", len(list), chat.UnreadActivity(list))
 	}
-	mr, _ = svc.MarkActivityRead(bea, connect.NewRequest(&chatv1.MarkActivityReadRequest{All: true}))
-	if mr.Msg.UnreadCount != 0 {
-		t.Errorf("mark all: unread = %d", mr.Msg.UnreadCount)
+	mr, _ := svc.MarkActivityRead(bea, connect.NewRequest(&chatv1.MarkActivityReadRequest{All: true}))
+	if held, _ := svc.HeldActivity(bea); chat.UnreadActivity(held) != 0 || mr.Msg.ForYouAlert {
+		t.Errorf("mark all: unread = %d, %v", chat.UnreadActivity(held), mr.Msg)
 	}
 	// Another user's ids are not yours to mark.
-	mr, _ = svc.MarkActivityRead(cal, connect.NewRequest(&chatv1.MarkActivityReadRequest{Ids: []string{list.Msg.Items[1].Id}}))
-	if mr.Msg.UnreadCount != 0 {
-		t.Errorf("cal marking bea's: %v", mr.Msg)
+	if _, err := svc.SendMessage(cal, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: mentionOf(bea) + " once more"})); err != nil {
+		t.Fatal(err)
+	}
+	<-beaEvents.Events()
+	held, _ := svc.HeldActivity(bea)
+	_, _ = svc.MarkActivityRead(cal, connect.NewRequest(&chatv1.MarkActivityReadRequest{Ids: []string{held[0].Id}}))
+	if held, _ := svc.HeldActivity(bea); chat.UnreadActivity(held) != 1 {
+		t.Errorf("cal marking bea's read it: %d unread", chat.UnreadActivity(held))
 	}
 }
 
@@ -114,9 +122,9 @@ func TestMentionEntireChannel(t *testing.T) {
 		t.Errorf("owner @channel: %+v", res.Msg.Message)
 	}
 	for _, ctx := range []context.Context{bea, cal} {
-		activity, _ := svc.ListActivity(ctx, connect.NewRequest(&chatv1.ListActivityRequest{}))
-		if activity.Msg.UnreadCount != 1 {
-			t.Errorf("member unread after @channel = %d", activity.Msg.UnreadCount)
+		activity, _ := svc.HeldActivity(ctx)
+		if chat.UnreadActivity(activity) != 1 {
+			t.Errorf("member unread after @channel = %d", chat.UnreadActivity(activity))
 		}
 	}
 
@@ -128,9 +136,9 @@ func TestMentionEntireChannel(t *testing.T) {
 	if res.Msg.Message.MentionsEntireChannel || len(res.Msg.Message.MentionUserIds) != 0 {
 		t.Errorf("member @channel should be plain text: %+v", res.Msg.Message)
 	}
-	activity, _ := svc.ListActivity(cal, connect.NewRequest(&chatv1.ListActivityRequest{}))
-	if activity.Msg.UnreadCount != 1 {
-		t.Errorf("cal unread after member's @channel = %d, want still 1", activity.Msg.UnreadCount)
+	activity, _ := svc.HeldActivity(cal)
+	if chat.UnreadActivity(activity) != 1 {
+		t.Errorf("cal unread after member's @channel = %d, want still 1", chat.UnreadActivity(activity))
 	}
 
 	// The retired @everyone is plain text even from the owner.
@@ -141,9 +149,9 @@ func TestMentionEntireChannel(t *testing.T) {
 	if res.Msg.Message.MentionsEntireChannel || len(res.Msg.Message.MentionUserIds) != 0 {
 		t.Errorf("@everyone should be plain text: %+v", res.Msg.Message)
 	}
-	activity, _ = svc.ListActivity(cal, connect.NewRequest(&chatv1.ListActivityRequest{}))
-	if activity.Msg.UnreadCount != 1 {
-		t.Errorf("cal unread after @everyone = %d, want still 1", activity.Msg.UnreadCount)
+	activity, _ = svc.HeldActivity(cal)
+	if chat.UnreadActivity(activity) != 1 {
+		t.Errorf("cal unread after @everyone = %d, want still 1", chat.UnreadActivity(activity))
 	}
 
 	// ListMessages carries the flag.
@@ -190,10 +198,10 @@ func TestMentionHere(t *testing.T) {
 	if !res.Msg.Message.MentionsHere || res.Msg.Message.MentionsEntireChannel || len(res.Msg.Message.MentionUserIds) != 1 || res.Msg.Message.MentionUserIds[0] != authctx.UserID(bea) {
 		t.Errorf("@here: %+v", res.Msg.Message)
 	}
-	beaActivity, _ := svc.ListActivity(bea, connect.NewRequest(&chatv1.ListActivityRequest{}))
-	calActivity, _ := svc.ListActivity(cal, connect.NewRequest(&chatv1.ListActivityRequest{}))
-	if beaActivity.Msg.UnreadCount != 1 || calActivity.Msg.UnreadCount != 0 {
-		t.Errorf("@here notified bea=%d cal=%d, want 1/0", beaActivity.Msg.UnreadCount, calActivity.Msg.UnreadCount)
+	beaActivity, _ := svc.HeldActivity(bea)
+	calActivity, _ := svc.HeldActivity(cal)
+	if chat.UnreadActivity(beaActivity) != 1 || chat.UnreadActivity(calActivity) != 0 {
+		t.Errorf("@here notified bea=%d cal=%d, want 1/0", chat.UnreadActivity(beaActivity), chat.UnreadActivity(calActivity))
 	}
 	// Member: plain text.
 	res, _ = svc.SendMessage(bea, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: "@here nope"}))
