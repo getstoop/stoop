@@ -307,6 +307,13 @@ button.mention:hover {
   text-decoration: underline;
 }
 
+/* Someone else's mention is its accent words alone; a #channel link and
+   our own keep the pill. */
+.mention:is(.person, .bot, .group):not(.me) {
+  background: none;
+  padding: 0;
+}
+
 /* A ring drawn inside the pill, so it takes no room. */
 .mention.me {
   box-shadow: inset 0 0 0 var(--md-mention-me-border-width)

@@ -108,20 +108,22 @@ export function buildDoc(input: BuildInput): { doc: RichDoc; spoilers: string[] 
   };
 
   // A glyph, when the pill has one, is a run of its own after the words,
-  // in the same box.
+  // in the same box. Someone else's mention (bare) is the accent words
+  // alone, with no box.
   const pill = (
     text: string,
     context: Context,
     me: boolean,
     link?: { id: number; url: string },
     glyph?: RichRun["glyph"],
+    bare = false,
   ) => {
     const look = {
       weight: markdown.mentionWeight,
       color: theme[markdown.mentionColor],
-      fill: theme[markdown.mentionBg],
-      fillId: nextFill++,
-      fillPad: markdown.mentionPadX,
+      ...(bare
+        ? {}
+        : { fill: theme[markdown.mentionBg], fillId: nextFill++, fillPad: markdown.mentionPadX }),
       ...(me ? { fillBorder: theme[markdown.mentionMeBorder], fillBorderWidth: markdown.mentionMeBorderWidth } : {}),
       ...(link ? { link: link.url, linkId: link.id, linkHidden: undefined } : {}),
     };
@@ -153,15 +155,10 @@ export function buildDoc(input: BuildInput): { doc: RichDoc; spoilers: string[] 
       const tappable = !!links && !compact && !context.inLink;
       return pill(`#${channel.name}`, context, false, tappable ? { id: linkId(at), url: `channel:${ref.id}` } : undefined);
     }
-    // Web's pill tells a bot from a person and fills a group's when the
+    // Web's pill tells a bot from a person and rings a group's when the
     // reader is in it; the message alone says neither here.
-    pill(
-      mentionText(ref),
-      context,
-      ref.kind === "person" && ref.id === myUserId,
-      undefined,
-      ref.kind === "group" ? "group" : "person",
-    );
+    const me = ref.kind === "person" && ref.id === myUserId;
+    pill(mentionText(ref), context, me, undefined, ref.kind === "group" ? "group" : "person", !me);
   };
 
   const draw = (nodes: Inline[], parent: string, context: Context) => {

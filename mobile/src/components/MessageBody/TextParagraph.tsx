@@ -43,7 +43,7 @@ export default function TextParagraph({
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const links = useContext(ChannelLinksContext);
-  const { compact, shown, reveal } = body;
+  const { compact, shown, reveal, myUserId } = body;
   const isCovered = (path: string) => compact || !shown.has(path);
   const hold = compact ? undefined : body.onLongPress;
 
@@ -82,10 +82,11 @@ export default function TextParagraph({
       );
     }
     // Not looked up: the app doesn't hold a channel's members or groups.
-    // The reader's own pill has its ring only in our native view: nested
-    // text draws no border.
+    // Only the reader's own has a pill, and its ring only in our native
+    // view: nested text draws no border.
+    const mine = ref.kind === "person" && ref.id === myUserId;
     return (
-      <Text key={at} style={styles.mention}>
+      <Text key={at} style={[styles.mention, !mine && styles.bare]}>
         {mentionText(ref)}
       </Text>
     );

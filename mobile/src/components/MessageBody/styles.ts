@@ -42,6 +42,10 @@ export function makeStyles(theme: Theme) {
       backgroundColor: theme[markdown.mentionBg],
       fontWeight: markdown.mentionWeight,
     },
+    // Someone else's mention: the accent words alone.
+    bare: {
+      backgroundColor: "transparent",
+    },
     covered: {
       color: "transparent",
       backgroundColor: theme[markdown.spoilerBg],
