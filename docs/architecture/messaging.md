@@ -1741,9 +1741,11 @@ their transaction, for people and bots alike: a request in flight when
 the policy changes was allowed when it was made. An event's start line, posted
 later with no caller, asks the bot's recorded token ([Events](#events)).
 Nothing else a caller does writes a row into a channel that can be an
-announcement channel: the people rows of a private channel are in
-private channels, which never are, and a delete or a dismissed preview
-writes no new row.
+announcement channel, but for the welcome an invite join records
+([System messages](#system-messages) → Welcomes), which is the
+server's and goes in whatever the policy: the people rows of a private
+channel are in private channels, which never are, and a delete or a
+dismissed preview writes no new row.
 It stays out of `writableChannel` because reactions go through that too.
 
 Voice channels and DMs are always `everyone`.

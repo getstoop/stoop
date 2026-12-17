@@ -153,7 +153,7 @@ func (memberLeft) proto(map[string]*chatv1.MessageAuthor) *chatv1.SystemEvent {
 }
 
 // memberWelcomed: the author joined the space through an invite, and
-// this is its landing channel greeting them (welcomeOnJoin).
+// this is its landing channel greeting them (joinWithCode, invites.go).
 type memberWelcomed struct{ bareEvent }
 
 func (memberWelcomed) kind() int16 { return kindMemberWelcomed }
