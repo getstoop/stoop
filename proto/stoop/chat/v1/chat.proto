@@ -646,6 +646,7 @@ message UpdateSpaceRequest {
   // Turning it off ends the space's calls and hides its voice channels;
   // nothing is deleted.
   optional bool voice_enabled = 7;
+  optional bool welcome_new_members = 8;
 }
 
 message UpdateSpaceResponse {

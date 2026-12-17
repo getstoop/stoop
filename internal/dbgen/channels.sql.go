@@ -327,6 +327,43 @@ func (q *Queries) LockChannelNoKey(ctx context.Context, id string) (string, erro
 	return id_2, err
 }
 
+const lockWelcomeChannel = `-- name: LockWelcomeChannel :one
+SELECT c.id, c.space_id, c.name, c.kind, c.position, c.created_at, c.last_message_id, c.dm_key, c.topic, c.post_policy, c.private, c.seq FROM channels c
+JOIN spaces s ON s.id = c.space_id
+WHERE s.id = $1::uuid
+  AND s.welcome_new_members
+  AND c.kind = 1 AND NOT c.private
+ORDER BY c.id IS NOT DISTINCT FROM s.default_channel_id DESC, c.position, c.created_at
+LIMIT 1
+FOR NO KEY UPDATE OF c
+`
+
+// LockWelcomeChannel is the channel a space welcomes someone joining
+// through an invite in, held as LockChannelNoKey holds one: the landing
+// channel (default_channel_id) while it is a public text channel, else
+// the first public text channel in the order the clients list them
+// (position, then age). No row when the space has welcoming off or no
+// such channel. Only the channel row is locked, not the space's.
+func (q *Queries) LockWelcomeChannel(ctx context.Context, spaceID string) (Channel, error) {
+	row := q.db.QueryRow(ctx, lockWelcomeChannel, spaceID)
+	var i Channel
+	err := row.Scan(
+		&i.ID,
+		&i.SpaceID,
+		&i.Name,
+		&i.Kind,
+		&i.Position,
+		&i.CreatedAt,
+		&i.LastMessageID,
+		&i.DmKey,
+		&i.Topic,
+		&i.PostPolicy,
+		&i.Private,
+		&i.Seq,
+	)
+	return i, err
+}
+
 const nextChannelSeq = `-- name: NextChannelSeq :one
 UPDATE channels SET seq = seq + 1 WHERE id = $1 RETURNING seq
 `

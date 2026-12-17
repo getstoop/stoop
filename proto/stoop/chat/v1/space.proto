@@ -71,6 +71,10 @@ message Space {
   // broadcast events or in the answer to a change. ReportsChanged says
   // when to ask again.
   int32 open_report_count = 16;
+  // Whether someone joining through an invite gets a MemberWelcomed line
+  // in the landing channel (default_channel_id, or the first public text
+  // channel when that is empty). On unless a space admin turned it off.
+  bool welcome_new_members = 17;
 }
 
 // SpaceSummary is one row of the server admin's Spaces list: a space the

@@ -25,6 +25,7 @@ func TestWritesStopAtKickBanAndBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	spaceID, channelID := sp.Msg.Space.Id, sp.Msg.DefaultChannel.Id
+	noWelcome(t, svc, owner, spaceID)
 	join := func(ctx context.Context) {
 		t.Helper()
 		inv, err := svc.CreateInvite(owner, connect.NewRequest(&chatv1.CreateInviteRequest{SpaceId: spaceID}))

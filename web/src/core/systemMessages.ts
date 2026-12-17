@@ -135,6 +135,13 @@ export function systemLine(
     }
     case "memberLeft":
       return { glyph: "arrow-out", parts: [actor, text(" left")] };
+    // The space's greeting for someone who joined through an invite: the
+    // row is theirs.
+    case "memberWelcomed":
+      return {
+        glyph: "arrow-in",
+        parts: [text("Welcome, "), actor, text("!")],
+      };
     case "channelRenamed":
       return {
         glyph: "pencil",
