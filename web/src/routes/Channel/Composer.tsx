@@ -643,6 +643,31 @@ export function Composer({
   const pickCommand = (command: Command) =>
     openCommand({ command, text: pickedText(outgoing().content, command) });
 
+  // Opening a text channel, a conversation or a thread puts the caret in
+  // the box, after any draft, so typing can start at once. Not with an
+  // on-screen keyboard, which would cover the messages being opened. A
+  // frame later, so the stored draft is in the field first. Once per
+  // opening, and never over another field already being typed in: the
+  // channel list can arrive after a thread's box took the caret.
+  const focusOnOpen = textChannel || dm || !!threadRootId;
+  const openedKey = `${channelId}/${threadRootId ?? ""}`;
+  const focusedFor = useRef<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new channel or thread is what triggers the focus
+  useEffect(() => {
+    // A voice room's chat in between: coming back is a new opening.
+    if (!focusOnOpen) focusedFor.current = null;
+    if (!focusOnOpen || touchKeyboard || focusedFor.current === openedKey) {
+      return;
+    }
+    // Counted in the frame, so one cancelled (StrictMode's second run)
+    // does not count as done.
+    const frame = requestAnimationFrame(() => {
+      focusedFor.current = openedKey;
+      if (!typingElsewhere(boxRef.current)) inputRef.current?.focusAtEnd();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openedKey, focusOnOpen]);
+
   // Focus the box when a reply is started.
   useEffect(() => {
     if (replyTo) inputRef.current?.focus();
@@ -1068,6 +1093,18 @@ export function Composer({
         />
       )}
     </>
+  );
+}
+
+// Whether the caret is in a field outside this composer: an input, a
+// text area or another editor.
+function typingElsewhere(box: HTMLElement | null): boolean {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || box?.contains(active)) return false;
+  return (
+    active.isContentEditable ||
+    active.tagName === "INPUT" ||
+    active.tagName === "TEXTAREA"
   );
 }
 
