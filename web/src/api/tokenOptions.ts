@@ -105,7 +105,7 @@ export const TOKEN_OPTIONS: TokenOption[] = [
   },
   {
     key: "preferences",
-    label: "Change mutes, blocks and read markers",
+    label: "Change mutes and blocks",
     group: "account",
     permissions: [Permission.PREFERENCES_MANAGE],
   },
