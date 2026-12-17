@@ -55,7 +55,8 @@
 }
 
 /* What a plain row draws in the raised grey takes the panel grey inside
-   the open root, so it keeps its box against the row. */
+   the open root, so it keeps its box against the row. A linked message's
+   card draws on its own ground, so what is in it is left as it is. */
 .message.thread-open
   :is(
     .md-code,
@@ -66,7 +67,7 @@
     .thread-summary.open,
     .reply-quote:hover,
     .format-button:is(:hover, :focus-visible, [aria-pressed="true"])
-  ) {
+  ):not(.link-preview *) {
   background: var(--panel);
 }
 
