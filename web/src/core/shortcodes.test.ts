@@ -268,6 +268,12 @@ describe("nameForEmoji", () => {
   it("finds an emoji with or without its variation selector", () => {
     expect(nameForEmoji("❤️")).toBe("heart");
     expect(nameForEmoji("❤")).toBe("heart");
+    expect(nameForEmoji("☺︎")).toBe("smiling_face");
+  });
+
+  it("names an emoji whose Unicode name an alias took", () => {
+    expect(nameForEmoji("🐈")).toBe("cat");
+    expect(nameForEmoji("🐱")).toBe("cat");
   });
 
   it("names a skin-toned emoji by its plain one", () => {
