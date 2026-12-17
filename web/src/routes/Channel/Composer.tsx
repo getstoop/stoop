@@ -643,17 +643,26 @@ export function Composer({
   const pickCommand = (command: Command) =>
     openCommand({ command, text: pickedText(outgoing().content, command) });
 
-  // Opening a text channel, a conversation or a thread puts the caret in the box, after
-  // any draft, so typing can start at once. Not with an on-screen
-  // keyboard, which would cover the messages being opened. A frame later,
-  // so the stored draft is in the field first.
+  // Opening a text channel, a conversation or a thread puts the caret in
+  // the box, after any draft, so typing can start at once. Not with an
+  // on-screen keyboard, which would cover the messages being opened. A
+  // frame later, so the stored draft is in the field first. Once per
+  // opening, and never over another field already being typed in: the
+  // channel list can arrive after a thread's box took the caret.
   const focusOnOpen = textChannel || dm || !!threadRootId;
+  const openedKey = `${channelId}/${threadRootId ?? ""}`;
+  const focusedFor = useRef<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new channel or thread is what triggers the focus
   useEffect(() => {
-    if (!focusOnOpen || touchKeyboard) return;
-    const frame = requestAnimationFrame(() => inputRef.current?.focusAtEnd());
+    if (!focusOnOpen || touchKeyboard || focusedFor.current === openedKey) {
+      return;
+    }
+    focusedFor.current = openedKey;
+    const frame = requestAnimationFrame(() => {
+      if (!typingElsewhere(boxRef.current)) inputRef.current?.focusAtEnd();
+    });
     return () => cancelAnimationFrame(frame);
-  }, [channelId, threadRootId, focusOnOpen]);
+  }, [openedKey, focusOnOpen]);
 
   // Focus the box when a reply is started.
   useEffect(() => {
@@ -1086,6 +1095,18 @@ export function Composer({
 // A reminder whose answer came when its composer was gone (the person
 // moved to a view with none): said in a notice dialog, naming where it
 // posts, so it is never set without a word. There is no Undo there.
+// Whether the caret is in a field outside this composer: an input, a
+// text area or another editor.
+function typingElsewhere(box: HTMLElement | null): boolean {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || box?.contains(active)) return false;
+  return (
+    active.isContentEditable ||
+    active.tagName === "INPUT" ||
+    active.tagName === "TEXTAREA"
+  );
+}
+
 function reminderSetElsewhere(set: SetReminder, where: string) {
   notice({
     title: "Reminder set",
