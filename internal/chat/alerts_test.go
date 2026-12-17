@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
@@ -521,4 +522,45 @@ func TestAlertCountsStopWhenLeavingTheSpace(t *testing.T) {
 	if got := total(); got != 0 {
 		t.Errorf("bea's total after leaving = %d, want 0", got)
 	}
+}
+
+// A count needs both: an unread item, and its message past the marker.
+// A post through a token that does not read activity (here one that may
+// post and move markers) moves the marker
+// and leaves the item unread; the count clears with the marker, so a
+// channel with nothing unread shows no red that opening it could not
+// clear. Reading the thread does the same for a reply only it shows.
+func TestAlertCountsNeedTheMessagePastTheMarker(t *testing.T) {
+	fixture := newAlertsFixture(t)
+	beaID := authctx.UserID(fixture.bea)
+	token := authctx.WithIdentity(context.Background(), authctx.Identity{UserID: beaID, Role: authctx.RoleMember, Kind: authctx.KindPerson,
+		Credential: authctx.Credential{ID: uuid.NewString(), Kind: authctx.CredentialPersonalToken,
+			Grants: []authctx.Action{authctx.MessagesRead, authctx.MessagesPost, authctx.PreferencesManage}}})
+	unreadItems := func() int {
+		t.Helper()
+		var count int
+		if err := fixture.pool.QueryRow(context.Background(),
+			`SELECT count(*) FROM activity_items WHERE user_id = $1 AND read_at IS NULL`, beaID).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " the gate"})
+	fixture.expect(fixture.bea, "a mention", 1, 1)
+	fixture.send(token, &chatv1.SendMessageRequest{Content: "posted by a script"})
+	if got := unreadItems(); got != 1 {
+		t.Fatalf("bea's unread items after the token's post = %d, want 1", got)
+	}
+	fixture.expect(fixture.bea, "the marker past the mention, its item unread", 0, 0)
+
+	root := fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: "a thread"})
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " in it", ThreadRootId: root.Id})
+	fixture.expect(fixture.bea, "a mention in a thread", 1, 1)
+	if _, err := fixture.svc.MarkThreadRead(token, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id})); err != nil {
+		t.Fatal(err)
+	}
+	if got := unreadItems(); got != 2 {
+		t.Fatalf("bea's unread items after the token's thread read = %d, want 2", got)
+	}
+	fixture.expect(fixture.bea, "the thread's marker past the mention", 0, 0)
 }

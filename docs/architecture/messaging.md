@@ -1122,7 +1122,8 @@ the four that are about a message the reader can read. An item goes read when th
 it read, or when the read marker of the timeline its message is in passes
 it: the channel's for a message the channel shows, the thread's for a
 reply, and only the thread's for a `thread_reply`
-([Reads and unreads](#reads-and-unreads)).
+([Reads and unreads](#reads-and-unreads)). A marker moved by a
+credential that does not cover `activity.read` reads no item.
 
 **A message's items are saved with the message**, in the transaction that
 posts it, on every path that posts one with alerts: `SendMessage`, a
@@ -1244,8 +1245,9 @@ replies read ([Alert counts](#alert-counts)).
 Reading the direct messages (everything, For you, or its Direct
 messages section) also reads those conversations, so the Messages
 badge and the app icon clear with Activity's dot. In one transaction,
-holding the conversations' channel rows in id order as `MarkChannelRead`
-holds one, each conversation with an unread item Activity lists moves
+holding the conversations' channel rows in id order against their
+other writers and readers (`LockChannelNoKey`, `seq.go`), so a send or
+a `MarkChannelRead` there waits for it, each conversation with an unread item Activity lists moves
 its marker to the newest message of its timeline whose item the request
 read, and each thread in it moves its marker to the newest such reply.
 No newest message is looked up and the client sends no cutoff, so a
@@ -1350,13 +1352,17 @@ there or the server counts unread items past the cached page.
 
 The badge on a channel row, and the one on a space pill, show
 `Channel.alert_count` and `Space.alert_count`: **the reader's unread
-`mention` and `reply` activity items**, what is addressed to them and
-not yet dealt with, counted by `CountAlerts`
-(`internal/db/queries/chat/alerts.sql`) whenever a channel list or a
-space list is answered. An item counts when every one of these holds:
+`mention` and `reply` activity items about messages past their
+marker**, what is addressed to them and not yet dealt with, counted by
+`CountAlerts` (`internal/db/queries/chat/alerts.sql`) whenever a
+channel list or a space list is answered. An item counts when every one
+of these holds:
 
 - it is unread, and its kind is `mention` or `reply`: a `thread_reply`
   never counts;
+- its message is past the reader's marker: the channel's when the
+  channel shows it (`in_channel`: a top-level message, or a reply also
+  sent to the channel), the thread's for a reply only its thread shows;
 - it is in a text channel (a voice channel's chat and a direct message
   count nothing here) that the reader can read (`channel_readers`);
 - they have not muted the channel, its space, or, for a reply in a
@@ -1374,11 +1380,17 @@ with a living thread included. So an unmute brings back only what was
 written before the mute and is still unread, and an unblock brings back
 nothing.
 
-An item goes read when the marker of the timeline its message is in
-passes it, or in Activity: by id, by card, or with Mark all read. So
-opening the channel or thread clears the count as it did, and so does
-dealing with it in Activity, on any device: the web fetches the lists
-again on `ActivityRead`, and the phone's badges reload on it.
+So either clears a count, whichever comes first: reading the place,
+which moves the marker past the message (and reads the item, for a
+credential that covers `activity.read`), or reading the item in
+Activity, by id, by card or with Mark all read, which leaves the
+marker. A post or a read through a token that does not cover
+`activity.read` moves the marker and leaves the item unread; the count
+clears with the marker all the same, so a channel with nothing unread
+never shows a red count that opening it could not clear. Either way
+every device follows: the web fetches the lists again on
+`ChannelRead`, `ThreadRead` and `ActivityRead`, and the phone's badges
+reload on them.
 
 A direct message's `alert_count` is always 0: every message there is
 addressed to the reader, so `unread_count` is the number, and a client
@@ -1389,8 +1401,9 @@ Bold, the white dots, `unread_count` and `has_unread` stay on the read
 markers.
 
 The count reads the person's unread items
-(`activity_items_user_unread_idx`), so its cost follows what is waiting
-for them, not the length of any channel. The rules live in that one
+(`activity_items_user_unread_idx`) and, for each, its message and the
+marker it is behind or past, so its cost follows what is waiting for
+them, not the length of any channel. The rules live in that one
 query; the per-channel `unread_count` in `ListChannelsBySpace` is kept
 apart from it on purpose.
 
@@ -3423,8 +3436,11 @@ predicate a row uses, so the pill is always the sum of the badges beside
 it. A conversation's `alert_count` is always 0 ([Alert
 counts](#alert-counts)): every message there is addressed to the reader,
 so `unread_count` is the number. It deliberately does *not* come from the
-activity feed, which leaves out a muted conversation and is cleared by
-its own mark-read without the conversation being opened.
+activity feed, which leaves out a muted conversation and whose cards
+can be read one by one without the conversation being opened. Reading
+the direct messages all at once in Activity (everything, For you, or
+its Direct messages section) does read the conversations Activity
+lists, up to the messages it read (Activity → Mark all read).
 
 On the web, `spaceId === ""` is the DM signal. `ChannelView` renders a DM
 from `/dm/$channelId` with an empty space; `api/dms.ts` holds the `["dms"]`

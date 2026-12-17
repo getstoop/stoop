@@ -108,9 +108,11 @@ export type Channel = Message<"stoop.chat.v1.Channel"> & {
   private: boolean;
 
   /**
-   * The caller's unread mention and reply activity items here: what is
-   * addressed to them and not yet read, by opening the channel or thread
-   * or in Activity, in a channel, space and thread they have not muted.
+   * The caller's unread mention and reply activity items here about
+   * messages past their read marker (the thread's, for a reply only its
+   * thread shows): what is addressed to them and not yet read, by
+   * opening the channel or thread or in Activity, in a channel, space
+   * and thread they have not muted.
    * What the badge shows; see docs/architecture/messaging.md → Alert
    * counts. Always 0 for a direct message, where every message is
    * addressed to them and unread_count is the number that matters, and

@@ -1,9 +1,9 @@
 // How the channel screen keeps the reader's marker at the newest row it
 // shows, given the facts: when a pass moves it, and what a failed move
 // leaves behind. Moving it reads, on the server, the activity about
-// every message it passes, and the alert counts follow the marker
-// (docs/architecture/messaging.md → Reads and unreads, Alert counts), so
-// nothing is read here.
+// every message it passes, and an alert count counts only what is past
+// the marker (docs/architecture/messaging.md → Reads and unreads, Alert
+// counts), so nothing is read here.
 
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 

@@ -339,19 +339,19 @@ func (q *Queries) ListActivityCards(ctx context.Context, arg ListActivityCardsPa
 const listActivityConversations = `-- name: ListActivityConversations :many
 SELECT DISTINCT a.channel_id::uuid AS channel_id
 FROM activity_items a
-JOIN messages m ON m.id = a.message_id
 WHERE a.user_id = $1::uuid AND a.read_at IS NULL AND a.space_id IS NULL
-  AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
+  AND a.channel_id IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
-  AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)
 ORDER BY 1
 `
 
 // ListActivityConversations is the direct messages, in id order, where
-// a person has an unread item Activity lists: one they can read, not
-// muted, and not in a thread they muted (ListActivityCards' rules).
+// a person has an unread item and has not muted the conversation.
 // Marking the direct messages read in Activity moves their markers
-// (chat.MarkActivityRead), and takes these rows first.
+// (chat.MarkActivityRead), and takes these rows first. A conversation
+// is never left (its members stay), and a reply in a thread they muted
+// moves no marker (the Advance queries below leave it out), so neither
+// needs asking here.
 func (q *Queries) ListActivityConversations(ctx context.Context, userID string) ([]string, error) {
 	rows, err := q.db.Query(ctx, listActivityConversations, userID)
 	if err != nil {

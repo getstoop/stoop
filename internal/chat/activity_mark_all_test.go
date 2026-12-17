@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -222,5 +223,107 @@ func TestMarkActivityReadLeavesMutedThreads(t *testing.T) {
 	}
 	if got := fixture.conversation(fixture.dm).LastReadMessageId; got != message.Id {
 		t.Errorf("conversation marker = %s, want %s", got, message.Id)
+	}
+}
+
+// A reply also sent to a conversation from a thread the person muted is
+// in its timeline, but moves no marker: the conversation's stops at the
+// newest message outside the muted thread.
+func TestMarkActivityReadSkipsAMutedThreadInTheTimeline(t *testing.T) {
+	fixture := newCardsFixture(t)
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "plans?"})
+	plain := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "maybe"})
+	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "for everyone", ThreadRootId: root.Id, AlsoSendToChannel: true})
+	if _, err := fixture.svc.SetThreadMuted(fixture.ada, connect.NewRequest(&chatv1.SetThreadMutedRequest{MessageId: root.Id, Muted: true})); err != nil {
+		t.Fatal(err)
+	}
+	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true})
+	if got := fixture.conversation(fixture.dm).LastReadMessageId; got != plain.Id {
+		t.Errorf("conversation marker = %s, want %s (not the muted thread's reply)", got, plain.Id)
+	}
+	if got := fixture.threadMarker(root.Id); got != "" {
+		t.Errorf("muted thread marker = %s, want none", got)
+	}
+}
+
+// A thread's marker never moves back either.
+func TestMarkActivityReadNeverMovesAThreadBack(t *testing.T) {
+	fixture := newCardsFixture(t)
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "plans?"})
+	older := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "maybe", ThreadRootId: root.Id})
+	newer := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "or not", ThreadRootId: root.Id})
+	// A token that cannot read activity moves the marker and leaves both items unread.
+	if _, err := fixture.svc.MarkThreadRead(fixture.asToken(authctx.PreferencesManage), connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id})); err != nil {
+		t.Fatal(err)
+	}
+	fixture.markRead(&chatv1.MarkActivityReadRequest{Ids: []string{fixture.itemOf(newer.Id)}})
+	sub := fixture.bus.Subscribe("user:" + fixture.adaID)
+	defer sub.Close()
+	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true})
+	if _, threads := readEvents(t, sub); len(threads) != 0 {
+		t.Errorf("ThreadRead events = %v, want none for a marker that did not move", threads)
+	}
+	if got := fixture.threadMarker(root.Id); got != newer.Id {
+		t.Errorf("thread marker = %s, want %s (not back to %s)", got, newer.Id, older.Id)
+	}
+}
+
+// Mark all read holds each conversation it reads until it commits, so a
+// message posted there meanwhile waits, comes after, and stays unread.
+// The test makes Mark all read wait on one of the items it reads, then
+// sends, and lets both go once each is seen waiting on a lock.
+func TestMarkActivityReadHoldsTheConversation(t *testing.T) {
+	fixture := newCardsFixture(t)
+	ctx := context.Background()
+	first := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "psst"})
+	blocker, err := fixture.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = blocker.Rollback(ctx) }()
+	if _, err := blocker.Exec(ctx, `SELECT 1 FROM activity_items WHERE id = $1 FOR UPDATE`, fixture.itemOf(first.Id)); err != nil {
+		t.Fatal(err)
+	}
+	waiting := func(want int) {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			var count int
+			if err := fixture.pool.QueryRow(ctx,
+				`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&count); err != nil {
+				t.Fatal(err)
+			}
+			if count >= want {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("%d transactions waiting on a lock, want %d", count, want)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	marked := make(chan error, 1)
+	go func() {
+		_, err := fixture.svc.MarkActivityRead(fixture.ada, connect.NewRequest(&chatv1.MarkActivityReadRequest{All: true}))
+		marked <- err
+	}()
+	waiting(1)
+	sent := make(chan error, 1)
+	go func() {
+		_, err := fixture.svc.SendMessage(fixture.bea, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "meanwhile"}))
+		sent <- err
+	}()
+	waiting(2)
+	if err := blocker.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-marked; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-sent; err != nil {
+		t.Fatal(err)
+	}
+	if conversation := fixture.conversation(fixture.dm); conversation.LastReadMessageId != first.Id || conversation.UnreadCount != 1 {
+		t.Errorf("marker %s, unread %d; want %s and the message sent meanwhile unread", conversation.LastReadMessageId, conversation.UnreadCount, first.Id)
 	}
 }

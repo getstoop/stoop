@@ -66,13 +66,15 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 		if err != nil {
 			return fmt.Errorf("list activity conversations: %w", err)
 		}
-		// The channel rows first, in id order, as MarkChannelRead takes
-		// its one (seq.go): a send to one of them then waits for this
-		// transaction, so nothing arrives between the items read and the
-		// markers moved.
+		// The channel rows first, in id order (seq.go), held against
+		// every writer and reader there: a send to one of them waits for
+		// this transaction, so nothing arrives between the items read and
+		// the markers moved, and so does a MarkChannelRead, which writes
+		// the same marker and items in the other order and would
+		// otherwise deadlock with this.
 		for _, channelID := range channelIDs {
-			if _, err := qtx.ShareChannel(ctx, channelID); err != nil {
-				return fmt.Errorf("share channel: %w", err)
+			if _, err := qtx.LockChannelNoKey(ctx, channelID); err != nil {
+				return fmt.Errorf("lock channel: %w", err)
 			}
 		}
 		messageIDs, err := read(qtx)

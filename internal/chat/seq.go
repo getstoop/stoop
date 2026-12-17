@@ -26,8 +26,11 @@ import (
 //
 // A transaction that holds more than one channel row takes them in id
 // order: a removal from a space locks each private channel the person
-// was in (lockPrivateChannelsOf), and a reorder updates every channel of
-// the space (ReorderChannels). Two of them taking the same rows in
+// was in (lockPrivateChannelsOf), a reorder updates every channel of
+// the space (ReorderChannels), and Mark all read in Activity holds each
+// conversation whose marker it moves (markActivityTabRead, FOR NO KEY
+// UPDATE, so a read of the same conversation waits rather than taking
+// the marker and the items in the other order). Two of them taking the same rows in
 // different orders would deadlock, and Postgres would fail one. The
 // retention sweep holds one channel per transaction and sorts its
 // channels too. So does an event with a voice room: a write to the

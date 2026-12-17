@@ -7,7 +7,8 @@ import { refetch } from "./stale";
 import { patchChannel } from "./unreads";
 
 // The alert counts between answers (core/alerts.ts). The server counts
-// the reader's unread mention and reply activity items. Increments are
+// the reader's unread mention and reply activity items about messages
+// past their marker. Increments are
 // local: a message addressed to the reader that lands somewhere they are
 // not reading adds one to its channel and its space. Decrements refetch:
 // anything that can only lower a count (a read here or in Activity, a

@@ -313,8 +313,9 @@ SELECT id FROM channels WHERE id = $1 FOR NO KEY UPDATE
 `
 
 // LockChannelNoKey is LockChannel for a transaction that writes the
-// channel's messages and membership but must not hold up a row that only
-// points at the channel. It excludes every other writer of the channel
+// channel's messages and membership, or a person's markers and activity
+// in several conversations at once (Mark all read), but must not hold up
+// a row that only points at the channel. It excludes every other writer of the channel
 // (NextChannelSeq, LockChannel, ShareChannel, a reorder, a delete) as
 // LockChannel does, but lets a foreign-key check through: a row that
 // only points at the channel (a mute, a reminder) does not wait on it,
@@ -378,7 +379,8 @@ SELECT id FROM channels WHERE id = $1 FOR SHARE
 // ShareChannel is LockChannel for a transaction that only reads the
 // channel's messages but writes rows a writer there also takes (a read
 // marker and its activity): it waits for the writers and they for it,
-// while readers don't wait for one another.
+// Mark all read's LockChannelNoKey included, while readers don't wait
+// for one another.
 func (q *Queries) ShareChannel(ctx context.Context, id string) (string, error) {
 	row := q.db.QueryRow(ctx, shareChannel, id)
 	var id_2 string
