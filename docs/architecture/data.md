@@ -83,7 +83,9 @@ the provider is consulted at sign-in and never again.
 
 **`spaces`** — `name`, `owner_id`, `description` (the public one line an
 invite shows a stranger), `welcome` (Markdown a new member reads on
-arrival, not public), `members_can_invite`, `voice_enabled`, `icon_file_id`.
+arrival, not public), `members_can_invite`, `voice_enabled`,
+`welcome_new_members` (a welcome line for each invite join, default on;
+[messaging.md](messaging.md#system-messages)), `icon_file_id`.
 
 **`space_members`** — `PRIMARY KEY (space_id, user_id)` plus `role`
 (`owner`, `admin`, `member` or `bot`, checked by constraint) and

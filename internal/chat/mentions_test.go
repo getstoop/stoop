@@ -24,6 +24,7 @@ func TestMentionsAndActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	spaceID, channelID := sp.Msg.Space.Id, sp.Msg.DefaultChannel.Id
+	noWelcome(t, svc, owner, spaceID)
 	inv, _ := svc.CreateInvite(owner, connect.NewRequest(&chatv1.CreateInviteRequest{SpaceId: spaceID}))
 	for _, ctx := range []context.Context{bea, cal} {
 		if _, err := svc.JoinSpace(ctx, connect.NewRequest(&chatv1.JoinSpaceRequest{Code: inv.Msg.Invite.Code})); err != nil {
@@ -106,6 +107,7 @@ func TestMentionEntireChannel(t *testing.T) {
 	cal := newUser(t, pool, "cal", authctx.RoleMember)
 	sp, _ := svc.CreateSpace(owner, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
 	spaceID, channelID := sp.Msg.Space.Id, sp.Msg.DefaultChannel.Id
+	noWelcome(t, svc, owner, spaceID)
 	inv, _ := svc.CreateInvite(owner, connect.NewRequest(&chatv1.CreateInviteRequest{SpaceId: spaceID}))
 	for _, ctx := range []context.Context{bea, cal} {
 		if _, err := svc.JoinSpace(ctx, connect.NewRequest(&chatv1.JoinSpaceRequest{Code: inv.Msg.Invite.Code})); err != nil {

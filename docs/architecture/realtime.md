@@ -259,7 +259,7 @@ the server side.
 | 13 | `space_joined` | user | Also the gateway's cue to subscribe. |
 | 16 | `space_updated` | space | |
 | 17 | `space_deleted` | space | |
-| 18 | `member_joined` | space | |
+| 18 | `member_joined` | space | Through an invite, while the space welcomes new members, the landing channel's "welcome" row follows. |
 | 14 | `member_role_changed` | space | |
 | 15 | `member_removed` | space | Kick, leave, or ban. Each private channel the person was in has already had its `channel_member_left` and then its "left" row, to the people who remain there. |
 | 37 | `channel_member_joined` | user | Someone joined a private channel; to the people in it, the joiner included, who also gets `channel_created` first; the channel's "added" row follows. |

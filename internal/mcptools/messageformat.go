@@ -258,6 +258,8 @@ func systemSentence(message *chatv1.Message) string {
 		return "added " + strings.Join(names, ", ")
 	case *chatv1.SystemEvent_MemberLeft:
 		return "left or was removed"
+	case *chatv1.SystemEvent_MemberWelcomed:
+		return "joined the space and was welcomed"
 	case *chatv1.SystemEvent_ChannelRenamed:
 		return "renamed the channel from #" + undotted(kind.ChannelRenamed.GetOldName()) + " to #" + undotted(kind.ChannelRenamed.GetNewName())
 	case *chatv1.SystemEvent_TopicChanged:

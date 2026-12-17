@@ -30,6 +30,7 @@ func newThreadSpace(t *testing.T) (*threadSpace, func() int) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	noWelcome(t, svc, ada, sp.Msg.Space.Id)
 	inv, _ := svc.CreateInvite(ada, connect.NewRequest(&chatv1.CreateInviteRequest{SpaceId: sp.Msg.Space.Id}))
 	if _, err := svc.JoinSpace(bea, connect.NewRequest(&chatv1.JoinSpaceRequest{Code: inv.Msg.Invite.Code})); err != nil {
 		t.Fatal(err)

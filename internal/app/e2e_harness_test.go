@@ -326,6 +326,13 @@ func (h *harness) invite(token, spaceID string) string {
 	return h.rpc(token, "stoop.chat.v1.ChatService/CreateInvite", map[string]any{"spaceId": spaceID}).expect(h.t, "ok").str("invite.code")
 }
 
+// noWelcome turns the space's welcome line off, for a test that counts
+// the rows in its first channel after people join through an invite.
+func (h *harness) noWelcome(token, spaceID string) {
+	h.t.Helper()
+	h.rpc(token, "stoop.chat.v1.ChatService/UpdateSpace", map[string]any{"spaceId": spaceID, "welcomeNewMembers": false}).expect(h.t, "ok")
+}
+
 // join redeems an invite as the caller.
 func (h *harness) join(token, code string) {
 	h.t.Helper()

@@ -13,7 +13,7 @@ const clearSpaceDefaultChannel = `-- name: ClearSpaceDefaultChannel :one
 UPDATE spaces SET default_channel_id = NULL
 WHERE id = $1::uuid
   AND default_channel_id = $2::uuid
-RETURNING id, name, owner_id, created_at, members_can_invite, icon_file_id, description, welcome, default_channel_id, voice_enabled
+RETURNING id, name, owner_id, created_at, members_can_invite, icon_file_id, description, welcome, default_channel_id, voice_enabled, welcome_new_members
 `
 
 type ClearSpaceDefaultChannelParams struct {
@@ -40,6 +40,7 @@ func (q *Queries) ClearSpaceDefaultChannel(ctx context.Context, arg ClearSpaceDe
 		&i.Welcome,
 		&i.DefaultChannelID,
 		&i.VoiceEnabled,
+		&i.WelcomeNewMembers,
 	)
 	return i, err
 }
@@ -48,7 +49,7 @@ const createSpace = `-- name: CreateSpace :one
 
 INSERT INTO spaces (id, name, owner_id)
 VALUES ($1, $2, $3)
-RETURNING id, name, owner_id, created_at, members_can_invite, icon_file_id, description, welcome, default_channel_id, voice_enabled
+RETURNING id, name, owner_id, created_at, members_can_invite, icon_file_id, description, welcome, default_channel_id, voice_enabled, welcome_new_members
 `
 
 type CreateSpaceParams struct {
@@ -73,6 +74,7 @@ func (q *Queries) CreateSpace(ctx context.Context, arg CreateSpaceParams) (Space
 		&i.Welcome,
 		&i.DefaultChannelID,
 		&i.VoiceEnabled,
+		&i.WelcomeNewMembers,
 	)
 	return i, err
 }
@@ -87,7 +89,7 @@ func (q *Queries) DeleteSpace(ctx context.Context, id string) error {
 }
 
 const getSpace = `-- name: GetSpace :one
-SELECT id, name, owner_id, created_at, members_can_invite, icon_file_id, description, welcome, default_channel_id, voice_enabled FROM spaces WHERE id = $1
+SELECT id, name, owner_id, created_at, members_can_invite, icon_file_id, description, welcome, default_channel_id, voice_enabled, welcome_new_members FROM spaces WHERE id = $1
 `
 
 func (q *Queries) GetSpace(ctx context.Context, id string) (Space, error) {
@@ -104,6 +106,7 @@ func (q *Queries) GetSpace(ctx context.Context, id string) (Space, error) {
 		&i.Welcome,
 		&i.DefaultChannelID,
 		&i.VoiceEnabled,
+		&i.WelcomeNewMembers,
 	)
 	return i, err
 }
@@ -123,7 +126,7 @@ func (q *Queries) GetSpaceIconForUpdate(ctx context.Context, id string) (*string
 }
 
 const listAllSpaces = `-- name: ListAllSpaces :many
-SELECT id, name, owner_id, created_at, members_can_invite, icon_file_id, description, welcome, default_channel_id, voice_enabled FROM spaces ORDER BY name, id
+SELECT id, name, owner_id, created_at, members_can_invite, icon_file_id, description, welcome, default_channel_id, voice_enabled, welcome_new_members FROM spaces ORDER BY name, id
 `
 
 func (q *Queries) ListAllSpaces(ctx context.Context) ([]Space, error) {
@@ -146,6 +149,7 @@ func (q *Queries) ListAllSpaces(ctx context.Context) ([]Space, error) {
 			&i.Welcome,
 			&i.DefaultChannelID,
 			&i.VoiceEnabled,
+			&i.WelcomeNewMembers,
 		); err != nil {
 			return nil, err
 		}
@@ -158,7 +162,7 @@ func (q *Queries) ListAllSpaces(ctx context.Context) ([]Space, error) {
 }
 
 const listAllSpacesForAdmin = `-- name: ListAllSpacesForAdmin :many
-SELECT s.id, s.name, s.owner_id, s.created_at, s.members_can_invite, s.icon_file_id, s.description, s.welcome, s.default_channel_id, s.voice_enabled,
+SELECT s.id, s.name, s.owner_id, s.created_at, s.members_can_invite, s.icon_file_id, s.description, s.welcome, s.default_channel_id, s.voice_enabled, s.welcome_new_members,
     (SELECT count(*) FROM space_members m WHERE m.space_id = s.id) AS member_count,
     EXISTS (
         SELECT 1 FROM space_members m
@@ -197,6 +201,7 @@ func (q *Queries) ListAllSpacesForAdmin(ctx context.Context, userID string) ([]L
 			&i.Space.Welcome,
 			&i.Space.DefaultChannelID,
 			&i.Space.VoiceEnabled,
+			&i.Space.WelcomeNewMembers,
 			&i.MemberCount,
 			&i.ViewerIsMember,
 		); err != nil {
@@ -211,7 +216,7 @@ func (q *Queries) ListAllSpacesForAdmin(ctx context.Context, userID string) ([]L
 }
 
 const listSpacesByUser = `-- name: ListSpacesByUser :many
-SELECT s.id, s.name, s.owner_id, s.created_at, s.members_can_invite, s.icon_file_id, s.description, s.welcome, s.default_channel_id, s.voice_enabled, m.role AS my_role,
+SELECT s.id, s.name, s.owner_id, s.created_at, s.members_can_invite, s.icon_file_id, s.description, s.welcome, s.default_channel_id, s.voice_enabled, s.welcome_new_members, m.role AS my_role,
     EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.space_id = s.id AND sm.user_id = m.user_id) AS muted,
     EXISTS (
         SELECT 1 FROM channels c
@@ -267,6 +272,7 @@ func (q *Queries) ListSpacesByUser(ctx context.Context, arg ListSpacesByUserPara
 			&i.Space.Welcome,
 			&i.Space.DefaultChannelID,
 			&i.Space.VoiceEnabled,
+			&i.Space.WelcomeNewMembers,
 			&i.MyRole,
 			&i.Muted,
 			&i.HasUnread,
@@ -325,13 +331,14 @@ UPDATE spaces
 SET name = COALESCE($2, name),
     members_can_invite = COALESCE($3, members_can_invite),
     voice_enabled = COALESCE($4, voice_enabled),
-    description = COALESCE($5, description),
-    welcome = COALESCE($6, welcome),
-    default_channel_id = CASE WHEN $7::boolean
-        THEN $8::uuid
+    welcome_new_members = COALESCE($5, welcome_new_members),
+    description = COALESCE($6, description),
+    welcome = COALESCE($7, welcome),
+    default_channel_id = CASE WHEN $8::boolean
+        THEN $9::uuid
         ELSE default_channel_id END
 WHERE id = $1
-RETURNING id, name, owner_id, created_at, members_can_invite, icon_file_id, description, welcome, default_channel_id, voice_enabled
+RETURNING id, name, owner_id, created_at, members_can_invite, icon_file_id, description, welcome, default_channel_id, voice_enabled, welcome_new_members
 `
 
 type UpdateSpaceSettingsParams struct {
@@ -339,6 +346,7 @@ type UpdateSpaceSettingsParams struct {
 	Name              *string
 	MembersCanInvite  *bool
 	VoiceEnabled      *bool
+	WelcomeNewMembers *bool
 	Description       *string
 	Welcome           *string
 	SetDefaultChannel bool
@@ -356,6 +364,7 @@ func (q *Queries) UpdateSpaceSettings(ctx context.Context, arg UpdateSpaceSettin
 		arg.Name,
 		arg.MembersCanInvite,
 		arg.VoiceEnabled,
+		arg.WelcomeNewMembers,
 		arg.Description,
 		arg.Welcome,
 		arg.SetDefaultChannel,
@@ -373,6 +382,7 @@ func (q *Queries) UpdateSpaceSettings(ctx context.Context, arg UpdateSpaceSettin
 		&i.Welcome,
 		&i.DefaultChannelID,
 		&i.VoiceEnabled,
+		&i.WelcomeNewMembers,
 	)
 	return i, err
 }

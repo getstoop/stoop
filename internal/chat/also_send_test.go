@@ -22,6 +22,7 @@ func TestAlsoSendToChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 	spaceID, channelID := sp.Msg.Space.Id, sp.Msg.DefaultChannel.Id
+	noWelcome(t, svc, ada, spaceID)
 	inv, _ := svc.CreateInvite(ada, connect.NewRequest(&chatv1.CreateInviteRequest{SpaceId: spaceID}))
 	if _, err := svc.JoinSpace(bea, connect.NewRequest(&chatv1.JoinSpaceRequest{Code: inv.Msg.Invite.Code})); err != nil {
 		t.Fatal(err)
