@@ -106,7 +106,7 @@ export const MessageRow = memo(function MessageRow({
   onEdit: (id: string | null) => void;
   onDelete: (message: Message) => void;
   // Shown where onDelete is: the author, or a moderator outside DMs.
-  onDismissPreview: (message: Message, url: string) => void;
+  onDismissPreview: (message: Message, urls: string[]) => void;
   onTogglePin: (message: Message) => void;
   // Opens its thread; absent inside a thread, where a reply has none.
   onThread?: (message: Message) => void;
@@ -309,11 +309,17 @@ export const MessageRow = memo(function MessageRow({
           channels={channels}
         />
         <Attachments attachments={message.attachments} />
-        <LinkedMessages content={message.content} />
+        <LinkedMessages
+          content={message.content}
+          dismissed={message.dismissedLinkUrls}
+          onDismiss={
+            canDelete ? (urls) => onDismissPreview(message, urls) : undefined
+          }
+        />
         <LinkPreviews
           previews={message.linkPreviews}
           onDismiss={
-            canDelete ? (url) => onDismissPreview(message, url) : undefined
+            canDelete ? (url) => onDismissPreview(message, [url]) : undefined
           }
         />
         {message.editedAt && (

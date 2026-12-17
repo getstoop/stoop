@@ -267,3 +267,141 @@ func TestDismissLinkPreview(t *testing.T) {
 		t.Errorf("the author in a DM: %v", err)
 	}
 }
+
+// A link with no preview row, as when previews are off, can be dismissed
+// too: a link to a message here gets the client's own card. The message
+// lists it as dismissed, live and on reload, until an edit takes the link
+// out.
+func TestDismissLinkWithoutPreview(t *testing.T) {
+	pool, bus, svc := newTestService(t)
+	owner := newUser(t, pool, "owner", authctx.RoleMember)
+	bea := newUser(t, pool, "bea", authctx.RoleMember)
+	cal := newUser(t, pool, "cal", authctx.RoleMember)
+	sp, err := svc.CreateSpace(owner, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	joinSpace(t, svc, owner, sp.Msg.Space.Id, bea, cal)
+	channelID := sp.Msg.DefaultChannel.Id
+	sub := bus.Subscribe("space:" + sp.Msg.Space.Id)
+	defer sub.Close()
+	listed := func(id string) *chatv1.Message {
+		res, err := svc.ListMessages(cal, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: channelID}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, message := range res.Msg.Messages {
+			if message.Id == id {
+				return message
+			}
+		}
+		t.Fatalf("message %s not listed", id)
+		return nil
+	}
+	dismiss := func(who context.Context, id, url string) error {
+		_, err := svc.DismissLinkPreview(who, connect.NewRequest(&chatv1.DismissLinkPreviewRequest{MessageId: id, Url: url}))
+		return err
+	}
+	edit := func(id, content string) {
+		if _, err := svc.EditMessage(bea, connect.NewRequest(&chatv1.EditMessageRequest{MessageId: id, Content: content})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const here, other = "https://stoop.example/s/1/c/2?m=3", "https://stoop.example/s/1/c/2?m=4"
+	res, err := svc.SendMessage(bea, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: "see " + here + " and " + other}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine := res.Msg.Message.Id
+
+	// Another member can't; the author can, and again.
+	if err := dismiss(cal, mine, here); code(err) != connect.CodePermissionDenied {
+		t.Errorf("another member dismissing: %v, want permission denied", err)
+	}
+	if err := dismiss(bea, mine, here); err != nil {
+		t.Fatal(err)
+	}
+	if err := dismiss(bea, mine, here); err != nil {
+		t.Errorf("dismissing again: %v", err)
+	}
+	if err := dismiss(bea, mine, "https://stoop.example/s/1/c/2?m=5"); code(err) != connect.CodeNotFound {
+		t.Errorf("a URL the message doesn't link: %v, want not found", err)
+	}
+	var updated *chatv1.Message
+	for updated == nil {
+		select {
+		case ev := <-sub.Events():
+			if message := ev.GetMessageUpdated(); message != nil && message.Id == mine {
+				updated = message
+			}
+		default:
+			t.Fatal("no MessageUpdated after the dismissal")
+		}
+	}
+	if got := updated.DismissedLinkUrls; len(got) != 1 || got[0] != here {
+		t.Errorf("MessageUpdated dismissed links = %v", got)
+	}
+	if got := listed(mine).DismissedLinkUrls; len(got) != 1 || got[0] != here {
+		t.Errorf("listed dismissed links = %v", got)
+	}
+
+	// A moderator dismisses the other link.
+	if err := dismiss(owner, mine, other); err != nil {
+		t.Fatalf("a moderator dismissing: %v", err)
+	}
+
+	// An edit keeps a dismissal while its link stays, and drops it with
+	// the link.
+	edit(mine, "still "+here)
+	if got := listed(mine).DismissedLinkUrls; len(got) != 1 || got[0] != here {
+		t.Errorf("after an edit keeping the link, dismissed links = %v", got)
+	}
+	edit(mine, "no links now")
+	if got := listed(mine).DismissedLinkUrls; len(got) != 0 {
+		t.Errorf("after an edit removing the link, dismissed links = %v", got)
+	}
+}
+
+// Previews are fetched for the first three links only, but a link past
+// them can be dismissed, and an edit keeps it so.
+func TestDismissLinkPastTheCap(t *testing.T) {
+	pool, _, svc := newTestService(t)
+	uf := &fakeUnfurler{fetches: map[string]int{}}
+	svc.UseUnfurler(uf, &fakePreviewImages{pool: pool}, chat.UnfurlOptions{Inline: true})
+	bea := newUser(t, pool, "bea", authctx.RoleMember)
+	sp, err := svc.CreateSpace(bea, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	channelID := sp.Msg.DefaultChannel.Id
+	const fourth = "https://stoop.example/s/1/c/2?m=3"
+	content := "https://a.example https://b.example https://c.example " + fourth
+	res, err := svc.SendMessage(bea, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: content}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := res.Msg.Message.Id
+	if uf.fetches["https://c.example"] != 1 || uf.fetches[fourth] != 0 {
+		t.Errorf("fetches = %v, want the first three links only", uf.fetches)
+	}
+	if _, err := svc.DismissLinkPreview(bea, connect.NewRequest(&chatv1.DismissLinkPreviewRequest{MessageId: id, Url: fourth})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.EditMessage(bea, connect.NewRequest(&chatv1.EditMessageRequest{MessageId: id, Content: content + " edited"})); err != nil {
+		t.Fatal(err)
+	}
+	list, err := svc.ListMessages(bea, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: channelID}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, message := range list.Msg.Messages {
+		if message.Id == id {
+			if got := message.DismissedLinkUrls; len(got) != 1 || got[0] != fourth {
+				t.Errorf("after an edit, dismissed links = %v", got)
+			}
+		}
+	}
+	if uf.fetches[fourth] != 0 {
+		t.Errorf("a link past the cap was fetched %d times", uf.fetches[fourth])
+	}
+}

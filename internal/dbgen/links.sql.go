@@ -53,6 +53,26 @@ func (q *Queries) DismissMessageLink(ctx context.Context, arg DismissMessageLink
 	return result.RowsAffected(), nil
 }
 
+const dismissUnrecordedMessageLink = `-- name: DismissUnrecordedMessageLink :exec
+INSERT INTO message_links (message_id, position, url, dismissed)
+SELECT $1, COALESCE(MAX(position) + 1, 0), $2, true
+FROM message_links WHERE message_id = $1
+`
+
+type DismissUnrecordedMessageLinkParams struct {
+	MessageID string
+	Url       string
+}
+
+// DismissUnrecordedMessageLink records a dismissal for a link that has
+// no row: one sent while previews were off, or past the cap. The
+// position follows the message's other rows; a dismissed row is never
+// shown, so its place among them doesn't matter.
+func (q *Queries) DismissUnrecordedMessageLink(ctx context.Context, arg DismissUnrecordedMessageLinkParams) error {
+	_, err := q.db.Exec(ctx, dismissUnrecordedMessageLink, arg.MessageID, arg.Url)
+	return err
+}
+
 const ensureLinkPreview = `-- name: EnsureLinkPreview :exec
 
 INSERT INTO link_previews (url) VALUES ($1)
@@ -134,16 +154,17 @@ func (q *Queries) ListDismissedMessageLinks(ctx context.Context, messageID strin
 }
 
 const listLinkPreviewsForMessages = `-- name: ListLinkPreviewsForMessages :many
-SELECT ml.message_id, ml.position, p.url, p.state, p.fetched_at, p.title, p.description, p.site_name, p.image_file_id, p.image_width, p.image_height
+SELECT ml.message_id, ml.position, ml.dismissed, p.url, p.state, p.fetched_at, p.title, p.description, p.site_name, p.image_file_id, p.image_width, p.image_height
 FROM message_links ml
 JOIN link_previews p ON p.url = ml.url
-WHERE ml.message_id = ANY($1::uuid[]) AND p.state = 'ok' AND NOT ml.dismissed
+WHERE ml.message_id = ANY($1::uuid[]) AND (ml.dismissed OR p.state = 'ok')
 ORDER BY ml.message_id, ml.position
 `
 
 type ListLinkPreviewsForMessagesRow struct {
 	MessageID   string
 	Position    int32
+	Dismissed   bool
 	Url         string
 	State       string
 	FetchedAt   *time.Time
@@ -155,6 +176,8 @@ type ListLinkPreviewsForMessagesRow struct {
 	ImageHeight int32
 }
 
+// ListLinkPreviewsForMessages loads each message's fetched previews and,
+// fetched or not, its dismissed links.
 func (q *Queries) ListLinkPreviewsForMessages(ctx context.Context, dollar_1 []string) ([]ListLinkPreviewsForMessagesRow, error) {
 	rows, err := q.db.Query(ctx, listLinkPreviewsForMessages, dollar_1)
 	if err != nil {
@@ -167,6 +190,7 @@ func (q *Queries) ListLinkPreviewsForMessages(ctx context.Context, dollar_1 []st
 		if err := rows.Scan(
 			&i.MessageID,
 			&i.Position,
+			&i.Dismissed,
 			&i.Url,
 			&i.State,
 			&i.FetchedAt,

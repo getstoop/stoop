@@ -158,6 +158,10 @@ message Message {
   // only message_id once that message is deleted, and unset once the
   // retention sweep has removed it.
   ReplyRef reference = 24;
+  // The links in content whose card someone took off this message
+  // (DismissLinkPreview), whether or not the server fetched a preview for
+  // them. A client draws no card of its own for these either.
+  repeated string dismissed_link_urls = 25;
 }
 
 // SystemEvent is what a system message records.

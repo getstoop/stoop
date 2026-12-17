@@ -3522,7 +3522,7 @@ to add to a group.
 
 ## Link previews
 
-URLs in a message — at most three distinct ones, taken from the content
+URLs in a message — the first three distinct ones, taken from the content
 with fenced and inline code stripped out first, each at most 2048
 characters — are recorded in `message_links` at send time. A worker then fetches each one's Open Graph
 metadata through chat's `Unfurler` port (`internal/unfurl`), stores the
@@ -3534,10 +3534,15 @@ by frame and stays animated, at its own size rather than fitted, since a
 frame that paints part of the canvas cannot be scaled on its own.
 
 A card can be removed for everyone with `DismissLinkPreview`, by whoever
-may delete the message: its author, or a moderator outside DMs. The
-`message_links` row stays, marked `dismissed`, so an edit that keeps the
-link keeps the card gone and doesn't fetch it again. Cards for links to
-messages (below) are drawn by the reader's app and can't be removed yet.
+may delete the message: its author, or a moderator outside DMs. It takes
+any link in the message's content. The `message_links` row stays, marked
+`dismissed`, so an edit that keeps the link keeps the card gone and
+doesn't fetch it again. A link with no row — sent while previews were
+off, or past the first three — gets one, dismissed, and nothing is
+fetched for it; an edit keeps it as long as the link stays, with
+previews on or off. The message lists its dismissed links in
+`dismissed_link_urls`, which is how a reader's app knows to leave out
+the cards it draws itself (below).
 
 Previews are cached per URL in `link_previews` for a week and shared by
 every message linking it. **Failures are cached too**, so a dead link isn't
@@ -3563,10 +3568,20 @@ for whoever may remove the card, behind the system's confirm.
 A link to a message on this server shows the message instead of a card
 for the page (`components/LinkedMessages`). The reader's own app fetches
 it with `ListMessages`, so a reader who can't read the message gets no
-card, and each reader sees it as they would in its channel. The app
-shows none for a private channel or a direct message, even to someone in
-it. The link preview setting does not apply: nothing outside the server
-is contacted.
+card, and each reader sees it as they would in its channel. The card is
+a preview: the words clamp to two lines, images show as small squares
+under them (up to four, from their thumbnails where the server made
+one), and other files are left out; a message with neither words nor
+images names its first file, as a reply strip does. The app shows none
+for a private channel or a direct message, even to someone in it. The link preview setting does not apply: nothing outside
+the server is contacted.
+
+Whoever may remove a preview may remove this card, with the same × and
+confirm. It goes through `DismissLinkPreview` for every link in the
+message that leads to that message, and the card stays away while any
+of them is in `dismissed_link_urls`. The app draws cards for the first
+three messages linked (`core/linkedMessages.ts`); a removed one is not
+replaced by a fourth, as with previews.
 
 A link pasted bare, with no words of its own, reads in the message as
 who said it and where — "Casey Nolan in #general" behind a speech bubble
